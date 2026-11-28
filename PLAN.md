@@ -381,12 +381,14 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   reconcilia, commitea sin `--no-verify` y sube. 8 tests (`scripts/item-close.test.ts`). Este cierre lo hizo el
   propio comando.
   Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/GOV.5.2.md
-- [ ] **RUN.3 — Fin de turno explícito en chat y gates.** (GO de Carlos 2026-11-27; idea de pi: `success` = aceptado,
+- [x] **RUN.3 — Fin de turno explícito en chat y gates.** (GO de Carlos 2026-11-27; idea de pi: `success` = aceptado,
   fin = `agent_settled`) Evidencia: flujos que esperan una respuesta HTTP y mueren con la espera huérfana
   (`chat-retry-report` 2026-11-25, `read-boundary` 2026-11-27, `project-isolation` en USO.41). Alcance: verificar si
   el chat y las tareas exponen un evento/estado terminal único y si los flujos lo usan; diagnóstico antes de cambiar.
   2026-11-27: diagnóstico en `docs/specs/RUN.3-diagnostico.md` — no hay contrato terminal uniforme. Se ejecuta en
   RUN.3.1 (chat), RUN.3.2 (lanzamiento de tarea), RUN.3.3 (los tres gates de los incidentes), RUN.3.4 (el resto).
+  Hecho (2026-11-28): RUN.3.1–3.4 cerrados; chat y lanzamientos de tarea exponen `settled` y los gates lo esperan.
+  Sin delegación: cierre de padre; hijos cerrados
 - [x] **RUN.3.1 — `settled` por turno de chat.** (GO de Carlos 2026-11-27) `settled: null | {outcome, reason}` en
   `/timeline`, `/turn-status` y la respuesta de `POST /api/chat`, con `turnId`; `cancelled` deja de leerse como
   `pending`; la burbuja del asistente lleva `data-turn-id` y `data-settled`.
