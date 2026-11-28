@@ -22,7 +22,14 @@ interface ExplorerFileResponse {
 
 async function request<T>(path: string, projectId: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path, { headers: { 'x-orchestos-project-id': projectId }, signal })
-  if (!response.ok) throw new Error(`Request failed (${response.status})`)
+  if (!response.ok) {
+    // USO.56: el motivo del servidor y la ruta, no solo el código.
+    const body = (await response.json().catch(() => null)) as { error?: string } | null
+    throw Object.assign(
+      new Error(`${body?.error || 'Request failed'} (${response.status} ${path.split('?')[0]})`),
+      { status: response.status },
+    )
+  }
   return response.json() as Promise<T>
 }
 
@@ -103,10 +110,16 @@ export async function findExplorerFiles(
   const needle = query.toLowerCase()
   while (folders.length && files.length < 20) {
     signal?.throwIfAborted()
-    const nodes = await getExplorerTree(folders.shift()!, projectId, signal)
+    const folder = folders.shift()!
+    // USO.56: una subcarpeta que desaparece a mitad del recorrido no descarta toda la búsqueda.
+    const nodes = await getExplorerTree(folder, projectId, signal).catch((error) => {
+      if (!folder || signal?.aborted || error?.status !== 404) throw error
+      return []
+    })
     for (const node of nodes) {
-      if (node.isDir) folders.push(node.path)
-      else if (node.name.toLowerCase().includes(needle)) files.push(node)
+      if (node.isDir) {
+        if (!node.ignored) folders.push(node.path) // como Quick Open: sin carpetas ignoradas por git
+      } else if (node.name.toLowerCase().includes(needle)) files.push(node)
       if (files.length === 20) break
     }
   }

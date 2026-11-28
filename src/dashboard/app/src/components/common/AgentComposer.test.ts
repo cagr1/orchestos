@@ -205,6 +205,49 @@ test('file search traverses nested folders with the session project and caps at 
   }
 })
 
+test('file search skips a missing subfolder and ignored folders', async () => {
+  const originalFetch = globalThis.fetch
+  const requested: string[] = []
+  globalThis.fetch = (async (path) => {
+    const url = new URL(String(path), 'http://localhost')
+    const folder = url.searchParams.get('path') ?? ''
+    requested.push(folder)
+    if (folder === '')
+      return Response.json({
+        entries: [
+          { name: 'src', path: 'src', type: 'dir', ignored: false },
+          { name: 'gone', path: 'gone', type: 'dir', ignored: false },
+          { name: 'tmp', path: 'tmp', type: 'dir', ignored: true },
+        ],
+      })
+    if (folder === 'gone') return Response.json({ error: 'Not found' }, { status: 404 })
+    return Response.json({
+      entries: [{ name: 'index.ts', path: 'src/index.ts', type: 'file', ignored: false }],
+    })
+  }) as typeof fetch
+  try {
+    const files = await findExplorerFiles('index', 'session-project')
+    expect(files.map((file) => file.path)).toEqual(['src/index.ts'])
+    expect(requested).toEqual(['', 'src', 'gone'])
+    expect(requested).not.toContain('tmp')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('file search reports a missing project from the root request', async () => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = (async () =>
+    Response.json({ error: 'Project not found' }, { status: 404 })) as unknown as typeof fetch
+  try {
+    await expect(findExplorerFiles('index', 'session-project')).rejects.toThrow(
+      'Project not found (404 /api/explorer/tree)',
+    )
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('API engine is labeled OpenRouter', () => {
   expect(cliDisplayName('api')).toBe('OpenRouter')
 })

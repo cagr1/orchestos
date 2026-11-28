@@ -458,9 +458,15 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   válido como ruta y sin pisar un archivo escrito. Test en `qa-core.test.ts`.
   Gate en vivo: navegador Playwright: ui:gate chat-retry-report 34/34 — `docs/done/evidence/USO.55-live.json`
   Ejecutado por: claude-opus-5-5 + gpt-6.1 (mecanico, test) · Spec: docs/specs/USO.55.md
-- [ ] **USO.56 — Buscar archivo (Go to file) da 404 y descarta toda la búsqueda.** (ui-gate `keybindings`,
+- [x] **USO.56 — Buscar archivo (Go to file) da 404 y descarta toda la búsqueda.** (ui-gate `keybindings`,
   2026-11-28) La captura muestra 404; `src/dashboard/app/src/api/explorer.ts:106` descarta todo ante una lectura
   fallida. Diagnóstico pendiente: instrumentar URL/proyecto/cuerpo (`explorer.ts:25`) y luego arreglar.
+  Hecho: intermitente (instrumentado, pasó 2/2 en vivo); el recorrido entraba en carpetas ignoradas por git que
+  aparecen y desaparecen, y un solo 404 tiraba la búsqueda. Ahora, como Quick Open, no entra en carpetas ignoradas; una
+  subcarpeta con 404 se salta (raíz, abort y otros códigos siguen fallando); el error muestra motivo del servidor y
+  ruta (`explorer.ts`). Revisión qa (Codex): P2 tragaba 500/401 → solo 404. Tests en `AgentComposer.test.ts`.
+  Gate en vivo: navegador Playwright: ui:gate keybindings 43/43 — `docs/done/evidence/USO.56-live.json`
+  Ejecutado por: claude-opus-5-5 + gpt-6.1 (mecanico, test) · Spec: docs/specs/USO.56.md
 - [x] **USO.57 — La X para cerrar una sesión de Dev queda tapada por el tooltip del nombre.** (ui-gate
   `chat-settings`, 2026-11-28) Al pasar el mouse por la fila, el tooltip del nombre cubría la X de "Close agent".
   Hecho: el tooltip envuelve la fila entera (`ShellSidebar.tsx`) y su contenido no captura el puntero
