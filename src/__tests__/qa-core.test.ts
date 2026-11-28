@@ -8,6 +8,7 @@ import {
   normalizeCriterionText,
   restoreContents,
   runQA,
+  SCOPE_EVIDENCE_FILE,
   snapshotContents,
 } from '../run/qa.ts'
 
@@ -505,5 +506,45 @@ describe('runQA and parseVerdict', () => {
 
     expect(result.verdict).toBe('fail')
     expect(result.criteria?.[0]?.pass).toBe(false)
+  })
+
+  it('USO.55: gives QA the git scope as citable evidence and no phantom blank line', async () => {
+    let userContent = ''
+    const options = {
+      description: 'Verify the changed paths',
+      output: ['nota.ts'],
+      written: [{ path: 'nota.ts', content: 'export const gate = 1\n' }],
+      model: 'test-model',
+      acceptance_criteria: ['nota.ts is the only modified path'],
+      checksResults: [],
+    }
+    const response = JSON.stringify({
+      verdict: 'pass',
+      reason: 'The scope evidence confirms the modified path.',
+      criteria: [
+        {
+          text: 'nota.ts is the only modified path',
+          pass: true,
+          evidence: { file: SCOPE_EVIDENCE_FILE, excerpt: 'Modified paths: nota.ts' },
+        },
+      ],
+    })
+    const withScope = await runQA({
+      ...options,
+      changedPaths: ['nota.ts'],
+      provider: providerReply(response, (content) => {
+        userContent = content
+      }),
+    })
+
+    expect(withScope.verdict).toBe('pass')
+    expect(userContent).toContain('export const gate = 1\n```')
+    expect(userContent).not.toContain('export const gate = 1\n\n```')
+
+    const withoutScope = await runQA({
+      ...options,
+      provider: providerReply(response),
+    })
+    expect(withoutScope.verdict).toBe('fail')
   })
 })

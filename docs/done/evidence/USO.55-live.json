@@ -1,0 +1,186 @@
+[
+  {
+    "flujo": "chat-retry-report",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "select Codex for new chat",
+        "ok": true,
+        "detalle": "Codex option visible"
+      },
+      {
+        "nombre": "select gpt-6-luna",
+        "ok": true,
+        "detalle": "model option visible"
+      },
+      {
+        "nombre": "select medium effort",
+        "ok": true,
+        "detalle": "effort option visible"
+      },
+      {
+        "nombre": "assistant reply has no duplicated paragraph",
+        "ok": true,
+        "detalle": "turn=1 paragraphs=2 duplicates=0"
+      },
+      {
+        "nombre": "held task card visible",
+        "ok": true,
+        "detalle": "held task rendered"
+      },
+      {
+        "nombre": "held task id obtained",
+        "ok": true,
+        "detalle": "chat-1a60a497-d2ff-4d24-a2cf-734cb158b60e"
+      },
+      {
+        "nombre": "first launch settles failed",
+        "ok": true,
+        "detalle": "{\"id\":\"c450e122-d72f-4365-bdcb-e9cbb4d03ac8\",\"startedAt\":\"2026-11-28T21:16:46.442Z\",\"settled\":{\"outcome\":\"failed\",\"reason\":\"check failed: bunx tsc --noEmit exit 2 (expected 0)\\n--- stdout (tail) ---\\nbroken.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.\\n\"}}"
+      },
+      {
+        "nombre": "first launch exhausts automatic retries on a check",
+        "ok": true,
+        "detalle": "status=failed_permanent retryCount=3 retryReason=check failed: bunx tsc --noEmit exit 2 (expected 0)\n--- stdout (tail) ---\nbroken.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.\n"
+      },
+      {
+        "nombre": "failed attempt report visible without reload",
+        "ok": true,
+        "detalle": "Modifica únicamente nota.ts: añade al final del archivo la…\n\nModifica únicamente nota.ts: añade al final del archivo la línea exacta `export const gate = 1`.\n\nFailed\nAttempt 3/3 · codex/gpt-6-luna\nCHECK FAILED\n\ncheck failed: bunx tsc --noEmit exit 2 (expected 0)\n\nbroken.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.\n\n\nExecutor report (not verified)\n\nVoy a revisar el contenido de `nota.ts` y añadir la línea solicitada al final, limitando cualquier cambio a ese archivo. No ejecutaré Git.\n\nAñadí `export const gate = 1` al final de [nota.ts](<nota.ts>). No ejecuté Git ni otros comandos.\nView evidence\nRetry"
+      },
+      {
+        "nombre": "failed attempt shows diagnosis",
+        "ok": true,
+        "detalle": "{\"id\":3,\"sessionId\":\"22a6e1fe-c665-4284-8be2-8d3d2d1d67fc\",\"role\":\"assistant\",\"content\":\"✗ Task `chat-1a60a497-d2ff-4d24-a2cf-734cb158b60e` failed · attempt 3/3 · codex/gpt-6-luna\\n\\n> check failed: bunx tsc --noEmit exit 2 (expected 0) --- stdout (tail) --- broken.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.\",\"model\":null,\"taskId\":\"chat-1a60a497-d2ff-4d24-a2cf-734cb158b60e\",\"ocrUsed\":[],\"taskHeld\":false,\"existingFiles\":[],\"turnId\":null,\"taskReport\":{\"outcome\":\"failed_permanent\",\"diagnosis\":{\"kind\":\"check\",\"cause\":\"check failed: bunx tsc --noEmit exit 2 (expected 0)\\n--- stdout (tail) ---\\nbroken.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.\\n\",\"executorReport\":\"Voy a revisar el contenido de `nota.ts` y añadir la línea solicitada al final, limitando cualquier cambio a ese archivo. No ejecutaré Git.\\n\\nAñadí `export const gate = 1` al final de [nota.ts](<nota.ts>). No ejecuté Git ni otros comandos.\",\"runId\":\"aab38f2c-6a8b-4294-821c-31acf132afbf\",\"failedCheck\":{\"command\":\"bunx tsc --noEmit\",\"output\":\"broken.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.\\n\"}},\"attempt\":3,\"maxAttempts\":3,\"provider\":\"codex\",\"model\":\"gpt-6-luna\",\"runId\":\"aab38f2c-6a8b-4294-821c-31acf132afbf\",\"summary\":\"check failed: bunx tsc --noEmit exit 2 (expected 0) --- stdout (tail) --- broken.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.\",\"approvalMode\":\"auto-edit\",\"requestedApprovalMode\":\"auto-edit\",\"approvalCli\":\"Codex\"},\"createdAt\":\"2026-11-28T21:17:18.466Z\"}"
+      },
+      {
+        "nombre": "no uuid text",
+        "ok": true,
+        "detalle": "card innerText contains id=false"
+      },
+      {
+        "nombre": "project clean before dirty-tree scenario",
+        "ok": true,
+        "detalle": "clean"
+      },
+      {
+        "nombre": "failed attempt shows its recorded cause and failed check output",
+        "ok": true,
+        "detalle": "{\"kind\":\"check\",\"cause\":\"check failed: bunx tsc --noEmit exit 2 (expected 0)\\n--- stdout (tail) ---\\nbroken.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.\\n\",\"executorReport\":\"Voy a revisar el contenido de `nota.ts` y añadir la línea solicitada al final, limitando cualquier cambio a ese archivo. No ejecutaré Git.\\n\\nAñadí `export const gate = 1` al final de [nota.ts](<nota.ts>). No ejecuté Git ni otros comandos.\",\"runId\":\"aab38f2c-6a8b-4294-821c-31acf132afbf\",\"failedCheck\":{\"command\":\"bunx tsc --noEmit\",\"output\":\"broken.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.\\n\"}}"
+      },
+      {
+        "nombre": "failed attempt shows its classified cause (AUD.4)",
+        "ok": true,
+        "detalle": "{\"kind\":\"check\",\"classifiedCause\":\"CHECK FAILED\"}"
+      },
+      {
+        "nombre": "failed attempt offers Retry without Resume",
+        "ok": true,
+        "detalle": "Modifica únicamente nota.ts: añade al final del archivo la…\n\nModifica únicamente nota.ts: añade al final del archivo la línea exacta `export const gate = 1`.\n\nFailed\nAttempt 3/3 · codex/gpt-6-luna\nCHECK FAILED\n\ncheck failed: bunx tsc --noEmit exit 2 (expected 0)\n\nbroken.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.\n\n\nExecutor report (not verified)\n\nVoy a revisar el contenido de `nota.ts` y añadir la línea solicitada al final, limitando cualquier cambio a ese archivo. No ejecutaré Git.\n\nAñadí `export const gate = 1` al final de [nota.ts](<nota.ts>). No ejecuté Git ni otros comandos.\nView evidence\nRetry"
+      },
+      {
+        "nombre": "diagnosis shows the cause once and removes worktree prefixes",
+        "ok": true,
+        "detalle": "CHECK FAILED\n\ncheck failed: bunx tsc --noEmit exit 2 (expected 0)\n\nbroken.ts(1,7): error TS2322: Type 'string' is not assignable to type 'number'.\n\n\nExecutor report (not verified)\n\nVoy a revisar el contenido de `nota.ts` y añadir la línea solicitada al final, limitando cualquier cambio a ese archivo. No ejecutaré Git.\n\nAñadí `export const gate = 1` al final de [nota.ts](<nota.ts>). No ejecuté Git ni otros comandos.\nView evidence"
+      },
+      {
+        "nombre": "View evidence offered for the recorded run",
+        "ok": true,
+        "detalle": "aab38f2c-6a8b-4294-821c-31acf132afbf"
+      },
+      {
+        "nombre": "View evidence opens the selected run in Runs",
+        "ok": true,
+        "detalle": "aab38f2c-6a8b-4294-821c-31acf132afbf"
+      },
+      {
+        "nombre": "Retry relaunches the exhausted task with retryCount reset",
+        "ok": true,
+        "detalle": "status=running retryCount=0"
+      },
+      {
+        "nombre": "Retry launch settles completed",
+        "ok": true,
+        "detalle": "{\"id\":\"a03aa302-02ff-402d-aa63-d4f1b088d935\",\"startedAt\":\"2026-11-28T21:17:19.806Z\",\"settled\":{\"outcome\":\"completed\",\"reason\":null}}"
+      },
+      {
+        "nombre": "Retry finishes the same task done without consuming another retry",
+        "ok": true,
+        "detalle": "status=done retryCount=0"
+      },
+      {
+        "nombre": "Retry done report appears without reload",
+        "ok": true,
+        "detalle": "Modifica únicamente nota.ts: añade al final del archivo la…\n\nModifica únicamente nota.ts: añade al final del archivo la línea exacta `export const gate = 1`.\n\nDone\ncodex/gpt-6-luna\n\n1 file(s) written\n\n1 file +1 −0 · View diff\nUndo\n1 earlier attempt"
+      },
+      {
+        "nombre": "assistant reply has no duplicated paragraph",
+        "ok": true,
+        "detalle": "turn=2 paragraphs=2 duplicates=0"
+      },
+      {
+        "nombre": "second held task card visible",
+        "ok": true,
+        "detalle": "held task rendered"
+      },
+      {
+        "nombre": "second task id obtained",
+        "ok": true,
+        "detalle": "chat-e0f9f68f-374a-4013-9c65-a044eb54502e"
+      },
+      {
+        "nombre": "dirty-tree launch settles blocked",
+        "ok": true,
+        "detalle": "{\"id\":\"0a9a604e-41fa-49d7-8c52-11e1c3970090\",\"startedAt\":\"2026-11-28T21:17:50.290Z\",\"settled\":{\"outcome\":\"blocked\",\"reason\":\"uncommitted changes: sucio.txt\"}}"
+      },
+      {
+        "nombre": "dirty tree leaves the task pending with the uncommitted-changes reason",
+        "ok": true,
+        "detalle": "status=pending retryReason=uncommitted changes: sucio.txt"
+      },
+      {
+        "nombre": "thread lists the uncommitted file without reload",
+        "ok": true,
+        "detalle": "title=true sucio.txt=true"
+      },
+      {
+        "nombre": "dirty task held card is hidden",
+        "ok": true,
+        "detalle": "Approve & Run buttons visible=0"
+      },
+      {
+        "nombre": "Commit & Run launch settles completed",
+        "ok": true,
+        "detalle": "{\"id\":\"1d7a5712-e9a7-4ffd-a701-7f2c64038abf\",\"startedAt\":\"2026-11-28T21:17:51.721Z\",\"settled\":{\"outcome\":\"completed\",\"reason\":null}}"
+      },
+      {
+        "nombre": "Commit & Run commits the file with the dashboard message",
+        "ok": true,
+        "detalle": "chore: commit pending changes before chat-e0f9f68f-374a-4013-9c65-a044eb54502e (dashboard)"
+      },
+      {
+        "nombre": "sucio.txt is no longer listed as uncommitted",
+        "ok": true,
+        "detalle": "clean"
+      },
+      {
+        "nombre": "relaunched task finishes done",
+        "ok": true,
+        "detalle": "done"
+      },
+      {
+        "nombre": "done report of the relaunched task appears without reload",
+        "ok": true,
+        "detalle": "Modifica únicamente nota.ts: añade al final del archivo la…\n\nModifica únicamente nota.ts: añade al final del archivo la línea exacta `export const sucio = 2`.\n\nDone\ncodex/gpt-6-luna\n\n1 file(s) written\n\n1 file +2 −0 · View diff\nUndo\n1 earlier attempt"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-29539/chat-retry-report/failed-attempt-diagnosis.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-29539/chat-retry-report/failed-task-diagnosis.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-29539/chat-retry-report/dirty-tree-report.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-29539/chat-retry-report/commit-run-report.png"
+    ]
+  }
+]

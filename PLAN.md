@@ -447,10 +447,17 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   faltando. Los demás fallos siguen revirtiendo. Tests en `harness-evidence.test.ts`; `test:coverage` 3284/0.
   Revisión qa (Codex) encontró P1/P2 en el primer diff; corregidos por `criterio`. Sin gate en vivo (harness, sin UI).
   Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 (fix inicial) · Spec: docs/specs/USO.52.md
-- [ ] **USO.55 — QA rechaza "Commit & Run" sin evidencia del conjunto real de rutas.** (ui-gate `chat-retry-report`,
+- [x] **USO.55 — QA rechaza "Commit & Run" sin evidencia del conjunto real de rutas.** (ui-gate `chat-retry-report`,
   2026-11-28, Mac despierto, 2 intentos) QA recibe contenidos pero no la lista mecánica de rutas modificadas
   (`src/run/qa.ts:107`) y rechaza justo esa exclusividad; también hay un rechazo por línea vacía. Criterio de Carlos:
   QA rechaza solo lo que la evidencia contradice → darle la comprobación mecánica de scope (`qa.ts:151`).
+  Hecho: dos causas de presentación. (1) `filesBlock` sumaba `\n` a un contenido que ya terminaba en salto: QA veía
+  una línea vacía falsa; ya no. (2) Con worktree, el harness pasa a QA las rutas cambiadas según git, ya validadas
+  contra los outputs (`qaChangedPaths`, `harness.ts`); QA las recibe como bloque "Mechanical scope check" citable con
+  `file: "<scope-check>"` (`qa.ts`). Revisión qa (Codex): P2 colisión con un archivo real `scope-check` → nombre no
+  válido como ruta y sin pisar un archivo escrito. Test en `qa-core.test.ts`.
+  Gate en vivo: navegador Playwright: ui:gate chat-retry-report 34/34 — `docs/done/evidence/USO.55-live.json`
+  Ejecutado por: claude-opus-5-5 + gpt-6.1 (mecanico, test) · Spec: docs/specs/USO.55.md
 - [ ] **USO.56 — Buscar archivo (Go to file) da 404 y descarta toda la búsqueda.** (ui-gate `keybindings`,
   2026-11-28) La captura muestra 404; `src/dashboard/app/src/api/explorer.ts:106` descarta todo ante una lectura
   fallida. Diagnóstico pendiente: instrumentar URL/proyecto/cuerpo (`explorer.ts:25`) y luego arreglar.

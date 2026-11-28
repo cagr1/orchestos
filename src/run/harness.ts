@@ -558,6 +558,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
 
     // -- contract enforcement --------------------------------------------------
     let worktreeBlocked: string[] = []
+    let qaChangedPaths: string[] | undefined
     let worktreeViolation = false
     let contractResult: ReturnType<typeof enforceContract>
     try {
@@ -594,6 +595,11 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           )
         }
         worktreeViolation = false
+        // USO.55: QA recibe el conjunto real de rutas (git), ya validado contra los outputs.
+        qaChangedPaths = [...changes.keys()]
+          .map(normalizeRelPath)
+          .filter((path) => allowed.includes(path))
+          .sort()
       }
     } catch (e: any) {
       const attempted = parsed.files.map((f) => f.path)
@@ -950,6 +956,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           checksResults,
           provider: qaJudge.provider,
           gateSkills: appliedGateSkills,
+          ...(qaChangedPaths ? { changedPaths: qaChangedPaths } : {}),
         })
       } catch (e: any) {
         qa = {

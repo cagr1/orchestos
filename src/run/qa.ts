@@ -86,6 +86,10 @@ export function computeFileDiffs(before: ContentSnapshot, written: FileChange[])
   })
 }
 
+const SCOPE_HEADER = '## Mechanical scope check (git, not the executor)'
+// Nombre que ninguna ruta relativa de output puede tener (no pisa un archivo real "scope-check").
+export const SCOPE_EVIDENCE_FILE = '<scope-check>'
+
 export async function runQA(opts: {
   description: string
   output: string[]
@@ -103,10 +107,16 @@ export async function runQA(opts: {
    * duplicado, no una gate adicional.
    */
   gateSkills?: SkillDef[]
+  /** USO.55 — rutas cambiadas según git en el worktree; ya validadas contra `output`. */
+  changedPaths?: string[]
 }): Promise<QAVerdict> {
+  // USO.55: no sumar un "\n" a un archivo que ya termina en salto (QA veía una línea vacía falsa).
   const filesBlock = opts.written
-    .map((f) => `### ${f.path}\n\`\`\`\n${f.content}\n\`\`\``)
+    .map((f) => `### ${f.path}\n\`\`\`\n${f.content}${f.content.endsWith('\n') ? '' : '\n'}\`\`\``)
     .join('\n\n')
+  const scopeBlock = opts.changedPaths
+    ? `${SCOPE_HEADER}\nModified paths: ${opts.changedPaths.join(', ') || '(none)'}\nPaths outside declared outputs: none\n\n`
+    : ''
 
   const hasCriteria = opts.acceptance_criteria && opts.acceptance_criteria.length > 0
 
@@ -132,6 +142,7 @@ export async function runQA(opts: {
           'A criterion requesting external facts (websites, prices, third-party data, or live behavior) is satisfied if the file addresses it with the fact, or explicitly marks it as unverified and explains why. In the latter case, set unverified: true and pass: true, and cite the literal passage marking the fact as unverified with its reason.',
           'Never use unverified for anything verifiable in the written files themselves, such as structure, tables, language, or code. Missing content, placeholders, or evidence contradicting a criterion must fail.',
           'If no written file contains evidence that satisfies a criterion, mark that criterion pass: false.',
+          `If a "${SCOPE_HEADER.slice(3)}" block is present, it is authoritative for which paths changed: for criteria about which files were modified, cite it with file "${SCOPE_EVIDENCE_FILE}" and a literal excerpt of that block.`,
           'If the checks block says that no mechanical verification ran, be maximally skeptical: a pass can only rely on reading the files.',
         ].join('\n')
       : [
@@ -157,6 +168,7 @@ export async function runQA(opts: {
         ? opts.checksResults.map((c) => `- ${c.cmd} — exitCode: ${c.exitCode}`).join('\n')
         : 'NINGUNA verificación mecánica corrió.'
     }\n\n` +
+    scopeBlock +
     `## Files written\n${filesBlock}\n\n` +
     `Return your JSON verdict now.`
 
@@ -166,7 +178,11 @@ export async function runQA(opts: {
     messages: [{ role: 'user', content: userContent }],
   })
 
-  const parsed = parseVerdict(resp.text, opts.acceptance_criteria ?? [], opts.written)
+  const evidenceSources =
+    scopeBlock && !opts.written.some((f) => f.path === SCOPE_EVIDENCE_FILE)
+      ? [...opts.written, { path: SCOPE_EVIDENCE_FILE, content: scopeBlock }]
+      : opts.written
+  const parsed = parseVerdict(resp.text, opts.acceptance_criteria ?? [], evidenceSources)
   return {
     verdict: parsed.verdict,
     reason: parsed.reason,
