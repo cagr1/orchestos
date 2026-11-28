@@ -14,17 +14,11 @@ las 01:30; mutación en pausa hasta MUT.1), **USO.41 `b3d6d5c5`** (era producto:
 **RUN.3.1** `b485a247` (`settled` por turno de chat), **RUN.3.2** `a342d36d` (por lanzamiento de tarea),
 **RUN.3.3** `3b281ded` (los tres gates de los incidentes); **RUN.3.4** subido sin cerrar `2754a913`.
 
-Siguiente, en orden:
-0. ~~Diagnosticar `chat-streaming` en Dev~~: gate desfasado tras USO.40 (el selector usa `role="option"` y lanza al
-   clic, sin botón Launch). Arreglado; en vivo 27/27.
-1. **Leer la primera nocturna** (01:30 del 2026-11-28, startup-guard) y resolver lo rojo con triage (`AGENTS.md`).
-   Ya corre con los flujos migrados a `settled`. Mirar en especial los 8 flujos de lanzamiento sin espera de pestaña
-   (`auto-flow`, `chat-settings`, `chat-followup-task`, `chat-permissions`, `chat-restart-interrupted`, `chat-roles`,
-   `chat-stop`, `chat-task-undo`) y `chat-streaming`: el 2026-11-27 cayó en el diálogo "Launch new agent" de Dev
-   sin botón Claude (código no tocado por RUN.3).
-2. **Cerrar RUN.3.4** con esa nocturna: faltan en vivo `restart-mid-run`, `chat-attachments` (cupo de Codex agotado
-   el 2026-11-27) y el resto de flujos migrados. Cerrar RUN.3.4 y el padre RUN.3 con `item:close`
-   (spec versionado en `docs/specs/RUN.3.4.md`; `item:close` lo borra).
+Siguiente, en orden (2026-11-28: RUN.3 cerrado `217d3980`; USO.52 `76e07be8`, USO.57 `8fe5b1c9`, USO.58 `767f0527`):
+1. **USO.55** — QA rechaza "Commit & Run" sin la lista mecánica de rutas (`chat-retry-report` rojo).
+2. **USO.56** — "Go to file" da 404 (`keybindings` rojo): primero instrumentar, luego arreglar.
+3. Leer la nocturna siguiente. Solo vale con el Mac **enchufado**: con batería macOS lo duerme aunque Amphetamine
+   esté activo (2026-11-28: 54 sueños, corrida inválida).
 
 Trampas: cerrar ítem con `bun run item:close` (`AGENTS.md` § PLAN.md y su DB; escribir antes el "Hecho:";
 `--dry-run` primero). Hook `brain-no-code`: el cerebro no usa Bash/Write en `src/`, `scripts/`, `tests/`; `Edit` hasta
