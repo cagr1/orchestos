@@ -123,10 +123,16 @@ export default async function chatStop({ page, api, step, shot, visible, cleanup
         .click()
       await dialog.getByRole('button', { name: 'Start Chat', exact: true }).click()
     } else {
+      const createdSession = page.waitForResponse(
+        (res) =>
+          res.request().method() === 'POST' && new URL(res.url()).pathname === '/api/chat/sessions',
+      )
       await page
         .getByRole('dialog', { name: 'Launch agent' })
         .getByRole('option', { name: /Claude/ })
         .click()
+      const session = await (await createdSession).json()
+      await page.locator(`[data-session-tab="${session.id}"][aria-selected="true"]`).waitFor()
     }
     const modelControl = page
       .locator('[data-composer-region] button.font-mono:not([aria-label])')

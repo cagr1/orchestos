@@ -113,11 +113,17 @@ export default async function chatRestartInterrupted({
 
   await projectRow.hover()
   await page.getByRole('button', { name: 'Launch new agent', exact: true }).click()
+  const createdSession = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'POST' && new URL(res.url()).pathname === '/api/chat/sessions',
+  )
   await page
     .getByRole('dialog', { name: 'Launch agent' })
     .getByRole('option', { name: /Claude/ })
     .first()
     .click()
+  const session = await (await createdSession).json()
+  await page.locator(`[data-session-tab="${session.id}"][aria-selected="true"]`).waitFor()
   await page.locator('[data-composer-region] button.font-mono:not([aria-label])').last().click()
   await page.getByRole('button', { name: /haiku/i }).first().click()
   await page.keyboard.press('Escape')
@@ -145,6 +151,10 @@ export default async function chatRestartInterrupted({
     JSON.stringify({ after, elapsed: Date.now() - started }),
   )
   await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Dev', exact: true }).click()
+  await projectRow.click()
+  await page.locator(`[data-session-tab="${first.sessionId}"]`).click()
+  await page.locator(`[data-session-tab="${first.sessionId}"][aria-selected="true"]`).waitFor()
   const notice = page.getByText('The last turn was interrupted.', { exact: true })
   const resume = page.getByRole('button', { name: 'Resume', exact: true })
   await step(
