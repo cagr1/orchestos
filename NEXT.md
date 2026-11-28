@@ -20,7 +20,8 @@ Siguiente, en orden (2026-11-28: RUN.3 cerrado `217d3980`; USO.52 `76e07be8`, US
 3. Leer la nocturna siguiente. Solo vale con el Mac **enchufado**: con batería macOS lo duerme aunque Amphetamine
    esté activo (2026-11-28: 54 sueños, corrida inválida).
 
-Trampas: cerrar ítem con `bun run item:close` (`AGENTS.md` § PLAN.md y su DB; escribir antes el "Hecho:";
+Trampas: `item:close` exige `--live` y `--evidence` juntos (copiar el `result.json` del run a `docs/done/evidence/`).
+En zsh, rutas en variable para `git commit --` van como array (`P=(…)`, `"${P[@]}"`). Cerrar ítem con `bun run item:close` (`AGENTS.md` § PLAN.md y su DB; escribir antes el "Hecho:";
 `--dry-run` primero). Hook `brain-no-code`: el cerebro no usa Bash/Write en `src/`, `scripts/`, `tests/`; `Edit` hasta
 20 líneas por edición y 40 acumuladas desde la última delegación. Commit a mano con `git commit -- <rutas>` y cambio
 de formato de Biome: el commit sale bien pero el índice real queda sin formatear (`git reset -q -- <ruta>` si
