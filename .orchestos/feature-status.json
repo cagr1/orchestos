@@ -332,6 +332,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.58",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Remember desapareció de las respuestas al mover los chats con proyecto a Dev",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "LRN.1",
       "sprint": "Etapa 2 — Uso real",
       "block": null,

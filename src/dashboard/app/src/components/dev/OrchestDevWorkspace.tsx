@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronRight, Copy, Terminal, X } from 'lucide-react'
+import { BookmarkPlus, Check, ChevronDown, ChevronRight, Copy, Terminal, X } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import type { InboundSessionMessage } from '@/api/chat'
@@ -20,6 +20,7 @@ import type {
   TaskItem,
   ChatMessage as ThreadMessage,
 } from '../../types/orchestos'
+import { RememberDialog } from '../chat/RememberDialog'
 import { AgentComposer, type CliId } from '../common/AgentComposer'
 import { answerCopyText, answerText } from '../thread/activity'
 import { CutReportCard, cutContinuation } from '../thread/CutReportCard'
@@ -230,6 +231,11 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
   const [copiedFail, setCopiedFail] = useState(false)
   const [copiedPass, setCopiedPass] = useState(false)
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null)
+  const [rememberMessage, setRememberMessage] = useState<{
+    id: string
+    content: string
+    sessionId: string
+  } | null>(null)
 
   const timelineContainerRef = useRef<HTMLDivElement>(null)
   const timelineContentRef = useRef<HTMLDivElement>(null)
@@ -770,23 +776,43 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
             className="max-w-full w-full select-text"
             actions={
               assistantCopy && (
-                <Tooltip content="Copy">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (assistantCopy)
-                        void handleCopyMessage(assistantCopy.id, assistantCopy.text)
-                    }}
-                    className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors"
-                    aria-label="Copy"
-                  >
-                    {assistantCopy && copiedMessageId === assistantCopy.id ? (
-                      <Check className="w-3 h-3" />
-                    ) : (
-                      <Copy className="w-3 h-3" />
-                    )}
-                  </button>
-                </Tooltip>
+                <>
+                  <Tooltip content="Copy">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (assistantCopy)
+                          void handleCopyMessage(assistantCopy.id, assistantCopy.text)
+                      }}
+                      className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors"
+                      aria-label="Copy"
+                    >
+                      {assistantCopy && copiedMessageId === assistantCopy.id ? (
+                        <Check className="w-3 h-3" />
+                      ) : (
+                        <Copy className="w-3 h-3" />
+                      )}
+                    </button>
+                  </Tooltip>
+                  {activeAgent?.projectId && exchange.assistantMessage && (
+                    <Tooltip content="Remember">
+                      <button
+                        type="button"
+                        aria-label="Remember"
+                        className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors"
+                        onClick={() =>
+                          setRememberMessage({
+                            id: assistantCopy.id,
+                            content: assistantCopy.text,
+                            sessionId: activeAgent.id,
+                          })
+                        }
+                      >
+                        <BookmarkPlus className="w-3 h-3" />
+                      </button>
+                    </Tooltip>
+                  )}
+                </>
               )
             }
           >
@@ -926,6 +952,18 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
           />
         </div>
       </div>
+      {rememberMessage &&
+        rememberMessage.sessionId === activeAgent?.id &&
+        activeAgent.projectId && (
+          <RememberDialog
+            key={`${activeAgent.id}:${rememberMessage.id}`}
+            projectId={activeAgent.projectId}
+            sessionId={activeAgent.id}
+            messageId={rememberMessage.id}
+            content={rememberMessage.content}
+            onClose={() => setRememberMessage(null)}
+          />
+        )}
     </main>
   )
 }

@@ -451,6 +451,12 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   X visible y tooltip fuera de la barra.
   Gate en vivo: navegador Playwright: ui:gate chat-settings 19/19 — `docs/done/evidence/USO.57-live.json`
   Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 · Spec: docs/specs/RUN.3.4-gates.md
+- [x] **USO.58 — Remember desapareció de las respuestas al mover los chats con proyecto a Dev.** (ui-gate `lessons`,
+  2026-11-28; regresión de USO.10 `8537462f`: Chat quedó sin proyecto y Dev no tenía la acción)
+  Hecho: botón Remember junto a Copy en las respuestas de Dev con proyecto (`OrchestDevWorkspace.tsx`), reutiliza
+  `RememberDialog`; mismo estilo que Copy. Captura no revisada a mano (la carpeta del run se limpió).
+  Gate en vivo: navegador Playwright: ui:gate lessons 18/18 — `docs/done/evidence/USO.58-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/RUN.3.4-gates.md
 - [ ] **LRN.1 — OrchestOS aprende de los errores.** (abierto 2026-11-13; GO de Carlos a D1–D6; va después de SES.1 y
   no bloquea el uso real) Diseño: `docs/specs/LRN-1-opinion-fable.md`. Decisiones: D1 alcance por proyecto, global
   solo por promoción manual; D2 tope 1.000 tokens o 15 lecciones; D3 proponer ante firma repetida ≥2, par

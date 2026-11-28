@@ -51,6 +51,10 @@ case "$1" in
 --help) printf '  --restricted  Restrict file access to the project\\n'; exit 0;;
 auth) echo '{"loggedIn":true,"authMethod":"fixture"}'; exit 0;;
 esac
+if [ "$1" = '-p' ] && [ "$2" = '/context' ]; then
+  echo '{"type":"result","subtype":"success","result":"Context fixture"}'
+  exit 0
+fi
 turn=1
 while [ -f ${JSON.stringify(join(root, 'turn-'))}"$turn".args ]; do turn=$((turn + 1)); done
 printf '%s\\n' "$@" > ${JSON.stringify(join(root, 'turn-'))}"$turn".args
@@ -133,21 +137,26 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   const projectButton = page.getByRole('button', { name: basename(projectRoot), exact: true })
   await step('temporary project visible', await visible(projectButton), 'project in Dev sidebar')
   await projectButton.click()
-  await page.getByRole('button', { name: 'Chat', exact: true }).click()
-  await page.getByRole('button', { name: 'New chat', exact: true }).click()
-  const newChat = page.getByRole('dialog')
-  await newChat
-    .getByRole('button', { name: /Claude/i })
-    .first()
+  await page.getByRole('button', { name: 'Dev', exact: true }).click()
+  const launchRow = page.getByRole('button', { name: basename(projectRoot), exact: true })
+  await launchRow.hover()
+  await launchRow
+    .locator('..')
+    .getByRole('button', { name: 'Launch new agent', exact: true })
     .click()
+  const newChat = page.getByRole('dialog', { name: 'Launch agent' })
   const created = page.waitForResponse(
     (res) =>
       res.request().method() === 'POST' && new URL(res.url()).pathname === '/api/chat/sessions',
   )
-  await newChat.getByRole('button', { name: 'Start Chat', exact: true }).click()
+  await newChat
+    .getByRole('option', { name: /Claude/i })
+    .first()
+    .click()
   const session = await (await created).json()
+  await page.locator(`[data-session-tab="${session.id}"][aria-selected="true"]`).waitFor()
   const composer = page.locator('textarea:visible').last()
-  await step('chat composer visible', await visible(composer), 'composer after Start Chat')
+  await step('chat composer visible', await visible(composer), 'composer after Dev launch')
 
   await sendMessage({
     api,
@@ -160,13 +169,24 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   })
   const autoResponse = await instinctsFor(api, project.id)
   const autoLesson = (autoResponse.data ?? []).find((item) => item.trigger === 'gate trigger auto')
+  await shot('lessons-first-turn')
   await step(
     'chat tool call stores an unverified auto lesson with turn evidence',
     autoResponse.ok &&
       autoLesson?.source === 'auto' &&
       autoLesson?.verified === false &&
       typeof autoLesson?.evidence?.turnId === 'string',
-    JSON.stringify(autoLesson ?? autoResponse),
+    JSON.stringify(
+      autoLesson ?? {
+        response: autoLesson ?? autoResponse,
+        timeline: (
+          await api(`/api/chat/sessions/${session.id}/timeline`, {
+            headers: { 'x-orchestos-project-id': project.id },
+          })
+        ).data,
+        firstArgs: readFileSync(join(root, 'turn-1.args'), 'utf8').slice(0, 300),
+      },
+    ),
   )
 
   await page.locator('div.group').filter({ hasText: 'Lesson noted.' }).last().hover()
@@ -229,7 +249,10 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
     JSON.stringify(edited ?? response),
   )
 
-  await page.keyboard.press('Alt+1')
+  await page.getByRole('button', { name: 'Back to app', exact: true }).click()
+  await page.getByRole('button', { name: 'Dev', exact: true }).click()
+  await projectButton.click()
+  await page.locator(`[data-session-tab="${session.id}"]`).click()
   await composer.waitFor({ state: 'visible', timeout: 15_000 })
   await sendMessage({
     api,
@@ -339,7 +362,10 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
     agents,
   )
   await shot('lessons-retired')
-  await page.keyboard.press('Alt+1')
+  await page.getByRole('button', { name: 'Back to app', exact: true }).click()
+  await page.getByRole('button', { name: 'Dev', exact: true }).click()
+  await projectButton.click()
+  await page.locator(`[data-session-tab="${session.id}"]`).click()
   await composer.waitFor({ state: 'visible', timeout: 15_000 })
   await sendMessage({
     api,

@@ -1,0 +1,107 @@
+[
+  {
+    "flujo": "lessons",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "temporary project visible",
+        "ok": true,
+        "detalle": "project in Dev sidebar"
+      },
+      {
+        "nombre": "chat composer visible",
+        "ok": true,
+        "detalle": "composer after Dev launch"
+      },
+      {
+        "nombre": "chat turn completed and reply visible",
+        "ok": true,
+        "detalle": "Lesson noted.\n\n04:01 PM"
+      },
+      {
+        "nombre": "chat tool call stores an unverified auto lesson with turn evidence",
+        "ok": true,
+        "detalle": "{\"status\":\"active\",\"statusChangedAt\":null,\"id\":\"bdf9a2e8-faa0-49b2-a22f-99950d0fb2ef\",\"projectId\":\"1e96220d2304c877\",\"trigger\":\"gate trigger auto\",\"action\":\"gate action auto\",\"confidence\":0.6,\"source\":\"auto\",\"verified\":false,\"createdAt\":\"2026-11-28T21:01:23.533Z\",\"why\":\"gate why\",\"evidence\":{\"turnId\":\"c20a5eac-69f6-4e2a-b8a0-428ee86f3da9\"},\"injectedCount\":0,\"lastInjectedAt\":null,\"usagesCount\":0}"
+      },
+      {
+        "nombre": "Remember opens with assistant text prefilled in Do",
+        "ok": true,
+        "detalle": "Lesson noted."
+      },
+      {
+        "nombre": "manual lesson is verified and persisted",
+        "ok": true,
+        "detalle": "{\"status\":\"active\",\"statusChangedAt\":null,\"id\":\"2610297f-5c98-4ec4-b3e9-b840cbc6c5ce\",\"projectId\":\"1e96220d2304c877\",\"trigger\":\"gate trigger manual\",\"action\":\"Lesson noted.\",\"confidence\":1,\"source\":\"manual\",\"verified\":true,\"createdAt\":\"2026-11-28T21:01:24.957Z\",\"why\":\"\",\"evidence\":{\"ref\":\"b5f803c1-c39c-4715-9071-5530b4f5eeee:2\"},\"injectedCount\":0,\"lastInjectedAt\":null,\"usagesCount\":0}"
+      },
+      {
+        "nombre": "duplicate trigger reports error and keeps Remember dialog open",
+        "ok": true,
+        "detalle": "A lesson with this trigger already exists"
+      },
+      {
+        "nombre": "auto lesson card shows why, evidence citation and injected status",
+        "ok": true,
+        "detalle": "bdf9a2e8-faa0-49b2-a22f-99950d0fb2ef\nauto\npending review\nConfidence\n60%\nTrigger\ngate trigger auto\nLearned Action\ngate action auto\nWhy\ngate why\n\nturnId: c20a5eac-69f6-4e2a-b8a0-428ee86f3da9\n\nInjected 0 times\nEdit\nApprove (+0.10)\nReject"
+      },
+      {
+        "nombre": "edited action is visible and confirmed by API",
+        "ok": true,
+        "detalle": "{\"status\":\"active\",\"statusChangedAt\":null,\"id\":\"bdf9a2e8-faa0-49b2-a22f-99950d0fb2ef\",\"projectId\":\"1e96220d2304c877\",\"trigger\":\"gate trigger auto\",\"action\":\"gate action edited\",\"confidence\":0.6,\"source\":\"auto\",\"verified\":false,\"createdAt\":\"2026-11-28T21:01:23.533Z\",\"why\":\"gate why\",\"evidence\":{\"turnId\":\"c20a5eac-69f6-4e2a-b8a0-428ee86f3da9\"},\"injectedCount\":0,\"lastInjectedAt\":null,\"usagesCount\":0}"
+      },
+      {
+        "nombre": "chat turn completed and reply visible",
+        "ok": true,
+        "detalle": "Lesson noted.\n\n04:01 PM"
+      },
+      {
+        "nombre": "second turn receives saved lesson in Claude system prompt",
+        "ok": true,
+        "detalle": "## Lessons\nLessons learned in this project. Apply them when they fit.\n- When gate trigger manual: Lesson noted.\n--restricted\n--strict-mcp-config\n--tools\nRead,Glob,Grep\n--settings\n/"
+      },
+      {
+        "nombre": "stale lesson appears in Review with Keep and Retire",
+        "ok": true,
+        "detalle": "Unused for 60 days\n532e368d-8d45-4189-a78d-e4bdc03e35ad\nmanual\nverified\nConfidence\n100%\nTrigger\ngate stale lesson\nLearned Action\ngate stale action\nInjected 0 times · 61 days ago\nKeep\nRetire\nEdit"
+      },
+      {
+        "nombre": "Keep removes lesson from Review and persists active status",
+        "ok": true,
+        "detalle": "[{\"status\":\"active\",\"statusChangedAt\":null,\"id\":\"2610297f-5c98-4ec4-b3e9-b840cbc6c5ce\",\"projectId\":\"1e96220d2304c877\",\"trigger\":\"gate trigger manual\",\"action\":\"Lesson noted.\",\"confidence\":1,\"source\":\"manual\",\"verified\":true,\"createdAt\":\"2026-11-28T21:01:24.957Z\",\"why\":\"\",\"evidence\":{\"ref\":\"b5f803c1-c39c-4715-9071-5530b4f5eeee:2\"},\"injectedCount\":1,\"lastInjectedAt\":\"2026-11-28T21:01:26.265Z\",\"usagesCount\":0},{\"status\":\"active\",\"statusChangedAt\":\"2026-11-28T21:01:27.822Z\",\"id\":\"532e368d-8d45-4189-a78d-e4bdc03e35ad\",\"projectId\":\"1e96220d2304c877\",\"trigger\":\"gate stale lesson\",\"action\":\"gate stale action\",\"confidence\":1,\"source\":\"manual\",\"verified\":true,\"createdAt\":\"2026-09-28T21:01:27.281Z\",\"why\":null,\"evidence\":null,\"injectedCount\":0,\"lastInjectedAt\":\"2026-09-28T21:01:27.281Z\",\"usagesCount\":0},{\"status\":\"active\",\"statusChangedAt\":null,\"id\":\"bdf9a2e8-faa0-49b2-a22f-99950d0fb2ef\",\"projectId\":\"1e96220d2304c877\",\"trigger\":\"gate trigger auto\",\"action\":\"gate action edited\",\"confidence\":0.6,\"source\":\"auto\",\"verified\":false,\"createdAt\":\"2026-11-28T21:01:23.533Z\",\"why\":\"gate why\",\"evidence\":{\"turnId\":\"c20a5eac-69f6-4e2a-b8a0-428ee86f3da9\"},\"injectedCount\":0,\"lastInjectedAt\":null,\"usagesCount\":0}]"
+      },
+      {
+        "nombre": "graduation dialog previews path and added line",
+        "ok": true,
+        "detalle": "Add to AGENTS.md\n\n/private/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-ui-lessons-Tcqk7C/project/AGENTS.md\n\n+ - When gate trigger manual: Lesson noted.\nCancel\nAdd"
+      },
+      {
+        "nombre": "Cancel leaves AGENTS.md unchanged",
+        "ok": true,
+        "detalle": "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-ui-lessons-Tcqk7C/project/AGENTS.md"
+      },
+      {
+        "nombre": "Add writes delimited block and retires the persisted lesson",
+        "ok": true,
+        "detalle": "# AGENTS.md — unknown\n\n## Stack\n- Runtime: unknown\n- Framework: unknown\n- Languages: unknown\n\n## Conventions\n- No convention files detected\n\n## Useful commands\n- No scripts detected\n\n## Notes for AI agents\n- Edit only files explicitly requested.\n- Match existing code style — do not reformat unrelated code.\n- Do not introduce new dependencies without asking.\n- Do not run destructive commands (drop tables, delete files, git reset --hard) without explicit confirmation.\n\n<!-- orchestos:lessons:start -->\n## Lessons learned\n- When gate trigger manual: Lesson noted.\n<!-- orchestos:lessons:end -->\n"
+      },
+      {
+        "nombre": "chat turn completed and reply visible",
+        "ok": true,
+        "detalle": "Lesson noted.\n\n04:01 PM"
+      },
+      {
+        "nombre": "next turn injects active lesson and excludes the retired lesson",
+        "ok": true,
+        "detalle": "Lessons learned in this project. Apply them when they fit.\n- When gate stale lesson: gate stale action\n--restricted\n--strict-mcp-config\n--tools\nRead,Glob,Grep\n--settings\n/private/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-ui-lessons-Tcqk7C/project/.orchestos/agent-home/claude/settings.json\n--add-dir\n/private/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-ui-lessons-Tcqk7C/project\n--mcp-config\n{\"mcpServers\":{\"orchestos\":{\"command\":\"/Users/carlosgallardo/Projects/projects/orchestos/node_modules/bun/bin/bun.exe\",\"args\":[\"/Users/carlosgallardo/Projects/projects/orchestos/src/mcp/server.ts\",\"--tools\",\"create_task,run_readonly,list_tasks,get_task_status,preview_navigate,preview_screenshot,preview_console,preview_click,propose_lesson\",\"--root\",\"/private/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-ui-lessons-Tcqk7C/project\",\"--preview-dir\",\"/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-evidence-run.3.4-lessons-KvqHq3/.orchestos/previews/1e96220d2304c877\"]}}}\n--allowedTools\nmcp__orchestos__create_task\nmcp__orchestos__run_readonly\nmcp__orchestos__list_tasks\nmcp__orchestos__get_task_status\nmcp__orchestos__preview_navigate\nmcp__orchestos__preview_screenshot\nmcp__orchestos__preview_console\nmcp__orchestos__preview_click\nmcp__orchestos__propose_lesson\n--model\nclaude-opus-5-5\n--effort\nmedium\n"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-8934/lessons/lessons-first-turn.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-8934/lessons/lessons-instinct-card.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-8934/lessons/lessons-stale-review.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-8934/lessons/lessons-graduation-preview.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-8934/lessons/lessons-retired.png"
+    ]
+  }
+]
