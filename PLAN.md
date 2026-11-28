@@ -419,7 +419,7 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   Gate en vivo: navegador (Playwright) con ui:gate de los tres flujos vía gate:evidence
   — `docs/done/evidence/RUN.3.3-live.json`
   Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/RUN.3.3.md
-- [ ] **RUN.3.4 — Migrar el resto de flujos a `settled`.** (GO de Carlos 2026-11-27) Los que aceptan cambio de
+- [x] **RUN.3.4 — Migrar el resto de flujos a `settled`.** (GO de Carlos 2026-11-27) Los que aceptan cambio de
   intento (`auto-flow`, `runs-graph`, `custom-cli`, `restart-mid-run`) y los de prosa/inactividad agregada
   (lista en el diagnóstico § 3). Va después de RUN.3.3.
   2026-11-27: flujos migrados (21 + helpers `knownTurnIds`/`completedReply` en `lib.mjs`); un rechazo previo al
@@ -428,6 +428,14 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   `chat-attachments` (cupo de Codex agotado a mitad de la corrida), `chat-streaming` (cae antes, en el diálogo
   "Launch new agent" de Dev sin botón Claude: código fuera de RUN.3.4) y el resto. Se cierra con la nocturna del
   2026-11-28. Evidencia parcial: `docs/done/evidence/RUN.3.4-live.json`.
+  Hecho (2026-11-28): la nocturna no valió (Mac con batería, durmió 54 veces). Re-corrida de los 24 rojos con
+  `caffeinate`: 10 pasan; los 14 restantes, triage de `analizar`: 11 gates desfasados por ACT.1, USO.10, USO.40,
+  USO.41, USO.49, CHK.1c y CUOTA.1 (`8ad60c34`, `8032bad7`, `bf5d7f83`), 2 productos arreglados (USO.57 la X tapada,
+  USO.58 Remember en Dev) y 2 abiertos aparte (USO.55 `chat-retry-report`, USO.56 `keybindings`). `chat-attachments`
+  pasó al reintento. Todos los flujos tocados en vivo con `gate:evidence`.
+  Gate en vivo: navegador Playwright: re-corrida de los 24 rojos con gate:evidence
+  — `docs/done/evidence/RUN.3.4-rerun.json`
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/RUN.3.4.md
 - [x] **USO.52 — Una salida declarada faltante no revierte lo que el ejecutor sí escribió.** (propuesto 2026-11-23;
   entra 2026-11-27 por el criterio de Carlos "un control guía y verifica, no bloquea sin salida", `NEXT.md` § Pausa)
   Hoy el fallo descarta el trabajo hecho; debe quedar visible como parcial y reintentable.

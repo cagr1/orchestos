@@ -1,0 +1,288 @@
+{
+  "startedAt": "2026-11-28T19:45:20.386Z",
+  "finishedAt": "2026-11-28T20:39:11.591Z",
+  "sha": "76e07be81f86a0c7e75e1dd15ed1f7f51f704ef8",
+  "total": 24,
+  "passed": 10,
+  "flaky": [],
+  "failed": [
+    {
+      "flow": "aud25-ui",
+      "error": "$ node scripts/ui-gate/run.mjs \"aud25-ui\"\n$ bun run scripts/build-app.ts\n✓ build:app → src/dashboard/app/dist/ (main.js, main.css, main.js.map, fira-code-latin-400-normal.woff2, fira-code-latin-500-normal.woff2, fira-code-latin-600-normal.woff2, fira-code-latin-ext-400-normal.woff2, fira-code-latin-ext-500-normal.woff2, fira-code-latin-ext-600-normal.woff2, inter-latin-ext-opsz-normal.woff2, inter-latin-opsz-normal.woff2, chatgpt.svg, claude.svg, deepseek.svg, gemini.svg, grok.svg, kimi.svg, ollama-icon.svg, opencode.svg) en 621ms\nFAIL aud25-ui: flow: locator.click: Timeout 30000ms exceeded. [waiting for getByRole('button').filter({ hasText: /Read\\s*5 files/ })]\nEVIDENCE /var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-8695/result.json\nerror: script \"ui:gate\" exited with code 1",
+      "evidence": [
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-8051/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-8051",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/aud25-ui/attempt-1/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/aud25-ui/attempt-1/0-0-failure.png",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-8695/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-8695",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/aud25-ui/attempt-2/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/aud25-ui/attempt-2/0-0-failure.png"
+      ]
+    },
+    {
+      "flow": "chat-restart-interrupted",
+      "error": "$ node scripts/ui-gate/run.mjs chat-restart-interrupted\n$ bun run scripts/build-app.ts\n✓ build:app → src/dashboard/app/dist/ (main.js, main.css, main.js.map, fira-code-latin-400-normal.woff2, fira-code-latin-500-normal.woff2, fira-code-latin-600-normal.woff2, fira-code-latin-ext-400-normal.woff2, fira-code-latin-ext-500-normal.woff2, fira-code-latin-ext-600-normal.woff2, inter-latin-ext-opsz-normal.woff2, inter-latin-opsz-normal.woff2, chatgpt.svg, claude.svg, deepseek.svg, gemini.svg, grok.svg, kimi.svg, ollama-icon.svg, opencode.svg) en 611ms\nFAIL chat-restart-interrupted: flow: locator.click: Timeout 30000ms exceeded. [waiting for element to be visible, enabled and stable]\nEVIDENCE /var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-17075/result.json\nerror: script \"ui:gate\" exited with code 1",
+      "evidence": [
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-16381/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-16381",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-restart-interrupted/attempt-1/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-restart-interrupted/attempt-1/0-0-failure.png",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-17075/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-17075",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-restart-interrupted/attempt-2/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-restart-interrupted/attempt-2/0-0-failure.png"
+      ]
+    },
+    {
+      "flow": "chat-retry-report",
+      "error": "$ node scripts/ui-gate/run.mjs chat-retry-report\n$ bun run scripts/build-app.ts\n✓ build:app → src/dashboard/app/dist/ (main.js, main.css, main.js.map, fira-code-latin-400-normal.woff2, fira-code-latin-500-normal.woff2, fira-code-latin-600-normal.woff2, fira-code-latin-ext-400-normal.woff2, fira-code-latin-ext-500-normal.woff2, fira-code-latin-ext-600-normal.woff2, inter-latin-ext-opsz-normal.woff2, inter-latin-opsz-normal.woff2, chatgpt.svg, claude.svg, deepseek.svg, gemini.svg, grok.svg, kimi.svg, ollama-icon.svg, opencode.svg) en 641ms\nFAIL chat-retry-report: Commit & Run launch settles completed: {\"id\":\"76c504e1-8636-49cc-a53a-0c8eaa1ce066\",\"startedAt\":\"2026-11-28T20:05:41.287Z\",\"settled\":{\"outcome\":\"failed\",\"reason\":\"Opinión del juez QA (gpt-6-luna): La línea solicitada está presente, pero no se puede verificar que nota.ts sea la única ruta modificada.\"}}\nEVIDENCE /var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-27189/result.json\nerror: script \"ui:gate\" exited with code 1",
+      "evidence": [
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-17740/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-17740",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-retry-report/attempt-1/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-retry-report/attempt-1/0-0-failed-attempt-diagnosis.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-retry-report/attempt-1/0-1-failed-task-diagnosis.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-retry-report/attempt-1/0-2-dirty-tree-report.png",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-27189/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-27189",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-retry-report/attempt-2/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-retry-report/attempt-2/0-0-failed-attempt-diagnosis.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-retry-report/attempt-2/0-1-failed-task-diagnosis.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-retry-report/attempt-2/0-2-dirty-tree-report.png"
+      ]
+    },
+    {
+      "flow": "chat-settings",
+      "error": "$ node scripts/ui-gate/run.mjs chat-settings\n$ bun run scripts/build-app.ts\n✓ build:app → src/dashboard/app/dist/ (main.js, main.css, main.js.map, fira-code-latin-400-normal.woff2, fira-code-latin-500-normal.woff2, fira-code-latin-600-normal.woff2, fira-code-latin-ext-400-normal.woff2, fira-code-latin-ext-500-normal.woff2, fira-code-latin-ext-600-normal.woff2, inter-latin-ext-opsz-normal.woff2, inter-latin-opsz-normal.woff2, chatgpt.svg, claude.svg, deepseek.svg, gemini.svg, grok.svg, kimi.svg, ollama-icon.svg, opencode.svg) en 610ms\nFAIL chat-settings: flow: locator.click: Timeout 30000ms exceeded. [waiting for getByRole('button', { name: 'Close agent', exact: true }).last()]\nEVIDENCE /var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-37425/result.json\nerror: script \"ui:gate\" exited with code 1",
+      "evidence": [
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-36618/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-36618",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-settings/attempt-1/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-settings/attempt-1/0-0-settings-chat.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-settings/attempt-1/0-1-queued-message.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-settings/attempt-1/0-2-delete-confirmation.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-settings/attempt-1/0-3-new-thread-queued-message.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-settings/attempt-1/0-4-new-thread-queue-completed.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-settings/attempt-1/0-5-failure.png",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-37425/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-37425",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-settings/attempt-2/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-settings/attempt-2/0-0-settings-chat.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-settings/attempt-2/0-1-queued-message.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-settings/attempt-2/0-2-delete-confirmation.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-settings/attempt-2/0-3-new-thread-queued-message.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-settings/attempt-2/0-4-new-thread-queue-completed.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-settings/attempt-2/0-5-failure.png"
+      ]
+    },
+    {
+      "flow": "chat-stop",
+      "error": "$ node scripts/ui-gate/run.mjs chat-stop\n$ bun run scripts/build-app.ts\n✓ build:app → src/dashboard/app/dist/ (main.js, main.css, main.js.map, fira-code-latin-400-normal.woff2, fira-code-latin-500-normal.woff2, fira-code-latin-600-normal.woff2, fira-code-latin-ext-400-normal.woff2, fira-code-latin-ext-500-normal.woff2, fira-code-latin-ext-600-normal.woff2, inter-latin-ext-opsz-normal.woff2, inter-latin-opsz-normal.woff2, chatgpt.svg, claude.svg, deepseek.svg, gemini.svg, grok.svg, kimi.svg, ollama-icon.svg, opencode.svg) en 624ms\nFAIL chat-stop: flow: locator.click: Timeout 30000ms exceeded. [waiting for element to be visible, enabled and stable]\nEVIDENCE /var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-39016/result.json\nerror: script \"ui:gate\" exited with code 1",
+      "evidence": [
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-38287/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-38287",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-stop/attempt-1/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-stop/attempt-1/0-0-chat-stopped.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-stop/attempt-1/0-1-chat-second-turn.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-stop/attempt-1/0-2-chat-reloaded-completed.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-stop/attempt-1/0-3-failure.png",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-39016/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-39016",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-stop/attempt-2/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-stop/attempt-2/0-0-chat-stopped.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-stop/attempt-2/0-1-chat-second-turn.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-stop/attempt-2/0-2-chat-reloaded-completed.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/chat-stop/attempt-2/0-3-failure.png"
+      ]
+    },
+    {
+      "flow": "keybindings",
+      "error": "$ node scripts/ui-gate/run.mjs keybindings\n$ bun run scripts/build-app.ts\n✓ build:app → src/dashboard/app/dist/ (main.js, main.css, main.js.map, fira-code-latin-400-normal.woff2, fira-code-latin-500-normal.woff2, fira-code-latin-600-normal.woff2, fira-code-latin-ext-400-normal.woff2, fira-code-latin-ext-500-normal.woff2, fira-code-latin-ext-600-normal.woff2, inter-latin-ext-opsz-normal.woff2, inter-latin-opsz-normal.woff2, chatgpt.svg, claude.svg, deepseek.svg, gemini.svg, grok.svg, kimi.svg, ollama-icon.svg, opencode.svg) en 615ms\nFAIL keybindings: flow: locator.waitFor: Timeout 30000ms exceeded. [waiting for locator('[data-go-to-file]').getByRole('option', { name: /index\\.ts/ }) to be visible]\nEVIDENCE /var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47825/result.json\nerror: script \"ui:gate\" exited with code 1",
+      "evidence": [
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-45370/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-45370",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-0-mode-dev.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-1-go-to-file.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-2-opened-file.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-3-next-tab.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-4-previous-tab.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-5-closed-tab.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-6-terminal-focus.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-7-sidebar-hidden.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-8-sidebar-visible.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-9-right-panel-hidden.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-10-right-panel-visible.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-11-settings-keybindings.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-12-command-palette.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-13-navigation-chat.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-14-navigation-plan.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-15-navigation-runs.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-16-navigation-specs.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-17-navigation-instincts.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-18-navigation-memory.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-19-navigation-skills.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-20-navigation-graph.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-1/0-21-failure.png",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47825/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47825",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-0-mode-dev.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-1-go-to-file.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-2-opened-file.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-3-next-tab.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-4-previous-tab.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-5-closed-tab.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-6-terminal-focus.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-7-sidebar-hidden.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-8-sidebar-visible.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-9-right-panel-hidden.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-10-right-panel-visible.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-11-settings-keybindings.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-12-command-palette.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-13-navigation-chat.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-14-navigation-plan.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-15-navigation-runs.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-16-navigation-specs.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-17-navigation-instincts.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-18-navigation-memory.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-19-navigation-skills.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-20-navigation-graph.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/keybindings/attempt-2/0-21-failure.png"
+      ]
+    },
+    {
+      "flow": "lessons",
+      "error": "$ node scripts/ui-gate/run.mjs lessons\n$ bun run scripts/build-app.ts\n✓ build:app → src/dashboard/app/dist/ (main.js, main.css, main.js.map, fira-code-latin-400-normal.woff2, fira-code-latin-500-normal.woff2, fira-code-latin-600-normal.woff2, fira-code-latin-ext-400-normal.woff2, fira-code-latin-ext-500-normal.woff2, fira-code-latin-ext-600-normal.woff2, inter-latin-ext-opsz-normal.woff2, inter-latin-opsz-normal.woff2, chatgpt.svg, claude.svg, deepseek.svg, gemini.svg, grok.svg, kimi.svg, ollama-icon.svg, opencode.svg) en 613ms\nFAIL lessons: chat tool call stores an unverified auto lesson with turn evidence: {\"data\":[],\"ok\":true,\"status\":200}\nEVIDENCE /var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-51180/result.json\nerror: script \"ui:gate\" exited with code 1",
+      "evidence": [
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50082/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50082",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/lessons/attempt-1/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/lessons/attempt-1/0-0-failure.png",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-51180/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-51180",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/lessons/attempt-2/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/lessons/attempt-2/0-0-failure.png"
+      ]
+    },
+    {
+      "flow": "model-routing",
+      "error": "$ node scripts/ui-gate/run.mjs model-routing\n$ bun run scripts/build-app.ts\n✓ build:app → src/dashboard/app/dist/ (main.js, main.css, main.js.map, fira-code-latin-400-normal.woff2, fira-code-latin-500-normal.woff2, fira-code-latin-600-normal.woff2, fira-code-latin-ext-400-normal.woff2, fira-code-latin-ext-500-normal.woff2, fira-code-latin-ext-600-normal.woff2, inter-latin-ext-opsz-normal.woff2, inter-latin-opsz-normal.woff2, chatgpt.svg, claude.svg, deepseek.svg, gemini.svg, grok.svg, kimi.svg, ollama-icon.svg, opencode.svg) en 621ms\nFAIL model-routing: flow: OpenCode catalog must include models both with and without variants\nEVIDENCE /var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-53241/result.json\nerror: script \"ui:gate\" exited with code 1",
+      "evidence": [
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-52275/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-52275",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/model-routing/attempt-1/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/model-routing/attempt-1/0-0-roles-unassigned.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/model-routing/attempt-1/0-1-roles-suggestion.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/model-routing/attempt-1/0-2-suggested-roles-saved.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/model-routing/attempt-1/0-3-failure.png",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-53241/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-53241",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/model-routing/attempt-2/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/model-routing/attempt-2/0-0-roles-unassigned.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/model-routing/attempt-2/0-1-roles-suggestion.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/model-routing/attempt-2/0-2-suggested-roles-saved.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/model-routing/attempt-2/0-3-failure.png"
+      ]
+    },
+    {
+      "flow": "opencode-terminal",
+      "error": "$ node scripts/ui-gate/run.mjs opencode-terminal\n$ bun run scripts/build-app.ts\n✓ build:app → src/dashboard/app/dist/ (main.js, main.css, main.js.map, fira-code-latin-400-normal.woff2, fira-code-latin-500-normal.woff2, fira-code-latin-600-normal.woff2, fira-code-latin-ext-400-normal.woff2, fira-code-latin-ext-500-normal.woff2, fira-code-latin-ext-600-normal.woff2, inter-latin-ext-opsz-normal.woff2, inter-latin-opsz-normal.woff2, chatgpt.svg, claude.svg, deepseek.svg, gemini.svg, grok.svg, kimi.svg, ollama-icon.svg, opencode.svg) en 620ms\nFAIL opencode-terminal: Dev agent modal still offers OpenCode: failed\nEVIDENCE /var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-54927/result.json\nerror: script \"ui:gate\" exited with code 1",
+      "evidence": [
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-54197/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-54197",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/opencode-terminal/attempt-1/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/opencode-terminal/attempt-1/0-0-failure.png",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-54927/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-54927",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/opencode-terminal/attempt-2/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/opencode-terminal/attempt-2/0-0-failure.png"
+      ]
+    },
+    {
+      "flow": "project-add-menu",
+      "error": "$ node scripts/ui-gate/run.mjs project-add-menu\n$ bun run scripts/build-app.ts\n✓ build:app → src/dashboard/app/dist/ (main.js, main.css, main.js.map, fira-code-latin-400-normal.woff2, fira-code-latin-500-normal.woff2, fira-code-latin-600-normal.woff2, fira-code-latin-ext-400-normal.woff2, fira-code-latin-ext-500-normal.woff2, fira-code-latin-ext-600-normal.woff2, inter-latin-ext-opsz-normal.woff2, inter-latin-opsz-normal.woff2, chatgpt.svg, claude.svg, deepseek.svg, gemini.svg, grok.svg, kimi.svg, ollama-icon.svg, opencode.svg) en 617ms\nFAIL project-add-menu: flow: locator.click: Timeout 30000ms exceeded. [waiting for getByRole('dialog').getByRole('button', { name: 'menu-fixture', exact: true })]\nEVIDENCE /var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-56078/result.json\nerror: script \"ui:gate\" exited with code 1",
+      "evidence": [
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-55625/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-55625",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/project-add-menu/attempt-1/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/project-add-menu/attempt-1/0-0-project-add-menu.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/project-add-menu/attempt-1/0-1-clone-dialog.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/project-add-menu/attempt-1/0-2-failure.png",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-56078/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-56078",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/project-add-menu/attempt-2/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/project-add-menu/attempt-2/0-0-project-add-menu.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/project-add-menu/attempt-2/0-1-clone-dialog.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/project-add-menu/attempt-2/0-2-failure.png"
+      ]
+    },
+    {
+      "flow": "providers",
+      "error": "$ node scripts/ui-gate/run.mjs providers\n$ bun run scripts/build-app.ts\n✓ build:app → src/dashboard/app/dist/ (main.js, main.css, main.js.map, fira-code-latin-400-normal.woff2, fira-code-latin-500-normal.woff2, fira-code-latin-600-normal.woff2, fira-code-latin-ext-400-normal.woff2, fira-code-latin-ext-500-normal.woff2, fira-code-latin-ext-600-normal.woff2, inter-latin-ext-opsz-normal.woff2, inter-latin-opsz-normal.woff2, chatgpt.svg, claude.svg, deepseek.svg, gemini.svg, grok.svg, kimi.svg, ollama-icon.svg, opencode.svg) en 614ms\nFAIL providers: only Executor row has the default model selector: failed\nEVIDENCE /var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-57379/result.json\nerror: script \"ui:gate\" exited with code 1",
+      "evidence": [
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-56515/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-56515",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/providers/attempt-1/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/providers/attempt-1/0-0-failure.png",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-57379/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-57379",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/providers/attempt-2/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/providers/attempt-2/0-0-failure.png"
+      ]
+    },
+    {
+      "flow": "restart-mid-run",
+      "error": "$ node scripts/ui-gate/run.mjs restart-mid-run\n$ bun run scripts/build-app.ts\n✓ build:app → src/dashboard/app/dist/ (main.js, main.css, main.js.map, fira-code-latin-400-normal.woff2, fira-code-latin-500-normal.woff2, fira-code-latin-600-normal.woff2, fira-code-latin-ext-400-normal.woff2, fira-code-latin-ext-500-normal.woff2, fira-code-latin-ext-600-normal.woff2, inter-latin-ext-opsz-normal.woff2, inter-latin-opsz-normal.woff2, chatgpt.svg, claude.svg, deepseek.svg, gemini.svg, grok.svg, kimi.svg, ollama-icon.svg, opencode.svg) en 622ms\nFAIL restart-mid-run: A: chat shows the report after reloading the page: report visible in the session\nEVIDENCE /var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-60942/result.json\nerror: script \"ui:gate\" exited with code 1",
+      "evidence": [
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-58258/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-58258",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/restart-mid-run/attempt-1/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/restart-mid-run/attempt-1/0-0-restart-mid-run-a-chat.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/restart-mid-run/attempt-1/0-1-failure.png",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-60942/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-60942",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/restart-mid-run/attempt-2/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/restart-mid-run/attempt-2/0-0-restart-mid-run-a-chat.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/restart-mid-run/attempt-2/0-1-failure.png"
+      ]
+    },
+    {
+      "flow": "thread-states",
+      "error": "$ node scripts/ui-gate/run.mjs thread-states\n$ bun run scripts/build-app.ts\n✓ build:app → src/dashboard/app/dist/ (main.js, main.css, main.js.map, fira-code-latin-400-normal.woff2, fira-code-latin-500-normal.woff2, fira-code-latin-600-normal.woff2, fira-code-latin-ext-400-normal.woff2, fira-code-latin-ext-500-normal.woff2, fira-code-latin-ext-600-normal.woff2, inter-latin-ext-opsz-normal.woff2, inter-latin-opsz-normal.woff2, chatgpt.svg, claude.svg, deepseek.svg, gemini.svg, grok.svg, kimi.svg, ollama-icon.svg, opencode.svg) en 629ms\nFAIL thread-states: orchestos-task-failed-no-Retry: orchestos: task-failed has no \"Retry\" (1)\nEVIDENCE /var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-63905/result.json\nerror: script \"ui:gate\" exited with code 1",
+      "evidence": [
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-63619/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-63619",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/thread-states/attempt-1/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/thread-states/attempt-1/0-0-thread-states-orchestos.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/thread-states/attempt-1/0-1-thread-states-graphite.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/thread-states/attempt-1/0-2-thread-states-carbon.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/thread-states/attempt-1/0-3-thread-states-light.png",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-63905/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-63905",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/thread-states/attempt-2/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/thread-states/attempt-2/0-0-thread-states-orchestos.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/thread-states/attempt-2/0-1-thread-states-graphite.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/thread-states/attempt-2/0-2-thread-states-carbon.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/thread-states/attempt-2/0-3-thread-states-light.png"
+      ]
+    },
+    {
+      "flow": "usage-bar",
+      "error": "$ node scripts/ui-gate/run.mjs usage-bar\n$ bun run scripts/build-app.ts\n✓ build:app → src/dashboard/app/dist/ (main.js, main.css, main.js.map, fira-code-latin-400-normal.woff2, fira-code-latin-500-normal.woff2, fira-code-latin-600-normal.woff2, fira-code-latin-ext-400-normal.woff2, fira-code-latin-ext-500-normal.woff2, fira-code-latin-ext-600-normal.woff2, inter-latin-ext-opsz-normal.woff2, inter-latin-opsz-normal.woff2, chatgpt.svg, claude.svg, deepseek.svg, gemini.svg, grok.svg, kimi.svg, ollama-icon.svg, opencode.svg) en 615ms\nFAIL usage-bar: an expired Claude window is shown as fully available: Claude Code: 0% 5-hour quota used · Claude statusLine is not routed through OrchestOS\nEVIDENCE /var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-65163/result.json\nerror: script \"ui:gate\" exited with code 1",
+      "evidence": [
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-64189/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-64189",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/usage-bar/attempt-1/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/usage-bar/attempt-1/0-0-UI.46-quota-bar.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/usage-bar/attempt-1/0-1-UI.63-reset-credits.png",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-65163/result.json",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-65163",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/usage-bar/attempt-2/result.json",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/usage-bar/attempt-2/0-0-UI.46-quota-bar.png",
+        "/Users/carlosgallardo/.orchestos/nightly/2026-11-28/usage-bar/attempt-2/0-1-UI.63-reset-credits.png"
+      ]
+    }
+  ]
+}
