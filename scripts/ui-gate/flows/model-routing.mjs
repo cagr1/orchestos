@@ -1,11 +1,19 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stringify as yamlStringify } from 'yaml'
 import { run } from '../lib.mjs'
 
-export default async function modelRouting({ page, api, step, shot, cleanup, expectHttpError }) {
+export default async function modelRouting({
+  page,
+  api,
+  step,
+  shot,
+  cleanup,
+  expectHttpError,
+  restartDashboard,
+}) {
   const waitForExpanded = async (button, expanded) => {
     const expected = String(expanded)
     const deadline = Date.now() + 5000
@@ -15,6 +23,45 @@ export default async function modelRouting({ page, api, step, shot, cleanup, exp
     }
     throw new Error(`Model routing menu did not reach aria-expanded="${expected}"`)
   }
+
+  const fixture = mkdtempSync(join(tmpdir(), 'orchestos-ui-model-catalog-'))
+  const binary = join(fixture, 'opencode')
+  const models = Array.from({ length: 40 }, (_, index) => ({
+    providerID: 'gate',
+    id: `fixture-${String(index).padStart(2, '0')}`,
+    variants: index === 0 ? [{ id: 'low' }, { id: 'high' }] : [],
+  }))
+  writeFileSync(
+    binary,
+    `#!/bin/sh
+case "$1" in
+--version) echo "1.0.0";;
+api) echo '${JSON.stringify({ data: models })}';;
+esac
+`,
+    { mode: 0o755 },
+  )
+  const preload = join(fixture, 'probe.ts')
+  writeFileSync(
+    preload,
+    `
+import { systemCliDiscoveryProbe } from ${JSON.stringify(resolve('src/run/executors/cli-discovery.ts'))}
+import { systemCliHealthProbe } from ${JSON.stringify(resolve('src/run/executors/cli-health.ts'))}
+for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
+  const original = probe.which
+  probe.which = (name, path) => name === 'opencode' ? ${JSON.stringify(binary)} : original(name, path)
+}
+`,
+  )
+  const previousOptions = process.env.BUN_OPTIONS
+  cleanup(async () => {
+    if (previousOptions === undefined) delete process.env.BUN_OPTIONS
+    else process.env.BUN_OPTIONS = previousOptions
+    await restartDashboard()
+    rmSync(fixture, { recursive: true, force: true })
+  })
+  process.env.BUN_OPTIONS = `${previousOptions ?? ''} --preload=${preload}`.trim()
+  await restartDashboard()
 
   const projectRoot = mkdtempSync(join(tmpdir(), 'orchestos-ui-mr-1-c-'))
   writeFileSync(join(projectRoot, 'README.md'), '# Model routing gate\n')
@@ -199,7 +246,8 @@ export default async function modelRouting({ page, api, step, shot, cleanup, exp
 
   const roles = ['Orchestrator', 'Executor', 'Reviewer', 'Auxiliary']
   const opencode = catalog.find((agent) => agent.id === 'opencode')
-  if (opencode?.installed) {
+  if (!opencode?.installed) throw new Error('OpenCode catalog fixture was not installed')
+  {
     const variantModel = opencode.models.find((model) => model.efforts?.length)
     const plainModel = opencode.models.find((model) => !model.efforts?.length)
     if (!variantModel || !plainModel)

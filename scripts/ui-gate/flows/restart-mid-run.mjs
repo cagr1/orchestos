@@ -122,7 +122,9 @@ export default async function restartMidRun({
 
   const showChat = async (title, taskId, expected) => {
     await page.reload({ waitUntil: 'domcontentloaded' })
-    await page.getByRole('button', { name: 'Chat', exact: true }).click()
+    await page.getByRole('button', { name: 'Dev', exact: true }).click()
+    const projectRow = page.getByRole('button', { name: basename(projectRoot), exact: true })
+    await projectRow.click()
     const sessionButton = page.getByText(title, { exact: true }).first()
     if (await visible(sessionButton, 15_000)) await sessionButton.click()
     const found = await until(

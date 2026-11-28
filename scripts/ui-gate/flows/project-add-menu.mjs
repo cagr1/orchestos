@@ -109,12 +109,21 @@ export default async function projectAddMenu({ page, api, step, shot, visible, h
       (await visible(page.getByRole('heading', { name: 'menu-fixture', exact: true }))),
   )
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: 'Chat', exact: true }).click()
-  await page.getByRole('button', { name: 'New chat', exact: true }).click()
-  const newChat = page.getByRole('dialog')
-  await newChat.getByRole('button', { name: 'menu-fixture', exact: true }).click()
-  await newChat.getByRole('button', { name: /Codex/ }).first().click()
-  await newChat.getByRole('button', { name: 'Start Chat', exact: true }).click()
+  await page.getByRole('button', { name: 'Dev', exact: true }).click()
+  const launchRow = page.getByRole('button', { name: 'menu-fixture', exact: true })
+  await launchRow.hover()
+  await launchRow
+    .locator('..')
+    .getByRole('button', { name: 'Launch new agent', exact: true })
+    .click()
+  const newChat = page.getByRole('dialog', { name: 'Launch agent' })
+  const created = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'POST' && new URL(res.url()).pathname === '/api/chat/sessions',
+  )
+  await newChat.getByRole('option', { name: /Codex/i }).first().click()
+  const session = await (await created).json()
+  await page.locator(`[data-session-tab="${session.id}"][aria-selected="true"]`).waitFor()
   const attach = page.getByRole('button', { name: 'Attach file', exact: true })
   async function checkAttachmentPosition(surface) {
     const menu = page.getByRole('menu', { name: 'Attach files', exact: true })

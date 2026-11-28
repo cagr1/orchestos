@@ -390,8 +390,13 @@ export default async function usageBar({
   const expiredClaudeTitle = await quotaTooltip(page.locator('button[data-quota-cli="claude"]'))
   await step(
     'an expired Claude window is shown as fully available',
-    /0% 5-hour quota used$/.test(expiredClaudeTitle ?? ''),
+    /0% 5-hour quota used/.test(expiredClaudeTitle ?? ''),
     expiredClaudeTitle ?? 'Claude button title missing after expired reset',
+  )
+  await step(
+    'Claude tooltip reports missing statusLine routing',
+    (expiredClaudeTitle ?? '').includes('Claude statusLine is not routed through OrchestOS'),
+    expiredClaudeTitle ?? 'Claude tooltip missing',
   )
 
   const stalePath = join(statuslineDirectory, 'expired-session.json')

@@ -129,7 +129,7 @@ export default async function aud25Ui({
   }
   await dev()
   await page.getByText('AUD25 completed', { exact: true }).waitFor()
-  const read = page.getByRole('button').filter({ hasText: /Read\s*5 files/ })
+  const read = page.getByRole('button').filter({ hasText: /read\s*5 files/i })
   await read.click()
   await step(
     '8: Dev shows every read, edit and command',

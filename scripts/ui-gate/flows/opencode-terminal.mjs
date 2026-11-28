@@ -119,16 +119,12 @@ export default async function opencodeTerminal({
   const launchAgentButton = page.getByRole('button', { name: 'Launch new agent', exact: true })
   if (await launchAgentButton.isVisible().catch(() => false)) {
     await launchAgentButton.click()
-    const agentDialog = page.getByRole('dialog')
-    const opencodeOption = agentDialog.getByRole('button', { name: /opencode/i })
-    await step('Dev agent modal still offers OpenCode', await visible(opencodeOption))
-    await agentDialog.getByRole('button', { name: 'Close modal', exact: true }).click()
+    const agentDialog = page.getByRole('dialog', { name: 'Launch agent' })
+    const opencodeOption = agentDialog.getByRole('option', { name: /opencode/i })
+    await step('Dev agent modal excludes OpenCode', (await opencodeOption.count()) === 0)
+    await page.keyboard.press('Escape')
   } else {
-    await step(
-      'Dev agent modal still offers OpenCode',
-      false,
-      'Launch new agent button not visible',
-    )
+    await step('Dev agent modal excludes OpenCode', false, 'Launch new agent button not visible')
   }
   await step('OpenCode session appears in Dev sidebar', await visible(sessionLabel), title)
   if (await sessionLabel.isVisible().catch(() => false)) await sessionLabel.click()

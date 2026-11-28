@@ -224,12 +224,11 @@ export default async function threadStates({ page, base, step, shot, visible, co
         earlier: 0,
       },
       'task-running': { state: 'running', label: 'Running', actions: [], earlier: 0 },
-      // RUN.1: a failed card explains why it failed and offers no Retry.
+      // USO.49: failed cards offer Retry.
       'task-failed': {
         state: 'failed',
         label: 'Failed',
-        actions: [],
-        absent: ['Retry'],
+        actions: ['Retry'],
         earlier: 1,
       },
       'task-blocked': {

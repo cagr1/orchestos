@@ -155,11 +155,9 @@ Object.assign(systemProviderProbe, discovery, { env: { ...process.env, CODEX_HOM
     JSON.stringify({ card: claudeText, providers: providerSnapshot, modelCount }),
   )
   await step(
-    'only Executor row has the default model selector',
-    (await page.locator('[data-provider-id] select').count()) === 1 &&
-      (await claude.locator('select').inputValue()) === 'sonnet' &&
-      (await codex.getAttribute('data-provider-installed')) === 'true' &&
-      (await codex.locator('select').count()) === 0,
+    'Providers has no model selectors',
+    (await page.locator('[data-provider-id] select').count()) === 0 &&
+      (await codex.getAttribute('data-provider-installed')) === 'true',
   )
   await step(
     'missing session offers a copyable login command',
@@ -168,30 +166,28 @@ Object.assign(systemProviderProbe, discovery, { env: { ...process.env, CODEX_HOM
       (await codex.getByRole('button', { name: /Copy command|Copiar comando/ }).isVisible()),
     JSON.stringify({ card: codexText, providers: providerSnapshot }),
   )
-  const chosen = await claude
-    .locator('select')
-    .locator('option')
-    .evaluateAll(
-      (options, current) =>
-        options
-          .map((o) => ({ value: o.value, label: o.textContent.trim() }))
-          .find((o) => o.value && o.value !== current),
-      await claude.locator('select').inputValue(),
-    )
-  if (!chosen) throw new Error('Claude model select has no alternative option')
-  const [saved] = await Promise.all([
-    page.waitForResponse(
-      (res) => res.url().endsWith('/api/config') && res.request().method() === 'PUT',
-    ),
-    claude.locator('select').selectOption(chosen.value),
-  ])
-  if (!saved.ok()) throw new Error('Default model save failed')
-  await open('Providers')
-  await step(
-    'default model persists after reload',
-    (await claude.locator('select').inputValue()) === chosen.value &&
-      (await api('/api/config', { headers })).data.roleAssignments.executor.model === chosen.value,
+  await open('Model routing')
+  const executorModel = page
+    .locator('[data-settings-anchor="routing-executor"]')
+    .getByLabel('Executor model', { exact: true })
+  await executorModel.click()
+  const modelSearch = page.getByPlaceholder('Filter models...')
+  const choices = modelSearch.locator('..').getByRole('button')
+  const chosen = chatModels.find((model) => model.id !== 'sonnet')
+  if (!chosen) throw new Error('Claude model catalog has no alternative option')
+  await modelSearch.fill(chosen.id)
+  const saved = page.waitForResponse(
+    (res) => res.url().endsWith('/api/config') && res.request().method() === 'PUT',
   )
+  await choices.filter({ hasText: chosen.name }).first().click()
+  if (!(await saved).ok()) throw new Error('Executor model save failed')
+  await open('Model routing')
+  await step(
+    'Executor model persists after reload in Model routing',
+    squash(await executorModel.innerText()) === squash(chosen.name) &&
+      (await api('/api/config', { headers })).data.roleAssignments.executor.model === chosen.id,
+  )
+  await open('Providers')
   await shot('providers')
   const refreshed = page.waitForResponse((res) => res.url().includes('/api/providers?refresh=1'))
   await page.getByRole('button', { name: /Refresh providers|Refrescar providers/ }).click()
@@ -212,8 +208,7 @@ Object.assign(systemProviderProbe, discovery, { env: { ...process.env, CODEX_HOM
   await step(
     'Model routing shares Executor model and retains hidden current agent',
     squash(await executor.getByLabel('Executor model', { exact: true }).innerText()) ===
-      squash(chosen.value.replace(/^claude-/, '')) &&
-      /Claude/.test(await executor.getByLabel('Executor agent').innerText()),
+      squash(chosen.name) && /Claude/.test(await executor.getByLabel('Executor agent').innerText()),
   )
   const reviewer = page.locator('[data-settings-anchor="routing-reviewer"]')
   await reviewer.getByLabel('Reviewer agent').click()
