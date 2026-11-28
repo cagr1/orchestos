@@ -437,6 +437,20 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   faltando. Los demás fallos siguen revirtiendo. Tests en `harness-evidence.test.ts`; `test:coverage` 3284/0.
   Revisión qa (Codex) encontró P1/P2 en el primer diff; corregidos por `criterio`. Sin gate en vivo (harness, sin UI).
   Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 (fix inicial) · Spec: docs/specs/USO.52.md
+- [ ] **USO.55 — QA rechaza "Commit & Run" sin evidencia del conjunto real de rutas.** (ui-gate `chat-retry-report`,
+  2026-11-28, Mac despierto, 2 intentos) QA recibe contenidos pero no la lista mecánica de rutas modificadas
+  (`src/run/qa.ts:107`) y rechaza justo esa exclusividad; también hay un rechazo por línea vacía. Criterio de Carlos:
+  QA rechaza solo lo que la evidencia contradice → darle la comprobación mecánica de scope (`qa.ts:151`).
+- [ ] **USO.56 — Buscar archivo (Go to file) da 404 y descarta toda la búsqueda.** (ui-gate `keybindings`,
+  2026-11-28) La captura muestra 404; `src/dashboard/app/src/api/explorer.ts:106` descarta todo ante una lectura
+  fallida. Diagnóstico pendiente: instrumentar URL/proyecto/cuerpo (`explorer.ts:25`) y luego arreglar.
+- [x] **USO.57 — La X para cerrar una sesión de Dev queda tapada por el tooltip del nombre.** (ui-gate
+  `chat-settings`, 2026-11-28) Al pasar el mouse por la fila, el tooltip del nombre cubría la X de "Close agent".
+  Hecho: el tooltip envuelve la fila entera (`ShellSidebar.tsx`) y su contenido no captura el puntero
+  (`components/ui/tooltip.tsx`, `pointer-events-none`; los 91 tooltips son solo texto). Captura `close-agent-hover`:
+  X visible y tooltip fuera de la barra.
+  Gate en vivo: navegador Playwright: ui:gate chat-settings 19/19 — `docs/done/evidence/USO.57-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 · Spec: docs/specs/RUN.3.4-gates.md
 - [ ] **LRN.1 — OrchestOS aprende de los errores.** (abierto 2026-11-13; GO de Carlos a D1–D6; va después de SES.1 y
   no bloquea el uso real) Diseño: `docs/specs/LRN-1-opinion-fable.md`. Decisiones: D1 alcance por proyecto, global
   solo por promoción manual; D2 tope 1.000 tokens o 15 lecciones; D3 proponer ante firma repetida ≥2, par

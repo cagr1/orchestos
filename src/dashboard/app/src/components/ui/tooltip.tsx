@@ -200,7 +200,7 @@ function Tooltip({
             side={side}
             sideOffset={sideOffset}
             forceMount
-            className={cn("z-50", contentClassName)}
+            className={cn("pointer-events-none z-50", contentClassName)}
           >
             <motion.div
               style={

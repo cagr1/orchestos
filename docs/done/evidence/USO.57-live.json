@@ -1,0 +1,113 @@
+[
+  {
+    "flujo": "chat-settings",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "Settings Chat shows its five rows",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "send key persists after reload",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Enter inserts newline in modifier mode without POST",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "modifier Enter sends",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "busy sends queue locally and clear the textarea",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "two retained queue messages send in order after each preceding turn, without 409",
+        "ok": true,
+        "detalle": "{\"posts\":[{\"sessionId\":\"56a6fdb8-681d-453d-8d99-f22734e5b5fc\",\"history\":[],\"message\":\"Responde únicamente: primero\",\"requestKey\":\"6873388a-dd66-4aaf-97fa-d982f09edf82\",\"agent\":\"claude\",\"model\":\"claude-haiku-5-5\",\"effort\":\"low\"},{\"sessionId\":\"56a6fdb8-681d-453d-8d99-f22734e5b5fc\",\"history\":[],\"message\":\"Cuenta del 1 al 300 en palabras, un número por línea, sin usar herramientas ni escribir archivos.\",\"requestKey\":\"7d68e772-fbea-4130-bbf5-8737bec094a9\",\"agent\":\"claude\",\"model\":\"claude-haiku-5-5\",\"effort\":\"low\"},{\"sessionId\":\"56a6fdb8-681d-453d-8d99-f22734e5b5fc\",\"history\":[],\"message\":\"Responde únicamente: encolado\",\"requestKey\":\"89cf6f1b-d105-4ded-9820-dcaa25377349\",\"agent\":\"claude\",\"model\":\"claude-haiku-5-5\",\"effort\":\"low\"},{\"sessionId\":\"56a6fdb8-681d-453d-8d99-f22734e5b5fc\",\"history\":[],\"message\":\"Responde únicamente: segundo encolado\",\"requestKey\":\"1ec38f98-145a-4b82-9173-cd3d9de2cbb7\",\"agent\":\"claude\",\"model\":\"claude-haiku-5-5\",\"effort\":\"low\"}],\"responses\":[{\"ok\":true,\"status\":200},{\"ok\":true,\"status\":200},{\"ok\":true,\"status\":200},{\"ok\":true,\"status\":200}],\"concurrent\":false}"
+      },
+      {
+        "nombre": "queued message used its original thread",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "both queued user bubbles appear",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Stop and send stops first turn then sends the queue",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "confirmation initially focuses Cancel",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Cancel preserves chat",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Delete confirms mutation",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "new thread keeps its queued message visible",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "new thread drains into the same session after its first turn",
+        "ok": true,
+        "detalle": "{\"posts\":[{\"sessionId\":\"0dc55236-e8f8-4650-a9a5-9d593495752c\",\"history\":[],\"message\":\"Cuenta del 1 al 300 en palabras, un número por línea, sin usar herramientas ni escribir archivos.\",\"requestKey\":\"1155ccd3-f701-43be-9b9b-e830154430d4\",\"agent\":\"claude\",\"model\":\"claude-haiku-5-5\",\"effort\":\"low\"},{\"sessionId\":\"0dc55236-e8f8-4650-a9a5-9d593495752c\",\"history\":[],\"message\":\"Responde únicamente: encolado en hilo nuevo\",\"requestKey\":\"5329d602-e601-4f3a-8d94-803adca587fa\",\"agent\":\"claude\",\"model\":\"claude-haiku-5-5\",\"effort\":\"low\"}],\"responses\":[{\"ok\":true,\"status\":200},{\"ok\":true,\"status\":200}],\"concurrent\":false}"
+      },
+      {
+        "nombre": "new thread queued user bubble appears",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Don't ask again skips the next confirmation",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Close agent asks before archiving",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Escape cancels archive",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Enter confirms archive",
+        "ok": true,
+        "detalle": "ok"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-94808/chat-settings/settings-chat.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-94808/chat-settings/queued-message.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-94808/chat-settings/delete-confirmation.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-94808/chat-settings/new-thread-queued-message.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-94808/chat-settings/new-thread-queue-completed.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-94808/chat-settings/close-agent-hover.png"
+    ]
+  }
+]

@@ -308,6 +308,30 @@
       "closedDate": null
     },
     {
+      "id": "USO.55",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "QA rechaza \"Commit & Run\" sin evidencia del conjunto real de rutas",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.56",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Buscar archivo (Go to file) da 404 y descarta toda la búsqueda",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.57",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "La X para cerrar una sesión de Dev queda tapada por el tooltip del nombre",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "LRN.1",
       "sprint": "Etapa 2 — Uso real",
       "block": null,
