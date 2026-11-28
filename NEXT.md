@@ -14,13 +14,14 @@ las 01:30; mutación en pausa hasta MUT.1), **USO.41 `b3d6d5c5`** (era producto:
 **RUN.3.1** `b485a247` (`settled` por turno de chat), **RUN.3.2** `a342d36d` (por lanzamiento de tarea),
 **RUN.3.3** `3b281ded` (los tres gates de los incidentes); **RUN.3.4** subido sin cerrar `2754a913`.
 
-Siguiente, en orden (2026-11-28: RUN.3 cerrado `217d3980`; USO.52 `76e07be8`, USO.57 `8fe5b1c9`, USO.58 `767f0527`):
-1. **USO.55** — QA rechaza "Commit & Run" sin la lista mecánica de rutas (`chat-retry-report` rojo).
-2. **USO.56** — "Go to file" da 404 (`keybindings` rojo): primero instrumentar, luego arreglar.
-3. Leer la nocturna siguiente. Solo vale con el Mac **enchufado**: con batería macOS lo duerme aunque Amphetamine
-   esté activo (2026-11-28: 54 sueños, corrida inválida).
+Siguiente, en orden (2026-11-28: RUN.3 cerrado `217d3980`; USO.52 `76e07be8`, USO.57 `8fe5b1c9`, USO.58 `767f0527`,
+**USO.55 `4475a25b`**, **USO.56 `6c7c0387`**):
+1. Leer la nocturna siguiente (`chat-retry-report` y `keybindings` deberían salir verdes). Solo vale con el Mac
+   **enchufado**: con batería macOS lo duerme aunque Amphetamine esté activo (2026-11-28: 54 sueños, corrida inválida).
+2. Después, `bun run next` (LRN.1, MUT.1, WIN.*).
 
-Trampas: `item:close` exige `--live` y `--evidence` juntos (copiar el `result.json` del run a `docs/done/evidence/`).
+Trampas: el pre-commit corre también `tsc -p src/dashboard/app/tsconfig.json` (un `as typeof fetch` en tests
+de la app necesita `as unknown as`); correrlo antes de `item:close`. `item:close` exige `--live` y `--evidence` juntos (copiar el `result.json` del run a `docs/done/evidence/`).
 En zsh, rutas en variable para `git commit --` van como array (`P=(…)`, `"${P[@]}"`). Cerrar ítem con `bun run item:close` (`AGENTS.md` § PLAN.md y su DB; escribir antes el "Hecho:";
 `--dry-run` primero). Hook `brain-no-code`: el cerebro no usa Bash/Write en `src/`, `scripts/`, `tests/`; `Edit` hasta
 20 líneas por edición y 40 acumuladas desde la última delegación. Commit a mano con `git commit -- <rutas>` y cambio
