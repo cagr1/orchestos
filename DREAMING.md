@@ -1,75 +1,81 @@
-# DREAMING.md — 2026-11-27
+# DREAMING.md — 2026-11-29
 
-> Análisis automático (scheduled task). `runs-summary.json` exportado 2026-11-26T13:29Z: **sin runs nuevos** desde el
-> informe del 2026-11-26 (mismos 20 runs, mismos ids). Los patrones y propuestas se mantienen; ninguna se aplicó.
-> Segundo informe consecutivo sin datos nuevos: refuerza la propuesta 4.
+> Análisis automático (scheduled task). `runs-summary.json` exportado 2026-11-29T15:02Z: **20 runs nuevos** respecto
+> al informe del 2026-11-27. `scripts/export-runs-summary.ts` no cambió desde entonces: ninguna propuesta se aplicó.
 
 ## Runs analizados
 - Total: 20 runs
-- Periodo: 2026-11-23T21:24:34Z → 2026-11-26T11:55:45Z
-- failed: 8 | blocked: 0 | done: 12 | qa_failed: 8
+- Periodo: 2026-11-27T14:58:47Z → 2026-11-28T21:18:00Z
+- failed: 9 | blocked: 0 | done: 11 | qa_failed: 8
 
-Distribución: 3 `chat` (claude-opus-5-5, 3/3 done), 9 `gate:uso.49:implement` (gpt-6-luna: 3 done, 6 failed),
-8 `gate:uso.50:implement` (`openai/gpt-6-luna` 6, `anthropic/haiku` 2: 6 done, 2 failed). Sin gates: 0/3 fallos.
+Distribución: 20/20 `gate:*`, 0 `chat`. Modelos: `gpt-6-luna` 13, `openai/gpt-6-luna` 5, `haiku` 1, `default` 1.
+Por clase: `uso.55-live:implement` 5 (3 failed), `run.3.3-chat-retry-report:implement` 5 (3 failed),
+`run.3.4-auto-flow:implement` 3 (1 failed), `run.3.4-restart-mid-run:implement` 2 (1 failed), `uso.50:implement`
+2 (1 failed), tres `*:doc` 1 c/u (0 failed).
 
 ## Patrones detectados
 
-### Gate USO.49: tres rechazos seguidos y luego pase
-- Evidencia: dos rondas idénticas — `5db164a4`, `a539d52e`, `231e0525` → `050d1e2a` (pass) y `050d7fb7`,
-  `9bb9c14c`, `cecd53c7` → `cc33ae6f` (pass); más `5b742245` (pass). Todos gpt-6-luna.
-- Frecuencia: 6/20 fallidos; `gate:uso.49:implement` con 67 % de fallo (> 50 %).
-- qa_reason recurrente: "check failed: bunx tsc --noEmit exit 2 (expected 0) … broken.ts(1,7): error TS2322" (6 veces).
-- Lectura: fallo provocado por el gate (archivo `broken.ts` sembrado) para probar el reintento automático de USO.49.
-  Cada intento rechazado queda como run `failed` propio, así que un reintento que termina bien suma 3 fallos al resumen.
+### Tres rechazos de `tsc` sembrados y luego pase (USO.55-live y RUN.3.3)
+- Evidencia: `900da125`, `f1e5a158`, `aab38f2c` → `164462ba`, `1b8a41fd` (uso.55-live); `e9c27dcc`, `ec1de541`,
+  `16e598cf` → `466ac105`, `66b9eac9` (run.3.3). Todos gpt-6-luna.
+- Frecuencia: 6/20; ambas `task_class` con 60 % de fallo (> 50 %).
+- qa_reason recurrente: "check failed: bunx tsc --noEmit exit 2 (expected 0) … broken.ts(1,7): error TS2322" (6 veces,
+  igual que USO.49 el 2026-11-26). Fallo provocado por el gate para probar el reintento.
 
-### Gate USO.50: un rechazo y pase en el reintento
-- Evidencia: `0e022895` → `f9cee405` y `38d62634` → `8f1e0257` (openai/gpt-6-luna).
-- Frecuencia: 2/20.
-- qa_reason recurrente: "nota.txt contains ROJO, not the required AZUL line." (2 veces, fallo buscado).
-
-### `checks_failed > 0` recurrente — solo gate USO.49
-- Evidencia: los 6 fallos de USO.49 tienen `checks_failed: 1`; ningún otro run.
+### `checks_failed > 0` recurrente — solo los 6 runs anteriores
+- Evidencia: ningún otro run tiene `checks_failed > 0`.
 - Frecuencia: 6/20.
 
-### gpt-6-luna con `qa_verdict: fail` en 8 runs, nombre de modelo inconsistente
-- Evidencia: USO.49 registra `gpt-6-luna`; USO.50 registra `openai/gpt-6-luna` (y `anthropic/haiku`). Es el mismo
-  modelo con dos identificadores: cualquier agregado por `model` lo parte en dos.
-- Frecuencia: 8/20 con fail (6 + 2); los 8 son fallos buscados por los gates.
+### gpt-6-luna con `qa_verdict: fail` en 8 runs
+- Evidencia: los 6 de `tsc` + `6022a66d` (auto-flow) + `52bf608e` (uso.50, fallo buscado "ROJO, not AZUL").
+- Frecuencia: 8/20. Solo `6022a66d` no es un fallo sembrado: ver el patrón siguiente.
 
-### Los gates desplazan el uso real de la ventana
-- Evidencia: 17/20 runs y 8/8 fallos son `gate:*`. La ventana de 20 dejó fuera los 7 `chat` y el `doc` del informe
-  anterior. Es la tercera vez que se ve (P3 del 2026-11-24), ahora más marcado.
+### QA rechaza por "líneas vacías" un archivo que el siguiente intento aprueba
+- Evidencia: `6022a66d` (gpt-6-luna, 2026-11-27T17:29:41Z) "El archivo incluye líneas vacías además del texto
+  requerido"; `298c6102` (haiku) y `c6a0e783` (gpt-6-luna) pasan la misma tarea. Coincide con el fix `4475a25b`
+  (USO.55: "QA recibe el scope de git y sin línea vacía falsa"), posterior a este run.
+- Frecuencia: 1/20. Probable falso negativo ya corregido; los runs de USO.55-live (2026-11-28) no lo repiten.
+
+### Run interrumpido sin `qa_verdict` ni `qa_reason`
+- Evidencia: `3b34139d` (`run.3.4-restart-mid-run`, `failed`, `qa_verdict` y `qa_reason` null); `5333bc0e` pasa
+  después. Es el gate de reinicio a mitad de run: el fallo es esperado, pero el resumen no dice por qué falló.
+- Frecuencia: 1/20.
+
+### Ocho de nueve fallos son provocados; tareas que terminan sin verificar
+- Evidencia: 20/20 runs son gates. 4 runs `done` con `qa_verdict: skipped` y "Sin revisión LLM y sin checks: nada
+  verificó esta tarea" (`1b8a41fd`, `164462ba`, `5333bc0e`, `9a9c7c92`).
+- Identificador de modelo inconsistente sigue: `gpt-6-luna` y `openai/gpt-6-luna` el mismo día y la misma clase
+  (`run.3.4-restart-mid-run`), más `default` sin resolver (`9a9c7c92`, custom-cli).
 
 ## Propuestas
 
-### Propuesta 1 — Separar los gates del resumen (P3 del 2026-11-24, reforzada)
-- Qué cambiar: `scripts/export-runs-summary.ts` — excluir `task_class` `gate:*` de la ventana de 20 o exportarlos en
-  un bloque aparte con su propio conteo.
-- Por qué: 17/20 runs y el 100 % de los fallos de esta ventana son fallos provocados; el análisis no ve uso real.
+### Propuesta 1 — Separar los gates del resumen (vigente desde 2026-11-24)
+- Qué cambiar: `scripts/export-runs-summary.ts` — excluir `task_class` `gate:*` de la ventana de 20 o exportarlos
+  en un bloque aparte con su propio conteo.
+- Por qué: 20/20 runs son gates y 8/9 fallos son sembrados; el análisis no ve uso real.
 - Riesgo: bajo
 
-### Propuesta 2 — Normalizar el identificador de modelo
-- Qué cambiar: el punto donde se guarda `model` del run (`src/run/harness.ts` o el adaptador del executor) o, como
-  mínimo, `scripts/export-runs-summary.ts`: un solo formato (`proveedor/modelo` o sin prefijo).
-- Por qué: `gpt-6-luna` y `openai/gpt-6-luna` aparecen el mismo día para el mismo modelo.
-- Riesgo: bajo (verificar qué consume el campo antes de cambiar el formato guardado).
-
-### Propuesta 3 — Agrupar los intentos de un reintento
-- Qué cambiar: `scripts/export-runs-summary.ts` — exportar el id de la tarea y el número de intento, o contar como
-  fallo solo el último intento de cada tarea.
-- Por qué: con el reintento de USO.49 una tarea que termina `done` aporta hasta 3 runs `failed` al resumen.
+### Propuesta 2 — Exportar motivo cuando el run falla sin QA
+- Qué cambiar: `scripts/export-runs-summary.ts` — si `qa_reason` es null, exportar `failure_kind`/error del run
+  (abarca la P4 del 2026-11-24).
+- Por qué: `3b34139d` aparece `failed` sin ninguna causa en el resumen.
 - Riesgo: bajo
 
-### Propuesta 4 — No repetir el informe sin runs nuevos (2026-11-25 P1, reforzada)
-- Qué cambiar: prompt del scheduled task `orchestos-dreaming` — si el `exported_at` o los ids de runs no cambiaron
-  desde el último DREAMING.md, actualizar solo la fecha o no commitear.
-- Por qué: el informe de hoy y el de ayer analizan exactamente los mismos 20 runs; el commit diario no aporta.
+### Propuesta 3 — Normalizar el identificador de modelo (vigente desde 2026-11-27)
+- Qué cambiar: donde se guarda `model` del run, o como mínimo el exportador: un solo formato, y resolver `default`
+  al modelo real.
+- Por qué: `gpt-6-luna` / `openai/gpt-6-luna` partidos en 13 + 5; `default` no dice qué modelo corrió.
+- Riesgo: bajo (verificar quién consume el campo).
+
+### Propuesta 4 — Agrupar los intentos de un reintento (vigente desde 2026-11-27)
+- Qué cambiar: `scripts/export-runs-summary.ts` — exportar id de tarea y número de intento, o contar como fallo
+  solo el último intento.
+- Por qué: dos tareas que terminan `done` aportan 6 runs `failed`.
 - Riesgo: bajo
 
 ### Propuestas vigentes sin aplicar
 - 2026-11-24 P1: `failure_kind` de configuración para "requires worktree sandbox mode". Riesgo bajo.
-- 2026-11-24 P2: reintento de `doc` con el `qa_reason` — posiblemente cubierto por el reintento de USO.49; verificar.
-- 2026-11-24 P4: exportar `failure_kind` y motivo corto. Riesgo bajo.
+- 2026-11-27 P4: no repetir el informe sin runs nuevos — hoy no aplica (hay runs nuevos).
 
 ## Decisión (llenar manualmente)
 - [ ] Aplicar propuesta 1
