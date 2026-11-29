@@ -340,6 +340,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.59",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Un proyecto nuevo y vacío no puede crear su primera tarea",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "LRN.1",
       "sprint": "Etapa 2 — Uso real",
       "block": null,

@@ -101,6 +101,7 @@ import {
 } from '../../router/model-catalog.ts'
 import { knownCost } from '../../router/pricing.ts'
 import { clientFromAssignment } from '../../router/role-runner.ts'
+import { ensureGitForEmptyProject } from '../../run/auto-git-init.ts'
 import { cliChatAdapterFor } from '../../run/executors/chat-adapters.ts'
 import { type CliNotice, cliFailureNotice } from '../../run/executors/cli-failure.ts'
 import { readCliHealth } from '../../run/executors/cli-health.ts'
@@ -1397,7 +1398,7 @@ async function handleApiChat(
       if (proposal && !proposal.ok) autoTask = { error: `create_task: ${proposal.error}` }
       else if (proposal && hasProjectContext && sessionAllowsTaskExecution(session?.mode ?? null)) {
         const blocker = taskCreationBlocker(loadOrcheConfig(root), proposal.args.outputs, {
-          isGitRepo: existsSync(join(root, '.git')),
+          isGitRepo: ensureGitForEmptyProject(root),
         })
         if (blocker) autoTask = { error: blocker }
         else {
@@ -2111,7 +2112,7 @@ async function handleApiChat(
               },
               (args) =>
                 taskCreationBlocker(loadOrcheConfig(root), args.outputs, {
-                  isGitRepo: existsSync(join(root, '.git')),
+                  isGitRepo: ensureGitForEmptyProject(root),
                 }),
             )
           : null

@@ -1,6 +1,5 @@
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { check, parseJson, z } from '../boundary/index.ts'
+import { ensureGitForEmptyProject } from '../run/auto-git-init.ts'
 /**
  * src/mcp/server.ts — AT.20
  *
@@ -359,7 +358,7 @@ export async function handleMcpMessage(
       if (!parsed.ok) return text(parsed.error, true)
       const { loadOrcheConfig, taskCreationBlocker } = await import('../config/load.ts')
       const blocker = taskCreationBlocker(loadOrcheConfig(options.root), parsed.args.outputs, {
-        isGitRepo: existsSync(join(options.root, '.git')),
+        isGitRepo: ensureGitForEmptyProject(options.root),
       })
       return blocker
         ? text(`Task not created: ${blocker}`, true)

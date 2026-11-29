@@ -60,6 +60,8 @@ const validArgs = { title: 'Create hello', description: 'Create hello.txt', outp
 describe('servidor MCP de OrchestOS (stdio real)', () => {
   test('expone herramientas de estado y create_task devuelve el blocker real', async () => {
     const root = mkdtempSync(join(tmpdir(), 'mcp-task-status-'))
+    // USO.59: con archivos del usuario el proyecto no se inicializa solo y el blocker de git sigue.
+    writeFileSync(join(root, 'index.html'), '<p>user</p>\n')
     const home = mkdtempSync(join(tmpdir(), 'mcp-task-home-'))
     try {
       const env = { ...process.env, ORCHESTOS_HOME: home }
