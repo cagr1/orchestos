@@ -1,7 +1,37 @@
 {
-  "exported_at": "2026-11-29T16:13:19.668Z",
+  "exported_at": "2026-11-29T22:11:10.023Z",
   "total_runs": 20,
   "runs": [
+    {
+      "id": "9017ef25-c339-4c01-bee7-477167dc9b2d",
+      "task_class": "chat",
+      "model": "claude-opus-5-5",
+      "provider": "claude",
+      "status": "done",
+      "qa_verdict": null,
+      "qa_reason": null,
+      "files_blocked": [],
+      "checks_failed": 0,
+      "usd_cost": 0.33480960000000004,
+      "elapsed_ms": 26197,
+      "tokens": 3739,
+      "created_at": "2026-11-29T19:15:19.684Z"
+    },
+    {
+      "id": "2373e766-ad33-48df-8bd2-168d36547e89",
+      "task_class": "chat",
+      "model": "claude-opus-5-5",
+      "provider": "claude",
+      "status": "done",
+      "qa_verdict": null,
+      "qa_reason": null,
+      "files_blocked": [],
+      "checks_failed": 0,
+      "usd_cost": 0.1966038,
+      "elapsed_ms": 35843,
+      "tokens": 4251,
+      "created_at": "2026-11-29T19:08:52.851Z"
+    },
     {
       "id": "1b8a41fd-239b-4d1f-b1d9-97c7b6b22d87",
       "task_class": "gate:uso.55-live:implement",
@@ -271,43 +301,13 @@
       "elapsed_ms": 11321,
       "tokens": 5228,
       "created_at": "2026-11-27T17:17:05.338Z"
-    },
-    {
-      "id": "525fbd8d-9c94-4e00-99d9-b58b3b77d877",
-      "task_class": "gate:uso.50:implement",
-      "model": "openai/gpt-6-luna",
-      "provider": "codex",
-      "status": "done",
-      "qa_verdict": "pass",
-      "qa_reason": "The file contains the required line AZUL.",
-      "files_blocked": [],
-      "checks_failed": 0,
-      "usd_cost": 0.00140786,
-      "elapsed_ms": 15266,
-      "tokens": 9305,
-      "created_at": "2026-11-27T14:59:03.508Z"
-    },
-    {
-      "id": "52bf608e-3344-4d2c-9402-b61359f8b6cb",
-      "task_class": "gate:uso.50:implement",
-      "model": "openai/gpt-6-luna",
-      "provider": "codex",
-      "status": "failed",
-      "qa_verdict": "fail",
-      "qa_reason": "nota.txt contains ROJO, not the required AZUL.",
-      "files_blocked": [],
-      "checks_failed": 0,
-      "usd_cost": 0.00141212,
-      "elapsed_ms": 16316,
-      "tokens": 7818,
-      "created_at": "2026-11-27T14:58:47.996Z"
     }
   ],
   "stats": {
-    "failed": 9,
+    "failed": 8,
     "blocked": 0,
-    "done": 11,
-    "qa_failed": 8,
-    "total_cost_usd": "0.0231"
+    "done": 12,
+    "qa_failed": 7,
+    "total_cost_usd": "0.5517"
   }
 }

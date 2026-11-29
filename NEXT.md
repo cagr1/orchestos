@@ -4,24 +4,29 @@ Un solo presente: orden y trampas vivas del lote. Lo cerrado vive en `docs/done/
 `AGENTS.md`. Versión anterior completa: `docs/done/poda-instrucciones-2026-11-03.md` (histórico).
 Arranque: `bun run agent:preflight -- --item <ID> --agent claude`. Lista viva: `bun run next`.
 
-## Sesión 2026-11-27 — empezar por aquí
+## Sesión 2026-11-29 — empezar por aquí
 
-Cerrado/subido: USO.49 `a0efbcd5`, USO.50 `f4e25dcb`, USO.51 `1b804e03`, CI.86 `08dcd1ad` (nocturnas de ui-gates a
-las 01:30; mutación en pausa hasta MUT.1), **USO.41 `b3d6d5c5`** (era producto: la pestaña se activaba antes de
-`listProjects()` y lo escrito al lanzar se perdía; gates esperan la pestaña activa), **GOV.5** (`0997eef1` podas,
-`ace4e988` `bun run item:close`).
+Cerrado/subido 2026-11-28/29: RUN.3 `217d3980`, USO.52 `76e07be8`, USO.57 `8fe5b1c9`, USO.58 `767f0527`, USO.55
+`4475a25b` (QA recibe el scope de git; sin línea vacía falsa), USO.56 `6c7c0387` (Go to file salta carpetas ignoradas
+y subcarpetas con 404), **CLI.3 `3bce9ef0`** (`#75`: Codex con `features.plugins/remote_plugin=false`; la caché vieja
+se borra al aprovisionar el home).
 
-**RUN.3.1** `b485a247` (`settled` por turno de chat), **RUN.3.2** `a342d36d` (por lanzamiento de tarea),
-**RUN.3.3** `3b281ded` (los tres gates de los incidentes); **RUN.3.4** subido sin cerrar `2754a913`.
+Estado: en macOS no queda ítem tomable en `PLAN.md`. MUT.1 bloqueado por la pausa de mutación (CI.85; MUT.2 aparcado,
+`docs/done/aparcados-2026-11-23.md`); LRN.1 F2 y LRN.2 esperan uso real (2026-11-29: los 8 pares fallo→pass de la DB
+son de gates); WIN.* fuera hasta tener Windows (Carlos, 2026-11-29).
 
-Siguiente, en orden (2026-11-28: RUN.3 cerrado `217d3980`; USO.52 `76e07be8`, USO.57 `8fe5b1c9`, USO.58 `767f0527`,
-**USO.55 `4475a25b`**, **USO.56 `6c7c0387`**):
+Siguiente, en orden:
 1. Leer la nocturna siguiente (`chat-retry-report` y `keybindings` deberían salir verdes). Solo vale con el Mac
    **enchufado**: con batería macOS lo duerme aunque Amphetamine esté activo (2026-11-28: 54 sueños, corrida inválida).
-2. Después, `bun run next` (LRN.1, MUT.1, WIN.*).
+2. Etapa 2: Carlos usa OrchestOS en el navegador en un proyecto real (Agro); cada fallo → ítem USO con evidencia.
+3. Cuando Carlos confirme que funciona en el navegador → Etapa 4, Electron (`IDEAS.md` #41). Ninguna idea del backlog
+   (`#4`, `#30`, `#76`) va antes.
+
+Pendiente de Carlos: pruebas a mano del 2026-11-23 (Copy largo, selección en Dev, effort = Model routing, "Initialize
+git" en Agro); decidir cuándo reanudar la mutación (desbloquea MUT.1).
 
 Trampas: el pre-commit corre también `tsc -p src/dashboard/app/tsconfig.json` (un `as typeof fetch` en tests
-de la app necesita `as unknown as`); correrlo antes de `item:close`. `item:close` exige `--live` y `--evidence` juntos (copiar el `result.json` del run a `docs/done/evidence/`).
+de la app necesita `as unknown as`); correrlo antes de `item:close`. `item:close` exige `--live` y `--evidence` juntos (copiar el `result.json` del run a `docs/done/evidence/`; la evidencia debe ser `.json`, un `.txt` se rechaza). `delegate qa` exige un archivo de spec, no la pregunta directa.
 En zsh, rutas en variable para `git commit --` van como array (`P=(…)`, `"${P[@]}"`). Cerrar ítem con `bun run item:close` (`AGENTS.md` § PLAN.md y su DB; escribir antes el "Hecho:";
 `--dry-run` primero). Hook `brain-no-code`: el cerebro no usa Bash/Write en `src/`, `scripts/`, `tests/`; `Edit` hasta
 20 líneas por edición y 40 acumuladas desde la última delegación. Commit a mano con `git commit -- <rutas>` y cambio
