@@ -336,7 +336,9 @@ export async function readCodexRateLimitsLive(
   const startedAt = Date.now()
   let processHandle: ReturnType<typeof Bun.spawn> | null = null
   try {
-    processHandle = Bun.spawn([binary, 'app-server'], {
+    // CLI.3: mismos flags que CODEX_LEAN_ARGS (src/run/executors/codex.ts); el script no importa de src/.
+    const lean = ['-c', 'features.plugins=false', '-c', 'features.remote_plugin=false']
+    processHandle = Bun.spawn([binary, 'app-server', ...lean], {
       stdin: 'pipe',
       stdout: 'pipe',
       stderr: 'ignore',

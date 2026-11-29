@@ -815,6 +815,20 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   Texto visible: "CLI update", "CLI updates", "Update all", "Updated to", "Update failed" (aviso y resultado de una acción con versión: un ícono no dice cuántos CLIs ni a qué versión quedó)
   Gate en vivo: navegador (Playwright) contra el dashboard real con el home real — Update de OpenCode 2.3.0 → 2.3.2 — `docs/done/evidence/CLI.2-live.json`
   Ejecutado por: gpt-6.1-sol (criterio) + gpt-6-luna (mecanico, r1 y r2) + claude-opus-5-5 (test de ShellStatusBar); qa gpt-6.1-sol sin defectos en r2 · Spec: docs/specs/CLI.2.md
+- [x] **CLI.3 — Codex no baja el catálogo de plugins en el home aislado de cada proyecto.** (`IDEAS.md` `#75`, GO de
+  Carlos 2026-11-29) `.orchestos/agent-home/codex` pesa 38–137 MB por proyecto (`cache/remote_plugin_catalog` 80 MB,
+  `plugins/cache` 36 MB); OrchestOS no lo usa. Medido 2026-11-29 con codex-cli 0.172.0 en homes limpios: con
+  `-c features.plugins=false -c features.remote_plugin=false` no se crea `plugins/` ni el catálogo y el turno baja de
+  2.201 a 2.010 tokens; `apps` (conectores de la cuenta, 3,9 MB) queda encendido. En vez del botón de la idea: los dos
+  flags en cada arranque de Codex y borrado único de esas dos cachés al aprovisionar. Spec: `docs/specs/CLI.3.md`.
+  Hecho: `CODEX_LEAN_ARGS` en `codex.ts` (exec de tarea, display y chat), `codex-app-server.ts`, `providers/codex.ts` y
+  el sondeo de cuota de `scripts/context-adapters.ts`; `provisionCliConfigHome` borra solo `cache/remote_plugin_catalog`
+  y `plugins/cache` del home codex. En vivo con Codex real: caché vieja borrada, tras un turno no hay `plugins/` ni
+  catálogo. Revisión qa (Codex): P2 sondeo de cuota sin flags y P3 test que aceptaba una caché sobrante → corregidos.
+  `test:coverage` 3290/0 (ejecutor, fuera del sandbox).
+  Gate en vivo: Codex real en proyecto temporal con el código de aprovisionamiento y args reales
+  — `docs/done/evidence/CLI.3-live.json`
+  Ejecutado por: gpt-6-luna (mecanico) + claude-opus-5-5 (fixes qa) · Spec: docs/specs/CLI.3.md
 - [ ] **LRN.2 — Una lección probada se gradúa a check, no solo a `AGENTS.md`.** (Carlos, 2026-11-17; mismo principio
   que CHK.1, aplicado al producto) LRN.1 gradúa lecciones a texto de `AGENTS.md`
   (`docs/specs/LRN-1-opinion-fable.md:79`). Agregar un segundo destino: si la firma del fallo es detectable en el diff

@@ -65,6 +65,13 @@ export class ExecutorCodexError extends Error {}
 
 const DEFAULT_TIMEOUT_MS = 20 * 60 * 1000 // mismo default que external.ts/opencode.ts
 const CODEX_BINARY = 'codex'
+// OrchestOS no usa plugins; evita ~116 MB por proyecto.
+export const CODEX_LEAN_ARGS = [
+  '-c',
+  'features.plugins=false',
+  '-c',
+  'features.remote_plugin=false',
+] as const
 
 export function findCodexBinary(): string | null {
   return whichCli(CODEX_BINARY)
@@ -146,6 +153,7 @@ export function buildCodexArgs(_prompt: string, model?: string, cliEffort?: stri
     'never',
     '-c',
     'model_reasoning_summary=auto',
+    ...CODEX_LEAN_ARGS,
   ]
   if (model) args.push('-m', model)
   if (cliEffort) args.push('-c', `model_reasoning_effort=${cliEffort}`)
@@ -163,6 +171,7 @@ export function buildCodexArgsDisplay(model?: string, cliEffort?: string): strin
     'never',
     '-c',
     'model_reasoning_summary=auto',
+    ...CODEX_LEAN_ARGS,
   ]
   if (model) args.push('-m', model)
   if (cliEffort) args.push('-c', `model_reasoning_effort=${cliEffort}`)
@@ -395,6 +404,7 @@ export function buildCodexChatArgs(
     '--skip-git-repo-check',
     '-c',
     'model_reasoning_summary=auto',
+    ...CODEX_LEAN_ARGS,
   ]
   if (cut) args.push('-c', 'sandbox_workspace_write.network_access=true')
   if (model) args.push('-m', model)

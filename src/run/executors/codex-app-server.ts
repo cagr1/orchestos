@@ -11,6 +11,7 @@ import type { ApprovalAdapter } from '../approvals.ts'
 import { decideApproval } from '../approvals.ts'
 import { terminateTree, treeSpawnOptions } from '../process-tree.ts'
 import { CliFailure, type CliNotice, classifyCliFailure, cliFailureNotice } from './cli-failure.ts'
+import { CODEX_LEAN_ARGS } from './codex.ts'
 import { codexApprovalRequest } from './codex-approval.ts'
 import { type ExecutorStepEvent, readonlyCommandTarget } from './step-event.ts'
 
@@ -136,7 +137,11 @@ export class CodexAppServer {
     this.spawnProcess =
       options.spawnProcess ??
       ((binary, env) =>
-        spawn(binary, ['app-server'], { env, stdio: 'pipe', ...treeSpawnOptions() }))
+        spawn(binary, ['app-server', ...CODEX_LEAN_ARGS], {
+          env,
+          stdio: 'pipe',
+          ...treeSpawnOptions(),
+        }))
   }
 
   private async ensureReady(): Promise<void> {

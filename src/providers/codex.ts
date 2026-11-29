@@ -1,6 +1,10 @@
 import { homedir } from 'node:os'
 import { provisionCliConfigHome } from '../run/executors/cli-registry.ts'
-import { buildCodexChatEnv, generalChatConfigHome } from '../run/executors/codex.ts'
+import {
+  buildCodexChatEnv,
+  CODEX_LEAN_ARGS,
+  generalChatConfigHome,
+} from '../run/executors/codex.ts'
 import type { ChatMessage, ChatResponse } from './openrouter.ts'
 
 export async function chat(
@@ -23,7 +27,7 @@ export async function chat(
     homedir(),
     ctx.projectRoot ? undefined : generalChatConfigHome(),
   )
-  const proc = Bun.spawn(['codex', 'exec', '--json', '-'], {
+  const proc = Bun.spawn(['codex', 'exec', ...CODEX_LEAN_ARGS, '--json', '-'], {
     env: buildCodexChatEnv(configHome.path),
     stdin: new Blob([prompt]),
     stdout: 'pipe',

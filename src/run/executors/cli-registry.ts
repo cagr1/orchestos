@@ -22,6 +22,7 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -300,6 +301,10 @@ export function provisionCliConfigHome(
     join(projectRoot, '.orchestos', 'agent-home', definition.configHome.directory)
   excludeRuntimeArtifacts(projectRoot)
   mkdirSync(path, { recursive: true })
+  if (cliId === 'codex') {
+    rmSync(join(path, 'cache', 'remote_plugin_catalog'), { recursive: true, force: true })
+    rmSync(join(path, 'plugins', 'cache'), { recursive: true, force: true })
+  }
   writeFileSync(join(path, definition.configHome.instructionFile), GENERATED_INSTRUCTIONS, 'utf8')
 
   const settingsPath = definition.configHome.settingsFile

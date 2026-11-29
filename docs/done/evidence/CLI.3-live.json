@@ -1,0 +1,14 @@
+{
+  "item": "CLI.3",
+  "date": "2026-11-29",
+  "codex": "0.172.0",
+  "output": [
+    "CLI.3 — 2026-11-29, codex-cli 0.172.0, proyecto temporal con git, código real (provisionCliConfigHome + buildCodexChatArgs + buildCodexChatEnv)",
+    "home /tmp/cli3-proj-YBgx/.orchestos/agent-home/codex old catalog gone: true",
+    "args exec - --json --sandbox read-only --color never --ignore-user-config --skip-git-repo-check -c model_reasoning_summary=auto -c features.plugins=false -c features.remote_plugin=false",
+    "exit 0 tail {\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":15804,\"cached_input_tokens\":136",
+    "plugins/ exists: false catalog exists: false",
+    "Medición previa en homes limpios (codex exec \"responde solo: ok\"): sin flags cache 3,9M + plugins 28M, 2.201 tokens;",
+    "con plugins+remote_plugin=false: sin plugins/, cache solo codex_apps_* 3,9M, 2.010 tokens; con apps=false además: 1.507."
+  ]
+}

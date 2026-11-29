@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import {
   _resetCliCapabilityCache,
   detectInstalledClis,
@@ -112,6 +112,29 @@ describe('detectInstalledClis()', () => {
     const missingProject = mkdtempSync(join(tmpdir(), 'orchestos-codex-missing-'))
     const missing = provisionCliConfigHome(missingProject, 'codex', join(tmpdir(), 'no-auth-home'))
     expect(existsSync(join(missing.path, 'auth.json'))).toBe(false)
+  })
+
+  it('limpia solo las cachés de plugins de Codex al aprovisionar el home', () => {
+    const project = mkdtempSync(join(tmpdir(), 'orchestos-codex-cache-'))
+    const home = join(project, '.orchestos', 'agent-home', 'codex')
+    const removed = [
+      join(home, 'cache', 'remote_plugin_catalog', 'x.json'),
+      join(home, 'plugins', 'cache', 'y.pptx'),
+    ]
+    const kept = [
+      join(home, 'cache', 'codex_apps_tools', 'z.json'),
+      join(home, 'sessions', 's.jsonl'),
+    ]
+    for (const file of [...removed, ...kept]) {
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, 'fixture')
+    }
+
+    provisionCliConfigHome(project, 'codex', tmpdir(), home)
+
+    expect(removed.some((file) => existsSync(file))).toBe(false)
+    expect(kept.every((file) => existsSync(file))).toBe(true)
+    rmSync(project, { recursive: true, force: true })
   })
 
   it('declara frontera de lectura solo para Claude; los demás CLIs quedan en none', () => {

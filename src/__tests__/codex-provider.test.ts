@@ -64,7 +64,16 @@ describe('providers/codex — R.8.5.1', () => {
       const home = join(root, '.orchestos', 'agent-home', 'codex')
       expect(res.text).toBe('ok')
       expect(calls).toHaveLength(1)
-      expect(calls[0]!.cmd).toEqual(['codex', 'exec', '--json', '-'])
+      expect(calls[0]!.cmd).toEqual([
+        'codex',
+        'exec',
+        '-c',
+        'features.plugins=false',
+        '-c',
+        'features.remote_plugin=false',
+        '--json',
+        '-',
+      ])
       const stdin = calls[0]!.stdin
       expect(stdin instanceof Blob ? await stdin.text() : stdin).toBe('s\n\n## user\nq')
       expect(calls[0]!.env?.CODEX_HOME).toBe(home)
