@@ -400,7 +400,15 @@
       "sprint": "Etapa 2 — Uso real",
       "block": null,
       "title": "Settings › Storage: ver y liberar el disco que acumulan los CLIs",
-      "status": "open",
+      "status": "done",
+      "closedDate": null
+    },
+    {
+      "id": "USO.64.1",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "`boundary-budget` bloquea el commit de USO.64",
+      "status": "done",
       "closedDate": null
     },
     {

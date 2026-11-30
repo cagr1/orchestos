@@ -16,6 +16,7 @@ import {
   createChatSession,
   deleteChatSession,
   getChatSession,
+  getClaudeChatSession,
   getCodexChatThread,
   listChatMessages,
   listChatSessions,
@@ -46,6 +47,8 @@ import { runOneCheck } from '../../run/checks.ts'
 import { cliChatAdapterFor } from '../../run/executors/chat-adapters.ts'
 import { KNOWN_CLIS } from '../../run/executors/cli-registry.ts'
 import { runCodexChatCommand } from '../../run/executors/codex.ts'
+import type { StorageOptions } from '../../storage/scan.ts'
+import { removeChatTranscripts } from '../../storage/transcripts.ts'
 import { getLiveText } from '../chat-live.ts'
 import { type DefaultChatAgentDeps, readDefaultChatAgent } from '../default-chat-agent.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
@@ -640,7 +643,10 @@ export async function handleApiChatSessionPatch(req: Request, url: URL): Promise
     : errorResponse('Chat session not found', 404)
 }
 
-export function handleApiChatSessionDelete(url: URL): Response {
+export function handleApiChatSessionDelete(
+  url: URL,
+  storageOptions: StorageOptions = {},
+): Response {
   const id = sessionIdFromUrl(url)
   if (!id) return errorResponse('Invalid session id', 400)
   // R.5 (decisión 10) — un turno pending con lease vigente es trabajo en
@@ -649,6 +655,19 @@ export function handleApiChatSessionDelete(url: URL): Response {
     return errorResponse('Cannot delete a conversation with a response in progress', 409)
   }
   const session = getChatSession(id)
+  if (session) {
+    try {
+      removeChatTranscripts(
+        {
+          claudeSessionId: getClaudeChatSession(id).sessionId,
+          codexThreadId: getCodexChatThread(id).threadId,
+        },
+        storageOptions,
+      )
+    } catch (error) {
+      console.error('[storage] Could not remove chat transcripts', error)
+    }
+  }
   if (session?.project_id === null) removeChatDirectory(id)
   return deleteChatSession(id)
     ? jsonResponse({ ok: true })

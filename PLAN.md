@@ -572,7 +572,7 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   `POST /api/dev-processes`. Hecho: variable renombrada a `dashboardToken`, como `server.ts`; el cuerpo se lee con
   `readBody` + schema estricto.
   Ejecutado por: gpt-6-luna (mecanico)
-- [ ] **USO.64 — Settings › Storage: ver y liberar el disco que acumulan los CLIs.** (Carlos, 2026-11-30; GO) Al volver
+- [x] **USO.64 — Settings › Storage: ver y liberar el disco que acumulan los CLIs.** (Carlos, 2026-11-30; GO) Al volver
   al CLI Carlos notó que los chats cerrados siguen ocupando disco sin saber dónde. Medido 2026-11-30: `~/.codex` 3,9 GB
   (878 MB de una versión vieja), `~/.claude` 1,5 GB, `~/.orchestos` 634 MB; borrar un chat solo borra la fila
   (`src/db/chat-sessions.ts:374`) y su transcript del CLI queda. Limpieza manual hecha ese día (~1,5 GB). Investigación:
@@ -580,6 +580,19 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   vista previa + confirmar + retención opcional apagada (Docker `system df/prune`, macOS Storage, Orca "Space" PR
   #29513). Alcance: sección Storage con desglose y Free up, retención de sesiones opcional, borrar un chat borra su
   transcript. Estilo de las vecinas de Settings, verificado con captura. Spec: `docs/specs/USO.64.md`.
+  Hecho: `src/storage/` (escáner por `lstat` sin seguir symlinks, protegidos: `auth.json`, `*.sqlite*`, `settings*.json`,
+  `config.toml`, `memory/`, versión `current`, `nightly/worktree`, `.jsonl` vivo <10 min; el borrado recalcula en el
+  servidor y re-verifica ino/dev/mtime), `GET /api/storage`, `POST /api/storage/clean`, retención opcional apagada,
+  borrar un chat borra su transcript, Settings › Observe › Storage con barra, filas, `Free up` y confirmación.
+  Revisión del cerebro en vivo con el HOME real: escaneo = `du` (5,1 GB; 178 MB liberables); corregidos botón `Delete`
+  invisible y "1 files". Tests: 3343/0.
+  Gate en vivo: navegador (Playwright headless), dashboard 4343 con el HOME real, sin borrar — `docs/done/evidence/USO.64-live.json`.
+  No probado: `Delete` sobre el disco real (lo decide Carlos desde la UI) ni borrar un chat real (cubiertos con fixtures).
+  Texto visible: `Storage`, `Sessions`, `Free up <n>`, `Older than`, `Auto-clean`, `Off`, `Delete`, `Cancel`, `Auto-clean after N days` (etiquetas de fila y acciones con consecuencia: un ícono no dice qué se borra ni desde cuándo).
+  Ejecutado por: gpt-6.1-sol (criterio) + gpt-6-luna (mecanico, correcciones) · revisión: diff y capturas leídos por el cerebro
+- [x] **USO.64.1 — `boundary-budget` bloquea el commit de USO.64.** (2026-11-30) `json-parse 57 > 55`:
+  `src/storage/retention.ts:11` y `src/storage/scan.ts:182` leían JSON a mano. Hecho: `parseJson` de `src/boundary`
+  con el mismo valor por defecto. Ejecutado por: gpt-6-luna (mecanico)
 - [ ] **USO.65 — Servidores visibles y un navegador compartido con el agente.** (Carlos, 2026-11-30, tras USO.63)
   El servidor que lanza el chat solo se ve y se para desde su pestaña; cerrada, no hay dónde encontrarlo ("me falta
   intuición para parar las cosas"). Y Preview (iframe) y `preview_*` (Playwright headless) son dos navegadores

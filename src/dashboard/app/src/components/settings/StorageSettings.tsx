@@ -1,0 +1,320 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  cleanStorage,
+  getStorage,
+  type StorageCategory,
+  type StorageResponse,
+  saveStorageRetention,
+} from '../../api/storage'
+import { Button } from '../ui/button'
+import {
+  SettingsGroup,
+  SettingsPage,
+  SettingsPrimaryAction,
+  SettingsRow,
+  SettingsSegmented,
+} from './primitives'
+
+export function formatStorageBytes(bytes: number): string {
+  if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`
+  if (bytes >= 1_000_000) return `${Math.round(bytes / 1_000_000)} MB`
+  if (bytes >= 1000) return `${Math.round(bytes / 1000)} KB`
+  return `${bytes} B`
+}
+const colors = [
+  'var(--app-accent)',
+  'color-mix(in srgb, var(--app-accent) 65%, transparent)',
+  'color-mix(in srgb, var(--app-accent) 35%, transparent)',
+  'var(--app-muted, var(--app-text-muted))',
+]
+const ages = [
+  { value: '7', label: '7 d' },
+  { value: '30', label: '30 d' },
+  { value: '90', label: '90 d' },
+]
+
+export function StorageSettings() {
+  const [data, setData] = useState<StorageResponse | null>(null)
+  const [age, setAge] = useState('30')
+  const [selected, setSelected] = useState<Set<string> | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [confirm, setConfirm] = useState<StorageCategory[] | null>(null)
+  const [freed, setFreed] = useState<number | null>(null)
+  const [revision, setRevision] = useState(0)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  const freeRef = useRef<HTMLButtonElement>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: revision requests the post-clean rescan.
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoading(true)
+    setError(null)
+    getStorage(Number(age), controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return
+        setData(result)
+        setSelected(
+          (previous) =>
+            previous ??
+            new Set(
+              result.tools.flatMap((tool) =>
+                tool.categories.filter((row) => row.preselected).map((row) => row.id),
+              ),
+            ),
+        )
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted)
+          setError(error instanceof Error ? error.message : 'Storage scan failed')
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [age, revision])
+  useEffect(() => {
+    if (confirm) cancelRef.current?.focus()
+    else freeRef.current?.focus()
+  }, [confirm])
+  useEffect(() => {
+    if (!confirm) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !busy) setConfirm(null)
+      if (event.key !== 'Tab') return
+      event.preventDefault()
+      const buttons = Array.from(
+        dialogRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [],
+      )
+      const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
+      buttons[(index + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [confirm, busy])
+  const rows =
+    data?.tools.flatMap((tool) =>
+      tool.categories.filter((row) => row.reclaimable && selected?.has(row.id)),
+    ) ?? []
+  const selectedBytes = rows.reduce((sum, row) => sum + row.bytes, 0)
+  const status =
+    freed !== null
+      ? `Freed ${formatStorageBytes(freed)}`
+      : data
+        ? `${formatStorageBytes(data.totalBytes)} · ${formatStorageBytes(data.reclaimableBytes)} reclaimable`
+        : undefined
+  const remove = async () => {
+    if (!confirm) return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await cleanStorage(
+        confirm.map((row) => row.id),
+        Number(age),
+      )
+      setFreed(result.freedBytes)
+      setConfirm(null)
+      setRevision((value) => value + 1)
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Storage cleanup failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <SettingsPage
+      title="Storage"
+      status={
+        <span role="status" className="text-xs text-app-muted tabular-nums">
+          {status}
+        </span>
+      }
+      actions={
+        <SettingsPrimaryAction>
+          <Button
+            ref={freeRef}
+            disabled={loading || busy || selectedBytes === 0}
+            onClick={() => setConfirm(rows.filter((row) => row.bytes > 0))}
+          >
+            Free up {formatStorageBytes(selectedBytes)}
+          </Button>
+        </SettingsPrimaryAction>
+      }
+    >
+      {error && !confirm && (
+        <p role="alert" className="text-xs text-app-error">
+          {error}
+        </p>
+      )}
+      {loading ? (
+        <div
+          role="status"
+          aria-label="Loading storage"
+          className="grid grid-cols-2 gap-3 xl:grid-cols-5 motion-safe:animate-pulse"
+        >
+          {['codex', 'claude', 'opencode', 'orchestos'].map((key) => (
+            <div key={key} className="h-36 rounded-card bg-app-surface p-4">
+              <div className="h-3 w-16 rounded-control bg-app-elevated" />
+              <div className="mt-4 h-7 w-24 rounded-control bg-app-elevated" />
+              <div className="mt-4 h-5 rounded-control bg-app-elevated" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        data && (
+          <>
+            <div className="space-y-2">
+              <div
+                aria-hidden="true"
+                data-storage-bar
+                className="flex h-2 overflow-hidden rounded-full bg-app-elevated"
+              >
+                {data.tools.map((tool, index) => (
+                  <span
+                    key={tool.id}
+                    style={{
+                      width: `${data.totalBytes ? (tool.bytes / data.totalBytes) * 100 : 0}%`,
+                      background: colors[index],
+                    }}
+                  />
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-4 text-xs text-app-muted tabular-nums">
+                {data.tools.map((tool, index) => (
+                  <span key={tool.id} className="inline-flex items-center gap-1">
+                    <span aria-hidden="true" style={{ color: colors[index] }}>
+                      ●
+                    </span>
+                    {tool.label} {formatStorageBytes(tool.bytes)}
+                  </span>
+                ))}
+              </div>
+            </div>
+            {data.tools.map((tool) => (
+              <SettingsGroup
+                key={tool.id}
+                title={`${tool.label} · ${formatStorageBytes(tool.bytes)}`}
+              >
+                {tool.categories.map((row) => (
+                  <SettingsRow key={row.id} label={row.label} description={row.note}>
+                    <span className="mr-4 text-xs text-app-muted tabular-nums">
+                      {formatStorageBytes(row.bytes)}
+                    </span>
+                    {row.reclaimable && (
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        aria-label={`${tool.label} ${row.label}`}
+                        aria-checked={selected?.has(row.id) ?? false}
+                        checked={selected?.has(row.id) ?? false}
+                        disabled={busy}
+                        onChange={(event) => {
+                          const checked = event.target.checked
+                          setSelected((previous) => {
+                            const next = new Set(previous)
+                            if (checked) next.add(row.id)
+                            else next.delete(row.id)
+                            return next
+                          })
+                        }}
+                        className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-app-elevated transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-app-muted after:transition-transform checked:bg-blue-500 checked:after:translate-x-4 checked:after:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50"
+                      />
+                    )}
+                  </SettingsRow>
+                ))}
+              </SettingsGroup>
+            ))}
+            <SettingsGroup title="Sessions">
+              <SettingsRow label="Older than">
+                <SettingsSegmented
+                  value={age}
+                  options={ages}
+                  ariaLabel="Older than"
+                  onChange={(value) => {
+                    if (!busy) {
+                      setFreed(null)
+                      setAge(value)
+                    }
+                  }}
+                />
+              </SettingsRow>
+              <SettingsRow label="Auto-clean">
+                <SettingsSegmented
+                  value={String(data.retentionDays)}
+                  options={[{ value: '0', label: 'Off' }, ...ages]}
+                  ariaLabel="Auto-clean"
+                  onChange={(value) => {
+                    if (busy) return
+                    setBusy(true)
+                    setError(null)
+                    saveStorageRetention(Number(value))
+                      .then((result) =>
+                        setData((current) =>
+                          current ? { ...current, retentionDays: result.retentionDays } : current,
+                        ),
+                      )
+                      .catch((error: unknown) =>
+                        setError(error instanceof Error ? error.message : 'Retention save failed'),
+                      )
+                      .finally(() => setBusy(false))
+                  }}
+                />
+              </SettingsRow>
+            </SettingsGroup>
+          </>
+        )
+      )}
+      {confirm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="storage-confirm-title"
+          ref={dialogRef}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md rounded-card bg-app-surface border border-app/40 p-5 shadow-2xl space-y-4 text-xs">
+            <div id="storage-confirm-title" className="text-app font-bold text-sm">
+              Free up
+            </div>
+            <ul className="space-y-2 text-app-muted">
+              {confirm.map((row) => (
+                <li key={row.id}>
+                  {
+                    data?.tools.find((tool) =>
+                      tool.categories.some((category) => category.id === row.id),
+                    )?.label
+                  }{' '}
+                  {row.label} — {formatStorageBytes(row.bytes)} — {row.files}{' '}
+                  {row.files === 1 ? 'file' : 'files'}
+                </li>
+              ))}
+            </ul>
+            {error && (
+              <p role="alert" className="text-xs text-app-error">
+                {error}
+              </p>
+            )}
+            <div className="flex justify-end gap-2 pt-2 border-t border-app">
+              <Button
+                ref={cancelRef}
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setConfirm(null)}
+              >
+                Cancel
+              </Button>
+              <button
+                disabled={busy}
+                onClick={() => void remove()}
+                className="px-3 py-1.5 rounded-control bg-rose-600 hover:bg-rose-500 text-white font-bold"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </SettingsPage>
+  )
+}

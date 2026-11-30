@@ -14,6 +14,7 @@ import {
   FileCheck,
   FileCode,
   Globe,
+  HardDrive,
   Kanban,
   Key,
   Keyboard,
@@ -141,6 +142,7 @@ import {
   suggestReplacement,
   suggestUnassignedRoles,
 } from './routing-roles'
+import { StorageSettings } from './StorageSettings'
 import { UsageDashboard } from './UsageDashboard'
 
 const PROVIDER_INSTALL_URLS: Record<string, string> = {
@@ -220,6 +222,7 @@ export type SettingsSection =
   | 'model_routing'
   | 'executor'
   | 'usage'
+  | 'storage'
   | 'danger_zone'
   | string // For individual project IDs like "project_<id>"
 
@@ -232,6 +235,22 @@ type SettingsSearchEntry = {
 }
 
 const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
+  {
+    id: 'storage',
+    section: 'storage',
+    label: { en: 'Storage', es: 'Storage' },
+    keywords: [
+      'storage',
+      'almacenamiento',
+      'disk',
+      'disco',
+      'cache',
+      'caché',
+      'clean',
+      'limpiar',
+      'sessions',
+    ],
+  },
   ...[
     ['turnFinished', 'When an agent finishes'],
     ['needsInput', 'When an agent needs your input'],
@@ -1920,6 +1939,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 entries: [
                   { id: 'health', label: 'Health', icon: Activity },
                   { id: 'usage', label: 'Usage', icon: DollarSign },
+                  { id: 'storage', label: 'Storage', icon: HardDrive },
                 ],
               },
               {
@@ -3918,6 +3938,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
             />
           </SettingsPage>
         )}
+
+        {activeSection === 'storage' && <StorageSettings />}
 
         {/* SECTION: DANGER ZONE (GLOBAL RESET) */}
         {activeSection === 'danger_zone' && (

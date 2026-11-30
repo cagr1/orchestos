@@ -1,0 +1,65 @@
+{
+  "gate": "USO.64-storage",
+  "pass": true,
+  "fixtureHome": "/private/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-evidence-uso.64-storage-hH0BHZ",
+  "steps": [
+    {
+      "name": "Every tool segment has a visible fill",
+      "ok": true
+    },
+    {
+      "name": "Storage bar and tool groups render",
+      "ok": true
+    },
+    {
+      "name": "Off is the default",
+      "ok": true
+    },
+    {
+      "name": "Confirmation lists session category and file count",
+      "ok": true
+    },
+    {
+      "name": "Cancel preserves the transcript",
+      "ok": true
+    },
+    {
+      "name": "Freed header and removed file",
+      "ok": true,
+      "detail": "Freed 2 MB"
+    },
+    {
+      "name": "Protected auth and memory survive",
+      "ok": true
+    },
+    {
+      "name": "Retention persisted to disk",
+      "ok": true
+    },
+    {
+      "name": "Retention survives restart and reload",
+      "ok": true
+    },
+    {
+      "name": "No browser errors",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "captures": ["USO.64-storage.png", "USO.64-storage-light.png"],
+  "brain_live_check": {
+    "date": "2026-11-30",
+    "how": "dashboard aparte en 4343 con el HOME real de Carlos (su dashboard 4242 intacto); Playwright headless",
+    "scan": "GET /api/storage: 5.1 GB total (Codex 2812 MB, Claude 1340 MB, OpenCode 297 MB, OrchestOS 652 MB) = du -sh (2.7G/1.3G/635M); 178 MB liberables",
+    "confirm": "Free up 176 MB abre la lista (Codex Old versions 1 file, Codex Cache 6 files, OrchestOS Cache 3 files); Cancel; NADA borrado en el disco real",
+    "fixed": "botón Delete invisible (Button variant tapaba bg-rose-600) y '1 files' → mismo <button> que Danger zone y singular",
+    "screens": [
+      "docs/done/evidence/USO.64-storage-real.png",
+      "docs/done/evidence/USO.64-storage-confirm.png"
+    ],
+    "not_checked": [
+      "Delete sobre el disco real (decisión de Carlos desde la UI; cubierto con fixtures en src/storage/storage.test.ts)",
+      "borrar un chat real y su transcript (cubierto con fixtures)"
+    ]
+  }
+}

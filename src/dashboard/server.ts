@@ -7,6 +7,7 @@ import { reconcileChatTurns } from '../db/chat-turns.ts'
 import { applyCliSearchPath } from '../run/executors/cli-discovery.ts'
 import { stopCodexAppServers } from '../run/executors/codex-app-server.ts'
 import { killAllTrees } from '../run/process-tree.ts'
+import { startStorageRetention } from '../storage/retention.ts'
 import { guardRequest, loadOrCreateDashboardToken, withPageToken } from './auth-token.ts'
 import {
   devProcessInfo,
@@ -155,6 +156,11 @@ import {
   handleApiSpecsLint,
 } from './handlers/specs.ts'
 import {
+  handleApiStorage,
+  handleApiStorageClean,
+  handleApiStorageRetention,
+} from './handlers/storage.ts'
+import {
   handleApiSystemEnginesExternalAvailability,
   handleApiSystemReset,
 } from './handlers/system.ts'
@@ -254,6 +260,10 @@ export async function route(
   if (method === 'GET' && (url.pathname === '/api/runs' || url.pathname.startsWith('/api/runs/'))) {
     return withDashboardProject(req, (project) => handleApiRuns(url, project.id))
   }
+  if (method === 'GET' && url.pathname === '/api/storage') return handleApiStorage(url)
+  if (method === 'POST' && url.pathname === '/api/storage/clean') return handleApiStorageClean(req)
+  if (method === 'PUT' && url.pathname === '/api/storage/retention')
+    return handleApiStorageRetention(req)
   if (method === 'GET' && url.pathname === '/api/usage') {
     return handleApiUsage()
   }
@@ -1009,6 +1019,7 @@ export function startServer(
       },
     },
   })
+  const storageRetention = startStorageRetention()
   const stop = server.stop.bind(server)
   // R.8.4 — cierra los reportes de runs que el reinicio anterior dejó a medias.
   let taskRunReconcile: { stop(): void } | null = null
@@ -1025,6 +1036,7 @@ export function startServer(
     if (!stopped) {
       stopped = true
       taskRunReconcile?.stop()
+      storageRetention.stop()
       uninstallSignals()
       interruptActiveChatTurns()
       const codexStopped = stopCodexAppServers()
