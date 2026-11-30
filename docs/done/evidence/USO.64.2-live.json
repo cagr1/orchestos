@@ -1,0 +1,25 @@
+{
+  "gate": "USO.64.2-storage-delete",
+  "pass": true,
+  "date": "2026-11-30",
+  "how": "dashboard aparte en 4377, HOME temporal con ~/.codex/cache/blob.bin de 2 MB; Playwright headless",
+  "steps": [
+    {
+      "name": "Delete button has type=button",
+      "ok": true
+    },
+    {
+      "name": "Freed header after Delete",
+      "ok": true,
+      "detail": "Freed 2 MB"
+    },
+    {
+      "name": "Cache file removed",
+      "ok": true
+    },
+    {
+      "name": "No browser errors",
+      "ok": true
+    }
+  ]
+}

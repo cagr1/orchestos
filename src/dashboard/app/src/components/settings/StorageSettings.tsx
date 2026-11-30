@@ -305,6 +305,7 @@ export function StorageSettings() {
                 Cancel
               </Button>
               <button
+                type="button"
                 disabled={busy}
                 onClick={() => void remove()}
                 className="px-3 py-1.5 rounded-control bg-rose-600 hover:bg-rose-500 text-white font-bold"

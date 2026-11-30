@@ -412,6 +412,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.64.2",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "CI rojo en `78f2871`: `lint/a11y/useButtonType` sin tope",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "USO.65",
       "sprint": "Etapa 2 — Uso real",
       "block": null,

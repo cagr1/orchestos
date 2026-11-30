@@ -593,6 +593,11 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
 - [x] **USO.64.1 — `boundary-budget` bloquea el commit de USO.64.** (2026-11-30) `json-parse 57 > 55`:
   `src/storage/retention.ts:11` y `src/storage/scan.ts:182` leían JSON a mano. Hecho: `parseJson` de `src/boundary`
   con el mismo valor por defecto. Ejecutado por: gpt-6-luna (mecanico)
+- [x] **USO.64.2 — CI rojo en `78f2871`: `lint/a11y/useButtonType` sin tope.** (2026-11-30) El botón Delete de
+  Storage (`StorageSettings.tsx:307`) no tenía `type`. Hecho: `type="button"` y topes de `lint-budget.json` a la baja
+  (12/12/134). Gate en vivo: navegador (Playwright headless), dashboard en 4377 con HOME temporal: Free up → Delete
+  borra `~/.codex/cache/blob.bin` y muestra "Freed 2 MB" — `docs/done/evidence/USO.64.2-live.json`. Ejecutado por:
+  claude-opus-5-5 (fix chico)
 - [ ] **USO.65 — Servidores visibles y un navegador compartido con el agente.** (Carlos, 2026-11-30, tras USO.63)
   El servidor que lanza el chat solo se ve y se para desde su pestaña; cerrada, no hay dónde encontrarlo ("me falta
   intuición para parar las cosas"). Y Preview (iframe) y `preview_*` (Playwright headless) son dos navegadores
