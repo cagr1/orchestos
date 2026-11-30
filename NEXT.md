@@ -13,6 +13,15 @@ worktree y reanuda la sesión del CLI con la corrección; `failed_permanent` con
 USO.61.1 `[x]`), **USO.62 `7fe4e9d2`** (`.orchestos/` ya no cuenta como árbol sucio: el worktree conservado bloqueaba
 su propio reintento). Suite completa 3324/0 tras B.
 
+**USO.64 — Settings › Storage (GO de Carlos 2026-11-30, sin iniciar).** Carlos volvió al CLI porque los chats
+cerrados siguen ocupando disco sin saber dónde. Ese día se midió y se limpió a mano (~1,5 GB: Codex 0.171 viejo,
+sesiones de Claude/Codex de más de 7 días, `generated_images`). Lo que falta es que OrchestOS lo haga visible y
+amigable: Settings › Observe › Storage con barra por herramienta, filas por categoría con su tamaño, `Free up` con
+lista y confirmación, retención opcional (apagada por defecto) y que borrar un chat borre su transcript. Estilo de las
+vecinas de Settings, sin CSS nuevo, cerrado con capturas claro/oscuro. Todo el detalle (categorías, qué nunca se
+borra, endpoints, UI, verificación) en `docs/specs/USO.64.md`. Arranque: `delegate criterio docs/specs/USO.64.md`,
+con el árbol libre de otro ejecutor (no correr junto a USO.63); el cerebro revisa diff y capturas.
+
 Siguiente, en orden:
 1. Gate en vivo de USO.61 en Demo Agro: Carlos arranca el dashboard (el proceso anterior está cerrado) y pulsa Retry en
    `chat-2a2daa02…` ("Estabilizar La Cosecha"). Esperado: reanuda la sesión de Codex (`resume.session_id` en
