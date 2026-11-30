@@ -547,6 +547,13 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   Hecho: `isOrchestosRuntimePath` en `sandbox-policy.ts` (ambos caminos de árbol sucio) + `/.orchestos/worktrees/` en
   `git-exclude.ts`. Tests: 21/21 en `sandbox-policy`/`git-exclude`. Falta: Retry en vivo de `chat-2a2daa02…`.
   Ejecutado por: gpt-6-luna (mecanico) · Spec: docs/specs/USO.62.md · revisión: diff leído por el cerebro
+- [ ] **USO.63 — Nadie arranca el servidor de la app: el chat le pide a Carlos `npm install` / `npm run dev`.**
+  (Carlos, 2026-11-30, Demo Agro) La tarea pasó, pero para verla el chat respondió que no puede ejecutar nada y le dio
+  los comandos. Es fiel al diseño: el chat es solo lectura (`chat-context.ts:268`), las tareas corren en un worktree
+  que se cierra, y USO.20 dejó "Fuera: servidor" — `preview_*` (`src/mcp/preview.ts:14`) solo abre una URL que ya
+  exista. Choca con "back sin front no existe" y con Orca como vara. Propuesta (espera GO): botón Run en la pestaña
+  Preview que lanza el script `dev` del proyecto (instala si falta `node_modules`) como proceso gestionado por el
+  dashboard, detecta el puerto y llena la URL; más `preview_start` en el MCP para que el chat lo arranque solo.
 - [ ] **LRN.1 — OrchestOS aprende de los errores.** (abierto 2026-11-13; GO de Carlos a D1–D6; va después de SES.1 y
   no bloquea el uso real) Diseño: `docs/specs/LRN-1-opinion-fable.md`. Decisiones: D1 alcance por proyecto, global
   solo por promoción manual; D2 tope 1.000 tokens o 15 lecciones; D3 proponer ante firma repetida ≥2, par

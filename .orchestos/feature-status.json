@@ -380,6 +380,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.63",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Nadie arranca el servidor de la app: el chat le pide a Carlos `npm install` / `npm run dev`",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "LRN.1",
       "sprint": "Etapa 2 — Uso real",
       "block": null,
