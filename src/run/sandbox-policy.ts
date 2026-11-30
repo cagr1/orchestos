@@ -64,8 +64,14 @@ function listDirtyFilesWithDerived(
   const entries = parsePorcelainStatus(proc.stdout.toString())
   const derived = new Set(derivedFiles)
   return entries.flatMap(({ path, originalPath }) =>
-    [path, ...(originalPath ? [originalPath] : [])].filter((file) => !derived.has(file)),
+    [path, ...(originalPath ? [originalPath] : [])].filter(
+      (file) => !isOrchestosRuntimePath(file) && !derived.has(file),
+    ),
   )
+}
+
+function isOrchestosRuntimePath(path: string): boolean {
+  return path === '.orchestos' || path.startsWith('.orchestos/')
 }
 
 function parsePorcelainStatus(
@@ -133,7 +139,8 @@ export function resolveSandboxMode(
   const derivedSet = new Set(derivedFiles)
   const relevantEntries = parsedStatus.filter(
     ({ path, originalPath }) =>
-      !derivedSet.has(path) || (originalPath && !derivedSet.has(originalPath)),
+      (!isOrchestosRuntimePath(path) && !derivedSet.has(path)) ||
+      (originalPath && !isOrchestosRuntimePath(originalPath) && !derivedSet.has(originalPath)),
   )
   if (status.exitCode === 0 && relevantEntries.length > 0) {
     const fileList = relevantEntries

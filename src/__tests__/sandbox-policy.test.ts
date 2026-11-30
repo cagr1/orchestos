@@ -259,6 +259,24 @@ function gitEnv(dir: string, args: string[]): void {
 }
 
 describe('listDirtyFiles / DirtyTreeError (ERP.4.13)', () => {
+  it('ignores OrchestOS state but keeps unrelated user changes visible', () => {
+    const dir = initRepo()
+    try {
+      mkdirSync(join(dir, '.orchestos', 'worktrees', 'x'), { recursive: true })
+      writeFileSync(join(dir, '.orchestos', 'worktrees', 'x', 'state.json'), '{}')
+      expect(listDirtyFiles(dir)).toEqual([])
+
+      mkdirSync(join(dir, 'src'), { recursive: true })
+      writeFileSync(join(dir, 'src', 'a.ts'), 'original\n')
+      git(['add', 'src/a.ts'], dir)
+      git(['commit', '-m', 'add source file'], dir)
+      writeFileSync(join(dir, 'src', 'a.ts'), 'changed\n')
+      expect(listDirtyFiles(dir)).toEqual(['src/a.ts'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('lista modificados, no seguidos y ambas rutas de un rename; exceptúa runs-summary.json', () => {
     const dir = initRepo()
     try {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setSkillEnabled } from '../skills/registry.ts'
@@ -40,6 +40,8 @@ describe('excludeRuntimeArtifacts', () => {
 
     new RunLogger(root, 't1')
     provisionCliConfigHome(root, 'claude', tempDir())
+    mkdirSync(join(root, '.orchestos', 'worktrees', 'x'), { recursive: true })
+    writeFileSync(join(root, '.orchestos', 'worktrees', 'x', 'state.json'), '{}')
 
     expect(git(['status', '--porcelain'], root)).toBe('')
     const excludePath = join(root, git(['rev-parse', '--git-path', 'info/exclude'], root))
@@ -48,6 +50,7 @@ describe('excludeRuntimeArtifacts', () => {
     expect(readFileSync(excludePath, 'utf8')).toBe(before)
     expect(before.match(/^\/runs\/\*\.log$/gm)).toHaveLength(1)
     expect(before.match(/^\/.orchestos\/agent-home\/$/gm)).toHaveLength(1)
+    expect(before.match(/^\/.orchestos\/worktrees\/$/gm)).toHaveLength(1)
     expect(existsSync(join(root, '.gitignore'))).toBe(true)
     expect(readFileSync(join(root, '.gitignore'), 'utf8')).toBe('# user rules\n')
   })

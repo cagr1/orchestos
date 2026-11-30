@@ -2,7 +2,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
 const COMMENT = '# OrchestOS runtime artifacts'
-const ENTRIES = ['/runs/*.log', '/.orchestos/agent-home/', '/.orchestos/skills.json']
+const ENTRIES = [
+  '/runs/*.log',
+  '/.orchestos/agent-home/',
+  '/.orchestos/skills.json',
+  '/.orchestos/worktrees/',
+]
 
 /** Keep OrchestOS runtime files out of the user's project status without changing .gitignore. */
 export function excludeRuntimeArtifacts(projectRoot: string): void {
