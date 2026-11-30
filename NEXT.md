@@ -6,29 +6,24 @@ Arranque: `bun run agent:preflight -- --item <ID> --agent claude`. Lista viva: `
 
 ## Sesión 2026-11-30 — empezar por aquí
 
-Cerrado/subido 2026-11-30 (USO.61, "OrchestOS guía, no descarta"; contraste con Orca/T3/Claude Code en `PLAN.md`):
-**USO.61-A `5ecce5b9`** (outputs declarados = guía; solo `.git/`, `.orchestos/`, `orchestos.config.yaml` bloquean;
-artefactos de build fuera; el prompt CLI pide correr build/tests), **USO.61-B `6db7615c`** (fallo de checks/QA conserva
-worktree y reanuda la sesión del CLI con la corrección; `failed_permanent` conserva trabajo; botón Apply en TaskCard;
-USO.61.1 `[x]`), **USO.62 `7fe4e9d2`** (`.orchestos/` ya no cuenta como árbol sucio: el worktree conservado bloqueaba
-su propio reintento). Suite completa 3324/0 tras B.
-
-**USO.64 — Settings › Storage (GO de Carlos 2026-11-30, sin iniciar).** Carlos volvió al CLI porque los chats
-cerrados siguen ocupando disco sin saber dónde. Ese día se midió y se limpió a mano (~1,5 GB: Codex 0.171 viejo,
-sesiones de Claude/Codex de más de 7 días, `generated_images`). Lo que falta es que OrchestOS lo haga visible y
-amigable: Settings › Observe › Storage con barra por herramienta, filas por categoría con su tamaño, `Free up` con
-lista y confirmación, retención opcional (apagada por defecto) y que borrar un chat borre su transcript. Estilo de las
-vecinas de Settings, sin CSS nuevo, cerrado con capturas claro/oscuro. Todo el detalle (categorías, qué nunca se
-borra, endpoints, UI, verificación) en `docs/specs/USO.64.md`. Arranque: `delegate criterio docs/specs/USO.64.md`,
-con el árbol libre de otro ejecutor (no correr junto a USO.63); el cerebro revisa diff y capturas.
+Cerrado/subido 2026-11-30: **USO.61-A `5ecce5b9`**, **USO.61-B `6db7615c`**, **USO.62 `7fe4e9d2`** (ver `PLAN.md`);
+**USO.63 `a6a8c6da`** (el chat arranca el servidor de la app con `run_in_terminal`: proceso gestionado por el
+dashboard, pestaña de Dev con Stop/Restart que sobrevive a recargar, `preview_navigate` espera y guarda la URL;
+probado en vivo con Demo Agro) + USO.63.1; **USO.64 `78f28717`** (Settings › Observe › Storage: desglose, Free up con
+confirmación, Auto-clean apagado, borrar chat borra transcript; escaneo verificado contra `du` con el HOME real, sin
+borrar) + USO.64.1; **USO.65 `8aa13896`** escrito (sin iniciar).
 
 Siguiente, en orden:
-1. Gate en vivo de USO.61 en Demo Agro: Carlos arranca el dashboard (el proceso anterior está cerrado) y pulsa Retry en
-   `chat-2a2daa02…` ("Estabilizar La Cosecha"). Esperado: reanuda la sesión de Codex (`resume.session_id` en
-   `tasks.yaml`) sobre el worktree conservado y corrige `src/main.tsx:2` (`React.StrictMode` sin import; lo marca el
-   check `bunx tsc --noEmit`, no `npm run build`). Si pasa → cerrar USO.61 `[x]` con esa evidencia. Si falla → ítem
-   USO nuevo con evidencia (runs en `~/.orchestos/db.sqlite`, proyecto `287853d9fd37e9e4`).
-2. Etapa 2 sigue: Carlos usa OrchestOS en Agro; cada fallo → ítem USO. Después Etapa 4, Electron (`IDEAS.md` #41).
+1. **USO.65 — servidores visibles y navegador compartido** (`PLAN.md`): espera GO de Carlos a la propuesta (indicador
+   "1 server · :5173" con Open/Logs/Stop en la barra de Dev; `+` con Terminal/Browser; Preview = la página del agente
+   vía screencast CDP, a probar antes). Con GO → spec en `docs/specs/USO.65.md` y `delegate criterio`.
+2. Gate en vivo de USO.61 en Demo Agro: Retry en `chat-2a2daa02…` ("Estabilizar La Cosecha"). Esperado: reanuda la
+   sesión de Codex sobre el worktree conservado y corrige `src/main.tsx:2`. Pasa → USO.61 `[x]`; falla → ítem USO.
+3. Etapa 2 sigue: Carlos usa OrchestOS en Agro; cada fallo → ítem USO. Después Etapa 4, Electron (`IDEAS.md` #41).
+
+No probado y abierto si aparece: USO.63 `Restart`, Windows (pwsh/cmd), chat por API, Codex como agente del chat;
+USO.64 `Delete` sobre el disco real y borrar un chat real (cubiertos con fixtures). El dashboard de Carlos en 4242
+corría código anterior a USO.64: reiniciarlo para ver Storage (apaga el Vite de Demo Agro; se pide de nuevo al chat).
 
 Límites conocidos de USO.61-B: opencode, generic-cli y Codex app-server con aprobaciones no reanudan sesión (abren una
 nueva sobre el worktree conservado). Los checks por defecto (`defaultChecksFor`) no son los scripts del proyecto: el
@@ -37,7 +32,7 @@ agente ve `npm run build` verde y el check `tsc` lo reprueba — candidato a ít
 Pendiente de Carlos: pruebas a mano del 2026-11-23 (Copy largo, selección en Dev, effort = Model routing); decidir
 cuándo reanudar la mutación (desbloquea MUT.1). MUT.1, LRN.1 F2, LRN.2 y WIN.* siguen como el 2026-11-29.
 
-Trampas nuevas (2026-11-30): el scope del pre-commit (`.orchestos/active-item.json`) usa globs, no prefijos, y un
+Trampas nuevas (2026-11-30): pre-commit de cambios grandes tropieza en serie con `security:secrets` (variable `token = …` cuenta como credencial, también en PLAN.md), `boundary-budget` (`JSON.parse`/`req.json()` sin `src/boundary`), Biome format y `ui:text-gate` → correrlos antes del commit; un ítem `[x]` no admite delegar su arreglo (preflight) → abrir `<ID>.1`. El candado no se suelta solo si el árbol tiene cambios ajenos sin commitear: liberar con `writer-lock.js release` tras verificar que el dueño está inactivo. el scope del pre-commit (`.orchestos/active-item.json`) usa globs, no prefijos, y un
 ejecutor puede redeclararlo más estrecho → ampliarlo editando el JSON (el hook brain-no-code bloquea un `--scope` con
 glob de código en el argumento). Cerrar ítem delegado a mano exige `· Spec: docs/specs/<ID>.md` en "Ejecutado por:".
 Cambio de dashboard: `[x]` + "Gate en vivo:" con evidencia `.json` staged + "Texto visible:" para texto nuevo. Un
