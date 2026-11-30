@@ -512,6 +512,11 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   error en la misma sesión y el humano revisa el diff. Mapa propuesto en el chat del 2026-11-30: outputs pasan a zona
   esperada (aviso, no veto), límite duro solo en rutas protegidas, `.gitignore` por stack al inicializar, checks del
   proyecto como verificación mecánica, fallo → corrección en la misma sesión, el trabajo nunca se descarta.
+  Contraste con referencias (2026-11-30, `gh api`): Orca (`docs/site/.../review/annotate-ai-diff.mdx`) = worktree libre
+  + revisión del diff con notas que vuelven al agente; T3 (`skills/t3-workflows/SKILL.md`) = flujo durable, el agente
+  entrega `returns` con esquema, si no cumple se le pide corregir 2 veces en el mismo hilo y luego se pausa para una
+  persona (nunca se descarta); Claude Code = permisos por acción (PreToolUse) y hook Stop que devuelve el error al
+  agente. Ninguno usa lista blanca de archivos. MonoCode sin fuente pública verificada.
 - [ ] **LRN.1 — OrchestOS aprende de los errores.** (abierto 2026-11-13; GO de Carlos a D1–D6; va después de SES.1 y
   no bloquea el uso real) Diseño: `docs/specs/LRN-1-opinion-fable.md`. Decisiones: D1 alcance por proyecto, global
   solo por promoción manual; D2 tope 1.000 tokens o 15 lecciones; D3 proponer ante firma repetida ≥2, par
