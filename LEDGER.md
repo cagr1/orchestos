@@ -693,3 +693,22 @@ reintentos, sesión CLI ni revert por fallo de QA/checks (USO.61-B).
 **Clasificación**: OVERRIDE-PEDIDO-POR-CARLOS (spec USO.61-A3).
 **Por qué**: captura bytes originales desde fork point/HEAD para rollback en cwd y diffs binarios;
 incorpora borrados filtrados al merge y los comunica a QA. Sin git no restaura extras sin original.
+
+
+## 2026-11-30 — Codex (ejecutor USO.61-B)
+
+**Regla tocada**: [[feedback-context-no-max-tokens]] — `src/run/harness.ts`.
+**Clasificación**: RESPETÓ.
+**Por qué**: USO.61-B conserva el worktree tras fallo de checks o QA, reabre el intento y devuelve
+`resume` para persistirlo con el reintento. No cambia la derivación de `maxTokens`, el presupuesto
+ni el prompt del juez. Fuente: `docs/specs/USO.61-B.md`.
+**Reversibilidad/evidencia**: diff sin commit; tests y gates se entregan al cerebro para verificación.
+
+
+## 2026-11-30 — Codex (ejecutor USO.61-B2)
+
+**Regla tocada**: `src/run/harness.ts`, reapertura y conservación del worktree.
+**Clasificación**: RESPETÓ.
+**Por qué**: persiste la base original en `resume.base` y mantiene el resume vigente en retornos
+que no consumen ni limpian el worktree. No cambia el presupuesto de contexto ni sus límites.
+**Fuente**: `docs/specs/USO.61-B2.md`.

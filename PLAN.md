@@ -524,6 +524,22 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   ocultos descartados, borrados ignorados) corregidos. Tests: 3314/0. Falta: fase B (`docs/specs/USO.61-B.md`) y
   gate en vivo en Demo Agro.
   Ejecutado por: gpt-6.1-sol (criterio) + gpt-6-luna (mecanico) · revisión qa: 4 defectos, corregidos
+  **Fase B hecha (2026-11-30):** fallo de checks/QA conserva worktree y rama (`task.resume`); el reintento reabre el
+  worktree y reanuda la sesión (`codex exec resume`, `claude --resume`) con un mensaje corto de corrección
+  (`retry-prompt.ts`); si no puede, sesión nueva sobre los archivos conservados. `failed_permanent` conserva el
+  trabajo; botón **Apply** en la tarjeta de tarea del chat (`POST /tasks/:id/apply`). qa: 3 defectos (Apply en rama
+  equivocada, bloqueo por contexto borraba `resume`, borrar tarea dejaba worktree) corregidos, con test cada uno (el
+  primer ejecutor se colgó 30 min; B3 cerró tests + `parseJson` en `codex.ts`). Tests: tsc ×2 + 99/99 afectados; suite completa 3322/0 antes
+  de B2. Límite: opencode/generic-cli/app-server con aprobaciones abren sesión nueva. Falta: gate en vivo en Demo Agro.
+  Ejecutado por: gpt-6.1-sol (criterio) · revisión qa: 3 defectos, corregidos
+- [x] **USO.61.1 — Botón Apply de una tarea con el trabajo conservado.** (fase B de USO.61, 2026-11-30) La tarjeta de
+  tarea del chat muestra **Apply** junto a **Retry** cuando la tarea agotó intentos con worktree conservado; aplica el
+  trabajo en la rama base y desaparece tras recargar.
+  Gate en vivo: navegador real (Chromium, Playwright) sobre el dashboard, `POST /api/tasks/:id/apply`, persistencia y
+  recarga revisadas con captura — `docs/done/evidence/USO.61-live.json`.
+  Texto visible: `Apply` — acción con consecuencia (mergea trabajo que QA reprobó); un ícono solo junto a Retry no
+  distingue las dos acciones.
+  Ejecutado por: gpt-6.1-sol (criterio)
 - [ ] **LRN.1 — OrchestOS aprende de los errores.** (abierto 2026-11-13; GO de Carlos a D1–D6; va después de SES.1 y
   no bloquea el uso real) Diseño: `docs/specs/LRN-1-opinion-fable.md`. Decisiones: D1 alcance por proyecto, global
   solo por promoción manual; D2 tope 1.000 tokens o 15 lecciones; D3 proponer ante firma repetida ≥2, par

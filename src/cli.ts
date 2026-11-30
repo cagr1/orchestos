@@ -1308,6 +1308,7 @@ task
             status: 'done',
             run_id: result.runId,
             qa_verdict: result.qaVerdict,
+            resume: undefined,
             retry_reason: undefined,
           })
           const taskProjectId = project?.id ?? getProject(root)?.id
@@ -1345,6 +1346,7 @@ task
           updateTaskStatus(root, taskId, {
             status: 'pending',
             qa_verdict: 'fail',
+            resume: result.resume,
             retry_reason: result.retryReason,
             retry_count: retryCount,
           })
@@ -1356,13 +1358,21 @@ task
         // context budget insufficient — no se intentó la llamada, no cuenta como
         // retry/falla: la tarea queda pending tal cual (ver harness.ts pre-flight)
         if (result.status === 'pending') {
-          updateTaskStatus(root, taskId, { status: 'pending', retry_reason: result.retryReason })
+          updateTaskStatus(root, taskId, {
+            status: 'pending',
+            resume: result.resume,
+            retry_reason: result.retryReason,
+          })
           console.error(`[task] ⏸ ${taskId} pending — ${result.retryReason}`)
           return 'blocked'
         }
 
         if (result.status === 'blocked') {
-          updateTaskStatus(root, taskId, { status: 'blocked', retry_reason: result.retryReason })
+          updateTaskStatus(root, taskId, {
+            status: 'blocked',
+            resume: result.resume,
+            retry_reason: result.retryReason,
+          })
           console.error(`[task] ⊘ ${taskId} blocked — ${result.retryReason}`)
           return 'blocked'
         }
@@ -1371,6 +1381,7 @@ task
         const isPermanent = t.retry_count + 1 >= MAX_RETRIES
         updateTaskStatus(root, taskId, {
           status: isPermanent ? 'failed_permanent' : 'failed',
+          resume: result.resume,
           retry_reason: result.retryReason,
           retry_count: t.retry_count + 1,
         })
@@ -2324,6 +2335,7 @@ async function runClarifyMode(
       status: 'done',
       run_id: result.runId,
       qa_verdict: result.qaVerdict,
+      resume: undefined,
       retry_reason: undefined,
     })
     console.log(`[task] ✓ ${taskId} done · QA ${result.qaVerdict ?? 'not run'}`)
@@ -2331,14 +2343,23 @@ async function runClarifyMode(
     updateTaskStatus(root, taskId, {
       status: 'pending',
       retry_count: t.retry_count + 1,
+      resume: result.resume,
       retry_reason: result.retryReason,
     })
     console.log(`[task] ↺ ${taskId} retry · ${result.retryReason}`)
   } else if (result.status === 'pending') {
-    updateTaskStatus(root, taskId, { status: 'pending', retry_reason: result.retryReason })
+    updateTaskStatus(root, taskId, {
+      status: 'pending',
+      resume: result.resume,
+      retry_reason: result.retryReason,
+    })
     console.log(`[task] ⏸ ${taskId} pending · ${result.retryReason}`)
   } else {
-    updateTaskStatus(root, taskId, { status: 'failed', retry_reason: result.retryReason })
+    updateTaskStatus(root, taskId, {
+      status: 'failed',
+      resume: result.resume,
+      retry_reason: result.retryReason,
+    })
     console.log(`[task] ✗ ${taskId} failed · ${result.retryReason}`)
   }
   commitFinalTaskState(root, taskId)

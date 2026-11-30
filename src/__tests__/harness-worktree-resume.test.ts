@@ -1,0 +1,458 @@
+import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DEFAULT_CONFIG } from '../config/schema.ts'
+import {
+  handleApiTasksApply,
+  handleApiTasksBulkDelete,
+  handleApiTasksDelete,
+  loadTaskRows,
+} from '../dashboard/handlers/tasks.ts'
+import { db } from '../db/sqlite.ts'
+import { _resetCatalog } from '../router/model-catalog.ts'
+import { runGraph } from '../run/graph-runner.ts'
+import { runTask } from '../run/harness.ts'
+import { RunLogger } from '../run/logger.ts'
+import { createWorktree, git, openWorktree } from '../run/sandbox.ts'
+import { loadTasks, saveTasks, updateTaskStatus } from '../tasks/loader.ts'
+import type { Task } from '../tasks/schema.ts'
+
+const previous = { home: process.env.ORCHESTOS_HOME, key: process.env.OPENROUTER_API_KEY }
+let qaOutput = ''
+const original = { spawn: Bun.spawn, which: Bun.which, fetch: globalThis.fetch }
+const roots: string[] = []
+const home = mkdtempSync(join(tmpdir(), 'uso61b-home-'))
+mkdirSync(join(home, '.orchestos', 'cache'), { recursive: true })
+writeFileSync(
+  join(home, '.orchestos', 'cache', 'models.json'),
+  JSON.stringify({
+    schemaVersion: 2,
+    fetchedAt: Date.now(),
+    models: {
+      'openai/gpt-6-luna': {
+        contextLength: 400000,
+        priceIn: 2,
+        priceOut: 10,
+        supportsReasoning: true,
+      },
+      'anthropic/claude-haiku-4-5': { contextLength: 200000, priceIn: 1, priceOut: 5 },
+    },
+  }),
+)
+beforeAll(() => {
+  process.env.ORCHESTOS_HOME = home
+  process.env.OPENROUTER_API_KEY = 'test-key'
+  _resetCatalog()
+})
+afterEach(() => {
+  Bun.spawn = original.spawn
+  Bun.which = original.which
+  globalThis.fetch = original.fetch
+})
+afterAll(() => {
+  db.run("DELETE FROM runs WHERE task_id = 'uso61b-task'")
+  if (previous.home === undefined) delete process.env.ORCHESTOS_HOME
+  else process.env.ORCHESTOS_HOME = previous.home
+  if (previous.key === undefined) delete process.env.OPENROUTER_API_KEY
+  else process.env.OPENROUTER_API_KEY = previous.key
+  _resetCatalog()
+  for (const root of [...roots, home]) rmSync(root, { recursive: true, force: true })
+})
+function fixture(overrides: Partial<Task> = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'uso61b-repo-'))
+  roots.push(root)
+  const task: Task = {
+    id: 'uso61b-task',
+    description: 'Fix the implementation',
+    executor: 'openrouter',
+    engine: 'codex',
+    executor_model: 'openai/gpt-6-luna',
+    input: [],
+    output: ['out.txt'],
+    acceptance_criteria: ['The output is useful'],
+    depends_on: [],
+    status: 'pending',
+    retry_count: 0,
+    ...overrides,
+  }
+  for (const args of [
+    ['init', '-b', 'main'],
+    ['config', 'user.name', 'Test'],
+    ['config', 'user.email', 'test@invalid'],
+  ])
+    expect(git(args, root).exitCode).toBe(0)
+  writeFileSync(join(root, '.gitignore'), '.orchestos/\n')
+  writeFileSync(join(root, 'untouched.txt'), 'keep')
+  saveTasks(root, { version: 1, project: 'test', tasks: [task] })
+  expect(git(['add', '-A'], root).exitCode).toBe(0)
+  expect(git(['commit', '-m', 'fixture'], root).exitCode).toBe(0)
+  return { root, task }
+}
+function fakeCli(
+  _engine: 'codex' | 'external',
+  run: (cmd: string[], cwd: string, attempt: number) => object[],
+) {
+  let count = 0
+  const calls: { args: string[]; input: Promise<string>; cwd: string }[] = []
+  Bun.which = ((bin: string) =>
+    bin === 'codex' || bin === 'claude' ? '/fake/cli' : original.which(bin)) as typeof Bun.which
+  Bun.spawn = ((args: string[], opts: any) => {
+    if (args[0] === 'false') return original.spawn(args, opts)
+    let input = ''
+    const call = {
+      args,
+      cwd: opts.cwd,
+      input: opts.stdin instanceof Blob ? opts.stdin.text() : Promise.resolve(''),
+    }
+    calls.push(call)
+    const events = run(args, opts.cwd, ++count)
+    qaOutput = existsSync(join(opts.cwd, 'out.txt'))
+      ? readFileSync(join(opts.cwd, 'out.txt'), 'utf8')
+      : ''
+    const output = events.map((event) => JSON.stringify(event)).join('\n') + '\n'
+    return {
+      pid: undefined,
+      stdin: {
+        write(text: string) {
+          input += text
+        },
+        end() {
+          call.input = Promise.resolve(input)
+        },
+      },
+      stdout: new Blob([output]).stream(),
+      stderr: new Blob(['']).stream(),
+      exited: Promise.resolve(0),
+      kill() {},
+    }
+  }) as unknown as typeof Bun.spawn
+  return calls
+}
+const codexDone = () => [
+  { type: 'thread.started', thread_id: 'session-61' },
+  { type: 'turn.completed', usage: { input_tokens: 10, output_tokens: 5 } },
+]
+const claudeDone = () => [
+  {
+    type: 'result',
+    session_id: 'session-61',
+    num_turns: 1,
+    result: 'done',
+    total_cost_usd: 0.001,
+    usage: { input_tokens: 10, output_tokens: 5 },
+  },
+]
+function reviewer(verdict: 'pass' | 'fail') {
+  globalThis.fetch = (async () =>
+    Response.json({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              verdict,
+              reason: verdict === 'pass' ? 'ok' : 'fix the output',
+              criteria: [
+                {
+                  text: 'The output is useful',
+                  pass: verdict === 'pass',
+                  evidence: { file: 'out.txt', excerpt: qaOutput },
+                },
+              ],
+            }),
+          },
+        },
+      ],
+      usage: { prompt_tokens: 2, completion_tokens: 2 },
+    })) as unknown as typeof fetch
+}
+async function execute(root: string, task: Task) {
+  const result = await runTask({
+    projectRoot: root,
+    contextText: '',
+    task,
+    logger: new RunLogger(root, task.id),
+    sandboxMode: 'worktree',
+    sandboxBranch: 'main',
+    modelOverride: task.executor_model,
+    orcheConfig: {
+      ...DEFAULT_CONFIG,
+      roles: {
+        executor: {
+          agent: task.engine === 'external' ? 'claude' : 'codex',
+          model: task.executor_model!,
+        },
+        reviewer: { agent: 'api', provider: 'openrouter', model: 'mock/reviewer' },
+      },
+    },
+  })
+  updateTaskStatus(root, task.id, {
+    resume: result.resume,
+    retry_reason: result.retryReason,
+    retry_count: task.retry_count + (result.status === 'done' ? 0 : 1),
+    qa_verdict: result.qaVerdict,
+    status:
+      result.status === 'done'
+        ? 'done'
+        : result.status === 'retry'
+          ? 'pending'
+          : 'failed_permanent',
+  })
+  return result
+}
+
+test('QA failure → same files, branch and codex session → success clears worktree and resume', async () => {
+  const { root, task } = fixture()
+  const calls = fakeCli('codex', (args, cwd, attempt) => {
+    if (attempt === 1) writeFileSync(join(cwd, 'out.txt'), 'first attempt')
+    else {
+      expect(args.slice(1, 4)).toEqual(['exec', 'resume', 'session-61'])
+      expect(readFileSync(join(cwd, 'out.txt'), 'utf8')).toBe('first attempt')
+      writeFileSync(join(cwd, 'out.txt'), 'corrected')
+    }
+    return codexDone()
+  })
+  reviewer('fail')
+  const first = await execute(root, task)
+  expect(first.status, JSON.stringify(first)).toBe('retry')
+  const stored = loadTasks(root).tasks[0]!
+  expect(stored.resume?.session_id).toBe('session-61')
+  expect(existsSync(stored.resume!.worktree)).toBe(true)
+  expect(git(['worktree', 'list', '--porcelain'], root).stdout).toContain(stored.resume!.branch)
+  reviewer('pass')
+  const second = await execute(root, stored)
+  expect(second.status).toBe('done')
+  expect(calls[1]!.cwd).toBe(calls[0]!.cwd)
+  expect(await calls[1]!.input).toContain('fix the output')
+  expect(await calls[1]!.input).toContain('Corrige esto sobre tu trabajo actual')
+  expect(await calls[1]!.input).not.toContain('Task:')
+  expect(loadTasks(root).tasks[0]!.resume).toBeUndefined()
+  expect(existsSync(stored.resume!.worktree)).toBe(false)
+  expect(git(['branch', '--list', stored.resume!.branch], root).stdout).toBe('')
+  expect(readFileSync(join(root, 'out.txt'), 'utf8')).toBe('corrected')
+})
+
+for (const engine of ['codex', 'external'] as const) {
+  test(`${engine}: unavailable session falls back to full prompt over preserved files`, async () => {
+    const { root, task } = fixture({
+      engine,
+      executor_model: engine === 'codex' ? 'openai/gpt-6-luna' : 'anthropic/claude-haiku-4-5',
+    })
+    const wt = createWorktree(task.id, 'main', root)
+    writeFileSync(join(wt.path, 'out.txt'), 'prior work')
+    task.resume = { worktree: wt.path, branch: wt.branch, session_id: 'missing-session' }
+    task.retry_count = 0
+    task.retry_reason = 'fix this reason'
+    const calls = fakeCli(engine, (args, cwd, attempt) => {
+      expect(readFileSync(join(cwd, 'out.txt'), 'utf8')).toBe('prior work')
+      if (attempt === 1) {
+        expect(args).toContain(engine === 'codex' ? 'resume' : '--resume')
+        return engine === 'codex'
+          ? [{ type: 'error', message: 'session not found' }]
+          : [
+              {
+                type: 'result',
+                is_error: true,
+                errors: ['No conversation found with session ID: missing-session'],
+              },
+            ]
+      }
+      expect(args).not.toContain(engine === 'codex' ? 'resume' : '--resume')
+      return engine === 'codex' ? codexDone() : claudeDone()
+    })
+    reviewer('pass')
+    const result = await execute(root, task)
+    expect(result.status, JSON.stringify(result)).toBe('done')
+    expect(calls.length).toBe(2)
+    const full = await calls[1]!.input
+    expect(full).toContain('Task: Fix the implementation')
+    expect(full).toContain('PREVIOUS ATTEMPT FAILED')
+    expect(full).toContain('El worktree ya contiene tu intento anterior')
+  })
+}
+
+test('exhausted QA preserves work; Apply merges effective paths, leaves verdict intact and cleans resume', async () => {
+  const { root, task } = fixture({ retry_count: 2 })
+  fakeCli('codex', (_args, cwd) => {
+    writeFileSync(join(cwd, 'out.txt'), 'still useful')
+    writeFileSync(join(cwd, 'extra.txt'), 'extra')
+    rmSync(join(cwd, 'untouched.txt'))
+    mkdirSync(join(cwd, 'dist'))
+    writeFileSync(join(cwd, 'dist', 'build.js'), 'build')
+    return codexDone()
+  })
+  reviewer('fail')
+  const result = await execute(root, task)
+  expect(result.status).toBe('failed')
+  const stored = loadTasks(root).tasks[0]!
+  expect(stored.status).toBe('failed_permanent')
+  expect(stored.retry_reason).toEndWith(`Trabajo conservado en la rama ${stored.resume!.branch}.`)
+  expect(loadTaskRows(root)[0]!.resume).toEqual(stored.resume)
+  const response = handleApiTasksApply(new URL(`http://localhost/api/tasks/${task.id}/apply`), root)
+  expect(response.status).toBe(200)
+  expect(readFileSync(join(root, 'out.txt'), 'utf8')).toBe('still useful')
+  expect(readFileSync(join(root, 'extra.txt'), 'utf8')).toBe('extra')
+  expect(existsSync(join(root, 'untouched.txt'))).toBe(false)
+  expect(existsSync(join(root, 'dist', 'build.js'))).toBe(false)
+  const applied = loadTasks(root).tasks[0]!
+  expect(applied).toMatchObject({
+    status: 'done',
+    qa_verdict: 'fail',
+    retry_reason: 'Aplicado por el usuario pese a QA',
+  })
+  expect(applied.resume).toBeUndefined()
+  expect(existsSync(stored.resume!.worktree)).toBe(false)
+  expect(
+    handleApiTasksApply(new URL(`http://localhost/api/tasks/${task.id}/apply`), root).status,
+  ).toBe(409)
+})
+
+test('failed checks retain worktree even when exhausted, without calling QA', async () => {
+  const { root, task } = fixture({ retry_count: 2, checks: [{ cmd: 'false' }] })
+  fakeCli('codex', (_args, cwd) => {
+    writeFileSync(join(cwd, 'out.txt'), 'failed check work')
+    return codexDone()
+  })
+  globalThis.fetch = (() => {
+    throw new Error('QA must not run')
+  }) as unknown as typeof fetch
+  const result = await execute(root, task)
+  expect(result.status).toBe('failed')
+  expect(readFileSync(join(result.resume!.worktree, 'out.txt'), 'utf8')).toBe('failed check work')
+  expect(result.retryReason).toEndWith(`Trabajo conservado en la rama ${result.resume!.branch}.`)
+})
+
+test('openWorktree rejects another repo, wrong branch and missing paths; stale resume starts fresh', async () => {
+  const { root, task } = fixture()
+  const wt = createWorktree(task.id, 'main', root)
+  const other = fixture().root
+  expect(openWorktree(other, wt.path, wt.branch)).toBeNull()
+  expect(openWorktree(root, wt.path, 'main')).toBeNull()
+  expect(openWorktree(root, join(root, 'missing'), wt.branch)).toBeNull()
+  task.resume = { worktree: join(root, 'missing'), branch: wt.branch, session_id: 'stale' }
+  fakeCli('codex', (args, cwd) => {
+    expect(args).not.toContain('resume')
+    writeFileSync(join(cwd, 'out.txt'), 'fresh')
+    return codexDone()
+  })
+  reviewer('pass')
+  expect((await execute(root, task)).status).toBe('done')
+  expect(loadTasks(root).tasks[0]!.resume).toBeUndefined()
+})
+
+test('Apply uses the preserved base when the project is on another branch', async () => {
+  const { root, task } = fixture({ status: 'failed_permanent', qa_verdict: 'fail' })
+  const wt = createWorktree(task.id, 'main', root)
+  writeFileSync(join(wt.path, 'out.txt'), 'preserved work')
+  task.resume = { worktree: wt.path, branch: wt.branch, base: 'main', session_id: 'session-61' }
+  saveTasks(root, { version: 1, project: 'test', tasks: [task] })
+  expect(git(['add', 'tasks.yaml'], root).exitCode).toBe(0)
+  expect(git(['commit', '-m', 'preserve resume'], root).exitCode).toBe(0)
+  expect(git(['checkout', '-b', 'active'], root).exitCode).toBe(0)
+  writeFileSync(join(root, 'active.txt'), 'active branch only')
+  expect(git(['add', 'active.txt'], root).exitCode).toBe(0)
+  expect(git(['commit', '-m', 'active branch'], root).exitCode).toBe(0)
+  const activeHead = git(['rev-parse', 'active'], root).stdout
+  const mainHead = git(['rev-parse', 'main'], root).stdout
+
+  const response = handleApiTasksApply(new URL(`http://localhost/api/tasks/${task.id}/apply`), root)
+
+  expect(response.status, await response.text()).toBe(200)
+  expect(git(['show', 'main:out.txt'], root).stdout).toBe('preserved work')
+  expect(git(['rev-parse', 'main'], root).stdout).not.toBe(mainHead)
+  expect(git(['rev-parse', 'active'], root).stdout).toBe(activeHead)
+  expect(git(['show', 'active:out.txt'], root).exitCode).not.toBe(0)
+  expect(readFileSync(join(root, 'active.txt'), 'utf8')).toBe('active branch only')
+  expect(loadTasks(root).tasks[0]).toMatchObject({ status: 'done', qa_verdict: 'fail' })
+  expect(loadTasks(root).tasks[0]!.resume).toBeUndefined()
+  expect(existsSync(wt.path)).toBe(false)
+  expect(git(['worktree', 'list', '--porcelain'], root).stdout).not.toContain(wt.branch)
+  expect(git(['branch', '--list', wt.branch], root).stdout).toBe('')
+})
+
+test('graph persists resume intact when the harness has insufficient output budget', async () => {
+  const { root, task } = fixture({ description: 'context '.repeat(210000) })
+  const wt = createWorktree(task.id, 'main', root)
+  writeFileSync(join(wt.path, 'out.txt'), 'keep prior work')
+  task.resume = { worktree: wt.path, branch: wt.branch, base: 'main', session_id: 'session-61' }
+  saveTasks(root, { version: 1, project: 'test', tasks: [task] })
+  expect(git(['add', 'tasks.yaml'], root).exitCode).toBe(0)
+  expect(git(['commit', '-m', 'preserve resume'], root).exitCode).toBe(0)
+  const calls = fakeCli('codex', () => {
+    throw new Error('Executor must not run without context budget')
+  })
+  globalThis.fetch = (() => {
+    throw new Error('No LLM request expected')
+  }) as unknown as typeof fetch
+
+  const result = await runGraph({
+    projectRoot: root,
+    contextText: '',
+    sandboxMode: 'worktree',
+    orcheConfig: {
+      ...DEFAULT_CONFIG,
+      roles: {
+        executor: { agent: 'codex', model: task.executor_model! },
+        reviewer: { agent: 'api', provider: 'openrouter', model: 'mock/reviewer' },
+      },
+    },
+  })
+
+  expect(result.tasks).toHaveLength(1)
+  expect(result.tasks[0]).toMatchObject({ outcome: 'blocked', usd_cost: 0 })
+  const stored = loadTasks(root).tasks[0]!
+  expect(stored.status).toBe('blocked')
+  expect(stored.retry_reason).toContain('context insuficiente:')
+  expect(stored.retry_reason).toContain('se necesitan al menos 2048')
+  expect(stored.resume).toEqual(task.resume)
+  expect(stored.retry_count).toBe(0)
+  expect(calls).toHaveLength(0)
+  expect(readFileSync(join(wt.path, 'out.txt'), 'utf8')).toBe('keep prior work')
+  expect(git(['worktree', 'list', '--porcelain'], root).stdout).toContain(wt.branch)
+  expect(git(['branch', '--list', wt.branch], root).stdout).not.toBe('')
+})
+
+for (const mode of ['individual', 'bulk'] as const) {
+  test(`${mode} deletion removes preserved worktrees and branches only for selected tasks`, async () => {
+    const { root, task } = fixture({ status: 'failed_permanent' })
+    const tasks = [task, { ...task, id: 'uso61b-second' }, { ...task, id: 'uso61b-keep' }]
+    const worktrees = tasks.map((item) => {
+      const wt = createWorktree(item.id, 'main', root)
+      writeFileSync(join(wt.path, 'out.txt'), item.id)
+      item.resume = { worktree: wt.path, branch: wt.branch, base: 'main', session_id: item.id }
+      return wt
+    })
+    saveTasks(root, { version: 1, project: 'test', tasks })
+    const ids = mode === 'individual' ? [task.id] : [task.id, tasks[1]!.id]
+
+    const response =
+      mode === 'individual'
+        ? handleApiTasksDelete(new URL(`http://localhost/api/tasks/${task.id}`), root)
+        : await handleApiTasksBulkDelete(
+            new Request('http://localhost/api/tasks/bulk-delete', {
+              method: 'POST',
+              body: JSON.stringify({ ids }),
+            }),
+            root,
+          )
+
+    expect(response.status, await response.text()).toBe(200)
+    expect(loadTasks(root).tasks.map(({ id }) => id)).toEqual(
+      tasks.filter(({ id }) => !ids.includes(id)).map(({ id }) => id),
+    )
+    const listed = git(['worktree', 'list', '--porcelain'], root).stdout
+    for (const [index, item] of tasks.entries()) {
+      const wt = worktrees[index]!
+      if (ids.includes(item.id)) {
+        expect(existsSync(wt.path)).toBe(false)
+        expect(listed).not.toContain(wt.branch)
+        expect(listed).not.toContain(wt.path)
+        expect(git(['branch', '--list', wt.branch], root).stdout).toBe('')
+      } else {
+        expect(readFileSync(join(wt.path, 'out.txt'), 'utf8')).toBe(item.id)
+        expect(listed).toContain(wt.branch)
+        expect(loadTasks(root).tasks.find(({ id }) => id === item.id)!.resume).toEqual(item.resume)
+      }
+    }
+  })
+}

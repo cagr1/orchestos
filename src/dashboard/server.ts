@@ -152,6 +152,7 @@ import {
   handleApiSystemExecutorModes,
   handleApiTaskLaunch,
   handleApiTasks,
+  handleApiTasksApply,
   handleApiTasksBulkDelete,
   handleApiTasksCommitRun,
   handleApiTasksCreate,
@@ -315,6 +316,11 @@ export async function route(
   }
   if (method === 'POST' && url.pathname === '/api/tasks') {
     return withDashboardProject(req, (project) => handleApiTasksCreate(req, project.root), {
+      requireProject: true,
+    })
+  }
+  if (method === 'POST' && url.pathname.match(/^\/api\/tasks\/[^/]+\/apply$/)) {
+    return withDashboardProject(req, (project) => handleApiTasksApply(url, project.root), {
       requireProject: true,
     })
   }

@@ -53,6 +53,7 @@ import {
 import { getRun, getRunApprovals, listRuns, type PendingApproval } from './api/runs'
 import { pollProjectAndThreadTasks } from './api/taskPolling'
 import {
+  applyTask,
   decideTaskPollAction,
   getRunnableTask,
   listTasks,
@@ -1681,6 +1682,15 @@ export default function App() {
       })
   }
 
+  const handleApplyTask = async (taskId: string) => {
+    const projectId = activeThread?.projectId
+    if (!projectId) return
+    await applyTask(taskId, projectId)
+    const result = await listTasks(projectId)
+    if (projectId === currentProject?.id) setTasks(result.tasks)
+    setThreadTasks({ projectId, tasks: result.tasks })
+  }
+
   const handleApproveHeldTask = (taskId: string) =>
     launchThreadTask(taskId, (thread, onStarted) =>
       runProjectTask(taskId, thread.projectId, onStarted, thread.id),
@@ -2213,6 +2223,7 @@ export default function App() {
                       handleOpenSettings(`project_${activeThread.projectId}`, 'runs')
                     }}
                     onRetryTask={handleApproveHeldTask}
+                    onApplyTask={handleApplyTask}
                     onCommitRunTask={handleCommitRunTask}
                     onRejectHeldTask={handleRejectHeldTask}
                     sessionStatus={sessionStatus}
@@ -2281,6 +2292,7 @@ export default function App() {
                       onApproveHeldTask={handleApproveHeldTask}
                       onRejectHeldTask={handleRejectHeldTask}
                       onRetryTask={handleApproveHeldTask}
+                      onApplyTask={handleApplyTask}
                       onCommitRunTask={handleCommitRunTask}
                       onViewEvidence={async (runId) => {
                         if (!activeThread?.projectId) return

@@ -45,6 +45,7 @@ interface OrchestDevWorkspaceProps {
   approvals?: Record<string, PendingApproval[]>
   onApproveHeldTask?: (taskId: string) => void | Promise<void>
   onRejectHeldTask?: (taskId: string) => void | Promise<void>
+  onApplyTask?: (taskId: string) => void | Promise<void>
   onRetryTask?: (taskId: string) => void | Promise<void>
   onCommitRunTask?: (taskId: string, files: string[]) => void | Promise<void>
   onViewEvidence?: (runId: string) => void | Promise<void>
@@ -177,6 +178,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
   onApproveHeldTask,
   onRejectHeldTask,
   onRetryTask,
+  onApplyTask,
   onCommitRunTask,
   onViewEvidence,
   activeAgent,
@@ -875,7 +877,14 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
               return (
                 <TaskCard
                   key={card.taskId}
-                  card={task?.status === 'running' ? { ...card, state: 'running' } : card}
+                  card={{
+                    ...card,
+                    resume: task?.resume,
+                    state:
+                      task?.status === 'running' || task?.status === 'done'
+                        ? task.status
+                        : card.state,
+                  }}
                   activeRunId={task?.runId}
                   approvals={approvals[task?.runId ?? ''] ?? []}
                   projectId={activeProject.id}
@@ -887,6 +896,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                   onReject={() =>
                     runTaskAction(card.actionKey, () => onRejectHeldTask?.(card.taskId))
                   }
+                  onApply={() => runTaskAction(card.actionKey, () => onApplyTask?.(card.taskId))}
                   onRetry={() => runTaskAction(card.actionKey, () => onRetryTask?.(card.taskId))}
                   onCommit={(files) =>
                     runTaskAction(card.actionKey, () => onCommitRunTask?.(card.taskId, files))

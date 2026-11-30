@@ -21,6 +21,7 @@ export interface TaskCardReport {
 }
 
 export interface TaskCardData {
+  resume?: TaskItem['resume']
   taskId: string
   anchorId: string
   /** Descripción completa de la tarea ('' si no se conoce). */

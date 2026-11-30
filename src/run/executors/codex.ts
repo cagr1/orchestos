@@ -1,7 +1,8 @@
-import { check, z } from '../../boundary/index.ts'
+import { check, parseJson, z } from '../../boundary/index.ts'
 import { dashboardProjectFromId } from '../../dashboard/project-context.ts'
 import { spawnTree, terminateTree } from '../process-tree.ts'
 import { whichCli } from './cli-discovery.ts'
+import { correctionPrompt } from './retry-prompt.ts'
 import { taskScopeLines } from './task-prompt.ts'
 /**
  * src/run/executors/codex.ts — G.4.2b
@@ -150,6 +151,30 @@ export function buildCodexArgs(_prompt: string, model?: string, cliEffort?: stri
     CODEX_TASK_SANDBOX,
     '--color',
     'never',
+    '-c',
+    'model_reasoning_summary=auto',
+    '-c',
+    'sandbox_workspace_write.network_access=true',
+    ...CODEX_LEAN_ARGS,
+  ]
+  if (model) args.push('-m', model)
+  if (cliEffort) args.push('-c', `model_reasoning_effort=${cliEffort}`)
+  return args
+}
+
+export function buildCodexResumeArgs(
+  sessionId: string,
+  model?: string,
+  cliEffort?: string,
+): string[] {
+  const args = [
+    'exec',
+    'resume',
+    sessionId,
+    '-',
+    '--json',
+    '-c',
+    'sandbox_mode="workspace-write"',
     '-c',
     'model_reasoning_summary=auto',
     '-c',
@@ -711,6 +736,7 @@ export const codexEngine: ExecutorEngine = {
 
     let parsed: ReturnType<typeof parseCodexStream>
     let timedOut = false
+    let resumedSessionId: string | undefined
     const approvalMode = ctx.task.approvalMode ?? 'full'
     if (approvalMode !== 'full') {
       if (!opts.approvals) throw new ExecutorCodexError('Task approval adapter is required')
@@ -733,29 +759,46 @@ export const codexEngine: ExecutorEngine = {
         server.kill()
       }
     } else {
-      let stdout: string
-      try {
-        ;({ stdout, timedOut } = await runCodex(
+      let sessionId = ctx.task.resume?.session_id
+      resumedSessionId = sessionId
+      let began = false
+      const execute = async () => {
+        const input = sessionId ? correctionPrompt(ctx.task) : prompt
+        const result = await runCodex(
           ctx.effectiveRoot,
-          buildCodexArgs(prompt, codexModel, ctx.cliEffort),
+          sessionId
+            ? buildCodexResumeArgs(sessionId, codexModel, ctx.cliEffort)
+            : buildCodexArgs(input, codexModel, ctx.cliEffort),
           timeoutMs,
-          opts.onStep,
+          (step) => {
+            if (step.type === 'tool_use' || step.type === 'text' || step.type === 'reasoning')
+              began = true
+            opts.onStep?.(step)
+          },
           buildCodexChatEnv(configHome.path),
           undefined,
-          prompt,
-        ))
-      } catch (e: any) {
-        throw new ExecutorCodexError(`failed to spawn codex: ${e.message}`)
-      }
-
-      try {
-        parsed = parseCodexStream(stdout)
-      } catch (e: any) {
-        throw new ExecutorCodexError(
-          timedOut
-            ? `codex timed out after ${timeoutMs}ms with no parseable output — cost unknown, not reported as $0`
-            : e.message,
+          input,
         )
+        timedOut = result.timedOut
+        // A started turn can fail before it emits a normalized tool/text step.
+        began ||= result.stdout.split('\n').some((line) => {
+          const parsed = parseJson(z.object({ type: z.string() }).passthrough(), line)
+          return parsed.ok && parsed.data.type === 'turn.started'
+        })
+        return parseCodexStream(result.stdout)
+      }
+      try {
+        parsed = await execute()
+      } catch (e: any) {
+        if (!sessionId || began || timedOut)
+          throw new ExecutorCodexError(
+            timedOut
+              ? `codex timed out after ${timeoutMs}ms with no parseable output — cost unknown, not reported as $0`
+              : e.message,
+          )
+        sessionId = undefined
+        resumedSessionId = undefined
+        parsed = await execute()
       }
     }
 
@@ -792,7 +835,9 @@ export const codexEngine: ExecutorEngine = {
           binary: CODEX_BINARY,
           args:
             approvalMode === 'full'
-              ? buildCodexArgsDisplay(codexModel, ctx.cliEffort)
+              ? resumedSessionId
+                ? buildCodexResumeArgs(resumedSessionId, codexModel, ctx.cliEffort)
+                : buildCodexArgsDisplay(codexModel, ctx.cliEffort)
               : ['app-server'],
         },
       ],

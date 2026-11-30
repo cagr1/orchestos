@@ -1,0 +1,108 @@
+{
+  "item": "USO.61",
+  "phase": "B",
+  "spec": "docs/specs/USO.61-B.md",
+  "executor": "Codex (ejecutor)",
+  "status": "implemented-and-verified-by-executor",
+  "preexistingChanges": ["docs/specs/USO.61-B.md (sin seguimiento; no modificado)"],
+  "checks": [
+    {
+      "command": "node ~/.agent-method/hooks/writer-lock.js check",
+      "exitCode": 0,
+      "raw": "/tmp/uso61b-writer-check.log"
+    },
+    {
+      "command": "bun run agent:preflight -- --item USO.61 --agent codex",
+      "exitCode": 0,
+      "raw": "/tmp/uso61b-preflight-final.log"
+    },
+    {
+      "command": "bunx tsc --noEmit",
+      "exitCode": 0,
+      "raw": "/tmp/uso61b-tsc-last.log"
+    },
+    {
+      "command": "bunx tsc -p src/dashboard/app/tsconfig.json --noEmit",
+      "exitCode": 0,
+      "raw": "/tmp/uso61b-tsc-app-final.log"
+    },
+    {
+      "command": "bun run lint",
+      "exitCode": 0,
+      "raw": "/tmp/uso61b-lint-last.log"
+    },
+    {
+      "command": "bun test src/__tests__/harness-worktree-resume.test.ts",
+      "exitCode": 0,
+      "result": "6 pass, 0 fail; 90 expect()",
+      "raw": "/tmp/uso61b-targeted-final.log"
+    },
+    {
+      "command": "bun run test:coverage",
+      "exitCode": 0,
+      "raw": "/tmp/uso61b-coverage.log",
+      "result": {
+        "pass": 3322,
+        "fail": 0,
+        "expectCalls": 14032,
+        "files": 345,
+        "durationSeconds": 540.86,
+        "functionsPercent": 80.55,
+        "linesPercent": 68.36
+      }
+    },
+    {
+      "command": "bun run build:app",
+      "exitCode": 0,
+      "raw": "/tmp/uso61b-build.log"
+    },
+    {
+      "command": "ORCHESTOS_CLAUDE_USAGE_LIVE=0 bun run gate:evidence -- --label uso61b-apply -- bun /tmp/uso61b-browser.ts",
+      "exitCode": 0,
+      "raw": "/tmp/uso61b-browser-2.log"
+    },
+    {
+      "command": "bun test src/__tests__/harness-worktree-resume.test.ts --test-name-pattern 'external: unavailable session'",
+      "exitCode": 0,
+      "result": "1 pass, 0 fail; 14 expect()",
+      "raw": "/tmp/uso61b-claude-notfound-final.log"
+    }
+  ],
+  "browser": {
+    "realDashboard": true,
+    "port": 51080,
+    "realBrowser": "Chromium (Playwright)",
+    "temporaryProject": true,
+    "action": "TaskCard Apply",
+    "endpoint": "POST /api/tasks/apply-test/apply",
+    "httpStatus": 200,
+    "persisted": {
+      "status": "done",
+      "qa_verdict": "fail",
+      "retry_reason": "Aplicado por el usuario pese a QA",
+      "resumeAbsent": true
+    },
+    "mergedFile": "result.txt",
+    "mergedContent": "preserved work\n",
+    "worktreeRemoved": true,
+    "applyAbsentAfterReload": true,
+    "pageErrors": [],
+    "screenshotsReviewed": true,
+    "screenshotsRemovedAfterReview": true,
+    "agentCliCallsBlockedByTemporaryGate": true
+  },
+  "limits": [
+    "Reanudación CLI probada con fakes, no con sesiones reales.",
+    "OpenCode, generic-cli y Codex app-server con aprobaciones usan sesión nueva sobre el worktree conservado.",
+    "No se corrió nightly:run; corresponde a la verificación del cerebro.",
+    "src/cli.ts persiste resume con retry_count/retry_reason y queda fuera del scope actual de active-item.json; el cerebro debe ajustar el scope antes del cierre."
+  ],
+  "incident": "El fake de Claude dejó pasar dos procesos reales en un intento del test. Terminaron; se confirmó ausencia de los PID 83533 y 83740. El fake se corrigió para interceptar toda invocación salvo el check false.",
+  "planEdited": false,
+  "committed": false,
+  "delegated": false,
+  "artifacts": {
+    "diff": "/tmp/USO.61-B.diff",
+    "rawGates": "/tmp/USO.61-B-gates.log"
+  }
+}

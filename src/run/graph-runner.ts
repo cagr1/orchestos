@@ -538,6 +538,7 @@ async function executeSingleTask(
         run_id: harnessResult.runId,
         qa_verdict: harnessResult.qaVerdict,
         retry_reason: undefined,
+        resume: undefined,
       })
       return {
         id: taskId,
@@ -556,6 +557,7 @@ async function executeSingleTask(
         status: 'pending',
         qa_verdict: 'fail',
         retry_reason: harnessResult.retryReason,
+        resume: harnessResult.resume,
         retry_count: retryCount,
       })
       console.error(`  ↻ ${taskId} retry ${retryCount}/${MAX_RETRIES}`)
@@ -571,6 +573,7 @@ async function executeSingleTask(
       persist(taskId, {
         status: 'blocked',
         retry_reason: harnessResult.retryReason,
+        resume: harnessResult.resume,
       })
       return {
         id: taskId,
@@ -588,6 +591,7 @@ async function executeSingleTask(
     persist(taskId, {
       status: newStatus,
       retry_reason: harnessResult.retryReason,
+      resume: harnessResult.resume,
     })
 
     if (!isPermanent) {

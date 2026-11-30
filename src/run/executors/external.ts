@@ -3,6 +3,7 @@ import { parseJson, z } from '../../boundary/index.ts'
 import { spawnTree, terminateTree } from '../process-tree.ts'
 import { whichCli } from './cli-discovery.ts'
 import { CliFailure, claudeFailureKind, cliFailureNotice } from './cli-failure.ts'
+import { correctionPrompt } from './retry-prompt.ts'
 /**
  * src/run/executors/external.ts — B.1
  *
@@ -229,6 +230,7 @@ export function buildClaudeArgs(
   settingsPath?: string,
   approvals?: Pick<ApprovalAdapter, 'runId' | 'mode'>,
   projectRoot = process.cwd(),
+  resumeSessionId?: string,
 ): string[] {
   const args = [
     '-p',
@@ -278,6 +280,7 @@ export function buildClaudeArgs(
       }),
     )
   }
+  if (resumeSessionId) args.push('--resume', resumeSessionId)
   return args
 }
 
@@ -288,6 +291,7 @@ export function buildClaudeArgsDisplay(
   settingsPath?: string,
   approvals?: Pick<ApprovalAdapter, 'runId' | 'mode'>,
   projectRoot = process.cwd(),
+  resumeSessionId?: string,
 ): string[] {
   return buildClaudeArgs(
     '<contract>',
@@ -297,6 +301,7 @@ export function buildClaudeArgsDisplay(
     settingsPath,
     approvals,
     projectRoot,
+    resumeSessionId,
   )
 }
 
@@ -750,7 +755,20 @@ export const externalEngine: ExecutorEngine = {
       )
     }
     const approvals = approvalMode !== 'full' ? opts.approvals : undefined
-    const systemPrompt = buildSystemPrompt(ctx)
+    const resumeSessionId = ctx.task.resume?.session_id
+    let began = false
+    const fresh = () =>
+      externalEngine.run(
+        {
+          ...ctx,
+          task: {
+            ...ctx.task,
+            resume: ctx.task.resume ? { ...ctx.task.resume, session_id: undefined } : undefined,
+          },
+        },
+        opts,
+      )
+    const systemPrompt = resumeSessionId ? '' : buildSystemPrompt(ctx)
     const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS
     const configHome = provisionCliConfigHome(ctx.opts.projectRoot, 'claude')
 
@@ -769,16 +787,22 @@ export const externalEngine: ExecutorEngine = {
           configHome.settingsPath,
           approvals,
           ctx.effectiveRoot,
+          resumeSessionId,
         ),
-        ctx.prompt.userContent,
+        resumeSessionId ? correctionPrompt(ctx.task) : ctx.prompt.userContent,
         timeoutMs,
-        opts.onStep,
+        (step) => {
+          if (step.type === 'tool_use' || step.type === 'text' || step.type === 'reasoning')
+            began = true
+          opts.onStep?.(step)
+        },
         CLAUDE_BINARY,
         new ClaudeReadAudit(),
         undefined,
         approvalMode !== 'full',
       ))
     } catch (e: any) {
+      if (resumeSessionId && !began) return fresh()
       throw new ExecutorExternalError(`failed to spawn claude code: ${e.message}`)
     }
 
@@ -789,6 +813,7 @@ export const externalEngine: ExecutorEngine = {
     // un costo.
     let parsed: ClaudeCodeJson
     if (!resultLine) {
+      if (resumeSessionId && !timedOut && !began && !lastAssistant) return fresh()
       throw new ExecutorExternalError(
         timedOut
           ? `claude code timed out after ${timeoutMs}ms with no result event — cost unknown, not reported as $0`
@@ -806,6 +831,12 @@ export const externalEngine: ExecutorEngine = {
     }
 
     if (parsed.is_error === true || parsed.terminal_reason === 'api_error' || apiError) {
+      if (
+        resumeSessionId &&
+        (parsed.errors?.some((error) => error.startsWith('No conversation found')) ||
+          (!began && !lastAssistant && !parsed.num_turns))
+      )
+        return fresh()
       throw new ExecutorExternalError(
         new CliFailure(
           cliFailureNotice(
@@ -869,6 +900,7 @@ export const externalEngine: ExecutorEngine = {
             configHome.settingsPath,
             approvals,
             ctx.effectiveRoot,
+            resumeSessionId,
           ),
         },
       ],

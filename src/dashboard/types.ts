@@ -297,6 +297,7 @@ export interface DiagnoseRow {
 // ── /api/tasks ────────────────────────────────────────────────────────────────
 
 export interface TaskRow {
+  resume?: { worktree: string; branch: string; session_id?: string }
   launch: { id: string; startedAt: string; settled: TaskLaunchSettled } | null
   phaseSkills: string[]
   id: string

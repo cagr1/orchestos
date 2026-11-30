@@ -23,14 +23,22 @@ import { autoRoute, describeTaskExecutor, formatRoute } from '../../router/auto-
 import { resolveProjectAgentRule, taskFieldsFromRule } from '../../router/engine-cascade.ts'
 import { activeApprovalRun, pendingApprovals } from '../../run/approvals.ts'
 import { commitPaths, commitTasksYaml } from '../../run/commit-tasks-yaml.ts'
+import { resolveEffectiveOutputs } from '../../run/effective-outputs.ts'
 import { cliChatAdapterFor } from '../../run/executors/chat-adapters.ts'
 import { detectInstalledClis } from '../../run/executors/cli-registry.ts'
 import { taskEngineForCli, validTaskEngineIds } from '../../run/executors/task-engines.ts'
+import {
+  isHostToolingArtifact,
+  listWorktreeChanges,
+  worktreeForkPoint,
+} from '../../run/executors/worktree-diff.ts'
+import { resolveProjectPath } from '../../run/path-policy.ts'
+import { git, mergeWorktreeBack, openWorktree } from '../../run/sandbox.ts'
 import { DIRTY_TREE_REASON_PREFIX, listDirtyFiles } from '../../run/sandbox-policy.ts'
 import { isKnownSkillId } from '../../skills/catalog.ts'
 import { ensureTasksYaml, scaffoldTasksYaml } from '../../tasks/init.ts'
 import { loadTasks, mutateTasks } from '../../tasks/loader.ts'
-import { isTaskClass } from '../../tasks/schema.ts'
+import { isTaskClass, type Task } from '../../tasks/schema.ts'
 import { errorResponse, jsonResponse, validateTaskId } from '../http.ts'
 import { readEnv } from '../settings-store.ts'
 import type { DiagnoseRow, TaskRow } from '../types.ts'
@@ -149,6 +157,7 @@ function buildTaskRow(
     description: t.description,
     status: t.status,
     retryReason: t.retry_reason ?? null,
+    resume: t.resume,
     skill: t.skill ?? null,
     ...assignedExecutor(t, cfg),
     retryCount: t.retry_count,
@@ -502,6 +511,54 @@ async function handleApiTasksCreate(req: Request, root: string): Promise<Respons
   return jsonResponse({ ok: true, id: result.id })
 }
 
+export function handleApiTasksApply(url: URL, root: string): Response {
+  const id = validateTaskId(decodeURIComponent(url.pathname.split('/')[3] ?? ''))
+  if (!id) return errorResponse('Missing or invalid task id', 400)
+  if (!existsSync(join(root, 'tasks.yaml'))) return errorResponse('tasks.yaml not found', 404)
+  try {
+    return mutateTasks(root, (file) => {
+      const task = file.tasks.find((item) => item.id === id)
+      if (!task) return errorResponse('Task not found', 404)
+      if (task.status !== 'failed_permanent' || !task.resume)
+        return errorResponse('Task has no failed work to apply', 409)
+      const worktree = openWorktree(
+        root,
+        task.resume.worktree,
+        task.resume.branch,
+        task.resume.base,
+      )
+      if (!worktree) return errorResponse('Preserved worktree is unavailable', 409)
+      const fork = worktreeForkPoint(worktree.path)!
+      const changed = listWorktreeChanges(worktree.path, fork)
+        .map(({ path }) => path)
+        .filter(
+          (path) =>
+            !isHostToolingArtifact(path, task.output) &&
+            (!worktree.setupArtifacts.includes(path) || task.output.includes(path)),
+        )
+      const effective = resolveEffectiveOutputs(task.output, changed)
+      if (effective.protectedHits.length)
+        return errorResponse(
+          `CONTRACT VIOLATION — protected paths: ${effective.protectedHits.join(', ')}`,
+          409,
+        )
+      for (const path of effective.outputs) resolveProjectPath(worktree.path, path, 'write')
+      mergeWorktreeBack(
+        worktree,
+        'commit',
+        `orchestos(${task.id}): ${task.description.slice(0, 72)}`,
+        effective.outputs,
+      )
+      task.status = 'done'
+      task.resume = undefined
+      task.retry_reason = 'Aplicado por el usuario pese a QA'
+      return jsonResponse({ ok: true, id })
+    })
+  } catch (error) {
+    return errorResponse(error instanceof Error ? error.message : String(error), 409)
+  }
+}
+
 async function handleApiTasksRun(
   req: Request,
   url: URL,
@@ -635,6 +692,21 @@ async function handleApiTasksSteps(
   return jsonResponse({ steps })
 }
 
+function cleanupTaskResume(root: string, task: Task): void {
+  if (!task.resume) return
+  for (const args of [
+    ['worktree', 'remove', '--force', '--', task.resume.worktree],
+    ['branch', '-D', '--', task.resume.branch],
+  ]) {
+    try {
+      const result = git(args, root)
+      if (result.exitCode !== 0) console.warn(`[tasks] cleanup ${task.id}: ${result.stderr}`)
+    } catch (error) {
+      console.warn(`[tasks] cleanup ${task.id}: ${String(error)}`)
+    }
+  }
+}
+
 function handleApiTasksDelete(url: URL, root: string): Response {
   const id = decodeURIComponent(url.pathname.split('/')[3] ?? '')
   if (!id) return errorResponse('Missing task id', 400)
@@ -642,6 +714,7 @@ function handleApiTasksDelete(url: URL, root: string): Response {
   try {
     const deleted = mutateTasks(root, (file) => {
       const before = file.tasks.length
+      for (const task of file.tasks.filter((task) => task.id === id)) cleanupTaskResume(root, task)
       ;(file as any).tasks = file.tasks.filter((t: any) => t.id !== id)
       return before !== file.tasks.length
     })
@@ -675,6 +748,8 @@ async function handleApiTasksBulkDelete(req: Request, root: string): Promise<Res
   try {
     const deleted = mutateTasks(root, (file) => {
       const before = file.tasks.length
+      for (const task of file.tasks.filter((task) => ids.has(task.id)))
+        cleanupTaskResume(root, task)
       ;(file as any).tasks = file.tasks.filter((t: any) => !ids.has(t.id))
       return before - file.tasks.length
     })

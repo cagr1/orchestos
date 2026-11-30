@@ -364,6 +364,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.61.1",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Botón Apply de una tarea con el trabajo conservado",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "LRN.1",
       "sprint": "Etapa 2 — Uso real",
       "block": null,

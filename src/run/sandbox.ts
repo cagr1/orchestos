@@ -1,13 +1,14 @@
-import { existsSync, mkdirSync, symlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
 import { delimiter, dirname, join, win32 } from 'node:path'
 import {
   listCommittedWorktreePaths,
   listWorktreeChanges,
   worktreeForkPoint,
+  worktreeSetupArtifacts,
 } from './executors/worktree-diff.ts'
 import { withGitLock } from './git-lock.ts'
 import { normalizeRelPath } from './path-policy.ts'
-import { derivedFilesFor, discardDerivedFiles } from './sandbox-policy.ts'
+import { derivedFilesFor, discardDerivedFiles, resolveSandboxBase } from './sandbox-policy.ts'
 
 export interface Worktree {
   path: string
@@ -104,6 +105,41 @@ export function git(
     )
       return result
     Bun.sleepSync(Math.min(100, remaining))
+  }
+}
+
+/** Reopen only a worktree registered to this repository, with its original fork metadata. */
+export function openWorktree(
+  projectRoot: string,
+  path: string,
+  branch: string,
+  baseBranch?: string,
+): Worktree | null {
+  if (!existsSync(path)) return null
+  const listed = git(['worktree', 'list', '--porcelain', '-z'], projectRoot)
+  const registered = listed.stdout.split('\0\0').some((entry) => {
+    const fields = entry.split('\0')
+    return (
+      fields.includes(`worktree ${realpathSync.native(path)}`) &&
+      fields.includes(`branch refs/heads/${branch}`)
+    )
+  })
+  if (listed.exitCode !== 0 || !registered || !worktreeForkPoint(path)) return null
+  const base = baseBranch ?? resolveSandboxBase(projectRoot).branch
+  if (!base) return null
+  return {
+    path,
+    branch,
+    baseBranch: base,
+    projectRoot,
+    setupArtifacts: worktreeSetupArtifacts(path),
+    cleanup: () => {
+      const removed = git(['worktree', 'remove', '--force', '--', path], projectRoot)
+      if (removed.exitCode !== 0) throw new Error(`Failed to remove worktree: ${removed.stderr}`)
+      const deleted = git(['branch', '-D', '--', branch], projectRoot)
+      if (deleted.exitCode !== 0)
+        throw new Error(`Failed to delete worktree branch: ${deleted.stderr}`)
+    },
   }
 }
 

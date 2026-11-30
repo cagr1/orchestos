@@ -148,6 +148,14 @@ export function resolveSandboxMode(
     )
   }
 
+  return resolveSandboxBase(projectRoot, warnings)
+}
+
+/** Resolve the same base for new worktrees and legacy preserved attempts. */
+export function resolveSandboxBase(
+  projectRoot: string,
+  warnings: string[] = [],
+): SandboxPolicyResult {
   const configured = getProject(projectRoot)?.base_branch
   if (configured) {
     const check = git(

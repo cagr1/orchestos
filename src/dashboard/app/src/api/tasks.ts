@@ -1,6 +1,7 @@
 import type { TaskItem, TaskStatus } from '../types/orchestos'
 
 export interface TaskRowResponse {
+  resume?: TaskItem['resume']
   launch: TaskItem['launch']
   id: string
   description: string
@@ -43,6 +44,7 @@ function mapTask(row: TaskRowResponse): TaskItem {
     acceptance_criteria: row.acceptanceCriteria,
     retryCount: row.retryCount,
     retryReason: row.retryReason,
+    resume: row.resume,
     failureKind: row.failureKind ?? null,
     qaVerdict: row.qaVerdict,
     runId: row.runId,
@@ -218,4 +220,13 @@ export async function runTask(
     await new Promise((resolve) => setTimeout(resolve, 2_000))
   }
   throw new Error(latest?.retryReason || `Task ${taskId} remained pending after 10 minutes`)
+}
+
+export async function applyTask(taskId: string, projectId: string): Promise<void> {
+  const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/apply`, {
+    method: 'POST',
+    headers: { 'x-orchestos-project-id': projectId },
+  })
+  const body = await response.json()
+  if (!response.ok) throw new Error(body?.error || `Request failed (${response.status})`)
 }

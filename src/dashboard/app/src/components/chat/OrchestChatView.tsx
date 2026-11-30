@@ -62,6 +62,7 @@ interface OrchestChatViewProps {
   onApproveHeldTask?: (taskId: string) => void | Promise<void>
   onRejectHeldTask?: (taskId: string) => void | Promise<void>
   onViewEvidence?: (runId: string) => void | Promise<void>
+  onApplyTask?: (taskId: string) => void | Promise<void>
   onRetryTask?: (taskId: string) => void | Promise<void>
   onCommitRunTask?: (taskId: string, files: string[]) => void | Promise<void>
   sessionStatus?: SessionStatus | null
@@ -86,6 +87,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
   onApproveHeldTask,
   onRejectHeldTask,
   onRetryTask,
+  onApplyTask,
   onViewEvidence,
   onCommitRunTask,
   sessionStatus,
@@ -607,13 +609,17 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                         )}
                         {showCard && (
                           <TaskCard
-                            card={
-                              tasks.some(
-                                (task) => task.id === showCard.taskId && task.status === 'running',
-                              )
-                                ? { ...showCard, state: 'running' }
-                                : showCard
-                            }
+                            card={{
+                              ...showCard,
+                              resume: tasks.find((task) => task.id === showCard.taskId)?.resume,
+                              state:
+                                tasks.find((task) => task.id === showCard.taskId)?.status === 'done'
+                                  ? 'done'
+                                  : tasks.find((task) => task.id === showCard.taskId)?.status ===
+                                      'running'
+                                    ? 'running'
+                                    : showCard.state,
+                            }}
                             activeRunId={tasks.find((task) => task.id === showCard.taskId)?.runId}
                             approvals={
                               approvals[
@@ -648,6 +654,11 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                             }
                             onViewEvidence={(runId) =>
                               runReportAction(showCard.actionKey, () => onViewEvidence?.(runId))
+                            }
+                            onApply={() =>
+                              runReportAction(showCard.actionKey, () =>
+                                onApplyTask?.(showCard.taskId),
+                              )
                             }
                             onRetry={() =>
                               runReportAction(showCard.actionKey, () =>

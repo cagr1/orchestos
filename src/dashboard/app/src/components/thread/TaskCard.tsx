@@ -122,6 +122,7 @@ interface TaskCardProps {
   onApprove?: () => void
   onReject?: () => void
   onViewEvidence?: (runId: string) => void
+  onApply?: () => void
   onRetry?: () => void
   onCommit?: (files: string[]) => void
   projectId?: string | null
@@ -136,6 +137,7 @@ export function TaskCard({
   onApprove,
   onReject,
   onRetry,
+  onApply,
   onViewEvidence,
   onCommit,
   projectId,
@@ -521,6 +523,11 @@ export function TaskCard({
             <Button variant="primary" leadingIcon={RotateCw} disabled={busy} onClick={onRetry}>
               {interrupted ? 'Resume' : 'Retry'}
             </Button>
+            {card.state === 'failed' && card.resume && (
+              <Button variant="secondary" leadingIcon={Check} disabled={busy} onClick={onApply}>
+                Apply
+              </Button>
+            )}
           </div>
         )}
       </motion.div>

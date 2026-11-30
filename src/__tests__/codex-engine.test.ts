@@ -20,6 +20,7 @@ import {
   buildCodexArgsDisplay,
   buildCodexChatArgs,
   buildCodexChatEnv,
+  buildCodexResumeArgs,
   CODEX_CHAT_EFFORT_LEVELS,
   codexEngine,
   ExecutorCodexError,
@@ -668,5 +669,20 @@ describe('ERP.4.8 — parseCodexStream.finalText', () => {
 
   it('sin agent_message → undefined', () => {
     expect(parseCodexStream(turn).finalText).toBeUndefined()
+  })
+})
+
+describe('USO.61-B — codex resume arguments', () => {
+  it('uses stdin and config sandbox, preserving model, effort and lean settings', () => {
+    const args = buildCodexResumeArgs('session-61', 'gpt-6-luna', 'medium')
+    expect(args.slice(0, 5)).toEqual(['exec', 'resume', 'session-61', '-', '--json'])
+    expect(args).toContain('sandbox_mode="workspace-write"')
+    expect(args).toContain('sandbox_workspace_write.network_access=true')
+    expect(args).toContain('features.plugins=false')
+    expect(args).toContain('model_reasoning_effort=medium')
+    expect(args.slice(args.indexOf('-m'), args.indexOf('-m') + 2)).toEqual(['-m', 'gpt-6-luna'])
+    expect(args).not.toContain('--sandbox')
+    expect(args).not.toContain('--color')
+    expect(buildCodexResumeArgs('session-61')).not.toContain('-m')
   })
 })

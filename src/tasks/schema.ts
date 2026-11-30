@@ -73,6 +73,7 @@ export interface Task {
   status: TaskStatus
   retry_count: number
   retry_reason?: string // last QA fail reason
+  resume?: { worktree: string; branch: string; base?: string; session_id?: string }
   qa_verdict?: 'pass' | 'fail' | 'skipped'
   run_id?: string // last SQLite run id
 }
@@ -117,8 +118,31 @@ export function validateTask(t: unknown, index: number): Task {
     status: validateMember(task.status, TASK_STATUSES, 'status', err) ?? 'pending',
     retry_count: typeof task.retry_count === 'number' ? task.retry_count : 0,
     retry_reason: typeof task.retry_reason === 'string' ? task.retry_reason : undefined,
+    resume: validateResume(task.resume, err),
     qa_verdict: validateMember(task.qa_verdict, QA_VERDICTS, 'qa_verdict', err),
     run_id: typeof task.run_id === 'string' ? task.run_id : undefined,
+  }
+}
+
+function validateResume(value: unknown, err: (msg: string) => never): Task['resume'] {
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== 'object' || Array.isArray(value)) err('invalid resume')
+  const resume = value as Record<string, unknown>
+  for (const field of ['worktree', 'branch'] as const) {
+    if (typeof resume[field] !== 'string' || !resume[field].trim()) err(`invalid resume.${field}`)
+  }
+  if (resume.base !== undefined && (typeof resume.base !== 'string' || !resume.base.trim()))
+    err('invalid resume.base')
+  if (
+    resume.session_id !== undefined &&
+    (typeof resume.session_id !== 'string' || !resume.session_id.trim())
+  )
+    err('invalid resume.session_id')
+  return {
+    worktree: resume.worktree as string,
+    branch: resume.branch as string,
+    base: resume.base as string | undefined,
+    session_id: resume.session_id as string | undefined,
   }
 }
 

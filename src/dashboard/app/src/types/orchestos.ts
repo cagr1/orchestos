@@ -13,6 +13,7 @@ export type QaVerdict = 'pass' | 'fail' | 'skipped' | null
 export type ExecutionEngine = 'single-shot' | 'agentic' | (string & {})
 
 export interface TaskItem {
+  resume?: { worktree: string; branch: string; session_id?: string }
   launch?: { id: string; startedAt: string; settled: TaskLaunchSettled } | null
   id: string
   title?: string
