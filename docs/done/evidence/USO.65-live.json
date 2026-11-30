@@ -1,0 +1,60 @@
+{
+  "gate": "USO.65-dev-servers",
+  "pass": true,
+  "date": "2026-11-30",
+  "how": "dashboard aparte en 4378, HOME temporal, proyecto fixture con python3 -m http.server; Playwright headless",
+  "steps": [
+    {
+      "name": "No indicator without servers",
+      "ok": true
+    },
+    {
+      "name": "Process started",
+      "ok": true,
+      "detail": "Started in a Dev terminal. Call preview_navigate with the app URL (e.g. http://localhost:5173); it waits up to 60 s for the server."
+    },
+    {
+      "name": "Indicator shows 1 server and port",
+      "ok": true
+    },
+    {
+      "name": "Open loads the server in Preview",
+      "ok": true,
+      "detail": "http://localhost:8123/"
+    },
+    {
+      "name": "Preview renders the app",
+      "ok": true
+    },
+    {
+      "name": "Logs activates the process tab",
+      "ok": true
+    },
+    {
+      "name": "Stop hides the indicator",
+      "ok": true
+    },
+    {
+      "name": "Port is free after Stop",
+      "ok": true
+    },
+    {
+      "name": "+ menu lists Terminal and Browser",
+      "ok": true
+    },
+    {
+      "name": "Indicator in light theme",
+      "ok": true
+    },
+    {
+      "name": "No browser errors",
+      "ok": true
+    }
+  ],
+  "captures": [
+    "USO.65-bar-dark.png",
+    "USO.65-panel-dark.png",
+    "USO.65-plus-dark.png",
+    "USO.65-panel-light.png"
+  ]
+}

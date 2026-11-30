@@ -353,7 +353,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
       ),
     'Beta active; Alpha remains in API',
   )
-  await page.getByRole('button', { name: 'New session', exact: true }).click()
+  await page.getByRole('button', { name: 'New tab', exact: true }).click()
   const agentMenu = page.getByRole('dialog', { name: 'Launch agent', exact: true })
   await agentMenu.waitFor()
   await agentMenu.locator('[role=option][aria-selected=true]').waitFor()
@@ -374,7 +374,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
     (await agentMenu.count()) === 0 && (await tabs.getByRole('tab').count()) === beforeNew,
     'tab count unchanged',
   )
-  await page.getByRole('button', { name: 'New session', exact: true }).click()
+  await page.getByRole('button', { name: 'New tab', exact: true }).click()
   await agentMenu.waitFor()
   await agentMenu.locator('[role=option][aria-selected=true]').waitFor()
   await page.keyboard.press('Enter')
@@ -392,7 +392,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
     await visible(fresh.getByRole('button', { name: 'Task approval mode', exact: true })),
   )
   await page.getByRole('button', { name: 'Close tab New session', exact: true }).click()
-  await page.getByRole('button', { name: 'New session', exact: true }).click()
+  await page.getByRole('button', { name: 'New tab', exact: true }).click()
   await agentMenu.waitFor()
   await agentMenu.locator('[role=option][aria-selected=true]').waitFor()
   await page.keyboard.press('ArrowDown')
@@ -425,7 +425,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
     await fresh.innerText(),
   )
   await shot('new-session')
-  await page.getByRole('button', { name: 'New session', exact: true }).click()
+  await page.getByRole('button', { name: 'New tab', exact: true }).click()
   await agentMenu.waitFor()
   await agentMenu.locator('[role=option][aria-selected=true]').waitFor()
   await step(
@@ -508,7 +508,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   await reloadChat()
   await enterDev()
   await tabs.getByRole('tab').nth(7).waitFor()
-  const plus = page.getByRole('button', { name: 'New session', exact: true })
+  const plus = page.getByRole('button', { name: 'New tab', exact: true })
   await step(
     'plus stays visible with eight open tabs',
     await plus.evaluate((button) => {
@@ -546,7 +546,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
     tabScrollAfterPolling === initialTabScroll,
     `scrollLeft ${initialTabScroll} → ${tabScrollAfterPolling}`,
   )
-  await page.getByRole('button', { name: 'New session', exact: true }).click()
+  await page.getByRole('button', { name: 'New tab', exact: true }).click()
   await agentMenu.waitFor()
   await agentMenu.locator('[role=option][aria-selected=true]').waitFor()
   await page.screenshot({ path: '/tmp/UI.47-menu.png' })
@@ -580,7 +580,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   )
   await shot('opencode-terminal-tab')
   await page.screenshot({ path: '/tmp/UI.47-opencode.png' })
-  await page.getByRole('button', { name: 'New session', exact: true }).click()
+  await page.getByRole('button', { name: 'New tab', exact: true }).click()
   await agentMenu.waitFor()
   await agentMenu.locator('[role=option][aria-selected=true]').waitFor()
   await step(

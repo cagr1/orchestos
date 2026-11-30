@@ -9,9 +9,12 @@ import { handleMcpMessage } from '../mcp/server.ts'
 import { loadOrCreateDashboardToken } from './auth-token.ts'
 import {
   devCommand,
+  devProcessInfo,
   getDevProcess,
   listDevProcesses,
+  restartDevProcess,
   startDevProcess,
+  stopDevProcess,
   stopDevProcesses,
 } from './dev-processes.ts'
 import { startServer } from './server.ts'
@@ -63,6 +66,40 @@ test('shell command uses the platform login-command form', () => {
     '/c',
     'echo hi',
   ])
+})
+test('detects the first local URL in ANSI Vite output and clears it on Restart', async () => {
+  const root = fixture()
+  const { entry } = startDevProcess('uso63-process', root, {
+    command: `printf '\\033[32m  Local: http://localhost:5173/\\033[0m\\nhttps://127.0.0.1:3000/\\n'; sleep 30`,
+  })
+  await until(() => entry.url !== undefined)
+  expect(devProcessInfo(entry)).toMatchObject({ url: 'http://localhost:5173/', port: 5173 })
+  expect(await stopDevProcess(entry, async () => true)).toEqual({ portFree: true })
+  await until(() => entry.code !== null)
+  restartDevProcess(entry)
+  expect(entry.url).toBeUndefined()
+  expect(devProcessInfo(entry).port).toBeUndefined()
+})
+test('ignores output without a local URL', async () => {
+  const { entry } = startDevProcess('uso63-process', fixture(), {
+    command: 'printf "Ready on port 5173 https://example.com:3000/\\n"',
+  })
+  await until(() => entry.code !== null)
+  expect(devProcessInfo(entry).url).toBeUndefined()
+  expect(await stopDevProcess(entry)).toEqual({ portFree: true })
+})
+test('Stop polls the injected port probe until free and reports a busy port after 3 seconds', async () => {
+  const { entry } = startDevProcess('uso63-process', fixture(), { command: 'sleep 30' })
+  entry.url = 'http://localhost:5173/'
+  const ports: number[] = []
+  expect(
+    await stopDevProcess(entry, async (port) => {
+      ports.push(port)
+      return ports.length === 2
+    }),
+  ).toEqual({ portFree: true })
+  expect(ports).toEqual([5173, 5173])
+  expect(await stopDevProcess(entry, async () => false)).toEqual({ portFree: false })
 })
 test('MCP schema, validation and offer identity include dashboard routing without credentials', async () => {
   const offer = {

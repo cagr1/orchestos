@@ -598,7 +598,7 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   (12/12/134). Gate en vivo: navegador (Playwright headless), dashboard en 4377 con HOME temporal: Free up → Delete
   borra `~/.codex/cache/blob.bin` y muestra "Freed 2 MB" — `docs/done/evidence/USO.64.2-live.json`. Ejecutado por:
   claude-opus-5-5 (fix chico)
-- [ ] **USO.65 — Servidores visibles y un navegador compartido con el agente.** (Carlos, 2026-11-30, tras USO.63)
+- [x] **USO.65 — Servidores visibles y un navegador compartido con el agente.** (Carlos, 2026-11-30, tras USO.63)
   El servidor que lanza el chat solo se ve y se para desde su pestaña; cerrada, no hay dónde encontrarlo ("me falta
   intuición para parar las cosas"). Y Preview (iframe) y `preview_*` (Playwright headless) son dos navegadores
   distintos. Investigación (`investigar`, 2026-11-30): Claude Desktop tiene menú Dev servers + panel Background tasks
@@ -612,6 +612,22 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   3. Navegador compartido: la página de Playwright del agente se ve en Preview (screencast CDP con entrada del usuario;
      viabilidad por probar). Si no es viable, Chromium visible. Sin MCP de navegador adicional (Playwright MCP, Chrome
      DevTools MCP, Claude in Chrome: este último exige extensión y plan Anthropic, no sirve multi-LLM).
+  GO de Carlos 2026-11-30 a 1 y 2 ("botones visualmente elegantes, la misma visión"); el 3 pasa a USO.66.
+  Hecho: `dev-processes.ts` detecta la URL del servidor en su salida y `stop` responde `portFree` tras sondear el
+  puerto 3 s; `DevServersEntry` en la barra de Dev ("1 server · :5173") con panel Open/Logs/Stop y aviso
+  "still busy"; el `+` de pestañas suma Terminal y Browser (`aria-label` "New tab"). Fixes del cerebro tras el gate:
+  Open/Logs cierran el panel; el lado derecho de la barra va en un contenedor `ml-auto` (el indicador quedaba
+  centrado). Revisión `qa` (Codex): sin defectos.
+  Texto visible: "server", "servers", "busy", "still busy", "Terminal", "Browser" (estado con cuenta y puerto, y filas
+  de un menú junto a nombres de agentes: un ícono no dice cuántos servidores, qué puerto sigue ocupado ni qué abre)
+  Gate en vivo: navegador (Playwright headless), dashboard en 4378 con HOME temporal y python3 -m http.server:
+  indicador, Open carga Preview, Logs, Stop libera el puerto, + Terminal/Browser, tema claro; ui:gate agent-launcher
+  21/21 y dev-session-tabs 50/50 — `docs/done/evidence/USO.65-live.json`
+  Ejecutado por: gpt-6-sol (criterio) + claude-opus-5-5 (fixes de layout y cierre de panel) · Spec: docs/specs/USO.65.md
+- [ ] **USO.66 — Preview muestra la página que maneja el agente.** (2026-11-30, sale de USO.65 punto 3) `preview_*`
+  (`src/mcp/preview.ts:55`) lanza Chromium headless propio; Preview es un iframe aparte. Primero, prueba de
+  viabilidad: Chromium con `--remote-debugging-port`, endpoint guardado junto a la URL del preview, el dashboard se
+  conecta por CDP y retransmite `Page.screencastFrame` con entrada del usuario. Si no es viable, Chromium visible.
 - [ ] **LRN.1 — OrchestOS aprende de los errores.** (abierto 2026-11-13; GO de Carlos a D1–D6; va después de SES.1 y
   no bloquea el uso real) Diseño: `docs/specs/LRN-1-opinion-fable.md`. Decisiones: D1 alcance por proyecto, global
   solo por promoción manual; D2 tope 1.000 tokens o 15 lecciones; D3 proponer ante firma repetida ≥2, par

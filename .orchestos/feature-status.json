@@ -424,6 +424,14 @@
       "sprint": "Etapa 2 — Uso real",
       "block": null,
       "title": "Servidores visibles y un navegador compartido con el agente",
+      "status": "done",
+      "closedDate": null
+    },
+    {
+      "id": "USO.66",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Preview muestra la página que maneja el agente",
       "status": "open",
       "closedDate": null
     },

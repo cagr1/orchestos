@@ -5,6 +5,7 @@ import { Tooltip } from '@/components/ui/tooltip'
 import type { SessionStatus } from '../../types/orchestos'
 import { ProviderLogo } from '../common/ProviderLogos'
 import { CliUpdatesEntry } from './CliUpdatesEntry'
+import { DevServersEntry, type DevServersProps } from './DevServersEntry'
 
 export interface CliQuotaInfo {
   id: string
@@ -116,6 +117,7 @@ interface ShellStatusBarProps {
   terminalOpen?: boolean
   onTogglePreview?: () => void
   previewOpen?: boolean
+  servers?: DevServersProps
 }
 
 export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
@@ -126,6 +128,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
   terminalOpen = false,
   onTogglePreview,
   previewOpen = false,
+  servers,
 }) => {
   const [hasUpdates, setHasUpdates] = useState(false)
   const [activeCliId, setActiveCliId] = useState<string | null>(null)
@@ -236,43 +239,46 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
         )}
       </div>
 
-      <CliUpdatesEntry onVisibilityChange={setHasUpdates} />
-      {onTogglePreview && (
-        <Tooltip content="Browser">
-          <button
-            type="button"
-            data-preview-toggle
-            onClick={onTogglePreview}
-            aria-pressed={previewOpen}
-            aria-label="Browser"
-            className={`${hasUpdates ? '' : 'ml-auto '}flex items-center p-1 rounded-control transition-colors ${
-              previewOpen
-                ? 'bg-app-elevated border border-app text-app'
-                : 'hover:bg-app-surface/60 text-app-muted hover:text-app'
-            }`}
-          >
-            <Globe className="w-3.5 h-3.5" />
-          </button>
-        </Tooltip>
-      )}
-      {onToggleTerminal && (
-        <Tooltip content="Terminal (Ctrl+`)">
-          <button
-            type="button"
-            data-terminal-toggle
-            onClick={onToggleTerminal}
-            aria-pressed={terminalOpen}
-            aria-label="Terminal"
-            className={`${onTogglePreview || hasUpdates ? '' : 'ml-auto '}flex items-center p-1 rounded-control transition-colors ${
-              terminalOpen
-                ? 'bg-app-elevated border border-app text-app'
-                : 'hover:bg-app-surface/60 text-app-muted hover:text-app'
-            }`}
-          >
-            <SquareTerminal className="w-3.5 h-3.5" />
-          </button>
-        </Tooltip>
-      )}
+      <div className="ml-auto flex items-center">
+        {servers && <DevServersEntry key={servers.projectId} {...servers} />}
+        <CliUpdatesEntry onVisibilityChange={setHasUpdates} />
+        {onTogglePreview && (
+          <Tooltip content="Browser">
+            <button
+              type="button"
+              data-preview-toggle
+              onClick={onTogglePreview}
+              aria-pressed={previewOpen}
+              aria-label="Browser"
+              className={`${hasUpdates ? '' : 'ml-auto '}flex items-center p-1 rounded-control transition-colors ${
+                previewOpen
+                  ? 'bg-app-elevated border border-app text-app'
+                  : 'hover:bg-app-surface/60 text-app-muted hover:text-app'
+              }`}
+            >
+              <Globe className="w-3.5 h-3.5" />
+            </button>
+          </Tooltip>
+        )}
+        {onToggleTerminal && (
+          <Tooltip content="Terminal (Ctrl+`)">
+            <button
+              type="button"
+              data-terminal-toggle
+              onClick={onToggleTerminal}
+              aria-pressed={terminalOpen}
+              aria-label="Terminal"
+              className={`${onTogglePreview || hasUpdates ? '' : 'ml-auto '}flex items-center p-1 rounded-control transition-colors ${
+                terminalOpen
+                  ? 'bg-app-elevated border border-app text-app'
+                  : 'hover:bg-app-surface/60 text-app-muted hover:text-app'
+              }`}
+            >
+              <SquareTerminal className="w-3.5 h-3.5" />
+            </button>
+          </Tooltip>
+        )}
+      </div>
 
       {/* Floating Detail Panel (above the bar, not clipped) */}
       {activeCli && (

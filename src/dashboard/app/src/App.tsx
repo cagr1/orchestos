@@ -27,7 +27,13 @@ import {
 } from './api/chat'
 import { type DashboardBuildResponse, getDashboardBuild, staleBuild } from './api/dashboardBuild'
 import { getProjectContext } from './api/project'
-import { chooseProject, deleteProject, listProjects, purgeProjectData } from './api/projects'
+import {
+  chooseProject,
+  deleteProject,
+  listProjects,
+  purgeProjectData,
+  savePreviewUrl,
+} from './api/projects'
 import {
   addInstinct,
   addLibrarySkill,
@@ -85,6 +91,7 @@ import { GoToFileDialog } from './components/dev/GoToFileDialog'
 import { OpenCodeTerminal } from './components/dev/OpenCodeTerminal'
 import { type HistorySession, OrcaRightInspector } from './components/dev/OrcaRightInspector'
 import { OrchestDevWorkspace } from './components/dev/OrchestDevWorkspace'
+import { previewUrlKey } from './components/dev/preview-url'
 import {
   closeSessionTab,
   convertNewTab,
@@ -98,6 +105,7 @@ import {
   restoreSessionTabs,
   SESSION_TABS_KEY,
 } from './components/dev/session-tabs'
+import type { DevServer } from './components/layout/DevServersEntry'
 import { ShellHeader } from './components/layout/ShellHeader'
 import { ShellSidebar } from './components/layout/ShellSidebar'
 import { ShellStatusBar } from './components/layout/ShellStatusBar'
@@ -713,6 +721,11 @@ export default function App() {
     updateDevTabs(currentProject.id, openTerminalTab)
   }
 
+  const [devServers, setDevServers] = useState<{ projectId: string; entries: DevServer[] }>({
+    projectId: '',
+    entries: [],
+  })
+  const [previewRevision, setPreviewRevision] = useState(0)
   useEffect(() => {
     if (mode !== 'dev' || !currentProjectId) return
     let disposed = false
@@ -724,12 +737,9 @@ export default function App() {
           `/api/dev-processes?project=${encodeURIComponent(currentProjectId)}`,
         )
         if (!response.ok) return
-        const entries = (await response.json()) as {
-          id: string
-          command: string
-          code: number | null
-        }[]
+        const entries = (await response.json()) as DevServer[]
         if (disposed) return
+        setDevServers({ projectId: currentProjectId, entries })
         const fresh = entries.filter(
           (entry) => (restored || entry.code === null) && !seen.has(entry.id),
         )
@@ -2295,6 +2305,8 @@ export default function App() {
                 <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
                   <DevSessionTabs
                     onOpenSettings={() => handleOpenSettings('providers')}
+                    onOpenTerminal={handleOpenTerminal}
+                    onOpenBrowser={handleOpenPreview}
                     agents={currentProject?.agents ?? []}
                     state={activeDevTabs}
                     runningSessionIds={runningSessionIds}
@@ -2394,6 +2406,7 @@ export default function App() {
                             className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col"
                           >
                             <DevPreviewPanel
+                              key={previewRevision}
                               projectId={currentProject.id}
                               active={tab.id === activeDevTabs.activeId}
                             />
@@ -2532,6 +2545,34 @@ export default function App() {
           </div>
         </div>
         <ShellStatusBar
+          servers={
+            mode === 'dev' && currentProjectId
+              ? {
+                  projectId: currentProjectId,
+                  entries: devServers.projectId === currentProjectId ? devServers.entries : [],
+                  onOpen: (server) => {
+                    if (!server.url) return
+                    localStorage.setItem(previewUrlKey(currentProjectId), server.url)
+                    void savePreviewUrl(currentProjectId, server.url)
+                      .then(() => {
+                        setPreviewRevision((revision) => revision + 1)
+                        updateDevTabs(currentProjectId, openPreviewTab)
+                      })
+                      .catch(() => {})
+                  },
+                  onLogs: (server) =>
+                    updateDevTabs(currentProjectId, (state) => ({
+                      tabs: state.tabs.some((tab) => tab.id === server.id)
+                        ? state.tabs
+                        : [
+                            ...state.tabs,
+                            { type: 'process', id: server.id, command: server.command },
+                          ],
+                      activeId: server.id,
+                    })),
+                }
+              : undefined
+          }
           status={sessionStatus}
           refreshing={refreshingUsage}
           onRefresh={() => void refreshUsage()}

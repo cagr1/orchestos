@@ -546,8 +546,11 @@ export async function route(
       } else if (method === 'POST') {
         const entry = getDevProcess(scope.id, url.pathname.split('/')[3] ?? '')
         if (!entry) return errorResponse('Process not found', 404)
-        if (url.pathname.endsWith('/stop')) await stopDevProcess(entry)
-        else restartDevProcess(entry)
+        if (url.pathname.endsWith('/stop')) {
+          const { portFree } = await stopDevProcess(entry)
+          return Response.json({ ...devProcessInfo(entry), portFree })
+        }
+        restartDevProcess(entry)
         return Response.json(devProcessInfo(entry))
       }
       return errorResponse('Method not allowed', 405)

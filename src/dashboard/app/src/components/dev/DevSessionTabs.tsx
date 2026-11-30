@@ -19,6 +19,8 @@ export function DevSessionTabs({
   onClose,
   onNew,
   onOpenSettings,
+  onOpenTerminal,
+  onOpenBrowser,
   onPin,
   runningSessionIds,
   dirtyFileTabs,
@@ -29,6 +31,8 @@ export function DevSessionTabs({
   onSelect: (id: string) => void
   onClose: (id: string) => void
   onNew: (action: ReturnType<typeof devSessionAction>) => void
+  onOpenTerminal?: () => void
+  onOpenBrowser?: () => void
   onOpenSettings: () => void
   onPin: (request: OpenPathRequest) => void
   runningSessionIds: Set<string>
@@ -269,7 +273,7 @@ export function DevSessionTabs({
       <button
         type="button"
         ref={buttonRef}
-        aria-label="New session"
+        aria-label="New tab"
         aria-haspopup="dialog"
         aria-expanded={!!anchor}
         onClick={(event) => {
@@ -287,6 +291,8 @@ export function DevSessionTabs({
           onChoose={choose}
           onClose={() => setAnchor(null)}
           onOpenSettings={onOpenSettings}
+          onOpenTerminal={onOpenTerminal}
+          onOpenBrowser={onOpenBrowser}
         />
       )}
     </div>

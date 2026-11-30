@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { connect } from 'node:net'
 import { parseTerminalCommand, RUN_IN_TERMINAL_RESPONSE } from '../mcp/run-in-terminal.ts'
 import { createTerminalSession, resolveShellCommand } from './terminal.ts'
 
@@ -9,13 +10,21 @@ type Managed = {
   root: string
   command: string
   code: number | null
+  url?: string
   session?: ReturnType<typeof createTerminalSession>
   buffer: Buffer
   subscribers: Set<(event: Event) => void>
 }
 const processes = new Map<string, Managed>()
 export function devProcessInfo(process: Managed) {
-  return { id: process.id, command: process.command, code: process.code, pid: process.session?.pid }
+  return {
+    id: process.id,
+    command: process.command,
+    code: process.code,
+    pid: process.session?.pid,
+    url: process.url,
+    port: process.url ? Number(process.url.match(/:(\d+)\/$/)?.[1]) : undefined,
+  }
 }
 export function listDevProcesses(project: string) {
   return [...processes.values()].filter((entry) => entry.project === project).map(devProcessInfo)
@@ -44,6 +53,7 @@ function launch(entry: Managed) {
   if (duplicate) return { entry: duplicate, text: 'Already running in a Dev terminal.' }
   if (running.length >= 3) throw new Error('At most 3 Dev processes may run per project.')
   entry.code = null
+  entry.url = undefined
   entry.buffer = Buffer.alloc(0)
   entry.session = createTerminalSession({
     cwd: entry.root,
@@ -51,6 +61,13 @@ function launch(entry: Managed) {
     rows: 30,
     command: devCommand(entry.command),
     onData(data) {
+      if (!entry.url) {
+        const text = data.toString().replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
+        const match = text.match(
+          /https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):(\d{2,5})\/?/,
+        )
+        if (match) entry.url = `http://localhost:${match[1]}/`
+      }
       entry.buffer = Buffer.concat([entry.buffer, data]).subarray(-256 * 1024)
       for (const notify of entry.subscribers) notify(data)
     },
@@ -75,8 +92,29 @@ export function startDevProcess(project: string, root: string, input: unknown) {
     subscribers: new Set(),
   })
 }
-export async function stopDevProcess(entry: Managed) {
+function portIsFree(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect({ host: '127.0.0.1', port })
+    const finish = (free: boolean) => {
+      socket.destroy()
+      resolve(free)
+    }
+    socket.once('connect', () => finish(false))
+    socket.once('error', () => finish(true))
+    socket.setTimeout(100, () => finish(false))
+  })
+}
+export async function stopDevProcess(entry: Managed, probe = portIsFree) {
+  const { port } = devProcessInfo(entry)
   await entry.session?.close()
+  if (port === undefined) return { portFree: true }
+  const deadline = Date.now() + 3000
+  do {
+    if (await probe(port)) return { portFree: true }
+    if (Date.now() >= deadline) break
+    await Bun.sleep(100)
+  } while (Date.now() < deadline)
+  return { portFree: false }
 }
 export function restartDevProcess(entry: Managed) {
   if (entry.code === null) return { entry, text: 'Already running in a Dev terminal.' }
@@ -91,6 +129,6 @@ export function subscribeDevProcess(entry: Managed, notify: (event: Event) => vo
   }
 }
 export async function stopDevProcesses() {
-  await Promise.all([...processes.values()].map(stopDevProcess))
+  await Promise.all([...processes.values()].map((entry) => stopDevProcess(entry)))
   processes.clear()
 }

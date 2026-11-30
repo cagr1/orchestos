@@ -74,7 +74,7 @@ export default async function agentLauncher({ page, api, step, shot, cleanup, vi
   )
   await page.route(modesRoute, modesHandler)
   const tabs = page.locator('[data-dev-session-tabs]')
-  const plus = page.getByRole('button', { name: 'New session', exact: true })
+  const plus = page.getByRole('button', { name: 'New tab', exact: true })
   const dialog = page.getByRole('dialog', { name: 'Launch agent', exact: true })
   const search = dialog.getByRole('combobox', { name: 'Search agents', exact: true })
   const selected = dialog.locator('[role=option][aria-selected=true]')

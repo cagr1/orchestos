@@ -162,7 +162,7 @@ export default async function devRoutingEffort({ page, api, step, shot, cleanup,
     (await control.innerText()).trim().endsWith('· high'),
     await control.innerText(),
   )
-  await page.getByRole('button', { name: 'New session', exact: true }).click()
+  await page.getByRole('button', { name: 'New tab', exact: true }).click()
   await page
     .getByRole('dialog', { name: 'Launch agent' })
     .getByRole('option', { name: 'Claude', exact: true })
@@ -202,7 +202,7 @@ export default async function devRoutingEffort({ page, api, step, shot, cleanup,
     }),
   )
   await shot('new-tab-session-high')
-  await page.getByRole('button', { name: 'New session', exact: true }).click()
+  await page.getByRole('button', { name: 'New tab', exact: true }).click()
   await page
     .getByRole('dialog', { name: 'Launch agent' })
     .getByRole('option', { name: 'Claude', exact: true })
