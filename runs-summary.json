@@ -1,7 +1,56 @@
 {
-  "exported_at": "2026-11-30T10:55:57.647Z",
+  "exported_at": "2026-11-30T11:25:43.580Z",
   "total_runs": 20,
   "runs": [
+    {
+      "id": "eeea58d6-5a8c-4598-9271-df27a1445d20",
+      "task_class": "fix",
+      "model": "gpt-6-luna",
+      "provider": "codex",
+      "status": "blocked",
+      "qa_verdict": null,
+      "qa_reason": null,
+      "files_blocked": [
+        "dist/assets/index-BFE3a1bA.css",
+        "dist/assets/index-CmrlxVxA.js",
+        "dist/index.html"
+      ],
+      "checks_failed": 0,
+      "usd_cost": 0.02291182,
+      "elapsed_ms": 285731,
+      "tokens": 87787,
+      "created_at": "2026-11-30T11:09:23.279Z"
+    },
+    {
+      "id": "ccc81b34-8ef7-4ece-9078-1b57393b4708",
+      "task_class": "fix",
+      "model": "gpt-6-luna",
+      "provider": "codex",
+      "status": "failed",
+      "qa_verdict": "fail",
+      "qa_reason": "missing declared output(s): README.md, src/pages/NotFound.tsx, src/components/Despiece3D.tsx, src/components/PedidoDialog.tsx, src/content/productos.ts, src/content/secciones.ts, src/content/tienda.ts",
+      "files_blocked": [],
+      "checks_failed": 0,
+      "usd_cost": 0.030949859999999996,
+      "elapsed_ms": 352753,
+      "tokens": 117197,
+      "created_at": "2026-11-30T11:04:37.331Z"
+    },
+    {
+      "id": "86bd5fa6-722d-4f9e-be67-35ba4f44c5da",
+      "task_class": "chat",
+      "model": "claude-opus-5-5",
+      "provider": "claude",
+      "status": "done",
+      "qa_verdict": null,
+      "qa_reason": null,
+      "files_blocked": [],
+      "checks_failed": 0,
+      "usd_cost": 0.3084426,
+      "elapsed_ms": 47330,
+      "tokens": 4945,
+      "created_at": "2026-11-30T10:58:19.498Z"
+    },
     {
       "id": "a2d4417f-35ff-41e5-a300-307722a1b5cf",
       "task_class": "implement",
@@ -256,58 +305,13 @@
       "elapsed_ms": 20016,
       "tokens": 7531,
       "created_at": "2026-11-27T17:30:35.583Z"
-    },
-    {
-      "id": "c6a0e783-3cfc-44b5-8070-c16ae7fa5e52",
-      "task_class": "gate:run.3.4-auto-flow:implement",
-      "model": "gpt-6-luna",
-      "provider": "codex",
-      "status": "done",
-      "qa_verdict": "pass",
-      "qa_reason": "El archivo contiene una sola línea con el texto exacto solicitado.",
-      "files_blocked": [],
-      "checks_failed": 0,
-      "usd_cost": 0.00145196,
-      "elapsed_ms": 14471,
-      "tokens": 9454,
-      "created_at": "2026-11-27T17:29:56.259Z"
-    },
-    {
-      "id": "6022a66d-f8cf-4b52-8e94-f5fbd0dd9c73",
-      "task_class": "gate:run.3.4-auto-flow:implement",
-      "model": "gpt-6-luna",
-      "provider": "codex",
-      "status": "failed",
-      "qa_verdict": "fail",
-      "qa_reason": "El archivo incluye líneas vacías además del texto requerido, así que no contiene una sola línea exacta.",
-      "files_blocked": [],
-      "checks_failed": 0,
-      "usd_cost": 0.00148188,
-      "elapsed_ms": 16402,
-      "tokens": 9566,
-      "created_at": "2026-11-27T17:29:41.065Z"
-    },
-    {
-      "id": "298c6102-e687-4bf6-b97d-4864e82a083c",
-      "task_class": "gate:run.3.4-auto-flow:implement",
-      "model": "haiku",
-      "provider": "claude",
-      "status": "done",
-      "qa_verdict": "pass",
-      "qa_reason": "El archivo contiene una sola línea con el texto exacto solicitado.",
-      "files_blocked": [],
-      "checks_failed": 0,
-      "usd_cost": 0.0015279900000000001,
-      "elapsed_ms": 11845,
-      "tokens": 3669,
-      "created_at": "2026-11-27T17:29:03.624Z"
     }
   ],
   "stats": {
     "failed": 8,
-    "blocked": 0,
-    "done": 12,
+    "blocked": 1,
+    "done": 11,
     "qa_failed": 7,
-    "total_cost_usd": "1.4650"
+    "total_cost_usd": "1.8229"
   }
 }

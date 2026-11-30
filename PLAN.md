@@ -501,6 +501,17 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   proyecto, sin capturas; el juez QA recibe los outputs preservados, leídos con `resolveProjectPath` (qa: symlink fuera
   del root, corregido). Tests: `bun run test:coverage` 3296/0. Falta: gate en vivo (relanzar la tarea en Demo Agro).
   Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 (lockfile en harness, symlink) · revisión qa: 1 defecto, corregido
+- [ ] **USO.61 — El contrato de outputs mata trabajo correcto; OrchestOS debe guiar, no descartar.** (Carlos,
+  2026-11-30; espera GO al mapa) Tarea `chat-a61973a1…` en Demo Agro, 2 intentos: (1) `ccc81b34` `output_missing`: el
+  chat declaró 15 archivos y el agente no tocó 7 que ya estaban bien (README, NotFound, Despiece3D…) → fallo
+  (`harness.ts:670-718`); (2) `eeea58d6` `contract`: build y 4 tests verdes según el ejecutor, pero `npm run build` dejó
+  `dist/` (el proyecto no tiene `.gitignore`) → `CONTRACT VIOLATION` (`harness.ts:585-598`). Causa raíz: los outputs son
+  una lista blanca exacta fijada antes de codificar, que exige tocar cada archivo y mata cualquier escritura extra; cada
+  arreglo previo fue una excepción más (node_modules Mes 26, host tooling BB.5, lockfile USO.60) y `dist/` es la
+  siguiente. Un ADE (Orca, Cursor, Claude Code) no tiene esa lista: el agente edita, corre build/tests, itera con el
+  error en la misma sesión y el humano revisa el diff. Mapa propuesto en el chat del 2026-11-30: outputs pasan a zona
+  esperada (aviso, no veto), límite duro solo en rutas protegidas, `.gitignore` por stack al inicializar, checks del
+  proyecto como verificación mecánica, fallo → corrección en la misma sesión, el trabajo nunca se descarta.
 - [ ] **LRN.1 — OrchestOS aprende de los errores.** (abierto 2026-11-13; GO de Carlos a D1–D6; va después de SES.1 y
   no bloquea el uso real) Diseño: `docs/specs/LRN-1-opinion-fable.md`. Decisiones: D1 alcance por proyecto, global
   solo por promoción manual; D2 tope 1.000 tokens o 15 lecciones; D3 proponer ante firma repetida ≥2, par

@@ -356,6 +356,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.61",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "El contrato de outputs mata trabajo correcto; OrchestOS debe guiar, no descartar",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "LRN.1",
       "sprint": "Etapa 2 — Uso real",
       "block": null,
