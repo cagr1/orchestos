@@ -1,0 +1,36 @@
+{
+  "item": "USO.63",
+  "date": "2026-11-30",
+  "dashboard": "http://127.0.0.1:4242 (build:app del árbol), proyecto Demo Agro (sin node_modules), chat Claude Opus 5.5 medium",
+  "driver": "Playwright headless desde /tmp (fuera del repo)",
+  "checks": [
+    {
+      "step": "Chat: 'Arranca la app de este proyecto (instala dependencias si faltan) y muéstramela con una captura.'",
+      "result": "el agente llamó run_in_terminal con 'npm install && npm run dev …'; se abrió sola la pestaña de Dev con la salida de Vite 'ready in 1092 ms', Local http://localhost:5173/"
+    },
+    {
+      "step": "Respuesta en el hilo",
+      "result": "captura de la app 'La Cosecha' en el hilo, resumen de secciones y avisos de consola; no le pidió a Carlos correr comandos"
+    },
+    {
+      "step": "Recargar el dashboard y volver a Dev › Demo Agro",
+      "result": "la pestaña del proceso se restauró con la salida acumulada; ps: npm run dev + vite vivos; curl localhost:5173 → 200"
+    },
+    {
+      "step": "URL de Preview",
+      "result": "~/.orchestos/previews/287853d9fd37e9e4/url = http://localhost:5173/"
+    },
+    {
+      "step": "Stop",
+      "result": "pestaña 'Exited (143)' + 'Restart'; ps sin vite; curl localhost:5173 → sin conexión"
+    },
+    { "step": "Apagado", "result": "dashboard detenido; puerto 4242 libre" }
+  ],
+  "gates": "bun run test:coverage: 3332 pass, 0 fail (functions 80.60%, lines 68.45%); tsc ×2 exit 0; lint exit 0 (mecanico)",
+  "not_checked": [
+    "Restart en vivo",
+    "Windows (pwsh/cmd)",
+    "chat por API sin CLI",
+    "Codex como agente del chat"
+  ]
+}

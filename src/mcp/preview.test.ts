@@ -216,7 +216,8 @@ for (const destination of ['https://example.com/private', '/next']) {
     const page = new FixturePage()
     const start = 'http://localhost:3000/'
     page.redirects.set(start, destination)
-    const session = new PreviewSession('/unused', async () => ({
+    const dir = mkdtempSync(join(tmpdir(), 'preview-boundary-'))
+    const session = new PreviewSession(dir, async () => ({
       page: page as unknown as Page,
       browser: { close: async () => {} },
     }))
@@ -246,6 +247,7 @@ for (const destination of ['https://example.com/private', '/next']) {
       }
     } finally {
       await session.close()
+      rmSync(dir, { recursive: true, force: true })
     }
   })
 }
@@ -256,7 +258,8 @@ for (const destination of ['https://example.com/', 'http://localhost:3000/popup'
     const popup = new FixturePage()
     popup.current = destination
     page.popup = popup
-    const session = new PreviewSession('/unused', async () => ({
+    const dir = mkdtempSync(join(tmpdir(), 'preview-boundary-'))
+    const session = new PreviewSession(dir, async () => ({
       page: page as unknown as Page,
       browser: { close: async () => {} },
     }))
@@ -279,6 +282,34 @@ for (const destination of ['https://example.com/', 'http://localhost:3000/popup'
       expect(page.closed).toBe(false)
     } finally {
       await session.close()
+      rmSync(dir, { recursive: true, force: true })
     }
   })
 }
+
+test('preview_navigate retries connection refused and persists an explicit local URL', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'preview-retry-'))
+  const page = new FixturePage()
+  let attempts = 0
+  const goto = page.goto.bind(page)
+  page.goto = async (url: string) => {
+    if (++attempts === 1) throw new Error('net::ERR_CONNECTION_REFUSED')
+    return goto(url)
+  }
+  const session = new PreviewSession(dir, async () => ({
+    page: page as unknown as Page,
+    browser: { close: async () => {} },
+  }))
+  try {
+    const result = await session.call('preview_navigate', { url: 'http://localhost:5173' })
+    expect(result.isError).toBe(false)
+    expect(attempts).toBe(2)
+    expect(readFileSync(join(dir, 'url'), 'utf8')).toBe('http://localhost:5173/\n')
+    const rejected = await session.call('preview_navigate', { url: 'https://example.com' })
+    expect(rejected.isError).toBe(true)
+    expect(attempts).toBe(2)
+  } finally {
+    await session.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

@@ -1,0 +1,40 @@
+import { check, z } from '../boundary/index.ts'
+import { loadOrCreateDashboardToken } from '../dashboard/auth-token.ts'
+
+export const RUN_IN_TERMINAL_TOOL = 'run_in_terminal'
+export const RUN_IN_TERMINAL_RESPONSE =
+  'Started in a Dev terminal. Call preview_navigate with the app URL (e.g. http://localhost:5173); it waits up to 60 s for the server.'
+export const RUN_IN_TERMINAL_DEFINITION = {
+  name: RUN_IN_TERMINAL_TOOL,
+  description:
+    'Start a server or long-running command in a persistent Dev terminal in the project root.',
+  inputSchema: {
+    type: 'object' as const,
+    properties: { command: { type: 'string', minLength: 1, maxLength: 500 } },
+    required: ['command'],
+    additionalProperties: false,
+  },
+}
+export function parseTerminalCommand(input: unknown) {
+  return check(z.object({ command: z.string().max(500).trim().min(1) }).strict(), input)
+}
+export async function runInTerminal(input: unknown, port?: number, project?: string) {
+  const args = parseTerminalCommand(input)
+  if (!args.ok) return { text: args.error, isError: true }
+  if (!port || !project) return { text: 'Dashboard project required', isError: true }
+  try {
+    const dashboardToken = loadOrCreateDashboardToken()
+    const response = await fetch(`http://127.0.0.1:${port}/api/dev-processes`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-orchestos-token': dashboardToken,
+        'x-orchestos-project-id': project,
+      },
+      body: JSON.stringify(args.data),
+    })
+    return { text: await response.text(), isError: !response.ok }
+  } catch (error) {
+    return { text: error instanceof Error ? error.message : String(error), isError: true }
+  }
+}

@@ -547,7 +547,7 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   Hecho: `isOrchestosRuntimePath` en `sandbox-policy.ts` (ambos caminos de árbol sucio) + `/.orchestos/worktrees/` en
   `git-exclude.ts`. Tests: 21/21 en `sandbox-policy`/`git-exclude`. Falta: Retry en vivo de `chat-2a2daa02…`.
   Ejecutado por: gpt-6-luna (mecanico) · Spec: docs/specs/USO.62.md · revisión: diff leído por el cerebro
-- [ ] **USO.63 — Nadie arranca el servidor de la app: el chat le pide a Carlos `npm install` / `npm run dev`.**
+- [x] **USO.63 — Nadie arranca el servidor de la app: el chat le pide a Carlos `npm install` / `npm run dev`.**
   (Carlos, 2026-11-30, Demo Agro) La tarea pasó, pero para verla el chat respondió que no puede ejecutar nada y le dio
   los comandos. Es fiel al diseño: el chat es solo lectura (`chat-context.ts:268`), las tareas corren en un worktree
   que se cierra, y USO.20 dejó "Fuera: servidor" — `preview_*` (`src/mcp/preview.ts:14`) solo abre una URL que ya
@@ -557,6 +557,29 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   igual que Orca: herramienta MCP que corre un comando en una terminal de Dev que sobrevive al turno y Carlos ve, y
   después `preview_navigate`. Botón Run con detección de puerto: aparte, si hace falta tras usarlo.
   2026-11-30: GO de Carlos. Spec: `docs/specs/USO.63.md`.
+  Hecho: `run_in_terminal` (MCP → `POST /api/dev-processes` con el token del dashboard), `dev-processes.ts` (proceso
+  gestionado, búfer 256 KB, tope 3, sin duplicar), WS `kind=process` que adjunta sin matar, pestaña de Dev con
+  `Stop`/`Restart`/`Exited (<code>)` restaurada al recargar, `preview_navigate` reintenta 60 s y guarda la URL.
+  Revisión del cerebro: 3 correcciones (token por `loadOrCreateDashboardToken`, oferta API condicionada, prompt por
+  agente). Tests: 3332/0.
+  Gate en vivo: navegador (Playwright headless), dashboard 4242 con Demo Agro — `docs/done/evidence/USO.63-live.json`. No probado: Restart,
+  Windows, chat por API, Codex como agente del chat.
+  Texto visible: `Stop`, `Restart`, `Exited (<code>)`; etiqueta de pestaña = comando.
+  Ejecutado por: gpt-6.1-sol (criterio) + gpt-6-luna (mecanico, correcciones) · revisión: diff leído por el cerebro
+- [x] **USO.63.1 — Gates del pre-commit bloquean el commit de USO.63.** (2026-11-30) `security:secrets --staged`
+  marcaba la variable local del token en `src/mcp/run-in-terminal.ts` (falso positivo: el valor es una llamada a
+  `loadOrCreateDashboardToken`, no un literal), y `boundary-budget` subió por `await req.json()` sin validar en
+  `POST /api/dev-processes`. Hecho: variable renombrada a `dashboardToken`, como `server.ts`; el cuerpo se lee con
+  `readBody` + schema estricto.
+  Ejecutado por: gpt-6-luna (mecanico)
+- [ ] **USO.64 — Settings › Storage: ver y liberar el disco que acumulan los CLIs.** (Carlos, 2026-11-30; GO) Al volver
+  al CLI Carlos notó que los chats cerrados siguen ocupando disco sin saber dónde. Medido 2026-11-30: `~/.codex` 3,9 GB
+  (878 MB de una versión vieja), `~/.claude` 1,5 GB, `~/.orchestos` 634 MB; borrar un chat solo borra la fila
+  (`src/db/chat-sessions.ts:374`) y su transcript del CLI queda. Limpieza manual hecha ese día (~1,5 GB). Investigación:
+  Claude Code ya caduca solo (`cleanupPeriodDays`, `claude purge`); Codex y OpenCode no; lo profesional es desglose +
+  vista previa + confirmar + retención opcional apagada (Docker `system df/prune`, macOS Storage, Orca "Space" PR
+  #29513). Alcance: sección Storage con desglose y Free up, retención de sesiones opcional, borrar un chat borra su
+  transcript. Estilo de las vecinas de Settings, verificado con captura. Spec: `docs/specs/USO.64.md`.
 - [ ] **LRN.1 — OrchestOS aprende de los errores.** (abierto 2026-11-13; GO de Carlos a D1–D6; va después de SES.1 y
   no bloquea el uso real) Diseño: `docs/specs/LRN-1-opinion-fable.md`. Decisiones: D1 alcance por proyecto, global
   solo por promoción manual; D2 tope 1.000 tokens o 15 lecciones; D3 proponer ante firma repetida ≥2, par

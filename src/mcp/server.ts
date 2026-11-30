@@ -1,5 +1,10 @@
 import { check, parseJson, z } from '../boundary/index.ts'
 import { ensureGitForEmptyProject } from '../run/auto-git-init.ts'
+import {
+  RUN_IN_TERMINAL_DEFINITION,
+  RUN_IN_TERMINAL_TOOL,
+  runInTerminal,
+} from './run-in-terminal.ts'
 /**
  * src/mcp/server.ts — AT.20
  *
@@ -189,6 +194,8 @@ export interface McpServerOptions {
   tools: string[]
   /** Raíz absoluta del proyecto (cwd y frontera de `run_readonly`). */
   root: string
+  dashboardPort?: number
+  project?: string
   previewDir?: string
   previewSession?: PreviewSession
   approvalRun?: string
@@ -229,6 +236,7 @@ export async function handleMcpMessage(
     case 'tools/list':
       return result({
         tools: [
+          ...(options.tools.includes(RUN_IN_TERMINAL_TOOL) ? [RUN_IN_TERMINAL_DEFINITION] : []),
           ...(options.tools.includes(APPROVE_ACTION_TOOL)
             ? [
                 {
@@ -346,6 +354,14 @@ export async function handleMcpMessage(
         const out = getTaskStatus(message.params?.arguments, options.root)
         return text(out.text, out.isError)
       }
+      if (name === RUN_IN_TERMINAL_TOOL) {
+        const out = await runInTerminal(
+          message.params?.arguments,
+          options.dashboardPort,
+          options.project,
+        )
+        return text(out.text, out.isError)
+      }
       if (name === MESSAGE_SESSION_TOOL) {
         const parsed = parseMessageSessionArgs(message.params?.arguments)
         return parsed.ok ? text(MESSAGE_SESSION_RESPONSE, false) : text(parsed.error, true)
@@ -424,6 +440,8 @@ export function parseServerArgs(argv: string[]): McpServerOptions {
     tools,
     root: value('--root') ?? process.cwd(),
     previewDir: value('--preview-dir'),
+    dashboardPort: value('--dashboard-port') ? Number(value('--dashboard-port')) : undefined,
+    project: value('--project'),
     approvalRun: value('--approval-run'),
     approvalMode:
       mode === 'full' || mode === 'auto-edit' || mode === 'supervised' ? mode : undefined,

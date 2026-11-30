@@ -5,7 +5,13 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { localPreviewUrl } from '../../../../../preview/local-url'
 import { normalizePreviewUrl, previewUrlKey } from './preview-url'
 
-export function DevPreviewPanel({ projectId }: { projectId: string }) {
+export function DevPreviewPanel({
+  projectId,
+  active = true,
+}: {
+  projectId: string
+  active?: boolean
+}) {
   const [url, setUrl] = useState(() =>
     normalizePreviewUrl(localStorage.getItem(previewUrlKey(projectId)) ?? ''),
   )
@@ -14,15 +20,11 @@ export function DevPreviewPanel({ projectId }: { projectId: string }) {
   const [revision, setRevision] = useState(0)
   const editVersion = useRef(0)
   useEffect(() => {
+    if (!active) return
     const saved = normalizePreviewUrl(localStorage.getItem(previewUrlKey(projectId)) ?? '')
     setUrl(saved)
     setInput(saved ?? '')
     setInvalid(false)
-    if (saved) {
-      // Una URL guardada antes de USO.21 solo vivía en el navegador: se sube para que el agente la vea.
-      if (localPreviewUrl(saved)) void savePreviewUrl(projectId, saved).catch(() => {})
-      return
-    }
     const controller = new AbortController()
     const version = editVersion.current
     void getPreviewUrl(projectId, controller.signal)
@@ -41,7 +43,7 @@ export function DevPreviewPanel({ projectId }: { projectId: string }) {
       })
       .catch(() => {})
     return () => controller.abort()
-  }, [projectId])
+  }, [projectId, active])
 
   return (
     <section className="flex flex-1 min-h-0 min-w-0 flex-col">

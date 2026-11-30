@@ -61,13 +61,16 @@ import {
   type McpOffer,
   messageSessionApiTool,
   messageSessionProposalFromStep,
+  previewApiTools,
   proposeLessonApiTool,
+  runInTerminalApiTool,
   runReadonlyApiTool,
   type TaskProposal,
   taskProposalFromStep,
 } from '../../mcp/adapters.ts'
-import { PREVIEW_TOOLS } from '../../mcp/preview.ts'
+import { PREVIEW_TOOLS, PreviewSession } from '../../mcp/preview.ts'
 import { RUN_READONLY_TOOL } from '../../mcp/readonly.ts'
+import { RUN_IN_TERMINAL_TOOL } from '../../mcp/run-in-terminal.ts'
 import {
   CREATE_TASK_TOOL,
   type LessonProposal,
@@ -1593,7 +1596,7 @@ async function handleApiChat(
             .filter((row) => row.id !== session.id)
             .slice(0, 8)
         : []
-    const previewOffered = !!(project.id && cliAdapter && readonlyOffered)
+    const previewOffered = !!(project.id && readonlyOffered)
     const offeredTools = [
       // El bucle de herramientas API solo corre con proyecto: un chat general por API usa el
       // cliente de su proveedor y no recibe herramientas (qa USO.10).
@@ -1601,7 +1604,7 @@ async function handleApiChat(
       ...(taskToolOffered ? [CREATE_TASK_TOOL] : []),
       ...(readonlyOffered ? [RUN_READONLY_TOOL] : []),
       ...(readonlyOffered ? TASK_STATUS_TOOLS : []),
-      ...(previewOffered ? PREVIEW_TOOLS : []),
+      ...(previewOffered ? [...PREVIEW_TOOLS, RUN_IN_TERMINAL_TOOL] : []),
       ...(readonlyOffered && project.id ? [PROPOSE_LESSON_TOOL] : []),
       ...(readonlyOffered && project.id && session && siblings.length
         ? [MESSAGE_SESSION_TOOL]
@@ -1612,7 +1615,13 @@ async function handleApiChat(
         ? {
             tools: offeredTools,
             root,
-            ...(previewOffered && project.id ? { previewDir: previewDir(project.id) } : {}),
+            ...(previewOffered && project.id
+              ? {
+                  previewDir: previewDir(project.id),
+                  dashboardPort: Number(new URL(req.url).port),
+                  project: project.id,
+                }
+              : {}),
           }
         : undefined
     const autoTaskInstruction = buildAutoTaskInstruction({
@@ -2104,6 +2113,13 @@ async function handleApiChat(
       if (hasProjectContext && !isOllama && supportsToolCalling('openrouter', model)) {
         const readCollector = new ReadAuditCollector('openrouter-local-tools')
         const auditedReader = createAuditedProjectReader(root, readCollector)
+        const terminalTool =
+          project.id && offeredTools.includes(RUN_IN_TERMINAL_TOOL)
+            ? runInTerminalApiTool(project.id, root)
+            : null
+        const apiPreviewSession =
+          previewOffered && project.id ? new PreviewSession(previewDir(project.id)) : null
+        const previewTools = apiPreviewSession ? previewApiTools(apiPreviewSession) : []
         const readonlyTool = runReadonlyApiTool(root)
         const createTaskTool = taskToolOffered
           ? createTaskApiTool(
@@ -2141,6 +2157,8 @@ async function handleApiChat(
             ...(createTaskTool ? [createTaskTool.tool] : []),
             ...(hasProjectContext ? [readonlyTool.tool] : []),
             ...(hasProjectContext ? [listTasksTool.tool, getTaskStatusTool.tool] : []),
+            ...(terminalTool ? [terminalTool.tool] : []),
+            ...previewTools.map((entry) => entry.tool),
             ...(lessonTool ? [lessonTool.tool] : []),
             ...(sessionMessageTool ? [sessionMessageTool.tool] : []),
           ],
@@ -2148,6 +2166,22 @@ async function handleApiChat(
             ...(createTaskTool ? { [createTaskTool.tool.name]: createTaskTool.execute } : {}),
             ...(hasProjectContext
               ? {
+                  ...(terminalTool
+                    ? {
+                        [terminalTool.tool.name]: async (name: string, input: unknown) => {
+                          const result = await terminalTool.execute(name, input)
+                          persistChatStep({
+                            type: 'tool_use',
+                            label: 'mcp__orchestos__run_in_terminal',
+                            detail: JSON.stringify(input),
+                          })
+                          return result
+                        },
+                      }
+                    : {}),
+                  ...Object.fromEntries(
+                    previewTools.map((entry) => [entry.tool.name, entry.execute]),
+                  ),
                   [readonlyTool.tool.name]: readonlyTool.execute,
                   [listTasksTool.tool.name]: listTasksTool.execute,
                   [getTaskStatusTool.tool.name]: getTaskStatusTool.execute,
@@ -2171,10 +2205,14 @@ async function handleApiChat(
             if (!signal?.aborted && session && activeTurnId)
               appendLiveText(session.id, activeTurnId, text)
           },
-        }).catch((error) => {
-          failedReadAudit = readCollector.snapshot(false)
-          throw error
         })
+          .catch((error) => {
+            failedReadAudit = readCollector.snapshot(false)
+            throw error
+          })
+          .finally(async () => {
+            await apiPreviewSession?.close()
+          })
         const readAudit = readCollector.snapshot(true)
         const { text: responseText } = await settleTaskIntent(result.text)
         finishTurnSuccess({

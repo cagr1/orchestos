@@ -1,6 +1,7 @@
 export type DevTab =
   | { type: 'session'; id: string }
   | { type: 'terminal'; id: string }
+  | { type: 'process'; id: string; command: string }
   | { type: 'preview'; id: string }
   | { type: 'file' | 'diff'; id: string; path: string; pinned: boolean }
   | { type: 'new'; id: string; agent?: string }
@@ -58,6 +59,7 @@ export function persistedDevTabs(state: SessionTabs): SessionTabs {
   const tabs = state.tabs.filter(
     (tab) =>
       tab.type !== 'terminal' &&
+      tab.type !== 'process' &&
       tab.type !== 'preview' &&
       ((tab.type !== 'file' && tab.type !== 'diff') || tab.pinned),
   )

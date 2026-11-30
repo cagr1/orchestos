@@ -1,3 +1,6 @@
+import { startDevProcess } from '../dashboard/dev-processes.ts'
+import { type PreviewSession, previewToolDefinitions } from './preview.ts'
+import { parseTerminalCommand, RUN_IN_TERMINAL_DEFINITION } from './run-in-terminal.ts'
 /**
  * src/mcp/adapters.ts — AT.20
  *
@@ -62,13 +65,15 @@ const SERVER_PATH = join(import.meta.dir, 'server.ts')
 export interface McpOffer {
   tools: string[]
   root: string
+  dashboardPort?: number
+  project?: string
   previewDir?: string
 }
 
 /** Clave estable del conjunto ofrecido; el hilo de Codex se reabre si cambia (herramientas o raíz). */
 export function mcpOfferKey(offer: McpOffer | undefined): string {
   return offer?.tools.length
-    ? `${offer.root}\0${[...offer.tools].sort().join(',')}\0${offer.previewDir ?? ''}`
+    ? `${offer.root}\0${[...offer.tools].sort().join(',')}\0${offer.previewDir ?? ''}\0${offer.dashboardPort ?? ''}\0${offer.project ?? ''}`
     : ''
 }
 
@@ -81,6 +86,9 @@ export function orchestosMcpServerCommand(offer: McpOffer): { command: string; a
       offer.tools.join(','),
       '--root',
       offer.root,
+      ...(offer.tools.includes('run_in_terminal') && offer.dashboardPort && offer.project
+        ? ['--dashboard-port', String(offer.dashboardPort), '--project', offer.project]
+        : []),
       ...(offer.previewDir ? ['--preview-dir', offer.previewDir] : []),
     ],
   }
@@ -274,4 +282,46 @@ export function messageSessionApiTool(onProposal: (proposal: SessionMessagePropo
       return parsed.ok ? MESSAGE_SESSION_RESPONSE : `[Error: ${parsed.error}]`
     },
   }
+}
+
+export function runInTerminalApiTool(
+  project: string,
+  root: string,
+): { tool: ToolDef; execute: ToolExecutor } {
+  return {
+    tool: {
+      name: RUN_IN_TERMINAL_DEFINITION.name,
+      description: RUN_IN_TERMINAL_DEFINITION.description,
+      input_schema: RUN_IN_TERMINAL_DEFINITION.inputSchema,
+    },
+    execute: async (_name, input) => {
+      const args = parseTerminalCommand(input)
+      if (!args.ok) return `[Error: ${args.error}]`
+      try {
+        return startDevProcess(project, root, args.data).text
+      } catch (error) {
+        return `[Error: ${error instanceof Error ? error.message : String(error)}]`
+      }
+    },
+  }
+}
+
+export function previewApiTools(
+  session: PreviewSession,
+): { tool: ToolDef; execute: ToolExecutor }[] {
+  return previewToolDefinitions().map((definition) => ({
+    tool: {
+      name: definition.name,
+      description: definition.description,
+      input_schema: { ...definition.inputSchema, type: 'object' },
+    },
+    execute: async (name, input) => {
+      const result = await session.call(name, input)
+      const text = result.content
+        .filter((part) => part.type === 'text')
+        .map((part) => ('text' in part ? part.text : ''))
+        .join('\n')
+      return result.isError ? `[Error: ${text}]` : text
+    },
+  }))
 }

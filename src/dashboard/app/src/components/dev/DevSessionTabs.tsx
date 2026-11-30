@@ -131,13 +131,15 @@ export function DevSessionTabs({
           const title =
             tab.type === 'file' || tab.type === 'diff'
               ? `${tab.path.split('/').pop()}${tab.type === 'diff' ? ' (diff)' : ''}`
-              : tab.type === 'terminal'
-                ? 'Terminal'
-                : tab.type === 'preview'
-                  ? 'Preview'
-                  : tab.type === 'new'
-                    ? 'New session'
-                    : (session?.name ?? 'Session')
+              : tab.type === 'process'
+                ? tab.command.slice(0, 40)
+                : tab.type === 'terminal'
+                  ? 'Terminal'
+                  : tab.type === 'preview'
+                    ? 'Preview'
+                    : tab.type === 'new'
+                      ? 'New session'
+                      : (session?.name ?? 'Session')
           return (
             <div
               key={tab.id}
@@ -153,6 +155,7 @@ export function DevSessionTabs({
                     data-dirty={tab.type === 'file' && dirtyFileTabs.has(tab.id) ? '' : undefined}
                     data-file-tab={tab.type === 'file' ? tab.path : undefined}
                     data-diff-tab={tab.type === 'diff' ? tab.path : undefined}
+                    data-process-tab={tab.type === 'process' ? tab.id : undefined}
                     data-terminal-tab={tab.type === 'terminal' ? tab.id : undefined}
                     data-preview-tab={tab.type === 'preview' ? tab.id : undefined}
                     data-new-session-tab={tab.type === 'new' ? tab.id : undefined}
@@ -163,7 +166,7 @@ export function DevSessionTabs({
                     }}
                     className={`flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 pr-8 text-left text-xs whitespace-nowrap ${(tab.type === 'file' || tab.type === 'diff') && !tab.pinned ? 'italic' : ''}`}
                   >
-                    {tab.type === 'terminal' ? (
+                    {tab.type === 'terminal' || tab.type === 'process' ? (
                       <SquareTerminal size={14} />
                     ) : tab.type === 'preview' ? (
                       <Globe size={14} />
@@ -199,6 +202,7 @@ export function DevSessionTabs({
                   data-dirty={tab.type === 'file' && dirtyFileTabs.has(tab.id) ? '' : undefined}
                   data-file-tab={tab.type === 'file' ? tab.path : undefined}
                   data-diff-tab={tab.type === 'diff' ? tab.path : undefined}
+                  data-process-tab={tab.type === 'process' ? tab.id : undefined}
                   data-terminal-tab={tab.type === 'terminal' ? tab.id : undefined}
                   data-preview-tab={tab.type === 'preview' ? tab.id : undefined}
                   data-new-session-tab={tab.type === 'new' ? tab.id : undefined}
@@ -209,7 +213,7 @@ export function DevSessionTabs({
                   }}
                   className={`flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 pr-8 text-left text-xs whitespace-nowrap ${(tab.type === 'file' || tab.type === 'diff') && !tab.pinned ? 'italic' : ''}`}
                 >
-                  {tab.type === 'terminal' ? (
+                  {tab.type === 'terminal' || tab.type === 'process' ? (
                     <SquareTerminal size={14} />
                   ) : tab.type === 'preview' ? (
                     <Globe size={14} />

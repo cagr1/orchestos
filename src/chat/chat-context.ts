@@ -264,15 +264,17 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     ? 'This is the /cut wrap-up turn. Read project files as needed. You may run only git status, git diff, git log, git rev-parse, git add, git commit and git push, and edit or write only NEXT.md. Commit by explicit paths and push in the foreground if project rules allow it. Do not create tasks in this turn. Do not modify any other files or run any other commands. Do not release locks or close the session; OrchestOS checks the result.'
     : input.documentDirectory
       ? `You can search and read the web, and create or edit documents inside your chat folder: ${input.documentDirectory}. Deliver documents by writing files there; they will be attached to your response. Do not read or modify projects or write outside this folder. ${input.agent === 'claude' ? claudeNoShell.trim() : 'Command network access remains disabled.'}`
-      : input.agent === 'claude'
-        ? `You can read files with ${input.readTools ?? 'Read, Glob, Grep'}. You cannot edit files or run commands.${!input.cut ? claudeNoShell : ''}`
-        : input.agent === 'codex'
-          ? 'You can read files and run read-only shell commands; writes are blocked by the sandbox.'
-          : noProject
-            ? 'You cannot read or modify files or run code from this chat.'
-            : taskTool
-              ? 'You cannot modify files or run code directly from this chat. OrchestOS can improve itself through Tasks → agent runs → code changes.'
-              : 'You cannot modify files or run code directly from this chat.'
+      : input.offeredTools?.includes('run_in_terminal')
+        ? `You can read project files. Use run_in_terminal to start servers or long-running commands in a persistent Dev terminal, and preview_* to inspect the app. Never ask the user to run commands that run_in_terminal can run. File changes go through create_task.${input.agent === 'claude' ? ' This chat has no shell of its own; use run_in_terminal for commands.' : input.agent === 'codex' ? ' You can run read-only shell commands.' : ''}`
+        : input.agent === 'claude'
+          ? `You can read files with ${input.readTools ?? 'Read, Glob, Grep'}. You cannot edit files or run commands.${!input.cut ? claudeNoShell : ''}`
+          : input.agent === 'codex'
+            ? 'You can read files and run read-only shell commands; writes are blocked by the sandbox.'
+            : noProject
+              ? 'You cannot read or modify files or run code from this chat.'
+              : taskTool
+                ? 'You cannot modify files or run code directly from this chat. OrchestOS can improve itself through Tasks → agent runs → code changes.'
+                : 'You cannot modify files or run code directly from this chat.'
   const cliAgent = input.agent === 'claude' || input.agent === 'codex'
   const readonlyName = cliAgent ? RUN_READONLY_STEP_LABEL : RUN_READONLY_TOOL
   const programs = input.offeredTools?.includes(RUN_READONLY_TOOL)

@@ -384,6 +384,22 @@
       "sprint": "Etapa 2 — Uso real",
       "block": null,
       "title": "Nadie arranca el servidor de la app: el chat le pide a Carlos `npm install` / `npm run dev`",
+      "status": "done",
+      "closedDate": null
+    },
+    {
+      "id": "USO.63.1",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Gates del pre-commit bloquean el commit de USO.63",
+      "status": "done",
+      "closedDate": null
+    },
+    {
+      "id": "USO.64",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Settings › Storage: ver y liberar el disco que acumulan los CLIs",
       "status": "open",
       "closedDate": null
     },

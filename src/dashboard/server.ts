@@ -1,5 +1,6 @@
 import { realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { badRequest, readBody, z } from '../boundary/index.ts'
 import { resolveDashboardPaths } from '../cli-dashboard-paths.ts'
 import { getChatSession } from '../db/chat-sessions.ts'
 import { reconcileChatTurns } from '../db/chat-turns.ts'
@@ -7,6 +8,16 @@ import { applyCliSearchPath } from '../run/executors/cli-discovery.ts'
 import { stopCodexAppServers } from '../run/executors/codex-app-server.ts'
 import { killAllTrees } from '../run/process-tree.ts'
 import { guardRequest, loadOrCreateDashboardToken, withPageToken } from './auth-token.ts'
+import {
+  devProcessInfo,
+  getDevProcess,
+  listDevProcesses,
+  restartDevProcess,
+  startDevProcess,
+  stopDevProcess,
+  stopDevProcesses,
+  subscribeDevProcess,
+} from './dev-processes.ts'
 import {
   handleApiChat,
   handleApiChatCliCommands,
@@ -504,6 +515,37 @@ export async function route(
     })
   }
 
+  if (
+    url.pathname === '/api/dev-processes' ||
+    /^\/api\/dev-processes\/[^/]+\/(stop|restart)$/.test(url.pathname)
+  ) {
+    try {
+      const scope = requestScope(req)
+      if (scope.kind === 'none' || !scope.id) return errorResponse('project required', 400)
+      if (url.pathname === '/api/dev-processes') {
+        if (method === 'GET') return Response.json(listDevProcesses(scope.id))
+        if (method === 'POST') {
+          const parsed = await readBody(
+            z.object({ command: z.string().max(500).trim().min(1) }).strict(),
+            req,
+          )
+          if (!parsed.ok) return badRequest(parsed.error)
+          const result = startDevProcess(scope.id, scope.root, parsed.data)
+          return new Response(result.text)
+        }
+      } else if (method === 'POST') {
+        const entry = getDevProcess(scope.id, url.pathname.split('/')[3] ?? '')
+        if (!entry) return errorResponse('Process not found', 404)
+        if (url.pathname.endsWith('/stop')) await stopDevProcess(entry)
+        else restartDevProcess(entry)
+        return Response.json(devProcessInfo(entry))
+      }
+      return errorResponse('Method not allowed', 405)
+    } catch (error) {
+      if (error instanceof DashboardProjectError) return errorResponse(error.message, error.status)
+      return errorResponse(error instanceof Error ? error.message : String(error), 400)
+    }
+  }
   const previewUrlMatch = url.pathname.match(/^\/api\/projects\/([^/]+)\/preview-url$/)
   if ((method === 'GET' || method === 'PUT') && previewUrlMatch)
     return handleApiPreviewUrl(req, decodeURIComponent(previewUrlMatch[1] ?? ''))
@@ -814,7 +856,14 @@ export async function route(
   return errorResponse('Method not allowed', 405)
 }
 
-type TerminalSocketData = { cwd: string; cols: number; rows: number; kind: 'opencode' | 'shell' }
+type TerminalSocketData = {
+  cwd: string
+  cols: number
+  rows: number
+  kind: 'opencode' | 'shell' | 'process'
+  project?: string
+  processId?: string
+}
 
 export function startServer(
   port = DEFAULT_PORT,
@@ -825,6 +874,7 @@ export function startServer(
   const dashboardBuild = createDashboardBuildHandler(packageRoot)
   const dashboardToken = loadOrCreateDashboardToken()
   const terminalSessions = new WeakMap<object, ReturnType<typeof createTerminalSession>>()
+  const processSubscriptions = new WeakMap<object, () => void>()
   const server = Bun.serve<TerminalSocketData>({
     port,
     hostname: '127.0.0.1',
@@ -852,15 +902,29 @@ export function startServer(
       const origin = req.headers.get('origin')
       if (!origin || !isSameOrigin(req, server.port ?? port)) return errorResponse('Forbidden', 403)
       const kind = url.searchParams.get('kind') ?? 'opencode'
-      if (kind !== 'opencode' && kind !== 'shell')
+      if (kind !== 'opencode' && kind !== 'shell' && kind !== 'process')
         return errorResponse('Unknown terminal kind', 400)
       try {
         const scope = requestScope(req)
         if (scope.kind === 'none') return errorResponse('project required', 400)
         const project = scope
+        if (
+          kind === 'process' &&
+          (!project.id || !getDevProcess(project.id, url.searchParams.get('id') ?? ''))
+        )
+          return errorResponse('Process not found', 404)
         const cols = Number(url.searchParams.get('cols') ?? 80)
         const rows = Number(url.searchParams.get('rows') ?? 24)
-        const upgraded = server.upgrade(req, { data: { cwd: project.root, cols, rows, kind } })
+        const upgraded = server.upgrade(req, {
+          data: {
+            cwd: project.root,
+            cols,
+            rows,
+            kind,
+            project: project.id ?? undefined,
+            processId: url.searchParams.get('id') ?? undefined,
+          },
+        })
         return upgraded ? undefined : errorResponse('WebSocket upgrade failed', 400)
       } catch (error) {
         if (error instanceof DashboardProjectError)
@@ -871,6 +935,20 @@ export function startServer(
     websocket: {
       open(ws) {
         try {
+          if (ws.data.kind === 'process') {
+            const entry = getDevProcess(ws.data.project ?? '', ws.data.processId ?? '')
+            if (!entry) {
+              ws.close(1008)
+              return
+            }
+            processSubscriptions.set(
+              ws,
+              subscribeDevProcess(entry, (event) => {
+                ws.send(event instanceof Uint8Array ? event : JSON.stringify(event))
+              }),
+            )
+            return
+          }
           const session = createTerminalSession({
             cwd: ws.data.cwd,
             cols: ws.data.cols,
@@ -902,7 +980,10 @@ export function startServer(
         } catch {
           return
         }
-        const session = terminalSessions.get(ws)
+        const session =
+          ws.data.kind === 'process'
+            ? getDevProcess(ws.data.project ?? '', ws.data.processId ?? '')?.session
+            : terminalSessions.get(ws)
         if (!session || !payload || typeof payload !== 'object') return
         const control = payload as {
           type?: unknown
@@ -921,6 +1002,8 @@ export function startServer(
         }
       },
       close(ws) {
+        processSubscriptions.get(ws)?.()
+        processSubscriptions.delete(ws)
         void terminalSessions.get(ws)?.close()
         terminalSessions.delete(ws)
       },
@@ -946,7 +1029,11 @@ export function startServer(
       interruptActiveChatTurns()
       const codexStopped = stopCodexAppServers()
       killAllTrees()
-      childrenStopped = Promise.all([codexStopped, stopTerminalSessions()]).then(() => {})
+      childrenStopped = Promise.all([
+        codexStopped,
+        stopTerminalSessions(),
+        stopDevProcesses(),
+      ]).then(() => {})
     }
     return stop(...args)
   }

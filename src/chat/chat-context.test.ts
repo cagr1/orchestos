@@ -400,3 +400,25 @@ test('/cut replaces task-only rules for both CLI agents and preserves project co
     }
   }
 })
+
+test('run_in_terminal removes the no-command instruction when offered', () => {
+  for (const agent of ['claude', 'codex', 'openrouter'] as const) {
+    const prompt = buildChatSystemPrompt({
+      agent,
+      autoTaskInstruction: '',
+      offeredTools: ['run_in_terminal', 'preview_screenshot'],
+    })
+    expect(prompt).toContain('persistent Dev terminal')
+    expect(prompt).toContain('Never ask the user to run commands')
+    expect(prompt).not.toContain('cannot edit files or run commands')
+    if (agent === 'claude') {
+      expect(prompt).toContain(
+        'This chat has no shell of its own; use run_in_terminal for commands',
+      )
+    } else {
+      expect(prompt).not.toContain('chat has no shell')
+    }
+    if (agent === 'codex') expect(prompt).toContain('read-only shell commands')
+    expect(prompt).toContain('preview_*')
+  }
+})

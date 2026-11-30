@@ -275,6 +275,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
     setSessionStatus('done')
   }, [activeAgent?.id])
 
+  const processSteps = useRef(new Set<string>())
   useEffect(() => {
     if (!activeAgent?.id) {
       setTimeline(null)
@@ -289,6 +290,21 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
       return getTimeline(activeAgent.id, activeAgent.projectId ?? null, controller.signal)
         .then((next) => {
           if (!disposed) {
+            for (const turn of next.turns)
+              for (const step of turn.steps) {
+                const key = `${turn.id}:${step.seq}`
+                if (
+                  step.tool !== 'mcp__orchestos__run_in_terminal' ||
+                  processSteps.current.has(key)
+                )
+                  continue
+                processSteps.current.add(key)
+                window.dispatchEvent(
+                  new CustomEvent('orchestos-dev-process', {
+                    detail: { projectId: activeAgent.projectId },
+                  }),
+                )
+              }
             setTimeline(next)
             onTimelinePending?.(activeAgent.id, next.pending)
           }

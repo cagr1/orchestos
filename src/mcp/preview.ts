@@ -1,6 +1,6 @@
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Browser, Page } from 'playwright'
+import type { APIResponse, Browser, Page, Response as PageResponse } from 'playwright'
 import { check, z } from '../boundary/index.ts'
 import { localPreviewUrl } from '../preview/local-url.ts'
 import { validPreviewShotName } from '../preview/paths.ts'
@@ -82,6 +82,7 @@ export class PreviewSession {
   private errors: string[] = []
   private blocked = false
   private navigated = false
+  private connectionRefused = false
 
   constructor(
     private dir: string,
@@ -113,7 +114,16 @@ export class PreviewSession {
       // cadena entera y se entrega una sola redirección al destino final, ya comprobado.
       let current = request.url()
       for (let hop = 0; hop <= 10; hop++) {
-        const response = await route.fetch({ url: current, maxRedirects: 0 })
+        let response: APIResponse
+        try {
+          response = await route.fetch({ url: current, maxRedirects: 0 })
+        } catch (error) {
+          if (!/ERR_CONNECTION_REFUSED|ECONNREFUSED|Connection refused/i.test(String(error)))
+            throw error
+          this.connectionRefused = true
+          await route.abort()
+          return
+        }
         const location = response.headers().location
         if (response.status() < 300 || response.status() >= 400 || !location) {
           if (hop === 0) await route.fulfill({ response })
@@ -176,7 +186,28 @@ export class PreviewSession {
     this.errors = []
     this.blocked = false
     this.navigated = false
-    const response = await page.goto(url)
+    if (input !== undefined) {
+      await mkdir(this.dir, { recursive: true })
+      await writeFile(join(this.dir, 'url'), `${url}\n`)
+    }
+    const deadline = Date.now() + 60_000
+    let response: PageResponse | null
+    while (true) {
+      try {
+        this.connectionRefused = false
+        response = await page.goto(url, { timeout: Math.max(1, deadline - Date.now()) })
+        break
+      } catch (error) {
+        if (
+          this.blocked ||
+          (!this.connectionRefused &&
+            !/ERR_CONNECTION_REFUSED|ECONNREFUSED|Connection refused/i.test(String(error))) ||
+          Date.now() >= deadline
+        )
+          throw error
+        await Bun.sleep(Math.min(500, deadline - Date.now()))
+      }
+    }
     this.assertLocal(page)
     this.navigated = true
     return { title: await page.title(), url: page.url(), status: response?.status() ?? null }

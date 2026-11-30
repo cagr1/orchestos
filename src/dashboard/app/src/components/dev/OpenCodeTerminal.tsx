@@ -12,7 +12,8 @@ import '@xterm/xterm/css/xterm.css'
 type Props = {
   projectId: string
   /** `shell` abre la shell del usuario; por defecto OpenCode. */
-  kind?: 'opencode' | 'shell'
+  kind?: 'opencode' | 'shell' | 'process'
+  processId?: string
   pendingInput?: { id: string; data: string }[]
   onInputConsumed?: (id: string) => void
 }
@@ -23,6 +24,7 @@ const OPENCODE_BLACK = '#0a0a0a'
 export function OpenCodeTerminal({
   projectId,
   kind = 'opencode',
+  processId,
   pendingInput,
   onInputConsumed,
 }: Props) {
@@ -39,7 +41,9 @@ export function OpenCodeTerminal({
     }
   }, [])
   const { uiScale } = useAppearanceSettings()
-  const isShell = kind === 'shell'
+  const isShell = kind === 'shell' || kind === 'process'
+  const isProcess = kind === 'process'
+  const [exitCode, setExitCode] = useState<number | null>(null)
   const hostRef = useRef<HTMLDivElement>(null)
   const socketRef = useRef<WebSocket | null>(null)
   const terminalRef = useRef<Terminal | null>(null)
@@ -103,7 +107,7 @@ export function OpenCodeTerminal({
       if (host.clientWidth > 0 && host.clientHeight > 0) fit.fit()
       const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
       const socket = new WebSocket(
-        `${protocol}//${location.host}/api/terminal?project=${encodeURIComponent(projectId)}${isShell ? '&kind=shell' : ''}&t=${encodeURIComponent(readDashboardToken())}&cols=${terminal.cols}&rows=${terminal.rows}`,
+        `${protocol}//${location.host}/api/terminal?project=${encodeURIComponent(projectId)}${isProcess ? `&kind=process&id=${encodeURIComponent(processId ?? '')}` : isShell ? '&kind=shell' : ''}&t=${encodeURIComponent(readDashboardToken())}&cols=${terminal.cols}&rows=${terminal.rows}`,
       )
       socket.binaryType = 'arraybuffer'
       socketRef.current = socket
@@ -123,6 +127,7 @@ export function OpenCodeTerminal({
               setState('error')
             }
             if (payload.type === 'exit') {
+              if (isProcess) setExitCode(payload.code)
               if (payload.binaryChanged === true) reopen()
               else {
                 stateRef.current = 'exited'
@@ -147,7 +152,7 @@ export function OpenCodeTerminal({
     }
     connect()
     const input = terminal.onData((data) => {
-      if (stateRef.current === 'exited' && data === '\r') {
+      if (!isProcess && stateRef.current === 'exited' && data === '\r') {
         reopen()
         return
       }
@@ -192,7 +197,7 @@ export function OpenCodeTerminal({
       terminalRef.current = null
       resizeRef.current = null
     }
-  }, [projectId, attempt, isShell, reopen, flushInput])
+  }, [projectId, processId, attempt, isShell, isProcess, reopen, flushInput])
 
   useEffect(() => {
     if (!pendingInput?.some((input) => !sentInputs.current.has(input.id))) return
@@ -213,6 +218,31 @@ export function OpenCodeTerminal({
       style={isShell ? undefined : { backgroundColor: OPENCODE_BLACK }}
       aria-label={isShell ? 'Project terminal' : 'OpenCode terminal'}
     >
+      {isProcess && (
+        <header className="flex shrink-0 items-center justify-end gap-3 border-b border-app px-3 py-2 text-xs">
+          {state === 'exited' && <span>{`Exited (${exitCode ?? '—'})`}</span>}
+          <button
+            type="button"
+            className="text-app-accent"
+            onClick={() => {
+              void fetch(
+                `/api/dev-processes/${encodeURIComponent(processId ?? '')}/${state === 'exited' ? 'restart' : 'stop'}?project=${encodeURIComponent(projectId)}`,
+                { method: 'POST' },
+              )
+                .then(async (response) => {
+                  if (!response.ok) throw new Error(await response.text())
+                  if (state === 'exited') reopen()
+                })
+                .catch((error: unknown) => {
+                  setMessage(String(error))
+                  setState('error')
+                })
+            }}
+          >
+            {state === 'exited' ? 'Restart' : 'Stop'}
+          </button>
+        </header>
+      )}
       <div className="relative flex-1 min-h-0 p-2">
         {/* xterm mouse coordinates use unscaled CSS cells; cancel the ancestor zoom here.
             Chromium resolves percentages against the parent at this zoom, so 100% already
@@ -232,7 +262,7 @@ export function OpenCodeTerminal({
             />
           </div>
         )}
-        {(state === 'error' || state === 'exited') && (
+        {(state === 'error' || (!isProcess && state === 'exited')) && (
           <div className="absolute inset-0 z-10 flex items-center justify-center gap-3 text-sm text-[var(--app-text-muted)]">
             {state === 'error' && <span role="alert">{message}</span>}
             <Tooltip content="Reabrir">

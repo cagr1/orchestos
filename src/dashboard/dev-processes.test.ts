@@ -1,0 +1,189 @@
+import { afterEach, expect, test } from 'bun:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { db } from '../db/sqlite.ts'
+import { mcpOfferKey, orchestosMcpServerCommand, runInTerminalApiTool } from '../mcp/adapters.ts'
+import { RUN_IN_TERMINAL_RESPONSE } from '../mcp/run-in-terminal.ts'
+import { handleMcpMessage } from '../mcp/server.ts'
+import { loadOrCreateDashboardToken } from './auth-token.ts'
+import {
+  devCommand,
+  getDevProcess,
+  listDevProcesses,
+  startDevProcess,
+  stopDevProcesses,
+} from './dev-processes.ts'
+import { startServer } from './server.ts'
+
+const roots: string[] = []
+const servers: { stop(force?: boolean): void }[] = []
+afterEach(async () => {
+  for (const server of servers.splice(0)) server.stop(true)
+  await stopDevProcesses()
+  db.run("DELETE FROM projects WHERE id = 'uso63-process'")
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
+})
+function fixture() {
+  const root = mkdtempSync(join(tmpdir(), 'uso63-'))
+  roots.push(root)
+  db.run('INSERT INTO projects (id,path,stack_profile,agents_md,last_updated) VALUES (?,?,?,?,?)', [
+    'uso63-process',
+    root,
+    '{}',
+    '',
+    new Date().toISOString(),
+  ])
+  return root
+}
+async function until(predicate: () => boolean) {
+  const deadline = Date.now() + 3000
+  while (!predicate()) {
+    if (Date.now() >= deadline) throw new Error('Timed out waiting for process')
+    await Bun.sleep(10)
+  }
+}
+
+test('shell command uses the platform login-command form', () => {
+  expect(devCommand('echo hi', 'darwin', ['/bin/zsh', '-l'])).toEqual([
+    '/bin/zsh',
+    '-lc',
+    'echo hi',
+  ])
+  expect(devCommand('echo hi', 'win32', ['pwsh', '-NoLogo'])).toEqual([
+    'pwsh',
+    '-NoLogo',
+    '-Command',
+    'echo hi',
+  ])
+  expect(devCommand('echo hi', 'win32', ['cmd.exe'])).toEqual([
+    'cmd.exe',
+    '/d',
+    '/s',
+    '/c',
+    'echo hi',
+  ])
+})
+test('MCP schema, validation and offer identity include dashboard routing without credentials', async () => {
+  const offer = {
+    tools: ['run_in_terminal'],
+    root: '/project',
+    dashboardPort: 4321,
+    project: 'uso63-process',
+  }
+  const listed = await handleMcpMessage({ id: 1, method: 'tools/list' }, offer)
+  expect(JSON.stringify(listed)).toContain('"minLength":1,"maxLength":500')
+  const invalid = await handleMcpMessage(
+    {
+      id: 2,
+      method: 'tools/call',
+      params: { name: 'run_in_terminal', arguments: { command: '' } },
+    },
+    offer,
+  )
+  expect(JSON.stringify(invalid)).toContain('"isError":true')
+  expect(orchestosMcpServerCommand(offer).args.slice(-4)).toEqual([
+    '--dashboard-port',
+    '4321',
+    '--project',
+    'uso63-process',
+  ])
+  expect(mcpOfferKey(offer)).not.toBe(mcpOfferKey({ ...offer, dashboardPort: 4322 }))
+  expect(mcpOfferKey(offer)).not.toBe(mcpOfferKey({ ...offer, project: 'other' }))
+})
+test('API tool uses the same registry, suppresses duplicates and limits alive processes per project', async () => {
+  const root = fixture()
+  const tool = runInTerminalApiTool('uso63-process', root)
+  expect(await tool.execute('run_in_terminal', { command: 'sleep 30' })).toBe(
+    RUN_IN_TERMINAL_RESPONSE,
+  )
+  expect(await tool.execute('run_in_terminal', { command: 'sleep 30' })).toContain(
+    'Already running',
+  )
+  expect(listDevProcesses('uso63-process')).toHaveLength(1)
+  startDevProcess('uso63-process', root, { command: 'sleep 31' })
+  startDevProcess('uso63-process', root, { command: 'sleep 32' })
+  expect(await tool.execute('run_in_terminal', { command: 'sleep 33' })).toContain('At most 3')
+})
+
+test('authenticated MCP starts in project root; reconnect replays output; Stop/Restart and shutdown kill processes', async () => {
+  const root = fixture()
+  const { server } = startServer(0)
+  servers.push(server)
+  const base = `http://127.0.0.1:${server.port}`
+  const headers = {
+    'x-orchestos-token': loadOrCreateDashboardToken(),
+    'x-orchestos-project-id': 'uso63-process',
+  }
+  expect(
+    (
+      await fetch(`${base}/api/dev-processes`, {
+        method: 'POST',
+        body: JSON.stringify({ command: 'sleep 30' }),
+      })
+    ).status,
+  ).toBe(401)
+  const options = {
+    tools: ['run_in_terminal'],
+    root,
+    dashboardPort: server.port,
+    project: 'uso63-process',
+  }
+  const command = 'pwd; printf "uso63-replay\\n"; sleep 30'
+  const result = await handleMcpMessage(
+    { id: 1, method: 'tools/call', params: { name: 'run_in_terminal', arguments: { command } } },
+    options,
+  )
+  expect(JSON.stringify(result)).toContain(RUN_IN_TERMINAL_RESPONSE)
+  const entries = (await (await fetch(`${base}/api/dev-processes`, { headers })).json()) as {
+    id: string
+    pid: number
+  }[]
+  expect(entries).toHaveLength(1)
+  const entry = getDevProcess('uso63-process', entries[0]!.id)!
+  await until(() => entry.buffer.toString().includes('uso63-replay'))
+  expect(entry.buffer.toString()).toContain(root)
+  async function attach() {
+    const TerminalWebSocket = WebSocket as unknown as {
+      new (url: string, options: Bun.WebSocketOptions): WebSocket
+    }
+    const ws = new TerminalWebSocket(
+      `${base.replace('http:', 'ws:')}/api/terminal?project=uso63-process&kind=process&id=${entry.id}&t=${headers['x-orchestos-token']}`,
+      { headers: { origin: base } },
+    )
+    const replay = await new Promise<string>((resolve, reject) => {
+      ws.onmessage = async (event) => {
+        if (typeof event.data !== 'string') resolve(await new Response(event.data).text())
+      }
+      ws.onerror = () => reject(new Error('socket failed'))
+    })
+    expect(replay).toContain('uso63-replay')
+    ws.close()
+    await Bun.sleep(20)
+  }
+  await attach()
+  expect(() => process.kill(entry.session!.pid, 0)).not.toThrow()
+  await attach()
+  const stopped = await fetch(`${base}/api/dev-processes/${entry.id}/stop`, {
+    method: 'POST',
+    headers,
+  })
+  expect(stopped.status).toBe(200)
+  await until(() => entry.code !== null)
+  expect(() => process.kill(entries[0]!.pid, 0)).toThrow()
+  expect(
+    (await fetch(`${base}/api/dev-processes/${entry.id}/restart`, { method: 'POST', headers }))
+      .status,
+  ).toBe(200)
+  const pid = entry.session!.pid
+  expect(pid).not.toBe(entries[0]!.pid)
+  server.stop(true)
+  await until(() => {
+    try {
+      process.kill(pid, 0)
+      return false
+    } catch {
+      return true
+    }
+  })
+}, 10000)

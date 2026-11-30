@@ -237,11 +237,17 @@ export default function App() {
                 }
               })(),
             )
-            if (!live?.tabs.some((tab) => tab.type === 'terminal' || tab.type === 'preview'))
+            if (
+              !live?.tabs.some(
+                (tab) =>
+                  tab.type === 'terminal' || tab.type === 'preview' || tab.type === 'process',
+              )
+            )
               return restored
             const tabs = live.tabs.filter(
               (tab) =>
                 tab.type === 'terminal' ||
+                tab.type === 'process' ||
                 tab.type === 'preview' ||
                 restored.tabs.some((item) => item.id === tab.id),
             )
@@ -706,6 +712,58 @@ export default function App() {
     ])
     updateDevTabs(currentProject.id, openTerminalTab)
   }
+
+  useEffect(() => {
+    if (mode !== 'dev' || !currentProjectId) return
+    let disposed = false
+    const seen = new Set<string>()
+    let restored = false
+    const refresh = async () => {
+      try {
+        const response = await fetch(
+          `/api/dev-processes?project=${encodeURIComponent(currentProjectId)}`,
+        )
+        if (!response.ok) return
+        const entries = (await response.json()) as {
+          id: string
+          command: string
+          code: number | null
+        }[]
+        if (disposed) return
+        const fresh = entries.filter(
+          (entry) => (restored || entry.code === null) && !seen.has(entry.id),
+        )
+        restored = true
+        for (const entry of entries) seen.add(entry.id)
+        if (!fresh.length) return
+        setDevTabs((current) => {
+          const state = current[currentProjectId] ?? emptySessionTabs()
+          const tabs = [...state.tabs]
+          for (const entry of fresh)
+            if (!tabs.some((tab) => tab.id === entry.id))
+              tabs.push({ type: 'process', id: entry.id, command: entry.command })
+          return {
+            ...current,
+            [currentProjectId]: { tabs, activeId: fresh.at(-1)?.id ?? state.activeId },
+          }
+        })
+      } catch {
+        /* next poll retries */
+      }
+    }
+    void refresh()
+    const onProcess = (event: Event) => {
+      if ((event as CustomEvent<{ projectId: string }>).detail.projectId === currentProjectId)
+        void refresh()
+    }
+    window.addEventListener('orchestos-dev-process', onProcess)
+    const timer = window.setInterval(() => void refresh(), 1000)
+    return () => {
+      disposed = true
+      window.clearInterval(timer)
+      window.removeEventListener('orchestos-dev-process', onProcess)
+    }
+  }, [mode, currentProjectId])
 
   const handleOpenTerminal = () => {
     if (currentProject) updateDevTabs(currentProject.id, openTerminalTab)
@@ -2274,6 +2332,7 @@ export default function App() {
                     />
                   ) : activeDevTab &&
                     activeDevTab.type !== 'terminal' &&
+                    activeDevTab.type !== 'process' &&
                     activeDevTab.type !== 'preview' &&
                     activeAgent?.agent !== 'opencode' &&
                     currentProject &&
@@ -2334,12 +2393,17 @@ export default function App() {
                             data-dev-preview=""
                             className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col"
                           >
-                            <DevPreviewPanel projectId={currentProject.id} />
+                            <DevPreviewPanel
+                              projectId={currentProject.id}
+                              active={tab.id === activeDevTabs.activeId}
+                            />
                           </div>
                         )
+                      const isProcess = tab.type === 'process'
                       const isShell = tab.type === 'terminal'
                       if (
                         !isShell &&
+                        !isProcess &&
                         !(
                           tab.type === 'session' &&
                           currentProject.agents.some(
@@ -2357,7 +2421,8 @@ export default function App() {
                         >
                           <OpenCodeTerminal
                             projectId={currentProject.id}
-                            kind={isShell ? 'shell' : 'opencode'}
+                            kind={isProcess ? 'process' : isShell ? 'shell' : 'opencode'}
+                            processId={isProcess ? tab.id : undefined}
                             pendingInput={
                               isShell
                                 ? terminalInputs.filter(
