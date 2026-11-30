@@ -153,6 +153,8 @@ export function buildCodexArgs(_prompt: string, model?: string, cliEffort?: stri
     'never',
     '-c',
     'model_reasoning_summary=auto',
+    '-c',
+    'sandbox_workspace_write.network_access=true',
     ...CODEX_LEAN_ARGS,
   ]
   if (model) args.push('-m', model)

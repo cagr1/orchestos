@@ -1117,7 +1117,7 @@ export class CodexAppServer {
         effort: input.effort,
         approvalPolicy: input.approvals.mode === 'auto-edit' ? 'on-request' : 'untrusted',
         approvalsReviewer: 'user',
-        sandboxPolicy: { type: 'workspaceWrite', writableRoots: [input.cwd], networkAccess: false },
+        sandboxPolicy: { type: 'workspaceWrite', writableRoots: [input.cwd], networkAccess: true },
       })
       state.turnId = turn?.turn?.id ?? null
       await completion

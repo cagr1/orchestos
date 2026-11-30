@@ -10,6 +10,7 @@ import { calcCost } from '../router/pricing.ts'
 import * as roleRunner from '../router/role-runner.ts'
 import { CliFailure } from '../run/executors/cli-failure.ts'
 import { buildPrompt, previousFailureForTask } from '../run/prompt.ts'
+import * as qaRunner from '../run/qa.ts'
 import { parseCostBreakdownJson } from '../run/transcript-parser.ts'
 import { loadTasks, saveTasks, updateTaskStatus } from '../tasks/loader.ts'
 import type { Task } from '../tasks/schema.ts'
@@ -307,17 +308,38 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
   })
 
   for (const mode of ['cwd', 'worktree'] as const) {
-    it(`USO.52: retry completes preserved outputs in ${mode}`, async () => {
+    it(`USO.60: QA receives both current and preserved outputs after output_missing in ${mode}`, async () => {
       process.env.OPENROUTER_API_KEY = ['test', 'uso52', 'key'].join('-')
+      const qaSpy = spyOn(qaRunner, 'runQA')
       installMockFetch([
         () => openRouterResponse('<<<FILE:out-a.txt>>>\nhello\n<<<ENDFILE>>>'),
         () => openRouterResponse('<<<FILE:out-b.txt>>>\nworld\n<<<ENDFILE>>>'),
+        () =>
+          openRouterResponse(
+            JSON.stringify({
+              verdict: 'pass',
+              reason: 'Both outputs contain the required text',
+              criteria: [
+                {
+                  text: 'A contains hello',
+                  pass: true,
+                  evidence: { file: 'out-a.txt', excerpt: 'hello' },
+                },
+                {
+                  text: 'B contains world',
+                  pass: true,
+                  evidence: { file: 'out-b.txt', excerpt: 'world' },
+                },
+              ],
+            }),
+          ),
       ])
       const dir = tmpDir()
       try {
         const task = baseTask({
           id: `f3-3-evidence-uso52-${mode}`,
           output: ['out-a.txt', 'out-b.txt'],
+          acceptance_criteria: ['A contains hello', 'B contains world'],
         })
         const git = (...args: string[]) => {
           const result = Bun.spawnSync(['git', ...args], { cwd: dir })
@@ -346,6 +368,7 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
         const first = await callRunTask(task, dir, undefined, null, false, branch)
         await assertRowForFailure(task, first, 'out-b.txt', 'output_missing')
         expect(first.status).toBe('retry')
+        expect(qaSpy).not.toHaveBeenCalled()
         expect(readFileSync(join(dir, 'out-a.txt'), 'utf8')).toContain('hello')
         const { getRun } = await import('../db/runs.ts')
         const firstRow = getRun(first.runId)!
@@ -367,10 +390,16 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
           branch,
         )
         expect(second.status).toBe('done')
+        expect(qaSpy).toHaveBeenCalledTimes(1)
+        expect(qaSpy.mock.calls[0]![0].written).toEqual([
+          { path: 'out-b.txt', content: 'world\n' },
+          { path: 'out-a.txt', content: 'hello\n' },
+        ])
         expect(getRun(second.runId)!.status).toBe('done')
         expect(readFileSync(join(dir, 'out-a.txt'), 'utf8')).toContain('hello')
         expect(readFileSync(join(dir, 'out-b.txt'), 'utf8')).toContain('world')
       } finally {
+        qaSpy.mockRestore()
         rmSync(dir, { recursive: true, force: true })
       }
     })

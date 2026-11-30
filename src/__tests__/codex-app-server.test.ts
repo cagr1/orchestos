@@ -63,6 +63,53 @@ function store() {
 }
 
 describe('Codex app-server', () => {
+  test('USO.60: tasks have network while ordinary chat does not', async () => {
+    const policies: unknown[] = []
+    const server = new CodexAppServer({
+      binary: 'fake',
+      env: {},
+      store: store().api,
+      spawnProcess: () =>
+        fakeProcess((request, stdout) => {
+          if (request.method === 'initialize') reply(stdout, request, {})
+          if (request.method === 'thread/start') reply(stdout, request, { thread: { id: 't' } })
+          if (request.method !== 'turn/start') return
+          policies.push(request.params.sandboxPolicy)
+          reply(stdout, request, { turn: { id: 'u' } })
+          queueMicrotask(() => {
+            stdout.write(
+              `${JSON.stringify({ method: 'thread/tokenUsage/updated', params: { threadId: 't', turnId: 'u', tokenUsage: { last: { inputTokens: 1, outputTokens: 1 } } } })}\n`,
+            )
+            stdout.write(
+              `${JSON.stringify({ method: 'turn/completed', params: { threadId: 't', turn: { id: 'u', status: 'completed' } } })}\n`,
+            )
+          })
+        }),
+    })
+    try {
+      await server.taskTurn({
+        cwd: '/project',
+        prompt: 'install dependencies',
+        model: 'test',
+        timeoutMs: 1000,
+        approvals: { runId: 'uso60', mode: 'auto-edit', requestApproval: async () => 'approve' },
+      })
+      await server.turn({
+        sessionId: 'chat',
+        cwd: '/project',
+        systemPrompt: '',
+        message: 'hello',
+        timeoutMs: 1000,
+      })
+      expect(policies).toEqual([
+        { type: 'workspaceWrite', writableRoots: ['/project'], networkAccess: true },
+        { type: 'readOnly', networkAccess: false },
+      ])
+    } finally {
+      await server.kill()
+    }
+  })
+
   test('USO.38 r3: kill resolves when the app-server binary never started', async () => {
     const server = new CodexAppServer({
       binary: '/nonexistent/uso38-codex',

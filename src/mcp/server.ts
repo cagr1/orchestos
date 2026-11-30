@@ -131,13 +131,14 @@ export const CREATE_TASK_SCHEMA = {
     outputs: {
       type: 'array',
       items: { type: 'string' },
-      description: 'Paths, relative to the project, of the files the task creates or modifies.',
+      description:
+        'List each file the task creates or modifies one by one, relative to the project (no folders or globs), including generated assets such as images and the lockfile if the task installs dependencies.',
     },
     acceptance_criteria: {
       type: 'array',
       items: { type: 'string' },
       description:
-        'Criterios verificables; si los das, un revisor LLM independiente los comprueba. Úsalos cuando la tarea tenga un resultado que los checks automáticos no cubren.',
+        'Only criteria the executor can check from inside the project: files, code, or build/test commands it runs; never screenshots, visual review in a browser, or manual checks. An independent LLM reviewer verifies these criteria when provided. Use them when automated checks do not cover the result.',
     },
   },
   required: ['title', 'description', 'outputs'],

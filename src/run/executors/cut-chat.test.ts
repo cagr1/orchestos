@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { buildCodexChatArgs } from './codex'
+import { buildCodexArgs, buildCodexChatArgs } from './codex'
 import { buildClaudeChatArgs, CLAUDE_CHAT_BOUNDARY_FLAGS } from './external'
 
 test('Claude cut permits only the specified git commands and NEXT.md edits', () => {
@@ -38,7 +38,10 @@ test('Claude cut permits only the specified git commands and NEXT.md edits', () 
   expect(cut).toContain('--resume')
 })
 
-test('Codex cut exec uses workspace-write and network while ordinary chat stays read-only', () => {
+test('Codex tasks and cut use network while ordinary chat stays read-only', () => {
+  const task = buildCodexArgs('install dependencies')
+  expect(task[task.indexOf('--sandbox') + 1]).toBe('workspace-write')
+  expect(task).toContain('sandbox_workspace_write.network_access=true')
   const args = (cut?: boolean) =>
     buildCodexChatArgs('prompt', 'gpt', 'medium', ['/image.png'], undefined, cut)
   expect(args()).toEqual(args(false))

@@ -131,6 +131,12 @@ export function isHostToolingArtifact(
   return HOST_TOOLING_PREFIXES.some((prefix) => relPath.startsWith(prefix))
 }
 
+/** USO.60 — el lockfile que deja `install` no es output de la tarea salvo que lo declare. */
+const LOCKFILES = ['package-lock.json', 'bun.lock', 'bun.lockb', 'pnpm-lock.yaml', 'yarn.lock']
+export function isUndeclaredLockfile(relPath: string, declaredOutputs: readonly string[]): boolean {
+  return !declaredOutputs.includes(relPath) && LOCKFILES.includes(relPath.split('/').at(-1) ?? '')
+}
+
 export function readWorktreeDiff(
   effectiveRoot: string,
   declaredOutputs: readonly string[] = [],
@@ -145,6 +151,7 @@ export function readWorktreeDiff(
     // BB.5 — ruido del tooling del host: se descarta ANTES de resolver el path, para
     // que no llegue nunca al contrato como "archivo escrito no autorizado".
     if (isHostToolingArtifact(normalized, declaredOutputs)) continue
+    if (isUndeclaredLockfile(normalized, outputs)) continue
     let full: string
     try {
       full = resolveProjectPath(effectiveRoot, normalized, 'read')

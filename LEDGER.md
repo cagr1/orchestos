@@ -670,3 +670,10 @@ de `src/` confirma que no cambia código. La derivación de `max_tokens` queda i
 **Por qué**: reconoce outputs conservados por runs `output_missing` de la misma tarea/proyecto solo si
 siguen existiendo, y guarda los SHA del merge parcial. No cambia los demás caminos de fallo, el
 contrato de QA ni la derivación de contexto/max_tokens.
+
+## 2026-11-29 — Codex (ejecutor USO.60)
+
+**Regla tocada**: `src/run/harness.ts`, archivos enviados al juez QA.
+**Clasificación**: RESPETÓ.
+**Por qué**: añade a QA los outputs preservados de intentos `output_missing` que siguen existiendo;
+lo escrito en el intento actual prevalece. No cambia el contrato ni la derivación de contexto/max_tokens.

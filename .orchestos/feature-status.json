@@ -348,6 +348,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.60",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "La primera tarea de Demo Agro no puede pasar QA",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "LRN.1",
       "sprint": "Etapa 2 — Uso real",
       "block": null,

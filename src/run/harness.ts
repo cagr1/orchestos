@@ -17,7 +17,7 @@
  */
 
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseJson, z } from '../boundary/index.ts'
 import { loadOrcheConfig, RoleUnassignedError } from '../config/load.ts'
@@ -68,6 +68,7 @@ import {
 import type { ExecutorEngine, ExecutorOutcome } from './executors/types.ts'
 import {
   isHostToolingArtifact,
+  isUndeclaredLockfile,
   listCommittedWorktreePaths,
   listWorktreeChanges,
   worktreeForkPoint,
@@ -77,6 +78,7 @@ import { withGitLock } from './git-lock.ts'
 import type { RunLogger } from './logger.ts'
 import { createChain, createRunContext, type RunContext } from './middleware.ts'
 import { contextInject, instinctApply, roadmapContext, skillRoute } from './middlewares/index.ts'
+import { resolveProjectPath } from './path-policy.ts'
 import { buildPrompt, previousFailureForTask } from './prompt.ts'
 import { computeFileDiffs, MAX_RETRIES, restoreContents, runQA, snapshotContents } from './qa.ts'
 import type { Worktree } from './sandbox.ts'
@@ -585,7 +587,9 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           return (
             !allowed.includes(normalized) &&
             (committed.has(path) ||
-              (!setupArtifacts.has(normalized) && !isHostToolingArtifact(normalized, allowed)))
+              (!setupArtifacts.has(normalized) &&
+                !isHostToolingArtifact(normalized, allowed) &&
+                !isUndeclaredLockfile(normalized, allowed)))
           )
         })
         worktreeBlocked = violations.map(({ path }) => normalizeRelPath(path))
@@ -950,7 +954,20 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         qa = await runQA({
           description: ctx.task.description,
           output: ctx.task.output,
-          written: contractResult.written,
+          written: [
+            ...contractResult.written,
+            ...[...preservedOutputs]
+              .filter((path) => !contractResult.written.some((file) => file.path === path))
+              .flatMap((path) => {
+                // USO.60 — misma política de rutas que el contrato: un symlink fuera del root no se lee.
+                try {
+                  const full = resolveProjectPath(ctx.effectiveRoot, path, 'read')
+                  return existsSync(full) ? [{ path, content: readFileSync(full, 'utf-8') }] : []
+                } catch {
+                  return []
+                }
+              }),
+          ],
           model: qaJudge.model,
           acceptance_criteria: ctx.task.acceptance_criteria,
           checksResults,
