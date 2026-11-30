@@ -372,6 +372,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.62",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "El worktree conservado bloquea su propio reintento",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "LRN.1",
       "sprint": "Etapa 2 — Uso real",
       "block": null,
