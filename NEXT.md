@@ -4,41 +4,39 @@ Un solo presente: orden y trampas vivas del lote. Lo cerrado vive en `docs/done/
 `AGENTS.md`. Versión anterior completa: `docs/done/poda-instrucciones-2026-11-03.md` (histórico).
 Arranque: `bun run agent:preflight -- --item <ID> --agent claude`. Lista viva: `bun run next`.
 
-## Sesión 2026-11-29 — empezar por aquí
+## Sesión 2026-11-30 — empezar por aquí
 
-Cerrado/subido 2026-11-28/29: RUN.3 `217d3980`, USO.52 `76e07be8`, USO.57 `8fe5b1c9`, USO.58 `767f0527`, USO.55
-`4475a25b` (QA recibe el scope de git; sin línea vacía falsa), USO.56 `6c7c0387` (Go to file salta carpetas ignoradas
-y subcarpetas con 404), **CLI.3 `3bce9ef0`** (`#75`: Codex con `features.plugins/remote_plugin=false`; la caché vieja
-se borra al aprovisionar el home).
-
-Estado: en macOS no queda ítem tomable en `PLAN.md`. MUT.1 bloqueado por la pausa de mutación (CI.85; MUT.2 aparcado,
-`docs/done/aparcados-2026-11-23.md`); LRN.1 F2 y LRN.2 esperan uso real (2026-11-29: los 8 pares fallo→pass de la DB
-son de gates); WIN.* fuera hasta tener Windows (Carlos, 2026-11-29).
+Cerrado/subido 2026-11-30 (USO.61, "OrchestOS guía, no descarta"; contraste con Orca/T3/Claude Code en `PLAN.md`):
+**USO.61-A `5ecce5b9`** (outputs declarados = guía; solo `.git/`, `.orchestos/`, `orchestos.config.yaml` bloquean;
+artefactos de build fuera; el prompt CLI pide correr build/tests), **USO.61-B `6db7615c`** (fallo de checks/QA conserva
+worktree y reanuda la sesión del CLI con la corrección; `failed_permanent` conserva trabajo; botón Apply en TaskCard;
+USO.61.1 `[x]`), **USO.62 `7fe4e9d2`** (`.orchestos/` ya no cuenta como árbol sucio: el worktree conservado bloqueaba
+su propio reintento). Suite completa 3324/0 tras B.
 
 Siguiente, en orden:
-1. Leer la nocturna siguiente (`chat-retry-report` y `keybindings` deberían salir verdes). Solo vale con el Mac
-   **enchufado**: con batería macOS lo duerme aunque Amphetamine esté activo (2026-11-28: 54 sueños, corrida inválida).
-2. Etapa 2: Carlos usa OrchestOS en el navegador en un proyecto real (Agro); cada fallo → ítem USO con evidencia.
-3. Cuando Carlos confirme que funciona en el navegador → Etapa 4, Electron (`IDEAS.md` #41). Ninguna idea del backlog
-   (`#4`, `#30`, `#76`) va antes.
+1. Gate en vivo de USO.61 en Demo Agro: Carlos arranca el dashboard (el proceso anterior está cerrado) y pulsa Retry en
+   `chat-2a2daa02…` ("Estabilizar La Cosecha"). Esperado: reanuda la sesión de Codex (`resume.session_id` en
+   `tasks.yaml`) sobre el worktree conservado y corrige `src/main.tsx:2` (`React.StrictMode` sin import; lo marca el
+   check `bunx tsc --noEmit`, no `npm run build`). Si pasa → cerrar USO.61 `[x]` con esa evidencia. Si falla → ítem
+   USO nuevo con evidencia (runs en `~/.orchestos/db.sqlite`, proyecto `287853d9fd37e9e4`).
+2. Etapa 2 sigue: Carlos usa OrchestOS en Agro; cada fallo → ítem USO. Después Etapa 4, Electron (`IDEAS.md` #41).
 
-Pendiente de Carlos: pruebas a mano del 2026-11-23 (Copy largo, selección en Dev, effort = Model routing, "Initialize
-git" en Agro); decidir cuándo reanudar la mutación (desbloquea MUT.1).
+Límites conocidos de USO.61-B: opencode, generic-cli y Codex app-server con aprobaciones no reanudan sesión (abren una
+nueva sobre el worktree conservado). Los checks por defecto (`defaultChecksFor`) no son los scripts del proyecto: el
+agente ve `npm run build` verde y el check `tsc` lo reprueba — candidato a ítem si molesta.
 
-Trampas: el pre-commit corre también `tsc -p src/dashboard/app/tsconfig.json` (un `as typeof fetch` en tests
-de la app necesita `as unknown as`); correrlo antes de `item:close`. `item:close` exige `--live` y `--evidence` juntos (copiar el `result.json` del run a `docs/done/evidence/`; la evidencia debe ser `.json`, un `.txt` se rechaza). `delegate qa` exige un archivo de spec, no la pregunta directa.
-En zsh, rutas en variable para `git commit --` van como array (`P=(…)`, `"${P[@]}"`). Cerrar ítem con `bun run item:close` (`AGENTS.md` § PLAN.md y su DB; escribir antes el "Hecho:";
-`--dry-run` primero). Hook `brain-no-code`: el cerebro no usa Bash/Write en `src/`, `scripts/`, `tests/`; `Edit` hasta
-20 líneas por edición y 40 acumuladas desde la última delegación. Commit a mano con `git commit -- <rutas>` y cambio
-de formato de Biome: el commit sale bien pero el índice real queda sin formatear (`git reset -q -- <ruta>` si
-`git diff HEAD` está vacío); `item:close` lo evita. El spec delegado necesita ítem abierto en PLAN (preflight).
-`item:close`: la línea "Gate en vivo" debe decir navegador/browser/Playwright ("Chromium" solo no
-pasa). Intermitente sin causa: `SQLITE_IOERR_VNODE` (`run-steps.ts:40`); si reaparece, diagnosticar.
+Pendiente de Carlos: pruebas a mano del 2026-11-23 (Copy largo, selección en Dev, effort = Model routing); decidir
+cuándo reanudar la mutación (desbloquea MUT.1). MUT.1, LRN.1 F2, LRN.2 y WIN.* siguen como el 2026-11-29.
 
-Resuelto 2026-11-27 (decisiones fáciles, sin preguntar): rama `origin/cagr1/fix-dashboard-ui-bugs` borrada (su
-ítem "carpetas extra" se descartó: USO.51 ya deja leer cualquier ruta escrita en el chat, sin config); USO.52 y USO.53 entran al PLAN por el criterio "guía, no bloquea";
-evidencia en vivo estricta por ítem descartada (la regla cero ya la exige para UI; un check más sería
-sobreconfigurar); worktrees `sync-*` de MemoriesMD borrados tras rescatar su sync del 2026-11-17 (`ea3a9c1`).
+Trampas nuevas (2026-11-30): el scope del pre-commit (`.orchestos/active-item.json`) usa globs, no prefijos, y un
+ejecutor puede redeclararlo más estrecho → ampliarlo editando el JSON (el hook brain-no-code bloquea un `--scope` con
+glob de código en el argumento). Cerrar ítem delegado a mano exige `· Spec: docs/specs/<ID>.md` en "Ejecutado por:".
+Cambio de dashboard: `[x]` + "Gate en vivo:" con evidencia `.json` staged + "Texto visible:" para texto nuevo. Un
+ejecutor Codex se colgó 30 min sin output: si un delegate pasa ~20 min sin tocar archivos, matarlo y revisar el diff.
+Trampas previas: el pre-commit corre también `tsc -p src/dashboard/app/tsconfig.json`; `item:close` exige `--live` y
+`--evidence` (`.json`; "Gate en vivo" debe decir navegador/browser/Playwright); `delegate qa` exige archivo de spec; el
+spec delegado necesita ítem abierto en PLAN; hook brain-no-code: el cerebro no usa Bash/Write en `src/`, `scripts/`,
+`tests/`. Intermitente sin causa: `SQLITE_IOERR_VNODE` (`run-steps.ts:40`).
 
 ## Pausa 2026-11-23 — al volver, decidir esto primero
 
