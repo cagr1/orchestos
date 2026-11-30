@@ -580,6 +580,20 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   vista previa + confirmar + retención opcional apagada (Docker `system df/prune`, macOS Storage, Orca "Space" PR
   #29513). Alcance: sección Storage con desglose y Free up, retención de sesiones opcional, borrar un chat borra su
   transcript. Estilo de las vecinas de Settings, verificado con captura. Spec: `docs/specs/USO.64.md`.
+- [ ] **USO.65 — Servidores visibles y un navegador compartido con el agente.** (Carlos, 2026-11-30, tras USO.63)
+  El servidor que lanza el chat solo se ve y se para desde su pestaña; cerrada, no hay dónde encontrarlo ("me falta
+  intuición para parar las cosas"). Y Preview (iframe) y `preview_*` (Playwright headless) son dos navegadores
+  distintos. Investigación (`investigar`, 2026-11-30): Claude Desktop tiene menú Dev servers + panel Background tasks
+  con Stop por servidor y `+` para Terminal/Browser (code.claude.com/docs/en/desktop); Orca, "Live Ports" en la
+  tarjeta del workspace con abrir/parar y navegador Chromium por worktree que el agente maneja sobre las mismas
+  pestañas (orca.dev/docs/browser/overview); Superset/Paradev, puertos vivos por workspace con stop; Conductor, Run/Stop
+  con SIGTERM→SIGKILL al grupo; VS Code, navegador integrado con "Share with Agent". Propuesta (espera GO):
+  1. Indicador de una línea en la barra de estado de Dev ("1 server · :5173") con Open, Logs y Stop, alimentado por
+     `dev-processes.ts`; puerto detectado de la salida; Stop verifica que el puerto quedó libre.
+  2. `+` de pestañas de Dev con menú Terminal / Browser (Preview), como Claude Desktop y Orca.
+  3. Navegador compartido: la página de Playwright del agente se ve en Preview (screencast CDP con entrada del usuario;
+     viabilidad por probar). Si no es viable, Chromium visible. Sin MCP de navegador adicional (Playwright MCP, Chrome
+     DevTools MCP, Claude in Chrome: este último exige extensión y plan Anthropic, no sirve multi-LLM).
 - [ ] **LRN.1 — OrchestOS aprende de los errores.** (abierto 2026-11-13; GO de Carlos a D1–D6; va después de SES.1 y
   no bloquea el uso real) Diseño: `docs/specs/LRN-1-opinion-fable.md`. Decisiones: D1 alcance por proyecto, global
   solo por promoción manual; D2 tope 1.000 tokens o 15 lecciones; D3 proponer ante firma repetida ≥2, par

@@ -404,6 +404,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.65",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Servidores visibles y un navegador compartido con el agente",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "LRN.1",
       "sprint": "Etapa 2 — Uso real",
       "block": null,
