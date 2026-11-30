@@ -24,10 +24,15 @@ Rol: `criterio`. GO de Carlos 2026-11-30. Referencia: Orca (`orca terminal split
 
 ## Dónde (verificado 2026-11-30)
 
-- MCP: proceso stdio aparte, sin conexión al dashboard (`src/mcp/server.ts:4-12,373-412`). Seguir el patrón de
-  `message_session`: definición/schema `server.ts:86-113`; captura del `tool_use` en el stream
-  `adapters.ts:251-277` (`*FromStep`) + `*ApiTool`; `handlers/chat.ts:1241` (captura) y `:2124` (API). Diferencia:
-  el proceso se arranca **al capturar el step**, en el turno, no al final.
+- MCP: proceso stdio aparte, sin conexión al dashboard (`src/mcp/server.ts:4-12,373-412`); en Codex el step MCP
+  llega en `item/completed` (`codex-app-server.ts:597`), después de la respuesta. Por eso **no** se arranca al
+  capturar el step: canal MCP → dashboard. `orchestosMcpServerCommand` (`adapters.ts:75-87`) suma
+  `--dashboard-port <puerto>` y `--project <id>` cuando se ofrece `run_in_terminal` (incluirlos en `mcpOfferKey`).
+  El handler MCP hace `POST http://127.0.0.1:<puerto>/api/dev-processes` con el token del dashboard leído del
+  archivo que usa `loadOrCreateDashboardToken()` (`auth-token.ts:6-22`; nunca en argv ni env) y la cabecera que
+  valida `guardRequest` (`auth-token.ts:41`). La respuesta del endpoint (`started` / `already running` / tope / error)
+  es la respuesta de la herramienta. Definición/schema siguiendo `message_session` (`server.ts:86-113`); la API de
+  chats sin CLI llama la misma función del registro en proceso (patrón `*ApiTool`, `adapters.ts:262-277`).
 - Oferta: `handlers/chat.ts:1597-1617` — ofrecerla junto a `preview_*` (chat con proyecto, adaptadores CLI y API
   con tool calling).
 - Procesos: módulo nuevo `src/dashboard/dev-processes.ts` sobre `createTerminalSession` (`terminal.ts:64`) con
@@ -46,7 +51,7 @@ herramientas MCP; estilos fuera de copiar los de la pestaña Terminal vecina (no
 
 ## Verificación
 
-- Tests (fallan sin el cambio): schema y respuesta de `run_in_terminal`; captura del step arranca el proceso;
+- Tests (fallan sin el cambio): schema y respuesta de `run_in_terminal`; el endpoint arranca el proceso y el handler MCP devuelve su respuesta (con token; sin token → 401);
   no duplica; tope 3; WS `kind=process` cerrado no mata el proceso y un segundo WS recibe el búfer; Stop;
   apagado mata todo; `preview_navigate` reintenta ante conexión rechazada y guarda la URL; prompt sin
   "cannot run commands" cuando se ofrece.
