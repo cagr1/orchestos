@@ -32,7 +32,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { defaultChecksFor } from '../run/checks.ts'
-import { isUndeclaredLockfile, readWorktreeDiff } from '../run/executors/worktree-diff.ts'
+import { readWorktreeDiff } from '../run/executors/worktree-diff.ts'
 import { createWorktree, git, mergeWorktreeBack } from '../run/sandbox.ts'
 
 function initRepoWithNodeModules(): string {
@@ -162,13 +162,7 @@ describe('mergeWorktreeBack — el symlink de node_modules nunca se commitea al 
 // igual que output del agente → el contrato los cuenta como escritura no
 // autorizada y mata la tarea con el trabajo correcto al lado.
 describe('readWorktreeDiff — el ruido del tooling del host no rompe la tarea (BB.5)', () => {
-  it('USO.60: the harness worktree check skips only undeclared lockfiles', () => {
-    expect(isUndeclaredLockfile('packages/app/package-lock.json', ['src/a.ts'])).toBe(true)
-    expect(isUndeclaredLockfile('package-lock.json', ['package-lock.json'])).toBe(false)
-    expect(isUndeclaredLockfile('package-lock.json.backup', [])).toBe(false)
-  })
-
-  it('USO.60: filters incidental lockfiles at any depth but keeps declared lockfiles', () => {
+  it('USO.61: retains lockfiles at any depth even when not declared', () => {
     const dir = initRepoWithNodeModules()
     let wt: ReturnType<typeof createWorktree> | undefined
     try {
@@ -188,7 +182,7 @@ describe('readWorktreeDiff — el ruido del tooling del host no rompe la tarea (
         readWorktreeDiff(wt.path, ['out.txt'])
           .map((file) => file.path)
           .sort(),
-      ).toEqual(['out.txt', 'package-lock.json.backup'])
+      ).toEqual(['out.txt', 'package-lock.json.backup', ...paths].sort())
       const declared = readWorktreeDiff(wt.path, paths)
       for (const path of paths) expect(declared).toContainEqual({ path, content: 'lock contents' })
     } finally {

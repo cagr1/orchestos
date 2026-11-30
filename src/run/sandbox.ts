@@ -299,7 +299,10 @@ function mergeWorktreeBackLocked(
   const allowed = new Set(paths.map(normalizeRelPath))
   const committed = listCommittedWorktreePaths(worktree.path, forkPoint)
   const undeclared = committed.filter((path) => !allowed.has(normalizeRelPath(path)))
-  if (undeclared.length) throw new Error(`committed undeclared: ${undeclared.join(', ')}`)
+  if (undeclared.length) {
+    const reset = git(['reset', '--soft', forkPoint], worktree.path)
+    if (reset.exitCode !== 0) throw new Error(`git reset to fork-point failed: ${reset.stderr}`)
+  }
 
   // Clear pre-existing staging without rewriting commits or working files.
   const reset = git(['reset', '-q'], worktree.path)

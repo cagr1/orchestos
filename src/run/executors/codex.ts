@@ -2,6 +2,7 @@ import { check, z } from '../../boundary/index.ts'
 import { dashboardProjectFromId } from '../../dashboard/project-context.ts'
 import { spawnTree, terminateTree } from '../process-tree.ts'
 import { whichCli } from './cli-discovery.ts'
+import { taskScopeLines } from './task-prompt.ts'
 /**
  * src/run/executors/codex.ts — G.4.2b
  *
@@ -133,9 +134,7 @@ function buildCodexPrompt(ctx: Parameters<ExecutorEngine['run']>[0]): string {
     ctx.effectiveContext,
     ctx.skillInstructions,
     ctx.instinctBlock,
-    `## OUTPUT CONTRACT`,
-    `You may ONLY create or edit these files: ${ctx.task.output.join(', ')}.`,
-    `Do not touch any other file in this repository. When you are done, stop — do not run git commands yourself.`,
+    ...taskScopeLines(ctx.task.output),
     ctx.prompt.userContent,
   ]
     .filter(Boolean)

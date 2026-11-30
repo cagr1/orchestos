@@ -15,6 +15,7 @@ import { normalizeRelPath, resolveProjectPath } from './path-policy.ts'
 export interface FileChange {
   path: string // relative to project root
   content: string
+  binary?: boolean
 }
 
 interface ContractResult {
@@ -116,6 +117,10 @@ export function enforceContract(
     for (const file of response.files) {
       const normalizedPath = normalizeRelPath(file.path)
       const destination = resolveProjectPath(root, normalizedPath, 'write')
+      if (file.binary) {
+        written.push({ ...file, path: normalizedPath })
+        continue
+      }
       mkdirSync(dirname(destination), { recursive: true })
       const temporary = `${destination}.orchestos-tmp-${randomUUID()}`
       const previous = existsSync(destination) ? readFileSync(destination) : null

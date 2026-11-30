@@ -287,7 +287,9 @@ describe('G.4 — cost_breakdown_json persistido en cada insertRun (gap de G.3)'
 
   it('contract violation (single-shot): cost_breakdown_json se persiste con label "single-shot"', async () => {
     process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
-    installMockFetch([() => openRouterResponse('<<<FILE:rogue.txt>>>\nx\n<<<ENDFILE>>>', 5, 3)])
+    installMockFetch([
+      () => openRouterResponse('<<<FILE:orchestos.config.yaml>>>\nx\n<<<ENDFILE>>>', 5, 3),
+    ])
 
     const dir = tmpDir()
     try {

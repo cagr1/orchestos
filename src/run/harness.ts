@@ -16,7 +16,7 @@
  * 'running', abrir el logger, llamar runTask y mapear TaskResult a updateTaskStatus.
  */
 
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseJson, z } from '../boundary/index.ts'
@@ -57,6 +57,7 @@ import {
   normalizeRelPath,
   snapshotHashes,
 } from './contract.ts'
+import { isBuildArtifact, isProtectedPath, resolveEffectiveOutputs } from './effective-outputs.ts'
 import { agenticEngine } from './executors/agentic.ts'
 import { actionApprovalPolicy } from './executors/cli-registry.ts'
 import { ExecutorParseError, singleShotEngine } from './executors/single-shot.ts'
@@ -68,10 +69,11 @@ import {
 import type { ExecutorEngine, ExecutorOutcome } from './executors/types.ts'
 import {
   isHostToolingArtifact,
-  isUndeclaredLockfile,
   listCommittedWorktreePaths,
   listWorktreeChanges,
+  readGitBaseline,
   worktreeForkPoint,
+  worktreeSetupArtifacts,
 } from './executors/worktree-diff.ts'
 import { providerFailureKind } from './failure-kind.ts'
 import { withGitLock } from './git-lock.ts'
@@ -558,12 +560,57 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     }
     const breakdownJson = outcome ? costBreakdownToJson(outcome.costByIteration) : null
 
+    const declaredOutputs = ctx.task.output
+    const forkPoint = worktree ? worktreeForkPoint(worktree.path) : null
+    const setupArtifacts = new Set(worktree ? worktreeSetupArtifacts(worktree.path) : [])
+    const deletedPaths =
+      worktree && forkPoint
+        ? listWorktreeChanges(worktree.path, forkPoint)
+            .filter(
+              ({ path, deleted }) =>
+                deleted &&
+                (!setupArtifacts.has(path) || declaredOutputs.includes(path)) &&
+                !isHostToolingArtifact(path, declaredOutputs) &&
+                !isBuildArtifact(path, declaredOutputs),
+            )
+            .map(({ path }) => path)
+        : []
+    const effective = resolveEffectiveOutputs(declaredOutputs, [
+      ...parsed.files.map((file) => file.path),
+      ...deletedPaths,
+    ])
+    parsed.files = parsed.files.filter((file) => !isBuildArtifact(file.path, declaredOutputs))
+    ctx.task = { ...ctx.task, output: effective.outputs }
+
     // -- contract enforcement --------------------------------------------------
     let worktreeBlocked: string[] = []
     let qaChangedPaths: string[] | undefined
     let worktreeViolation = false
     let contractResult: ReturnType<typeof enforceContract>
     try {
+      if (effective.protectedHits.length) {
+        worktreeBlocked = effective.protectedHits
+        worktreeViolation = true
+        throw new Error(
+          `CONTRACT VIOLATION — protected paths: ${effective.protectedHits.join(', ')}`,
+        )
+      }
+      for (const path of effective.outputs) {
+        if (Object.hasOwn(beforeContent, path)) continue
+        resolveProjectPath(ctx.effectiveRoot, path, 'write')
+        if (worktree && !forkPoint) throw new Error('fork-point: missing')
+        const previous = readGitBaseline(ctx.effectiveRoot, path, forkPoint ?? 'HEAD')
+        const existed = previous.content !== null
+        beforeContent[path] = {
+          existed,
+          content: previous.content ?? '',
+          // Without git there is no original for extra paths: mark absent, leave untouched on rollback.
+          ...(previous.git ? {} : { restore: false }),
+        }
+        before[path] = previous.content
+          ? createHash('sha1').update(previous.content).digest('hex')
+          : 'absent'
+      }
       contractResult = enforceContract(ctx.effectiveRoot, parsed, ctx.task.output)
       if (worktree) {
         const forkPoint = worktreeForkPoint(worktree.path)
@@ -573,7 +620,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           throw new Error('fork-point: missing')
         }
         const allowed = ctx.task.output.map(normalizeRelPath)
-        const setupArtifacts = new Set(worktree.setupArtifacts)
         const committed = new Set(listCommittedWorktreePaths(worktree.path, forkPoint))
         const changes = new Map(
           listWorktreeChanges(worktree.path, forkPoint).map((change) => [change.path, change]),
@@ -582,21 +628,10 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         for (const path of committed) {
           if (!changes.has(path)) changes.set(path, { path, deleted: false })
         }
-        const violations = [...changes.values()].filter(({ path }) => {
-          const normalized = normalizeRelPath(path)
-          return (
-            !allowed.includes(normalized) &&
-            (committed.has(path) ||
-              (!setupArtifacts.has(normalized) &&
-                !isHostToolingArtifact(normalized, allowed) &&
-                !isUndeclaredLockfile(normalized, allowed)))
-          )
-        })
+        const violations = [...changes.values()].filter(({ path }) => isProtectedPath(path))
         worktreeBlocked = violations.map(({ path }) => normalizeRelPath(path))
         if (violations.length) {
-          throw new Error(
-            `CONTRACT VIOLATION — worktree changes outside declared outputs: ${violations.map(({ path, deleted }) => `${deleted ? 'deleted: ' : ''}${path}`).join(', ')}`,
-          )
+          throw new Error(`CONTRACT VIOLATION — protected paths: ${worktreeBlocked.join(', ')}`)
         }
         worktreeViolation = false
         // USO.55: QA recibe el conjunto real de rutas (git), ya validado contra los outputs.
@@ -625,7 +660,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         phase_skills_json: ctx.phaseSkills.length ? JSON.stringify(ctx.phaseSkills) : null,
         instinct_ids_json: JSON.stringify(ctx.instinctIds ?? []),
         task_id: ctx.task.id,
-        allowed_outputs: JSON.stringify(ctx.task.output),
+        allowed_outputs: JSON.stringify(declaredOutputs),
         files_attempted: JSON.stringify(attempted),
         files_authorized: JSON.stringify(attempted.filter((p) => ctx.task.output.includes(p))),
         files_blocked: JSON.stringify(blocked),
@@ -667,13 +702,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
 
     const after = snapshotHashes(ctx.effectiveRoot, ctx.task.output)
 
-    // -- missing declared outputs (BEFORE QA — no tokens spent) ----------------
-    // Bug real (2026-06-30, crear-web-local-comercial): enforceContract sólo escribe
-    // los archivos que el LLM efectivamente incluyó en su respuesta — si truncó antes
-    // de llegar a css/js/README (ej. max_tokens insuficiente), esos paths declarados
-    // en `output` simplemente nunca se escriben y nadie lo detecta determinísticamente.
-    // El QA-LLM no es confiable para esto: vio la lista de outputs declarados en el
-    // prompt y alucinó que estaban "incluidos" sin verificar contra los archivos reales.
+    // -- no effective writes (BEFORE QA — no tokens spent) ---------------------
     const preservedOutputs = new Set<string>()
     for (const run of listRunsByTaskId(ctx.task.id, runProjectId)) {
       if (run.failure_kind !== 'output_missing') continue
@@ -687,14 +716,10 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         }
       }
     }
-    const missingOutputs = ctx.task.output
-      .map(normalizeRelPath)
-      .filter(
-        (p) =>
-          !contractResult.written.some((f) => f.path === p) &&
-          !(preservedOutputs.has(p) && existsSync(join(ctx.effectiveRoot, p))),
-      )
-    if (missingOutputs.length > 0) {
+    const hasPreservedOutputs = [...preservedOutputs].some((path) =>
+      existsSync(join(ctx.effectiveRoot, path)),
+    )
+    if (contractResult.written.length === 0 && deletedPaths.length === 0 && !hasPreservedOutputs) {
       // USO.52 — lo escrito se conserva (como Orca, que no revierte): el reintento solo completa lo que falta.
       const keptPaths = contractResult.written.map((f) => f.path)
       let commitSha: string | null = null
@@ -712,7 +737,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         mergeWorktreeBack(worktree, 'discard')
         worktree = null
       }
-      const reason = `missing declared output(s): ${missingOutputs.join(', ')}`
+      const reason = 'no changes'
       const elapsedMissing = Math.round(performance.now() - t0)
       const runId = insertRun({
         failure_kind: 'output_missing',
@@ -730,7 +755,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         phase_skills_json: ctx.phaseSkills.length ? JSON.stringify(ctx.phaseSkills) : null,
         instinct_ids_json: JSON.stringify(ctx.instinctIds ?? []),
         task_id: ctx.task.id,
-        allowed_outputs: JSON.stringify(ctx.task.output),
+        allowed_outputs: JSON.stringify(declaredOutputs),
         files_attempted: JSON.stringify(contractResult.filesAttempted),
         files_authorized: JSON.stringify(contractResult.filesAuthorized),
         files_blocked: JSON.stringify(contractResult.filesBlocked),
@@ -843,7 +868,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           phase_skills_json: ctx.phaseSkills.length ? JSON.stringify(ctx.phaseSkills) : null,
           instinct_ids_json: JSON.stringify(ctx.instinctIds ?? []),
           task_id: ctx.task.id,
-          allowed_outputs: JSON.stringify(ctx.task.output),
+          allowed_outputs: JSON.stringify(declaredOutputs),
           files_attempted: JSON.stringify(contractResult.filesAttempted),
           files_authorized: JSON.stringify(contractResult.filesAuthorized),
           files_blocked: JSON.stringify(contractResult.filesBlocked),
@@ -954,6 +979,8 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         qa = await runQA({
           description: ctx.task.description,
           output: ctx.task.output,
+          untouchedDeclared: effective.untouchedDeclared,
+          deletedPaths,
           written: [
             ...contractResult.written,
             ...[...preservedOutputs]
@@ -1019,7 +1046,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       }
       const retryCount = ctx.task.retry_count + 1
       const newStatus = retryCount >= MAX_RETRIES ? 'failed_permanent' : 'pending'
-      const rejectedDiffs = computeFileDiffs(beforeContent, contractResult.written)
+      const rejectedDiffs = computeFileDiffs(beforeContent, contractResult.written, after)
 
       const runId = insertRun({
         failure_kind: 'qa',
@@ -1035,7 +1062,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         phase_skills_json: ctx.phaseSkills.length ? JSON.stringify(ctx.phaseSkills) : null,
         instinct_ids_json: JSON.stringify(ctx.instinctIds ?? []),
         task_id: ctx.task.id,
-        allowed_outputs: JSON.stringify(ctx.task.output),
+        allowed_outputs: JSON.stringify(declaredOutputs),
         files_attempted: JSON.stringify(contractResult.filesAttempted),
         files_authorized: JSON.stringify(contractResult.filesAuthorized),
         files_blocked: JSON.stringify(contractResult.filesBlocked),
@@ -1122,7 +1149,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     // v0.12/C.2 — visor de diff (docs/done/design/diff-review-design.md): solo en el camino de éxito,
     // los caminos de fallo, salvo output_missing, revierten el contenido (restoreContents) así que "lo que cambió"
     // no sobrevive y no tiene valor de revisión.
-    const fileDiffs = computeFileDiffs(beforeContent, contractResult.written)
+    const fileDiffs = computeFileDiffs(beforeContent, contractResult.written, after)
 
     const runId = insertRun({
       ...(approvalRunStarted ? { id: approvalRunId } : {}),
@@ -1137,7 +1164,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       phase_skills_json: ctx.phaseSkills.length ? JSON.stringify(ctx.phaseSkills) : null,
       instinct_ids_json: JSON.stringify(ctx.instinctIds ?? []),
       task_id: ctx.task.id,
-      allowed_outputs: JSON.stringify(ctx.task.output),
+      allowed_outputs: JSON.stringify(declaredOutputs),
       files_attempted: JSON.stringify(contractResult.filesAttempted),
       files_authorized: JSON.stringify(contractResult.filesAuthorized),
       files_blocked: JSON.stringify(contractResult.filesBlocked),

@@ -517,6 +517,13 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   entrega `returns` con esquema, si no cumple se le pide corregir 2 veces en el mismo hilo y luego se pausa para una
   persona (nunca se descarta); Claude Code = permisos por acción (PreToolUse) y hook Stop que devuelve el error al
   agente. Ninguno usa lista blanca de archivos. MonoCode sin fuente pública verificada.
+  **Fase A hecha (2026-11-30):** outputs efectivos = declarados ∪ cambiados (`src/run/effective-outputs.ts`); solo
+  `.git/`, `.orchestos/`, `orchestos.config.yaml` bloquean; artefactos de build fuera; declarado sin tocar no falla
+  (QA lo ve como dato); `no changes` sí falla; merge acepta commits del agente (`reset --soft` al fork point); prompt
+  CLI = guía + correr build/tests (`taskScopeLines`). qa: 4 defectos (binarios corrompidos, "antes" en modo cwd,
+  ocultos descartados, borrados ignorados) corregidos. Tests: 3314/0. Falta: fase B (`docs/specs/USO.61-B.md`) y
+  gate en vivo en Demo Agro.
+  Ejecutado por: gpt-6.1-sol (criterio) + gpt-6-luna (mecanico) · revisión qa: 4 defectos, corregidos
 - [ ] **LRN.1 — OrchestOS aprende de los errores.** (abierto 2026-11-13; GO de Carlos a D1–D6; va después de SES.1 y
   no bloquea el uso real) Diseño: `docs/specs/LRN-1-opinion-fable.md`. Decisiones: D1 alcance por proyecto, global
   solo por promoción manual; D2 tope 1.000 tokens o 15 lecciones; D3 proponer ante firma repetida ≥2, par

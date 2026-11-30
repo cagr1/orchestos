@@ -34,6 +34,7 @@ import { ClaudeReadAudit, type ReadAudit, successfulReadPaths } from '../read-au
 import { KNOWN_CLIS, provisionCliConfigHome, supportsRestrictedMode } from './cli-registry.ts'
 import { startSpawnTrace } from './spawn-trace.ts'
 import { claudeEventToStep, claudeEventToTextDelta, type ExecutorStepEvent } from './step-event.ts'
+import { taskScopeLines } from './task-prompt.ts'
 import type { ExecutorEngine, ExecutorOutcome } from './types.ts'
 import { readWorktreeDiff } from './worktree-diff.ts'
 
@@ -169,9 +170,7 @@ function buildSystemPrompt(ctx: Parameters<ExecutorEngine['run']>[0]): string {
     ctx.effectiveContext,
     ctx.skillInstructions,
     ctx.instinctBlock,
-    `## OUTPUT CONTRACT`,
-    `You may ONLY create or edit these files: ${ctx.task.output.join(', ')}.`,
-    `Do not touch any other file in this repository. When you are done, stop — do not run git commands yourself.`,
+    ...taskScopeLines(ctx.task.output),
   ]
     .filter(Boolean)
     .join('\n\n')

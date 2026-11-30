@@ -306,3 +306,36 @@ describe('runQA — K.2 checks context', () => {
     expect(userContent).toContain('NINGUNA verificación mecánica corrió.')
   })
 })
+
+describe('USO.61 — declared outputs guide QA', () => {
+  it('includes unchanged declarations and instructs QA to judge by criteria', async () => {
+    let prompt = ''
+    const result = await runQA({
+      description: 'Update one file',
+      output: ['out.txt', 'existing.txt', 'absent.txt'],
+      untouchedDeclared: ['existing.txt', 'absent.txt'],
+      written: [{ path: 'out.txt', content: 'completed' }],
+      model: 'test-model',
+      checksResults: [],
+      provider: {
+        name: 'test',
+        chat: async (request) => {
+          prompt = String(request.messages[0]?.content)
+          return {
+            text: JSON.stringify({ verdict: 'pass', reason: 'completed' }),
+            inputTokens: 1,
+            outputTokens: 1,
+            model: 'test-model',
+          }
+        },
+      },
+    })
+    expect(result.verdict).toBe('pass')
+    expect(prompt).toContain(
+      'Declared but unchanged (may already be correct): existing.txt, absent.txt',
+    )
+    expect(prompt).toContain(
+      'Judge by the acceptance criteria, not by whether every declared file was touched.',
+    )
+  })
+})

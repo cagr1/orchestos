@@ -677,3 +677,19 @@ contrato de QA ni la derivación de contexto/max_tokens.
 **Clasificación**: RESPETÓ.
 **Por qué**: añade a QA los outputs preservados de intentos `output_missing` que siguen existiendo;
 lo escrito en el intento actual prevalece. No cambia el contrato ni la derivación de contexto/max_tokens.
+
+## 2026-11-30 — Codex (ejecutor USO.61-A)
+
+**Regla tocada**: `src/run/harness.ts`, contrato de outputs y archivos enviados al juez QA.
+**Clasificación**: OVERRIDE-PEDIDO-POR-CARLOS (spec USO.61-A).
+**Por qué**: los declarados orientan; el conjunto efectivo añade lo escrito, excluye artefactos de build
+no declarados y bloquea rutas protegidas. Los snapshots cubren las rutas nuevas desde el fork point;
+QA recibe los declarados no tocados. `allowed_outputs` conserva la declaración original. No cambia
+reintentos, sesión CLI ni revert por fallo de QA/checks (USO.61-B).
+
+## 2026-11-30 — Codex (ejecutor USO.61-A3)
+
+**Regla tocada**: `src/run/harness.ts`, snapshots de outputs extra y borrados efectivos.
+**Clasificación**: OVERRIDE-PEDIDO-POR-CARLOS (spec USO.61-A3).
+**Por qué**: captura bytes originales desde fork point/HEAD para rollback en cwd y diffs binarios;
+incorpora borrados filtrados al merge y los comunica a QA. Sin git no restaura extras sin original.

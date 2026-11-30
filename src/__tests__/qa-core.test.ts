@@ -33,7 +33,7 @@ describe('snapshotContents', () => {
       writeFileSync(join(root, 'existing.txt'), 'before', 'utf-8')
 
       expect(snapshotContents(root, ['existing.txt', 'new.txt'])).toEqual({
-        'existing.txt': { existed: true, content: 'before' },
+        'existing.txt': { existed: true, content: Buffer.from('before') },
         'new.txt': { existed: false, content: '' },
       })
     } finally {
@@ -74,6 +74,49 @@ describe('restoreContents', () => {
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
+  })
+})
+
+describe('USO.61-A3 binary and deletion evidence', () => {
+  it('snapshots and restores raw bytes, and leaves extras without git originals untouched', () => {
+    const root = freshRoot()
+    const bytes = Buffer.from([0x89, 0x50, 0, 0xff])
+    try {
+      writeFileSync(join(root, 'image.png'), bytes)
+      const snap = snapshotContents(root, ['image.png'])
+      writeFileSync(join(root, 'image.png'), 'corrupted')
+      writeFileSync(join(root, 'extra.txt'), 'unknown original')
+      restoreContents(root, {
+        ...snap,
+        'extra.txt': { existed: false, content: '', restore: false },
+      })
+      expect(readFileSync(join(root, 'image.png'))).toEqual(bytes)
+      expect(readFileSync(join(root, 'extra.txt'), 'utf8')).toBe('unknown original')
+      const [diff] = computeFileDiffs(snap, [{ path: 'image.png', content: '', binary: true }], {
+        'image.png': 'after-hash',
+      })
+      expect(diff!.diff).toContain(new Bun.CryptoHasher('sha1').update(bytes).digest('hex'))
+      expect(diff!.diff).toContain('after-hash')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('shows binary marker and deleted paths in the actual QA prompt', async () => {
+    let prompt = ''
+    await runQA({
+      description: 'Update image and remove obsolete text',
+      output: ['image.png', 'obsolete.txt'],
+      written: [{ path: 'image.png', content: '', binary: true }],
+      deletedPaths: ['obsolete.txt'],
+      model: 'test-model',
+      checksResults: [],
+      provider: providerReply('{"verdict":"pass","reason":"ok"}', (message) => {
+        prompt = message
+      }),
+    })
+    expect(prompt).toContain('### image.png\n(binary file, not shown)')
+    expect(prompt).toContain('Deleted: obsolete.txt')
   })
 })
 

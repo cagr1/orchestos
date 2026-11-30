@@ -180,7 +180,7 @@ describe('ERP.4.8 — runs.executor_reply', () => {
       .query('SELECT id FROM runs WHERE task_id = ? ORDER BY created_at DESC LIMIT 1')
       .get(TASK_ID) as { id: string }
     const saved = getRun(row.id)!
-    expect(saved.result).toMatch(/missing declared output/)
+    expect(saved.result).toContain('no changes')
     expect(saved.executor_reply).toBe('No escribí nada: esto es un veredicto de revisión.')
   })
 

@@ -884,7 +884,7 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
 
     // effectiveContext lo arma buildCtx como '' y el engine construye el
     // prompt via buildSystemPrompt() que junta effectiveContext
-    // + skillInstructions + instinctBlock + "## OUTPUT CONTRACT" + "You may ONLY..."
+    // + skillInstructions + instinctBlock + las líneas canónicas de alcance.
     // Aca al menos verificamos que la copia persistida no se filtra al spawn.
     const ctx = buildCtx(wt, baseTask())
     await externalEngine.run(ctx, { maxTokens: 1024, maxIterations: 1, timeoutMs: 5000 })
@@ -893,9 +893,11 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
     const systemPromptArg = spawned[7] // el unico que no esta en args persistidos
     // El system prompt real es la cadena del contrato, no el placeholder
     expect(systemPromptArg).not.toBe('<contract>')
-    // Y debe contener la marca canonica del contrato (output[])
-    expect(systemPromptArg).toContain('OUTPUT CONTRACT')
-    expect(systemPromptArg).toContain('out.txt')
+    // Y debe contener la guía canónica de alcance basada en output[].
+    expect(systemPromptArg).toContain('## SCOPE')
+    expect(systemPromptArg).toContain('Files expected to change: out.txt.')
+    expect(systemPromptArg).toContain('This is a guide, not a limit')
+    expect(systemPromptArg).toContain('Never modify .git/, .orchestos/ or orchestos.config.yaml.')
   })
 
   it('C.2 — binario ausente: throw con mensaje accionable ANTES de crear worktree o spawn (no fallo criptico)', async () => {

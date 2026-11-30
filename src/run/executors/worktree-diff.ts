@@ -10,6 +10,8 @@
  */
 
 import { existsSync, readFileSync, statSync } from 'node:fs'
+import type { FileChange } from '../contract.ts'
+import { isBuildArtifact } from '../effective-outputs.ts'
 import { normalizeRelPath, resolveProjectPath } from '../path-policy.ts'
 
 /** Read NUL-delimited git output without trimming path whitespace. */
@@ -131,27 +133,21 @@ export function isHostToolingArtifact(
   return HOST_TOOLING_PREFIXES.some((prefix) => relPath.startsWith(prefix))
 }
 
-/** USO.60 — el lockfile que deja `install` no es output de la tarea salvo que lo declare. */
-const LOCKFILES = ['package-lock.json', 'bun.lock', 'bun.lockb', 'pnpm-lock.yaml', 'yarn.lock']
-export function isUndeclaredLockfile(relPath: string, declaredOutputs: readonly string[]): boolean {
-  return !declaredOutputs.includes(relPath) && LOCKFILES.includes(relPath.split('/').at(-1) ?? '')
-}
-
 export function readWorktreeDiff(
   effectiveRoot: string,
   declaredOutputs: readonly string[] = [],
-): { path: string; content: string }[] {
+): FileChange[] {
   const paths = listWorktreeChanges(effectiveRoot, worktreeForkPoint(effectiveRoot) ?? 'HEAD')
   const outputs = declaredOutputs.map(normalizeRelPath)
   const setupArtifacts = new Set(worktreeSetupArtifacts(effectiveRoot))
-  const files: { path: string; content: string }[] = []
+  const files: FileChange[] = []
   for (const { path } of paths) {
     const normalized = normalizeRelPath(path)
     if (setupArtifacts.has(normalized) && !outputs.includes(normalized)) continue
     // BB.5 — ruido del tooling del host: se descarta ANTES de resolver el path, para
     // que no llegue nunca al contrato como "archivo escrito no autorizado".
     if (isHostToolingArtifact(normalized, declaredOutputs)) continue
-    if (isUndeclaredLockfile(normalized, outputs)) continue
+    if (isBuildArtifact(normalized, outputs)) continue
     let full: string
     try {
       full = resolveProjectPath(effectiveRoot, normalized, 'read')
@@ -163,7 +159,24 @@ export function readWorktreeDiff(
     // readFileSync sobre un directorio tira EISDIR. isFile() lo descarta. Si en el
     // futuro hace falta descender, cambiar a readdirSync(full, { recursive: true, withFileTypes: true }).
     if (!statSync(full).isFile()) continue
-    files.push({ path: normalized, content: readFileSync(full, 'utf-8') })
+    const bytes = readFileSync(full)
+    const content = bytes.toString('utf8')
+    const binary = bytes.includes(0) || !Buffer.from(content, 'utf8').equals(bytes)
+    files.push(
+      binary ? { path: normalized, content: '', binary: true } : { path: normalized, content },
+    )
   }
   return files
+}
+
+/** Read original bytes from the same git baseline in worktree and cwd modes. */
+export function readGitBaseline(
+  root: string,
+  path: string,
+  ref = 'HEAD',
+): { git: boolean; content: Buffer | null } {
+  const repo = Bun.spawnSync(['git', 'rev-parse', '--is-inside-work-tree'], { cwd: root })
+  if (repo.exitCode !== 0) return { git: false, content: null }
+  const previous = Bun.spawnSync(['git', 'show', `${ref}:${path}`], { cwd: root })
+  return { git: true, content: previous.exitCode === 0 ? Buffer.from(previous.stdout) : null }
 }

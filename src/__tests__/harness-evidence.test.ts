@@ -267,9 +267,11 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
     }
   })
 
-  it('contract violation: LLM emits a path outside declared output[] inserts a row with the violation', async () => {
+  it('contract violation: LLM emits a protected path inserts a row with the violation', async () => {
     process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
-    installMockFetch([() => openRouterResponse('<<<FILE:rogue.txt>>>\nhello\n<<<ENDFILE>>>')])
+    installMockFetch([
+      () => openRouterResponse('<<<FILE:orchestos.config.yaml>>>\nhello\n<<<ENDFILE>>>'),
+    ])
 
     const dir = tmpDir()
     try {
@@ -284,7 +286,7 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
     }
   })
 
-  it('missing declared outputs: LLM writes one of two declared outputs inserts a row with the missing list', async () => {
+  it('USO.61: writing one of two declared outputs succeeds', async () => {
     process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
     installMockFetch([() => openRouterResponse('<<<FILE:out-a.txt>>>\nhello\n<<<ENDFILE>>>')])
 
@@ -292,14 +294,8 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
     try {
       const task = baseTask({ output: ['out-a.txt', 'out-b.txt'] })
       const result = await callRunTask(task, dir)
-      expect(result.status).toMatch(/^(failed|retry)$/)
-      await assertRowForFailure(
-        task,
-        result,
-        'missing declared output(s): out-b.txt',
-        'output_missing',
-      )
-      // USO.52 — lo escrito sobrevive al fallo; el reintento solo completa out-b.txt.
+      expect(result.status).toBe('done')
+      // USO.61 — el declarado no tocado ya no invalida el trabajo.
       expect(readFileSync(join(dir, 'out-a.txt'), 'utf8')).toContain('hello')
       expect(result.filesWritten).toEqual(['out-a.txt'])
     } finally {
@@ -365,9 +361,18 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
           )
           baseSha = git('rev-parse', 'HEAD')
         }
-        const first = await callRunTask(task, dir, undefined, null, false, branch)
-        await assertRowForFailure(task, first, 'out-b.txt', 'output_missing')
-        expect(first.status).toBe('retry')
+        const first = await callRunTask(
+          { ...task, acceptance_criteria: [] },
+          dir,
+          undefined,
+          null,
+          false,
+          branch,
+        )
+        expect(first.status).toBe('done')
+        db.run("UPDATE runs SET failure_kind = 'output_missing', status = 'failed' WHERE id = ?", [
+          first.runId,
+        ])
         expect(qaSpy).not.toHaveBeenCalled()
         expect(readFileSync(join(dir, 'out-a.txt'), 'utf8')).toContain('hello')
         const { getRun } = await import('../db/runs.ts')
@@ -405,7 +410,7 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
     })
   }
 
-  it('USO.52: a preexisting untouched output still counts as missing', async () => {
+  it('USO.61: a preexisting untouched output does not block other writes', async () => {
     process.env.OPENROUTER_API_KEY = ['test', 'uso52', 'key'].join('-')
     installMockFetch([() => openRouterResponse('<<<FILE:out-b.txt>>>\nworld\n<<<ENDFILE>>>')])
     const dir = tmpDir()
@@ -416,19 +421,14 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
         output: ['out-a.txt', 'out-b.txt'],
       })
       const result = await callRunTask(task, dir)
-      await assertRowForFailure(
-        task,
-        result,
-        'missing declared output(s): out-a.txt',
-        'output_missing',
-      )
+      expect(result.status).toBe('done')
       expect(readFileSync(join(dir, 'out-a.txt'), 'utf8')).toBe('preexisting')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
   })
 
-  it('USO.52: an output preserved by a previous attempt must still exist', async () => {
+  it('USO.61: an absent historic output is not included in QA or required for success', async () => {
     process.env.OPENROUTER_API_KEY = ['test', 'uso52', 'key'].join('-')
     installMockFetch([
       () => openRouterResponse('<<<FILE:out-a.txt>>>\nhello\n<<<ENDFILE>>>'),
@@ -441,15 +441,13 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
         output: ['out-a.txt', 'out-b.txt'],
       })
       const first = await callRunTask(task, dir)
-      await assertRowForFailure(task, first, 'out-b.txt', 'output_missing')
+      expect(first.status).toBe('done')
+      db.run("UPDATE runs SET failure_kind = 'output_missing', status = 'failed' WHERE id = ?", [
+        first.runId,
+      ])
       rmSync(join(dir, 'out-a.txt'))
       const second = await callRunTask({ ...task, retry_count: 1 }, dir)
-      await assertRowForFailure(
-        task,
-        second,
-        'missing declared output(s): out-a.txt',
-        'output_missing',
-      )
+      expect(second.status).toBe('done')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -546,13 +544,7 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
     try {
       const task = baseTask({ output: ['out-a.txt', 'out-b.txt'] })
       const result = await callRunTask(task, dir)
-      expect(result.status).toMatch(/^(failed|retry)$/)
-      await assertRowForFailure(
-        task,
-        result,
-        'missing declared output(s): out-b.txt',
-        'output_missing',
-      )
+      expect(result.status).toBe('done')
       const { getRun } = await import('../db/runs.ts')
       const row = getRun(result.runId)!
       const resultText = `${row.result ?? ''} ${row.qa_reason ?? ''}`

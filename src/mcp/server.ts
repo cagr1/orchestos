@@ -132,7 +132,7 @@ export const CREATE_TASK_SCHEMA = {
       type: 'array',
       items: { type: 'string' },
       description:
-        'List each file the task creates or modifies one by one, relative to the project (no folders or globs), including generated assets such as images and the lockfile if the task installs dependencies.',
+        'Files you expect the task to create or modify (a guide, not an exhaustive list; the agent may touch others). Relative paths, no globs.',
     },
     acceptance_criteria: {
       type: 'array',

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createPatch } from 'diff'
@@ -41,14 +42,17 @@ interface QAVerdict {
 
 // Capture full contents of files before writing — used to revert on QA fail.
 // Files that don't exist yet are recorded as ABSENT so revert can delete them.
-export type ContentSnapshot = Record<string, { existed: boolean; content: string }>
+export type ContentSnapshot = Record<
+  string,
+  { existed: boolean; content: string | Buffer; restore?: boolean }
+>
 
 export function snapshotContents(root: string, paths: string[]): ContentSnapshot {
   const snap: ContentSnapshot = {}
   for (const p of paths) {
     const full = join(root, p)
     if (existsSync(full)) {
-      snap[p] = { existed: true, content: readFileSync(full, 'utf-8') }
+      snap[p] = { existed: true, content: readFileSync(full) }
     } else {
       snap[p] = { existed: false, content: '' }
     }
@@ -58,6 +62,7 @@ export function snapshotContents(root: string, paths: string[]): ContentSnapshot
 
 export function restoreContents(root: string, snap: ContentSnapshot): void {
   for (const [p, s] of Object.entries(snap)) {
+    if (s.restore === false) continue
     const full = join(root, p)
     if (s.existed) {
       writeFileSync(full, s.content, 'utf-8')
@@ -77,11 +82,21 @@ export interface FileDiffEntry {
   diff: string // unified diff completo (formato `diff`/git) — nunca recortado
 }
 
-export function computeFileDiffs(before: ContentSnapshot, written: FileChange[]): FileDiffEntry[] {
+export function computeFileDiffs(
+  before: ContentSnapshot,
+  written: FileChange[],
+  after: Record<string, string> = {},
+): FileDiffEntry[] {
   return written.map((file) => {
     const prior = before[file.path]
     const status: FileDiffEntry['status'] = prior?.existed ? 'modified' : 'added'
-    const diff = createPatch(file.path, prior?.content ?? '', file.content)
+    const priorContent = prior?.content ?? ''
+    const bytes = Buffer.from(priorContent)
+    const binaryBefore = bytes.includes(0) || !Buffer.from(bytes.toString('utf8')).equals(bytes)
+    const diff =
+      file.binary || binaryBefore
+        ? `Binary file ${file.path}: ${prior?.existed ? createHash('sha1').update(bytes).digest('hex') : 'absent'} -> ${after[file.path] ?? 'unknown'}\n`
+        : createPatch(file.path, priorContent.toString(), file.content)
     return { path: file.path, status, diff }
   })
 }
@@ -109,10 +124,16 @@ export async function runQA(opts: {
   gateSkills?: SkillDef[]
   /** USO.55 — rutas cambiadas según git en el worktree; ya validadas contra `output`. */
   changedPaths?: string[]
+  untouchedDeclared?: string[]
+  deletedPaths?: string[]
 }): Promise<QAVerdict> {
   // USO.55: no sumar un "\n" a un archivo que ya termina en salto (QA veía una línea vacía falsa).
   const filesBlock = opts.written
-    .map((f) => `### ${f.path}\n\`\`\`\n${f.content}${f.content.endsWith('\n') ? '' : '\n'}\`\`\``)
+    .map((f) =>
+      f.binary
+        ? `### ${f.path}\n(binary file, not shown)`
+        : `### ${f.path}\n\`\`\`\n${f.content}${f.content.endsWith('\n') ? '' : '\n'}\`\`\``,
+    )
     .join('\n\n')
   const scopeBlock = opts.changedPaths
     ? `${SCOPE_HEADER}\nModified paths: ${opts.changedPaths.join(', ') || '(none)'}\nPaths outside declared outputs: none\n\n`
@@ -163,12 +184,16 @@ export async function runQA(opts: {
     `## Task description\n${opts.description}\n` +
     criteriaBlock +
     `\n## Declared output files\n${opts.output.join(', ')}\n\n` +
+    (opts.untouchedDeclared?.length
+      ? `Declared but unchanged (may already be correct): ${opts.untouchedDeclared.join(', ')}\nJudge by the acceptance criteria, not by whether every declared file was touched.\n\n`
+      : '') +
     `## Checks executed\n${
       opts.checksResults.length > 0
         ? opts.checksResults.map((c) => `- ${c.cmd} — exitCode: ${c.exitCode}`).join('\n')
         : 'NINGUNA verificación mecánica corrió.'
     }\n\n` +
     scopeBlock +
+    (opts.deletedPaths?.length ? `Deleted: ${opts.deletedPaths.join(', ')}\n\n` : '') +
     `## Files written\n${filesBlock}\n\n` +
     `Return your JSON verdict now.`
 
