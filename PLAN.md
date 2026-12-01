@@ -501,7 +501,7 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   proyecto, sin capturas; el juez QA recibe los outputs preservados, leídos con `resolveProjectPath` (qa: symlink fuera
   del root, corregido). Tests: `bun run test:coverage` 3296/0. Falta: gate en vivo (relanzar la tarea en Demo Agro).
   Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 (lockfile en harness, symlink) · revisión qa: 1 defecto, corregido
-- [ ] **USO.61 — El contrato de outputs mata trabajo correcto; OrchestOS debe guiar, no descartar.** (Carlos,
+- [x] **USO.61 — El contrato de outputs mata trabajo correcto; OrchestOS debe guiar, no descartar.** (Carlos,
   2026-11-30; espera GO al mapa) Tarea `chat-a61973a1…` en Demo Agro, 2 intentos: (1) `ccc81b34` `output_missing`: el
   chat declaró 15 archivos y el agente no tocó 7 que ya estaban bien (README, NotFound, Despiece3D…) → fallo
   (`harness.ts:670-718`); (2) `eeea58d6` `contract`: build y 4 tests verdes según el ejecutor, pero `npm run build` dejó
@@ -532,6 +532,9 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   primer ejecutor se colgó 30 min; B3 cerró tests + `parseJson` en `codex.ts`). Tests: tsc ×2 + 99/99 afectados; suite completa 3322/0 antes
   de B2. Límite: opencode/generic-cli/app-server con aprobaciones abren sesión nueva. Falta: gate en vivo en Demo Agro.
   Ejecutado por: gpt-6.1-sol (criterio) · revisión qa: 3 defectos, corregidos
+  Cierre (2026-12-01): hijos USO.61.1, .2 y .3 hechos; en Demo Agro la tarea `chat-2a2daa02` terminó `done` y `main`
+  compila y pasa sus tests.
+  Sin delegación: cierre del padre, el código vive en los hijos.
 - [x] **USO.61.1 — Botón Apply de una tarea con el trabajo conservado.** (fase B de USO.61, 2026-11-30) La tarjeta de
   tarea del chat muestra **Apply** junto a **Retry** cuando la tarea agotó intentos con worktree conservado; aplica el
   trabajo en la rama base y desaparece tras recargar.
