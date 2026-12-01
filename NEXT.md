@@ -4,33 +4,41 @@ Un solo presente: orden y trampas vivas del lote. Lo cerrado vive en `docs/done/
 `AGENTS.md`. Versión anterior completa: `docs/done/poda-instrucciones-2026-11-03.md` (histórico).
 Arranque: `bun run agent:preflight -- --item <ID> --agent claude`. Lista viva: `bun run next`.
 
-## Sesión 2026-11-30 — empezar por aquí
+## Sesión 2026-12-01 — empezar por aquí
 
-Cerrado/subido 2026-11-30: **USO.61-A `5ecce5b9`**, **USO.61-B `6db7615c`**, **USO.62 `7fe4e9d2`** (ver `PLAN.md`);
-**USO.63 `a6a8c6da`** (el chat arranca el servidor de la app con `run_in_terminal`: proceso gestionado por el
-dashboard, pestaña de Dev con Stop/Restart que sobrevive a recargar, `preview_navigate` espera y guarda la URL;
-probado en vivo con Demo Agro) + USO.63.1; **USO.64 `78f28717`** (Settings › Observe › Storage: desglose, Free up con
-confirmación, Auto-clean apagado, borrar chat borra transcript; escaneo verificado contra `du` con el HOME real, sin
-borrar) + USO.64.1; **USO.65 `8aa13896`** escrito (sin iniciar).
+Cerrado/subido 2026-11-30/12-01 (ver `PLAN.md`): **USO.64.2 `7e1305c2`** (CI rojo: `type="button"` en Storage);
+**USO.65 `96c2ab58`** (indicador "1 server · :puerto" con Open/Logs/Stop en la barra de Dev, `+` con
+Terminal/Browser); **USO.61.2 `bf7ca410`** (checks por defecto = `build`/`test` de `package.json` con el gestor del
+lockfile, `CI=1`); **USO.68 `1ac2798b`** (Ctrl+C en terminales de Dev: zsh directo en la PTY quedaba sin terminal de
+control; ahora `/bin/sh -c 'exec "$0" "$@"'` delante); **USO.61.3 `56a36def`** (conflicto al mergear vuelve al
+agente con marcadores; merge limpio se commitea y sigue); **USO.61** padre `5ab93dbd`. Gate real: la tarea
+`chat-2a2daa02` de Demo Agro terminó `done`, `main` compila y pasa sus tests. Dashboard de Carlos en 4242 reiniciado
+con todo esto.
 
 Siguiente, en orden:
-1. **USO.65 — servidores visibles y navegador compartido** (`PLAN.md`): espera GO de Carlos a la propuesta (indicador
-   "1 server · :5173" con Open/Logs/Stop en la barra de Dev; `+` con Terminal/Browser; Preview = la página del agente
-   vía screencast CDP, a probar antes). Con GO → spec en `docs/specs/USO.65.md` y `delegate criterio`.
-2. Gate en vivo de USO.61 en Demo Agro: Retry en `chat-2a2daa02…` ("Estabilizar La Cosecha"). Esperado: reanuda la
-   sesión de Codex sobre el worktree conservado y corrige `src/main.tsx:2`. Pasa → USO.61 `[x]`; falla → ítem USO.
-3. Etapa 2 sigue: Carlos usa OrchestOS en Agro; cada fallo → ítem USO. Después Etapa 4, Electron (`IDEAS.md` #41).
+1. **USO.69 — skills opt-in + dueño visible** (`PLAN.md`): GO de Carlos a "ninguna activa por defecto". Pendiente su
+   respuesta: los gates de revisión automáticos, ¿también opt-in? (recomendación: sí). Parte 2 (avatar GitHub +
+   `owner/repo` por skill): Carlos preguntó si se vería bien — respondido que sí; confirmar GO antes del spec.
+2. **LRN.3 — instinct de síntoma** (`PLAN.md`): Carlos preocupado por el riesgo; falta su GO al diseño (síntoma vs
+   causa, confianza automática por resultado, `review` cuando un fix de producto resuelve la causa). Archivar el
+   instinct de Demo Agro (`5d053a98…`, obsoleto tras USO.61.2) va dentro.
+3. **USO.66 — Preview = la página del agente**: prueba de viabilidad CDP antes del spec.
+4. Etapa 2 sigue: Carlos usa OrchestOS en Agro; cada fallo → ítem USO. Después Etapa 4, Electron (`IDEAS.md` #41).
 
-No probado y abierto si aparece: USO.63 `Restart`, Windows (pwsh/cmd), chat por API, Codex como agente del chat;
-USO.64 `Delete` sobre el disco real y borrar un chat real (cubiertos con fixtures). El dashboard de Carlos en 4242
-corría código anterior a USO.64: reiniciarlo para ver Storage (apaga el Vite de Demo Agro; se pide de nuevo al chat).
-
-Límites conocidos de USO.61-B: opencode, generic-cli y Codex app-server con aprobaciones no reanudan sesión (abren una
-nueva sobre el worktree conservado). Los checks por defecto (`defaultChecksFor`) no son los scripts del proyecto: el
-agente ve `npm run build` verde y el check `tsc` lo reprueba — candidato a ítem si molesta.
+No probado y abierto si aparece: USO.63 `Restart`, Windows (pwsh/cmd; USO.68 no aplica allí), chat por API, Codex
+como agente del chat; USO.64 `Delete` sobre el disco real. USO.61.3: si un archivo en conflicto no está entre los
+outputs de la tarea, el commit del merge fallaría (no visto en vivo). Límites de USO.61-B: opencode, generic-cli y
+Codex app-server con aprobaciones abren sesión nueva sobre el worktree conservado.
 
 Pendiente de Carlos: pruebas a mano del 2026-11-23 (Copy largo, selección en Dev, effort = Model routing); decidir
 cuándo reanudar la mutación (desbloquea MUT.1). MUT.1, LRN.1 F2, LRN.2 y WIN.* siguen como el 2026-11-29.
+
+Trampas nuevas (2026-12-01): `git stash -q push -- <ruta>` falla en este git ("subcommand wasn't specified") y el
+`git stash pop` siguiente aplica el stash viejo de UI.12.2b (5 archivos `DU`) → usar `git stash push -q -- <ruta>` o
+no usar stash; si pasa, `git rm -f` de esos 5 (están borrados en HEAD). Un padre sin spec propio se cierra con línea
+propia `  Sin delegación: <motivo>`. Las capturas `.png` no van como `--evidence` (solo `.json`). `mkdtemp` en macOS da
+`/var/…` (symlink) y Storage lo rechaza: usar `realpathSync` en fixtures. El hook brain-no-code niega `replace_all` y
+Bash con rutas de código aun dentro de heredocs a `/tmp` → Write a `/tmp`.
 
 Trampas nuevas (2026-11-30): pre-commit de cambios grandes tropieza en serie con `security:secrets` (variable `token = …` cuenta como credencial, también en PLAN.md), `boundary-budget` (`JSON.parse`/`req.json()` sin `src/boundary`), Biome format y `ui:text-gate` → correrlos antes del commit; un ítem `[x]` no admite delegar su arreglo (preflight) → abrir `<ID>.1`. El candado no se suelta solo si el árbol tiene cambios ajenos sin commitear: liberar con `writer-lock.js release` tras verificar que el dueño está inactivo. el scope del pre-commit (`.orchestos/active-item.json`) usa globs, no prefijos, y un
 ejecutor puede redeclararlo más estrecho → ampliarlo editando el JSON (el hook brain-no-code bloquea un `--scope` con
