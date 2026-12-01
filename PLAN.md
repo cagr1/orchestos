@@ -667,6 +667,25 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   http.server lanzado como proceso de Dev, Ctrl+C con el teclado en su pestaña libera el puerto
   — `docs/done/evidence/USO.68-live.json`
   Ejecutado por: claude-opus-5-5 (fix) + gpt-6-luna (mecanico, tests) · Spec: docs/specs/USO.68.md
+- [ ] **USO.69 — Ninguna skill activa por defecto; el usuario elige por proyecto.** (Carlos, 2026-12-01: "en todo ADE
+  no trae ninguna skill por default, solo deben estar disponibles") Hoy las de la biblioteca del usuario vienen apagadas
+  (`src/skills/registry.ts:349`, `.orchestos/skills.json`), pero las 17 de `skills/` y las 9 de `skills/pro/` están
+  siempre activas y `pickAutoSkill` (`src/dashboard/handlers/chat.ts:~900`) las elige solo (Demo Agro:
+  `frontend-design` 3 corridas, `fix-typescript-errors` 2). Hacer: todas disponibles y apagadas, activación por
+  proyecto en Settings › proyecto › Skills, `pickAutoSkill` solo entre activas. Abierto: los gates de revisión
+  automáticos (`isReviewOnlyGate`) — recomendación: también opt-in.
+  Parte 2 (idea de Carlos, como Orca): cada skill muestra su dueño — avatar de GitHub + `owner/repo` en la fila. Hoy
+  ninguna skill guarda su origen (el registro viene de `midudev/autoskills`, `src/skills/fetch.ts:7`): hace falta
+  guardar `source: { repo }` al importar y fijarlo a mano en las de `skills/`; avatar cacheado en local; sin origen
+  conocido, el logo de OrchestOS.
+- [ ] **LRN.3 — Un instinct que trata el síntoma no puede quedarse para siempre.** (Carlos, 2026-12-01) El instinct de
+  Demo Agro (2026-11-30) vio bien el síntoma (QA rechaza por no ver `npm run build`) y propuso un parche ("no pongas
+  comandos npm en los criterios"); la causa era que los checks no corrían los scripts del proyecto (USO.61.2).
+  Aceptado, se habría inyectado en cada tarea y el revisor habría dejado de pedir el build: tareas verdes sin build
+  verificado, y nada lo habría bajado (la confianza solo cambia a mano: `src/dashboard/handlers/instincts.ts:229`).
+  Hacer: la propuesta separa síntoma y causa con evidencia; tras inyectarse, la confianza sube o baja sola según el
+  resultado de las tareas que lo usaron; un fix de producto que resuelve la causa lo marca `review`. Archivar el de
+  Demo Agro.
 - [ ] **USO.66 — Preview muestra la página que maneja el agente.** (2026-11-30, sale de USO.65 punto 3) `preview_*`
   (`src/mcp/preview.ts:55`) lanza Chromium headless propio; Preview es un iframe aparte. Primero, prueba de
   viabilidad: Chromium con `--remote-debugging-port`, endpoint guardado junto a la URL del preview, el dashboard se

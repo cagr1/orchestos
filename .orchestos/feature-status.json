@@ -452,6 +452,22 @@
       "closedDate": null
     },
     {
+      "id": "USO.69",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Ninguna skill activa por defecto; el usuario elige por proyecto",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "LRN.3",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Un instinct que trata el síntoma no puede quedarse para siempre",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.66",
       "sprint": "Etapa 2 — Uso real",
       "block": null,
