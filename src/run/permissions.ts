@@ -23,7 +23,7 @@ export function describePermissions(cfg: OrcheConfig): PermissionsDescription {
   }
   let tasks = 'isolated worktree'
   if (agent === 'claude')
-    tasks = `isolated worktree · tools: ${CLAUDE_TASK_ALLOWED_TOOLS.split(',').join(', ')} · no shell`
+    tasks = `isolated worktree · tools: ${CLAUDE_TASK_ALLOWED_TOOLS.split(',').join(', ')}`
   else if (agent === 'codex') tasks = `isolated worktree · sandbox ${CODEX_TASK_SANDBOX}`
   else if (agent === 'opencode')
     tasks = `isolated worktree · all tools auto-approved (${OPENCODE_TASK_AUTO_FLAG})`

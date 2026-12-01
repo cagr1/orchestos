@@ -730,3 +730,13 @@ si quedan marcadores. No cambia presupuesto ni prompt del juez.
 guarda los archivos rechazados en `.orchestos/attempts/<runId>/` y devuelve su ubicación.
 No cambia presupuestos, rutas protegidas, estados ni límites de reintentos.
 **Fuente**: `docs/specs/USO.70.1.md`.
+
+
+## 2026-12-01 — Codex (ejecutor USO.70.2)
+
+**Regla tocada**: `src/run/harness.ts`, error del juez QA y toolchain ausente.
+**Clasificación**: RESPETÓ.
+**Por qué**: una excepción del juez devuelve `pending`, conserva el intento y no suma reintentos;
+la falta de toolchain se transmite como checks missing en contexto sin detener al ejecutor.
+Un veredicto QA real sigue su flujo existente. Outputs efectivos incluyen cambios extra del motor API.
+**Fuente**: `docs/specs/USO.70.2.md`.

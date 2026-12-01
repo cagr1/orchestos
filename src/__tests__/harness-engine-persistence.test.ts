@@ -10,7 +10,7 @@
  * persistida. No mockeamos módulos.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, spyOn } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DEFAULT_CONFIG } from '../config/schema.ts'
@@ -237,13 +237,14 @@ describe('G.4 — cost_breakdown_json persistido en cada insertRun (gap de G.3)'
     }
   })
 
-  it('agentic success: fila persistida tiene cost_breakdown_json con label "agentic (N rounds)"', async () => {
+  it('agentic success: persists cost breakdown and accepts outputs beyond the declared contract', async () => {
     process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
     // 2 rondas de tool-calling antes del summary final + QA = 3 fetches totales
     installMockFetch([
       () =>
         toolCallResponse([
           { name: 'write_file', args: { path: 'out.txt', content: 'agentic hi' } },
+          { name: 'write_file', args: { path: 'extra.txt', content: 'needed extra output' } },
         ]),
       () => openRouterResponse('Done — wrote out.txt', 5, 3),
       () => openRouterResponse(qaJson('pass', 'ok'), 2, 1),
@@ -253,6 +254,8 @@ describe('G.4 — cost_breakdown_json persistido en cada insertRun (gap de G.3)'
     try {
       const result = await callRunTask(baseTask(), dir, 'agentic')
       expect(result.status).toBe('done')
+      expect(result.filesWritten).toContain('extra.txt')
+      expect(readFileSync(join(dir, 'extra.txt'), 'utf8')).toBe('needed extra output')
       const breakdown = await rowBreakdownFor(result.runId)
       expect(breakdown).toHaveLength(1)
       // G.3 limitation honesta: runToolLoop agrega tokens en un total único, no
@@ -395,6 +398,53 @@ it('RUN.2 logs a failed step insert and completes the run with later steps intac
     errors.mockRestore()
     engineCall.mockRestore()
     clearRunSteps('g4-persist-test')
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it('USO.70.2 missing toolchain reaches execution and QA as missing, never pass', async () => {
+  process.env.OPENROUTER_API_KEY = ['test', 'key'].join('-')
+  const roadmap = await import('../roadmaps/context.ts')
+  const load = roadmap.loadRoadmapContext
+  const probe = spyOn(roadmap, 'loadRoadmapContext').mockImplementation((root, output) =>
+    load(root, output, { probe: () => null }),
+  )
+  const dir = tmpDir()
+  let qaPrompt = ''
+  let calls = 0
+  writeFileSync(join(dir, 'out.rs'), 'fn main() {}')
+  globalThis.fetch = (async (_url, init) => {
+    const body = JSON.parse(String(init?.body))
+    if (++calls === 1) {
+      expect(body.messages[0].content).toContain('cargo no disponible')
+      return openRouterResponse('<<<FILE:out.rs>>>\nhello\n<<<ENDFILE>>>')
+    }
+    qaPrompt = body.messages.find((message: { role: string }) => message.role === 'user').content
+    return openRouterResponse(
+      JSON.stringify({
+        verdict: 'pass',
+        reason: 'content verified; toolchain missing',
+        criteria: [
+          { text: QA_CRITERION, pass: true, evidence: { file: 'out.rs', excerpt: 'hello' } },
+        ],
+      }),
+    )
+  }) as typeof fetch
+  try {
+    const result = await callRunTask(
+      baseTask({
+        output: ['out.rs'],
+        checks: [{ cmd: 'true' }],
+        acceptance_criteria: [QA_CRITERION],
+      }),
+      dir,
+    )
+    expect(result.status, JSON.stringify(result)).toBe('done')
+    expect(calls).toBe(2)
+    expect(qaPrompt).toContain('Roadmap checks missing (not pass):')
+    expect(qaPrompt).toContain('toolchain Rust')
+  } finally {
+    probe.mockRestore()
     rmSync(dir, { recursive: true, force: true })
   }
 })

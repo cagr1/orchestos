@@ -2,10 +2,12 @@ import type { ExecutorEngine } from './types.ts'
 
 export function taskScopeLines(output: readonly string[]): string[] {
   return [
-    `## SCOPE`,
-    `Files expected to change: ${output.join(', ')}. This is a guide, not a limit: edit any other file the task really needs, and leave expected files alone if they are already correct.`,
-    `Never modify .git/, .orchestos/ or orchestos.config.yaml.`,
-    `Before finishing, run the project's build and tests if they exist and fix what fails. Then say what you changed, which checks you ran and their result. Do not run git commands yourself.`,
+    `## SCOPE — Work until the task is finished and verified.`,
+    `Files expected to change: ${output.join(', ')}. These are a guide, not a limit: edit any file the task needs and leave already correct files alone.`,
+    `Run the project's build and tests and fix what fails.`,
+    `Your work is preserved and a human reviews the diff, so you do not need to be conservative.`,
+    `Read-only git commands (status, diff, log, show) are allowed. Never run commit, reset, checkout, rebase, push or other git writes: OrchestOS handles them.`,
+    `Never modify .git/, .orchestos/ or orchestos.config.yaml. At the end, report what you changed, which checks you ran and their results, and what you could not verify.`,
   ]
 }
 

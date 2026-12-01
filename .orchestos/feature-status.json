@@ -472,6 +472,22 @@
       "sprint": "Etapa 2 — Uso real",
       "block": null,
       "title": "Fuera los bloqueos sin daño real",
+      "status": "done",
+      "closedDate": null
+    },
+    {
+      "id": "USO.70.4",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Modelo de Codex sin precio avisa, no bloquea",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.70.5",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Crear tarea no exige Revisor",
       "status": "open",
       "closedDate": null
     },

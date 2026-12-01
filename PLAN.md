@@ -691,7 +691,7 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   antes de `reset --hard`/`clean` del merge (`sandbox.ts:402-405`) queda copia recuperable. Retención con límite y
   botón de descartar (no acumular sin fin).
   Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.70.1.md
-- [ ] **USO.70.2 — Fuera los bloqueos sin daño real.** (grupo B, filas 4–10, 16, 21) Modelo de Codex sin precio →
+- [x] **USO.70.2 — Fuera los bloqueos sin daño real.** (grupo B, filas 4–10, 16, 21) Modelo de Codex sin precio →
   aviso "costo desconocido" (`codex.ts:727`); error del juez QA ≠ fallo del trabajo, queda "revisión pendiente"
   (`harness.ts:1062`); crear tarea sin Revisor y pedirlo al lanzar (`config/load.ts:225`); motor API sin listas
   cerradas de inputs/outputs (`executors/agentic.ts:114`, `:141`), igual que USO.61 en los CLI; toolchain faltante
@@ -702,6 +702,16 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   (`task-prompt.ts:3-10`) transmite la esencia: trabaja libre hasta terminar, todo es reversible, verifica con
   build/tests, di lo que no verificaste; git de lectura permitido, solo lo que escribe historia queda al harness.
   Spec: `docs/specs/USO.70.2.md`.
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.70.2.md
+- [ ] **USO.70.4 — Modelo de Codex sin precio avisa, no bloquea.** (sale de USO.70.2, fila 5) `codex.ts:726-731`
+  lanza si el modelo no está en el catálogo. Pasar a aviso con costo desconocido exige `usd: number | null` de punta a
+  punta (`RunRecord.usd_cost`, `ExecutorOutcome.usd`, CLI, evals, `graph-runner.ts:531`, UI `—`); la primera vuelta
+  de USO.70.2 lo intentó y rompió 9 consumidores. Ítem propio; no daña hoy (solo modelos nuevos sin precio).
+- [ ] **USO.70.5 — Crear tarea no exige Revisor.** (sale de USO.70.2, fila 7; el pre-commit exige gate en vivo para
+  `src/config/`) `taskCreationBlocker` (`src/config/load.ts:220-240`) incluye `'reviewer'`; quitarlo, `launchTask`
+  lo sigue exigiendo. Parche hecho y probado por Sol: `docs/specs/USO.70.5.patch` (load.ts + 2 asserts de
+  `model-roles-config.test.ts`). Falta: aplicarlo y gate en vivo en navegador (proyecto sin Revisor: el chat crea la
+  tarea; al lanzar, pide el Revisor).
 - [ ] **USO.70.3 — Una interrupción es pausa, no fin.** (grupo C, filas 17, 18, 22) Tope de rondas, timeout, margen
   de contexto y 3 intentos agotados dejan la tarea en pausa con el trabajo conservado y botón para seguir
   (`harness.ts:370`, `:417`; `qa.ts:332`; `graph-runner.ts:589`, `:637`); hoy matan o dejan `failed_permanent`.

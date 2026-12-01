@@ -277,6 +277,10 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
     expect(spawnCalls[0]!.cmd).toContain('stream-json')
     expect(spawnCalls[0]!.cmd).toContain('--append-system-prompt')
     expect(spawnCalls[0]!.cmd).toContain('--allowedTools')
+    const tools = spawnCalls[0]!.cmd[spawnCalls[0]!.cmd.indexOf('--allowedTools') + 1]!.split(',')
+    expect(tools).toContain('Bash')
+    expect(tools).toContain('MultiEdit')
+    expect(spawnCalls[0]!.cmd).not.toContain('--disallowedTools')
 
     // Outcome: files del diff (NO filtrado — el engine devuelve TODO el diff,
     // enforceContract en el harness es quien decide qué pasa)
@@ -311,9 +315,7 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
       '--append-system-prompt',
       '<contract>',
       '--allowedTools',
-      'Edit,Write,Read,Glob,Grep',
-      '--disallowedTools',
-      'Agent',
+      'Edit,MultiEdit,Write,Read,Glob,Grep,Bash',
       '--restricted',
       '--strict-mcp-config',
       '--settings',
@@ -846,8 +848,8 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
     expect(spawned[0]).toBe(persistedBinary)
     expect(spawned.length).toBe(1 + persisted.length)
     // Mismas flags en las mismas posiciones (todo lo que no es el system prompt)
-    // spawned = ['claude', '-p', '--output-format', 'stream-json', '--include-partial-messages', '--verbose', '--append-system-prompt', '<prompt real>', '--allowedTools', 'Edit,Write,Read,Glob,Grep']
-    // persisted = ['-p', '--output-format', 'stream-json', '--include-partial-messages', '--verbose', '--append-system-prompt', '<contract>', '--allowedTools', 'Edit,Write,Read,Glob,Grep']
+    // spawned = ['claude', '-p', '--output-format', 'stream-json', '--include-partial-messages', '--verbose', '--append-system-prompt', '<prompt real>', '--allowedTools', 'Edit,MultiEdit,Write,Read,Glob,Grep,Bash']
+    // persisted = ['-p', '--output-format', 'stream-json', '--include-partial-messages', '--verbose', '--append-system-prompt', '<contract>', '--allowedTools', 'Edit,MultiEdit,Write,Read,Glob,Grep,Bash']
     expect(spawned[1]).toBe(persisted[0]) // -p
     expect(spawned[2]).toBe(persisted[1]) // --output-format
     expect(spawned[3]).toBe(persisted[2]) // stream-json
@@ -896,7 +898,7 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
     // Y debe contener la guía canónica de alcance basada en output[].
     expect(systemPromptArg).toContain('## SCOPE')
     expect(systemPromptArg).toContain('Files expected to change: out.txt.')
-    expect(systemPromptArg).toContain('This is a guide, not a limit')
+    expect(systemPromptArg).toContain('These are a guide, not a limit')
     expect(systemPromptArg).toContain('Never modify .git/, .orchestos/ or orchestos.config.yaml.')
   })
 

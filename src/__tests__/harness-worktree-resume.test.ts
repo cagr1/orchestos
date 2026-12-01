@@ -574,3 +574,43 @@ for (const changed of [true, false]) {
     }
   })
 }
+
+test('USO.70.2 QA exception pauses the harness, preserves work and does not spend retries', async () => {
+  const { root, task } = fixture({ retry_count: 1 })
+  fakeCli('codex', (_args, cwd) => {
+    writeFileSync(join(cwd, 'out.txt'), 'work awaiting review')
+    return codexDone()
+  })
+  globalThis.fetch = (async () => {
+    throw new Error('reviewer unavailable')
+  }) as unknown as typeof fetch
+  const result = await runTask({
+    projectRoot: root,
+    contextText: '',
+    task,
+    logger: new RunLogger(root, task.id),
+    sandboxMode: 'worktree',
+    sandboxBranch: 'main',
+    modelOverride: task.executor_model,
+    orcheConfig: {
+      ...DEFAULT_CONFIG,
+      roles: {
+        executor: { agent: 'codex', model: task.executor_model! },
+        reviewer: { agent: 'api', provider: 'openrouter', model: 'mock/reviewer' },
+      },
+    },
+  })
+  expect(result.status).toBe('pending')
+  expect(result.retryReason).toContain('QA no pudo revisar: reviewer unavailable')
+  expect(result.qaVerdict).toBeUndefined()
+  expect(task.retry_count).toBe(1)
+  expect(loadTasks(root).tasks[0]!.retry_count).toBe(1)
+  expect(result.resume?.session_id).toBe('session-61')
+  expect(readFileSync(join(result.resume!.worktree, 'out.txt'), 'utf8')).toBe(
+    'work awaiting review',
+  )
+  const run = getRun(result.runId)!
+  expect(run.failure_kind).toBe('unexpected')
+  expect(run.qa_verdict).toBeNull()
+  expect(run.qa_reason).toContain('QA no pudo revisar: reviewer unavailable')
+})

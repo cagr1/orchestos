@@ -89,7 +89,7 @@ describe('M.4 roadmap context selection', () => {
     expect(context.missing).toContain('lenguaje C#')
   })
 
-  it('toolchain ausente sigue bloqueando aunque el lenguaje resuelva por fallback centralizado', async () => {
+  it('toolchain ausente avisa sin bloquear aunque el lenguaje resuelva por fallback centralizado', async () => {
     const root = fixture()
     packageJson(root)
     mkdirSync(join(root, 'src'), { recursive: true })
@@ -97,7 +97,21 @@ describe('M.4 roadmap context selection', () => {
     const context = await loadRoadmapContext(root, ['src/main.rs'], { probe: noToolchain })
     expect(context.profile.languageProfiles.find((l) => l.language === 'Rust')?.state).toBe('known')
     expect(context.missing).toContain('toolchain Rust')
-    expect(context.blockReason).toContain('cargo no está disponible')
+    expect(context.blockReason).toBeUndefined()
+    expect(context.markdown).toContain('cargo no disponible: checks de Rust quedan missing')
+    expect(context.markdown).not.toContain(': pass')
+  })
+
+  it('Go sin toolchain avisa y conserva missing sin bloquear', async () => {
+    const root = fixture()
+    packageJson(root)
+    mkdirSync(join(root, 'src'), { recursive: true })
+    writeFileSync(join(root, 'src', 'main.go'), 'package main')
+    const context = await loadRoadmapContext(root, ['src/main.go'], { probe: noToolchain })
+    expect(context.blockReason).toBeUndefined()
+    expect(context.missing).toContain('toolchain Go')
+    expect(context.markdown).toContain('go no disponible: checks de Go quedan missing')
+    expect(context.markdown).not.toContain(': pass')
   })
 
   it('con cargo presente el mismo proyecto Rust no queda bloqueado', async () => {

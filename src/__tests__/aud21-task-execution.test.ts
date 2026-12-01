@@ -301,7 +301,7 @@ describe('AUD.21 + AUD.5 task execution with isolated fake CLIs', () => {
     expect(loadTasks().filter((t: { status: string }) => t.status === 'done')).toHaveLength(20)
   }, 90000)
 
-  it('--all stops on blocked without incrementing retries or invoking diagnosis', async () => {
+  it('--all runs without cargo instead of blocking the task', async () => {
     writeFileSync(join(root, 'Cargo.toml'), '[package]\nname = "fixture"\nversion = "0.1.0"\n')
     writeFileSync(join(root, 'main.rs'), 'fn main() {}\n')
     const rows = [task()]
@@ -311,10 +311,14 @@ describe('AUD.21 + AUD.5 task execution with isolated fake CLIs', () => {
     chmodSync(join(bin, 'cargo'), 0o755)
     git('add', '.')
     git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-m', 'fixture Rust without cargo')
+    fakeClaude(
+      `echo 'fn main() {}' > out.rs; echo '{"type":"result","result":"written","total_cost_usd":0.01}'`,
+    )
     const result = await cli('task', 'run', '--all')
-    expect(result.code).toBe(1)
-    expect(result.stderr).toContain('Stopping — task blocked')
-    expect(loadTasks()[0]).toMatchObject({ status: 'blocked', retry_count: 0 })
+    expect(result.code).toBe(0)
+    expect(loadTasks()[0]).toMatchObject({ status: 'done', retry_count: 0 })
+    expect(readFileSync(join(root, 'out.rs'), 'utf8')).toContain('fn main() {}')
+    expect(result.stderr).not.toContain('Stopping — task blocked')
     expect(result.stderr).not.toContain('[diagnose]')
   })
 

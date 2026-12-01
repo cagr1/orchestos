@@ -306,20 +306,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
 
     await chain.run(ctx)
 
-    if (ctx.roadmapBlockReason) {
-      log.info(`roadmap blocked: ${ctx.roadmapBlockReason}`)
-      return {
-        status: 'blocked',
-        ...preserveAttempt(ctx.roadmapBlockReason, false),
-        runId: '',
-        filesWritten: [],
-        filesBlocked: ctx.task.output,
-        cost: { inputTokens: 0, outputTokens: 0, usd: 0 },
-        elapsedMs: Math.round(performance.now() - t0),
-        contextWarnings: ctx.contextWarnings,
-      }
-    }
-
     // build prompt
     const previousFailure = ctx.task.resume
       ? ctx.task.retry_reason
@@ -1044,7 +1030,12 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         log.info('qa judge equals executor model — correlated errors risk')
       try {
         qa = await runQA({
-          description: ctx.task.description,
+          description: [
+            ctx.task.description,
+            ...(ctx.roadmapMissingChecks?.length
+              ? [`Roadmap checks missing (not pass): ${ctx.roadmapMissingChecks.join(', ')}`]
+              : []),
+          ].join('\n\n'),
           output: ctx.task.output,
           untouchedDeclared: effective.untouchedDeclared,
           deletedPaths,
@@ -1070,12 +1061,51 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           ...(qaChangedPaths ? { changedPaths: qaChangedPaths } : {}),
         })
       } catch (e: any) {
-        qa = {
-          verdict: 'fail' as const,
-          reason: `QA call error: ${e.message}`,
-          inputTokens: 0,
-          outputTokens: 0,
-          model: qaJudge.model,
+        const reason = `QA no pudo revisar: ${e instanceof Error ? e.message : String(e)}`
+        const runId = insertRun({
+          failure_kind: 'unexpected',
+          id: approvalRunId,
+          project_id: runProjectId,
+          cli_session_id: outcome?.cliSessionId ?? null,
+          executor_reply: outcome?.finalText ?? null,
+          task_id: ctx.task.id,
+          prompt: ctx.task.description,
+          task_class: ctx.taskClass,
+          model: ctx.model,
+          provider: ctx.provider.name,
+          skill_id: ctx.task.skill ?? null,
+          allowed_outputs: JSON.stringify(declaredOutputs),
+          files_attempted: JSON.stringify(contractResult.filesAttempted),
+          files_authorized: JSON.stringify(contractResult.filesAuthorized),
+          files_blocked: JSON.stringify(contractResult.filesBlocked),
+          snapshot_before: JSON.stringify(before),
+          snapshot_after: JSON.stringify(after),
+          qa_verdict: null,
+          qa_reason: reason,
+          qa_model: qaJudge.model,
+          checks_json: JSON.stringify(checksResults),
+          file_diffs: JSON.stringify(
+            computeFileDiffs(beforeContent, contractResult.written, after),
+          ),
+          cost_breakdown_json: breakdownJson,
+          status: 'failed',
+          input_tokens: llmResponse.inputTokens,
+          output_tokens: llmResponse.outputTokens,
+          usd_cost: cost,
+          elapsed_ms: Math.round(performance.now() - t0),
+          result: reason,
+        })
+        runInserted = true
+        log.info(reason)
+        return {
+          status: 'pending',
+          runId,
+          ...preserveAttempt(reason, false),
+          filesWritten: contractResult.written.map(({ path }) => path),
+          filesBlocked: [],
+          cost: { ...llmResponse, usd: cost },
+          elapsedMs: Math.round(performance.now() - t0),
+          contextWarnings: ctx.contextWarnings,
         }
       }
     }

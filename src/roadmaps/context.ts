@@ -116,17 +116,14 @@ export async function loadRoadmapContext(
   }
   const outputNeedsRust = output.some((p) => p.endsWith('.rs'))
   const outputNeedsGo = output.some((p) => p.endsWith('.go'))
-  const blockedLanguage =
-    outputNeedsRust && missingTooling.includes('toolchain Rust')
-      ? 'Rust: cargo no está disponible; check obligatorio missing/blocked'
-      : outputNeedsGo && missingTooling.includes('toolchain Go')
-        ? 'Go: go no está disponible; check obligatorio missing/blocked'
-        : undefined
+  if (outputNeedsRust && missingTooling.includes('toolchain Rust'))
+    sections.push('cargo no disponible: checks de Rust quedan missing; no convertir en pass')
+  if (outputNeedsGo && missingTooling.includes('toolchain Go'))
+    sections.push('go no disponible: checks de Go quedan missing; no convertir en pass')
   return {
     profile,
     markdown: sections.join('\n'),
     selected,
     missing: [...missing, ...missingChecks],
-    blockReason: blockedLanguage,
   }
 }

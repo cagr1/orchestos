@@ -127,7 +127,7 @@ describe('G.3 — agenticEngine', () => {
     }
   })
 
-  it('write_file to a path outside the output contract returns an error string to the model, not an exception — model can self-correct', async () => {
+  it('USO.70.2 write_file accepts extra outputs within the project', async () => {
     process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
     installMockFetch([
       () =>
@@ -143,38 +143,63 @@ describe('G.3 — agenticEngine', () => {
       const ctx = await buildCtx(dir, baseTask())
       const outcome = await agenticEngine.run(ctx, { maxTokens: 4096, maxIterations: 15 })
 
-      // rogue.txt never makes it into the buffer/outcome — the tool refused it
-      expect(outcome.files).toEqual([{ path: 'out.txt', content: 'corrected' }])
-      expect(outcome.files.some((f) => f.path === 'rogue.txt')).toBe(false)
+      expect(outcome.files).toEqual([
+        { path: 'rogue.txt', content: 'sneaky' },
+        { path: 'out.txt', content: 'corrected' },
+      ])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
   })
 
-  it('read_file is restricted to declared input[] when input[] is non-empty', async () => {
+  it('USO.70.2 read_file reads beyond declared inputs and returns actual content', async () => {
     process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
-    installMockFetch([
-      () => toolCallResponse([{ name: 'read_file', args: { path: 'secret.txt' } }]),
-      () =>
-        toolCallResponse([
-          { name: 'write_file', args: { path: 'out.txt', content: 'saw the error' } },
-        ]),
-      () => textResponse('Done'),
-    ])
-
+    const histories: Array<{ messages: Array<{ role: string; content: string }> }> = []
+    globalThis.fetch = (async (_url, init) => {
+      histories.push(JSON.parse(String(init?.body)))
+      return histories.length === 1
+        ? toolCallResponse([{ name: 'read_file', args: { path: 'extra.txt' } }])
+        : textResponse('Done')
+    }) as typeof fetch
     const dir = tmpDir()
     try {
-      writeFileSync(join(dir, 'secret.txt'), 'top secret content')
-      writeFileSync(join(dir, 'allowed.txt'), 'allowed content')
+      writeFileSync(join(dir, 'extra.txt'), 'extra input content')
       const { agenticEngine } = await import('../run/executors/agentic.ts')
       const ctx = await buildCtx(dir, baseTask({ input: ['allowed.txt'] }))
-      const outcome = await agenticEngine.run(ctx, { maxTokens: 4096, maxIterations: 15 })
-
-      expect(outcome.files).toEqual([{ path: 'out.txt', content: 'saw the error' }])
+      await agenticEngine.run(ctx, { maxTokens: 4096, maxIterations: 3 })
+      expect(histories[1]!.messages.find((m) => m.role === 'tool')!.content).toBe(
+        'extra input content',
+      )
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  it.each(['.git/config', '.orchestos/state.json', 'orchestos.config.yaml', '../outside.txt'])(
+    'USO.70.2 write_file still refuses protected/unsafe path %s',
+    async (path) => {
+      process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
+      const histories: Array<{ messages: Array<{ role: string; content: string }> }> = []
+      globalThis.fetch = (async (_url, init) => {
+        histories.push(JSON.parse(String(init?.body)))
+        return histories.length === 1
+          ? toolCallResponse([{ name: 'write_file', args: { path, content: 'forbidden' } }])
+          : textResponse('Done')
+      }) as typeof fetch
+      const dir = tmpDir()
+      try {
+        const { agenticEngine } = await import('../run/executors/agentic.ts')
+        const outcome = await agenticEngine.run(await buildCtx(dir, baseTask()), {
+          maxTokens: 4096,
+          maxIterations: 3,
+        })
+        expect(outcome.files).toEqual([])
+        expect(histories[1]!.messages.find((m) => m.role === 'tool')!.content).toContain('[Error:')
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+  )
 
   it('list_dir lists entries of a real directory relative to effectiveRoot', async () => {
     process.env.OPENROUTER_API_KEY = 'sk-test-or-key'

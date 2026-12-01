@@ -28,6 +28,7 @@ import {
 } from '../../providers/tool-call.ts'
 import { calcCost } from '../../router/pricing.ts'
 import { runChecks } from '../checks.ts'
+import { isProtectedPath } from '../effective-outputs.ts'
 import { isSafeRelPath, normalizeRelPath, resolveProjectPath } from '../path-policy.ts'
 import { capCheckOutput, capToolOutput } from '../tool-output-cap.ts'
 import type { ExecutorEngine } from './types.ts'
@@ -50,14 +51,14 @@ const READ_FILE_TOOL: ToolDef = {
 const WRITE_FILE_TOOL: ToolDef = {
   name: 'write_file',
   description:
-    'Writes (replaces) the full content of a file. Only paths declared in the task output contract are allowed — if you write elsewhere the tool returns an error, fix the path and retry.',
+    'Writes (replaces) the full content of a file. Edit any file the task needs within the project, except protected paths.',
   input_schema: {
     type: 'object',
     required: ['path', 'content'],
     properties: {
       path: {
         type: 'string',
-        description: 'Path relative to the project root — must be one of the declared output files',
+        description: 'Path relative to the project root',
       },
       content: { type: 'string', description: 'Full file content — this replaces the entire file' },
     },
@@ -98,8 +99,6 @@ export const agenticEngine: ExecutorEngine = {
   async run(ctx, opts) {
     const effectiveRoot = ctx.effectiveRoot
     const declaredOutputs = new Set(ctx.task.output.map(normalizeRelPath))
-    const declaredInputs =
-      ctx.task.input.length > 0 ? new Set(ctx.task.input.map(normalizeRelPath)) : null // null → no restriction, any file in the repo
     const declaredChecks = ctx.task.checks ?? []
 
     // In-memory write buffer — enforceContract() in the harness does the real
@@ -111,9 +110,6 @@ export const agenticEngine: ExecutorEngine = {
     function readFile(relPath: string): string {
       if (!isSafeRelPath(relPath)) return `[Error: path '${relPath}' escapes the project root]`
       const normalized = normalizeRelPath(relPath)
-      if (declaredInputs && !declaredInputs.has(normalized)) {
-        return `[Error: '${normalized}' is not in the declared input files: ${[...declaredInputs].join(', ')}]`
-      }
       if (buffer.has(normalized)) return buffer.get(normalized)!
       let full: string
       try {
@@ -138,8 +134,11 @@ export const agenticEngine: ExecutorEngine = {
     function writeFile(relPath: string, content: string): string {
       if (!isSafeRelPath(relPath)) return `[Error: path '${relPath}' escapes the project root]`
       const normalized = normalizeRelPath(relPath)
-      if (!declaredOutputs.has(normalized)) {
-        return `[Error: '${normalized}' is not in the declared output contract: ${[...declaredOutputs].join(', ')}. Write only to declared output files.]`
+      if (isProtectedPath(normalized)) return `[Error: protected path '${normalized}']`
+      try {
+        resolveProjectPath(effectiveRoot, normalized, 'write')
+      } catch {
+        return `[Error: path '${relPath}' is outside the project or crosses a symlink]`
       }
       buffer.set(normalized, content)
       log.push(`write_file: ${normalized} (${content.length} chars)`)
@@ -226,7 +225,7 @@ export const agenticEngine: ExecutorEngine = {
     const toolInstructions = [
       '## TOOLS',
       `You have tools to explore and edit this project: read_file, list_dir, run_check, write_file.`,
-      `You may ONLY write to these files: ${ctx.task.output.join(', ')}. write_file will return an error if you try any other path — fix it and retry.`,
+      `Files expected to change: ${ctx.task.output.join(', ')}. Edit any other file the task needs; never modify .git/, .orchestos/ or orchestos.config.yaml.`,
       // Q.2 (Mes 26, 2026-08-06) — antes decía `checks you can run` (opcional) y
       // `when written and correct, stop` (correcto = autoevaluado). Eso invitaba
       // exactamente al modo de fallo de `verification-before-completion`

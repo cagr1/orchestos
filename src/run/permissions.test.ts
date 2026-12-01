@@ -17,7 +17,8 @@ function cfg(agent?: string, permissionMode?: 'manual'): OrcheConfig {
 test('claude: la descripción contiene cada herramienta del flag real', () => {
   const d = describePermissions(cfg('claude'))
   for (const tool of CLAUDE_TASK_ALLOWED_TOOLS.split(',')) expect(d.tasks).toContain(tool)
-  expect(d.tasks).toContain('no shell')
+  expect(d.tasks).toContain('Bash')
+  expect(d.tasks).not.toContain('no shell')
   expect(d.chat).toBe('read-only')
   expect(d.mode).toBe('yolo')
 })

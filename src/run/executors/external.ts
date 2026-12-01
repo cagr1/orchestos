@@ -40,7 +40,7 @@ import type { ExecutorEngine, ExecutorOutcome } from './types.ts'
 import { readWorktreeDiff } from './worktree-diff.ts'
 
 /** UI.8.6 — herramientas de una tarea en Claude; `describePermissions` lo lee de acá. */
-export const CLAUDE_TASK_ALLOWED_TOOLS = 'Edit,Write,Read,Glob,Grep'
+export const CLAUDE_TASK_ALLOWED_TOOLS = 'Edit,MultiEdit,Write,Read,Glob,Grep,Bash'
 
 function claudeSubagentBlockArgs(): string[] {
   const capability = KNOWN_CLIS.find((cli) => cli.id === 'claude')?.subagentBlock
@@ -783,7 +783,7 @@ export const externalEngine: ExecutorEngine = {
           systemPrompt,
           ctx.model,
           ctx.cliEffort,
-          true,
+          false,
           configHome.settingsPath,
           approvals,
           ctx.effectiveRoot,
@@ -896,7 +896,7 @@ export const externalEngine: ExecutorEngine = {
           args: buildClaudeArgsDisplay(
             ctx.model,
             ctx.cliEffort,
-            true,
+            false,
             configHome.settingsPath,
             approvals,
             ctx.effectiveRoot,

@@ -192,7 +192,7 @@ test('MCP auto-edit approves inside the project without a pending request; malfo
   finishApprovalRun(run.runId)
 })
 
-test('full arguments are unchanged exactly; manual modes offer only approval MCP and preapprove only reads', () => {
+test('full arguments allow shell and edits; manual modes offer only approval MCP and preapprove only reads', () => {
   const full = [
     '-p',
     '--output-format',
@@ -202,7 +202,7 @@ test('full arguments are unchanged exactly; manual modes offer only approval MCP
     '--append-system-prompt',
     'prompt',
     '--allowedTools',
-    'Edit,Write,Read,Glob,Grep',
+    'Edit,MultiEdit,Write,Read,Glob,Grep,Bash',
   ]
   expect(buildClaudeArgs('prompt')).toEqual(full)
   expect(

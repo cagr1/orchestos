@@ -93,8 +93,8 @@ export interface RunContext {
 
   /** Roadmaps aplicables, seleccionados por el perfil efectivo del proyecto. */
   roadmapInstructions?: string
-  /** Check obligatorio ausente que impide declarar pass por omisión. */
-  roadmapBlockReason?: string | null
+  /** Checks de roadmap sin verificar; se transmiten al juez QA como missing. */
+  roadmapMissingChecks?: string[]
 
   // --- context-source ---
   /** Contenido de CONTEXT.md (si existe) o AGENTS.md */
@@ -138,7 +138,7 @@ export function createRunContext(opts: HarnessOpts): RunContext {
     skillInstructions: '',
     phaseSkills: [],
     roadmapInstructions: '',
-    roadmapBlockReason: null,
+    roadmapMissingChecks: [],
     effectiveContext: opts.contextText,
     contextSource: 'AGENTS.md',
     contextTokens: Math.round(opts.contextText.length / 4),

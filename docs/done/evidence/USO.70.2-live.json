@@ -1,0 +1,238 @@
+{
+  "item": "USO.70.2",
+  "executor": "Codex",
+  "spec": "docs/specs/USO.70.2.md",
+  "status": "open; coverage gate failed",
+  "point3": "Excluded by the spec addendum; nullable cost changes in harness reverted to HEAD types. codex.ts, types.ts and db/runs.ts untouched.",
+  "preexisting": [
+    "PLAN.md",
+    "src/config/load.ts",
+    "src/roadmaps/context.ts",
+    "src/run/executors/agentic.ts",
+    "src/run/executors/external.ts",
+    "src/run/executors/task-prompt.ts",
+    "src/run/harness.ts",
+    "src/run/permissions.ts",
+    "docs/specs/USO.70.2.md"
+  ],
+  "existingTestsUpdated": {
+    "src/__tests__/aud21-task-execution.test.ts": [
+      "--all stops on blocked without incrementing retries or invoking diagnosis → --all runs without cargo instead of blocking the task"
+    ],
+    "src/__tests__/external-engine.test.ts": [
+      "happy path: mock del subproceso devuelve JSON válido, worktree con cambios → outcome completo",
+      "C.1 — el system prompt pasado a Bun.spawn NO contiene el placeholder `<contract>` (es el contrato real)"
+    ],
+    "src/__tests__/claude-task-approvals.test.ts": [
+      "full arguments allow shell and edits; manual modes offer only approval MCP and preapprove only reads"
+    ],
+    "src/__tests__/agentic-engine.test.ts": [
+      "write_file to a path outside the output contract returns an error string to the model, not an exception — model can self-correct",
+      "read_file is restricted to declared input[] when input[] is non-empty"
+    ],
+    "src/__tests__/model-roles-config.test.ts": [
+      "blocks chat task creation only when required roles are missing"
+    ],
+    "src/__tests__/roadmap-context.test.ts": [
+      "toolchain ausente sigue bloqueando aunque el lenguaje resuelva por fallback centralizado"
+    ],
+    "src/__tests__/harness-engine-persistence.test.ts": [
+      "agentic success: fila persistida tiene cost_breakdown_json con label \"agentic (N rounds)\""
+    ],
+    "src/run/permissions.test.ts": [
+      "claude: la descripción contiene cada herramienta del flag real"
+    ]
+  },
+  "gates": [
+    {
+      "command": "node ~/.agent-method/hooks/writer-lock.js check",
+      "exitCode": 0,
+      "output": ""
+    },
+    {
+      "command": "bun run agent:preflight -- --item USO.70.2 --agent executor",
+      "exitCode": 0,
+      "rawLog": "/tmp/USO.70.2-preflight.log"
+    },
+    {
+      "command": "bunx tsc --noEmit",
+      "exitCode": 0,
+      "rawLog": "/tmp/USO.70.2-tsc-final.log"
+    },
+    {
+      "command": "bun run lint",
+      "exitCode": 0,
+      "rawLog": "/tmp/USO.70.2-lint-final.log"
+    },
+    {
+      "command": "bun test --coverage src/__tests__/agentic-engine.test.ts src/__tests__/external-engine.test.ts src/__tests__/model-roles-config.test.ts src/__tests__/roadmap-context.test.ts src/__tests__/harness-worktree-resume.test.ts src/__tests__/harness-engine-persistence.test.ts src/__tests__/claude-task-approvals.test.ts src/run/permissions.test.ts src/run/executors/task-prompt.test.ts",
+      "exitCode": 0,
+      "rawLog": "/tmp/USO.70.2-tests.log"
+    },
+    {
+      "command": "bun test src/__tests__/harness-engine-persistence.test.ts --test-name-pattern 'USO.70.2 missing toolchain' --coverage-reporter=lcov --coverage-dir=/tmp/USO.70.2-focused-coverage",
+      "exitCode": 0,
+      "rawLog": "/tmp/USO.70.2-toolchain-qa.log"
+    },
+    {
+      "command": "python3 /tmp/USO.70.2-counterchecks.py",
+      "exitCode": 0,
+      "rawLog": "/tmp/USO.70.2-counterchecks.log"
+    },
+    {
+      "command": "bun run test:coverage",
+      "exitCode": 1,
+      "rawLog": "/tmp/USO.70.2-coverage.log"
+    },
+    {
+      "command": "bun test src/__tests__/worktree-contract.test.ts --test-name-pattern 'accepts committed .claude/hooks/x.sh' --coverage-reporter=lcov --coverage-dir=/tmp/USO.70.2-cold-coverage",
+      "exitCode": 0,
+      "rawLog": "/tmp/USO.70.2-cold.log"
+    },
+    {
+      "command": "bun test src/__tests__/aud21-task-execution.test.ts --test-name-pattern 'runs without cargo' --coverage-reporter=lcov --coverage-dir=/tmp/USO.70.2-aud21-coverage",
+      "exitCode": 0,
+      "rawLog": "/tmp/USO.70.2-aud21.log"
+    },
+    {
+      "command": "bun run test:coverage",
+      "exitCode": 1,
+      "rawLog": "/tmp/USO.70.2-coverage-final.log"
+    },
+    {
+      "command": "git diff --check",
+      "exitCode": 0,
+      "rawLog": "/tmp/USO.70.2-diff-check.log"
+    }
+  ],
+  "counterchecks": [
+    {
+      "point": "1",
+      "command": [
+        "bun",
+        "test",
+        "src/__tests__/external-engine.test.ts",
+        "--test-name-pattern",
+        "happy path: mock",
+        "--coverage-reporter=lcov",
+        "--coverage-dir=/tmp/USO.70.2-contra-1-coverage"
+      ],
+      "exitCode": 1,
+      "restored": true,
+      "rawLog": "/tmp/USO.70.2-contra-1.log"
+    },
+    {
+      "point": "2",
+      "command": [
+        "bun",
+        "test",
+        "src/__tests__/external-engine.test.ts",
+        "--test-name-pattern",
+        "happy path: mock",
+        "--coverage-reporter=lcov",
+        "--coverage-dir=/tmp/USO.70.2-contra-2-coverage"
+      ],
+      "exitCode": 1,
+      "restored": true,
+      "rawLog": "/tmp/USO.70.2-contra-2.log"
+    },
+    {
+      "point": "4",
+      "command": [
+        "bun",
+        "test",
+        "src/__tests__/harness-worktree-resume.test.ts",
+        "--test-name-pattern",
+        "USO.70.2 QA exception",
+        "--coverage-reporter=lcov",
+        "--coverage-dir=/tmp/USO.70.2-contra-4-coverage"
+      ],
+      "exitCode": 1,
+      "restored": true,
+      "rawLog": "/tmp/USO.70.2-contra-4.log"
+    },
+    {
+      "point": "5",
+      "command": [
+        "bun",
+        "test",
+        "src/__tests__/model-roles-config.test.ts",
+        "--test-name-pattern",
+        "blocks chat task creation",
+        "--coverage-reporter=lcov",
+        "--coverage-dir=/tmp/USO.70.2-contra-5-coverage"
+      ],
+      "exitCode": 1,
+      "restored": true,
+      "rawLog": "/tmp/USO.70.2-contra-5.log"
+    },
+    {
+      "point": "6",
+      "command": [
+        "bun",
+        "test",
+        "src/__tests__/agentic-engine.test.ts",
+        "--test-name-pattern",
+        "USO.70.2 (write_file accepts|read_file reads)",
+        "--coverage-reporter=lcov",
+        "--coverage-dir=/tmp/USO.70.2-contra-6-coverage"
+      ],
+      "exitCode": 1,
+      "restored": true,
+      "rawLog": "/tmp/USO.70.2-contra-6.log"
+    },
+    {
+      "point": "7",
+      "command": [
+        "bun",
+        "test",
+        "src/__tests__/roadmap-context.test.ts",
+        "--test-name-pattern",
+        "toolchain ausente|Go sin toolchain",
+        "--coverage-reporter=lcov",
+        "--coverage-dir=/tmp/USO.70.2-contra-7-coverage"
+      ],
+      "exitCode": 1,
+      "restored": true,
+      "rawLog": "/tmp/USO.70.2-contra-7.log"
+    },
+    {
+      "point": "8",
+      "command": [
+        "bun",
+        "test",
+        "src/run/executors/task-prompt.test.ts",
+        "--test-name-pattern",
+        "USO.70.2 task scope",
+        "--coverage-reporter=lcov",
+        "--coverage-dir=/tmp/USO.70.2-contra-8-coverage"
+      ],
+      "exitCode": 1,
+      "restored": true,
+      "rawLog": "/tmp/USO.70.2-contra-8.log"
+    }
+  ],
+  "rawGateOutput": "/tmp/USO.70.2-gates.txt",
+  "diff": "/tmp/USO.70.2.diff",
+  "initialCoverage": "3377 pass; outdated missing-toolchain blocking expectation fixed; worktree-contract 5s timeout passed cold without changes.",
+  "notes": [
+    "No delegation, CLI executor invocation, commit, or PLAN/NEXT edit performed.",
+    "Toolchain missing is explicitly included in QA task context as missing (not pass).",
+    "QA exceptions use the existing failure_kind unexpected and return pending with preserved work.",
+    "Independent review belongs to the brain; none performed by this executor."
+  ],
+  "finalCoverage": {
+    "exitCode": 1,
+    "passed": 3378,
+    "failed": 1,
+    "errors": 1,
+    "total": 3379,
+    "durationSeconds": 617.3,
+    "failure": "AUD.1 worktree contract and merge paths > accepts committed .claude/hooks/x.sh and direct merge keeps only selected paths — timeout after 5000ms",
+    "coldRun": "passed unchanged: 1 pass, 0 fail",
+    "preexistingEvidence": "docs/done/evidence/USO.70.1-live.json"
+  },
+  "limitations": [
+    "The spec requirement that test:coverage is green remains unmet. The same pre-existing worktree-contract 5s timeout failed in both full runs and passed cold. Changing that unrelated fixture or timeout requires scope outside this spec; it was left unchanged."
+  ]
+}
