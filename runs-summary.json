@@ -1,7 +1,22 @@
 {
-  "exported_at": "2026-12-01T14:27:01.868Z",
+  "exported_at": "2026-12-01T14:35:19.293Z",
   "total_runs": 20,
   "runs": [
+    {
+      "id": "d95365ea-15f5-4e84-81a1-e865ff011fc5",
+      "task_class": "fix",
+      "model": "gpt-6-luna",
+      "provider": "codex",
+      "status": "done",
+      "qa_verdict": "pass",
+      "qa_reason": "La compilación y las pruebas terminaron con código 0, la página de inicio conserva las secciones requeridas y Git no registra archivos agregados en los directorios excluidos.",
+      "files_blocked": [],
+      "checks_failed": 0,
+      "usd_cost": 0.08471324,
+      "elapsed_ms": 66335,
+      "tokens": 118152,
+      "created_at": "2026-12-01T14:32:56.606Z"
+    },
     {
       "id": "e12dc899-d4f9-41e9-a2ed-549b6ea29f4d",
       "task_class": "fix",
@@ -286,28 +301,13 @@
       "elapsed_ms": 52391,
       "tokens": 4723,
       "created_at": "2026-11-30T14:49:59.719Z"
-    },
-    {
-      "id": "7afb3385-3180-482f-895e-e305cb8c9c77",
-      "task_class": "fix",
-      "model": "gpt-6-luna",
-      "provider": "codex",
-      "status": "failed",
-      "qa_verdict": "fail",
-      "qa_reason": "Los checks no acreditan los comandos npm solicitados y los archivos escritos no permiten verificar las pruebas de pedido ni las secciones de Home.",
-      "files_blocked": [],
-      "checks_failed": 0,
-      "usd_cost": 0.02078878,
-      "elapsed_ms": 44463,
-      "tokens": 38990,
-      "created_at": "2026-11-30T14:48:27.121Z"
     }
   ],
   "stats": {
-    "failed": 11,
+    "failed": 10,
     "blocked": 0,
-    "done": 9,
-    "qa_failed": 4,
-    "total_cost_usd": "2.1408"
+    "done": 10,
+    "qa_failed": 3,
+    "total_cost_usd": "2.2047"
   }
 }

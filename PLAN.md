@@ -552,13 +552,25 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   endpoint del botón: checks npm run build/test y juez QA pasan; no es cambio de UI, no aplica navegador
   — `docs/done/evidence/USO.61.2-live.json`
   Ejecutado por: gpt-6-sol (criterio) · Spec: docs/specs/USO.61.2.md
-- [ ] **USO.61.3 — Un conflicto al mergear deja el worktree a mitad de rebase.** (2026-12-01, gate de USO.61.2) Si
+- [x] **USO.61.3 — Un conflicto al mergear deja el worktree a mitad de rebase.** (2026-12-01, gate de USO.61.2) Si
   `merge --ff-only` y `rebase` fallan (`src/run/sandbox.ts:410-418`; también el rebase previo al squash, `:396`), el
   worktree queda en "rebase in progress" y el error sale como `unexpected` con "Resolve in …" para un humano; el
   siguiente Retry parte de un worktree roto. Caso real: `chat-2a2daa02` vs `chat-113ba5dd` (ya en `main`, `404c4e3`)
   en `.gitignore`, `src/lib/pedido.test.ts`, `src/main.tsx`; rebase abortado a mano. Antes: falta decidir cómo
   vuelve el conflicto al agente. Decidido (Carlos, 2026-12-01): vuelve al agente con marcadores de conflicto en los
   archivos; spec `docs/specs/USO.61.3.md`.
+  Hecho: si el rebase choca, se aborta y la base se mezcla en el worktree; con conflictos → `MergeConflictError`
+  (`failure_kind: merge_conflict`, etiqueta "Merge conflict") con los archivos y la sesión conservados, y el reintento
+  le pide al agente resolver los marcadores sin git; marcadores pendientes fallan antes de checks; merge limpio se
+  commitea y sigue (evita el bucle cuando `main` avanza por `tasks.yaml`). Diff de Sol leído por el cerebro (2
+  vueltas: textos de etiqueta y bucle del merge limpio). Tests 31/31; en vivo, la tarea de Demo Agro terminó `done`.
+  Gate en vivo: dashboard de Carlos (4242), Retry real de chat-2a2daa02 en Demo Agro por el endpoint del botón:
+  conflicto vuelve al agente, lo resuelve, merge a main y tarea done; no es cambio de UI salvo la etiqueta, no aplica
+  navegador — `docs/done/evidence/USO.61.3-live.json`
+  Ejecutado por: gpt-6-sol (criterio) · Spec: docs/specs/USO.61.3.md
+  Gate en vivo: navegador (Playwright headless) sobre el dashboard de Carlos (4242): Settings › Demo Agro › Runs muestra
+  'Merge conflict'; Retry real de chat-2a2daa02: conflicto vuelve al agente, lo resuelve, merge a main y tarea done
+  — `docs/done/evidence/USO.61.3-live.json`
 - [x] **USO.62 — El worktree conservado bloquea su propio reintento.** (Carlos, 2026-11-30, Demo Agro) Tras USO.61-B la
   tarea `chat-2a2daa02…` falló un check (real: `src/main.tsx:2` usa `React.StrictMode` sin import), conservó su
   worktree, y el reintento se negó a arrancar: `uncommitted changes: .orchestos/` (`git status`: `?? .orchestos/`).

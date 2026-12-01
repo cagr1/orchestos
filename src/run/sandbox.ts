@@ -24,6 +24,39 @@ export interface Worktree {
 
 type MergeStrategy = 'commit' | 'squash' | 'discard'
 
+export class MergeConflictError extends Error {
+  constructor(
+    public files: string[],
+    public baseBranch: string,
+    message = `La rama \`${baseBranch}\` avanzó mientras trabajabas y choca con tu trabajo en: ${files.join(', ')}. Esos archivos tienen marcadores de conflicto (\`<<<<<<<\`, \`=======\`, \`>>>>>>>\`). Resuélvelos editando los archivos: conserva lo que ya está en \`${baseBranch}\` y añade tu cambio encima; no uses git. Después corre build y tests.`,
+  ) {
+    super(message)
+    this.name = 'MergeConflictError'
+  }
+}
+
+function preserveMergeConflict(worktree: Worktree): void {
+  const conflicts = git(['diff', '--name-only', '--diff-filter=U', '-z'], worktree.path)
+  if (conflicts.exitCode !== 0 || !conflicts.stdout)
+    throw new Error(`git rebase failed without readable conflicts: ${conflicts.stderr}`)
+  const abort = git(['rebase', '--abort'], worktree.path)
+  if (abort.exitCode !== 0) throw new Error(`git rebase --abort failed: ${abort.stderr}`)
+  const merge = git(['merge', '--no-ff', '--no-commit', worktree.baseBranch], worktree.path)
+  if (git(['rev-parse', '--verify', 'MERGE_HEAD'], worktree.path).exitCode !== 0)
+    throw new Error(`git merge did not preserve a pending merge: ${merge.stderr}`)
+  const remaining = git(['diff', '--name-only', '--diff-filter=U', '-z'], worktree.path)
+  if (remaining.exitCode !== 0)
+    throw new Error(`git merge conflicts could not be read: ${remaining.stderr}`)
+  const files = remaining.stdout.split('\0').filter(Boolean)
+  if (!files.length) {
+    const commit = git(['commit', '--no-edit'], worktree.path, commitEnv(process.env))
+    if (commit.exitCode !== 0)
+      throw new Error(`git commit after clean merge failed: ${commit.stderr}`)
+    return
+  }
+  throw new MergeConflictError(files, worktree.baseBranch)
+}
+
 export interface SetupShellProbe {
   findShell: () => string | null
   gitExecPath: (projectRoot: string) => string | null
@@ -330,25 +363,30 @@ function mergeWorktreeBackLocked(
   }
 
   if (!paths) throw new Error('Declared paths are required to merge a worktree')
+  const merging = git(['rev-parse', '--verify', 'MERGE_HEAD'], worktree.path).exitCode === 0
   const forkPoint = worktreeForkPoint(worktree.path)
   if (!forkPoint) throw new Error('fork-point: missing')
   const allowed = new Set(paths.map(normalizeRelPath))
   const committed = listCommittedWorktreePaths(worktree.path, forkPoint)
   const undeclared = committed.filter((path) => !allowed.has(normalizeRelPath(path)))
-  if (undeclared.length) {
+  if (undeclared.length && !merging) {
     const reset = git(['reset', '--soft', forkPoint], worktree.path)
     if (reset.exitCode !== 0) throw new Error(`git reset to fork-point failed: ${reset.stderr}`)
   }
 
   // Clear pre-existing staging without rewriting commits or working files.
-  const reset = git(['reset', '-q'], worktree.path)
-  if (reset.exitCode !== 0) throw new Error(`git reset failed in worktree: ${reset.stderr}`)
+  if (!merging) {
+    const reset = git(['reset', '-q'], worktree.path)
+    if (reset.exitCode !== 0) throw new Error(`git reset failed in worktree: ${reset.stderr}`)
+  }
   const intersection = listWorktreeChanges(worktree.path, 'HEAD')
     .map(({ path }) => path)
     .filter((path) => allowed.has(normalizeRelPath(path)))
-  if (intersection.length) {
-    const add = git(['--literal-pathspecs', 'add', '-A', '--', ...intersection], worktree.path)
-    if (add.exitCode !== 0) throw new Error(`git add failed in worktree: ${add.stderr}`)
+  if (intersection.length || merging) {
+    if (intersection.length) {
+      const add = git(['--literal-pathspecs', 'add', '-A', '--', ...intersection], worktree.path)
+      if (add.exitCode !== 0) throw new Error(`git add failed in worktree: ${add.stderr}`)
+    }
 
     const commitMsg = message ?? `orchestos: changes from ${worktree.branch}`
     const commit = git(['commit', '-m', commitMsg], worktree.path, commitEnv(process.env))
@@ -394,8 +432,13 @@ function mergeWorktreeBackLocked(
 
   if (strategy === 'squash' && !baseCheckedOut) {
     // Rebase before squashing so concurrent base changes stay in the result tree.
-    const rebase = git(['rebase', worktree.baseBranch], worktree.path)
-    if (rebase.exitCode !== 0) throw new Error(`git rebase before squash failed: ${rebase.stderr}`)
+    if (
+      git(['merge-base', '--is-ancestor', worktree.baseBranch, worktree.branch], worktree.path)
+        .exitCode !== 0
+    ) {
+      const rebase = git(['rebase', worktree.baseBranch], worktree.path)
+      if (rebase.exitCode !== 0) preserveMergeConflict(worktree)
+    }
     const reset = git(['reset', '--soft', worktree.baseBranch], worktree.path)
     if (reset.exitCode !== 0) throw new Error(`git reset (squash) failed: ${reset.stderr}`)
     if (git(['diff', '--cached', '--quiet'], worktree.path).exitCode !== 0) {
@@ -412,11 +455,7 @@ function mergeWorktreeBackLocked(
     const merge = advanceBase()
     if (merge.exitCode !== 0) {
       const rebase = git(['rebase', worktree.baseBranch], worktree.path)
-      if (rebase.exitCode !== 0)
-        throw new Error(
-          `git merge --ff-only and rebase both failed for branch ${worktree.branch}. ` +
-            `Resolve in ${worktree.path}; rebase error: ${rebase.stderr}`,
-        )
+      if (rebase.exitCode !== 0) preserveMergeConflict(worktree)
       const retry = advanceBase()
       if (retry.exitCode !== 0)
         throw new Error(

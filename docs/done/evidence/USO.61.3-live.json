@@ -1,0 +1,37 @@
+{
+  "gate": "USO.61.3-merge-conflict-back-to-agent",
+  "pass": true,
+  "date": "2026-12-01",
+  "how": "dashboard de Carlos en 4242 con el código de USO.61.3; Retry de la tarea real chat-2a2daa02 en Demo Agro por POST /api/tasks/:id/run (endpoint del botón Retry); etiqueta verificada en navegador (Playwright headless) en Settings › Demo Agro › Runs",
+  "steps": [
+    {
+      "name": "Conflicto vuelve al agente (launch 662a9d39)",
+      "ok": true,
+      "detail": "razón: 'La rama main avanzó mientras trabajabas y choca con tu trabajo en: .gitignore, src/lib/pedido.test.ts, src/main.tsx…'; worktree en MERGING con marcadores, sin rebase a medias"
+    },
+    {
+      "name": "El agente resuelve los marcadores (launch 2a6fefe3)",
+      "ok": true,
+      "detail": "0 marcadores; el harness cierra el merge; main avanzó otra vez por tasks.yaml y el rebase reprodujo el conflicto viejo → segunda vuelta del spec"
+    },
+    {
+      "name": "Merge limpio se commitea y sigue (launch fa8b27b1)",
+      "ok": true,
+      "detail": "outcome completed; main: ec9a1fe (trabajo) + 52229c1 (merge) + c9216b5 (done); worktree eliminado"
+    },
+    {
+      "name": "main verde",
+      "ok": true,
+      "detail": "npm run build ✓; npm test 5 passed"
+    },
+    {
+      "name": "UI: Runs list shows a merge_conflict run",
+      "ok": true
+    },
+    {
+      "name": "UI: Label reads \"Merge conflict\"",
+      "ok": true,
+      "detail": "Merge conflict"
+    }
+  ]
+}

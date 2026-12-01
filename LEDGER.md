@@ -712,3 +712,11 @@ ni el prompt del juez. Fuente: `docs/specs/USO.61-B.md`.
 **Por qué**: persiste la base original en `resume.base` y mantiene el resume vigente en retornos
 que no consumen ni limpian el worktree. No cambia el presupuesto de contexto ni sus límites.
 **Fuente**: `docs/specs/USO.61-B2.md`.
+
+## 2026-12-01 — Codex (ejecutor USO.61.3)
+
+**Regla tocada**: `src/run/harness.ts`, conflicto de merge y conservación del reintento.
+**Clasificación**: RESPETÓ.
+**Por qué**: devuelve el conflicto al agente con el worktree y la sesión conservados; bloquea checks y QA
+si quedan marcadores. No cambia presupuesto ni prompt del juez.
+**Fuente**: `docs/specs/USO.61.3.md`.

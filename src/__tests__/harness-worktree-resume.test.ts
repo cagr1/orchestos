@@ -9,6 +9,7 @@ import {
   handleApiTasksDelete,
   loadTaskRows,
 } from '../dashboard/handlers/tasks.ts'
+import { getRun } from '../db/runs.ts'
 import { db } from '../db/sqlite.ts'
 import { _resetCatalog } from '../router/model-catalog.ts'
 import { runGraph } from '../run/graph-runner.ts'
@@ -231,6 +232,86 @@ test('QA failure → same files, branch and codex session → success clears wor
   expect(git(['branch', '--list', stored.resume!.branch], root).stdout).toBe('')
   expect(readFileSync(join(root, 'out.txt'), 'utf8')).toBe('corrected')
 })
+
+test('merge conflict returns to the same worktree and session, then resolves on retry', async () => {
+  const { root, task } = fixture()
+  writeFileSync(join(root, 'out.txt'), 'original\n')
+  expect(git(['add', 'out.txt'], root).exitCode).toBe(0)
+  expect(
+    git(
+      ['-c', 'user.name=Test', '-c', 'user.email=test@invalid', 'commit', '-m', 'original output'],
+      root,
+    ).exitCode,
+  ).toBe(0)
+  const calls = fakeCli('codex', (_args, cwd, attempt) => {
+    if (attempt === 1) {
+      writeFileSync(join(cwd, 'out.txt'), 'task\n')
+      writeFileSync(join(root, 'out.txt'), 'base advanced\n')
+      expect(git(['add', 'out.txt'], root).exitCode).toBe(0)
+      expect(
+        git(
+          [
+            '-c',
+            'user.name=Test',
+            '-c',
+            'user.email=test@invalid',
+            'commit',
+            '-m',
+            'base advanced',
+          ],
+          root,
+        ).exitCode,
+      ).toBe(0)
+    } else {
+      expect(readFileSync(join(cwd, 'out.txt'), 'utf8')).toContain('<<<<<<< ')
+      expect(git(['rev-parse', '--verify', 'MERGE_HEAD'], cwd).exitCode).toBe(0)
+      writeFileSync(join(cwd, 'out.txt'), 'base advanced\ntask\n')
+    }
+    return codexDone()
+  })
+  reviewer('pass')
+  const first = await execute(root, task)
+  expect(first.status).toBe('retry')
+  expect(first.retryReason).toContain('La rama `main` avanzó')
+  expect(first.retryReason).not.toContain('unexpected')
+  expect(first.resume?.session_id).toBe('session-61')
+  expect(getRun(first.runId)!.failure_kind).toBe('merge_conflict')
+  const second = await execute(root, loadTasks(root).tasks[0]!)
+  expect(second.status, JSON.stringify(second)).toBe('done')
+  expect(calls[1]!.cwd).toBe(calls[0]!.cwd)
+  expect(await calls[1]!.input).toContain(first.retryReason!)
+  expect(readFileSync(join(root, 'out.txt'), 'utf8')).toBe('base advanced\ntask\n')
+  expect(existsSync(first.resume!.worktree)).toBe(false)
+}, 15_000)
+
+for (const marker of ['<<<<<<< task', '>>>>>>> main']) {
+  test(`remaining ${marker} fails before checks and QA`, async () => {
+    const { root, task } = fixture({ checks: [{ cmd: 'false' }] })
+    let checks = 0
+    let qa = 0
+    fakeCli('codex', (_args, cwd) => {
+      writeFileSync(join(cwd, 'out.txt'), `${marker}\nunresolved\n`)
+      return codexDone()
+    })
+    const spawn = Bun.spawn
+    Bun.spawn = ((args: string[], options: any) => {
+      if (args[0] === 'false') checks++
+      return spawn(args, options)
+    }) as typeof Bun.spawn
+    globalThis.fetch = (async () => {
+      qa++
+      throw new Error('QA must not run')
+    }) as unknown as typeof fetch
+    const result = await execute(root, task)
+    expect(result.status).toBe('retry')
+    expect(result.retryReason).toBe('Quedan marcadores de conflicto en: out.txt')
+    expect(getRun(result.runId)!.failure_kind).toBe('merge_conflict')
+    expect(result.resume?.session_id).toBe('session-61')
+    expect(checks).toBe(0)
+    expect(qa).toBe(0)
+    expect(readFileSync(join(result.resume!.worktree, 'out.txt'), 'utf8')).toContain(marker)
+  })
+}
 
 for (const engine of ['codex', 'external'] as const) {
   test(`${engine}: unavailable session falls back to full prompt over preserved files`, async () => {

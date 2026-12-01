@@ -84,7 +84,7 @@ import { resolveProjectPath } from './path-policy.ts'
 import { buildPrompt, previousFailureForTask } from './prompt.ts'
 import { computeFileDiffs, MAX_RETRIES, restoreContents, runQA, snapshotContents } from './qa.ts'
 import type { Worktree } from './sandbox.ts'
-import { createWorktree, mergeWorktreeBack, openWorktree } from './sandbox.ts'
+import { createWorktree, MergeConflictError, mergeWorktreeBack, openWorktree } from './sandbox.ts'
 import { resolveSandboxMode, type SandboxMode } from './sandbox-policy.ts'
 import { costBreakdownToJson } from './transcript-parser.ts'
 
@@ -171,6 +171,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
   let effectiveRoot = projectRoot
   let failureCtx: RunContext | null = null
   let runInserted = false
+  let outcome: ExecutorOutcome | null = null
 
   try {
     // -- spec gate ---------------------------------------------------------------
@@ -439,7 +440,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     // dos throws de abajo (parse/LLM call catch) no producen outcome, no hay
     // costByIteration que persistir. Los 4 paths de fallo de abajo (contract,
     // missing, check, QA) sí tienen `outcome` y por eso ya pasan breakdownJson.
-    let outcome: ExecutorOutcome | null = null
     try {
       // G.3.3 — limpia pasos de una corrida previa del mismo task_id antes de
       // arrancar (evita que el dashboard muestre steps viejos si se relanza),
@@ -861,6 +861,25 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       }
     }
 
+    if (worktree) {
+      const conflictRoot = worktree.path
+      const conflicts = listWorktreeChanges(conflictRoot, forkPoint ?? 'HEAD')
+        .filter(
+          ({ path, deleted }) =>
+            !deleted &&
+            /^<<<<<<< |^>>>>>>> /m.test(
+              readFileSync(resolveProjectPath(conflictRoot, path, 'read'), 'utf8'),
+            ),
+        )
+        .map(({ path }) => path)
+      if (conflicts.length)
+        throw new MergeConflictError(
+          conflicts,
+          worktree.baseBranch,
+          `Quedan marcadores de conflicto en: ${conflicts.join(', ')}`,
+        )
+    }
+
     // -- deterministic checks (BEFORE QA — no tokens spent if check fails) -----
     // D3 finding: a task with no explicit `checks:` only got the LLM QA judge,
     // which approved code that didn't even compile. defaultChecksFor() fills in
@@ -1251,13 +1270,26 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
   } catch (e: any) {
     // S9.4 - catch-all: cualquier excepcion no prevista -> status failed, nunca lanza
     const elapsed = Math.round(performance.now() - t0)
-    log.error(`unexpected error: ${e.message}`)
+    const mergeConflict = e instanceof MergeConflictError
+    const reason = mergeConflict ? e.message : `unexpected: ${e.message}`
+    let resume = t.resume
+    if (mergeConflict && worktree) {
+      retained = true
+      resume = {
+        worktree: worktree.path,
+        branch: worktree.branch,
+        base: worktree.baseBranch,
+        session_id: outcome?.cliSessionId ?? t.resume?.session_id,
+      }
+    }
+    log.error(mergeConflict ? reason : `unexpected error: ${e.message}`)
     let runId = ''
     // Ya existe una fila de esta corrida; evitar duplicarla si algo posterior falló.
     if (!runInserted) {
       try {
         runId = insertRun({
-          failure_kind: 'unexpected',
+          failure_kind: mergeConflict ? 'merge_conflict' : 'unexpected',
+          cli_session_id: outcome?.cliSessionId ?? null,
           instinct_ids_json: JSON.stringify(failureCtx?.instinctIds ?? []),
           ...(approvalRunStarted ? { id: approvalRunId } : {}),
           project_id: runProjectId,
@@ -1283,7 +1315,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           output_tokens: 0,
           usd_cost: 0,
           elapsed_ms: elapsed,
-          result: `unexpected: ${e.message}`,
+          result: reason,
         })
         runInserted = true
       } catch (insertError) {
@@ -1292,10 +1324,10 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       }
     }
     return {
-      status: 'failed',
+      status: mergeConflict && t.retry_count + 1 < MAX_RETRIES ? 'retry' : 'failed',
       runId,
-      resume: t.resume,
-      retryReason: `unexpected: ${e.message}`,
+      resume,
+      retryReason: reason,
       filesWritten: [],
       filesBlocked: [],
       cost: { inputTokens: 0, outputTokens: 0, usd: 0 },

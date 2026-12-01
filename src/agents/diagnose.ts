@@ -52,6 +52,8 @@ const FAILURE_SUGGESTIONS = {
   output_missing: 'Create every declared output before completing the task.',
   check: 'Fix the failing deterministic check using its recorded output.',
   qa: 'Address the failed acceptance criterion before retrying.',
+  merge_conflict:
+    'Resolve the conflict markers in the listed files, keeping the base branch changes, then retry.',
   unexpected: 'Inspect the internal error and fix the failing operation before retrying.',
   quota: 'Restore provider usage credits before retrying.',
   'rate-limit': 'Wait for the provider rate limit to reset before retrying.',

@@ -14,7 +14,9 @@ import { join } from 'node:path'
 import {
   createWorktree,
   git,
+  MergeConflictError,
   mergeWorktreeBack,
+  openWorktree,
   resolveSetupShell,
   type SetupShellProbe,
 } from '../run/sandbox.ts'
@@ -184,6 +186,128 @@ describe('setup shell resolution', () => {
 })
 
 describe('merge back preserves the user checkout', () => {
+  for (const strategy of ['commit', 'squash'] as const) {
+    it(`${strategy}: advances after a resolved merge when the base advances again`, () => {
+      const root = fixture()
+      git(['config', 'user.name', 'fixture'], root)
+      git(['config', 'user.email', 'fixture@example.invalid'], root)
+      git(['branch', 'develop'], root)
+      const worktree = createWorktree('merge-conflict-again', 'develop', root)
+      const commit = (cwd: string, message: string) => {
+        const result = git(
+          [
+            '-c',
+            'user.name=fixture',
+            '-c',
+            'user.email=fixture@example.invalid',
+            'commit',
+            '-m',
+            message,
+          ],
+          cwd,
+        )
+        expect(result.exitCode, result.stderr).toBe(0)
+      }
+      try {
+        writeFileSync(join(worktree.path, 'README.md'), 'task\n')
+        writeFileSync(join(root, 'README.md'), 'base advanced\n')
+        expect(git(['add', 'README.md'], root).exitCode).toBe(0)
+        commit(root, 'base advanced')
+        expect(git(['branch', '-f', 'develop', 'main'], root).exitCode).toBe(0)
+        expect(() => mergeWorktreeBack(worktree, strategy, 'task', ['README.md'])).toThrow(
+          MergeConflictError,
+        )
+        writeFileSync(join(worktree.path, 'README.md'), 'base advanced\ntask\n')
+        expect(git(['add', 'README.md'], worktree.path).exitCode).toBe(0)
+        commit(worktree.path, 'resolved merge')
+        expect(
+          git(['rev-list', '--parents', '-n', '1', 'HEAD'], worktree.path).stdout.split(' '),
+        ).toHaveLength(3)
+
+        writeFileSync(join(root, 'tasks.yaml'), 'another task\n')
+        expect(git(['add', 'tasks.yaml'], root).exitCode).toBe(0)
+        commit(root, 'another task launched')
+        expect(git(['branch', '-f', 'develop', 'main'], root).exitCode).toBe(0)
+        const base = git(['rev-parse', 'develop'], root).stdout
+        const merged = mergeWorktreeBack(worktree, strategy, 'resolved task', ['README.md'])
+        expect(merged).toBe(git(['rev-parse', 'develop'], root).stdout)
+        expect(git(['merge-base', '--is-ancestor', base, 'develop'], root).exitCode).toBe(0)
+        expect(git(['show', 'develop:README.md'], root).stdout).toBe('base advanced\ntask')
+        expect(git(['show', 'develop:tasks.yaml'], root).stdout).toBe('another task')
+        expect(git(['rev-parse', 'main'], root).stdout).toBe(base)
+        expect(existsSync(worktree.path)).toBe(false)
+      } finally {
+        if (existsSync(worktree.path)) worktree.cleanup()
+        rmSync(root, { recursive: true, force: true })
+      }
+    })
+  }
+
+  for (const strategy of ['commit', 'squash'] as const) {
+    it(`${strategy}: preserves conflicts for the agent and merges the resolved retry`, () => {
+      const root = fixture()
+      git(['config', 'user.name', 'fixture'], root)
+      git(['config', 'user.email', 'fixture@example.invalid'], root)
+      git(['branch', 'develop'], root)
+      const worktree = createWorktree('merge-conflict', 'develop', root)
+      try {
+        writeFileSync(join(worktree.path, 'README.md'), 'task\n')
+        writeFileSync(join(root, 'README.md'), 'base advanced\n')
+        writeFileSync(join(root, 'base-only.txt'), 'keep base\n')
+        expect(git(['add', 'README.md', 'base-only.txt'], root).exitCode).toBe(0)
+        expect(
+          git(
+            [
+              '-c',
+              'user.name=fixture',
+              '-c',
+              'user.email=fixture@example.invalid',
+              'commit',
+              '-m',
+              'base advanced',
+            ],
+            root,
+          ).exitCode,
+        ).toBe(0)
+        git(['branch', '-f', 'develop', 'main'], root)
+        const base = git(['rev-parse', 'develop'], root).stdout
+        let conflict: unknown
+        try {
+          mergeWorktreeBack(worktree, strategy, 'conflicting task', ['README.md'])
+        } catch (error) {
+          conflict = error
+        }
+        expect(conflict).toBeInstanceOf(MergeConflictError)
+        expect((conflict as MergeConflictError).files).toEqual(['README.md'])
+        expect((conflict as MergeConflictError).baseBranch).toBe('develop')
+        expect((conflict as Error).message).toContain('no uses git')
+        const gitDir = git(['rev-parse', '--absolute-git-dir'], worktree.path).stdout
+        expect(existsSync(join(gitDir, 'rebase-merge'))).toBe(false)
+        expect(existsSync(join(gitDir, 'rebase-apply'))).toBe(false)
+        expect(existsSync(join(gitDir, 'MERGE_HEAD'))).toBe(true)
+        expect(readFileSync(join(worktree.path, 'README.md'), 'utf8')).toContain('<<<<<<< ')
+        expect(readFileSync(join(worktree.path, 'README.md'), 'utf8')).toContain('>>>>>>> ')
+        const reopened = openWorktree(root, worktree.path, worktree.branch, 'develop')!
+        expect(reopened).not.toBeNull()
+        writeFileSync(join(reopened.path, 'README.md'), 'base advanced\ntask\n')
+        const merged = mergeWorktreeBack(reopened, strategy, 'resolved task', ['README.md'])
+        expect(merged).toBe(git(['rev-parse', 'develop'], root).stdout)
+        expect(git(['merge-base', '--is-ancestor', base, 'develop'], root).exitCode).toBe(0)
+        expect(git(['show', 'develop:README.md'], root).stdout).toBe('base advanced\ntask')
+        expect(git(['show', 'develop:base-only.txt'], root).stdout).toBe('keep base')
+        expect(git(['rev-parse', 'main'], root).stdout).toBe(base)
+        expect(existsSync(worktree.path)).toBe(false)
+        if (strategy === 'commit')
+          expect(
+            git(['rev-list', '--parents', '-n', '1', 'develop'], root).stdout.split(' '),
+          ).toHaveLength(3)
+      } finally {
+        if (existsSync(worktree.path)) worktree.cleanup()
+        rmSync(root, { recursive: true, force: true })
+      }
+    })
+  }
+
   for (const strategy of ['commit', 'squash'] as const) {
     for (const checkedOut of [true, false]) {
       it(`${strategy}, base ${checkedOut ? 'checked out' : 'not checked out'}`, () => {
