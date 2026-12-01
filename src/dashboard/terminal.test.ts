@@ -1,12 +1,56 @@
 import { afterEach, describe, expect, test } from 'bun:test'
+import { existsSync } from 'node:fs'
 import {
   createTerminalSession,
   resolveOpenCodeCommand,
   resolveShellCommand,
   stopTerminalSessions,
+  withControllingTty,
 } from './terminal.ts'
 
 afterEach(async () => stopTerminalSessions())
+
+describe('withControllingTty (USO.68)', () => {
+  const command = ['/bin/zsh', '-lc', 'npm run dev']
+  const wrapped = ['/bin/sh', '-c', 'exec "$0" "$@"', ...command]
+
+  test('wraps POSIX commands but leaves Windows and /bin/sh commands alone', () => {
+    expect(withControllingTty(command, 'darwin')).toEqual(wrapped)
+    expect(withControllingTty(command, 'win32')).toEqual(command)
+    expect(withControllingTty(['/bin/sh', '-c', 'echo ready'], 'darwin')).toEqual([
+      '/bin/sh',
+      '-c',
+      'echo ready',
+    ])
+  })
+
+  // zsh straight on the PTY is the case that lost Ctrl+C; `sh` alone always worked, so it would prove nothing.
+  test.skipIf(!existsSync('/bin/zsh'))('Ctrl+C stops a command started by zsh', async () => {
+    let output = ''
+    let sentInterrupt = false
+    let session: ReturnType<typeof createTerminalSession> | undefined
+    const exited = new Promise<number>((resolve) => {
+      session = createTerminalSession({
+        cwd: process.cwd(),
+        cols: 80,
+        rows: 24,
+        command: ['/bin/zsh', '-c', 'echo ready; exec sleep 30'],
+        onData: (data) => {
+          output += new TextDecoder().decode(data)
+          if (output.includes('ready') && !sentInterrupt) {
+            sentInterrupt = true
+            session?.write('\x03')
+          }
+        },
+        onExit: (code) => resolve(code),
+      })
+    })
+    const result = await Promise.race([exited, Bun.sleep(5000).then(() => 'timeout' as const)])
+    expect(output).toContain('ready')
+    expect(sentInterrupt).toBe(true)
+    expect(result).not.toBe('timeout')
+  })
+})
 
 describe('dashboard terminal sessions', () => {
   test.each([

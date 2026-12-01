@@ -444,6 +444,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.68",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Ctrl+C no detiene el proceso en las terminales de Dev",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "USO.66",
       "sprint": "Etapa 2 — Uso real",
       "block": null,

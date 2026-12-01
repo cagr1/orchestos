@@ -1,0 +1,17 @@
+{
+  "gate": "USO.68-ctrl-c",
+  "pass": true,
+  "date": "2026-12-01",
+  "how": "dashboard aparte en 4379, HOME temporal, SHELL=/bin/zsh, proceso python3 -m http.server lanzado por /api/dev-processes; Ctrl+C con el teclado de Playwright en la pestaña del proceso",
+  "steps": [
+    {
+      "name": "Server running (SHELL=/bin/zsh)",
+      "ok": true
+    },
+    {
+      "name": "Ctrl+C in the process tab frees the port",
+      "ok": true
+    }
+  ],
+  "without_fix": "sonda Bun.Terminal 2026-12-01: '/bin/zsh -c exec node …' y '/bin/zsh -lc npm run dev' siguen vivos tras \\x03 (TPGID 0); '/bin/sh -c …' y el envoltorio sh→zsh se detienen con SIGINT"
+}

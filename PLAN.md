@@ -556,8 +556,9 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   `merge --ff-only` y `rebase` fallan (`src/run/sandbox.ts:410-418`; también el rebase previo al squash, `:396`), el
   worktree queda en "rebase in progress" y el error sale como `unexpected` con "Resolve in …" para un humano; el
   siguiente Retry parte de un worktree roto. Caso real: `chat-2a2daa02` vs `chat-113ba5dd` (ya en `main`, `404c4e3`)
-  en `.gitignore`, `src/lib/pedido.test.ts`, `src/main.tsx`; rebase abortado a mano. Falta decidir con Carlos cómo
-  vuelve el conflicto al agente.
+  en `.gitignore`, `src/lib/pedido.test.ts`, `src/main.tsx`; rebase abortado a mano. Antes: falta decidir cómo
+  vuelve el conflicto al agente. Decidido (Carlos, 2026-12-01): vuelve al agente con marcadores de conflicto en los
+  archivos; spec `docs/specs/USO.61.3.md`.
 - [x] **USO.62 — El worktree conservado bloquea su propio reintento.** (Carlos, 2026-11-30, Demo Agro) Tras USO.61-B la
   tarea `chat-2a2daa02…` falló un check (real: `src/main.tsx:2` usa `React.StrictMode` sin import), conservó su
   worktree, y el reintento se negó a arrancar: `uncommitted changes: .orchestos/` (`git status`: `?? .orchestos/`).
@@ -642,6 +643,15 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   indicador, Open carga Preview, Logs, Stop libera el puerto, + Terminal/Browser, tema claro; ui:gate agent-launcher
   21/21 y dev-session-tabs 50/50 — `docs/done/evidence/USO.65-live.json`
   Ejecutado por: gpt-6-sol (criterio) + claude-opus-5-5 (fixes de layout y cierre de panel) · Spec: docs/specs/USO.65.md
+- [x] **USO.68 — Ctrl+C no detiene el proceso en las terminales de Dev.** (Carlos, 2026-12-01) zsh lanzado directo
+  sobre la PTY de Bun queda sin terminal de control (TPGID 0): el `^C` se ve y nadie recibe SIGINT. Arreglo:
+  `/bin/sh -c 'exec "$0" "$@"'` delante (`src/dashboard/terminal.ts`).
+  Hecho: `withControllingTty` en `createTerminalSession` (todas las terminales: proceso, shell, OpenCode); test con
+  zsh que comprueba que Ctrl+C detiene el comando (28/28 en los tests de terminal).
+  Gate en vivo: navegador (Playwright headless), dashboard en 4379 con HOME temporal y SHELL=/bin/zsh: python3 -m
+  http.server lanzado como proceso de Dev, Ctrl+C con el teclado en su pestaña libera el puerto
+  — `docs/done/evidence/USO.68-live.json`
+  Ejecutado por: claude-opus-5-5 (fix) + gpt-6-luna (mecanico, tests) · Spec: docs/specs/USO.68.md
 - [ ] **USO.66 — Preview muestra la página que maneja el agente.** (2026-11-30, sale de USO.65 punto 3) `preview_*`
   (`src/mcp/preview.ts:55`) lanza Chromium headless propio; Preview es un iframe aparte. Primero, prueba de
   viabilidad: Chromium con `--remote-debugging-port`, endpoint guardado junto a la URL del preview, el dashboard se

@@ -61,6 +61,14 @@ function binaryFingerprint(path: string): string | null {
   }
 }
 
+// USO.68 (2026-12-01): zsh started directly on Bun's PTY ends up without a controlling terminal (TPGID 0), so
+// Ctrl+C echoes "^C" but no process gets SIGINT. Starting through /bin/sh first keeps the PTY as controlling
+// terminal; `exec` hands it to the real command, which stays in the foreground.
+export function withControllingTty(command: string[], platform = process.platform): string[] {
+  if (platform === 'win32' || command[0] === '/bin/sh') return command
+  return ['/bin/sh', '-c', 'exec "$0" "$@"', ...command]
+}
+
 export function createTerminalSession(options: TerminalOptions): TerminalSession {
   const command = options.command ?? resolveOpenCodeCommand()
   const fingerprint = options.fingerprint ?? binaryFingerprint
@@ -74,7 +82,7 @@ export function createTerminalSession(options: TerminalOptions): TerminalSession
   let exited = false
   let terminalClosed = false
   let closing: Promise<void> | null = null
-  child = Bun.spawn(command, {
+  child = Bun.spawn(withControllingTty(command), {
     cwd: options.cwd,
     env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' },
     terminal,
