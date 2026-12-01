@@ -57,6 +57,15 @@ recortarle contexto, herramientas o criterio al modelo que piensa. El ahorro sal
 el trabajo* (delegar al ejecutor, que gasta su propio contexto y su propio cupo — medido: 145,664
 tokens de Luna que nunca entraron en el contexto del cerebro), no de podar al cerebro.
 
+**Libertad con verificación — decisión de Carlos (2026-12-01).** *"Quiero un ADE para agentes con supervisión
+humana pero con reglas que permitan llegar a un resultado verificado sin sofocar al agente"*, y que transmita su forma
+de desarrollar. Las restricciones de hace un año eran necesarias con agentes menos capaces; hoy estorban. Regla para
+todo control, existente o nuevo: **guía y verifica; nunca bloquea sin salida ni descarta trabajo**. Límite duro solo
+donde hay daño real (rutas protegidas, secretos, acciones irreversibles); lo demás es aviso, dato para QA o corrección
+en la misma sesión. La esencia se queda: equipo por tarea, memoria, contexto, QA con evidencia, revisión humana del
+diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente itera libre y el humano revisa. Antes
+(2026-11-23): "los controles se quedan, falla la calibración"; esta decisión la amplía a todos los controles.
+
 ## Etapa 2 — Uso real
 
 Lo que Carlos reporte usando OrchestOS se abre aquí con su evidencia y va primero. Cerrados de la etapa 1 y de
@@ -667,6 +676,13 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   http.server lanzado como proceso de Dev, Ctrl+C con el teclado en su pestaña libera el puerto
   — `docs/done/evidence/USO.68-live.json`
   Ejecutado por: claude-opus-5-5 (fix) + gpt-6-luna (mecanico, tests) · Spec: docs/specs/USO.68.md
+- [ ] **USO.70 — Auditoría de controles: libertad con verificación.** (Carlos, 2026-12-01; GO al rumbo, § "Libertad
+  con verificación") Inventario de cada punto donde OrchestOS bloquea, veta, descarta o restringe al agente (chat,
+  creación de tarea, harness, contrato, QA, merge, prompts, permisos de CLI, sandbox/red): `archivo:línea`, qué hace,
+  si es daño real o calibración, y propuesta (quitar / aviso / corrección en sesión / se queda). Ya recalibrados:
+  USO.49 (reintento), USO.50 (QA "no verificado"), USO.51 (lectura), USO.61 (outputs). Salida: mapa en
+  `docs/specs/USO.70-mapa.md`; Carlos da GO por fila y cada cambio es un hijo `USO.70.N`. Va antes de USO.69 y LRN.3.
+  USO.59 y USO.60: código hecho, solo falta su gate en vivo.
 - [ ] **USO.69 — Ninguna skill activa por defecto; el usuario elige por proyecto.** (Carlos, 2026-12-01: "en todo ADE
   no trae ninguna skill por default, solo deben estar disponibles") Hoy las de la biblioteca del usuario vienen apagadas
   (`src/skills/registry.ts:349`, `.orchestos/skills.json`), pero las 17 de `skills/` y las 9 de `skills/pro/` están
