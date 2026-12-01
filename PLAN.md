@@ -694,11 +694,14 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
 - [ ] **USO.70.2 — Fuera los bloqueos sin daño real.** (grupo B, filas 4–10, 16, 21) Modelo de Codex sin precio →
   aviso "costo desconocido" (`codex.ts:727`); error del juez QA ≠ fallo del trabajo, queda "revisión pendiente"
   (`harness.ts:1062`); crear tarea sin Revisor y pedirlo al lanzar (`config/load.ts:225`); motor API sin listas
-  cerradas de inputs/outputs (`executors/agentic.ts:114`, `:141`), igual que USO.61 en los CLI; `requireSpec`,
-  toolchain faltante y veto a subagentes pasan a aviso (`harness.ts:185`, `:282`, `cli-registry.ts:105`). Árbol
-  sucio (fila 6) se queda: ya tiene salida reversible ("Commit & Run", decisión vigente en `NEXT.md`). El prompt de tarea (`task-prompt.ts:3-10`) transmite la esencia:
-  trabaja libre hasta terminar, todo es reversible, verifica con build/tests, di lo que no verificaste; git de
-  lectura permitido, solo lo que escribe historia queda al harness.
+  cerradas de inputs/outputs (`executors/agentic.ts:114`, `:141`), igual que USO.61 en los CLI; toolchain faltante
+  y veto fijo a subagentes en tareas pasan a aviso/permitido (`roadmaps/context.ts:117`, `external.ts:782-786`).
+  Hallazgo del cerebro fuera del mapa: en modo sin aprobaciones Claude corre tareas sin Bash
+  (`external.ts:43`, `:244`), no puede correr build/tests → se añade. Se quedan: árbol sucio (fila 6, salida
+  "Commit & Run") y `requireSpec` (fila 8, opt-in del usuario con salida `spec approve`). El prompt de tarea
+  (`task-prompt.ts:3-10`) transmite la esencia: trabaja libre hasta terminar, todo es reversible, verifica con
+  build/tests, di lo que no verificaste; git de lectura permitido, solo lo que escribe historia queda al harness.
+  Spec: `docs/specs/USO.70.2.md`.
 - [ ] **USO.70.3 — Una interrupción es pausa, no fin.** (grupo C, filas 17, 18, 22) Tope de rondas, timeout, margen
   de contexto y 3 intentos agotados dejan la tarea en pausa con el trabajo conservado y botón para seguir
   (`harness.ts:370`, `:417`; `qa.ts:332`; `graph-runner.ts:589`, `:637`); hoy matan o dejan `failed_permanent`.
