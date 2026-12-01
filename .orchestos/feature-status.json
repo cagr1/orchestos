@@ -372,6 +372,22 @@
       "closedDate": null
     },
     {
+      "id": "USO.61.2",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Los checks por defecto usan los scripts del proyecto",
+      "status": "done",
+      "closedDate": null
+    },
+    {
+      "id": "USO.61.3",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Un conflicto al mergear deja el worktree a mitad de rebase",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.62",
       "sprint": "Etapa 2 — Uso real",
       "block": null,

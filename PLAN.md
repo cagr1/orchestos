@@ -540,6 +540,24 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   Texto visible: `Apply` — acción con consecuencia (mergea trabajo que QA reprobó); un ícono solo junto a Retry no
   distingue las dos acciones.
   Ejecutado por: gpt-6.1-sol (criterio)
+- [x] **USO.61.2 — Los checks por defecto usan los scripts del proyecto.** (2026-12-01, gate en vivo de USO.61) El
+  Retry de `chat-2a2daa02…` reanudó la sesión de Codex (`exec resume`) y corrigió `src/main.tsx`; `npm run build` y
+  `npm test` pasan a mano, pero la tarea falló: los checks por defecto son `bunx tsc` y `bun test`
+  (`src/run/checks.ts:80`), no los scripts del proyecto, y el juez QA no los acepta como prueba.
+  Hecho: `projectScriptChecksFor` (`checks.ts`) usa `build`/`test` de `package.json` con el gestor del lockfile
+  (bun/pnpm/yarn/npm) en vez de `bunx tsc`/`bun test`; sin scripts, lo de antes; los checks corren con `CI=1`. Diff de
+  Sol leído por el cerebro. Tests: 48 del ítem, suite 3359/0. En vivo, el Retry pasó checks y QA y llegó al merge, que
+  chocó con otra tarea ya mergeada → USO.61.3.
+  Gate en vivo: dashboard de Carlos (4242) con el código nuevo, Retry de la tarea real chat-2a2daa02 en Demo Agro por el
+  endpoint del botón: checks npm run build/test y juez QA pasan; no es cambio de UI, no aplica navegador
+  — `docs/done/evidence/USO.61.2-live.json`
+  Ejecutado por: gpt-6-sol (criterio) · Spec: docs/specs/USO.61.2.md
+- [ ] **USO.61.3 — Un conflicto al mergear deja el worktree a mitad de rebase.** (2026-12-01, gate de USO.61.2) Si
+  `merge --ff-only` y `rebase` fallan (`src/run/sandbox.ts:410-418`; también el rebase previo al squash, `:396`), el
+  worktree queda en "rebase in progress" y el error sale como `unexpected` con "Resolve in …" para un humano; el
+  siguiente Retry parte de un worktree roto. Caso real: `chat-2a2daa02` vs `chat-113ba5dd` (ya en `main`, `404c4e3`)
+  en `.gitignore`, `src/lib/pedido.test.ts`, `src/main.tsx`; rebase abortado a mano. Falta decidir con Carlos cómo
+  vuelve el conflicto al agente.
 - [x] **USO.62 — El worktree conservado bloquea su propio reintento.** (Carlos, 2026-11-30, Demo Agro) Tras USO.61-B la
   tarea `chat-2a2daa02…` falló un check (real: `src/main.tsx:2` usa `React.StrictMode` sin import), conservó su
   worktree, y el reintento se negó a arrancar: `uncommitted changes: .orchestos/` (`git status`: `?? .orchestos/`).

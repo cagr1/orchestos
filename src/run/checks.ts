@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve, sep } from 'node:path'
+import { parseJson, z } from '../boundary/index.ts'
 import type { Check } from '../tasks/schema.ts'
 import { jsSyntaxCheckForHtmlFile, jsSyntaxCheckForJsFile } from './html-script-check.ts'
 import type { RunLogger } from './logger.ts'
@@ -10,6 +11,7 @@ import { spawnTree, terminateTree } from './process-tree.ts'
 const DEFAULT_TIMEOUT_MS = 60_000
 const OUTPUT_LIMIT = 2_000
 const TSC_TIMEOUT_MS = 120_000
+const PROJECT_SCRIPT_TIMEOUT_MS = 300_000
 const JS_CHECK_TIMEOUT_MS = 15_000
 const TEST_ASSERTION_CHECK_TIMEOUT_MS = 15_000
 
@@ -58,6 +60,37 @@ function testAssertionCheckFor(path: string): Check {
   }
 }
 
+export function projectScriptChecksFor(effectiveRoot: string): Check[] {
+  const schema = z.object({ scripts: z.record(z.string(), z.unknown()).optional() })
+  try {
+    const parsed = parseJson(schema, readFileSync(join(effectiveRoot, 'package.json'), 'utf-8'))
+    if (!parsed.ok || !parsed.data.scripts) return []
+    const scripts = parsed.data.scripts
+    const pm =
+      existsSync(join(effectiveRoot, 'bun.lock')) || existsSync(join(effectiveRoot, 'bun.lockb'))
+        ? 'bun'
+        : existsSync(join(effectiveRoot, 'pnpm-lock.yaml'))
+          ? 'pnpm'
+          : existsSync(join(effectiveRoot, 'yarn.lock'))
+            ? 'yarn'
+            : 'npm'
+    const checks: Check[] = []
+    if (typeof scripts.build === 'string' && scripts.build.trim()) {
+      checks.push({ cmd: `${pm} run build`, timeout_ms: PROJECT_SCRIPT_TIMEOUT_MS })
+    }
+    if (
+      typeof scripts.test === 'string' &&
+      scripts.test.trim() &&
+      !scripts.test.includes('no test specified')
+    ) {
+      checks.push({ cmd: `${pm} run test`, timeout_ms: PROJECT_SCRIPT_TIMEOUT_MS })
+    }
+    return checks
+  } catch {
+    return []
+  }
+}
+
 /**
  * D3 finding (Mes 14, 2026-06-25): a task with no explicit `checks:` only gets
  * validated by the LLM QA judge (qa.ts), which approved a generated test file that
@@ -76,21 +109,27 @@ function testAssertionCheckFor(path: string): Check {
  * los checks de sintaxis JS NO — `node --check` solo parsea, no carga deps.
  * ERP.4.6 (2026-10-13): `tsc --noEmit` también requiere `tsconfig.json`; sin él,
  * TypeScript muestra la ayuda y sale con error, haciendo fallar tareas válidas.
+ * USO.61.2 (2026-12-01): los scripts build/test del proyecto sustituyen los defaults de Bun.
  */
 export function defaultChecksFor(output: string[], effectiveRoot: string): Check[] {
   const checks: Check[] = []
   const hasNodeModules = existsSync(join(effectiveRoot, 'node_modules'))
 
   if (hasNodeModules) {
-    if (
-      existsSync(join(effectiveRoot, 'tsconfig.json')) &&
-      output.some((p) => p.endsWith('.ts') || p.endsWith('.tsx'))
-    ) {
-      checks.push({ cmd: 'bunx tsc --noEmit', timeout_ms: TSC_TIMEOUT_MS })
-    }
-    for (const p of output) {
-      if (p.endsWith('.test.ts') || p.endsWith('.test.tsx')) {
-        checks.push({ cmd: `bun test ${commandArgument(p)}` })
+    const scripts = projectScriptChecksFor(effectiveRoot)
+    if (scripts.length > 0) {
+      checks.push(...scripts)
+    } else {
+      if (
+        existsSync(join(effectiveRoot, 'tsconfig.json')) &&
+        output.some((p) => p.endsWith('.ts') || p.endsWith('.tsx'))
+      ) {
+        checks.push({ cmd: 'bunx tsc --noEmit', timeout_ms: TSC_TIMEOUT_MS })
+      }
+      for (const p of output) {
+        if (p.endsWith('.test.ts') || p.endsWith('.test.tsx')) {
+          checks.push({ cmd: `bun test ${commandArgument(p)}` })
+        }
       }
     }
   }
@@ -224,7 +263,7 @@ export async function runOneCheck(check: Check, projectRoot: string): Promise<Ch
   try {
     const proc = spawnTree([command, ...args], {
       cwd,
-      env: safeChildEnv(),
+      env: { ...safeChildEnv(), CI: '1' },
       stdout: 'pipe',
       stderr: 'pipe',
     })

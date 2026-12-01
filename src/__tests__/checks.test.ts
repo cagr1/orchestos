@@ -10,7 +10,14 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type CheckResult, defaultChecksFor, formatCheckFailure, runChecks } from '../run/checks.ts'
+import {
+  type CheckResult,
+  defaultChecksFor,
+  formatCheckFailure,
+  projectScriptChecksFor,
+  runChecks,
+  runOneCheck,
+} from '../run/checks.ts'
 import { cleanupJsCheckTemp, jsCheckTempPath } from '../run/html-script-check.ts'
 import { RunLogger } from '../run/logger.ts'
 
@@ -48,6 +55,80 @@ afterEach(() => {
 })
 
 describe('defaultChecksFor', () => {
+  for (const [lockfile, pm] of [
+    ['package-lock.json', 'npm'],
+    ['pnpm-lock.yaml', 'pnpm'],
+    ['yarn.lock', 'yarn'],
+    ['bun.lock', 'bun'],
+    ['bun.lockb', 'bun'],
+    ['', 'npm'],
+  ]) {
+    it(`uses project scripts with ${lockfile || 'no lockfile'}`, () => {
+      const root = makeRoot(true)
+      writeFileSync(
+        join(root, 'package.json'),
+        JSON.stringify({ scripts: { build: 'tsc && vite build', test: 'vitest' } }),
+      )
+      if (lockfile) writeFileSync(join(root, lockfile), '')
+      expect(defaultChecksFor(['src/main.tsx', 'src/main.test.ts'], root)).toEqual([
+        { cmd: `${pm} run build`, timeout_ms: 300_000 },
+        { cmd: `${pm} run test`, timeout_ms: 300_000 },
+      ])
+    })
+  }
+
+  it('ignores the npm init test placeholder while keeping build', () => {
+    const root = makeRoot(true)
+    writeFileSync(
+      join(root, 'package.json'),
+      JSON.stringify({
+        scripts: { build: 'vite build', test: 'echo "Error: no test specified" && exit 1' },
+      }),
+    )
+    expect(defaultChecksFor(['src/main.ts'], root)).toEqual([
+      { cmd: 'npm run build', timeout_ms: 300_000 },
+    ])
+  })
+
+  for (const manifest of ['{}', '{', '{"scripts":{"build":" ","test":false}}']) {
+    it(`preserves defaults when package scripts are unusable: ${manifest}`, () => {
+      const root = makeRoot(true)
+      writeFileSync(join(root, 'package.json'), manifest)
+      expect(projectScriptChecksFor(root)).toEqual([])
+      expect(defaultChecksFor(['src/main.ts', 'src/main.test.ts'], root)).toEqual([
+        { cmd: 'bunx tsc --noEmit', timeout_ms: 120_000 },
+        { cmd: 'bun test src/main.test.ts' },
+      ])
+    })
+  }
+
+  it('does not use project scripts without node_modules', () => {
+    const root = makeRoot(false)
+    writeFileSync(
+      join(root, 'package.json'),
+      JSON.stringify({ scripts: { build: 'vite build', test: 'vitest' } }),
+    )
+    expect(defaultChecksFor(['src/main.ts'], root)).toEqual([])
+  })
+
+  it('keeps assertion and syntax checks alongside project scripts', () => {
+    const root = makeRoot(true)
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts: { test: 'vitest' } }))
+    writeFileSync(join(root, 'main.test.ts'), 'it("x", () => expect(1).toBe(1))')
+    writeFileSync(join(root, 'main.js'), 'const x = 1')
+    const checks = defaultChecksFor(['main.test.ts', 'main.js'], root)
+    expect(checks[0]).toEqual({ cmd: 'npm run test', timeout_ms: 300_000 })
+    expect(checks.some((check) => check.cmd.includes('check-test-assertions'))).toBe(true)
+    expect(checks.some((check) => check.cmd.startsWith('node --check '))).toBe(true)
+    expect(checks).toHaveLength(3)
+  })
+
+  it('passes CI=1 to check processes', async () => {
+    const result = await runOneCheck({ cmd: `sh -c 'test "$CI" = 1'` }, makeRoot(false))
+    expect(result.exitCode).toBe(0)
+    expect(result.timedOut).toBe(false)
+  })
+
   it('adds a tsc check when output includes a .ts file and node_modules exists', () => {
     const root = makeRoot(true)
     const checks = defaultChecksFor(['src/foo.ts'], root)

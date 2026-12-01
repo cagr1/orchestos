@@ -1,0 +1,28 @@
+{
+  "gate": "USO.61.2-project-script-checks",
+  "pass": true,
+  "date": "2026-12-01",
+  "how": "dashboard de Carlos en 4242 con el código de USO.61.2; Retry de la tarea real chat-2a2daa02 en Demo Agro vía POST /api/tasks/:id/run (mismo endpoint que el botón Retry)",
+  "steps": [
+    {
+      "name": "Retry antes del fix (launch 2d2d2914)",
+      "ok": true,
+      "detail": "Codex reanuda la sesión: exec resume 01a22cc9-4c3f-7461-b0c5-66eec1ec37f7 sobre el worktree conservado; corrige src/main.tsx. QA reprueba: 'Las comprobaciones con Bun no verificaron que los scripts completos de compilación y pruebas de npm terminaran sin errores' (bunx tsc / bun test por defecto)"
+    },
+    {
+      "name": "Scripts del proyecto a mano en el worktree",
+      "ok": true,
+      "detail": "npm run build (tsc --noEmit && vite build) ✓; npm test (vitest run) 5 passed"
+    },
+    {
+      "name": "Retry con USO.61.2 (launch d462eedb)",
+      "ok": true,
+      "detail": "checks npm run build / npm run test pasan, el juez QA (gpt-6.2-sol, read-only) aprueba y la corrida llega al merge"
+    },
+    {
+      "name": "Merge a main",
+      "ok": false,
+      "detail": "rebase con conflicto en .gitignore, src/lib/pedido.test.ts, src/main.tsx: la tarea chat-113ba5dd ya mergeó un arreglo de esos archivos en main (404c4e3, 2026-11-30). El rebase quedó a medias en el worktree; abortado a mano. Va a USO.61.3"
+    }
+  ]
+}
