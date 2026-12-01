@@ -603,6 +603,13 @@ todos los reintentos, cuando hoy la única salida es rendirse.
 **Alcance**: v0.12 tiene regla dura de cero features nuevas en el motor — este es motor, no
 papercut. Candidato v0.13+.
 
+### Migrar a Rust — después de que todo funcione (Carlos, 2026-12-01)
+
+Carlos: "después de que todo esté funcionando vamos a ver la forma de migrar todo a Rust". No antes de cerrar USO.70
+y la Etapa 2. Al abrirla: medir primero qué gana (RAM hoy 121 MB vs Orca 1.270 MB, `PLAN.md` § harness liviano) y
+evaluar por piezas (proceso residente, PTY, harness) antes que reescritura total; cruza con Etapa 4 (Electron vs
+Tauri, `#41`).
+
 ---
 
 ## 📚 Referencia — inspiración externa (NO es backlog)
