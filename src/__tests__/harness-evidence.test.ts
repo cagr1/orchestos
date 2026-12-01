@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, spyOn } from 'bun:test'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stringify } from 'yaml'
@@ -55,7 +55,7 @@ afterEach(() => {
 })
 
 function tmpDir(): string {
-  return mkdtempSync(join(tmpdir(), 'orchestos-f3-3-'))
+  return realpathSync(mkdtempSync(join(tmpdir(), 'orchestos-f3-3-')))
 }
 
 function openRouterResponse(
@@ -514,6 +514,7 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
 
     const dir = tmpDir()
     try {
+      writeFileSync(join(dir, 'out.txt'), 'original')
       const task = baseTask({
         output: ['out.txt'],
         acceptance_criteria: [QA_CRITERION],
@@ -526,7 +527,13 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
       expect(row.failure_kind).toBe('qa')
       expect(row.qa_verdict).toBe('fail')
       expect(row.qa_reason).toBe('qa fail test reason')
-      expect(result.retryReason).toBe(`Opinión del juez QA (${row.qa_model}): qa fail test reason`)
+      const saved = `.orchestos/attempts/${result.runId}`
+      expect(result.retryReason).toBe(
+        `Opinión del juez QA (${row.qa_model}): qa fail test reason; rechazado guardado en ${saved}`,
+      )
+      expect(row.result).toContain(`rechazado guardado en ${saved}`)
+      expect(readFileSync(join(dir, saved, 'out.txt'), 'utf8')).toBe('hello\n')
+      expect(readFileSync(join(dir, 'out.txt'), 'utf8')).toBe('original')
       const fileDiffs = JSON.parse(row.file_diffs ?? '[]') as Array<{ path: string; diff: string }>
       expect(fileDiffs).toHaveLength(1)
       expect(fileDiffs[0]).toMatchObject({ path: 'out.txt' })

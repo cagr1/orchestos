@@ -1,5 +1,13 @@
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DEFAULT_CONFIG } from '../config/schema.ts'
@@ -61,7 +69,7 @@ afterAll(() => {
   for (const root of [...roots, home]) rmSync(root, { recursive: true, force: true })
 })
 function fixture(overrides: Partial<Task> = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'uso61b-repo-'))
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'uso61b-repo-')))
   roots.push(root)
   const task: Task = {
     id: 'uso61b-task',
@@ -87,7 +95,10 @@ function fixture(overrides: Partial<Task> = {}) {
   writeFileSync(join(root, 'untouched.txt'), 'keep')
   saveTasks(root, { version: 1, project: 'test', tasks: [task] })
   expect(git(['add', '-A'], root).exitCode).toBe(0)
-  expect(git(['commit', '-m', 'fixture'], root).exitCode).toBe(0)
+  expect(
+    git(['-c', 'user.name=Test', '-c', 'user.email=test@invalid', 'commit', '-m', 'fixture'], root)
+      .exitCode,
+  ).toBe(0)
   return { root, task }
 }
 function fakeCli(
@@ -534,6 +545,32 @@ for (const mode of ['individual', 'bulk'] as const) {
         expect(listed).toContain(wt.branch)
         expect(loadTasks(root).tasks.find(({ id }) => id === item.id)!.resume).toEqual(item.resume)
       }
+    }
+  })
+}
+
+for (const changed of [true, false]) {
+  test(`USO.70.1 executor error with changed=${changed} preserves only nonempty worktree`, async () => {
+    const { root, task } = fixture()
+    let worktreePath = ''
+    fakeCli('codex', (_args, cwd) => {
+      worktreePath = cwd
+      if (changed) writeFileSync(join(cwd, 'out.txt'), 'unfinished work')
+      throw new Error('executor crashed')
+    })
+    const result = await execute(root, task)
+    expect(result.status).toBe('failed')
+    expect(result.retryReason).toContain('executor crashed')
+    expect(existsSync(worktreePath)).toBe(changed)
+    const stored = loadTasks(root).tasks[0]!
+    if (changed) {
+      expect(result.resume?.worktree).toBe(worktreePath)
+      expect(stored.resume).toEqual(result.resume)
+      expect(readFileSync(join(worktreePath, 'out.txt'), 'utf8')).toBe('unfinished work')
+    } else {
+      expect(result.resume).toBeUndefined()
+      expect(stored.resume).toBeUndefined()
+      expect(result.retryReason).not.toContain('Trabajo conservado')
     }
   })
 }

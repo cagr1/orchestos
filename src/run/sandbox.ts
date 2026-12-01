@@ -1,5 +1,6 @@
-import { existsSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join, win32 } from 'node:path'
+import { isBuildArtifact } from './effective-outputs.ts'
 import {
   listCommittedWorktreePaths,
   listWorktreeChanges,
@@ -7,7 +8,7 @@ import {
   worktreeSetupArtifacts,
 } from './executors/worktree-diff.ts'
 import { withGitLock } from './git-lock.ts'
-import { normalizeRelPath } from './path-policy.ts'
+import { normalizeRelPath, resolveProjectPath } from './path-policy.ts'
 import { derivedFilesFor, discardDerivedFiles, resolveSandboxBase } from './sandbox-policy.ts'
 
 export interface Worktree {
@@ -396,6 +397,43 @@ function mergeWorktreeBackLocked(
         throw new Error(`git commit failed in worktree: ${commit.stderr}`)
       }
     }
+  }
+
+  const excluded = listWorktreeChanges(worktree.path, 'HEAD')
+    .map(({ path }) => path)
+    .filter((path) => !allowed.has(normalizeRelPath(path)) && !isBuildArtifact(path, []))
+  if (excluded.length) {
+    const relative = `.orchestos/attempts/${worktree.branch}`
+    const destination = resolveProjectPath(worktree.projectRoot, relative, 'write')
+    mkdirSync(destination, { recursive: true })
+    const patch = Bun.spawnSync(
+      ['git', '--literal-pathspecs', 'diff', '--binary', 'HEAD', '--', ...excluded],
+      { cwd: worktree.path },
+    )
+    if (patch.exitCode !== 0) throw new Error(`Cannot preserve excluded changes: ${patch.stderr}`)
+    writeFileSync(resolveProjectPath(destination, 'excluded.patch', 'write'), patch.stdout)
+    const untracked = git(
+      [
+        '--literal-pathspecs',
+        'ls-files',
+        '--others',
+        '--exclude-standard',
+        '-z',
+        '--',
+        ...excluded,
+      ],
+      worktree.path,
+    )
+    if (untracked.exitCode !== 0) throw new Error(`Cannot list excluded files: ${untracked.stderr}`)
+    const paths = untracked.stdout.split('\0').filter(Boolean)
+    for (const path of paths) {
+      const source = resolveProjectPath(worktree.path, path, 'read')
+      const target = resolveProjectPath(destination, `untracked/${path}`, 'write')
+      mkdirSync(dirname(target), { recursive: true })
+      cpSync(source, target, { dereference: false, verbatimSymlinks: true })
+    }
+    writeFileSync(resolveProjectPath(destination, 'untracked.json', 'write'), JSON.stringify(paths))
+    console.info(`[sandbox] excluded changes saved in ${relative}`)
   }
 
   // Excluded tracked changes must not block rebase; preserve the dependency symlink.

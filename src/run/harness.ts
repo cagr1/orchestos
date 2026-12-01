@@ -17,8 +17,8 @@
  */
 
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { parseJson, z } from '../boundary/index.ts'
 import { loadOrcheConfig, RoleUnassignedError } from '../config/load.ts'
 import type { OrcheConfig } from '../config/schema.ts'
@@ -173,6 +173,33 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
   let runInserted = false
   let outcome: ExecutorOutcome | null = null
 
+  const preserveAttempt = (reason: string, exhausted: boolean) => {
+    if (!worktree) return { retryReason: reason }
+    retained = true
+    try {
+      const fork = worktreeForkPoint(worktree.path)
+      if (fork && listWorktreeChanges(worktree.path, fork).length === 0) {
+        retained = false
+        t.resume = undefined
+        return { retryReason: reason }
+      }
+    } catch (error) {
+      log.info(`sandbox: cannot inspect attempt; preserving worktree: ${error}`)
+    }
+    const resume = {
+      worktree: worktree.path,
+      branch: worktree.branch,
+      base: worktree.baseBranch,
+      session_id: outcome?.cliSessionId ?? t.resume?.session_id,
+    }
+    return {
+      resume,
+      retryReason: exhausted
+        ? `${reason}\nTrabajo conservado en la rama ${worktree.branch}.`
+        : reason,
+    }
+  }
+
   try {
     // -- spec gate ---------------------------------------------------------------
     // Antes vivía fuera de este try: un throw acá (o en resolveSandboxMode/
@@ -283,9 +310,8 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       log.info(`roadmap blocked: ${ctx.roadmapBlockReason}`)
       return {
         status: 'blocked',
-        resume: t.resume,
+        ...preserveAttempt(ctx.roadmapBlockReason, false),
         runId: '',
-        retryReason: ctx.roadmapBlockReason,
         filesWritten: [],
         filesBlocked: ctx.task.output,
         cost: { inputTokens: 0, outputTokens: 0, usd: 0 },
@@ -372,9 +398,8 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       log.info(`context budget: ${reason} — dejando pending sin llamar al LLM`)
       return {
         status: 'pending',
-        resume: t.resume,
+        ...preserveAttempt(reason, false),
         runId: '',
-        retryReason: reason,
         filesWritten: [],
         filesBlocked: [],
         cost: { inputTokens: 0, outputTokens: 0, usd: 0 },
@@ -524,8 +549,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         return {
           status: 'failed',
           runId,
-          resume: retained ? t.resume : undefined,
-          retryReason: `parse error: ${e.message}`,
+          ...preserveAttempt(`parse error: ${e.message}`, true),
           filesWritten: [],
           filesBlocked: [],
           cost: { inputTokens: e.inputTokens, outputTokens: e.outputTokens, usd: e.usd },
@@ -575,8 +599,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       return {
         status: 'failed',
         runId,
-        resume: retained ? t.resume : undefined,
-        retryReason: e.message,
+        ...preserveAttempt(e.message, true),
         filesWritten: [],
         filesBlocked: [],
         cost: { inputTokens: 0, outputTokens: 0, usd: 0 },
@@ -584,23 +607,18 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         contextWarnings: ctx.contextWarnings,
       }
     }
-    const preserveAttempt = (reason: string, exhausted: boolean) => {
-      if (!worktree) return { retryReason: reason }
-      retained = true
-      const resume = {
-        worktree: worktree.path,
-        branch: worktree.branch,
-        base: worktree.baseBranch,
-        session_id: outcome?.cliSessionId ?? t.resume?.session_id,
-      }
-      return {
-        resume,
-        retryReason: exhausted
-          ? `${reason}\nTrabajo conservado en la rama ${worktree.branch}.`
-          : reason,
-      }
-    }
     const breakdownJson = outcome ? costBreakdownToJson(outcome.costByIteration) : null
+    const saveRejected = (paths: string[]) => {
+      const relative = `.orchestos/attempts/${approvalRunId}`
+      for (const path of paths) {
+        const source = resolveProjectPath(ctx.effectiveRoot, path, 'read')
+        if (!existsSync(source)) continue
+        const target = resolveProjectPath(projectRoot, `${relative}/${path}`, 'write')
+        mkdirSync(dirname(target), { recursive: true })
+        copyFileSync(source, target)
+      }
+      return `; rechazado guardado en ${relative}`
+    }
 
     const declaredOutputs = ctx.task.output
     const forkPoint = worktree ? worktreeForkPoint(worktree.path) : null
@@ -729,8 +747,10 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       return {
         status: 'failed',
         runId,
-        resume: retained ? t.resume : undefined,
-        retryReason: `contract violation: ${worktreeViolation ? e.message : blocked.join(', ')}`,
+        ...preserveAttempt(
+          `contract violation: ${worktreeViolation ? e.message : blocked.join(', ')}`,
+          true,
+        ),
         filesWritten: [],
         filesBlocked: blocked,
         cost: {
@@ -765,21 +785,8 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     if (contractResult.written.length === 0 && deletedPaths.length === 0 && !hasPreservedOutputs) {
       // USO.52 — lo escrito se conserva (como Orca, que no revierte): el reintento solo completa lo que falta.
       const keptPaths = contractResult.written.map((f) => f.path)
-      let commitSha: string | null = null
-      let commitBaseSha: string | null = null
-      if (worktree && !keepWorktree && keptPaths.length > 0) {
-        commitSha = mergeWorktreeBack(
-          worktree,
-          'commit',
-          `orchestos(${ctx.task.id}): partial — ${ctx.task.description.slice(0, 60)}`,
-          keptPaths,
-        )
-        commitBaseSha = commitSha ? (worktree.mergedBaseSha ?? null) : null
-        worktree = null
-      } else if (worktree && !keepWorktree) {
-        mergeWorktreeBack(worktree, 'discard')
-        worktree = null
-      }
+      const commitSha = null
+      const commitBaseSha = null
       const reason = 'no changes'
       const elapsedMissing = Math.round(performance.now() - t0)
       const runId = insertRun({
@@ -829,7 +836,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         runId,
         qaVerdict: 'fail',
         qaReason: reason,
-        retryReason: reason,
+        ...preserveAttempt(reason, missingExhausted),
         filesWritten: keptPaths,
         filesBlocked: [],
         cost: {
@@ -906,14 +913,17 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           r.timedOut,
       )
       if (firstFail) {
+        const saved = worktree ? '' : saveRejected(contractResult.written.map(({ path }) => path))
         if (!worktree) restoreContents(ctx.effectiveRoot, beforeContent)
         const expectedExit =
           effectiveChecks.find((check) => check.cmd === firstFail.cmd)?.expect_exit ?? 0
-        const reason = formatCheckFailure(firstFail, expectedExit)
+        const reason = saved
+          ? `${saved.slice(2)}\n${formatCheckFailure(firstFail, expectedExit)}`
+          : formatCheckFailure(firstFail, expectedExit)
         const elapsedCheck = Math.round(performance.now() - t0)
         const runId = insertRun({
           failure_kind: 'check',
-          ...(approvalRunStarted ? { id: approvalRunId } : {}),
+          id: approvalRunId,
           project_id: runProjectId,
           cli_session_id: outcome?.cliSessionId ?? null,
           executor_reply: outcome?.finalText ?? null,
@@ -947,7 +957,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           output_tokens: llmResponse.outputTokens,
           usd_cost: cost,
           elapsed_ms: elapsedCheck,
-          result: `check fail — ${worktree ? 'preserved' : 'reverted'} ${contractResult.written.length} file(s)`,
+          result: `check fail — ${worktree ? 'preserved' : 'reverted'} ${contractResult.written.length} file(s)${saved}`,
         })
         runInserted = true
         log.qaFail(reason, ctx.task.retry_count + 1, MAX_RETRIES)
@@ -1095,6 +1105,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     }
 
     if (qa.verdict === 'fail') {
+      const saved = worktree ? '' : saveRejected(contractResult.written.map(({ path }) => path))
       if (!worktree) restoreContents(ctx.effectiveRoot, beforeContent)
       const retryCount = ctx.task.retry_count + 1
       const newStatus = retryCount >= MAX_RETRIES ? 'failed_permanent' : 'pending'
@@ -1102,7 +1113,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
 
       const runId = insertRun({
         failure_kind: 'qa',
-        ...(approvalRunStarted ? { id: approvalRunId } : {}),
+        id: approvalRunId,
         project_id: runProjectId,
         cli_session_id: outcome?.cliSessionId ?? null,
         executor_reply: outcome?.finalText ?? null,
@@ -1140,7 +1151,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         output_tokens: totalTokens.outputTokens,
         usd_cost: totalCost,
         elapsed_ms: totalElapsed,
-        result: `QA fail - ${worktree ? 'preserved' : 'reverted'} ${contractResult.written.length} file(s)`,
+        result: `QA fail - ${worktree ? 'preserved' : 'reverted'} ${contractResult.written.length} file(s)${saved}`,
       })
       runInserted = true
 
@@ -1151,7 +1162,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           runId,
           qaVerdict: 'fail',
           qaReason: qa.reason,
-          ...preserveAttempt(`Opinión del juez QA (${qa.model}): ${qa.reason}`, true),
+          ...preserveAttempt(`Opinión del juez QA (${qa.model}): ${qa.reason}${saved}`, true),
           filesWritten: [],
           filesBlocked: [],
           cost: {
@@ -1169,7 +1180,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         runId,
         qaVerdict: 'fail',
         qaReason: qa.reason,
-        ...preserveAttempt(`Opinión del juez QA (${qa.model}): ${qa.reason}`, false),
+        ...preserveAttempt(`Opinión del juez QA (${qa.model}): ${qa.reason}${saved}`, false),
         filesWritten: [],
         filesBlocked: [],
         cost: {
@@ -1272,16 +1283,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     const elapsed = Math.round(performance.now() - t0)
     const mergeConflict = e instanceof MergeConflictError
     const reason = mergeConflict ? e.message : `unexpected: ${e.message}`
-    let resume = t.resume
-    if (mergeConflict && worktree) {
-      retained = true
-      resume = {
-        worktree: worktree.path,
-        branch: worktree.branch,
-        base: worktree.baseBranch,
-        session_id: outcome?.cliSessionId ?? t.resume?.session_id,
-      }
-    }
+    const preserved = preserveAttempt(reason, false)
     log.error(mergeConflict ? reason : `unexpected error: ${e.message}`)
     let runId = ''
     // Ya existe una fila de esta corrida; evitar duplicarla si algo posterior falló.
@@ -1326,8 +1328,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     return {
       status: mergeConflict && t.retry_count + 1 < MAX_RETRIES ? 'retry' : 'failed',
       runId,
-      resume,
-      retryReason: reason,
+      ...preserved,
       filesWritten: [],
       filesBlocked: [],
       cost: { inputTokens: 0, outputTokens: 0, usd: 0 },

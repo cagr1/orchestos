@@ -720,3 +720,13 @@ que no consumen ni limpian el worktree. No cambia el presupuesto de contexto ni 
 **Por qué**: devuelve el conflicto al agente con el worktree y la sesión conservados; bloquea checks y QA
 si quedan marcadores. No cambia presupuesto ni prompt del juez.
 **Fuente**: `docs/specs/USO.61.3.md`.
+
+
+## 2026-12-01 — Codex (ejecutor USO.70.1)
+
+**Regla tocada**: `src/run/harness.ts`, conservación de intentos ante fallo.
+**Clasificación**: RESPETÓ.
+**Por qué**: retiene el worktree con cambios en todas las salidas de fallo; antes de restaurar por checks o QA,
+guarda los archivos rechazados en `.orchestos/attempts/<runId>/` y devuelve su ubicación.
+No cambia presupuestos, rutas protegidas, estados ni límites de reintentos.
+**Fuente**: `docs/specs/USO.70.1.md`.

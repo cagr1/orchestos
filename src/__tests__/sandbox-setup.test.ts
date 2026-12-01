@@ -381,3 +381,37 @@ describe('merge back preserves the user checkout', () => {
     }
   })
 })
+
+it('USO.70.1 saves excluded tracked binary patch and untracked files before a successful merge', () => {
+  const root = fixture()
+  git(['config', 'user.name', 'fixture'], root)
+  git(['config', 'user.email', 'fixture@example.invalid'], root)
+  const worktree = createWorktree('excluded-backup', 'main', root)
+  try {
+    writeFileSync(join(worktree.path, 'README.md'), Buffer.from([0, 1, 255, 2]))
+    mkdirSync(join(worktree.path, 'notes'))
+    writeFileSync(join(worktree.path, 'notes', 'draft.txt'), 'recover me')
+    mkdirSync(join(worktree.path, 'dist'))
+    writeFileSync(join(worktree.path, 'dist', 'bundle.js'), 'generated')
+    writeFileSync(join(worktree.path, 'out.txt'), 'allowed')
+    const saved = join(root, '.orchestos', 'attempts', worktree.branch)
+    expect(mergeWorktreeBack(worktree, 'commit', 'merge allowed', ['out.txt'])).toBeTruthy()
+    expect(readFileSync(join(root, 'out.txt'), 'utf8')).toBe('allowed')
+    expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe('main\n')
+    const patch = readFileSync(join(saved, 'excluded.patch'), 'utf8')
+    expect(patch).toContain('GIT binary patch')
+    expect(patch).toContain('README.md')
+    expect(patch).not.toContain('out.txt')
+    expect(patch).not.toContain('dist/')
+    expect(JSON.parse(readFileSync(join(saved, 'untracked.json'), 'utf8'))).toEqual([
+      'notes/draft.txt',
+    ])
+    expect(readFileSync(join(saved, 'untracked/notes/draft.txt'), 'utf8')).toBe('recover me')
+    expect(existsSync(worktree.path)).toBe(false)
+    expect(git(['apply', join(saved, 'excluded.patch')], root).exitCode).toBe(0)
+    expect(readFileSync(join(root, 'README.md'))).toEqual(Buffer.from([0, 1, 255, 2]))
+  } finally {
+    worktree.cleanup()
+    rmSync(root, { recursive: true, force: true })
+  }
+})

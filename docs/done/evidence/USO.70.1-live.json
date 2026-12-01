@@ -1,0 +1,123 @@
+{
+  "item": "USO.70.1",
+  "executor": "Codex",
+  "spec": "docs/specs/USO.70.1.md",
+  "scope": [
+    "src/run/harness.ts",
+    "src/run/sandbox.ts",
+    "src/__tests__/harness-worktree-resume.test.ts",
+    "src/__tests__/harness-evidence.test.ts",
+    "src/__tests__/sandbox-setup.test.ts",
+    "LEDGER.md",
+    "src/__tests__/worktree-contract.test.ts"
+  ],
+  "preexisting": ["?? docs/specs/USO.70.1.md"],
+  "gates": [
+    {
+      "command": "node ~/.agent-method/hooks/writer-lock.js check",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "bun run agent:preflight -- --item USO.70.1 --agent executor",
+      "exitCode": 0
+    },
+    {
+      "command": "bunx tsc --noEmit",
+      "exitCode": 0,
+      "rawLog": "/tmp/uso70-1-gates/typecheck-final.log"
+    },
+    {
+      "command": "bun run lint",
+      "exitCode": 0,
+      "rawLog": "/tmp/uso70-1-gates/lint-final.log"
+    },
+    {
+      "command": "bun test src/__tests__/harness-worktree-resume.test.ts src/__tests__/harness-evidence.test.ts src/__tests__/sandbox-setup.test.ts (baseline)",
+      "exitCode": 0,
+      "passed": 57,
+      "failed": 0,
+      "rawLog": "/tmp/uso70-1-gates/baseline-tests.log"
+    },
+    {
+      "command": "bun test src/__tests__/harness-worktree-resume.test.ts src/__tests__/harness-evidence.test.ts src/__tests__/sandbox-setup.test.ts (initial implementation)",
+      "exitCode": 1,
+      "passed": 58,
+      "failed": 2,
+      "rawLog": "/tmp/uso70-1-gates/relevant-tests.log",
+      "resolution": "Check backup notice moved before stderr to preserve its tail; rejected file expectation includes actual newline."
+    },
+    {
+      "command": "bun test src/__tests__/harness-evidence.test.ts (after correction)",
+      "exitCode": 0,
+      "passed": 26,
+      "failed": 0,
+      "rawLog": "/tmp/uso70-1-gates/evidence-tests-corrected.log"
+    },
+    {
+      "command": "bun test src/__tests__/harness-worktree-resume.test.ts src/__tests__/sandbox-setup.test.ts --test-name-pattern 'USO.70.1'",
+      "exitCode": 0,
+      "passed": 3,
+      "failed": 0,
+      "rawLog": "/tmp/uso70-1-gates/new-tests-final.log"
+    },
+    {
+      "command": "bun test --cwd /tmp/uso70-1-counterproof src/__tests__/harness-worktree-resume.test.ts src/__tests__/harness-evidence.test.ts src/__tests__/sandbox-setup.test.ts --test-name-pattern 'USO.70.1|QA fail: QA judge'",
+      "exitCode": 1,
+      "passed": 1,
+      "failed": 3,
+      "expectedFailure": true,
+      "rawLog": "/tmp/uso70-1-gates/counterproof.log",
+      "notes": "Isolated source copy with HEAD harness and sandbox; three new behaviors fail. Empty worktree discard already passed before this change."
+    },
+    {
+      "command": "bun run test:coverage (first run)",
+      "exitCode": 1,
+      "passed": 3370,
+      "failed": 1,
+      "rawLog": "/tmp/uso70-1-gates/coverage.log",
+      "resolution": "Protected-path rejection still blocks, but its test expected worktree deletion. Updated to require preserved resume, rejected work in worktree and unchanged base."
+    },
+    {
+      "command": "bun test src/__tests__/worktree-contract.test.ts (sandbox)",
+      "exitCode": 1,
+      "passed": 24,
+      "failed": 2,
+      "errors": 2,
+      "rawLog": "/tmp/uso70-1-gates/worktree-contract-final.log",
+      "notes": "Timeouts at 5s in two committed-undeclared merge cases; protected-path retention test passes."
+    },
+    {
+      "command": "bun run test:coverage (final, outside sandbox)",
+      "exitCode": 1,
+      "passed": 3370,
+      "failed": 1,
+      "errors": 1,
+      "rawLog": "/tmp/uso70-1-gates/coverage-final.log",
+      "notes": "Only failure: accepts committed .claude/hooks/x.sh and direct merge keeps only selected paths timed out at 5008ms. Protected-path retention now passes."
+    },
+    {
+      "command": "bun test src/__tests__/worktree-contract.test.ts --test-name-pattern 'accepts committed .claude/hooks/x.sh' (cold, outside sandbox)",
+      "exitCode": 0,
+      "passed": 1,
+      "failed": 0,
+      "rawLog": "/tmp/uso70-1-gates/committed-tooling-cold.log"
+    },
+    {
+      "command": "git diff --check",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "diff": "/tmp/uso70-1-gates/implementation.diff",
+  "notRun": ["nightly:run (cierre del cerebro)"],
+  "committed": false,
+  "planEdited": false,
+  "status": "implemented; full coverage gate remains red due to a 5s timeout that passes in isolation",
+  "limitations": [
+    "Full test:coverage is not green. No timeout increase, test relaxation or unrelated CI change was made; executor reports this for the parent to resolve under a separate spec.",
+    "No independent review performed by this executor."
+  ]
+}

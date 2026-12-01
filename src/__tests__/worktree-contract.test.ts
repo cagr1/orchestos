@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   unlinkSync,
   writeFileSync,
@@ -55,7 +56,7 @@ function write(root: string, path: string, content = 'new\n') {
 }
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'orchestos-aud1-'))
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'orchestos-aud1-')))
   roots.push(root)
   checkedGit(root, ['init', '-b', 'main'])
   checkedGit(root, ['config', 'core.autocrlf', 'false'])
@@ -253,7 +254,13 @@ describe('AUD.1 worktree contract and merge paths', () => {
     expect(logged).toEqual([['orchestos.config.yaml']])
     expect(checkedGit(root, ['rev-parse', 'HEAD'])).toBe(base)
     expect(readFileSync(join(root, 'orchestos.config.yaml'), 'utf8')).toBe('protected: true\n')
-    expect(checkedGit(root, ['branch', '--list', 'orchestos/*'])).toBe('')
+    expect(result.resume).toBeDefined()
+    expect(existsSync(result.resume!.worktree)).toBe(true)
+    expect(checkedGit(root, ['branch', '--list', result.resume!.branch])).toContain(
+      result.resume!.branch,
+    )
+    expect(readFileSync(join(result.resume!.worktree, 'out.txt'), 'utf8')).toBe('new\n')
+    expect(existsSync(join(result.resume!.worktree, 'orchestos.config.yaml'))).toBe(false)
   })
 
   it('allows uncommitted tooling noise but merges only the declared output', async () => {

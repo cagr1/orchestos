@@ -685,11 +685,12 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   USO.69. Se quedan (filas 11–14, 20, 23, 25, 26): rutas protegidas, symlinks, chat de solo lectura con salida a
   tarea, worktree obligatorio, checks del proyecto, topes de costo, aprobaciones. Va antes de USO.69 y LRN.3.
   USO.59 y USO.60: código hecho, solo falta su gate en vivo.
-- [ ] **USO.70.1 — El trabajo del agente nunca se pierde.** (grupo A, filas 1–3) Todo fallo conserva el worktree, no
+- [x] **USO.70.1 — El trabajo del agente nunca se pierde.** (grupo A, filas 1–3) Todo fallo conserva el worktree, no
   solo las rutas que hoy ponen `retained` (`harness.ts:589`, `:1277`; el `finally` de `:1340` descarta el resto); sin
   worktree, un fallo de checks/QA no revierte (`harness.ts:909`, `:1098`): el agente corrige en la misma sesión;
   antes de `reset --hard`/`clean` del merge (`sandbox.ts:402-405`) queda copia recuperable. Retención con límite y
   botón de descartar (no acumular sin fin).
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.70.1.md
 - [ ] **USO.70.2 — Fuera los bloqueos sin daño real.** (grupo B, filas 4–10, 16, 21) Modelo de Codex sin precio →
   aviso "costo desconocido" (`codex.ts:727`); error del juez QA ≠ fallo del trabajo, queda "revisión pendiente"
   (`harness.ts:1062`); crear tarea sin Revisor y pedirlo al lanzar (`config/load.ts:225`); motor API sin listas
