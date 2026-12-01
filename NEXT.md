@@ -1,10 +1,28 @@
-# NEXT — AgroTienda en macOS y correcciones de Windows
+# NEXT — Libertad con verificación (USO.70) y Etapa 2
 
 Un solo presente: orden y trampas vivas del lote. Lo cerrado vive en `docs/done/bloque-*.md` y git; las reglas, en
 `AGENTS.md`. Versión anterior completa: `docs/done/poda-instrucciones-2026-11-03.md` (histórico).
 Arranque: `bun run agent:preflight -- --item <ID> --agent claude`. Lista viva: `bun run next`.
 
-## Sesión 2026-12-01 — empezar por aquí
+## Rumbo 2026-12-01 — empezar por aquí
+
+Esencia nueva (`AGENTS.md` § "Esencia de OrchestOS", `PLAN.md` § "Libertad con verificación"): el agente trabaja
+libre hasta terminar y todo control se puede revertir. Lo que la contradiga en este archivo, `PLAN.md` o el código se
+reescribe. Auditoría: `docs/specs/USO.70-mapa.md` (26 filas); GO de Carlos a A+B+C.
+
+Siguiente, en orden:
+1. **USO.70.1** — el trabajo del agente nunca se pierde (worktree conservado, sin revertir, copia antes del merge).
+2. **USO.70.2** — fuera los bloqueos sin daño real + prompt de tarea con la esencia.
+3. **USO.70.3** — una interrupción es pausa, no fin.
+4. **SEC.2** — verificar qué claves heredan los agentes (límite duro, no calibración).
+5. **USO.59 / USO.60** — solo falta su gate en vivo (proyecto vacío nuevo; tarea en Demo Agro).
+6. **USO.69** — skills opt-in + dueño visible; absorbe el grupo D del mapa (procedencia de skills/instincts). Abierto:
+   gates de revisión automáticos también opt-in (recomendación: sí); GO de la parte 2 antes del spec.
+7. **LRN.3** — instinct de síntoma: un instinct es un control reversible (confianza por resultado, `review`).
+8. **USO.66** — Preview = página del agente; prueba CDP antes del spec.
+Después: Etapa 2 sigue en Agro; Etapa 4 Electron; migrar a Rust se evalúa al final (`IDEAS.md`).
+
+## Sesión 2026-12-01 (cerrada)
 
 Cerrado/subido 2026-11-30/12-01 (ver `PLAN.md`): **USO.64.2 `7e1305c2`** (CI rojo: `type="button"` en Storage);
 **USO.65 `96c2ab58`** (indicador "1 server · :puerto" con Open/Logs/Stop en la barra de Dev, `+` con
@@ -14,16 +32,6 @@ control; ahora `/bin/sh -c 'exec "$0" "$@"'` delante); **USO.61.3 `56a36def`** (
 agente con marcadores; merge limpio se commitea y sigue); **USO.61** padre `5ab93dbd`. Gate real: la tarea
 `chat-2a2daa02` de Demo Agro terminó `done`, `main` compila y pasa sus tests. Dashboard de Carlos en 4242 reiniciado
 con todo esto.
-
-Siguiente, en orden:
-1. **USO.69 — skills opt-in + dueño visible** (`PLAN.md`): GO de Carlos a "ninguna activa por defecto". Pendiente su
-   respuesta: los gates de revisión automáticos, ¿también opt-in? (recomendación: sí). Parte 2 (avatar GitHub +
-   `owner/repo` por skill): Carlos preguntó si se vería bien — respondido que sí; confirmar GO antes del spec.
-2. **LRN.3 — instinct de síntoma** (`PLAN.md`): Carlos preocupado por el riesgo; falta su GO al diseño (síntoma vs
-   causa, confianza automática por resultado, `review` cuando un fix de producto resuelve la causa). Archivar el
-   instinct de Demo Agro (`5d053a98…`, obsoleto tras USO.61.2) va dentro.
-3. **USO.66 — Preview = la página del agente**: prueba de viabilidad CDP antes del spec.
-4. Etapa 2 sigue: Carlos usa OrchestOS en Agro; cada fallo → ítem USO. Después Etapa 4, Electron (`IDEAS.md` #41).
 
 No probado y abierto si aparece: USO.63 `Restart`, Windows (pwsh/cmd; USO.68 no aplica allí), chat por API, Codex
 como agente del chat; USO.64 `Delete` sobre el disco real. USO.61.3: si un archivo en conflicto no está entre los
@@ -50,7 +58,7 @@ Trampas previas: el pre-commit corre también `tsc -p src/dashboard/app/tsconfig
 spec delegado necesita ítem abierto en PLAN; hook brain-no-code: el cerebro no usa Bash/Write en `src/`, `scripts/`,
 `tests/`. Intermitente sin causa: `SQLITE_IOERR_VNODE` (`run-steps.ts:40`).
 
-## Pausa 2026-11-23 — al volver, decidir esto primero
+## Pausa 2026-11-23 (histórico — superado por el rumbo del 2026-12-01)
 
 Carlos pospone OrchestOS para atender Agro (cliente); no lo abandona y quiere terminarlo. Motivo para seguir: bajo
 uso de RAM frente a Orca. Pregunta de Carlos: ¿el desgaste viene de *obligar* a los
@@ -66,7 +74,7 @@ motivan: el chat de Agro no pudo leer `~/Projects/MemoriesMD` (`external.ts:483-
 la rechazó QA por un dato marcado "no verificado" y quedó `pending` (retry 1/3) sin reintentarse. USO.48 cerrado
 (`29f4cda8`, effort manual por sesión).
 
-## Sesión 2026-11-23 — empezar por aquí
+## Sesión 2026-11-23 (histórico)
 
 Cerrado/subido hoy (uso real): USO.38 `1c46a9c4` (Ctrl+C), USO.39 `58d7682a`+`cb5620de` (prompt del chat), USO.40
 `ed43b6ba` + USO.42 `5332e685` (selector de agentes), USO.43 `25fd127e` (el servidor reconstruye el bundle viejo),
@@ -85,7 +93,7 @@ Trampas nuevas: el servidor sirve `src/dashboard/app/dist` (ya se autoreconstruy
 reiniciar el dashboard. Pruebas en vivo/visuales las hace Carlos, no el agente (cupo de Opus). Dos ramas en paralelo
 chocan en `PLAN.md` y `.orchestos/feature-status.json` y pueden repetir IDs USO: reservar el ID antes de abrir otra.
 
-## Sesión 2026-11-21 — empezar por aquí
+## Sesión 2026-11-21 (histórico)
 
 Cerrado/subido hoy: USO.27 `0886e352`, USO.29 `7d9bd087`, CLI.1 `dde94d7d`, **USO.30 `f8d75e7f`** (panel de uso con
 tokens del tema; carbon neutro), **USO.31 `a99a71bc`** (logo del proveedor por modelo), **USO.32 `bfa7ca13`** y
@@ -327,7 +335,7 @@ salvo CI.69/CI.76, SK.3, UI.70, LIMP.4, auditoría de `IDEAS.md` (`73247216`) y 
 - Revisión de Settings pestaña por pestaña: cerrada por ahora (Carlos, 2026-11-05).
 - Nada hardcodeado en quién ejecutó una tarea: lo dice la config.
 - Memory = entrada mecánica por tarea terminada, sin LLM.
-- Árbol sucio = seguir bloqueando + tarea `pending` + "Commit & Run" en el hilo.
+- Árbol sucio = seguir bloqueando + tarea `pending` + "Commit & Run" en el hilo. Revisado el 2026-12-01 con la esencia nueva: se queda, tiene salida reversible (USO.70 fila 6).
 - Peso de `main.js` (2,41 MB con React de producción, 2026-11-13) aceptado; no se reabre sin síntoma medido.
 
 ## Entorno

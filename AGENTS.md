@@ -3,6 +3,21 @@
 Reglas vigentes, una por línea. Texto anterior e incidentes que las motivaron:
 `docs/done/poda-instrucciones-2026-11-03.md` (histórico). Recetas y trampas puntuales (no cargadas): `docs/reference/gotchas.md`.
 
+## Esencia de OrchestOS (Carlos, 2026-12-01)
+
+OrchestOS es un ADE donde un equipo de agentes termina el trabajo y una persona lo supervisa. Todo lo que se construya
+o se cambie se mide con esta regla:
+
+- **El agente trabaja libre hasta terminar**: edita lo que la tarea necesite, corre build/tests e itera con el error
+  en su misma sesión. El humano revisa el diff, no cada paso.
+- **Todo control se puede revertir**: guía y verifica; nunca bloquea sin salida ni descarta trabajo. Un fallo vuelve
+  al agente con el motivo; una interrupción es pausa con botón para seguir; el trabajo siempre queda recuperable.
+- **Límite duro solo ante daño real**: rutas protegidas (`.git/`, `.orchestos/`, `orchestos.config.yaml`),
+  secretos, escritura fuera del proyecto, acciones irreversibles.
+- **Resultado verificado**: nada se da por hecho sin evidencia; lo que no se pudo verificar se dice, no se oculta.
+- La esencia (equipo por tarea, memoria, contexto, QA con evidencia, revisión humana) se queda. Lo que la contradiga en
+  `PLAN.md`, `NEXT.md` o el código se reescribe. Vara: Orca, T3, bb. Mapa de controles: `docs/specs/USO.70-mapa.md`.
+
 ## Regla cero
 
 - Antes de editar: leer `docs/agent-work-protocol.md` y correr `bun run agent:preflight -- --item <ID> --agent <nombre>`.
@@ -146,6 +161,8 @@ Reglas vigentes, una por línea. Texto anterior e incidentes que las motivaron:
 
 - QA: con criterios de aceptación, `runQA` devuelve `pass` solo con un resultado por criterio y evidencia literal real
   en el archivo; lo incompleto, malformado o no-objeto falla cerrado. No relajarlo por el mutation score.
+  "Falla cerrado" = no aprueba; no es descartar: el rechazo vuelve al agente con el motivo, y un error del propio juez
+  no cuenta como defecto del trabajo (USO.70.2, 2026-12-01).
 - Roadmap (`docs/roadmaps/`): nunca `verified` sin un comando real y su salida citada; sin evidencia, `known` o
   `missing`. El recorte de `loadRoadmapContext` (12k chars) se muestra como `missing`, nunca en silencio.
   `roadmap check` es determinista: ninguna heurística marca `detected` sin señal real del filesystem o el código.

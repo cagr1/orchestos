@@ -681,8 +681,29 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   creación de tarea, harness, contrato, QA, merge, prompts, permisos de CLI, sandbox/red): `archivo:línea`, qué hace,
   si es daño real o calibración, y propuesta (quitar / aviso / corrección en sesión / se queda). Ya recalibrados:
   USO.49 (reintento), USO.50 (QA "no verificado"), USO.51 (lectura), USO.61 (outputs). Salida: mapa en
-  `docs/specs/USO.70-mapa.md`; Carlos da GO por fila y cada cambio es un hijo `USO.70.N`. Va antes de USO.69 y LRN.3.
+  `docs/specs/USO.70-mapa.md` (26 filas, `310d53d6`). GO de Carlos (2026-12-01) a A+B+C en ese orden; D va en
+  USO.69. Se quedan (filas 11–14, 20, 23, 25, 26): rutas protegidas, symlinks, chat de solo lectura con salida a
+  tarea, worktree obligatorio, checks del proyecto, topes de costo, aprobaciones. Va antes de USO.69 y LRN.3.
   USO.59 y USO.60: código hecho, solo falta su gate en vivo.
+- [ ] **USO.70.1 — El trabajo del agente nunca se pierde.** (grupo A, filas 1–3) Todo fallo conserva el worktree, no
+  solo las rutas que hoy ponen `retained` (`harness.ts:589`, `:1277`; el `finally` de `:1340` descarta el resto); sin
+  worktree, un fallo de checks/QA no revierte (`harness.ts:909`, `:1098`): el agente corrige en la misma sesión;
+  antes de `reset --hard`/`clean` del merge (`sandbox.ts:402-405`) queda copia recuperable. Retención con límite y
+  botón de descartar (no acumular sin fin).
+- [ ] **USO.70.2 — Fuera los bloqueos sin daño real.** (grupo B, filas 4–10, 16, 21) Modelo de Codex sin precio →
+  aviso "costo desconocido" (`codex.ts:727`); error del juez QA ≠ fallo del trabajo, queda "revisión pendiente"
+  (`harness.ts:1062`); crear tarea sin Revisor y pedirlo al lanzar (`config/load.ts:225`); motor API sin listas
+  cerradas de inputs/outputs (`executors/agentic.ts:114`, `:141`), igual que USO.61 en los CLI; `requireSpec`,
+  toolchain faltante y veto a subagentes pasan a aviso (`harness.ts:185`, `:282`, `cli-registry.ts:105`). Árbol
+  sucio (fila 6) se queda: ya tiene salida reversible ("Commit & Run", decisión vigente en `NEXT.md`). El prompt de tarea (`task-prompt.ts:3-10`) transmite la esencia:
+  trabaja libre hasta terminar, todo es reversible, verifica con build/tests, di lo que no verificaste; git de
+  lectura permitido, solo lo que escribe historia queda al harness.
+- [ ] **USO.70.3 — Una interrupción es pausa, no fin.** (grupo C, filas 17, 18, 22) Tope de rondas, timeout, margen
+  de contexto y 3 intentos agotados dejan la tarea en pausa con el trabajo conservado y botón para seguir
+  (`harness.ts:370`, `:417`; `qa.ts:332`; `graph-runner.ts:589`, `:637`); hoy matan o dejan `failed_permanent`.
+- [ ] **SEC.2 — Los agentes heredan claves de proveedores y `GITHUB_TOKEN`.** (hallazgo de USO.70, sin verificar)
+  `safeChildEnv` (`src/run/path-policy.ts:145`). Verificar qué llega a cada CLI y si hace falta; es límite duro
+  (secretos), no calibración.
 - [ ] **USO.69 — Ninguna skill activa por defecto; el usuario elige por proyecto.** (Carlos, 2026-12-01: "en todo ADE
   no trae ninguna skill por default, solo deben estar disponibles") Hoy las de la biblioteca del usuario vienen apagadas
   (`src/skills/registry.ts:349`, `.orchestos/skills.json`), pero las 17 de `skills/` y las 9 de `skills/pro/` están
@@ -1059,7 +1080,7 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   que CHK.1, aplicado al producto) LRN.1 gradúa lecciones a texto de `AGENTS.md`
   (`docs/specs/LRN-1-opinion-fable.md:79`). Agregar un segundo destino: si la firma del fallo es detectable en el diff
   o en un test, la graduación propone un test o regla de lint en el repo del usuario, con aprobación humana igual que
-  hoy. Va después de LRN.1 F2 (necesita firmas reales). Spec antes de código.
+  hoy. Va después de LRN.1 F2 (necesita firmas reales). Spec antes de código. Con la esencia del 2026-12-01: el check graduado guía (su fallo vuelve al agente en sesión), se puede desactivar y lleva su origen; nunca veta trabajo.
 - [x] **USO.35 — El ejecutor recibe los criterios de aceptación.** (Carlos, 2026-11-22, de IDEAS.md #76) QA los
   recibe (`src/run/harness.ts:913`) pero el prompt del ejecutor no (`src/run/prompt.ts:42`,
   `src/run/executors/task-prompt.ts:11`): un requisito que solo está en `acceptance_criteria` falla en QA sin que el
