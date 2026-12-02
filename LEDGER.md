@@ -749,3 +749,11 @@ Un veredicto QA real sigue su flujo existente. Outputs efectivos incluyen cambio
 **Por qué**: pausa límites, contexto, agotamiento y errores del juez; registra el worktree al crearlo.
 El motor API guarda un manifiesto antes de restaurar y reanuda sin sobrescribir ediciones del usuario.
 **Fuente**: `docs/specs/USO.70.3.md`.
+
+## 2026-12-02 — Codex (ejecutor USO.72)
+
+**Regla tocada**: `src/run/harness.ts`, outputs declarados faltantes.
+**Clasificación**: RESPETÓ.
+**Por qué**: un output literal faltante provoca un reintento; en intentos posteriores se entrega
+con aviso antepuesto al resultado, conservando checks y QA. El caso de cero escrituras no cambia.
+**Fuente**: `docs/specs/USO.72.md`.

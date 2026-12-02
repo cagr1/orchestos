@@ -96,6 +96,7 @@ async function throughHarness(
   review = false,
   sandboxMode: 'worktree' | 'cwd' = 'worktree',
   checks: { cmd: string }[] = [],
+  retryCount = 0,
 ) {
   if (setupScript) {
     const project = await ensureProject(root)
@@ -169,7 +170,7 @@ async function throughHarness(
         output,
         depends_on: [],
         status: 'pending',
-        retry_count: 0,
+        retry_count: retryCount,
         checks,
         acceptance_criteria: lateWrite || review ? ['out.txt contains new'] : undefined,
       },
@@ -670,6 +671,14 @@ describe('AUD.1 worktree contract and merge paths', () => {
     const root = fixture()
     const qaSpy = spyOn(qaRunner, 'runQA')
     try {
+      const first = await throughHarness(root, (path) => write(path, 'out.txt'), [
+        'out.txt',
+        'tracked.txt',
+        'absent.txt',
+      ])
+      expect(first.result.status).toBe('retry')
+      expect(first.result.qaReason).toBe('missing declared output(s): absent.txt')
+      expect(qaSpy).not.toHaveBeenCalled()
       const { result } = await throughHarness(
         root,
         (path) => write(path, 'out.txt'),
@@ -677,12 +686,16 @@ describe('AUD.1 worktree contract and merge paths', () => {
         false,
         undefined,
         true,
+        'worktree',
+        [],
+        1,
       )
       expect(result.status).toBe('done')
       const opts = qaSpy.mock.calls[0]![0]
       expect(opts.untouchedDeclared).toEqual(['tracked.txt', 'absent.txt'])
       expect(opts.written.map((file) => file.path)).toEqual(['out.txt'])
       expect(getRun(result.runId)!.failure_kind).toBeNull()
+      expect(getRun(result.runId)!.result).toContain('incompleto: falta absent.txt')
       expect(committedPaths(root)).toEqual(['out.txt'])
     } finally {
       qaSpy.mockRestore()

@@ -729,10 +729,18 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   Gate en vivo: claude 2.1.334 real sobre worktree enlazado: home, checkout principal y secretos bloqueados; npm, bun,
   tests y git ok — `docs/done/evidence/SEC.2-live.json`
   Ejecutado por: gpt-6.1-sol (criterio) + gpt-6-luna (mecanico, test aud22) · Spec: docs/specs/SEC.2.md
-- [ ] **USO.72 — Una tarea a medias puede quedar como `Done`.** (hallazgo de USO.70.3, 2026-12-02) Sin checks ni
+- [x] **USO.72 — Una tarea a medias puede quedar como `Done`.** (hallazgo de USO.70.3, 2026-12-02) Sin checks ni
   criterios, si el agente se detiene antes de acabar, la tarea queda `done` aunque falte un archivo declarado (visto:
   1 de 2 archivos, Claude salió a los 12 s). Encaja con la esencia: resultado verificado. Incluir el motivo de timeout
   sin evento final, que muestra texto técnico (`external.ts`, "with no result event — cost unknown").
+  Decisión (Carlos, 2026-12-02): sin `paused`; el agente siempre entrega. Un archivo declarado que no existe gana UN
+  reintento con el nombre exacto y, si sigue faltando, la tarea termina `done` con el aviso. Matiza a propósito USO.61
+  ("declarado sin tocar no falla"). Causa: el chequeo de `output_missing` solo actuaba con 0 escrituras (`harness.ts`).
+  Gate en vivo: navegador (Playwright) con ejecutor simulado (sin CLI real): reintento y tarjeta `done` con el aviso;
+  capturas revisadas. Sin prueba con un agente real. — `docs/done/evidence/USO.72-live.json`
+  Texto visible: "incompleto: falta <archivo>" (resumen de una tarea `done` con archivos declarados ausentes)
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.72.md
+  Gate en vivo: navegador (Playwright), ejecutor simulado — `docs/done/evidence/USO.72-live.json`
 - [x] **USO.71 — Logo nuevo en la cabecera y el favicon.** (Carlos, 2026-12-02) Dibujo de Carlos con la geometría
   corregida: `assets/brand/orchestos.svg` (`63f1de15`). Reemplaza el anterior en `BrandMark.tsx` e `index.html`;
   en la cabecera sube de 16 a 22 px para que se distingan las dos O.

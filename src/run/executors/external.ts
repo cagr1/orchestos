@@ -697,8 +697,8 @@ export async function runClaudeChat(
   if (!resultLine) {
     const error = new ExecutorExternalError(
       timedOut
-        ? `claude code timed out after ${timeoutMs}ms with no result event`
-        : `claude code produced no result event`,
+        ? `el agente se detuvo sin terminar (límite de tiempo: ${timeoutMs}ms)`
+        : 'el agente se detuvo sin terminar',
     )
     error.readAudit = audit.finish()
     throw error
@@ -850,8 +850,8 @@ export const externalEngine: ExecutorEngine = {
       if (resumeSessionId && !timedOut && !began && !lastAssistant) return fresh()
       throw new ExecutorExternalError(
         timedOut
-          ? `claude code timed out after ${timeoutMs}ms with no result event — cost unknown, not reported as $0`
-          : `claude code produced no result event — cost unknown, not reported as $0`,
+          ? `el agente se detuvo sin terminar (límite de tiempo: ${timeoutMs}ms) — cost unknown, not reported as $0`
+          : 'el agente se detuvo sin terminar — cost unknown, not reported as $0',
       )
     }
     try {

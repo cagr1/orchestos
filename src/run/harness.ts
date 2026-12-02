@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { hasMagic } from 'glob'
 import { parseJson, z } from '../boundary/index.ts'
 import { loadOrcheConfig, RoleUnassignedError } from '../config/load.ts'
 import type { OrcheConfig } from '../config/schema.ts'
@@ -873,6 +874,76 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       }
     }
 
+    const normalizedDeletedPaths = new Set(deletedPaths.map(normalizeRelPath))
+    const missing = declaredOutputs
+      .filter(
+        (path) =>
+          !hasMagic(path, { magicalBraces: true }) &&
+          !/[\\/]$/.test(path) &&
+          !normalizedDeletedPaths.has(normalizeRelPath(path)) &&
+          !existsSync(join(ctx.effectiveRoot, normalizeRelPath(path))),
+      )
+      .map(normalizeRelPath)
+    if (missing.length > 0 && ctx.task.retry_count === 0) {
+      const reason = `missing declared output(s): ${missing.join(', ')}`
+      const elapsedMissing = Math.round(performance.now() - t0)
+      const runId = insertRun({
+        failure_kind: 'output_missing',
+        ...(approvalRunStarted ? { id: approvalRunId } : {}),
+        project_id: runProjectId,
+        cli_session_id: outcome?.cliSessionId ?? null,
+        executor_reply: outcome?.finalText ?? null,
+        prompt: ctx.task.description,
+        task_class: ctx.taskClass,
+        model: ctx.model,
+        provider: ctx.provider.name,
+        skill_id: ctx.task.skill ?? null,
+        phase_skills_json: ctx.phaseSkills.length ? JSON.stringify(ctx.phaseSkills) : null,
+        instinct_ids_json: JSON.stringify(ctx.instinctIds ?? []),
+        task_id: ctx.task.id,
+        allowed_outputs: JSON.stringify(declaredOutputs),
+        files_attempted: JSON.stringify(contractResult.filesAttempted),
+        files_authorized: JSON.stringify(contractResult.filesAuthorized),
+        files_blocked: JSON.stringify(contractResult.filesBlocked),
+        snapshot_before: JSON.stringify(before),
+        snapshot_after: JSON.stringify(after),
+        qa_verdict: 'fail',
+        qa_reason: reason,
+        context_source: ctx.contextSource,
+        context_tokens: ctx.contextTokens,
+        context_warnings_json: ctx.contextWarnings.length
+          ? JSON.stringify(ctx.contextWarnings)
+          : null,
+        cost_breakdown_json: breakdownJson,
+        status: 'failed',
+        input_tokens: llmResponse.inputTokens,
+        cache_read_tokens: llmResponse.cacheReadTokens,
+        cache_write_tokens: llmResponse.cacheWriteTokens,
+        output_tokens: llmResponse.outputTokens,
+        usd_cost: cost,
+        elapsed_ms: elapsedMissing,
+        result: `${reason} — kept ${contractResult.written.length} file(s)`,
+      })
+      runInserted = true
+      log.qaFail(reason, ctx.task.retry_count + 1, MAX_RETRIES)
+      return {
+        status: 'retry',
+        runId,
+        qaVerdict: 'fail',
+        qaReason: reason,
+        ...preserveAttempt(reason),
+        filesWritten: contractResult.written.map((file) => file.path),
+        filesBlocked: [],
+        cost: {
+          inputTokens: llmResponse.inputTokens,
+          outputTokens: llmResponse.outputTokens,
+          usd: cost,
+        },
+        elapsedMs: elapsedMissing,
+        contextWarnings: ctx.contextWarnings,
+      }
+    }
+
     // -- context-monitor -------------------------------------------------------
     if (shouldCheck(monitorCallCount ?? 0)) {
       await ensureCatalogLoaded()
@@ -1311,7 +1382,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       output_tokens: totalTokens.outputTokens,
       usd_cost: totalCost,
       elapsed_ms: totalElapsed,
-      result: `${contractResult.written.length} file(s) written`,
+      result: `${missing.length ? `done · incompleto: falta ${missing.join(', ')} · ` : ''}${contractResult.written.length} file(s) written`,
     })
     runInserted = true
 

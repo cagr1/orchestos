@@ -336,18 +336,26 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
     }
   })
 
-  it('USO.61: writing one of two declared outputs succeeds', async () => {
+  it('USO.72: a partial declaration retries once, then delivers with a warning', async () => {
     process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
-    installMockFetch([() => openRouterResponse('<<<FILE:out-a.txt>>>\nhello\n<<<ENDFILE>>>')])
-
+    installMockFetch([
+      () => openRouterResponse('<<<FILE:out-a.txt>>>\nhello\n<<<ENDFILE>>>'),
+      () => openRouterResponse('<<<FILE:out-a.txt>>>\nhello\n<<<ENDFILE>>>'),
+    ])
     const dir = tmpDir()
     try {
       const task = baseTask({ output: ['out-a.txt', 'out-b.txt'] })
-      const result = await callRunTask(task, dir)
+      const first = await callRunTask(task, dir)
+      expect(first.status).toBe('retry')
+      expect(first.qaReason).toBe('missing declared output(s): out-b.txt')
+      const result = await callRunTask(
+        { ...task, saved_attempt: first.saved_attempt, retry_count: 1 },
+        dir,
+      )
       expect(result.status).toBe('done')
-      // USO.61 — el declarado no tocado ya no invalida el trabajo.
+      const { getRun } = await import('../db/runs.ts')
+      expect(getRun(result.runId)!.result).toContain('incompleto: falta out-b.txt')
       expect(readFileSync(join(dir, 'out-a.txt'), 'utf8')).toContain('hello')
-      expect(result.filesWritten).toEqual(['out-a.txt'])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -419,25 +427,20 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
           false,
           branch,
         )
-        expect(first.status).toBe('done')
-        db.run("UPDATE runs SET failure_kind = 'output_missing', status = 'failed' WHERE id = ?", [
-          first.runId,
-        ])
+        expect(first.status).toBe('retry')
+        expect(first.qaReason).toBe('missing declared output(s): out-b.txt')
         expect(qaSpy).not.toHaveBeenCalled()
-        expect(readFileSync(join(dir, 'out-a.txt'), 'utf8')).toContain('hello')
         const { getRun } = await import('../db/runs.ts')
         const firstRow = getRun(first.runId)!
-        if (branch) {
-          expect(firstRow.commit_sha).toBe(git('rev-parse', 'HEAD'))
-          expect(firstRow.commit_sha).not.toBe(baseSha!)
-          expect(firstRow.commit_base_sha).toBe(baseSha!)
-          expect(git('show', `${firstRow.commit_sha}:out-a.txt`)).toBe('hello')
-        } else {
-          expect(firstRow.commit_sha).toBeNull()
-          expect(firstRow.commit_base_sha).toBeNull()
-        }
+        expect(firstRow.failure_kind).toBe('output_missing')
+        expect(firstRow.status).toBe('failed')
+        expect(firstRow.commit_sha).toBeNull()
+        expect(firstRow.commit_base_sha).toBeNull()
+        const keptRoot = first.resume?.worktree ?? join(dir, first.saved_attempt!, 'files')
+        expect(readFileSync(join(keptRoot, 'out-a.txt'), 'utf8')).toContain('hello')
+        if (branch) expect(git('rev-parse', 'HEAD')).toBe(baseSha!)
         const second = await callRunTask(
-          { ...task, retry_count: 1 },
+          { ...task, resume: first.resume, saved_attempt: first.saved_attempt, retry_count: 1 },
           dir,
           undefined,
           null,
@@ -488,6 +491,7 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
     try {
       const task = baseTask({
         id: 'f3-3-evidence-uso52-deleted',
+        retry_count: 1,
         output: ['out-a.txt', 'out-b.txt'],
       })
       const first = await callRunTask(task, dir)
@@ -496,8 +500,10 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
         first.runId,
       ])
       rmSync(join(dir, 'out-a.txt'))
-      const second = await callRunTask({ ...task, retry_count: 1 }, dir)
+      const second = await callRunTask({ ...task, retry_count: 2 }, dir)
       expect(second.status).toBe('done')
+      const { getRun } = await import('../db/runs.ts')
+      expect(getRun(second.runId)!.result).toContain('incompleto: falta out-a.txt')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -599,9 +605,10 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
 
     const dir = tmpDir()
     try {
-      const task = baseTask({ output: ['out-a.txt', 'out-b.txt'] })
+      const task = baseTask({ output: ['./out-a.txt', 'out-b.txt'] })
       const result = await callRunTask(task, dir)
-      expect(result.status).toBe('done')
+      expect(result.status).toBe('retry')
+      expect(result.qaReason).toBe('missing declared output(s): out-b.txt')
       const { getRun } = await import('../db/runs.ts')
       const row = getRun(result.runId)!
       const resultText = `${row.result ?? ''} ${row.qa_reason ?? ''}`

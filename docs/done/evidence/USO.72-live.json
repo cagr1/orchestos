@@ -1,0 +1,47 @@
+{
+  "item": "USO.72",
+  "executor": "simulated single-shot; no external CLI invoked",
+  "attempts": 2,
+  "graph": {
+    "tasks": [
+      {
+        "id": "uso72-browser-partial",
+        "outcome": "completed",
+        "usd_cost": 0,
+        "tokens": {
+          "input": 2,
+          "output": 2
+        },
+        "elapsed_ms": 5609
+      }
+    ],
+    "aggregated_cost": 0,
+    "aggregated_tokens": {
+      "input": 2,
+      "output": 2
+    },
+    "aggregated_ms": 5609,
+    "autonomy_metric": 1
+  },
+  "runs": [
+    {
+      "id": "5a8fb6f6-df8d-4cf3-be72-07cf1efac37c",
+      "status": "done",
+      "result": "done · incompleto: falta b.txt · 0 file(s) written",
+      "failure_kind": null
+    },
+    {
+      "id": "25f3eca7-9c69-40d2-abde-29e0b2af314c",
+      "status": "failed",
+      "result": "missing declared output(s): b.txt — kept 1 file(s)",
+      "failure_kind": "output_missing"
+    }
+  ],
+  "card": "Write a.txt and b.txt\nDone\nopenrouter/mock/model\n\ndone · incompleto: falta b.txt · 0 file(s) written\n\nUndo\n1 earlier attempt",
+  "captures": ["/tmp/USO.72-retry.png", "/tmp/USO.72-done.png"],
+  "pageErrors": [],
+  "screenshotsReviewed": true,
+  "cleanupVerified": "project absent and SELECT count(*) FROM runs WHERE task_id = uso72-browser-partial = 0",
+  "command": "bun run gate:evidence -- --label uso.72 -- bun /tmp/USO.72-browser.ts",
+  "exitCode": 0
+}
