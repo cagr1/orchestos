@@ -1,0 +1,30 @@
+{
+  "item": "USO.71",
+  "tool": "Playwright (navegador Chrome)",
+  "url": "http://127.0.0.1:4242",
+  "checks": {
+    "dpr1": {
+      "viewBox": "0 0 350 350",
+      "paths": 6,
+      "width": 22,
+      "height": 22,
+      "favicon": {
+        "decoded": true,
+        "newMark": true,
+        "oldMark": false
+      }
+    },
+    "dpr2": {
+      "viewBox": "0 0 350 350",
+      "paths": 6,
+      "width": 22,
+      "height": 22,
+      "favicon": {
+        "decoded": true,
+        "newMark": true,
+        "oldMark": false
+      }
+    }
+  },
+  "pass": true
+}

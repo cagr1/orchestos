@@ -720,6 +720,12 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
 - [ ] **SEC.2 — Los agentes heredan claves de proveedores y `GITHUB_TOKEN`.** (hallazgo de USO.70, sin verificar)
   `safeChildEnv` (`src/run/path-policy.ts:145`). Verificar qué llega a cada CLI y si hace falta; es límite duro
   (secretos), no calibración.
+- [x] **USO.71 — Logo nuevo en la cabecera y el favicon.** (Carlos, 2026-12-02) Dibujo de Carlos con la geometría
+  corregida: `assets/brand/orchestos.svg` (`63f1de15`). Reemplaza el anterior en `BrandMark.tsx` e `index.html`;
+  en la cabecera sube de 16 a 22 px para que se distingan las dos O.
+  Gate en vivo: navegador (Playwright) sobre el dashboard en 4242: cabecera y favicon con el dibujo nuevo a 1x y 2x;
+  capturas revisadas. — `docs/done/evidence/USO.71-live.json`
+  Ejecutado por: gpt-6-luna (mecanico) + claude-opus-5-5 (tamaño en ShellHeader, title del SVG) · Spec: docs/specs/USO.71.md
 - [ ] **USO.69 — Ninguna skill activa por defecto; el usuario elige por proyecto.** (Carlos, 2026-12-01: "en todo ADE
   no trae ninguna skill por default, solo deben estar disponibles") Hoy las de la biblioteca del usuario vienen apagadas
   (`src/skills/registry.ts:349`, `.orchestos/skills.json`), pero las 17 de `skills/` y las 9 de `skills/pro/` están

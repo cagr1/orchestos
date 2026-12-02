@@ -508,6 +508,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.71",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Logo nuevo en la cabecera y el favicon",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "USO.69",
       "sprint": "Etapa 2 — Uso real",
       "block": null,
