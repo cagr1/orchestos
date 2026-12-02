@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { safeTimeoutMs } from '../../boundary/config-limits.ts'
 import type { CustomCliConfig } from '../../config/schema.ts'
-import { safeChildEnv } from '../path-policy.ts'
+import { cliChildEnv } from '../path-policy.ts'
 import { buildCliTaskPrompt } from './task-prompt.ts'
 import type { ExecutorEngine } from './types.ts'
 import { readWorktreeDiff } from './worktree-diff.ts'
@@ -28,7 +28,7 @@ export function genericCliEngine(cli: CustomCliConfig): ExecutorEngine {
       const stdout = await new Promise<string>((resolve, reject) => {
         const proc = spawn(cli.command, args, {
           cwd: ctx.effectiveRoot,
-          env: safeChildEnv(),
+          env: cliChildEnv(cli.id),
           stdio: ['pipe', 'pipe', 'pipe'],
           shell: false,
         })

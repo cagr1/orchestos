@@ -19,7 +19,7 @@ beforeEach(() => {
   process.env.PATH = `${dir}:/usr/bin:/bin:${originalPath}`
   process.env.ORCHESTOS_HOME = join(dir, 'home')
   const fixtureDir = dir
-  watchdog = setTimeout(() => cleanupPids(fixtureDir), 4000)
+  watchdog = setTimeout(() => cleanupPids(fixtureDir), 5000)
 })
 function cleanupPids(fixtureDir: string) {
   for (const name of ['child', 'grandchild']) {
@@ -67,7 +67,7 @@ for (const [engine, run] of Object.entries(runners)) {
       "trap '' TERM\necho $$ > child\n/bin/sleep 300 &\necho $! > grandchild\nwait",
     )
     // Synchronous CLI provisioning precedes the subprocess timeout.
-    const running = run(500)
+    const running = run(1500)
     watchdog.refresh()
     const start = Date.now()
     let error: unknown
@@ -77,11 +77,11 @@ for (const [engine, run] of Object.entries(runners)) {
     } catch (e) {
       error = e
     }
-    expect(Date.now() - start).toBeLessThan(3500)
+    expect(Date.now() - start).toBeLessThan(4500)
     if (engine === 'checks') expect(result).toMatchObject({ timedOut: true })
     else expect(String(error)).toContain('timed out')
     await noPids()
-  }, 6000)
+  }, 7000)
 }
 test('external: AbortSignal kills the entire process group', async () => {
   cli('claude', 'echo $$ > child\n/bin/sleep 300 &\necho $! > grandchild\nwait')

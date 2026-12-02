@@ -15,9 +15,9 @@ puntos 3 y 5 → USO.70.4 y USO.70.5), **USO.71 `19ea3c80`** (logo nuevo). Ni US
 real; la suite completa no se corrió tras separar USO.70.5 ni tras USO.71 (último `test:coverage` 3377/0, con USO.70.5).
 
 Siguiente, en orden (GO de Carlos 2026-12-02):
-1. **SEC.2**: sube de prioridad porque USO.70.2 dio Bash autoaprobado a las tareas de Claude (`external.ts:43`); el
-   worktree no es sandbox del filesystem. Verificar en vivo qué puede tocar fuera y qué claves hereda
-   (`safeChildEnv`, `path-policy.ts:145`); cerrar lo que sobre sin quitar build/tests.
+1. **SEC.2** cerrado 2026-12-02: claves fuera de los agentes, Bash de Claude con sandbox y ya activo en modo `full`
+   (USO.70.2 no lo daba: `--restricted` lo quitaba). Sin cubrir: OpenCode y CLI propios no tienen sandbox de archivos;
+   Codex, Linux, Windows y modo Manual sin prueba en vivo.
 2. **USO.70.3** — interrupción = pausa con botón. Incluye: con error del juez QA y sin worktree (motores API), los
    cambios sin revisar quedan en el árbol real (`harness.ts`, catch del juez, introducido en USO.70.2). Definir
    también el límite de `.orchestos/attempts/`. Podar comentarios históricos del harness al tocarlo.

@@ -34,7 +34,7 @@ import { whichCli } from './cli-discovery.ts'
  */
 
 import { getOpencodeCatalog, hasNativeOpencodeModel } from '../../router/opencode-catalog.ts'
-import { safeChildEnv } from '../path-policy.ts'
+import { cliChildEnv } from '../path-policy.ts'
 import { runOpencodeServer } from './opencode-server.ts'
 import { type ExecutorStepEvent, opencodeEventToStep } from './step-event.ts'
 import { buildCliTaskPrompt } from './task-prompt.ts'
@@ -176,7 +176,7 @@ async function runOpencode(
 ): Promise<{ stdout: string; timedOut: boolean }> {
   const proc = spawnTree([OPENCODE_BINARY, ...args], {
     cwd,
-    env: safeChildEnv(),
+    env: cliChildEnv('opencode'),
     stdout: 'pipe',
     stderr: 'pipe',
   })

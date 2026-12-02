@@ -717,10 +717,13 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   (`harness.ts:370`, `:417`; `qa.ts:332`; `graph-runner.ts:589`, `:637`); hoy matan o dejan `failed_permanent`.
   Al tocar el harness, podar los comentarios históricos que justifican controles viejos ("Mes 22/E.6", "BB.6 —…"):
   la historia vive en git y `docs/done/` (práctica 3 de Grok Bot, `IDEAS.md`).
-- [ ] **SEC.2 — Los agentes heredan claves de proveedores y `GITHUB_TOKEN`.** (hallazgo de USO.70, sin verificar)
+- [x] **SEC.2 — Los agentes heredan claves de proveedores y `GITHUB_TOKEN`.** (hallazgo de USO.70, sin verificar)
   `safeChildEnv` (`src/run/path-policy.ts:145`). Verificar qué llega a cada CLI y si hace falta; es límite duro
   (secretos), no calibración. Primero en la cola (2026-12-02): USO.70.2 dio Bash autoaprobado
   a las tareas de Claude; incluir qué puede tocar Bash fuera del worktree.
+  Gate en vivo: claude 2.1.334 real sobre worktree enlazado: home, checkout principal y secretos bloqueados; npm, bun,
+  tests y git ok — `docs/done/evidence/SEC.2-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio) + gpt-6-luna (mecanico, test aud22) · Spec: docs/specs/SEC.2.md
 - [x] **USO.71 — Logo nuevo en la cabecera y el favicon.** (Carlos, 2026-12-02) Dibujo de Carlos con la geometría
   corregida: `assets/brand/orchestos.svg` (`63f1de15`). Reemplaza el anterior en `BrandMark.tsx` e `index.html`;
   en la cabecera sube de 16 a 22 px para que se distingan las dos O.

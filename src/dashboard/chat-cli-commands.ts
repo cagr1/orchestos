@@ -4,7 +4,7 @@ import { basename, dirname, join, relative, sep } from 'node:path'
 import { parseJson, parseYamlText, z } from '../boundary'
 import { listCodexChatSkills } from '../run/executors/codex.ts'
 import { findClaudeBinary } from '../run/executors/external.ts'
-import { safeChildEnv } from '../run/path-policy.ts'
+import { cliChildEnv } from '../run/path-policy.ts'
 import { killTree, spawnTree } from '../run/process-tree.ts'
 import type { CliCommand } from './types.ts'
 
@@ -185,7 +185,7 @@ export const systemCliCommandProbe: CliCommandProbe = {
   async run(binary, args, cwd, timeoutMs) {
     const child = spawnTree([binary, ...args], {
       cwd,
-      env: safeChildEnv(),
+      env: cliChildEnv('claude'),
       stdin: 'ignore',
       stdout: 'pipe',
       stderr: 'ignore',

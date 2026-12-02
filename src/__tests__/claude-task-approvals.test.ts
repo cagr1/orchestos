@@ -15,7 +15,12 @@ import {
 } from '../run/approvals.ts'
 import { claudeApprovalRequest } from '../run/executors/claude-approval.ts'
 import { KNOWN_CLIS } from '../run/executors/cli-registry.ts'
-import { buildClaudeArgs, buildClaudeArgsDisplay } from '../run/executors/external.ts'
+import {
+  buildClaudeArgs,
+  buildClaudeArgsDisplay,
+  CLAUDE_TASK_ALLOWED_TOOLS,
+  CLAUDE_TASK_SETTINGS,
+} from '../run/executors/external.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'claude-approval-'))
 const ids: string[] = []
@@ -208,6 +213,47 @@ test('full arguments allow shell and edits; manual modes offer only approval MCP
   expect(
     buildClaudeArgs('prompt', undefined, undefined, false, undefined, { runId: 'r', mode: 'full' }),
   ).toEqual(full)
+  const sandbox = JSON.parse(CLAUDE_TASK_SETTINGS).sandbox
+  expect(sandbox).toEqual({
+    enabled: true,
+    autoAllowBashIfSandboxed: false,
+    allowUnsandboxedCommands: false,
+    failIfUnavailable: false,
+    network: { allowedDomains: ['*'], allowLocalBinding: true },
+    filesystem: {
+      allowWrite: [
+        '~/.npm',
+        '~/.bun/install/cache',
+        '~/.cache',
+        '~/.cargo/registry',
+        '~/Library/Caches',
+        '~/Library/pnpm',
+      ],
+      denyRead: [
+        '~/.orchestos/.env',
+        '~/.orchestos/dashboard-token',
+        '~/.ssh',
+        '~/.aws',
+        '~/.netrc',
+        '~/.config/gh',
+        '~/.codex/auth.json',
+        '~/.local/share/opencode/auth.json',
+      ],
+    },
+  })
+  const sandboxedFull = buildClaudeArgs('prompt', undefined, undefined, false, '/settings.json', {
+    runId: 'r',
+    mode: 'full',
+  })
+  expect(sandboxedFull).toEqual([
+    ...full,
+    '--restricted',
+    '--strict-mcp-config',
+    '--tools',
+    CLAUDE_TASK_ALLOWED_TOOLS,
+    '--settings',
+    CLAUDE_TASK_SETTINGS,
+  ])
   for (const mode of ['auto-edit', 'supervised'] as const) {
     const adapter = { runId: 'r', mode }
     const args = buildClaudeArgs(
@@ -223,8 +269,9 @@ test('full arguments allow shell and edits; manual modes offer only approval MCP
     expect(flag('--allowedTools')).toBe('Read,Glob,Grep')
     expect(args.filter((value) => value === '--allowedTools')).toHaveLength(1)
     expect(flag('--permission-mode')).toBe('manual')
-    expect(flag('--tools')).toBe('Bash,Read,Glob,Grep,Edit,Write,MultiEdit')
-    expect(flag('--settings')).toBe('/settings.json')
+    expect(flag('--tools')).toBe(CLAUDE_TASK_ALLOWED_TOOLS)
+    expect(args.filter((value) => value === '--tools')).toHaveLength(1)
+    expect(flag('--settings')).toBe(CLAUDE_TASK_SETTINGS)
     expect(args).toContain('--restricted')
     expect(args).toContain('--strict-mcp-config')
     expect(flag('--permission-prompt-tool')).toBe('mcp__orchestos__approve_action')

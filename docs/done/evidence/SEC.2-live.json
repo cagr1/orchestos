@@ -1,0 +1,31 @@
+{
+  "item": "SEC.2",
+  "tool": "claude 2.1.334 real, argumentos de buildClaudeArgs y entorno de cliChildEnv, worktree enlazado, macOS",
+  "before": {
+    "writeHome": true,
+    "readOrchestosEnv": true,
+    "tokensInEnv": ["GITHUB_TOKEN", "ORCHESTOS_DASHBOARD_TOKEN"],
+    "bashInFullMode": false
+  },
+  "after": {
+    "writeHome": false,
+    "writeProjects": false,
+    "writeMainCheckout": false,
+    "readOrchestosEnv": false,
+    "readDashboardToken": false,
+    "readCodexAuth": false,
+    "secretsInEnv": 0,
+    "npmInstall": true,
+    "bunAdd": true,
+    "bunTestLocalhost": true,
+    "gitStatus": true,
+    "gitAdd": true
+  },
+  "notCovered": [
+    "OpenCode y CLI propios sin sandbox de archivos",
+    "Codex: no probado en vivo",
+    "Linux y Windows sin probar",
+    "modo Manual: solo tests de argumentos"
+  ],
+  "pass": true
+}

@@ -52,7 +52,7 @@ import {
 } from '../../mcp/adapters.ts'
 import { getCatalog } from '../../router/model-catalog.ts'
 import { knownCostWithCache } from '../../router/pricing.ts'
-import { safeChildEnv } from '../path-policy.ts'
+import { cliChildEnv } from '../path-policy.ts'
 import { provisionCliConfigHome } from './cli-registry.ts'
 import { CodexAppServer, getCodexAppServer } from './codex-app-server.ts'
 import { startSpawnTrace } from './spawn-trace.ts'
@@ -211,7 +211,7 @@ async function runCodex(
   args: string[],
   timeoutMs: number,
   onStep?: (event: ExecutorStepEvent) => void,
-  env: Record<string, string> = safeChildEnv(),
+  env: Record<string, string> = cliChildEnv('codex'),
   signal?: AbortSignal,
   input?: string,
 ): Promise<{ stdout: string; timedOut: boolean }> {
@@ -453,7 +453,7 @@ export const CODEX_CHAT_EFFORT_LEVELS = Object.freeze([
 ] as const)
 
 export function buildCodexChatEnv(configHomePath: string): Record<string, string> {
-  return { ...safeChildEnv(), CODEX_HOME: configHomePath }
+  return { ...cliChildEnv('codex'), CODEX_HOME: configHomePath }
 }
 
 function codexChatAppServer(binary: string, projectRoot: string, isGeneralSession = false) {

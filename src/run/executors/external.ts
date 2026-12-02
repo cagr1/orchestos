@@ -30,7 +30,7 @@ import { recordClaudeRateLimitEvent } from '../../../scripts/session-status.ts'
 import { orchestosDir } from '../../config/orchestos-home.ts'
 import { claudeMcpArgs, type McpOffer } from '../../mcp/adapters.ts'
 import type { ApprovalAdapter } from '../approvals.ts'
-import { safeChildEnv } from '../path-policy.ts'
+import { cliChildEnv } from '../path-policy.ts'
 import { ClaudeReadAudit, type ReadAudit, successfulReadPaths } from '../read-audit.ts'
 import { KNOWN_CLIS, provisionCliConfigHome, supportsRestrictedMode } from './cli-registry.ts'
 import { startSpawnTrace } from './spawn-trace.ts'
@@ -41,6 +41,36 @@ import { readWorktreeDiff } from './worktree-diff.ts'
 
 /** UI.8.6 — herramientas de una tarea en Claude; `describePermissions` lo lee de acá. */
 export const CLAUDE_TASK_ALLOWED_TOOLS = 'Edit,MultiEdit,Write,Read,Glob,Grep,Bash'
+
+export const CLAUDE_TASK_SETTINGS = JSON.stringify({
+  sandbox: {
+    enabled: true,
+    autoAllowBashIfSandboxed: false,
+    allowUnsandboxedCommands: false,
+    failIfUnavailable: false,
+    network: { allowedDomains: ['*'], allowLocalBinding: true },
+    filesystem: {
+      allowWrite: [
+        '~/.npm',
+        '~/.bun/install/cache',
+        '~/.cache',
+        '~/.cargo/registry',
+        '~/Library/Caches',
+        '~/Library/pnpm',
+      ],
+      denyRead: [
+        '~/.orchestos/.env',
+        '~/.orchestos/dashboard-token',
+        '~/.ssh',
+        '~/.aws',
+        '~/.netrc',
+        '~/.config/gh',
+        '~/.codex/auth.json',
+        '~/.local/share/opencode/auth.json',
+      ],
+    },
+  },
+})
 
 function claudeSubagentBlockArgs(): string[] {
   const capability = KNOWN_CLIS.find((cli) => cli.id === 'claude')?.subagentBlock
@@ -247,16 +277,20 @@ export function buildClaudeArgs(
   if (cliModel) args.push('--model', cliModel)
   if (effort) args.push('--effort', effort)
   if (blockSubagents) args.push(...claudeSubagentBlockArgs())
-  // R.8.5.1 — mismo aislamiento que el chat: sin esto el CLAUDE.md global del usuario entra al prompt.
-  if (settingsPath) args.push(...CLAUDE_CHAT_BOUNDARY_FLAGS, '--settings', settingsPath)
+  if (settingsPath)
+    args.push(
+      ...CLAUDE_CHAT_BOUNDARY_FLAGS,
+      '--tools',
+      CLAUDE_TASK_ALLOWED_TOOLS,
+      '--settings',
+      CLAUDE_TASK_SETTINGS,
+    )
   if (approvals && approvals.mode !== 'full') {
     if (!settingsPath)
       throw new ExecutorExternalError('Claude action approvals require task settings')
     args.push(
       '--permission-mode',
       'manual',
-      '--tools',
-      'Bash,Read,Glob,Grep,Edit,Write,MultiEdit',
       '--permission-prompt-tool',
       'mcp__orchestos__approve_action',
       '--mcp-config',
@@ -337,7 +371,7 @@ async function runClaudeCode(
   apiError?: string
 }> {
   signal?.throwIfAborted()
-  const env = safeChildEnv()
+  const env = cliChildEnv('claude')
   if (approvalTimeout) env.MCP_TOOL_TIMEOUT = String(30 * 60 * 1000)
   const proc = spawnTree([binary, ...args], {
     cwd,

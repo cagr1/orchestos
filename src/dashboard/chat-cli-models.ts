@@ -4,7 +4,7 @@ import { registerNativeOpencodeModels } from '../router/opencode-catalog.ts'
 import { cliChatAdapterFor } from '../run/executors/chat-adapters.ts'
 import { whichCli } from '../run/executors/cli-discovery.ts'
 import { detectInstalledClis } from '../run/executors/cli-registry.ts'
-import { safeChildEnv } from '../run/path-policy.ts'
+import { cliChildEnv } from '../run/path-policy.ts'
 
 export interface CliModelOption {
   id: string
@@ -41,7 +41,7 @@ export const defaultRunner: CommandRunner = async (
 ) => {
   const binary = whichCli(command) ?? command
   const child = Bun.spawn([binary, ...args], {
-    env: safeChildEnv(),
+    env: cliChildEnv(command),
     stdout: 'pipe',
     stderr: 'ignore',
   })

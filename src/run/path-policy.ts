@@ -141,10 +141,29 @@ export function resolveProjectCwd(root: string, cwd = '.'): string {
 /** Do not leak arbitrary parent-process variables into task checks or CLIs. */
 export function safeChildEnv(
   source: Record<string, string | undefined> = process.env,
+  keep: readonly string[] = [],
 ): Record<string, string> {
   const allowed =
-    /^(PATH|HOME|USER|LOGNAME|TMPDIR|TMP|TEMP|LANG|LC_[A-Z_]+|CI|ORCHESTOS_[A-Z0-9_]+|OPENROUTER_API_KEY|ANTHROPIC_API_KEY|OPENAI_API_KEY|GOOGLE_API_KEY|GITHUB_TOKEN)$/
+    /^(PATH|HOME|USER|LOGNAME|TMPDIR|TMP|TEMP|LANG|LC_[A-Z_]+|CI|ORCHESTOS_[A-Z0-9_]+)$/
   return Object.fromEntries(
-    Object.entries(source).filter(([key, value]) => allowed.test(key) && value !== undefined),
+    Object.entries(source).filter(
+      ([key, value]) =>
+        (allowed.test(key) || keep.includes(key)) &&
+        !(key.startsWith('ORCHESTOS_') && /TOKEN|KEY|SECRET|PASSWORD/.test(key)) &&
+        value !== undefined,
+    ),
   ) as Record<string, string>
+}
+
+export function cliChildEnv(
+  cli: string,
+  source: Record<string, string | undefined> = process.env,
+): Record<string, string> {
+  const keep =
+    cli === 'claude'
+      ? ['ANTHROPIC_API_KEY']
+      : cli === 'codex'
+        ? ['OPENAI_API_KEY']
+        : ['OPENROUTER_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GOOGLE_API_KEY']
+  return safeChildEnv(source, keep)
 }

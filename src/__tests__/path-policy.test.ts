@@ -13,10 +13,12 @@ import { join } from 'node:path'
 import { runChecks, runOneCheck } from '../run/checks.ts'
 import { enforceContract } from '../run/contract.ts'
 import {
+  cliChildEnv,
   isSafeRelPath,
   PathPolicyError,
   resolveProjectCwd,
   resolveProjectPath,
+  safeChildEnv,
 } from '../run/path-policy.ts'
 
 const roots: string[] = []
@@ -133,4 +135,54 @@ describe('path policy — traversal matrix', () => {
       stderr: 'path outside project: --x=../secret.txt',
     })
   })
+})
+
+describe('child process environment', () => {
+  const source = {
+    PATH: '/bin',
+    HOME: '/home/fixture',
+    ORCHESTOS_HOME: '/home/fixture/.orchestos',
+    ORCHESTOS_DASHBOARD_TOKEN: ['fixture', 'dashboard'].join('-'),
+    ORCHESTOS_API_KEY: ['fixture', 'key'].join('-'),
+    ORCHESTOS_SECRET_FILE: 'secret-file',
+    ORCHESTOS_PASSWORD: ['fixture', 'password'].join('-'),
+    ANTHROPIC_API_KEY: ['fixture', 'anthropic'].join('-'),
+    OPENAI_API_KEY: ['fixture', 'openai'].join('-'),
+    OPENROUTER_API_KEY: ['fixture', 'openrouter'].join('-'),
+    GOOGLE_API_KEY: ['fixture', 'google'].join('-'),
+    GITHUB_TOKEN: ['fixture', 'github'].join('-'),
+    CUSTOM_VAR: 'custom',
+    UNDEFINED_VAR: undefined,
+  }
+  const base = {
+    PATH: source.PATH,
+    HOME: source.HOME,
+    ORCHESTOS_HOME: source.ORCHESTOS_HOME,
+  }
+
+  it('keeps safe variables and excludes provider keys and OrchestOS secrets', () => {
+    expect(safeChildEnv(source)).toEqual(base)
+  })
+
+  it('keeps explicitly named variables without restoring OrchestOS secrets or undefined values', () => {
+    expect(
+      safeChildEnv(source, ['CUSTOM_VAR', 'UNDEFINED_VAR', 'ORCHESTOS_DASHBOARD_TOKEN']),
+    ).toEqual({ ...base, CUSTOM_VAR: source.CUSTOM_VAR })
+  })
+
+  it.each(['claude', 'codex', 'opencode', 'custom-cli'])(
+    'keeps only provider keys for %s',
+    (cli) => {
+      const keys =
+        cli === 'claude'
+          ? ['ANTHROPIC_API_KEY']
+          : cli === 'codex'
+            ? ['OPENAI_API_KEY']
+            : ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'GOOGLE_API_KEY']
+      expect(cliChildEnv(cli, source)).toEqual({
+        ...base,
+        ...Object.fromEntries(keys.map((key) => [key, source[key as keyof typeof source]])),
+      })
+    },
+  )
 })

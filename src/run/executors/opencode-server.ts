@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { ApprovalAdapter } from '../approvals.ts'
-import { safeChildEnv } from '../path-policy.ts'
+import { cliChildEnv } from '../path-policy.ts'
 import { spawnTree, terminateTree } from '../process-tree.ts'
 import { type OpencodePermission, opencodeApprovalRequest } from './opencode-approval.ts'
 import { type ExecutorStepEvent, opencodeEventToStep } from './step-event.ts'
@@ -141,7 +141,7 @@ export async function runOpencodeServer(
     const password = randomBytes(32).toString('hex')
     const authorization = `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`
     proc = probe.spawn(input.binary, input.cwd, {
-      ...safeChildEnv(),
+      ...cliChildEnv('opencode'),
       OPENCODE_SERVER_PASSWORD: password,
     })
     const exited = proc.exited.then((code) => {

@@ -33,7 +33,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ExecutorExternalError, externalEngine } from '../run/executors/external.ts'
+import {
+  CLAUDE_TASK_ALLOWED_TOOLS,
+  CLAUDE_TASK_SETTINGS,
+  ExecutorExternalError,
+  externalEngine,
+} from '../run/executors/external.ts'
 import type { RunContext } from '../run/middleware.ts'
 import { createWorktree, git, type Worktree } from '../run/sandbox.ts'
 import type { Task } from '../tasks/schema.ts'
@@ -318,8 +323,10 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
       'Edit,MultiEdit,Write,Read,Glob,Grep,Bash',
       '--restricted',
       '--strict-mcp-config',
+      '--tools',
+      CLAUDE_TASK_ALLOWED_TOOLS,
       '--settings',
-      join(wt.projectRoot, '.orchestos', 'agent-home', 'claude', 'settings.json'),
+      CLAUDE_TASK_SETTINGS,
     ])
     // Log con conteo de archivos
     expect(outcome.log).toHaveLength(1)
@@ -780,7 +787,7 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
     }
   })
 
-  it('R.8.5.1 — la tarea lleva el mismo aislamiento que el chat (frontera + settings vacío del proyecto)', async () => {
+  it('SEC.2 — la tarea restringe herramientas y aplica el sandbox en spawn y display', async () => {
     const root = makeGitRepo()
     const wt = createWorktree('r851-claude-iso', 'main', root)
     trackWorktree(wt)
@@ -801,10 +808,12 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
       timeoutMs: 5000,
     })
 
-    const settings = join(wt.projectRoot, '.orchestos', 'agent-home', 'claude', 'settings.json')
+    const settings = CLAUDE_TASK_SETTINGS
     const spawned = spawnCalls[0]!.cmd
     expect(spawned).toContain('--restricted')
     expect(spawned).toContain('--strict-mcp-config')
+    expect(spawned.filter((value) => value === '--tools')).toHaveLength(1)
+    expect(spawned[spawned.indexOf('--tools') + 1]).toBe(CLAUDE_TASK_ALLOWED_TOOLS)
     expect(spawned[spawned.indexOf('--settings') + 1]).toBe(settings)
     const display = outcome.costByIteration[0]!.args!
     expect(display).toContain('--restricted')
