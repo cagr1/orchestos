@@ -16,6 +16,24 @@ const base: TaskCardData = {
   showAnchorText: false,
 }
 
+test('Stop appears only while running and respects busy', () => {
+  for (const state of [
+    'paused',
+    'failed',
+    'done',
+    'running',
+    'held',
+    'blocked',
+    'pending',
+  ] as const) {
+    const html = renderToStaticMarkup(
+      createElement(TaskCard, { card: { ...base, state }, busy: true }),
+    )
+    expect(html.includes('>Stop<')).toBe(state === 'running')
+    if (state === 'running') expect(html).toMatch(/disabled="">(?:(?!<button)[\s\S])*?>Stop</)
+  }
+})
+
 test('Apply appears only for failed tasks with preserved work and invokes onApply', () => {
   const resume = { worktree: '/project/worktree', branch: 'orchestos/task/1' }
   for (const state of [

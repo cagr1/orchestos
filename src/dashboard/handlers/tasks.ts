@@ -34,16 +34,67 @@ import {
   worktreeForkPoint,
 } from '../../run/executors/worktree-diff.ts'
 import { resolveProjectPath } from '../../run/path-policy.ts'
+import { killTree, treeSpawnOptions } from '../../run/process-tree.ts'
 import { git, mergeWorktreeBack, openWorktree } from '../../run/sandbox.ts'
 import { DIRTY_TREE_REASON_PREFIX, listDirtyFiles } from '../../run/sandbox-policy.ts'
 import { isKnownSkillId } from '../../skills/catalog.ts'
 import { ensureTasksYaml, scaffoldTasksYaml } from '../../tasks/init.ts'
-import { loadTasks, mutateTasks } from '../../tasks/loader.ts'
+import { loadTasks, mutateTasks, updateTaskStatus } from '../../tasks/loader.ts'
 import { isTaskClass, type Task } from '../../tasks/schema.ts'
 import { errorResponse, jsonResponse, validateTaskId } from '../http.ts'
 import { readEnv } from '../settings-store.ts'
 import type { DiagnoseRow, TaskRow } from '../types.ts'
-import { settleExitedTaskRun } from './task-run-reconcile.ts'
+import { psRunnerProbe, settleExitedTaskRun } from './task-run-reconcile.ts'
+
+const stoppingLaunches = new Set<string>()
+
+async function handleApiTasksStop(url: URL, root: string): Promise<Response> {
+  const id = validateTaskId(decodeURIComponent(url.pathname.split('/')[3] ?? ''))
+  if (!id) return errorResponse('Missing or invalid task id', 400)
+  const watch = getTaskRunWatch(root, id)
+  const launch = watch?.launch_id ? getTaskLaunch(watch.launch_id) : null
+  if (!watch || launch?.settled_at || (watch.launch_id && stoppingLaunches.has(watch.launch_id)))
+    return errorResponse('No active task launch', 409)
+  if (!psRunnerProbe(watch.pid, id)) return errorResponse('Task runner already stopped', 409)
+
+  // Agent CLIs create their own groups; capture descendants before the runner can orphan them.
+  const pids = new Set([watch.pid])
+  if (process.platform !== 'win32') {
+    const snapshot = Bun.spawnSync(['ps', '-axo', 'pid=,ppid='], { timeout: 5000 })
+    if (snapshot.exitCode !== 0) return errorResponse('Could not inspect task processes', 409)
+    const rows = snapshot.stdout
+      .toString()
+      .trim()
+      .split('\n')
+      .map((line) => line.trim().split(/\s+/).map(Number))
+    let count = 0
+    while (count !== pids.size) {
+      count = pids.size
+      for (const [pid, parent] of rows) if (pid && parent && pids.has(parent)) pids.add(pid)
+    }
+  }
+  const signalTree = (signal: NodeJS.Signals) => {
+    for (const pid of pids) {
+      try {
+        killTree({ pid, kill: (sig) => process.kill(pid, sig) }, signal)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
+      }
+    }
+  }
+  if (watch.launch_id) stoppingLaunches.add(watch.launch_id)
+  try {
+    signalTree('SIGTERM')
+    await Bun.sleep(2000)
+    signalTree('SIGKILL')
+    while (psRunnerProbe(watch.pid, id)) await Bun.sleep(25)
+    updateTaskStatus(root, id, { status: 'paused', retry_reason: 'detenida por ti' })
+    settleExitedTaskRun(watch)
+    return jsonResponse({ ok: true, id })
+  } finally {
+    if (watch.launch_id) stoppingLaunches.delete(watch.launch_id)
+  }
+}
 
 function sessionModeForCli(id: string): 'chat' | 'terminal' | null {
   const adapter = cliChatAdapterFor(id)
@@ -417,6 +468,7 @@ function spawnTaskRun(
   const selectedProjectId = resolveTaskRunProjectId(root, projectId)
   if (selectedProjectId) args.push('--project-id', selectedProjectId)
   const proc = Bun.spawn(args, {
+    ...treeSpawnOptions(),
     cwd: root,
     stdout: 'inherit',
     stderr: 'inherit',
@@ -451,7 +503,11 @@ function spawnTaskRun(
       })
     })
     .immediate()
-  void proc.exited.then(() => settleExitedTaskRun(watch)).catch(() => {})
+  void proc.exited
+    .then(() => {
+      if (!stoppingLaunches.has(launchId)) settleExitedTaskRun(watch)
+    })
+    .catch(() => {})
   return launchId
 }
 
@@ -830,6 +886,7 @@ export {
   handleApiTasksInit,
   handleApiTasksRun,
   handleApiTasksSteps,
+  handleApiTasksStop,
   isKnownSkillId,
   loadTaskRows,
   spawnTaskRun,

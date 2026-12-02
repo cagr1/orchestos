@@ -631,6 +631,13 @@ export async function getProjectTasks(
   return body?.tasks ?? []
 }
 
+export async function stopProjectTask(taskId: string, projectId?: string | null): Promise<void> {
+  await request(`/api/tasks/${encodeURIComponent(taskId)}/stop`, {
+    method: 'POST',
+    headers: projectId ? { 'x-orchestos-project-id': projectId } : {},
+  })
+}
+
 export async function runProjectTask(
   taskId: string,
   projectId?: string | null,

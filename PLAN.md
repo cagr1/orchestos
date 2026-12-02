@@ -747,6 +747,14 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   Gate en vivo: navegador (Playwright) sobre el dashboard en 4242: cabecera y favicon con el dibujo nuevo a 1x y 2x;
   capturas revisadas. — `docs/done/evidence/USO.71-live.json`
   Ejecutado por: gpt-6-luna (mecanico) + claude-opus-5-5 (tamaño en ShellHeader, title del SVG) · Spec: docs/specs/USO.71.md
+- [x] **USO.73 — Botón Stop para una tarea en marcha.** (Carlos, 2026-12-02; NEXT.md "posible ítem") Hoy una tarea
+  lanzada no se detiene desde la UI (solo hay Stop de servidores en Dev). Stop = pausa con el trabajo conservado y
+  `Resume`, como USO.70.3; mata el árbol del PID de `task_launches` (`tasks.ts:408-455`). Spec: `docs/specs/USO.73.md`.
+  Texto visible: "Stop" (botón de la tarjeta en marcha, igual que el Stop de servidores)
+  Gate en vivo: navegador (Playwright) con ejecutor simulado (sin CLI real): Stop pausa la tarea y Resume termina en
+  el mismo worktree; capturas revisadas. Sin prueba con un agente real. — `docs/done/evidence/USO.73-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.73.md
+  Gate en vivo: navegador (Playwright), ejecutor simulado — `docs/done/evidence/USO.73-live.json`
 - [ ] **USO.69 — Ninguna skill activa por defecto; el usuario elige por proyecto.** (Carlos, 2026-12-01: "en todo ADE
   no trae ninguna skill por default, solo deben estar disponibles") Hoy las de la biblioteca del usuario vienen apagadas
   (`src/skills/registry.ts:349`, `.orchestos/skills.json`), pero las 17 de `skills/` y las 9 de `skills/pro/` están

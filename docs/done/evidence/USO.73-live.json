@@ -1,0 +1,45 @@
+{
+  "item": "USO.73",
+  "command": "bun run gate:evidence -- --label USO.73 -- bun run ui:gate task-stop",
+  "executor": "simulated (codexEngine.run overridden; no codex exec or Claude invocation)",
+  "screenshotsReviewed": [
+    "task-stop-running.png",
+    "task-stop-paused.png",
+    "task-stop-complete.png"
+  ],
+  "results": [
+    {
+      "flujo": "task-stop",
+      "pass": true,
+      "steps": [
+        {
+          "nombre": "simulated task launched",
+          "ok": true,
+          "detalle": "{\"ok\":true,\"id\":\"stop-task\",\"launchId\":\"dd66e2e5-b49b-4c38-898c-e62edde2ea48\",\"data\":{\"ok\":true,\"id\":\"stop-task\",\"launchId\":\"dd66e2e5-b49b-4c38-898c-e62edde2ea48\"},\"status\":200}"
+        },
+        {
+          "nombre": "Stop pauses and preserves work",
+          "ok": true,
+          "detalle": "{\"id\":\"stop-task\",\"launch\":{\"id\":\"dd66e2e5-b49b-4c38-898c-e62edde2ea48\",\"startedAt\":\"2026-12-02T21:26:52.184Z\",\"settled\":{\"outcome\":\"interrupted\",\"reason\":\"detenida por ti\"}},\"description\":\"Create out.txt\",\"status\":\"paused\",\"retryReason\":\"detenida por ti\",\"resume\":{\"worktree\":\"/private/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-task-stop-OevxnO/project/.orchestos/worktrees/stop-task-1796246812660\",\"branch\":\"orchestos/stop-task/1796246812660\",\"base\":\"main\"},\"skill\":null,\"assignedAgent\":\"codex\",\"assignedModel\":\"gpt-6-luna\",\"retryCount\":0,\"qaVerdict\":null,\"failureKind\":null,\"runId\":null,\"pendingApprovals\":0,\"sessionId\":null,\"lastRunAt\":null,\"phaseSkills\":[],\"engine\":\"codex\",\"output\":[\"out.txt\"],\"dependsOn\":[],\"acceptanceCriteria\":[],\"executorModel\":\"gpt-6-luna\"}"
+        },
+        {
+          "nombre": "Paused with Resume and Apply",
+          "ok": true,
+          "detalle": "Create out.txt\nPaused\n\ndetenida por ti\n\nResume\nApply"
+        },
+        {
+          "nombre": "Resume completes in the same worktree",
+          "ok": true,
+          "detalle": "{\"finished\":{\"id\":\"f0ce0ad9-9ff8-4a0a-adf6-2a696c368ba7\",\"startedAt\":\"2026-12-02T21:26:58.909Z\",\"settled\":{\"outcome\":\"completed\",\"reason\":null}},\"originalWorktree\":\"/private/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-task-stop-OevxnO/project/.orchestos/worktrees/stop-task-1796246812660\",\"resumedWorktree\":\"/private/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-task-stop-OevxnO/project/.orchestos/worktrees/stop-task-1796246812660\"}"
+        }
+      ],
+      "notes": [],
+      "errores": [],
+      "capturas": [
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-20536/task-stop/task-stop-running.png",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-20536/task-stop/task-stop-paused.png",
+        "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-20536/task-stop/task-stop-complete.png"
+      ]
+    }
+  ]
+}

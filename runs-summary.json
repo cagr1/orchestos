@@ -1,7 +1,22 @@
 {
-  "exported_at": "2026-12-02T21:03:39.714Z",
+  "exported_at": "2026-12-02T21:47:48.152Z",
   "total_runs": 20,
   "runs": [
+    {
+      "id": "1ecfd614-82cd-4c27-b32d-0bbb0a26f4f1",
+      "task_class": "gate:uso.73:implement",
+      "model": "gpt-6-luna",
+      "provider": "codex",
+      "status": "done",
+      "qa_verdict": "skipped",
+      "qa_reason": "Sin revisión LLM y sin checks: nada verificó esta tarea",
+      "files_blocked": [],
+      "checks_failed": 0,
+      "usd_cost": 0,
+      "elapsed_ms": 1387,
+      "tokens": 0,
+      "created_at": "2026-12-02T21:27:02.250Z"
+    },
     {
       "id": "a385a6bd-e041-4c02-ab4f-d5293d9fe85e",
       "task_class": "chat",
@@ -286,21 +301,6 @@
       "elapsed_ms": 37995,
       "tokens": 577,
       "created_at": "2026-11-30T14:55:21.551Z"
-    },
-    {
-      "id": "7690ea15-5340-485e-986a-c1313c177c38",
-      "task_class": "fix",
-      "model": "gpt-6-luna",
-      "provider": "codex",
-      "status": "done",
-      "qa_verdict": "pass",
-      "qa_reason": "Se cumplen los cuatro criterios de aceptación.",
-      "files_blocked": [],
-      "checks_failed": 0,
-      "usd_cost": 0.0222722,
-      "elapsed_ms": 140600,
-      "tokens": 35305,
-      "created_at": "2026-11-30T14:53:13.116Z"
     }
   ],
   "stats": {
@@ -308,6 +308,6 @@
     "blocked": 0,
     "done": 9,
     "qa_failed": 3,
-    "total_cost_usd": "1.7132"
+    "total_cost_usd": "1.6909"
   }
 }

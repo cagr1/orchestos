@@ -182,6 +182,7 @@ import {
   handleApiTasksInit,
   handleApiTasksRun,
   handleApiTasksSteps,
+  handleApiTasksStop,
 } from './handlers/tasks.ts'
 import { handleApiUsage } from './handlers/usage.ts'
 import { errorResponse, isSameOrigin, jsonResponse, serveStatic } from './http.ts'
@@ -354,6 +355,11 @@ export async function route(
       (project) => handleApiTasksRun(req, url, project.root, project.id),
       { requireProject: true },
     )
+  }
+  if (method === 'POST' && url.pathname.match(/^\/api\/tasks\/[^/]+\/stop$/)) {
+    return withDashboardProject(req, (project) => handleApiTasksStop(url, project.root), {
+      requireProject: true,
+    })
   }
   if (method === 'POST' && url.pathname.match(/^\/api\/tasks\/[^/]+\/commit-run$/)) {
     return withDashboardProject(

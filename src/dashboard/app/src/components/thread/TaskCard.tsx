@@ -1,6 +1,7 @@
 import { Check, Copy, RotateCw, Undo2, X } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
+import { stopProjectTask } from '@/api/chat'
 import {
   type ApprovalDecision,
   getRun,
@@ -136,7 +137,7 @@ export function TaskCard({
   activeRunId,
   approvals = [],
   error,
-  busy,
+  busy: actionBusy,
   onApprove,
   onReject,
   onRetry,
@@ -145,6 +146,20 @@ export function TaskCard({
   onCommit,
   projectId,
 }: TaskCardProps) {
+  const [stopping, setStopping] = useState(false)
+  const [stopError, setStopError] = useState('')
+  const busy = actionBusy || stopping
+  const stop = async () => {
+    setStopping(true)
+    setStopError('')
+    try {
+      await stopProjectTask(card.taskId, projectId)
+    } catch (error) {
+      setStopError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setStopping(false)
+    }
+  }
   const [, refreshApprovalAnswers] = useState(0)
   const approvalAnswers = useMemo(
     () =>
@@ -509,6 +524,18 @@ export function TaskCard({
         {approvalAnswers.error && (
           <div role="alert" className="text-xs text-app-error">
             {approvalAnswers.error}
+          </div>
+        )}
+        {card.state === 'running' && (
+          <div className="flex items-center gap-2 pt-1">
+            <Button variant="secondary" disabled={busy} onClick={() => void stop()}>
+              Stop
+            </Button>
+          </div>
+        )}
+        {stopError && (
+          <div role="alert" className="text-xs text-app-error">
+            {stopError}
           </div>
         )}
         {card.state === 'held' && (
