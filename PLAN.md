@@ -755,6 +755,22 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   el mismo worktree; capturas revisadas. Sin prueba con un agente real. — `docs/done/evidence/USO.73-live.json`
   Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.73.md
   Gate en vivo: navegador (Playwright), ejecutor simulado — `docs/done/evidence/USO.73-live.json`
+- [ ] **USO.74 — Editar un mensaje del usuario (rewind desde cualquiera).** (Carlos, 2026-12-02: "todos los ADE lo tienen";
+  primero dijo solo el último, luego pidió copiar T3/Orca: cualquier mensaje) No existe edición ni rewind en el chat (`IDEAS.md:1053` lo tenía pendiente). Como T3 (`Edit from here`) y
+  Orca (`Rewind to here?`): descarta ese mensaje y lo posterior, lo devuelve al composer, conserva archivos y tareas;
+  invalida la sesión del CLI para que no recuerde lo borrado. Spec: `docs/specs/USO.74.md`.
+  Texto visible: "Edit" (acción bajo cada mensaje del usuario, junto a Copy)
+  Texto visible: "Edit message?" y "Discards later messages." (confirmación)
+- [ ] **USO.74.2 — Rewind que también revierte los archivos (opción de T3).** (Carlos, 2026-12-02: "con todo lo que
+  implica"; sin abrir hasta cerrar USO.74) T3 ofrece al editar `Revert and keep changes` (default) o `Revert files too`
+  ("restaura los archivos al checkpoint anterior a ese mensaje, incluidas tus ediciones; solo en threads con worktree y
+  sin otro thread o sesión activa en el directorio"); Orca solo conserva los archivos. Implica, y hoy no existe:
+  (1) un checkpoint por turno del chat (`snapshot_before/after` van en `null`, `chat.ts:~1820`; el harness de tareas sí
+  los tiene y tiene revert local, `docs/done/ERP.7.md:43-47`); (2) decidir qué pasa con las tareas que el turno
+  descartado creó (worktrees, commits, runs: se cancelan o se conservan); (3) límites explícitos: sin revertir acciones
+  externas (red, `git push`, otros directorios) ni la memoria propia del proveedor; (4) bloquear si otro hilo o sesión
+  comparte el directorio; (5) guardar el árbol sucio del usuario antes de revertir (nada se pierde sin copia).
+  Primero spec con evidencia de cómo lo hace T3 (`apps/server/src/orchestration-v2/CheckpointCaptureService`) y GO de Carlos.
 - [ ] **USO.69 — Ninguna skill activa por defecto; el usuario elige por proyecto.** (Carlos, 2026-12-01: "en todo ADE
   no trae ninguna skill por default, solo deben estar disponibles") Hoy las de la biblioteca del usuario vienen apagadas
   (`src/skills/registry.ts:349`, `.orchestos/skills.json`), pero las 17 de `skills/` y las 9 de `skills/pro/` están

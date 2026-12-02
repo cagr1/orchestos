@@ -532,6 +532,22 @@
       "closedDate": null
     },
     {
+      "id": "USO.74",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Editar un mensaje del usuario (rewind desde cualquiera)",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.74.2",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Rewind que también revierte los archivos (opción de T3)",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.69",
       "sprint": "Etapa 2 — Uso real",
       "block": null,

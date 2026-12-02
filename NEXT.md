@@ -17,11 +17,22 @@ Cerrado 2026-12-02: **SEC.2 `d853d903`** (claves fuera de los agentes; Bash de C
 Sin prueba en vivo. SEC.2: Codex, modo Manual, Linux, Windows; OpenCode y CLI propios no tienen sandbox de archivos.
 USO.70.3: Codex, OpenCode, motor API; pausas por cupo, contexto, rondas, 3 intentos y error del juez; limpieza a 30 días.
 
+Cerrado 2026-12-02 (tarde): **USO.72 `07e67429`** (archivo declarado ausente: 1 reintento y entrega `done` con
+"incompleto: falta X", sin pausa; matiza USO.61), **USO.73 `f5861a7a`** (botón `Stop`: tarea `paused` "detenida por ti").
+`test:coverage` 3426/0. Ambos con gate en navegador y ejecutor SIMULADO: falta probarlos con un agente real.
+
+**EN CURSO — USO.74 (editar/rewind de cualquier mensaje del usuario), código a medias SIN commitear.** Spec
+`docs/specs/USO.74.md` (copia T3/Orca: cualquier mensaje user, borra ese y lo posterior, texto vuelve al composer,
+archivos y tareas se quedan; invalida sesión Claude/Codex). El intento de Sol (7 archivos + tests +
+`scripts/ui-gate/flows/chat-rewind.mjs`, hecho para "solo el último", parado a medias por pedido de Carlos) está guardado
+como `docs/specs/USO.74-parcial.patch` (el árbol se limpió porque su `tsc` rojo bloqueaba el pre-commit). Reaplicar con
+`git apply docs/specs/USO.74-parcial.patch` y generalizarlo a `messageId`; borrar el patch al cerrar. Seguir con
+`delegate criterio docs/specs/USO.74.md` EN SEGUNDO PLANO (`run_in_background`), no con `( … &)` (no se ve). Al cerrar,
+`item:close` sin la spec en `--path` y sin `git add -N` previo. Después: **USO.74.2** (revertir archivos, sin abrir,
+pide spec con evidencia de T3 y GO). 
 Siguiente, en orden:
-1. **USO.72** — una tarea a medias queda `Done`. **Decisión pendiente de Carlos**: si falta un archivo declarado,
-   `Paused` con `Resume`/`Apply` (recomendado) o hasta 3 reintentos automáticos y después pausa.
-   Incluye el texto técnico de timeout sin evento final (`external.ts`).
-2. Posible ítem (sin abrir, preguntar): botón Stop para tareas en marcha; hoy no existe.
+1. **USO.74** (arriba).
+2. Revisar el resto de `docs/specs/USO.70-mapa.md` (solo 6 de 26 filas leídas).
 3. **USO.70.5** — aplicar `docs/specs/USO.70.5.patch` + gate en navegador.
 4. **USO.59 / USO.60** — gate en vivo; sirve también para USO.70.1/.2.
 5. **USO.70.4** — costo desconocido de Codex.
