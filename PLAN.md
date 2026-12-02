@@ -715,6 +715,8 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
 - [ ] **USO.70.3 — Una interrupción es pausa, no fin.** (grupo C, filas 17, 18, 22) Tope de rondas, timeout, margen
   de contexto y 3 intentos agotados dejan la tarea en pausa con el trabajo conservado y botón para seguir
   (`harness.ts:370`, `:417`; `qa.ts:332`; `graph-runner.ts:589`, `:637`); hoy matan o dejan `failed_permanent`.
+  Al tocar el harness, podar los comentarios históricos que justifican controles viejos ("Mes 22/E.6", "BB.6 —…"):
+  la historia vive en git y `docs/done/` (práctica 3 de Grok Bot, `IDEAS.md`).
 - [ ] **SEC.2 — Los agentes heredan claves de proveedores y `GITHUB_TOKEN`.** (hallazgo de USO.70, sin verificar)
   `safeChildEnv` (`src/run/path-policy.ts:145`). Verificar qué llega a cada CLI y si hace falta; es límite duro
   (secretos), no calibración.
@@ -741,6 +743,11 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   (`src/mcp/preview.ts:55`) lanza Chromium headless propio; Preview es un iframe aparte. Primero, prueba de
   viabilidad: Chromium con `--remote-debugging-port`, endpoint guardado junto a la URL del preview, el dashboard se
   conecta por CDP y retransmite `Page.screencastFrame` con entrada del usuario. Si no es viable, Chromium visible.
+  Rumbo (Carlos, 2026-12-01, GO): no construir lo que ya existe. Primero evaluar Chrome DevTools MCP (Apache-2.0) y
+  Playwright MCP frente a `src/mcp/preview.ts`; si cubren navegar/capturar/CDP, reemplazar el nuestro y lanzarlos por
+  demanda. Objetivo ampliado: el agente prueba su cambio en la app y entrega capturas (o video) como evidencia; la
+  revisión humana es mirar esa evidencia, no cada paso. Referencias: T3 (preview por MCP), Orca (navegador por
+  worktree), práctica 4 de Lauren Tan/Grok Bot (teamday.ai, paráfrasis; post original no leído).
 - [ ] **LRN.1 — OrchestOS aprende de los errores.** (abierto 2026-11-13; GO de Carlos a D1–D6; va después de SES.1 y
   no bloquea el uso real) Diseño: `docs/specs/LRN-1-opinion-fable.md`. Decisiones: D1 alcance por proyecto, global
   solo por promoción manual; D2 tope 1.000 tokens o 15 lecciones; D3 proponer ante firma repetida ≥2, par

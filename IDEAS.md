@@ -603,6 +603,16 @@ todos los reintentos, cuando hoy la única salida es rendirse.
 **Alcance**: v0.12 tiene regla dura de cero features nuevas en el motor — este es motor, no
 papercut. Candidato v0.13+.
 
+### Prácticas de Grok Bot (Lauren Tan) — evaluadas 2026-12-01
+
+Fuente: teamday.ai (paráfrasis; post de X no leído, 402). Destino de cada una (GO de Carlos):
+1. Error del agente → lint/test, no línea en `AGENTS.md`: ya es LRN.2 + LRN.3; nada aparte.
+2. Vetar zonas propensas a error (`useEffect`): por proyecto, con terceros (`eslint-plugin-react-you-might-not-need-an-effect`,
+   `no-restricted-syntax`); en Agro, no en OrchestOS. Cero código propio.
+3. Quitar comentarios: evidencia débil. Solo podar comentarios históricos del harness al tocar USO.70.3.
+4. Agente prueba la app y entrega capturas: va en USO.66 (Chrome DevTools MCP / Playwright MCP antes que lo propio).
+5. Agentes que usan cada release como usuarios: sin producto maduro; después de la Etapa 2.
+
 ### Migrar a Rust — después de que todo funcione (Carlos, 2026-12-01)
 
 Carlos: "después de que todo esté funcionando vamos a ver la forma de migrar todo a Rust". No antes de cerrar USO.70
