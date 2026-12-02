@@ -1,93 +1,92 @@
-# DREAMING.md — 2026-12-01
+# DREAMING.md — 2026-12-02
 
-> Análisis automático (scheduled task). `runs-summary.json` exportado 2026-11-30T20:43Z: **17 runs nuevos** respecto al
-> informe del 2026-11-30. La ventana ya no trae gates: 12 `chat`, 6 `fix` y 2 `implement` (todos de uso real, Demo
-> Agro). Primer run real con `qa_verdict: pass` (`7690ea15`).
+> Análisis automático (scheduled task). `runs-summary.json` exportado 2026-12-02T02:34Z: **15 runs nuevos** desde el
+> informe anterior (10 `fix` fallidos, 1 `fix` aprobado, 3 `chat` terminados y 1 `chat` fallido). Las causas sin
+> `qa_reason` se leyeron en `~/.orchestos/db.sqlite` (solo lectura).
 
 ## Runs analizados
 - Total: 20 runs
-- Periodo: 2026-11-29T23:03Z → 2026-11-30T17:42Z
-- failed: 7 | blocked: 1 | done: 12 | qa_failed: 7
-- Composición: 12 `chat` (claude-opus-5-5, todos `done`), 6 `fix` + 2 `implement` (gpt-6-luna). Costo exportado: USD 3,267
-  (chat USD 2,99; tareas USD 0,28).
+- Periodo: 2026-11-30T14:53Z → 2026-12-01T16:22Z
+- failed: 11 | blocked: 0 | done: 9 | qa_failed: 3
+- Composición: 12 `fix` (gpt-6-luna) y 8 `chat` (claude-opus-5-5). Costo exportado: USD 1,713; es un mínimo (ver
+  "Runs fallidos con costo 0").
 
 ## Patrones detectados
 
-### Tareas de Demo Agro: 7/8 fallan antes del primer `pass`
-- Evidencia: `ff60be78`, `cd989239`, `a2d4417f` (implement, 2026-11-29), `ccc81b34`, `53c647bc`, `ee222f4b`, `7afb3385`
-  (fix, 2026-11-30) → `failed`; `eeea58d6` → `blocked`; `7690ea15` (14:53Z) → `pass`.
-- Frecuencia: `task_class: fix` 4/6 fallidas + 1 bloqueada (83 %); `implement` 2/2 en la ventana (100 %).
-- Cronología frente a los fixes (UTC): USO.61-A 12:39Z, USO.61-B 13:42Z, USO.62 14:21Z. Antes de USO.61-A: `ccc81b34`
-  "missing declared output(s)" (7 rutas) y `eeea58d6` bloqueado. Después: ya no aparece ningún `missing declared
-  output` ni bloqueo, y la tarea llega a `pass` a la 4.ª vuelta. Primera evidencia de run a favor de USO.61/62.
+### Una sola tarea causa los 10 fallos de `fix`
+- Evidencia: `chat-2a2daa02…` (Demo Agro), runs del 2026-12-01 13:25Z a 14:32Z: 3 `qa`, 1 `unexpected`,
+  6 `merge_conflict`, y al final `d95365ea` `done`.
+- Frecuencia: `fix` 10/12 fallidos (83 %). No mide 10 problemas distintos: es una tarea reintentada durante los gates en
+  vivo de USO.61.2 y USO.61.3.
+- qa_reason recurrente: ver el patrón siguiente.
 
-### Mismo error de `tsc` en 2 runs seguidos: `React` como global UMD
-- Evidencia: `53c647bc` (14:09Z) y `ee222f4b` (14:47Z), gpt-6-luna, `checks_failed: 1`.
-- qa_reason recurrente: "check failed: bunx tsc --noEmit exit 2 … src/main.tsx(2,54): error TS2686: 'React' refers to a
-  UMD global, but the current file is a module".
-- Lectura: el reintento (USO.61-B, mismo agente sobre su trabajo) recibió el mismo error y no lo corrigió en la 2.ª
-  vuelta; recién la 3.ª/4.ª pasó. Sugiere que el feedback del check no llega con suficiente foco al reintento, o que el
-  tail de stdout es lo único que ve el agente.
+### QA pedía `npm run build/test` y los checks corrían `bunx tsc` y `bun test`
+- Evidencia: `22cf2dde`, `e090a297`, `1fe999e1` (13:25–13:26Z). El ejecutor corrió npm con salida 0 en dos de ellos.
+- Frecuencia: 3/3 fallos de QA de la ventana; `checks_failed: 0`.
+- qa_reason recurrente: "Los checks no acreditan que npm run build y npm run test terminaran sin errores."
+- Estado: corregido por USO.61.2 (`bf7ca410`, 13:43Z). `d95365ea` corrió `npm run build` y `npm run test` como checks y
+  pasó. Falta verlo en otra tarea.
 
-### Criterios que el ejecutor no puede acreditar (persistente)
-- Evidencia: `a2d4417f`, `ff60be78`, `7afb3385` — "no acreditan los comandos npm solicitados", "faltan las cinco
-  capturas", "no permiten verificar las pruebas de pedido".
-- Frecuencia: 3/8 tareas. Sigue tras USO.60 (`7afb3385` es del 2026-11-30 14:48Z): criterios piden evidencia
-  (comandos corridos, capturas) que no queda en los archivos ni en los checks.
+### Seis conflictos de merge seguidos, mismo mensaje
+- Evidencia: `c983ad19`, `5c3f752e`, `0b03abae`, `6c70fc98`, `410d584b`, `e12dc899` (14:14–14:24Z); antes, `877f8be8`
+  `unexpected` (rebase roto).
+- Frecuencia: 6/20 runs; siempre `.gitignore`, `src/lib/pedido.test.ts`, `src/main.tsx`. Unos 670 s en total.
+- Estado: USO.61.3 (`56a36def`) se commiteó a las 14:35Z, después de los seis; corrieron con código en desarrollo
+  (inferido por horario). `d95365ea` resolvió el conflicto. No hay evidencia de fallo tras el commit.
+
+### Runs fallidos con costo 0 aunque el agente haya trabajado
+- Evidencia: los 6 `merge_conflict` y `877f8be8` guardan 0 tokens, USD 0, sin archivos ni checks, con 47–339 s de
+  duración. `src/run/harness.ts:1346-1348` escribe esos ceros fijos en el bloque de errores.
+- Frecuencia: 7/20 runs (35 %). El merge ocurre después de que el agente trabaja, así que el costo se pierde
+  (no verificado run por run).
+- qa_reason recurrente: ninguna; `qa_verdict` también se pierde. El informe de USO.61.2 dice que el Retry pasó QA y
+  llegó al merge, pero `877f8be8` sale con `qa_verdict: null`.
+
+### El resumen no muestra la causa del fallo
+- Evidencia: 8 de 11 fallidos salen con `qa_reason: null`. La base sí tiene la causa en `failure_kind` y `result`.
+- Frecuencia: 8/11 fallidos (73 %). Incluye `a385a6bd` (`chat`): "Claude Code CLI usage limit reached", un límite de
+  cupo que hoy parece un error del sistema.
 
 ### `gpt-6-luna` con `qa_verdict: fail` en 3+ runs
-- Evidencia: 7/7 `fail` son luna; luna es el único modelo de las tareas, así que no es atribuible al modelo sin
-  comparación. Sin propuesta de cambio de modelo (decisión de Carlos).
-
-### Bloqueo por artefactos de build
-- Evidencia: `eeea58d6` `blocked`, `files_blocked: dist/index.html, dist/assets/*`, `qa_reason: null`, 286 s y 87787
-  tokens perdidos. Anterior a USO.61-A; sin repetición después.
-
-### Chat domina el costo
-- 12 runs `chat` = USD 2,99 de 3,27 (91 %); exportan `qa_verdict: null`, correcto, pero ocupan 12/20 de la ventana.
+- Evidencia: 3 `fail`, 2 `pass`, 7 sin QA. Los 3 `fail` vienen del desajuste de checks, ya corregido. No es culpa
+  del modelo; sin propuesta.
 
 ## Propuestas
 
-### Propuesta 1 — El reintento tras un check fallido recibe el error completo y lo prioriza
-- Qué cambiar: el prompt de reintento (USO.61-B) — incluir stderr+stdout completos del check fallido (no solo el tail)
-  y ponerlo como primera instrucción: "el check `<cmd>` falló con: … corrígelo antes que nada".
-- Por qué: `53c647bc` → `ee222f4b` repitieron el mismo TS2686 en `src/main.tsx`.
+### Propuesta 1 — Guardar el costo y el resultado reales cuando falla el merge
+- Qué cambiar: `src/run/harness.ts:1322-1348` — usar los tokens, costo, checks, archivos y veredicto QA ya conocidos
+  (`outcome`) en vez de ceros y nulos. Test: un run que choca al mergear conserva su costo.
+- Por qué: 7/20 runs con costo 0; el gasto visible y el historial de QA quedan incompletos.
 - Riesgo: bajo
 
-### Propuesta 2 — `create_task` convierte criterios de evidencia en checks
-- Qué cambiar: la guía de criterios de `create_task` (USO.60) — un criterio "corre npm X" o "pruebas pasan" se declara
-  como check ejecutable; "capturas" solo si hay un check que las genere, si no, se quita del criterio.
-- Por qué: 3/8 tareas fallaron en QA por criterios que nada acredita, incluida una posterior a USO.60.
-- Riesgo: medio (toca cómo el orquestador redacta tareas)
+### Propuesta 2 — Exportar `failure_kind`, `task_id` y la causa (reúne P4 y P5 del 2026-12-01)
+- Qué cambiar: `scripts/export-runs-summary.ts` — sumar `failure_kind`, `task_id` y, si `qa_reason` es null, un recorte
+  de `result`.
+- Por qué: 8/11 fallos sin causa; sin `task_id`, diez reintentos parecen diez problemas.
+- Riesgo: bajo (el archivo se publica en git: recortar `result` y quitar rutas locales)
 
-### Propuesta 3 — `dist/` y artefactos de build no bloquean
-- Qué cambiar: la lista de rutas protegidas / ignoradas del contrato de archivos — tratar `dist/`, `build/` como
-  generados (ignorar o descartar), no como bloqueo.
-- Por qué: `eeea58d6` se bloqueó por `dist/*`. Verificar primero si USO.61-A ya lo cubre (no hay repetición después).
+### Propuesta 3 — Contar por tarea, no por intento
+- Qué cambiar: `scripts/export-runs-summary.ts` — agregar "tareas: aprobadas al primer intento / tras reintentos /
+  sin aprobar". Depende de la propuesta 2.
+- Por qué: 83 % de fallo en `fix` es una sola tarea que terminó bien; la tasa por intento engaña.
 - Riesgo: bajo
 
-### Propuesta 4 — Exportar motivo de `blocked`/`failed` sin QA (vigente desde 2026-11-29)
-- Qué cambiar: `scripts/export-runs-summary.ts` — si `qa_reason` es null, exportar `failure_kind`/error del run.
-- Por qué: `eeea58d6` sale con `qa_reason: null`; la causa solo se infiere de `files_blocked`.
-- Riesgo: bajo
+### Propuesta 4 — Un límite de cupo del CLI no cuenta como fallo
+- Qué cambiar: evaluar dentro de USO.70.3 ("una interrupción es pausa, no fin") que el chat con
+  `usage limit reached` quede en pausa, con su propia `failure_kind`.
+- Por qué: `a385a6bd` sale `failed` sin clasificación. Es 1 solo caso.
+- Riesgo: medio
 
-### Propuesta 5 — Exportar id de tarea e intento (vigente desde 2026-11-27)
-- Qué cambiar: `scripts/export-runs-summary.ts`.
-- Por qué: no se puede saber cuáles de los 8 runs son reintentos de la misma tarea (la lectura de arriba es inferida
-  por horario).
-- Riesgo: bajo
-
-### Propuestas vigentes sin aplicar
-- 2026-11-30 P2 / 2026-11-24 P1: separar `chat` del resumen de tareas (hoy 12/20 son chat). Riesgo bajo.
-- 2026-11-27 P3: normalizar identificador de modelo. Sin casos en esta ventana.
-- 2026-11-30 P1 (verificar USO.60 con tarea real): parcialmente cumplida — `7690ea15` pasó QA; queda ver la tasa al
-  primer intento.
+### Seguimiento de propuestas anteriores
+- 2026-12-01 P2 (criterios que nada acredita): cubierta en parte por USO.61.2 para build/test; vigente para el resto.
+- 2026-12-01 P3 (`dist/` bloquea): sin repetición y `d95365ea` corrió build sin bloqueos; cerrar.
+- 2026-12-01 P1 (error completo al reintento): sin casos nuevos.
+- 2026-11-30 P2 (separar `chat`): vigente, 8/20 de la ventana.
 
 ## Decisión (llenar manualmente)
 - [ ] Aplicar propuesta 1
 - [ ] Aplicar propuesta 2
 - [ ] Aplicar propuesta 3
 - [ ] Aplicar propuesta 4
-- [ ] Aplicar propuesta 5
 - [ ] Ignorar
 - [ ] Requiere revisión
