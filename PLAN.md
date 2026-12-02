@@ -719,7 +719,8 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   la historia vive en git y `docs/done/` (práctica 3 de Grok Bot, `IDEAS.md`).
 - [ ] **SEC.2 — Los agentes heredan claves de proveedores y `GITHUB_TOKEN`.** (hallazgo de USO.70, sin verificar)
   `safeChildEnv` (`src/run/path-policy.ts:145`). Verificar qué llega a cada CLI y si hace falta; es límite duro
-  (secretos), no calibración.
+  (secretos), no calibración. Primero en la cola (2026-12-02): USO.70.2 dio Bash autoaprobado
+  a las tareas de Claude; incluir qué puede tocar Bash fuera del worktree.
 - [x] **USO.71 — Logo nuevo en la cabecera y el favicon.** (Carlos, 2026-12-02) Dibujo de Carlos con la geometría
   corregida: `assets/brand/orchestos.svg` (`63f1de15`). Reemplaza el anterior en `BrandMark.tsx` e `index.html`;
   en la cabecera sube de 16 a 22 px para que se distingan las dos O.
@@ -731,8 +732,8 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   (`src/skills/registry.ts:349`, `.orchestos/skills.json`), pero las 17 de `skills/` y las 9 de `skills/pro/` están
   siempre activas y `pickAutoSkill` (`src/dashboard/handlers/chat.ts:~900`) las elige solo (Demo Agro:
   `frontend-design` 3 corridas, `fix-typescript-errors` 2). Hacer: todas disponibles y apagadas, activación por
-  proyecto en Settings › proyecto › Skills, `pickAutoSkill` solo entre activas. Abierto: los gates de revisión
-  automáticos (`isReviewOnlyGate`) — recomendación: también opt-in.
+  proyecto en Settings › proyecto › Skills, `pickAutoSkill` solo entre activas. Los gates de revisión
+  automáticos (`isReviewOnlyGate`) también son opt-in (GO de Carlos, 2026-12-02; Parte 2 también con GO).
   Parte 2 (idea de Carlos, como Orca): cada skill muestra su dueño — avatar de GitHub + `owner/repo` en la fila. Hoy
   ninguna skill guarda su origen (el registro viene de `midudev/autoskills`, `src/skills/fetch.ts:7`): hace falta
   guardar `source: { repo }` al importar y fijarlo a mano en las de `skills/`; avatar cacheado en local; sin origen

@@ -10,17 +10,30 @@ Esencia nueva (`AGENTS.md` § "Esencia de OrchestOS", `PLAN.md` § "Libertad con
 libre hasta terminar y todo control se puede revertir. Lo que la contradiga en este archivo, `PLAN.md` o el código se
 reescribe. Auditoría: `docs/specs/USO.70-mapa.md` (26 filas); GO de Carlos a A+B+C.
 
-Siguiente, en orden:
-1. **USO.70.1** — el trabajo del agente nunca se pierde (worktree conservado, sin revertir, copia antes del merge).
-2. **USO.70.2** — fuera los bloqueos sin daño real + prompt de tarea con la esencia.
-3. **USO.70.3** — una interrupción es pausa, no fin.
-4. **SEC.2** — verificar qué claves heredan los agentes (límite duro, no calibración).
-5. **USO.59 / USO.60** — solo falta su gate en vivo (proyecto vacío nuevo; tarea en Demo Agro).
-6. **USO.69** — skills opt-in + dueño visible; absorbe el grupo D del mapa (procedencia de skills/instincts). Abierto:
-   gates de revisión automáticos también opt-in (recomendación: sí); GO de la parte 2 antes del spec.
-7. **LRN.3** — instinct de síntoma: un instinct es un control reversible (confianza por resultado, `review`).
-8. **USO.66** — Preview = página del agente; prueba CDP antes del spec.
-Después: Etapa 2 sigue en Agro; Etapa 4 Electron; migrar a Rust se evalúa al final (`IDEAS.md`).
+Cerrado 2026-12-01/02: **USO.70.1 `6450b72d`** (trabajo conservado), **USO.70.2 `4ef3a21f`** (bloqueos sin daño real;
+puntos 3 y 5 → USO.70.4 y USO.70.5), **USO.71 `19ea3c80`** (logo nuevo). Ni USO.70.1 ni .2 se han visto en una tarea
+real; la suite completa no se corrió tras separar USO.70.5 ni tras USO.71 (último `test:coverage` 3377/0, con USO.70.5).
+
+Siguiente, en orden (GO de Carlos 2026-12-02):
+1. **SEC.2**: sube de prioridad porque USO.70.2 dio Bash autoaprobado a las tareas de Claude (`external.ts:43`); el
+   worktree no es sandbox del filesystem. Verificar en vivo qué puede tocar fuera y qué claves hereda
+   (`safeChildEnv`, `path-policy.ts:145`); cerrar lo que sobre sin quitar build/tests.
+2. **USO.70.3** — interrupción = pausa con botón. Incluye: con error del juez QA y sin worktree (motores API), los
+   cambios sin revisar quedan en el árbol real (`harness.ts`, catch del juez, introducido en USO.70.2). Definir
+   también el límite de `.orchestos/attempts/`. Podar comentarios históricos del harness al tocarlo.
+3. **USO.70.5** — aplicar `docs/specs/USO.70.5.patch` + gate en navegador.
+4. **USO.59 / USO.60** — gate en vivo; sirve también para USO.70.1/.2.
+5. **USO.70.4** — costo desconocido de Codex.
+6. **USO.69** — skills opt-in + grupo D. Decidido: gates de revisión automáticos también opt-in; GO a avatar +
+   `owner/repo`.
+7. **LRN.3**; 8. **USO.66** (Chrome DevTools/Playwright MCP antes que lo propio). Después: Etapa 2, Electron, Rust.
+
+Sin causa: el dashboard de 4242 (PID 12272) apareció caído el 2026-12-02; relanzado desde la sesión, log en
+`/tmp/uso71-dashboard.log`. Falta revisar `.orchestos/attempts` y el resto del mapa: solo 6 de 26 filas las leyó el cerebro.
+
+Trampas nuevas (2026-12-02): `codex exec` en segundo plano necesita `< /dev/null` y el prompt antes de `-i`; zsh no
+parte variables (usar arreglos); un `.svg` versionado sin `<title>` rompe lint-budget; tocar `src/config/` exige gate
+en vivo; no commitear `PLAN.md` mientras un ejecutor tiene `tsc` en rojo; `item:close` pide `--live` y `--evidence` juntos.
 
 ## Sesión 2026-12-01 (cerrada)
 
