@@ -10,17 +10,18 @@ Esencia nueva (`AGENTS.md` § "Esencia de OrchestOS", `PLAN.md` § "Libertad con
 libre hasta terminar y todo control se puede revertir. Lo que la contradiga en este archivo, `PLAN.md` o el código se
 reescribe. Auditoría: `docs/specs/USO.70-mapa.md` (26 filas); GO de Carlos a A+B+C.
 
-Cerrado 2026-12-01/02: **USO.70.1 `6450b72d`** (trabajo conservado), **USO.70.2 `4ef3a21f`** (bloqueos sin daño real;
-puntos 3 y 5 → USO.70.4 y USO.70.5), **USO.71 `19ea3c80`** (logo nuevo). Ni USO.70.1 ni .2 se han visto en una tarea
-real; la suite completa no se corrió tras separar USO.70.5 ni tras USO.71 (último `test:coverage` 3377/0, con USO.70.5).
+Cerrado 2026-12-02: **SEC.2 `d853d903`** (claves fuera de los agentes; Bash de Claude con sandbox y activo en `full`),
+**USO.70.3 `138de933`** (`paused` con `Resume`/`Apply`). Antes: USO.70.1 `6450b72d`, USO.70.2 `4ef3a21f`, USO.71
+`19ea3c80`. `test:coverage` 3416/0; CI verde. Dashboard de 4242 reiniciado con todo.
 
-Siguiente, en orden (GO de Carlos 2026-12-02):
-1. **SEC.2** cerrado 2026-12-02: claves fuera de los agentes, Bash de Claude con sandbox y ya activo en modo `full`
-   (USO.70.2 no lo daba: `--restricted` lo quitaba). Sin cubrir: OpenCode y CLI propios no tienen sandbox de archivos;
-   Codex, Linux, Windows y modo Manual sin prueba en vivo.
-2. **USO.70.3** cerrado 2026-12-02: estado `paused` con `Resume`/`Apply`. Claude real probado en timeout y SIGKILL del
-   runner. Sin prueba real: cupo, contexto, 3 intentos, Codex, OpenCode, motor API.
-2b. **USO.72** — una tarea a medias queda `Done`: daña el resultado, va antes de seguir.
+Sin prueba en vivo. SEC.2: Codex, modo Manual, Linux, Windows; OpenCode y CLI propios no tienen sandbox de archivos.
+USO.70.3: Codex, OpenCode, motor API; pausas por cupo, contexto, rondas, 3 intentos y error del juez; limpieza a 30 días.
+
+Siguiente, en orden:
+1. **USO.72** — una tarea a medias queda `Done`. **Decisión pendiente de Carlos**: si falta un archivo declarado,
+   `Paused` con `Resume`/`Apply` (recomendado) o hasta 3 reintentos automáticos y después pausa.
+   Incluye el texto técnico de timeout sin evento final (`external.ts`).
+2. Posible ítem (sin abrir, preguntar): botón Stop para tareas en marcha; hoy no existe.
 3. **USO.70.5** — aplicar `docs/specs/USO.70.5.patch` + gate en navegador.
 4. **USO.59 / USO.60** — gate en vivo; sirve también para USO.70.1/.2.
 5. **USO.70.4** — costo desconocido de Codex.
@@ -28,8 +29,12 @@ Siguiente, en orden (GO de Carlos 2026-12-02):
    `owner/repo`.
 7. **LRN.3**; 8. **USO.66** (Chrome DevTools/Playwright MCP antes que lo propio). Después: Etapa 2, Electron, Rust.
 
-Sin causa: el dashboard de 4242 (PID 12272) apareció caído el 2026-12-02; relanzado desde la sesión, log en
-`/tmp/uso71-dashboard.log`. Falta revisar `.orchestos/attempts` y el resto del mapa: solo 6 de 26 filas las leyó el cerebro.
+Dashboard de 4242: log en `/tmp/orchestos-dashboard.log`. Falta revisar el resto del mapa: solo 6 de 26 filas las leyó el cerebro.
+
+Trampas de la sesión SEC.2/USO.70.3: `--restricted` quita Bash si `--tools` no lo nombra; Claude bloquea `sleep` suelto
+(en gates, un script); `external.timeoutMs` mínimo 60000; la primera ejecución de un script nuevo tarda hasta 1,5 s en
+macOS. `item:close` que falla deja el ítem `[x]` y borra el spec: reabrirlo antes de delegar o repetir. Exige `--spec`,
+"navegador" en la línea del gate y `Texto visible:` por etiqueta nueva. Al ejecutor, decirle que el árbol sucio es del lote.
 
 Trampas nuevas (2026-12-02): `codex exec` en segundo plano necesita `< /dev/null` y el prompt antes de `-i`; zsh no
 parte variables (usar arreglos); un `.svg` versionado sin `<title>` rompe lint-budget; tocar `src/config/` exige gate
