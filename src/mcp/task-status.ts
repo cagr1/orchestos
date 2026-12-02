@@ -16,7 +16,7 @@ export const LIST_TASKS_DEFINITION = {
     properties: {
       status: {
         type: 'string',
-        enum: ['pending', 'running', 'done', 'failed', 'failed_permanent', 'blocked'],
+        enum: ['pending', 'running', 'done', 'failed', 'failed_permanent', 'paused', 'blocked'],
       },
     },
     additionalProperties: false,
@@ -57,7 +57,7 @@ const defaultReader: RunsReader = (root, taskId) => {
 const listSchema = z
   .object({
     status: z
-      .enum(['pending', 'running', 'done', 'failed', 'failed_permanent', 'blocked'])
+      .enum(['pending', 'running', 'done', 'failed', 'failed_permanent', 'paused', 'blocked'])
       .optional(),
   })
   .strict()

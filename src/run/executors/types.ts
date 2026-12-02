@@ -17,6 +17,7 @@ import type { CostBreakdownEntry } from '../transcript-parser.ts'
 import type { ExecutorStepEvent } from './step-event.ts'
 
 export interface ExecutorOutcome {
+  pauseReason?: string
   cliSessionId?: string
   files: FileChange[]
   inputTokens: number

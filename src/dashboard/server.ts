@@ -4,6 +4,9 @@ import { badRequest, readBody, z } from '../boundary/index.ts'
 import { resolveDashboardPaths } from '../cli-dashboard-paths.ts'
 import { getChatSession } from '../db/chat-sessions.ts'
 import { reconcileChatTurns } from '../db/chat-turns.ts'
+import { listProjects as attemptProjects } from '../db/projects.ts'
+import { listRunsByTaskId as attemptRuns } from '../db/runs.ts'
+import { pruneAttempts } from '../run/attempts.ts'
 import { applyCliSearchPath } from '../run/executors/cli-discovery.ts'
 import { stopCodexAppServers } from '../run/executors/codex-app-server.ts'
 import { killAllTrees } from '../run/process-tree.ts'
@@ -1031,6 +1034,18 @@ export function startServer(
     taskRunReconcile = reconcileTaskRuns()
   } catch (error) {
     console.error('[dashboard] Could not reconcile task runs', error)
+  }
+  for (const project of attemptProjects()) {
+    try {
+      pruneAttempts(project.path, {
+        finishedAt: (taskId) => {
+          const latest = attemptRuns(taskId, project.id)[0]
+          return latest ? Date.parse(latest.created_at) : undefined
+        },
+      })
+    } catch (error) {
+      console.error(`[dashboard] Could not prune attempts for ${project.path}`, error)
+    }
   }
   let stopped = false
   let childrenStopped = Promise.resolve()

@@ -84,6 +84,8 @@ export function printGraphSummary(
           : String(rcRaw)
     const tokStr = `${e.tokens.input}/${e.tokens.output}`
     const outLabel: Record<typeof e.outcome, string> = {
+      paused: 'paused',
+      pending: 'pending',
       completed: 'completed',
       rate_limited_then_completed: 'rate-limit→done',
       failed_permanent: 'failed',
@@ -131,9 +133,7 @@ export function printGraphSummary(
 
   if (unfinished.length > 0) {
     console.log('')
-    console.log(
-      `  — Unfinished (${unfinished.length}) — circuit breaker tripped; tasks remain 'pending' for next run`,
-    )
+    console.log(`  — Unfinished (${unfinished.length}) — tasks waiting to resume`)
     console.log(sep)
     console.log(header)
     console.log(sep)

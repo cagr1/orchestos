@@ -75,6 +75,8 @@ export function taskRunSettled(
   switch (task.status) {
     case 'done':
       return { outcome: 'completed', reason: null }
+    case 'paused':
+      return { outcome: 'interrupted', reason }
     case 'failed':
     case 'failed_permanent':
       return { outcome: 'failed', reason }
@@ -115,6 +117,7 @@ function reconcileRow(
   if (!result) return 'watching'
   if (row.launch_id && alive) return 'watching'
   const terminal =
+    task.status === 'paused' ||
     task.status === 'done' ||
     task.status === 'failed' ||
     task.status === 'failed_permanent' ||
@@ -130,7 +133,7 @@ function reconcileRow(
   if (alive) return 'watching'
   if (task.status === 'running') {
     updateTaskStatus(row.root, row.task_id, {
-      status: 'failed',
+      status: 'paused',
       retry_reason: INTERRUPTED_REASON,
     })
   }

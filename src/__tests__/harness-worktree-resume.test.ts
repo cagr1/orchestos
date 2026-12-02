@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test'
 import {
   existsSync,
   mkdirSync,
@@ -11,15 +11,21 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DEFAULT_CONFIG } from '../config/schema.ts'
+import { INTERRUPTED_REASON, reconcileTaskRuns } from '../dashboard/handlers/task-run-reconcile.ts'
 import {
   handleApiTasksApply,
   handleApiTasksBulkDelete,
   handleApiTasksDelete,
   loadTaskRows,
 } from '../dashboard/handlers/tasks.ts'
+import { getProject, purgeProject, upsertProject } from '../db/projects.ts'
 import { getRun } from '../db/runs.ts'
 import { db } from '../db/sqlite.ts'
+import { upsertTaskRunWatch } from '../db/task-run-watch.ts'
 import { _resetCatalog } from '../router/model-catalog.ts'
+import { recordAttempt } from '../run/attempts.ts'
+import { CliFailure } from '../run/executors/cli-failure.ts'
+import { singleShotEngine } from '../run/executors/single-shot.ts'
 import { runGraph } from '../run/graph-runner.ts'
 import { runTask } from '../run/harness.ts'
 import { RunLogger } from '../run/logger.ts'
@@ -208,7 +214,9 @@ async function execute(root: string, task: Task) {
         ? 'done'
         : result.status === 'retry'
           ? 'pending'
-          : 'failed_permanent',
+          : result.status === 'paused'
+            ? 'paused'
+            : 'failed_permanent',
   })
   return result
 }
@@ -375,10 +383,10 @@ test('exhausted QA preserves work; Apply merges effective paths, leaves verdict 
   })
   reviewer('fail')
   const result = await execute(root, task)
-  expect(result.status).toBe('failed')
+  expect(result.status).toBe('paused')
   const stored = loadTasks(root).tasks[0]!
-  expect(stored.status).toBe('failed_permanent')
-  expect(stored.retry_reason).toEndWith(`Trabajo conservado en la rama ${stored.resume!.branch}.`)
+  expect(stored.status).toBe('paused')
+  expect(stored.retry_reason).not.toContain('\n')
   expect(loadTaskRows(root)[0]!.resume).toEqual(stored.resume)
   const response = handleApiTasksApply(new URL(`http://localhost/api/tasks/${task.id}/apply`), root)
   expect(response.status).toBe(200)
@@ -409,9 +417,9 @@ test('failed checks retain worktree even when exhausted, without calling QA', as
     throw new Error('QA must not run')
   }) as unknown as typeof fetch
   const result = await execute(root, task)
-  expect(result.status).toBe('failed')
+  expect(result.status).toBe('paused')
   expect(readFileSync(join(result.resume!.worktree, 'out.txt'), 'utf8')).toBe('failed check work')
-  expect(result.retryReason).toEndWith(`Trabajo conservado en la rama ${result.resume!.branch}.`)
+  expect(result.retryReason).not.toContain('\n')
 })
 
 test('openWorktree rejects another repo, wrong branch and missing paths; stale resume starts fresh', async () => {
@@ -491,9 +499,9 @@ test('graph persists resume intact when the harness has insufficient output budg
   })
 
   expect(result.tasks).toHaveLength(1)
-  expect(result.tasks[0]).toMatchObject({ outcome: 'blocked', usd_cost: 0 })
+  expect(result.tasks[0]).toMatchObject({ outcome: 'paused', usd_cost: 0 })
   const stored = loadTasks(root).tasks[0]!
-  expect(stored.status).toBe('blocked')
+  expect(stored.status).toBe('paused')
   expect(stored.retry_reason).toContain('context insuficiente:')
   expect(stored.retry_reason).toContain('se necesitan al menos 2048')
   expect(stored.resume).toEqual(task.resume)
@@ -510,6 +518,7 @@ for (const mode of ['individual', 'bulk'] as const) {
     const tasks = [task, { ...task, id: 'uso61b-second' }, { ...task, id: 'uso61b-keep' }]
     const worktrees = tasks.map((item) => {
       const wt = createWorktree(item.id, 'main', root)
+      recordAttempt(root, `.orchestos/attempts/${item.id}`, item.id)
       writeFileSync(join(wt.path, 'out.txt'), item.id)
       item.resume = { worktree: wt.path, branch: wt.branch, base: 'main', session_id: item.id }
       return wt
@@ -534,6 +543,7 @@ for (const mode of ['individual', 'bulk'] as const) {
     )
     const listed = git(['worktree', 'list', '--porcelain'], root).stdout
     for (const [index, item] of tasks.entries()) {
+      expect(existsSync(join(root, '.orchestos/attempts', item.id))).toBe(!ids.includes(item.id))
       const wt = worktrees[index]!
       if (ids.includes(item.id)) {
         expect(existsSync(wt.path)).toBe(false)
@@ -600,7 +610,7 @@ test('USO.70.2 QA exception pauses the harness, preserves work and does not spen
       },
     },
   })
-  expect(result.status).toBe('pending')
+  expect(result.status).toBe('paused')
   expect(result.retryReason).toContain('QA no pudo revisar: reviewer unavailable')
   expect(result.qaVerdict).toBeUndefined()
   expect(task.retry_count).toBe(1)
@@ -613,4 +623,111 @@ test('USO.70.2 QA exception pauses the harness, preserves work and does not spen
   expect(run.failure_kind).toBe('unexpected')
   expect(run.qa_verdict).toBeNull()
   expect(run.qa_reason).toContain('QA no pudo revisar: reviewer unavailable')
+})
+
+test('SIGKILL after worktree creation leaves a paused task with durable resume', async () => {
+  const { root, task } = fixture({ engine: 'single-shot', executor_model: 'mock/model' })
+  const script = join(home, 'kill-runner.ts')
+  const ready = join(home, 'kill-runner-ready')
+  const modulePath = (path: string) =>
+    JSON.stringify(new URL(`../${path}`, import.meta.url).pathname)
+  writeFileSync(
+    script,
+    `
+    import { writeFileSync } from 'node:fs'
+    import { join } from 'node:path'
+    import { runMigrations } from ${modulePath('db/migrate.ts')}
+    import { DEFAULT_CONFIG } from ${modulePath('config/schema.ts')}
+    import { loadTasks } from ${modulePath('tasks/loader.ts')}
+    import { runTask } from ${modulePath('run/harness.ts')}
+    import { RunLogger } from ${modulePath('run/logger.ts')}
+    import { singleShotEngine } from ${modulePath('run/executors/single-shot.ts')}
+    runMigrations()
+    const root = ${JSON.stringify(root)}
+    const task = loadTasks(root).tasks[0]
+    singleShotEngine.run = async (ctx) => {
+      writeFileSync(join(ctx.effectiveRoot, 'out.txt'), 'work before SIGKILL')
+      writeFileSync(${JSON.stringify(ready)}, 'ready')
+      setInterval(() => {}, 1000)
+      return await new Promise(() => {})
+    }
+    await runTask({ projectRoot: root, task, contextText: '', logger: new RunLogger(root, task.id), sandboxMode: 'worktree', sandboxBranch: 'main', orcheConfig: { ...DEFAULT_CONFIG, roles: { executor: { agent: 'api', provider: 'openrouter', model: 'mock/model' }, reviewer: { agent: 'api', provider: 'openrouter', model: 'mock/reviewer' } } } })
+  `,
+  )
+  updateTaskStatus(root, task.id, { status: 'running' })
+  upsertProject(root, {} as never, '')
+  const project = getProject(root)!
+  const proc = original.spawn([process.execPath, script], {
+    cwd: root,
+    env: { ...process.env, ORCHESTOS_CLAUDE_USAGE_LIVE: '0' },
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
+  const output = new Response(proc.stderr).text()
+  try {
+    const deadline = Date.now() + 15_000
+    while (!existsSync(ready) && Date.now() < deadline) await Bun.sleep(25)
+    expect(existsSync(ready)).toBe(true)
+    const before = loadTasks(root).tasks[0]!
+    expect(before.resume?.worktree).toBeTruthy()
+    proc.kill('SIGKILL')
+    await proc.exited
+    upsertTaskRunWatch({
+      root,
+      task_id: task.id,
+      project_id: project.id,
+      session_id: null,
+      pid: proc.pid,
+    })
+    reconcileTaskRuns({ probe: () => false, schedule: () => ({ stop() {} }) }).stop()
+    const after = loadTasks(root).tasks[0]!
+    expect(after.status).toBe('paused')
+    expect(after.retry_reason).toBe(INTERRUPTED_REASON)
+    expect(after.resume).toEqual(before.resume)
+    expect(readFileSync(join(after.resume!.worktree, 'out.txt'), 'utf8')).toBe(
+      'work before SIGKILL',
+    )
+  } finally {
+    proc.kill('SIGKILL')
+    await proc.exited
+    const stderr = await output
+    if (!existsSync(ready)) console.error(stderr)
+    purgeProject(project.id)
+    db.run('DELETE FROM task_run_watch WHERE root = ?', [root])
+  }
+}, 30_000)
+
+test('typed timeout pauses a worktree attempt with durable resume and one-line reason', async () => {
+  const { root, task } = fixture({ engine: 'single-shot' })
+  const engine = spyOn(singleShotEngine, 'run').mockImplementation(async (ctx) => {
+    expect(loadTasks(root).tasks[0]!.resume?.worktree).toBe(ctx.effectiveRoot)
+    writeFileSync(join(ctx.effectiveRoot, 'out.txt'), 'unfinished on timeout')
+    throw new CliFailure({ kind: 'timeout', message: 'provider stopped\nmore detail' })
+  })
+  try {
+    const result = await runTask({
+      projectRoot: root,
+      contextText: '',
+      task,
+      logger: new RunLogger(root, task.id),
+      sandboxMode: 'worktree',
+      sandboxBranch: 'main',
+      modelOverride: task.executor_model,
+      orcheConfig: {
+        ...DEFAULT_CONFIG,
+        roles: {
+          executor: { agent: 'api', provider: 'openrouter', model: 'mock/model' },
+          reviewer: { agent: 'api', provider: 'openrouter', model: 'mock/reviewer' },
+        },
+      },
+    })
+    expect(result.status).toBe('paused')
+    expect(result.retryReason).toBe('provider stopped more detail')
+    expect(result.resume).toEqual(loadTasks(root).tasks[0]!.resume)
+    expect(readFileSync(join(result.resume!.worktree, 'out.txt'), 'utf8')).toBe(
+      'unfinished on timeout',
+    )
+  } finally {
+    engine.mockRestore()
+  }
 })

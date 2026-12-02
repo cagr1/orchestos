@@ -1,5 +1,6 @@
 import { cpSync, existsSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { delimiter, dirname, join, win32 } from 'node:path'
+import { recordAttempt } from './attempts.ts'
 import { isBuildArtifact } from './effective-outputs.ts'
 import {
   listCommittedWorktreePaths,
@@ -406,6 +407,7 @@ function mergeWorktreeBackLocked(
     const relative = `.orchestos/attempts/${worktree.branch}`
     const destination = resolveProjectPath(worktree.projectRoot, relative, 'write')
     mkdirSync(destination, { recursive: true })
+    recordAttempt(worktree.projectRoot, relative, worktree.branch.split('/')[1] ?? '')
     const patch = Bun.spawnSync(
       ['git', '--literal-pathspecs', 'diff', '--binary', 'HEAD', '--', ...excluded],
       { cwd: worktree.path },

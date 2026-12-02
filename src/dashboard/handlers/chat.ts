@@ -1498,7 +1498,13 @@ async function handleApiChat(
     }
 
     let taskRows: any[] = []
-    const taskCounts: Record<string, number> = { pending: 0, running: 0, done: 0, failed: 0 }
+    const taskCounts: Record<string, number> = {
+      pending: 0,
+      running: 0,
+      done: 0,
+      failed: 0,
+      paused: 0,
+    }
 
     if (hasProjectContext)
       try {

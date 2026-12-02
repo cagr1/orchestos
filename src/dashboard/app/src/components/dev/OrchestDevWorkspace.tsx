@@ -896,8 +896,11 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                   card={{
                     ...card,
                     resume: task?.resume,
+                    retryReason: task?.retryReason,
                     state:
-                      task?.status === 'running' || task?.status === 'done'
+                      task?.status === 'running' ||
+                      task?.status === 'done' ||
+                      task?.status === 'paused'
                         ? task.status
                         : card.state,
                   }}

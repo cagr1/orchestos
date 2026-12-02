@@ -117,6 +117,7 @@ export const PlanBoardView: React.FC<PlanBoardViewProps> = ({
   }
 
   const columns: { id: TaskStatus; title: string; dot: string }[] = [
+    { id: 'paused', title: 'Paused', dot: 'bg-app-warning' },
     { id: 'pending', title: 'Pending / Backlog', dot: 'bg-app-muted' },
     { id: 'running', title: 'Sandboxed Running', dot: 'bg-app-accent' },
     { id: 'blocked', title: 'Blocked by DAG', dot: 'bg-app-warning' },
@@ -126,6 +127,7 @@ export const PlanBoardView: React.FC<PlanBoardViewProps> = ({
   ]
 
   const statusDot: Record<string, string> = {
+    paused: 'bg-app-warning',
     pending: 'bg-app-muted',
     running: 'bg-app-accent',
     blocked: 'bg-app-warning',

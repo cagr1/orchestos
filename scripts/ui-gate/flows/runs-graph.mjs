@@ -158,7 +158,8 @@ export default async function runsGraph({ page, api, step, note, shot, visible, 
       task &&
       (task.retryCount > retryCount ||
         task.status === 'failed' ||
-        task.status === 'failed_permanent')
+        task.status === 'failed_permanent' ||
+        task.status === 'paused')
     ) {
       const listedRuns = await api('/api/runs', {
         headers: { 'x-orchestos-project-id': project.id },

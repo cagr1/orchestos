@@ -371,6 +371,7 @@ export const opencodeEngine: ExecutorEngine = {
     const files = readWorktreeDiff(ctx.effectiveRoot, ctx.task.output)
 
     const outcome: ExecutorOutcome = {
+      ...(timedOut ? { pauseReason: 'OpenCode ran out of time' } : {}),
       files,
       inputTokens: parsed.inputTokens,
       outputTokens: parsed.outputTokens,

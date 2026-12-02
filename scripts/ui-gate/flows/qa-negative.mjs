@@ -30,7 +30,7 @@ async function waitForTaskChange(
     if (
       task &&
       (terminalOnly
-        ? task.status === 'done' || task.status === 'failed_permanent'
+        ? task.status === 'done' || task.status === 'failed_permanent' || task.status === 'paused'
         : task.status !== 'pending' && task.status !== 'running')
     )
       return task
@@ -387,7 +387,9 @@ export default async function qaNegative({ page, api, step, shot, visible, clean
     : null
   await step(
     'rejection retried automatically',
-    (rejected.task?.status === 'done' || rejected.task?.status === 'failed_permanent') &&
+    (rejected.task?.status === 'done' ||
+      rejected.task?.status === 'failed_permanent' ||
+      rejected.task?.status === 'paused') &&
       rejected.task?.retryCount >= 1 &&
       (rejected.task?.status !== 'done' || finalOutput === 'AZUL'),
     JSON.stringify({

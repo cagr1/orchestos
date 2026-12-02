@@ -16,6 +16,7 @@
 
 import { calcCost } from '../../router/pricing.ts'
 import { parseLLMResponse } from '../contract.ts'
+import { CliFailure } from './cli-failure.ts'
 import type { ExecutorEngine } from './types.ts'
 
 export class ExecutorLLMCallError extends Error {}
@@ -42,6 +43,7 @@ export const singleShotEngine: ExecutorEngine = {
         maxTokens: opts.maxTokens,
       })
     } catch (e: any) {
+      if (e instanceof CliFailure) throw e
       throw new ExecutorLLMCallError(e.message)
     }
 

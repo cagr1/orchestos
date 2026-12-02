@@ -1,26 +1,3 @@
-/**
- * src/run/graph-runner.ts
- *
- * A2 — Graph runner: topological traversal that walks the full DAG.
- * A branch that exhausts retries marks its dependents as 'blocked' with
- * explicit reason and continues independent branches (no global break).
- *
- * A4 — Circuit breaker: three independent limits (iterations, wall-clock,
- * max cost), plus context-monitor `cost_notice` integration.
- * Any limit crossed → stop immediately, leave remaining tasks `pending`
- * for a future `--graph` invocation.
- *
- * Design: docs/done/design/graph-runner-design.md
- *
- * Reglas del plan.md:
- *   - Nunca hace break global ante un failed (como no hace --all)
- *   - Una rama que agota retries marca dependientes como blocked con razón explícita
- *   - Las ramas independientes continúan sin tocarse
- *   - Reusa 'blocked' status existente en TaskStatus (src/tasks/schema.ts)
- *   - Circuit breaker con 3 topes: iteraciones (200), costo acumulado, wall-clock
- *   - cost_notice del context-monitor integrado como warning informativo + umbral de parada
- */
-
 import type { FailurePattern } from '../agents/diagnose.ts'
 import { diagnoseTask } from '../agents/diagnose.ts'
 import type { OrcheConfig } from '../config/schema.ts'
@@ -65,6 +42,8 @@ const commitTasksYamlReal = commitTasksYaml
 // ---------------------------------------------------------------------------
 
 type GraphOutcome =
+  | 'pending'
+  | 'paused'
   | 'completed'
   | 'failed_permanent'
   | 'blocked'
@@ -147,7 +126,6 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
   let circuitBreakReason: string | undefined
 
   const requeuedForRateLimit = new Set<string>()
-  const blockedAncestors = new Set<string>()
 
   const startedAt = Date.now()
 
@@ -174,11 +152,10 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
     const file = loadTasksFn(projectRoot)
     const tasks = file.tasks
 
-    // Find ready tasks: pending, all deps done, not already a blocked ancestor
+    // Find ready tasks: pending, all deps done
     const ready = tasks.filter(
       (t) =>
         t.status === 'pending' &&
-        !blockedAncestors.has(t.id) &&
         t.depends_on.every((dep) => {
           const depTask = tasks.find((x) => x.id === dep)
           return depTask?.status === 'done'
@@ -186,7 +163,7 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
     )
 
     const anyPendingNotBlocked = tasks.some(
-      (t) => t.status === 'pending' && !blockedAncestors.has(t.id),
+      (t) => t.status === 'pending' && !waitingOnPaused(tasks, t.id),
     )
 
     // AR.1 — el runner es secuencial: nada fuera de este loop cambia
@@ -196,7 +173,7 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
     // igual que --all (cli.ts:1070-1073), en vez de un busy-wait silencioso.
     if (ready.length === 0) {
       if (anyPendingNotBlocked) {
-        const stuck = tasks.filter((t) => t.status === 'pending' && !blockedAncestors.has(t.id))
+        const stuck = tasks.filter((t) => t.status === 'pending')
         const detail = stuck
           .map((t) => {
             const unmet = t.depends_on.filter(
@@ -215,7 +192,6 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
     for (const task of ready) {
       circuitBreakReason = limitReason(0)
       if (circuitBreakReason) break
-      if (blockedAncestors.has(task.id)) continue
 
       const t0 = performance.now()
       const entry = await executeSingleTask(
@@ -236,7 +212,6 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
           limitReason,
         },
         requeuedForRateLimit,
-        blockedAncestors,
       )
       entry.elapsed_ms = Math.round(performance.now() - t0)
 
@@ -253,6 +228,8 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
 
       if (entry.outcome === 'failed_permanent') {
         console.error(`[graph] ✗ ${task.id} failed permanently — branch blocked`)
+      } else if (entry.outcome === 'paused') {
+        console.error(`[graph] ⏸ ${task.id} paused — ${entry.error}`)
       } else if (entry.outcome === 'blocked') {
         console.error(`[graph] ⊘ ${task.id} blocked`)
       } else if (entry.outcome === 'rate_limited_then_completed') {
@@ -297,11 +274,19 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
   // tampoco tenían entry). Sin esto, B2 (reporte de cierre) no puede distinguir
   // "no se llegó a ejecutar" de "no existía".
   const reportedIds = new Set(entries.map((e) => e.id))
-  for (const t of loadTasksFn(projectRoot).tasks) {
+  const remainingTasks = loadTasksFn(projectRoot).tasks
+  for (const t of remainingTasks) {
     if (reportedIds.has(t.id) || t.status === 'done') continue
     entries.push({
       id: t.id,
-      outcome: t.status === 'blocked' ? 'blocked' : 'skipped_circuit_breaker',
+      outcome:
+        t.status === 'paused'
+          ? 'paused'
+          : t.status === 'blocked'
+            ? 'blocked'
+            : t.status === 'pending' && waitingOnPaused(remainingTasks, t.id)
+              ? 'pending'
+              : 'skipped_circuit_breaker',
       error: t.retry_reason,
       usd_cost: 0,
       tokens: { input: 0, output: 0 },
@@ -328,16 +313,6 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
 // Execute a single task with internal retry loop
 // ---------------------------------------------------------------------------
 
-/**
- * Executes one task within the graph context.
- * Handles the full lifecycle internally:
- *   1. Dependency check → 'blocked'
- *   2. runTask → 'done' / 'retry' (loop) / 'failed'
- *   3. Upon failed_permanent: diagnose + apply strategy per design.md §2
- *      - rate_limit → one requeue with backoff
- *      - all other patterns → block descendants, continue independent branches
- * Returns only when the task reaches a terminal outcome.
- */
 async function executeSingleTask(
   task: Task,
   ctx: {
@@ -356,7 +331,6 @@ async function executeSingleTask(
     limitReason: (extraCost: number) => string | undefined
   },
   requeuedForRateLimit: Set<string>,
-  blockedAncestors: Set<string>,
 ): Promise<GraphTaskEntry> {
   const {
     projectRoot,
@@ -539,12 +513,36 @@ async function executeSingleTask(
         qa_verdict: harnessResult.qaVerdict,
         retry_reason: undefined,
         resume: undefined,
+        saved_attempt: undefined,
       })
       return {
         id: taskId,
         // Si llegó a 'done' tras un requeue por rate_limit, refleja ese camino
         // en el outcome (antes este caso se reportaba como 'completed' a secas).
         outcome: requeuedForRateLimit.has(taskId) ? 'rate_limited_then_completed' : 'completed',
+        usd_cost: accCost,
+        tokens: { input: accInput, output: accOutput },
+        elapsed_ms: 0,
+      }
+    }
+
+    if (
+      harnessResult.status === 'paused' &&
+      harnessResult.pauseCause !== 'exhausted' &&
+      harnessResult.failureKind !== 'rate-limit'
+    ) {
+      persist(taskId, {
+        status: 'paused',
+        run_id: harnessResult.runId || currentTask.run_id,
+        qa_verdict: harnessResult.qaVerdict ?? currentTask.qa_verdict,
+        retry_reason: harnessResult.retryReason,
+        resume: harnessResult.resume,
+        saved_attempt: harnessResult.saved_attempt ?? currentTask.saved_attempt,
+      })
+      return {
+        id: taskId,
+        outcome: 'paused',
+        error: harnessResult.retryReason,
         usd_cost: accCost,
         tokens: { input: accInput, output: accOutput },
         elapsed_ms: 0,
@@ -586,15 +584,20 @@ async function executeSingleTask(
     }
 
     // ── Failed (all harness retries exhausted) ───────────────────────────
-    const isPermanent = currentTask.retry_count + 1 >= MAX_RETRIES
-    const newStatus = isPermanent ? 'failed_permanent' : 'failed'
+    const exhausted =
+      harnessResult.status === 'paused' || currentTask.retry_count + 1 >= MAX_RETRIES
+    const newStatus = exhausted ? 'paused' : 'failed'
     persist(taskId, {
       status: newStatus,
+      run_id: harnessResult.runId || currentTask.run_id,
+      qa_verdict: harnessResult.qaVerdict ?? currentTask.qa_verdict,
+      retry_count: currentTask.retry_count + 1,
+      saved_attempt: harnessResult.saved_attempt ?? currentTask.saved_attempt,
       retry_reason: harnessResult.retryReason,
       resume: harnessResult.resume,
     })
 
-    if (!isPermanent) {
+    if (!exhausted) {
       // AR.6: sí es alcanzable, no es un edge case — el harness devuelve
       // 'failed' (no 'retry') para parse_error y contract_violation sin mirar
       // retry_count (harness.ts:198,210), así que esta rama es el camino normal
@@ -633,19 +636,9 @@ async function executeSingleTask(
       continue
     }
 
-    // ── Block the branch ────────────────────────────────────────────────
-    blockedAncestors.add(taskId)
-    const descendants = findAllDescendants(taskId, loadTasksFn(projectRoot).tasks)
-    for (const descId of descendants) {
-      persist(descId, {
-        status: 'blocked',
-        retry_reason: `blocked by failed_permanent ancestor: ${taskId} — ${diag.suggestion}`,
-      })
-    }
-
     return {
       id: taskId,
-      outcome: 'failed_permanent',
+      outcome: 'paused',
       error: harnessResult.retryReason,
       usd_cost: accCost,
       tokens: { input: accInput, output: accOutput },
@@ -654,9 +647,10 @@ async function executeSingleTask(
   }
 
   // Safety net: should not reach here
+  persist(taskId, { status: 'paused', retry_reason: 'exceeded max retry attempts in graph runner' })
   return {
     id: taskId,
-    outcome: 'failed_permanent',
+    outcome: 'paused',
     error: 'exceeded max retry attempts in graph runner',
     usd_cost: accCost,
     tokens: { input: accInput, output: accOutput },
@@ -664,25 +658,16 @@ async function executeSingleTask(
   }
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/** Finds all tasks that transitively depend on the given taskId */
-function findAllDescendants(taskId: string, tasks: Task[]): string[] {
-  const visited = new Set<string>()
-  function dfs(id: string) {
-    for (const t of tasks) {
-      if (t.depends_on.includes(id) && !visited.has(t.id)) {
-        visited.add(t.id)
-        dfs(t.id)
-      }
-    }
-  }
-  dfs(taskId)
-  return [...visited]
-}
-
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function waitingOnPaused(tasks: Task[], id: string, visited = new Set<string>()): boolean {
+  if (visited.has(id)) return false
+  visited.add(id)
+  const task = tasks.find((item) => item.id === id)
+  return (
+    task?.status === 'paused' ||
+    Boolean(task?.depends_on.some((dep) => waitingOnPaused(tasks, dep, visited)))
+  )
 }

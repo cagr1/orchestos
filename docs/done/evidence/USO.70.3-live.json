@@ -1,0 +1,133 @@
+{
+  "item": "USO.70.3",
+  "executor": "Codex",
+  "baseCommit": "d853d90399b4fc1a054a405b5b5acd017763719a",
+  "scope": "paused, Resume/Apply, API attempt recovery, retention and harness comment pruning",
+  "planModified": false,
+  "committed": false,
+  "delegated": false,
+  "verification": [
+    {
+      "command": "bun run typecheck",
+      "exitCode": 0,
+      "raw": "/tmp/USO.70.3-typecheck-verified.log"
+    },
+    {
+      "command": "bun run lint",
+      "exitCode": 0,
+      "raw": "/tmp/USO.70.3-lint-verified.log"
+    },
+    {
+      "command": "bun run build:app",
+      "exitCode": 0,
+      "raw": "/tmp/USO.70.3-build-verified.log"
+    },
+    {
+      "command": "bun test src/__tests__/attempts.test.ts src/__tests__/harness-evidence.test.ts src/__tests__/harness-worktree-resume.test.ts src/__tests__/graph-runner.test.ts src/__tests__/graph-summary.test.ts src/__tests__/agentic-engine.test.ts src/__tests__/external-engine.test.ts src/__tests__/codex-engine.test.ts src/__tests__/opencode-engine.test.ts src/dashboard/handlers/task-run-reconcile.test.ts src/dashboard/handlers/task-report.test.ts src/dashboard/handlers/tasks.test.ts src/dashboard/app/src/components/thread/TaskCard.test.tsx src/dashboard/app/src/components/thread/taskCards.test.ts src/dashboard/app/src/api/tasks.test.ts src/dashboard/app/src/api/task-run-polling.test.ts src/tasks/loader.test.ts",
+      "exitCode": 0,
+      "pass": 308,
+      "fail": 0,
+      "raw": "/tmp/USO.70.3-tests-final.log"
+    },
+    {
+      "command": "bun test src/__tests__/harness-evidence.test.ts -t 'USO.70.3 API recovery'",
+      "exitCode": 0,
+      "pass": 8,
+      "fail": 0,
+      "raw": "/tmp/USO.70.3-api-recovery-final.log"
+    },
+    {
+      "command": "bun test src/__tests__/harness-worktree-resume.test.ts -t 'typed timeout'",
+      "exitCode": 0,
+      "pass": 1,
+      "fail": 0,
+      "raw": "/tmp/USO.70.3-timeout-test.log"
+    },
+    {
+      "command": "bun test src/__tests__/attempts.test.ts",
+      "exitCode": 0,
+      "pass": 11,
+      "fail": 0,
+      "raw": "/tmp/USO.70.3-attempts-final.log"
+    },
+    {
+      "command": "bun test src/__tests__/tasks-schema-strict.test.ts src/mcp/task-status.test.ts",
+      "exitCode": 0,
+      "pass": 25,
+      "fail": 0,
+      "raw": "/tmp/USO.70.3-schema-mcp-tests.log"
+    },
+    {
+      "command": "bunx biome lint --only=correctness/noUndeclaredVariables scripts/ui-gate/flows",
+      "exitCode": 0,
+      "raw": "/tmp/USO.70.3-flows-lint-final.log"
+    }
+  ],
+  "live": {
+    "detail": {
+      "label": "PAUSED",
+      "resume": true,
+      "screenshot": "/tmp/USO.70.3-detail.png"
+    },
+    "paused": true,
+    "reasonOccurrences": 1,
+    "resume": {
+      "retryCount": 0,
+      "preserved": true,
+      "runner": "fixture; no external CLI invoked"
+    },
+    "apply": {
+      "status": "done",
+      "output": "trabajo apply-task"
+    },
+    "pageErrors": [],
+    "screenshot": "/tmp/USO.70.3-paused.png",
+    "command": "bun run gate:evidence -- --label uso.70.3 --evidence-home /tmp/uso703-durable -- bun /tmp/USO.70.3-live.ts",
+    "exitCode": 0,
+    "raw": "/tmp/USO.70.3-live-verified.log",
+    "screenshotsInspected": true,
+    "screenshotsTemporary": true,
+    "scope": "Real dashboard and browser; Resume endpoint/persistence with runner fixture; Apply performs a real merge in a disposable repository. No external agent CLI invoked."
+  },
+  "allRawGateOutput": "/tmp/USO.70.3-gates.log",
+  "notRun": ["test:coverage", "nightly:run", "security:gate", "independent provider review"],
+  "visibleText": ["Paused", "PAUSED", "Resume"],
+  "real_claude": {
+    "timeout_60s": {
+      "status": "paused",
+      "reason": "claude code timed out after 60000ms with no result event — cost unknown, not reported as $0",
+      "resume": true,
+      "partialKept": true,
+      "bMissing": true,
+      "realTreeClean": true,
+      "sameWorktree": true,
+      "final": {
+        "status": "done",
+        "a": true,
+        "b": true,
+        "aNotRewritten": true
+      }
+    },
+    "sigkill_runner": {
+      "status": "paused",
+      "reason": "Interrupted: the task runner stopped before the task finished.",
+      "resume": true,
+      "partialKept": true,
+      "bMissing": true,
+      "realTreeClean": true,
+      "sameWorktree": true,
+      "final": {
+        "status": "done",
+        "a": true,
+        "b": true,
+        "aNotRewritten": true
+      }
+    },
+    "notCovered": [
+      "cupo agotado, contexto y 3 intentos: solo tests",
+      "Codex y OpenCode reales",
+      "motor API real"
+    ]
+  },
+  "pass": true
+}

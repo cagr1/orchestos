@@ -539,7 +539,9 @@ program
           }
           console.log(`[run --graph] (dry-run) ${tasks.length} task(s) in ${tasksPath(root)}\n`)
           // Layered topological order: tasks with no pending ancestors first
-          const doneOrPending = tasks.filter((t) => t.status !== 'failed_permanent')
+          const doneOrPending = tasks.filter(
+            (t) => t.status !== 'failed_permanent' && t.status !== 'paused',
+          )
           const layers: string[][] = []
           const placed = new Set<string>()
           let progress = true
@@ -607,7 +609,8 @@ program
         printGraphSummary(result, root)
         // Exit code: 0 only if autonomy is 100% (no failures, no circuit break)
         const failed = result.tasks.some(
-          (e) => e.outcome === 'failed_permanent' || e.outcome === 'blocked',
+          (e) =>
+            e.outcome === 'failed_permanent' || e.outcome === 'paused' || e.outcome === 'blocked',
         )
         process.exit(failed || result.circuit_break_reason ? 1 : 0)
       }
@@ -1056,6 +1059,7 @@ task
       done: '✓',
       failed: '✗',
       failed_permanent: '✗✗',
+      paused: '⏸',
       blocked: '⊘',
     }
     for (const t of file.tasks) {
@@ -1309,6 +1313,7 @@ task
             run_id: result.runId,
             qa_verdict: result.qaVerdict,
             resume: undefined,
+            saved_attempt: undefined,
             retry_reason: undefined,
           })
           const taskProjectId = project?.id ?? getProject(root)?.id
@@ -1355,8 +1360,20 @@ task
           return 'retry'
         }
 
-        // context budget insufficient — no se intentó la llamada, no cuenta como
-        // retry/falla: la tarea queda pending tal cual (ver harness.ts pre-flight)
+        if (result.status === 'paused') {
+          updateTaskStatus(root, taskId, {
+            status: 'paused',
+            retry_count: t.retry_count + (result.pauseCause === 'exhausted' ? 1 : 0),
+            qa_verdict: result.qaVerdict ?? t.qa_verdict,
+            run_id: result.runId || t.run_id,
+            resume: result.resume,
+            saved_attempt: result.saved_attempt ?? t.saved_attempt,
+            retry_reason: result.retryReason,
+          })
+          console.error(`[task] ⏸ ${taskId} paused — ${result.retryReason}`)
+          return 'blocked'
+        }
+
         if (result.status === 'pending') {
           updateTaskStatus(root, taskId, {
             status: 'pending',
@@ -2347,6 +2364,16 @@ async function runClarifyMode(
       retry_reason: result.retryReason,
     })
     console.log(`[task] ↺ ${taskId} retry · ${result.retryReason}`)
+  } else if (result.status === 'paused') {
+    updateTaskStatus(root, taskId, {
+      status: 'paused',
+      run_id: result.runId || t.run_id,
+      retry_count: t.retry_count + (result.pauseCause === 'exhausted' ? 1 : 0),
+      resume: result.resume,
+      saved_attempt: result.saved_attempt ?? t.saved_attempt,
+      retry_reason: result.retryReason,
+    })
+    console.log(`[task] ⏸ ${taskId} paused · ${result.retryReason}`)
   } else if (result.status === 'pending') {
     updateTaskStatus(root, taskId, {
       status: 'pending',

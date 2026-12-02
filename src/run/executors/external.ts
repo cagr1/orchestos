@@ -871,18 +871,16 @@ export const externalEngine: ExecutorEngine = {
           (!began && !lastAssistant && !parsed.num_turns))
       )
         return fresh()
-      throw new ExecutorExternalError(
-        new CliFailure(
-          cliFailureNotice(
-            parsed.result?.trim() ||
-              parsed.errors?.join('; ') ||
-              apiError ||
-              'Claude Code reported an API error',
-            'Claude Code CLI',
-            ctx.model,
-            apiError ? claudeFailureKind(apiError) : undefined,
-          ),
-        ).message,
+      throw new CliFailure(
+        cliFailureNotice(
+          parsed.result?.trim() ||
+            parsed.errors?.join('; ') ||
+            apiError ||
+            'Claude Code reported an API error',
+          'Claude Code CLI',
+          ctx.model,
+          apiError ? claudeFailureKind(apiError) : undefined,
+        ),
       )
     }
 
@@ -902,6 +900,7 @@ export const externalEngine: ExecutorEngine = {
     const files = readWorktreeDiff(ctx.effectiveRoot, ctx.task.output)
 
     const outcome: ExecutorOutcome = {
+      ...(timedOut ? { pauseReason: 'Claude Code ran out of time' } : {}),
       cliSessionId: parsed.session_id,
       files,
       inputTokens,

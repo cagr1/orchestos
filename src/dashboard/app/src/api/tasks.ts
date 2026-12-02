@@ -147,7 +147,10 @@ export function getRunnableTask(tasks: TaskItem[]): TaskItem | undefined {
 /** Una tarea se puede lanzar por id si está `pending` o `failed` y todas sus dependencias están `done`. */
 export function isTaskRunnable(task: TaskItem, tasks: TaskItem[]): boolean {
   return (
-    (task.status === 'pending' || task.status === 'failed') &&
+    (task.status === 'pending' ||
+      task.status === 'failed' ||
+      task.status === 'paused' ||
+      task.status === 'failed_permanent') &&
     task.depends_on.every((dependencyId) =>
       tasks.some((item) => item.id === dependencyId && item.status === 'done'),
     )
@@ -212,7 +215,11 @@ export async function runTask(
       if (latest.status === 'pending' && latest.retryReason && (retryChanged || runChanged)) {
         throw new Error(`Retry scheduled: ${latest.retryReason}`)
       }
-      if (latest.status === 'failed' || latest.status === 'failed_permanent') {
+      if (
+        latest.status === 'failed' ||
+        latest.status === 'failed_permanent' ||
+        latest.status === 'paused'
+      ) {
         throw new Error(latest.retryReason || `Task ${taskId} failed`)
       }
       return

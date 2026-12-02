@@ -18,9 +18,9 @@ Siguiente, en orden (GO de Carlos 2026-12-02):
 1. **SEC.2** cerrado 2026-12-02: claves fuera de los agentes, Bash de Claude con sandbox y ya activo en modo `full`
    (USO.70.2 no lo daba: `--restricted` lo quitaba). Sin cubrir: OpenCode y CLI propios no tienen sandbox de archivos;
    Codex, Linux, Windows y modo Manual sin prueba en vivo.
-2. **USO.70.3** — interrupción = pausa con botón. Incluye: con error del juez QA y sin worktree (motores API), los
-   cambios sin revisar quedan en el árbol real (`harness.ts`, catch del juez, introducido en USO.70.2). Definir
-   también el límite de `.orchestos/attempts/`. Podar comentarios históricos del harness al tocarlo.
+2. **USO.70.3** cerrado 2026-12-02: estado `paused` con `Resume`/`Apply`. Claude real probado en timeout y SIGKILL del
+   runner. Sin prueba real: cupo, contexto, 3 intentos, Codex, OpenCode, motor API.
+2b. **USO.72** — una tarea a medias queda `Done`: daña el resultado, va antes de seguir.
 3. **USO.70.5** — aplicar `docs/specs/USO.70.5.patch` + gate en navegador.
 4. **USO.59 / USO.60** — gate en vivo; sirve también para USO.70.1/.2.
 5. **USO.70.4** — costo desconocido de Codex.

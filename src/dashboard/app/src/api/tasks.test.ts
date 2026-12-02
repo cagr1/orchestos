@@ -245,7 +245,7 @@ describe('isTaskRunnable', () => {
     expect(
       isTaskRunnable(task('pending-dependent', 'pending', ['dependency']), [unfinishedDependency]),
     ).toBe(false)
-    for (const status of ['done', 'running', 'failed_permanent', 'blocked'] as const) {
+    for (const status of ['done', 'running', 'blocked'] as const) {
       expect(isTaskRunnable(task(status, status), [])).toBe(false)
     }
   })

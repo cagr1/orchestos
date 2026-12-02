@@ -22,6 +22,7 @@ import { getTaskRunWatch, upsertTaskRunWatch } from '../../db/task-run-watch.ts'
 import { autoRoute, describeTaskExecutor, formatRoute } from '../../router/auto-route.ts'
 import { resolveProjectAgentRule, taskFieldsFromRule } from '../../router/engine-cascade.ts'
 import { activeApprovalRun, pendingApprovals } from '../../run/approvals.ts'
+import { deleteTaskAttempts } from '../../run/attempts.ts'
 import { commitPaths, commitTasksYaml } from '../../run/commit-tasks-yaml.ts'
 import { resolveEffectiveOutputs } from '../../run/effective-outputs.ts'
 import { cliChatAdapterFor } from '../../run/executors/chat-adapters.ts'
@@ -519,7 +520,7 @@ export function handleApiTasksApply(url: URL, root: string): Response {
     return mutateTasks(root, (file) => {
       const task = file.tasks.find((item) => item.id === id)
       if (!task) return errorResponse('Task not found', 404)
-      if (task.status !== 'failed_permanent' || !task.resume)
+      if ((task.status !== 'failed_permanent' && task.status !== 'paused') || !task.resume)
         return errorResponse('Task has no failed work to apply', 409)
       const worktree = openWorktree(
         root,
@@ -550,6 +551,7 @@ export function handleApiTasksApply(url: URL, root: string): Response {
         effective.outputs,
       )
       task.status = 'done'
+      task.saved_attempt = undefined
       task.resume = undefined
       task.retry_reason = 'Aplicado por el usuario pese a QA'
       return jsonResponse({ ok: true, id })
@@ -608,7 +610,8 @@ function launchTask(
   const taskResult = mutateTasks(root, (file) => {
     const task = file.tasks.find((t: any) => t.id === id)
     if (!task) return false
-    if (task.status === 'failed' || task.status === 'failed_permanent') task.retry_count = 0
+    if (task.status === 'failed' || task.status === 'failed_permanent' || task.status === 'paused')
+      task.retry_count = 0
     if (clarification)
       task.description = `${task.description}\n\nUser clarification: ${clarification}`
     if (task.status !== 'pending') task.status = 'pending'
@@ -693,6 +696,7 @@ async function handleApiTasksSteps(
 }
 
 function cleanupTaskResume(root: string, task: Task): void {
+  deleteTaskAttempts(root, task.id)
   if (!task.resume) return
   for (const args of [
     ['worktree', 'remove', '--force', '--', task.resume.worktree],

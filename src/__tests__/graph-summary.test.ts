@@ -110,7 +110,7 @@ describe('printGraphSummary (B2)', () => {
     expect(out).toContain('✓ Completed alone (1) — no retries, no intervention')
     expect(out).toContain('↻ Retried and resolved (2) — diagnose recovered the task')
     expect(out).toContain('⊘ Branch blocked (2) — 1 failed, 1 descendant(s) skipped')
-    expect(out).toContain('— Unfinished (1) — circuit breaker tripped')
+    expect(out).toContain('— Unfinished (1) — tasks waiting to resume')
   })
 
   it('puts completed-with-no-retry in the Completed alone bucket', () => {

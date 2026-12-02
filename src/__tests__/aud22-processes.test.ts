@@ -19,7 +19,7 @@ beforeEach(() => {
   process.env.PATH = `${dir}:/usr/bin:/bin:${originalPath}`
   process.env.ORCHESTOS_HOME = join(dir, 'home')
   const fixtureDir = dir
-  watchdog = setTimeout(() => cleanupPids(fixtureDir), 5000)
+  watchdog = setTimeout(() => cleanupPids(fixtureDir), 4000)
 })
 function cleanupPids(fixtureDir: string) {
   for (const name of ['child', 'grandchild']) {
@@ -43,6 +43,8 @@ function cli(name: string, body: string) {
     `#!/bin/sh\ncase "$1" in --help) echo --restricted; exit 0;; --version) echo fake; exit 0;; esac\n${body}\n`,
     { mode: 0o755 },
   )
+  // Warm up the new script so its first-run startup cost is outside the timeout assertion.
+  Bun.spawnSync([join(dir, name), '--version'])
 }
 async function noPids() {
   await Bun.sleep(100)
@@ -67,7 +69,7 @@ for (const [engine, run] of Object.entries(runners)) {
       "trap '' TERM\necho $$ > child\n/bin/sleep 300 &\necho $! > grandchild\nwait",
     )
     // Synchronous CLI provisioning precedes the subprocess timeout.
-    const running = run(1500)
+    const running = run(500)
     watchdog.refresh()
     const start = Date.now()
     let error: unknown
@@ -77,11 +79,11 @@ for (const [engine, run] of Object.entries(runners)) {
     } catch (e) {
       error = e
     }
-    expect(Date.now() - start).toBeLessThan(4500)
+    expect(Date.now() - start).toBeLessThan(3500)
     if (engine === 'checks') expect(result).toMatchObject({ timedOut: true })
     else expect(String(error)).toContain('timed out')
     await noPids()
-  }, 7000)
+  }, 6000)
 }
 test('external: AbortSignal kills the entire process group', async () => {
   cli('claude', 'echo $$ > child\n/bin/sleep 300 &\necho $! > grandchild\nwait')

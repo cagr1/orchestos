@@ -266,6 +266,7 @@ describe('G.3 — agenticEngine', () => {
       const outcome = await agenticEngine.run(ctx, { maxTokens: 4096, maxIterations: 3 })
 
       expect(outcome.iterations).toBe(4)
+      expect(outcome.pauseReason).toBe('Round limit reached (3)')
       expect(outcome.files).toEqual([])
       expect(outcome.log.some((l) => l.includes('maxIterations reached'))).toBe(true)
     } finally {

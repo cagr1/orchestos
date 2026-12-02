@@ -124,7 +124,7 @@ describe('reconcileTaskRuns', () => {
     isAlive = false
     ;(tick as unknown as () => void)()
     handle.stop()
-    expect(loadTasks(root).tasks[0]?.status).toBe('failed')
+    expect(loadTasks(root).tasks[0]?.status).toBe('paused')
     expect(reports(sessionId as string, taskId)).toHaveLength(1)
     expect(watching(root)).toHaveLength(0)
   })
@@ -133,10 +133,10 @@ describe('reconcileTaskRuns', () => {
     const { root, taskId, sessionId } = setup('running')
     reconcileTaskRuns({ probe: dead, schedule: noSchedule }).stop()
     const task = loadTasks(root).tasks[0]
-    expect(task?.status).toBe('failed')
+    expect(task?.status).toBe('paused')
     expect(task?.retry_reason).toBe(INTERRUPTED_REASON)
     const [report] = reports(sessionId as string, taskId)
-    expect(report?.content).toContain(`✗ Task \`${taskId}\` failed`)
+    expect(report?.content).toContain(`✗ Task \`${taskId}\` paused`)
     expect(report?.content).toContain('Interrupted')
     expect(watching(root)).toHaveLength(0)
   })
@@ -158,7 +158,7 @@ describe('reconcileTaskRuns', () => {
   it('fila sin session_id: reconcilia el estado sin mensaje', () => {
     const { root } = setup('running', { withSession: false })
     reconcileTaskRuns({ probe: dead, schedule: noSchedule }).stop()
-    expect(loadTasks(root).tasks[0]?.status).toBe('failed')
+    expect(loadTasks(root).tasks[0]?.status).toBe('paused')
     expect(watching(root)).toHaveLength(0)
   })
 
@@ -176,7 +176,7 @@ describe('settleExitedTaskRun', () => {
     const { root, taskId, sessionId, row } = setup('running')
     settleExitedTaskRun(row)
     const task = loadTasks(root).tasks[0]
-    expect(task?.status).toBe('failed')
+    expect(task?.status).toBe('paused')
     expect(task?.retry_reason).toBe(INTERRUPTED_REASON)
     const found = reports(sessionId as string, taskId)
     expect(found).toHaveLength(1)
@@ -377,7 +377,7 @@ describe('durable task launch reconciliation', () => {
       outcome: 'interrupted',
       reason: INTERRUPTED_REASON,
     })
-    expect(loadTasks(root).tasks[0]?.status).toBe('failed')
+    expect(loadTasks(root).tasks[0]?.status).toBe('paused')
     expect(watching(root)).toHaveLength(0)
     settleExitedTaskRun(row)
     expect(getTaskLaunch(required(row.launch_id))).toEqual(launch)

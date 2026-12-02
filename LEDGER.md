@@ -740,3 +740,12 @@ No cambia presupuestos, rutas protegidas, estados ni límites de reintentos.
 la falta de toolchain se transmite como checks missing en contexto sin detener al ejecutor.
 Un veredicto QA real sigue su flujo existente. Outputs efectivos incluyen cambios extra del motor API.
 **Fuente**: `docs/specs/USO.70.2.md`.
+
+
+## 2026-12-02 — Codex (ejecutor USO.70.3)
+
+**Regla tocada**: `src/run/harness.ts`, interrupción y conservación de intentos.
+**Clasificación**: RESPETÓ.
+**Por qué**: pausa límites, contexto, agotamiento y errores del juez; registra el worktree al crearlo.
+El motor API guarda un manifiesto antes de restaurar y reanuda sin sobrescribir ediciones del usuario.
+**Fuente**: `docs/specs/USO.70.3.md`.

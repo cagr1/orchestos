@@ -1,24 +1,6 @@
-/**
- * src/run/harness.ts
- *
- * Ejecuta una tarea individual. Recibe contexto ya preparado por cli.ts y
- * devuelve un TaskResult sin lanzar - cualquier excepcion queda en status: 'failed'.
- *
- * Flujo: enrichment chain (S31) → LLM call → parse → enforceContract →
- *        checks (deterministic) → QA → revert (si fail) → insertRun → TaskResult
- *
- * El enrichment chain reemplazó el pipeline inline previo. Cada paso es
- * un MiddlewareFn independiente en src/run/middlewares/.
- *
- * Si checks fallan: revert + return retry SIN llamar al LLM de QA (ahorra tokens).
- *
- * cli.ts es responsable de: cargar la tarea, verificar dependencias, marcar
- * 'running', abrir el logger, llamar runTask y mapear TaskResult a updateTaskStatus.
- */
-
 import { createHash, randomUUID } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, lstatSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { parseJson, z } from '../boundary/index.ts'
 import { loadOrcheConfig, RoleUnassignedError } from '../config/load.ts'
 import type { OrcheConfig } from '../config/schema.ts'
@@ -26,7 +8,7 @@ import { readUserProfile } from '../config/user-profile.ts'
 import { estimateTokens } from '../context/compress.ts'
 import { getProject } from '../db/projects.ts'
 import { clearRunSteps, insertRunStep } from '../db/run-steps.ts'
-import { insertRun, listRunsByTaskId } from '../db/runs.ts'
+import { insertRun, listRunsByTaskId, type RunFailureKind } from '../db/runs.ts'
 import type { ContextWarning } from '../hooks/context-monitor.ts'
 import { checkContextHealth, type RunState, shouldCheck } from '../hooks/context-monitor.ts'
 import { getProvider } from '../providers/index.ts'
@@ -42,8 +24,10 @@ import { knownCost } from '../router/pricing.ts'
 import { clientFromAssignment, roleClient } from '../router/role-runner.ts'
 import { loadInstalledSkill, resolveGates } from '../skills/catalog.ts'
 import { loadSpec } from '../spec/store.ts'
+import { tasksExist, updateTaskStatus } from '../tasks/loader.ts'
 import type { Task } from '../tasks/schema.ts'
 import { createApprovalRun, finishApprovalRun } from './approvals.ts'
+import { restoreAttempt, saveRejected } from './attempts.ts'
 import {
   type CheckResult,
   defaultChecksFor,
@@ -80,9 +64,16 @@ import { withGitLock } from './git-lock.ts'
 import type { RunLogger } from './logger.ts'
 import { createChain, createRunContext, type RunContext } from './middleware.ts'
 import { contextInject, instinctApply, roadmapContext, skillRoute } from './middlewares/index.ts'
-import { resolveProjectPath } from './path-policy.ts'
+import { isSafeRelPath, resolveProjectPath } from './path-policy.ts'
 import { buildPrompt, previousFailureForTask } from './prompt.ts'
-import { computeFileDiffs, MAX_RETRIES, restoreContents, runQA, snapshotContents } from './qa.ts'
+import {
+  type ContentSnapshot,
+  computeFileDiffs,
+  MAX_RETRIES,
+  restoreContents,
+  runQA,
+  snapshotContents,
+} from './qa.ts'
 import type { Worktree } from './sandbox.ts'
 import { createWorktree, MergeConflictError, mergeWorktreeBack, openWorktree } from './sandbox.ts'
 import { resolveSandboxMode, type SandboxMode } from './sandbox-policy.ts'
@@ -119,29 +110,27 @@ export interface HarnessOpts {
   sandboxBranch?: string | null
   /** If true, keep worktree on failure for debugging */
   keepWorktree?: boolean
-  /**
-   * Monotonically increasing call count across the caller's session — used by
-   * the context-monitor debounce (S23.0.2).  0 or undefined → always check.
-   * Pass a call index so health is checked every
-   * 5th invocation instead of every single one.
-   */
+  /** Zero checks every invocation; a positive call count enables debounce. */
   monitorCallCount?: number
 }
 
 export interface TaskResult {
-  status: 'done' | 'retry' | 'failed' | 'blocked' | 'pending'
+  status: 'done' | 'retry' | 'failed' | 'blocked' | 'pending' | 'paused'
   /** ID del run insertado en SQLite (vacio si dryRun o fallo antes de insertar) */
   runId: string
   qaVerdict?: 'pass' | 'fail' | 'skipped'
   qaReason?: string
   /** Razon del fallo o retry - para pasarla a updateTaskStatus como retry_reason */
   retryReason?: string
+  pauseCause?: 'exhausted'
+  failureKind?: RunFailureKind
+  saved_attempt?: string
   resume?: Task['resume']
   filesWritten: string[]
   filesBlocked: string[]
   cost: { inputTokens: number; outputTokens: number; usd: number }
   elapsedMs: number
-  /** S27.4 — context-monitor warnings fired during this run */
+  /** Context-monitor warnings fired during this run. */
   contextWarnings: ContextWarning[]
 }
 
@@ -173,18 +162,51 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
   let runInserted = false
   let outcome: ExecutorOutcome | null = null
 
-  const preserveAttempt = (reason: string, exhausted: boolean) => {
-    if (!worktree) return { retryReason: reason }
-    retained = true
-    try {
-      const fork = worktreeForkPoint(worktree.path)
-      if (fork && listWorktreeChanges(worktree.path, fork).length === 0) {
-        retained = false
-        t.resume = undefined
-        return { retryReason: reason }
+  let recoveryWarning = ''
+  let attemptBefore: ContentSnapshot | undefined
+  const persistRecovery = () => {
+    if (tasksExist(projectRoot))
+      updateTaskStatus(projectRoot, t.id, { resume: t.resume, saved_attempt: t.saved_attempt })
+  }
+  const preserveAttempt = (reason: string, pause = false) => {
+    reason = `${reason}${recoveryWarning ? `; ${recoveryWarning}` : ''}`
+    if (pause) reason = reason.replace(/\s+/g, ' ').trim()
+    if (!worktree) {
+      if (attemptBefore) {
+        const saved = saveRejected(
+          projectRoot,
+          `.orchestos/attempts/${approvalRunId}`,
+          t.id,
+          attemptBefore,
+        )
+        if (saved) {
+          t.saved_attempt = saved
+          persistRecovery()
+          restoreContents(projectRoot, attemptBefore)
+        }
       }
-    } catch (error) {
-      log.info(`sandbox: cannot inspect attempt; preserving worktree: ${error}`)
+      return {
+        saved_attempt: t.saved_attempt,
+        retryReason:
+          reason +
+          (t.saved_attempt && !reason.includes(t.saved_attempt)
+            ? `; rechazado guardado en ${t.saved_attempt}`
+            : ''),
+      }
+    }
+    retained = true
+    if (!pause) {
+      try {
+        const fork = worktreeForkPoint(worktree.path)
+        if (fork && listWorktreeChanges(worktree.path, fork).length === 0) {
+          retained = false
+          t.resume = undefined
+          persistRecovery()
+          return { retryReason: reason }
+        }
+      } catch (error) {
+        log.info(`sandbox: cannot inspect attempt; preserving worktree: ${error}`)
+      }
     }
     const resume = {
       worktree: worktree.path,
@@ -192,22 +214,12 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       base: worktree.baseBranch,
       session_id: outcome?.cliSessionId ?? t.resume?.session_id,
     }
-    return {
-      resume,
-      retryReason: exhausted
-        ? `${reason}\nTrabajo conservado en la rama ${worktree.branch}.`
-        : reason,
-    }
+    t.resume = resume
+    persistRecovery()
+    return { resume, retryReason: reason }
   }
 
   try {
-    // -- spec gate ---------------------------------------------------------------
-    // Antes vivía fuera de este try: un throw acá (o en resolveSandboxMode/
-    // createWorktree más abajo) tumbaba el proceso de `task run --id` entero sin
-    // pasar por el catch-all de abajo — la tarea quedaba en `status: running` para
-    // siempre, sin fila en `runs`, sin diagnóstico (solo "START" en el log). Bug
-    // real encontrado dogfooding el flujo chat→tarea con un working tree sucio
-    // (resolveSandboxMode lanza "Uncommitted changes..." en ese caso).
     if (orcheConfig?.requireSpec) {
       const spec = loadSpec(projectRoot, t.id)
       if (spec?.frontmatter.status !== 'approved') {
@@ -217,16 +229,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       }
     }
 
-    // Mes 22/E.6 — resolveSandboxMode() (git status --porcelain) y createWorktree()
-    // (git branch + worktree add) tienen que correr bajo el MISMO lock que
-    // mergeWorktreeBack() y los auto-commits de tasks.yaml (E.5) — sin esto,
-    // un auto-commit a medio camino (git add hecho, git commit todavía no) deja
-    // una ventana donde `git status --porcelain` ve el árbol sucio de forma
-    // transitoria y esta corrida aborta con "Uncommitted changes" aunque el
-    // auto-commit ya iba a completar un instante después. Reproducido en vivo
-    // (retry_reason: "M tasks.yaml" sin ningún archivo ajeno sucio). Solo se
-    // bloquea esta sección corta (chequeo + creación de worktree), no la
-    // corrida completa — el LLM/QA/checks corren SIN el lock tomado.
     const { policy, worktree: createdWorktree } = withGitLock(projectRoot, () => {
       const p = dryRun
         ? { mode: 'cwd' as const, branch: null, warnings: [] as string[] }
@@ -256,13 +258,20 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     if (createdWorktree) {
       worktree = createdWorktree
       effectiveRoot = worktree.path
-      retained = Boolean(t.resume)
+      retained = true
+      t.resume = {
+        worktree: worktree.path,
+        branch: worktree.branch,
+        base: worktree.baseBranch,
+        session_id: t.resume?.session_id,
+      }
+      persistRecovery()
       log.info(`sandbox: worktree created at ${worktree.path} (branch: ${worktree.branch})`)
     } else if (policy.mode === 'worktree') {
       log.info('sandbox: worktree mode selected but no branch/task id — falling back to cwd')
     }
 
-    // -- enrichment chain (S31) ------------------------------------------------
+    // -- enrichment chain ------------------------------------------------------
     const ctx = createRunContext(opts)
     failureCtx = ctx
     ctx.effectiveRoot = effectiveRoot
@@ -306,10 +315,50 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
 
     await chain.run(ctx)
 
+    attemptBefore = snapshotContents(effectiveRoot, t.output)
+    const dirtyBefore: ContentSnapshot = {}
+    if (!worktree) {
+      const status = Bun.spawnSync(
+        ['git', 'status', '--porcelain=v1', '-z', '--untracked-files=all'],
+        { cwd: effectiveRoot, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } },
+      )
+      if (status.exitCode === 0) {
+        const entries = status.stdout.toString().split('\0').filter(Boolean)
+        const paths: string[] = []
+        for (let i = 0; i < entries.length; i++) {
+          const entry = entries[i]
+          if (!entry) continue
+          paths.push(entry.slice(3))
+          if (/[RC]/.test(entry.slice(0, 2))) {
+            const source = entries[++i]
+            if (source) paths.push(source)
+          }
+        }
+        for (const path of paths) {
+          if (!isSafeRelPath(path) || isProtectedPath(path)) continue
+          try {
+            const target = resolveProjectPath(effectiveRoot, path, 'write')
+            if (existsSync(target) && !lstatSync(target).isFile()) continue
+            Object.assign(dirtyBefore, snapshotContents(effectiveRoot, [path]))
+          } catch {}
+        }
+      }
+    }
+    if (!worktree && t.saved_attempt && !dryRun) {
+      const conflicts = restoreAttempt(projectRoot, t.saved_attempt, t.id, attemptBefore)
+      if (conflicts.length) {
+        recoveryWarning = `No se sobrescribieron cambios del usuario: ${conflicts.join(', ')}; intento guardado en ${t.saved_attempt}`
+        t.retry_reason = recoveryWarning
+        if (tasksExist(projectRoot))
+          updateTaskStatus(projectRoot, t.id, { retry_reason: t.retry_reason })
+      }
+    }
+
     // build prompt
-    const previousFailure = ctx.task.resume
-      ? ctx.task.retry_reason
-      : previousFailureForTask(ctx.task)
+    const previousFailure =
+      ctx.task.resume || ctx.task.saved_attempt
+        ? ctx.task.retry_reason
+        : previousFailureForTask(ctx.task)
     const { system, userContent } = buildPrompt(
       ctx.task,
       ctx.effectiveContext,
@@ -323,7 +372,9 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       system,
       userContent: t.resume
         ? `${userContent}\nEl worktree ya contiene tu intento anterior.`
-        : userContent,
+        : t.saved_attempt
+          ? `${userContent}\nIntento anterior guardado en ${t.saved_attempt}. ${t.retry_reason ?? ''}`
+          : userContent,
     }
 
     // -- dry run ---------------------------------------------------------------
@@ -346,45 +397,20 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
 
     // -- snapshot before -------------------------------------------------------
     const before = snapshotHashes(ctx.effectiveRoot, ctx.task.output)
-    const beforeContent = snapshotContents(ctx.effectiveRoot, ctx.task.output)
+    const beforeContent = attemptBefore
 
-    // -- context budget pre-flight (BEFORE calling the LLM) --------------------
-    // Decisión 2026-06-30: dejamos de perseguir `max_tokens` — el catálogo de
-    // OpenRouter publica `top_provider.max_completion_tokens` como 0/ausente para
-    // muchos modelos (ej. deepseek-v4-flash), así que esa ruta caía silenciosamente
-    // al default hardcodeado de cada provider (8192) sin avisar — eso fue lo que
-    // truncó crear-web-local-comercial a mitad de generación. El dato que sí publica
-    // el catálogo de forma confiable es `contextLength` (ventana de contexto real).
-    // Lo usamos como única fuente de verdad: max_tokens se DERIVA de
-    // (contexto disponible − prompt estimado), nunca de un número adivinado o
-    // catalogado por separado. Si ni siquiera entra el prompt con margen razonable
-    // para generar algo, la tarea queda `pending` automáticamente — no se intenta
-    // ni se gasta una llamada que sabemos de antemano que no va a entrar.
     await ensureCatalogLoaded()
     const promptTokens = estimateTokens(system) + estimateTokens(userContent)
     const contextWindow = contextWindowFor(ctx.model)
     const MIN_OUTPUT_BUDGET = 2048
-    // estimateTokens es una aproximación (chars/4), no la tokenización real del
-    // proveedor — sin margen, prompts cerca del límite exacto de contextWindow
-    // devuelven 400 "maximum context length exceeded" (visto en vivo: estimado
-    // 556, real ~46 tokens más, overflow contra ventana de 1048576).
-    // Mes 22/E.4 (2026-07-16): 1024 no alcanza cuando el engine agéntico usa
-    // tool-calling — los schemas de las tools NO están contados en `promptTokens`
-    // (estimateTokens solo ve system+userContent, nunca la lista de tools que
-    // runToolLoop adjunta al request real). Reproducido en vivo: prompt
-    // estimado ~2001, real 2733 texto + 611 de tool schemas = 3344 → overflow
-    // de 400 en un modelo de ventana 1M. Esto NO es el clamp-al-catálogo
-    // prohibido por [[feedback-context-no-max-tokens]] (E.1) — sigue siendo
-    // 100% derivado de `contextWindow − prompt`, solo con un margen realista
-    // para la fuente de error conocida (tool schemas + drift de estimación).
     const SAFETY_MARGIN = 8192
     const availableForOutput = contextWindow - promptTokens - SAFETY_MARGIN
     if (availableForOutput < MIN_OUTPUT_BUDGET) {
       const reason = `context insuficiente: prompt ~${promptTokens} tokens deja sólo ~${Math.max(availableForOutput, 0)} tokens de margen en una ventana de ${contextWindow} (modelo ${ctx.model}) — se necesitan al menos ${MIN_OUTPUT_BUDGET}`
-      log.info(`context budget: ${reason} — dejando pending sin llamar al LLM`)
+      log.info(`context budget: ${reason} — dejando paused sin llamar al LLM`)
       return {
-        status: 'pending',
-        ...preserveAttempt(reason, false),
+        status: 'paused',
+        ...preserveAttempt(reason, true),
         runId: '',
         filesWritten: [],
         filesBlocked: [],
@@ -393,26 +419,11 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         contextWarnings: ctx.contextWarnings,
       }
     }
-    // Base = `contextWindow − prompt` (decisión de User 2026-06-30, "no reabrir":
-    // max_tokens NUNCA sale de un tope de catálogo poco confiable; ver
-    // feedback-context-no-max-tokens). El único uso legítimo del tope de catálogo
-    // es un clamp de SEGURIDAD hacia abajo cuando el proveedor SÍ publica un límite
-    // real menor que la ventana (gpt-4o-mini: ventana 128K pero salida real 16384 →
-    // sin clamp pedía ~122K y devolvía 400). `knownMaxOutputTokensFor` devuelve 0
-    // cuando el catálogo NO lo publica (ej. deepseek-v4-flash) — en ese caso NO se
-    // clampa: presupuesto completo de la ventana. Mes 22/E.1: el bug era que la
-    // versión anterior usaba `maxOutputTokensFor` (que colapsa 0→8192), topando
-    // TODA salida a 8192 y truncando páginas premium a mitad de generación —
-    // regresión de la decisión de arriba reintroducida por G.5.
+    // Derivar max_tokens de la ventana; aplicar el tope del proveedor solo si está publicado.
     const providerRealCap = knownMaxOutputTokensFor(ctx.model)
     const maxTokens =
       providerRealCap > 0 ? Math.min(availableForOutput, providerRealCap) : availableForOutput
 
-    // MR.1.b: an explicit task engine wins. Otherwise the executor role selects
-    // the CLI engine; API assignments use apiMode. The top-level agent field no
-    // longer selects task engines. Historical reason: BB.1 fixed the mismatch
-    // where agent:claude affected chat-created tasks but not manual runs.
-    // Model selection stays independent from engine selection, per User's rule.
     const routeEngine =
       requireTaskEngineForAgent(route?.agent)?.engineId ?? effectiveConfig.apiMode ?? 'single-shot'
     const requestedEngine = ctx.task.engine ?? routeEngine
@@ -428,15 +439,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     const maxIterations = effectiveConfig.agentic?.maxIterations ?? 15
     const externalTimeoutMs = orcheConfig?.external?.timeoutMs
 
-    // -- executor engine run (G.2/G.3) ------------------------------------------
-    // single-shot extraído a executors/single-shot.ts — mismo comportamiento,
-    // mismo mensaje de error, mismo cálculo de costo. El harness distingue "la
-    // llamada al proveedor falló" (costo 0, sin respuesta) de "el proveedor
-    // respondió pero el parseo falló" (ya gastó tokens reales) porque F3 exige
-    // una fila de evidencia distinta para cada caso — ver comentario en
-    // single-shot.ts. El engine agéntico (executors/agentic.ts) nunca lanza
-    // ExecutorParseError (no hay paso de parseo — write_file ya entrega
-    // FileChange[] directo), así que ese path solo aplica a single-shot.
     let llmResponse: {
       inputTokens: number
       outputTokens: number
@@ -446,16 +448,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     let cost: number
     let parsed: LLMFileResponse
     let elapsed: number
-    // G.4 — persistir cost_breakdown_json en cada fila para que el detalle del run
-    // exponga engine + iteraciones. Se setea solo en el success path del try; los
-    // dos throws de abajo (parse/LLM call catch) no producen outcome, no hay
-    // costByIteration que persistir. Los 4 paths de fallo de abajo (contract,
-    // missing, check, QA) sí tienen `outcome` y por eso ya pasan breakdownJson.
     try {
-      // G.3.3 — limpia pasos de una corrida previa del mismo task_id antes de
-      // arrancar (evita que el dashboard muestre steps viejos si se relanza),
-      // y persiste cada evento en vivo vía onStep. Solo external/opencode lo
-      // usan (ver comentario de tipos.ts) — single-shot/agentic lo ignoran.
       clearRunSteps(ctx.task.id, runProjectId)
       const policy = actionApprovalPolicy(requestedEngine, t.approvalMode)
       ctx.task = { ...ctx.task, approvalMode: policy.approvalMode }
@@ -533,9 +526,10 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         })
         runInserted = true
         return {
-          status: 'failed',
+          status: ctx.task.retry_count + 1 >= MAX_RETRIES ? 'paused' : 'failed',
+          pauseCause: ctx.task.retry_count + 1 >= MAX_RETRIES ? 'exhausted' : undefined,
           runId,
-          ...preserveAttempt(`parse error: ${e.message}`, true),
+          ...preserveAttempt(`parse error: ${e.message}`, ctx.task.retry_count + 1 >= MAX_RETRIES),
           filesWritten: [],
           filesBlocked: [],
           cost: { inputTokens: e.inputTokens, outputTokens: e.outputTokens, usd: e.usd },
@@ -543,8 +537,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           contextWarnings: ctx.contextWarnings,
         }
       }
-      // ExecutorLLMCallError (o cualquier otro throw inesperado del engine) — la
-      // llamada al proveedor nunca respondió, costo y tokens en cero.
       const elapsedLLM = Math.round(performance.now() - t0)
       log.error(`LLM call failed: ${e.message}`)
       const runId = insertRun({
@@ -583,9 +575,15 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       })
       runInserted = true
       return {
-        status: 'failed',
+        status: ['timeout', 'quota', 'rate-limit'].includes(providerFailureKind(e))
+          ? 'paused'
+          : 'failed',
+        failureKind: providerFailureKind(e),
         runId,
-        ...preserveAttempt(e.message, true),
+        ...preserveAttempt(
+          e.message,
+          ['timeout', 'quota', 'rate-limit'].includes(providerFailureKind(e)),
+        ),
         filesWritten: [],
         filesBlocked: [],
         cost: { inputTokens: 0, outputTokens: 0, usd: 0 },
@@ -594,17 +592,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       }
     }
     const breakdownJson = outcome ? costBreakdownToJson(outcome.costByIteration) : null
-    const saveRejected = (paths: string[]) => {
-      const relative = `.orchestos/attempts/${approvalRunId}`
-      for (const path of paths) {
-        const source = resolveProjectPath(ctx.effectiveRoot, path, 'read')
-        if (!existsSync(source)) continue
-        const target = resolveProjectPath(projectRoot, `${relative}/${path}`, 'write')
-        mkdirSync(dirname(target), { recursive: true })
-        copyFileSync(source, target)
-      }
-      return `; rechazado guardado en ${relative}`
-    }
 
     const declaredOutputs = ctx.task.output
     const forkPoint = worktree ? worktreeForkPoint(worktree.path) : null
@@ -643,6 +630,15 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       }
       for (const path of effective.outputs) {
         if (Object.hasOwn(beforeContent, path)) continue
+        const dirty = !worktree && Object.hasOwn(dirtyBefore, path) ? dirtyBefore[path] : undefined
+        if (dirty) {
+          const previous = dirty
+          beforeContent[path] = previous
+          before[path] = previous.existed
+            ? createHash('sha1').update(previous.content).digest('hex')
+            : 'absent'
+          continue
+        }
         resolveProjectPath(ctx.effectiveRoot, path, 'write')
         if (worktree && !forkPoint) throw new Error('fork-point: missing')
         const previous = readGitBaseline(ctx.effectiveRoot, path, forkPoint ?? 'HEAD')
@@ -680,7 +676,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           throw new Error(`CONTRACT VIOLATION — protected paths: ${worktreeBlocked.join(', ')}`)
         }
         worktreeViolation = false
-        // USO.55: QA recibe el conjunto real de rutas (git), ya validado contra los outputs.
         qaChangedPaths = [...changes.keys()]
           .map(normalizeRelPath)
           .filter((path) => allowed.includes(path))
@@ -731,11 +726,12 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       })
       runInserted = true
       return {
-        status: 'failed',
+        status: ctx.task.retry_count + 1 >= MAX_RETRIES ? 'paused' : 'failed',
+        pauseCause: ctx.task.retry_count + 1 >= MAX_RETRIES ? 'exhausted' : undefined,
         runId,
         ...preserveAttempt(
           `contract violation: ${worktreeViolation ? e.message : blocked.join(', ')}`,
-          true,
+          ctx.task.retry_count + 1 >= MAX_RETRIES,
         ),
         filesWritten: [],
         filesBlocked: blocked,
@@ -750,6 +746,48 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     }
 
     const after = snapshotHashes(ctx.effectiveRoot, ctx.task.output)
+    if (outcome?.pauseReason) {
+      const runId = insertRun({
+        id: approvalRunId,
+        failure_kind: 'unknown',
+        project_id: runProjectId,
+        cli_session_id: outcome.cliSessionId ?? null,
+        executor_reply: outcome.finalText ?? null,
+        task_id: ctx.task.id,
+        prompt: ctx.task.description,
+        task_class: ctx.taskClass,
+        model: ctx.model,
+        provider: ctx.provider.name,
+        skill_id: ctx.task.skill ?? null,
+        allowed_outputs: JSON.stringify(declaredOutputs),
+        files_attempted: JSON.stringify(contractResult.filesAttempted),
+        files_authorized: JSON.stringify(contractResult.filesAuthorized),
+        files_blocked: JSON.stringify(contractResult.filesBlocked),
+        snapshot_before: JSON.stringify(before),
+        snapshot_after: JSON.stringify(after),
+        qa_verdict: null,
+        qa_reason: null,
+        cost_breakdown_json: breakdownJson,
+        file_diffs: JSON.stringify(computeFileDiffs(beforeContent, contractResult.written, after)),
+        status: 'failed',
+        input_tokens: llmResponse.inputTokens,
+        output_tokens: llmResponse.outputTokens,
+        usd_cost: cost,
+        elapsed_ms: elapsed,
+        result: outcome.pauseReason,
+      })
+      runInserted = true
+      return {
+        status: 'paused',
+        runId,
+        ...preserveAttempt(outcome.pauseReason, true),
+        filesWritten: [],
+        filesBlocked: [],
+        cost: { ...llmResponse, usd: cost },
+        elapsedMs: elapsed,
+        contextWarnings: ctx.contextWarnings,
+      }
+    }
 
     // -- no effective writes (BEFORE QA — no tokens spent) ---------------------
     const preservedOutputs = new Set<string>()
@@ -769,7 +807,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       existsSync(join(ctx.effectiveRoot, path)),
     )
     if (contractResult.written.length === 0 && deletedPaths.length === 0 && !hasPreservedOutputs) {
-      // USO.52 — lo escrito se conserva (como Orca, que no revierte): el reintento solo completa lo que falta.
       const keptPaths = contractResult.written.map((f) => f.path)
       const commitSha = null
       const commitBaseSha = null
@@ -818,7 +855,8 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       log.qaFail(reason, ctx.task.retry_count + 1, MAX_RETRIES)
       const missingExhausted = ctx.task.retry_count + 1 >= MAX_RETRIES
       return {
-        status: missingExhausted ? 'failed' : 'retry',
+        status: missingExhausted ? 'paused' : 'retry',
+        pauseCause: missingExhausted ? 'exhausted' : undefined,
         runId,
         qaVerdict: 'fail',
         qaReason: reason,
@@ -835,11 +873,8 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       }
     }
 
-    // -- context-monitor (S27) — post-write, pre-QA --------------------------
+    // -- context-monitor -------------------------------------------------------
     if (shouldCheck(monitorCallCount ?? 0)) {
-      // Carga el catálogo real de OpenRouter (cacheado en disco, TTL 24h) para
-      // que la ventana de contexto sea la que el proveedor publica, no una
-      // adivinanza por nombre. Cae a la tabla de familias si está offline.
       await ensureCatalogLoaded()
       const monitorState: RunState = {
         promptTokens: llmResponse.inputTokens,
@@ -873,11 +908,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         )
     }
 
-    // -- deterministic checks (BEFORE QA — no tokens spent if check fails) -----
-    // D3 finding: a task with no explicit `checks:` only got the LLM QA judge,
-    // which approved code that didn't even compile. defaultChecksFor() fills in
-    // tsc/bun test for code-output tasks that don't declare their own checks —
-    // explicit `checks:` always takes precedence over the defaults.
     const declaredChecks = ctx.task.checks && ctx.task.checks.length > 0 ? ctx.task.checks : []
     const baseChecks =
       declaredChecks.length > 0
@@ -899,8 +929,15 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           r.timedOut,
       )
       if (firstFail) {
-        const saved = worktree ? '' : saveRejected(contractResult.written.map(({ path }) => path))
-        if (!worktree) restoreContents(ctx.effectiveRoot, beforeContent)
+        const recovery = preserveAttempt(
+          formatCheckFailure(
+            firstFail,
+            effectiveChecks.find((check) => check.cmd === firstFail.cmd)?.expect_exit ?? 0,
+          ),
+          ctx.task.retry_count + 1 >= MAX_RETRIES,
+        )
+        const saved =
+          !worktree && t.saved_attempt ? `; rechazado guardado en ${t.saved_attempt}` : ''
         const expectedExit =
           effectiveChecks.find((check) => check.cmd === firstFail.cmd)?.expect_exit ?? 0
         const reason = saved
@@ -947,19 +984,15 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         })
         runInserted = true
         log.qaFail(reason, ctx.task.retry_count + 1, MAX_RETRIES)
-        // D3 follow-up: this unconditionally returned 'retry' regardless of how many
-        // times the task had already failed — a persistently failing check (e.g. tsc
-        // never passing) looped past MAX_RETRIES indefinitely (observed: "retry 14/3"),
-        // only stopped by the circuit breaker's wall-clock/cost cap, not by exhaustion.
-        // Same exhaustion check as the QA-fail path below: cap at MAX_RETRIES so the
-        // graph runner can mark it failed_permanent and block the branch like normal.
         const checksExhausted = ctx.task.retry_count + 1 >= MAX_RETRIES
         return {
-          status: checksExhausted ? 'failed' : 'retry',
+          status: checksExhausted ? 'paused' : 'retry',
+          pauseCause: checksExhausted ? 'exhausted' : undefined,
           runId,
           qaVerdict: 'fail',
           qaReason: reason,
-          ...preserveAttempt(reason, checksExhausted),
+          ...recovery,
+          retryReason: checksExhausted ? recovery.retryReason : reason,
           filesWritten: [],
           filesBlocked: [],
           cost: {
@@ -973,11 +1006,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       }
     }
 
-    // -- QA stage (LLM) --------------------------------------------------------
-    // O.3 (Bloque O, 2026-08-05) — gates transversales (security-review, qa-structured)
-    // resueltos ANTES de invocar el juez, nunca por el mismo LLM que hizo el trabajo.
-    // Registrados en el run (`skill_gates_json`) para distinguir "ninguna aplicaba"
-    // de "el selector falló en silencio" — hoy indistinguibles con el escalar `skill_id`.
     const gateEvaluations = resolveGates(ctx.task.description, 'review', projectRoot)
     const userDoesNotCode = (opts.readProfile ?? readUserProfile)().codes === false
     const securitySkill = userDoesNotCode
@@ -1005,8 +1033,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     if (securitySkill) appliedGateSkills.push(securitySkill)
 
     const qaJudge = { provider: reviewer.provider, model: reviewer.model }
-    // ERP.5.1 — el revisor LLM corre solo si hay algo concreto que revisar: criterios de aceptación
-    // declarados o un gate de revisión aplicado. Si no, registrar que el juez no corrió.
     const runsReviewer =
       userDoesNotCode ||
       (ctx.task.acceptance_criteria?.length ?? 0) > 0 ||
@@ -1044,7 +1070,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
             ...[...preservedOutputs]
               .filter((path) => !contractResult.written.some((file) => file.path === path))
               .flatMap((path) => {
-                // USO.60 — misma política de rutas que el contrato: un symlink fuera del root no se lee.
                 try {
                   const full = resolveProjectPath(ctx.effectiveRoot, path, 'read')
                   return existsSync(full) ? [{ path, content: readFileSync(full, 'utf-8') }] : []
@@ -1098,9 +1123,9 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         runInserted = true
         log.info(reason)
         return {
-          status: 'pending',
+          status: 'paused',
           runId,
-          ...preserveAttempt(reason, false),
+          ...preserveAttempt(reason, true),
           filesWritten: contractResult.written.map(({ path }) => path),
           filesBlocked: [],
           cost: { ...llmResponse, usd: cost },
@@ -1135,10 +1160,13 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     }
 
     if (qa.verdict === 'fail') {
-      const saved = worktree ? '' : saveRejected(contractResult.written.map(({ path }) => path))
-      if (!worktree) restoreContents(ctx.effectiveRoot, beforeContent)
+      const recovery = preserveAttempt(
+        `Opinión del juez QA (${qa.model}): ${qa.reason}`,
+        ctx.task.retry_count + 1 >= MAX_RETRIES,
+      )
+      const saved = !worktree && t.saved_attempt ? `; rechazado guardado en ${t.saved_attempt}` : ''
       const retryCount = ctx.task.retry_count + 1
-      const newStatus = retryCount >= MAX_RETRIES ? 'failed_permanent' : 'pending'
+      const newStatus = retryCount >= MAX_RETRIES ? 'paused' : 'pending'
       const rejectedDiffs = computeFileDiffs(beforeContent, contractResult.written, after)
 
       const runId = insertRun({
@@ -1185,14 +1213,15 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       })
       runInserted = true
 
-      if (newStatus === 'failed_permanent') {
-        log.failedPermanent(qa.reason)
+      if (newStatus === 'paused') {
+        log.info(`Paused: ${qa.reason}`)
         return {
-          status: 'failed',
+          status: 'paused',
+          pauseCause: 'exhausted',
           runId,
           qaVerdict: 'fail',
           qaReason: qa.reason,
-          ...preserveAttempt(`Opinión del juez QA (${qa.model}): ${qa.reason}${saved}`, true),
+          ...recovery,
           filesWritten: [],
           filesBlocked: [],
           cost: {
@@ -1210,7 +1239,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         runId,
         qaVerdict: 'fail',
         qaReason: qa.reason,
-        ...preserveAttempt(`Opinión del juez QA (${qa.model}): ${qa.reason}${saved}`, false),
+        ...recovery,
         filesWritten: [],
         filesBlocked: [],
         cost: {
@@ -1239,9 +1268,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       log.info(`sandbox: merged ${mergedBranch} into ${sandboxBranch ?? ''}`)
     }
 
-    // v0.12/C.2 — visor de diff (docs/done/design/diff-review-design.md): solo en el camino de éxito,
-    // los caminos de fallo, salvo output_missing, revierten el contenido (restoreContents) así que "lo que cambió"
-    // no sobrevive y no tiene valor de revisión.
     const fileDiffs = computeFileDiffs(beforeContent, contractResult.written, after)
 
     const runId = insertRun({
@@ -1309,11 +1335,19 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       contextWarnings: ctx.contextWarnings,
     }
   } catch (e: any) {
-    // S9.4 - catch-all: cualquier excepcion no prevista -> status failed, nunca lanza
     const elapsed = Math.round(performance.now() - t0)
     const mergeConflict = e instanceof MergeConflictError
     const reason = mergeConflict ? e.message : `unexpected: ${e.message}`
-    const preserved = preserveAttempt(reason, false)
+    let preserved: { resume?: Task['resume']; saved_attempt?: string; retryReason: string }
+    try {
+      preserved = preserveAttempt(reason)
+    } catch (saveError) {
+      preserved = {
+        resume: t.resume,
+        saved_attempt: t.saved_attempt,
+        retryReason: `${reason}; no se pudo guardar el intento: ${saveError}`.replace(/\s+/g, ' '),
+      }
+    }
     log.error(mergeConflict ? reason : `unexpected error: ${e.message}`)
     let runId = ''
     // Ya existe una fila de esta corrida; evitar duplicarla si algo posterior falló.

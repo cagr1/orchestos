@@ -255,7 +255,7 @@ function handleApiHealth(root: string): Response {
     if (existsSync(join(root, 'tasks.yaml'))) {
       const file = loadTasks(root)
       for (const t of file.tasks as any[]) {
-        if (t.status === 'failed_permanent') {
+        if (t.status === 'failed_permanent' || t.status === 'paused') {
           blockedTasks.push({
             id: t.id,
             description: t.description,

@@ -273,7 +273,7 @@ describe('runGraph (D1)', () => {
 
   // ── Branch isolation ──────────────────────────────────────────────────────
 
-  it('branch isolation: A fails permanently → B blocked, C→D complete independently', async () => {
+  it('branch isolation: A pauses → B stays pending, C→D complete independently', async () => {
     writeTasks(tmpDir, [makeTask('a'), makeTask('b', ['a']), makeTask('c'), makeTask('d', ['c'])])
 
     diagnoseTaskMock.mockResolvedValue({
@@ -296,11 +296,9 @@ describe('runGraph (D1)', () => {
 
     const result = await runGraph(makeOpts(tmpDir))
 
-    expect(result.tasks.find((t) => t.id === 'a')!.outcome).toBe('failed_permanent')
-    expect(result.tasks.find((t) => t.id === 'b')!.outcome).toBe('blocked')
-    expect(result.tasks.find((t) => t.id === 'b')!.error).toContain(
-      'blocked by failed_permanent ancestor: a',
-    )
+    expect(result.tasks.find((t) => t.id === 'a')!.outcome).toBe('paused')
+    expect(result.tasks.find((t) => t.id === 'b')!.outcome).toBe('pending')
+    expect(fakeLoadTasks(tmpDir).tasks.find((task) => task.id === 'b').status).toBe('pending')
     expect(result.tasks.find((t) => t.id === 'c')!.outcome).toBe('completed')
     expect(result.tasks.find((t) => t.id === 'd')!.outcome).toBe('completed')
     // 2/4 autonomous (C, D)
@@ -327,9 +325,9 @@ describe('runGraph (D1)', () => {
 
     const result = await runGraph(makeOpts(tmpDir))
 
-    expect(result.tasks.find((t) => t.id === 'a')!.outcome).toBe('failed_permanent')
-    expect(result.tasks.find((t) => t.id === 'b')!.outcome).toBe('blocked')
-    expect(result.tasks.find((t) => t.id === 'c')!.outcome).toBe('blocked')
+    expect(result.tasks.find((t) => t.id === 'a')!.outcome).toBe('paused')
+    expect(result.tasks.find((t) => t.id === 'b')!.outcome).toBe('pending')
+    expect(result.tasks.find((t) => t.id === 'c')!.outcome).toBe('pending')
     expect(result.autonomy_metric).toBe(0)
   })
 
@@ -503,7 +501,7 @@ describe('runGraph (D1)', () => {
     expect(result.tasks[0]).toMatchObject({ id: 'already-done', outcome: 'completed' })
   })
 
-  it('allows only one rate-limit requeue before ending permanently', async () => {
+  it('allows only one rate-limit requeue before pausing', async () => {
     writeTasks(tmpDir, [makeTask('rate-limited')])
     runTaskMock.mockImplementation(async (opts: any) => failedResult(opts.task.id))
     diagnoseTaskMock.mockResolvedValue({
@@ -520,7 +518,7 @@ describe('runGraph (D1)', () => {
       realSetTimeout(fn, 1, ...args)) as typeof globalThis.setTimeout
     try {
       const result = await runGraph(makeOpts(tmpDir))
-      expect(result.tasks[0]?.outcome).toBe('failed_permanent')
+      expect(result.tasks[0]?.outcome).toBe('paused')
       expect(result.tasks[0]?.error).toBe('mock failure in harness')
     } finally {
       globalThis.setTimeout = realSetTimeout
@@ -534,8 +532,8 @@ describe('runGraph (D1)', () => {
 
     const result = await runGraph(makeOpts(tmpDir))
 
-    expect(result.tasks.find((t) => t.id === 'a')?.outcome).toBe('failed_permanent')
-    expect(result.tasks.find((t) => t.id === 'b')?.outcome).toBe('blocked')
+    expect(result.tasks.find((t) => t.id === 'a')?.outcome).toBe('paused')
+    expect(result.tasks.find((t) => t.id === 'b')?.outcome).toBe('pending')
   })
 
   // ── Diagnose-guided retry ─────────────────────────────────────────────────
@@ -582,7 +580,7 @@ describe('runGraph (D1)', () => {
     }
   })
 
-  it('diagnose non-rate_limit (unknown) → task stays failed_permanent, no requeue', async () => {
+  it('diagnose non-rate_limit (unknown) → task stays paused, no requeue', async () => {
     writeTasks(tmpDir, [makeTask('a'), makeTask('b', ['a'])])
 
     diagnoseTaskMock.mockResolvedValue({
@@ -602,12 +600,37 @@ describe('runGraph (D1)', () => {
     const result = await runGraph(makeOpts(tmpDir))
 
     // A failed permanently (no rate_limit requeue)
-    expect(result.tasks.find((t) => t.id === 'a')!.outcome).toBe('failed_permanent')
-    expect(result.tasks.find((t) => t.id === 'b')!.outcome).toBe('blocked')
+    expect(result.tasks.find((t) => t.id === 'a')!.outcome).toBe('paused')
+    expect(result.tasks.find((t) => t.id === 'b')!.outcome).toBe('pending')
     expect(result.circuit_break_reason).toBeUndefined()
   })
 
   // ── Edge cases ────────────────────────────────────────────────────────────
+
+  it('paused parent is never retried and descendants remain pending, even at retry_count 2', async () => {
+    writeTasks(tmpDir, [
+      { ...makeTask('a'), retry_count: 2 },
+      makeTask('b', ['a']),
+      makeTask('c', ['b']),
+    ])
+    runTaskMock.mockImplementation(async () => ({
+      ...pendingResult('a'),
+      status: 'paused',
+      retryReason: 'QA no pudo revisar',
+      resume: { worktree: '/kept', branch: 'kept' },
+    }))
+    const result = await runGraph(makeOpts(tmpDir))
+    expect(runTaskMock).toHaveBeenCalledTimes(1)
+    expect(diagnoseTaskMock).not.toHaveBeenCalled()
+    expect(result.tasks.map((task) => task.outcome)).toEqual(['paused', 'pending', 'pending'])
+    expect(fakeLoadTasks(tmpDir).tasks[0]).toMatchObject({
+      status: 'paused',
+      retry_count: 2,
+      resume: { worktree: '/kept', branch: 'kept' },
+    })
+    await runGraph(makeOpts(tmpDir))
+    expect(runTaskMock).toHaveBeenCalledTimes(1)
+  })
 
   it('empty tasks list returns empty result with autonomy=1', async () => {
     writeTasks(tmpDir, [])

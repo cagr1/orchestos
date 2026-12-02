@@ -11,6 +11,7 @@ import {
   pendingApprovals,
   resolveApproval,
 } from '../../run/approvals.ts'
+import { loadTasks, updateTaskStatus } from '../../tasks/loader.ts'
 import {
   handleApiTaskLaunch,
   handleApiTasks,
@@ -264,7 +265,7 @@ describe('dashboard task commit-run (ERP.4.13)', () => {
     }
   })
 
-  test.each(['failed', 'failed_permanent'] as const)(
+  test.each(['failed', 'failed_permanent', 'paused'] as const)(
     'reinicia retry_count al relanzar manualmente una tarea %s agotada',
     async (status) => {
       const root = fixture()
@@ -275,6 +276,11 @@ describe('dashboard task commit-run (ERP.4.13)', () => {
           .replace('status: pending', `status: ${status}`)
           .replace('retry_count: 0', 'retry_count: 3'),
       )
+      const resume = {
+        worktree: join(root, '.orchestos/worktrees/kept'),
+        branch: 'orchestos/kept/1',
+      }
+      updateTaskStatus(root, 'task-dirty', { resume })
       const originalSpawn = Bun.spawn
       Bun.spawn = (() => ({
         pid: 424244,
@@ -287,6 +293,7 @@ describe('dashboard task commit-run (ERP.4.13)', () => {
           root,
         )
         expect(response.status).toBe(200)
+        expect(loadTasks(root).tasks[0]?.resume).toEqual(resume)
         expect(readFileSync(path, 'utf8')).toContain('retry_count: 0')
         expect(readFileSync(path, 'utf8')).toContain('status: pending')
       } finally {

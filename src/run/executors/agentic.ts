@@ -275,6 +275,9 @@ export const agenticEngine: ExecutorEngine = {
 
     return {
       files,
+      ...(loopResult.rounds > opts.maxIterations
+        ? { pauseReason: `Round limit reached (${opts.maxIterations})` }
+        : {}),
       inputTokens: loopResult.inputTokens,
       outputTokens: loopResult.outputTokens,
       usd,

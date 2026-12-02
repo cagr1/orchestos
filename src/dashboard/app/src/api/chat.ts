@@ -227,7 +227,7 @@ export interface ProjectTaskRow {
   launch?: { id: string; startedAt: string; settled: TaskLaunchSettled } | null
   id: string
   description: string
-  status: 'pending' | 'running' | 'done' | 'failed' | 'failed_permanent' | 'blocked'
+  status: 'pending' | 'running' | 'done' | 'failed' | 'failed_permanent' | 'paused' | 'blocked'
   retryReason: string | null
   retryCount?: number
   runId?: string | null
@@ -712,7 +712,11 @@ async function waitForTaskRun(
       return
     }
     if (lastTask.status !== 'pending' && lastTask.status !== 'running') {
-      if (lastTask.status === 'failed' || lastTask.status === 'failed_permanent') {
+      if (
+        lastTask.status === 'failed' ||
+        lastTask.status === 'failed_permanent' ||
+        lastTask.status === 'paused'
+      ) {
         throw new Error(lastTask.retryReason || `Task ${taskId} failed`)
       }
       return

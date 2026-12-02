@@ -1,5 +1,6 @@
 import type { TaskClass } from '../router/classify.ts'
 import type { ApprovalMode } from '../run/approvals.ts'
+import { validSavedAttempt } from '../run/attempts.ts'
 import { validTaskEngineIds } from '../run/executors/task-engines.ts'
 
 export const TASK_ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/
@@ -16,6 +17,7 @@ const TASK_STATUSES = [
   'done',
   'failed',
   'failed_permanent',
+  'paused',
   'blocked',
 ] as const
 export type TaskStatus = (typeof TASK_STATUSES)[number]
@@ -73,6 +75,7 @@ export interface Task {
   status: TaskStatus
   retry_count: number
   retry_reason?: string // last QA fail reason
+  saved_attempt?: string
   resume?: { worktree: string; branch: string; base?: string; session_id?: string }
   qa_verdict?: 'pass' | 'fail' | 'skipped'
   run_id?: string // last SQLite run id
@@ -118,10 +121,17 @@ export function validateTask(t: unknown, index: number): Task {
     status: validateMember(task.status, TASK_STATUSES, 'status', err) ?? 'pending',
     retry_count: typeof task.retry_count === 'number' ? task.retry_count : 0,
     retry_reason: typeof task.retry_reason === 'string' ? task.retry_reason : undefined,
+    saved_attempt: validateSavedAttempt(task.saved_attempt, err),
     resume: validateResume(task.resume, err),
     qa_verdict: validateMember(task.qa_verdict, QA_VERDICTS, 'qa_verdict', err),
     run_id: typeof task.run_id === 'string' ? task.run_id : undefined,
   }
+}
+
+function validateSavedAttempt(value: unknown, err: (msg: string) => never): string | undefined {
+  if (value === undefined) return undefined
+  if (!validSavedAttempt(value)) err('invalid saved_attempt')
+  return value as string
 }
 
 function validateResume(value: unknown, err: (msg: string) => never): Task['resume'] {

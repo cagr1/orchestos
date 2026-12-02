@@ -205,26 +205,26 @@ export default async function chatRetryReport({ page, api, step, shot, visible, 
     5 * 60_000,
   )
   await step(
-    'first launch settles failed',
-    exhaustedLaunch.settled.outcome === 'failed',
+    'first launch settles paused',
+    exhaustedLaunch.settled.outcome === 'interrupted',
     JSON.stringify(exhaustedLaunch),
   )
   const exhaustedTask = await waitForTask(
     api,
     project.id,
     taskId,
-    (item) => item.status === 'failed_permanent' && item.retryCount === 3,
+    (item) => item.status === 'paused' && item.retryCount === 3,
     5 * 60_000,
   )
   const retryReason = exhaustedTask?.retryReason ?? ''
   await step(
     'first launch exhausts automatic retries on a check',
-    exhaustedTask?.status === 'failed_permanent' &&
+    exhaustedTask?.status === 'paused' &&
       exhaustedTask.retryCount === 3 &&
       /check failed/i.test(retryReason),
     `status=${exhaustedTask?.status ?? 'missing'} retryCount=${exhaustedTask?.retryCount ?? 'missing'} retryReason=${retryReason}`,
   )
-  const failedReport = page.locator(`[data-task-id="${taskId}"][data-task-state="failed"]`)
+  const failedReport = page.locator(`[data-task-id="${taskId}"][data-task-state="paused"]`)
   const reportVisible = await visible(failedReport, 60_000)
   const failedText = (await failedReport.innerText().catch(() => 'report not visible')).trim()
   await step(
@@ -233,18 +233,13 @@ export default async function chatRetryReport({ page, api, step, shot, visible, 
     failedText,
   )
   const failedMessage = (await messagesFor(api, project.id, session.id, taskId)).at(-1)
-  const failedDiagnosis = failedReport.locator('[data-task-diagnosis]')
   const plainSummary = failedReport.getByText(failedMessage?.taskReport?.summary ?? '', {
     exact: true,
   })
-  const showsDiagnosis =
-    (await visible(failedDiagnosis)) &&
-    (await plainSummary.evaluateAll((nodes) =>
-      nodes.every((node) => node.closest('[data-task-diagnosis]')),
-    ))
-  await step('failed attempt shows diagnosis', showsDiagnosis, JSON.stringify(failedMessage))
+  const showsReason = (await plainSummary.count()) === 1
+  await step('paused attempt shows its reason once', showsReason, JSON.stringify(failedMessage))
   await shot('failed-attempt-diagnosis')
-  if (!showsDiagnosis) {
+  if (!showsReason) {
     writeFileSync(
       join(runDir, 'failed-attempt-message.json'),
       JSON.stringify(failedMessage, null, 2),
@@ -286,44 +281,17 @@ export default async function chatRetryReport({ page, api, step, shot, visible, 
 
   const latestReport = (await messagesFor(api, project.id, session.id, taskId)).at(-1)?.taskReport
   const diagnosis = latestReport?.diagnosis
-  const diagnosisBlock = failedReport.locator('[data-task-diagnosis]')
   await step(
-    'failed attempt shows its recorded cause and failed check output',
-    Boolean(
-      diagnosis?.cause && diagnosis?.failedCheck?.command && diagnosis?.failedCheck?.output,
-    ) &&
-      (await visible(diagnosisBlock)) &&
-      (await diagnosisBlock.innerText()).includes(diagnosis.cause.split('\n')[0]) &&
-      (await diagnosisBlock.innerText()).includes(diagnosis.failedCheck.command) &&
-      (await diagnosisBlock.locator('pre').first().textContent()).includes(
-        diagnosis.failedCheck.output,
-      ),
-    JSON.stringify(diagnosis),
-  )
-  const classifiedCause = diagnosisBlock.locator('[data-failure-kind="check"]')
-  await step(
-    'failed attempt shows its classified cause (AUD.4)',
-    diagnosis?.kind === 'check' &&
-      (await visible(classifiedCause)) &&
-      /check failed/i.test(await classifiedCause.innerText()),
-    JSON.stringify({ kind: diagnosis?.kind, classifiedCause: await classifiedCause.innerText() }),
-  )
-  await step(
-    'failed attempt offers Retry without Resume',
-    (await visible(failedReport.getByRole('button', { name: 'Retry', exact: true }))) &&
-      (await failedReport.getByRole('button', { name: 'Resume', exact: true }).count()) === 0,
+    'paused attempt offers Resume without Retry',
+    (await visible(failedReport.getByRole('button', { name: 'Resume', exact: true }))) &&
+      (await failedReport.getByRole('button', { name: 'Retry', exact: true }).count()) === 0,
     await failedReport.innerText(),
   )
-  const diagnosisText = await diagnosisBlock.innerText()
   await step(
-    'diagnosis shows the cause once and removes worktree prefixes',
-    (await diagnosisBlock.locator('p.text-app-error').textContent()).trim() ===
-      diagnosis?.cause?.split('\n')[0] &&
-      (await diagnosisBlock.locator('div.font-mono').count()) === 0 &&
-      (await failedReport.getByRole('alert').count()) === 0 &&
-      !diagnosisText.includes('/.orchestos/worktrees/') &&
-      !diagnosisText.includes('QA:'),
-    diagnosisText,
+    'paused attempt keeps its classified check evidence in the recorded report',
+    diagnosis?.kind === 'check' &&
+      Boolean(diagnosis?.failedCheck?.command && diagnosis?.failedCheck?.output),
+    JSON.stringify(diagnosis),
   )
   await shot('failed-task-diagnosis')
   const evidence = failedReport.getByRole('button', { name: 'View evidence', exact: true })
@@ -344,7 +312,7 @@ export default async function chatRetryReport({ page, api, step, shot, visible, 
 
   const previousRetryLaunchId = (await tasksFor(api, project.id)).find((item) => item.id === taskId)
     ?.launch?.id
-  await failedReport.getByRole('button', { name: 'Retry', exact: true }).click()
+  await failedReport.getByRole('button', { name: 'Resume', exact: true }).click()
   const restartedTask = await waitForTask(
     api,
     project.id,

@@ -525,6 +525,37 @@ describe('AUD.1 worktree contract and merge paths', () => {
     })
   }
 
+  for (const tracked of [false, true]) {
+    it(`cwd rollback preserves undeclared user edits, tracked=${tracked}`, async () => {
+      const root = fixture()
+      if (tracked) {
+        write(root, 'extra.txt', 'HEAD content\n')
+        checkedGit(root, ['add', 'extra.txt'])
+        checkedGit(root, ['commit', '-m', 'extra base'])
+      }
+      write(root, 'extra.txt', 'user edits\n')
+      const { result } = await throughHarness(
+        root,
+        (path) => {
+          write(path, 'out.txt')
+          write(path, 'extra.txt', 'agent edits\n')
+        },
+        ['out.txt'],
+        false,
+        undefined,
+        false,
+        'cwd',
+        [{ cmd: 'false' }],
+      )
+      expect(result.status).toBe('retry')
+      expect(getRun(result.runId)!.failure_kind).toBe('check')
+      expect(readFileSync(join(root, 'extra.txt'), 'utf8')).toBe('user edits\n')
+      expect(readFileSync(join(root, result.saved_attempt!, 'files/extra.txt'), 'utf8')).toBe(
+        'agent edits\n',
+      )
+    })
+  }
+
   it('USO.61-A3: merges undeclared deletion alone and passes it to QA', async () => {
     const root = fixture()
     write(root, 'obsolete.txt', 'obsolete\n')

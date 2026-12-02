@@ -496,7 +496,7 @@
       "sprint": "Etapa 2 — Uso real",
       "block": null,
       "title": "Una interrupción es pausa, no fin",
-      "status": "open",
+      "status": "done",
       "closedDate": null
     },
     {
@@ -505,6 +505,14 @@
       "block": null,
       "title": "Los agentes heredan claves de proveedores y `GITHUB_TOKEN`",
       "status": "done",
+      "closedDate": null
+    },
+    {
+      "id": "USO.72",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Una tarea a medias puede quedar como `Done`",
+      "status": "open",
       "closedDate": null
     },
     {

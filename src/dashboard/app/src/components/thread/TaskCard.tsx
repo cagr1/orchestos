@@ -34,6 +34,7 @@ import {
 } from './taskCards'
 
 const LABEL: Record<TaskCardState, string> = {
+  paused: 'Paused',
   held: 'Ready to run',
   running: 'Running',
   failed: 'Failed',
@@ -43,6 +44,7 @@ const LABEL: Record<TaskCardState, string> = {
 }
 
 const DOT: Record<TaskCardState, string> = {
+  paused: 'bg-app-warning',
   held: 'bg-app-warning',
   running: 'bg-app-muted',
   failed: 'bg-app-error',
@@ -52,6 +54,7 @@ const DOT: Record<TaskCardState, string> = {
 }
 
 const TEXT: Record<TaskCardState, string> = {
+  paused: 'text-app-warning',
   held: 'text-app-warning',
   running: 'text-app',
   failed: 'text-app-error',
@@ -165,9 +168,19 @@ export function TaskCard({
   const last = card.reports.at(-1)
   const interrupted = card.state === 'failed' && last?.interrupted === true
   const diagnosis = card.state === 'failed' && !interrupted ? last?.diagnosis : undefined
-  const evidenceRunId = diagnosis?.runId
+  const evidenceRunId =
+    diagnosis?.runId ?? (card.state === 'paused' ? last?.diagnosis?.runId : undefined)
   const normalizedCause = diagnosis?.cause?.replace(/\s+/g, ' ').trim()
-  const redundantError = normalizedCause && error?.replace(/\s+/g, ' ').includes(normalizedCause)
+  const redundantError =
+    (normalizedCause && error?.replace(/\s+/g, ' ').includes(normalizedCause)) ||
+    (card.state === 'paused' &&
+      error
+        ?.replace(/\s+/g, ' ')
+        .includes((card.retryReason ?? last?.summary ?? '').replace(/\s+/g, ' ').trim()))
+  const pauseReason =
+    card.state === 'paused'
+      ? (card.retryReason ?? last?.summary)?.replace(/\s+/g, ' ').trim()
+      : undefined
   const earlier = card.reports.slice(0, -1)
   const name = taskName(card.description)
   const detail = taskDetail(card.description)
@@ -351,7 +364,9 @@ export function TaskCard({
             )}
           </div>
         )}
+        {pauseReason && <p className="truncate text-xs text-app-muted">{pauseReason}</p>}
         {last &&
+          card.state !== 'paused' &&
           !interrupted &&
           !diagnosis &&
           (last.summary ? (
@@ -518,14 +533,19 @@ export function TaskCard({
             </Button>
           </div>
         )}
-        {(interrupted || card.state === 'failed') && (
+        {(interrupted || card.state === 'failed' || card.state === 'paused') && (
           <div className="flex items-center gap-2 pt-1">
             <Button variant="primary" leadingIcon={RotateCw} disabled={busy} onClick={onRetry}>
-              {interrupted ? 'Resume' : 'Retry'}
+              {interrupted || card.state === 'paused' || card.resume ? 'Resume' : 'Retry'}
             </Button>
-            {card.state === 'failed' && card.resume && (
+            {(card.state === 'failed' || card.state === 'paused') && card.resume && (
               <Button variant="secondary" leadingIcon={Check} disabled={busy} onClick={onApply}>
                 Apply
+              </Button>
+            )}
+            {card.state === 'paused' && evidenceRunId && onViewEvidence && (
+              <Button variant="ghost" disabled={busy} onClick={() => onViewEvidence(evidenceRunId)}>
+                View evidence
               </Button>
             )}
           </div>

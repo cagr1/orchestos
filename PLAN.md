@@ -712,11 +712,16 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   lo sigue exigiendo. Parche hecho y probado por Sol: `docs/specs/USO.70.5.patch` (load.ts + 2 asserts de
   `model-roles-config.test.ts`). Falta: aplicarlo y gate en vivo en navegador (proyecto sin Revisor: el chat crea la
   tarea; al lanzar, pide el Revisor).
-- [ ] **USO.70.3 — Una interrupción es pausa, no fin.** (grupo C, filas 17, 18, 22) Tope de rondas, timeout, margen
+- [x] **USO.70.3 — Una interrupción es pausa, no fin.** (grupo C, filas 17, 18, 22) Tope de rondas, timeout, margen
   de contexto y 3 intentos agotados dejan la tarea en pausa con el trabajo conservado y botón para seguir
   (`harness.ts:370`, `:417`; `qa.ts:332`; `graph-runner.ts:589`, `:637`); hoy matan o dejan `failed_permanent`.
   Al tocar el harness, podar los comentarios históricos que justifican controles viejos ("Mes 22/E.6", "BB.6 —…"):
   la historia vive en git y `docs/done/` (práctica 3 de Grok Bot, `IDEAS.md`).
+  Texto visible: "Resume" (la misma acción de la tarjeta, ahora en el detalle; un ícono se confunde con repetir).
+  Texto visible: "View evidence" (etiqueta que ya existía en la tarjeta fallida, ahora también en pausa).
+  Gate en vivo: navegador (Playwright) con Claude real: timeout de 60 s y SIGKILL del runner quedan Paused con el
+  trabajo, y Resume termina en el mismo worktree — `docs/done/evidence/USO.70.3-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio, 2 rondas) + gpt-6-luna (mecanico) · Spec: docs/specs/USO.70.3.md
 - [x] **SEC.2 — Los agentes heredan claves de proveedores y `GITHUB_TOKEN`.** (hallazgo de USO.70, sin verificar)
   `safeChildEnv` (`src/run/path-policy.ts:145`). Verificar qué llega a cada CLI y si hace falta; es límite duro
   (secretos), no calibración. Primero en la cola (2026-12-02): USO.70.2 dio Bash autoaprobado
@@ -724,6 +729,10 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   Gate en vivo: claude 2.1.334 real sobre worktree enlazado: home, checkout principal y secretos bloqueados; npm, bun,
   tests y git ok — `docs/done/evidence/SEC.2-live.json`
   Ejecutado por: gpt-6.1-sol (criterio) + gpt-6-luna (mecanico, test aud22) · Spec: docs/specs/SEC.2.md
+- [ ] **USO.72 — Una tarea a medias puede quedar como `Done`.** (hallazgo de USO.70.3, 2026-12-02) Sin checks ni
+  criterios, si el agente se detiene antes de acabar, la tarea queda `done` aunque falte un archivo declarado (visto:
+  1 de 2 archivos, Claude salió a los 12 s). Encaja con la esencia: resultado verificado. Incluir el motivo de timeout
+  sin evento final, que muestra texto técnico (`external.ts`, "with no result event — cost unknown").
 - [x] **USO.71 — Logo nuevo en la cabecera y el favicon.** (Carlos, 2026-12-02) Dibujo de Carlos con la geometría
   corregida: `assets/brand/orchestos.svg` (`63f1de15`). Reemplaza el anterior en `BrandMark.tsx` e `index.html`;
   en la cabecera sube de 16 a 22 px para que se distingan las dos O.

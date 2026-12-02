@@ -1,5 +1,13 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, spyOn } from 'bun:test'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stringify } from 'yaml'
@@ -8,7 +16,9 @@ import type { RunFailureKind } from '../db/runs.ts'
 import { db } from '../db/sqlite.ts'
 import { calcCost } from '../router/pricing.ts'
 import * as roleRunner from '../router/role-runner.ts'
+import * as attempts from '../run/attempts.ts'
 import { CliFailure } from '../run/executors/cli-failure.ts'
+import { singleShotEngine } from '../run/executors/single-shot.ts'
 import { buildPrompt, previousFailureForTask } from '../run/prompt.ts'
 import * as qaRunner from '../run/qa.ts'
 import { parseCostBreakdownJson } from '../run/transcript-parser.ts'
@@ -263,6 +273,46 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
       expect(result.status).toBe('failed')
       await assertRowForFailure(task, result, 'No <<<FILE:...>>>', 'parse')
     } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('third parse error pauses the single task as exhausted', async () => {
+    process.env.OPENROUTER_API_KEY = ['sk-', 'test-or-key'].join('')
+    installMockFetch([() => openRouterResponse('no file blocks')])
+    const dir = tmpDir()
+    try {
+      const task = baseTask({ retry_count: 2 })
+      const result = await callRunTask(task, dir)
+      expect(result.status).toBe('paused')
+      expect(result.pauseCause).toBe('exhausted')
+      expect(result.retryReason).toContain('parse error')
+      await assertRowForFailure(task, result, 'No <<<FILE:...>>>', 'parse')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('third no-change attempt pauses the single task as exhausted', async () => {
+    const engine = spyOn(singleShotEngine, 'run').mockResolvedValue({
+      iterations: 1,
+      costByIteration: [],
+      log: [],
+      files: [],
+      inputTokens: 1,
+      outputTokens: 1,
+      usd: 0,
+    })
+    const dir = tmpDir()
+    try {
+      const task = baseTask({ retry_count: 2 })
+      const result = await callRunTask(task, dir)
+      expect(result.status).toBe('paused')
+      expect(result.pauseCause).toBe('exhausted')
+      expect(result.retryReason).toBe('no changes')
+      await assertRowForFailure(task, result, 'no changes', 'output_missing')
+    } finally {
+      engine.mockRestore()
       rmSync(dir, { recursive: true, force: true })
     }
   })
@@ -532,7 +582,7 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
         `Opinión del juez QA (${row.qa_model}): qa fail test reason; rechazado guardado en ${saved}`,
       )
       expect(row.result).toContain(`rechazado guardado en ${saved}`)
-      expect(readFileSync(join(dir, saved, 'out.txt'), 'utf8')).toBe('hello\n')
+      expect(readFileSync(join(dir, saved, 'files/out.txt'), 'utf8')).toBe('hello\n')
       expect(readFileSync(join(dir, 'out.txt'), 'utf8')).toBe('original')
       const fileDiffs = JSON.parse(row.file_diffs ?? '[]') as Array<{ path: string; diff: string }>
       expect(fileDiffs).toHaveLength(1)
@@ -843,4 +893,179 @@ describe('ERP.6.2 — el desglose incluye el costo del revisor después del ejec
       }
     })
   }
+})
+
+describe('USO.70.3 API recovery', () => {
+  for (const kind of ['timeout', 'quota', 'rate-limit'] as const) {
+    it(`${kind} pauses with a one-line reason, saves then rolls back created files`, async () => {
+      process.env.OPENROUTER_API_KEY = ['test', 'pause', 'key'].join('-')
+      const dir = tmpDir()
+      const task = baseTask({ output: ['out.txt', 'new.txt'] })
+      writeFileSync(join(dir, 'out.txt'), 'before')
+      saveTasks(dir, { version: 1, project: 'test', tasks: [task] })
+      const engine = spyOn(singleShotEngine, 'run').mockImplementation(async () => {
+        writeFileSync(join(dir, 'out.txt'), 'unfinished')
+        writeFileSync(join(dir, 'new.txt'), 'new work')
+        throw new CliFailure({ kind, message: 'typed interruption\nwith detail' })
+      })
+      try {
+        const result = await callRunTask(task, dir)
+        expect(result.status).toBe('paused')
+        expect(result.retryReason).not.toContain('\n')
+        expect(result.resume).toBeUndefined()
+        expect(result.saved_attempt).toBeTruthy()
+        expect(loadTasks(dir).tasks[0]!.saved_attempt).toBe(result.saved_attempt)
+        expect(readFileSync(join(dir, 'out.txt'), 'utf8')).toBe('before')
+        expect(existsSync(join(dir, 'new.txt'))).toBe(false)
+        expect(readFileSync(join(dir, result.saved_attempt!, 'files/new.txt'), 'utf8')).toBe(
+          'new work',
+        )
+      } finally {
+        engine.mockRestore()
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+  }
+
+  it('round limit saves API output, and resume leaves user edits intact with saved path in prompt', async () => {
+    process.env.OPENROUTER_API_KEY = ['test', 'pause', 'key'].join('-')
+    const dir = tmpDir()
+    const task = baseTask()
+    writeFileSync(join(dir, 'out.txt'), 'before')
+    saveTasks(dir, { version: 1, project: 'test', tasks: [task] })
+    const engine = spyOn(singleShotEngine, 'run').mockImplementation(async () => ({
+      files: [{ path: 'out.txt', content: 'unfinished' }],
+      inputTokens: 1,
+      outputTokens: 1,
+      usd: 0,
+      iterations: 3,
+      costByIteration: [],
+      log: [],
+      pauseReason: 'Round limit reached (3)',
+    }))
+    try {
+      const result = await callRunTask(task, dir)
+      expect(result.status).toBe('paused')
+      expect(result.runId).not.toBe('')
+      expect(readFileSync(join(dir, 'out.txt'), 'utf8')).toBe('before')
+      writeFileSync(join(dir, 'out.txt'), 'user edit')
+      engine.mockImplementation(async (ctx) => {
+        expect(readFileSync(join(dir, 'out.txt'), 'utf8')).toBe('user edit')
+        expect(ctx.prompt.userContent).toContain(result.saved_attempt!)
+        expect(ctx.prompt.userContent).toContain(
+          'No se sobrescribieron cambios del usuario: out.txt',
+        )
+        throw new CliFailure({ kind: 'timeout', message: 'timeout' })
+      })
+      const resumed = await callRunTask(loadTasks(dir).tasks[0]!, dir)
+      expect(resumed.status).toBe('paused')
+      expect(readFileSync(join(dir, 'out.txt'), 'utf8')).toBe('user edit')
+      expect(loadTasks(dir).tasks[0]!.retry_reason).toContain('No se sobrescribieron')
+    } finally {
+      engine.mockRestore()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('resume restores the saved output before executing and clears its reference only on done', async () => {
+    process.env.OPENROUTER_API_KEY = ['test', 'pause', 'key'].join('-')
+    const dir = tmpDir()
+    const task = baseTask()
+    writeFileSync(join(dir, 'out.txt'), 'before')
+    saveTasks(dir, { version: 1, project: 'test', tasks: [task] })
+    const engine = spyOn(singleShotEngine, 'run').mockImplementation(async () => ({
+      files: [{ path: 'out.txt', content: 'unfinished' }],
+      inputTokens: 1,
+      outputTokens: 1,
+      usd: 0,
+      iterations: 3,
+      costByIteration: [],
+      log: [],
+      pauseReason: 'Tope de rondas',
+    }))
+    try {
+      const paused = await callRunTask(task, dir)
+      expect(loadTasks(dir).tasks[0]!.saved_attempt).toBe(paused.saved_attempt)
+      engine.mockImplementation(async () => {
+        expect(readFileSync(join(dir, 'out.txt'), 'utf8')).toBe('unfinished')
+        return {
+          files: [{ path: 'out.txt', content: 'finished' }],
+          inputTokens: 1,
+          outputTokens: 1,
+          usd: 0,
+          iterations: 1,
+          costByIteration: [],
+          log: [],
+        }
+      })
+      const resumed = await callRunTask(loadTasks(dir).tasks[0]!, dir)
+      expect(resumed.status).toBe('done')
+      expect(readFileSync(join(dir, 'out.txt'), 'utf8')).toBe('finished')
+      updateTaskStatus(dir, task.id, { status: 'done' })
+      expect(loadTasks(dir).tasks[0]!.saved_attempt).toBeUndefined()
+    } finally {
+      engine.mockRestore()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('failed saving never rolls back live work', async () => {
+    process.env.OPENROUTER_API_KEY = ['test', 'pause', 'key'].join('-')
+    const dir = tmpDir()
+    writeFileSync(join(dir, 'out.txt'), 'before')
+    const task = baseTask()
+    const engine = spyOn(singleShotEngine, 'run').mockImplementation(async () => {
+      writeFileSync(join(dir, 'out.txt'), 'unsaved work')
+      throw new CliFailure({ kind: 'timeout', message: 'timeout' })
+    })
+    const saving = spyOn(attempts, 'saveRejected').mockImplementation(() => {
+      throw new Error('disk full')
+    })
+    try {
+      const result = await callRunTask(task, dir)
+      expect(result.status).toBe('failed')
+      expect(result.retryReason).toContain('disk full')
+      expect(readFileSync(join(dir, 'out.txt'), 'utf8')).toBe('unsaved work')
+    } finally {
+      engine.mockRestore()
+      saving.mockRestore()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('QA judge errors pause, save and restore without consuming retries', async () => {
+    process.env.OPENROUTER_API_KEY = ['test', 'pause', 'key'].join('-')
+    const dir = tmpDir()
+    writeFileSync(join(dir, 'out.txt'), 'before')
+    const task = baseTask({ acceptance_criteria: ['useful'], retry_count: 1 })
+    installMockFetch([() => openRouterResponse('<<<FILE:out.txt>>>\nunfinished\n<<<ENDFILE>>>')])
+    const judge = spyOn(qaRunner, 'runQA').mockRejectedValue(new Error('judge unavailable'))
+    try {
+      const result = await callRunTask(task, dir)
+      expect(result.status).toBe('paused')
+      expect(result.retryReason).toContain('QA no pudo revisar: judge unavailable')
+      expect(task.retry_count).toBe(1)
+      expect(readFileSync(join(dir, 'out.txt'), 'utf8')).toBe('before')
+      expect(result.saved_attempt).toBeTruthy()
+    } finally {
+      judge.mockRestore()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('third contract failure pauses while ordinary failures remain failed', async () => {
+    process.env.OPENROUTER_API_KEY = ['test', 'pause', 'key'].join('-')
+    const dir = tmpDir()
+    installMockFetch([
+      () => openRouterResponse('<<<FILE:orchestos.config.yaml>>>\nprotected\n<<<ENDFILE>>>'),
+    ])
+    try {
+      const result = await callRunTask(baseTask({ retry_count: 2 }), dir)
+      expect(result.status).toBe('paused')
+      expect(result.retryReason).toContain('contract violation')
+      expect(result.retryReason).not.toContain('\n')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })

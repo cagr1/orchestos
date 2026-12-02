@@ -1,7 +1,14 @@
 import type { PendingApproval } from '../../api/runs'
 import type { ChatMessage, ChatThread, ProjectItem, TaskItem } from '../../types/orchestos'
 
-export type TaskCardState = 'held' | 'running' | 'failed' | 'blocked' | 'pending' | 'done'
+export type TaskCardState =
+  | 'paused'
+  | 'held'
+  | 'running'
+  | 'failed'
+  | 'blocked'
+  | 'pending'
+  | 'done'
 
 export interface TaskCardReport {
   diagnosis?: NonNullable<ChatMessage['taskReport']>['diagnosis']
@@ -21,6 +28,7 @@ export interface TaskCardReport {
 }
 
 export interface TaskCardData {
+  retryReason?: string | null
   resume?: TaskItem['resume']
   taskId: string
   anchorId: string
@@ -43,6 +51,7 @@ export interface TaskCards {
 }
 
 function reportState(report: NonNullable<ChatMessage['taskReport']>, content: string) {
+  if (report.outcome === 'paused') return 'paused' as const
   if (report.outcome === 'done') return 'done' as const
   if (report.outcome === 'pending') {
     if ((report.dirtyFiles?.length ?? 0) > 0) return 'blocked' as const

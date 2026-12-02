@@ -340,14 +340,14 @@ export default async function restartMidRun({
     const failed = await until(
       async () => {
         const current = await taskStatus('gate-restart-b')
-        return current?.status === 'failed' ? current : null
+        return current?.status === 'paused' ? current : null
       },
       60_000,
       1_000,
     )
     await step(
-      'B: task marked failed with the interruption reason',
-      failed?.status === 'failed' && /Interrupted/.test(failed?.retryReason ?? ''),
+      'B: task paused with the interruption reason',
+      failed?.status === 'paused' && /Interrupted/.test(failed?.retryReason ?? ''),
       JSON.stringify({ status: failed?.status, retryReason: failed?.retryReason }),
     )
     const settled = await until(
@@ -369,7 +369,7 @@ export default async function restartMidRun({
     )
     await step(
       'B: no second run was launched',
-      snap.runs === b.runsBefore && (await taskStatus('gate-restart-b'))?.status === 'failed',
+      snap.runs === b.runsBefore && (await taskStatus('gate-restart-b'))?.status === 'paused',
       JSON.stringify({ runsBefore: b.runsBefore, runsAfter: snap.runs }),
     )
     await step(
@@ -384,11 +384,9 @@ export default async function restartMidRun({
     )
     const interruptedCardB = page.locator('[data-task-id="gate-restart-b"]')
     await step(
-      'B: interruption label appears once with a separate explanation',
+      'B: paused label and interruption reason each appear once',
       (await interruptedCardB.innerText()).match(/Interrupted/g)?.length === 1 &&
-        (await visible(
-          interruptedCardB.getByText('The task runner stopped before it finished', { exact: true }),
-        )),
+        (await visible(interruptedCardB.getByText('Paused', { exact: true }))),
       await interruptedCardB.innerText(),
     )
     await step(
@@ -426,14 +424,14 @@ export default async function restartMidRun({
     const failed = await until(
       async () => {
         const current = await taskStatus('gate-restart-c')
-        return current?.status === 'failed' ? current : null
+        return current?.status === 'paused' ? current : null
       },
       60_000,
       1_000,
     )
     await step(
-      'C: task marked failed with the interruption reason',
-      failed?.status === 'failed' && /Interrupted/.test(failed?.retryReason ?? ''),
+      'C: task paused with the interruption reason',
+      failed?.status === 'paused' && /Interrupted/.test(failed?.retryReason ?? ''),
       JSON.stringify({ status: failed?.status, retryReason: failed?.retryReason }),
     )
     const settled = await until(
@@ -455,7 +453,7 @@ export default async function restartMidRun({
     )
     await step(
       'C: no second run was launched',
-      snap.runs === c.runsBefore && (await taskStatus('gate-restart-c'))?.status === 'failed',
+      snap.runs === c.runsBefore && (await taskStatus('gate-restart-c'))?.status === 'paused',
       JSON.stringify({ runsBefore: c.runsBefore, runsAfter: snap.runs }),
     )
     await step(

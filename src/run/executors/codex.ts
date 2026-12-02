@@ -816,6 +816,7 @@ export const codexEngine: ExecutorEngine = {
     const files = readWorktreeDiff(ctx.effectiveRoot, ctx.task.output)
 
     const outcome: ExecutorOutcome = {
+      ...(timedOut ? { pauseReason: 'Codex ran out of time' } : {}),
       cliSessionId: parsed.threadId,
       files,
       inputTokens: parsed.inputTokens,

@@ -582,7 +582,10 @@ export default async function projectTabs({
   while (
     finished &&
     (finished.retryCount > recordedRetryCount ||
-      ((finished.status === 'failed' || finished.status === 'failed_permanent') && finished.runId))
+      ((finished.status === 'failed' ||
+        finished.status === 'failed_permanent' ||
+        finished.status === 'paused') &&
+        finished.runId))
   ) {
     await recordRetry(api, project.id, finished, note)
     recordedRetryCount = finished.retryCount

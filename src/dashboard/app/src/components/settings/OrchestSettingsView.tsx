@@ -4123,7 +4123,10 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                       aria-disabled={taskRunBusy}
                                       aria-label={`Run ${task.id}`}
                                     >
-                                      Run
+                                      {task.status === 'paused' ||
+                                      task.status === 'failed_permanent'
+                                        ? 'Resume'
+                                        : 'Run'}
                                     </Button>
                                   )}
                                   <span className="text-xs text-app-muted">
@@ -4140,6 +4143,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       <TaskDetailPanel
                         task={tasks.find((task) => task.id === selectedTaskId) as TaskItem}
                         maxAttempts={TASK_MAX_ATTEMPTS}
+                        busy={taskRunBusy}
+                        onResume={onRunTask ? () => onRunTask(selectedTaskId) : undefined}
                         onClose={() => setSelectedTaskId(null)}
                       />
                     )}

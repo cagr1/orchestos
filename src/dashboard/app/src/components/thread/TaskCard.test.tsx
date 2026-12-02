@@ -18,9 +18,17 @@ const base: TaskCardData = {
 
 test('Apply appears only for failed tasks with preserved work and invokes onApply', () => {
   const resume = { worktree: '/project/worktree', branch: 'orchestos/task/1' }
-  for (const state of ['failed', 'done', 'running', 'held', 'blocked', 'pending'] as const) {
+  for (const state of [
+    'paused',
+    'failed',
+    'done',
+    'running',
+    'held',
+    'blocked',
+    'pending',
+  ] as const) {
     const html = renderToStaticMarkup(createElement(TaskCard, { card: { ...base, state, resume } }))
-    expect(html.includes('>Apply<')).toBe(state === 'failed')
+    expect(html.includes('>Apply<')).toBe(state === 'failed' || state === 'paused')
   }
   expect(renderToStaticMarkup(createElement(TaskCard, { card: base }))).not.toContain('>Apply<')
   let tree: ReactNode
@@ -50,4 +58,21 @@ test('Apply appears only for failed tasks with preserved work and invokes onAppl
   visit(tree)
   expect(found).toBe(true)
   expect(clicked).toBe(true)
+})
+
+test('paused shows one reason, Resume, and Apply only with a worktree', () => {
+  const reason = 'QA no pudo revisar: timeout'
+  const card: TaskCardData = {
+    ...base,
+    state: 'paused',
+    retryReason: reason,
+    reports: [
+      { messageId: '1', state: 'paused', content: reason, summary: reason, dirtyFiles: [] },
+    ],
+  }
+  const html = renderToStaticMarkup(createElement(TaskCard, { card, error: reason }))
+  expect(html).toContain('>Paused<')
+  expect(html).toContain('>Resume<')
+  expect(html).not.toContain('>Apply<')
+  expect(html.split(reason)).toHaveLength(2)
 })

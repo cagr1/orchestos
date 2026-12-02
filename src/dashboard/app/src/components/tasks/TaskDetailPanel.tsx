@@ -7,6 +7,7 @@ import {
   GitBranch,
   type LucideIcon,
   Repeat,
+  RotateCw,
   Sparkles,
   Tag,
   X,
@@ -20,6 +21,7 @@ import { statusLabel } from '../common/StatusBadge'
 
 export const TASK_STATUS_DOT: Record<string, string> = {
   done: 'bg-app-success',
+  paused: 'bg-app-warning',
   failed: 'bg-app-error',
   failed_permanent: 'bg-app-error',
   running: 'bg-app-accent',
@@ -57,10 +59,14 @@ export function TaskDetailPanel({
   task,
   maxAttempts,
   onClose,
+  onResume,
+  busy,
 }: {
   task: TaskItem
   maxAttempts: number
   onClose: () => void
+  onResume?: () => void
+  busy?: boolean
 }) {
   const reduceMotion = useReducedMotion() ?? false
 
@@ -151,7 +157,21 @@ export function TaskDetailPanel({
             </Property>
           ) : null}
         </div>
-        {['failed', 'failed_permanent', 'pending'].includes(task.status) && task.retryReason ? (
+        {(task.status === 'paused' ||
+          task.status === 'failed_permanent' ||
+          (task.status === 'failed' &&
+            task.retryReason ===
+              'Interrupted: the task runner stopped before the task finished.')) &&
+        onResume ? (
+          <div className="flex items-center gap-2 pt-1">
+            <Button variant="primary" leadingIcon={RotateCw} disabled={busy} onClick={onResume}>
+              Resume
+            </Button>
+          </div>
+        ) : null}
+        {task.status === 'paused' && task.retryReason ? (
+          <p className="truncate text-xs text-app-muted">{task.retryReason.replace(/\s+/g, ' ')}</p>
+        ) : ['failed', 'failed_permanent', 'pending'].includes(task.status) && task.retryReason ? (
           <p className="whitespace-pre-wrap font-mono text-xs text-app-error">
             {(task.retryCount ?? 0) > 0
               ? `Attempt ${task.retryCount}/${maxAttempts} failed: `

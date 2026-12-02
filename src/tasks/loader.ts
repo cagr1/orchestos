@@ -12,6 +12,7 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { parse, stringify } from 'yaml'
+import { finishTaskAttempts } from '../run/attempts.ts'
 import { isProcessAlive, withFileLock } from '../run/file-lock.ts'
 import { type Task, type TasksFile, validateTasksFile } from './schema.ts'
 
@@ -111,13 +112,27 @@ export function mutateTasks<T>(root: string, fn: (file: TasksFile) => T): T {
     const path = tasksPath(root)
     const original = readFileSync(path, 'utf-8')
     const file = loadTasks(root)
+    const previousStatuses = new Map(file.tasks.map((task) => [task.id, task.status]))
     const result = fn(file)
+    for (const task of file.tasks) if (task.status === 'done') task.saved_attempt = undefined
     validateTasksFile(file)
     const content = stringify(
       { version: 1, project: file.project, tasks: file.tasks },
       { lineWidth: 120 },
     )
     if (content !== original) writeTasksAtomic(path, content)
+    for (const task of file.tasks) {
+      if (
+        (task.status === 'done' || task.status === 'failed') &&
+        previousStatuses.get(task.id) !== task.status
+      ) {
+        try {
+          finishTaskAttempts(root, task.id)
+        } catch (error) {
+          console.warn(`Could not date attempts for ${task.id}: ${error}`)
+        }
+      }
+    }
     return result
   })
 }

@@ -75,7 +75,8 @@ function buildTaskReportData(
   const normalizedQaReason = qaReason?.replace(/\s+/g, ' ').trim()
   const diagnosis =
     !interrupted &&
-    (status === 'failed' ||
+    (status === 'paused' ||
+      status === 'failed' ||
       status === 'failed_permanent' ||
       (status === 'pending' && task?.retry_count))
       ? {
@@ -118,7 +119,8 @@ function buildTaskReportData(
   const summary =
     rawSummary && rawSummary.length > 300 ? `${rawSummary.slice(0, 299)}…` : rawSummary
   const attempt =
-    (status === 'pending' || status === 'failed_permanent') && task?.retry_count
+    (status === 'paused' || status === 'pending' || status === 'failed_permanent') &&
+    task?.retry_count
       ? { attempt: task.retry_count, maxAttempts: MAX_RETRIES }
       : {}
   return {
