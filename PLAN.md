@@ -755,12 +755,18 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   el mismo worktree; capturas revisadas. Sin prueba con un agente real. — `docs/done/evidence/USO.73-live.json`
   Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.73.md
   Gate en vivo: navegador (Playwright), ejecutor simulado — `docs/done/evidence/USO.73-live.json`
-- [ ] **USO.74 — Editar un mensaje del usuario (rewind desde cualquiera).** (Carlos, 2026-12-02: "todos los ADE lo tienen";
+- [x] **USO.74 — Editar un mensaje del usuario (rewind desde cualquiera).** (Carlos, 2026-12-02: "todos los ADE lo tienen";
   primero dijo solo el último, luego pidió copiar T3/Orca: cualquier mensaje) No existe edición ni rewind en el chat (`IDEAS.md:1053` lo tenía pendiente). Como T3 (`Edit from here`) y
   Orca (`Rewind to here?`): descarta ese mensaje y lo posterior, lo devuelve al composer, conserva archivos y tareas;
   invalida la sesión del CLI para que no recuerde lo borrado. Spec: `docs/specs/USO.74.md`.
-  Texto visible: "Edit" (acción bajo cada mensaje del usuario, junto a Copy)
-  Texto visible: "Edit message?" y "Discards later messages." (confirmación)
+  Texto visible: "Edit" (acción bajo cada mensaje del usuario: un ícono solo no dice que reescribe el mensaje)
+  Texto visible: "Edit message?" (título de la confirmación: un ícono solo no avisa que descarta lo posterior)
+  Texto visible: "Discards later messages." (línea de la confirmación: dice qué se pierde antes de confirmar)
+  Gate en vivo: navegador (Playwright) con adaptador de chat simulado (sin Claude/Codex reales): `Edit` en cada mensaje
+  del usuario, el texto vuelve al composer con foco y la transcripción queda sin lo descartado; capturas revisadas.
+  Sin prueba con un agente real; los adjuntos no se restauran (solo el texto). — `docs/done/evidence/USO.74-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.74.md
+  Gate en vivo: navegador (Playwright), adaptador simulado — `docs/done/evidence/USO.74-live.json`
 - [ ] **USO.74.2 — Rewind que también revierte los archivos (opción de T3).** (Carlos, 2026-12-02: "con todo lo que
   implica"; sin abrir hasta cerrar USO.74) T3 ofrece al editar `Revert and keep changes` (default) o `Revert files too`
   ("restaura los archivos al checkpoint anterior a ese mensaje, incluidas tus ediciones; solo en threads con worktree y

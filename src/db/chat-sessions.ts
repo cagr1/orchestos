@@ -375,6 +375,45 @@ export function deleteChatSession(id: string): boolean {
   return db.run('DELETE FROM chat_sessions WHERE id = ?', [id]).changes > 0
 }
 
+export class ChatSessionBusyError extends Error {}
+
+export function rewindToUserMessage(
+  sessionId: string,
+  messageId: number,
+): { content: string } | null {
+  return db
+    .transaction(() => {
+      const pending = db
+        .query<{ id: string }, string>(
+          "SELECT id FROM chat_turns WHERE session_id = ? AND status NOT IN ('completed', 'failed', 'interrupted', 'cancelled') LIMIT 1",
+        )
+        .get(sessionId)
+      if (pending) throw new ChatSessionBusyError('Chat session is busy')
+      const message = db
+        .query<{ id: number; content: string }, [string, number]>(
+          "SELECT id, content FROM chat_messages WHERE session_id = ? AND id = ? AND role = 'user'",
+        )
+        .get(sessionId, messageId)
+      if (!message) return null
+      const turns = db
+        .query<{ turn_id: string }, [string, number]>(
+          'SELECT DISTINCT turn_id FROM chat_messages WHERE session_id = ? AND id >= ? AND turn_id IS NOT NULL',
+        )
+        .all(sessionId, message.id)
+      db.run('DELETE FROM chat_messages WHERE session_id = ? AND id >= ?', [sessionId, message.id])
+      for (const { turn_id } of turns) {
+        db.run('DELETE FROM chat_turns WHERE session_id = ? AND id = ?', [sessionId, turn_id])
+      }
+      clearClaudeChatSession(sessionId)
+      db.run(
+        'UPDATE chat_sessions SET codex_thread_id = NULL, codex_context_hash = NULL, updated_at = ? WHERE id = ?',
+        [new Date().toISOString(), sessionId],
+      )
+      return { content: message.content }
+    })
+    .immediate()
+}
+
 export function listChatMessages(sessionId: string): ChatMessageRecord[] {
   return db
     .query<StoredChatMessage, string>(

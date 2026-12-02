@@ -12,6 +12,7 @@ import {
   getDefaultChatAgent,
   getSessionContext,
   getTimeline,
+  rewindSession,
   type TimelineResponse,
 } from '../../api/chat'
 import type { PendingApproval } from '../../api/runs'
@@ -19,8 +20,10 @@ import { type ConfigResponse, getConfig } from '../../api/settings'
 import { useStickToBottom } from '../../hooks/useStickToBottom'
 import { useStopChatTurn } from '../../hooks/useStopChatTurn'
 import { useUserProfile } from '../../hooks/useUserProfile'
+import { writeComposerDraft } from '../../lib/composer-drafts'
 import type { ChatAttachment, ChatThread, SessionStatus, TaskItem } from '../../types/orchestos'
 import { AgentComposer, type CliId } from '../common/AgentComposer'
+import { ConfirmDialog } from '../common/ConfirmDialog'
 import { answerCopyText, answerText, turnOffersOpenDev } from '../thread/activity'
 import {
   type EntranceMode,
@@ -67,7 +70,7 @@ interface OrchestChatViewProps {
   onCommitRunTask?: (taskId: string, files: string[]) => void | Promise<void>
   sessionStatus?: SessionStatus | null
   onSlashCommand?: (command: string, argument?: string) => void
-  onTurnSettled?: () => void
+  onTurnSettled?: () => void | Promise<void>
   onOpenDev?: () => void
 }
 
@@ -97,6 +100,11 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
+  const composerRegionRef = useRef<HTMLDivElement>(null)
+  const [editTarget, setEditTarget] = useState<{ sessionId: string; messageId: number } | null>(
+    null,
+  )
+  const [rewinding, setRewinding] = useState(false)
   const { stickToBottom } = useStickToBottom(scrollContainerRef, contentRef)
   const [rememberMessage, setRememberMessage] = useState<{
     id: string
@@ -324,6 +332,29 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
     )
   }
 
+  const editMessage = async () => {
+    if (!thread || editTarget?.sessionId !== thread.id || working || rewinding) return
+    const targetSession = thread.id
+    setEditTarget(null)
+    setRewinding(true)
+    setSendError(null)
+    try {
+      const result = await rewindSession(
+        targetSession,
+        editTarget.messageId,
+        thread.projectId ?? null,
+      )
+      if (!result) return
+      writeComposerDraft(targetSession, result.content)
+      await onTurnSettledRef.current?.()
+      composerRegionRef.current?.querySelector('textarea')?.focus()
+    } catch (error) {
+      setSendError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setRewinding(false)
+    }
+  }
+
   const handleSendFromComposer = async (
     text: string,
     attachments?: ChatAttachment[],
@@ -429,6 +460,19 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                                   )}
                                 </button>
                               </Tooltip>
+                              {projectExists && (
+                                <button
+                                  type="button"
+                                  disabled={working || rewinding}
+                                  onClick={() =>
+                                    sessionId &&
+                                    setEditTarget({ sessionId, messageId: Number(msg.id) })
+                                  }
+                                  className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
+                                >
+                                  Edit
+                                </button>
+                              )}
                               {thread?.projectId && projectExists && (
                                 <Tooltip content="Remember">
                                   <button
@@ -763,6 +807,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
           </div>
         )}
         <div
+          ref={composerRegionRef}
           data-composer-region
           data-permission-mode={thread?.projectId ? permissions?.mode : undefined}
           className="p-3 flex-shrink-0"
@@ -781,7 +826,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
               orchestratorLoading={
                 orchestrator === undefined || (!thread && defaultAgent === undefined)
               }
-              busy={working}
+              busy={working || rewinding}
               onStop={stop.onStop}
               stopping={stop.stopping}
               onSlashCommand={onSlashCommand}
@@ -790,6 +835,15 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
           </div>
         </div>
       </div>
+      {editTarget && editTarget.sessionId === sessionId && (
+        <ConfirmDialog
+          title="Edit message?"
+          body="Discards later messages."
+          confirmLabel="Edit"
+          onCancel={() => setEditTarget(null)}
+          onConfirm={() => void editMessage()}
+        />
+      )}
       {rememberMessage &&
         rememberMessage.sessionId === sessionId &&
         thread?.projectId &&

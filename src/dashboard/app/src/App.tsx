@@ -2279,7 +2279,9 @@ export default function App() {
                     }
                     onTurnSettled={() => {
                       if (activeThread)
-                        void settleChatTurn(activeThread.id, activeThread.projectId).catch(() => {})
+                        return settleChatTurn(activeThread.id, activeThread.projectId).catch(
+                          () => {},
+                        )
                     }}
                     onSendMessage={handleSendMessage}
                     onApproveHeldTask={handleApproveHeldTask}

@@ -11,6 +11,7 @@ import { loadOrcheConfig } from '../../config/load.ts'
 import {
   archiveChatSession,
   type ChatMessageRecord,
+  ChatSessionBusyError,
   type ChatSessionMode,
   type ChatSessionRecord,
   createChatSession,
@@ -21,6 +22,7 @@ import {
   listChatMessages,
   listChatSessions,
   restoreChatSession,
+  rewindToUserMessage,
   updateChatSession,
 } from '../../db/chat-sessions.ts'
 import { listChatTurnSteps } from '../../db/chat-turn-steps.ts'
@@ -138,7 +140,7 @@ function toMessageRow(row: ChatMessageRecord): ChatMessageRow {
 
 function sessionIdFromUrl(url: URL): string | null {
   const match = url.pathname.match(
-    /^\/api\/chat\/sessions\/([^/]+)(?:\/messages|\/timeline|\/context|\/turn-status|\/stop|\/archive|\/restore|\/exec|\/console|\/cli-command)?$/,
+    /^\/api\/chat\/sessions\/([^/]+)(?:\/messages|\/timeline|\/context|\/turn-status|\/stop|\/archive|\/restore|\/exec|\/console|\/cli-command|\/rewind)?$/,
   )
   if (!match?.[1]) return null
   try {
@@ -146,6 +148,25 @@ function sessionIdFromUrl(url: URL): string | null {
     return id && id.length <= 128 ? id : null
   } catch {
     return null
+  }
+}
+
+export async function handleApiChatSessionRewind(req: Request, url: URL): Promise<Response> {
+  const id = sessionIdFromUrl(url)
+  const session = id ? getChatSession(id) : null
+  if (!session || !id) return errorResponse('Chat session not found', 404)
+  const selected =
+    req.headers.get('x-orchestos-project-id')?.trim() || url.searchParams.get('project')?.trim()
+  if (selected !== (session.project_id ?? 'none'))
+    return errorResponse('Chat session scope mismatch', 403)
+  const parsed = await readBody(z.object({ messageId: z.number().int().positive() }), req)
+  if (!parsed.ok) return errorResponse('Invalid message id', 400)
+  try {
+    const result = rewindToUserMessage(id, parsed.data.messageId)
+    return result ? jsonResponse(result) : errorResponse('User message not found', 404)
+  } catch (error) {
+    if (error instanceof ChatSessionBusyError) return errorResponse(error.message, 409)
+    throw error
   }
 }
 

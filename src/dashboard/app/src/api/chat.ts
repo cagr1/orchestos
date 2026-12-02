@@ -465,6 +465,21 @@ export async function getSessionMessages(
   )
 }
 
+export function rewindSession(
+  sessionId: string,
+  messageId: number,
+  projectId: string | null,
+): Promise<{ content: string }> {
+  return request(
+    scopedSessionPath(`/api/chat/sessions/${encodeURIComponent(sessionId)}/rewind`, projectId),
+    {
+      method: 'POST',
+      headers: { ...sessionScope(projectId).headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messageId }),
+    },
+  )
+}
+
 export async function createSession(params: {
   agent?: string
   projectId?: string | null

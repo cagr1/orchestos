@@ -42,6 +42,7 @@ import {
   handleApiChatSessionExec,
   handleApiChatSessionMessages,
   handleApiChatSessionPatch,
+  handleApiChatSessionRewind,
   handleApiChatSessionStop,
   handleApiChatSessionsCreate,
   handleApiChatSessionsList,
@@ -669,6 +670,9 @@ export async function route(
   }
   if (method === 'POST' && url.pathname === '/api/chat/sessions') {
     return handleApiChatSessionsCreate(req)
+  }
+  if (method === 'POST' && /^\/api\/chat\/sessions\/[^/]+\/rewind$/.test(url.pathname)) {
+    return handleApiChatSessionRewind(req, url)
   }
   if (method === 'GET' && url.pathname.match(/^\/api\/chat\/sessions\/[^/]+\/messages$/)) {
     return handleApiChatSessionMessages(url)
