@@ -1,0 +1,507 @@
+diff --git a/docs/done/evidence/USO.75-live.json b/docs/done/evidence/USO.75-live.json
+new file mode 100644
+index 00000000..408baead
+--- /dev/null
++++ b/docs/done/evidence/USO.75-live.json
+@@ -0,0 +1,162 @@
++{
++  "item": "USO.75",
++  "status": "blocked",
++  "timestamp": "2026-12-03T15:47:19.558129+00:00",
++  "reason": "Project A recovery receives HTTP 410 in Chromium with project A header, while the direct API with the same header returns HTTP 200 and the project A tree; A still exists. Suspected browser cache reuse across project headers, outside the spec. No further product change applied.",
++  "screenshotsReviewed": ["project-b-tree", "child-error", "missing-project-b", "failure"],
++  "attempts": [
++    [
++      {
++        "flujo": "explorer-project-switch",
++        "pass": false,
++        "steps": [
++          {
++            "nombre": "project switch resets tree, expansion, search and errors",
++            "ok": true,
++            "detalle": "ok"
++          },
++          {
++            "nombre": "child error stays beside its folder and preserves the rest of the tree",
++            "ok": true,
++            "detalle": "ok"
++          }
++        ],
++        "notes": [],
++        "errores": [
++          "locator.waitFor: Timeout 30000ms exceeded. [waiting for getByRole('alert').filter({ hasText: /^Folder not found$/ }) to be visible]"
++        ],
++        "capturas": [
++          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-38664/explorer-project-switch/project-b-tree.png",
++          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-38664/explorer-project-switch/child-error.png",
++          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-38664/explorer-project-switch/failure.png"
++        ],
++        "errorDetalle": "locator.waitFor: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('alert').filter({ hasText: /^Folder not found$/ }) to be visible\n"
++      }
++    ],
++    [
++      {
++        "flujo": "explorer-project-switch",
++        "pass": false,
++        "steps": [
++          {
++            "nombre": "project switch resets tree, expansion, search and errors",
++            "ok": true,
++            "detalle": "ok"
++          },
++          {
++            "nombre": "child error stays beside its folder and preserves the rest of the tree",
++            "ok": true,
++            "detalle": "ok"
++          },
++          {
++            "nombre": "missing active project shows one short error and remains registered",
++            "ok": true,
++            "detalle": "ok"
++          }
++        ],
++        "notes": [],
++        "errores": [
++          "locator.waitFor: Timeout 30000ms exceeded. [waiting for locator('[data-explorer-file=\"project-a.txt\"]') to be visible]"
++        ],
++        "capturas": [
++          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-41180/explorer-project-switch/project-b-tree.png",
++          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-41180/explorer-project-switch/child-error.png",
++          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-41180/explorer-project-switch/missing-project-b.png",
++          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-41180/explorer-project-switch/failure.png"
++        ],
++        "errorDetalle": "locator.waitFor: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator('[data-explorer-file=\"project-a.txt\"]') to be visible\n"
++      }
++    ],
++    [
++      {
++        "flujo": "explorer-project-switch",
++        "pass": false,
++        "steps": [
++          {
++            "nombre": "project switch resets tree, expansion, search and errors",
++            "ok": true,
++            "detalle": "ok"
++          },
++          {
++            "nombre": "child error stays beside its folder and preserves the rest of the tree",
++            "ok": true,
++            "detalle": "ok"
++          },
++          {
++            "nombre": "missing active project shows one short error and remains registered",
++            "ok": true,
++            "detalle": "ok"
++          }
++        ],
++        "notes": [
++          {
++            "nombre": "project A recovery diagnostic",
++            "detalle": "{\"project\":{\"id\":\"a455dc0e797a503e\",\"path\":\"/private/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-explorer-switch-HwHMYG/project-a\",\"stackProfile\":\"{\\\"manifest\\\":{\\\"name\\\":\\\"unknown\\\",\\\"runtime\\\":\\\"unknown\\\",\\\"framework\\\":\\\"unknown\\\",\\\"deps\\\":[]},\\\"languages\\\":[],\\\"conventions\\\":{\\\"editorconfig\\\":null,\\\"prettier\\\":null,\\\"eslint\\\":null,\\\"tsconfig\\\":null},\\\"commands\\\":[]}\",\"lastUpdated\":\"2026-12-03T15:46:24.591Z\",\"displayName\":null,\"icon\":null,\"baseBranch\":null,\"setupScript\":null},\"exists\":true,\"browserStatus\":410,\"browserBody\":\"{\\\"error\\\":\\\"Project path no longer exists\\\"}\",\"browserHeaders\":{\"date\":\"Thu, 03 Dec 2026 15:46:28 GMT\",\"content-type\":\"application/json\",\"content-length\":\"41\"},\"direct\":{\"path\":\"\",\"entries\":[{\"name\":\"shared\",\"path\":\"shared\",\"type\":\"dir\",\"ignored\":false},{\"name\":\"vanishing\",\"path\":\"vanishing\",\"type\":\"dir\",\"ignored\":false},{\"name\":\"AGENTS.md\",\"path\":\"AGENTS.md\",\"type\":\"file\",\"ignored\":false,\"size\":475},{\"name\":\"context.json\",\"path\":\"context.json\",\"type\":\"file\",\"ignored\":false,\"size\":242},{\"name\":\"project-a.txt\",\"path\":\"project-a.txt\",\"type\":\"file\",\"ignored\":false,\"size\":9}],\"data\":{\"path\":\"\",\"entries\":[{\"name\":\"shared\",\"path\":\"shared\",\"type\":\"dir\",\"ignored\":false},{\"name\":\"vanishing\",\"path\":\"vanishing\",\"type\":\"dir\",\"ignored\":false},{\"name\":\"AGENTS.md\",\"path\":\"AGENTS.md\",\"type\":\"file\",\"ignored\":false,\"size\":475},{\"name\":\"context.json\",\"path\":\"context.json\",\"type\":\"file\",\"ignored\":false,\"size\":242},{\"name\":\"project-a.txt\",\"path\":\"project-a.txt\",\"type\":\"file\",\"ignored\":false,\"size\":9}]},\"ok\":true,\"status\":200}}"
++          }
++        ],
++        "errores": ["project A recovery returned HTTP 410"],
++        "capturas": [
++          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-66921/explorer-project-switch/project-b-tree.png",
++          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-66921/explorer-project-switch/child-error.png",
++          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-66921/explorer-project-switch/missing-project-b.png",
++          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-66921/explorer-project-switch/failure.png"
++        ],
++        "errorDetalle": "project A recovery returned HTTP 410"
++      }
++    ]
++  ],
++  "rawGateLogs": [
++    "/tmp/USO.75-baseline-tests.log",
++    "/tmp/USO.75-baseline-tsc.log",
++    "/tmp/USO.75-coverage.log",
++    "/tmp/USO.75-flow-lint-final.log",
++    "/tmp/USO.75-flow-lint.log",
++    "/tmp/USO.75-lint-final.log",
++    "/tmp/USO.75-lint.log",
++    "/tmp/USO.75-live-r2.log",
++    "/tmp/USO.75-live-r3.log",
++    "/tmp/USO.75-live.log",
++    "/tmp/USO.75-tests-r2.log",
++    "/tmp/USO.75-tests.log",
++    "/tmp/USO.75-text-gate.log",
++    "/tmp/USO.75-typecheck-r2.log",
++    "/tmp/USO.75-typecheck.log"
++  ],
++  "gates": {
++    "typecheck": {
++      "exitCode": 0,
++      "raw": "/tmp/USO.75-typecheck-r2.log"
++    },
++    "lint": {
++      "exitCode": 0,
++      "warnings": 268,
++      "raw": "/tmp/USO.75-lint-final.log"
++    },
++    "uiTextGate": {
++      "exitCode": 0,
++      "result": "no aplica (sin staging)",
++      "raw": "/tmp/USO.75-text-gate.log"
++    },
++    "targetedTests": {
++      "exitCode": 0,
++      "pass": 36,
++      "fail": 0,
++      "raw": "/tmp/USO.75-tests-r2.log"
++    },
++    "coverage": {
++      "exitCode": 0,
++      "pass": 3442,
++      "fail": 0,
++      "functionsPercent": 80.2,
++      "linesPercent": 69.02,
++      "raw": "/tmp/USO.75-coverage.log"
++    },
++    "live": {
++      "exitCode": 1,
++      "passedSteps": 3,
++      "failed": "project A recovery returned HTTP 410",
++      "raw": "/tmp/USO.75-live-r3.log"
++    }
++  },
++  "screenshotsRemovedAfterReview": true
++}
+diff --git a/scripts/ui-gate/flows/explorer-project-switch.mjs b/scripts/ui-gate/flows/explorer-project-switch.mjs
+new file mode 100644
+index 00000000..7ee8426b
+--- /dev/null
++++ b/scripts/ui-gate/flows/explorer-project-switch.mjs
+@@ -0,0 +1,125 @@
++import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
++import { tmpdir } from 'node:os'
++import { basename, join } from 'node:path'
++import { run } from '../lib.mjs'
++
++export default async function explorerProjectSwitch({
++  page,
++  api,
++  step,
++  shot,
++  cleanup,
++  hidden,
++  expectHttpError,
++  note,
++}) {
++  const root = realpathSync(mkdtempSync(join(tmpdir(), 'orchestos-explorer-switch-')))
++  const projects = []
++  cleanup(async () => {
++    for (const project of projects) {
++      const result = await api(`/api/projects/${project.id}/purge`, { method: 'POST' })
++      if (!result.ok) throw new Error(`fixture purge failed: ${result.status}`)
++    }
++    const remaining = (await api('/api/projects')).data
++    if (remaining.some((row) => projects.some((project) => row.id === project.id)))
++      throw new Error('explorer fixture remains registered')
++    rmSync(root, { recursive: true, force: true })
++    if (existsSync(root)) throw new Error('explorer fixture remains on disk')
++  })
++  for (const name of ['project-a', 'project-b']) {
++    const path = join(root, name)
++    mkdirSync(join(path, 'shared'), { recursive: true })
++    mkdirSync(join(path, 'vanishing'))
++    writeFileSync(join(path, 'shared', `${name}-child.txt`), name)
++    writeFileSync(join(path, `${name}.txt`), name)
++    run('git', ['init', '-q'], path)
++    run('bun', ['run', join(process.cwd(), 'src/cli.ts'), 'init', path], process.cwd())
++    const project = (await api('/api/projects')).data.find((row) => row.path === path)
++    if (!project) throw new Error(`fixture not registered: ${name}`)
++    projects.push(project)
++  }
++  const [a, b] = projects
++  await page.reload({ waitUntil: 'domcontentloaded' })
++  await page.getByRole('button', { name: 'Dev', exact: true }).click()
++  const select = (project) =>
++    page.getByRole('button', { name: basename(project.path), exact: true }).click()
++  const file = (path) => page.locator(`[data-explorer-file="${path}"]`)
++  const folder = (name) => page.getByRole('button', { name, exact: true })
++  const search = page.getByPlaceholder('Find files', { exact: true })
++  await select(a)
++  await file('project-a.txt').waitFor()
++  await folder('shared').click()
++  await file('shared/project-a-child.txt').waitFor()
++  await search.fill('project-a')
++  await select(b)
++  await file('project-b.txt').waitFor()
++  await step(
++    'project switch resets tree, expansion, search and errors',
++    (await search.inputValue()) === '' &&
++      (await file('project-a.txt').count()) === 0 &&
++      (await file('shared/project-b-child.txt').count()) === 0 &&
++      (await page.getByRole('alert').count()) === 0,
++  )
++  await folder('shared').click()
++  await file('shared/project-b-child.txt').waitFor()
++  await shot('project-b-tree')
++
++  rmSync(join(b.path, 'vanishing'), { recursive: true })
++  expectHttpError(/\/api\/explorer\/tree\?path=vanishing$/)
++  await folder('vanishing').click()
++  const childError = page.getByRole('alert').filter({ hasText: /404/ })
++  await childError.waitFor()
++  await step(
++    'child error stays beside its folder and preserves the rest of the tree',
++    (await file('project-b.txt').isVisible()) &&
++      (await file('shared/project-b-child.txt').isVisible()) &&
++      (await childError.locator('..').getByRole('button', { name: 'vanishing' }).count()) === 1,
++  )
++  await shot('child-error')
++
++  expectHttpError(/\/api\//)
++  rmSync(b.path, { recursive: true })
++  await page.reload({ waitUntil: 'domcontentloaded' })
++  await page.getByRole('button', { name: 'Dev', exact: true }).click()
++  const missing = page.getByRole('alert').filter({ hasText: /^Folder not found$/ })
++  await missing.waitFor()
++  await step(
++    'missing active project shows one short error and remains registered',
++    (await missing.count()) === 1 &&
++      (await page.getByRole('button', { name: basename(b.path), exact: true }).isVisible()) &&
++      (await api('/api/projects')).data.some((row) => row.id === b.id),
++  )
++  await shot('missing-project-b')
++  const recoveredResponse = page.waitForResponse(
++    (response) =>
++      response.url().endsWith('/api/explorer/tree?path=') &&
++      response.request().headers()['x-orchestos-project-id'] === a.id,
++  )
++  await select(a)
++  const recovered = await recoveredResponse
++  if (!recovered.ok()) {
++    const direct = await api('/api/explorer/tree?path=', {
++      headers: { 'x-orchestos-project-id': a.id },
++    })
++    note(
++      'project A recovery diagnostic',
++      JSON.stringify({
++        project: a,
++        exists: existsSync(a.path),
++        browserStatus: recovered.status(),
++        browserBody: await recovered.text(),
++        browserHeaders: recovered.headers(),
++        direct,
++      }),
++    )
++    throw new Error(`project A recovery returned HTTP ${recovered.status()}`)
++  }
++  await file('project-a.txt').waitFor()
++  await folder('shared').click()
++  await file('shared/project-a-child.txt').waitFor()
++  await step(
++    'switching back recovers the complete project A tree',
++    (await hidden(missing)) && (await folder('vanishing').isVisible()),
++  )
++  await shot('project-a-recovered')
++}
+diff --git a/src/dashboard/app/src/App.tsx b/src/dashboard/app/src/App.tsx
+index ce1a3080..e7393390 100644
+--- a/src/dashboard/app/src/App.tsx
++++ b/src/dashboard/app/src/App.tsx
+@@ -2530,6 +2530,7 @@ export default function App() {
+             {/* Right Inspector: ONLY available in Dev mode, toggleable via top header button */}
+             {mode === 'dev' && isRightInspectorOpen && currentProject && (
+               <OrcaRightInspector
++                key={currentProject.id}
+                 currentProject={currentProject}
+                 projects={projects}
+                 activeFilePath={activeDevTab?.type === 'file' ? activeDevTab.path : null}
+diff --git a/src/dashboard/app/src/api/explorer.test.ts b/src/dashboard/app/src/api/explorer.test.ts
+new file mode 100644
+index 00000000..ba59f1db
+--- /dev/null
++++ b/src/dashboard/app/src/api/explorer.test.ts
+@@ -0,0 +1,67 @@
++import { afterEach, expect, test } from 'bun:test'
++import {
++  getExplorerFile,
++  getExplorerTree,
++  saveExplorerFile,
++  searchExplorerContents,
++} from './explorer'
++
++const originalFetch = globalThis.fetch
++afterEach(() => {
++  globalThis.fetch = originalFetch
++})
++
++test('project-scoped explorer requests bypass the browser cache', async () => {
++  const requests: RequestInit[] = []
++  globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
++    requests.push(init!)
++    return Response.json({ entries: [], paths: [], path: 'file.txt', mtimeMs: 1 })
++  }) as unknown as typeof fetch
++  await getExplorerTree('', 'project-a')
++  await getExplorerTree('', 'project-b')
++  await getExplorerFile('file.txt', 'project-a')
++  await searchExplorerContents('needle', 'project-a')
++  await saveExplorerFile('file.txt', 'content', 1, 'project-a')
++  expect(requests).toHaveLength(5)
++  expect(requests.map((request) => request.cache)).toEqual(Array(5).fill('no-store'))
++  expect(requests.map((request) => request.headers)).toEqual([
++    { 'x-orchestos-project-id': 'project-a' },
++    { 'x-orchestos-project-id': 'project-b' },
++    { 'x-orchestos-project-id': 'project-a' },
++    { 'x-orchestos-project-id': 'project-a' },
++    { 'x-orchestos-project-id': 'project-a', 'content-type': 'application/json' },
++  ])
++})
++
++for (const status of [404, 410]) {
++  test(`root ${status} reports a missing folder and preserves its status`, async () => {
++    globalThis.fetch = (async () =>
++      Response.json(
++        { error: 'Project path no longer exists' },
++        { status },
++      )) as unknown as typeof fetch
++    await expect(getExplorerTree('', 'project')).rejects.toMatchObject({
++      message: 'Folder not found',
++      status,
++    })
++  })
++}
++
++test('child, file and other root failures retain the server diagnostic', async () => {
++  globalThis.fetch = (async () =>
++    Response.json({ error: 'Missing path' }, { status: 404 })) as unknown as typeof fetch
++  await expect(getExplorerTree('src', 'project')).rejects.toMatchObject({
++    message: 'Missing path (404 /api/explorer/tree)',
++    status: 404,
++  })
++  await expect(getExplorerFile('absent.txt', 'project')).rejects.toMatchObject({
++    message: 'Missing path (404 /api/explorer/file)',
++    status: 404,
++  })
++  globalThis.fetch = (async () =>
++    Response.json({ error: 'Access denied' }, { status: 403 })) as unknown as typeof fetch
++  await expect(getExplorerTree('', 'project')).rejects.toMatchObject({
++    message: 'Access denied (403 /api/explorer/tree)',
++    status: 403,
++  })
++})
+diff --git a/src/dashboard/app/src/api/explorer.ts b/src/dashboard/app/src/api/explorer.ts
+index ee3289c6..cc07a19d 100644
+--- a/src/dashboard/app/src/api/explorer.ts
++++ b/src/dashboard/app/src/api/explorer.ts
+@@ -21,7 +21,11 @@ interface ExplorerFileResponse {
+ }
+ 
+ async function request<T>(path: string, projectId: string, signal?: AbortSignal): Promise<T> {
+-  const response = await fetch(path, { headers: { 'x-orchestos-project-id': projectId }, signal })
++  const response = await fetch(path, {
++    headers: { 'x-orchestos-project-id': projectId },
++    signal,
++    cache: 'no-store',
++  })
+   if (!response.ok) {
+     // USO.56: el motivo del servidor y la ruta, no solo el código.
+     const body = (await response.json().catch(() => null)) as { error?: string } | null
+@@ -42,7 +46,12 @@ export async function getExplorerTree(
+     `/api/explorer/tree?path=${encodeURIComponent(path)}`,
+     projectId,
+     signal,
+-  )
++  ).catch((error) => {
++    if (!path && (error?.status === 404 || error?.status === 410)) {
++      throw Object.assign(new Error('Folder not found'), { status: error.status })
++    }
++    throw error
++  })
+   return data.entries.map((entry) => ({
+     name: entry.name,
+     path: entry.path,
+@@ -89,6 +98,7 @@ export async function saveExplorerFile(
+ > {
+   const response = await fetch('/api/explorer/file', {
+     method: 'PUT',
++    cache: 'no-store',
+     headers: { 'x-orchestos-project-id': projectId, 'content-type': 'application/json' },
+     body: JSON.stringify({ path, content, expectedMtimeMs }),
+   })
+diff --git a/src/dashboard/app/src/components/common/AgentComposer.test.ts b/src/dashboard/app/src/components/common/AgentComposer.test.ts
+index 8de42f47..874b9bf2 100644
+--- a/src/dashboard/app/src/components/common/AgentComposer.test.ts
++++ b/src/dashboard/app/src/components/common/AgentComposer.test.ts
+@@ -240,9 +240,7 @@ test('file search reports a missing project from the root request', async () =>
+   globalThis.fetch = (async () =>
+     Response.json({ error: 'Project not found' }, { status: 404 })) as unknown as typeof fetch
+   try {
+-    await expect(findExplorerFiles('index', 'session-project')).rejects.toThrow(
+-      'Project not found (404 /api/explorer/tree)',
+-    )
++    await expect(findExplorerFiles('index', 'session-project')).rejects.toThrow('Folder not found')
+   } finally {
+     globalThis.fetch = originalFetch
+   }
+diff --git a/src/dashboard/app/src/components/dev/OrcaRightInspector.tsx b/src/dashboard/app/src/components/dev/OrcaRightInspector.tsx
+index 0f1da9e2..e05d4d74 100644
+--- a/src/dashboard/app/src/components/dev/OrcaRightInspector.tsx
++++ b/src/dashboard/app/src/components/dev/OrcaRightInspector.tsx
+@@ -182,6 +182,7 @@ export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = ({
+   const [contentError, setContentError] = useState<string | null>(null)
+   const [fileTree, setFileTree] = useState<FileNode[]>([])
+   const [treeError, setTreeError] = useState<string | null>(null)
++  const [folderErrors, setFolderErrors] = useState<Record<string, string>>({})
+   const [loadingFolders, setLoadingFolders] = useState<Record<string, boolean>>({})
+   const treeRequest = useRef(0)
+   const foldersInFlight = useRef(new Set<string>())
+@@ -196,6 +197,7 @@ export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = ({
+         if (request !== treeRequest.current || projectId !== currentProjectId.current) return
+         setFileTree(tree)
+         setTreeError(null)
++        setFolderErrors({})
+         setLoadingFolders({})
+       })
+       .catch((error) => {
+@@ -216,6 +218,7 @@ export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = ({
+       searchQuery && searchMode === 'names' ? allExplorerFolders(fileTree) : expandedFolders,
+     )) {
+       const requestKey = `${projectId}:${path}`
++      if (folderErrors[path]) continue
+       if (foldersInFlight.current.has(requestKey)) continue
+       foldersInFlight.current.add(requestKey)
+       setLoadingFolders((prev) => ({ ...prev, [path]: true }))
+@@ -223,11 +226,13 @@ export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = ({
+         .then((children) => {
+           if (projectId !== currentProjectId.current) return
+           setFileTree((prev) => attachExplorerChildren(prev, path, children))
+-          setTreeError(null)
+         })
+         .catch((error) => {
+           if (projectId === currentProjectId.current) {
+-            setTreeError(error instanceof Error ? error.message : 'Unable to load files.')
++            setFolderErrors((prev) => ({
++              ...prev,
++              [path]: error instanceof Error ? error.message : 'Unable to load files.',
++            }))
+           }
+         })
+         .finally(() => {
+@@ -237,7 +242,7 @@ export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = ({
+           }
+         })
+     }
+-  }, [fileTree, expandedFolders, currentProject.id, searchQuery, searchMode])
++  }, [fileTree, expandedFolders, currentProject.id, searchQuery, searchMode, folderErrors])
+ 
+   useEffect(() => {
+     setContentResults([])
+@@ -406,6 +411,15 @@ export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = ({
+             {isFolder && isExpanded && node.children && (
+               <div>{renderTree(node.children, depth + 1)}</div>
+             )}
++            {isFolder && isExpanded && folderErrors[node.path] && (
++              <div
++                role="alert"
++                className="px-2 py-1 text-xs text-rose-400"
++                style={{ paddingLeft: `${(depth + 1) * 14 + 10}px` }}
++              >
++                {folderErrors[node.path]}
++              </div>
++            )}
+           </div>
+         )
+       })

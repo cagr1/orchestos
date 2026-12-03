@@ -548,6 +548,30 @@
       "closedDate": null
     },
     {
+      "id": "USO.75",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "El panel de archivos queda vacío o con error al cambiar de proyecto",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.76",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Corregir Stop y los textos en español de USO.72/USO.73",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "LRN.3.2",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Un fix de producto manda su lección a `review`",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.69",
       "sprint": "Etapa 2 — Uso real",
       "block": null,

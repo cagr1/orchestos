@@ -781,6 +781,20 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   externas (red, `git push`, otros directorios) ni la memoria propia del proveedor; (4) bloquear si otro hilo o sesión
   comparte el directorio; (5) guardar el árbol sucio del usuario antes de revertir (nada se pierde sin copia).
   Primero spec con evidencia de cómo lo hace T3 (`apps/server/src/orchestration-v2/CheckpointCaptureService`) y GO de Carlos.
+- [ ] **USO.75 — El panel de archivos queda vacío o con error al cambiar de proyecto.** (Carlos, 2026-12-03) Tras borrar
+  Demo Agro (Finder y luego OrchestOS) y otro proyecto, al hacer clic en otro proyecto no se ven los archivos y la consola
+  da `Project path no longer exists (410 /api/explorer/tree)`. Dos causas: `OrcaRightInspector` conserva árbol y carpetas
+  abiertas al cambiar de proyecto y el error de una carpeta hija oculta todo el árbol (`OrcaRightInspector.tsx:178-228,642`,
+  reproducido con Playwright); y una pestaña con la lista vieja sigue usando ids eliminados. Spec: `docs/specs/USO.75.md`.
+  Texto visible: "Folder not found" (línea del panel de archivos cuando la carpeta del proyecto ya no existe: un ícono solo no dice qué falló)
+- [ ] **USO.76 — Corregir Stop y los textos en español de USO.72/USO.73.** (verificación de Opus, 2026-12-03)
+  (1) Stop espera 2 s y escribe `paused` sin releer el estado (`tasks.ts:64-99`): puede pisar una tarea que terminó `done`
+  en ese margen; visto leyendo, sin reproducir: primero un test en rojo. (2) Textos en español en una UI en inglés:
+  "detenida por ti" (`tasks.ts:91`), "incompleto: falta" (`harness.ts:1387`), "el agente se detuvo sin terminar"
+  (`external.ts:700,853`), "Causa en el producto" (`propose.ts:69`). (3) `external.ts:853` conserva "cost unknown, not
+  reported as $0", que USO.72 debía quitar.
+- [ ] **LRN.3.2 — Un fix de producto manda su lección a `review`.** (2026-12-03) Pedido en LRN.3 y cerrado sin hacerlo
+  ni preguntar a Carlos.
 - [ ] **USO.69 — Ninguna skill activa por defecto; el usuario elige por proyecto.** (Carlos, 2026-12-01: "en todo ADE
   no trae ninguna skill por default, solo deben estar disponibles") Hoy las de la biblioteca del usuario vienen apagadas
   (`src/skills/registry.ts:349`, `.orchestos/skills.json`), pero las 17 de `skills/` y las 9 de `skills/pro/` están

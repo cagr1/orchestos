@@ -17,29 +17,32 @@ Cerrado 2026-12-02: **SEC.2 `d853d903`** (claves fuera de los agentes; Bash de C
 Sin prueba en vivo. SEC.2: Codex, modo Manual, Linux, Windows; OpenCode y CLI propios no tienen sandbox de archivos.
 USO.70.3: Codex, OpenCode, motor API; pausas por cupo, contexto, rondas, 3 intentos y error del juez; limpieza a 30 días.
 
-Cerrado 2026-12-02 (tarde): **USO.72 `07e67429`** (archivo declarado ausente: 1 reintento y entrega `done` con
-"incompleto: falta X", sin pausa; matiza USO.61), **USO.73 `f5861a7a`** (botón `Stop`: tarea `paused` "detenida por ti").
-`test:coverage` 3426/0. Ambos con gate en navegador y ejecutor SIMULADO: falta probarlos con un agente real.
+Cerrado 2026-12-02/03, sesión entera con Sonnet (12-02 12:54 → 12-03 11:04): **USO.72 `07e67429`**, **USO.73
+`f5861a7a`**, **USO.74 `2a9a64c7`**, **USO.70.5 `31b01212`**, **LRN.3 `03690fef`**. CI verde en `03690fef`; última
+`test:coverage` 3437/0. Opus los revisó el 12-03: **no están del todo bien**, ver 1-3. Ninguno se probó con un agente
+real; las "capturas revisadas" de `PLAN.md` son del ejecutor, el cerebro no las miró.
 
-**EN CURSO — USO.74 (editar/rewind de cualquier mensaje del usuario), código a medias SIN commitear.** Spec
-`docs/specs/USO.74.md` (copia T3/Orca: cualquier mensaje user, borra ese y lo posterior, texto vuelve al composer,
-archivos y tareas se quedan; invalida sesión Claude/Codex). El intento de Sol (7 archivos + tests +
-`scripts/ui-gate/flows/chat-rewind.mjs`, hecho para "solo el último", parado a medias por pedido de Carlos) está guardado
-como `docs/specs/USO.74-parcial.patch` (el árbol se limpió porque su `tsc` rojo bloqueaba el pre-commit). Reaplicar con
-`git apply docs/specs/USO.74-parcial.patch` y generalizarlo a `messageId`; borrar el patch al cerrar. Seguir con
-`delegate criterio docs/specs/USO.74.md` EN SEGUNDO PLANO (`run_in_background`), no con `( … &)` (no se ve). Al cerrar,
-`item:close` sin la spec en `--path` y sin `git add -N` previo. Después: **USO.74.2** (revertir archivos, sin abrir,
-pide spec con evidencia de T3 y GO). 
 Siguiente, en orden:
-1. **USO.74** (arriba).
-2. Revisar el resto de `docs/specs/USO.70-mapa.md` (solo 6 de 26 filas leídas).
-3. **USO.70.5** — aplicar `docs/specs/USO.70.5.patch` + gate en navegador.
-4. **USO.59 / USO.60** — gate en vivo; sirve también para USO.70.1/.2.
-5. **USO.70.4** — costo desconocido de Codex.
-6. **USO.69** — skills opt-in + grupo D. Decidido: gates de revisión automáticos también opt-in; GO a avatar +
-   `owner/repo`.
-7. **LRN.3**; 8. **USO.66** (Chrome DevTools/Playwright MCP antes que lo propio). Después: Etapa 2, Electron, Rust.
+1. **USO.75** (panel de archivos) — código sin commitear en `docs/specs/USO.75-parcial.patch` (`git apply`, borrar al
+   cerrar). Verificado por Opus: tsc, lint, gate 4/4. Falta: `test:coverage` completa; actualizar la evidencia (aún dice
+   `blocked`); quitar del spec los pasos que ya no valen. El arreglo `cache: 'no-store'` solo cubre el explorador y el chat
+   sigue con `Request failed (410)`: ponerlo en el servidor para toda la API y probarlo. La caché es la causa probable.
+2. **USO.76** — Stop puede pisar `done`; textos en español.
+3. **LRN.3.2** — parte de LRN.3 no hecha.
+4. Probar con agente real USO.72/73/74. 5. Resto de `docs/specs/USO.70-mapa.md` (6 de 26 filas leídas).
+6. **USO.70.4**. 7. **USO.69** (gates de revisión también opt-in; GO a avatar + `owner/repo`). 8. **USO.66** (Chrome
+   DevTools/Playwright MCP antes que lo propio). 9. **USO.74.2** (spec con evidencia de T3 y GO). Después: Etapa 2,
+   Electron, Rust. **USO.59/USO.60**: los prueba Carlos a mano; Demo Agro ya no existe, hace falta otro proyecto.
 
+Preguntar a Carlos: ¿quitó él `erp-piloto` (12-03 10:36)? Su carpeta existía al revisarla. El 12-02 se usó
+`pkill -f "codex exec"` dos veces: pudo cortar otro Codex suyo. La lección `5d053a98` de Demo Agro se pasó a `retired`
+por el store tras rechazarlo la API (410); reversible con `setInstinctStatus`.
+
+Trampas (2026-12-03): matar por PID, nunca `pkill -f`; leer el código antes del spec (4 specs pararon a Sol por datos
+falsos); delegar con `run_in_background` y la salida completa en archivo; no hacer `git add -N` de la spec antes de
+`item:close`; tras editar `PLAN.md` a mano, `bun run plan:reconcile`; un `grep` al final oculta el exit code de los tests.
+
+Dashboard de 4242 APAGADO desde el 12-03, causa desconocida; arrancarlo con el código nuevo.
 Dashboard de 4242: log en `/tmp/orchestos-dashboard.log`. Falta revisar el resto del mapa: solo 6 de 26 filas las leyó el cerebro.
 
 Trampas de la sesión SEC.2/USO.70.3: `--restricted` quita Bash si `--tools` no lo nombra; Claude bloquea `sleep` suelto
