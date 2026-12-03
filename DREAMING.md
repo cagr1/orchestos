@@ -1,15 +1,14 @@
-# DREAMING.md — 2026-12-02
+# DREAMING.md — 2026-12-03
 
-> Análisis automático (scheduled task). `runs-summary.json` exportado 2026-12-02T02:34Z: **15 runs nuevos** desde el
-> informe anterior (10 `fix` fallidos, 1 `fix` aprobado, 3 `chat` terminados y 1 `chat` fallido). Las causas sin
-> `qa_reason` se leyeron en `~/.orchestos/db.sqlite` (solo lectura).
+> Análisis automático (scheduled task). `runs-summary.json` exportado 2026-12-02T23:12Z. Solo 1 run nuevo desde el
+> informe del 2026-12-02 (`1ecfd614`, gate USO.73, `done`, QA `skipped`); salió el más antiguo de la ventana. Los
+> patrones y propuestas siguen vigentes; no se volvió a leer `db.sqlite`.
 
 ## Runs analizados
 - Total: 20 runs
-- Periodo: 2026-11-30T14:53Z → 2026-12-01T16:22Z
+- Periodo: 2026-11-30T14:55Z → 2026-12-02T21:27Z
 - failed: 11 | blocked: 0 | done: 9 | qa_failed: 3
-- Composición: 12 `fix` (gpt-6-luna) y 8 `chat` (claude-opus-5-5). Costo exportado: USD 1,713; es un mínimo (ver
-  "Runs fallidos con costo 0").
+- Composición: 11 `fix`/gate (`gpt-6-luna`) y 9 `chat` (`claude-opus-5-5`).
 
 ## Patrones detectados
 
@@ -77,7 +76,13 @@
 - Por qué: `a385a6bd` sale `failed` sin clasificación. Es 1 solo caso.
 - Riesgo: medio
 
+### Run nuevo sin ninguna verificación
+- Evidencia: `1ecfd614` (`gate:uso.73:implement`, 1,4 s, 0 tokens): `done` con `qa_verdict: skipped` y
+  `qa_reason: "Sin revisión LLM y sin checks: nada verificó esta tarea"`. Es un gate en vivo, no una tarea real.
+- Frecuencia: 1/20. Sin propuesta; el sistema ya lo marca como no verificado.
+
 ### Seguimiento de propuestas anteriores
+- Sin cambios respecto al 2026-12-02: ningún fallo nuevo en `fix` desde el 2026-12-01 14:24Z.
 - 2026-12-01 P2 (criterios que nada acredita): cubierta en parte por USO.61.2 para build/test; vigente para el resto.
 - 2026-12-01 P3 (`dist/` bloquea): sin repetición y `d95365ea` corrió build sin bloqueos; cerrar.
 - 2026-12-01 P1 (error completo al reintento): sin casos nuevos.
