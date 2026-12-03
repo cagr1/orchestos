@@ -707,11 +707,15 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   lanza si el modelo no está en el catálogo. Pasar a aviso con costo desconocido exige `usd: number | null` de punta a
   punta (`RunRecord.usd_cost`, `ExecutorOutcome.usd`, CLI, evals, `graph-runner.ts:531`, UI `—`); la primera vuelta
   de USO.70.2 lo intentó y rompió 9 consumidores. Ítem propio; no daña hoy (solo modelos nuevos sin precio).
-- [ ] **USO.70.5 — Crear tarea no exige Revisor.** (sale de USO.70.2, fila 7; el pre-commit exige gate en vivo para
+- [x] **USO.70.5 — Crear tarea no exige Revisor.** (sale de USO.70.2, fila 7; el pre-commit exige gate en vivo para
   `src/config/`) `taskCreationBlocker` (`src/config/load.ts:220-240`) incluye `'reviewer'`; quitarlo, `launchTask`
   lo sigue exigiendo. Parche hecho y probado por Sol: `docs/specs/USO.70.5.patch` (load.ts + 2 asserts de
   `model-roles-config.test.ts`). Falta: aplicarlo y gate en vivo en navegador (proyecto sin Revisor: el chat crea la
   tarea; al lanzar, pide el Revisor).
+  Gate en vivo: navegador (Playwright) con dashboard real y home temporal: proyecto sin Revisor, el chat crea la tarea y
+  lanzarla devuelve `role_unassigned`; capturas revisadas. — `docs/done/evidence/USO.70.5-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.70.5.md
+  Gate en vivo: navegador (Playwright), dashboard real con home temporal — `docs/done/evidence/USO.70.5-live.json`
 - [x] **USO.70.3 — Una interrupción es pausa, no fin.** (grupo C, filas 17, 18, 22) Tope de rondas, timeout, margen
   de contexto y 3 intentos agotados dejan la tarea en pausa con el trabajo conservado y botón para seguir
   (`harness.ts:370`, `:417`; `qa.ts:332`; `graph-runner.ts:589`, `:637`); hoy matan o dejan `failed_permanent`.

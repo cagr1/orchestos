@@ -79,6 +79,24 @@ async function getTasks(): Promise<TaskRow[]> {
 }
 
 describe('G.4 — POST /api/tasks acepta engine', () => {
+  it('rejects launching without Reviewer even when creation roles are assigned', async () => {
+    writeFileSync(
+      join(tmpDir, 'orchestos.config.yaml'),
+      'roles:\n  orchestrator: { agent: codex, model: gpt-6-luna }\n  executor: { agent: codex, model: gpt-6-luna }\n',
+    )
+    writeTasksYaml([
+      { id: 'needs-reviewer', description: 'review required', output: ['o.txt'], status: 'paused' },
+    ])
+    const before = readFileSync(join(tmpDir, 'tasks.yaml'), 'utf8')
+    const response = await route(req('POST', '/api/tasks/needs-reviewer/run', {}), PORT)
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({
+      code: 'role_unassigned',
+      error: 'Reviewer role is unassigned — assign it in Settings → Model routing',
+    })
+    expect(readFileSync(join(tmpDir, 'tasks.yaml'), 'utf8')).toBe(before)
+  })
+
   it('does not freeze a model without a matching rule and derives only the engine from a Codex rule', async () => {
     const noRule = await route(
       req('POST', '/api/tasks', {

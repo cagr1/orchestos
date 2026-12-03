@@ -1,0 +1,34 @@
+[
+  {
+    "flujo": "chat-without-reviewer",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "chat creates a visible held task without Reviewer",
+        "ok": true,
+        "detalle": "{\"task\":{\"id\":\"chat-2271664a-2f82-47e3-b08c-a5118c3ef380\",\"launch\":null,\"description\":\"Add a marker to README.md\",\"status\":\"pending\",\"retryReason\":null,\"skill\":null,\"assignedAgent\":\"codex\",\"assignedModel\":\"gpt-6-luna\",\"retryCount\":0,\"qaVerdict\":null,\"failureKind\":null,\"runId\":null,\"pendingApprovals\":0,\"sessionId\":null,\"lastRunAt\":null,\"phaseSkills\":[],\"engine\":null,\"output\":[\"README.md\"],\"dependsOn\":[],\"acceptanceCriteria\":[],\"executorModel\":null},\"persisted\":[{\"id\":\"chat-2271664a-2f82-47e3-b08c-a5118c3ef380\",\"description\":\"Add a marker to README.md\",\"output\":[\"README.md\"],\"status\":\"pending\",\"retry_count\":0,\"approvalMode\":\"auto-edit\",\"task_class\":\"implement\"}]}"
+      },
+      {
+        "nombre": "effective configuration has creation roles and no Reviewer",
+        "ok": true,
+        "detalle": "{\"orchestrator\":{\"agent\":\"codex\",\"model\":\"gpt-6-luna\"},\"executor\":{\"agent\":\"codex\",\"model\":\"gpt-6-luna\"},\"reviewer\":null,\"auxiliary\":null}"
+      },
+      {
+        "nombre": "launch requests Reviewer in the UI",
+        "ok": true,
+        "detalle": "{\"error\":\"Reviewer role is unassigned — assign it in Settings → Model routing\",\"code\":\"role_unassigned\"}"
+      },
+      {
+        "nombre": "rejected launch preserves the pending task",
+        "ok": true,
+        "detalle": "[{\"id\":\"chat-2271664a-2f82-47e3-b08c-a5118c3ef380\",\"launch\":null,\"description\":\"Add a marker to README.md\",\"status\":\"pending\",\"retryReason\":null,\"skill\":null,\"assignedAgent\":\"codex\",\"assignedModel\":\"gpt-6-luna\",\"retryCount\":0,\"qaVerdict\":null,\"failureKind\":null,\"runId\":null,\"pendingApprovals\":0,\"sessionId\":null,\"lastRunAt\":null,\"phaseSkills\":[],\"engine\":null,\"output\":[\"README.md\"],\"dependsOn\":[],\"acceptanceCriteria\":[],\"executorModel\":null}]"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-85821/chat-without-reviewer/task-created-without-reviewer.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-85821/chat-without-reviewer/launch-needs-reviewer.png"
+    ]
+  }
+]

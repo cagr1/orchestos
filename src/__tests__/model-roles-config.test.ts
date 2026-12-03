@@ -41,14 +41,14 @@ describe('model roles config', () => {
 
       writeFileSync(join(root, 'orchestos.config.yaml'), '')
       const missing = taskCreationBlocker(loadOrcheConfig(root))!
-      expect(missing).toContain('Orchestrator, Executor and Reviewer')
+      expect(missing).toContain('Orchestrator and Executor')
       expect(missing).toContain('Settings → Model routing')
       expect(taskCreationBlocker(loadOrcheConfig(root), [], { isGitRepo: false })).toBe(missing)
       writeFileSync(
         join(root, 'orchestos.config.yaml'),
         'roles:\n  orchestrator: { agent: codex, model: m }\n  executor: { agent: codex, model: m }\n',
       )
-      expect(taskCreationBlocker(loadOrcheConfig(root))).toContain('Reviewer role. Assign it')
+      expect(taskCreationBlocker(loadOrcheConfig(root))).toBeNull()
       writeFileSync(
         join(root, 'orchestos.config.yaml'),
         'taskAgentRules:\n  - match: { output: ["src/**"] }\n    agent: codex\nroles:\n  orchestrator: { agent: codex, model: m }\n  reviewer: { agent: codex, model: m }\n',

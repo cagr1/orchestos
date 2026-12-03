@@ -214,8 +214,8 @@ export function resolveRole(cfg: OrcheConfig, role: RoleName): RoleAssignment {
 
 /**
  * USO.44 — roles sin los que una tarea pedida desde el chat no se crea ni arranca: el orquestador redacta el
- * borrador, el ejecutor la corre (salvo que una regla `taskAgentRules` elija el agente) y el revisor la valida
- * (mismo requisito que `launchTask`). `null` = se puede crear.
+ * borrador y el ejecutor la corre (salvo que una regla `taskAgentRules` elija el agente).
+ * El revisor se exige al lanzar con `launchTask`, no al crear. `null` = se puede crear.
  */
 export function taskCreationBlocker(
   cfg: OrcheConfig,
@@ -227,7 +227,6 @@ export function taskCreationBlocker(
     ...(resolveProjectAgentRule(cfg.taskAgentRules, { output: outputs })
       ? []
       : (['executor'] as RoleName[])),
-    'reviewer',
   ]
   const missing = needed.filter((role) => !cfg.roles[role])
   if (!missing.length) {
