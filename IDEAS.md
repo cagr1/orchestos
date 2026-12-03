@@ -1871,14 +1871,3 @@ usuario que el app-server expone aunque el sandbox sea `read-only` (solo cubre e
 herramientas llegan de verdad ni si `approvalPolicy: never` las deja correr. Si se confirma, es frontera de seguridad:
 el chat de solo lectura podría escribir fuera del repo. Verificar con el inventario real del app-server y, si aplica,
 desactivar conectores/apps en las sesiones de chat (fallar cerrado).
-
-### `#79` — Cambiar de CLI dentro de un chat (2026-12-03, Carlos: anotado, "creo que no aporta")
-
-Hoy el modelo y el esfuerzo se cambian dentro del mismo CLI; pasar de Claude a Codex no (`AgentComposer.tsx:1532`
-apagado, `lockedCli` en `OrchestDevWorkspace.tsx:977`). Revisado en GitHub, sin probar las apps:
-- **T3 Code lo hace** desde su v2: sesión nueva en el otro CLI con la conversación pasada (PR 12184, fusionado; los PR
-  3799 y 14197 se cerraron sin fusionar, el primero porque la v2 ya lo traía). Pedido repetido: quedarse sin cupo a mitad
-  del hilo (issue 3797).
-- **Orca** no muestra cambio dentro del hilo: "Hand off to agent" en el historial (código móvil). No se leyó a fondo.
-Si se retoma: pasar más que los 10 mensajes actuales (`chat.ts:1384`); al volver a un CLI, darle lo que no vio; el
-selector nunca cambia solo (T3 issue 21139). La regla "una sesión = un CLI" sigue vigente.

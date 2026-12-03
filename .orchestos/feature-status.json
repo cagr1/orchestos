@@ -564,6 +564,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.77",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Cambiar de CLI dentro de un chat",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "LRN.3.2",
       "sprint": "Etapa 2 — Uso real",
       "block": null,

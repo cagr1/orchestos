@@ -29,7 +29,7 @@ Siguiente, en orden:
    sigue con `Request failed (410)`: ponerlo en el servidor para toda la API y probarlo. La caché es la causa probable.
 2. **USO.76** — Stop puede pisar `done`; textos en español.
 3. Probar con agente real USO.72/73/74 (INS-2026-037: lo cerrado se prueba antes de abrir funciones; es orden, no bloqueo).
-4. **LRN.3.2** — parte de LRN.3 no hecha. 5. Resto de `docs/specs/USO.70-mapa.md` (6 de 26 filas leídas).
+4. **LRN.3.2** — parte de LRN.3 no hecha. Luego **USO.77** (cambiar de CLI en un chat). 5. Resto de `docs/specs/USO.70-mapa.md` (6 de 26 filas leídas).
 6. **USO.70.4**. 7. **USO.69** (gates de revisión también opt-in; GO a avatar + `owner/repo`). 8. **USO.66** (Chrome
    DevTools/Playwright MCP antes que lo propio). 9. **USO.74.2** (spec con evidencia de T3 y GO). Después: Etapa 2,
    Electron, Rust. **USO.59/USO.60**: los prueba Carlos a mano; Demo Agro ya no existe, hace falta otro proyecto.
