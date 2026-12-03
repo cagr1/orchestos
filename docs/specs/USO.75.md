@@ -1,43 +1,68 @@
 # USO.75 — El panel de archivos queda vacío o con error al cambiar de proyecto
 
-Síntomas (Carlos, 2026-12-03): tras borrar proyectos, al hacer clic en otro proyecto no se ven los archivos; consola:
-`Project path no longer exists (410 /api/explorer/tree)`. Diagnóstico de Sol (`analizar`, Playwright, solo lectura) y mía:
-- El backend responde bien con `x-orchestos-project-id` válido (orchestos devuelve el árbol).
-- `GET /api/projects` ya solo lista `orchestos`; `Demo Agro` y `erp-piloto` están `removed_at` (la carpeta de Demo Agro no existe) y el
-  backend responde 410 `Project path no longer exists` (`src/dashboard/project-context.ts:24`) a cualquier petición con su id.
-- Causa A (reproducida): `OrcaRightInspector` conserva el árbol y las carpetas abiertas al cambiar de proyecto (`OrcaRightInspector.tsx:178-228`):
-  pide rutas del proyecto anterior con el id nuevo, el 404/410 pone `treeError` y oculta TODO el árbol (`:642`) aunque la raíz cargó.
-- Causa B: una pestaña con la lista de proyectos vieja sigue usando ids ya eliminados; el error se ve crudo (el arreglo es mostrarlo bien, ver 2).
+Causas: (A) `OrcaRightInspector` conserva árbol y carpetas al cambiar de proyecto. (B) La URL `/api/explorer/tree?path=` es
+igual entre proyectos (el proyecto va en `x-orchestos-project-id`) y un 410 es cacheable: el 410 de B le llega a A.
+
+## Estado
+El código de A y el gate están hechos en `docs/specs/USO.75-parcial.patch` (revisado por el cerebro; gate 4/4 con el
+arreglo de B en el cliente). El chat sigue con `Request failed (410)`: B se arregla en el servidor, para toda la API.
 
 ## Qué cambiar
-1. `src/dashboard/app/src/App.tsx:~2532`: `key={currentProject.id}` en `<OrcaRightInspector>` para que cada proyecto estrene árbol, carpetas
-   abiertas, filtros y errores.
-2. `OrcaRightInspector.tsx`: el error de una carpeta hija (no de la raíz) no oculta el árbol: solo marca esa carpeta. El de la raíz sí
-   se muestra. Un 404/410 de la raíz muestra una línea corta `Folder not found` en lugar del texto crudo del servidor
-   (mapear en `src/dashboard/app/src/api/explorer.ts`, no en el componente, y sin cambiar los demás errores).
-3. NO cambiar de proyecto solo ni quitarlo de la lista: `GET /api/projects` solo excluye `removed_at` (`src/db/projects.ts:140`), un proyecto cuya
-   carpeta desapareció sigue listado y es decisión del usuario quitarlo (Remove del sidebar). El panel solo dice `Folder not found`.
+1. `git apply docs/specs/USO.75-parcial.patch` (no borrar el patch).
+2. `src/dashboard/app/src/api/explorer.ts`: quitar los `cache: 'no-store'` que trae el patch (2) y el assert de test que
+   los exija, si existe. Deja de hacer falta con 3 y así el gate prueba el servidor.
+3. `src/dashboard/http.ts`: función exportada `withApiNoStore(response, pathname)`: si `pathname` empieza por `/api/` y la
+   respuesta no trae `Cache-Control`, pone `no-store`. Comentario de una línea con el porqué.
+   `src/dashboard/server.ts:~920`: envolver ahí el resultado de `route(...)`, dentro de `withPageToken`.
+4. Test en `src/dashboard/http.test.ts`: 410 de `/api/…` sale con `no-store`; un `Cache-Control` previo se respeta;
+   `/app/…` conserva `no-cache`. Más un test por el servidor real (`startDashboard` o el patrón de
+   `src/dashboard/auth-token.test.ts`): una respuesta de `/api/` trae `no-store`. Debe fallar sin el cambio de 3.
+5. En `scripts/ui-gate/flows/explorer-project-switch.mjs`, paso nuevo: con B borrada y activa, volver a A y comprobar que el
+   chat no muestra `Request failed (410)`.
+6. `docs/done/evidence/USO.75-live.json`: reescribir con la corrida final (`status: "pass"`), sin los intentos bloqueados.
 
 ## Qué no tocar
-`handleDeleteProject`, el backend de proyectos, el resto de errores del explorador.
+Nada más. No commitear, no editar `PLAN.md`/`NEXT.md`. No cambiar de proyecto solo ni quitarlo de la lista.
 
 ## Verificación
-- Test del componente/API: 410 de la raíz → `Folder not found`; error de una carpeta hija no oculta la raíz; cambio de proyecto reinicia el árbol.
-- `bunx tsc --noEmit`, `bun run lint`, `bun run ui:text-gate`, `bun run test:coverage`.
-- Gate en vivo (navegador, Playwright, home temporal con 2 proyectos): abrir una carpeta en A, cambiar a B → árbol de B completo y sin
-  error; borrar la carpeta de B en disco y recargar → con B activo el panel dice `Folder not found` (B sigue en la lista), y al pulsar A se ve su árbol completo. Capturas
-  revisadas. Evidencia `.json`.
+`bunx tsc --noEmit`, `bun run lint`, tests de http/server/explorer, `bun run ui:text-gate`, el gate
+`explorer-project-switch` completo (si el sandbox impide el navegador, decirlo; lo corre el cerebro). La suite completa
+la corre el cerebro.
 
-## Segunda pasada (2026-12-03): el 410 de B contamina a A — es el síntoma real de Carlos
+## Corrección de QA (2026-12-03): el paso del chat no prueba nada
+Todo lo anterior ya está aplicado en el árbol; no volver a aplicar el patch. Solo falta:
+1. `scripts/ui-gate/flows/explorer-project-switch.mjs`: el mensaje del chat sale de `GET /api/project/git`
+   (`components/thread/ProjectGitNotice.tsx`). Crear los `waitForResponse` (header de A) ANTES de `select(a)`; esperar también
+   esa respuesta, exigir 200 y esperar a que sea visible el aviso propio de A ("This folder is not a git repository")
+   antes de comprobar que no hay `Request failed (410)`. Con el servidor sin `withApiNoStore` el gate debe fallar:
+   probarlo quitándolo un momento, reponerlo y decir en el reporte qué paso falló.
+2. `Request failed (410)` sobre el compositor con B activa es ruido: el panel ya dice `Folder not found`. En
+   `src/dashboard/app/src/api/project.ts` adjuntar `status` al error de `getJson`; en `ProjectGitNotice.tsx` no mostrar el
+   aviso si el estado es 410. Los demás errores siguen igual. Sin texto visible nuevo. El paso de B del gate espera la respuesta
+   410 de `/api/project/git` y comprueba que no hay `Request failed`.
+3. Actualizar `docs/done/evidence/USO.75-live.json`. No tocar nada más.
 
-La primera pasada dejó el árbol con los puntos 1-3 y el gate falló en el último paso: tras borrar la carpeta de B, al volver a A
-el navegador recibe 410 con el header de A, mientras `curl` con el mismo header da 200 (`docs/done/evidence/USO.75-live.json`,
-`project A recovery diagnostic`). Esto ES lo que ve Carlos. Hipótesis a comprobar, en este orden:
-1. Caché HTTP del navegador: la URL `/api/explorer/tree?path=` es idéntica entre proyectos y el proyecto va solo en el header
-   `x-orchestos-project-id` (`src/dashboard/app/src/api/explorer.ts:22`); el servidor no manda `Vary` ni `Cache-Control` en
-   respuestas de API y un 410 es cacheable por defecto. Arreglo: `cache: 'no-store'` en el `fetch` de `request` de `explorer.ts`
-   (y en cualquier otro `fetch` por proyecto del mismo archivo). Comprobar con el gate: A debe recuperarse.
-2. Si no basta: registrar en el flujo las peticiones reales (URL, header `x-orchestos-project-id`, estado, `fromCache`) y localizar
-   quién envía el id de B para A; arreglar en el origen y decirlo en el reporte.
-El gate completo debe pasar (A recuperada con su árbol). No dar por cerrado nada que no pase.
-Reparar además los errores de tipo de `src/dashboard/app/src/api/explorer.test.ts` (`as unknown as typeof fetch`) que dejó la primera pasada.
+## Segunda corrección (2026-12-03): fallo del gate, solo `scripts/ui-gate/flows/explorer-project-switch.mjs`
+Todo lo demás está aplicado; no tocarlo. Tras el segundo `page.reload` la app abre en Chat, donde no existe el panel de archivos:
+`missing.waitFor()` agota el tiempo. El clic en `Dev` debe ir justo después de ese `reload` (antes de `await
+missingGitResponse`), y quitar el clic de `Dev` posterior al paso. Los `waitForResponse` siguen creados antes de la acción que
+dispara su petición.
+Contraprueba: copia del árbol en un directorio temporal, quitar ahí `withApiNoStore` de `server.ts` y correr el gate: debe fallar al
+volver a A. Guardar la salida en `/tmp/USO.75-neg.log`. Si el sandbox no deja abrir el navegador, dejar la copia ya modificada en
+`/tmp/uso75-neg` (con `node_modules` enlazado) para que el cerebro solo corra el gate. Si el navegador abre, actualizar la
+evidencia; si no, no tocarla.
+
+## Tercera corrección (QA 2, 2026-12-03): carpetas `constructor` y `__proto__`
+Solo `src/dashboard/app/src/components/dev/OrcaRightInspector.tsx` y el gate. El resto está aplicado y verificado.
+1. `folderErrors[path]` lee propiedades heredadas de `{}`: `constructor` no carga y `__proto__` rompe React. Toda lectura por ruta de
+   `folderErrors`, `loadingFolders` y `expandedFolders` (mismo defecto) usa `Object.hasOwn` o un `Map`/`Set`; que no quede ninguna.
+   Cuidar también las escrituras con `__proto__` (la clave debe quedar como propia) y los módulos auxiliares que el
+   componente use para lo mismo, si están en el mismo archivo.
+2. Gate `explorer-project-switch.mjs`: en A, carpetas `constructor/inner.txt` y `__proto__/inner.txt`; paso nuevo: ambas abren y
+   muestran su archivo, sin error.
+3. `docs/done/evidence/USO.75-live.json`: no tocar; la escribe el cerebro.
+
+## Cuarta corrección (QA 3): `allExplorerFolders`
+Solo esa función (`OrcaRightInspector.tsx:~46`) y su test: `Object.assign({}, …)` pierde la clave `__proto__`, y la búsqueda no carga
+esa carpeta. Construir con `Object.fromEntries` o spread (conserva claves propias). Test unitario en rojo antes: un árbol con
+`__proto__` (y una subcarpeta) devuelve ambas rutas como propias. No tocar nada más.

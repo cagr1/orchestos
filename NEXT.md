@@ -23,10 +23,13 @@ Cerrado 2026-12-02/03, sesión entera con Sonnet (12-02 12:54 → 12-03 11:04): 
 real; las "capturas revisadas" de `PLAN.md` son del ejecutor, el cerebro no las miró.
 
 Siguiente, en orden:
-1. **USO.75** (panel de archivos) — código sin commitear en `docs/specs/USO.75-parcial.patch` (`git apply`, borrar al
-   cerrar). Verificado por Opus: tsc, lint, gate 4/4. Falta: `test:coverage` completa; actualizar la evidencia (aún dice
-   `blocked`); quitar del spec los pasos que ya no valen. El arreglo `cache: 'no-store'` solo cubre el explorador y el chat
-   sigue con `Request failed (410)`: ponerlo en el servidor para toda la API y probarlo. La caché es la causa probable.
+1. **USO.75** — en pausa el 12-03 (Carlos salió). Código sin commitear en el árbol y copia completa
+   en `docs/specs/USO.75-parcial.patch` (solo aplicarla si el árbol está limpio). Ningún agente corriendo.
+   Hecho: causa confirmada (el navegador guardaba el 410 de un proyecto y lo daba a otro), `no-store` en toda la API, gate 7/7
+   con el código final y rojo sin el arreglo. QA dio 3 vueltas; su último hallazgo (`allExplorerFolders` con `__proto__`)
+   ya está corregido y leído por el cerebro. Falta: `test:coverage`, tsc y lint con esa corrección (se cortaron); poner la
+   evidencia en `pass`; `item:close`; borrar `docs/specs/USO.75.md` y `USO.75-parcial.patch`.
+   No hace falta otra QA. El sandbox de Codex a veces no abre el navegador (`EPERM`): el gate lo corre el cerebro.
 2. **USO.76** — Stop puede pisar `done`; textos en español.
 3. Probar con agente real USO.72/73/74 (INS-2026-037: lo cerrado se prueba antes de abrir funciones; es orden, no bloqueo).
 4. **LRN.3.2** — parte de LRN.3 no hecha. Luego **USO.77** (cambiar de CLI en un chat). 5. Resto de `docs/specs/USO.70-mapa.md` (6 de 26 filas leídas).
