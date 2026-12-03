@@ -7,7 +7,7 @@
  */
 
 import { afterEach, describe, expect, it } from 'bun:test'
-import type { PatternSuggestion } from '../analyze/patterns.ts'
+import { type PatternSuggestion, parsePatternSuggestions } from '../analyze/patterns.ts'
 import { PATTERN_FREQUENCY_THRESHOLD, proposeInstinctsFromPatterns } from '../analyze/propose.ts'
 import { APPLY_THRESHOLD, AUTO_DEFAULTS } from '../instincts/schema.ts'
 import {
@@ -212,4 +212,37 @@ describe('proposeInstinctsFromPatterns — hook safety (no blocking)', () => {
     const unverified = listUnverified()
     expect(unverified.some((i) => i.id === inst.id)).toBe(true)
   })
+})
+
+describe('product causes', () => {
+  it('keeps product proposals in review with their cause and run evidence', () => {
+    const [suggestion] = parsePatternSuggestions(
+      JSON.stringify([
+        makeSuggestion({
+          pattern: 'product-check-missing',
+          layer: 'product',
+          cause: 'Checks skipped build in runs r1, r2, r3.',
+        }),
+      ]),
+    )
+    const [instinct] = proposeInstinctsFromPatterns([suggestion!])
+    createdIds.push(instinct!.id)
+    expect(instinct!.status).toBe('review')
+    expect(instinct!.why).toBe('Causa en el producto: Checks skipped build in runs r1, r2, r3.')
+    expect(getInstinct(instinct!.id)!.status).toBe('review')
+    expect(getInstinct(instinct!.id)!.why).toBe(instinct!.why)
+  })
+
+  for (const layer of [undefined, 'invalid', 'agent']) {
+    it(`preserves active proposals with layer ${layer}`, () => {
+      const [suggestion] = parsePatternSuggestions(
+        JSON.stringify([{ ...makeSuggestion({ pattern: `layer-${layer}` }), layer }]),
+      )
+      expect(suggestion!.layer).toBe('agent')
+      const [instinct] = proposeInstinctsFromPatterns([suggestion!])
+      createdIds.push(instinct!.id)
+      expect(instinct!.status).toBe('active')
+      expect(getInstinct(instinct!.id)!.status).toBe('active')
+    })
+  }
 })

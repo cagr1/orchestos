@@ -65,7 +65,19 @@ export function proposeInstinctsFromPatterns(
         trigger,
         action,
         ...AUTO_DEFAULTS,
+        ...(pattern.layer === 'product'
+          ? { why: `Causa en el producto: ${pattern.cause ?? ''}` }
+          : {}),
       })
+      if (pattern.layer === 'product') {
+        const now = new Date().toISOString()
+        db.run("UPDATE instincts SET status = 'review', status_changed_at = ? WHERE id = ?", [
+          now,
+          instinct.id,
+        ])
+        instinct.status = 'review'
+        instinct.statusChangedAt = now
+      }
       created.push(instinct)
       existing.add(trigger.toLowerCase())
     } catch {

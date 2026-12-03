@@ -12,6 +12,7 @@ import { clearRunSteps, insertRunStep } from '../db/run-steps.ts'
 import { insertRun, listRunsByTaskId, type RunFailureKind } from '../db/runs.ts'
 import type { ContextWarning } from '../hooks/context-monitor.ts'
 import { checkContextHealth, type RunState, shouldCheck } from '../hooks/context-monitor.ts'
+import { recordInstinctOutcome } from '../instincts/store.ts'
 import { getProvider } from '../providers/index.ts'
 import { supportsToolCalling } from '../providers/tool-call.ts'
 import { autoRoute } from '../router/auto-route.ts'
@@ -1282,6 +1283,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         elapsed_ms: totalElapsed,
         result: `QA fail - ${worktree ? 'preserved' : 'reverted'} ${contractResult.written.length} file(s)${saved}`,
       })
+      if (ctx.instinctIds?.length) recordInstinctOutcome(ctx.instinctIds, 'fail')
       runInserted = true
 
       if (newStatus === 'paused') {
@@ -1384,6 +1386,9 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       elapsed_ms: totalElapsed,
       result: `${missing.length ? `done · incompleto: falta ${missing.join(', ')} · ` : ''}${contractResult.written.length} file(s) written`,
     })
+    if (qa.verdict === 'pass' && ctx.instinctIds?.length) {
+      recordInstinctOutcome(ctx.instinctIds, 'pass')
+    }
     runInserted = true
 
     if (qa.verdict === 'pass') log.qaPass(qa.reason)

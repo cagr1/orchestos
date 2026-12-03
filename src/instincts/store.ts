@@ -135,6 +135,21 @@ export function updateConfidence(id: string, newConfidence: number): boolean {
 }
 
 /**
+ * Only detects instincts that make tasks fail. Product causes that let tasks pass
+ * without verification must be kept in review when proposals are classified.
+ */
+export function recordInstinctOutcome(ids: string[], outcome: 'pass' | 'fail'): void {
+  for (const id of new Set(ids)) {
+    const instinct = getInstinct(id)
+    if (!instinct) continue
+    updateConfidence(
+      id,
+      Math.min(1, Math.max(0, instinct.confidence + (outcome === 'pass' ? 0.02 : -0.05))),
+    )
+  }
+}
+
+/**
  * Update arbitrary fields on an instinct.
  * Returns true if the instinct was found and updated.
  */

@@ -23,6 +23,8 @@ export interface PatternSuggestion {
   frequency: number
   fix_hint: string
   confidence: 'high' | 'medium' | 'low'
+  layer?: 'agent' | 'product'
+  cause?: string
 }
 
 interface RunOutcomeGroups {
@@ -32,6 +34,7 @@ interface RunOutcomeGroups {
   parseError: number
   total: number
   failReasons: string[]
+  runIds: string[]
   topModels: Record<string, number>
   avgCostUsd: number
   avgElapsedMs: number
@@ -39,6 +42,7 @@ interface RunOutcomeGroups {
 
 // Minimal shape of what we need from a RunRecord
 export interface RunSummary {
+  id?: string
   status: string
   qa_verdict: string | null
   qa_reason: string | null
@@ -89,6 +93,7 @@ export function groupRunsByOutcome(runs: RunSummary[]): RunOutcomeGroups {
     parseError,
     total: runs.length,
     failReasons,
+    runIds: runs.flatMap((run) => (run.id ? [run.id] : [])),
     topModels: modelCounts,
     avgCostUsd: totalCost / n,
     avgElapsedMs: totalElapsed / n,
@@ -101,9 +106,12 @@ export function groupRunsByOutcome(runs: RunSummary[]): RunOutcomeGroups {
 
 const ANALYZE_SYSTEM = `You are a continuous-learning assistant for an AI task runner.
 Analyze the run history provided and identify recurring patterns that lead to failures or inefficiencies.
-For each pattern, suggest a concrete fix the user can apply to their tasks.yaml or spec.
+Separate the observed symptom from its cause. For each pattern, suggest a concrete fix.
+Set layer to "product" when the cause is OrchestOS checks, configuration, contract or prompt,
+and "agent" when it is the agent's work. State cause in one sentence citing the supplied run ids;
+never invent run ids.
 Output ONLY a JSON array of PatternSuggestion objects — no prose, no markdown fences:
-[{ "pattern": "short name", "frequency": <int>, "fix_hint": "one concrete action", "confidence": "high|medium|low" }]
+[{ "pattern": "short name", "frequency": <int>, "fix_hint": "one concrete action", "confidence": "high|medium|low", "layer": "agent|product", "cause": "cause with run ids" }]
 Return an empty array [] if fewer than 3 runs or no clear patterns exist.`
 
 function buildAnalyzePrompt(groups: RunOutcomeGroups): string {
@@ -122,6 +130,7 @@ function buildAnalyzePrompt(groups: RunOutcomeGroups): string {
     .join('\n')
 
   return `Run history summary (last ${groups.total} runs):
+  run_ids: ${groups.runIds.join(', ')}
   pass: ${groups.qaPass}  fail: ${groups.qaFail}  blocked: ${groups.blocked}  parse_error: ${groups.parseError}
   avg_cost: $${groups.avgCostUsd.toFixed(4)}  avg_elapsed: ${Math.round(groups.avgElapsedMs / 1000)}s
 
@@ -130,7 +139,7 @@ ${failBlock}
 Top models used:
 ${modelBlock}
 
-Identify patterns and suggest fixes. Focus on actionable improvements to task definitions.`
+Identify patterns and suggest fixes. Separate symptoms from causes in OrchestOS or agent work. Cite run ids in cause.`
 }
 
 export async function analyzeRunPatterns(
@@ -179,6 +188,7 @@ export function parsePatternSuggestions(raw: string): PatternSuggestion[] {
 
   const results: PatternSuggestion[] = []
   for (const item of parsed) {
+    if (!item || typeof item !== 'object') continue
     const i = item as Record<string, unknown>
     if (typeof i.pattern !== 'string' || typeof i.fix_hint !== 'string') continue
     results.push({
@@ -191,6 +201,8 @@ export function parsePatternSuggestions(raw: string): PatternSuggestion[] {
           ? i.frequency
           : 0,
       fix_hint: i.fix_hint,
+      layer: i.layer === 'product' ? 'product' : 'agent',
+      cause: typeof i.cause === 'string' ? i.cause : '',
       confidence: ['high', 'medium', 'low'].includes(i.confidence as string)
         ? (i.confidence as 'high' | 'medium' | 'low')
         : 'low',

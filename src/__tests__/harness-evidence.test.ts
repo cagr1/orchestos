@@ -14,6 +14,7 @@ import { stringify } from 'yaml'
 import { DEFAULT_CONFIG } from '../config/schema.ts'
 import type { RunFailureKind } from '../db/runs.ts'
 import { db } from '../db/sqlite.ts'
+import * as instinctStore from '../instincts/store.ts'
 import { calcCost } from '../router/pricing.ts'
 import * as roleRunner from '../router/role-runner.ts'
 import * as attempts from '../run/attempts.ts'
@@ -305,12 +306,27 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
     })
     const dir = tmpDir()
     try {
-      const task = baseTask({ retry_count: 2 })
-      const result = await callRunTask(task, dir)
-      expect(result.status).toBe('paused')
-      expect(result.pauseCause).toBe('exhausted')
-      expect(result.retryReason).toBe('no changes')
-      await assertRowForFailure(task, result, 'no changes', 'output_missing')
+      const outcomeSpy = spyOn(instinctStore, 'recordInstinctOutcome')
+      const instinct = instinctStore.insertInstinct({
+        trigger: 'LRN missing',
+        action: 'check',
+        confidence: 0.82,
+        verified: true,
+        source: 'manual',
+      })
+      try {
+        const task = baseTask({ retry_count: 2 })
+        const result = await callRunTask(task, dir)
+        expect(result.status).toBe('paused')
+        expect(result.pauseCause).toBe('exhausted')
+        expect(result.retryReason).toBe('no changes')
+        expect(outcomeSpy).not.toHaveBeenCalled()
+        expect(instinctStore.getInstinct(instinct.id)!.confidence).toBe(0.82)
+        await assertRowForFailure(task, result, 'no changes', 'output_missing')
+      } finally {
+        outcomeSpy.mockRestore()
+        instinctStore.deleteInstinct(instinct.id)
+      }
     } finally {
       engine.mockRestore()
       rmSync(dir, { recursive: true, force: true })
@@ -562,6 +578,14 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
   })
 
   it('QA fail: QA judge returns verdict=fail inserts a row with the QA reason', async () => {
+    const outcomeSpy = spyOn(instinctStore, 'recordInstinctOutcome')
+    const instinct = instinctStore.insertInstinct({
+      trigger: 'LRN QA fail',
+      action: 'check',
+      confidence: 0.82,
+      verified: true,
+      source: 'manual',
+    })
     process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
     installMockFetch([
       () => openRouterResponse('<<<FILE:out.txt>>>\nhello\n<<<ENDFILE>>>'),
@@ -576,7 +600,10 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
         acceptance_criteria: [QA_CRITERION],
       })
       const result = await callRunTask(task, dir)
-      expect(result.status).toMatch(/^(failed|retry)$/)
+      expect(result.status).toBe('retry')
+      expect(outcomeSpy).toHaveBeenCalledTimes(1)
+      expect(outcomeSpy).toHaveBeenCalledWith(expect.arrayContaining([instinct.id]), 'fail')
+      expect(instinctStore.getInstinct(instinct.id)!.confidence).toBeCloseTo(0.77)
       await assertRowForFailure(task, result, 'QA fail')
       const { getRun } = await import('../db/runs.ts')
       const row = getRun(result.runId)!
@@ -595,6 +622,8 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
       expect(fileDiffs[0]).toMatchObject({ path: 'out.txt' })
       expect(fileDiffs[0]?.diff).toContain('+hello')
     } finally {
+      outcomeSpy.mockRestore()
+      instinctStore.deleteInstinct(instinct.id)
       rmSync(dir, { recursive: true, force: true })
     }
   })

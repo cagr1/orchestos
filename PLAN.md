@@ -792,7 +792,7 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   ninguna skill guarda su origen (el registro viene de `midudev/autoskills`, `src/skills/fetch.ts:7`): hace falta
   guardar `source: { repo }` al importar y fijarlo a mano en las de `skills/`; avatar cacheado en local; sin origen
   conocido, el logo de OrchestOS.
-- [ ] **LRN.3 — Un instinct que trata el síntoma no puede quedarse para siempre.** (Carlos, 2026-12-01) El instinct de
+- [x] **LRN.3 — Un instinct que trata el síntoma no puede quedarse para siempre.** (Carlos, 2026-12-01) El instinct de
   Demo Agro (2026-11-30) vio bien el síntoma (QA rechaza por no ver `npm run build`) y propuso un parche ("no pongas
   comandos npm en los criterios"); la causa era que los checks no corrían los scripts del proyecto (USO.61.2).
   Aceptado, se habría inyectado en cada tarea y el revisor habría dejado de pedir el build: tareas verdes sin build
@@ -800,6 +800,14 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   Hacer: la propuesta separa síntoma y causa con evidencia; tras inyectarse, la confianza sube o baja sola según el
   resultado de las tareas que lo usaron; un fix de producto que resuelve la causa lo marca `review`. Archivar el de
   Demo Agro.
+  Hecho (2026-12-03): la confianza sube 0.02 con QA aprobado y baja 0.05 con cada veredicto QA fail de una tarea que lo
+  inyectó (`recordInstinctOutcome`, `store.ts`; se inyecta con confianza ≥ 0.8); `runs --analyze` pide `layer` y `cause` y una
+  propuesta de causa en el producto nace en `review`. Límite: solo detecta instincts que hacen fallar tareas; "un fix de
+  producto marca `review`" no se hizo (queda LRN.3.2 si hace falta). El de Demo Agro se archiva como `retired` al cerrar.
+  Gate en vivo: dashboard real con home temporal y ejecutor simulado: 0.82 → 0.77 tras QA fail y la siguiente tarea sin
+  inyección. — `docs/done/evidence/LRN.3-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/LRN.3.md
+  Gate en vivo: dashboard real con home temporal, ejecutor simulado — `docs/done/evidence/LRN.3-live.json`
 - [ ] **USO.66 — Preview muestra la página que maneja el agente.** (2026-11-30, sale de USO.65 punto 3) `preview_*`
   (`src/mcp/preview.ts:55`) lanza Chromium headless propio; Preview es un iframe aparte. Primero, prueba de
   viabilidad: Chromium con `--remote-debugging-port`, endpoint guardado junto a la URL del preview, el dashboard se

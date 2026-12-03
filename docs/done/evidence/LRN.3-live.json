@@ -1,0 +1,36 @@
+{
+  "gate": "LRN.3",
+  "dashboard": "http://127.0.0.1:50059",
+  "simulatedExecutor": true,
+  "initialConfidence": 0.82,
+  "finalConfidence": 0.7699999999999999,
+  "runs": [
+    {
+      "id": "a7d7329d-7486-4405-98cb-b402cc178855",
+      "instinct_ids_json": "[\"59eb0725-d0a4-433a-9aaf-46a65a79368c\"]",
+      "qa_verdict": "fail"
+    },
+    {
+      "id": "8ac30684-2eb6-42aa-8d20-be0fefb3e357",
+      "instinct_ids_json": "[]",
+      "qa_verdict": "fail"
+    }
+  ],
+  "productProposal": {
+    "id": "b4ace8a8-5a07-49b5-8472-be05d34fc691",
+    "why": "Causa en el producto: Checks omitted build in runs live-1, live-2, live-3.",
+    "trigger": "LRN.3 product cause",
+    "action": "Repair product checks.",
+    "confidence": 0.6,
+    "source": "auto",
+    "verified": false,
+    "project_id": "08718570803ddf1e",
+    "created_at": "2026-12-03T15:10:29.600Z",
+    "status": "review",
+    "statusChangedAt": "2026-12-03T15:10:29.600Z",
+    "injectedCount": 0,
+    "lastInjectedAt": null
+  },
+  "browser": "Review Proposals displays product cause",
+  "pass": true
+}

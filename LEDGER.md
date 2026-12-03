@@ -757,3 +757,12 @@ El motor API guarda un manifiesto antes de restaurar y reanuda sin sobrescribir 
 **Por qué**: un output literal faltante provoca un reintento; en intentos posteriores se entrega
 con aviso antepuesto al resultado, conservando checks y QA. El caso de cero escrituras no cambia.
 **Fuente**: `docs/specs/USO.72.md`.
+
+
+## 2026-12-03 — Codex (ejecutor LRN.3)
+
+**Regla tocada**: `src/run/harness.ts`, observación de instincts tras QA.
+**Clasificación**: RESPETÓ.
+**Por qué**: registra un resultado solo tras persistir un veredicto QA real, incluso si devuelve retry o paused;
+los fallos sin veredicto del juez no alteran la confianza y los ids vacíos no generan observaciones.
+**Fuente**: `docs/specs/LRN.3.md`.

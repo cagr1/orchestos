@@ -23,6 +23,7 @@ import {
   listApplicable,
   listInstincts,
   listUnverified,
+  recordInstinctOutcome,
   updateConfidence,
   updateInstinct,
 } from '../instincts/store.ts'
@@ -533,5 +534,52 @@ describe('approve + reject end-to-end', () => {
 
   it('reject returns false for non-existent id', () => {
     expect(deleteInstinct('non-existent-reject')).toBe(false)
+  })
+})
+
+describe('recordInstinctOutcome', () => {
+  it('updates confidence once per verdict, stops injection below 0.8 and unverifies below 0.6', () => {
+    const instinct = insertInstinct({
+      trigger: 'outcome',
+      action: 'check',
+      confidence: 0.82,
+      verified: true,
+      source: 'manual',
+    })
+    try {
+      recordInstinctOutcome([instinct.id, instinct.id], 'pass')
+      expect(getInstinct(instinct.id)!.confidence).toBeCloseTo(0.84)
+      recordInstinctOutcome([instinct.id], 'fail')
+      expect(getInstinct(instinct.id)!.confidence).toBeCloseTo(0.79)
+      expect(listApplicable().some((i) => i.id === instinct.id)).toBe(false)
+      expect(getInstinct(instinct.id)!.verified).toBe(true)
+      updateConfidence(instinct.id, 0.62)
+      recordInstinctOutcome([instinct.id], 'fail')
+      expect(getInstinct(instinct.id)!.verified).toBe(false)
+    } finally {
+      deleteInstinct(instinct.id)
+    }
+  })
+
+  it('clamps to zero and one and ignores empty or unknown ids', () => {
+    const instinct = insertInstinct({
+      trigger: 'outcome limits',
+      verified: false,
+      action: 'check',
+      confidence: 0.99,
+      source: 'manual',
+    })
+    try {
+      recordInstinctOutcome([], 'fail')
+      recordInstinctOutcome(['unknown-outcome-id'], 'fail')
+      expect(getInstinct(instinct.id)!.confidence).toBe(0.99)
+      recordInstinctOutcome([instinct.id], 'pass')
+      expect(getInstinct(instinct.id)!.confidence).toBe(1)
+      updateConfidence(instinct.id, 0.01)
+      recordInstinctOutcome([instinct.id], 'fail')
+      expect(getInstinct(instinct.id)!.confidence).toBe(0)
+    } finally {
+      deleteInstinct(instinct.id)
+    }
   })
 })
