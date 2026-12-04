@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { serveStatic } from './http.ts'
+import { serveStatic, withApiNoStore } from './http.ts'
 
 const roots: string[] = []
 
@@ -23,5 +23,29 @@ describe('serveStatic', () => {
     expect(shell.headers.get('cache-control')).toBe('no-cache')
     expect(bundle.status).toBe(200)
     expect(bundle.headers.get('cache-control')).toBe('no-cache')
+  })
+})
+
+describe('withApiNoStore', () => {
+  test('marks API errors as non-cacheable', async () => {
+    const response = withApiNoStore(new Response('missing', { status: 410 }), '/api/explorer/tree')
+    expect(response.status).toBe(410)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+  })
+
+  test('preserves an existing Cache-Control header', () => {
+    const response = withApiNoStore(
+      new Response('ok', { headers: { 'Cache-Control': 'private, max-age=30' } }),
+      '/api/projects',
+    )
+    expect(response.headers.get('cache-control')).toBe('private, max-age=30')
+  })
+
+  test('leaves app cache headers unchanged', () => {
+    const response = withApiNoStore(
+      new Response('app', { headers: { 'Cache-Control': 'no-cache' } }),
+      '/app/dist/main.js',
+    )
+    expect(response.headers.get('cache-control')).toBe('no-cache')
   })
 })

@@ -16,7 +16,9 @@ export function ProjectGitNotice({ projectId }: { projectId: string }) {
         if (active) setStatus(value)
       })
       .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : String(cause))
+        if (active && !(cause instanceof Error && 'status' in cause && cause.status === 410)) {
+          setError(cause instanceof Error ? cause.message : String(cause))
+        }
       })
     return () => {
       active = false

@@ -1,8 +1,29 @@
 import { describe, expect, test } from 'bun:test'
 import type { FileNode } from '../../types/orchestos'
-import { attachExplorerChildren, buildChangesTree, foldersToLoad } from './OrcaRightInspector'
+import {
+  allExplorerFolders,
+  attachExplorerChildren,
+  buildChangesTree,
+  foldersToLoad,
+} from './OrcaRightInspector'
 
 describe('OrcaRightInspector file tree', () => {
+  test('keeps __proto__ folders and their descendants as own search paths', () => {
+    const folders = allExplorerFolders([
+      {
+        name: '__proto__',
+        path: '__proto__',
+        isDir: true,
+        children: [{ name: 'nested', path: '__proto__/nested', isDir: true }],
+      },
+    ])
+
+    expect(Object.hasOwn(folders, '__proto__')).toBe(true)
+    expect(Object.hasOwn(folders, '__proto__/nested')).toBe(true)
+    expect(Object.entries(folders)).toContainEqual(['__proto__', true])
+    expect(folders['__proto__/nested']).toBe(true)
+  })
+
   test('loads folder entries into the matching node without mutating the root', async () => {
     const root: FileNode[] = [{ name: 'src', path: 'src', isDir: true }]
     const children: FileNode[] = [{ name: 'main.ts', path: 'src/main.ts', isDir: false }]

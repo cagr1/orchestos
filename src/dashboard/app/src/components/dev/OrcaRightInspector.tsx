@@ -42,13 +42,12 @@ export function attachExplorerChildren(
   )
 }
 
-function allExplorerFolders(nodes: FileNode[]): Record<string, boolean> {
-  return Object.assign(
-    {},
-    ...nodes.map((node) => ({
-      ...(node.isDir ? { [node.path]: true } : {}),
-      ...allExplorerFolders(node.children ?? []),
-    })),
+export function allExplorerFolders(nodes: FileNode[]): Record<string, boolean> {
+  return Object.fromEntries(
+    nodes.flatMap((node) => [
+      ...(node.isDir ? [[node.path, true] as const] : []),
+      ...Object.entries(allExplorerFolders(node.children ?? [])),
+    ]),
   )
 }
 
@@ -182,6 +181,7 @@ export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = ({
   const [contentError, setContentError] = useState<string | null>(null)
   const [fileTree, setFileTree] = useState<FileNode[]>([])
   const [treeError, setTreeError] = useState<string | null>(null)
+  const [folderErrors, setFolderErrors] = useState<Record<string, string>>({})
   const [loadingFolders, setLoadingFolders] = useState<Record<string, boolean>>({})
   const treeRequest = useRef(0)
   const foldersInFlight = useRef(new Set<string>())
@@ -196,6 +196,7 @@ export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = ({
         if (request !== treeRequest.current || projectId !== currentProjectId.current) return
         setFileTree(tree)
         setTreeError(null)
+        setFolderErrors({})
         setLoadingFolders({})
       })
       .catch((error) => {
@@ -216,6 +217,7 @@ export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = ({
       searchQuery && searchMode === 'names' ? allExplorerFolders(fileTree) : expandedFolders,
     )) {
       const requestKey = `${projectId}:${path}`
+      if (Object.hasOwn(folderErrors, path)) continue
       if (foldersInFlight.current.has(requestKey)) continue
       foldersInFlight.current.add(requestKey)
       setLoadingFolders((prev) => ({ ...prev, [path]: true }))
@@ -223,11 +225,13 @@ export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = ({
         .then((children) => {
           if (projectId !== currentProjectId.current) return
           setFileTree((prev) => attachExplorerChildren(prev, path, children))
-          setTreeError(null)
         })
         .catch((error) => {
           if (projectId === currentProjectId.current) {
-            setTreeError(error instanceof Error ? error.message : 'Unable to load files.')
+            setFolderErrors((prev) => ({
+              ...prev,
+              [path]: error instanceof Error ? error.message : 'Unable to load files.',
+            }))
           }
         })
         .finally(() => {
@@ -237,7 +241,7 @@ export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = ({
           }
         })
     }
-  }, [fileTree, expandedFolders, currentProject.id, searchQuery, searchMode])
+  }, [fileTree, expandedFolders, currentProject.id, searchQuery, searchMode, folderErrors])
 
   useEffect(() => {
     setContentResults([])
@@ -302,7 +306,7 @@ export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = ({
   const [activeHistoryMenuId, setActiveHistoryMenuId] = useState<string | null>(null)
 
   const toggleFolder = (path: string) => {
-    setExpandedFolders((prev) => ({ ...prev, [path]: !prev[path] }))
+    setExpandedFolders((prev) => ({ ...prev, [path]: !(Object.hasOwn(prev, path) && prev[path]) }))
   }
 
   const toggleSessionExpand = (id: string) => {
@@ -345,7 +349,8 @@ export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = ({
       })
       .map((node) => {
         const isFolder = node.isDir
-        const isExpanded = !!searchQuery || !!expandedFolders[node.path]
+        const isExpanded =
+          !!searchQuery || (Object.hasOwn(expandedFolders, node.path) && expandedFolders[node.path])
         const isSelected = activeFilePath === node.path
 
         return (
@@ -395,16 +400,28 @@ export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = ({
               </div>
             </button>
 
-            {isFolder && isExpanded && loadingFolders[node.path] && (
-              <div
-                className="px-2 py-1 text-xs text-app-muted/60"
-                style={{ paddingLeft: `${(depth + 1) * 14 + 10}px` }}
-              >
-                Loading…
-              </div>
-            )}
+            {isFolder &&
+              isExpanded &&
+              Object.hasOwn(loadingFolders, node.path) &&
+              loadingFolders[node.path] && (
+                <div
+                  className="px-2 py-1 text-xs text-app-muted/60"
+                  style={{ paddingLeft: `${(depth + 1) * 14 + 10}px` }}
+                >
+                  Loading…
+                </div>
+              )}
             {isFolder && isExpanded && node.children && (
               <div>{renderTree(node.children, depth + 1)}</div>
+            )}
+            {isFolder && isExpanded && Object.hasOwn(folderErrors, node.path) && (
+              <div
+                role="alert"
+                className="px-2 py-1 text-xs text-rose-400"
+                style={{ paddingLeft: `${(depth + 1) * 14 + 10}px` }}
+              >
+                {folderErrors[node.path]}
+              </div>
             )}
           </div>
         )

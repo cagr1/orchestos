@@ -58,7 +58,9 @@ test('API requires a valid token; query tokens only authorize terminal upgrades'
   expect(
     (await fetch(`${url}/api/projects`, { headers: { 'x-orchestos-token': 'wrong' } })).status,
   ).toBe(401)
-  expect((await fetch(`${url}/api/projects`, { headers })).status).toBe(200)
+  const apiResponse = await fetch(`${url}/api/projects`, { headers })
+  expect(apiResponse.status).toBe(200)
+  expect(apiResponse.headers.get('cache-control')).toBe('no-store')
   expect((await fetch(`${url}/`)).status).toBe(200)
 })
 

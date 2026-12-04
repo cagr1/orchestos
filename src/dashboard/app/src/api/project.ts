@@ -2,7 +2,11 @@ import type { ProjectContext } from '../types/orchestos'
 
 async function getJson<T>(path: string, projectId: string): Promise<T> {
   const response = await fetch(path, { headers: { 'x-orchestos-project-id': projectId } })
-  if (!response.ok) throw new Error(`Request failed (${response.status})`)
+  if (!response.ok) {
+    throw Object.assign(new Error(`Request failed (${response.status})`), {
+      status: response.status,
+    })
+  }
   return response.json() as Promise<T>
 }
 

@@ -240,9 +240,7 @@ test('file search reports a missing project from the root request', async () => 
   globalThis.fetch = (async () =>
     Response.json({ error: 'Project not found' }, { status: 404 })) as unknown as typeof fetch
   try {
-    await expect(findExplorerFiles('index', 'session-project')).rejects.toThrow(
-      'Project not found (404 /api/explorer/tree)',
-    )
+    await expect(findExplorerFiles('index', 'session-project')).rejects.toThrow('Folder not found')
   } finally {
     globalThis.fetch = originalFetch
   }

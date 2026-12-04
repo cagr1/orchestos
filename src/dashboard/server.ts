@@ -186,7 +186,7 @@ import {
   handleApiTasksStop,
 } from './handlers/tasks.ts'
 import { handleApiUsage } from './handlers/usage.ts'
-import { errorResponse, isSameOrigin, jsonResponse, serveStatic } from './http.ts'
+import { errorResponse, isSameOrigin, jsonResponse, serveStatic, withApiNoStore } from './http.ts'
 import { ownsRow, requestScope } from './ownership.ts'
 import {
   type DashboardProjectContext,
@@ -919,7 +919,7 @@ export function startServer(
       if (url.pathname !== '/api/terminal')
         return withUiBundleWarning(
           await withPageToken(
-            await route(req, server.port ?? port, dashboardBuild),
+            withApiNoStore(await route(req, server.port ?? port, dashboardBuild), url.pathname),
             dashboardToken,
           ),
           uiBundleWarning(),

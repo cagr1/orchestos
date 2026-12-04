@@ -87,6 +87,18 @@ function errorResponse(msg: string, status: number): Response {
   return jsonResponse({ error: redactSensitive(msg) }, status)
 }
 
+export function withApiNoStore(response: Response, pathname: string): Response {
+  if (!pathname.startsWith('/api/') || response.headers.has('cache-control')) return response
+  // Project scope is carried in headers, so shared API URLs cannot safely cache responses.
+  const headers = new Headers(response.headers)
+  headers.set('Cache-Control', 'no-store')
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
+}
+
 // L.2 (Mes 23) — comparar solo el hostname dejaba pasar cualquier página servida
 // desde OTRO puerto de localhost (ej. un dev server en :3000 abierto en el mismo
 // navegador) porque `localhost`/`127.0.0.1` matcheaban sin importar el puerto —

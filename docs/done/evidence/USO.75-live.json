@@ -1,0 +1,30 @@
+{
+  "item": "USO.75",
+  "status": "pass",
+  "timestamp": "2026-12-04",
+  "verifiedBy": "cerebro (Opus), fuera del sandbox",
+  "live": {
+    "command": "bun run ui:gate explorer-project-switch",
+    "result": "PASS 7/7 con el código final; capturas revisadas",
+    "steps": [
+      "project switch resets tree, expansion, search and errors",
+      "child error stays beside its folder and preserves the rest of the tree",
+      "missing active project shows one short error and remains registered",
+      "missing project git status returns 410 without a request error in the composer",
+      "chat does not show a cached 410 after returning to project A",
+      "switching back recovers the complete project A tree",
+      "constructor and __proto__ folders open with their files"
+    ]
+  },
+  "negativeLive": {
+    "what": "copia sin withApiNoStore en server.ts",
+    "result": "exit 1: project A git status returned HTTP 410"
+  },
+  "suite": {
+    "command": "bun run test:coverage",
+    "result": "3447 tests, 0 fail; functions 80.28%, lines 69.08%"
+  },
+  "typecheck": "tsc raíz y app: exit 0",
+  "lint": "exit 0, 268 avisos, presupuesto sin subir",
+  "qa": "gpt-6.1-sol, 3 vueltas; hallazgos corregidos: paso del chat sin esperar respuesta, claves heredadas en el árbol, __proto__ en la búsqueda"
+}

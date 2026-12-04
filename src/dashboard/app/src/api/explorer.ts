@@ -21,7 +21,10 @@ interface ExplorerFileResponse {
 }
 
 async function request<T>(path: string, projectId: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(path, { headers: { 'x-orchestos-project-id': projectId }, signal })
+  const response = await fetch(path, {
+    headers: { 'x-orchestos-project-id': projectId },
+    signal,
+  })
   if (!response.ok) {
     // USO.56: el motivo del servidor y la ruta, no solo el código.
     const body = (await response.json().catch(() => null)) as { error?: string } | null
@@ -42,7 +45,12 @@ export async function getExplorerTree(
     `/api/explorer/tree?path=${encodeURIComponent(path)}`,
     projectId,
     signal,
-  )
+  ).catch((error) => {
+    if (!path && (error?.status === 404 || error?.status === 410)) {
+      throw Object.assign(new Error('Folder not found'), { status: error.status })
+    }
+    throw error
+  })
   return data.entries.map((entry) => ({
     name: entry.name,
     path: entry.path,

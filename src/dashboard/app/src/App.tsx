@@ -2530,6 +2530,7 @@ export default function App() {
             {/* Right Inspector: ONLY available in Dev mode, toggleable via top header button */}
             {mode === 'dev' && isRightInspectorOpen && currentProject && (
               <OrcaRightInspector
+                key={currentProject.id}
                 currentProject={currentProject}
                 projects={projects}
                 activeFilePath={activeDevTab?.type === 'file' ? activeDevTab.path : null}
