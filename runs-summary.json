@@ -1,7 +1,22 @@
 {
-  "exported_at": "2026-12-04T16:37:07.251Z",
+  "exported_at": "2026-12-04T17:17:23.957Z",
   "total_runs": 20,
   "runs": [
+    {
+      "id": "1e8421aa-83df-4770-a8de-3ee78da11ee8",
+      "task_class": "chat",
+      "model": "claude-opus-5-5",
+      "provider": "claude",
+      "status": "done",
+      "qa_verdict": null,
+      "qa_reason": null,
+      "files_blocked": [],
+      "checks_failed": 0,
+      "usd_cost": 0.064176,
+      "elapsed_ms": 3198,
+      "tokens": 166,
+      "created_at": "2026-12-04T17:16:24.106Z"
+    },
     {
       "id": "1ecfd614-82cd-4c27-b32d-0bbb0a26f4f1",
       "task_class": "gate:uso.73:implement",
@@ -286,21 +301,6 @@
       "elapsed_ms": 7895,
       "tokens": 639,
       "created_at": "2026-11-30T14:56:17.018Z"
-    },
-    {
-      "id": "83bb22df-08c9-4d43-9a38-a06a89b50626",
-      "task_class": "chat",
-      "model": "claude-opus-5-5",
-      "provider": "claude",
-      "status": "done",
-      "qa_verdict": null,
-      "qa_reason": null,
-      "files_blocked": [],
-      "checks_failed": 0,
-      "usd_cost": 0.0755884,
-      "elapsed_ms": 37995,
-      "tokens": 577,
-      "created_at": "2026-11-30T14:55:21.551Z"
     }
   ],
   "stats": {
@@ -308,6 +308,6 @@
     "blocked": 0,
     "done": 9,
     "qa_failed": 3,
-    "total_cost_usd": "1.6909"
+    "total_cost_usd": "1.6795"
   }
 }

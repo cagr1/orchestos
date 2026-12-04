@@ -26,6 +26,11 @@ Siguiente, en orden:
 **USO.75 `c8c3d734`** cerrado 12-04 (no-store en toda la API; gate 7/7, rojo sin el arreglo; 3447/0).
 **USO.76** cerrado 12-04 (Stop no pisa `done`; textos en inglés). Flujo `chat-stop`: si el modelo real responde en bloque de
    código, la espera de `div.prose` (`chat-stop.mjs:243`) agota el tiempo; arreglar el flujo, no la app.
+**Prueba La Cosecha (12-04, en curso):** proyecto `~/Projects/projects/la-cosecha-orchestos` (solo prompt original de Carlos +
+   imágenes del demo, sin su código; prompt en `/tmp/cosecha-run/prompt.txt`, sacado del chat `85b8440f`). Fallos vistos:
+   (a) en un navegador nuevo, Dev abre la sesión `85b8440f` de Demo Agro (proyecto borrado): `GET …/messages` 410; (b) Enter en
+   el composer no envía (ni "hola"), el botón sí; ¿relación con (a)? sin diagnosticar; (c) proyecto sin git: aviso "Initialize
+   git" (USO.59). Sesión "hola" de prueba en el proyecto.
 3. Probar con agente real USO.72/73/74 (INS-2026-037: lo cerrado se prueba antes de abrir funciones; es orden, no bloqueo).
 4. **LRN.3.2** — parte de LRN.3 no hecha. Luego **USO.77** (cambiar de CLI en un chat). 5. Resto de `docs/specs/USO.70-mapa.md` (6 de 26 filas leídas).
 6. **USO.70.4**. 7. **USO.69** (gates de revisión también opt-in; GO a avatar + `owner/repo`). 8. **USO.66** (Chrome
