@@ -68,9 +68,11 @@ falsos); delegar con `run_in_background` y la salida completa en archivo; no hac
 
 Dashboard de 4242: log en `/tmp/orchestos-dashboard.log`.
 
-Pendiente de Carlos (12-04): GO para publicar los docs de Mintlify: `~/Projects/projects/orchestos-docs` tiene 21
-archivos sin commitear (visión nueva, 20 páginas; evidencia en `/tmp/orchestos-docs-2026-12-evidence.txt`); al aprobar,
-commit sin `SPEC-docs-2026-12.md` y push a `cagr1/docs` (publica). El quickstart describe pasos que USO.78 quitará.
+Docs de Mintlify (12-04): commit local `docs: al día con OrchestOS — libertad con verificación` en
+`~/Projects/projects/orchestos-docs`, SIN push: `origin/main` tiene `63c6f60` (2026-11-13) que el clon local no tenía
+(22 archivos distintos, borra `guides/sub-agents.mdx`, toca `docs.json` y `README.md`). Falta reconciliar: rebase sobre
+`origin/main` conservando lo del 11-13 que siga siendo cierto y lo nuevo nuestro; después push (publica, GO de Carlos dado).
+El quickstart describe pasos que USO.78 quitará.
 
 Trampas (2026-12-04): el hook brain-no-code niega al cerebro tocar `src/` aun en una copia de `/tmp` (la contraprueba
 la hace el ejecutor; el sandbox de Codex a veces no abre el navegador: `listen EPERM`, el gate lo corre el cerebro);
