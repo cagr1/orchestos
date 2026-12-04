@@ -816,6 +816,18 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   Junto con los bloqueos de la misma prueba (`NEXT.md` § Prueba La Cosecha, d-g): el orquestador lanza y relanza tareas
   desde el chat; un archivo sin commit no impide arrancar; la tarjeta siempre ofrece Run. Spec con evidencia y GO antes
   de código.
+- [ ] **USO.79 — El usuario aprende a repartir roles por evidencia, no por texto.** (Carlos, 2026-12-04: "como
+  transmito este conocimiento que incluso a devs nos ha costado saber") Tras USO.78. La tarjeta de la tarea muestra
+  lo que aportó cada rol: hallazgos del Revisor ("Codex found 2 issues") y costo por rol ("Opus $0.31 · Codex $0.04").
+  Avisos solo en el momento útil: en modo Solo, si una revisión del mismo modelo aprobó algo que después falló
+  ("Reviewed by the same model · Try Codex"); con cupo al 80 % ("Codex can execute · Switch"). Nunca tutorial.
+  Requiere medir hallazgos y costo por rol por run. Spec con evidencia y GO.
+- [ ] **USO.80 — Ver qué rol actúa: color y animación por rol.** (Carlos, 2026-12-04: "hay trabajo corriendo pero el
+  usuario o incluso yo no sé quién está actuando") Fila de fases en la tarjeta: Orquestador → Ejecutor → Checks →
+  Revisor; la activa se anima con el color de su rol y nombra el modelo ("Codex · reviewing"). Cada rol con color
+  propio elegible en Settings › Model routing (paleta corta, tonos apagados; celeste queda como acento; sin
+  degradados, regla de UI.24: color solo como estado). Vale también en modo Solo (muestra la fase). Es la base visual
+  de USO.79. Spec con evidencia, prototipo y GO.
 - [ ] **USO.77 — Cambiar de CLI dentro de un chat.** (Carlos, 2026-12-03: "que no me suceda a mí no quiere decir que a
   otra persona no le pueda pasar"; antes el mismo día: idea `#79`) Caso: quedarse sin cupo a mitad del hilo (T3 issue 3797,
   varios usuarios). Hoy el modelo cambia solo dentro del mismo CLI (`AgentComposer.tsx:1532` apagado, `lockedCli` en

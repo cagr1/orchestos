@@ -572,6 +572,22 @@
       "closedDate": null
     },
     {
+      "id": "USO.79",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "El usuario aprende a repartir roles por evidencia, no por texto",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.80",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Ver qué rol actúa: color y animación por rol",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.77",
       "sprint": "Etapa 2 — Uso real",
       "block": null,
