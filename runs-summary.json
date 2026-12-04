@@ -1,7 +1,37 @@
 {
-  "exported_at": "2026-12-04T17:20:38.239Z",
+  "exported_at": "2026-12-04T17:31:03.956Z",
   "total_runs": 20,
   "runs": [
+    {
+      "id": "77bd64bb-08cc-4186-bcc2-b3ce964f8f96",
+      "task_class": "implement",
+      "model": "gpt-6-luna",
+      "provider": "codex",
+      "status": "done",
+      "qa_verdict": "pass",
+      "qa_reason": "Se cumplen los 9 criterios según los checks y el código. Los packshots se sirven desde /imagenes/..., pero no hay carpeta public/ con esas imágenes, así que podrían no cargar en producción.",
+      "files_blocked": [],
+      "checks_failed": 0,
+      "usd_cost": 0.36576652000000004,
+      "elapsed_ms": 75384,
+      "tokens": 28844,
+      "created_at": "2026-12-04T17:28:54.180Z"
+    },
+    {
+      "id": "ce174876-32c8-4149-8fc1-f32c4e6bead1",
+      "task_class": "implement",
+      "model": "gpt-6-luna",
+      "provider": "codex",
+      "status": "failed",
+      "qa_verdict": "fail",
+      "qa_reason": "missing declared output(s): src/pages/Home.tsx, src/pages/Catalogo.tsx, src/pages/NotFound.tsx",
+      "files_blocked": [],
+      "checks_failed": 0,
+      "usd_cost": 0.02495274,
+      "elapsed_ms": 443579,
+      "tokens": 68745,
+      "created_at": "2026-12-04T17:27:37.615Z"
+    },
     {
       "id": "cc56d7c4-5554-4ece-9090-a10a845b38d0",
       "task_class": "chat",
@@ -271,43 +301,13 @@
       "elapsed_ms": 40469,
       "tokens": 78962,
       "created_at": "2026-12-01T13:26:48.191Z"
-    },
-    {
-      "id": "e090a297-ddf6-4235-ab12-f5b43dd812bc",
-      "task_class": "fix",
-      "model": "gpt-6-luna",
-      "provider": "codex",
-      "status": "failed",
-      "qa_verdict": "fail",
-      "qa_reason": "Los checks no acreditan que npm run build y npm run test terminaran sin errores.",
-      "files_blocked": [],
-      "checks_failed": 0,
-      "usd_cost": 0.041972239999999994,
-      "elapsed_ms": 38234,
-      "tokens": 76757,
-      "created_at": "2026-12-01T13:26:07.528Z"
-    },
-    {
-      "id": "22cf2dde-fda6-45e9-b036-148651c22ca2",
-      "task_class": "fix",
-      "model": "gpt-6-luna",
-      "provider": "codex",
-      "status": "failed",
-      "qa_verdict": "fail",
-      "qa_reason": "Las comprobaciones registradas no acreditan que npm run build y npm run test terminen sin errores.",
-      "files_blocked": [],
-      "checks_failed": 0,
-      "usd_cost": 0.03955548,
-      "elapsed_ms": 98484,
-      "tokens": 74717,
-      "created_at": "2026-12-01T13:25:29.111Z"
     }
   ],
   "stats": {
-    "failed": 11,
+    "failed": 10,
     "blocked": 0,
-    "done": 9,
-    "qa_failed": 3,
-    "total_cost_usd": "1.5330"
+    "done": 10,
+    "qa_failed": 2,
+    "total_cost_usd": "1.8422"
   }
 }

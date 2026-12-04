@@ -564,6 +564,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.78",
+      "sprint": "Etapa 2 — Uso real",
+      "block": null,
+      "title": "Roles opcionales: sin config, el agente del chat hace todo; el Revisor, otro CLI si hay",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.77",
       "sprint": "Etapa 2 — Uso real",
       "block": null,

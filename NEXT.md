@@ -37,6 +37,13 @@ Siguiente, en orden:
    (g) la tarjeta queda con "Uncommitted changes" viejo y solo ofrece "Commit & Run", que da 400 "Not an uncommitted
    file" con el árbol limpio: sin botón Run, el usuario queda sin salida (se lanzó por `POST /api/tasks/:id/run`);
    (h) el prompt largo cayó en la sesión "hola" activa. Sesión "hola" (`c0ce3de0`), tarea `chat-d6d5e6a4`.
+   Resultado (12-04): `done` en 2 intentos, 8 min, ~$0,39. Intento 1 `failed`: faltaban outputs declarados
+   (`src/pages/*.tsx`); el 2 los creó como reexportaciones de 2 líneas y metió todo en `App.tsx` (15 KB) y `index.css`
+   (14 KB) escritos en pocas líneas, como minificado. Build y 3 tests de vitest pasan. Capturas (`/tmp/cosecha-run/*.png`):
+   (i) NINGUNA imagen carga (sirve `/imagenes/…` sin `public/`); el Revisor lo vio ("podrían no cargar") y dio `pass`;
+   (j) en 390 px el texto circular y la leyenda chocan con el círculo (el prompt lo prohíbe); (k) nadie tomó capturas
+   aunque el prompt lo exige: ni Ejecutor ni Revisor miran la web; (l) código minificado sin que nada lo detecte.
+   Lejos del demo de Carlos: estructura, catálogo, pedido y WhatsApp sí; fotos, 3D visible, carrusel y pulido no.
 3. Probar con agente real USO.72/73/74 (INS-2026-037: lo cerrado se prueba antes de abrir funciones; es orden, no bloqueo).
 4. **LRN.3.2** — parte de LRN.3 no hecha. Luego **USO.77** (cambiar de CLI en un chat). 5. Resto de `docs/specs/USO.70-mapa.md` (6 de 26 filas leídas).
 6. **USO.70.4**. 7. **USO.69** (gates de revisión también opt-in; GO a avatar + `owner/repo`). 8. **USO.66** (Chrome

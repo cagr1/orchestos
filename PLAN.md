@@ -806,6 +806,16 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   Gate en vivo: navegador (Playwright): task-stop 4/4; chat-stop muestra Response stopped en Chat y Dev, captura
   revisada — `docs/done/evidence/USO.76-live.json`
   Ejecutado por: gpt-6-luna (mecanico) · Spec: docs/specs/USO.76.md
+- [ ] **USO.78 — Roles opcionales: sin config, el agente del chat hace todo; el Revisor, otro CLI si hay.** (Carlos,
+  2026-12-04, GO: "esta herramienta debe ayudarte a fluir") La prueba La Cosecha se bloqueó: proyecto nuevo sin roles → la
+  tarea no se crea (`taskCreationBlocker`, `src/config/load.ts:218-245`; `loadOrcheConfig` solo mira proyecto y
+  `~/.orchestos/config.yaml`, que no existe). Un rol sin asignar se resuelve: proyecto → global → CLI/modelo del composer →
+  default del propio CLI (sin lista de modelos en el código). Sin config, el agente del chat orquesta y ejecuta en el mismo
+  hilo y worktree; el Revisor es otro CLI instalado si lo hay (se ofrece con un clic, no se impone), si no el mismo y la
+  tarjeta dice "Reviewed by the same model". Model routing: una línea "All roles: <agente · modelo> — Customize".
+  Junto con los bloqueos de la misma prueba (`NEXT.md` § Prueba La Cosecha, d-g): el orquestador lanza y relanza tareas
+  desde el chat; un archivo sin commit no impide arrancar; la tarjeta siempre ofrece Run. Spec con evidencia y GO antes
+  de código.
 - [ ] **USO.77 — Cambiar de CLI dentro de un chat.** (Carlos, 2026-12-03: "que no me suceda a mí no quiere decir que a
   otra persona no le pueda pasar"; antes el mismo día: idea `#79`) Caso: quedarse sin cupo a mitad del hilo (T3 issue 3797,
   varios usuarios). Hoy el modelo cambia solo dentro del mismo CLI (`AgentComposer.tsx:1532` apagado, `lockedCli` en
