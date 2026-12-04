@@ -1,7 +1,52 @@
 {
-  "exported_at": "2026-12-04T17:17:23.957Z",
+  "exported_at": "2026-12-04T17:20:38.239Z",
   "total_runs": 20,
   "runs": [
+    {
+      "id": "cc56d7c4-5554-4ece-9090-a10a845b38d0",
+      "task_class": "chat",
+      "model": "claude-opus-5-5",
+      "provider": "claude",
+      "status": "done",
+      "qa_verdict": null,
+      "qa_reason": null,
+      "files_blocked": [],
+      "checks_failed": 0,
+      "usd_cost": 0.075208,
+      "elapsed_ms": 6568,
+      "tokens": 394,
+      "created_at": "2026-12-04T17:19:31.023Z"
+    },
+    {
+      "id": "61a11b2a-93de-4f69-85d8-fb9acce775b7",
+      "task_class": "chat",
+      "model": "claude-opus-5-5",
+      "provider": "claude",
+      "status": "done",
+      "qa_verdict": null,
+      "qa_reason": null,
+      "files_blocked": [],
+      "checks_failed": 0,
+      "usd_cost": 0.3874416,
+      "elapsed_ms": 35330,
+      "tokens": 4213,
+      "created_at": "2026-12-04T17:19:06.089Z"
+    },
+    {
+      "id": "3babb343-14c8-4106-b390-0590023c73a2",
+      "task_class": "chat",
+      "model": "claude-opus-5-5",
+      "provider": "claude",
+      "status": "done",
+      "qa_verdict": null,
+      "qa_reason": null,
+      "files_blocked": [],
+      "checks_failed": 0,
+      "usd_cost": 0.252687,
+      "elapsed_ms": 47366,
+      "tokens": 5340,
+      "created_at": "2026-12-04T17:17:55.447Z"
+    },
     {
       "id": "1e8421aa-83df-4770-a8de-3ee78da11ee8",
       "task_class": "chat",
@@ -256,51 +301,6 @@
       "elapsed_ms": 98484,
       "tokens": 74717,
       "created_at": "2026-12-01T13:25:29.111Z"
-    },
-    {
-      "id": "ccb21f73-d209-4383-84ae-7a8eca4d6a0d",
-      "task_class": "chat",
-      "model": "claude-opus-5-5",
-      "provider": "claude",
-      "status": "done",
-      "qa_verdict": null,
-      "qa_reason": null,
-      "files_blocked": [],
-      "checks_failed": 0,
-      "usd_cost": 0.4913036,
-      "elapsed_ms": 75978,
-      "tokens": 1018,
-      "created_at": "2026-11-30T17:42:22.631Z"
-    },
-    {
-      "id": "f7b5fbdd-6d74-4686-9453-6c3c9459653f",
-      "task_class": "chat",
-      "model": "claude-opus-5-5",
-      "provider": "claude",
-      "status": "done",
-      "qa_verdict": null,
-      "qa_reason": null,
-      "files_blocked": [],
-      "checks_failed": 0,
-      "usd_cost": 0.2761692,
-      "elapsed_ms": 23362,
-      "tokens": 989,
-      "created_at": "2026-11-30T16:08:30.281Z"
-    },
-    {
-      "id": "fdec21db-0bb3-4acb-88e2-643b7896f372",
-      "task_class": "chat",
-      "model": "claude-opus-5-5",
-      "provider": "claude",
-      "status": "done",
-      "qa_verdict": null,
-      "qa_reason": null,
-      "files_blocked": [],
-      "checks_failed": 0,
-      "usd_cost": 0.09435260000000001,
-      "elapsed_ms": 7895,
-      "tokens": 639,
-      "created_at": "2026-11-30T14:56:17.018Z"
     }
   ],
   "stats": {
@@ -308,6 +308,6 @@
     "blocked": 0,
     "done": 9,
     "qa_failed": 3,
-    "total_cost_usd": "1.6795"
+    "total_cost_usd": "1.5330"
   }
 }

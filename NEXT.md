@@ -30,7 +30,13 @@ Siguiente, en orden:
    imágenes del demo, sin su código; prompt en `/tmp/cosecha-run/prompt.txt`, sacado del chat `85b8440f`). Fallos vistos:
    (a) en un navegador nuevo, Dev abre la sesión `85b8440f` de Demo Agro (proyecto borrado): `GET …/messages` 410; (b) Enter en
    el composer no envía (ni "hola"), el botón sí; ¿relación con (a)? sin diagnosticar; (c) proyecto sin git: aviso "Initialize
-   git" (USO.59). Sesión "hola" de prueba en el proyecto.
+   git" (USO.59); el orquestador lo inicializó solo y su commit metió `.orchestos/agent-home/claude/` al repo del usuario;
+   (d) proyecto nuevo sin roles: el chat responde (modelo del composer) pero la tarea no se crea ("no model assigned…
+   Model routing"); no hay config global ni herencia; (e) config de roles sin commit → tarea creada pero `pending`
+   "uncommitted changes"; (f) el orquestador no puede lanzar ni relanzar una tarea desde el chat: pide pulsar Run;
+   (g) la tarjeta queda con "Uncommitted changes" viejo y solo ofrece "Commit & Run", que da 400 "Not an uncommitted
+   file" con el árbol limpio: sin botón Run, el usuario queda sin salida (se lanzó por `POST /api/tasks/:id/run`);
+   (h) el prompt largo cayó en la sesión "hola" activa. Sesión "hola" (`c0ce3de0`), tarea `chat-d6d5e6a4`.
 3. Probar con agente real USO.72/73/74 (INS-2026-037: lo cerrado se prueba antes de abrir funciones; es orden, no bloqueo).
 4. **LRN.3.2** — parte de LRN.3 no hecha. Luego **USO.77** (cambiar de CLI en un chat). 5. Resto de `docs/specs/USO.70-mapa.md` (6 de 26 filas leídas).
 6. **USO.70.4**. 7. **USO.69** (gates de revisión también opt-in; GO a avatar + `owner/repo`). 8. **USO.66** (Chrome
