@@ -68,10 +68,8 @@ falsos); delegar con `run_in_background` y la salida completa en archivo; no hac
 
 Dashboard de 4242: log en `/tmp/orchestos-dashboard.log`.
 
-Docs de Mintlify (12-04): commit local `docs: al día con OrchestOS — libertad con verificación` en
-`~/Projects/projects/orchestos-docs`, SIN push: `origin/main` tiene `63c6f60` (2026-11-13) que el clon local no tenía
-(22 archivos distintos, borra `guides/sub-agents.mdx`, toca `docs.json` y `README.md`). Falta reconciliar: rebase sobre
-`origin/main` conservando lo del 11-13 que siga siendo cierto y lo nuevo nuestro; después push (publica, GO de Carlos dado).
+Docs de Mintlify (12-04): reconciliados con `63c6f60` y subidos a `cagr1/docs` (`cfc8ee4`). Hallazgo: el loader
+no conserva `requireSpec` del YAML (`src/config/load.ts`), así que el gate de spec no se activa por config.
 El quickstart describe pasos que USO.78 quitará.
 
 Trampas (2026-12-04): el hook brain-no-code niega al cerebro tocar `src/` aun en una copia de `/tmp` (la contraprueba
