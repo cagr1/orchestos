@@ -1,8 +1,8 @@
-# DREAMING.md — 2026-12-03
+# DREAMING.md — 2026-12-04
 
-> Análisis automático (scheduled task). `runs-summary.json` exportado 2026-12-02T23:12Z. Solo 1 run nuevo desde el
-> informe del 2026-12-02 (`1ecfd614`, gate USO.73, `done`, QA `skipped`); salió el más antiguo de la ventana. Los
-> patrones y propuestas siguen vigentes; no se volvió a leer `db.sqlite`.
+> Análisis automático (scheduled task). `runs-summary.json` exportado 2026-12-03T22:33Z. **Cero runs nuevos** desde el
+> informe del 2026-12-03: la ventana es idéntica (mismos 20 runs). Los commits del 2026-12-03 son docs, USO.70.5 y
+> LRN.3; ninguno corrió tareas. Patrones y propuestas se mantienen; solo se actualizan las líneas de `harness.ts`.
 
 ## Runs analizados
 - Total: 20 runs
@@ -35,7 +35,7 @@
 
 ### Runs fallidos con costo 0 aunque el agente haya trabajado
 - Evidencia: los 6 `merge_conflict` y `877f8be8` guardan 0 tokens, USD 0, sin archivos ni checks, con 47–339 s de
-  duración. `src/run/harness.ts:1346-1348` escribe esos ceros fijos en el bloque de errores.
+  duración. `src/run/harness.ts:1433-1458` escribe esos ceros fijos en el bloque de errores.
 - Frecuencia: 7/20 runs (35 %). El merge ocurre después de que el agente trabaja, así que el costo se pierde
   (no verificado run por run).
 - qa_reason recurrente: ninguna; `qa_verdict` también se pierde. El informe de USO.61.2 dice que el Retry pasó QA y
@@ -53,7 +53,7 @@
 ## Propuestas
 
 ### Propuesta 1 — Guardar el costo y el resultado reales cuando falla el merge
-- Qué cambiar: `src/run/harness.ts:1322-1348` — usar los tokens, costo, checks, archivos y veredicto QA ya conocidos
+- Qué cambiar: `src/run/harness.ts:1425-1460` — usar los tokens, costo, checks, archivos y veredicto QA ya conocidos
   (`outcome`) en vez de ceros y nulos. Test: un run que choca al mergear conserva su costo.
 - Por qué: 7/20 runs con costo 0; el gasto visible y el historial de QA quedan incompletos.
 - Riesgo: bajo
@@ -82,7 +82,9 @@
 - Frecuencia: 1/20. Sin propuesta; el sistema ya lo marca como no verificado.
 
 ### Seguimiento de propuestas anteriores
-- Sin cambios respecto al 2026-12-02: ningún fallo nuevo en `fix` desde el 2026-12-01 14:24Z.
+- Sin cambios respecto al 2026-12-03: ningún run nuevo ni fallo nuevo en `fix` desde el 2026-12-01 14:24Z.
+- P1 y P2 siguen sin aplicar: `harness.ts:1458` aún escribe `usd_cost: 0` y `scripts/export-runs-summary.ts` no
+  exporta `failure_kind` ni `task_id`.
 - 2026-12-01 P2 (criterios que nada acredita): cubierta en parte por USO.61.2 para build/test; vigente para el resto.
 - 2026-12-01 P3 (`dist/` bloquea): sin repetición y `d95365ea` corrió build sin bloqueos; cerrar.
 - 2026-12-01 P1 (error completo al reintento): sin casos nuevos.
