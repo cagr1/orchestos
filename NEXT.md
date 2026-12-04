@@ -22,11 +22,19 @@ Cerrado 2026-12-02/03, sesión entera con Sonnet (12-02 12:54 → 12-03 11:04): 
 `test:coverage` 3437/0. Opus los revisó el 12-03: **no están del todo bien**, ver 1-3. Ninguno se probó con un agente
 real; las "capturas revisadas" de `PLAN.md` son del ejecutor, el cerebro no las miró.
 
+Cerrado 2026-12-04 (sesión Opus): **USO.75 `c8c3d734`** (no-store en toda la API; gate 7/7, rojo sin el arreglo),
+**USO.76 `02050698`** (Stop no pisa `done`; textos en inglés). `test:coverage` 3449/0. Dashboard de 4242 reiniciado con
+todo (12-04 11:37). Decisiones de Carlos: USO.77 (cambiar de CLI en un chat) y USO.78 (roles opcionales, GO) en `PLAN.md`.
+
 Siguiente, en orden:
-**USO.75 `c8c3d734`** cerrado 12-04 (no-store en toda la API; gate 7/7, rojo sin el arreglo; 3447/0).
-**USO.76** cerrado 12-04 (Stop no pisa `done`; textos en inglés). Flujo `chat-stop`: si el modelo real responde en bloque de
-   código, la espera de `div.prose` (`chat-stop.mjs:243`) agota el tiempo; arreglar el flujo, no la app.
-**Prueba La Cosecha (12-04, en curso):** proyecto `~/Projects/projects/la-cosecha-orchestos` (solo prompt original de Carlos +
+1. **USO.78** — spec con evidencia antes del código (GO dado; el spec se le muestra a Carlos). Cubre los bloqueos d-g de
+   la prueba La Cosecha (abajo). Después, repetir la prueba en `la-cosecha-orchestos` con un proyecto limpio.
+2. Fallos de la prueba fuera de USO.78, como ítems nuevos: a (sesión de proyecto borrado al abrir Dev), b (Enter no
+   envía), c (`.orchestos/agent-home/` entra al repo del usuario), i-k (el Revisor aprueba sin mirar la web; nadie toma
+   capturas), l (código minificado sin detección). i-k es el hallazgo más grave: verificación que no verifica.
+   Flujo `chat-stop`: si el modelo real responde en bloque de código, la espera de `div.prose` (`chat-stop.mjs:243`)
+   agota el tiempo; arreglar el flujo, no la app.
+**Prueba La Cosecha (12-04, terminada):** proyecto `~/Projects/projects/la-cosecha-orchestos` (solo prompt original de Carlos +
    imágenes del demo, sin su código; prompt en `/tmp/cosecha-run/prompt.txt`, sacado del chat `85b8440f`). Fallos vistos:
    (a) en un navegador nuevo, Dev abre la sesión `85b8440f` de Demo Agro (proyecto borrado): `GET …/messages` 410; (b) Enter en
    el composer no envía (ni "hola"), el botón sí; ¿relación con (a)? sin diagnosticar; (c) proyecto sin git: aviso "Initialize
@@ -58,8 +66,16 @@ Trampas (2026-12-03): matar por PID, nunca `pkill -f`; leer el código antes del
 falsos); delegar con `run_in_background` y la salida completa en archivo; no hacer `git add -N` de la spec antes de
 `item:close`; tras editar `PLAN.md` a mano, `bun run plan:reconcile`; un `grep` al final oculta el exit code de los tests.
 
-Dashboard de 4242 APAGADO desde el 12-03, causa desconocida; arrancarlo con el código nuevo.
-Dashboard de 4242: log en `/tmp/orchestos-dashboard.log`. Falta revisar el resto del mapa: solo 6 de 26 filas las leyó el cerebro.
+Dashboard de 4242: log en `/tmp/orchestos-dashboard.log`.
+
+Pendiente de Carlos (12-04): GO para publicar los docs de Mintlify: `~/Projects/projects/orchestos-docs` tiene 21
+archivos sin commitear (visión nueva, 20 páginas; evidencia en `/tmp/orchestos-docs-2026-12-evidence.txt`); al aprobar,
+commit sin `SPEC-docs-2026-12.md` y push a `cagr1/docs` (publica). El quickstart describe pasos que USO.78 quitará.
+
+Trampas (2026-12-04): el hook brain-no-code niega al cerebro tocar `src/` aun en una copia de `/tmp` (la contraprueba
+la hace el ejecutor; el sandbox de Codex a veces no abre el navegador: `listen EPERM`, el gate lo corre el cerebro);
+`item:close` falla si el diff mueve una línea con texto visible (declararla); scripts de Playwright fuera del repo
+importan `node_modules/playwright/index.mjs` por ruta absoluta; en un navegador nuevo usar el botón de enviar, no Enter.
 
 Trampas de la sesión SEC.2/USO.70.3: `--restricted` quita Bash si `--tools` no lo nombra; Claude bloquea `sleep` suelto
 (en gates, un script); `external.timeoutMs` mínimo 60000; la primera ejecución de un script nuevo tarda hasta 1,5 s en
