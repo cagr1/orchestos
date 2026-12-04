@@ -972,6 +972,14 @@
       "closedDate": null
     },
     {
+      "id": "WIN.6d",
+      "sprint": "Etapa 3 — Windows",
+      "block": null,
+      "title": "Claude y OpenCode instalados por npm (`.cmd`) arrancan tareas en Windows",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "WIN.7",
       "sprint": "Etapa 3 — Windows",
       "block": null,
