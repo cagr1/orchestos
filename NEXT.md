@@ -24,7 +24,8 @@ real; las "capturas revisadas" de `PLAN.md` son del ejecutor, el cerebro no las 
 
 Siguiente, en orden:
 **USO.75 `c8c3d734`** cerrado 12-04 (no-store en toda la API; gate 7/7, rojo sin el arreglo; 3447/0).
-2. **USO.76** — Stop puede pisar `done`; textos en español.
+**USO.76** cerrado 12-04 (Stop no pisa `done`; textos en inglés). Flujo `chat-stop`: si el modelo real responde en bloque de
+   código, la espera de `div.prose` (`chat-stop.mjs:243`) agota el tiempo; arreglar el flujo, no la app.
 3. Probar con agente real USO.72/73/74 (INS-2026-037: lo cerrado se prueba antes de abrir funciones; es orden, no bloqueo).
 4. **LRN.3.2** — parte de LRN.3 no hecha. Luego **USO.77** (cambiar de CLI en un chat). 5. Resto de `docs/specs/USO.70-mapa.md` (6 de 26 filas leídas).
 6. **USO.70.4**. 7. **USO.69** (gates de revisión también opt-in; GO a avatar + `owner/repo`). 8. **USO.66** (Chrome
