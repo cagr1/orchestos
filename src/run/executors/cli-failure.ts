@@ -44,7 +44,7 @@ export function classifyCliFailure(text: string): CliNoticeKind {
     )
   )
     return 'invalid-model'
-  if (/timed out|timeout|límite de tiempo/i.test(text)) return 'timeout'
+  if (/timed out|timeout|time limit|límite de tiempo/i.test(text)) return 'timeout'
   if (/exited|process.exit|no result event/i.test(text)) return 'process-exit'
   return 'unknown'
 }

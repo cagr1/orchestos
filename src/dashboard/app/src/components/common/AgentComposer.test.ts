@@ -50,7 +50,7 @@ test('composer renders Send → Stop → Stopping, then Send after completion', 
 test('stopped response is a muted text mark without an error alert', () => {
   expect(renderToStaticMarkup(createElement(StoppedResponse, { stopped: false }))).toBe('')
   const mark = renderToStaticMarkup(createElement(StoppedResponse, { stopped: true }))
-  expect(mark).toContain('Respuesta detenida')
+  expect(mark).toContain('Response stopped')
   expect(mark).toContain('text-xs text-app-muted')
   expect(mark).not.toContain('alert')
   expect(mark).not.toContain('<svg')

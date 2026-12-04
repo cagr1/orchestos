@@ -791,14 +791,21 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   Gate en vivo: navegador (Playwright), 2 proyectos en home temporal: cambiar de proyecto, carpeta borrada, proyecto
   borrado y volver; rojo sin no-store; capturas revisadas — `docs/done/evidence/USO.75-live.json`
   Ejecutado por: gpt-6-luna (mecanico) · Spec: docs/specs/USO.75.md
-- [ ] **USO.76 — Corregir Stop y los textos en español de USO.72/USO.73.** (verificación de Opus, 2026-12-03)
+- [x] **USO.76 — Corregir Stop y los textos en español de USO.72/USO.73.** (verificación de Opus, 2026-12-03)
   (1) Stop espera 2 s y escribe `paused` sin releer el estado (`tasks.ts:64-99`): puede pisar una tarea que terminó `done`
   en ese margen; visto leyendo, sin reproducir: primero un test en rojo. (2) Textos en español en una UI en inglés:
   "detenida por ti" (`tasks.ts:91`), "incompleto: falta" (`harness.ts:1387`), "el agente se detuvo sin terminar"
   (`external.ts:700,853`), "Causa en el producto" (`propose.ts:69`). (3) `external.ts:853` conserva "cost unknown, not
   reported as $0", que USO.72 debía quitar.
+  Spec: `docs/specs/USO.76.md`. Hermanos hallados al leer: `contract.ts:159` y "Respuesta detenida" (`StoppedResponse.tsx:2`).
+  Texto visible: "Response stopped" (marca bajo una respuesta cortada: reemplaza "Respuesta detenida"; un ícono no dice que se cortó)
+  Sin chequeo de intento: no hace falta, Stop solo actúa con un lanzamiento activo y bloquea los demás (`stoppingLaunches`, `tasks.ts:56`).
+  Texto visible: "stopped by you" (motivo de una tarea pausada por Stop: distingue la pausa del usuario de las automáticas)
   INS-2026-036 (2026-12-03): comprobar y escribir dentro de `mutateTasks`; Stop solo pausa si sigue vigente el mismo
   intento y la tarea no terminó. Relanzar a pedido del usuario una tarea terminada sigue permitido.
+  Gate en vivo: navegador (Playwright): task-stop 4/4; chat-stop muestra Response stopped en Chat y Dev, captura
+  revisada — `docs/done/evidence/USO.76-live.json`
+  Ejecutado por: gpt-6-luna (mecanico) · Spec: docs/specs/USO.76.md
 - [ ] **USO.77 — Cambiar de CLI dentro de un chat.** (Carlos, 2026-12-03: "que no me suceda a mí no quiere decir que a
   otra persona no le pueda pasar"; antes el mismo día: idea `#79`) Caso: quedarse sin cupo a mitad del hilo (T3 issue 3797,
   varios usuarios). Hoy el modelo cambia solo dentro del mismo CLI (`AgentComposer.tsx:1532` apagado, `lockedCli` en

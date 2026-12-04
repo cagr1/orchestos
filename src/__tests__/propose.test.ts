@@ -228,7 +228,7 @@ describe('product causes', () => {
     const [instinct] = proposeInstinctsFromPatterns([suggestion!])
     createdIds.push(instinct!.id)
     expect(instinct!.status).toBe('review')
-    expect(instinct!.why).toBe('Causa en el producto: Checks skipped build in runs r1, r2, r3.')
+    expect(instinct!.why).toBe('Product cause: Checks skipped build in runs r1, r2, r3.')
     expect(getInstinct(instinct!.id)!.status).toBe('review')
     expect(getInstinct(instinct!.id)!.why).toBe(instinct!.why)
   })

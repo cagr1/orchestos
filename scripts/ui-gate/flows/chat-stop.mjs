@@ -223,8 +223,8 @@ export default async function chatStop({ page, api, step, shot, visible, cleanup
       await page.evaluate(() => window.__chatStopSeen),
       'MutationObserver sampled stopping button',
     )
-    const mark = page.getByText('Respuesta detenida', { exact: true })
-    await step(`${view}: stopped mark visible`, await visible(mark), 'Respuesta detenida')
+    const mark = page.getByText('Response stopped', { exact: true })
+    await step(`${view}: stopped mark visible`, await visible(mark), 'Response stopped')
     const ready = page.locator('button[aria-label="Send message"]:visible').last()
     await ready.waitFor()
     const messages = await api(`${path}/messages${scope}`, { headers })

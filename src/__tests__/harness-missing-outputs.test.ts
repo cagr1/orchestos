@@ -108,7 +108,7 @@ for (const attempt of [1, 2]) {
     const result = await execute(root, task, ['a.txt'])
     expect(result.status).toBe('done')
     expect(result.qaVerdict).toBe('skipped')
-    const summary = 'done · incompleto: falta b.txt · 1 file(s) written'
+    const summary = 'done · incomplete: missing b.txt · 1 file(s) written'
     expect(getRun(result.runId)?.result).toBe(summary)
     expect(readFileSync(join(root, 'a.txt'), 'utf8')).toBe('written a.txt')
     updateTaskStatus(root, task.id, { status: 'done' })
@@ -148,6 +148,6 @@ test('retry can deliver the preserved partial output without new writes', async 
   const stored = loadTasks(root).tasks[0]!
   const second = await execute(root, { ...stored, retry_count: 1 }, [])
   expect(second.status).toBe('done')
-  expect(getRun(second.runId)?.result).toContain('done · incompleto: falta b.txt')
+  expect(getRun(second.runId)?.result).toContain('done · incomplete: missing b.txt')
   expect(readFileSync(join(root, 'a.txt'), 'utf8')).toBe('written a.txt')
 })

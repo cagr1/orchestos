@@ -370,7 +370,7 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
       )
       expect(result.status).toBe('done')
       const { getRun } = await import('../db/runs.ts')
-      expect(getRun(result.runId)!.result).toContain('incompleto: falta out-b.txt')
+      expect(getRun(result.runId)!.result).toContain('incomplete: missing out-b.txt')
       expect(readFileSync(join(dir, 'out-a.txt'), 'utf8')).toContain('hello')
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -519,7 +519,7 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
       const second = await callRunTask({ ...task, retry_count: 2 }, dir)
       expect(second.status).toBe('done')
       const { getRun } = await import('../db/runs.ts')
-      expect(getRun(second.runId)!.result).toContain('incompleto: falta out-a.txt')
+      expect(getRun(second.runId)!.result).toContain('incomplete: missing out-a.txt')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

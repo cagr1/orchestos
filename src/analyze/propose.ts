@@ -65,9 +65,7 @@ export function proposeInstinctsFromPatterns(
         trigger,
         action,
         ...AUTO_DEFAULTS,
-        ...(pattern.layer === 'product'
-          ? { why: `Causa en el producto: ${pattern.cause ?? ''}` }
-          : {}),
+        ...(pattern.layer === 'product' ? { why: `Product cause: ${pattern.cause ?? ''}` } : {}),
       })
       if (pattern.layer === 'product') {
         const now = new Date().toISOString()

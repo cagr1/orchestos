@@ -39,7 +39,7 @@ import { git, mergeWorktreeBack, openWorktree } from '../../run/sandbox.ts'
 import { DIRTY_TREE_REASON_PREFIX, listDirtyFiles } from '../../run/sandbox-policy.ts'
 import { isKnownSkillId } from '../../skills/catalog.ts'
 import { ensureTasksYaml, scaffoldTasksYaml } from '../../tasks/init.ts'
-import { loadTasks, mutateTasks, updateTaskStatus } from '../../tasks/loader.ts'
+import { loadTasks, mutateTasks } from '../../tasks/loader.ts'
 import { isTaskClass, type Task } from '../../tasks/schema.ts'
 import { errorResponse, jsonResponse, validateTaskId } from '../http.ts'
 import { readEnv } from '../settings-store.ts'
@@ -88,9 +88,16 @@ async function handleApiTasksStop(url: URL, root: string): Promise<Response> {
     await Bun.sleep(2000)
     signalTree('SIGKILL')
     while (psRunnerProbe(watch.pid, id)) await Bun.sleep(25)
-    updateTaskStatus(root, id, { status: 'paused', retry_reason: 'detenida por ti' })
+    const status = mutateTasks(root, (file) => {
+      const task = file.tasks.find((item) => item.id === id)
+      if (!task) throw new Error(`Task "${id}" not found in tasks.yaml`)
+      if (task.status !== 'done') {
+        Object.assign(task, { status: 'paused', retry_reason: 'stopped by you' })
+      }
+      return task.status
+    })
     settleExitedTaskRun(watch)
-    return jsonResponse({ ok: true, id })
+    return jsonResponse({ ok: true, id, status })
   } finally {
     if (watch.launch_id) stoppingLaunches.delete(watch.launch_id)
   }

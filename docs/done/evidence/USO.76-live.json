@@ -1,0 +1,13 @@
+{
+  "item": "USO.76",
+  "status": "pass",
+  "timestamp": "2026-12-04",
+  "verifiedBy": "cerebro (Opus), fuera del sandbox",
+  "live": {
+    "task-stop": "bun run ui:gate task-stop: PASS 4/4",
+    "chat-stop": "bun run ui:gate chat-stop: 20 pasos ok, incluido 'stopped mark visible' (\"Response stopped\") en Chat y Dev; falló después, en la espera de render de Dev: Haiku real respondió en bloque de código y div.prose no coincide. Captura failure.png revisada: la marca se ve. Defecto del flujo, anotado en NEXT.md."
+  },
+  "redTest": "Stop preserves a task completed by the runner during SIGTERM: rojo contra el código anterior según el ejecutor (log de delegate); verde ahora",
+  "suite": "bun run test:coverage: 3449 tests, 0 fail; functions 80.31%, lines 69.09%",
+  "qa": "gpt-6.1-sol: único hallazgo (aud22 con texto viejo) corregido"
+}

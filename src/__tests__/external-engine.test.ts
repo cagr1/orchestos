@@ -20,7 +20,7 @@
  *     pérdida. Tambien se ejercita el formato rename de git status porcelain
  *     ("XY old -> new") y el path normalizado.
  *  3. Timeout: subprocess que nunca termina + timeoutMs corto →
- *     ExecutorExternalError mencionando "límite de tiempo" (no $0 silencioso).
+ *     ExecutorExternalError mentioning "time limit" (no silent $0).
  *  4. Costo desconocido honesto (decisión b, F0.8): stdout no parseable O
  *     JSON sin total_cost_usd → ExecutorExternalError explícito, jamás
  *     reporta usd=0 cuando el dato falta.
@@ -449,7 +449,7 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
     expect(outcome.files[0]!.content).toBe('init')
   })
 
-  it('timeout: subprocess que nunca termina → ExecutorExternalError menciona "límite de tiempo" (no $0 silencioso)', async () => {
+  it('timeout: subprocess que nunca termina → ExecutorExternalError mentions "time limit" (no silent $0)', async () => {
     const root = makeGitRepo()
     const wt = createWorktree('b3-timeout', 'main', root)
     trackWorktree(wt)
@@ -489,8 +489,7 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
       caught = e
     }
     expect(caught).toBeInstanceOf(ExecutorExternalError)
-    expect(caught!.message).toContain('el agente se detuvo sin terminar (límite de tiempo:')
-    expect(caught!.message).toContain('not reported as $0')
+    expect(caught!.message).toContain('the agent stopped before finishing (time limit:')
     expect(caught!.message).toContain('1ms')
   })
 
@@ -513,8 +512,7 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
       caught = e
     }
     expect(caught).toBeInstanceOf(ExecutorExternalError)
-    expect(caught!.message).toContain('el agente se detuvo sin terminar')
-    expect(caught!.message).toContain('not reported as $0')
+    expect(caught!.message).toContain('the agent stopped before finishing')
   })
 
   it('costo desconocido: JSON parseable PERO sin total_cost_usd → rechaza (no $0 silencioso)', async () => {

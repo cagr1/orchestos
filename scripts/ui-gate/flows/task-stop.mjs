@@ -148,7 +148,7 @@ codexEngine.run = async (ctx) => {
   await step(
     'Stop pauses and preserves work',
     paused.status === 'paused' &&
-      paused.retryReason === 'detenida por ti' &&
+      paused.retryReason === 'stopped by you' &&
       readFileSync(join(paused.resume.worktree, 'out.txt'), 'utf8') === 'partial',
     JSON.stringify(paused),
   )

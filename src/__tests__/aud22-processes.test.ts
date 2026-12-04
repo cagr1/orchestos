@@ -81,7 +81,7 @@ for (const [engine, run] of Object.entries(runners)) {
     }
     expect(Date.now() - start).toBeLessThan(3500)
     if (engine === 'checks') expect(result).toMatchObject({ timedOut: true })
-    else expect(String(error)).toContain(engine === 'claude' ? 'límite de tiempo' : 'timed out')
+    else expect(String(error)).toContain(engine === 'claude' ? 'time limit' : 'timed out')
     await noPids()
   }, 6000)
 }

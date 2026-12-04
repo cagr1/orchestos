@@ -257,7 +257,7 @@ it('AUD.20-fix attempts every rollback and preserves the original error as cause
   }
   expect(caught).toBeInstanceOf(Error)
   expect((caught as Error).message).toContain('injected commit failure')
-  expect((caught as Error).message).toContain(`rollback incompleto: ${join(TMP_ROOT, 'b')}`)
+  expect((caught as Error).message).toContain(`rollback incomplete: ${join(TMP_ROOT, 'b')}`)
   expect((caught as Error).cause).toBe(original)
   expect(readFileSync(join(TMP_ROOT, 'a'), 'utf8')).toBe('old a')
   expect(readFileSync(join(TMP_ROOT, 'b'), 'utf8')).toBe('new')

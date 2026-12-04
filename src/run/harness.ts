@@ -1384,7 +1384,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       output_tokens: totalTokens.outputTokens,
       usd_cost: totalCost,
       elapsed_ms: totalElapsed,
-      result: `${missing.length ? `done · incompleto: falta ${missing.join(', ')} · ` : ''}${contractResult.written.length} file(s) written`,
+      result: `${missing.length ? `done · incomplete: missing ${missing.join(', ')} · ` : ''}${contractResult.written.length} file(s) written`,
     })
     if (qa.verdict === 'pass' && ctx.instinctIds?.length) {
       recordInstinctOutcome(ctx.instinctIds, 'pass')

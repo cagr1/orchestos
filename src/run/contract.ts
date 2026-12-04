@@ -156,7 +156,7 @@ export function enforceContract(
     }
     if (failedRestores.length > 0) {
       const message = error instanceof Error ? error.message : String(error)
-      throw new Error(`${message} (rollback incompleto: ${failedRestores.join(', ')})`, {
+      throw new Error(`${message} (rollback incomplete: ${failedRestores.join(', ')})`, {
         cause: error,
       })
     }

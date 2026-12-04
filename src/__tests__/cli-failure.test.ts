@@ -32,6 +32,7 @@ test.each([
   ['unsupported model', 'invalid-model'],
   ['Codex timed out after 120000ms', 'timeout'],
   ['Codex timed out after 120429ms', 'timeout'],
+  ['the agent stopped before finishing (time limit: 5000ms)', 'timeout'],
   ['el agente se detuvo sin terminar (límite de tiempo: 5000ms)', 'timeout'],
   ['took 1403 ms then process exited', 'process-exit'],
   ['took 1503 ms then process exited', 'process-exit'],

@@ -695,7 +695,7 @@ describe('AUD.1 worktree contract and merge paths', () => {
       expect(opts.untouchedDeclared).toEqual(['tracked.txt', 'absent.txt'])
       expect(opts.written.map((file) => file.path)).toEqual(['out.txt'])
       expect(getRun(result.runId)!.failure_kind).toBeNull()
-      expect(getRun(result.runId)!.result).toContain('incompleto: falta absent.txt')
+      expect(getRun(result.runId)!.result).toContain('incomplete: missing absent.txt')
       expect(committedPaths(root)).toEqual(['out.txt'])
     } finally {
       qaSpy.mockRestore()

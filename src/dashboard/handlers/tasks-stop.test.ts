@@ -69,7 +69,8 @@ test('Stop rejects missing and settled launches and pauses a live runner with a 
       launch_id: launchId,
       pid: runner.pid,
     })
-    expect((await handleApiTasksStop(url, root)).status).toBe(200)
+    const stopResponse = await handleApiTasksStop(url, root)
+    expect(stopResponse.status).toBe(200)
     await runner.exited
     for (let n = 0; n < 100; n++) {
       try {
@@ -82,11 +83,12 @@ test('Stop rejects missing and settled launches and pauses a live runner with a 
     expect(() => process.kill(childPid as number, 0)).toThrow()
     const task = loadTasks(root).tasks[0]
     expect(task?.status).toBe('paused')
-    expect(task?.retry_reason).toBe('detenida por ti')
+    expect(task?.retry_reason).toBe('stopped by you')
     expect(task?.resume?.worktree).toBe(root)
     expect(readFileSync(join(root, 'out.txt'), 'utf8')).toBe('preserved')
     expect(getTaskLaunch(launchId)?.outcome).toBe('interrupted')
-    expect(getTaskLaunch(launchId)?.reason).toBe('detenida por ti')
+    expect(getTaskLaunch(launchId)?.reason).toBe('stopped by you')
+    expect(await stopResponse.json()).toEqual({ ok: true, id, status: 'paused' })
     expect((await handleApiTasksStop(url, root)).status).toBe(409)
     upsertTaskRunWatch({
       root,
@@ -110,6 +112,83 @@ test('Stop rejects missing and settled launches and pauses a live runner with a 
           'SIGKILL',
         )
       } catch {}
+    }
+    db.run('DELETE FROM task_run_watch WHERE root = ?', [root])
+    db.run('DELETE FROM task_launches WHERE root = ?', [root])
+    const stored = getProject(root)
+    if (stored) purgeProject(stored.id)
+    rmSync(root, { recursive: true, force: true })
+  }
+}, 15000)
+
+test('Stop preserves a task completed by the runner during SIGTERM', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'orchestos-stop-done-'))
+  const id = `stop-done-${randomUUID()}`
+  const url = new URL(`http://localhost/api/tasks/${id}/stop`)
+  upsertProject(root, {} as never, '')
+  const projectId = getProject(root)?.id ?? null
+  const script = join(root, 'runner.cjs')
+  const readyFile = join(root, 'runner.ready')
+  writeFileSync(
+    join(root, 'tasks.yaml'),
+    `version: 1\nproject: stop\ntasks:\n  - id: ${id}\n    description: Stop done test\n    input: []\n    output: [out.txt]\n    depends_on: []\n    status: running\n    retry_count: 0\n`,
+  )
+  writeFileSync(
+    script,
+    `
+    const { readFileSync, writeFileSync } = require('node:fs');
+    const path = ${JSON.stringify(join(root, 'tasks.yaml'))};
+    writeFileSync(${JSON.stringify(readyFile)}, 'ready');
+    process.on('SIGTERM', () => {
+      writeFileSync(path, readFileSync(path, 'utf8').replace('status: running', 'status: done'));
+      process.exit(0);
+    });
+    setInterval(() => {}, 1000);
+  `,
+  )
+  let runner: ReturnType<typeof spawnTree> | undefined
+  const launchId = randomUUID()
+  try {
+    runner = spawnTree([process.execPath, script, 'task', 'run', '--id', id], {
+      stdout: 'ignore',
+      stderr: 'ignore',
+    })
+    for (let n = 0; n < 100; n++) {
+      try {
+        readFileSync(readyFile, 'utf8')
+        break
+      } catch {
+        await Bun.sleep(25)
+      }
+    }
+    expect(readFileSync(readyFile, 'utf8')).toBe('ready')
+    insertTaskLaunch({
+      id: launchId,
+      root,
+      task_id: id,
+      project_id: projectId,
+      session_id: null,
+      pid: runner.pid,
+      started_at: new Date().toISOString(),
+    })
+    upsertTaskRunWatch({
+      root,
+      task_id: id,
+      project_id: projectId,
+      session_id: null,
+      launch_id: launchId,
+      pid: runner.pid,
+    })
+    const response = await handleApiTasksStop(url, root)
+    expect(response.status).toBe(200)
+    await runner.exited
+    expect(loadTasks(root).tasks[0]?.status).toBe('done')
+    expect(getTaskLaunch(launchId)?.outcome).toBe('completed')
+    expect(await response.json()).toEqual({ ok: true, id, status: 'done' })
+  } finally {
+    if (runner) {
+      killTree(runner, 'SIGKILL')
+      await runner.exited
     }
     db.run('DELETE FROM task_run_watch WHERE root = ?', [root])
     db.run('DELETE FROM task_launches WHERE root = ?', [root])
