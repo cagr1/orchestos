@@ -144,9 +144,14 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   ejecutor de Claude (`src/run/executors/external.ts:87`, igual Codex `codex.ts:68`) mata el proceso a los 20 min
   aunque emita salida; la tarea queda `paused` y el trabajo, en el worktree. Una web completa no cabe. Decide Carlos:
   recomendación, tope por inactividad (N min sin salida) en vez de reloj, conservando el tope configurable.
-- [ ] **USO.86 — La tarea creada desde el chat queda `pending` y pide "Approve & Run".** (NORTE.1, línea base 1; ya
+- [x] **USO.86 — La tarea creada desde el chat queda `pending` y pide "Approve & Run".** (NORTE.1, línea base 1; ya
   visto el 12-04) Diagnosticar si el agente no llamó `run_task` o si la política de aprobación la retuvo
   (`chat.ts:1555-1572`, `tasks.ts:624-687`) y arreglar la causa: con Auto-edit, pedir el run basta.
+  Hecho 2026-12-05: causa = la tarea tenía `AGENTS.md` (ya existente) en `output` y `chat.ts` retenía toda tarea que
+  tocara un archivo existente (decisión del 2026-09-04, superada por "libertad con verificación" del 12-01: el run va
+  en worktree y se mergea tras QA). Ahora solo retiene `permissionMode: manual`, en la creación y en `run_task`; el
+  prompt del chat ya no anuncia esa espera (hallazgo de qa). Tests 40/0, rojo sin el fix. En vivo: próxima `bun run norte`.
+  Ejecutado por: mecanico (3 rondas, 1 por spec incompleto); revisó qa (Codex); verificó Opus 5.5
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
 - [ ] **USO.81 — Dev abre la sesión de un proyecto borrado.** (La Cosecha, fallo a) En un navegador nuevo, Dev abre la

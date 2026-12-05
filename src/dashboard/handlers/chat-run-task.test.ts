@@ -20,10 +20,15 @@ function project(config: string, output: string, existing: boolean): string {
   return root
 }
 
-test('run_task no lanza una tarea held por output existente', async () => {
+test('run_task no retiene por output existente sin permisos Manual', async () => {
   const root = project('permissionMode: yolo\n', 'out.txt', true)
-  const result = await requestTaskRun({ ok: true, task_id: 'task-a' }, root, null, undefined)
-  expect(result).toEqual({ error: expect.stringContaining('waits for the user to click Run') })
+  const result = await requestTaskRun(
+    { ok: true, task_id: 'task-a' },
+    root,
+    null,
+    'no-such-session',
+  )
+  expect(result).toEqual({ error: expect.stringContaining('Session does not belong to project') })
 })
 
 test('run_task no lanza con permisos Manual', async () => {

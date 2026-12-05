@@ -40,8 +40,8 @@ describe('create_task en el chat', () => {
         mode: 'code',
         permissionMode,
       })
-      expect(auto).toContain('start automatically unless an output file already exists')
-      expect(auto).toContain('then they wait for approval on the task card')
+      expect(auto).toContain('Created tasks start automatically.')
+      expect(auto).not.toContain('already exists')
       expect(auto).toContain('Never claim a waiting task is running')
       expect(auto).not.toContain('Manual permissions')
     }

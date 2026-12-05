@@ -188,7 +188,7 @@ export function buildAutoTaskInstruction({
   const execution =
     permissionMode === 'manual'
       ? 'Created tasks wait until the user clicks Run on the task card (Manual permissions).'
-      : 'Created tasks start automatically unless an output file already exists; then they wait for approval on the task card.'
+      : 'Created tasks start automatically.'
   return `If files must be created or modified, call \`create_task\`; answer everything else yourself. ${execution} Never claim a waiting task is running. Automatic checks verify declared outputs and run applicable task/project checks. Pass \`acceptance_criteria\` only for results those checks do not cover; an LLM reviewer runs when criteria or review gates apply. ${runToolOffered ? 'To start or retry a pending, failed or paused task, call `run_task` with its id; it only requests the run, so never say it finished. To cancel or delete a task, direct the user to its task card: you have no tool for that and must not claim to have done it.' : 'To retry, cancel or delete a task, direct the user to its task card: you have no tool for those actions and must not claim to have performed them.'} create_task only proposes the task; OrchestOS creates it after your reply. If create_task returns an error, tell the user that exact error and what to do; never say the task was created.${statusToolsOffered ? ' In a later turn, check it with `get_task_status` or `list_tasks` before saying it started, finished or failed.' : ''}`
 }
 
@@ -206,10 +206,7 @@ export async function requestTaskRun(
   if (!task) return { error: `run_task: task ${proposal.task_id} not found` }
   if (!RUNNABLE_TASK_STATUSES.includes(task.status))
     return { error: `run_task: task ${task.id} is ${task.status}, not pending, failed or paused` }
-  const outputs = Array.isArray(task.output) ? task.output : task.output ? [task.output] : []
-  const held =
-    task.status === 'pending' && outputs.some((file: string) => existsSync(join(root, file)))
-  if (held || loadOrcheConfig(root).permissionMode === 'manual')
+  if (loadOrcheConfig(root).permissionMode === 'manual')
     return { error: `run_task: task ${task.id} waits for the user to click Run on its card` }
   const response = await launchTask(root, task.id, { sessionId }, projectId)
   const parsed = parseJson(RunTaskLaunchSchema, await response.text())
@@ -1538,7 +1535,7 @@ async function handleApiChat(
                   { reservedId: reservedId !== null },
                 )
                 if ('error' in created) autoTask = { error: created.error }
-                else if (existingFiles.length || cfg.permissionMode === 'manual')
+                else if (cfg.permissionMode === 'manual')
                   autoTask = { id: created.id, held: true, existingFiles }
                 else {
                   if (activeTurnId) requireTurnOwner(activeTurnId, CHAT_TURN_OWNER)
@@ -1562,15 +1559,13 @@ async function handleApiChat(
         autoTask = await requestTaskRun(runProposal, root, project.id, session?.id)
       const note = autoTaskSkipped
         ? '\n\n⚠ No task created: every output file is ignored by Git.'
-        : autoTask && 'held' in autoTask && autoTask.existingFiles.length === 0
+        : autoTask && 'held' in autoTask
           ? `\n\n⏸ Created task \`${autoTask.id}\`, waiting for your approval before it runs (Manual permissions).`
-          : autoTask && 'held' in autoTask
-            ? `\n\n⏸ Created task \`${autoTask.id}\`, waiting for your confirmation before it runs.`
-            : autoTask && 'id' in autoTask
-              ? `\n\n▶ Run requested for task \`${autoTask.id}\`.`
-              : autoTask && 'error' in autoTask
-                ? `\n\n⚠ Could not auto-create the task: ${autoTask.error}`
-                : ''
+          : autoTask && 'id' in autoTask
+            ? `\n\n▶ Run requested for task \`${autoTask.id}\`.`
+            : autoTask && 'error' in autoTask
+              ? `\n\n⚠ Could not auto-create the task: ${autoTask.error}`
+              : ''
       logChatTaskBarEvent({
         kind: 'message',
         message,

@@ -1134,7 +1134,7 @@ describe('CC.2 — chat sessions backend', () => {
       if (gitInit.exitCode !== 0) throw new Error(gitInit.stderr.toString())
       writeFileSync(join(root, 'README.md'), '# Existing file\\n')
       writeFileSync(taskFilePath(root), 'version: 1\\nproject: chat-role-task-project\\ntasks: []\\n')
-      writeFileSync(join(root, 'orchestos.config.yaml'), 'roles:\\n  orchestrator: { agent: api, model: deepseek/deepseek-v4-flash, provider: openrouter }\\n  executor: { agent: codex, model: gpt-6-luna }\\n  reviewer: { agent: api, model: deepseek/reviewer, provider: openrouter }\\n  auxiliary: { agent: api, model: deepseek/auxiliary, provider: openrouter }\\n')
+      writeFileSync(join(root, 'orchestos.config.yaml'), 'permissionMode: manual\\nroles:\\n  orchestrator: { agent: api, model: deepseek/deepseek-v4-flash, provider: openrouter }\\n  executor: { agent: codex, model: gpt-6-luna }\\n  reviewer: { agent: api, model: deepseek/reviewer, provider: openrouter }\\n  auxiliary: { agent: api, model: deepseek/auxiliary, provider: openrouter }\\n')
       writeFileSync(join(home, '.orchestos', 'cache', 'models.json'), JSON.stringify({ schemaVersion: 2, fetchedAt: Date.now(), models: { 'deepseek/deepseek-v4-flash': { contextLength: 64000, priceIn: 0, priceOut: 0, supportsReasoning: false, supportsTools: false, maxOutputTokens: 8192, supportsVision: false } } }))
       const { runMigrations } = await import('./src/db/migrate.ts')
       const { db } = await import('./src/db/sqlite.ts')

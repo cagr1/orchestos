@@ -20,7 +20,7 @@ La Cosecha conserva sus commits `chore(tasks)` como registro (Carlos). Carlos: p
 
 ## Orden
 
-1. **USO.86** — diagnosticar por qué la tarea del chat queda `pending` y pide "Approve & Run"; arreglar la causa.
+1. USO.86 cerrado (solo Manual retiene la tarea del chat).
 2. **USO.85** — tras la decisión de Carlos (tope por inactividad).
 3. **NORTE.1** — `bun run norte` (90 min, gasta cupo; correr en segundo plano) hasta 3 pasadas seguidas; cada fallo
    que muestre se abre como ítem. Con la primera verde, podar `scripts/ui-gate/` (PROC.1 fila 19).
