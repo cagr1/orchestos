@@ -147,9 +147,9 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   (`src/run/approvals.ts:39-53`) aprueba solo ediciones y comandos `readOnly`; cualquier otro comando dentro del
   proyecto (`npm install`, build, tests) pide aprobación y el agente queda inmóvil hasta que alguien la da. Choca con
   la esencia (`AGENTS.md:11`: "corre build/tests e itera"); el mapa USO.70 fila 25 dejó la aprobación con "pausa
-  visible", sin decidir qué pide el modo por defecto. Decide Carlos: recomendación, Auto-edit aprueba también los
+  visible", sin decidir qué pide el modo por defecto. GO de Carlos (2026-12-05) a la recomendación: Auto-edit aprueba también los
   comandos dentro del worktree de la tarea (el trabajo se mergea tras QA y es reversible); fuera del proyecto,
-  `git push`/publicar y rutas protegidas siguen pidiendo aprobación.
+  `git push`/publicar y rutas protegidas siguen pidiendo aprobación. Spec listo: `docs/specs/USO.87.md`.
 - [x] **GOV.4.1 — El aviso de /cut sale solo por contexto, no por turnos.** (Carlos, 2026-12-05: "deberías avisarme
   con un 25 % de contexto, no antes") El hook avisó a 80 turnos con 16 % de contexto. Quitar `warnOnTurns` de
   `.claude/hooks/context-budget.js` y sus tests; queda el aviso por tokens (250 K = 25 % de 1M).

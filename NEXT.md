@@ -12,29 +12,29 @@ con medición propia en `docs/specs/PODA-1-medicion.md`. La esencia del 2026-12-
 Cambia el foco: un recorrido (prompt → web funcionando y verificada, sin salir del chat) y nada que no lo sirva hasta
 que NORTE.1 pase 3 veces seguidas. Lo demás está congelado en `PLAN.md`, no borrado.
 
-Hecho 2026-12-05: PROC.1 cerrado (fila 16 `f158db40`, 17 `57ea6505`, cierre `3cbb0e34`: pre-commit bloquea solo
-hooks/candado/tsc/secretos/Biome; `item:close` opcional), PODA.1 cerrado (fila 5 `921b1c88`, migración 47), USO.83.1
-`971838bd` (tareas en `.orchestos/tasks.yaml`, sin commits), USO.84 `39f31c14`, GOV.4.1 `d548fe74` (aviso de /cut
-solo a 250 K), post-commit `ba7c661d`, NORTE.1 script `f06cae87`. Línea base 1 de NORTE.1 = fail (`7497488f`).
-La Cosecha conserva sus commits `chore(tasks)` como registro (Carlos). Carlos: pausar DREAMING en la app.
+Hecho 2026-12-05 (sesión 2): USO.86 `ab49ee96` + 86.1 `98f636f4` (solo Manual retiene la tarea del chat), PROC.2
+`aded8790` (CI es la puerta, cobertura congelada) + arranque 9,8k→7,7k tokens `98e1244b` (vault `ef9c5d1`), USO.85
+`004f6654` (tope por inactividad, techo 2 h), NORTE.1 `a88e3391` (temporal) y `46b6d21a` (aprobaciones = intervención).
+NORTE.1 corrida 2 = fail por USO.87; su proyecto queda en `result.temp_dir` de `~/.orchestos/e2e/norte1/2026-12-05T19-56/`.
+Antes: PROC.1, PODA.1, USO.83.1, USO.84, GOV.4.1, NORTE.1 script (ver git). Carlos: pausar DREAMING en la app.
 
 ## Orden
 
-1. Cerrados 12-05: USO.86/86.1 (solo Manual retiene), PROC.2 (CI es la puerta), USO.85 (tope por inactividad).
-2. **NORTE.1** — corrida 2 fail por USO.87 (aprobación sin respuesta); tras su decisión, corrida 3 — `bun run norte` (90 min, gasta cupo; correr en segundo plano) hasta 3 pasadas seguidas; cada fallo
-   que muestre se abre como ítem. Con la primera verde, podar `scripts/ui-gate/` (PROC.1 fila 19).
+1. **USO.87** (GO 12-05; spec listo, sin ejecutar: `docs/specs/USO.87.md`) → `delegate mecanico` en segundo plano,
+   gates propios, `test:coverage`, `qa`, `bun run build:app`.
+2. **NORTE.1** corrida 3 — `bun run norte` en segundo plano (90 min, gasta cupo) hasta 3 pasadas seguidas; cada fallo
+   se abre como ítem. Con la primera verde, podar `scripts/ui-gate/` (PROC.1 fila 19).
 3. **USO.82**, **USO.81**, **USO.78.1**, **USO.59**, **USO.60** — si NORTE.1 los toca.
 4. **VER.1** → **USO.80** → **VER.2** (`/effort high` solo para sus specs); **USO.70**/**70.4** si NORTE.1 los toca.
 
 Trampas de esta sesión: `plan:reconcile` y el pre-commit corren las migraciones sobre `~/.orchestos/db.sqlite` real;
 `delegate` en primer plano muere al tope de 10 min del Bash (usar segundo plano); el ítem debe existir en PLAN.md
 antes de delegar (el preflight lo exige); las sesiones con proyecto viven en Dev, no en Chat.
+Fix chico del cerebro: `Edit`, nunca Bash (el hook lo niega); tope 40 líneas por delegación. `delegate qa` pide un
+archivo spec (en `/tmp` sirve), no una pregunta. Tras push de código: `test:coverage` y `gh run list` antes de seguir.
 
 ## Decisiones pendientes de Carlos
 
-- **USO.87** (bloquea NORTE.1): ¿Auto-edit aprueba los comandos dentro del worktree? Recomendación: sí.
-- `/effort xhigh` quedó como default de sesiones nuevas (12-05) y `rules.md` lo prohíbe: ¿`medium` o se cambia la regla?
-- Vault con 2 commits sin push (`fc128dc` ajeno, `ef9c5d1` poda de `rules.md`).
 - Usuario principal "sabe qué quiere y no programa bien", diff como modo avanzado (USO.84). Recomendación: sí.
 - USO.78.1: Solo/Team en Chat sin proyecto.
 - Sin respuesta desde antes: ¿quitó él `erp-piloto` (12-03 10:36)?; el 12-02 un `pkill -f "codex exec"` pudo cortar
