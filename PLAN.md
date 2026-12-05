@@ -129,6 +129,10 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   congeladas (PROC.1 fila 19).
   Script listo 2026-12-05: `bun run norte` (`scripts/norte/run.mjs`, 15 tests); `--dry-run` verificado (sesión Dev del
   clon con el prompt pegado; limpia procesos). Ejecutado por: gpt-6.2-sol (criterio) · Spec: docs/specs/NORTE.1.md
+  Línea base 1 (2026-12-05, `f06cae87`, `~/.orchestos/e2e/norte1/2026-12-05T16-15/`): **fail**, 22,9 min. La tarea del
+  chat quedó `pending` y necesitó "Approve & Run" (USO.86); el agente trabajó 20 min y lo cortó el tope de tiempo
+  (`exit 143`, `timedOut`) → `paused`, sin merge, sin `package.json` ni web (USO.85). Costo registrado 0,24 USD: solo
+  el turno del chat; el run cortado no reporta costo.
   Pasa con 0 intervenciones y la web funcionando (imágenes cargan, sin choques a 390 px). Corre a pedido, no en el
   pre-push ni de noche. Tres corridas seguidas en verde descongelan § "Congelados".
 - [x] **GOV.4.1 — El aviso de /cut sale solo por contexto, no por turnos.** (Carlos, 2026-12-05: "deberías avisarme
@@ -136,6 +140,13 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `.claude/hooks/context-budget.js` y sus tests; queda el aviso por tokens (250 K = 25 % de 1M).
   Hecho 2026-12-05: −138 líneas; `context-budget.test.ts` 1/0.
   Ejecutado por: gpt-6-luna (mecanico); verificó Opus 5.5 · Spec: docs/specs/GOV.4.1.md
+- [ ] **USO.85 — Un tope de 20 min de reloj corta a un agente que sigue trabajando.** (NORTE.1, línea base 1) El
+  ejecutor de Claude (`src/run/executors/external.ts:87`, igual Codex `codex.ts:68`) mata el proceso a los 20 min
+  aunque emita salida; la tarea queda `paused` y el trabajo, en el worktree. Una web completa no cabe. Decide Carlos:
+  recomendación, tope por inactividad (N min sin salida) en vez de reloj, conservando el tope configurable.
+- [ ] **USO.86 — La tarea creada desde el chat queda `pending` y pide "Approve & Run".** (NORTE.1, línea base 1; ya
+  visto el 12-04) Diagnosticar si el agente no llamó `run_task` o si la política de aprobación la retuvo
+  (`chat.ts:1555-1572`, `tasks.ts:624-687`) y arreglar la causa: con Auto-edit, pedir el run basta.
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
 - [ ] **USO.81 — Dev abre la sesión de un proyecto borrado.** (La Cosecha, fallo a) En un navegador nuevo, Dev abre la

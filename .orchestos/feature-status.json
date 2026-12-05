@@ -60,6 +60,22 @@
       "closedDate": null
     },
     {
+      "id": "USO.85",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Un tope de 20 min de reloj corta a un agente que sigue trabajando",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.86",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "La tarea creada desde el chat queda `pending` y pide \"Approve & Run\"",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.82",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
