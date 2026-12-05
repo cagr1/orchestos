@@ -52,6 +52,14 @@
       "closedDate": null
     },
     {
+      "id": "NORTE.1.3",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "El verde de NORTE mira la web y la conserva",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "NORTE.1.2",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

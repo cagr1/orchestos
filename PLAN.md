@@ -141,6 +141,14 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   arrancó sola), pero el agente pidió aprobación para su 2.º comando (`find imagenes …; node -v; npm -v`) a los 50 s,
   nadie respondió y el tope de inactividad lo cortó a los 22 min (USO.87). El script no veía aprobaciones pendientes:
   ahora aprueba las que llevan >2 min y las cuenta como intervención.
+- [ ] **NORTE.1.3 — El verde de NORTE mira la web y la conserva.** (corrida 3, 2026-12-05,
+  `~/.orchestos/e2e/norte1/2026-12-05T21-58/`) Primer `pass`: 0 intervenciones, 26 min, 5,74 USD, QA `pass`. Pero
+  `web-1280.png` muestra 4 de 6 tarjetas de producto vacías, fotos de "Somos La Cosecha" y mapa en blanco y dos franjas
+  vacías; `verdictFor` (`scripts/norte/run.mjs:25`) no mira la web y el `pass` borró el proyecto, así que no se sabe
+  si faltan archivos o no cargaron. Arreglo: recorrer la página y contar imágenes rotas, respuestas ≥ 400 y errores de
+  consola por ancho; cualquiera falla el veredicto; copiar `dist/` a la carpeta de la corrida. Independiente del
+  verificador del producto (VER.1): el instrumento no comparte código con lo que mide. La corrida 3 no cuenta como
+  verde. Spec: docs/specs/NORTE.1.3.md
 - [x] **NORTE.1.2 — `approvalSince` conserva tiempos viejos (qa).** Hecho 2026-12-05: se limpian las entradas sin
   aprobación pendiente; `run.test.ts` 15/0. Ejecutado por: mecanico; verificó Opus 5.5
 - [x] **USO.87 — En Auto-edit, cada comando del agente espera aprobación.** (NORTE.1 corrida 2) `decideApproval`

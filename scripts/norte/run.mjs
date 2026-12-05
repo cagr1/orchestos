@@ -2,7 +2,7 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { closeSync, openSync } from 'node:fs'
-import { access, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { access, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import net from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
@@ -21,13 +21,27 @@ export function countCosts(runs) {
   }
 }
 
-/** @param {{tasks: Array<{id: string, status: string, qaVerdict: string | null}>, interventions: unknown[], build: {ok: boolean}, screenshots: string[], reasons?: string[], aborted?: boolean}} result */
+/** @param {{tasks: Array<{id: string, status: string, qaVerdict: string | null}>, interventions: unknown[], build: {ok: boolean}, screenshots: string[], web?: Array<{width: number, brokenImages: string[], failedRequests: string[], pageErrors: string[]}>, reasons?: string[], aborted?: boolean}} result */
+export function webFailures(web) {
+  const failures = []
+  for (const entry of web) {
+    if (entry.brokenImages.length)
+      failures.push(`${entry.width}px: ${entry.brokenImages.length} broken images`)
+    if (entry.failedRequests.length)
+      failures.push(`${entry.width}px: ${entry.failedRequests.length} failed requests`)
+    if (entry.pageErrors.length)
+      failures.push(`${entry.width}px: ${entry.pageErrors.length} page errors`)
+  }
+  return failures
+}
+
 export function verdictFor({
   tasks,
   interventions,
   build,
   screenshots,
-  reasons = [],
+  web = /** @type {Array<{width: number, brokenImages: string[], failedRequests: string[], pageErrors: string[]}>} */ ([]),
+  reasons = /** @type {string[]} */ ([]),
   aborted = false,
 }) {
   const failures = [...reasons]
@@ -39,6 +53,8 @@ export function verdictFor({
   if (interventions.length) failures.push(`${interventions.length} interventions`)
   if (!build.ok) failures.push('Build failed')
   if (screenshots.length !== 2) failures.push(`${screenshots.length}/2 screenshots`)
+  if (build.ok && web.length !== 2) failures.push(`${web.length}/2 web checks`)
+  failures.push(...webFailures(web))
   return { verdict: aborted ? 'aborted' : failures.length ? 'fail' : 'pass', reasons: failures }
 }
 
@@ -219,6 +235,7 @@ async function main() {
     unknown_cost_count: 0,
     build: { ok: false },
     screenshots: [],
+    web: [],
     reasons: [],
   }
   let dashboard
@@ -336,6 +353,16 @@ async function main() {
       run('npm', [(await exists(path.join(root, 'package-lock.json'))) ? 'ci' : 'install'], root)
       run('npm', ['run', 'build'], root)
       result.build = { ok: true }
+      const dist = path.join(root, 'dist')
+      if (await exists(dist)) {
+        const outputDist = path.join(output, 'dist')
+        try {
+          await cp(dist, outputDist, { recursive: true })
+          result.dist = outputDist
+        } catch (error) {
+          result.reasons.push(`Dist copy failed: ${error.message}`)
+        }
+      }
       const previewPort = await freePort()
       preview = spawn(
         'npx',
@@ -348,13 +375,50 @@ async function main() {
       )
       const url = `http://127.0.0.1:${previewPort}`
       await waitHealthy(url, preview)
-      const website = await browser.newPage()
       for (const width of [390, 1280]) {
-        await website.setViewportSize({ width, height: 900 })
-        await website.goto(url, { waitUntil: 'networkidle' })
-        const screenshot = path.join(output, `web-${width}.png`)
-        await website.screenshot({ path: screenshot, fullPage: true })
-        result.screenshots.push(screenshot)
+        const website = await browser.newPage({ viewport: { width, height: 900 } })
+        try {
+          const failedRequests = []
+          const pageErrors = []
+          website.on('response', (response) => {
+            const responseUrl = response.url()
+            if (responseUrl.startsWith(url) && response.status() >= 400) {
+              failedRequests.push(`${response.status()} ${new URL(responseUrl).pathname}`)
+            }
+          })
+          website.on('pageerror', (error) => pageErrors.push(error.message))
+          website.on('console', (message) => {
+            if (message.type() === 'error') pageErrors.push(message.text())
+          })
+          await website.goto(url, { waitUntil: 'networkidle' })
+          await website.evaluate(async () => {
+            for (let step = 0; step < 200; step++) {
+              if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight)
+                break
+              window.scrollBy(0, window.innerHeight)
+              await new Promise((resolve) => setTimeout(resolve, 150))
+            }
+            window.scrollTo(0, 0)
+          })
+          await website.waitForLoadState('networkidle')
+          const brokenImages = await website.evaluate(() =>
+            Array.from(document.images)
+              .filter((image) => !image.complete || image.naturalWidth === 0)
+              .map((image) => image.currentSrc || image.src)
+              .slice(0, 20),
+          )
+          result.web.push({
+            width,
+            brokenImages,
+            failedRequests: failedRequests.slice(0, 20),
+            pageErrors: pageErrors.slice(0, 20),
+          })
+          const screenshot = path.join(output, `web-${width}.png`)
+          await website.screenshot({ path: screenshot, fullPage: true })
+          result.screenshots.push(screenshot)
+        } finally {
+          await website.close()
+        }
       }
     } catch (error) {
       result.build.error = error.message
