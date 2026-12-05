@@ -30,6 +30,7 @@
     "nightly:run": "bun run scripts/nightly-ui-gates.ts",
     "nightly:install": "bash scripts/install-nightly.sh",
     "ui:gate": "node scripts/ui-gate/run.mjs",
+    "norte": "node scripts/norte/run.mjs",
     "gate:all": "bun run typecheck && bun run lint && bun run test:coverage && bun run build:app && bun run ui:fidelity:jsx",
     "check": "tsc --noEmit",
     "db:migrate": "bun run scripts/migrate-db.ts",

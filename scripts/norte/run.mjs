@@ -1,0 +1,393 @@
+#!/usr/bin/env node
+import { execFileSync, spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { closeSync, openSync } from 'node:fs'
+import { access, mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises'
+import net from 'node:net'
+import { homedir, tmpdir } from 'node:os'
+import path from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { pathToFileURL } from 'node:url'
+import { chromium } from 'playwright'
+import { knownTurnIds, run } from '../ui-gate/lib.mjs'
+
+const terminal = new Set(['done', 'failed_permanent', 'paused'])
+
+export function countCosts(runs) {
+  const unknown_cost_count = runs.filter((run) => !Number.isFinite(run.costUsd)).length
+  return {
+    cost_usd: unknown_cost_count ? null : runs.reduce((sum, run) => sum + run.costUsd, 0),
+    unknown_cost_count,
+  }
+}
+
+/** @param {{tasks: Array<{id: string, status: string, qaVerdict: string | null}>, interventions: unknown[], build: {ok: boolean}, screenshots: string[], reasons?: string[], aborted?: boolean}} result */
+export function verdictFor({
+  tasks,
+  interventions,
+  build,
+  screenshots,
+  reasons = [],
+  aborted = false,
+}) {
+  const failures = [...reasons]
+  if (!tasks.length) failures.push('No tasks')
+  for (const task of tasks) {
+    if (task.status !== 'done') failures.push(`${task.id}: status ${task.status}`)
+    if (task.qaVerdict !== 'pass') failures.push(`${task.id}: QA ${task.qaVerdict ?? 'missing'}`)
+  }
+  if (interventions.length) failures.push(`${interventions.length} interventions`)
+  if (!build.ok) failures.push('Build failed')
+  if (screenshots.length !== 2) failures.push(`${screenshots.length}/2 screenshots`)
+  return { verdict: aborted ? 'aborted' : failures.length ? 'fail' : 'pass', reasons: failures }
+}
+
+export function summarize(result, resultPath) {
+  return Object.entries({ ...result, result_json: resultPath })
+    .map(
+      ([field, value]) => `${field}: ${typeof value === 'string' ? value : JSON.stringify(value)}`,
+    )
+    .join('\n')
+}
+
+async function freePort() {
+  const server = net.createServer()
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  const { port } = server.address()
+  await new Promise((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  )
+  return port
+}
+
+async function waitHealthy(url, child, headers = {}) {
+  const deadline = Date.now() + 30_000
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null || child.signalCode !== null) throw new Error('Server exited')
+    try {
+      if ((await fetch(url, { headers, signal: AbortSignal.timeout(2000) })).ok) return
+    } catch {}
+    await delay(250)
+  }
+  throw new Error('Server health timeout')
+}
+
+async function stop(child) {
+  if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return
+  // npm/npx spawn grandchildren; the detached process group belongs only to this run.
+  try {
+    process.kill(-child.pid, 'SIGTERM')
+  } catch (error) {
+    if (error.code === 'ESRCH') return
+    throw error
+  }
+  await Promise.race([new Promise((resolve) => child.once('exit', resolve)), delay(3000)])
+  try {
+    process.kill(-child.pid, 'SIGKILL')
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error
+  }
+}
+
+async function exists(filename) {
+  try {
+    await access(filename)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function waitTasks({ api, projectId, sessionId, page, composer, timeoutMs, result }) {
+  const headers = { 'x-orchestos-project-id': projectId }
+  const deadline = Date.now() + timeoutMs
+  const pendingSince = new Map()
+  let confirmed = false
+  let known = await knownTurnIds(api, projectId, sessionId)
+  const intervene = async (reason, action, perform) => {
+    result.interventions.push({
+      at: new Date().toISOString(),
+      reason,
+      action: result.interventions.length >= 5 ? 'Abort: intervention limit' : action,
+    })
+    if (result.interventions.length > 5) {
+      result.aborted = true
+      return false
+    }
+    await perform()
+    return true
+  }
+  await composer.press('Enter')
+  while (Date.now() < deadline) {
+    const { tasks } = (await api('/api/tasks', { headers })).data
+    result.tasks = tasks
+    if (tasks.length && tasks.every((task) => terminal.has(task.status) && task.launch?.settled))
+      return
+
+    const timeline = (
+      await api(`/api/chat/sessions/${encodeURIComponent(sessionId)}/timeline`, { headers })
+    ).data
+    const turns = timeline.turns.filter((turn) => !known.has(turn.id))
+    const lastTurn = turns.at(-1)
+    if (!confirmed && !tasks.length && lastTurn?.settled?.outcome === 'completed') {
+      confirmed = true
+      if (
+        !(await intervene('Chat completed without tasks', 'Sí, procede.', async () => {
+          known = await knownTurnIds(api, projectId, sessionId)
+          await composer.fill('Sí, procede.')
+          await composer.press('Enter')
+        }))
+      )
+        return
+    }
+
+    for (const task of tasks) {
+      if (task.status !== 'pending' || task.launch) {
+        pendingSince.delete(task.id)
+        continue
+      }
+      if (!pendingSince.has(task.id)) pendingSince.set(task.id, Date.now())
+      if (Date.now() - pendingSince.get(task.id) <= 120_000) continue
+      const button = page
+        .locator(`[data-task-id="${task.id}"]`)
+        .getByRole('button', { name: 'Approve & Run', exact: true })
+      const click = await button.isVisible()
+      const action = click ? 'Approve & Run' : `POST /api/tasks/${task.id}/run`
+      if (
+        !(await intervene(`${task.id}: pending without launch >2 min`, action, async () => {
+          if (click) await button.click()
+          else
+            await api(`/api/tasks/${encodeURIComponent(task.id)}/run`, { method: 'POST', headers })
+        }))
+      )
+        return
+      pendingSince.set(task.id, Date.now())
+    }
+    await delay(Math.min(10_000, Math.max(0, deadline - Date.now())))
+  }
+  result.reasons.push('Task timeout')
+}
+
+async function main() {
+  const args = process.argv.slice(2).filter((arg) => arg !== '--')
+  let timeoutMin = 90
+  let dryRun = false
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--dry-run') dryRun = true
+    else if (args[i] === '--timeout-min') {
+      timeoutMin = Number(args[++i])
+      if (!Number.isFinite(timeoutMin) || timeoutMin <= 0) throw new Error('Invalid --timeout-min')
+    } else throw new Error(`Unknown argument: ${args[i]}`)
+  }
+
+  const started = Date.now()
+  const startedAt = new Date(started).toISOString()
+  const output = path.join(
+    homedir(),
+    '.orchestos/e2e/norte1',
+    startedAt.slice(0, 16).replaceAll(':', '-'),
+  )
+  await mkdir(output, { recursive: true })
+  const resultPath = path.join(output, 'result.json')
+  const result = {
+    commit_orchestos: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+    started_at: startedAt,
+    minutes: 0,
+    interventions: [],
+    tasks: [],
+    cost_usd: null,
+    unknown_cost_count: 0,
+    build: { ok: false },
+    screenshots: [],
+    reasons: [],
+  }
+  let dashboard
+  let preview
+  let browser
+  let logFd
+  let api
+  let projectId
+  let secretPrompt = ''
+  const cleanup = async () => {
+    const outcomes = await Promise.allSettled([browser?.close(), stop(preview), stop(dashboard)])
+    for (const outcome of outcomes) {
+      if (outcome.status === 'rejected') result.reasons.push(`Cleanup: ${outcome.reason.message}`)
+    }
+  }
+  const onSignal = () => {
+    result.aborted = true
+    result.reasons.push('Interrupted')
+    void cleanup()
+  }
+  process.once('SIGINT', onSignal)
+  process.once('SIGTERM', onSignal)
+  try {
+    const temp = await realpath(await mkdtemp(path.join(tmpdir(), 'orchestos-norte-')))
+    const home = process.env.ORCHESTOS_GATE_EVIDENCE_HOME || path.join(temp, 'home')
+    await mkdir(home, { recursive: true })
+    const root = path.join(temp, 'la-cosecha-orchestos')
+    run('git', ['clone', path.join(homedir(), 'Projects/projects/la-cosecha-orchestos'), root])
+    run('git', ['checkout', '-B', 'main', '04e635b'], root)
+    secretPrompt = await readFile(
+      path.join(homedir(), '.orchestos/e2e/la-cosecha/prompt.txt'),
+      'utf8',
+    )
+    if (!secretPrompt.trim()) throw new Error('Empty prompt file')
+    const env = { ...process.env, ORCHESTOS_HOME: home, ORCHESTOS_CLAUDE_USAGE_LIVE: '0' }
+    execFileSync(
+      'bun',
+      [
+        '-e',
+        'import { runMigrations } from "./src/db/migrate.ts"; import { ensureProject } from "./src/projects/ensure.ts"; runMigrations(); await ensureProject(process.argv[1])',
+        root,
+      ],
+      { env, stdio: 'pipe' },
+    )
+    const port = await freePort()
+    const token = randomBytes(32).toString('hex')
+    const base = `http://127.0.0.1:${port}`
+    logFd = openSync(path.join(output, 'dashboard.log'), 'a')
+    dashboard = spawn('bun', ['run', 'src/cli.ts', 'dashboard', '--port', String(port)], {
+      env: { ...env, ORCHESTOS_DASHBOARD_TOKEN: token },
+      detached: true,
+      stdio: ['ignore', logFd, logFd],
+    })
+    await waitHealthy(`${base}/api/health`, dashboard, { 'x-orchestos-token': token })
+    api = async (route, init = {}) => {
+      const response = await fetch(`${base}${route}`, {
+        ...init,
+        headers: { ...init.headers, 'x-orchestos-token': token, Origin: base },
+        signal: AbortSignal.timeout(30_000),
+      })
+      if (!response.ok) throw new Error(`${init.method ?? 'GET'} ${route}: HTTP ${response.status}`)
+      return { status: response.status, data: await response.json() }
+    }
+    const project = (await api('/api/projects')).data.find((project) => project.path === root)
+    if (!project) throw new Error('Cloned project was not registered')
+    projectId = project.id
+    browser = await chromium.launch({ headless: true })
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await page.goto(`${base}/#t=${token}`, { waitUntil: 'domcontentloaded' })
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: 'Dev', exact: true }).click()
+    const projectButton = page.getByRole('button', { name: path.basename(root), exact: true })
+    await projectButton.click()
+    await projectButton.hover()
+    await projectButton
+      .locator('..')
+      .getByRole('button', { name: 'Launch new agent', exact: true })
+      .click()
+    const dialog = page.getByRole('dialog', { name: 'Launch agent' })
+    const created = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === '/api/chat/sessions',
+    )
+    await dialog.locator('[role="option"][aria-selected="true"][aria-disabled="false"]').click()
+    const response = await created
+    if (!response.ok()) throw new Error(`Chat creation: HTTP ${response.status()}`)
+    const session = await response.json()
+    await page.locator(`[data-session-tab="${session.id}"][aria-selected="true"]`).waitFor()
+    const composer = page.locator('textarea:visible').last()
+    await page.locator('textarea:visible[placeholder^="Message "]').waitFor()
+    await composer.fill(secretPrompt)
+    if ((await composer.inputValue()) !== secretPrompt) throw new Error('Prompt was not retained')
+    if (dryRun) {
+      const screenshot = path.join(output, 'dry-run.png')
+      await page.screenshot({ path: screenshot, fullPage: true })
+      result.dry_run = true
+      result.dry_run_screenshot = screenshot
+      return
+    }
+
+    await waitTasks({
+      api,
+      projectId,
+      sessionId: session.id,
+      page,
+      composer,
+      timeoutMs: timeoutMin * 60_000,
+      result,
+    })
+    if (result.aborted) return
+    try {
+      if (!(await exists(path.join(root, 'package.json')))) throw new Error('No package.json')
+      run('npm', [(await exists(path.join(root, 'package-lock.json'))) ? 'ci' : 'install'], root)
+      run('npm', ['run', 'build'], root)
+      result.build = { ok: true }
+      const previewPort = await freePort()
+      preview = spawn(
+        'npx',
+        ['vite', 'preview', '--port', String(previewPort), '--strictPort', '--host', '127.0.0.1'],
+        {
+          cwd: root,
+          detached: true,
+          stdio: 'ignore',
+        },
+      )
+      const url = `http://127.0.0.1:${previewPort}`
+      await waitHealthy(url, preview)
+      const website = await browser.newPage()
+      for (const width of [390, 1280]) {
+        await website.setViewportSize({ width, height: 900 })
+        await website.goto(url, { waitUntil: 'networkidle' })
+        const screenshot = path.join(output, `web-${width}.png`)
+        await website.screenshot({ path: screenshot, fullPage: true })
+        result.screenshots.push(screenshot)
+      }
+    } catch (error) {
+      result.build.error = error.message
+      if (!result.build.ok) result.screenshots = []
+      else result.reasons.push('Preview or screenshots failed')
+    }
+  } catch (error) {
+    // Playwright errors can include the fill value; never persist the client's prompt.
+    result.reasons.push(
+      secretPrompt
+        ? String(error.message).replaceAll(secretPrompt, '[prompt omitted]')
+        : String(error.message),
+    )
+    process.exitCode = 1
+  } finally {
+    try {
+      if (api && projectId) {
+        Object.assign(
+          result,
+          countCosts(
+            (await api('/api/runs?limit=200', { headers: { 'x-orchestos-project-id': projectId } }))
+              .data,
+          ),
+        )
+      }
+    } catch (error) {
+      result.reasons.push(error.message)
+    }
+    await cleanup()
+    if (logFd !== undefined) closeSync(logFd)
+    process.off('SIGINT', onSignal)
+    process.off('SIGTERM', onSignal)
+    result.minutes = (Date.now() - started) / 60_000
+    result.tasks = result.tasks.map(({ id, status, retryCount, qaVerdict }) => ({
+      id,
+      status,
+      retryCount,
+      qaVerdict,
+    }))
+    if (dryRun && result.dry_run && !result.aborted && !result.reasons.length) {
+      result.verdict = 'dry-run'
+    } else Object.assign(result, verdictFor(result))
+    await writeFile(resultPath, `${JSON.stringify(result, null, 2)}\n`)
+    process.stdout.write(`${summarize(result, resultPath)}\n`)
+    if (!['pass', 'dry-run'].includes(result.verdict)) process.exitCode = 1
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  main().catch((error) => {
+    process.stderr.write(`${error.message}\n`)
+    process.exitCode = 1
+  })
+}

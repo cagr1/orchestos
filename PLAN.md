@@ -127,6 +127,8 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   hubo 3: init de git, commit de la config y `POST /api/tasks/:id/run`), minutos, costo, intentos, veredicto de QA y
   capturas 390/1280 px de la web. La primera corrida es la línea base; cada fallo que muestre se abre en esta sección. Con su primera corrida verde, podar los flujos de `scripts/ui-gate/` que prueban pantallas
   congeladas (PROC.1 fila 19).
+  Script listo 2026-12-05: `bun run norte` (`scripts/norte/run.mjs`, 15 tests); `--dry-run` verificado (sesión Dev del
+  clon con el prompt pegado; limpia procesos). Ejecutado por: gpt-6.2-sol (criterio) · Spec: docs/specs/NORTE.1.md
   Pasa con 0 intervenciones y la web funcionando (imágenes cargan, sin choques a 390 px). Corre a pedido, no en el
   pre-push ni de noche. Tres corridas seguidas en verde descongelan § "Congelados".
 - [x] **GOV.4.1 — El aviso de /cut sale solo por contexto, no por turnos.** (Carlos, 2026-12-05: "deberías avisarme
