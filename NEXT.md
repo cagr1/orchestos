@@ -22,7 +22,8 @@ Estado: USO.78 cerrado (`a4262390`; CI verde; en vivo `docs/done/evidence/USO.78
 3. **NORTE.1** — prueba de punta a punta repetible; su línea base ordena lo demás. Su primera corrida es el gate en
    vivo de USO.59 y USO.60.
 4. **USO.82**, **USO.81**, **USO.78.1** — tropiezos ya vistos en ese recorrido.
-5. **VER.1** → **USO.80** → **VER.2**.
+5. **VER.1** → **USO.80** → **VER.2**. Effort (Carlos, 2026-12-04): `/effort high` solo para escribir los specs de
+   VER.1 y VER.2; todo lo demás en medium.
 6. **USO.70** / **USO.70.4** — solo la fila que NORTE.1 toque.
 
 ## Decisiones pendientes de Carlos

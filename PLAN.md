@@ -127,7 +127,8 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   sirve en un puerto libre y abre Playwright (ya es dependencia; `src/mcp/preview.ts:58` ya lanza Chromium); captura
   390 y 1280 px y cuenta imágenes rotas, errores de consola y enlaces internos rotos. Eso entra al juez como evidencia
   y a la tarjeta como capturas. Un criterio visual o de comportamiento sin esa evidencia no pasa. Un fallo vuelve al
-  agente con la captura y el motivo, en su sesión. Spec con evidencia y GO.
+  agente con la captura y el motivo, en su sesión. Spec con evidencia y GO, escrito con `/effort high` (Carlos,
+  2026-12-04: solo los specs de VER.1 y VER.2 van en high; todo lo demás en medium).
 - [ ] **USO.80 — Ver qué rol actúa: color y animación por rol.** (Carlos, 2026-12-04: "hay trabajo corriendo pero el
   usuario o incluso yo no sé quién está actuando") Fila de fases en la tarjeta: Orquestador → Ejecutor → Checks →
   Revisor; la activa se anima con el color de su rol y nombra el modelo ("Codex · reviewing"). Cada rol con color
@@ -138,7 +139,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   cumplir los outputs declarados (`src/pages/*.tsx`) el agente creó reexportaciones de 2 líneas y metió todo en un
   `App.tsx` de 15 KB y un `index.css` de 14 KB escritos en pocas líneas. Los outputs declarados pasan a ser guía; la
   prueba es VER.1 más los checks. Aviso al agente, en su sesión, ante un archivo declarado que solo reexporta y ante
-  líneas desmedidas (estilo minificado). Spec con evidencia y GO.
+  líneas desmedidas (estilo minificado). Spec con evidencia y GO, escrito con `/effort high` (ver VER.1).
 - [ ] **USO.70 — Auditoría de controles: libertad con verificación.** (Carlos, 2026-12-01; GO al rumbo, § "Libertad
   con verificación") Inventario de cada punto donde OrchestOS bloquea, veta, descarta o restringe al agente (chat,
   creación de tarea, harness, contrato, QA, merge, prompts, permisos de CLI, sandbox/red): `archivo:línea`, qué hace,
