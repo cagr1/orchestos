@@ -1,0 +1,14 @@
+# PODA.1 fila 5 — en vivo 2026-12-05T08:08:18-05:00
+## antes (schema 47)
+usage 401
+setup 401
+## después (schema 47)
+usage 401
+setup 401
+tablas quitadas restantes: 0
+runs 1194 projects 9
+diff usage:
+diff setup:
+## con token, código nuevo, DB real en 47
+usage 200 {"byDayModel":"[330]","byHour":"[744]","totalUsd":701.46573702464,"totalRuns":1520,"totals":"object"}
+setup 200 {"ready":"boolean","criticalMissing":"boolean","envFile":"string","cwd":"string","items":"[7]"}

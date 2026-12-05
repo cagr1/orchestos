@@ -65,9 +65,7 @@ export async function handleApiUsage(agentHome?: string): Promise<Response> {
       .query<UsageRow, []>(
         `SELECT strftime('%Y-%m-%d', runs.created_at, 'localtime') AS date, strftime('%H', runs.created_at, 'localtime') AS hour, SUM(runs.elapsed_ms) AS activeMs, runs.model, runs.provider, SUM(runs.usd_cost) AS usd, COUNT(*) AS runs, SUM(runs.input_tokens) AS inputTokens, SUM(runs.output_tokens) AS outputTokens, SUM(runs.cache_read_tokens) AS cacheReadTokens, SUM(runs.cache_write_tokens) AS cacheWriteTokens, 'orchestos' AS source
        FROM runs
-       LEFT JOIN eval_trials ON eval_trials.run_id = runs.id
        WHERE runs.created_at >= datetime('now', '-400 days')
-         AND eval_trials.run_id IS NULL
          AND runs.provider != 'fixture'
        GROUP BY date, hour, model, provider
        ORDER BY date ASC, hour ASC`,

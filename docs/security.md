@@ -59,7 +59,7 @@ no evidencia de que las dependencias estén sanas. Implementación: `scripts/sec
 | Índices derivados (hashes, edges, embeddings, FTS) | Interno/sensible | Se borran con el proyecto; un embedding no es anónimo |
 | Configuración (perfil, rutas, comandos) | Interno | Revisar rutas en exports |
 
-- `projects`, `files`, `code_edges`, `context_chunks`, `memory_entries`, `runs`, `instincts`:
+- `projects`, `context_chunks`, `memory_entries`, `runs`, `instincts`:
   retención indefinida; borrado explícito por id o acción del usuario (los instincts no verificados
   siguen sujetos al reset de datos de prueba).
 - `run_steps` y `chat_task_bar_events`: efímeros; purga manual tras 30 días

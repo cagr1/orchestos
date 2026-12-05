@@ -42,8 +42,6 @@ describe('UI.9.9 project lifecycle', () => {
       const session = sessions.createChatSession({ projectId: 'p1', agent: 'api', title: 'kept chat' })
       sessions.appendChatExchange({ sessionId: session.id, userContent: 'hello', assistantContent: 'world' })
       db.run('INSERT INTO runs (id, project_id, prompt, task_class, model, provider, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', ['run-1', 'p1', 'prompt', 'test', 'model', 'provider', 'done', now])
-      db.run('INSERT INTO context_chunks (id, project_id, key, value, updated_at) VALUES (?, ?, ?, ?, ?)', ['ctx-1', 'p1', 'key', 'value', now])
-      db.run('INSERT INTO files (project_id, path, language, sha1, size_bytes, indexed_at) VALUES (?, ?, ?, ?, ?, ?)', ['p1', 'src/main.ts', 'typescript', 'sha', 1, now])
       db.run('INSERT INTO memory_entries (id, project_id, topic_key, scope, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)', ['mem-1', 'p1', 'topic', 'project', 'content', now, now])
 
       const beforeDelete = { session, sessions: db.query('SELECT id, project_id FROM chat_sessions').all(), chatCount: db.query('SELECT COUNT(*) AS count FROM chat_sessions WHERE project_id = ?').get('p1').count, runCount: db.query('SELECT COUNT(*) AS count FROM runs WHERE project_id = ?').get('p1').count }

@@ -414,10 +414,25 @@ export const FUTURE_MIGRATIONS: readonly SchemaMigrationStep[] = [
         )
         .all()
         .map((row) => row.name)
+      if (tables.join(',') === 'projects') return
       if (tables.join(',') !== 'code_edges,files,projects')
         throw new Error('Migration 11 requires project graph tables')
+      for (const [table, column] of [
+        ['files', 'embedding'],
+        ['files', 'project_id'],
+        ['code_edges', 'project_id'],
+      ]) {
+        if (
+          !database
+            .query<{ name: string }, []>(`PRAGMA table_info(${table})`)
+            .all()
+            .some((row) => row.name === column)
+        )
+          database.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`)
+      }
     },
     apply: (database) => {
+      if (database.query('PRAGMA table_info(files)').all().length === 0) return
       const f =
         database
           .query<{ count: number }, []>(
@@ -442,6 +457,7 @@ export const FUTURE_MIGRATIONS: readonly SchemaMigrationStep[] = [
       const e = database
         .query<{ table: string; from: string }, []>('PRAGMA foreign_key_list(code_edges)')
         .all()
+      if (f.length === 0 && e.length === 0) return
       if (
         !f.some((x) => x.table === 'projects' && x.from === 'project_id') ||
         !e.some((x) => x.table === 'projects' && x.from === 'project_id')
@@ -1459,6 +1475,29 @@ export const FUTURE_MIGRATIONS: readonly SchemaMigrationStep[] = [
         throw new Error('Migration 46 did not add runs.roles_json')
     },
   },
+  {
+    version: 47,
+    name: 'drop-unused-tables',
+    precondition: () => {},
+    apply: (database) => {
+      database.exec(`
+        DROP TABLE IF EXISTS orchestration_leases;
+        DROP TABLE IF EXISTS code_edges;
+        DROP TABLE IF EXISTS orchestration_runs;
+        DROP TABLE IF EXISTS files;
+        DROP TABLE IF EXISTS context_chunks;
+        DROP TABLE IF EXISTS eval_trials;
+      `)
+    },
+    postcondition: (database) => {
+      const remaining = database
+        .query(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('files', 'code_edges', 'context_chunks', 'orchestration_runs', 'orchestration_leases', 'eval_trials')",
+        )
+        .all()
+      if (remaining.length > 0) throw new Error('Migration 47 did not drop unused tables')
+    },
+  },
 ]
 
 function appliedVersions(database: Database): Set<number> {
@@ -1544,15 +1583,6 @@ export function runMigrations(): void {
       last_updated TEXT NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS context_chunks (
-      id          TEXT PRIMARY KEY,
-      project_id  TEXT NOT NULL,
-      key         TEXT NOT NULL,
-      value       TEXT NOT NULL,
-      updated_at  TEXT NOT NULL,
-      FOREIGN KEY (project_id) REFERENCES projects(id)
-    );
-
     CREATE TABLE IF NOT EXISTS runs (
       id              TEXT PRIMARY KEY,
       project_id      TEXT,
@@ -1574,31 +1604,6 @@ export function runMigrations(): void {
       result          TEXT,
       created_at      TEXT NOT NULL
     );
-
-    CREATE TABLE IF NOT EXISTS files (
-      id INTEGER PRIMARY KEY,
-      project_id INTEGER NOT NULL,
-      path TEXT NOT NULL,
-      language TEXT NOT NULL,
-      sha1 TEXT NOT NULL,
-      size_bytes INTEGER NOT NULL,
-      indexed_at TEXT NOT NULL,
-      UNIQUE(project_id, path)
-    );
-    CREATE INDEX IF NOT EXISTS idx_files_project ON files(project_id);
-
-    CREATE TABLE IF NOT EXISTS code_edges (
-      id INTEGER PRIMARY KEY,
-      project_id INTEGER NOT NULL,
-      from_file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
-      to_path TEXT NOT NULL,
-      to_file_id INTEGER,
-      kind TEXT NOT NULL,
-      raw TEXT NOT NULL,
-      UNIQUE(from_file_id, raw)
-    );
-    CREATE INDEX IF NOT EXISTS idx_edges_from ON code_edges(from_file_id);
-    CREATE INDEX IF NOT EXISTS idx_edges_to ON code_edges(to_file_id);
 
     CREATE TABLE IF NOT EXISTS memory_entries (
       id          TEXT PRIMARY KEY,
@@ -1641,9 +1646,6 @@ export function runMigrations(): void {
   safeAddColumn('runs', 'constitution_rules', 'INTEGER') // S17: number of rules loaded, null if no CONSTITUTION.md
   safeAddColumn('runs', 'context_source', 'TEXT') // S18: 'CONTEXT.md' | 'AGENTS.md'
   safeAddColumn('runs', 'context_tokens', 'INTEGER') // S18: estimated token count of context used
-  safeAddColumn('files', 'embedding', 'TEXT') // S24.1: JSON array of float[] for semantic search
-  safeAddColumn('files', 'project_id', 'TEXT')
-  safeAddColumn('code_edges', 'project_id', 'TEXT')
   safeAddColumn('runs', 'embed_hits', 'INTEGER') // S24.5: count of embedding-suggested files used in this run
   safeAddColumn('runs', 'context_warnings_json', 'TEXT') // S27.4: JSON array of ContextWarning[] fired during this run
   safeAddColumn('runs', 'cost_breakdown_json', 'TEXT') // S35.3: JSON array of CostBreakdownEntry[]

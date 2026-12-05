@@ -177,9 +177,6 @@ export function purgeProject(id: string): boolean {
 
     // Remove non-project-keyed dependants first. The project-scoped rows are
     // discovered from PRAGMA below so new project tables cannot be forgotten.
-    db.run('DELETE FROM eval_trials WHERE run_id IN (SELECT id FROM runs WHERE project_id = ?)', [
-      id,
-    ])
     db.run(
       `DELETE FROM memory_conflicts
        WHERE entry_a_id IN (SELECT id FROM memory_entries WHERE project_id = ?)

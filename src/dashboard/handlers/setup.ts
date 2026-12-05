@@ -280,8 +280,7 @@ function handleApiHealth(root: string): Response {
       .query<{ total: number }, string>(
         `SELECT COALESCE(SUM(runs.usd_cost), 0) AS total
          FROM runs
-         LEFT JOIN eval_trials ON eval_trials.run_id = runs.id
-         WHERE runs.created_at >= ? AND eval_trials.run_id IS NULL`,
+         WHERE runs.created_at >= ?`,
       )
       .get(cutoff)
     costLast7d = row?.total ?? 0

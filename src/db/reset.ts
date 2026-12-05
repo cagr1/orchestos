@@ -15,9 +15,6 @@ interface ResetSummary {
 export function resetTestData(root: string, projectId: string | null | undefined): ResetSummary {
   if (!projectId) throw new Error('project required')
   const { runsDeleted, instinctsDeleted } = db.transaction(() => {
-    db.run('DELETE FROM eval_trials WHERE run_id IN (SELECT id FROM runs WHERE project_id = ?)', [
-      projectId,
-    ])
     db.run(
       'UPDATE chat_turns SET run_id = NULL WHERE run_id IN (SELECT id FROM runs WHERE project_id = ?)',
       [projectId],

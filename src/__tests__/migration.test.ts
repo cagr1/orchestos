@@ -6,8 +6,6 @@ import { join } from 'node:path'
 interface ChildResult {
   tables?: string[]
   runsColumns?: string[]
-  filesColumns?: string[]
-  evalTrialColumns?: string[]
   chatTurnColumns?: string[]
   chatMessageColumns?: string[]
   chatSessionColumns?: string[]
@@ -30,11 +28,9 @@ interface ChildResult {
   }
   statusNotNull?: number
   duplicatePathRejected?: boolean
-  uniqueFilesIndex?: boolean
   legacyTaskIdDefault?: string | null
   foreignKeys?: number
   requiredIndexes?: boolean
-  invalidEvalFkRejected?: boolean
   donePlanItemWithoutCommitRejected?: boolean
   memoryCountBefore?: number
   memoryCountAfter?: number
@@ -437,10 +433,9 @@ describe('SQLite migrations', () => {
         const { db } = await import('./src/db/sqlite.ts')
         const memoryCountBefore = db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = 'memory_entries'").get().count
         runMigrations()
+        runMigrations()
         const tables = db.query("SELECT name FROM sqlite_master WHERE type IN ('table', 'virtual table') AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(row => row.name)
         const runsColumns = db.query('PRAGMA table_info(runs)').all().map(row => row.name)
-        const filesColumns = db.query('PRAGMA table_info(files)').all().map(row => row.name)
-        const evalTrialColumns = db.query('PRAGMA table_info(eval_trials)').all().map(row => row.name)
         const schemaVersions = db.query('SELECT version, name FROM schema_migrations ORDER BY version').all()
         const chatTurnColumns = db.query('PRAGMA table_info(chat_turns)').all().map(row => row.name)
         const chatMessageColumns = db.query('PRAGMA table_info(chat_messages)').all().map(row => row.name)
@@ -454,13 +449,8 @@ describe('SQLite migrations', () => {
         try {
           db.run('INSERT INTO projects (id, path, stack_profile, agents_md, last_updated) VALUES (?, ?, ?, ?, ?)', ['fixture-project-2', '/fixture', '{}', '', '2026-07-29T00:00:00.000Z'])
         } catch { duplicatePathRejected = true }
-        const uniqueFilesIndex = db.query('PRAGMA index_list(files)').all().some(row => row.unique === 1)
         const foreignKeys = db.query('PRAGMA foreign_keys').get().foreign_keys
-        const requiredIndexes = ['idx_files_project', 'idx_edges_from', 'idx_edges_to', 'idx_memory_project_scope', 'idx_eval_trials_task_batch', 'idx_chat_turns_session_request_key', 'idx_chat_turns_session_status'].every(name => db.query("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?").get(name) !== null)
-        let invalidEvalFkRejected = false
-        try {
-          db.run('INSERT INTO eval_trials (run_id, eval_task_id, trial_index, batch_id, config_json, passed, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', ['missing-run', 'fixture-eval', 1, 'fixture-batch', '{}', 1, '2026-07-29T00:00:00.000Z'])
-        } catch { invalidEvalFkRejected = true }
+        const requiredIndexes = ['idx_memory_project_scope', 'idx_chat_turns_session_request_key', 'idx_chat_turns_session_status'].every(name => db.query("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?").get(name) !== null)
         let donePlanItemWithoutCommitRejected = false
         try {
           db.run("INSERT INTO plan_items (id, sprint, title, status, position) VALUES (?, ?, ?, 'done', ?)", ['invalid-done-item', 'fixture', 'fixture', 1])
@@ -472,7 +462,7 @@ describe('SQLite migrations', () => {
         const ftsRebuiltAfterCorruption = rebuildMemoryFts()
         db.exec('DROP TABLE memory_fts')
         const ftsRebuiltWithIncompatibility = rebuildMemoryFts()
-        process.stdout.write(JSON.stringify({ tables, runsColumns, filesColumns, evalTrialColumns, chatTurnColumns, chatMessageColumns, chatSessionColumns, planItemColumns, schemaVersions, runDefaults, statusNotNull, duplicatePathRejected, uniqueFilesIndex, foreignKeys, requiredIndexes, invalidEvalFkRejected, donePlanItemWithoutCommitRejected, memoryCountBefore, memoryCountAfter, ftsMatchCount, ftsRebuiltAfterCorruption, ftsRebuiltWithIncompatibility }))
+        process.stdout.write(JSON.stringify({ tables, runsColumns, chatTurnColumns, chatMessageColumns, chatSessionColumns, planItemColumns, schemaVersions, runDefaults, statusNotNull, duplicatePathRejected, foreignKeys, requiredIndexes, donePlanItemWithoutCommitRejected, memoryCountBefore, memoryCountAfter, ftsMatchCount, ftsRebuiltAfterCorruption, ftsRebuiltWithIncompatibility }))
         db.close()
       `,
       )
@@ -480,10 +470,7 @@ describe('SQLite migrations', () => {
       expect(result.tables).toEqual(
         expect.arrayContaining([
           'projects',
-          'context_chunks',
           'runs',
-          'files',
-          'code_edges',
           'memory_entries',
           'memory_conflicts',
           'memory_fts',
@@ -493,15 +480,23 @@ describe('SQLite migrations', () => {
           'console_commands',
           'instincts',
           'run_steps',
-          'eval_trials',
           'chat_turns',
           'plan_items',
           'plan_item_deps',
           'plan_doc_segments',
           'schema_migrations',
-          'orchestration_runs',
         ]),
       )
+      for (const table of [
+        'files',
+        'code_edges',
+        'context_chunks',
+        'orchestration_runs',
+        'orchestration_leases',
+        'eval_trials',
+      ]) {
+        expect(result.tables).not.toContain(table)
+      }
       expect(result.schemaVersions).toEqual([
         { version: 1, name: 'baseline-current-schema' },
         { version: 2, name: 'chat-sessions' },
@@ -549,6 +544,7 @@ describe('SQLite migrations', () => {
         { version: 44, name: 'chat-cut-report' },
         { version: 45, name: 'task-launches' },
         { version: 46, name: 'run-roles' },
+        { version: 47, name: 'drop-unused-tables' },
       ])
       expect(result.runsColumns).toEqual(
         expect.arrayContaining([
@@ -565,7 +561,6 @@ describe('SQLite migrations', () => {
           'context_window_tokens',
         ]),
       )
-      expect(result.filesColumns).toContain('embedding')
       expect(result.chatSessionColumns).toEqual(
         expect.arrayContaining([
           'codex_thread_id',
@@ -573,17 +568,6 @@ describe('SQLite migrations', () => {
           'claude_session_id',
           'claude_context_hash',
           'claude_message_count',
-        ]),
-      )
-      expect(result.evalTrialColumns).toEqual(
-        expect.arrayContaining([
-          'run_id',
-          'eval_task_id',
-          'trial_index',
-          'batch_id',
-          'config_json',
-          'passed',
-          'created_at',
         ]),
       )
       expect(result.chatTurnColumns).toEqual(
@@ -616,16 +600,80 @@ describe('SQLite migrations', () => {
       })
       expect(result.statusNotNull).toBe(1)
       expect(result.duplicatePathRejected).toBe(true)
-      expect(result.uniqueFilesIndex).toBe(true)
       expect(result.foreignKeys).toBe(1)
       expect(result.requiredIndexes).toBe(true)
-      expect(result.invalidEvalFkRejected).toBe(true)
       expect(result.donePlanItemWithoutCommitRejected).toBe(true)
       expect(result.memoryCountBefore).toBe(0)
       expect(result.memoryCountAfter).toBe(1)
       expect(result.ftsMatchCount).toBe(1)
       expect(result.ftsRebuiltAfterCorruption).toBe(true)
       expect(result.ftsRebuiltWithIncompatibility).toBe(false)
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
+
+  it('migration 47 drops populated unused tables and preserves projects and runs', async () => {
+    const home = tempHome()
+    try {
+      const result = (await runMigrationProcess(
+        home,
+        `
+        const { runMigrations } = await import('./src/db/migrate.ts')
+        const { db } = await import('./src/db/sqlite.ts')
+        runMigrations()
+        db.exec("DELETE FROM schema_migrations WHERE version = 47")
+        db.exec(\`
+          CREATE TABLE files (id INTEGER PRIMARY KEY, project_id TEXT REFERENCES projects(id));
+          CREATE TABLE code_edges (id INTEGER PRIMARY KEY, from_file_id INTEGER REFERENCES files(id));
+          CREATE INDEX idx_edges_from ON code_edges(from_file_id);
+          CREATE TABLE context_chunks (id TEXT PRIMARY KEY, project_id TEXT REFERENCES projects(id));
+          CREATE TABLE orchestration_runs (run_id TEXT PRIMARY KEY);
+          CREATE TABLE orchestration_leases (run_id TEXT REFERENCES orchestration_runs(run_id));
+          CREATE TABLE eval_trials (id INTEGER PRIMARY KEY, run_id TEXT REFERENCES runs(id));
+          INSERT INTO projects (id, path, stack_profile, agents_md, last_updated)
+            VALUES ('kept-project', '/kept', '{}', 'kept agents', 'before');
+          INSERT INTO runs (id, project_id, prompt, task_class, model, provider, status, created_at)
+            VALUES ('kept-run', 'kept-project', 'kept prompt', 'test', 'model', 'provider', 'done', 'before');
+          INSERT INTO files VALUES (1, 'kept-project');
+          INSERT INTO code_edges VALUES (1, 1);
+          INSERT INTO context_chunks VALUES ('chunk', 'kept-project');
+          INSERT INTO orchestration_runs VALUES ('orchestration');
+          INSERT INTO orchestration_leases VALUES ('orchestration');
+          INSERT INTO eval_trials VALUES (1, 'kept-run');
+        \`)
+        const projectsBefore = db.query('SELECT * FROM projects ORDER BY id').all()
+        const runsBefore = db.query('SELECT * FROM runs ORDER BY id').all()
+        runMigrations()
+        runMigrations()
+        const tables = db.query("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(row => row.name)
+        const schemaVersions = db.query('SELECT version, name FROM schema_migrations ORDER BY version').all()
+        const preserved = JSON.stringify(projectsBefore) === JSON.stringify(db.query('SELECT * FROM projects ORDER BY id').all())
+          && JSON.stringify(runsBefore) === JSON.stringify(db.query('SELECT * FROM runs ORDER BY id').all())
+        const foreignKeyCheck = db.query('PRAGMA foreign_key_check').all()
+        const remainingIndex = db.query("SELECT name FROM sqlite_master WHERE name = 'idx_edges_from'").get()
+        process.stdout.write(JSON.stringify({ tables, schemaVersions, preserved, foreignKeyCheck, remainingIndex }))
+        db.close()
+        `,
+      )) as ChildResult & {
+        preserved: boolean
+        foreignKeyCheck: unknown[]
+        remainingIndex: unknown
+      }
+      for (const table of [
+        'files',
+        'code_edges',
+        'context_chunks',
+        'orchestration_runs',
+        'orchestration_leases',
+        'eval_trials',
+      ]) {
+        expect(result.tables).not.toContain(table)
+      }
+      expect(result.schemaVersions?.at(-1)).toEqual({ version: 47, name: 'drop-unused-tables' })
+      expect(result.preserved).toBe(true)
+      expect(result.foreignKeyCheck).toEqual([])
+      expect(result.remainingIndex).toBeNull()
     } finally {
       rmSync(home, { recursive: true, force: true })
     }
@@ -705,6 +753,7 @@ describe('SQLite migrations', () => {
         { version: 44, name: 'chat-cut-report' },
         { version: 45, name: 'task-launches' },
         { version: 46, name: 'run-roles' },
+        { version: 47, name: 'drop-unused-tables' },
       ])
       expect(result.legacyTaskIdDefault).toBeNull()
     } finally {
@@ -778,7 +827,7 @@ describe('SQLite migrations', () => {
       expect(first.afterFirst.message).toBe('preserve this message')
       expect(first.afterFirst.v4).toBe('run-files-read')
       expect(first.afterFirst.v9Count).toBe(1)
-      expect(first.afterSecond).toEqual({ v9Count: 1, schemaCount: 46 })
+      expect(first.afterSecond).toEqual({ v9Count: 1, schemaCount: 47 })
     } finally {
       rmSync(home, { recursive: true, force: true })
     }
@@ -855,7 +904,7 @@ describe('SQLite migrations', () => {
 
       expect(result.runCount).toBe(1)
       expect(result.ftsTriggers).toBe(3)
-      expect(result.schemaCount).toBe(46)
+      expect(result.schemaCount).toBe(47)
     } finally {
       rmSync(home, { recursive: true, force: true })
     }
@@ -871,7 +920,7 @@ describe('SQLite migrations', () => {
         const { db } = await import('./src/db/sqlite.ts')
         runMigrations()
         const step = {
-          version: 47,
+          version: 48,
           name: 'migration-test-probe',
           precondition(database) {
             if (database.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'runs'").get() === null) {
@@ -896,8 +945,8 @@ describe('SQLite migrations', () => {
       `,
       )
 
-      expect(result.evidence).toHaveLength(47)
-      expect(result.evidence?.[46]).toMatchObject({ version: 47, name: 'migration-test-probe' })
+      expect(result.evidence).toHaveLength(48)
+      expect(result.evidence?.[47]).toMatchObject({ version: 48, name: 'migration-test-probe' })
       expect(result.evidence?.[9]?.applied_at).toEqual(expect.any(String))
       expect(result.probeCount).toBe(1)
     } finally {
@@ -916,7 +965,7 @@ describe('SQLite migrations', () => {
         const { db } = await import('./src/db/sqlite.ts')
         runMigrations()
         const failedStep = {
-          version: 47,
+          version: 48,
           name: 'migration-test-failure',
           precondition() {},
           apply(database) {
@@ -931,7 +980,7 @@ describe('SQLite migrations', () => {
         db.close()
         const reopened = new Database(process.env.ORCHESTOS_HOME + '/.orchestos/db.sqlite')
         const failedTableCount = reopened.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = 'migration_partial'").get().count
-        const failedVersionCount = reopened.query('SELECT COUNT(*) AS count FROM schema_migrations WHERE version = 47').get().count
+        const failedVersionCount = reopened.query('SELECT COUNT(*) AS count FROM schema_migrations WHERE version = 48').get().count
         process.stdout.write(JSON.stringify({ failedTableCount, failedVersionCount }))
         reopened.close()
       `,
@@ -954,7 +1003,7 @@ describe('SQLite migrations', () => {
         const { db } = await import('./src/db/sqlite.ts')
         runMigrations()
         const preconditionFailure = {
-          version: 47,
+          version: 48,
           name: 'migration-test-precondition-failure',
           precondition() { throw new Error('injected precondition failure') },
           apply(database) { database.exec('CREATE TABLE migration_precondition_partial (id INTEGER PRIMARY KEY)') },
@@ -964,7 +1013,7 @@ describe('SQLite migrations', () => {
         const preconditionTableCount = db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = 'migration_precondition_partial'").get().count
 
         const postconditionFailure = {
-          version: 47,
+          version: 48,
           name: 'migration-test-postcondition-failure',
           precondition() {},
           apply(database) { database.exec('CREATE TABLE migration_postcondition_partial (id INTEGER PRIMARY KEY)') },
@@ -974,7 +1023,7 @@ describe('SQLite migrations', () => {
         const postconditionTableCount = db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = 'migration_postcondition_partial'").get().count
 
         const recoveryStep = {
-          version: 47,
+          version: 48,
           name: 'migration-test-recovery',
           precondition() {},
           apply(database) { database.exec('CREATE TABLE migration_recovery (id INTEGER PRIMARY KEY)') },
@@ -984,7 +1033,7 @@ describe('SQLite migrations', () => {
         }
         applyMigrationSteps([...FUTURE_MIGRATIONS, recoveryStep])
         const recoveryCount = db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = 'migration_recovery'").get().count
-        const recoveryVersionCount = db.query('SELECT COUNT(*) AS count FROM schema_migrations WHERE version = 47').get().count
+        const recoveryVersionCount = db.query('SELECT COUNT(*) AS count FROM schema_migrations WHERE version = 48').get().count
         process.stdout.write(JSON.stringify({ preconditionTableCount, postconditionTableCount, recoveryCount, recoveryVersionCount }))
         db.close()
       `,

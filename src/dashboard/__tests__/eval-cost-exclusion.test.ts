@@ -20,24 +20,17 @@ function insertFixtureRun(id: string, model: string, cost: number): void {
   )
 }
 
-describe('dashboard cost queries exclude eval trials', () => {
+describe('dashboard cost queries include all runs', () => {
   beforeAll(() => {
     insertFixtureRun(controlRunId, controlModel, 1.25)
     insertFixtureRun(evalRunId, evalModel, 99)
-    db.run(
-      `INSERT INTO eval_trials
-        (run_id, eval_task_id, trial_index, batch_id, config_json, passed, created_at)
-       VALUES (?, 'fixture-eval', 1, ?, '{}', 1, ?)`,
-      [evalRunId, `batch-${suffix}`, now],
-    )
   })
 
   afterAll(() => {
-    db.run('DELETE FROM eval_trials WHERE run_id = ?', [evalRunId])
     db.run('DELETE FROM runs WHERE id IN (?, ?)', [controlRunId, evalRunId])
   })
 
-  test('GET /api/usage includes ordinary runs and excludes eval runs', async () => {
+  test('GET /api/usage includes every run', async () => {
     const response = await handleApiUsage()
     const body = (await response.json()) as {
       byDayModel: Array<{ model: string; usd: number; runs: number }>
@@ -47,18 +40,20 @@ describe('dashboard cost queries exclude eval trials', () => {
       usd: 1.25,
       runs: 1,
     })
-    expect(body.byDayModel.some((row) => row.model === evalModel)).toBe(false)
+    expect(body.byDayModel.find((row) => row.model === evalModel)).toMatchObject({
+      usd: 99,
+      runs: 1,
+    })
   })
 
-  test('GET /api/health costLast7d uses the same non-eval total', async () => {
+  test('GET /api/health costLast7d uses the same total', async () => {
     const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
     const expected =
       db
         .query<{ total: number }, string>(
           `SELECT COALESCE(SUM(runs.usd_cost), 0) AS total
          FROM runs
-         LEFT JOIN eval_trials ON eval_trials.run_id = runs.id
-         WHERE runs.created_at >= ? AND eval_trials.run_id IS NULL`,
+         WHERE runs.created_at >= ?`,
         )
         .get(cutoff)?.total ?? 0
 

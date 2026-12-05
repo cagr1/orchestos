@@ -304,7 +304,7 @@ it('AUD.20 unreadable tasks keep the watch and polling alive', () => {
   }
 })
 
-it('AUD.20 deleting a run clears required trials and nullable turn references with foreign keys on', async () => {
+it('AUD.20 deleting a run clears nullable turn references with foreign keys on', async () => {
   const { deleteRun } = await import('../../db/runs.ts')
   const prior = db.query<{ foreign_keys: number }, []>('PRAGMA foreign_keys').get()!.foreign_keys
   const id = randomUUID()
@@ -317,22 +317,16 @@ it('AUD.20 deleting a run clears required trials and nullable turn references wi
       [id],
     )
     db.run(
-      "INSERT INTO eval_trials (run_id, eval_task_id, trial_index, batch_id, config_json, passed, created_at) VALUES (?, 'test', 0, 'test', '{}', 1, 'now')",
-      [id],
-    )
-    db.run(
       "INSERT INTO chat_turns (id, session_id, request_key, input_fingerprint, status, run_id, created_at, updated_at) VALUES (?, ?, 'aud20', 'test', 'completed', ?, 'now', 'now')",
       [turn, session, id],
     )
     expect(deleteRun(id)).toBe(true)
-    expect(db.query('SELECT id FROM eval_trials WHERE run_id = ?').all(id)).toHaveLength(0)
     expect(
       db
         .query<{ run_id: string | null }, [string]>('SELECT run_id FROM chat_turns WHERE id = ?')
         .get(turn)?.run_id,
     ).toBeNull()
   } finally {
-    db.run('DELETE FROM eval_trials WHERE run_id = ?', [id])
     deleteChatSession(session)
     db.run('DELETE FROM runs WHERE id = ?', [id])
     db.exec(`PRAGMA foreign_keys = ${prior}`)
