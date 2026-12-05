@@ -137,7 +137,19 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   pre-push ni de noche. Tres corridas seguidas en verde descongelan § "Congelados".
   2026-12-05: el script dejaba su temporal (7 carpetas, ~60 MB, borradas); ahora lo borra si pasa y, si falla, lo
   conserva en `result.temp_dir` para diagnosticar (así se halló la causa de USO.86). qa: un `rm` fallido ya no impide
-  escribir `result.json`.
+  escribir `result.json`. Corrida 2 (`9a39b0d5`, 2026-12-05 19:56): fail — 0 intervenciones (USO.86 resuelto: la tarea
+  arrancó sola), pero el agente pidió aprobación para su 2.º comando (`find imagenes …; node -v; npm -v`) a los 50 s,
+  nadie respondió y el tope de inactividad lo cortó a los 22 min (USO.87). El script no veía aprobaciones pendientes:
+  ahora aprueba las que llevan >2 min y las cuenta como intervención.
+- [x] **NORTE.1.2 — `approvalSince` conserva tiempos viejos (qa).** Hecho 2026-12-05: se limpian las entradas sin
+  aprobación pendiente; `run.test.ts` 15/0. Ejecutado por: mecanico; verificó Opus 5.5
+- [ ] **USO.87 — En Auto-edit, cada comando del agente espera aprobación.** (NORTE.1 corrida 2) `decideApproval`
+  (`src/run/approvals.ts:39-53`) aprueba solo ediciones y comandos `readOnly`; cualquier otro comando dentro del
+  proyecto (`npm install`, build, tests) pide aprobación y el agente queda inmóvil hasta que alguien la da. Choca con
+  la esencia (`AGENTS.md:11`: "corre build/tests e itera"); el mapa USO.70 fila 25 dejó la aprobación con "pausa
+  visible", sin decidir qué pide el modo por defecto. Decide Carlos: recomendación, Auto-edit aprueba también los
+  comandos dentro del worktree de la tarea (el trabajo se mergea tras QA y es reversible); fuera del proyecto,
+  `git push`/publicar y rutas protegidas siguen pidiendo aprobación.
 - [x] **GOV.4.1 — El aviso de /cut sale solo por contexto, no por turnos.** (Carlos, 2026-12-05: "deberías avisarme
   con un 25 % de contexto, no antes") El hook avisó a 80 turnos con 16 % de contexto. Quitar `warnOnTurns` de
   `.claude/hooks/context-budget.js` y sus tests; queda el aviso por tokens (250 K = 25 % de 1M).

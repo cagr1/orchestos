@@ -52,6 +52,22 @@
       "closedDate": null
     },
     {
+      "id": "NORTE.1.2",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "`approvalSince` conserva tiempos viejos (qa)",
+      "status": "done",
+      "closedDate": null
+    },
+    {
+      "id": "USO.87",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "En Auto-edit, cada comando del agente espera aprobación",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "GOV.4.1",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

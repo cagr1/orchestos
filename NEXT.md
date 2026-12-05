@@ -21,7 +21,7 @@ La Cosecha conserva sus commits `chore(tasks)` como registro (Carlos). Carlos: p
 ## Orden
 
 1. Cerrados 12-05: USO.86/86.1 (solo Manual retiene), PROC.2 (CI es la puerta), USO.85 (tope por inactividad).
-2. **NORTE.1** — `bun run norte` (90 min, gasta cupo; correr en segundo plano) hasta 3 pasadas seguidas; cada fallo
+2. **NORTE.1** — corrida 2 fail por USO.87 (aprobación sin respuesta); tras su decisión, corrida 3 — `bun run norte` (90 min, gasta cupo; correr en segundo plano) hasta 3 pasadas seguidas; cada fallo
    que muestre se abre como ítem. Con la primera verde, podar `scripts/ui-gate/` (PROC.1 fila 19).
 3. **USO.82**, **USO.81**, **USO.78.1**, **USO.59**, **USO.60** — si NORTE.1 los toca.
 4. **VER.1** → **USO.80** → **VER.2** (`/effort high` solo para sus specs); **USO.70**/**70.4** si NORTE.1 los toca.
@@ -32,6 +32,7 @@ antes de delegar (el preflight lo exige); las sesiones con proyecto viven en Dev
 
 ## Decisiones pendientes de Carlos
 
+- **USO.87** (bloquea NORTE.1): ¿Auto-edit aprueba los comandos dentro del worktree? Recomendación: sí.
 - `/effort xhigh` quedó como default de sesiones nuevas (12-05) y `rules.md` lo prohíbe: ¿`medium` o se cambia la regla?
 - Vault con 2 commits sin push (`fc128dc` ajeno, `ef9c5d1` poda de `rules.md`).
 - Usuario principal "sabe qué quiere y no programa bien", diff como modo avanzado (USO.84). Recomendación: sí.

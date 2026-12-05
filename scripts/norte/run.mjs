@@ -105,6 +105,7 @@ async function waitTasks({ api, projectId, sessionId, page, composer, timeoutMs,
   const headers = { 'x-orchestos-project-id': projectId }
   const deadline = Date.now() + timeoutMs
   const pendingSince = new Map()
+  const approvalSince = new Map()
   let confirmed = false
   let known = await knownTurnIds(api, projectId, sessionId)
   const intervene = async (reason, action, perform) => {
@@ -165,6 +166,22 @@ async function waitTasks({ api, projectId, sessionId, page, composer, timeoutMs,
       )
         return
       pendingSince.set(task.id, Date.now())
+    }
+    // Una acción esperando aprobación es intervención humana: se aprueba y se cuenta.
+    for (const id of approvalSince.keys())
+      if (!tasks.some((t) => t.id === id && t.pendingApprovals > 0)) approvalSince.delete(id)
+    for (const task of tasks.filter((t) => t.pendingApprovals > 0 && t.runId)) {
+      if (!approvalSince.has(task.id)) approvalSince.set(task.id, Date.now())
+      if (Date.now() - approvalSince.get(task.id) <= 120_000) continue
+      const route = `/api/runs/${encodeURIComponent(task.runId)}/approval`
+      for (const { approvalId, kind, detail } of (await api(route, { headers })).data.pending) {
+        const what = detail?.command ?? detail?.files?.join(', ') ?? kind
+        const body = JSON.stringify({ approvalId, decision: 'approve' })
+        const approve = () => api(route, { method: 'POST', headers, body })
+        if (!(await intervene(`${task.id}: approval pending >2 min (${what})`, 'Approve', approve)))
+          return
+      }
+      approvalSince.delete(task.id)
     }
     await delay(Math.min(10_000, Math.max(0, deadline - Date.now())))
   }
