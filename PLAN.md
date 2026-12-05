@@ -174,6 +174,11 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Hecho 2026-12-05: reglas en `AGENTS.md` § Gates y tests, `CLAUDE.md`, `CONTEXT.md` y `check-coverage.ts`; fuera
   `scripts/nightly-pause.json` (sin lectores). Hooks: 45/0, test nuevo rojo sin el cambio; `test:coverage` 3421/0.
   Ejecutado por: mecanico (hooks), Opus 5.5 (reglas); revisó qa (Codex: hooks conformes); verificó Opus 5.5
+  Peso de arranque (Carlos, 12-05: "mira por qué Claude pesa 9,7k tokens"): 21.684 → 16.960 caracteres (~9,8k → 7,7k
+  tokens; el guard ya no avisa). Mismas reglas sin historia: `rules.md` global 9.701 → 7.138 (historia en
+  `method/detail/historia.md` del vault), `CLAUDE.md` 4.112 → 3.345 (historia en `docs/done/claude-md-historia.md`),
+  `MEMORY.md` 7.871 → 6.477 (6 memorias a `archive/`: repetían reglas escritas o estaban viejas, p. ej. "nunca
+  `--no-verify`").
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
 - [ ] **USO.81 — Dev abre la sesión de un proyecto borrado.** (La Cosecha, fallo a) En un navegador nuevo, Dev abre la
