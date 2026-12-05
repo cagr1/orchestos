@@ -11,7 +11,7 @@ import {
   pendingApprovals,
   resolveApproval,
 } from '../../run/approvals.ts'
-import { loadTasks, updateTaskStatus } from '../../tasks/loader.ts'
+import { loadTasks, tasksPath as taskFilePath, updateTaskStatus } from '../../tasks/loader.ts'
 import {
   handleApiTaskLaunch,
   handleApiTasks,
@@ -44,18 +44,18 @@ describe('dashboard task run session reporting', () => {
     const root = mkdtempSync(join(tmpdir(), 'orchestos-task-run-session-'))
     roots.push(root)
     writeFileSync(
-      join(root, 'tasks.yaml'),
+      taskFilePath(root),
       'version: 1\nproject: test\ntasks:\n  - id: task-test\n    description: Test\n    executor: openrouter\n    input: []\n    output: [out.txt]\n    depends_on: []\n    status: running\n    retry_count: 0\n',
     )
     for (const args of [
       ['init', '-b', 'main'],
-      ['add', 'tasks.yaml'],
       [
         '-c',
         'user.name=OrchestOS test',
         '-c',
         'user.email=test@invalid',
         'commit',
+        '--allow-empty',
         '-m',
         'fixture',
       ],
@@ -105,7 +105,7 @@ describe('dashboard task commit-run (ERP.4.13)', () => {
     const root = mkdtempSync(join(tmpdir(), 'orchestos-commit-run-'))
     roots.push(root)
     writeFileSync(
-      join(root, 'tasks.yaml'),
+      taskFilePath(root),
       'version: 1\nproject: test\ntasks:\n  - id: task-dirty\n    description: Test\n    executor: openrouter\n    input: []\n    output: [out.txt]\n    depends_on: []\n    status: pending\n    retry_count: 0\n    retry_reason: "uncommitted changes: a.txt"\n',
     )
     git(root, 'init', '-b', 'main')
@@ -115,7 +115,7 @@ describe('dashboard task commit-run (ERP.4.13)', () => {
       join(root, 'orchestos.config.yaml'),
       'roles:\n  executor: { agent: codex, model: test }\n  reviewer: { agent: codex, model: test }\n',
     )
-    git(root, 'add', 'tasks.yaml', 'orchestos.config.yaml')
+    git(root, 'add', 'orchestos.config.yaml')
     git(root, 'commit', '-m', 'fixture')
     writeFileSync(join(root, 'a.txt'), 'a')
     writeFileSync(join(root, 'b.txt'), 'b')
@@ -279,7 +279,7 @@ describe('dashboard task commit-run (ERP.4.13)', () => {
       )
       expect(files).toBe('a.txt')
       expect(git(root, 'status', '--porcelain')).toContain('b.txt')
-      expect(readFileSync(join(root, 'tasks.yaml'), 'utf8')).not.toContain('uncommitted changes')
+      expect(readFileSync(taskFilePath(root), 'utf8')).not.toContain('uncommitted changes')
     } finally {
       Bun.spawn = originalSpawn
     }
@@ -289,7 +289,7 @@ describe('dashboard task commit-run (ERP.4.13)', () => {
     'reinicia retry_count al relanzar manualmente una tarea %s agotada',
     async (status) => {
       const root = fixture()
-      const path = join(root, 'tasks.yaml')
+      const path = taskFilePath(root)
       writeFileSync(
         path,
         readFileSync(path, 'utf8')
@@ -350,7 +350,7 @@ describe('dashboard task rows lastRunAt (UI.26.3)', () => {
     roots.push(root)
     const runLine = runId ? `    run_id: ${runId}\n` : ''
     writeFileSync(
-      join(root, 'tasks.yaml'),
+      taskFilePath(root),
       `version: 1\nproject: test\ntasks:\n  - id: task-a\n    description: A\n    executor: openrouter\n    input: []\n    output: [out.txt]\n    depends_on: []\n    status: done\n    retry_count: 0\n${runLine}`,
     )
     return root
@@ -418,7 +418,7 @@ describe('task approval rows (ERP.7.1b)', () => {
   test('counts live requests, binds the watch session and clears both outside running', async () => {
     const root = mkdtempSync(join(tmpdir(), 'task-approval-'))
     roots.push(root)
-    const path = join(root, 'tasks.yaml')
+    const path = taskFilePath(root)
     const yaml =
       'version: 1\nproject: test\ntasks:\n  - id: approval-task\n    description: Approval\n    executor: openrouter\n    output: [out.txt]\n    status: running\n'
     writeFileSync(path, yaml)
@@ -466,7 +466,7 @@ describe('ONB.2 roles opcionales', () => {
     const root = mkdtempSync(join(tmpdir(), 'orchestos-unassigned-'))
     roots.push(root)
     writeFileSync(
-      join(root, 'tasks.yaml'),
+      taskFilePath(root),
       'version: 1\nproject: test\ntasks:\n  - id: unassigned\n    description: Test\n    input: []\n    output: [out.txt]\n    status: failed\n',
     )
     writeFileSync(

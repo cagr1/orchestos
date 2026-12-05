@@ -8,6 +8,7 @@ import { getProject, upsertProject } from '../../db/projects.ts'
 import { insertRun } from '../../db/runs.ts'
 import { db } from '../../db/sqlite.ts'
 import { DIRTY_TREE_REASON_PREFIX } from '../../run/sandbox-policy.ts'
+import { tasksPath as taskFilePath } from '../../tasks/loader.ts'
 import { reportTaskOutcome } from './task-report.ts'
 import { INTERRUPTED_REASON } from './task-run-reconcile.ts'
 
@@ -33,7 +34,7 @@ function setup(status: string, retryReason?: string, retryCount = 0) {
   if (!projectId) throw new Error('Fixture project was not registered')
   const taskId = `report-${randomUUID()}`
   writeFileSync(
-    join(root, 'tasks.yaml'),
+    taskFilePath(root),
     `version: 1\nproject: report-test\ntasks:\n  - id: ${taskId}\n    description: Report test\n    executor: openrouter\n    input: []\n    output: [out.txt]\n    depends_on: []\n    status: ${status}\n    retry_count: ${retryCount}\n${retryReason ? `    retry_reason: ${JSON.stringify(retryReason)}\n` : ''}`,
   )
   const session = createChatSession({ agent: 'api' })
@@ -256,8 +257,7 @@ describe('reportTaskOutcome', () => {
         env: { PATH: process.env.PATH ?? '', HOME: root },
       })
     git('init', '-b', 'master')
-    git('add', 'tasks.yaml')
-    git('commit', '-m', 'base')
+    git('commit', '--allow-empty', '-m', 'base')
     writeFileSync(join(root, 'sucio.txt'), 'x')
     reportTaskOutcome(root, session.id, taskId, projectId)
     const message = listChatMessages(session.id)[0]
@@ -275,7 +275,7 @@ it('task reports persist requested and effective approval modes with registry CL
     ['opencode', 'auto-edit', 'opencode'],
   ]) {
     const { root, session, taskId, projectId } = setup('done')
-    const path = join(root, 'tasks.yaml')
+    const path = taskFilePath(root)
     writeFileSync(path, `${readFileSync(path, 'utf8')}    approvalMode: auto-edit\n`)
     addRun(taskId, 'done', projectId, 'done', provider)
     reportTaskOutcome(root, session.id, taskId, projectId)
@@ -460,8 +460,7 @@ describe('run roles in the task report', () => {
         env: { PATH: process.env.PATH ?? '', HOME: root },
       })
     git('init', '-b', 'master')
-    git('add', 'tasks.yaml')
-    git('commit', '-m', 'base')
+    git('commit', '--allow-empty', '-m', 'base')
     writeFileSync(join(root, 'a.txt'), 'x')
     writeFileSync(join(root, 'b.txt'), 'x')
     addRun(taskId, 'ok', projectId, 'done', 'claude', {

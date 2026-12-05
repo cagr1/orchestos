@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parse as yamlParse, stringify as yamlStringify } from 'yaml'
 import { runGraph } from '../run/graph-runner.ts'
+import { tasksPath as taskFilePath } from '../tasks/loader.ts'
 
 // ── Stub runTask/diagnoseTask/loadTasks/updateTaskStatus via runGraph's injection seam
 // (GraphRunOpts.*Fn), NOT mock.module() — Bun's mock.module() replaces a module for the
@@ -18,7 +19,7 @@ const runTaskMock = mock()
 const diagnoseTaskMock = mock()
 
 function fakeLoadTasks(root: string): { version: 1; project: string; tasks: any[] } {
-  return yamlParse(readFileSync(join(root, 'tasks.yaml'), 'utf-8'))
+  return yamlParse(readFileSync(taskFilePath(root), 'utf-8'))
 }
 
 function fakeUpdateTaskStatus(root: string, taskId: string, patch: Record<string, unknown>): void {
@@ -26,7 +27,7 @@ function fakeUpdateTaskStatus(root: string, taskId: string, patch: Record<string
   const task = file.tasks.find((t: any) => t.id === taskId)
   if (!task) throw new Error(`Task "${taskId}" not found in tasks.yaml`)
   Object.assign(task, patch)
-  writeFileSync(join(root, 'tasks.yaml'), yamlStringify(file, { lineWidth: 120 }), 'utf-8')
+  writeFileSync(taskFilePath(root), yamlStringify(file, { lineWidth: 120 }), 'utf-8')
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -46,7 +47,7 @@ function makeTask(id: string, deps: string[] = []): Record<string, unknown> {
 
 function writeTasks(root: string, tasks: Record<string, unknown>[]): void {
   writeFileSync(
-    join(root, 'tasks.yaml'),
+    taskFilePath(root),
     yamlStringify({ version: 1, project: 'test-project', tasks }, { lineWidth: 120 }),
     'utf-8',
   )
@@ -136,7 +137,6 @@ function makeOpts(root: string, overrides: Record<string, unknown> = {}) {
     diagnoseFn: diagnoseTaskMock as any,
     loadTasksFn: fakeLoadTasks as any,
     updateTaskStatusFn: fakeUpdateTaskStatus as any,
-    commitTasksYamlFn: (() => {}) as any,
     ...overrides,
   }
 }
@@ -166,8 +166,7 @@ describe('runGraph (D1)', () => {
     writeTasks(tmpDir, [makeTask('a')])
     for (const args of [
       ['init'],
-      ['add', 'tasks.yaml'],
-      ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-m', 'fixture'],
+      ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '--allow-empty', '-m', 'fixture'],
     ]) {
       expect(Bun.spawnSync(['git', ...args], { cwd: tmpDir }).exitCode).toBe(0)
     }

@@ -10,7 +10,7 @@ import { db } from '../../db/sqlite.ts'
 import { getTaskLaunch, insertTaskLaunch, taskLaunchSettled } from '../../db/task-launches.ts'
 import { listTaskRunWatch, upsertTaskRunWatch } from '../../db/task-run-watch.ts'
 import { DIRTY_TREE_REASON_PREFIX } from '../../run/sandbox-policy.ts'
-import { loadTasks } from '../../tasks/loader.ts'
+import { loadTasks, tasksPath as taskFilePath } from '../../tasks/loader.ts'
 import { settleTaskRun } from './task-report.ts'
 import {
   commandIsRunnerOf,
@@ -51,7 +51,7 @@ function setup(
   roots.push(root)
   const taskId = `reconcile-${randomUUID()}`
   writeFileSync(
-    join(root, 'tasks.yaml'),
+    taskFilePath(root),
     `version: 1\nproject: reconcile-test\ntasks:\n  - id: ${taskId}\n    description: Reconcile test\n    executor: openrouter\n    input: []\n    output: [out.txt]\n    depends_on: []\n    status: ${status}\n    retry_count: ${retryCount}\n`,
   )
   if (opts.registerProject !== false) upsertProject(root, {} as never, '')
@@ -144,10 +144,7 @@ describe('reconcileTaskRuns', () => {
   it('tarea inexistente o proyecto no registrado: borra la fila sin reportar', () => {
     const gone = setup('done', { registerProject: false })
     const noTask = setup('done')
-    writeFileSync(
-      join(noTask.root, 'tasks.yaml'),
-      'version: 1\nproject: reconcile-test\ntasks: []\n',
-    )
+    writeFileSync(taskFilePath(noTask.root), 'version: 1\nproject: reconcile-test\ntasks: []\n')
     reconcileTaskRuns({ probe: dead, schedule: noSchedule }).stop()
     expect(watching(gone.root)).toHaveLength(0)
     expect(watching(noTask.root)).toHaveLength(0)
@@ -287,7 +284,7 @@ describe('commandIsRunnerOf', () => {
 
 it('AUD.20 unreadable tasks keep the watch and polling alive', () => {
   const { root } = setup('running')
-  writeFileSync(join(root, 'tasks.yaml'), 'tasks: [invalid')
+  writeFileSync(taskFilePath(root), 'tasks: [invalid')
   let scheduled = false
   const handle = reconcileTaskRuns({
     probe: dead,
@@ -384,7 +381,7 @@ describe('durable task launch reconciliation', () => {
     expect(watching(root)).toHaveLength(1)
     expect(reports(required(sessionId), taskId)).toHaveLength(0)
     writeFileSync(
-      join(root, 'tasks.yaml'),
+      taskFilePath(root),
       `version: 1
 project: test
 tasks:
@@ -404,7 +401,7 @@ tasks:
   it('settles removed tasks and projects without reporting', () => {
     const removedProject = setup('running', { withLaunch: true, registerProject: false })
     const removedTask = setup('running', { withLaunch: true })
-    writeFileSync(join(removedTask.root, 'tasks.yaml'), 'version: 1\nproject: test\ntasks: []\n')
+    writeFileSync(taskFilePath(removedTask.root), 'version: 1\nproject: test\ntasks: []\n')
     reconcileTaskRuns({ probe: dead, schedule: noSchedule }).stop()
     for (const { row, root, sessionId, taskId } of [removedProject, removedTask]) {
       expect(taskLaunchSettled(required(getTaskLaunch(required(row.launch_id))))).toEqual({

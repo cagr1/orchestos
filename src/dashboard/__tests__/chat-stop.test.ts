@@ -14,6 +14,7 @@ async function isolated(body: string): Promise<any> {
         process.execPath,
         '-e',
         `
+      const { tasksPath } = await import('./src/tasks/loader.ts')
       const originalWhich = Bun.which
       Bun.which = (name, options) => name === 'claude' || name === 'codex' ? null : originalWhich(name, options)
       const { runMigrations } = await import('./src/db/migrate.ts')
@@ -160,8 +161,8 @@ for (const partial of ['', 'partial'])
     const root = process.env.ORCHESTOS_HOME + '/project'
     mkdirSync(root)
     writeFileSync(root + '/orchestos.config.yaml', 'roles:\\n  orchestrator: { agent: api, provider: openrouter, model: mock/model }\\n')
-    writeFileSync(root + '/tasks.yaml', 'version: 1\\nproject: fixture\\ntasks: []\\n')
-    const originalTasks = readFileSync(root + '/tasks.yaml', 'utf8')
+    writeFileSync(tasksPath(root), 'version: 1\\nproject: fixture\\ntasks: []\\n')
+    const originalTasks = readFileSync(tasksPath(root), 'utf8')
     db.run('INSERT INTO projects (id,path,stack_profile,agents_md,last_updated) VALUES (?,?,?,?,?)', ['fixture', root, '{}', '', new Date().toISOString()])
     db.run('UPDATE chat_sessions SET project_id = ?, mode = ? WHERE id = ?', ['fixture', 'code', session.id])
     let first, second, calls = 0
@@ -177,7 +178,7 @@ for (const partial of ['', 'partial'])
     }
     const response = await handleApiChat(new Request('http://localhost/api/chat?project=fixture', { method: 'POST', body: JSON.stringify({ sessionId: session.id, message: 'question', requestKey: 'stop', model: 'gpt-6-luna' }) }))
     const turn = turns.getLastTurn(session.id)
-    console.log(JSON.stringify({ status: response.status, body: await response.json(), turn, messages: sessions.listChatMessages(session.id), first, second, calls, tasksUnchanged: readFileSync(root + '/tasks.yaml', 'utf8') === originalTasks, finalStop: (await stop(turn.id)).status }))
+    console.log(JSON.stringify({ status: response.status, body: await response.json(), turn, messages: sessions.listChatMessages(session.id), first, second, calls, tasksUnchanged: readFileSync(tasksPath(root), 'utf8') === originalTasks, finalStop: (await stop(turn.id)).status }))
   `)
       expect(result.status).toBe(200)
       expect(result.body).toMatchObject({ text: partial, stopped: true })
@@ -353,7 +354,7 @@ const aud24Fixture = `
   const root = process.env.ORCHESTOS_HOME + '/project'
   mkdirSync(root)
   writeFileSync(root + '/orchestos.config.yaml', 'roles:\\n  orchestrator: { agent: api, provider: openrouter, model: mock/model }\\n')
-  writeFileSync(root + '/tasks.yaml', 'version: 1\\nproject: fixture\\ntasks: []\\n')
+  writeFileSync(tasksPath(root), 'version: 1\\nproject: fixture\\ntasks: []\\n')
   db.run('INSERT INTO projects (id,path,stack_profile,agents_md,last_updated) VALUES (?,?,?,?,?)', ['fixture', root, '{}', '', new Date().toISOString()])
   db.run('UPDATE chat_sessions SET project_id = ?, mode = ? WHERE id = ?', ['fixture', 'code', session.id])
   const { cliChatAdapterFor } = await import('./src/run/executors/chat-adapters.ts')

@@ -76,13 +76,19 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `['.gitignore']`. `bun run test:coverage` 3462/0; `tsc` 0. Los commits `chore(tasks)` de `tasks.yaml` en la historia
   del usuario pasan a USO.83.1.
   Ejecutado por: claude-opus-5-5 (fix chico) + gpt-6-luna (mecanico, 4 asserts) · revisión qa (gpt-6.1-sol): sin defectos · Spec: docs/specs/USO.83.md
-- [ ] **USO.83.1 — Las tareas de OrchestOS salen del repo y de la historia del usuario.** (Carlos, 2026-12-04: "hagamos
+- [x] **USO.83.1 — Las tareas de OrchestOS salen del repo y de la historia del usuario.** (Carlos, 2026-12-04: "hagamos
   lo correcto") Hoy cada cambio de estado de una tarea escribe `tasks.yaml` en la raíz del proyecto del usuario y lo
   commitea (`chore(tasks): add …`, `… pending`; `commitTasksYaml` en `src/dashboard/handlers/tasks.ts:444,481,804,839`
   y `src/run/commit-tasks-yaml.ts:50`); en La Cosecha, 2 commits y un archivo de 177 líneas que el usuario no pidió.
   Lo correcto: el estado de las tareas vive en `.orchestos/` (excluido) o en la DB, y el árbol limpio no depende de
   commitearlo. Toca 22 archivos que leen `tasks.yaml`: plan corto (dónde vive, cómo lo ve el worktree, migración de
   proyectos existentes) y GO antes de código.
+  Hecho 2026-12-05 (GO de Carlos): tareas en `.orchestos/tasks.yaml` (info/exclude), `tasksPath()` única ruta y
+  resuelve el repo principal desde un worktree (memoizado por raíz); sin `commitTasksYaml`/`commitFinalTaskState`; el
+  `tasks.yaml` de la raíz se copia una vez y no se toca. Flujo ui-gate `tasks.mjs` al día. `test:coverage` 3409/0.
+  En vivo (`docs/done/evidence/USO.83.1-live.log`): legado copiado, crear y borrar sin commits, árbol limpio. Lanzar y
+  cerrar con agente real: sin probar en vivo (NORTE.1 lo cubre).
+  Ejecutado por: gpt-6.2-sol (criterio) y gpt-6-luna (mecanico, ui-gate); verificó Opus 5.5 · Spec: docs/specs/USO.83.1.md
 - [ ] **PROC.1 — El proceso no pesa más que el producto.** (revisión crítica, problema 4) Filas 13–21 de
   `docs/specs/PODA-1-medicion.md`: mutación fuera del árbol, nocturnas y review nocturno apagados (0 corridas válidas
   en 7 noches; 77 de 88 abortadas), DREAMING y `runs-summary.json` fuera, pre-commit con `tsc`, secretos y Biome (el

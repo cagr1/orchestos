@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parse, stringify } from 'yaml'
+import { tasksPath as taskFilePath } from '../tasks/loader.ts'
 
 const source = resolve(import.meta.dir, '..')
 const moduleUrl = (path: string) => JSON.stringify(join(source, path))
@@ -74,14 +75,11 @@ describe('AUD.21 + AUD.5 task execution with isolated fake CLIs', () => {
   }
 
   function tasks(rows = [task()]) {
-    writeFileSync(
-      join(root, 'tasks.yaml'),
-      stringify({ version: 1, project: 'fixture', tasks: rows }),
-    )
+    writeFileSync(taskFilePath(root), stringify({ version: 1, project: 'fixture', tasks: rows }))
   }
 
   function loadTasks() {
-    return parse(readFileSync(join(root, 'tasks.yaml'), 'utf8')).tasks
+    return parse(readFileSync(taskFilePath(root), 'utf8')).tasks
   }
 
   function fakeClaude(body: string) {
@@ -195,8 +193,6 @@ describe('AUD.21 + AUD.5 task execution with isolated fake CLIs', () => {
       if (attempt < 3) {
         rows[0].status = 'pending'
         tasks(rows)
-        git('add', 'tasks.yaml')
-        git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-m', 'requeue')
       }
     }
   }, 15000)
@@ -206,8 +202,6 @@ describe('AUD.21 + AUD.5 task execution with isolated fake CLIs', () => {
     const criterion = 'The output contains the fixture text'
     const qaTask = Object.assign(task(), { acceptance_criteria: [criterion] })
     tasks([qaTask])
-    git('add', 'tasks.yaml')
-    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-m', 'add QA criterion')
     const qaEvent = (verdict: 'fail' | 'pass') =>
       JSON.stringify({
         type: 'assistant',
@@ -290,8 +284,6 @@ describe('AUD.21 + AUD.5 task execution with isolated fake CLIs', () => {
 
   it('--all reports the iteration cap and the remaining pending task', async () => {
     tasks(Array.from({ length: 21 }, (_, i) => task(`note-${i}`)))
-    git('add', 'tasks.yaml')
-    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-m', 'many tasks')
     fakeClaude(
       `echo fixture >> out.txt\necho '{"type":"result","result":"written","total_cost_usd":0.01}'`,
     )

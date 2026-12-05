@@ -1,0 +1,10 @@
+# USO.83.1 en vivo 2026-12-05T08:39:01-05:00 — dashboard real (puerto 4343, home temporal); repo con tasks.yaml legado commiteado en la raíz
+GET  /api/tasks: ["t1-util","t2-doc","nueva"]
+POST /api/tasks nueva: {"ok":true,"id":"nueva-mxagkz36"}
+GET  /api/tasks: ["t1-util","t2-doc","nueva","nueva-mxagkz36"]
+DELETE nueva: {"ok":true}
+GET  /api/tasks: ["t1-util","t2-doc","nueva-mxagkz36"]
+git log del proyecto: init|
+git status: []
+info/exclude: /.orchestos/tasks.yaml
+tasks.yaml de la raíz sin cambios: sí

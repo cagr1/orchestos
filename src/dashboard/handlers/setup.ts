@@ -5,7 +5,7 @@ import { getProject } from '../../db/projects.ts'
 import { DB_PATH, db } from '../../db/sqlite.ts'
 import { listInstincts } from '../../instincts/store.ts'
 import { listSpecs } from '../../spec/store.ts'
-import { loadTasks } from '../../tasks/loader.ts'
+import { loadTasks, tasksPath } from '../../tasks/loader.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
 import { envFilePath, maskKey, readEnv, SETTINGS_KEYS, writeEnv } from '../settings-store.ts'
 import type {
@@ -131,7 +131,7 @@ function handleApiSetup(root: string): Response {
     actionLabel: openai ? undefined : 'Add optional key',
   })
 
-  const hasTasks = existsSync(join(root, 'tasks.yaml'))
+  const hasTasks = existsSync(tasksPath(root))
   items.push({
     id: 'tasks-yaml',
     label: hasTasks ? 'tasks.yaml found' : 'tasks.yaml missing',
@@ -228,7 +228,7 @@ function handleApiHealth(root: string): Response {
       kind: 'credential',
       hint: openRouter ? 'OK' : 'Optional.',
     })
-    const hasTasks = existsSync(join(root, 'tasks.yaml'))
+    const hasTasks = existsSync(tasksPath(root))
     items.push({
       id: 'tasks-yaml',
       label: hasTasks ? 'tasks.yaml found' : 'tasks.yaml missing',
@@ -252,7 +252,7 @@ function handleApiHealth(root: string): Response {
 
   const blockedTasks: HealthBlockedTask[] = []
   try {
-    if (existsSync(join(root, 'tasks.yaml'))) {
+    if (existsSync(tasksPath(root))) {
       const file = loadTasks(root)
       for (const t of file.tasks as any[]) {
         if (t.status === 'failed_permanent' || t.status === 'paused') {

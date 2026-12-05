@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { join, relative } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { badRequest, parseJson, readBody, z } from '../../boundary/index.ts'
 import { writeChatImages } from '../../chat/attachment-files.ts'
 import { buildChatSystemPrompt, rejectedSessionTasks } from '../../chat/chat-context.ts'
@@ -134,7 +134,7 @@ import { redactSensitive } from '../../security/secrets.ts'
 import { untrustedContent } from '../../security/untrusted-content.ts'
 import { isReviewOnlyGate, listAllSkillCandidates } from '../../skills/catalog.ts'
 import { listSpecs } from '../../spec/store.ts'
-import { loadTasks } from '../../tasks/loader.ts'
+import { loadTasks, tasksPath } from '../../tasks/loader.ts'
 import { CODEX_COMMANDS, readCliCommands } from '../chat-cli-commands.ts'
 import { readCliModelCatalogsCached } from '../chat-cli-models.ts'
 import { appendLiveText, clearLiveText, getLiveText, replaceLiveText } from '../chat-live.ts'
@@ -687,7 +687,14 @@ export async function executeReadTasks(
   root = process.cwd(),
   observed?: (result: ReadOutcome) => void,
 ): Promise<string> {
-  return readProjectTextFile('tasks.yaml', root, observed)
+  try {
+    const path = tasksPath(root)
+    const projectRoot = dirname(dirname(path))
+    return readProjectTextFile(relative(projectRoot, path), projectRoot, observed)
+  } catch (error) {
+    observed?.(error instanceof PathPolicyError ? 'rejected' : 'failed')
+    return '[tasks.yaml not found in this project]'
+  }
 }
 
 export async function executeReadIdeas(
@@ -835,7 +842,11 @@ export function createAuditedProjectReader(root: string, audit: ReadAuditCollect
     read_ideas: executeReadIdeas,
     read_file: executeReadFile,
   }
-  const fixedPaths = { read_plan: 'PLAN.md', read_tasks: 'tasks.yaml', read_ideas: 'IDEAS.md' }
+  const fixedPaths = {
+    read_plan: 'PLAN.md',
+    read_tasks: '.orchestos/tasks.yaml',
+    read_ideas: 'IDEAS.md',
+  }
   return async (name, input, callId) => {
     if (!Object.hasOwn(readers, name)) throw new Error('Unsupported audited reader')
     const path =

@@ -15,6 +15,7 @@ test('task completion rechecks only the latest cut, preserving its base, handoff
       const { mock } = await import('bun:test')
       const { mkdirSync, writeFileSync } = await import('node:fs')
       const { join } = await import('node:path')
+      const { tasksPath: taskFilePath } = await import('./src/tasks/loader.ts')
       const { runMigrations } = await import('./src/db/migrate.ts')
       const { db } = await import('./src/db/sqlite.ts')
       const { createChatSession, appendChatExchange, appendCutReport, appendTaskReport, listChatMessages, setClaudeChatSession } = await import('./src/db/chat-sessions.ts')
@@ -22,7 +23,7 @@ test('task completion rechecks only the latest cut, preserving its base, handoff
       runMigrations()
       const root = join(process.env.ORCHESTOS_HOME, 'project')
       mkdirSync(root)
-      writeFileSync(join(root, 'tasks.yaml'), 'version: 1\nproject: fixture\ntasks: []\n')
+      writeFileSync(taskFilePath(root), 'version: 1\nproject: fixture\ntasks: []\n')
       const initial = { baseHead: 'before-turn', dirty: ['NEXT.md'], dirtyTotal: 1, branch: 'main', upstream: 'origin/main', ahead: 2, behind: 0, lock: 'held', handoff: 'Original handoff' }
       let handoff = null
       let fail = false

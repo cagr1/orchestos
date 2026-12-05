@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import {
   createWorktree,
   git,
@@ -224,7 +224,7 @@ describe('merge back preserves the user checkout', () => {
           git(['rev-list', '--parents', '-n', '1', 'HEAD'], worktree.path).stdout.split(' '),
         ).toHaveLength(3)
 
-        writeFileSync(join(root, 'tasks.yaml'), 'another task\n')
+        writeFileSync(resolve(root, 'tasks.yaml'), 'another task\n')
         expect(git(['add', 'tasks.yaml'], root).exitCode).toBe(0)
         commit(root, 'another task launched')
         expect(git(['branch', '-f', 'develop', 'main'], root).exitCode).toBe(0)

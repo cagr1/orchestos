@@ -6,7 +6,6 @@ import {
   updateTaskStatus as updateTaskStatusReal,
 } from '../tasks/loader.ts'
 import type { Task } from '../tasks/schema.ts'
-import { commitTasksYaml } from './commit-tasks-yaml.ts'
 import { runTask } from './harness.ts'
 import { RunLogger } from './logger.ts'
 import { MAX_RETRIES } from './qa.ts'
@@ -20,22 +19,6 @@ const GRAPH_MAX_ITERATIONS = 200
 const RATE_LIMIT_REQUEUE_DELAY_MS = 10_000
 /** Aviso informativo de costo de sesión, alineado con el cost_notice de context-monitor ($5). */
 const COST_NOTICE_THRESHOLD_USD = 5
-
-/**
- * CC.5 (2026-08-19) — bug real encontrado corriendo el gate multi-proyecto/multi-CLI:
- * a diferencia del path de tarea única (cli.ts task run --id / dashboard spawnTaskRun,
- * que commitea `tasks.yaml` ANTES de invocar el harness), el graph runner nunca
- * commiteaba sus propias escrituras de estado. Eso resolvía el chequeo de árbol
- * limpio para la PRIMERA tarea (fix de más arriba: resolver sandbox antes de marcar
- * running), pero la escritura de `status: done` al terminar esa tarea dejaba
- * `tasks.yaml` sucio para el chequeo de la SIGUIENTE — reproducido en vivo: t1-util
- * completó con QA real, t2-doc falló de inmediato con "Uncommitted changes... M
- * tasks.yaml" pese a que ningún archivo ajeno al propio bookkeeping estaba sucio.
- * Best-effort (igual que el resto de commits automáticos del harness): si el
- * proyecto no es un repo git, o el commit falla por cualquier motivo, no aborta el
- * grafo — el próximo resolveSandboxMode() ya reportará el problema real si lo hay.
- */
-const commitTasksYamlReal = commitTasksYaml
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -93,7 +76,6 @@ export interface GraphRunOpts {
   diagnoseFn?: typeof diagnoseTask
   loadTasksFn?: typeof loadTasksReal
   updateTaskStatusFn?: typeof updateTaskStatusReal
-  commitTasksYamlFn?: typeof commitTasksYamlReal
 }
 
 // ---------------------------------------------------------------------------
@@ -115,7 +97,6 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
     diagnoseFn = diagnoseTask,
     loadTasksFn = loadTasksReal,
     updateTaskStatusFn = updateTaskStatusReal,
-    commitTasksYamlFn = commitTasksYamlReal,
   } = opts
 
   const entries: GraphTaskEntry[] = []
@@ -208,7 +189,6 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
           diagnoseFn,
           loadTasksFn,
           updateTaskStatusFn,
-          commitTasksYamlFn,
           limitReason,
         },
         requeuedForRateLimit,
@@ -327,7 +307,6 @@ async function executeSingleTask(
     diagnoseFn: typeof diagnoseTask
     loadTasksFn: typeof loadTasksReal
     updateTaskStatusFn: typeof updateTaskStatusReal
-    commitTasksYamlFn: typeof commitTasksYamlReal
     limitReason: (extraCost: number) => string | undefined
   },
   requeuedForRateLimit: Set<string>,
@@ -344,13 +323,11 @@ async function executeSingleTask(
     diagnoseFn,
     loadTasksFn,
     updateTaskStatusFn,
-    commitTasksYamlFn,
     limitReason,
   } = ctx
   const taskId = task.id
   const persist = (id: string, patch: Parameters<typeof updateTaskStatusFn>[2]): void => {
     updateTaskStatusFn(projectRoot, id, patch)
-    commitTasksYamlFn(projectRoot, `orchestos(graph): ${id} → ${patch.status ?? 'update'}`)
   }
 
   // Acumuladores de TODOS los intentos: una tarea puede hacer varias llamadas

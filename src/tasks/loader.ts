@@ -1,8 +1,11 @@
 import { createHash } from 'node:crypto'
 import {
   closeSync,
+  constants,
+  copyFileSync,
   existsSync,
   fsyncSync,
+  mkdirSync,
   openSync,
   readdirSync,
   readFileSync,
@@ -10,16 +13,45 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { parse, stringify } from 'yaml'
 import { finishTaskAttempts } from '../run/attempts.ts'
 import { isProcessAlive, withFileLock } from '../run/file-lock.ts'
+import { excludeRuntimeArtifacts } from '../run/git-exclude.ts'
+import { resolveProjectPath } from '../run/path-policy.ts'
 import { type Task, type TasksFile, validateTasksFile } from './schema.ts'
 
 const TASKS_FILE = 'tasks.yaml'
 
+// Two git spawns per resolution and the dashboard polls tasks: resolve once per git root.
+const projectRoots = new Map<string, string>()
+
 export function tasksPath(root: string): string {
-  return join(root, TASKS_FILE)
+  let projectRoot = resolve(root)
+  const cached = projectRoots.get(projectRoot)
+  if (cached) projectRoot = cached
+  else if (existsSync(join(projectRoot, '.git'))) {
+    const opts = { cwd: projectRoot, stdout: 'pipe', stderr: 'pipe' } as const
+    const result = Bun.spawnSync(['git', 'rev-parse', '--git-common-dir'], opts)
+    if (result.exitCode !== 0) throw new Error(result.stderr.toString())
+    const key = projectRoot
+    projectRoot = dirname(resolve(projectRoot, result.stdout.toString().trim()))
+    excludeRuntimeArtifacts(projectRoot)
+    projectRoots.set(key, projectRoot)
+  }
+  const path = resolveProjectPath(projectRoot, '.orchestos/tasks.yaml', 'read')
+  mkdirSync(dirname(path), { recursive: true })
+  if (!existsSync(path)) {
+    const legacy = resolveProjectPath(projectRoot, TASKS_FILE, 'read')
+    if (existsSync(legacy)) {
+      try {
+        copyFileSync(legacy, path, constants.COPYFILE_EXCL)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      }
+    }
+  }
+  return path
 }
 
 export function tasksExist(root: string): boolean {
@@ -85,7 +117,7 @@ export function writeTasksAtomic(path: string, content: string): void {
 
 export function withTasksLock<T>(root: string, fn: () => T): T {
   return withFileLock(
-    join(root, '.orchestos', 'tasks.lock'),
+    join(dirname(tasksPath(root)), 'tasks.lock'),
     () => {
       const directory = dirname(tasksPath(root))
       for (const name of readdirSync(directory)) {

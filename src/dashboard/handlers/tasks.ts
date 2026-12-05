@@ -28,7 +28,7 @@ import { autoRoute, describeTaskExecutor, formatRoute } from '../../router/auto-
 import { resolveProjectAgentRule, taskFieldsFromRule } from '../../router/engine-cascade.ts'
 import { activeApprovalRun, pendingApprovals } from '../../run/approvals.ts'
 import { deleteTaskAttempts } from '../../run/attempts.ts'
-import { commitPaths, commitTasksYaml } from '../../run/commit-tasks-yaml.ts'
+import { commitPaths } from '../../run/commit-tasks-yaml.ts'
 import { resolveEffectiveOutputs } from '../../run/effective-outputs.ts'
 import { cliChatAdapterFor } from '../../run/executors/chat-adapters.ts'
 import { detectInstalledClis } from '../../run/executors/cli-registry.ts'
@@ -44,7 +44,7 @@ import { git, mergeWorktreeBack, openWorktree } from '../../run/sandbox.ts'
 import { DIRTY_TREE_REASON_PREFIX, listDirtyFiles } from '../../run/sandbox-policy.ts'
 import { isKnownSkillId } from '../../skills/catalog.ts'
 import { ensureTasksYaml, scaffoldTasksYaml } from '../../tasks/init.ts'
-import { loadTasks, mutateTasks } from '../../tasks/loader.ts'
+import { loadTasks, mutateTasks, tasksPath } from '../../tasks/loader.ts'
 import { isTaskClass, type Task } from '../../tasks/schema.ts'
 import { errorResponse, jsonResponse, validateTaskId } from '../http.ts'
 import { readEnv } from '../settings-store.ts'
@@ -242,7 +242,7 @@ function buildTaskRow(
 
 /** Shared by /api/tasks and /api/run/graph/status — both need the live tasks.yaml view. */
 function loadTaskRows(root: string): TaskRow[] {
-  if (!existsSync(join(root, 'tasks.yaml'))) return []
+  if (!existsSync(tasksPath(root))) return []
   try {
     const file = loadTasks(root)
     const cfg = loadOrcheConfig(root)
@@ -270,7 +270,7 @@ function loadTaskRows(root: string): TaskRow[] {
  * runner) que sí quieren tragarse el error.
  */
 function handleApiTasks(root: string): Response {
-  const tasksYamlPath = join(root, 'tasks.yaml')
+  const tasksYamlPath = tasksPath(root)
   if (!existsSync(tasksYamlPath)) {
     return jsonResponse({ exists: false, tasks: [] })
   }
@@ -354,7 +354,7 @@ interface CreateTaskParams {
 
 // D.7 (Mes 22) — extraído de handleApiTasksCreate para que el auto-flow del
 // chat (creates tasks sin pasar por una Request HTTP) reuse exactamente la
-// misma lógica (dedupe de id, commit del sandbox, etc.) en vez de duplicarla.
+// misma lógica de creación y deduplicación en vez de duplicarla.
 function createTaskRecord(
   root: string,
   params: CreateTaskParams,
@@ -431,17 +431,6 @@ function createTaskRecord(
       return { id: finalId }
     })
     const finalId = result.id
-    // D.5 (Mes 22) — el sandbox de worktree exige un working tree limpio
-    // (sandbox-policy.ts:29). saveTasks() deja tasks.yaml modificado, así que
-    // crear una tarea desde el dashboard y correrla enseguida fallaba SIEMPRE
-    // con "Uncommitted changes" — el propio flujo se auto-bloqueaba. Auto-commit
-    // best-effort de solo tasks.yaml (mismo archivo que se acaba de tocar); si
-    // el usuario tenía OTROS archivos sucios, esos siguen bloqueando el run
-    // como corresponde — esto no oculta desprolijidad ajena a la creación.
-    // E.5 — bajo el mismo lock que mergeWorktreeBack: sin esto, este commit
-    // directo a master podía intercalarse con el checkout+merge de un
-    // worktree en vuelo (IDEAS #48, reproducido en vivo 3+ veces).
-    commitTasksYaml(root, `chore(tasks): add ${finalId} (dashboard)`)
     return { id: finalId }
   } catch (e: any) {
     return { error: e.message, status: e.status === 409 ? 409 : 500 }
@@ -478,7 +467,6 @@ function spawnTaskRun(
   projectId?: string | null,
   sessionId?: string | null,
 ): string {
-  commitTasksYaml(root, `chore(tasks): run ${id} (dashboard)`)
   const args = [process.execPath, 'run', ORCHESTOS_CLI_PATH, 'task', 'run', root, '--id', id]
   if (model) args.push('--model', model)
   const selectedProjectId = resolveTaskRunProjectId(root, projectId)
@@ -587,7 +575,7 @@ async function handleApiTasksCreate(req: Request, root: string): Promise<Respons
 export function handleApiTasksApply(url: URL, root: string): Response {
   const id = validateTaskId(decodeURIComponent(url.pathname.split('/')[3] ?? ''))
   if (!id) return errorResponse('Missing or invalid task id', 400)
-  if (!existsSync(join(root, 'tasks.yaml'))) return errorResponse('tasks.yaml not found', 404)
+  if (!existsSync(tasksPath(root))) return errorResponse('tasks.yaml not found', 404)
   try {
     return mutateTasks(root, (file) => {
       const task = file.tasks.find((item) => item.id === id)
@@ -664,7 +652,7 @@ async function launchTask(
 ): Promise<Response> {
   const model = body.model?.trim() || undefined
   const clarification = body.clarification?.trim() || undefined
-  if (!existsSync(join(root, 'tasks.yaml'))) return errorResponse('tasks.yaml not found', 404)
+  if (!existsSync(tasksPath(root))) return errorResponse('tasks.yaml not found', 404)
   const task = loadTasks(root).tasks.find((item) => item.id === id)
   if (!task) return errorResponse('Task not found', 404)
   const session = typeof body.sessionId === 'string' ? getChatSession(body.sessionId) : null
@@ -725,7 +713,7 @@ async function handleApiTasksCommitRun(
           : parsed.error,
     )
   const body = parsed.data
-  if (!existsSync(join(root, 'tasks.yaml'))) return errorResponse('tasks.yaml not found', 404)
+  if (!existsSync(tasksPath(root))) return errorResponse('tasks.yaml not found', 404)
   if (!loadTasks(root).tasks.some((task) => task.id === id))
     return errorResponse('Task not found', 404)
   const session = body.sessionId ? getChatSession(body.sessionId) : null
@@ -765,7 +753,7 @@ async function handleApiTasksSteps(
   const raw = decodeURIComponent(url.pathname.split('/')[3] ?? '')
   const id = validateTaskId(raw)
   if (!id) return errorResponse('Missing or invalid task id', 400)
-  if (!existsSync(join(root, 'tasks.yaml'))) return errorResponse('Task not found', 404)
+  if (!existsSync(tasksPath(root))) return errorResponse('Task not found', 404)
   const file = loadTasks(root)
   if (!file?.tasks.some((task) => task.id === id)) return errorResponse('Task not found', 404)
   const since = Number(url.searchParams.get('since') ?? '0') || 0
@@ -792,7 +780,7 @@ function cleanupTaskResume(root: string, task: Task): void {
 function handleApiTasksDelete(url: URL, root: string): Response {
   const id = decodeURIComponent(url.pathname.split('/')[3] ?? '')
   if (!id) return errorResponse('Missing task id', 400)
-  if (!existsSync(join(root, 'tasks.yaml'))) return errorResponse('tasks.yaml not found', 404)
+  if (!existsSync(tasksPath(root))) return errorResponse('tasks.yaml not found', 404)
   try {
     const deleted = mutateTasks(root, (file) => {
       const before = file.tasks.length
@@ -801,7 +789,6 @@ function handleApiTasksDelete(url: URL, root: string): Response {
       return before !== file.tasks.length
     })
     if (!deleted) return errorResponse('Task not found', 404)
-    commitTasksYaml(root, `chore(tasks): delete ${id} (dashboard)`)
     return jsonResponse({ ok: true })
   } catch (e: any) {
     return errorResponse(e.message, 500)
@@ -826,7 +813,7 @@ async function handleApiTasksBulkDelete(req: Request, root: string): Promise<Res
   if (!Array.isArray(body.ids) || body.ids.length === 0)
     return errorResponse('ids must be a non-empty array', 400)
   const ids = new Set(body.ids.filter((id): id is string => typeof id === 'string'))
-  if (!existsSync(join(root, 'tasks.yaml'))) return errorResponse('tasks.yaml not found', 404)
+  if (!existsSync(tasksPath(root))) return errorResponse('tasks.yaml not found', 404)
   try {
     const deleted = mutateTasks(root, (file) => {
       const before = file.tasks.length
@@ -835,9 +822,6 @@ async function handleApiTasksBulkDelete(req: Request, root: string): Promise<Res
       ;(file as any).tasks = file.tasks.filter((t: any) => !ids.has(t.id))
       return before - file.tasks.length
     })
-    if (deleted > 0) {
-      commitTasksYaml(root, `chore(tasks): delete ${deleted} task(s) (dashboard)`)
-    }
     return jsonResponse({ ok: true, deleted })
   } catch (e: any) {
     return errorResponse(e.message, 500)
@@ -848,7 +832,7 @@ function handleApiTasksExplain(url: URL, root: string): Response {
   const raw = decodeURIComponent(url.pathname.split('/')[3] ?? '')
   const id = validateTaskId(raw)
   if (!id) return errorResponse('Missing or invalid task id', 400)
-  if (!existsSync(join(root, 'tasks.yaml'))) return errorResponse('tasks.yaml not found', 404)
+  if (!existsSync(tasksPath(root))) return errorResponse('tasks.yaml not found', 404)
   const file = loadTasks(root)
   const task = file.tasks.find((t: any) => t.id === id)
   if (!task) return errorResponse('Task not found', 404)
@@ -878,7 +862,7 @@ async function handleApiTasksDiagnose(url: URL, root: string): Promise<Response>
   const raw = decodeURIComponent(url.pathname.split('/')[3] ?? '')
   const id = validateTaskId(raw)
   if (!id) return errorResponse('Missing or invalid task id', 400)
-  if (!existsSync(join(root, 'tasks.yaml'))) return errorResponse('tasks.yaml not found', 404)
+  if (!existsSync(tasksPath(root))) return errorResponse('tasks.yaml not found', 404)
   try {
     const result = await diagnoseTask(id, root)
     const row: DiagnoseRow = {

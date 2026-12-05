@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { tasksPath as taskFilePath } from '../tasks/loader.ts'
 import { getTaskStatus, listTasks, type RunsReader, runsReaderFor } from './task-status.ts'
 
 const roots: string[] = []
@@ -41,7 +42,7 @@ describe('task status tools', () => {
   test('reports missing file, lists task and latest run, filters and rejects invalid args', () => {
     const dir = root()
     expect(listTasks({}, dir).text).toContain('no task was ever created')
-    writeFileSync(join(dir, 'tasks.yaml'), tasksYaml(task('one', 'pending') + task('two', 'done')))
+    writeFileSync(taskFilePath(dir), tasksYaml(task('one', 'pending') + task('two', 'done')))
     const reader: RunsReader = (_root, id) => (id === 'one' ? [run] : [])
     expect(listTasks({}, dir, reader).text).toContain('2 task(s):')
     expect(listTasks({}, dir, reader).text).toContain('last run run-1 failed')
@@ -51,7 +52,7 @@ describe('task status tools', () => {
 
   test('gets missing, pending and failed task detail and handles unavailable history', () => {
     const dir = root()
-    writeFileSync(join(dir, 'tasks.yaml'), tasksYaml(task('waiting') + task('broken', 'failed')))
+    writeFileSync(taskFilePath(dir), tasksYaml(task('waiting') + task('broken', 'failed')))
     expect(getTaskStatus({ task_id: 'nope' }, dir).text).toContain('it was not created')
     expect(getTaskStatus({ task_id: 'waiting' }, dir, () => []).text).toContain('Runs: none yet')
     const detail = getTaskStatus({ task_id: 'broken' }, dir, () => [run])

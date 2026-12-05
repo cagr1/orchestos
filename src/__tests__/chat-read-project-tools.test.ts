@@ -8,6 +8,7 @@ import {
   executeReadPlan,
   executeReadTasks,
 } from '../dashboard/handlers/chat.ts'
+import { tasksPath as taskFilePath } from '../tasks/loader.ts'
 
 // B.2 (Mes 18): tools de solo lectura sobre PLAN.md/tasks.yaml/IDEAS.md, mismo shape
 // de ToolExecutor que executeFetchUrl/executeSearchMemory — (toolName, input).
@@ -86,7 +87,7 @@ describe('read-project tools', () => {
       const root = mkdtempSync(join(tmpdir(), 'orchestos-root-'))
       const real = join(root, 'real-tasks.yaml')
       writeFileSync(real, 'tasks: []')
-      symlinkSync(real, join(root, 'tasks.yaml'))
+      symlinkSync(real, taskFilePath(root))
       try {
         const outcomes: string[] = []
         const result = await executeReadTasks('read_tasks', {}, root, (o) => outcomes.push(o))

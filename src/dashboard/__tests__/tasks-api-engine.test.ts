@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stringify as yamlStringify } from 'yaml'
 import { db } from '../../db/sqlite.ts'
+import { tasksPath as taskFilePath } from '../../tasks/loader.ts'
 
 const { route } = await import('../server.ts')
 
@@ -31,7 +32,7 @@ db.run('INSERT INTO projects (id,path,stack_profile,agents_md,last_updated) VALU
 
 function writeTasksYaml(tasks: Record<string, unknown>[]): void {
   writeFileSync(
-    join(tmpDir, 'tasks.yaml'),
+    taskFilePath(tmpDir),
     yamlStringify({ version: 1, project: 'g4', tasks }, { lineWidth: 120 }),
     'utf-8',
   )
@@ -89,7 +90,7 @@ describe('G.4 — POST /api/tasks acepta engine', () => {
       PORT,
     )
     expect(noRule.status).toBe(200)
-    let yaml = readFileSync(join(tmpDir, 'tasks.yaml'), 'utf8')
+    let yaml = readFileSync(taskFilePath(tmpDir), 'utf8')
     expect(yaml).not.toContain('engine:')
     expect(yaml).not.toContain('executor_model:')
 
@@ -107,7 +108,7 @@ describe('G.4 — POST /api/tasks acepta engine', () => {
       PORT,
     )
     expect(matched.status).toBe(200)
-    yaml = readFileSync(join(tmpDir, 'tasks.yaml'), 'utf8')
+    yaml = readFileSync(taskFilePath(tmpDir), 'utf8')
     expect(yaml).toContain('engine: codex')
     expect(yaml).not.toContain('executor_model:')
   })
@@ -117,7 +118,7 @@ describe('G.4 — POST /api/tasks acepta engine', () => {
       join(tmpDir, 'orchestos.config.yaml'),
       'config_version: 1\nroles:\n  executor: { agent: codex, model: gpt-6-luna }\ntaskAgentRules:\n  - match: { output: ["claude-*.md"] }\n    agent: claude\n',
     )
-    const before = readFileSync(join(tmpDir, 'tasks.yaml'), 'utf8')
+    const before = readFileSync(taskFilePath(tmpDir), 'utf8')
     const response = await route(
       req('POST', '/api/tasks', {
         id: 'missing-model',
@@ -130,7 +131,7 @@ describe('G.4 — POST /api/tasks acepta engine', () => {
     expect(await response.json()).toMatchObject({
       error: 'Task rule for claude has no model. Set it in Settings → Task rules.',
     })
-    expect(readFileSync(join(tmpDir, 'tasks.yaml'), 'utf8')).toBe(before)
+    expect(readFileSync(taskFilePath(tmpDir), 'utf8')).toBe(before)
   })
 
   it('engine="agentic" persiste el campo en tasks.yaml y aparece en GET /api/tasks', async () => {
@@ -150,7 +151,7 @@ describe('G.4 — POST /api/tasks acepta engine', () => {
     expect(body.ok).toBe(true)
 
     // Persistido en disco
-    const yaml = readFileSync(join(tmpDir, 'tasks.yaml'), 'utf-8')
+    const yaml = readFileSync(taskFilePath(tmpDir), 'utf-8')
     expect(yaml).toContain('engine: agentic')
 
     // Visible en GET /api/tasks
@@ -172,7 +173,7 @@ describe('G.4 — POST /api/tasks acepta engine', () => {
     )
     expect(res.status).toBe(200)
 
-    const yaml = readFileSync(join(tmpDir, 'tasks.yaml'), 'utf-8')
+    const yaml = readFileSync(taskFilePath(tmpDir), 'utf-8')
     expect(yaml).toContain('engine: single-shot')
 
     const rows = await getTasks()
@@ -190,7 +191,7 @@ describe('G.4 — POST /api/tasks acepta engine', () => {
     )
     expect(res.status).toBe(200)
 
-    const yaml = readFileSync(join(tmpDir, 'tasks.yaml'), 'utf-8')
+    const yaml = readFileSync(taskFilePath(tmpDir), 'utf-8')
     expect(yaml).not.toContain('engine:')
 
     const rows = await getTasks()
@@ -226,7 +227,7 @@ describe('G.4 — POST /api/tasks acepta engine', () => {
     )
     expect(res.status).toBe(200)
 
-    const yaml = readFileSync(join(tmpDir, 'tasks.yaml'), 'utf-8')
+    const yaml = readFileSync(taskFilePath(tmpDir), 'utf-8')
     expect(yaml).not.toContain('engine:')
 
     const rows = await getTasks()
@@ -274,7 +275,7 @@ describe('G.4 — POST /api/tasks acepta engine', () => {
     )
     expect(res.status).toBe(200)
 
-    const yaml = readFileSync(join(tmpDir, 'tasks.yaml'), 'utf-8')
+    const yaml = readFileSync(taskFilePath(tmpDir), 'utf-8')
     expect(yaml).toContain('engine: external')
 
     const rows = await getTasks()
@@ -295,7 +296,7 @@ describe('G.4 — POST /api/tasks acepta engine', () => {
     )
     expect(res.status).toBe(200)
 
-    const yaml = readFileSync(join(tmpDir, 'tasks.yaml'), 'utf-8')
+    const yaml = readFileSync(taskFilePath(tmpDir), 'utf-8')
     expect(yaml).toContain('engine: codex')
     expect(yaml).toContain('cli_effort: minimal')
 
@@ -310,7 +311,7 @@ describe('G.4 — POST /api/tasks acepta engine', () => {
       PORT,
     )
     expect(custom.status).toBe(200)
-    expect(readFileSync(join(tmpDir, 'tasks.yaml'), 'utf-8')).toContain('cli_effort: turbo')
+    expect(readFileSync(taskFilePath(tmpDir), 'utf-8')).toContain('cli_effort: turbo')
   })
 
   it('engine="bogus2" devuelve 400 con mensaje que incluye "external"', async () => {
@@ -380,7 +381,7 @@ describe('ERP.5.1 — chat→tarea conserva los criterios de aceptación', () =>
       acceptance_criteria: [' el archivo existe ', ''],
     })
     expect('error' in created).toBe(false)
-    const yaml = readFileSync(join(tmpDir, 'tasks.yaml'), 'utf-8')
+    const yaml = readFileSync(taskFilePath(tmpDir), 'utf-8')
     expect(yaml).toContain('acceptance_criteria:')
     expect(yaml).toContain('- el archivo existe')
   })
@@ -392,7 +393,7 @@ describe('ERP.4.11 — el ejecutor visible sale de la config, no del campo guard
       req('POST', '/api/tasks', { id: 'no-exec', description: 'N', output: ['o.txt'] }),
       PORT,
     )
-    expect(readFileSync(join(tmpDir, 'tasks.yaml'), 'utf-8')).not.toContain('executor:')
+    expect(readFileSync(taskFilePath(tmpDir), 'utf-8')).not.toContain('executor:')
   })
 
   it('con executor_model claude-x infiere executor: anthropic', async () => {
@@ -405,7 +406,7 @@ describe('ERP.4.11 — el ejecutor visible sale de la config, no del campo guard
       }),
       PORT,
     )
-    expect(readFileSync(join(tmpDir, 'tasks.yaml'), 'utf-8')).toContain('executor: anthropic')
+    expect(readFileSync(taskFilePath(tmpDir), 'utf-8')).toContain('executor: anthropic')
   })
 
   it('GET /api/tasks resuelve assignedAgent/assignedModel con el rol Executor aunque el YAML diga anthropic', async () => {

@@ -3,6 +3,7 @@ import { dirname, isAbsolute, resolve } from 'node:path'
 
 const COMMENT = '# OrchestOS runtime artifacts'
 const ENTRIES = [
+  '/.orchestos/tasks.yaml',
   '/runs/*.log',
   '/.orchestos/agent-home/',
   '/.orchestos/skills.json',

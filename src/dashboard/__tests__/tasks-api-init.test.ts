@@ -28,6 +28,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { stringify as yamlStringify } from 'yaml'
 import { db } from '../../db/sqlite.ts'
+import { tasksPath as taskFilePath } from '../../tasks/loader.ts'
 
 const { route } = await import('../server.ts')
 
@@ -52,7 +53,7 @@ afterAll(() => {
 beforeEach(() => {
   // Empezar CADA test sin tasks.yaml (estado inicial del no-dev).
   try {
-    rmSync(join(tmpDir, 'tasks.yaml'))
+    rmSync(taskFilePath(tmpDir))
   } catch {}
 })
 
@@ -101,7 +102,7 @@ describe('D.1.a — GET /api/tasks distingue 3 estados', () => {
 
   it('tasks.yaml existe con tareas: { exists: true, tasks: [...] }', async () => {
     writeFileSync(
-      join(tmpDir, 'tasks.yaml'),
+      taskFilePath(tmpDir),
       yamlStringify(
         {
           version: 1,
@@ -142,7 +143,7 @@ describe('D.1.a — GET /api/tasks distingue 3 estados', () => {
   })
 
   it('tasks.yaml existe pero está malformado: { exists: true, tasks: [], error }', async () => {
-    writeFileSync(join(tmpDir, 'tasks.yaml'), 'esto no es YAML válido: [', 'utf-8')
+    writeFileSync(taskFilePath(tmpDir), 'esto no es YAML válido: [', 'utf-8')
 
     const res = await route(req('GET', '/api/tasks'), PORT)
     expect(res.status).toBe(200) // 200, no 5xx — el frontend debe poder mostrar el error
@@ -156,7 +157,7 @@ describe('D.1.a — GET /api/tasks distingue 3 estados', () => {
 
 describe('D.1.a — POST /api/tasks/init crea el primer tasks.yaml', () => {
   it('crea el archivo con 2 starter tasks y devuelve metadata del scaffold', async () => {
-    expect(existsSync(join(tmpDir, 'tasks.yaml'))).toBe(false)
+    expect(existsSync(taskFilePath(tmpDir))).toBe(false)
 
     const res = await route(req('POST', '/api/tasks/init'), PORT)
     expect(res.status).toBe(200)
@@ -169,8 +170,8 @@ describe('D.1.a — POST /api/tasks/init crea el primer tasks.yaml', () => {
     expect(typeof body.project).toBe('string')
 
     // Archivo realmente escrito en disco
-    expect(existsSync(join(tmpDir, 'tasks.yaml'))).toBe(true)
-    const yaml = readFileSync(join(tmpDir, 'tasks.yaml'), 'utf-8')
+    expect(existsSync(taskFilePath(tmpDir))).toBe(true)
+    const yaml = readFileSync(taskFilePath(tmpDir), 'utf-8')
     expect(yaml).toContain('version: 1')
     expect(yaml).toContain(`project: ${body.project}`)
 
@@ -219,7 +220,7 @@ describe('D.1.a — POST /api/tasks/init crea el primer tasks.yaml', () => {
       },
       { lineWidth: 120 },
     )
-    writeFileSync(join(tmpDir, 'tasks.yaml'), original, 'utf-8')
+    writeFileSync(taskFilePath(tmpDir), original, 'utf-8')
 
     const res = await route(req('POST', '/api/tasks/init'), PORT)
     expect(res.status).toBe(409)
@@ -227,7 +228,7 @@ describe('D.1.a — POST /api/tasks/init crea el primer tasks.yaml', () => {
     expect(body.error).toMatch(/already exists/i)
 
     // Contenido intacto
-    const after = readFileSync(join(tmpDir, 'tasks.yaml'), 'utf-8')
+    const after = readFileSync(taskFilePath(tmpDir), 'utf-8')
     expect(after).toBe(original)
     expect(after).toContain('keep-me')
   })
@@ -235,7 +236,7 @@ describe('D.1.a — POST /api/tasks/init crea el primer tasks.yaml', () => {
 
 describe('ERP.4.1 — crear la primera tarea sin init previo', () => {
   it('crea tasks.yaml y persiste solo la tarea solicitada', async () => {
-    expect(existsSync(join(tmpDir, 'tasks.yaml'))).toBe(false)
+    expect(existsSync(taskFilePath(tmpDir))).toBe(false)
     const post = await route(
       req('POST', '/api/tasks', {
         id: 'first',
@@ -248,8 +249,8 @@ describe('ERP.4.1 — crear la primera tarea sin init previo', () => {
     const postBody = (await post.json()) as { ok: boolean; id: string }
     expect(postBody.ok).toBe(true)
     expect(postBody.id).toBe('first')
-    expect(existsSync(join(tmpDir, 'tasks.yaml'))).toBe(true)
-    const contents = readFileSync(join(tmpDir, 'tasks.yaml'), 'utf-8')
+    expect(existsSync(taskFilePath(tmpDir))).toBe(true)
+    const contents = readFileSync(taskFilePath(tmpDir), 'utf-8')
     expect(contents).toContain(`project: ${basename(tmpDir)}`)
     expect(contents).toContain('id: first')
     expect(contents).not.toMatch(/id: t[12]-/)
@@ -260,7 +261,7 @@ describe('ERP.4.1 — crear la primera tarea sin init previo', () => {
 
   it('conserva tareas previas cuando tasks.yaml ya existe', async () => {
     writeFileSync(
-      join(tmpDir, 'tasks.yaml'),
+      taskFilePath(tmpDir),
       yamlStringify(
         {
           version: 1,

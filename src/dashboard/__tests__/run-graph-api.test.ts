@@ -19,6 +19,7 @@ import { join } from 'node:path'
 import { stringify as yamlStringify } from 'yaml'
 import { db } from '../../db/sqlite.ts'
 import type { GraphRunOpts, GraphRunResult } from '../../run/graph-runner.ts'
+import { tasksPath as taskFilePath } from '../../tasks/loader.ts'
 
 const { route } = await import('../server.ts')
 const {
@@ -54,7 +55,7 @@ const TASK_T1 = {
 
 function writeTasksYaml(tasks: Record<string, unknown>[]): void {
   writeFileSync(
-    join(tmpDir, 'tasks.yaml'),
+    taskFilePath(tmpDir),
     yamlStringify({ version: 1, project: 'mock', tasks }, { lineWidth: 120 }),
     'utf-8',
   )
@@ -133,7 +134,7 @@ beforeEach(() => {
 
 describe('POST /api/run/graph', () => {
   it('404 when tasks.yaml is missing', async () => {
-    rmSync(join(tmpDir, 'tasks.yaml'))
+    rmSync(taskFilePath(tmpDir))
     const res = await route(req('POST', '/api/run/graph'), PORT)
     expect(res.status).toBe(404)
   })

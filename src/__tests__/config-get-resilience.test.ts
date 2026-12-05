@@ -10,6 +10,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { handleApiConfigGet } from '../dashboard/handlers/config.ts'
+import { tasksPath as taskFilePath } from '../tasks/loader.ts'
 
 const originalCwd = process.cwd()
 afterEach(() => process.chdir(originalCwd))
@@ -20,7 +21,7 @@ describe('handleApiConfigGet — resiliencia ante tasks.yaml malformado', () => 
     try {
       process.chdir(dir)
       writeFileSync(
-        join(dir, 'tasks.yaml'),
+        taskFilePath(dir),
         `
 project: test
 tasks:
@@ -49,7 +50,7 @@ tasks:
     try {
       process.chdir(dir)
       writeFileSync(
-        join(dir, 'tasks.yaml'),
+        taskFilePath(dir),
         `
 project: test
 tasks:

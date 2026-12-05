@@ -23,7 +23,7 @@ import {
   saveRejected,
 } from '../run/attempts.ts'
 import { restoreContents, snapshotContents } from '../run/qa.ts'
-import { saveTasks } from '../tasks/loader.ts'
+import { saveTasks, tasksPath as taskFilePath } from '../tasks/loader.ts'
 import { type Task, validateTask } from '../tasks/schema.ts'
 
 const roots: string[] = []
@@ -155,7 +155,7 @@ test('pruning leaves legacy folders, unreadable tasks and symlinks intact', () =
   expect(existsSync(join(outside, attempt))).toBe(true)
   recordAttempt(root, attempt, 'task')
   utimesSync(join(root, attempt), (now - 90 * day) / 1000, (now - 90 * day) / 1000)
-  writeFileSync(join(root, 'tasks.yaml'), 'invalid: [')
+  writeFileSync(taskFilePath(root), 'invalid: [')
   pruneAttempts(root, { now: () => now, finishedAt: () => now - 90 * day })
   expect(existsSync(join(root, attempt))).toBe(true)
 })

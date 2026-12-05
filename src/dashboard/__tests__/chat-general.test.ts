@@ -20,6 +20,7 @@ test('USO.10 general and unscoped turns isolate CLI/API cwd and use global confi
       const { mock } = await import('bun:test')
       const { mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync } = await import('node:fs')
       const { join } = await import('node:path')
+      const { tasksPath: taskFilePath } = await import('./src/tasks/loader.ts')
       const { orchestosDir } = await import('./src/config/orchestos-home.ts')
       const { runMigrations } = await import('./src/db/migrate.ts')
       const { db } = await import('./src/db/sqlite.ts')
@@ -49,7 +50,7 @@ test('USO.10 general and unscoped turns isolate CLI/API cwd and use global confi
       mkdirSync(root)
       writeFileSync(join(root, 'orchestos.config.yaml'), 'roles:\n  orchestrator: { agent: opencode, model: forbidden/project-model }\n')
       const tasks = 'version: 1\nproject: fixture\ntasks: []\n'
-      writeFileSync(join(root, 'tasks.yaml'), tasks)
+      writeFileSync(taskFilePath(root), tasks)
       db.run('INSERT INTO projects (id,path,stack_profile,agents_md,last_updated) VALUES (?,?,?,?,?)', ['fixture', root, '{}', '', new Date().toISOString()])
       process.chdir(root)
       const configPath = join(orchestosDir(), 'config.yaml')
@@ -71,7 +72,7 @@ test('USO.10 general and unscoped turns isolate CLI/API cwd and use global confi
       }
       // The unscoped request without a session has no persisted turn.
       assert.equal(db.query("SELECT COUNT(*) AS count FROM chat_turn_steps WHERE tool = 'mcp__orchestos__open_in_dev'").get().count, 2)
-      assert.equal(readFileSync(join(root, 'tasks.yaml'), 'utf8'), tasks)
+      assert.equal(readFileSync(taskFilePath(root), 'utf8'), tasks)
       assert.equal(existsSync(join(root, 'leaked.txt')), false)
       assert.deepEqual(requestScope(post(project.id), false), { kind: 'none' })
       const create = await handleApiChatSessionsCreate(new Request('http://localhost/api/chat/sessions', { method: 'POST', body: JSON.stringify({ agent: 'api' }) }), { id: 'fixture', root, source: 'legacy-cwd' })
@@ -108,7 +109,7 @@ test('USO.10 general and unscoped turns isolate CLI/API cwd and use global confi
       const rows = await handleApiChatSessionMessages(new URL('http://localhost/api/chat/sessions/' + general.id + '/messages')).json()
       assert.deepEqual(rows.at(-1).documents, [{ name: 'report.md', path: 'report.md', size: 20 }])
       assert.equal(apiInputs[0].assignment.model, 'general/model')
-      assert.equal(readFileSync(join(root, 'tasks.yaml'), 'utf8'), tasks)
+      assert.equal(readFileSync(taskFilePath(root), 'utf8'), tasks)
       console.log(JSON.stringify({ cliTurns: cliInputs.length, apiTurns: apiInputs.length, isolationAndPersistence: true, globalConfig: true, noTasks: true, execDenied: denied.status }))
       db.close()
       `,

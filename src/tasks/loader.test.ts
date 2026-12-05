@@ -2,7 +2,14 @@ import { expect, it } from 'bun:test'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { hashFile, loadTasks, mutateTasks, saveTasks, updateTaskStatus } from './loader.ts'
+import {
+  hashFile,
+  loadTasks,
+  mutateTasks,
+  saveTasks,
+  tasksPath as taskFilePath,
+  updateTaskStatus,
+} from './loader.ts'
 
 function fixture(root: string) {
   const file = {
@@ -25,7 +32,7 @@ function fixture(root: string) {
 
 it('rejects an invalid task file before writing tasks.yaml', () => {
   const root = mkdtempSync(join(tmpdir(), 'orchestos-loader-test-'))
-  const path = join(root, 'tasks.yaml')
+  const path = taskFilePath(root)
   const original = 'version: 1\nproject: fixture\ntasks: []\n'
   writeFileSync(path, original)
 
@@ -54,7 +61,7 @@ it('rejects an invalid task file before writing tasks.yaml', () => {
 it('saveTasks preserves the optimistic conflict error inside its lock', () => {
   const root = mkdtempSync(join(tmpdir(), 'orchestos-loader-test-'))
   fixture(root)
-  const staleHash = hashFile(join(root, 'tasks.yaml'))
+  const staleHash = hashFile(taskFilePath(root))
   updateTaskStatus(root, 'one', { retry_reason: 'newer' })
   expect(() => saveTasks(root, loadTasks(root), staleHash)).toThrow(
     /tasks.yaml conflict: file changed since last read/,
@@ -64,14 +71,14 @@ it('saveTasks preserves the optimistic conflict error inside its lock', () => {
 it('mutateTasks does not write when its callback throws and updateTaskStatus never recreates missing tasks', () => {
   const root = mkdtempSync(join(tmpdir(), 'orchestos-loader-test-'))
   fixture(root)
-  const before = readFileSync(join(root, 'tasks.yaml'), 'utf8')
+  const before = readFileSync(taskFilePath(root), 'utf8')
   expect(() =>
     mutateTasks(root, (file) => {
       file.tasks.pop()
       throw new Error('abort mutation')
     }),
   ).toThrow('abort mutation')
-  expect(readFileSync(join(root, 'tasks.yaml'), 'utf8')).toBe(before)
+  expect(readFileSync(taskFilePath(root), 'utf8')).toBe(before)
   mutateTasks(root, (file) => {
     file.tasks = file.tasks.filter((task) => task.id !== 'one')
   })

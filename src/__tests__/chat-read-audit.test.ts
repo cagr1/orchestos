@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { createAuditedProjectReader } from '../dashboard/handlers/chat.ts'
 import { createToolRouter, READ_FILE_TOOL, runToolLoop } from '../providers/tool-call.ts'
 import { parseReadAudit, ReadAuditCollector, successfulReadPaths } from '../run/read-audit.ts'
+import { tasksPath as taskFilePath } from '../tasks/loader.ts'
 
 describe('R.2 local reader observations', () => {
   it('covers fixed readers, failures, refusals and error-looking successful content', async () => {
@@ -13,7 +14,7 @@ describe('R.2 local reader observations', () => {
       const root = join(home, 'project')
       mkdirSync(root)
       writeFileSync(join(root, 'PLAN.md'), '[read_file: path refused]')
-      writeFileSync(join(root, 'tasks.yaml'), 'version: 1')
+      writeFileSync(taskFilePath(root), 'version: 1')
       writeFileSync(join(home, 'outside.txt'), 'PRIVATE_OUTSIDE_FIXTURE')
       symlinkSync(join(home, 'outside.txt'), join(root, 'link.txt'))
       const audit = new ReadAuditCollector('openrouter-local-tools')
@@ -23,7 +24,7 @@ describe('R.2 local reader observations', () => {
       await read('read_ideas', {}, 'ideas')
       await read('read_file', { path: '../outside.txt' }, 'escape')
       await read('read_file', { path: 'link.txt' }, 'symlink')
-      await read('read_file', { path: 'tasks.yaml' }, 'file')
+      await read('read_file', { path: '.orchestos/tasks.yaml' }, 'file')
       const log = audit.snapshot(true)
       expect(log.operations.map((op) => op.outcome)).toEqual([
         'succeeded',
@@ -34,7 +35,7 @@ describe('R.2 local reader observations', () => {
         'succeeded',
       ])
       expect(log.completeness).toBe('complete')
-      expect(successfulReadPaths(log)).toEqual(['PLAN.md', 'tasks.yaml'])
+      expect(successfulReadPaths(log)).toEqual(['PLAN.md', '.orchestos/tasks.yaml'])
       expect(JSON.stringify(log)).not.toContain('PRIVATE_OUTSIDE_FIXTURE')
       expect(parseReadAudit(JSON.stringify(log))).toEqual(log)
       expect(parseReadAudit(null).completeness).toBe('unknown')

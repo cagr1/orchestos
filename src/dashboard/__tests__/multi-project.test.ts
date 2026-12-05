@@ -29,6 +29,7 @@ describe('CC.3 — contexto multi-proyecto explícito', () => {
     const result = await runIsolated(`
       const { mkdirSync, writeFileSync } = await import('fs')
       const { join } = await import('path')
+      const { tasksPath: taskFilePath } = await import('./src/tasks/loader.ts')
       const { stringify } = await import('yaml')
       const { runMigrations } = await import('./src/db/migrate.ts')
       const { db } = await import('./src/db/sqlite.ts')
@@ -40,7 +41,7 @@ describe('CC.3 — contexto multi-proyecto explícito', () => {
       const now = new Date().toISOString()
       for (const [id, root] of Object.entries(roots)) {
         mkdirSync(root, { recursive: true })
-        writeFileSync(join(root, 'tasks.yaml'), stringify({
+        writeFileSync(taskFilePath(root), stringify({
           version: 1,
           project: id,
           tasks: [{ id: id + '-task', description: id, executor: 'openrouter', input: [], output: [id + '.txt'], depends_on: [], status: 'pending', retry_count: 0 }],

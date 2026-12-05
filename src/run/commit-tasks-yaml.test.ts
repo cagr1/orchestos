@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test'
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { commitPaths, commitTasksYaml } from './commit-tasks-yaml.ts'
+import { commitPaths } from './commit-tasks-yaml.ts'
 
 const dirs: string[] = []
 
@@ -28,8 +28,8 @@ function fixture(): string {
     join(dir, '.git/config'),
     '\n[user]\n\tname = fixture\n\temail = fixture@example.invalid\n',
   )
-  writeFileSync(join(dir, 'tasks.yaml'), 'tasks: []\n')
-  git(['add', 'tasks.yaml'], dir)
+  writeFileSync(join(dir, 'note.txt'), 'tasks: []\n')
+  git(['add', 'note.txt'], dir)
   git(
     [
       '-c',
@@ -45,14 +45,14 @@ function fixture(): string {
   return dir
 }
 
-describe('commitTasksYaml diagnostics', () => {
+describe('commitPaths diagnostics', () => {
   for (const operation of ['add', 'commit'] as const) {
-    for (const method of ['commitTasksYaml', 'commitPaths'] as const) {
+    for (const method of ['commitPaths'] as const) {
       it(`${method} survives a transient index.lock during ${operation}`, async () => {
         const dir = fixture()
         const lock = join(dir, '.git/index.lock')
-        const message = 'chore(tasks): changed done'
-        writeFileSync(join(dir, 'tasks.yaml'), 'tasks:\n  - id: changed\n')
+        const message = 'explicit change'
+        writeFileSync(join(dir, 'note.txt'), 'tasks:\n  - id: changed\n')
         errorSpy = spyOn(console, 'error').mockImplementation(() => {})
         const spawnSync = Bun.spawnSync.bind(Bun)
         let remover: ReturnType<typeof Bun.spawn> | undefined
@@ -72,8 +72,7 @@ describe('commitTasksYaml diagnostics', () => {
           return spawnSync(...args)
         }) as typeof Bun.spawnSync)
         try {
-          if (method === 'commitTasksYaml') commitTasksYaml(dir, message)
-          else expect(commitPaths(dir, ['tasks.yaml'], message).ok).toBe(true)
+          expect(commitPaths(dir, ['note.txt'], message).ok).toBe(true)
         } finally {
           spawnSpy.mockRestore()
           if (remover) await remover.exited
@@ -86,47 +85,16 @@ describe('commitTasksYaml diagnostics', () => {
     }
   }
 
-  it('reports a persistent lock once, leaves it intact and bounds the wait', () => {
+  it('reports a persistent lock and leaves it intact', () => {
     const dir = fixture()
     const lock = join(dir, '.git/index.lock')
-    writeFileSync(join(dir, 'tasks.yaml'), 'tasks:\n  - id: changed\n')
+    writeFileSync(join(dir, 'note.txt'), 'tasks: changed\n')
     writeFileSync(lock, 'external owner\n')
-    errorSpy = spyOn(console, 'error').mockImplementation(() => {})
     const start = performance.now()
-
-    commitTasksYaml(dir, 'chore(tasks): changed done')
-
+    const result = commitPaths(dir, ['note.txt'], 'explicit commit')
+    expect(result.ok).toBe(false)
+    expect(result.stderr).toContain('index.lock')
     expect(performance.now() - start).toBeLessThan(5_000)
-    expect(errorSpy).toHaveBeenCalledTimes(1)
-    expect(errorSpy.mock.calls[0]?.[0]).toStartWith('[tasks-yaml] commit skipped:')
-    expect(errorSpy.mock.calls[0]?.[0]).toContain('index.lock')
     expect(existsSync(lock)).toBe(true)
-  })
-
-  it('logs when the git commit fails', () => {
-    const dir = fixture()
-    writeFileSync(join(dir, 'tasks.yaml'), 'tasks:\n  - id: changed\n')
-    // Without git templates, git init does not create .git/hooks.
-    mkdirSync(join(dir, '.git/hooks'), { recursive: true })
-    writeFileSync(join(dir, '.git/hooks/pre-commit'), '#!/bin/sh\necho blocked >&2\nexit 1\n')
-    git(['config', 'core.hooksPath', '.git/hooks'], dir)
-    Bun.spawnSync(['chmod', '+x', join(dir, '.git/hooks/pre-commit')])
-    const error = spyOn(console, 'error').mockImplementation(() => {})
-
-    commitTasksYaml(dir, 'chore(tasks): changed done')
-
-    expect(error).toHaveBeenCalledTimes(1)
-    expect(error.mock.calls[0]?.[0]).toStartWith('[tasks-yaml] commit skipped:')
-    error.mockRestore()
-  })
-
-  it('keeps the no changes case silent', () => {
-    const dir = fixture()
-    const error = spyOn(console, 'error').mockImplementation(() => {})
-
-    commitTasksYaml(dir, 'chore(tasks): unchanged done')
-
-    expect(error).not.toHaveBeenCalled()
-    error.mockRestore()
   })
 })

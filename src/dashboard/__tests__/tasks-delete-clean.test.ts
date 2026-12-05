@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stringify as yamlStringify } from 'yaml'
+import { tasksPath as taskFilePath } from '../../tasks/loader.ts'
 import { handleApiTasksBulkDelete, handleApiTasksDelete } from '../handlers/tasks.ts'
 
 const roots: string[] = []
@@ -13,7 +14,7 @@ function fixtureRoot(): string {
   roots.push(root)
   writeFileSync(join(root, '.gitignore'), '.orchestos/\n')
   writeFileSync(
-    join(root, 'tasks.yaml'),
+    taskFilePath(root),
     yamlStringify({
       version: 1,
       project: 'fixture',
@@ -24,13 +25,7 @@ function fixtureRoot(): string {
     }),
   )
   execFileSync('git', ['init', '-q'], { cwd: root })
-  // El handler commitea con Bun.spawnSync, que no ve cambios a process.env en runtime:
-  // la identidad va en el repo temporal, o en ubuntu (sin identidad) el commit falla (CI.5).
-  appendFileSync(
-    join(root, '.git', 'config'),
-    '[user]\n\tname = task-test\n\temail = task-test@example.invalid\n',
-  )
-  execFileSync('git', ['add', '.gitignore', 'tasks.yaml'], { cwd: root })
+  execFileSync('git', ['add', '.gitignore'], { cwd: root })
   execFileSync(
     'git',
     [
@@ -52,16 +47,19 @@ afterEach(() => {
 })
 
 describe('dashboard task deletion', () => {
-  it('commits single deletion so the project is clean for a later run', () => {
+  it('deletes a task without changing history or dirtying the project', () => {
     const root = fixtureRoot()
+    const before = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' })
     const response = handleApiTasksDelete(new URL('http://localhost/api/tasks/one'), root)
     expect(response.status).toBe(200)
+    expect(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' })).toBe(before)
     expect(execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' })).toBe('')
-    expect(readFileSync(join(root, 'tasks.yaml'), 'utf8')).not.toContain('id: one')
+    expect(readFileSync(taskFilePath(root), 'utf8')).not.toContain('id: one')
   })
 
-  it('commits bulk deletion too', async () => {
+  it('deletes tasks in bulk without changing history', async () => {
     const root = fixtureRoot()
+    const before = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' })
     const response = await handleApiTasksBulkDelete(
       new Request('http://localhost/api/tasks/bulk-delete', {
         method: 'POST',
@@ -70,7 +68,8 @@ describe('dashboard task deletion', () => {
       root,
     )
     expect(response.status).toBe(200)
+    expect(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' })).toBe(before)
     expect(execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' })).toBe('')
-    expect(readFileSync(join(root, 'tasks.yaml'), 'utf8')).not.toContain('id: one')
+    expect(readFileSync(taskFilePath(root), 'utf8')).not.toContain('id: one')
   })
 })

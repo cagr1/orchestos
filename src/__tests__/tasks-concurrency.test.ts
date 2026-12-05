@@ -10,9 +10,9 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { withFileLock } from '../run/file-lock.ts'
-import { loadTasks, mutateTasks, saveTasks, updateTaskStatus } from '../tasks/loader.ts'
+import { loadTasks, mutateTasks, saveTasks, tasksPath, updateTaskStatus } from '../tasks/loader.ts'
 import type { Task } from '../tasks/schema.ts'
 
 function makeRoot(): string {
@@ -146,7 +146,11 @@ describe('tasks concurrency across OS processes', () => {
           if (task) task.retry_reason = `recovered-${round}`
         })
         expect(Date.now() - start).toBeLessThan(2000)
-        expect(readdirSync(root).filter((name) => name.startsWith('.tasks.yaml.tmp-'))).toEqual([])
+        expect(
+          readdirSync(dirname(tasksPath(root))).filter((name) =>
+            name.startsWith('.tasks.yaml.tmp-'),
+          ),
+        ).toEqual([])
         if (round < 4) {
           // Spawn a fresh process after each simulated crash.
           const replacement = spawn(
@@ -222,8 +226,8 @@ describe('file lock recovery and ownership', () => {
 
   it('cleans orphaned task temporaries while preserving temporaries from live PIDs', () => {
     const root = makeRoot()
-    const orphan = join(root, `.tasks.yaml.tmp-${process.pid + 1000000}-orphan`)
-    const live = join(root, `.tasks.yaml.tmp-${process.pid}-live`)
+    const orphan = join(dirname(tasksPath(root)), `.tasks.yaml.tmp-${process.pid + 1000000}-orphan`)
+    const live = join(dirname(tasksPath(root)), `.tasks.yaml.tmp-${process.pid}-live`)
     try {
       writeFileSync(orphan, 'orphan')
       writeFileSync(live, 'live')

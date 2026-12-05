@@ -8,7 +8,7 @@ import { db } from '../../db/sqlite.ts'
 import { getTaskLaunch, insertTaskLaunch, settleTaskLaunch } from '../../db/task-launches.ts'
 import { upsertTaskRunWatch } from '../../db/task-run-watch.ts'
 import { killTree, spawnTree } from '../../run/process-tree.ts'
-import { loadTasks } from '../../tasks/loader.ts'
+import { loadTasks, tasksPath as taskFilePath } from '../../tasks/loader.ts'
 import { handleApiTasksStop } from './tasks.ts'
 
 test('Stop rejects missing and settled launches and pauses a live runner with a detached child', async () => {
@@ -20,7 +20,7 @@ test('Stop rejects missing and settled launches and pauses a live runner with a 
   const childFile = join(root, 'child.pid')
   const script = join(root, 'runner.cjs')
   writeFileSync(
-    join(root, 'tasks.yaml'),
+    taskFilePath(root),
     `version: 1\nproject: stop\ntasks:\n  - id: ${id}\n    description: Stop test\n    input: []\n    output: [out.txt]\n    depends_on: []\n    status: running\n    retry_count: 0\n    resume:\n      worktree: ${root}\n      branch: orchestos/test\n`,
   )
   writeFileSync(join(root, 'out.txt'), 'preserved')
@@ -130,14 +130,14 @@ test('Stop preserves a task completed by the runner during SIGTERM', async () =>
   const script = join(root, 'runner.cjs')
   const readyFile = join(root, 'runner.ready')
   writeFileSync(
-    join(root, 'tasks.yaml'),
+    taskFilePath(root),
     `version: 1\nproject: stop\ntasks:\n  - id: ${id}\n    description: Stop done test\n    input: []\n    output: [out.txt]\n    depends_on: []\n    status: running\n    retry_count: 0\n`,
   )
   writeFileSync(
     script,
     `
     const { readFileSync, writeFileSync } = require('node:fs');
-    const path = ${JSON.stringify(join(root, 'tasks.yaml'))};
+    const path = ${JSON.stringify(taskFilePath(root))};
     writeFileSync(${JSON.stringify(readyFile)}, 'ready');
     process.on('SIGTERM', () => {
       writeFileSync(path, readFileSync(path, 'utf8').replace('status: running', 'status: done'));

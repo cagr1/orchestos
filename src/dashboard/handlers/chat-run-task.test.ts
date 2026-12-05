@@ -2,6 +2,7 @@ import { afterAll, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { tasksPath as taskFilePath } from '../../tasks/loader.ts'
 import { requestTaskRun } from './chat.ts'
 
 const roots: string[] = []
@@ -13,7 +14,7 @@ function project(config: string, output: string, existing: boolean): string {
   writeFileSync(join(root, 'orchestos.config.yaml'), config)
   if (existing) writeFileSync(join(root, output), 'x')
   writeFileSync(
-    join(root, 'tasks.yaml'),
+    taskFilePath(root),
     `version: 1\nproject: t\ntasks:\n  - id: task-a\n    description: A\n    executor: openrouter\n    input: []\n    output: [${output}]\n    depends_on: []\n    status: pending\n    retry_count: 0\n`,
   )
   return root

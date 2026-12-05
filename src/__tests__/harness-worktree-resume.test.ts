@@ -446,8 +446,6 @@ test('Apply uses the preserved base when the project is on another branch', asyn
   writeFileSync(join(wt.path, 'out.txt'), 'preserved work')
   task.resume = { worktree: wt.path, branch: wt.branch, base: 'main', session_id: 'session-61' }
   saveTasks(root, { version: 1, project: 'test', tasks: [task] })
-  expect(git(['add', 'tasks.yaml'], root).exitCode).toBe(0)
-  expect(git(['commit', '-m', 'preserve resume'], root).exitCode).toBe(0)
   expect(git(['checkout', '-b', 'active'], root).exitCode).toBe(0)
   writeFileSync(join(root, 'active.txt'), 'active branch only')
   expect(git(['add', 'active.txt'], root).exitCode).toBe(0)
@@ -476,8 +474,6 @@ test('graph persists resume intact when the harness has insufficient output budg
   writeFileSync(join(wt.path, 'out.txt'), 'keep prior work')
   task.resume = { worktree: wt.path, branch: wt.branch, base: 'main', session_id: 'session-61' }
   saveTasks(root, { version: 1, project: 'test', tasks: [task] })
-  expect(git(['add', 'tasks.yaml'], root).exitCode).toBe(0)
-  expect(git(['commit', '-m', 'preserve resume'], root).exitCode).toBe(0)
   const calls = fakeCli('codex', () => {
     throw new Error('Executor must not run without context budget')
   })

@@ -1,143 +1,127 @@
-import { afterEach, describe, expect, it } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { afterEach, expect, it } from 'bun:test'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { commitFinalTaskState, commitTasksYaml } from '../run/commit-tasks-yaml.ts'
-import { saveTasks } from '../tasks/loader.ts'
+import { join, resolve } from 'node:path'
+import { createTaskRecord } from '../dashboard/handlers/tasks.ts'
+import { runGraph } from '../run/graph-runner.ts'
+import { loadTasks, tasksPath, updateTaskStatus } from '../tasks/loader.ts'
 
 const dirs: string[] = []
 afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-function sh(args: string[], cwd: string): string {
-  const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }
-  const p = Bun.spawnSync(['git', ...args], { cwd, env })
-  return p.stdout.toString().trim()
+function git(root: string, ...args: string[]): string {
+  const result = Bun.spawnSync(['git', ...args], { cwd: root, stdout: 'pipe', stderr: 'pipe' })
+  expect(result.exitCode, result.stderr.toString()).toBe(0)
+  return result.stdout.toString().trim()
 }
 
 function fixture(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'orchestos-ctasks-'))
-  dirs.push(dir)
-  sh(['init', '-q'], dir)
-  sh(['config', 'user.name', 'fixture'], dir)
-  sh(['config', 'user.email', 'fixture@example.invalid'], dir)
-  writeFileSync(join(dir, 'tasks.yaml'), 'tasks: []\n')
-  writeFileSync(join(dir, 'other.txt'), 'a\n')
-  writeFileSync(join(dir, '.gitignore'), '.orchestos/\n')
-  sh(['add', '-A'], dir)
-  sh(
-    [
-      '-c',
-      'user.name=fixture',
-      '-c',
-      'user.email=fixture@example.invalid',
-      'commit',
-      '-qm',
-      'init',
-    ],
-    dir,
+  const root = mkdtempSync(join(tmpdir(), 'orchestos-task-state-'))
+  dirs.push(root)
+  git(root, 'init', '-q')
+  writeFileSync(join(root, 'README.md'), 'fixture\n')
+  git(root, 'add', 'README.md')
+  git(
+    root,
+    '-c',
+    'user.name=fixture',
+    '-c',
+    'user.email=fixture@example.invalid',
+    'commit',
+    '-qm',
+    'initial',
   )
-  return dir
+  return root
 }
 
-describe('commitTasksYaml', () => {
-  it('commitea solo tasks.yaml; otro archivo del índice sigue staged', () => {
-    const dir = fixture()
-    writeFileSync(join(dir, 'tasks.yaml'), 'tasks:\n  - id: a\n')
-    writeFileSync(join(dir, 'other.txt'), 'b\n')
-    sh(['add', 'other.txt'], dir)
-    commitTasksYaml(dir, 'chore(tasks): a done')
-    expect(sh(['log', '-1', '--format=%s'], dir)).toBe('chore(tasks): a done')
-    expect(sh(['show', '--name-only', '--format=', 'HEAD'], dir)).toBe('tasks.yaml')
-    expect(sh(['diff', '--cached', '--name-only'], dir)).toBe('other.txt')
-    expect(sh(['status', '--porcelain', '--', 'tasks.yaml'], dir)).toBe('')
+it('creates, runs and completes a task without committing task state', async () => {
+  const root = fixture()
+  const before = git(root, 'log', '--format=%H %s')
+  expect(
+    createTaskRecord(root, {
+      id: 'one',
+      description: 'Fixture',
+      output: ['result.txt'],
+      executor: 'openrouter',
+    }),
+  ).toEqual({ id: 'one' })
+  expect(git(root, 'status', '--porcelain')).toBe('')
+  let launched = false
+  const result = await runGraph({
+    projectRoot: root,
+    contextText: '',
+    sandboxMode: 'cwd',
+    runTaskFn: async () => {
+      launched = true
+      expect(loadTasks(root).tasks[0]?.status).toBe('running')
+      expect(git(root, 'status', '--porcelain')).toBe('')
+      return {
+        status: 'done',
+        runId: 'fixture',
+        qaVerdict: 'pass',
+        filesWritten: [],
+        filesBlocked: [],
+        cost: { inputTokens: 0, outputTokens: 0, usd: 0 },
+        elapsedMs: 0,
+        contextWarnings: [],
+      }
+    },
   })
-
-  it('sin cambios no crea commit ni lanza', () => {
-    const dir = fixture()
-    const before = sh(['rev-parse', 'HEAD'], dir)
-    expect(() => commitTasksYaml(dir, 'chore(tasks): x done')).not.toThrow()
-    expect(sh(['rev-parse', 'HEAD'], dir)).toBe(before)
-  })
-
-  it('directorio que no es repo: no lanza ni crea nada', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'orchestos-ctasks-norepo-'))
-    dirs.push(dir)
-    mkdirSync(join(dir, 'sub'))
-    writeFileSync(join(dir, 'tasks.yaml'), 'tasks: []\n')
-    expect(() => commitTasksYaml(dir, 'chore(tasks): x done')).not.toThrow()
-  })
-
-  it('tasks.yaml ignorado: silencioso, sin commit', () => {
-    const dir = fixture()
-    sh(['rm', '--cached', '-q', 'tasks.yaml'], dir)
-    writeFileSync(join(dir, '.gitignore'), 'tasks.yaml\n.orchestos/\n')
-    sh(['add', '.gitignore'], dir)
-    sh(
-      [
-        '-c',
-        'user.name=fixture',
-        '-c',
-        'user.email=fixture@example.invalid',
-        'commit',
-        '-qm',
-        'ign',
-      ],
-      dir,
-    )
-    const before = sh(['rev-parse', 'HEAD'], dir)
-    writeFileSync(join(dir, 'tasks.yaml'), 'tasks:\n  - id: z\n')
-    expect(() => commitTasksYaml(dir, 'chore(tasks): z done')).not.toThrow()
-    expect(sh(['rev-parse', 'HEAD'], dir)).toBe(before)
-  })
+  expect(launched).toBe(true)
+  expect(result.tasks[0]?.outcome).toBe('completed')
+  expect(loadTasks(root).tasks[0]?.status).toBe('done')
+  expect(git(root, 'log', '--format=%H %s')).toBe(before)
+  expect(git(root, 'status', '--porcelain')).toBe('')
+  expect(existsSync(resolve(root, 'tasks.yaml'))).toBe(false)
+  expect(existsSync(join(root, '.gitignore'))).toBe(false)
 })
 
-describe('commitFinalTaskState', () => {
-  function setTaskStatus(dir: string, status: 'done' | 'running') {
-    saveTasks(dir, {
-      version: 1,
-      project: 'fixture',
-      tasks: [
-        {
-          id: 'task-1',
-          description: 'fixture task',
-          executor: 'openrouter',
-          input: [],
-          output: ['result.txt'],
-          depends_on: [],
-          status,
-          retry_count: 0,
-        },
-      ],
-    })
-  }
+it('copies legacy tasks once and preserves the user file and history', () => {
+  const root = fixture()
+  const legacy = 'version: 1\nproject: fixture\ntasks: []\n'
+  writeFileSync(resolve(root, 'tasks.yaml'), legacy)
+  git(root, 'add', 'tasks.yaml')
+  git(
+    root,
+    '-c',
+    'user.name=fixture',
+    '-c',
+    'user.email=fixture@example.invalid',
+    'commit',
+    '-qm',
+    'user tasks',
+  )
+  const before = git(root, 'log', '--format=%H %s')
+  expect(loadTasks(root).tasks).toEqual([])
+  expect(readFileSync(tasksPath(root), 'utf8')).toBe(legacy)
+  writeFileSync(resolve(root, 'tasks.yaml'), 'user changes\n')
+  expect(loadTasks(root).tasks).toEqual([])
+  expect(readFileSync(resolve(root, 'tasks.yaml'), 'utf8')).toBe('user changes\n')
+  expect(git(root, 'log', '--format=%H %s')).toBe(before)
+  expect(git(root, 'status', '--porcelain')).toBe('M tasks.yaml')
+})
 
-  it('commitea el estado final de la tarea', () => {
-    const dir = fixture()
-    setTaskStatus(dir, 'done')
-
-    commitFinalTaskState(dir, 'task-1')
-
-    expect(sh(['log', '-1', '--format=%s'], dir)).toBe('chore(tasks): task-1 done')
-    expect(sh(['status', '--porcelain', '--', 'tasks.yaml'], dir)).toBe('')
-  })
-
-  it('no commitea una tarea que sigue running', () => {
-    const dir = fixture()
-    setTaskStatus(dir, 'running')
-    const before = sh(['rev-parse', 'HEAD'], dir)
-
-    commitFinalTaskState(dir, 'task-1')
-
-    expect(sh(['rev-parse', 'HEAD'], dir)).toBe(before)
-  })
-
-  it('ignora un id inexistente', () => {
-    const dir = fixture()
-    const before = sh(['rev-parse', 'HEAD'], dir)
-
-    expect(() => commitFinalTaskState(dir, 'missing')).not.toThrow()
-    expect(sh(['rev-parse', 'HEAD'], dir)).toBe(before)
-  })
+it('shares task state and the lock with a worktree born from HEAD', () => {
+  const root = fixture()
+  expect(
+    createTaskRecord(root, {
+      id: 'one',
+      description: 'Fixture',
+      output: ['result.txt'],
+      executor: 'openrouter',
+    }),
+  ).toEqual({ id: 'one' })
+  const worktree = join(root, '.orchestos', 'worktrees', 'fixture')
+  git(root, 'worktree', 'add', '-b', 'fixture', worktree)
+  expect(existsSync(join(worktree, '.orchestos', 'tasks.yaml'))).toBe(false)
+  expect(resolve(tasksPath(worktree))).toBe(resolve(tasksPath(root)))
+  updateTaskStatus(worktree, 'one', { status: 'running' })
+  expect(loadTasks(root).tasks[0]?.status).toBe('running')
+  updateTaskStatus(worktree, 'one', { status: 'done' })
+  expect(loadTasks(root).tasks[0]?.status).toBe('done')
+  expect(git(worktree, 'status', '--porcelain')).toBe('')
+  expect(git(root, 'status', '--porcelain')).toBe('')
+  expect(git(root, 'rev-list', '--count', 'HEAD')).toBe('1')
 })

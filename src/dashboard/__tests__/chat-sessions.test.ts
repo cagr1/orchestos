@@ -362,6 +362,7 @@ describe('CC.2 — chat sessions backend', () => {
       `
       const { mkdirSync, writeFileSync } = await import('fs')
       const { join } = await import('path')
+      const { tasksPath: taskFilePath } = await import('./src/tasks/loader.ts')
       const home = process.env.ORCHESTOS_HOME
       const projectPath = join(home, 'console-project')
       mkdirSync(join(projectPath, 'src'), { recursive: true })
@@ -432,6 +433,7 @@ describe('CC.2 — chat sessions backend', () => {
       `
       const { mkdirSync, writeFileSync } = await import('fs')
       const { join } = await import('path')
+      const { tasksPath: taskFilePath } = await import('./src/tasks/loader.ts')
       const home = process.env.ORCHESTOS_HOME
       const root = join(home, 'r6-chat-project')
       mkdirSync(root, { recursive: true })
@@ -525,6 +527,7 @@ describe('CC.2 — chat sessions backend', () => {
       const { db } = await import('./src/db/sqlite.ts')
       const { mkdirSync, writeFileSync } = await import('fs')
       const { join } = await import('path')
+      const { tasksPath: taskFilePath } = await import('./src/tasks/loader.ts')
       const handlers = await import('./src/dashboard/handlers/chat-sessions.ts')
       const sessions = await import('./src/db/chat-sessions.ts')
       const { route } = await import('./src/dashboard/server.ts')
@@ -646,6 +649,7 @@ describe('CC.2 — chat sessions backend', () => {
       const { db } = await import('./src/db/sqlite.ts')
       const { mkdirSync } = await import('fs')
       const { join } = await import('path')
+      const { tasksPath: taskFilePath } = await import('./src/tasks/loader.ts')
       const handlers = await import('./src/dashboard/handlers/chat-sessions.ts')
       runMigrations()
       const projectPath = join(process.env.ORCHESTOS_HOME, 'p1')
@@ -747,6 +751,7 @@ describe('CC.2 — chat sessions backend', () => {
     const result = await runIsolated(`
       const { mkdirSync, writeFileSync, existsSync } = await import('fs')
       const { join } = await import('path')
+      const { tasksPath: taskFilePath } = await import('./src/tasks/loader.ts')
       const home = process.env.ORCHESTOS_HOME
       const cacheDir = join(home, '.orchestos', 'cache')
       mkdirSync(cacheDir, { recursive: true })
@@ -792,7 +797,7 @@ describe('CC.2 — chat sessions backend', () => {
         status: response.status,
         payload,
         messages,
-        tasksFileCreated: existsSync(join(projectDir, 'tasks.yaml')),
+        tasksFileCreated: existsSync(taskFilePath(projectDir)),
         injectedHistoryForwarded: JSON.stringify(finalRequest).includes('INJECTED-HISTORY'),
         fetchCalls: call,
         codexStatus: codexResponse.status,
@@ -858,6 +863,7 @@ describe('CC.2 — chat sessions backend', () => {
     const result = await runIsolated(`
       const { mkdirSync, writeFileSync } = await import('fs')
       const { join } = await import('path')
+      const { tasksPath: taskFilePath } = await import('./src/tasks/loader.ts')
       const home = process.env.ORCHESTOS_HOME
       const cacheDir = join(home, '.orchestos', 'cache')
       mkdirSync(cacheDir, { recursive: true })
@@ -897,6 +903,7 @@ describe('CC.2 — chat sessions backend', () => {
     const result = await runIsolated(`
       const { mkdirSync, writeFileSync } = await import('fs')
       const { join } = await import('path')
+      const { tasksPath: taskFilePath } = await import('./src/tasks/loader.ts')
       const home = process.env.ORCHESTOS_HOME
       const cacheDir = join(home, '.orchestos', 'cache')
       mkdirSync(cacheDir, { recursive: true })
@@ -928,6 +935,7 @@ describe('CC.2 — chat sessions backend', () => {
     const result = await runIsolated(`
       const { mkdirSync, writeFileSync, readFileSync } = await import('fs')
       const { join } = await import('path')
+      const { tasksPath: taskFilePath } = await import('./src/tasks/loader.ts')
       const home = process.env.ORCHESTOS_HOME
       const cacheDir = join(home, '.orchestos', 'cache')
       mkdirSync(cacheDir, { recursive: true })
@@ -942,7 +950,7 @@ describe('CC.2 — chat sessions backend', () => {
       const { orchestosDir } = await import('./src/config/orchestos-home.ts')
       mkdirSync(orchestosDir(), { recursive: true })
       writeFileSync(join(orchestosDir(), 'config.yaml'), 'roles:\\n  orchestrator: { agent: api, model: deepseek/deepseek-v4-flash, provider: openrouter }\\n')
-      const tasksPath = join(serverRoot, 'tasks.yaml')
+      const tasksPath = taskFilePath(serverRoot)
       const originalTasks = 'version: 1\\ntasks:\\n  - id: existing-real-task\\n    description: Must remain unchanged\\n    output: []\\n    executor: openrouter\\n    status: pending\\n    retry_count: 0\\n'
       writeFileSync(tasksPath, originalTasks)
 
@@ -1117,6 +1125,7 @@ describe('CC.2 — chat sessions backend', () => {
       `
       const { mkdirSync, writeFileSync, readFileSync, existsSync } = await import('node:fs')
       const { join } = await import('node:path')
+      const { tasksPath: taskFilePath } = await import('./src/tasks/loader.ts')
       const home = process.env.ORCHESTOS_HOME
       const root = join(home, 'chat-role-task-project')
       mkdirSync(join(home, '.orchestos', 'cache'), { recursive: true })
@@ -1124,7 +1133,7 @@ describe('CC.2 — chat sessions backend', () => {
       const gitInit = Bun.spawnSync(['git', 'init', root], { stderr: 'pipe' })
       if (gitInit.exitCode !== 0) throw new Error(gitInit.stderr.toString())
       writeFileSync(join(root, 'README.md'), '# Existing file\\n')
-      writeFileSync(join(root, 'tasks.yaml'), 'version: 1\\nproject: chat-role-task-project\\ntasks: []\\n')
+      writeFileSync(taskFilePath(root), 'version: 1\\nproject: chat-role-task-project\\ntasks: []\\n')
       writeFileSync(join(root, 'orchestos.config.yaml'), 'roles:\\n  orchestrator: { agent: api, model: deepseek/deepseek-v4-flash, provider: openrouter }\\n  executor: { agent: codex, model: gpt-6-luna }\\n  reviewer: { agent: api, model: deepseek/reviewer, provider: openrouter }\\n  auxiliary: { agent: api, model: deepseek/auxiliary, provider: openrouter }\\n')
       writeFileSync(join(home, '.orchestos', 'cache', 'models.json'), JSON.stringify({ schemaVersion: 2, fetchedAt: Date.now(), models: { 'deepseek/deepseek-v4-flash': { contextLength: 64000, priceIn: 0, priceOut: 0, supportsReasoning: false, supportsTools: false, maxOutputTokens: 8192, supportsVision: false } } }))
       const { runMigrations } = await import('./src/db/migrate.ts')
@@ -1146,7 +1155,7 @@ describe('CC.2 — chat sessions backend', () => {
       }
       const response = await handleApiChat(new Request('http://localhost/api/chat?project=chat-role-task-project', { method: 'POST', body: JSON.stringify({ sessionId: session.id, message: 'Build README.md', model: 'claude-sonnet-5' }) }))
       const payload = await response.json()
-      const tasksYaml = existsSync(join(root, 'tasks.yaml')) ? readFileSync(join(root, 'tasks.yaml'), 'utf8') : null
+      const tasksYaml = existsSync(taskFilePath(root)) ? readFileSync(taskFilePath(root), 'utf8') : null
       process.stdout.write(JSON.stringify({ status: response.status, payload, tasksYaml, models: requests.map((request) => request.model) }))
       db.close()
     `,
@@ -1172,13 +1181,14 @@ describe('CC.2 — chat sessions backend', () => {
       `
       const { mkdirSync, writeFileSync, readFileSync, existsSync } = await import('node:fs')
       const { join } = await import('node:path')
+      const { tasksPath: taskFilePath } = await import('./src/tasks/loader.ts')
       const home = process.env.ORCHESTOS_HOME
       const root = join(home, 'chat-manual-task-project')
       mkdirSync(join(home, '.orchestos', 'cache'), { recursive: true })
       mkdirSync(root, { recursive: true })
       const gitInit = Bun.spawnSync(['git', 'init', root], { stderr: 'pipe' })
       if (gitInit.exitCode !== 0) throw new Error(gitInit.stderr.toString())
-            writeFileSync(join(root, 'tasks.yaml'), 'version: 1\\nproject: chat-manual-task-project\\ntasks: []\\n')
+            writeFileSync(taskFilePath(root), 'version: 1\\nproject: chat-manual-task-project\\ntasks: []\\n')
       writeFileSync(join(root, 'orchestos.config.yaml'), 'permissionMode: manual\\nroles:\\n  orchestrator: { agent: api, model: deepseek/deepseek-v4-flash, provider: openrouter }\\n  executor: { agent: codex, model: gpt-6-luna }\\n  reviewer: { agent: api, model: deepseek/reviewer, provider: openrouter }\\n  auxiliary: { agent: api, model: deepseek/auxiliary, provider: openrouter }\\n')
       writeFileSync(join(home, '.orchestos', 'cache', 'models.json'), JSON.stringify({ schemaVersion: 2, fetchedAt: Date.now(), models: { 'deepseek/deepseek-v4-flash': { contextLength: 64000, priceIn: 0, priceOut: 0, supportsReasoning: false, supportsTools: false, maxOutputTokens: 8192, supportsVision: false } } }))
       const { runMigrations } = await import('./src/db/migrate.ts')
@@ -1200,7 +1210,7 @@ describe('CC.2 — chat sessions backend', () => {
       }
       const response = await handleApiChat(new Request('http://localhost/api/chat?project=chat-manual-task-project', { method: 'POST', body: JSON.stringify({ sessionId: session.id, message: 'Build README.md', model: 'claude-sonnet-5' }) }))
       const payload = await response.json()
-      const tasksYaml = existsSync(join(root, 'tasks.yaml')) ? readFileSync(join(root, 'tasks.yaml'), 'utf8') : null
+      const tasksYaml = existsSync(taskFilePath(root)) ? readFileSync(taskFilePath(root), 'utf8') : null
       process.stdout.write(JSON.stringify({ status: response.status, payload, tasksYaml, models: requests.map((request) => request.model) }))
       db.close()
     `,
@@ -1222,11 +1232,12 @@ describe('CC.2 — chat sessions backend', () => {
       `
       const { mkdirSync, writeFileSync, readFileSync } = await import('node:fs')
       const { join } = await import('node:path')
+      const { tasksPath: taskFilePath } = await import('./src/tasks/loader.ts')
       const home = process.env.ORCHESTOS_HOME
       const root = join(home, 'sequential-codex-chat')
       mkdirSync(root, { recursive: true })
       writeFileSync(join(root, 'README.md'), '# Existing file\\n')
-      writeFileSync(join(root, 'tasks.yaml'), 'version: 1\\nproject: sequential-codex-chat\\ntasks: []\\n')
+      writeFileSync(taskFilePath(root), 'version: 1\\nproject: sequential-codex-chat\\ntasks: []\\n')
       writeFileSync(join(root, 'orchestos.config.yaml'), 'roles:\\n  orchestrator: { agent: api, model: deepseek/orchestrator, provider: openrouter }\\n  executor: { agent: codex, model: gpt-6-luna }\\n')
       const { runMigrations } = await import('./src/db/migrate.ts')
       const { db } = await import('./src/db/sqlite.ts')
@@ -1249,7 +1260,7 @@ describe('CC.2 — chat sessions backend', () => {
       const secondMessages = await route(new Request('http://localhost:50852/api/chat/sessions/' + session.id + '/messages', { headers: { 'x-orchestos-project-id': 'sequential-codex-chat' } }), 50852)
       const config = await route(new Request('http://localhost:50852/api/config', { method: 'PUT', headers: { origin: 'http://localhost:50852', 'x-orchestos-project-id': 'sequential-codex-chat', 'content-type': 'application/json' }, body: JSON.stringify({ roleAssignments: { auxiliary: { agent: 'api', model: 'deepseek/auxiliary', provider: 'openrouter' } } }) }), 50852)
       const third = await post('Build README.md')
-      const tasksYaml = readFileSync(join(root, 'tasks.yaml'), 'utf8')
+      const tasksYaml = readFileSync(taskFilePath(root), 'utf8')
       process.stdout.write(JSON.stringify({ statuses: [first.status, second.status, config.status, third.status], firstBody: await first.json(), secondBody: await second.json(), secondMessages: await secondMessages.json(), thirdBody: await third.json(), tasksYaml }))
       db.close()
       `,
@@ -1273,6 +1284,7 @@ describe('CC.2 — chat sessions backend', () => {
     const result = await runIsolated(`
       const { mkdirSync } = await import('node:fs')
       const { join } = await import('node:path')
+      const { tasksPath: taskFilePath } = await import('./src/tasks/loader.ts')
       const root = join(process.env.ORCHESTOS_HOME, 'unassigned-orchestrator')
       mkdirSync(root, { recursive: true })
       const { runMigrations } = await import('./src/db/migrate.ts')
@@ -1302,6 +1314,7 @@ describe('CC.2 — chat sessions backend', () => {
     const result = await runIsolated(`
       const { mkdirSync, writeFileSync } = await import('fs')
       const { join } = await import('path')
+      const { tasksPath: taskFilePath } = await import('./src/tasks/loader.ts')
       const home = process.env.ORCHESTOS_HOME
       const cacheDir = join(home, '.orchestos', 'cache')
       mkdirSync(cacheDir, { recursive: true })
@@ -1384,6 +1397,7 @@ describe('CC.2 — chat sessions backend', () => {
     const result = await runIsolated(`
       const { mkdirSync, writeFileSync, existsSync } = await import('node:fs')
       const { join } = await import('node:path')
+      const { tasksPath: taskFilePath } = await import('./src/tasks/loader.ts')
       const { runMigrations } = await import('./src/db/migrate.ts')
       const { db } = await import('./src/db/sqlite.ts')
       const sessions = await import('./src/db/chat-sessions.ts')

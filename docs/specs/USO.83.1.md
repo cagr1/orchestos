@@ -1,4 +1,4 @@
-# USO.83.1 — las tareas salen del repo y de la historia del usuario (plan; espera GO)
+# USO.83.1 — las tareas salen del repo y de la historia del usuario (GO de Carlos 2026-12-05)
 
 Hoy: `tasks.yaml` en la raíz del proyecto, y OrchestOS lo commitea al crear, lanzar, borrar y cerrar
 (`commitTasksYaml`: `src/dashboard/handlers/tasks.ts:444,481,804,839`, `src/run/graph-runner.ts:353`;
@@ -30,3 +30,10 @@ Mover las tareas a la DB (más grande y sin pedido); el `tasks.yaml` del repo de
 
 `test:coverage` verde; en vivo en un proyecto de prueba: crear y correr una tarea desde el chat, y `git log` del
 proyecto sin commits `chore(tasks)` ni `orchestos(graph)`.
+
+## Para el ejecutor
+
+No commitear ni tocar PLAN.md. `scripts/adversarial-review.test.ts` falla en el sandbox por EPERM en `~/.ssh` (entorno,
+no del ítem). Verifica con `bunx tsc --noEmit` y los tests tocados; la suite completa y el vivo los corre el cerebro.
+Antes de terminar: `git grep -nE "commitTasksYaml|commitFinalTaskState|join\(root, 'tasks\.yaml'\)" -- src` sin
+resultados.

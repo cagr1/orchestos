@@ -34,6 +34,7 @@ async function isolated(body: string): Promise<any> {
         `
       const { mkdirSync, writeFileSync, readFileSync } = await import('node:fs')
       const { join } = await import('node:path')
+      const { tasksPath: taskFilePath } = await import('./src/tasks/loader.ts')
       const { db } = await import('./src/db/sqlite.ts')
       const { runMigrations } = await import('./src/db/migrate.ts')
       const { createChatSession } = await import('./src/db/chat-sessions.ts')
@@ -49,7 +50,7 @@ async function isolated(body: string): Promise<any> {
         'deepseek/deepseek-v4-flash': { contextLength: 64000, priceIn: 0, priceOut: 0, supportsTools: false, maxOutputTokens: 8192 }
       }}))
       writeFileSync(join(root, 'orchestos.config.yaml'), 'roles:\\n  orchestrator: { agent: api, provider: openrouter, model: mock/orchestrator }\\n  auxiliary: { agent: api, provider: openrouter, model: mock/auxiliary }\\n  executor: { agent: api, provider: openrouter, model: mock/executor }\\n  reviewer: { agent: api, provider: openrouter, model: mock/reviewer }\\n')
-      writeFileSync(join(root, 'tasks.yaml'), 'version: 1\\nproject: fixture\\ntasks: []\\n')
+      writeFileSync(taskFilePath(root), 'version: 1\\nproject: fixture\\ntasks: []\\n')
       writeFileSync(join(root, 'existing.txt'), 'unchanged')
       db.run('INSERT INTO projects (id,path,stack_profile,agents_md,last_updated) VALUES (?,?,?,?,?)', ['fixture', root, '{}', '', new Date().toISOString()])
       process.chdir(root)
@@ -143,21 +144,21 @@ it('returns an HTTP error and rolls back run/messages when the final write fails
 it('reserves before YAML creation and never renames a colliding reservation', async () => {
   const result = await isolated(`
     useTaskTool({ title: 'Modify fixture', description: 'Modify existing fixture', outputs: ['existing.txt'] })
-    const before = readFileSync(join(root, 'tasks.yaml'), 'utf8')
+    const before = readFileSync(taskFilePath(root), 'utf8')
     db.exec("CREATE TRIGGER fail_reservation BEFORE UPDATE OF task_id ON chat_turns BEGIN SELECT RAISE(ABORT, 'injected reservation failure'); END")
     const response = await request('reserve-fails')
     const payload = await response.json()
-    const unchanged = before === readFileSync(join(root, 'tasks.yaml'), 'utf8')
+    const unchanged = before === readFileSync(taskFilePath(root), 'utf8')
     db.exec('DROP TRIGGER fail_reservation')
     const response2 = await request('reserve-works')
     const payload2 = await response2.json()
     const turn = turns.getTurnByRequestKey(session.id, 'reserve-works')
-    const yaml = readFileSync(join(root, 'tasks.yaml'), 'utf8')
+    const yaml = readFileSync(taskFilePath(root), 'utf8')
     const collision = createTaskRecord(root, { id: turn.task_id, description: 'duplicate', output: ['existing.txt'] }, { reservedId: true })
     db.run('UPDATE chat_turns SET status = ?, owner_expires_at = ? WHERE id = ?', ['pending', '2000-01-01', turn.id])
     const beforeRetry = calls
     const retry = await request('reserve-works')
-    console.log(JSON.stringify({ unchanged, failure: payload.autoTask, held: payload2.autoTask, reserved: turn.task_id, collision, sameYaml: yaml === readFileSync(join(root, 'tasks.yaml'), 'utf8'), retryStatus: retry.status, noCalls: calls === beforeRetry }))
+    console.log(JSON.stringify({ unchanged, failure: payload.autoTask, held: payload2.autoTask, reserved: turn.task_id, collision, sameYaml: yaml === readFileSync(taskFilePath(root), 'utf8'), retryStatus: retry.status, noCalls: calls === beforeRetry }))
   `)
   expect(result.unchanged).toBe(true)
   expect(result.failure.error).toContain('injected reservation failure')
@@ -171,14 +172,14 @@ it('reserves before YAML creation and never renames a colliding reservation', as
 it('shows invalid create_task arguments as an error and leaves tasks and runs untouched', async () => {
   const result = await isolated(`
     useTaskTool({ title: 'No files', description: 'Modify existing fixture', outputs: [] })
-    const before = readFileSync(join(root, 'tasks.yaml'), 'utf8')
+    const before = readFileSync(taskFilePath(root), 'utf8')
     const response = await request('empty-output')
     const payload = await response.json()
     console.log(JSON.stringify({
       status: response.status,
       autoTask: payload.autoTask,
       text: payload.text,
-      sameYaml: before === readFileSync(join(root, 'tasks.yaml'), 'utf8'),
+      sameYaml: before === readFileSync(taskFilePath(root), 'utf8'),
       tasks: JSON.parse(JSON.stringify((await import('./src/tasks/loader.ts')).loadTasks(root).tasks)),
       taskRuns: db.query('SELECT COUNT(*) AS n FROM runs WHERE task_id IS NOT NULL').get().n,
     }))
@@ -194,9 +195,9 @@ it('shows invalid create_task arguments as an error and leaves tasks and runs un
 
 it('rejects createTaskRecord without touching tasks.yaml when output is empty', async () => {
   const result = await isolated(`
-    const before = readFileSync(join(root, 'tasks.yaml'), 'utf8')
+    const before = readFileSync(taskFilePath(root), 'utf8')
     const invalid = createTaskRecord(root, { description: 'No files', output: [] })
-    console.log(JSON.stringify({ invalid, sameYaml: before === readFileSync(join(root, 'tasks.yaml'), 'utf8') }))
+    console.log(JSON.stringify({ invalid, sameYaml: before === readFileSync(taskFilePath(root), 'utf8') }))
   `)
   expect(result.invalid).toEqual({
     error: '"output" must be a non-empty array — this is the contract',

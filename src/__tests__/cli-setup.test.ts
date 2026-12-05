@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { tasksPath as taskFilePath } from '../tasks/loader.ts'
 
 async function setupWithAgent(agent: string | null): Promise<string> {
   const home = mkdtempSync(join(tmpdir(), 'orchestos-setup-'))
@@ -9,7 +10,7 @@ async function setupWithAgent(agent: string | null): Promise<string> {
     const root = join(home, 'project')
     mkdirSync(join(root, 'node_modules'), { recursive: true })
     writeFileSync(join(root, 'bun.lock'), '')
-    writeFileSync(join(root, 'tasks.yaml'), 'tasks: []\n')
+    writeFileSync(taskFilePath(root), 'tasks: []\n')
     const resolverPath = resolve('src/dashboard/default-chat-agent.ts')
     const preload = join(home, 'setup-preload.ts')
     writeFileSync(

@@ -15,6 +15,7 @@ async function isolated(body: string): Promise<void> {
       import assert from 'node:assert/strict'
       import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
       import { join, resolve } from 'node:path'
+      import { tasksPath as taskFilePath } from './src/tasks/loader.ts'
       import { db } from './src/db/sqlite.ts'
       import { runMigrations, applyMigrationSteps } from './src/db/migrate.ts'
       import { getProject } from './src/db/projects.ts'
@@ -30,7 +31,7 @@ async function isolated(body: string): Promise<void> {
       const tasks = 'version: 1\\nproject: fixture\\ntasks:\\n  - id: same-task\\n    description: fixture\\n    engine: codex\\n    executor_model: test\\n    input: []\\n    output: [out.txt]\\n    depends_on: []\\n    status: failed\\n    retry_count: 1\\n'
       for (const [id, root] of [['aud19-a', rootA], ['aud19-b', rootB]]) {
         mkdirSync(root)
-        writeFileSync(join(root, 'tasks.yaml'), tasks)
+        writeFileSync(taskFilePath(root), tasks)
         writeFileSync(join(root, 'orchestos.config.yaml'), 'roles:\\n  executor: { agent: codex, model: test }\\n  reviewer: { agent: codex, model: test }\\n  orchestrator: { agent: api, provider: openrouter, model: fixture/chat }\\n')
         db.run('INSERT INTO projects (id,path,stack_profile,agents_md,last_updated) VALUES (?,?,?,?,?)', [id, root, '{}', '# Fixture', new Date().toISOString()])
       }
@@ -89,7 +90,7 @@ test('AUD.19 reset only deletes its project and detaches run foreign keys', () =
   assert.ok(getInstinct(ib.id)); assert.ok(getInstinct(ig.id))
   assert.equal(db.query('SELECT run_id FROM chat_turns WHERE id = ?').get(turn.id).run_id, null)
   assert.deepEqual(summary, {runsDeleted: 1, instinctsDeleted: 1, tasksReset: 1})
-  assert.equal(readFileSync(join(rootB, 'tasks.yaml'), 'utf8'), tasks)
+  assert.equal(readFileSync(taskFilePath(rootB), 'utf8'), tasks)
   assert.throws(() => resetTestData(rootA, null), /project required/)
 `))
 
@@ -151,7 +152,7 @@ test('AUD.19 foreign session is rejected before task mutation or spawn', () =>
     const response = await request('/api/tasks/' + taskId + '/run', 'POST', {sessionId:session.id})
     assert.equal(response.status, 400)
     assert.equal(spawned, false)
-    assert.equal(readFileSync(join(rootA,'tasks.yaml'),'utf8'), tasks)
+    assert.equal(readFileSync(taskFilePath(rootA),'utf8'), tasks)
     assert.equal(listChatMessages(session.id).length, 0)
   } finally { Bun.spawn = spawn }
 `))
@@ -251,7 +252,7 @@ test('AUD.19 approving an auto instinct makes it applicable only in its project'
 test('AUD.19 chat QA reasons only come from the session project', () =>
   isolated(`
   const {handleApiChat} = await import('./src/dashboard/handlers/chat.ts')
-  writeFileSync(join(rootA, 'tasks.yaml'), tasks.replace('retry_count: 1', 'retry_count: 1\\n    qa_verdict: fail'))
+  writeFileSync(taskFilePath(rootA), tasks.replace('retry_count: 1', 'retry_count: 1\\n    qa_verdict: fail'))
   const a = run('aud19-a'), b = run('aud19-b')
   db.run('UPDATE runs SET qa_reason = ?, created_at = ? WHERE id = ?', ['reason-A', '2026-11-10T00:00:00Z', a])
   db.run('UPDATE runs SET qa_reason = ?, created_at = ? WHERE id = ?', ['PRIVATE-REASON-B', '2026-11-11T00:00:00Z', b])

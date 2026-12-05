@@ -22,19 +22,24 @@ function gitOut(args, cwd) {
   }).trim()
 }
 
-// ERP.4.12 — el commit de tasks.yaml ocurre justo después de que el CLI escribe el estado
-// final; se espera a que aparezca en vez de leer el log en el mismo instante.
-async function waitForTasksYamlCommit(cwd, taskId) {
+async function waitForTaskYamlState(cwd, taskId, expectedStatus) {
   const deadline = Date.now() + 15_000
-  let status = ''
-  let subject = ''
+  let task
   while (Date.now() <= deadline) {
-    status = gitOut(['status', '--porcelain'], cwd)
-    subject = gitOut(['log', '-1', '--format=%s'], cwd)
-    if (!/(^|\s)tasks\.yaml$/m.test(status) && subject.startsWith(`chore(tasks): ${taskId} `)) break
+    const tasks = yamlParse(readFileSync(join(cwd, '.orchestos', 'tasks.yaml'), 'utf8')).tasks ?? []
+    task = tasks.find((item) => item.id === taskId)
+    if (task?.status === expectedStatus) break
     await delay(500)
   }
-  return { status, subject }
+  const subjects = gitOut(['log', '--format=%s'], cwd)
+  return {
+    status: task?.status,
+    hasTaskOrGraphCommits: subjects
+      .split('\n')
+      .some(
+        (subject) => subject.startsWith('chore(tasks):') || subject.startsWith('orchestos(graph)'),
+      ),
+  }
 }
 
 async function tasksFor(api, projectId) {
@@ -226,7 +231,7 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
   writeGateRoles(projectRoot)
   run('bun', ['run', join(repoRoot, 'src/cli.ts'), 'task', 'init'], projectRoot)
   writeFileSync(
-    join(projectRoot, 'tasks.yaml'),
+    join(projectRoot, '.orchestos', 'tasks.yaml'),
     yamlStringify(
       {
         version: 1,
@@ -371,7 +376,7 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
     ),
     `expected=${roleLabel} from fixture orchestos.config.yaml`,
   )
-  const roleTaskYaml = readFileSync(join(projectRoot, 'tasks.yaml'), 'utf8')
+  const roleTaskYaml = readFileSync(join(projectRoot, '.orchestos', 'tasks.yaml'), 'utf8')
   await step(
     'created task yaml has no hardcoded provider executor',
     !/^\s*executor:\s*(openrouter|anthropic|openai)\b/m.test(
@@ -534,12 +539,11 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
       state: 'visible',
     })
   }
-  const firstCommit = await waitForTasksYamlCommit(projectRoot, 'gate-first-task')
+  const firstTaskState = await waitForTaskYamlState(projectRoot, 'gate-first-task', 'done')
   await step(
-    'first task final state is committed in tasks.yaml',
-    !/(^|\s)tasks\.yaml$/m.test(firstCommit.status) &&
-      firstCommit.subject.startsWith('chore(tasks): gate-first-task '),
-    `porcelain=${JSON.stringify(firstCommit.status)} subject=${firstCommit.subject}`,
+    'first task final state is persisted without task or graph commits',
+    firstTaskState.status === 'done' && !firstTaskState.hasTaskOrGraphCommits,
+    `status=${firstTaskState.status ?? 'missing'} hasTaskOrGraphCommits=${firstTaskState.hasTaskOrGraphCommits}`,
   )
   const failedBefore = (await tasksFor(api, project.id)).find(
     (task) => task.id === 'gate-failed-task',
@@ -563,12 +567,11 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
     relaunched?.status === 'done',
     `status=${relaunched?.status ?? 'missing'}`,
   )
-  const relaunchedCommit = await waitForTasksYamlCommit(projectRoot, 'gate-failed-task')
-  const relaunchedCommitOk =
-    !/(^|\s)tasks\.yaml$/m.test(relaunchedCommit.status) &&
-    relaunchedCommit.subject.startsWith('chore(tasks): gate-failed-task ')
-  let relaunchedCommitDetail = `porcelain=${JSON.stringify(relaunchedCommit.status)} subject=${relaunchedCommit.subject}`
-  if (!relaunchedCommitOk) {
+  const relaunchedTaskState = await waitForTaskYamlState(projectRoot, 'gate-failed-task', 'done')
+  const relaunchedTaskStateOk =
+    relaunchedTaskState.status === 'done' && !relaunchedTaskState.hasTaskOrGraphCommits
+  let relaunchedCommitDetail = `status=${relaunchedTaskState.status ?? 'missing'} hasTaskOrGraphCommits=${relaunchedTaskState.hasTaskOrGraphCommits}`
+  if (!relaunchedTaskStateOk) {
     const taskStatus = (await tasksFor(api, project.id)).find(
       (task) => task.id === 'gate-failed-task',
     )
@@ -592,8 +595,8 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
     })
   }
   await step(
-    'relaunched task final state is committed in tasks.yaml',
-    relaunchedCommitOk,
+    'relaunched task final state is persisted without task or graph commits',
+    relaunchedTaskStateOk,
     relaunchedCommitDetail,
   )
   const dependentAfterRelaunch = (await tasksFor(api, project.id)).find(
@@ -824,9 +827,9 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
   )
   await page.getByRole('button', { name: 'Run gate-check-failure', exact: true }).click()
   const checkFailed = await waitForTaskFinished(api, project.id, 'gate-check-failure', checkBefore)
-  const persistedTask = yamlParse(readFileSync(join(projectRoot, 'tasks.yaml'), 'utf8')).tasks.find(
-    (task) => task.id === 'gate-check-failure',
-  )
+  const persistedTask = yamlParse(
+    readFileSync(join(projectRoot, '.orchestos', 'tasks.yaml'), 'utf8'),
+  ).tasks.find((task) => task.id === 'gate-check-failure')
   // A retry does not retain runId on the task; inspect the persisted run.
   const checkRuns = await api('/api/runs', {
     headers: { 'x-orchestos-project-id': project.id },

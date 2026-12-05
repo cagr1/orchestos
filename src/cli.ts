@@ -40,7 +40,6 @@ import {
 } from './router/model-catalog.ts'
 import { calcCost } from './router/pricing.ts'
 import { roleClient } from './router/role-runner.ts'
-import { commitFinalTaskState } from './run/commit-tasks-yaml.ts'
 import { enforceContract, parseLLMResponse } from './run/contract.ts'
 import { taskEngineById, validTaskEngineIds } from './run/executors/task-engines.ts'
 import { runGraph } from './run/graph-runner.ts'
@@ -1163,19 +1162,7 @@ task
         return
       }
 
-      // ERP.4.12 — punto único de salida: el estado final que dejó el run en tasks.yaml
-      // (después del merge del worktree) queda commiteado; `running` nunca se commitea.
       const executeTask = async (
-        taskId: string,
-      ): Promise<'done' | 'failed' | 'blocked' | 'retry'> => {
-        try {
-          return await executeTaskBody(taskId)
-        } finally {
-          commitFinalTaskState(root, taskId)
-        }
-      }
-
-      const executeTaskBody = async (
         taskId: string,
       ): Promise<'done' | 'failed' | 'blocked' | 'retry'> => {
         const file = loadTasks(root)
@@ -2074,7 +2061,7 @@ program
     }
 
     // 4. tasks.yaml
-    if (existsSync(join(root, 'tasks.yaml'))) {
+    if (existsSync(tasksPath(root))) {
       items.push({ label: 'tasks.yaml encontrado', ok: true })
     } else {
       items.push({
@@ -2352,7 +2339,6 @@ async function runClarifyMode(
     })
     console.log(`[task] ✗ ${taskId} failed · ${result.retryReason}`)
   }
-  commitFinalTaskState(root, taskId)
 }
 
 function formatList(values: string[]): string {

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { db } from '../../db/sqlite.ts'
 import { getSkillPath } from '../../skills/registry.ts'
+import { tasksPath as taskFilePath } from '../../tasks/loader.ts'
 import { handleApiChat } from '../handlers/chat.ts'
 import {
   handleApiInstinctsBulkDelete,
@@ -174,7 +175,7 @@ for (const body of [null, [], 'x']) {
 for (const body of [undefined, '{broken']) {
   test(`tasks run still accepts optional body ${body}`, async () => {
     writeFileSync(
-      join(root, 'tasks.yaml'),
+      taskFilePath(root),
       'version: 1\nproject: aud17\ntasks:\n  - id: t1\n    description: fixture\n    output: [out.txt]\n',
     )
     writeFileSync(
