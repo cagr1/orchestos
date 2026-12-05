@@ -20,13 +20,11 @@ La Cosecha conserva sus commits `chore(tasks)` como registro (Carlos). Carlos: p
 
 ## Orden
 
-1. USO.86 y USO.86.1 cerrados (solo Manual retiene la tarea del chat). PROC.2 cerrado `aded8790` (tests al servicio
-   del producto: CI es la puerta, cobertura congelada, sin aviso nocturno).
-2. USO.85 cerrado (tope por inactividad, techo de 2 h).
-3. **NORTE.1** — `bun run norte` (90 min, gasta cupo; correr en segundo plano) hasta 3 pasadas seguidas; cada fallo
+1. Cerrados 12-05: USO.86/86.1 (solo Manual retiene), PROC.2 (CI es la puerta), USO.85 (tope por inactividad).
+2. **NORTE.1** — `bun run norte` (90 min, gasta cupo; correr en segundo plano) hasta 3 pasadas seguidas; cada fallo
    que muestre se abre como ítem. Con la primera verde, podar `scripts/ui-gate/` (PROC.1 fila 19).
-4. **USO.82**, **USO.81**, **USO.78.1**, **USO.59**, **USO.60** — si NORTE.1 los toca.
-5. **VER.1** → **USO.80** → **VER.2** (`/effort high` solo para sus specs); **USO.70**/**70.4** si NORTE.1 los toca.
+3. **USO.82**, **USO.81**, **USO.78.1**, **USO.59**, **USO.60** — si NORTE.1 los toca.
+4. **VER.1** → **USO.80** → **VER.2** (`/effort high` solo para sus specs); **USO.70**/**70.4** si NORTE.1 los toca.
 
 Trampas de esta sesión: `plan:reconcile` y el pre-commit corren las migraciones sobre `~/.orchestos/db.sqlite` real;
 `delegate` en primer plano muere al tope de 10 min del Bash (usar segundo plano); el ítem debe existir en PLAN.md
