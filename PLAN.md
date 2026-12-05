@@ -152,6 +152,10 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   en worktree y se mergea tras QA). Ahora solo retiene `permissionMode: manual`, en la creación y en `run_task`; el
   prompt del chat ya no anuncia esa espera (hallazgo de qa). Tests 40/0, rojo sin el fix. En vivo: próxima `bun run norte`.
   Ejecutado por: mecanico (3 rondas, 1 por spec incompleto); revisó qa (Codex); verificó Opus 5.5
+- [x] **USO.86.1 — CI rojo tras USO.86.** (CI `47548387601`) 5 tests de `chat-r5-reliability.test.ts` contaban con la
+  retención por archivo existente; ahora lanzan un run real y su stdout rompe el JSON. Fixture a `permissionMode: manual`.
+  Hecho 2026-12-05: `test:coverage` local 3425/0 (antes 3420/5, mismos 5 que CI). Causa del hueco: USO.86 se subió
+  corriendo solo los tests de los archivos tocados. Ejecutado por: mecanico; verificó Opus 5.5
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
 - [ ] **USO.81 — Dev abre la sesión de un proyecto borrado.** (La Cosecha, fallo a) En un navegador nuevo, Dev abre la

@@ -76,6 +76,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.86.1",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "CI rojo tras USO.86",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "USO.82",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
