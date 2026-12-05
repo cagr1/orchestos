@@ -2,7 +2,7 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { closeSync, openSync } from 'node:fs'
-import { access, mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import net from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
@@ -211,6 +211,7 @@ async function main() {
   let api
   let projectId
   let secretPrompt = ''
+  let temp
   const cleanup = async () => {
     const outcomes = await Promise.allSettled([browser?.close(), stop(preview), stop(dashboard)])
     for (const outcome of outcomes) {
@@ -225,7 +226,7 @@ async function main() {
   process.once('SIGINT', onSignal)
   process.once('SIGTERM', onSignal)
   try {
-    const temp = await realpath(await mkdtemp(path.join(tmpdir(), 'orchestos-norte-')))
+    temp = await realpath(await mkdtemp(path.join(tmpdir(), 'orchestos-norte-')))
     const home = process.env.ORCHESTOS_GATE_EVIDENCE_HOME || path.join(temp, 'home')
     await mkdir(home, { recursive: true })
     const root = path.join(temp, 'la-cosecha-orchestos')
@@ -379,6 +380,13 @@ async function main() {
     if (dryRun && result.dry_run && !result.aborted && !result.reasons.length) {
       result.verdict = 'dry-run'
     } else Object.assign(result, verdictFor(result))
+    // Un fallo conserva el proyecto (tasks.yaml, worktrees) para diagnosticarlo.
+    if (temp && ['pass', 'dry-run'].includes(result.verdict)) {
+      await rm(temp, { recursive: true, force: true }).catch((error) => {
+        result.temp_dir = temp
+        result.reasons.push(`Cleanup: ${error.message}`)
+      })
+    } else if (temp) result.temp_dir = temp
     await writeFile(resultPath, `${JSON.stringify(result, null, 2)}\n`)
     process.stdout.write(`${summarize(result, resultPath)}\n`)
     if (!['pass', 'dry-run'].includes(result.verdict)) process.exitCode = 1

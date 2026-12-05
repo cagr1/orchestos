@@ -135,6 +135,9 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   el turno del chat; el run cortado no reporta costo.
   Pasa con 0 intervenciones y la web funcionando (imágenes cargan, sin choques a 390 px). Corre a pedido, no en el
   pre-push ni de noche. Tres corridas seguidas en verde descongelan § "Congelados".
+  2026-12-05: el script dejaba su temporal (7 carpetas, ~60 MB, borradas); ahora lo borra si pasa y, si falla, lo
+  conserva en `result.temp_dir` para diagnosticar (así se halló la causa de USO.86). qa: un `rm` fallido ya no impide
+  escribir `result.json`.
 - [x] **GOV.4.1 — El aviso de /cut sale solo por contexto, no por turnos.** (Carlos, 2026-12-05: "deberías avisarme
   con un 25 % de contexto, no antes") El hook avisó a 80 turnos con 16 % de contexto. Quitar `warnOnTurns` de
   `.claude/hooks/context-budget.js` y sus tests; queda el aviso por tokens (250 K = 25 % de 1M).
