@@ -11,3 +11,13 @@
   --audit-level=high"), matriz 1825/0; pre-push verde. Quedan 4 avisos moderados (`qs` ×2, `fast-uri`, `brace-expansion`),
   fuera del umbral del gate. Commit `3d1a3a31`.
   Ejecutado por: mecanico (overrides) + cerebro (`bun install` y gates: el sandbox no tiene red) · Spec: docs/specs/SEC.1.md
+
+## Movidos desde `PLAN.md` el 2026-12-04 (norte nuevo)
+
+- [x] **SEC.2 — Los agentes heredan claves de proveedores y `GITHUB_TOKEN`.** (hallazgo de USO.70, sin verificar)
+  `safeChildEnv` (`src/run/path-policy.ts:145`). Verificar qué llega a cada CLI y si hace falta; es límite duro
+  (secretos), no calibración. Primero en la cola (2026-12-02): USO.70.2 dio Bash autoaprobado
+  a las tareas de Claude; incluir qué puede tocar Bash fuera del worktree.
+  Gate en vivo: claude 2.1.334 real sobre worktree enlazado: home, checkout principal y secretos bloqueados; npm, bun,
+  tests y git ok — `docs/done/evidence/SEC.2-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio) + gpt-6-luna (mecanico, test aud22) · Spec: docs/specs/SEC.2.md

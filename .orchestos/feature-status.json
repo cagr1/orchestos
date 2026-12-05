@@ -4,344 +4,64 @@
   "note": "Derivado, no editar a mano — bun run plan:status regenera.",
   "items": [
     {
-      "id": "USO.3",
-      "sprint": "Etapa 2 — Uso real",
+      "id": "USO.83",
+      "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
-      "title": "Peticiones de sobra, modelos que no existen y borde del sidebar",
-      "status": "done",
+      "title": "OrchestOS escribe sus archivos internos en el repo del usuario",
+      "status": "open",
       "closedDate": null
     },
     {
-      "id": "USO.4",
-      "sprint": "Etapa 2 — Uso real",
+      "id": "PROC.1",
+      "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
-      "title": "Divisor bajo la barra superior en vez de bordes hasta arriba",
-      "status": "done",
+      "title": "El proceso no pesa más que el producto",
+      "status": "open",
       "closedDate": null
     },
     {
-      "id": "USO.5",
-      "sprint": "Etapa 2 — Uso real",
+      "id": "PODA.1",
+      "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
-      "title": "El hilo se desvanece arriba al desplazarse, en Chat y Dev",
-      "status": "done",
+      "title": "Quitar el código que no sirve al norte y no tiene uso medido",
+      "status": "open",
       "closedDate": null
     },
     {
-      "id": "USO.6",
-      "sprint": "Etapa 2 — Uso real",
+      "id": "NORTE.1",
+      "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
-      "title": "\"Thought\" en Dev repetía la respuesta",
-      "status": "done",
+      "title": "Prueba de punta a punta repetible: de un prompt a una web verificada",
+      "status": "open",
       "closedDate": null
     },
     {
-      "id": "ACT.1",
-      "sprint": "Etapa 2 — Uso real",
+      "id": "USO.82",
+      "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
-      "title": "Vista de actividad del turno, como Claude Code, en Chat y Dev",
-      "status": "done",
+      "title": "Enter no envía el mensaje en un navegador nuevo",
+      "status": "open",
       "closedDate": null
     },
     {
-      "id": "USO.8",
-      "sprint": "Etapa 2 — Uso real",
+      "id": "USO.81",
+      "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
-      "title": "Al cargar, el dashboard pide la línea de tiempo de ~36 sesiones a la vez",
-      "status": "done",
+      "title": "Dev abre la sesión de un proyecto borrado",
+      "status": "open",
       "closedDate": null
     },
     {
-      "id": "USO.9",
-      "sprint": "Etapa 2 — Uso real",
+      "id": "USO.78.1",
+      "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
-      "title": "El dashboard se cae si un transcript se borra mientras lee el estado de sesión",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.10",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El Chat no tiene proyecto: conversa, no toca Dev",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.11",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El Chat investiga en la web y entrega documentos, como Claude Desktop",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.12",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El borrador del composer se pierde al cambiar de pestaña",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "MSG.1",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Una sesión propone un mensaje a otra del mismo proyecto",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.13",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Menús y tooltips flotantes no siguen el tema elegido",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.14",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Tooltips con look de shadcn en toda la app",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.15",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "11 ui-gates rojos previos a USO.14",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.17",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Hora y copia completa de las respuestas en Chat y Dev",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.18",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Mostrar fallos de los modelos en Chat y Dev",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.40",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Un solo selector para lanzar agentes, con búsqueda y colores del tema",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.42",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "En el selector de agentes, los instalados primero",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.43",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El dashboard sirve un bundle de UI viejo tras `git pull`",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.49",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Una tarea rechazada por QA queda `pending` sin reintentarse ni botón",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.50",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "QA rechaza un dato \"no verificado\" honesto",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.51",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El chat no puede leer una ruta que el usuario le da fuera del proyecto",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.48",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "En Dev, el effort elegido en el composer vuelve a `medium`",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.47",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Pedir una tarea desde el chat de un proyecto nuevo no arranca nada, sin aviso útil",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.44",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El composer de Dev no respeta el effort de Model routing",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.45",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Copiar una respuesta no copia el markdown completo",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.46",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El texto de las respuestas del chat no se puede seleccionar con el mouse",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.41",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "`ui:gate dev-session-tabs` y `project-isolation` rojos en `HEAD`",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "CI.86",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Reanudar las nocturnas de ui-gates",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "GOV.5",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Cerrar un ítem cuesta más que hacerlo",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "GOV.5.1",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Podas de los controles de cierre",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "GOV.5.2",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "`bun run item:close`",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "RUN.3",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Fin de turno explícito en chat y gates",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "RUN.3.1",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "`settled` por turno de chat",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "RUN.3.2",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "`settled` por lanzamiento de tarea",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "RUN.3.3",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Migrar `chat-retry-report`, `read-boundary`, `project-isolation` a `settled`",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "RUN.3.4",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Migrar el resto de flujos a `settled`",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.52",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Una salida declarada faltante no revierte lo que el ejecutor sí escribió",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.55",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "QA rechaza \"Commit & Run\" sin evidencia del conjunto real de rutas",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.56",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Buscar archivo (Go to file) da 404 y descarta toda la búsqueda",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.57",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "La X para cerrar una sesión de Dev queda tapada por el tooltip del nombre",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.58",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Remember desapareció de las respuestas al mover los chats con proyecto a Dev",
-      "status": "done",
+      "title": "Tarjeta Solo/Team: etiqueta del modelo y dato repetido",
+      "status": "open",
       "closedDate": null
     },
     {
       "id": "USO.59",
-      "sprint": "Etapa 2 — Uso real",
+      "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "Un proyecto nuevo y vacío no puede crear su primera tarea",
       "status": "open",
@@ -349,247 +69,71 @@
     },
     {
       "id": "USO.60",
-      "sprint": "Etapa 2 — Uso real",
+      "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "La primera tarea de Demo Agro no puede pasar QA",
       "status": "open",
       "closedDate": null
     },
     {
-      "id": "USO.61",
-      "sprint": "Etapa 2 — Uso real",
+      "id": "VER.1",
+      "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
-      "title": "El contrato de outputs mata trabajo correcto; OrchestOS debe guiar, no descartar",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.61.1",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Botón Apply de una tarea con el trabajo conservado",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.61.2",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Los checks por defecto usan los scripts del proyecto",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.61.3",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Un conflicto al mergear deja el worktree a mitad de rebase",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.62",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El worktree conservado bloquea su propio reintento",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.63",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Nadie arranca el servidor de la app: el chat le pide a Carlos `npm install` / `npm run dev`",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.63.1",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Gates del pre-commit bloquean el commit de USO.63",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.64",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Settings › Storage: ver y liberar el disco que acumulan los CLIs",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.64.1",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "`boundary-budget` bloquea el commit de USO.64",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.64.2",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "CI rojo en `78f2871`: `lint/a11y/useButtonType` sin tope",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.65",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Servidores visibles y un navegador compartido con el agente",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.68",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Ctrl+C no detiene el proceso en las terminales de Dev",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.70",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Auditoría de controles: libertad con verificación",
-      "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "USO.70.1",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El trabajo del agente nunca se pierde",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.70.2",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Fuera los bloqueos sin daño real",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.70.4",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Modelo de Codex sin precio avisa, no bloquea",
-      "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "USO.70.5",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Crear tarea no exige Revisor",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.70.3",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Una interrupción es pausa, no fin",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "SEC.2",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Los agentes heredan claves de proveedores y `GITHUB_TOKEN`",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.72",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Una tarea a medias puede quedar como `Done`",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.71",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Logo nuevo en la cabecera y el favicon",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.73",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Botón Stop para una tarea en marcha",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.74",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Editar un mensaje del usuario (rewind desde cualquiera)",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.74.2",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Rewind que también revierte los archivos (opción de T3)",
-      "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "USO.75",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El panel de archivos queda vacío o con error al cambiar de proyecto",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.76",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Corregir Stop y los textos en español de USO.72/USO.73",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.78",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Roles opcionales: sin config, el agente del chat hace todo; el Revisor, otro CLI si hay",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.79",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El usuario aprende a repartir roles por evidencia, no por texto",
+      "title": "La verificación mira la web: compilar, servir y capturar",
       "status": "open",
       "closedDate": null
     },
     {
       "id": "USO.80",
-      "sprint": "Etapa 2 — Uso real",
+      "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "Ver qué rol actúa: color y animación por rol",
       "status": "open",
       "closedDate": null
     },
     {
+      "id": "VER.2",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "El contrato verifica comportamiento, no nombres de archivo",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.70",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Auditoría de controles: libertad con verificación",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.70.4",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Modelo de Codex sin precio avisa, no bloquea",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.74.2",
+      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "block": null,
+      "title": "Rewind que también revierte los archivos (opción de T3)",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.79",
+      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "block": null,
+      "title": "El usuario aprende a repartir roles por evidencia, no por texto",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.77",
-      "sprint": "Etapa 2 — Uso real",
+      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
       "block": null,
       "title": "Cambiar de CLI dentro de un chat",
       "status": "open",
@@ -597,7 +141,7 @@
     },
     {
       "id": "LRN.3.2",
-      "sprint": "Etapa 2 — Uso real",
+      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
       "block": null,
       "title": "Un fix de producto manda su lección a `review`",
       "status": "open",
@@ -605,23 +149,15 @@
     },
     {
       "id": "USO.69",
-      "sprint": "Etapa 2 — Uso real",
+      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
       "block": null,
       "title": "Ninguna skill activa por defecto; el usuario elige por proyecto",
       "status": "open",
       "closedDate": null
     },
     {
-      "id": "LRN.3",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Un instinct que trata el síntoma no puede quedarse para siempre",
-      "status": "done",
-      "closedDate": null
-    },
-    {
       "id": "USO.66",
-      "sprint": "Etapa 2 — Uso real",
+      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
       "block": null,
       "title": "Preview muestra la página que maneja el agente",
       "status": "open",
@@ -629,474 +165,74 @@
     },
     {
       "id": "LRN.1",
-      "sprint": "Etapa 2 — Uso real",
+      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
       "block": null,
       "title": "OrchestOS aprende de los errores",
       "status": "open",
       "closedDate": null
     },
     {
-      "id": "MUT.1",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Shards de mutación pasan de 3 h",
-      "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "CI.85",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Nocturnas en pausa durante la etapa 2",
-      "status": "done",
-      "closedDate": "2026-11-22"
-    },
-    {
-      "id": "CHK.1",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Las correcciones repetidas pasan a checks, no a texto",
-      "status": "done",
-      "closedDate": "2026-11-17"
-    },
-    {
-      "id": "CHK.1c",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Lote 3: sin `<select>` nativo para modelos y `maxOutputTokensFor` sin llamadores",
-      "status": "done",
-      "closedDate": "2026-11-17"
-    },
-    {
-      "id": "CHK.2",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El dashboard muestra con qué commit arrancó y avisa si quedó viejo",
-      "status": "done",
-      "closedDate": "2026-11-17"
-    },
-    {
-      "id": "CMD.1",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Los comandos propios de cada CLI se usan desde el composer",
-      "status": "done",
-      "closedDate": "2026-11-17"
-    },
-    {
-      "id": "CMD.2",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Mostrar e invocar las skills de Codex desde Dev",
-      "status": "done",
-      "closedDate": "2026-11-17"
-    },
-    {
-      "id": "CMD.3",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "`/cut` como comando propio de OrchestOS",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "GOV.4",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El cerebro no gasta su cupo en trabajo que es de Codex",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.19",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "En Chat, el primer mensaje de un chat nuevo se pierde",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.20",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Dev no tiene navegador integrado para ver lo que construye el agente",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.21",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El agente ve la app que construye (F2 de USO.20)",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.22",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El tooltip del menú `/` es oscuro como el menú",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.23",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Dev con el contraste de Chat y el centro más ancho",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.24",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "OpenCode no crece al ensanchar la ventana",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.25",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "La pestaña de OpenCode es negra entera",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.26",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Browser y Terminal del pie solo como iconos; botón del panel derecho sin fondo",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.27",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Panel de uso tipo agentlytics en Settings → Usage",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.28",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El aro de contexto del composer muestra \"1.1M\" para una ventana de 1M",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.29",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Color propio por CLI en el panel de uso",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.30",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El panel de uso no se acopla al tema (carbon)",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.31",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Icono del proveedor antes de cada modelo en Settings → Usage",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.32",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El mapa \"When they work\" no crece sin tope",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.33",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "La tabla Models muestra etiquetas y placeholders como modelos",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.34",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Settings → Usage: gráficos que dicen lo que miden",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "CLI.1",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Aviso de actualización de Codex/Claude y modelo de rol que ya no existe",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "CLI.2",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Actualizaciones de CLI en la barra inferior, con OpenCode y método de instalación detectado",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "CLI.3",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Codex no baja el catálogo de plugins en el home aislado de cada proyecto",
-      "status": "done",
-      "closedDate": null
-    },
-    {
       "id": "LRN.2",
-      "sprint": "Etapa 2 — Uso real",
+      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
       "block": null,
       "title": "Una lección probada se gradúa a check, no solo a `AGENTS.md`",
       "status": "open",
       "closedDate": null
     },
     {
-      "id": "USO.35",
-      "sprint": "Etapa 2 — Uso real",
+      "id": "MUT.1",
+      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
       "block": null,
-      "title": "El ejecutor recibe los criterios de aceptación",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.36",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El chat ve el diagnóstico de la tarea fallida",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.37",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Un timeout del app-server de Codex ya no borra el cupo",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.38",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "Ctrl+C no detiene el dashboard",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.39",
-      "sprint": "Etapa 2 — Uso real",
-      "block": null,
-      "title": "El prompt del chat dice solo las herramientas que la sesión tiene",
-      "status": "done",
+      "title": "Shards de mutación pasan de 3 h",
+      "status": "open",
       "closedDate": null
     },
     {
       "id": "WIN.1",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
+      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "block": "Windows (etapa 3)",
       "title": "Prueba de humo en Windows: instalar, arrancar el dashboard, un turno de chat y una tarea",
       "status": "open",
       "closedDate": null
     },
     {
-      "id": "WIN.2",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
-      "title": "Specs y Skills rechazan rutas válidas en Windows",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "WIN.3",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
-      "title": "Terminal integrada no abre en Windows",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "WIN.4",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
-      "title": "La API devuelve rutas con `\\`",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "WIN.5",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
-      "title": "Shell de solo lectura (`run_readonly`) en Windows",
-      "status": "done",
-      "closedDate": null
-    },
-    {
       "id": "WIN.6",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
+      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "block": "Windows (etapa 3)",
       "title": "CLIs y procesos en Windows",
       "status": "open",
       "closedDate": null
     },
     {
-      "id": "WIN.6a",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
-      "title": "Codex recibe el prompt por stdin (`codex exec … -`), nunca por argv",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "WIN.6c",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
-      "title": "Al escribir a Codex se abre una ventana de cmd",
-      "status": "done",
-      "closedDate": null
-    },
-    {
       "id": "WIN.6d",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
+      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "block": "Windows (etapa 3)",
       "title": "Claude y OpenCode instalados por npm (`.cmd`) arrancan tareas en Windows",
       "status": "open",
       "closedDate": null
     },
     {
       "id": "WIN.7",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
+      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "block": "Windows (etapa 3)",
       "title": "Scripts de desarrollo en Windows",
       "status": "open",
       "closedDate": null
     },
     {
-      "id": "WIN.8",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
-      "title": "\"Open folder\" y \"Clone from URL\" solo funcionan en macOS",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "WIN.10",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
-      "title": "Un clon en Windows rompe lint, PLAN y runs-summary",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "WIN.9",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
-      "title": "El reconcile de tareas usa `ps -o`, que no existe en Windows",
-      "status": "done",
-      "closedDate": null
-    },
-    {
       "id": "WIN.11",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
+      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "block": "Windows (etapa 3)",
       "title": "Probar OrchestOS con IA local (Ollama) en Windows",
       "status": "open",
       "closedDate": null
     },
     {
-      "id": "WIN.12",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
-      "title": "\"Open folder\" abre el selector detrás del navegador",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "WIN.13",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
-      "title": "El Chat no deja usar la IA local (Ollama) aunque esté instalada",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "WIN.14",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
-      "title": "Una tarea lanzada desde el dashboard no puede commitear: el candado la rechaza",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "WIN.15",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
-      "title": "El script de setup de worktrees usa `sh` fijo",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "WIN.16",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
-      "title": "Rutas con espacios: el clon en `E:\\Carlos\\Development Tools\\…` falla donde el CI no",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "WIN.17",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
-      "title": "Rojos de Windows sin ítem",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "WIN.18",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
-      "title": "Tests con supuestos POSIX en Windows",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "WIN.19",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
-      "title": "CLIs falsos de los tests sin shim de Windows",
-      "status": "done",
-      "closedDate": null
-    },
-    {
       "id": "WIN.20",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
+      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "block": "Windows (etapa 3)",
       "title": "Rojos de Windows que pueden ser producto",
       "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "WIN.21",
-      "sprint": "Etapa 3 — Windows",
-      "block": null,
-      "title": "El menú de Claude pierde los metadatos de plugins en Windows",
-      "status": "done",
       "closedDate": null
     }
   ]

@@ -59,3 +59,47 @@
   → cero vulnerabilidades ✅; `bun run security:gate` completo (1157 pass, 0 fail, audit limpio) ✅;
   `bun run mutation:qa` ejecutó el consumidor real Stryker, 429 mutantes en 4m00s, score 46.79% ✅.
   Knowledge radar: sin insights aplicables; no se promovió ni inventó conocimiento.
+
+## Movidos desde `PLAN.md` el 2026-12-04 (norte nuevo)
+
+- [x] **GOV.5 — Cerrar un ítem cuesta más que hacerlo.** (GO de Carlos 2026-11-27) Evidencia de 2026-11-26: cerrar
+  USO.49 tomó ~6 intentos de commit (`plan:render` exige `plan:reconcile`, y tras cerrar hay que reabrir/recerrar
+  para cambiar texto; `agent:live-gate` exige ruta en la misma línea de "Gate en vivo:" con navegador/Playwright;
+  provenance exige `Spec:` al final exacto de línea; preflight rechaza ítems fuera del plan; el hook niega al cerebro
+  un fix de una línea en `scripts/`/`src/`). Alcance: `analizar` mide qué hook atrapó un error real y cuál solo frenó;
+  propuesta a Carlos (un comando de cierre + poda) antes de tocar hooks.
+  2026-11-27: análisis en `docs/specs/GOV.5-analisis.md`; GO de Carlos a la propuesta. Se ejecuta en GOV.5.1 (podas)
+  y GOV.5.2 (`item:close`). Se quedan secretos, tsc, candado, evidencia real y `plan:render --check`.
+  Sin delegación: padre; hijos GOV.5.1 y GOV.5.2 cerrados.
+- [x] **GOV.5.1 — Podas de los controles de cierre.** (GO de Carlos 2026-11-27) Cierre pendiente idempotente (editar
+  un ítem recién cerrado sin reabrir), `Spec:` en cualquier lugar de la línea de procedencia, evidencia en vivo por
+  cada ítem cerrado (no `.some()`) y en cualquier línea del cierre, preflight sin ítem para diagnóstico, Biome
+  formatea las rutas staged, `ledger:gate` fuera del pre-commit, hook del cerebro por líneas acumuladas.
+  Hecho: los siete cambios, con test cada uno (67 pass en las 6 suites; `agent-preflight.test.ts` nuevo). Un SHA de
+  cierre que git ya registra sigue probándose (test con SHA falsificado). Decisión del cerebro: un cierre sin "Gate en
+  vivo" no exige evidencia propia (el padre que se cierra con su hijo); `qa` lo marcó P1 contra una lectura estricta
+  del spec y se mantiene: el control nuevo atrapa dos cierres "en vivo" con un solo archivo. Reglas al día en
+  `AGENTS.md`, `CLAUDE.md` y `NEXT.md`.
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/GOV.5.1.md
+- [x] **GOV.5.2 — `bun run item:close`.** (GO de Carlos 2026-11-27) Un comando cierra el ítem: valida todo junto
+  antes de los checks caros, genera las líneas de cierre/evidencia/procedencia, reconcilia una vez y commitea por
+  rutas explícitas. Va después de GOV.5.1.
+  Hecho: `scripts/item-close.ts` (`bun run item:close`): valida ítem, candado, rutas, procedencia y evidencia y
+  reporta todos los errores juntos; escribe las líneas de cierre sin duplicarlas; borra el spec; formatea con Biome
+  antes del commit (el autoformato del pre-commit con `git commit -- <rutas>` dejaba el índice real sin formatear);
+  reconcilia, commitea sin `--no-verify` y sube. 8 tests (`scripts/item-close.test.ts`). Este cierre lo hizo el
+  propio comando.
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/GOV.5.2.md
+- [x] **GOV.4 — El cerebro no gasta su cupo en trabajo que es de Codex.** (Carlos, 2026-11-19: "¿cómo evito que eso
+  vuelva a pasar? ya sucedió una vez… quiero evidencia") Evidencia: la sesión de USO.21 (201 turnos de Opus, 36,3 M de
+  contexto releído) gastó el 49 % en Bash del cerebro, 17 % en navegador, 8 % en sus Edit y solo 7 % en delegar;
+  `cost-report` 19-11: Claude US$ 53 con 8 corridas de Codex frente a US$ 33 el 17-11 con 34. Causas en el método:
+  `rules.md:124` mandaba `Explore` (corregido en MemoriesMD `14dc514`), `brain-no-code.js` permite fixes chicos sin
+  tope, `subagent-budget.js` no mira el tipo de subagente y nada cuenta turnos. Plan con GO de Carlos ("go"): tres
+  controles en hooks, spec `docs/specs/GOV.4.md`. Solo rigen en este repo (hooks del proyecto).
+  Hecho: `subagent-budget.js` niega `Explore`/`general-purpose`/`Plan`/`fork`/sin tipo y manda a `delegate leer`
+  (escape `ORCHESTOS_ALLOW_CLAUDE_SUBAGENT=1`); `brain-no-code.js` permite 2 Edit chicos del cerebro desde la última
+  delegación de escritura y niega el 3.º; `context-budget.js` avisa una vez a los 80 turnos del cerebro. En vivo en
+  esta sesión: el aviso de 80 turnos saltó solo, `Agent Explore` fue negado y el hook real negó el 3.er Edit y se
+  reinició tras `delegate criterio`. Tests 59/59; la contraprueba contra HEAD falla 6.
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/GOV.4.md

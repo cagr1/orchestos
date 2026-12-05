@@ -15,3 +15,837 @@ Movidos desde `PLAN.md` el 2026-11-13.
   desde un marcador u otro navegador mostraba "Dashboard token required". El servidor inyecta el token en el HTML
   (mismo origen + chequeo de Host), la pantalla se borra y `orchestos dashboard` abre el navegador.
   Ejecutado por: gpt-6-luna (mecanico) · revisión qa: sin defectos · Spec: docs/specs/USO.2.md
+
+## Movidos desde `PLAN.md` el 2026-12-04 (norte nuevo)
+
+- [x] **USO.3 — Peticiones de sobra, modelos que no existen y borde del sidebar.** Gate en vivo: navegador contra el dashboard real, `docs/done/evidence/USO.3-live.json`: un cambio Chat→Dev bajó de ~40 a 28 llamadas `/api`; Dev quieto, de 20 a 4 en 20 s; los selectores ya no muestran `GPT-Reserve` ni el grupo `OLDER`; los bordes del sidebar y del inspector llegan hasta arriba. (reportado por Carlos 2026-11-13)
+  Causas: `scripts/build-app.ts` no definía `NODE_ENV` y se servía React de desarrollo, cuyo StrictMode duplica cada
+  carga; la línea de tiempo de Dev se pedía cada 1 s aunque estuviera quieta (ahora 5 s, 300 ms con turno en curso)
+  y las tareas cada 1 s aunque ninguna corriera (ahora 5 s); nada se sondea con la pestaña oculta. Codex marca
+  `gpt-reserve` con `visibility: "hide"` y el parser lo ignoraba; Claude sumaba un grupo `Older` y modelos del
+  historial que Claude Code ya no ofrece (decisión de Carlos: una sola lista del catálogo). Tests en
+  `chat-cli-models.test.ts`; `bun test src/dashboard` 737/737.
+  Ejecutado por: claude-opus-5-5 (fix chico) · revisión qa: sin defectos
+- [x] **USO.4 — Divisor bajo la barra superior en vez de bordes hasta arriba.** Gate en vivo: navegador contra el dashboard real, `docs/done/evidence/USO.4-live.json`. (pedido de Carlos 2026-11-13: los bordes hasta arriba de USO.3 se veían mal)
+  `ShellHeader.tsx` lleva `border-b border-app`; se retira la prolongación con `--shell-aside-*` de USO.3.
+  Ejecutado por: claude-opus-5-5 (fix chico)
+- [x] **USO.5 — El hilo se desvanece arriba al desplazarse, en Chat y Dev.** Gate en vivo: navegador contra el dashboard real, `docs/done/evidence/USO.5-live.json`. (pedido de Carlos 2026-11-13: el texto chocaba con el divisor de la barra)
+  `OrchestChatView.tsx` y `OrchestDevWorkspace.tsx`: `mask-image` de transparente a opaco en 32 px.
+  Ejecutado por: claude-opus-5-5 (fix chico)
+- [x] **USO.6 — "Thought" en Dev repetía la respuesta.** Gate en vivo: navegador contra el dashboard real, `docs/done/evidence/USO.6-live.json`. (reportado por Carlos 2026-11-13)
+  `OrchestDevWorkspace.tsx` tomaba el primer paso `text` (la respuesta) como pensamiento; ahora junta los pasos
+  `reasoning`, como el Chat, y sin ellos no hay fila Thought.
+  Ejecutado por: claude-opus-5-5 (fix chico)
+- [x] **USO.8 — Al cargar, el dashboard pide la línea de tiempo de ~36 sesiones a la vez.** (visto 2026-11-13 en el
+  gate de ACT.1: `performance` lista `/api/chat/sessions/<id>/timeline` para cada chat del historial) Medir quién lo
+  dispara y pedirla solo para el hilo abierto. Gate en vivo: navegador contra el dashboard real, `docs/done/evidence/USO.8-live.json`.
+  `reloadHistory` (31 archivadas) y la hidratación de hilos visibles leían mensajes + timeline + tareas por sesión;
+  ahora leen solo mensajes (`loadThreadMessagesLight`, `detailsLoaded: false`) y el hilo abierto se completa al
+  activarse. Al cargar: timeline 38 → 2, tasks 39 → 3. De paso, `data-tool-step` vuelve a `TurnActivity` (ACT.1).
+  Ejecutado por: claude-opus-5-5 · revisión qa: 3 P2 corregidos
+  Sin delegación: fix chico del cerebro
+- [x] **USO.9 — El dashboard se cae si un transcript se borra mientras lee el estado de sesión.** (visto 2026-11-13
+  verificando USO.8: `ENOENT stat …jsonl` en `scripts/session-status.ts:415`, rechazo sin `catch` en
+  `handlers/session-status.ts`, el proceso sale con código 1) Gate en vivo: navegador, el dashboard real se cayó
+  así; evidencia y tests en `docs/done/evidence/USO.9-live.json`. mtime tolerante (`transcriptMtime`) y
+  `void refresh().catch`. Tests nuevos en `session-status.test.ts`.
+  Ejecutado por: gpt-6-luna · Spec: docs/specs/USO.9.md
+- [x] **USO.10 — El Chat no tiene proyecto: conversa, no toca Dev.** (Carlos 2026-11-13: escribió un pedido de cambios
+  en el Chat y casi creó tareas sobre OrchestOS; GO al plan) New chat ligaba cada chat al proyecto activo en modo
+  `code`. Hecho: chats del Chat sin proyecto (cwd aislado, config global, sin tareas), botón "Open in Dev" (tool
+  `open_in_dev`, solo CLI), Dev pinta tarjetas de tarea; los 7 ui-gates de tareas migrados a Dev y verdes; arreglos
+  hallados por gates (carrera de envío tras Launch Agent, modo de permisos en el composer de Dev). Evidencia:
+  `docs/done/evidence/USO.10-live.json`. qa (gpt-6.1-sol): 3 pasadas, la última sin defectos.
+  Gate en vivo: navegador y Playwright (7 ui-gates) — `docs/done/evidence/USO.10-live.json`.
+  Texto visible: "Open in Dev" (botón de acción bajo la respuesta: un ícono solo no dice adónde lleva)
+  Ejecutado por: gpt-6.1-sol · Spec: docs/specs/USO.10.md
+- [x] **USO.11 — El Chat investiga en la web y entrega documentos, como Claude Desktop.** (Carlos 2026-11-13, GO) Carpeta
+  propia por chat que se conserva y tarjeta de archivo en el hilo; búsqueda web en los CLI que la soporten. Va
+  después de USO.10. Hecho: `~/.orchestos/chats/<id>/` como cwd del chat general (se borra con la sesión);
+  Claude con Write/Edit/WebSearch/WebFetch confinados por `--restricted`; Codex `workspace-write` en esa carpeta y
+  `web_search: live`; tarjetas de archivo con Download; sin la fila "Orchestrator unassigned". qa (gpt-6.1-sol): 2
+  pasadas, la última sin defectos.
+  Gate en vivo: navegador (Claude y Codex reales) — `docs/done/evidence/USO.11-live.json`.
+  Texto visible: "Download" (botón de la tarjeta de archivo: un ícono solo no dice que descarga)
+  Ejecutado por: gpt-6.1-sol · Spec: docs/specs/USO.11.md
+- [x] **USO.12 — El borrador del composer se pierde al cambiar de pestaña.** (lo propuso el chat de Carlos como tarea,
+  2026-11-13; sacada de `tasks.yaml` por USO.10) Hecho: borrador por hilo en `lib/composer-drafts.ts` (memoria +
+  sessionStorage), sobrevive a cambiar de vista/pestaña y a recargar; lo escrito en "new" durante Launch Agent pasa
+  a la sesión creada. Límite anotado: varias pestañas "new" del mismo proyecto comparten borrador. qa (gpt-6.1-sol).
+  Gate en vivo: navegador y Playwright (`chat-roles`) — `docs/done/evidence/USO.12-live.json`.
+  Ejecutado por: gpt-6.1-sol · Spec: docs/specs/USO.12.md
+- [x] **USO.13 — Menús y tooltips flotantes no siguen el tema elegido.** (Carlos 2026-11-14, captura del menú "New
+  session agent" en azul `#0e1320` con tema oscuro) Causa: `data-theme` solo va en el `<div>` de `App.tsx:1979`; lo
+  montado en `body` por portal cae en `:root` = `orchestos` (`index.css:51-53`). Hecho: el efecto que guarda el tema
+  también lo pone en `document.documentElement`; el menú sale `#121215` con `carbon`. qa (gpt-6.1-sol): sin defectos.
+  Gate en vivo: navegador — `docs/done/evidence/USO.13-live.json`.
+  Sin delegación: fix chico de dos líneas en `App.tsx`, revisado por qa de otro proveedor
+- [x] **USO.14 — Tooltips con look de shadcn en toda la app.** (Carlos 2026-11-14, GO a migrar todos) Hecho: los
+  `title=` nativos de `src/dashboard/app/src` pasan al `Tooltip` de `components/ui/tooltip.tsx` (Radix) bajo un solo
+  `TooltipProvider`; `aria-label` solo en controles de ícono (qa: en botones con texto cambiaba su nombre accesible);
+  quedan como `title` solo las props de encabezado de componentes. Gates al día: selectores por `aria-label`,
+  `[data-theme]` → `div[data-theme]` (dos elementos desde USO.13), divisor de USO.4 en `shell-look`.
+  qa (gpt-6.1-sol): 2 pasadas, hallazgos corregidos. 11 ui-gates rojos fallan igual sin USO.14 (`089e9ba7`): USO.15.
+  Gate en vivo: navegador y Playwright (`thread-states` 311/311, 4 temas) — `docs/done/evidence/USO.14-live.json`.
+  Texto visible: "Stop this agent?", "(diff)", "Unsaved", "Files", "Diff", "History", "Aa", "Approval", "Terminal", "Plan" (textos existentes que solo cambiaron de línea al envolverlos en Tooltip)
+  Ejecutado por: gpt-6.1-sol · Spec: docs/specs/USO.14.md
+- [x] **USO.15 — 11 ui-gates rojos previos a USO.14.** (visto 2026-11-14 al verificar USO.14; fallan igual en
+  `089e9ba7`) `shell-look` (logos de filas de Chat), `chat-context`, `chat-continuity`, `chat-readonly-shell`,
+  `chat-settings`, `chat-stop`, `chat-streaming`, `composer-picker`, `notifications`, `text-sweep`, `usage-bar`.
+  Hecho: 9 gates desfasados por USO.10 (Chat sin proyecto: scope `?project=none`, lo de proyecto se prueba en Dev),
+  `usage-bar` acepta `no-store` (USO.2) y abre tooltips Radix con `focus()`. Dos productos rotos por USO.10: en Chat
+  las notificaciones nunca se activaban (`ready` comparaba `null` con el proyecto) y al cambiar de modo se perdían los
+  hilos del otro scope (`lib/attention-threads.ts`, el hook sondea Chat general y proyecto); el Chat general no
+  guardaba ni reanudaba la sesión nativa de Claude y reenviaba el transcript cada turno (`decideClaudeResume`).
+  Gate en vivo: Playwright (11 ui-gates, `gate:evidence`, todos PASS) — `docs/done/evidence/USO.15-live.json`.
+  Ejecutado por: gpt-6.1-sol · Spec: docs/specs/USO.15.md
+- [x] **USO.17 — Hora y copia completa de las respuestas en Chat y Dev.** (Carlos, 2026-11-16)
+  El navegador confirmó que el hover del asistente omite la hora. En Dev el botón puede copiar el texto persistido
+  aunque la respuesta visible provenga de otra fuente o esté más completa. Mostrar la hora real cuando exista y copiar
+  todo el Markdown de la respuesta visible. Verificar hora, hover y portapapeles en ambos modos.
+  Texto visible: hora de la respuesta al pasar el cursor, con el formato que ya usa el mensaje del usuario.
+  Hecho: `ChatMessage` muestra `time` también en el asistente; Chat y Dev copian el Markdown visible
+  (`assistantCopyTarget` ya no prefiere el texto persistido) y ocultan Copy sin respuesta. Revisión: el cerebro.
+  Gate en vivo: navegador interno en dashboard aislado (`gate:evidence uso17-uso18-final`), hora y portapapeles exacto en Chat y Dev — `docs/done/evidence/USO.17-live.json`.
+  Ejecutado por: gpt-6.1-sol · Spec: docs/specs/USO.17.md
+- [x] **USO.18 — Mostrar fallos de los modelos en Chat y Dev.** (Carlos, 2026-11-16)
+  Claude devolvió `rate_limit` con `is_error: true` y texto de límite de cinco horas. Dev omite los avisos del turno
+  y descarta errores de envío. Las excepciones de Ollama y API salen sin aviso estructurado. Mostrar el fallo real,
+  persistirlo con el turno cuando exista y conservar el detalle redactado. Verificar cuota de Claude y fallo local/API.
+  Texto visible: el aviso existente de límite o fallo del proveedor y sus detalles. Un icono no explica cómo proceder.
+  Hecho: `claudeFailureKind` usa el texto del resultado (límite de 5 h → cuota); Chat API/Ollama persiste el
+  fallo como aviso del turno con detalle redactado (`finishModelFailure`, `handlers/chat.ts`); Dev muestra los avisos
+  del turno y el error de envío. Revisión: el cerebro.
+  Gate en vivo: navegador interno en dashboard aislado (`gate:evidence uso17-uso18-final`), fallo de Ollama real, fallo previo a la ejecución de Claude y fixture de cuota con salida real del CLI — `docs/done/evidence/USO.18-live.json`.
+  Ejecutado por: gpt-6.1-sol · Spec: docs/specs/USO.18.md
+- [x] **USO.40 — Un solo selector para lanzar agentes, con búsqueda y colores del tema.** (Carlos, 2026-11-23)
+  El modal "Launch Agent" del proyecto y el menú "+" de pestañas de Dev eran dos caminos; el modal fijaba colores
+  fuera del tema (`bg-black/70`, `text-zinc-950`). Ahora ambos abren `components/common/AgentLauncher.tsx`: búsqueda
+  con foco al abrir, lista con logo y nombre, no instalados atenuados con `Not installed`/`Setup required`,
+  flechas/Enter/Esc y "Agent settings…" (Settings › Providers). La lista sale de `/api/system/executor-modes` +
+  `/api/chat/cli-models` (`agent-launcher.ts`), sin listas fijas; solo tokens del tema. El arranque no cambia
+  (`onCreateAgentInProject`, `devSessionAction`). El modal de nuevo chat sigue igual, con los dos colores pasados a
+  tokens. 20 flujos `ui:gate` adaptados al clic en la opción; flujo nuevo `agent-launcher`.
+  Gates del cerebro: typecheck 0, lint 0, `agent-launcher.test.ts` 4/0, `test:coverage` 3194/0;
+  `ui:gate read-boundary` 7/7 y `composer-picker` 11/11. `dev-session-tabs` y `project-isolation` ya fallaban en
+  `HEAD` cb5620de sin estos cambios (comprobado en worktree temporal): no son de este ítem.
+  Texto visible: `Search agents…` (placeholder: dice qué filtra el campo), `Agent settings…` (destino del acceso;
+  un engranaje solo se confunde con los Settings generales), `Not installed` y `Setup required` (por qué la fila
+  está atenuada; un ícono no explica cómo proceder).
+  Gate en vivo: navegador Playwright contra el dashboard real, `docs/done/evidence/USO.40-live.json` (`ui:gate agent-launcher` 21/21 bajo `gate:evidence`).
+  Comprueba filtrado, teclado, fila no instalada inerte, Settings y fondo = `--app-surface` en `orchestos` y `light`,
+  desde pestañas y sidebar. Capturas miradas.
+  Ejecutado por: gpt-6.1-sol (criterio, 2 rondas) · Spec: docs/specs/USO.40.md
+- [x] **USO.42 — En el selector de agentes, los instalados primero.** (Carlos, 2026-11-23, al aprobar USO.40)
+  `buildLaunchOptions` (`components/common/agent-launcher.ts`) ordena instalados (incluye `Setup required`) antes que
+  `Not installed`, con un segundo `sort` estable: se conservan el orden y el último usado dentro de cada grupo; un no
+  instalado usado por última vez no sube. Test de orden en `agent-launcher.test.ts` (5/0). El flujo leía el
+  placeholder del composer aún en `Loading models…` (medido en vivo) y ahora espera `Message <agente>`.
+  Gates del cerebro: typecheck 0, `test:coverage` 3194/1 (`aud22-processes` por carga en paralelo; solo 10/0),
+  revisión `qa`: sin defectos.
+  Gate en vivo: navegador Playwright contra el dashboard real, `docs/done/evidence/USO.42-live.json` (`ui:gate agent-launcher` 21/21 bajo `gate:evidence`).
+  Ejecutado por: claude-opus-5-5 (fix chico) + gpt-6-luna (mecanico, tests y flujo) · Spec: docs/specs/USO.42.md
+- [x] **USO.43 — El dashboard sirve un bundle de UI viejo tras `git pull`.** (Carlos, 2026-11-23)
+  `bun run src/dashboard/server.ts` servía `src/dashboard/app/dist` sin mirar si correspondía al código (bundle del
+  21-11 tras traer USO.40/42); `orchestos dashboard` solo construía si faltaba. Al arrancar, ambos entrypoints
+  reconstruyen si el bundle falta o es más viejo que `src/dashboard/app` o `scripts/build-app.ts`; si el build falla,
+  aviso en terminal y banner en la página con el comando. `ui:gate` ya construye antes: no cambia.
+  Hecho: `src/dashboard/ui-bundle.ts` (`ensureFreshUiBundle` compara mtimes de `dist/main.js` contra las fuentes,
+  `withUiBundleWarning` inyecta el banner tras `<body>`), llamado desde `server.ts` (`import.meta.main`) y
+  `cli.ts dashboard`. Tests con build inyectado: ausente, viejo, al día, `dist/` ignorado, fallo + banner (10/0).
+  Gates del cerebro: typecheck 0, lint 0, `test:coverage` 3205/0.
+  Gate en vivo: `bun run src/dashboard/server.ts` con fuente tocada, con build roto y al día — `docs/done/evidence/USO.43-live.log`.
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.43.md
+- [x] **USO.49 — Una tarea rechazada por QA queda `pending` sin reintentarse ni botón.** (Carlos, 2026-11-23, uso real
+  en `Agro`, `chat-88da5540` retry 1/3) Causa: el chat lanza `task run <root> --id <id>` (`tasks.ts:393`) y la rama
+  `--id` de `src/cli.ts:1414` ejecuta un solo intento; el loop de reintentos solo existe en `--all` y en
+  `graph-runner.ts:442`. La tarjeta muestra "attempt 1/3" pero el botón solo aparece si `interrupted`
+  (`TaskCard.tsx:519`). Alcance: `--id` reintenta hasta `MAX_RETRIES`; botón Retry en tarjetas `failed` no
+  interrumpidas; reintento manual de una tarea agotada reinicia `retry_count`.
+  Hecho: `--id` repite `executeTask` mientras devuelva `retry` (tope `MAX_RETRIES + 1`); `launchTask` pone
+  `retry_count: 0` si la tarea estaba `failed` o `failed_permanent`; TaskCard muestra `Retry` en tarjetas `failed` no
+  interrumpidas (`Resume` sigue para las interrumpidas).
+  Gates: tsc 0, lint 0, `aud21-task-execution` + `handlers/tasks` 26/0 (test nuevo: QA falla, reintenta y pasa en una
+  sola invocación). Revisión `qa`: 1 P2 (`failed_permanent` no reiniciaba el contador), corregido.
+  Gate en vivo: navegador (Playwright) `docs/done/evidence/USO.49-live.json` — `chat-retry-report` 30/30: agota
+  3/3 solo, Retry reinicia el contador y termina done. Una corrida previa cayó en Commit & Run por
+  `SQLITE_IOERR_VNODE` (no reproducido; anotado en NEXT.md).
+  Ejecutado por: gpt-6-luna (mecanico) · Spec: docs/specs/USO.49.md
+- [x] **USO.50 — QA rechaza un dato "no verificado" honesto.** (Carlos, 2026-11-23) Causa: `qa.ts:120-132` y
+  `254-278` solo admiten pass/fail con evidencia literal. Alcance: criterio `unverified` con motivo, aceptado solo
+  si depende de algo fuera de los archivos escritos; veredicto falla solo si un criterio queda contradicho; aprobado
+  con aviso visible "N sin verificar".
+  Hecho: criterio `unverified` (solo con `pass:true` y evidencia literal real; nunca salva un fallo); el juez lo usa
+  para hechos externos marcados "no verificado" con motivo; reason `(N unverified)`, QA Assertions `Unverified — …`,
+  titular del reporte `· N unverified`. Gate `qa-negative` actualizado al reintento automático de USO.49.
+  Gates: tsc 0, biome 0, qa-core/projects/runs/task-report 77/0.
+  Gate en vivo: navegador (Playwright) `docs/done/evidence/USO.50-live.json` — `qa-negative` 26/26; el caso
+  `unverified` en vivo no se ejercitó (cubierto por unitarios).
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.50.md
+- [x] **USO.51 — El chat no puede leer una ruta que el usuario le da fuera del proyecto.** (Carlos, 2026-11-23, Agro
+  no leyó `~/Projects/MemoriesMD`; aclarado 2026-11-27) Si el usuario escribe una ruta en el chat del proyecto, el
+  agente la puede leer, nunca escribir; sin Settings ni lista de carpetas (en Orca funciona). Causa: Claude va con
+  `--restricted` y un solo `--add-dir` (`external.ts:487-545`); el prompt aislado prohíbe "private vaults"
+  (`cli-registry.ts:89`). Alcance: rutas del mensaje e historial → `--add-dir` (el chat solo tiene Read/Glob/Grep) y
+  línea en el prompt; no en `/cut` ni sesión general. Gate: extender `ui:gate read-boundary` (la ruta nombrada se lee,
+  otra no nombrada sigue bloqueada). Antes (2026-11-26): lista por proyecto en Settings + botón "Autorizar carpeta",
+  descartado por Carlos.
+  Hecho: `userReadDirsForTurn` (`src/run/user-read-paths.ts`) toma solo lo tecleado por el usuario (mensaje +
+  historial; nunca adjuntos), carpeta del archivo, sin `/`, home ni el propio proyecto, máx. 10 → `--add-dir` en
+  Claude (no `/cut` ni sesión general) y línea en el prompt; `cli-registry.ts:89` permite rutas nombradas, nunca
+  modificarlas. Runner de ui:gate: escribe `result.json` aunque una espera huérfana rechace; 28 flujos usan el
+  compositor visible. Gates: tsc 0, 55/0, biome 0.
+  Gate en vivo: navegador (Playwright) `docs/done/evidence/USO.51-live.json` — Claude 7/7; turno de Codex no
+  verificado (compositor vacío en pestaña nueva → USO.41).
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.51.md
+- [x] **USO.48 — En Dev, el effort elegido en el composer vuelve a `medium`.** (Carlos, 2026-11-23, uso real)
+  Esperado: cambio el effort en una sesión, me voy a otra vista/sesión, regreso y sigue donde lo dejé.
+  Causa: USO.44 hace que `defaultEffort` sea siempre el de routing y el `useEffect` de defaults
+  (`AgentComposer.tsx`) lo reaplica en cada recarga de sesiones o remontaje; la elección manual no se guardaba.
+  Hecho: effort manual por hilo en localStorage (`composer-drafts.ts` `read/write/moveComposerEffort`); el composer
+  lo prefiere sobre el default y reacciona al cambio de hilo; la pestaña nueva lo pasa a la sesión que crea (lanzar
+  agente o enviar directo, hallazgo de `qa`) y vuelve a routing. Sin elección manual, sigue el routing (USO.44 intacto).
+  Gates: tsc 0, lint 0, tests composer/projects 45/0. Revisión `qa`: 1 P1 (envío directo desde pestaña nueva), corregido.
+  Gate en vivo: navegador Playwright, `ui:gate dev-routing-effort` 9/9 — `docs/done/evidence/USO.48-live.json`
+  (high se mantiene al ir a Chat y volver y tras recargar; pestaña nueva con high → sesión creada en high; la
+  siguiente pestaña nueva vuelve a medium).
+  Ejecutado por: claude-opus-5-5 (fix chico) + gpt-6-luna (mecanico, gate)
+- [x] **USO.47 — Pedir una tarea desde el chat de un proyecto nuevo no arranca nada, sin aviso útil.** (Carlos,
+  2026-11-23, uso real en `Agro`, proyecto sin git) Causa en la base: el turno de las 10:35 llamó `create_task`, el
+  servidor MCP respondió "propuesta recibida" y al cerrar el turno `buildNaturalDraft` lanzó `RoleUnassignedError`
+  (el proyecto no tiene `orchestos.config.yaml` ni hay config global: ningún rol asignado). El único rastro fue la
+  línea `⚠ Could not auto-create the task…` al final del mensaje; el agente no la vio (el CLI reanuda su propio
+  historial) y le dijo a Carlos que la tarea arrancaría. Segunda causa, vista en el gate en vivo con roles asignados:
+  sin `.git` el run cae a `cwd` (`sandbox-policy.ts:95`) y los motores CLI se niegan a correr ahí (`codex engine
+  requires worktree sandbox mode…`), así que la tarea se crea y falla al instante. Alcance: `create_task` falla en la
+  llamada con el error real y qué hacer (roles faltantes; proyecto sin git con ejecutor CLI); aviso "Initialize git"
+  en el chat de un proyecto sin git (`POST /api/projects/:id/git-init`, sin tocar `git config`); herramientas
+  `list_tasks` y `get_task_status` de solo lectura (IDEAS `#77`); el prompt las nombra.
+  Hecho: `taskCreationBlocker` (`src/config/load.ts`; roles, regla efectiva y git según el agente que correría la
+  tarea) usado por `create_task` MCP/API y por `settleTaskIntent`; `src/mcp/task-status.ts` (runs solo del proyecto
+  registrado); `POST /api/projects/:id/git-init` (sin `git config`; secretos a `.git/info/exclude` e informados; 422
+  si ya hay secretos preparados); `ProjectGitNotice` en Chat y en el composer de Dev; flujo
+  `scripts/ui-gate/flows/chat-task-roles.mjs`; `#77` sale de `IDEAS.md`.
+  Gates del cerebro: typecheck 0, lint 0 errores, 565/0 en `src/mcp src/chat src/dashboard/__tests__` y componentes.
+  Revisión `qa` (Sol), 4 rondas: runs de otros proyectos, Executor con reglas, regla `api` sin modelo y secretos en
+  git-init — todos cerrados; la ronda 4 no deja defectos tras el último arreglo (revisado por el cerebro).
+  Texto visible: "This folder is not a git repository. Agents need git to run tasks.", "Initialize git", "Git initialized. Not committed (may contain secrets):" (aviso y acción que ningún ícono explica: qué falta, qué hace el botón y qué archivos quedaron fuera del commit)
+  Gate en vivo: navegador Playwright contra el dashboard real, `docs/done/evidence/USO.47-live.json`
+  (`ui:gate chat-task-roles` bajo `gate:evidence`): sin roles → error real en el chat y sin tarea; oferta "Initialize git"
+  visible; sin git → error real; tras inicializar, la tarea arranca, termina `done` y existe el archivo; el agente
+  respondió con el estado real y el turno registró `get_task_status`. Dos aserciones del flujo (texto "Run requested"
+  y el id en la respuesta) se relajaron después y no se re-corrió: por orden de Carlos, la prueba visual final la hace
+  él. `chat-followup-task` pasó 9/9 en la primera corrida y luego falló 2 veces antes de enviar (hidratación de la
+  pestaña, flujo existente, sin cambios de este ítem).
+  Ejecutado por: gpt-6-luna (mecanico: herramientas, tests, flujo y arreglos) + gpt-6.1-sol (criterio: git) +
+  claude-opus-5-5 (`taskCreationBlocker` inicial y montaje en Dev, fixes chicos) · Specs: docs/specs/USO.47*.md (borrados al cerrar)
+- [x] **USO.44 — El composer de Dev no respeta el effort de Model routing.** (Carlos, 2026-11-23, uso real)
+  Aclarado por Carlos: en Dev el effort vuelve a (o arranca en) `high` con `medium` en Model routing; no es el clic.
+  Causa: sesión real de Agro con 4 turnos `effort: high`; el routing `medium` se guardó después. Sin routing el
+  composer caía al `'high'` fijo (`AgentComposer.tsx`); con routing, `mapSessionToAgent` (`api/projects.ts`) solo lo
+  aplicaba a sesiones sin `lastModel` y luego repetía `lastEffort`. Hecho: el effort de routing gana siempre para el
+  agente del orquestador (el modelo conserva su regla); sin effort conocido el composer no envía ninguno y el
+  servidor usa el de routing. Tests: `projects.test.ts`, `AgentComposer.test.ts`, `chat-queue.test.ts` (continuación
+  con el effort de routing). `test:coverage` 3203/5: los 5 son timeouts por carga, sus archivos solos 34/0.
+  Revisión: `qa` sin defectos; el cerebro leyó el diff de `criterio`.
+  Gate en vivo: navegador Playwright, `ui:gate dev-routing-effort` 5/5 — `docs/done/evidence/USO.44-live.json`
+  (sesión existente con turno `high` → composer `· medium`, clics fuera, POST y spawn `medium`, pestaña nueva `medium`).
+  Ejecutado por: gpt-6.1-sol (criterio) + gpt-6-luna (mecanico, test) · Spec: docs/specs/USO.44.md
+- [x] **USO.45 — Copiar una respuesta no copia el markdown completo.** (Carlos, 2026-11-23, uso real)
+  Causa: Copy copiaba `answerText` (solo lo posterior a la última herramienta). Mensaje real 735 (informe con
+  títulos y listas → `propose_lesson` → cierre): 3084 chars guardados, Copy daba 639. Hecho: `answerCopyText`
+  (`thread/activity.ts`) entrega el turno entero en Chat y Dev (lo visible si lo persistido es más corto; las
+  tarjetas de tarea siguen copiando su texto). Test en `activity.test.ts`. Revisión `qa`: sin defectos.
+  Gate en vivo: navegador Playwright, `ui:gate chat-answer-actions` 6/6 — `docs/done/evidence/USO.45-live.json`
+  (bajo `gate:evidence uso45-uso46`; antes del fix: Copy 79/1242 chars).
+  Ejecutado por: gpt-6-luna (mecanico) · Spec: docs/specs/USO.45.md
+- [x] **USO.46 — El texto de las respuestas del chat no se puede seleccionar con el mouse.** (Carlos, 2026-11-23, uso real)
+  Causa: en Dev, `TurnActivity` (texto intermedio del turno, p. ej. el informe del 735) cuelga de
+  `main.select-none` sin `select-text`; la respuesta en vivo sin pasos del Chat tampoco. Hecho: `select-text`
+  en la raíz de `TurnActivity` y en la respuesta en vivo. Test `TurnActivity.test.ts`. Revisión `qa`: sin defectos.
+  Gate en vivo: navegador Playwright, `chat-answer-actions` — `docs/done/evidence/USO.45-live.json`
+  (arrastre título → lista en Chat y Dev; antes del fix Dev seleccionaba `""`).
+  Ejecutado por: gpt-6-luna (mecanico) + gpt-6.1-sol (criterio, test) · Spec: docs/specs/USO.45.md
+- [x] **USO.41 — `ui:gate dev-session-tabs` y `project-isolation` rojos en `HEAD`.** (visto en USO.40, 2026-11-23)
+  Ambos fallan en cb5620de sin cambios: `dev-session-tabs` espera `[data-thread-id]` en Chat (`reloadChat`,
+  `flows/dev-session-tabs.mjs:149-153`) y desde USO.10 el Chat no lista sesiones de proyecto; `project-isolation`
+  muere con `page.waitForResponse: Target page … closed`. Las nocturnas están en pausa (CI.85), por eso nadie lo vio.
+  2026-11-27: el runner ya no pierde el error por la espera huérfana (USO.51) y los flujos usan el compositor
+  visible. Nuevo síntoma en `read-boundary`: en la pestaña nueva de Codex el compositor visible queda vacío tras
+  `fill` y Send sigue disabled (`ui-gate-81922/read-boundary/failure.png`) — ¿borrador que se resetea al crear la
+  sesión (`composer-drafts.ts`, USO.48)? Diagnosticar si es producto antes de tocar el flujo.
+  Hecho: era producto. Al lanzar una sesión, `App.tsx` activaba la pestaña antes de `listProjects()`; en ese hueco
+  `activeAgent` era null y el compositor escribía en `new:<proyecto>`, y lo escrito se perdía. Ahora la lista llega
+  antes de activar la pestaña (`handleCreateAgentInProject` y `handleDevSendMessage`). Gates: esperan la pestaña
+  activa antes de escribir (8 flujos; los que no tienen el id de sesión quedan para la nocturna);
+  `dev-session-tabs` ya no espera `[data-thread-id]` en Chat y espera el spinner por sondeo. Sin test unitario: no
+  hay arnés de `App.tsx`. Revisión `qa`: sin defectos.
+  Gate en vivo: navegador Playwright, `read-boundary` 9/9, `project-isolation` 14/14, `dev-session-tabs` 50/50 — `docs/done/evidence/USO.41-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio) + gpt-6-luna (mecanico) · Spec: docs/specs/USO.41.md
+- [x] **USO.52 — Una salida declarada faltante no revierte lo que el ejecutor sí escribió.** (propuesto 2026-11-23;
+  entra 2026-11-27 por el criterio de Carlos "un control guía y verifica, no bloquea sin salida", `NEXT.md` § Pausa)
+  Hoy el fallo descarta el trabajo hecho; debe quedar visible como parcial y reintentable.
+  Hecho: con Orca como vara (no revierte), `output_missing` conserva lo escrito (`harness.ts` ~664): con worktree lo
+  integra como commit parcial con `commit_sha`/`commit_base_sha` (Revert funciona); sin worktree no restaura. El
+  reintento cuenta lo conservado por intentos anteriores si sigue en disco; un output preexistente sin tocar sigue
+  faltando. Los demás fallos siguen revirtiendo. Tests en `harness-evidence.test.ts`; `test:coverage` 3284/0.
+  Revisión qa (Codex) encontró P1/P2 en el primer diff; corregidos por `criterio`. Sin gate en vivo (harness, sin UI).
+  Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 (fix inicial) · Spec: docs/specs/USO.52.md
+- [x] **USO.55 — QA rechaza "Commit & Run" sin evidencia del conjunto real de rutas.** (ui-gate `chat-retry-report`,
+  2026-11-28, Mac despierto, 2 intentos) QA recibe contenidos pero no la lista mecánica de rutas modificadas
+  (`src/run/qa.ts:107`) y rechaza justo esa exclusividad; también hay un rechazo por línea vacía. Criterio de Carlos:
+  QA rechaza solo lo que la evidencia contradice → darle la comprobación mecánica de scope (`qa.ts:151`).
+  Hecho: dos causas de presentación. (1) `filesBlock` sumaba `\n` a un contenido que ya terminaba en salto: QA veía
+  una línea vacía falsa; ya no. (2) Con worktree, el harness pasa a QA las rutas cambiadas según git, ya validadas
+  contra los outputs (`qaChangedPaths`, `harness.ts`); QA las recibe como bloque "Mechanical scope check" citable con
+  `file: "<scope-check>"` (`qa.ts`). Revisión qa (Codex): P2 colisión con un archivo real `scope-check` → nombre no
+  válido como ruta y sin pisar un archivo escrito. Test en `qa-core.test.ts`.
+  Gate en vivo: navegador Playwright: ui:gate chat-retry-report 34/34 — `docs/done/evidence/USO.55-live.json`
+  Ejecutado por: claude-opus-5-5 + gpt-6.1 (mecanico, test) · Spec: docs/specs/USO.55.md
+- [x] **USO.56 — Buscar archivo (Go to file) da 404 y descarta toda la búsqueda.** (ui-gate `keybindings`,
+  2026-11-28) La captura muestra 404; `src/dashboard/app/src/api/explorer.ts:106` descarta todo ante una lectura
+  fallida. Diagnóstico pendiente: instrumentar URL/proyecto/cuerpo (`explorer.ts:25`) y luego arreglar.
+  Hecho: intermitente (instrumentado, pasó 2/2 en vivo); el recorrido entraba en carpetas ignoradas por git que
+  aparecen y desaparecen, y un solo 404 tiraba la búsqueda. Ahora, como Quick Open, no entra en carpetas ignoradas; una
+  subcarpeta con 404 se salta (raíz, abort y otros códigos siguen fallando); el error muestra motivo del servidor y
+  ruta (`explorer.ts`). Revisión qa (Codex): P2 tragaba 500/401 → solo 404. Tests en `AgentComposer.test.ts`.
+  Gate en vivo: navegador Playwright: ui:gate keybindings 43/43 — `docs/done/evidence/USO.56-live.json`
+  Ejecutado por: claude-opus-5-5 + gpt-6.1 (mecanico, test) · Spec: docs/specs/USO.56.md
+- [x] **USO.57 — La X para cerrar una sesión de Dev queda tapada por el tooltip del nombre.** (ui-gate
+  `chat-settings`, 2026-11-28) Al pasar el mouse por la fila, el tooltip del nombre cubría la X de "Close agent".
+  Hecho: el tooltip envuelve la fila entera (`ShellSidebar.tsx`) y su contenido no captura el puntero
+  (`components/ui/tooltip.tsx`, `pointer-events-none`; los 91 tooltips son solo texto). Captura `close-agent-hover`:
+  X visible y tooltip fuera de la barra.
+  Gate en vivo: navegador Playwright: ui:gate chat-settings 19/19 — `docs/done/evidence/USO.57-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 · Spec: docs/specs/RUN.3.4-gates.md
+- [x] **USO.58 — Remember desapareció de las respuestas al mover los chats con proyecto a Dev.** (ui-gate `lessons`,
+  2026-11-28; regresión de USO.10 `8537462f`: Chat quedó sin proyecto y Dev no tenía la acción)
+  Hecho: botón Remember junto a Copy en las respuestas de Dev con proyecto (`OrchestDevWorkspace.tsx`), reutiliza
+  `RememberDialog`; mismo estilo que Copy. Captura no revisada a mano (la carpeta del run se limpió).
+  Gate en vivo: navegador Playwright: ui:gate lessons 18/18 — `docs/done/evidence/USO.58-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/RUN.3.4-gates.md
+- [x] **USO.61 — El contrato de outputs mata trabajo correcto; OrchestOS debe guiar, no descartar.** (Carlos,
+  2026-11-30; espera GO al mapa) Tarea `chat-a61973a1…` en Demo Agro, 2 intentos: (1) `ccc81b34` `output_missing`: el
+  chat declaró 15 archivos y el agente no tocó 7 que ya estaban bien (README, NotFound, Despiece3D…) → fallo
+  (`harness.ts:670-718`); (2) `eeea58d6` `contract`: build y 4 tests verdes según el ejecutor, pero `npm run build` dejó
+  `dist/` (el proyecto no tiene `.gitignore`) → `CONTRACT VIOLATION` (`harness.ts:585-598`). Causa raíz: los outputs son
+  una lista blanca exacta fijada antes de codificar, que exige tocar cada archivo y mata cualquier escritura extra; cada
+  arreglo previo fue una excepción más (node_modules Mes 26, host tooling BB.5, lockfile USO.60) y `dist/` es la
+  siguiente. Un ADE (Orca, Cursor, Claude Code) no tiene esa lista: el agente edita, corre build/tests, itera con el
+  error en la misma sesión y el humano revisa el diff. Mapa propuesto en el chat del 2026-11-30: outputs pasan a zona
+  esperada (aviso, no veto), límite duro solo en rutas protegidas, `.gitignore` por stack al inicializar, checks del
+  proyecto como verificación mecánica, fallo → corrección en la misma sesión, el trabajo nunca se descarta.
+  Contraste con referencias (2026-11-30, `gh api`): Orca (`docs/site/.../review/annotate-ai-diff.mdx`) = worktree libre
+  + revisión del diff con notas que vuelven al agente; T3 (`skills/t3-workflows/SKILL.md`) = flujo durable, el agente
+  entrega `returns` con esquema, si no cumple se le pide corregir 2 veces en el mismo hilo y luego se pausa para una
+  persona (nunca se descarta); Claude Code = permisos por acción (PreToolUse) y hook Stop que devuelve el error al
+  agente. Ninguno usa lista blanca de archivos. MonoCode sin fuente pública verificada.
+  **Fase A hecha (2026-11-30):** outputs efectivos = declarados ∪ cambiados (`src/run/effective-outputs.ts`); solo
+  `.git/`, `.orchestos/`, `orchestos.config.yaml` bloquean; artefactos de build fuera; declarado sin tocar no falla
+  (QA lo ve como dato); `no changes` sí falla; merge acepta commits del agente (`reset --soft` al fork point); prompt
+  CLI = guía + correr build/tests (`taskScopeLines`). qa: 4 defectos (binarios corrompidos, "antes" en modo cwd,
+  ocultos descartados, borrados ignorados) corregidos. Tests: 3314/0. Falta: fase B (`docs/specs/USO.61-B.md`) y
+  gate en vivo en Demo Agro.
+  Ejecutado por: gpt-6.1-sol (criterio) + gpt-6-luna (mecanico) · revisión qa: 4 defectos, corregidos
+  **Fase B hecha (2026-11-30):** fallo de checks/QA conserva worktree y rama (`task.resume`); el reintento reabre el
+  worktree y reanuda la sesión (`codex exec resume`, `claude --resume`) con un mensaje corto de corrección
+  (`retry-prompt.ts`); si no puede, sesión nueva sobre los archivos conservados. `failed_permanent` conserva el
+  trabajo; botón **Apply** en la tarjeta de tarea del chat (`POST /tasks/:id/apply`). qa: 3 defectos (Apply en rama
+  equivocada, bloqueo por contexto borraba `resume`, borrar tarea dejaba worktree) corregidos, con test cada uno (el
+  primer ejecutor se colgó 30 min; B3 cerró tests + `parseJson` en `codex.ts`). Tests: tsc ×2 + 99/99 afectados; suite completa 3322/0 antes
+  de B2. Límite: opencode/generic-cli/app-server con aprobaciones abren sesión nueva. Falta: gate en vivo en Demo Agro.
+  Ejecutado por: gpt-6.1-sol (criterio) · revisión qa: 3 defectos, corregidos
+  Cierre (2026-12-01): hijos USO.61.1, .2 y .3 hechos; en Demo Agro la tarea `chat-2a2daa02` terminó `done` y `main`
+  compila y pasa sus tests.
+  Sin delegación: cierre del padre, el código vive en los hijos.
+- [x] **USO.61.1 — Botón Apply de una tarea con el trabajo conservado.** (fase B de USO.61, 2026-11-30) La tarjeta de
+  tarea del chat muestra **Apply** junto a **Retry** cuando la tarea agotó intentos con worktree conservado; aplica el
+  trabajo en la rama base y desaparece tras recargar.
+  Gate en vivo: navegador real (Chromium, Playwright) sobre el dashboard, `POST /api/tasks/:id/apply`, persistencia y
+  recarga revisadas con captura — `docs/done/evidence/USO.61-live.json`.
+  Texto visible: `Apply` — acción con consecuencia (mergea trabajo que QA reprobó); un ícono solo junto a Retry no
+  distingue las dos acciones.
+  Ejecutado por: gpt-6.1-sol (criterio)
+- [x] **USO.61.2 — Los checks por defecto usan los scripts del proyecto.** (2026-12-01, gate en vivo de USO.61) El
+  Retry de `chat-2a2daa02…` reanudó la sesión de Codex (`exec resume`) y corrigió `src/main.tsx`; `npm run build` y
+  `npm test` pasan a mano, pero la tarea falló: los checks por defecto son `bunx tsc` y `bun test`
+  (`src/run/checks.ts:80`), no los scripts del proyecto, y el juez QA no los acepta como prueba.
+  Hecho: `projectScriptChecksFor` (`checks.ts`) usa `build`/`test` de `package.json` con el gestor del lockfile
+  (bun/pnpm/yarn/npm) en vez de `bunx tsc`/`bun test`; sin scripts, lo de antes; los checks corren con `CI=1`. Diff de
+  Sol leído por el cerebro. Tests: 48 del ítem, suite 3359/0. En vivo, el Retry pasó checks y QA y llegó al merge, que
+  chocó con otra tarea ya mergeada → USO.61.3.
+  Gate en vivo: dashboard de Carlos (4242) con el código nuevo, Retry de la tarea real chat-2a2daa02 en Demo Agro por el
+  endpoint del botón: checks npm run build/test y juez QA pasan; no es cambio de UI, no aplica navegador
+  — `docs/done/evidence/USO.61.2-live.json`
+  Ejecutado por: gpt-6-sol (criterio) · Spec: docs/specs/USO.61.2.md
+- [x] **USO.61.3 — Un conflicto al mergear deja el worktree a mitad de rebase.** (2026-12-01, gate de USO.61.2) Si
+  `merge --ff-only` y `rebase` fallan (`src/run/sandbox.ts:410-418`; también el rebase previo al squash, `:396`), el
+  worktree queda en "rebase in progress" y el error sale como `unexpected` con "Resolve in …" para un humano; el
+  siguiente Retry parte de un worktree roto. Caso real: `chat-2a2daa02` vs `chat-113ba5dd` (ya en `main`, `404c4e3`)
+  en `.gitignore`, `src/lib/pedido.test.ts`, `src/main.tsx`; rebase abortado a mano. Antes: falta decidir cómo
+  vuelve el conflicto al agente. Decidido (Carlos, 2026-12-01): vuelve al agente con marcadores de conflicto en los
+  archivos; spec `docs/specs/USO.61.3.md`.
+  Hecho: si el rebase choca, se aborta y la base se mezcla en el worktree; con conflictos → `MergeConflictError`
+  (`failure_kind: merge_conflict`, etiqueta "Merge conflict") con los archivos y la sesión conservados, y el reintento
+  le pide al agente resolver los marcadores sin git; marcadores pendientes fallan antes de checks; merge limpio se
+  commitea y sigue (evita el bucle cuando `main` avanza por `tasks.yaml`). Diff de Sol leído por el cerebro (2
+  vueltas: textos de etiqueta y bucle del merge limpio). Tests 31/31; en vivo, la tarea de Demo Agro terminó `done`.
+  Gate en vivo: dashboard de Carlos (4242), Retry real de chat-2a2daa02 en Demo Agro por el endpoint del botón:
+  conflicto vuelve al agente, lo resuelve, merge a main y tarea done; no es cambio de UI salvo la etiqueta, no aplica
+  navegador — `docs/done/evidence/USO.61.3-live.json`
+  Ejecutado por: gpt-6-sol (criterio) · Spec: docs/specs/USO.61.3.md
+  Gate en vivo: navegador (Playwright headless) sobre el dashboard de Carlos (4242): Settings › Demo Agro › Runs muestra
+  'Merge conflict'; Retry real de chat-2a2daa02: conflicto vuelve al agente, lo resuelve, merge a main y tarea done
+  — `docs/done/evidence/USO.61.3-live.json`
+- [x] **USO.62 — El worktree conservado bloquea su propio reintento.** (Carlos, 2026-11-30, Demo Agro) Tras USO.61-B la
+  tarea `chat-2a2daa02…` falló un check (real: `src/main.tsx:2` usa `React.StrictMode` sin import), conservó su
+  worktree, y el reintento se negó a arrancar: `uncommitted changes: .orchestos/` (`git status`: `?? .orchestos/`).
+  `.orchestos/` es estado de OrchestOS: `listDirtyFiles` lo ignora y `git-exclude.ts` excluye `/.orchestos/worktrees/`.
+  Hecho: `isOrchestosRuntimePath` en `sandbox-policy.ts` (ambos caminos de árbol sucio) + `/.orchestos/worktrees/` en
+  `git-exclude.ts`. Tests: 21/21 en `sandbox-policy`/`git-exclude`. Falta: Retry en vivo de `chat-2a2daa02…`.
+  Ejecutado por: gpt-6-luna (mecanico) · Spec: docs/specs/USO.62.md · revisión: diff leído por el cerebro
+- [x] **USO.63 — Nadie arranca el servidor de la app: el chat le pide a Carlos `npm install` / `npm run dev`.**
+  (Carlos, 2026-11-30, Demo Agro) La tarea pasó, pero para verla el chat respondió que no puede ejecutar nada y le dio
+  los comandos. Es fiel al diseño: el chat es solo lectura (`chat-context.ts:268`), las tareas corren en un worktree
+  que se cierra, y USO.20 dejó "Fuera: servidor" — `preview_*` (`src/mcp/preview.ts:14`) solo abre una URL que ya
+  exista. Choca con "back sin front no existe" y con Orca como vara. Orca (docs 2026-11-30, `orca.dev/docs/cli/reference`)
+  no tiene botón ni detección de puerto: el agente abre una terminal persistente del worktree con
+  `orca terminal split --command "npm run dev"` y luego `orca goto --url http://localhost:3000`. Propuesta (espera GO),
+  igual que Orca: herramienta MCP que corre un comando en una terminal de Dev que sobrevive al turno y Carlos ve, y
+  después `preview_navigate`. Botón Run con detección de puerto: aparte, si hace falta tras usarlo.
+  2026-11-30: GO de Carlos. Spec: `docs/specs/USO.63.md`.
+  Hecho: `run_in_terminal` (MCP → `POST /api/dev-processes` con el token del dashboard), `dev-processes.ts` (proceso
+  gestionado, búfer 256 KB, tope 3, sin duplicar), WS `kind=process` que adjunta sin matar, pestaña de Dev con
+  `Stop`/`Restart`/`Exited (<code>)` restaurada al recargar, `preview_navigate` reintenta 60 s y guarda la URL.
+  Revisión del cerebro: 3 correcciones (token por `loadOrCreateDashboardToken`, oferta API condicionada, prompt por
+  agente). Tests: 3332/0.
+  Gate en vivo: navegador (Playwright headless), dashboard 4242 con Demo Agro — `docs/done/evidence/USO.63-live.json`. No probado: Restart,
+  Windows, chat por API, Codex como agente del chat.
+  Texto visible: `Stop`, `Restart`, `Exited (<code>)`; etiqueta de pestaña = comando.
+  Ejecutado por: gpt-6.1-sol (criterio) + gpt-6-luna (mecanico, correcciones) · revisión: diff leído por el cerebro
+- [x] **USO.63.1 — Gates del pre-commit bloquean el commit de USO.63.** (2026-11-30) `security:secrets --staged`
+  marcaba la variable local del token en `src/mcp/run-in-terminal.ts` (falso positivo: el valor es una llamada a
+  `loadOrCreateDashboardToken`, no un literal), y `boundary-budget` subió por `await req.json()` sin validar en
+  `POST /api/dev-processes`. Hecho: variable renombrada a `dashboardToken`, como `server.ts`; el cuerpo se lee con
+  `readBody` + schema estricto.
+  Ejecutado por: gpt-6-luna (mecanico)
+- [x] **USO.64 — Settings › Storage: ver y liberar el disco que acumulan los CLIs.** (Carlos, 2026-11-30; GO) Al volver
+  al CLI Carlos notó que los chats cerrados siguen ocupando disco sin saber dónde. Medido 2026-11-30: `~/.codex` 3,9 GB
+  (878 MB de una versión vieja), `~/.claude` 1,5 GB, `~/.orchestos` 634 MB; borrar un chat solo borra la fila
+  (`src/db/chat-sessions.ts:374`) y su transcript del CLI queda. Limpieza manual hecha ese día (~1,5 GB). Investigación:
+  Claude Code ya caduca solo (`cleanupPeriodDays`, `claude purge`); Codex y OpenCode no; lo profesional es desglose +
+  vista previa + confirmar + retención opcional apagada (Docker `system df/prune`, macOS Storage, Orca "Space" PR
+  #29513). Alcance: sección Storage con desglose y Free up, retención de sesiones opcional, borrar un chat borra su
+  transcript. Estilo de las vecinas de Settings, verificado con captura. Spec: `docs/specs/USO.64.md`.
+  Hecho: `src/storage/` (escáner por `lstat` sin seguir symlinks, protegidos: `auth.json`, `*.sqlite*`, `settings*.json`,
+  `config.toml`, `memory/`, versión `current`, `nightly/worktree`, `.jsonl` vivo <10 min; el borrado recalcula en el
+  servidor y re-verifica ino/dev/mtime), `GET /api/storage`, `POST /api/storage/clean`, retención opcional apagada,
+  borrar un chat borra su transcript, Settings › Observe › Storage con barra, filas, `Free up` y confirmación.
+  Revisión del cerebro en vivo con el HOME real: escaneo = `du` (5,1 GB; 178 MB liberables); corregidos botón `Delete`
+  invisible y "1 files". Tests: 3343/0.
+  Gate en vivo: navegador (Playwright headless), dashboard 4343 con el HOME real, sin borrar — `docs/done/evidence/USO.64-live.json`.
+  No probado: `Delete` sobre el disco real (lo decide Carlos desde la UI) ni borrar un chat real (cubiertos con fixtures).
+  Texto visible: `Storage`, `Sessions`, `Free up <n>`, `Older than`, `Auto-clean`, `Off`, `Delete`, `Cancel`, `Auto-clean after N days` (etiquetas de fila y acciones con consecuencia: un ícono no dice qué se borra ni desde cuándo).
+  Ejecutado por: gpt-6.1-sol (criterio) + gpt-6-luna (mecanico, correcciones) · revisión: diff y capturas leídos por el cerebro
+- [x] **USO.64.1 — `boundary-budget` bloquea el commit de USO.64.** (2026-11-30) `json-parse 57 > 55`:
+  `src/storage/retention.ts:11` y `src/storage/scan.ts:182` leían JSON a mano. Hecho: `parseJson` de `src/boundary`
+  con el mismo valor por defecto. Ejecutado por: gpt-6-luna (mecanico)
+- [x] **USO.64.2 — CI rojo en `78f2871`: `lint/a11y/useButtonType` sin tope.** (2026-11-30) El botón Delete de
+  Storage (`StorageSettings.tsx:307`) no tenía `type`. Hecho: `type="button"` y topes de `lint-budget.json` a la baja
+  (12/12/134). Gate en vivo: navegador (Playwright headless), dashboard en 4377 con HOME temporal: Free up → Delete
+  borra `~/.codex/cache/blob.bin` y muestra "Freed 2 MB" — `docs/done/evidence/USO.64.2-live.json`. Ejecutado por:
+  claude-opus-5-5 (fix chico)
+- [x] **USO.65 — Servidores visibles y un navegador compartido con el agente.** (Carlos, 2026-11-30, tras USO.63)
+  El servidor que lanza el chat solo se ve y se para desde su pestaña; cerrada, no hay dónde encontrarlo ("me falta
+  intuición para parar las cosas"). Y Preview (iframe) y `preview_*` (Playwright headless) son dos navegadores
+  distintos. Investigación (`investigar`, 2026-11-30): Claude Desktop tiene menú Dev servers + panel Background tasks
+  con Stop por servidor y `+` para Terminal/Browser (code.claude.com/docs/en/desktop); Orca, "Live Ports" en la
+  tarjeta del workspace con abrir/parar y navegador Chromium por worktree que el agente maneja sobre las mismas
+  pestañas (orca.dev/docs/browser/overview); Superset/Paradev, puertos vivos por workspace con stop; Conductor, Run/Stop
+  con SIGTERM→SIGKILL al grupo; VS Code, navegador integrado con "Share with Agent". Propuesta (espera GO):
+  1. Indicador de una línea en la barra de estado de Dev ("1 server · :5173") con Open, Logs y Stop, alimentado por
+     `dev-processes.ts`; puerto detectado de la salida; Stop verifica que el puerto quedó libre.
+  2. `+` de pestañas de Dev con menú Terminal / Browser (Preview), como Claude Desktop y Orca.
+  3. Navegador compartido: la página de Playwright del agente se ve en Preview (screencast CDP con entrada del usuario;
+     viabilidad por probar). Si no es viable, Chromium visible. Sin MCP de navegador adicional (Playwright MCP, Chrome
+     DevTools MCP, Claude in Chrome: este último exige extensión y plan Anthropic, no sirve multi-LLM).
+  GO de Carlos 2026-11-30 a 1 y 2 ("botones visualmente elegantes, la misma visión"); el 3 pasa a USO.66.
+  Hecho: `dev-processes.ts` detecta la URL del servidor en su salida y `stop` responde `portFree` tras sondear el
+  puerto 3 s; `DevServersEntry` en la barra de Dev ("1 server · :5173") con panel Open/Logs/Stop y aviso
+  "still busy"; el `+` de pestañas suma Terminal y Browser (`aria-label` "New tab"). Fixes del cerebro tras el gate:
+  Open/Logs cierran el panel; el lado derecho de la barra va en un contenedor `ml-auto` (el indicador quedaba
+  centrado). Revisión `qa` (Codex): sin defectos.
+  Texto visible: "server", "servers", "busy", "still busy", "Terminal", "Browser" (estado con cuenta y puerto, y filas
+  de un menú junto a nombres de agentes: un ícono no dice cuántos servidores, qué puerto sigue ocupado ni qué abre)
+  Gate en vivo: navegador (Playwright headless), dashboard en 4378 con HOME temporal y python3 -m http.server:
+  indicador, Open carga Preview, Logs, Stop libera el puerto, + Terminal/Browser, tema claro; ui:gate agent-launcher
+  21/21 y dev-session-tabs 50/50 — `docs/done/evidence/USO.65-live.json`
+  Ejecutado por: gpt-6-sol (criterio) + claude-opus-5-5 (fixes de layout y cierre de panel) · Spec: docs/specs/USO.65.md
+- [x] **USO.68 — Ctrl+C no detiene el proceso en las terminales de Dev.** (Carlos, 2026-12-01) zsh lanzado directo
+  sobre la PTY de Bun queda sin terminal de control (TPGID 0): el `^C` se ve y nadie recibe SIGINT. Arreglo:
+  `/bin/sh -c 'exec "$0" "$@"'` delante (`src/dashboard/terminal.ts`).
+  Hecho: `withControllingTty` en `createTerminalSession` (todas las terminales: proceso, shell, OpenCode); test con
+  zsh que comprueba que Ctrl+C detiene el comando (28/28 en los tests de terminal).
+  Gate en vivo: navegador (Playwright headless), dashboard en 4379 con HOME temporal y SHELL=/bin/zsh: python3 -m
+  http.server lanzado como proceso de Dev, Ctrl+C con el teclado en su pestaña libera el puerto
+  — `docs/done/evidence/USO.68-live.json`
+  Ejecutado por: claude-opus-5-5 (fix) + gpt-6-luna (mecanico, tests) · Spec: docs/specs/USO.68.md
+- [x] **USO.70.1 — El trabajo del agente nunca se pierde.** (grupo A, filas 1–3) Todo fallo conserva el worktree, no
+  solo las rutas que hoy ponen `retained` (`harness.ts:589`, `:1277`; el `finally` de `:1340` descarta el resto); sin
+  worktree, un fallo de checks/QA no revierte (`harness.ts:909`, `:1098`): el agente corrige en la misma sesión;
+  antes de `reset --hard`/`clean` del merge (`sandbox.ts:402-405`) queda copia recuperable. Retención con límite y
+  botón de descartar (no acumular sin fin).
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.70.1.md
+- [x] **USO.70.2 — Fuera los bloqueos sin daño real.** (grupo B, filas 4–10, 16, 21) Modelo de Codex sin precio →
+  aviso "costo desconocido" (`codex.ts:727`); error del juez QA ≠ fallo del trabajo, queda "revisión pendiente"
+  (`harness.ts:1062`); crear tarea sin Revisor y pedirlo al lanzar (`config/load.ts:225`); motor API sin listas
+  cerradas de inputs/outputs (`executors/agentic.ts:114`, `:141`), igual que USO.61 en los CLI; toolchain faltante
+  y veto fijo a subagentes en tareas pasan a aviso/permitido (`roadmaps/context.ts:117`, `external.ts:782-786`).
+  Hallazgo del cerebro fuera del mapa: en modo sin aprobaciones Claude corre tareas sin Bash
+  (`external.ts:43`, `:244`), no puede correr build/tests → se añade. Se quedan: árbol sucio (fila 6, salida
+  "Commit & Run") y `requireSpec` (fila 8, opt-in del usuario con salida `spec approve`). El prompt de tarea
+  (`task-prompt.ts:3-10`) transmite la esencia: trabaja libre hasta terminar, todo es reversible, verifica con
+  build/tests, di lo que no verificaste; git de lectura permitido, solo lo que escribe historia queda al harness.
+  Spec: `docs/specs/USO.70.2.md`.
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.70.2.md
+- [x] **USO.70.5 — Crear tarea no exige Revisor.** (sale de USO.70.2, fila 7; el pre-commit exige gate en vivo para
+  `src/config/`) `taskCreationBlocker` (`src/config/load.ts:220-240`) incluye `'reviewer'`; quitarlo, `launchTask`
+  lo sigue exigiendo. Parche hecho y probado por Sol: `docs/specs/USO.70.5.patch` (load.ts + 2 asserts de
+  `model-roles-config.test.ts`). Falta: aplicarlo y gate en vivo en navegador (proyecto sin Revisor: el chat crea la
+  tarea; al lanzar, pide el Revisor).
+  Gate en vivo: navegador (Playwright) con dashboard real y home temporal: proyecto sin Revisor, el chat crea la tarea y
+  lanzarla devuelve `role_unassigned`; capturas revisadas. — `docs/done/evidence/USO.70.5-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.70.5.md
+  Gate en vivo: navegador (Playwright), dashboard real con home temporal — `docs/done/evidence/USO.70.5-live.json`
+- [x] **USO.70.3 — Una interrupción es pausa, no fin.** (grupo C, filas 17, 18, 22) Tope de rondas, timeout, margen
+  de contexto y 3 intentos agotados dejan la tarea en pausa con el trabajo conservado y botón para seguir
+  (`harness.ts:370`, `:417`; `qa.ts:332`; `graph-runner.ts:589`, `:637`); hoy matan o dejan `failed_permanent`.
+  Al tocar el harness, podar los comentarios históricos que justifican controles viejos ("Mes 22/E.6", "BB.6 —…"):
+  la historia vive en git y `docs/done/` (práctica 3 de Grok Bot, `IDEAS.md`).
+  Texto visible: "Resume" (la misma acción de la tarjeta, ahora en el detalle; un ícono se confunde con repetir).
+  Texto visible: "View evidence" (etiqueta que ya existía en la tarjeta fallida, ahora también en pausa).
+  Gate en vivo: navegador (Playwright) con Claude real: timeout de 60 s y SIGKILL del runner quedan Paused con el
+  trabajo, y Resume termina en el mismo worktree — `docs/done/evidence/USO.70.3-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio, 2 rondas) + gpt-6-luna (mecanico) · Spec: docs/specs/USO.70.3.md
+- [x] **USO.72 — Una tarea a medias puede quedar como `Done`.** (hallazgo de USO.70.3, 2026-12-02) Sin checks ni
+  criterios, si el agente se detiene antes de acabar, la tarea queda `done` aunque falte un archivo declarado (visto:
+  1 de 2 archivos, Claude salió a los 12 s). Encaja con la esencia: resultado verificado. Incluir el motivo de timeout
+  sin evento final, que muestra texto técnico (`external.ts`, "with no result event — cost unknown").
+  Decisión (Carlos, 2026-12-02): sin `paused`; el agente siempre entrega. Un archivo declarado que no existe gana UN
+  reintento con el nombre exacto y, si sigue faltando, la tarea termina `done` con el aviso. Matiza a propósito USO.61
+  ("declarado sin tocar no falla"). Causa: el chequeo de `output_missing` solo actuaba con 0 escrituras (`harness.ts`).
+  Gate en vivo: navegador (Playwright) con ejecutor simulado (sin CLI real): reintento y tarjeta `done` con el aviso;
+  capturas revisadas. Sin prueba con un agente real. — `docs/done/evidence/USO.72-live.json`
+  Texto visible: "incompleto: falta <archivo>" (resumen de una tarea `done` con archivos declarados ausentes)
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.72.md
+  Gate en vivo: navegador (Playwright), ejecutor simulado — `docs/done/evidence/USO.72-live.json`
+- [x] **USO.71 — Logo nuevo en la cabecera y el favicon.** (Carlos, 2026-12-02) Dibujo de Carlos con la geometría
+  corregida: `assets/brand/orchestos.svg` (`63f1de15`). Reemplaza el anterior en `BrandMark.tsx` e `index.html`;
+  en la cabecera sube de 16 a 22 px para que se distingan las dos O.
+  Gate en vivo: navegador (Playwright) sobre el dashboard en 4242: cabecera y favicon con el dibujo nuevo a 1x y 2x;
+  capturas revisadas. — `docs/done/evidence/USO.71-live.json`
+  Ejecutado por: gpt-6-luna (mecanico) + claude-opus-5-5 (tamaño en ShellHeader, title del SVG) · Spec: docs/specs/USO.71.md
+- [x] **USO.73 — Botón Stop para una tarea en marcha.** (Carlos, 2026-12-02; NEXT.md "posible ítem") Hoy una tarea
+  lanzada no se detiene desde la UI (solo hay Stop de servidores en Dev). Stop = pausa con el trabajo conservado y
+  `Resume`, como USO.70.3; mata el árbol del PID de `task_launches` (`tasks.ts:408-455`). Spec: `docs/specs/USO.73.md`.
+  Texto visible: "Stop" (botón de la tarjeta en marcha, igual que el Stop de servidores)
+  Gate en vivo: navegador (Playwright) con ejecutor simulado (sin CLI real): Stop pausa la tarea y Resume termina en
+  el mismo worktree; capturas revisadas. Sin prueba con un agente real. — `docs/done/evidence/USO.73-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.73.md
+  Gate en vivo: navegador (Playwright), ejecutor simulado — `docs/done/evidence/USO.73-live.json`
+- [x] **USO.74 — Editar un mensaje del usuario (rewind desde cualquiera).** (Carlos, 2026-12-02: "todos los ADE lo tienen";
+  primero dijo solo el último, luego pidió copiar T3/Orca: cualquier mensaje) No existe edición ni rewind en el chat (`IDEAS.md:1053` lo tenía pendiente). Como T3 (`Edit from here`) y
+  Orca (`Rewind to here?`): descarta ese mensaje y lo posterior, lo devuelve al composer, conserva archivos y tareas;
+  invalida la sesión del CLI para que no recuerde lo borrado. Spec: `docs/specs/USO.74.md`.
+  Texto visible: "Edit" (acción bajo cada mensaje del usuario: un ícono solo no dice que reescribe el mensaje)
+  Texto visible: "Edit message?" (título de la confirmación: un ícono solo no avisa que descarta lo posterior)
+  Texto visible: "Discards later messages." (línea de la confirmación: dice qué se pierde antes de confirmar)
+  Gate en vivo: navegador (Playwright) con adaptador de chat simulado (sin Claude/Codex reales): `Edit` en cada mensaje
+  del usuario, el texto vuelve al composer con foco y la transcripción queda sin lo descartado; capturas revisadas.
+  Sin prueba con un agente real; los adjuntos no se restauran (solo el texto). — `docs/done/evidence/USO.74-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.74.md
+  Gate en vivo: navegador (Playwright), adaptador simulado — `docs/done/evidence/USO.74-live.json`
+- [x] **USO.75 — El panel de archivos queda vacío o con error al cambiar de proyecto.** (Carlos, 2026-12-03) Tras borrar
+  Demo Agro (Finder y luego OrchestOS) y otro proyecto, al hacer clic en otro proyecto no se ven los archivos y la consola
+  da `Project path no longer exists (410 /api/explorer/tree)`. Dos causas: `OrcaRightInspector` conserva árbol y carpetas
+  abiertas al cambiar de proyecto y el error de una carpeta hija oculta todo el árbol (`OrcaRightInspector.tsx:178-228,642`,
+  reproducido con Playwright); y una pestaña con la lista vieja sigue usando ids eliminados. Spec: `docs/specs/USO.75.md`.
+  Texto visible: "Folder not found" (línea del panel de archivos cuando la carpeta del proyecto ya no existe: un ícono solo no dice qué falló)
+  Texto visible: "Loading…" (ya existía; solo se movió de línea: dice que la carpeta abierta aún carga)
+  Gate en vivo: navegador (Playwright), 2 proyectos en home temporal: cambiar de proyecto, carpeta borrada, proyecto
+  borrado y volver; rojo sin no-store; capturas revisadas — `docs/done/evidence/USO.75-live.json`
+  Ejecutado por: gpt-6-luna (mecanico) · Spec: docs/specs/USO.75.md
+- [x] **USO.76 — Corregir Stop y los textos en español de USO.72/USO.73.** (verificación de Opus, 2026-12-03)
+  (1) Stop espera 2 s y escribe `paused` sin releer el estado (`tasks.ts:64-99`): puede pisar una tarea que terminó `done`
+  en ese margen; visto leyendo, sin reproducir: primero un test en rojo. (2) Textos en español en una UI en inglés:
+  "detenida por ti" (`tasks.ts:91`), "incompleto: falta" (`harness.ts:1387`), "el agente se detuvo sin terminar"
+  (`external.ts:700,853`), "Causa en el producto" (`propose.ts:69`). (3) `external.ts:853` conserva "cost unknown, not
+  reported as $0", que USO.72 debía quitar.
+  Spec: `docs/specs/USO.76.md`. Hermanos hallados al leer: `contract.ts:159` y "Respuesta detenida" (`StoppedResponse.tsx:2`).
+  Texto visible: "Response stopped" (marca bajo una respuesta cortada: reemplaza "Respuesta detenida"; un ícono no dice que se cortó)
+  Sin chequeo de intento: no hace falta, Stop solo actúa con un lanzamiento activo y bloquea los demás (`stoppingLaunches`, `tasks.ts:56`).
+  Texto visible: "stopped by you" (motivo de una tarea pausada por Stop: distingue la pausa del usuario de las automáticas)
+  INS-2026-036 (2026-12-03): comprobar y escribir dentro de `mutateTasks`; Stop solo pausa si sigue vigente el mismo
+  intento y la tarea no terminó. Relanzar a pedido del usuario una tarea terminada sigue permitido.
+  Gate en vivo: navegador (Playwright): task-stop 4/4; chat-stop muestra Response stopped en Chat y Dev, captura
+  revisada — `docs/done/evidence/USO.76-live.json`
+  Ejecutado por: gpt-6-luna (mecanico) · Spec: docs/specs/USO.76.md
+- [x] **USO.78 — Roles opcionales: sin config, el agente del chat hace todo; el Revisor, otro CLI si hay.** (Carlos,
+  2026-12-04, GO: "esta herramienta debe ayudarte a fluir") La prueba La Cosecha se bloqueó: proyecto nuevo sin roles → la
+  tarea no se crea (`taskCreationBlocker`, `src/config/load.ts:218-245`; `loadOrcheConfig` solo mira proyecto y
+  `~/.orchestos/config.yaml`, que no existe). Un rol sin asignar se resuelve: proyecto → global → CLI/modelo del composer →
+  default del propio CLI (sin lista de modelos en el código). Sin config, el agente del chat orquesta y ejecuta en el mismo
+  hilo y worktree; el Revisor es otro CLI instalado si lo hay (se ofrece con un clic, no se impone), si no el mismo y la
+  tarjeta dice "Reviewed by the same model". Model routing: una línea "All roles: <agente · modelo> — Customize".
+  Junto con los bloqueos de la misma prueba (`NEXT.md` § Prueba La Cosecha, d-g): el orquestador lanza y relanza tareas
+  desde el chat; un archivo sin commit no impide arrancar; la tarjeta siempre ofrece Run. Spec con evidencia y GO antes
+  de código.
+  Texto visible: "All roles: chat agent", "Customize", "Use", "for unassigned roles", "Unassigned" (Model routing plegado: dice quién hace los roles sin config)
+  Texto visible: "detected", "Solo", "Team —", "writes ·", "reviews" (tarjeta Solo/Team: la elección nombra los CLIs)
+  Texto visible: "Reviewer set", "uncommitted", "not included", "Run", "Commit & Run" (tarjeta de tarea: quién revisó, qué quedó fuera, acciones)
+  Texto visible: "Filter models...", "No models match", "Same agent and model as Executor: errors may correlate." (líneas movidas por reindentación)
+  Gate en vivo: Playwright en el navegador contra el dashboard 4242, proyecto nuevo sin config: Model routing "All
+  roles: chat agent", tarea del chat creada y done con Claude, "Reviewed by the same model · Use Codex", tarjeta
+  Solo/Team visible; test:coverage 3461/0 — `docs/done/evidence/USO.78-live.log`
+  Ejecutado por: claude-sonnet (criterio-alt); qa: gpt-6.1-sol · Spec: docs/specs/USO.78.md
+- [x] **USO.19 — En Chat, el primer mensaje de un chat nuevo se pierde.** (encontrado al verificar CMD.1, 2026-11-17)
+  "New chat" → escribir → Enter: la sesión se crea con el título del mensaje pero con 0 mensajes y la vista queda
+  vacía; en un chat que ya existe el envío funciona. Se reprodujo con texto normal y con el código de `master` sin
+  CMD.1 (`git stash`), así que es previo. Evidencia: `docs/done/evidence/CMD.1-live.json` (`found_unrelated`).
+  Causa: el diálogo New chat enfocaba su único campo ("Conversation Topic or Title", placeholder "ask a question");
+  lo escrito era el título. Arreglo: en Chat el campo es el primer mensaje; `handleNewChat` lo deja en la cola del
+  composer del hilo nuevo y el composer lo envía con su CLI, modelo y esfuerzo (un mensaje encolado sin `cli` toma
+  la selección del composer). Enviarlo desde `App` sin modelo daba 400 "Orchestrator role is unassigned". Dev igual.
+  qa (claude-sonnet, Codex sin cupo; excepción de Carlos solo esta vez): el composer no se remonta al cambiar de
+  hilo y el drenaje usaba el CLI y modelo del hilo anterior; ahora un mensaje sin `cli` espera a que `activeCli` sea
+  `lockedCli ?? defaultCli`. En vivo desde un chat Claude: New chat con Codex → POST con `agent: codex`.
+  Gate en vivo: navegador (browser pane), dashboard 4242 — New chat → "USO19 prueba: di solo ok" → Enter → user + "ok", título del mensaje; campo vacío → chat sin mensajes; `docs/done/evidence/USO.19-live.json`
+  Texto visible: "First message (optional)", "Ask anything" (etiqueta y placeholder del campo de New chat en Chat)
+  Ejecutado por: claude-opus-5-5
+  Sin delegación: fix chico con el contexto ya leído; el spec solo sirvió para la revisión qa.
+- [x] **USO.20 — Dev no tiene navegador integrado para ver lo que construye el agente.** (Carlos, 2026-11-17, al
+  empezar un e-commerce de demo para un cliente) Hoy no existe nada parecido: no hay iframe ni panel de vista previa
+  en `src/dashboard/app/src/components/dev/` y el ítem no está en `PLAN.md` ni en `IDEAS.md`. Orca y los ADE de
+  referencia lo traen. F1: panel "Preview" en Dev con barra de URL, recargar y abrir fuera, apuntando a
+  `localhost:<puerto>` del proyecto (iframe; detectar el puerto del dev server desde la terminal o pedirlo). F2: que
+  el agente lo lea (captura, consola, errores) con Playwright, para verificar sin pedirle nada a Carlos. Plan corto y
+  GO de Carlos antes de código; F2 solo tras usar F1.
+  2026-11-17: GO de Carlos para F1 ("hagamos de esta herramienta una maravilla"). Plan: pestaña Preview en Dev
+  (como la terminal: una sola, sigue montada al cambiar de pestaña), URL por proyecto en localStorage, solo
+  http/https, botón "Preview" en la barra de estado junto a Terminal. Fuera: servidor, MCP, Playwright y detección
+  del puerto. Spec: `docs/specs/USO.20.md`.
+  Texto visible: "Preview", "Reload", "Open in browser", "Enter an http:// or https:// URL", "Run your dev server in the terminal and enter its URL above"
+  Hecho F1: `session-tabs.ts` (`preview`, `openPreviewTab`, no se persiste), `preview-url.ts` (solo http/https),
+  `DevPreviewPanel.tsx`, pestaña con `Globe` en `DevSessionTabs.tsx`, botón en `ShellStatusBar.tsx`, montaje en
+  `App.tsx`. Tests: `session-tabs.test.ts`, `preview-url.test.ts` (fallan sin el cambio). Diff de Sol leído por el
+  cerebro (otro proveedor): acotado al spec, sin defectos. F2 pasa a USO.21. No probado: "Open in browser".
+  Gate en vivo: navegador (browser pane), dashboard 4242 con servidor de prueba en 5199 — carga, URL inválida, estado al cambiar de pestaña, Reload y URL guardada; `docs/done/evidence/USO.20-live.json`
+  Texto visible: "Preview" (pestaña y botón de la barra de estado, como "Terminal" al lado: un globo solo no dice que es la vista de la app), "http://localhost:3000" (placeholder: muestra el formato esperado), "Enter an http:// or https:// URL" y "Run your dev server in the terminal and enter its URL above" (error y estado vacío: un ícono no explica qué hacer)
+  Ejecutado por: gpt-6.1-sol · Spec: docs/specs/USO.20.md
+- [x] **USO.21 — El agente ve la app que construye (F2 de USO.20).** (Carlos, 2026-11-17) Herramientas Playwright
+  en el MCP de OrchestOS (`src/mcp/server.ts`): captura, consola y clic sobre la URL de la pestaña Preview, con las
+  capturas visibles en el hilo; funciona con cualquier CLI que hable MCP. Primero en la versión web: Playwright
+  pasa a dependencia y descarga Chromium al primer uso para abrir la URL en una sesión local separada. En la etapa
+  Electron se podrá evaluar el control de la vista embebida. Después de usar F1 en la demo; plan corto y GO antes de código.
+  2026-11-19: GO de Carlos ("GO, en ese orden": USO.21 y luego CMD.3), antes de la demo para que el agente vea AgroTienda.
+  Plan: herramientas MCP `preview_screenshot`, `preview_console`, `preview_click`, `preview_navigate` con Playwright y un
+  Chromium headless que vive lo que la sesión del CLI; URL por defecto = la de la pestaña Preview, guardada también en el
+  servidor por proyecto; solo `localhost`/`127.0.0.1`; capturas en la carpeta del chat y visibles en el hilo (tarjeta
+  de imagen nueva). Fuera: control de la vista embebida (Electron) y URLs remotas. Spec: `docs/specs/USO.21.md`.
+  Hecho: `src/mcp/preview.ts` (Playwright, Chromium headless por proceso MCP, `context.route`: la cadena de
+  redirecciones se recorre entera y una pestaña nueva se cierra; nada no local se carga), `src/preview/` (regla de URL
+  local y carpeta por proyecto), `PUT/GET /api/projects/:id/preview-url` y `GET …/previews/<png>`
+  (`handlers/previews.ts`), oferta en Dev con Claude y Codex, instrucción en `buildChatSystemPrompt`. El resultado MCP
+  ahora llega al paso en Codex (`codex-app-server.ts`, `step-event.ts`) y en Claude sin el base64
+  (`toolResultText`). Captura visible bajo el grupo de herramientas. qa (gpt-6.1-sol) en tres pasadas: 3 P1 de fuga a
+  hosts no locales (redirección, pestaña nueva, cadena de redirecciones) y 2 P2, todos corregidos; Chromium real:
+  `docs/done/evidence/USO.21-chromium-check.txt` (sin peticiones al destino no local).
+  Gate en vivo: navegador del panel, dashboard 4299, erp-piloto, Dev Claude y Codex → preview_screenshot/console/click sobre localhost:5199 con miniatura en el hilo; `docs/done/evidence/USO.21-live.json`
+  Texto visible: "The agent can only open localhost URLs", "Preview screenshot"
+  Ejecutado por: gpt-6.1-sol (criterio) y claude-opus-5-5 (fixes chicos tras qa) · Spec: docs/specs/USO.21.md
+- [x] **USO.22 — El tooltip del menú `/` es oscuro como el menú.** (Carlos, 2026-11-19: "Oscuro") El tooltip de
+  cada comando usaba los colores invertidos del `Tooltip` común (`bg-foreground`): blanco junto al menú oscuro. Ahora
+  usa la superficie del menú (`bg-app-elevated text-app border border-app`, `AgentComposer.tsx:1107`): oscuro en los
+  tres temas oscuros, claro solo en `light`. Los demás tooltips de la app no cambian.
+  Gate en vivo: navegador del panel, Chat → `/` → tooltip de `/rename` con fondo rgb(21, 29, 48); `docs/done/evidence/USO.22-live.json`
+  Texto visible: "Rename this conversation"
+  Sin delegación: una línea de className, spec más largo que el diff.
+- [x] **USO.23 — Dev con el contraste de Chat y el centro más ancho.** (Carlos, 2026-11-19) En Chat los laterales son
+  oscuros y el centro claro; en Dev todo era `bg-app-bg`. Hecho: el centro de Dev, su compositor y la terminal usan la
+  superficie clara (`OrchestDevWorkspace.tsx`, `OpenCodeTerminal.tsx` con `--app-surface`); el panel derecho arranca en
+  300 px (antes 384) y el ancho solo se guarda si el usuario lo cambia (clave `-v2`: antes cada primera carga guardaba el
+  valor por defecto y un `initial` nuevo nunca llegaba); el árbol de Files ya no muestra el peso de cada archivo.
+  Gates: `shell-look` al día (ancho 300; la fila hora + Copy de USO.17 se mide por su borde, estaba rojo desde el 16-11)
+  y `opencode-terminal` con los colores de superficie.
+  Gate en vivo: navegador del panel, Dev en temas orchestos y carbon; `docs/done/evidence/USO.23-live.json`
+  Texto visible: "Files"
+  Sin delegación: cambios de className y una constante, verificados en vivo y con `shell-look` 75/75.
+- [x] **USO.24 — OpenCode no crece al ensanchar la ventana.** (Carlos, 2026-11-19, probando OpenCode en Dev) xterm
+  tenía 119 columnas y OpenCode dibujaba 80. `Bun.Terminal.resize` cambia el tamaño del PTY pero el proceso no recibía
+  SIGWINCH: no tenía la PTY como terminal de control (corría en el grupo del dashboard) y `opencode --standalone` además
+  se desprende de ella. Hecho (`src/dashboard/terminal.ts`): el proceso arranca en sesión propia (`treeSpawnOptions`,
+  así `killTree` mata el grupo entero al cerrar) y `resize` le manda SIGWINCH directo. Test nuevo en
+  `terminal.test.ts` (falla sin el arreglo). Gate `opencode-terminal` 13/13: además de los colores de USO.23, hace
+  hover antes de "Launch new agent" y solo cuenta los OpenCode hijos de su propio dashboard (`ctx.dashboardPid`); antes
+  contaba los de un dashboard abierto en paralelo.
+  Gate en vivo: navegador del panel, OpenCode a 1500/1600/1000 px redibuja a 117/130 columnas y angosto; `docs/done/evidence/USO.24-live.json`
+  Texto visible: "OpenCode"
+  Sin delegación: diagnóstico en vivo y fix de pocas líneas con test que lo prueba.
+- [x] **USO.25 — La pestaña de OpenCode es negra entera.** (Carlos, 2026-11-19) OpenCode pinta sus celdas con
+  `#0a0a0a`; alrededor quedaba el marco y el fondo de xterm con el tono del tema. Ahora la sección y xterm de la pestaña
+  OpenCode usan ese mismo negro en cualquier tema (`OPENCODE_BLACK`, `OpenCodeTerminal.tsx`); la terminal de shell
+  sigue en la superficie del centro (USO.23).
+  Gate en vivo: navegador del panel, pestaña OpenCode con sección y xterm en rgb(10, 10, 10); `docs/done/evidence/USO.25-live.json`
+  Texto visible: "OpenCode"
+  Sin delegación: una constante y dos estilos, verificados en vivo y con `opencode-terminal` 13/13.
+- [x] **USO.26 — Browser y Terminal del pie solo como iconos; botón del panel derecho sin fondo.** (Carlos,
+  2026-11-19) Los botones del pie dejan el texto: icono con `aria-label` y tooltip "Browser" / "Terminal (Ctrl+`)"
+  (`ShellStatusBar.tsx`). Al probarlo en vivo, pasar de uno al otro dejaba abierto el primer tooltip y el segundo no
+  salía: la zona de gracia de Radix (contenido "hoverable") entre botones contiguos. Los tooltips de la app son solo
+  texto: `disableHoverableContent` en los dos Provider (`tooltip.tsx`). El botón "Toggle Right Workspace Panel" ya no
+  pinta fondo cuando el panel está abierto: igual que los demás del header, estado en `aria-pressed`
+  (`ShellHeader.tsx`). Gate `dev-terminal` con el paso nuevo (ambos órdenes de hover).
+  Gate en vivo: navegador Chromium de ui-gate y navegador del panel, `dev-terminal` 18/18 y `shell-look` 75/75; `docs/done/evidence/USO.26-live.json`
+  Texto visible: "Browser"
+  Sin delegación: cambios de className y una prop, con el paso de gate que los prueba.
+- [x] **USO.27 — Panel de uso tipo agentlytics en Settings → Usage.** (Carlos, 2026-11-21, GO a las 3 fases) El
+  tooltip del heatmap solo decía "N runs". Parte A (datos): `/api/usage` suma `byHour` (día×hora×agente×modelo, con
+  turnos y tiempo de agente: `elapsed_ms` en OrchestOS, deltas ≤ 5 min en transcripts de CLI); `byDayModel` se deriva
+  de ahí y los runs de CLI cuentan sesiones por día (antes, 1 por día y por modelo). Parte B (UI):
+  `UsageDashboard.tsx` + `lib/usage-stats.ts` (con test): rango 7/30/90/todo, 5 KPIs con variación, tokens por día,
+  mapa día×hora, heatmap anual con tooltip de gasto/runs/tokens/modelos, tablas de modelos (franja por vendor) y de
+  agentes con filtro por clic. Fuera: buscador de sesiones, relay y suscripciones de agentlytics; transcripts de
+  OpenCode.
+  Gate en vivo: navegador del panel contra el dashboard real y `shell-look` (pasos del heatmap) — `docs/done/evidence/USO.27-live.json`
+  Texto visible: "Usage & Spend", "Input", "Output", "runs ·", "tokens" (etiquetas de datos y leyendas de gráfico: un número o una barra sin nombre no dice qué mide)
+  Ejecutado por: gpt-6.1-sol (criterio, partes A y B) + claude-opus-5-5 (3 ajustes tras el gate en vivo) · Spec: docs/specs/USO.27-A.md, docs/specs/USO.27-B.md
+- [x] **USO.28 — El aro de contexto del composer muestra "1.1M" para una ventana de 1M.** (visto 2026-11-21 en
+  `shell-look` al cerrar USO.27: `context.window` 1000000, tooltip "15K / 1.1M"; el gate espera "15K / 1M 1%")
+  `ContextRing.tsx:19` formatea `maxTokens`, que no es el `window` de `/context`. Diagnosticar de dónde sale ese
+  valor (¿catálogo de Codex actualizado hoy?) antes de tocar. Va después de CLI.1.
+  Causa (2026-11-21): el composer pide `/context?model=<selector>`; si difiere del run, la ventana sale del catálogo.
+  GO de Carlos (a)+(b): ventana medida más reciente del mismo provider+modelo antes del catálogo
+  (`getLatestMeasuredContextWindow`, `src/db/runs.ts`); `shell-look` compara el tooltip con la respuesta que recibió el
+  composer.
+  Gate en vivo: `shell-look` contra dashboard real con home temporal (pasos del aro) — `docs/done/evidence/USO.28-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/USO.28.md
+- [x] **USO.29 — Color propio por CLI en el panel de uso.** (Carlos, 2026-11-21: no distinguía a los agentes, todo
+  usaba el acento) Solo en Settings → Usage: `agentColor`/`vendorColor` en `lib/usage-stats.ts` (Claude Code
+  naranja #D97757, Codex con el color de texto del tema, DeepSeek morado, OpenRouter índigo, OpenCode turquesa,
+  Gemini azul); barras de tokens por día apiladas por agente con leyenda; tablas y franja de vendors con color de
+  marca. Los heatmaps siguen con el acento (miden intensidad).
+  Gate en vivo: navegador del panel contra el dashboard real — `docs/done/evidence/USO.29-live.json`
+  Texto visible: "▲ input · ▼ output" (leyenda del gráfico: sin ella no se sabe qué mitad es input y cuál output)
+  Ejecutado por: gpt-6-luna (mecanico) · Spec: docs/specs/USO.29.md
+- [x] **USO.30 — El panel de uso no se acopla al tema (carbon).** (Carlos, 2026-11-21, con el tema carbon) Visto en
+  vivo: el hover card de los gráficos sale con fondo blanco sobre el tema oscuro, y los heatmaps/minigráficos usan
+  `--app-accent` (#38bdf8 en carbon) que no casa con ese tema. Hacer que superficie del tooltip, intensidades y
+  barras salgan de los tokens del tema activo (`--app-surface-elevated`, `--app-text`, acento del tema) y revisar
+  los colores de marca de USO.29 contra cada tema (en temas claros Codex ya usa el color de texto). Verificar en
+  vivo en todos los temas de Appearance.
+  Causa: tooltip con `bg-foreground text-background` (invertido) y gráficos con `app-accent`. Arreglo: heatmaps y
+  minigráficos con `in-data-[theme=carbon]:bg-zinc-300/*` (index.css no crece), y
+  tooltip con `bg-app-elevated text-app-text border-app-border`. Colores de marca de USO.29 legibles en los 4 temas.
+  Gate en vivo: navegador del panel contra el dashboard real, colores computados en los 4 temas — `docs/done/evidence/USO.30-live.json`
+  Revisión: gpt-6.1-sol (qa) "sin defectos".
+  Sin delegación: fix chico (1 archivo, 7 líneas), lo hizo el cerebro.
+  Ejecutado por: claude-opus-5-5
+- [x] **USO.31 — Icono del proveedor antes de cada modelo en Settings → Usage.** (Carlos, 2026-11-21, señalando
+  la tabla Models) Cada fila de la tabla de modelos lleva el logo de su proveedor (`ProviderLogo` con
+  `vendorOf(model)`) antes del nombre.
+  Gate en vivo: navegador del panel contra el dashboard real (logo Claude/OpenAI por fila) — `docs/done/evidence/USO.31-live.json`
+  Ejecutado por: gpt-6-luna (mecanico) · revisión: claude-opus-5-5 · Spec: docs/specs/USO.31.md (nunca commiteado, borrado)
+- [x] **USO.32 — El mapa "When they work" no crece sin tope.** (Carlos, 2026-11-21: en pantallas anchas los
+  cuadros quedaban demasiado grandes) Grilla y leyenda con `max-w-[640px]`: responsive hacia abajo, tope de ~22 px por
+  cuadro hacia arriba.
+  Gate en vivo: navegador del panel contra el dashboard real a 1800 px — `docs/done/evidence/USO.32-live.json`
+  Sin delegación: fix chico (2 clases), lo hizo el cerebro.
+  Ejecutado por: claude-opus-5-5
+- [x] **USO.33 — La tabla Models muestra etiquetas y placeholders como modelos.** (Carlos, 2026-11-21: "<synthetic>",
+  "default", "codex (cli default model) via Codex CLI") Runs viejos guardan etiquetas en `model`. La tabla normaliza
+  "X via … CLI …" a X y descarta placeholders (`modelIdOf` en `lib/usage-stats.ts`). Mismo commit: el mapa "When
+  they work" baja a `max-w-[480px]` centrado (Carlos: seguía grande y debía ir al centro; ~15 px por cuadro).
+  Gate en vivo: navegador del panel contra el dashboard real (tabla Models expandida y mapa a 1800 px) — `docs/done/evidence/USO.33-live.json`
+  Ejecutado por: gpt-6-luna (mecanico, normalización y test) + claude-opus-5-5 (mapa) · Spec: docs/specs/USO.33.md (nunca commiteado, borrado)
+- [x] **USO.34 — Settings → Usage: gráficos que dicen lo que miden.** (Carlos, 2026-11-21) (1) Tokens per day: input y
+  output tenían escalas distintas por mitad (50 M y 213 K del mismo alto) → selector Input/Cache/Output, una escala,
+  eje Y rotulado; input sin caché aparte. (2) Las tres series de días mostraban el mismo tooltip completo → cada
+  gráfico muestra solo lo suyo. (3) Yearly activity con tope de ancho centrado, como el mapa día×hora. (4) `shell-look`
+  "settings usage no palette" en rojo por `zinc-300` de USO.30 → `app-text`. Spec: `docs/specs/USO.34.md`.
+  Texto visible: "Input", "Cache", "Caché", "Output", "Total", "Token metric", "Métrica de tokens" (selector y tooltip de un gráfico de datos: sin nombre la barra no dice qué mide)
+  Gate en vivo: `shell-look` (paso nuevo "heatmap capped and centered") + navegador del panel contra el dashboard real — `docs/done/evidence/USO.34-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio, partes 1-4) + mecanico (gate) · Spec: docs/specs/USO.34.md
+- [x] **USO.35 — El ejecutor recibe los criterios de aceptación.** (Carlos, 2026-11-22, de IDEAS.md #76) QA los
+  recibe (`src/run/harness.ts:913`) pero el prompt del ejecutor no (`src/run/prompt.ts:42`,
+  `src/run/executors/task-prompt.ts:11`): un requisito que solo está en `acceptance_criteria` falla en QA sin que el
+  ejecutor lo haya visto. Bloque numerado en `userContent`, antes de los inputs. Spec: `docs/specs/USO.35.md`.
+  Gate en vivo: proyecto temporal, Codex gpt-6-luna escribe `note.txt` con los dos requisitos que solo estaban en
+  `acceptance_criteria` y el juez QA (claude-sonnet-5-5) pasa; prompt real leído del rollout de Codex —
+  `docs/done/evidence/USO.35-live.json`
+  Revisión qa (gpt-6.1-sol): sin hallazgos en USO.35.
+  Ejecutado por: claude-sonnet-5-5 (criterio-alt) · Spec: docs/specs/USO.35.md
+- [x] **USO.36 — El chat ve el diagnóstico de la tarea fallida.** (Carlos, 2026-11-22, de IDEAS.md #76) La tarjeta lleva
+  `taskReport.diagnosis` (`src/dashboard/handlers/task-report.ts:75`), pero el historial que va al modelo es solo
+  role+content (`src/dashboard/handlers/chat.ts:1354`): el modelo ve un resumen de 300 caracteres. Formateador puro que
+  agrega el diagnóstico acotado al contenido del mensaje, marcado como evidencia no confiable. Spec:
+  `docs/specs/USO.36.md`.
+  `src/chat/task-diagnosis-context.ts`: diagnóstico redactado, tope 6000 caracteres y envuelto en
+  `<untrusted-data source="task-report:diagnosis">`; la historia sigue saliendo solo de la sesión actual.
+  Gate en vivo: dashboard aislado, dos proyectos con una tarea que falla en un check (marcas QUASAR-5521 y
+  NEBULA-8842, fuera del resumen de 300); el chat de A (Codex gpt-6-luna) cita `QUASAR-5521` y `vault/ledger.bin`,
+  no menciona la de B ni crea tarea; contraprueba con `HEAD` sin el arreglo: no la cita —
+  `docs/done/evidence/USO.36-live.json`
+  Revisión qa (gpt-6.1-sol): 1 hallazgo bajo (el sufijo de truncado pasaba el tope por 13 caracteres), corregido.
+  Ejecutado por: claude-sonnet-5-5 (criterio-alt) + claude-opus-5-5 (fix del tope) · Spec: docs/specs/USO.36.md
+- [x] **USO.37 — Un timeout del app-server de Codex ya no borra el cupo.** (Carlos, 2026-11-22: `[rate-limits] codex
+  app-server sin respuesta … tras 8004 ms (tope 8000 ms)` en la terminal del dashboard) Medido (codex-cli 0.171.0, spawn
+  en frío, 68 corridas, con el `CODEX_HOME` del dashboard y sin él, hasta 10 en paralelo, 0 fallos): spawn+`initialize`
+  40–90 ms, `account/rateLimits/read` ~400–800 ms; total p50 516 ms, p95 685 ms, máx 893 ms (30 secuenciales). El tope
+  de 8 s está a más de 9× el p95: lo que se ve es un atasco esporádico, no un tope corto, y subirlo no aporta (el
+  handler ya corta la espera del usuario a 3 s, `src/dashboard/handlers/session-status.ts:17`). Arreglo:
+  `rememberCodexLimits` (`scripts/session-status.ts`) conserva la última lectura buena hasta 15 min cuando la lectura
+  en vivo vuelve vacía, con su `observedAt` original por ventana (la UI no la toma por posterior a un reset).
+  Gate en vivo: dashboard del worktree en :4343 vía `gate:evidence`, proyecto sin transcripts, `/api/session/status`
+  cada 11 s (API, sin navegador): 6/6 lecturas normales con el % de Codex y 0 avisos; con `app-server` colgado a
+  propósito, 4/4 respuestas conservan 2 %/73 % con `observedAt` de la última lectura buena (antes: tarjeta sin cupo) —
+  `docs/done/evidence/USO.37-live.json`
+  Revisión qa (gpt-6.1-sol): 1 hallazgo medio (la lectura retenida sin fecha podía pasar por posterior al reset),
+  corregido en r1; segunda revisión sin defectos.
+  Ejecutado por: claude-opus-5-5 (fix chico) + mecanico (test, r1, r2) · Spec: docs/specs/USO.37.md
+- [x] **USO.38 — Ctrl+C no detiene el dashboard.** (Carlos, 2026-11-23: `bun run src/dashboard/server.ts` en una
+  terminal y Ctrl+C no lo para) Reproducido en una pty: tras arrancar, el grupo en primer plano de la terminal ya no es
+  el del dashboard. Causa: `systemCliDiscoveryProbe.loginPath` (`src/run/executors/cli-discovery.ts:19`) lanza
+  `$SHELL -lic` heredando la terminal; el shell interactivo se queda el primer plano y al salir lo deja en un grupo
+  muerto, así que `^C` no llega a bun (`kill -INT` directo sí lo cierra). Arreglo: el shell corre en su propia sesión
+  (`detached`); `src/dashboard/shutdown-signals.ts` hace la limpieza de SES.1c, sale con 130/143 con tope de 3 s y una
+  segunda señal sale al instante; `CodexAppServer.kill()` usa `terminateTree` (grupo entero, espera pendiente
+  compartida, resuelve si el arranque falló) y el apagado la espera.
+  Gate en vivo: pty real vía `gate:evidence`, `bun run src/dashboard/server.ts` y `orchestos dashboard`, cada uno con
+  un turno de chat de Claude en curso: una `^C` → sale en 0,1 s con 130, 0 descendientes vivos, turno `interrupted`;
+  contraprueba en `HEAD` sin el arreglo: sigue vivo a los 10 s con el puerto escuchando —
+  `docs/done/evidence/USO.38-live.json`
+  Revisión qa (gpt-6.1-sol): r0 alto (el exit cortaba el SIGKILL de los app-servers), r1 dos altos (nietos del grupo,
+  segunda llamada a `kill()`), r2 medio (`kill()` pendiente si el arranque falló); todos corregidos, r3 sin defectos.
+  Ejecutado por: gpt-6-luna (mecanico, spec base) + gpt-6.1-sol (criterio, r1 y r2) + claude-opus-5-5 (fix chico r3) · Spec: docs/specs/USO.38.md
+- [x] **USO.39 — El prompt del chat dice solo las herramientas que la sesión tiene.** (Carlos, 2026-11-23, GO; captura
+  del gate de CLI.2) En un chat sin proyecto, Claude dijo que sus instrucciones nombran `create_task` (no lo tiene),
+  reglas de `curl`/Python sin shell, un "Project state:" vacío y preguntas de tareas/runs sin forma de leerlas.
+  Confirmado con el prompt real de `buildChatSystemPrompt` (`src/chat/chat-context.ts:267-297`) por caso: la frase
+  de `create_task` va en todos los casos, también sin proyecto y en modo chat; las instrucciones de herramientas
+  (`open_in_dev`, `propose_lesson`) se imprimen bajo "Project state:"; sin proyecto el rol promete proyecto, tareas y
+  runs; las reglas de `curl`/Python las inyecta Claude Code 2.1.330 en su bloque de entorno aun con `--restricted` y
+  con `--system-prompt` (probado en vivo), así que solo se pueden neutralizar desde nuestro texto. OpenCode no corre
+  chat (`chat: false`, `src/run/executors/chat-adapters.ts:282`). No se suman herramientas (ideas en IDEAS.md).
+  Arreglo (`src/chat/chat-context.ts`): `hasProject` explícito desde `chat.ts`; sin proyecto el rol dice que no ve
+  archivos, tareas ni runs; `create_task` (guía de respuesta, destino de salida, reintento de rechazadas, entrevista del
+  perfil) solo si se ofrece; las instrucciones de herramientas salen de "Project state:", que solo aparece con estado
+  real; Claude recibe "las reglas de shell/curl/Python del host no aplican: no hay shell"; API sin `create_task` no
+  menciona Tasks; `Read tasks.yaml` solo con tareas. Ideas aparte: `#77` (lectura de tareas/runs) y `#78` (conectores
+  de Codex en modo chat).
+  Gate en vivo: navegador Playwright, dashboard del worktree con `gate:evidence`, flujo temporal `uso38-live` 9/9 (nombre previo al renumerado): la
+  misma pregunta en chat sin proyecto (Claude sonnet-5-5, Codex gpt-6.2-sol) y con proyecto (Claude modo code, Codex
+  modo chat); el prompt capturado cumple cada caso y ningún modelo reporta ya `create_task` ausente, estado vacío ni
+  tareas/runs sin datos; lo que citan es del prompt propio del CLI — `docs/done/evidence/USO.39-live.json`
+  Revisión qa (gpt-6.1-sol): 1 hallazgo P2 (entrevista del perfil nombraba `create_task` sin ofrecerlo), corregido;
+  segunda revisión sin defectos.
+  Ejecutado por: mecanico (código, tests, flujo temporal, r2) + claude-opus-5-5 (fixes chicos) · Spec: docs/specs/USO.39.md

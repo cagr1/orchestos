@@ -28,3 +28,22 @@ Padre abierto en `PLAN.md` (falta F2). Diseño: `docs/specs/LRN-1-opinion-fable.
   F2). F2 espera datos de F0 (D6).
   Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 (fix chico: migración y marcadores) · Spec: docs/specs/LRN.1c.md
   Texto visible: "Unused for 60 days", "Keep", "Retire", "Add to AGENTS.md", "Add", "Cancel", "Creates AGENTS.md", "Retired"; reindentados sin cambio: "Edit", "Approve (+0.10)", "Reject", "Active in middleware chain" — conservar, retirar y escribir en un archivo del usuario son tres salidas distintas; un ícono no las distingue.
+
+## Movidos desde `PLAN.md` el 2026-12-04 (norte nuevo)
+
+- [x] **LRN.3 — Un instinct que trata el síntoma no puede quedarse para siempre.** (Carlos, 2026-12-01) El instinct de
+  Demo Agro (2026-11-30) vio bien el síntoma (QA rechaza por no ver `npm run build`) y propuso un parche ("no pongas
+  comandos npm en los criterios"); la causa era que los checks no corrían los scripts del proyecto (USO.61.2).
+  Aceptado, se habría inyectado en cada tarea y el revisor habría dejado de pedir el build: tareas verdes sin build
+  verificado, y nada lo habría bajado (la confianza solo cambia a mano: `src/dashboard/handlers/instincts.ts:229`).
+  Hacer: la propuesta separa síntoma y causa con evidencia; tras inyectarse, la confianza sube o baja sola según el
+  resultado de las tareas que lo usaron; un fix de producto que resuelve la causa lo marca `review`. Archivar el de
+  Demo Agro.
+  Hecho (2026-12-03): la confianza sube 0.02 con QA aprobado y baja 0.05 con cada veredicto QA fail de una tarea que lo
+  inyectó (`recordInstinctOutcome`, `store.ts`; se inyecta con confianza ≥ 0.8); `runs --analyze` pide `layer` y `cause` y una
+  propuesta de causa en el producto nace en `review`. Límite: solo detecta instincts que hacen fallar tareas; "un fix de
+  producto marca `review`" no se hizo (queda LRN.3.2 si hace falta). El de Demo Agro se archiva como `retired` al cerrar.
+  Gate en vivo: dashboard real con home temporal y ejecutor simulado: 0.82 → 0.77 tras QA fail y la siguiente tarea sin
+  inyección. — `docs/done/evidence/LRN.3-live.json`
+  Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/LRN.3.md
+  Gate en vivo: dashboard real con home temporal, ejecutor simulado — `docs/done/evidence/LRN.3-live.json`

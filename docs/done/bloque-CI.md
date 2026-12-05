@@ -1487,3 +1487,27 @@ Por eso UI.1 es un gate de abortar real, y por eso el orden es shell→pantallas
   queda más estricto.
   Gate en vivo: Playwright `terminal-settings` 19/19 y `dev-terminal` 16/16, `docs/done/evidence/CI.84-live.json`.
   Ejecutado por: codex (criterio) · Spec: docs/specs/CI.84.md
+
+## Movidos desde `PLAN.md` el 2026-12-04 (norte nuevo)
+
+- [x] **CI.86 — Reanudar las nocturnas de ui-gates.** (GO de Carlos 2026-11-27, análisis de pi.dev) USO.49 rompió
+  `qa-negative` y nadie lo vio: la pausa de CI.85 dejó sin red los cambios de comportamiento. Alcance: `paused:
+  false`, `bun run nightly:install`, regla de la mañana vigente otra vez con triage (gate desfasado → se arregla el
+  gate; producto roto → ítem). Mutación sigue en pausa hasta MUT.1 (shards de más de 3 h). Junto: al cerrar un
+  cambio de comportamiento, grep de los flujos que lo asumen.
+  Hecho: `scripts/nightly-pause.json` `paused: false`; `bun run nightly:install` → `launchctl list` muestra
+  `dev.cagr1.orchestos.nightly-ui-gates` cargado, `StartCalendarInterval` 01:30; regla de la mañana con triage y grep
+  de flujos al cerrar cambios de comportamiento en `AGENTS.md`. Riesgo abierto: si el Mac duerme a las 01:30 la
+  corrida sale inválida (ya pasó antes de CI.85); lo dirá el startup-guard.
+  Sin delegación: flag y regla, cambio del cerebro.
+- [x] **CI.85 — Nocturnas en pausa durante la etapa 2.** (cerrado 2026-11-22; decisión de Carlos del mismo día) Sin
+  `schedule` en `.github/workflows/mutation-nightly.yml` (queda `workflow_dispatch` con `shard`); LaunchAgent
+  `dev.cagr1.orchestos.nightly-ui-gates` descargado con `launchctl bootout` (el plist sigue). Marca única:
+  `scripts/nightly-pause.json` (`paused: true`); con ella `startup-guard.js` no avisa de ui-gates viejos ni inválidos
+  y dice en una línea que están en pausa y cómo reanudar. Regla "lo rojo de la noche se resuelve a la mañana"
+  suspendida en `AGENTS.md`. Reanudar: `paused: false`, restaurar el cron y `bun run nightly:install`.
+  Evidencia: `bun test tests/hooks/startup-guard.test.ts` 23 pass (2 nuevos: pausa y `paused: false`), `tsc` y biome
+  limpios. Guard en vivo antes: "corrida inválida en 6730e56 — el Mac durmió 30 veces…"; después: "nocturnas en pausa
+  desde 2026-11-22 (CI.85) — reanudar: …". Revisión qa (gpt-6.1-sol): sin defectos en el código; solo marcó como fuera
+  de alcance del spec el workflow y los docs, que edita el cerebro.
+  Ejecutado por: gpt-6-luna (mecanico; workflow y docs: claude-opus-5-5) · Spec: docs/specs/CI-85.md
