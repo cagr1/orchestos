@@ -13,7 +13,9 @@ Cambia el foco: un recorrido (prompt → web funcionando y verificada, sin salir
 que NORTE.1 pase 3 veces seguidas. Lo demás está congelado en `PLAN.md`, no borrado.
 
 Estado: USO.78 cerrado (`a4262390`; CI verde; en vivo `docs/done/evidence/USO.78-live.log`; `test:coverage` 3461/0).
-`PLAN.md` pasó de 1.617 a 386 líneas: 117 cerrados a `docs/done/bloque-*.md`.
+`PLAN.md` pasó de 1.617 a 386 líneas: 117 cerrados a `docs/done/bloque-*.md`. Hecho después: USO.83 `a486d6b5`,
+PODA.1a `85fbea22` (−2.319 líneas), mutación fuera `889bf8db`, nocturnas apagadas (`launchctl disable`). Siguiente:
+PODA.1 fila 5, `dreaming:export` fuera del pre-commit, USO.83.1 (plan), USO.84, NORTE.1. Carlos: pausar DREAMING en la app.
 
 ## Orden
 
