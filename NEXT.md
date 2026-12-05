@@ -22,7 +22,7 @@ La Cosecha conserva sus commits `chore(tasks)` como registro (Carlos). Carlos: p
 
 1. USO.86 y USO.86.1 cerrados (solo Manual retiene la tarea del chat). PROC.2 cerrado `aded8790` (tests al servicio
    del producto: CI es la puerta, cobertura congelada, sin aviso nocturno).
-2. **USO.85** — tras la decisión de Carlos (tope por inactividad).
+2. USO.85 cerrado (tope por inactividad, techo de 2 h).
 3. **NORTE.1** — `bun run norte` (90 min, gasta cupo; correr en segundo plano) hasta 3 pasadas seguidas; cada fallo
    que muestre se abre como ítem. Con la primera verde, podar `scripts/ui-gate/` (PROC.1 fila 19).
 4. **USO.82**, **USO.81**, **USO.78.1**, **USO.59**, **USO.60** — si NORTE.1 los toca.
@@ -34,7 +34,8 @@ antes de delegar (el preflight lo exige); las sesiones con proyecto viven en Dev
 
 ## Decisiones pendientes de Carlos
 
-- USO.85: tope por inactividad (N min sin salida) en vez de 20 min de reloj. Recomendación: sí.
+- `/effort xhigh` quedó como default de sesiones nuevas (12-05) y `rules.md` lo prohíbe: ¿`medium` o se cambia la regla?
+- Vault con 2 commits sin push (`fc128dc` ajeno, `ef9c5d1` poda de `rules.md`).
 - Usuario principal "sabe qué quiere y no programa bien", diff como modo avanzado (USO.84). Recomendación: sí.
 - USO.78.1: Solo/Team en Chat sin proyecto.
 - Sin respuesta desde antes: ¿quitó él `erp-piloto` (12-03 10:36)?; el 12-02 un `pkill -f "codex exec"` pudo cortar

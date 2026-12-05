@@ -33,6 +33,7 @@ import type { ApprovalAdapter } from '../approvals.ts'
 import { cliChildEnv } from '../path-policy.ts'
 import { ClaudeReadAudit, type ReadAudit, successfulReadPaths } from '../read-audit.ts'
 import { KNOWN_CLIS, provisionCliConfigHome, supportsRestrictedMode } from './cli-registry.ts'
+import { MAX_RUN_MS, startRunTimers, type TimeoutKind } from './run-timers.ts'
 import { startSpawnTrace } from './spawn-trace.ts'
 import { claudeEventToStep, claudeEventToTextDelta, type ExecutorStepEvent } from './step-event.ts'
 import { taskScopeLines } from './task-prompt.ts'
@@ -84,7 +85,7 @@ export class ExecutorExternalError extends Error {
 /** `claude --resume <id>` sobre una sesión que el CLI ya no tiene (AT.19.1). */
 export class ClaudeSessionNotFoundError extends ExecutorExternalError {}
 
-const DEFAULT_TIMEOUT_MS = 20 * 60 * 1000 // 20min — mismo default documentado en §4 del diseño
+const DEFAULT_TIMEOUT_MS = 20 * 60 * 1000 // 20min sin salida — mismo default documentado en §4 del diseño
 const CLAUDE_BINARY = 'claude'
 
 /**
@@ -365,6 +366,7 @@ async function runClaudeCode(
 ): Promise<{
   stdout: string
   timedOut: boolean
+  timeoutKind?: TimeoutKind
   resultLine?: string
   lastAssistant?: LastAssistantUsage
   readAudit: ReadAudit
@@ -397,13 +399,12 @@ async function runClaudeCode(
   signal?.addEventListener('abort', abort, { once: true })
   if (signal?.aborted) abort()
   let timedOut = false
-  const timer = setTimeout(
-    () => {
-      timedOut = true
-      void terminateTree(proc)
-    },
-    safeTimeoutMs(timeoutMs, DEFAULT_TIMEOUT_MS),
-  )
+  let timeoutKind: TimeoutKind | undefined
+  const timers = startRunTimers(safeTimeoutMs(timeoutMs, DEFAULT_TIMEOUT_MS), (kind) => {
+    timedOut = true
+    timeoutKind = kind
+    void terminateTree(proc)
+  })
 
   const reader = proc.stdout.getReader()
   const decoder = new TextDecoder()
@@ -441,6 +442,7 @@ async function runClaudeCode(
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
+      timers.touch()
       trace.firstByte()
       const chunk = decoder.decode(value, { stream: true })
       stdout += chunk
@@ -464,11 +466,19 @@ async function runClaudeCode(
     throw error
   } finally {
     reader.releaseLock()
-    clearTimeout(timer)
+    timers.clear()
     signal?.removeEventListener('abort', abort)
   }
   signal?.throwIfAborted()
-  return { stdout, timedOut, resultLine, lastAssistant, readAudit: audit.finish(), apiError }
+  return {
+    stdout,
+    timedOut,
+    timeoutKind,
+    resultLine,
+    lastAssistant,
+    readAudit: audit.finish(),
+    apiError,
+  }
 }
 
 // -- chat (CC.1, Mes 29) ----------------------------------------------------------
@@ -641,6 +651,7 @@ export async function runClaudeChat(
 
   let apiError: string | undefined
   let timedOut: boolean
+  let timeoutKind: TimeoutKind | undefined
   let resultLine: string | undefined
   let lastAssistant: LastAssistantUsage | undefined
   const audit = new ClaudeReadAudit()
@@ -657,7 +668,7 @@ export async function runClaudeChat(
     throw new ExecutorExternalError(`Claude Code no reconoce el modelo solicitado: ${model}`)
   }
   try {
-    ;({ timedOut, resultLine, lastAssistant, apiError } = await runClaudeCode(
+    ;({ timedOut, timeoutKind, resultLine, lastAssistant, apiError } = await runClaudeCode(
       cwd,
       buildClaudeChatArgs(
         systemPrompt,
@@ -697,7 +708,9 @@ export async function runClaudeChat(
   if (!resultLine) {
     const error = new ExecutorExternalError(
       timedOut
-        ? `the agent stopped before finishing (time limit: ${timeoutMs}ms)`
+        ? timeoutKind === 'max'
+          ? `the agent stopped before finishing (time limit: ${MAX_RUN_MS}ms total)`
+          : `the agent stopped before finishing (time limit: no output for ${timeoutMs}ms)`
         : 'the agent stopped before finishing',
     )
     error.readAudit = audit.finish()
@@ -807,11 +820,12 @@ export const externalEngine: ExecutorEngine = {
     const configHome = provisionCliConfigHome(ctx.opts.projectRoot, 'claude')
 
     let timedOut: boolean
+    let timeoutKind: TimeoutKind | undefined
     let apiError: string | undefined
     let resultLine: string | undefined
     let lastAssistant: LastAssistantUsage | undefined
     try {
-      ;({ timedOut, resultLine, lastAssistant, apiError } = await runClaudeCode(
+      ;({ timedOut, timeoutKind, resultLine, lastAssistant, apiError } = await runClaudeCode(
         ctx.effectiveRoot,
         buildClaudeArgs(
           systemPrompt,
@@ -850,7 +864,9 @@ export const externalEngine: ExecutorEngine = {
       if (resumeSessionId && !timedOut && !began && !lastAssistant) return fresh()
       throw new ExecutorExternalError(
         timedOut
-          ? `the agent stopped before finishing (time limit: ${timeoutMs}ms)`
+          ? timeoutKind === 'max'
+            ? `the agent stopped before finishing (time limit: ${MAX_RUN_MS}ms total)`
+            : `the agent stopped before finishing (time limit: no output for ${timeoutMs}ms)`
           : 'the agent stopped before finishing',
       )
     }

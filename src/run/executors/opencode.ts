@@ -36,6 +36,7 @@ import { whichCli } from './cli-discovery.ts'
 import { getOpencodeCatalog, hasNativeOpencodeModel } from '../../router/opencode-catalog.ts'
 import { cliChildEnv } from '../path-policy.ts'
 import { runOpencodeServer } from './opencode-server.ts'
+import { startRunTimers } from './run-timers.ts'
 import { type ExecutorStepEvent, opencodeEventToStep } from './step-event.ts'
 import { buildCliTaskPrompt } from './task-prompt.ts'
 import type { ExecutorEngine, ExecutorOutcome } from './types.ts'
@@ -46,7 +47,7 @@ export const OPENCODE_TASK_AUTO_FLAG = '--auto'
 
 export class ExecutorOpencodeError extends Error {}
 
-const DEFAULT_TIMEOUT_MS = 20 * 60 * 1000 // mismo default que external.ts
+const DEFAULT_TIMEOUT_MS = 20 * 60 * 1000 // 20min sin salida
 const OPENCODE_BINARY = 'opencode'
 let nativeVariantsCache: { loadedAt: number; models: Map<string, string[]> } | null = null
 
@@ -183,10 +184,10 @@ async function runOpencode(
 
   const stderrDone = new Response(proc.stderr).text().catch(() => {})
   let timedOut = false
-  const timer = setTimeout(() => {
+  const timers = startRunTimers(timeoutMs, () => {
     timedOut = true
     void terminateTree(proc)
-  }, timeoutMs)
+  })
 
   const reader = proc.stdout.getReader()
   const decoder = new TextDecoder()
@@ -196,6 +197,7 @@ async function runOpencode(
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
+      timers.touch()
       const chunk = decoder.decode(value, { stream: true })
       stdout += chunk
       lineBuffer += chunk
@@ -214,13 +216,13 @@ async function runOpencode(
     }
     await proc.exited
     await stderrDone
-    clearTimeout(timer)
+    timers.clear()
   } catch (error) {
-    clearTimeout(timer)
+    timers.clear()
     await terminateTree(proc)
     throw error
   } finally {
-    clearTimeout(timer)
+    timers.clear()
     reader.releaseLock()
   }
 

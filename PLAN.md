@@ -140,10 +140,15 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `.claude/hooks/context-budget.js` y sus tests; queda el aviso por tokens (250 K = 25 % de 1M).
   Hecho 2026-12-05: −138 líneas; `context-budget.test.ts` 1/0.
   Ejecutado por: gpt-6-luna (mecanico); verificó Opus 5.5 · Spec: docs/specs/GOV.4.1.md
-- [ ] **USO.85 — Un tope de 20 min de reloj corta a un agente que sigue trabajando.** (NORTE.1, línea base 1) El
+- [x] **USO.85 — Un tope de 20 min de reloj corta a un agente que sigue trabajando.** (NORTE.1, línea base 1) El
   ejecutor de Claude (`src/run/executors/external.ts:87`, igual Codex `codex.ts:68`) mata el proceso a los 20 min
-  aunque emita salida; la tarea queda `paused` y el trabajo, en el worktree. Una web completa no cabe. Decide Carlos:
-  recomendación, tope por inactividad (N min sin salida) en vez de reloj, conservando el tope configurable.
+  aunque emita salida; la tarea queda `paused` y el trabajo, en el worktree. Una web completa no cabe. GO de Carlos
+  (2026-12-05): `external.timeoutMs` (20 min) cuenta minutos sin salida; techo fijo de 2 h de reloj
+  (`docs/specs/USO.85.md`).
+  Hecho 2026-12-05: `src/run/executors/run-timers.ts` (cada chunk de stdout reinicia el tope; `MAX_RUN_MS` 2 h) en
+  Claude, Codex y OpenCode; mensaje "no output for …" o "… total". Tests 77/0; `test:coverage` 3425/0. En vivo: próxima
+  `bun run norte`. Ejecutado por: mecanico; revisó qa (Codex: sin defectos); verificó Opus 5.5
+
 - [x] **USO.86 — La tarea creada desde el chat queda `pending` y pide "Approve & Run".** (NORTE.1, línea base 1; ya
   visto el 12-04) Diagnosticar si el agente no llamó `run_task` o si la política de aprobación la retuvo
   (`chat.ts:1555-1572`, `tasks.ts:624-687`) y arreglar la causa: con Auto-edit, pedir el run basta.

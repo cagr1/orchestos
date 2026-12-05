@@ -55,6 +55,7 @@ import { knownCostWithCache } from '../../router/pricing.ts'
 import { cliChildEnv } from '../path-policy.ts'
 import { provisionCliConfigHome } from './cli-registry.ts'
 import { CodexAppServer, getCodexAppServer } from './codex-app-server.ts'
+import { startRunTimers } from './run-timers.ts'
 import { startSpawnTrace } from './spawn-trace.ts'
 import { codexEventToStep, type ExecutorStepEvent } from './step-event.ts'
 import type { ExecutorEngine, ExecutorOutcome } from './types.ts'
@@ -65,7 +66,7 @@ export const CODEX_TASK_SANDBOX = 'workspace-write'
 
 export class ExecutorCodexError extends Error {}
 
-const DEFAULT_TIMEOUT_MS = 20 * 60 * 1000 // mismo default que external.ts/opencode.ts
+const DEFAULT_TIMEOUT_MS = 20 * 60 * 1000 // 20min sin salida
 const CODEX_BINARY = 'codex'
 // OrchestOS no usa plugins; evita ~116 MB por proyecto.
 export const CODEX_LEAN_ARGS = [
@@ -234,10 +235,10 @@ async function runCodex(
     .catch(() => {})
 
   let timedOut = false
-  const timer = setTimeout(() => {
+  const timers = startRunTimers(timeoutMs, () => {
     timedOut = true
     void terminateTree(proc)
-  }, timeoutMs)
+  })
   const abort = () => void terminateTree(proc)
   signal?.addEventListener('abort', abort, { once: true })
   if (signal?.aborted) abort()
@@ -250,6 +251,7 @@ async function runCodex(
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
+      timers.touch()
       trace.firstByte()
       const chunk = decoder.decode(value, { stream: true })
       stdout += chunk
@@ -268,16 +270,16 @@ async function runCodex(
       }
     }
     const exitCode = await proc.exited
-    clearTimeout(timer)
+    timers.clear()
     await stderrDone
     trace.end(exitCode, stderrText, timedOut)
     signal?.throwIfAborted()
   } catch (error) {
-    clearTimeout(timer)
+    timers.clear()
     await terminateTree(proc)
     throw error
   } finally {
-    clearTimeout(timer)
+    timers.clear()
     signal?.removeEventListener('abort', abort)
     reader.releaseLock()
   }

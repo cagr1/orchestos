@@ -106,7 +106,7 @@ export interface OrcheConfig {
   apiMode?: 'single-shot' | 'agentic'
   /** Agentic engine tuning — absence means default (maxIterations: 15). No cost cap by design (see docs/done/design/executor-engine-design.md §3). */
   agentic?: { maxIterations?: number }
-  /** B.2 — External engine tuning. timeoutMs = wall-clock guarantee of termination (no cost cap by design, same as maxIterations). Absence = default in external.ts (20min, see docs §4). */
+  /** B.2 — External engine tuning. timeoutMs = minutes without output; run-timers.ts adds a 2h wall-clock ceiling (no cost cap by design). Absence = default in external.ts (20min, see docs §4). */
   external?: { timeoutMs?: number }
   /** UI.8.6 — aprobación de tareas creadas por el chat, por proyecto. Ausente = `yolo`. */
   permissionMode?: 'yolo' | 'manual'
