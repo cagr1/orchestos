@@ -132,16 +132,36 @@ describe('dashboard task commit-run (ERP.4.13)', () => {
       root,
     )
 
-  test('rechaza rutas fuera de la lista sucia, con .. o absolutas, sin commitear nada', async () => {
+  test('rechaza rutas con .. o absolutas sin commitear nada', async () => {
     const root = fixture()
     const head = git(root, 'rev-parse', 'HEAD')
-    for (const file of ['limpio.txt', '../a.txt', '/etc/passwd']) {
+    for (const file of ['../a.txt', '/etc/passwd']) {
       const response = await call(root, { files: ['a.txt', file] })
       expect(response.status).toBe(400)
       expect(JSON.stringify(await response.json())).toContain(file)
     }
-    expect((await call(root, { files: [] })).status).toBe(400)
     expect(git(root, 'rev-parse', 'HEAD')).toBe(head)
+  })
+
+  test('con el árbol ya limpio corre la tarea en vez de devolver 400', async () => {
+    const root = fixture()
+    git(root, 'add', 'a.txt', 'b.txt')
+    git(root, 'commit', '-m', 'limpio')
+    const originalSpawn = Bun.spawn
+    Bun.spawn = (() => ({
+      pid: 424247,
+      exited: new Promise<number>(() => {}),
+    })) as unknown as typeof Bun.spawn
+    try {
+      for (const body of [{ files: ['a.txt'] }, { files: [] }, {}]) {
+        const response = await call(root, body)
+        expect(response.status).toBe(200)
+        expect(await response.json()).toMatchObject({ ok: true, id: 'task-dirty' })
+      }
+      expect(git(root, 'log', '--format=%s')).not.toContain('commit pending changes')
+    } finally {
+      Bun.spawn = originalSpawn
+    }
   })
 
   test('spawnTaskRun returns a launch ID bound to its watch and exposes scoped results', async () => {
@@ -441,31 +461,35 @@ describe('task approval rows (ERP.7.1b)', () => {
   })
 })
 
-describe('ONB.2 unassigned task roles', () => {
-  for (const role of ['executor', 'reviewer']) {
-    test(`returns role_unassigned for ${role} without launching or mutating the task`, async () => {
-      const root = mkdtempSync(join(tmpdir(), 'orchestos-unassigned-'))
-      roots.push(root)
-      const source =
-        'version: 1\nproject: test\ntasks:\n  - id: unassigned\n    description: Test\n    input: []\n    output: [out.txt]\n    status: failed\n'
-      writeFileSync(join(root, 'tasks.yaml'), source)
-      writeFileSync(
-        join(root, 'orchestos.config.yaml'),
-        role === 'executor' ? 'roles: {}\n' : 'roles:\n  executor: { agent: codex, model: test }\n',
-      )
+describe('ONB.2 roles opcionales', () => {
+  test('lanza con el Revisor sin asignar, sin tocar el rol', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'orchestos-unassigned-'))
+    roots.push(root)
+    writeFileSync(
+      join(root, 'tasks.yaml'),
+      'version: 1\nproject: test\ntasks:\n  - id: unassigned\n    description: Test\n    input: []\n    output: [out.txt]\n    status: failed\n',
+    )
+    writeFileSync(
+      join(root, 'orchestos.config.yaml'),
+      'roles:\n  executor: { agent: codex, model: test }\n',
+    )
+    const originalSpawn = Bun.spawn
+    Bun.spawn = (() => ({
+      pid: 424248,
+      exited: new Promise<number>(() => {}),
+    })) as unknown as typeof Bun.spawn
+    try {
       const response = await handleApiTasksRun(
         new Request('http://localhost/api/tasks/unassigned/run', { method: 'POST', body: '{}' }),
         new URL('http://localhost/api/tasks/unassigned/run'),
         root,
       )
-      expect(response.status).toBe(400)
-      expect(await response.json()).toEqual({
-        code: 'role_unassigned',
-        error: `${role.charAt(0).toUpperCase()}${role.slice(1)} role is unassigned — assign it in Settings → Model routing`,
-      })
-      expect(readFileSync(join(root, 'tasks.yaml'), 'utf8')).toBe(source)
-    })
-  }
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({ ok: true, id: 'unassigned' })
+    } finally {
+      Bun.spawn = originalSpawn
+    }
+  })
 })
 
 function required<T>(value: T | null | undefined): T {

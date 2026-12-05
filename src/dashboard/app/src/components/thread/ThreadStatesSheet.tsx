@@ -137,17 +137,16 @@ const TASK_CARDS: { id: string; label: string; card: TaskCardData }[] = [
     }),
   },
   {
-    id: 'task-blocked',
-    label: 'Task card · uncommitted changes',
+    id: 'task-pending',
+    label: 'Task card · pending, uncommitted files',
     card: sampleCard('11111111-aaaa-4bbb-8ccc-000000000004', {
-      state: 'blocked',
+      state: 'pending',
       reports: [
         sampleReport({
-          state: 'blocked',
+          state: 'pending',
           attempt: undefined,
           maxAttempts: undefined,
           model: undefined,
-          summary: 'Not started: uncommitted changes in the project.',
           dirtyFiles: ['src/auth/login.ts', 'README.md'],
         }),
       ],

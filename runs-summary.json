@@ -1,7 +1,52 @@
 {
-  "exported_at": "2026-12-04T18:06:50.058Z",
+  "exported_at": "2026-12-05T00:56:12.824Z",
   "total_runs": 20,
   "runs": [
+    {
+      "id": "a03d2299-8d99-4ca0-88ef-a11c8192f16e",
+      "task_class": "implement",
+      "model": "test",
+      "provider": "codex",
+      "status": "failed",
+      "qa_verdict": null,
+      "qa_reason": null,
+      "files_blocked": [],
+      "checks_failed": 0,
+      "usd_cost": 0,
+      "elapsed_ms": 1645,
+      "tokens": 0,
+      "created_at": "2026-12-04T23:57:25.640Z"
+    },
+    {
+      "id": "b6c6bb6e-abd0-4ddf-94f8-79798e8df524",
+      "task_class": "implement",
+      "model": "test",
+      "provider": "codex",
+      "status": "failed",
+      "qa_verdict": null,
+      "qa_reason": null,
+      "files_blocked": [],
+      "checks_failed": 0,
+      "usd_cost": 0,
+      "elapsed_ms": 443,
+      "tokens": 0,
+      "created_at": "2026-12-04T23:17:28.221Z"
+    },
+    {
+      "id": "c8a176d7-bbd3-4dde-8509-c16377cb6a13",
+      "task_class": "implement",
+      "model": "test",
+      "provider": "codex",
+      "status": "failed",
+      "qa_verdict": null,
+      "qa_reason": null,
+      "files_blocked": [],
+      "checks_failed": 0,
+      "usd_cost": 0,
+      "elapsed_ms": 389,
+      "tokens": 0,
+      "created_at": "2026-12-04T22:57:03.927Z"
+    },
     {
       "id": "9cf60293-a54d-4cbc-b290-3ef618a4ff49",
       "task_class": "chat",
@@ -256,58 +301,13 @@
       "elapsed_ms": 85976,
       "tokens": 0,
       "created_at": "2026-12-01T14:14:13.361Z"
-    },
-    {
-      "id": "b7251273-65e5-4864-8657-bcfc7151b714",
-      "task_class": "chat",
-      "model": "claude-opus-5-5",
-      "provider": "claude",
-      "status": "done",
-      "qa_verdict": null,
-      "qa_reason": null,
-      "files_blocked": [],
-      "checks_failed": 0,
-      "usd_cost": 0.1589374,
-      "elapsed_ms": 11448,
-      "tokens": 919,
-      "created_at": "2026-12-01T13:52:20.397Z"
-    },
-    {
-      "id": "3b45614e-1c48-4b84-a56b-fe7279c88511",
-      "task_class": "chat",
-      "model": "claude-opus-5-5",
-      "provider": "claude",
-      "status": "done",
-      "qa_verdict": null,
-      "qa_reason": null,
-      "files_blocked": [],
-      "checks_failed": 0,
-      "usd_cost": 0.12971100000000002,
-      "elapsed_ms": 77583,
-      "tokens": 1290,
-      "created_at": "2026-12-01T13:52:05.552Z"
-    },
-    {
-      "id": "877f8be8-4cee-4715-aeee-0f8921de8ebf",
-      "task_class": "fix",
-      "model": "gpt-6-luna",
-      "provider": "codex",
-      "status": "failed",
-      "qa_verdict": null,
-      "qa_reason": null,
-      "files_blocked": [],
-      "checks_failed": 0,
-      "usd_cost": 0,
-      "elapsed_ms": 51748,
-      "tokens": 0,
-      "created_at": "2026-12-01T13:41:31.128Z"
     }
   ],
   "stats": {
-    "failed": 9,
+    "failed": 11,
     "blocked": 0,
-    "done": 11,
+    "done": 9,
     "qa_failed": 1,
-    "total_cost_usd": "1.9372"
+    "total_cost_usd": "1.6486"
   }
 }

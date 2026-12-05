@@ -65,6 +65,10 @@ describe('servidor MCP de OrchestOS (stdio real)', () => {
     const home = mkdtempSync(join(tmpdir(), 'mcp-task-home-'))
     try {
       const env = { ...process.env, ORCHESTOS_HOME: home }
+      writeFileSync(
+        join(root, 'orchestos.config.yaml'),
+        'roles:\n  orchestrator: { agent: codex, model: m }\n  executor: { agent: codex, model: m }\n  reviewer: { agent: codex, model: m }\n',
+      )
       const [list, blocked] = await talk(
         ['--tools', 'list_tasks,get_task_status,create_task', '--root', root],
         [
@@ -85,11 +89,7 @@ describe('servidor MCP de OrchestOS (stdio real)', () => {
       ])
       expect(blocked.result.isError).toBe(true)
       expect(blocked.result.content[0].text).toContain(
-        'Task not created: This project has no model assigned',
-      )
-      writeFileSync(
-        join(root, 'orchestos.config.yaml'),
-        'roles:\n  orchestrator: { agent: codex, model: m }\n  executor: { agent: codex, model: m }\n  reviewer: { agent: codex, model: m }\n',
+        'Task not created: This project is not a git repository',
       )
       const [allowed] = await talk(
         ['--tools', 'create_task', '--root', root],

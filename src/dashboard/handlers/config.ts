@@ -88,6 +88,7 @@ export async function handleApiConfigGet(root: string | null = process.cwd()): P
     roleAssignments: Object.fromEntries(ROLE_NAMES.map((name) => [name, cfg.roles[name] ?? null])),
     taskAgentRules: cfg.taskAgentRules ?? [],
     permissionMode: cfg.permissionMode ?? 'yolo',
+    roleChoice: cfg.roleChoice ?? null,
     permissions: describePermissions(cfg),
     roleWarnings:
       cfg.roles.reviewer &&
@@ -162,6 +163,7 @@ async function setConfig(req: Request, root: string): Promise<Response> {
     roleAssignments?: Partial<Record<RoleName, RoleAssignment | null>>
     taskAgentRules?: TaskAgentRule[]
     permissionMode?: string
+    roleChoice?: string
   }
   try {
     body = (await req.json()) as typeof body
@@ -196,7 +198,8 @@ async function setConfig(req: Request, root: string): Promise<Response> {
         typeof assignment.agent !== 'string' ||
         ![...roleAgentIds(), ...configuredClis().map((cli) => cli.id)].includes(assignment.agent) ||
         typeof assignment.model !== 'string' ||
-        !assignment.model.trim()
+        // Modelo vacío = default del CLI; con agente api el modelo es obligatorio.
+        (assignment.agent === 'api' && !assignment.model.trim())
       )
         return errorResponse(`invalid assignment for role '${name}'`, 400)
       if (name !== 'executor' && configuredClis().some((cli) => cli.id === assignment.agent))
@@ -221,6 +224,8 @@ async function setConfig(req: Request, root: string): Promise<Response> {
     body.permissionMode !== 'manual'
   )
     return errorResponse('permissionMode must be one of: yolo, manual', 400)
+  if (body.roleChoice !== undefined && body.roleChoice !== 'solo' && body.roleChoice !== 'team')
+    return errorResponse('roleChoice must be one of: solo, team', 400)
   if (body.taskAgentRules !== undefined) {
     if (!Array.isArray(body.taskAgentRules))
       return errorResponse('taskAgentRules must be an array', 400)
@@ -254,7 +259,10 @@ async function setConfig(req: Request, root: string): Promise<Response> {
         return errorResponse(`taskAgentRules[${index}].match.skill must be a non-empty string`, 400)
       if (rule.cli_effort !== undefined && typeof rule.cli_effort !== 'string')
         return errorResponse(`taskAgentRules[${index}].cli_effort must be a string`, 400)
-      if (rule.model !== undefined && (typeof rule.model !== 'string' || !rule.model.trim()))
+      if (
+        rule.model !== undefined &&
+        (typeof rule.model !== 'string' || (rule.agent === 'api' && !rule.model.trim()))
+      )
         return errorResponse(`taskAgentRules[${index}].model must be a non-empty string`, 400)
     }
   }
@@ -266,7 +274,8 @@ async function setConfig(req: Request, root: string): Promise<Response> {
     body.externalTimeoutMinutes === undefined &&
     body.agent === undefined &&
     body.taskAgentRules === undefined &&
-    body.permissionMode === undefined
+    body.permissionMode === undefined &&
+    body.roleChoice === undefined
   ) {
     return errorResponse('nothing to save', 400)
   }
@@ -311,6 +320,7 @@ async function setConfig(req: Request, root: string): Promise<Response> {
   if (body.taskAgentRules !== undefined) newConfig.taskAgentRules = body.taskAgentRules
   if (body.permissionMode === 'manual') newConfig.permissionMode = 'manual'
   else if (body.permissionMode === 'yolo') delete newConfig.permissionMode
+  if (body.roleChoice) newConfig.roleChoice = body.roleChoice as 'solo' | 'team'
   for (const [name, assignment] of Object.entries(body.roleAssignments ?? {})) {
     if (assignment === null) (newConfig.roles as Record<string, unknown>)[name] = null
   }
@@ -347,6 +357,7 @@ async function setConfig(req: Request, root: string): Promise<Response> {
         }
         if (body.permissionMode === 'manual') document.set('permissionMode', 'manual')
         else if (body.permissionMode === 'yolo') document.delete('permissionMode')
+        if (body.roleChoice) document.set('roleChoice', body.roleChoice)
         for (const [name, assignment] of Object.entries(body.roleAssignments ?? {}) as [
           RoleName,
           RoleAssignment | null,

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
-import { badRequest, readBody, z } from '../../boundary/index.ts'
+import { badRequest, parseJson, readBody, z } from '../../boundary/index.ts'
 import { writeChatImages } from '../../chat/attachment-files.ts'
 import { buildChatSystemPrompt, rejectedSessionTasks } from '../../chat/chat-context.ts'
 import { cutPrompt } from '../../chat/cut-prompt.ts'
@@ -14,8 +14,8 @@ import {
 } from '../../chat/documents.ts'
 import { extractTextFromImage } from '../../chat/ocr.ts'
 import { modelHistoryFromMessages } from '../../chat/task-diagnosis-context.ts'
-import { loadOrcheConfig, taskCreationBlocker } from '../../config/load.ts'
-import type { RoleAgent } from '../../config/schema.ts'
+import { loadOrcheConfig, primeCliHealth, taskCreationBlocker } from '../../config/load.ts'
+import type { OrcheConfig, RoleAgent } from '../../config/schema.ts'
 import { readUserProfile } from '../../config/user-profile.ts'
 import { estimateTokens } from '../../context/compress.ts'
 import { refreshProjectContext } from '../../context/load.ts'
@@ -65,6 +65,8 @@ import {
   proposeLessonApiTool,
   runInTerminalApiTool,
   runReadonlyApiTool,
+  runTaskApiTool,
+  runTaskProposalFromStep,
   type TaskProposal,
   taskProposalFromStep,
 } from '../../mcp/adapters.ts'
@@ -77,6 +79,8 @@ import {
   MESSAGE_SESSION_TOOL,
   OPEN_IN_DEV_TOOL,
   PROPOSE_LESSON_TOOL,
+  RUN_TASK_TOOL,
+  type RunTaskProposal,
   type SessionMessageProposal,
 } from '../../mcp/server.ts'
 import { LIST_TASKS_TOOL, TASK_STATUS_TOOLS } from '../../mcp/task-status.ts'
@@ -115,6 +119,7 @@ import {
 } from '../../run/executors/cli-registry.ts'
 import { CLAUDE_CHAT_TOOLS } from '../../run/executors/external.ts'
 import type { ExecutorStepEvent } from '../../run/executors/step-event.ts'
+import { taskEngineForCli } from '../../run/executors/task-engines.ts'
 import { PathPolicyError, realRoot, resolveProjectPath } from '../../run/path-policy.ts'
 import {
   type AuditedReadTool,
@@ -153,7 +158,7 @@ import { checkSsrSafe } from '../ssrf.ts'
 import type { ChatFileType, ChatUploadResponse } from '../types.ts'
 import { registerChatTurn, unregisterChatTurn, waitForChatWork } from './chat-turn-registry.ts'
 import { buildNaturalDraft, dropIgnoredOutputs } from './project.ts'
-import { createTaskRecord, spawnTaskRun } from './tasks.ts'
+import { createTaskRecord, launchTask, spawnTaskRun } from './tasks.ts'
 
 const VALID_EFFORTS = ['low', 'medium', 'high'] as const
 type ReasoningEffort = (typeof VALID_EFFORTS)[number]
@@ -164,6 +169,7 @@ export function buildAutoTaskInstruction({
   taskToolOffered = true,
   permissionMode,
   statusToolsOffered = false,
+  runToolOffered = false,
 }: {
   hasProjectContext: boolean
   mode: string | null | undefined
@@ -171,6 +177,8 @@ export function buildAutoTaskInstruction({
   taskToolOffered?: boolean
   permissionMode?: 'yolo' | 'manual'
   statusToolsOffered?: boolean
+  /** El turno recibió `run_task`: el agente lanza y relanza tareas. */
+  runToolOffered?: boolean
 }): string {
   if (!hasProjectContext)
     return 'This chat has no associated project; creating or modifying project files must be done in Dev.'
@@ -182,7 +190,60 @@ export function buildAutoTaskInstruction({
     permissionMode === 'manual'
       ? 'Created tasks wait until the user clicks Run on the task card (Manual permissions).'
       : 'Created tasks start automatically unless an output file already exists; then they wait for approval on the task card.'
-  return `If files must be created or modified, call \`create_task\`; answer everything else yourself. ${execution} Never claim a waiting task is running. Automatic checks verify declared outputs and run applicable task/project checks. Pass \`acceptance_criteria\` only for results those checks do not cover; an LLM reviewer runs when criteria or review gates apply. To retry, cancel or delete a task, direct the user to its task card: you have no tool for those actions and must not claim to have performed them. create_task only proposes the task; OrchestOS creates it after your reply. If create_task returns an error, tell the user that exact error and what to do; never say the task was created.${statusToolsOffered ? ' In a later turn, check it with `get_task_status` or `list_tasks` before saying it started, finished or failed.' : ''}`
+  return `If files must be created or modified, call \`create_task\`; answer everything else yourself. ${execution} Never claim a waiting task is running. Automatic checks verify declared outputs and run applicable task/project checks. Pass \`acceptance_criteria\` only for results those checks do not cover; an LLM reviewer runs when criteria or review gates apply. ${runToolOffered ? 'To start or retry a pending, failed or paused task, call `run_task` with its id; it only requests the run, so never say it finished. To cancel or delete a task, direct the user to its task card: you have no tool for that and must not claim to have done it.' : 'To retry, cancel or delete a task, direct the user to its task card: you have no tool for those actions and must not claim to have performed them.'} create_task only proposes the task; OrchestOS creates it after your reply. If create_task returns an error, tell the user that exact error and what to do; never say the task was created.${statusToolsOffered ? ' In a later turn, check it with `get_task_status` or `list_tasks` before saying it started, finished or failed.' : ''}`
+}
+
+const RUNNABLE_TASK_STATUSES = ['pending', 'failed', 'paused']
+
+/** `run_task`: lanza o relanza una tarea existente; el orquestador solo la pide, OrchestOS la corre. */
+export async function requestTaskRun(
+  proposal: RunTaskProposal,
+  root: string,
+  projectId: string | null,
+  sessionId: string | undefined,
+): Promise<{ id: string; launchId: string } | { error: string }> {
+  if (!proposal.ok) return { error: `run_task: ${proposal.error}` }
+  const task = loadTasks(root).tasks.find((item) => item.id === proposal.task_id)
+  if (!task) return { error: `run_task: task ${proposal.task_id} not found` }
+  if (!RUNNABLE_TASK_STATUSES.includes(task.status))
+    return { error: `run_task: task ${task.id} is ${task.status}, not pending, failed or paused` }
+  const outputs = Array.isArray(task.output) ? task.output : task.output ? [task.output] : []
+  const held =
+    task.status === 'pending' && outputs.some((file: string) => existsSync(join(root, file)))
+  if (held || loadOrcheConfig(root).permissionMode === 'manual')
+    return { error: `run_task: task ${task.id} waits for the user to click Run on its card` }
+  const response = await launchTask(root, task.id, { sessionId }, projectId)
+  const parsed = parseJson(RunTaskLaunchSchema, await response.text())
+  const body = parsed.ok ? parsed.data : {}
+  return response.ok && body.launchId
+    ? { id: task.id, launchId: body.launchId }
+    : { error: `run_task: ${body.error ?? 'could not start the task'}` }
+}
+
+const RunTaskLaunchSchema = z.object({
+  launchId: z.string().optional(),
+  error: z.string().optional(),
+})
+
+/** `claude`, `codex`, `opencode`, `cli:<id>`: agentes con su propio modelo por defecto. */
+function isCliAgent(agent: string): boolean {
+  return agent !== 'api' && agent !== 'local'
+}
+
+/**
+ * Sin rol Executor ni regla de proyecto, la tarea corre con el agente del chat: motor CLI y su modelo
+ * (vacío = default del CLI), o proveedor y modelo si el chat es por API.
+ */
+function chatAgentTaskFields(
+  cfg: OrcheConfig,
+  chat: { agent: string; model: string; provider?: string } | undefined,
+): { engine?: string; executor?: string; executor_model?: string } {
+  if (!chat || cfg.roles.executor) return {}
+  const engine = taskEngineForCli(chat.agent)?.engineId
+  if (engine) return { engine, executor_model: chat.model }
+  if (chat.agent === 'api' && chat.model)
+    return { executor_model: chat.model, ...(chat.provider ? { executor: chat.provider } : {}) }
+  return {}
 }
 
 export function buildChatTranscript(history: { role: string; content: string }[]): string {
@@ -1047,7 +1108,9 @@ async function handleApiChat(
         }
       : assignmentAgent === orchestratorAssignment?.agent
         ? resolvedOrchestratorAssignment
-        : undefined
+        : isCliAgent(assignmentAgent)
+          ? { agent: assignmentAgent as RoleAgent, model: '', effort: body.effort }
+          : undefined
     : resolvedOrchestratorAssignment
   const readBoundaryWarning = hasProjectContext ? projectChatReadBoundaryWarning(chatAgent) : null
   const requestedCliModel = body.model?.trim() || chatAssignment?.model
@@ -1202,6 +1265,7 @@ async function handleApiChat(
     const persistedNotices = new Set<string>()
     // AT.20 — la fuente de verdad de "crear tarea" es la llamada a `create_task` en el stream del CLI.
     let taskProposal: TaskProposal | null = null
+    let runTaskProposal: RunTaskProposal | null = null
     const lessonProposals: Array<Extract<LessonProposal, { ok: true }>> = []
     const collectLessonProposal = (proposal: LessonProposal | null): void => {
       if (hasProjectContext && project.id && proposal?.ok && lessonProposals.length < 3)
@@ -1240,6 +1304,7 @@ async function handleApiChat(
         persistedNotices.add(key)
       }
       taskProposal ??= taskProposalFromStep(step)
+      runTaskProposal ??= runTaskProposalFromStep(step)
       collectLessonProposal(lessonProposalFromStep(step))
       collectSessionMessage(messageSessionProposalFromStep(step))
       if (!activeTurnId || !session) return
@@ -1367,7 +1432,7 @@ async function handleApiChat(
       return turnJsonResponse({ error: notice.message, notice }, 502)
     }
 
-    if (!chatAgent || !chatAssignment?.model) {
+    if (!chatAgent || !chatAssignment || (!chatAssignment.model && !isCliAgent(chatAgent))) {
       const error = 'Orchestrator role is unassigned — assign it in Settings → Model routing'
       finishTurnFailure({ error })
       return turnErrorResponse(error, 400)
@@ -1398,10 +1463,12 @@ async function handleApiChat(
       const isTask = proposal !== null
       const text = rawText.trimEnd()
       taskSuggestion = { isTask, reason: isTask ? 'create_task' : '' }
+      if (!chatAgent && !loadOrcheConfig(root).roles.executor) await primeCliHealth()
       if (proposal && !proposal.ok) autoTask = { error: `create_task: ${proposal.error}` }
       else if (proposal && hasProjectContext && sessionAllowsTaskExecution(session?.mode ?? null)) {
         const blocker = taskCreationBlocker(loadOrcheConfig(root), proposal.args.outputs, {
           isGitRepo: ensureGitForEmptyProject(root),
+          chatAgent,
         })
         if (blocker) autoTask = { error: blocker }
         else {
@@ -1414,6 +1481,9 @@ async function handleApiChat(
                 assistantReply: text,
               },
               signal,
+              chatAssignment
+                ? { agent: chatAssignment.agent, model: chatAssignment.model }
+                : undefined,
             )
             signal?.throwIfAborted()
             // Salidas y descripción son las que el modelo pasó a la herramienta, no las que adivina el borrador.
@@ -1427,7 +1497,9 @@ async function handleApiChat(
                 output,
                 skill,
               })
-              const ruleFields = projectRule ? taskFieldsFromRule(projectRule, cfg) : {}
+              const ruleFields = projectRule
+                ? taskFieldsFromRule(projectRule, cfg)
+                : chatAgentTaskFields(cfg, chatAssignment)
               if ('error' in ruleFields) {
                 autoTask = { error: ruleFields.error }
               } else {
@@ -1446,6 +1518,11 @@ async function handleApiChat(
                     approvalMode,
                     task_class: draft.taskClass,
                     ...ruleFields,
+                    ...(chatAssignment
+                      ? {
+                          chat_origin: { agent: chatAssignment.agent, model: chatAssignment.model },
+                        }
+                      : {}),
                     skill,
                   },
                   { reservedId: reservedId !== null },
@@ -1465,6 +1542,14 @@ async function handleApiChat(
           }
         }
       }
+      const runProposal = runTaskProposal as RunTaskProposal | null
+      if (
+        !autoTask &&
+        runProposal &&
+        hasProjectContext &&
+        sessionAllowsTaskExecution(session?.mode ?? null)
+      )
+        autoTask = await requestTaskRun(runProposal, root, project.id, session?.id)
       const note = autoTaskSkipped
         ? '\n\n⚠ No task created: every output file is ignored by Git.'
         : autoTask && 'held' in autoTask && autoTask.existingFiles.length === 0
@@ -1608,6 +1693,7 @@ async function handleApiChat(
       // cliente de su proveedor y no recibe herramientas (qa USO.10).
       ...(!hasProjectContext && cliAdapter ? [OPEN_IN_DEV_TOOL] : []),
       ...(taskToolOffered ? [CREATE_TASK_TOOL] : []),
+      ...(taskToolOffered && orcheConfig.permissionMode !== 'manual' ? [RUN_TASK_TOOL] : []),
       ...(readonlyOffered ? [RUN_READONLY_TOOL] : []),
       ...(readonlyOffered ? TASK_STATUS_TOOLS : []),
       ...(previewOffered ? [...PREVIEW_TOOLS, RUN_IN_TERMINAL_TOOL] : []),
@@ -1635,6 +1721,7 @@ async function handleApiChat(
       mode: session?.mode,
       taskToolOffered,
       statusToolsOffered: offeredTools.includes(LIST_TASKS_TOOL),
+      runToolOffered: offeredTools.includes(RUN_TASK_TOOL),
       permissionMode: orcheConfig.permissionMode,
     })
 
@@ -2127,6 +2214,8 @@ async function handleApiChat(
           previewOffered && project.id ? new PreviewSession(previewDir(project.id)) : null
         const previewTools = apiPreviewSession ? previewApiTools(apiPreviewSession) : []
         const readonlyTool = runReadonlyApiTool(root)
+        if (taskToolOffered && !chatAgent && !loadOrcheConfig(root).roles.executor)
+          await primeCliHealth()
         const createTaskTool = taskToolOffered
           ? createTaskApiTool(
               (proposal) => {
@@ -2135,8 +2224,14 @@ async function handleApiChat(
               (args) =>
                 taskCreationBlocker(loadOrcheConfig(root), args.outputs, {
                   isGitRepo: ensureGitForEmptyProject(root),
+                  chatAgent,
                 }),
             )
+          : null
+        const runTaskTool = offeredTools.includes(RUN_TASK_TOOL)
+          ? runTaskApiTool((proposal) => {
+              runTaskProposal ??= proposal
+            })
           : null
         const listTasksTool = listTasksApiTool(root)
         const getTaskStatusTool = getTaskStatusApiTool(root)
@@ -2161,6 +2256,7 @@ async function handleApiChat(
                 ]
               : []),
             ...(createTaskTool ? [createTaskTool.tool] : []),
+            ...(runTaskTool ? [runTaskTool.tool] : []),
             ...(hasProjectContext ? [readonlyTool.tool] : []),
             ...(hasProjectContext ? [listTasksTool.tool, getTaskStatusTool.tool] : []),
             ...(terminalTool ? [terminalTool.tool] : []),
@@ -2170,6 +2266,7 @@ async function handleApiChat(
           ],
           executeTool: createToolRouter({
             ...(createTaskTool ? { [createTaskTool.tool.name]: createTaskTool.execute } : {}),
+            ...(runTaskTool ? { [runTaskTool.tool.name]: runTaskTool.execute } : {}),
             ...(hasProjectContext
               ? {
                   ...(terminalTool

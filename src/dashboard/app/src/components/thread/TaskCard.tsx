@@ -9,6 +9,7 @@ import {
   resolveRunApproval,
   revertRun,
 } from '@/api/runs'
+import { saveConfig } from '@/api/settings'
 import { Button } from '@/components/ui/button'
 import {
   ThinkingStep,
@@ -39,7 +40,6 @@ const LABEL: Record<TaskCardState, string> = {
   held: 'Ready to run',
   running: 'Running',
   failed: 'Failed',
-  blocked: 'Uncommitted changes',
   pending: 'Pending',
   done: 'Done',
 }
@@ -49,7 +49,6 @@ const DOT: Record<TaskCardState, string> = {
   held: 'bg-app-warning',
   running: 'bg-app-muted',
   failed: 'bg-app-error',
-  blocked: 'bg-app-warning',
   pending: 'bg-app-muted',
   done: 'bg-app-success',
 }
@@ -59,7 +58,6 @@ const TEXT: Record<TaskCardState, string> = {
   held: 'text-app-warning',
   running: 'text-app',
   failed: 'text-app-error',
-  blocked: 'text-app-warning',
   pending: 'text-app-muted',
   done: 'text-app-success',
 }
@@ -160,6 +158,8 @@ export function TaskCard({
       setStopping(false)
     }
   }
+  const [reviewerSet, setReviewerSet] = useState(false)
+  const [reviewerError, setReviewerError] = useState('')
   const [, refreshApprovalAnswers] = useState(0)
   const approvalAnswers = useMemo(
     () =>
@@ -200,7 +200,8 @@ export function TaskCard({
   const name = taskName(card.description)
   const detail = taskDetail(card.description)
   const attempt = attemptLine(last)
-  const dirtyFiles = card.state === 'blocked' ? (last?.dirtyFiles ?? []) : []
+  const dirtyFiles = card.state === 'pending' ? (last?.dirtyFiles ?? []) : []
+  const uncommittedCount = dirtyFiles.length || (last?.excludedFiles ?? 0)
   const [run, setRun] = useState<RunItem | null>(null)
   const [undoConfirm, setUndoConfirm] = useState(false)
   const [undoBusy, setUndoBusy] = useState(false)
@@ -254,6 +255,19 @@ export function TaskCard({
       )
     } finally {
       setUndoBusy(false)
+    }
+  }
+
+  const assignReviewer = async (cliId: string) => {
+    setReviewerError('')
+    try {
+      await saveConfig(
+        { roleAssignments: { reviewer: { agent: cliId, model: '' } } },
+        projectId ?? undefined,
+      )
+      setReviewerSet(true)
+    } catch (cause) {
+      setReviewerError(cause instanceof Error ? cause.message : String(cause))
     }
   }
 
@@ -391,12 +405,34 @@ export function TaskCard({
               <ThreadMarkdown text={reportText(last, card.taskId)} streaming={false} />
             </div>
           ))}
-        {dirtyFiles.length > 0 && (
-          <div className="font-mono text-xs text-app-muted">
-            {dirtyFiles.map((file) => (
-              <div key={file}>{file}</div>
-            ))}
+        {card.state === 'done' && last?.review && !reviewerSet && (
+          <div className="flex items-center gap-2 text-xs text-app-muted">
+            <span>
+              {last.review.sameModel
+                ? 'Reviewed by the same model'
+                : `Reviewed by ${last.review.reviewer ?? 'another agent'}`}
+            </span>
+            {last.review.alternative && (
+              <Button
+                variant="ghost"
+                size="compact"
+                onClick={() => void assignReviewer(last.review?.alternative?.id ?? '')}
+              >
+                Use {last.review.alternative.label}
+              </Button>
+            )}
           </div>
+        )}
+        {reviewerSet && <p className="text-xs text-app-muted">Reviewer set</p>}
+        {reviewerError && (
+          <div role="alert" className="text-xs text-app-error">
+            {reviewerError}
+          </div>
+        )}
+        {uncommittedCount > 0 && (
+          <p className="text-xs text-app-muted">
+            {uncommittedCount} uncommitted {uncommittedCount === 1 ? 'file' : 'files'} not included
+          </p>
         )}
         {error && !redundantError && (
           <div role="alert" className="text-xs text-app-error">
@@ -548,16 +584,16 @@ export function TaskCard({
             </Button>
           </div>
         )}
-        {card.state === 'blocked' && (
+        {card.state === 'pending' && (
           <div className="flex items-center gap-2 pt-1">
-            <Button
-              variant="primary"
-              leadingIcon={Check}
-              disabled={busy}
-              onClick={() => onCommit?.(dirtyFiles)}
-            >
-              Commit & Run
+            <Button variant="primary" leadingIcon={Check} disabled={busy} onClick={onRetry}>
+              Run
             </Button>
+            {dirtyFiles.length > 0 && (
+              <Button variant="secondary" disabled={busy} onClick={() => onCommit?.(dirtyFiles)}>
+                Commit & Run
+              </Button>
+            )}
           </div>
         )}
         {(interrupted || card.state === 'failed' || card.state === 'paused') && (

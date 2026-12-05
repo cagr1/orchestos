@@ -47,6 +47,7 @@ function addRun(
   projectId: string | null,
   status: 'done' | 'failed' | 'blocked' = 'done',
   provider = 'unit-provider',
+  extra: { roles_json?: string; qa_verdict?: string } = {},
 ) {
   const id = insertRun({
     project_id: projectId,
@@ -80,6 +81,7 @@ function addRun(
     usd_cost: 0,
     elapsed_ms: 0,
     result,
+    ...extra,
   })
   runs.push(id)
   return id
@@ -157,6 +159,7 @@ describe('reportTaskOutcome', () => {
       outcome: 'pending',
       attempt: 2,
       maxAttempts: 3,
+      dirtyFiles: expect.any(Array),
       summary: 'missing declared output(s): out.txt',
       diagnosis: { cause: 'missing declared output(s): out.txt' },
     })
@@ -410,4 +413,61 @@ it('interruptions remain failed and carry only the resume marker, without diagno
   expect(report?.interrupted).toBe(true)
   expect(report?.diagnosis).toBeUndefined()
   expect(reportData(setup('failed', 'Interrupted: another failure'))?.interrupted).toBeUndefined()
+})
+
+describe('run roles in the task report', () => {
+  const roles = (executor: [string, string], reviewer: [string, string], excluded?: string[]) =>
+    JSON.stringify({
+      executor: { agent: executor[0], model: executor[1] },
+      reviewer: { agent: reviewer[0], model: reviewer[1] },
+      ...(excluded ? { excluded } : {}),
+    })
+
+  it('revisión: "mismo modelo" solo si Ejecutor y Revisor efectivos coinciden', () => {
+    const same = setup('done')
+    addRun(same.taskId, 'ok', same.projectId, 'done', 'claude', {
+      qa_verdict: 'pass',
+      roles_json: roles(['claude', ''], ['claude', '']),
+    })
+    reportTaskOutcome(same.root, same.session.id, same.taskId, same.projectId)
+    expect(listChatMessages(same.session.id)[0]?.taskReport?.review?.sameModel).toBe(true)
+
+    const other = setup('done')
+    addRun(other.taskId, 'ok', other.projectId, 'done', 'claude', {
+      qa_verdict: 'pass',
+      roles_json: roles(['claude', ''], ['codex', '']),
+    })
+    reportTaskOutcome(other.root, other.session.id, other.taskId, other.projectId)
+    expect(listChatMessages(other.session.id)[0]?.taskReport?.review).toMatchObject({
+      sameModel: false,
+      reviewer: expect.stringMatching(/codex/i),
+    })
+
+    const none = setup('done')
+    addRun(none.taskId, 'ok', none.projectId, 'done', 'claude', {
+      qa_verdict: 'skipped',
+      roles_json: roles(['claude', ''], ['claude', '']),
+    })
+    reportTaskOutcome(none.root, none.session.id, none.taskId, none.projectId)
+    expect(listChatMessages(none.session.id)[0]?.taskReport?.review).toBeUndefined()
+  })
+
+  it('archivos sin commit excluidos del run se informan mientras sigan sucios', () => {
+    const { root, session, taskId, projectId } = setup('done')
+    const git = (...args: string[]) =>
+      Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@invalid', ...args], {
+        cwd: root,
+        env: { PATH: process.env.PATH ?? '', HOME: root },
+      })
+    git('init', '-b', 'master')
+    git('add', 'tasks.yaml')
+    git('commit', '-m', 'base')
+    writeFileSync(join(root, 'a.txt'), 'x')
+    writeFileSync(join(root, 'b.txt'), 'x')
+    addRun(taskId, 'ok', projectId, 'done', 'claude', {
+      roles_json: roles(['claude', ''], ['claude', ''], ['a.txt', 'b.txt', 'ya-limpio.txt']),
+    })
+    reportTaskOutcome(root, session.id, taskId, projectId)
+    expect(listChatMessages(session.id)[0]?.taskReport?.excludedFiles).toBe(2)
+  })
 })

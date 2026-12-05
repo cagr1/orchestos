@@ -14,17 +14,6 @@ interface SandboxPolicyResult {
 
 export const DIRTY_TREE_REASON_PREFIX = 'uncommitted changes: '
 
-/** El árbol tiene cambios sin commitear: `files` es la lista completa (sin truncar). */
-export class DirtyTreeError extends Error {
-  constructor(
-    message: string,
-    readonly files: string[],
-  ) {
-    super(message)
-    this.name = 'DirtyTreeError'
-  }
-}
-
 /**
  * Rutas relativas con cambios sin commitear (incluye no seguidos), salvo archivos derivados declarados.
  * Parseo con `-z`: un rename aporta origen y destino.
@@ -70,9 +59,12 @@ function listDirtyFilesWithDerived(
   )
 }
 
+/** Archivos propios de OrchestOS: guardar Model routing no cuenta como trabajo sin commitear. */
 function isOrchestosRuntimePath(path: string): boolean {
-  return path === '.orchestos' || path.startsWith('.orchestos/')
+  return path === '.orchestos' || path.startsWith('.orchestos/') || path === ORCHESTOS_CONFIG_FILE
 }
+
+const ORCHESTOS_CONFIG_FILE = 'orchestos.config.yaml'
 
 function parsePorcelainStatus(
   output: string,
@@ -133,27 +125,12 @@ export function resolveSandboxMode(
   // por cualquier motivo, seguimos con la lógica de abajo igual.
   const derivedFiles = derivedFilesFor(projectRoot)
   discardDerivedFiles(projectRoot, derivedFiles)
-  const status = Bun.spawnSync(['git', 'status', '--porcelain', '-z'], { cwd: projectRoot })
-  const parsedStatus = parsePorcelainStatus(status.stdout.toString())
+  // El worktree nace de HEAD: lo sin commitear no entra ni bloquea; se avisa cuántos archivos quedan fuera.
   const dirtyFiles = listDirtyFilesWithDerived(projectRoot, false, derivedFiles)
-  const derivedSet = new Set(derivedFiles)
-  const relevantEntries = parsedStatus.filter(
-    ({ path, originalPath }) =>
-      (!isOrchestosRuntimePath(path) && !derivedSet.has(path)) ||
-      (originalPath && !isOrchestosRuntimePath(originalPath) && !derivedSet.has(originalPath)),
-  )
-  if (status.exitCode === 0 && relevantEntries.length > 0) {
-    const fileList = relevantEntries
-      .slice(0, 10)
-      .map(({ flag, path }) => `  ${flag} ${path}`)
-      .join('\n')
-    const suffix = relevantEntries.length > 10 ? '\n  ... and more' : ''
-    throw new DirtyTreeError(
-      `Uncommitted changes in ${projectRoot}. Worktree sandbox requires a clean working tree.\n` +
-        `Either commit or stash before running with sandbox:\n${fileList}${suffix}`,
-      dirtyFiles,
+  if (dirtyFiles.length > 0)
+    warnings.push(
+      `${dirtyFiles.length} uncommitted file${dirtyFiles.length === 1 ? '' : 's'} not included in the isolated copy: ${dirtyFiles.slice(0, 10).join(', ')}${dirtyFiles.length > 10 ? ', …' : ''}`,
     )
-  }
 
   return resolveSandboxBase(projectRoot, warnings)
 }

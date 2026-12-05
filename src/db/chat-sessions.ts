@@ -77,6 +77,11 @@ export interface TaskReportData {
   /** ERP.7.2a: run que cerró la tarea; permite deshacerla. */
   runId?: string
   summary?: string
+  /** Revisor sin asignar: revisó el mismo modelo; `alternative` = otro CLI instalado que el usuario puede elegir. */
+  /** Revisión que corrió: `sameModel` = Ejecutor y Revisor efectivos coinciden; si no, `reviewer` nombra al agente. */
+  review?: { sameModel: boolean; reviewer?: string; alternative?: { id: string; label: string } }
+  /** Archivos sin commit que el run dejó fuera de su copia y siguen sucios. */
+  excludedFiles?: number
 }
 
 export interface ChatMessageRecord
@@ -146,6 +151,21 @@ function parseTaskDiagnosis(value: unknown): TaskDiagnosis | undefined {
   return Object.keys(diagnosis).length ? diagnosis : undefined
 }
 
+function parseReview(value: unknown): TaskReportData['review'] {
+  if (!value || typeof value !== 'object') return undefined
+  const { sameModel, reviewer, alternative } = value as Record<string, unknown>
+  if (typeof sameModel !== 'boolean') return undefined
+  const alt =
+    alternative && typeof alternative === 'object' ? (alternative as Record<string, unknown>) : null
+  return {
+    sameModel,
+    ...(typeof reviewer === 'string' ? { reviewer } : {}),
+    ...(alt && typeof alt.id === 'string' && typeof alt.label === 'string'
+      ? { alternative: { id: alt.id, label: alt.label } }
+      : {}),
+  }
+}
+
 function parseTaskReport(value: string | null): TaskReportData | undefined {
   if (!value) return undefined
   try {
@@ -179,6 +199,8 @@ function parseTaskReport(value: string | null): TaskReportData | undefined {
           ? (raw.requestedApprovalMode as TaskReportData['requestedApprovalMode'])
           : undefined,
       approvalCli: text(raw.approvalCli),
+      review: parseReview(raw.review),
+      excludedFiles: count(raw.excludedFiles),
     }
     const extras = Object.fromEntries(
       Object.entries(optional).filter(([, value]) => value !== undefined),

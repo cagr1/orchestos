@@ -806,7 +806,7 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   Gate en vivo: navegador (Playwright): task-stop 4/4; chat-stop muestra Response stopped en Chat y Dev, captura
   revisada — `docs/done/evidence/USO.76-live.json`
   Ejecutado por: gpt-6-luna (mecanico) · Spec: docs/specs/USO.76.md
-- [ ] **USO.78 — Roles opcionales: sin config, el agente del chat hace todo; el Revisor, otro CLI si hay.** (Carlos,
+- [x] **USO.78 — Roles opcionales: sin config, el agente del chat hace todo; el Revisor, otro CLI si hay.** (Carlos,
   2026-12-04, GO: "esta herramienta debe ayudarte a fluir") La prueba La Cosecha se bloqueó: proyecto nuevo sin roles → la
   tarea no se crea (`taskCreationBlocker`, `src/config/load.ts:218-245`; `loadOrcheConfig` solo mira proyecto y
   `~/.orchestos/config.yaml`, que no existe). Un rol sin asignar se resuelve: proyecto → global → CLI/modelo del composer →
@@ -816,6 +816,14 @@ esta etapa: `docs/done/bloque-AUD.md` (AUD.16, AUD.17), `docs/done/bloque-SES.md
   Junto con los bloqueos de la misma prueba (`NEXT.md` § Prueba La Cosecha, d-g): el orquestador lanza y relanza tareas
   desde el chat; un archivo sin commit no impide arrancar; la tarjeta siempre ofrece Run. Spec con evidencia y GO antes
   de código.
+  Texto visible: "All roles: chat agent", "Customize", "Use", "for unassigned roles", "Unassigned" (Model routing plegado: dice quién hace los roles sin config)
+  Texto visible: "detected", "Solo", "Team —", "writes ·", "reviews" (tarjeta Solo/Team: la elección nombra los CLIs)
+  Texto visible: "Reviewer set", "uncommitted", "not included", "Run", "Commit & Run" (tarjeta de tarea: quién revisó, qué quedó fuera, acciones)
+  Texto visible: "Filter models...", "No models match", "Same agent and model as Executor: errors may correlate." (líneas movidas por reindentación)
+  Gate en vivo: Playwright en el navegador contra el dashboard 4242, proyecto nuevo sin config: Model routing "All
+  roles: chat agent", tarea del chat creada y done con Claude, "Reviewed by the same model · Use Codex", tarjeta
+  Solo/Team visible; test:coverage 3461/0 — `docs/done/evidence/USO.78-live.log`
+  Ejecutado por: claude-sonnet (criterio-alt); qa: gpt-6.1-sol · Spec: docs/specs/USO.78.md
 - [ ] **USO.79 — El usuario aprende a repartir roles por evidencia, no por texto.** (Carlos, 2026-12-04: "como
   transmito este conocimiento que incluso a devs nos ha costado saber") Tras USO.78. La tarjeta de la tarea muestra
   lo que aportó cada rol: hallazgos del Revisor ("Codex found 2 issues") y costo por rol ("Opus $0.31 · Codex $0.04").

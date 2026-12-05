@@ -115,6 +115,7 @@ export interface ConfigResponse {
   externalTimeoutMinutes: number
   claudeCliDetected: boolean
   permissionMode?: 'yolo' | 'manual'
+  roleChoice?: 'solo' | 'team' | null
   permissions?: { mode: 'yolo' | 'manual'; chat: string; tasks: string }
   roleAssignments?: Record<string, { agent: string; model: string; effort?: string } | null>
 }

@@ -134,6 +134,7 @@ export function createCliHealthReader(
   definitions: () => CliDefinition[] = allClis,
 ) {
   const cache = new Map<string, { expires: number; value: Promise<CliHealth> }>()
+  const settled = new Map<string, CliHealth>()
   const read = async (refresh = false): Promise<CliHealth[]> => {
     if (refresh) cache.clear()
     const searchPath = cliSearchPath(probe)
@@ -172,13 +173,19 @@ export function createCliHealthReader(
           }
         })()
         cache.set(key, { expires: probe.now() + 5 * 60_000, value })
+        void value.then((health) => settled.set(cli.id, health)).catch(() => {})
         return value
       }),
     )
   }
-  return Object.assign(read, { invalidate: () => cache.clear() })
+  return Object.assign(read, {
+    invalidate: () => cache.clear(),
+    /** Último estado conocido por CLI, para decisiones síncronas; vacío si nunca se midió. */
+    snapshot: (): ReadonlyMap<string, CliHealth> => settled,
+  })
 }
 
 const systemHealthReader = createCliHealthReader()
 export const readCliHealth: (refresh?: boolean) => Promise<CliHealth[]> = systemHealthReader
 export const invalidateCliHealth = systemHealthReader.invalidate
+export const lastKnownCliHealth = systemHealthReader.snapshot

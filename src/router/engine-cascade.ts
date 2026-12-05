@@ -17,13 +17,13 @@ export function taskFieldsFromRule(
   cfg: OrcheConfig,
 ): { engine?: string; executor_model?: string; cli_effort?: string } | { error: string } {
   const engine = taskEngineForCli(rule.agent)?.engineId
-  if (engine && !rule.model && rule.agent !== cfg.roles.executor?.agent)
+  if (engine && rule.model === undefined && rule.agent !== cfg.roles.executor?.agent)
     return {
       error: `Task rule for ${rule.agent} has no model. Set it in Settings → Task rules.`,
     }
   return {
     ...(engine ? { engine } : {}),
-    ...(rule.model ? { executor_model: rule.model } : {}),
+    ...(rule.model !== undefined ? { executor_model: rule.model } : {}),
     ...(rule.cli_effort ? { cli_effort: rule.cli_effort } : {}),
   }
 }

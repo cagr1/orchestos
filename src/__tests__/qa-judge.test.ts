@@ -4,9 +4,21 @@ import type { OrcheConfig } from '../config/schema.ts'
 import { runQA } from '../run/qa.ts'
 
 describe('reviewer role assignment', () => {
-  it('requires an explicit reviewer role', () => {
+  it('without a reviewer role and without any CLI it stays unassigned', () => {
     const cfg: OrcheConfig = { config_version: 1, roles: {}, models: {} }
-    expect(() => resolveRole(cfg, 'reviewer')).toThrow(RoleUnassignedError)
+    expect(() => resolveRole(cfg, 'reviewer', undefined, { detect: () => [] })).toThrow(
+      RoleUnassignedError,
+    )
+  })
+  it('without a reviewer role it uses the fallback, then the first installed CLI', () => {
+    const cfg: OrcheConfig = { config_version: 1, roles: {}, models: {} }
+    expect(resolveRole(cfg, 'reviewer', { agent: 'codex', model: 'm' }).agent).toBe('codex')
+    expect(
+      resolveRole(cfg, 'reviewer', undefined, {
+        detect: () => [{ id: 'opencode', installed: true }],
+        health: () => new Map([['opencode', { functional: true }]]),
+      }),
+    ).toEqual({ agent: 'opencode', model: '' })
   })
   it('uses the configured reviewer model', () => {
     const cfg: OrcheConfig = {

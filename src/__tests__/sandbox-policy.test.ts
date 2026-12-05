@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { git } from '../run/sandbox.ts'
-import { DirtyTreeError, listDirtyFiles, resolveSandboxMode } from '../run/sandbox-policy.ts'
+import { listDirtyFiles, resolveSandboxMode } from '../run/sandbox-policy.ts'
 
 // Mes 22/E.9 — sandbox-policy.ts nunca tuvo test file (gap pre-existente,
 // notado en PLAN.md E.6). Segundo bug real encontrado ahí en el mismo día
@@ -123,7 +123,7 @@ describe('resolveSandboxMode — runs-summary.json (E.1/E.9)', () => {
         git(['commit', '-m', 'add user file'], dir)
         writeFileSync(join(dir, 'src', 'user.txt'), 'modified\n')
 
-        expect(() => resolveSandboxMode(dir)).toThrow(/src\/user\.txt/)
+        expect(resolveSandboxMode(dir).warnings.join('\n')).toMatch(/src\/user\.txt/)
         expect(readFileSync(join(dir, 'src', 'user.txt'), 'utf8')).toBe('modified\n')
       } finally {
         rmSync(dir, { recursive: true, force: true })
@@ -136,7 +136,7 @@ describe('resolveSandboxMode — runs-summary.json (E.1/E.9)', () => {
     try {
       writeFileSync(join(dir, 'runs-summary.json'), '{"changed":true}\n')
 
-      expect(() => resolveSandboxMode(dir)).toThrow(/runs-summary\.json/)
+      expect(resolveSandboxMode(dir).warnings.join('\n')).toMatch(/runs-summary\.json/)
       expect(git(['status', '--porcelain'], dir).stdout).toContain('runs-summary.json')
       expect(listDirtyFiles(dir)).toContain('runs-summary.json')
     } finally {
@@ -149,7 +149,7 @@ describe('resolveSandboxMode — runs-summary.json (E.1/E.9)', () => {
     try {
       writeFileSync(join(dir, 'runs-summary.json'), '{"changed":true}\n')
 
-      expect(() => resolveSandboxMode(dir)).toThrow(/runs-summary\.json/)
+      expect(resolveSandboxMode(dir).warnings.join('\n')).toMatch(/runs-summary\.json/)
       expect(git(['status', '--porcelain'], dir).stdout).toContain('runs-summary.json')
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -164,7 +164,7 @@ describe('resolveSandboxMode — runs-summary.json (E.1/E.9)', () => {
       git(['commit', '-m', 'add A'], dir)
       writeFileSync(join(dir, 'A.txt'), 'modified\n')
 
-      expect(() => resolveSandboxMode(dir)).toThrow(/A\.txt/)
+      expect(resolveSandboxMode(dir).warnings.join('\n')).toMatch(/A\.txt/)
       expect(readFileSync(join(dir, 'A.txt'), 'utf8')).toBe('modified\n')
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -183,7 +183,7 @@ describe('resolveSandboxMode — runs-summary.json (E.1/E.9)', () => {
     }
   })
 
-  it('SÍ lanza si hay OTRO archivo sucio además de runs-summary.json', () => {
+  it('con OTRO archivo sucio además de runs-summary.json arranca y avisa cuántos quedan fuera', () => {
     const dir = initRepo()
     try {
       appendFileSync(join(dir, 'tasks.yaml'), '  - id: rogue\n')
@@ -192,14 +192,12 @@ describe('resolveSandboxMode — runs-summary.json (E.1/E.9)', () => {
         JSON.stringify({ exported_at: '2026-07-16T20:00:00Z' }),
       )
 
-      expect(() => resolveSandboxMode(dir)).toThrow(/Uncommitted changes/)
-      // El archivo real sucio (tasks.yaml) debe seguir reportado.
-      try {
-        resolveSandboxMode(dir)
-      } catch (e: any) {
-        expect(e.message).toContain('tasks.yaml')
-        expect(e.message).not.toContain('runs-summary.json')
-      }
+      const result = resolveSandboxMode(dir)
+      expect(result.mode).toBe('worktree')
+      const warning = result.warnings.join('\n')
+      expect(warning).toContain('1 uncommitted file not included')
+      expect(warning).toContain('tasks.yaml')
+      expect(warning).not.toContain('runs-summary.json')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -213,7 +211,7 @@ describe('resolveSandboxMode — runs-summary.json (E.1/E.9)', () => {
       git(['commit', '-m', 'backup'], dir)
       appendFileSync(join(dir, 'runs-summary.json.bak'), '\nchanged')
 
-      expect(() => resolveSandboxMode(dir)).toThrow(/runs-summary\.json\.bak/)
+      expect(resolveSandboxMode(dir).warnings.join('\n')).toContain('runs-summary.json.bak')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -231,7 +229,19 @@ describe('resolveSandboxMode — runs-summary.json (E.1/E.9)', () => {
       appendFileSync(join(dir, 'tasks.yaml'), 'dirty: true\n')
       for (let i = 0; i < 11; i++) appendFileSync(join(dir, `dirty-${i}.txt`), '\nchanged')
 
-      expect(() => resolveSandboxMode(dir)).toThrow(/\.\.\. and more/)
+      expect(resolveSandboxMode(dir).warnings.join('\n')).toContain('12 uncommitted files')
+      expect(resolveSandboxMode(dir).warnings.join('\n')).toContain('…')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('orchestos.config.yaml sin commitear cuenta como limpio', () => {
+    const dir = initRepo()
+    try {
+      writeFileSync(join(dir, 'orchestos.config.yaml'), 'config_version: 1\n')
+      expect(listDirtyFiles(dir)).toEqual([])
+      expect(resolveSandboxMode(dir).warnings).toEqual([])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -305,21 +315,13 @@ describe('listDirtyFiles / DirtyTreeError (ERP.4.13)', () => {
     }
   })
 
-  it('resolveSandboxMode lanza DirtyTreeError con la lista completa (sin truncar a 10)', () => {
+  it('resolveSandboxMode no lanza con el árbol sucio: avisa y devuelve worktree', () => {
     const dir = initRepo()
     try {
       for (let i = 0; i < 12; i++) writeFileSync(join(dir, `sucio-${i}.txt`), 'x')
-      let caught: unknown
-      try {
-        resolveSandboxMode(dir)
-      } catch (error) {
-        caught = error
-      }
-      expect(caught).toBeInstanceOf(DirtyTreeError)
-      const dirty = caught as DirtyTreeError
-      expect(dirty.files).toHaveLength(12)
-      expect(dirty.message).toContain('Uncommitted changes in')
-      expect(dirty.message).toContain('... and more')
+      const result = resolveSandboxMode(dir)
+      expect(result.mode).toBe('worktree')
+      expect(result.warnings.join('\n')).toContain('12 uncommitted files not included')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

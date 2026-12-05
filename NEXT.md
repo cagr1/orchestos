@@ -27,8 +27,9 @@ Cerrado 2026-12-04 (sesión Opus): **USO.75 `c8c3d734`** (no-store en toda la AP
 todo (12-04 11:37). Decisiones de Carlos: USO.77 (cambiar de CLI en un chat) y USO.78 (roles opcionales, GO) en `PLAN.md`.
 
 Siguiente, en orden:
-1. **USO.78** — spec con evidencia antes del código (GO dado; el spec se le muestra a Carlos). Cubre los bloqueos d-g de
-   la prueba La Cosecha (abajo). Después, repetir la prueba en `la-cosecha-orchestos` con un proyecto limpio.
+1. **USO.78 cerrado (12-04)**; pulido pendiente, chico: el botón dice "Solo claude-opus-5-5" (usar la etiqueta del
+   composer, "Opus 5.5"), y "Use Codex" de la tarjeta de tarea repite lo que ofrece "Team" mientras la tarjeta Solo/Team
+   está visible (cada dato una vez). Siguiente: repetir la prueba La Cosecha en `la-cosecha-orchestos` con proyecto limpio.
 2. Fallos de la prueba fuera de USO.78, como ítems nuevos: a (sesión de proyecto borrado al abrir Dev), b (Enter no
    envía), c (`.orchestos/agent-home/` entra al repo del usuario), i-k (el Revisor aprueba sin mirar la web; nadie toma
    capturas), l (código minificado sin detección). i-k es el hallazgo más grave: verificación que no verifica.

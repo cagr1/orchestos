@@ -44,6 +44,23 @@ export const CREATE_TASK_TOOL = 'create_task'
 export const CREATE_TASK_RESPONSE =
   "Task proposal received. OrchestOS will attempt to create it and either request a run or hold it for the user's approval; you will not see the result in this turn. Do not tell the user it is done."
 
+export const RUN_TASK_TOOL = 'run_task'
+export const RUN_TASK_DESCRIPTION =
+  'Start or restart a task of this project that is pending, failed or paused. OrchestOS launches it after your reply; you will not see the result in this turn.'
+export const RUN_TASK_RESPONSE =
+  'Run requested. OrchestOS starts the task after your reply; do not tell the user it already finished.'
+export const RUN_TASK_SCHEMA = {
+  type: 'object',
+  properties: { task_id: { type: 'string', minLength: 1, maxLength: 100 } },
+  required: ['task_id'],
+  additionalProperties: false,
+} as const
+export type RunTaskProposal = { ok: true; task_id: string } | { ok: false; error: string }
+export function parseRunTaskArgs(input: unknown): RunTaskProposal {
+  const parsed = check(z.object({ task_id: z.string().trim().min(1).max(100) }).strict(), input)
+  return parsed.ok ? { ok: true, ...parsed.data } : { ok: false, error: parsed.error }
+}
+
 export const OPEN_IN_DEV_TOOL = 'open_in_dev'
 export const OPEN_IN_DEV_DESCRIPTION =
   'Offer the user a button to open Dev when they ask to create or modify project files. This tool does not change files or create tasks.'
@@ -274,6 +291,15 @@ export async function handleMcpMessage(
                 },
               ]
             : []),
+          ...(options.tools.includes(RUN_TASK_TOOL)
+            ? [
+                {
+                  name: RUN_TASK_TOOL,
+                  description: RUN_TASK_DESCRIPTION,
+                  inputSchema: RUN_TASK_SCHEMA,
+                },
+              ]
+            : []),
           ...(options.tools.includes(MESSAGE_SESSION_TOOL)
             ? [
                 {
@@ -362,6 +388,10 @@ export async function handleMcpMessage(
         )
         return text(out.text, out.isError)
       }
+      if (name === RUN_TASK_TOOL) {
+        const parsed = parseRunTaskArgs(message.params?.arguments)
+        return parsed.ok ? text(RUN_TASK_RESPONSE, false) : text(parsed.error, true)
+      }
       if (name === MESSAGE_SESSION_TOOL) {
         const parsed = parseMessageSessionArgs(message.params?.arguments)
         return parsed.ok ? text(MESSAGE_SESSION_RESPONSE, false) : text(parsed.error, true)
@@ -373,7 +403,10 @@ export async function handleMcpMessage(
       }
       const parsed = parseCreateTaskArgs(message.params?.arguments)
       if (!parsed.ok) return text(parsed.error, true)
-      const { loadOrcheConfig, taskCreationBlocker } = await import('../config/load.ts')
+      const { loadOrcheConfig, primeCliHealth, taskCreationBlocker } = await import(
+        '../config/load.ts'
+      )
+      if (!loadOrcheConfig(options.root).roles.executor) await primeCliHealth()
       const blocker = taskCreationBlocker(loadOrcheConfig(options.root), parsed.args.outputs, {
         isGitRepo: ensureGitForEmptyProject(options.root),
       })

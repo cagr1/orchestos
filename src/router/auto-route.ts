@@ -15,13 +15,14 @@ export function autoRoute(task: Task, cfg: OrcheConfig): RouteResult | null {
   const cliAgent = cliForTaskEngine(task.engine)
   if (cliAgent) {
     const model = task.executor_model ?? (executor?.agent === cliAgent ? executor.model : undefined)
-    if (!model) return null
+    // Modelo vacío = default del CLI; solo `undefined` es "sin modelo".
+    if (model === undefined) return null
     return {
       agent: cliAgent,
       provider: cliAgent,
       model,
       effort: executor?.agent === cliAgent ? executor.effort : undefined,
-      source: task.executor_model ? 'task' : 'executor',
+      source: task.executor_model !== undefined ? 'task' : 'executor',
     }
   }
   if (task.executor_model)

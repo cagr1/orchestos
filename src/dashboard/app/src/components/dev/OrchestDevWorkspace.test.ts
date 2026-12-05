@@ -10,6 +10,7 @@ import type {
   TaskItem,
 } from '../../types/orchestos'
 import { AgentComposer, type AgentComposerProps } from '../common/AgentComposer'
+import { RoleChoiceCard } from '../thread/RoleChoiceCard'
 import { TaskCard } from '../thread/TaskCard'
 import { OrchestDevWorkspace } from './OrchestDevWorkspace'
 
@@ -236,4 +237,49 @@ test('Dev follows running tasks, approvals and the latest report without duplica
     }),
   ).toHaveLength(0)
   expect(cardsFromWorkspace({ activeProject: project, messages: [heldMessage] })).toHaveLength(0)
+})
+
+function roleChoiceFromWorkspace(props: WorkspaceProps) {
+  let tree: ReactNode
+  function Capture() {
+    tree = OrchestDevWorkspace(props) as ReactElement
+    return null
+  }
+  renderToStaticMarkup(createElement(Capture))
+  const found: ReactElement<Parameters<typeof RoleChoiceCard>[0]>[] = []
+  function visit(node: ReactNode) {
+    Children.forEach(node, (child) => {
+      if (!isValidElement<{ children?: ReactNode }>(child)) return
+      if (child.type === RoleChoiceCard)
+        found.push(child as ReactElement<Parameters<typeof RoleChoiceCard>[0]>)
+      else visit(child.props.children)
+    })
+  }
+  visit(tree)
+  return found
+}
+
+test('Dev mounts the Solo/Team card under the oldest task of the project only', () => {
+  const second: ChatMessage = { ...heldMessage, id: '11', taskId: 'task-2' }
+  const tasks = [{ id: 'task-1' }, { id: 'task-2' }] as TaskItem[]
+  const found = roleChoiceFromWorkspace({
+    activeProject: project,
+    activeAgent: agent,
+    messages: [heldMessage, second],
+    tasks,
+  })
+  expect(found).toHaveLength(1)
+  expect(found[0].props).toMatchObject({
+    projectId: project.id,
+    chatCli: 'codex',
+    chatModel: 'gpt-6-luna',
+  })
+  expect(
+    roleChoiceFromWorkspace({
+      activeProject: project,
+      activeAgent: agent,
+      messages: [second],
+      tasks,
+    }),
+  ).toHaveLength(0)
 })

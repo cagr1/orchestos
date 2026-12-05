@@ -1,6 +1,6 @@
 import { BookmarkPlus, Check, ChevronDown, ChevronRight, Copy, Terminal, X } from 'lucide-react'
 import type React from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { InboundSessionMessage } from '@/api/chat'
 import { ChatMessage } from '@/components/ui/chat-message'
 import { FileThumbnail } from '@/components/ui/file-thumbnail'
@@ -25,6 +25,7 @@ import { AgentComposer, type CliId } from '../common/AgentComposer'
 import { answerCopyText, answerText } from '../thread/activity'
 import { CutReportCard, cutContinuation } from '../thread/CutReportCard'
 import { ProjectGitNotice } from '../thread/ProjectGitNotice'
+import { RoleChoiceCard } from '../thread/RoleChoiceCard'
 import { InboundSessionMessageBlock, SessionMessageCard } from '../thread/SessionMessageCard'
 import { StoppedResponse } from '../thread/StoppedResponse'
 import { TaskCard } from '../thread/TaskCard'
@@ -891,39 +892,47 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
               const card = entry.card
               const task = tasks.find((item) => item.id === card.taskId)
               return (
-                <TaskCard
-                  key={card.taskId}
-                  card={{
-                    ...card,
-                    resume: task?.resume,
-                    retryReason: task?.retryReason,
-                    state:
-                      task?.status === 'running' ||
-                      task?.status === 'done' ||
-                      task?.status === 'paused'
-                        ? task.status
-                        : card.state,
-                  }}
-                  activeRunId={task?.runId}
-                  approvals={approvals[task?.runId ?? ''] ?? []}
-                  projectId={activeProject.id}
-                  error={taskActionErrors[card.actionKey]}
-                  busy={Boolean(busyTaskActions[card.actionKey])}
-                  onApprove={() =>
-                    runTaskAction(card.actionKey, () => onApproveHeldTask?.(card.taskId))
-                  }
-                  onReject={() =>
-                    runTaskAction(card.actionKey, () => onRejectHeldTask?.(card.taskId))
-                  }
-                  onApply={() => runTaskAction(card.actionKey, () => onApplyTask?.(card.taskId))}
-                  onRetry={() => runTaskAction(card.actionKey, () => onRetryTask?.(card.taskId))}
-                  onCommit={(files) =>
-                    runTaskAction(card.actionKey, () => onCommitRunTask?.(card.taskId, files))
-                  }
-                  onViewEvidence={(runId) =>
-                    runTaskAction(card.actionKey, () => onViewEvidence?.(runId))
-                  }
-                />
+                <Fragment key={card.taskId}>
+                  <TaskCard
+                    card={{
+                      ...card,
+                      resume: task?.resume,
+                      retryReason: task?.retryReason,
+                      state:
+                        task?.status === 'running' ||
+                        task?.status === 'done' ||
+                        task?.status === 'paused'
+                          ? task.status
+                          : card.state,
+                    }}
+                    activeRunId={task?.runId}
+                    approvals={approvals[task?.runId ?? ''] ?? []}
+                    projectId={activeProject.id}
+                    error={taskActionErrors[card.actionKey]}
+                    busy={Boolean(busyTaskActions[card.actionKey])}
+                    onApprove={() =>
+                      runTaskAction(card.actionKey, () => onApproveHeldTask?.(card.taskId))
+                    }
+                    onReject={() =>
+                      runTaskAction(card.actionKey, () => onRejectHeldTask?.(card.taskId))
+                    }
+                    onApply={() => runTaskAction(card.actionKey, () => onApplyTask?.(card.taskId))}
+                    onRetry={() => runTaskAction(card.actionKey, () => onRetryTask?.(card.taskId))}
+                    onCommit={(files) =>
+                      runTaskAction(card.actionKey, () => onCommitRunTask?.(card.taskId, files))
+                    }
+                    onViewEvidence={(runId) =>
+                      runTaskAction(card.actionKey, () => onViewEvidence?.(runId))
+                    }
+                  />
+                  {mode === 'dev' && activeAgent && tasks[0]?.id === card.taskId && (
+                    <RoleChoiceCard
+                      projectId={activeProject.id}
+                      chatCli={activeAgent.agent}
+                      chatModel={activeAgent.model ?? ''}
+                    />
+                  )}
+                </Fragment>
               )
             })}
         </div>

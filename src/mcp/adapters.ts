@@ -43,6 +43,12 @@ import {
   parseCreateTaskArgs,
   parseMessageSessionArgs,
   parseProposeLessonArgs,
+  parseRunTaskArgs,
+  RUN_TASK_DESCRIPTION,
+  RUN_TASK_RESPONSE,
+  RUN_TASK_SCHEMA,
+  RUN_TASK_TOOL,
+  type RunTaskProposal,
   type SessionMessageProposal,
 } from './server.ts'
 import {
@@ -252,6 +258,32 @@ export function openInDevApiTool(onOpen: () => void): { tool: ToolDef; execute: 
     execute: async () => {
       onOpen()
       return OPEN_IN_DEV_RESPONSE
+    },
+  }
+}
+
+export const RUN_TASK_STEP_LABEL = `mcp__${MCP_SERVER_NAME}__${RUN_TASK_TOOL}`
+export function runTaskProposalFromStep(step: ExecutorStepEvent): RunTaskProposal | null {
+  if (step.type !== 'tool_use' || step.label !== RUN_TASK_STEP_LABEL) return null
+  const parsed = parseJson(z.unknown(), step.detail ?? '')
+  return parsed.ok
+    ? parseRunTaskArgs(parsed.data)
+    : { ok: false, error: 'run_task arguments were not valid JSON' }
+}
+export function runTaskApiTool(onProposal: (proposal: RunTaskProposal) => void): {
+  tool: ToolDef
+  execute: ToolExecutor
+} {
+  return {
+    tool: {
+      name: RUN_TASK_TOOL,
+      description: RUN_TASK_DESCRIPTION,
+      input_schema: RUN_TASK_SCHEMA as unknown as ToolDef['input_schema'],
+    },
+    execute: async (_name, input) => {
+      const parsed = parseRunTaskArgs(input)
+      onProposal(parsed)
+      return parsed.ok ? RUN_TASK_RESPONSE : `[Error: ${parsed.error}]`
     },
   }
 }

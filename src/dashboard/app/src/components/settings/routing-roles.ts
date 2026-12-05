@@ -23,6 +23,8 @@ export function missingRoleModels(roles: RoutingRoles, catalog: RoutingAgent[]):
   return Object.keys(roles).filter((role) => {
     const assignment = roles[role]
     const models = catalog.find((entry) => entry.id === assignment?.agent)?.models ?? []
+    // Modelo vacío en un CLI = el default del CLI, no un modelo ausente del catálogo.
+    if (assignment && assignment.model === '' && assignment.agent !== 'api') return false
     return assignment && models.length > 0 && !models.some((model) => model.id === assignment.model)
   })
 }

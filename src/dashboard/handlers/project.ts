@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { readBody, z } from '../../boundary/index.ts'
 import { loadOrcheConfig } from '../../config/load.ts'
+import type { RoleAssignment } from '../../config/schema.ts'
 import { refreshProjectContext } from '../../context/load.ts'
 import { getProject, upsertProject } from '../../db/projects.ts'
 import { listRunsByProjectId } from '../../db/runs.ts'
@@ -248,6 +249,8 @@ async function buildNaturalDraft(
   root = process.cwd(),
   context?: NaturalDraftContext,
   signal?: AbortSignal,
+  /** Agente del chat: hace de Orquestador cuando el rol no está asignado. */
+  orchestratorFallback?: RoleAssignment,
 ): Promise<NaturalDraft> {
   const projectCtx = (await refreshProjectContext(root))?.agentsMd ?? ''
   let tasksSummary = ''
@@ -269,7 +272,12 @@ async function buildNaturalDraft(
     hasContext: Boolean(context),
   })
 
-  const orchestrator = roleClient(loadOrcheConfig(root), 'orchestrator', { cwd: root })
+  const orchestrator = roleClient(
+    loadOrcheConfig(root),
+    'orchestrator',
+    { cwd: root },
+    orchestratorFallback,
+  )
   const resp = await orchestrator.provider.chat({
     model: orchestrator.model,
     system: systemPrompt,

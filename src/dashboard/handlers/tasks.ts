@@ -4,7 +4,12 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { diagnoseTask } from '../../agents/diagnose.ts'
 import { badRequest, readBody, z } from '../../boundary/index.ts'
-import { loadOrcheConfig, RoleUnassignedError, resolveRole } from '../../config/load.ts'
+import {
+  loadOrcheConfig,
+  primeCliHealth,
+  RoleUnassignedError,
+  resolveRole,
+} from '../../config/load.ts'
 import type { AgentChoice } from '../../config/schema.ts'
 import { getChatSession } from '../../db/chat-sessions.ts'
 import { getProject } from '../../db/projects.ts'
@@ -340,6 +345,7 @@ interface CreateTaskParams {
   executor?: string
   executor_model?: string
   engine?: string
+  chat_origin?: { agent: string; model: string }
   cli_effort?: string
   approvalMode?: string
   task_class?: string
@@ -374,9 +380,6 @@ function createTaskRecord(
   const criteria = Array.isArray(params.acceptance_criteria)
     ? params.acceptance_criteria.map((c) => c.trim()).filter(Boolean)
     : []
-  const executorModel = params.executor_model?.trim() || undefined
-  const executor =
-    params.executor || (executorModel ? inferExecutorFromModel(executorModel) : undefined)
   const engineRaw = params.engine?.trim()
   let engine: string | undefined
   if (engineRaw && validTaskEngineIds().includes(engineRaw)) engine = engineRaw
@@ -385,6 +388,11 @@ function createTaskRecord(
       error: `unknown engine '${engineRaw}' — allowed: ${validTaskEngineIds().join(', ')}`,
       status: 400,
     }
+  // Con motor CLI, modelo vacío = default del CLI y se conserva; sin motor, vacío = sin modelo.
+  const executorModelRaw = params.executor_model?.trim()
+  const executorModel = executorModelRaw || (engine && executorModelRaw === '' ? '' : undefined)
+  const executor =
+    params.executor || (executorModel ? inferExecutorFromModel(executorModel) : undefined)
   const cliEffortRaw = params.cli_effort?.trim()
   const cliEffort = cliEffortRaw || undefined
   const taskClass = isTaskClass(params.task_class) ? params.task_class : undefined
@@ -411,7 +419,8 @@ function createTaskRecord(
       }
       if (criteria.length) newTask.acceptance_criteria = criteria
       if (executor) newTask.executor = executor
-      if (executorModel) newTask.executor_model = executorModel
+      if (executorModel !== undefined) newTask.executor_model = executorModel
+      if (params.chat_origin) newTask.chat_origin = params.chat_origin
       if (engine) newTask.engine = engine
       if (cliEffort) newTask.cli_effort = cliEffort
       if (params.approvalMode) newTask.approvalMode = params.approvalMode
@@ -647,29 +656,31 @@ async function handleApiTasksRun(
 }
 
 /** Núcleo compartido de `/run` y `/commit-run`: pone la tarea `pending` y lanza el run. */
-function launchTask(
+async function launchTask(
   root: string,
   id: string,
   body: { model?: string; clarification?: string; sessionId?: string },
   projectId?: string | null,
-): Response {
+): Promise<Response> {
   const model = body.model?.trim() || undefined
   const clarification = body.clarification?.trim() || undefined
   if (!existsSync(join(root, 'tasks.yaml'))) return errorResponse('tasks.yaml not found', 404)
   const task = loadTasks(root).tasks.find((item) => item.id === id)
   if (!task) return errorResponse('Task not found', 404)
+  const session = typeof body.sessionId === 'string' ? getChatSession(body.sessionId) : null
+  if (body.sessionId && (!session || session.project_id !== (projectId ?? null)))
+    return errorResponse('Session does not belong to project', 400)
   try {
     const cfg = loadOrcheConfig(root)
-    if (!autoRoute(task, cfg) && !model && !cfg.roles.executor) resolveRole(cfg, 'executor')
-    resolveRole(cfg, 'reviewer')
+    if (!autoRoute(task, cfg) && !model && !cfg.roles.executor) {
+      await primeCliHealth()
+      resolveRole(cfg, 'executor')
+    }
   } catch (error) {
     if (error instanceof RoleUnassignedError)
       return jsonResponse({ error: error.message, code: 'role_unassigned' }, 400)
     throw error
   }
-  const session = typeof body.sessionId === 'string' ? getChatSession(body.sessionId) : null
-  if (body.sessionId && (!session || session.project_id !== (projectId ?? null)))
-    return errorResponse('Session does not belong to project', 400)
   const taskResult = mutateTasks(root, (file) => {
     const task = file.tasks.find((t: any) => t.id === id)
     if (!task) return false
@@ -720,20 +731,24 @@ async function handleApiTasksCommitRun(
   const session = body.sessionId ? getChatSession(body.sessionId) : null
   if (body.sessionId && (!session || session.project_id !== (projectId ?? null)))
     return errorResponse('Session does not belong to project', 400)
-  const files = body.files
-  if (!Array.isArray(files) || files.length === 0 || !files.every((f) => typeof f === 'string'))
-    return errorResponse('files must be a non-empty array of paths', 400)
-  const dirty = new Set(listDirtyFiles(root))
-  for (const file of files as string[]) {
+  const files = body.files ?? []
+  if (!Array.isArray(files) || !files.every((f) => typeof f === 'string'))
+    return errorResponse('files must be an array of paths', 400)
+  for (const file of files) {
     const unsafe = !file || file.startsWith('/') || file.split(/[\\/]/).includes('..')
-    if (unsafe || !dirty.has(file)) return errorResponse(`Not an uncommitted file: ${file}`, 400)
+    if (unsafe) return errorResponse(`Not an uncommitted file: ${file}`, 400)
   }
-  const commit = commitPaths(
-    root,
-    files as string[],
-    `chore: commit pending changes before ${id} (dashboard)`,
-  )
-  if (!commit.ok) return errorResponse(commit.stderr || 'git commit failed', 409)
+  // Un archivo que ya no está sucio no es error: el árbol quedó limpio y la tarea corre igual.
+  const dirty = new Set(listDirtyFiles(root))
+  const toCommit = files.filter((file) => dirty.has(file))
+  if (toCommit.length > 0) {
+    const commit = commitPaths(
+      root,
+      toCommit,
+      `chore: commit pending changes before ${id} (dashboard)`,
+    )
+    if (!commit.ok) return errorResponse(commit.stderr || 'git commit failed', 409)
+  }
   return launchTask(root, id, { sessionId: body.sessionId }, projectId)
 }
 
@@ -895,6 +910,7 @@ export {
   handleApiTasksSteps,
   handleApiTasksStop,
   isKnownSkillId,
+  launchTask,
   loadTaskRows,
   spawnTaskRun,
 }

@@ -1,9 +1,13 @@
+import { parseJson, z } from '../../boundary/index.ts'
+import { loadOrcheConfig } from '../../config/load.ts'
 import { appendTaskReport, type TaskReportData } from '../../db/chat-sessions.ts'
 import { listRunsByTaskId } from '../../db/runs.ts'
 import { db } from '../../db/sqlite.ts'
 import { settleTaskLaunch, type TaskLaunchSettled } from '../../db/task-launches.ts'
 import { deleteTaskRunWatch, type TaskRunWatchRow } from '../../db/task-run-watch.ts'
-import { actionApprovalPolicy } from '../../run/executors/cli-registry.ts'
+import { cliChatAdapterFor } from '../../run/executors/chat-adapters.ts'
+import { lastKnownCliHealth } from '../../run/executors/cli-health.ts'
+import { actionApprovalPolicy, detectInstalledClis } from '../../run/executors/cli-registry.ts'
 import { taskEngineForCli } from '../../run/executors/task-engines.ts'
 import { MAX_RETRIES } from '../../run/qa.ts'
 import { DIRTY_TREE_REASON_PREFIX, listDirtyFiles } from '../../run/sandbox-policy.ts'
@@ -44,6 +48,62 @@ function bounded(text: string, maxBytes: number, tail = false): string {
 /** Apply taskWorktreeRelativePath's worktree-root removal to paths embedded in prose. */
 function relativeWorktreePaths(text: string): string {
   return text.replace(/\/[^\s"'`<>]*\/\.orchestos\/worktrees\/[^/\s]+\//g, '')
+}
+
+const RoleChoiceSchema = z.object({ agent: z.string(), model: z.string() })
+const RunRolesSchema = z.object({
+  executor: RoleChoiceSchema.optional(),
+  reviewer: RoleChoiceSchema.optional(),
+  excluded: z.array(z.string()).optional(),
+})
+type RunRoles = z.infer<typeof RunRolesSchema>
+
+function runRoles(run: { roles_json?: string | null } | null): RunRoles | null {
+  if (!run?.roles_json) return null
+  const parsed = parseJson(RunRolesSchema, run.roles_json)
+  return parsed.ok ? parsed.data : null
+}
+
+/**
+ * Quién revisó, según lo que el run guardó: "mismo modelo" solo si Ejecutor y Revisor efectivos coinciden. Si el
+ * Revisor no está asignado y coincide, se ofrece otro CLI instalado, sin imponerlo. Sin revisión o sin dato, nada.
+ */
+function reviewNote(
+  root: string,
+  run: { provider: string; qa_verdict: string | null; roles_json?: string | null } | null,
+): TaskReportData['review'] {
+  if (!run?.qa_verdict || run.qa_verdict === 'skipped') return undefined
+  const { executor, reviewer } = runRoles(run) ?? {}
+  if (!executor || !reviewer) return undefined
+  const sameModel = executor.agent === reviewer.agent && executor.model === reviewer.model
+  if (!sameModel)
+    return {
+      sameModel,
+      reviewer:
+        detectInstalledClis().find((cli) => cli.id === reviewer.agent)?.label ?? reviewer.agent,
+    }
+  if (loadOrcheConfig(root).roles.reviewer) return { sameModel }
+  const executorCli = taskEngineForCli(run.provider)?.cliId ?? run.provider
+  const health = lastKnownCliHealth()
+  const alternative = detectInstalledClis().find(
+    (cli) =>
+      cli.installed &&
+      cli.id !== executorCli &&
+      !!cliChatAdapterFor(cli.id) &&
+      health.get(cli.id)?.functional !== false,
+  )
+  return {
+    sameModel,
+    ...(alternative ? { alternative: { id: alternative.id, label: alternative.label } } : {}),
+  }
+}
+
+/** Archivos que el run dejó fuera de su copia y siguen sucios ahora. */
+function stillExcluded(root: string, run: { roles_json?: string | null } | null): number {
+  const excluded = runRoles(run)?.excluded
+  if (!excluded?.length) return 0
+  const dirty = new Set(listDirtyFiles(root))
+  return excluded.filter((file) => dirty.has(file)).length
 }
 
 function buildTaskReportData(
@@ -101,6 +161,8 @@ function buildTaskReportData(
       : undefined
   const verifiedDone = status === 'done' && run?.status === 'done'
   const outcome = status === 'done' && !verifiedDone ? (run?.status ?? 'pending') : status
+  const review = reviewNote(root, run)
+  const excludedFiles = stillExcluded(root, run)
   const providerModel = run ? ` · ${run.provider}/${run.model}` : ''
   const unverifiedCount =
     evidence?.qaCriteria.filter((criterion) => criterion.unverified).length ?? 0
@@ -127,6 +189,7 @@ function buildTaskReportData(
     content: `${headline}\n\n> ${summary || 'No run was recorded.'}`,
     data: {
       outcome,
+      ...(status === 'pending' ? { dirtyFiles: listDirtyFiles(root) } : {}),
       ...(interrupted ? { interrupted: true } : {}),
       ...(diagnosis && Object.keys(diagnosis).length ? { diagnosis } : {}),
       ...(run && task?.approvalMode
@@ -137,6 +200,8 @@ function buildTaskReportData(
         : {}),
       ...attempt,
       ...(run ? { provider: run.provider, model: run.model, runId: run.id } : {}),
+      ...(review ? { review } : {}),
+      ...(excludedFiles ? { excludedFiles } : {}),
       summary: summary || 'No run was recorded.',
     },
   }

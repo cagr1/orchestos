@@ -1440,6 +1440,25 @@ export const FUTURE_MIGRATIONS: readonly SchemaMigrationStep[] = [
         throw new Error('Migration 45 did not add task_run_watch.launch_id')
     },
   },
+  {
+    // USO.78: roles efectivos (Ejecutor/Revisor) y archivos sin commit excluidos; NULL = run previo.
+    version: 46,
+    name: 'run-roles',
+    precondition: () => {},
+    apply: (database) => {
+      const columns = database
+        .query<{ name: string }, []>('PRAGMA table_info(runs)')
+        .all()
+        .map((row) => row.name)
+      if (columns.length > 0 && !columns.includes('roles_json'))
+        database.exec('ALTER TABLE runs ADD COLUMN roles_json TEXT')
+    },
+    postcondition: (database) => {
+      const columns = database.query<{ name: string }, []>('PRAGMA table_info(runs)').all()
+      if (columns.length > 0 && !columns.some((column) => column.name === 'roles_json'))
+        throw new Error('Migration 46 did not add runs.roles_json')
+    },
+  },
 ]
 
 function appliedVersions(database: Database): Set<number> {

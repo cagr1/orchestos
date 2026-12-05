@@ -3,8 +3,13 @@ import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { hasMagic } from 'glob'
 import { parseJson, z } from '../boundary/index.ts'
-import { loadOrcheConfig, RoleUnassignedError } from '../config/load.ts'
-import type { OrcheConfig } from '../config/schema.ts'
+import {
+  defaultCliAssignment,
+  loadOrcheConfig,
+  primeCliHealth,
+  RoleUnassignedError,
+} from '../config/load.ts'
+import type { OrcheConfig, RoleAssignment } from '../config/schema.ts'
 import { readUserProfile } from '../config/user-profile.ts'
 import { estimateTokens } from '../context/compress.ts'
 import { getProject } from '../db/projects.ts'
@@ -51,6 +56,7 @@ import {
   cliForTaskEngine,
   requireTaskEngineForAgent,
   taskEngineById,
+  taskEngineForCli,
 } from './executors/task-engines.ts'
 import type { ExecutorEngine, ExecutorOutcome } from './executors/types.ts'
 import {
@@ -78,7 +84,7 @@ import {
 } from './qa.ts'
 import type { Worktree } from './sandbox.ts'
 import { createWorktree, MergeConflictError, mergeWorktreeBack, openWorktree } from './sandbox.ts'
-import { resolveSandboxMode, type SandboxMode } from './sandbox-policy.ts'
+import { listDirtyFiles, resolveSandboxMode, type SandboxMode } from './sandbox-policy.ts'
 import { costBreakdownToJson } from './transcript-parser.ts'
 
 // -- public types --------------------------------------------------------------
@@ -161,6 +167,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
   let retained = false
   let effectiveRoot = projectRoot
   let failureCtx: RunContext | null = null
+  let rolesJson: () => string | null = () => null
   let runInserted = false
   let outcome: ExecutorOutcome | null = null
 
@@ -256,6 +263,8 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       return { policy: p, worktree: wt }
     })
     for (const w of policy.warnings) log.info(w)
+    // El worktree nace de HEAD: lo sin commitear queda fuera y el run lo recuerda para la tarjeta.
+    const excludedFiles = createdWorktree ? listDirtyFiles(projectRoot) : []
 
     if (createdWorktree) {
       worktree = createdWorktree
@@ -282,7 +291,14 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     // classify-route (inline — not yet a middleware)
     ctx.taskClass = t.task_class ?? classifyTask(t.description)
     const effectiveConfig = orcheConfig ?? loadOrcheConfig(projectRoot)
-    const route = autoRoute(t, effectiveConfig)
+    let route = autoRoute(t, effectiveConfig)
+    // Sin rol Executor ni motor propio, la tarea corre con el CLI por defecto (su modelo, vacío).
+    if (!route && !modelOverride && !t.engine && !effectiveConfig.roles.executor) {
+      await primeCliHealth()
+      const fallback = defaultCliAssignment()
+      if (fallback && taskEngineForCli(fallback.agent))
+        route = { agent: fallback.agent, provider: fallback.agent, model: '', source: 'executor' }
+    }
     if (!route && !modelOverride) {
       const engineCli = cliForTaskEngine(t.engine)
       if (engineCli && effectiveConfig.roles.executor)
@@ -291,11 +307,36 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         )
       throw new RoleUnassignedError('executor')
     }
-    const reviewer = roleClient(effectiveConfig, 'reviewer', {
-      cwd: effectiveRoot,
-      projectRoot,
-      timeoutMs: effectiveConfig.external?.timeoutMs,
-    })
+    // El Revisor se resuelve solo si la revisión corre: sin rol asignado, hace de revisor el agente que pidió la
+    // tarea en el chat o, si no, el que la ejecuta.
+    let reviewerClientCache: ReturnType<typeof roleClient> | undefined
+    const reviewerFallback: RoleAssignment | undefined =
+      t.chat_origin ??
+      (route
+        ? {
+            agent: route.agent,
+            model: route.model,
+            effort: route.effort,
+            ...(route.agent === 'api' ? { provider: route.provider } : {}),
+          }
+        : undefined)
+    const effectiveReviewer =
+      effectiveConfig.roles.reviewer ?? reviewerFallback ?? defaultCliAssignment()
+    rolesJson = () =>
+      JSON.stringify({
+        executor: route ? { agent: route.agent, model: route.model } : undefined,
+        reviewer: effectiveReviewer
+          ? { agent: effectiveReviewer.agent, model: effectiveReviewer.model }
+          : undefined,
+        ...(excludedFiles.length ? { excluded: excludedFiles } : {}),
+      })
+    const reviewerClient = () =>
+      (reviewerClientCache ??= roleClient(
+        effectiveConfig,
+        'reviewer',
+        { cwd: effectiveRoot, projectRoot, timeoutMs: effectiveConfig.external?.timeoutMs },
+        reviewerFallback,
+      ))
     ctx.model = modelOverride ?? route!.model
     ctx.providerName = route?.provider ?? t.executor
     const routeAgent = route?.agent ?? cliForTaskEngine(t.engine) ?? 'api'
@@ -383,7 +424,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     if (dryRun) {
       const routeInfo = route ? ` [${route.agent}/${route.model} (${route.source})]` : ''
       console.log(
-        `[harness] dry-run - provider: ${ctx.providerName}, model: ${ctx.model}${routeInfo}, reviewer: ${reviewer.agent}/${reviewer.model}, system: ${system.length} chars`,
+        `[harness] dry-run - provider: ${ctx.providerName}, model: ${ctx.model}${routeInfo}, reviewer: ${effectiveConfig.roles.reviewer ? `${effectiveConfig.roles.reviewer.agent}/${effectiveConfig.roles.reviewer.model}` : 'same agent'}, system: ${system.length} chars`,
       )
       return {
         status: 'done',
@@ -491,6 +532,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         elapsed = Math.round(performance.now() - t0)
         log.error(`parse error: ${e.message}`)
         const runId = insertRun({
+          roles_json: rolesJson(),
           failure_kind: 'parse',
           ...(approvalRunStarted ? { id: approvalRunId } : {}),
           project_id: runProjectId,
@@ -542,6 +584,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       const elapsedLLM = Math.round(performance.now() - t0)
       log.error(`LLM call failed: ${e.message}`)
       const runId = insertRun({
+        roles_json: rolesJson(),
         failure_kind: providerFailureKind(e),
         ...(approvalRunStarted ? { id: approvalRunId } : {}),
         project_id: runProjectId,
@@ -690,6 +733,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       ]
       log.contractViolation(blocked)
       const runId = insertRun({
+        roles_json: rolesJson(),
         failure_kind: 'contract',
         ...(approvalRunStarted ? { id: approvalRunId } : {}),
         project_id: runProjectId,
@@ -750,6 +794,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     const after = snapshotHashes(ctx.effectiveRoot, ctx.task.output)
     if (outcome?.pauseReason) {
       const runId = insertRun({
+        roles_json: rolesJson(),
         id: approvalRunId,
         failure_kind: 'unknown',
         project_id: runProjectId,
@@ -815,6 +860,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       const reason = 'no changes'
       const elapsedMissing = Math.round(performance.now() - t0)
       const runId = insertRun({
+        roles_json: rolesJson(),
         failure_kind: 'output_missing',
         commit_sha: commitSha,
         commit_base_sha: commitBaseSha,
@@ -889,6 +935,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       const reason = `missing declared output(s): ${missing.join(', ')}`
       const elapsedMissing = Math.round(performance.now() - t0)
       const runId = insertRun({
+        roles_json: rolesJson(),
         failure_kind: 'output_missing',
         ...(approvalRunStarted ? { id: approvalRunId } : {}),
         project_id: runProjectId,
@@ -1017,6 +1064,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           : formatCheckFailure(firstFail, expectedExit)
         const elapsedCheck = Math.round(performance.now() - t0)
         const runId = insertRun({
+          roles_json: rolesJson(),
           failure_kind: 'check',
           id: approvalRunId,
           project_id: runProjectId,
@@ -1104,11 +1152,11 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       .map((g) => g.skill)
     if (securitySkill) appliedGateSkills.push(securitySkill)
 
-    const qaJudge = { provider: reviewer.provider, model: reviewer.model }
     const runsReviewer =
       userDoesNotCode ||
       (ctx.task.acceptance_criteria?.length ?? 0) > 0 ||
       appliedGateSkills.filter((s) => s.id !== 'qa-structured').length > 0
+    const qaJudge = runsReviewer ? reviewerClient() : null
     let qa: Omit<Awaited<ReturnType<typeof runQA>>, 'model' | 'verdict'> & {
       model: string | null
       verdict: 'pass' | 'fail' | 'skipped'
@@ -1123,8 +1171,10 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         outputTokens: 0,
         model: null,
       }
+    } else if (!qaJudge) {
+      throw new Error('qa judge missing while review runs')
     } else {
-      if (route?.agent === reviewer.agent && ctx.model === reviewer.model)
+      if (route?.agent === qaJudge.agent && ctx.model === qaJudge.model)
         log.info('qa judge equals executor model — correlated errors risk')
       try {
         qa = await runQA({
@@ -1160,6 +1210,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       } catch (e: any) {
         const reason = `QA no pudo revisar: ${e instanceof Error ? e.message : String(e)}`
         const runId = insertRun({
+          roles_json: rolesJson(),
           failure_kind: 'unexpected',
           id: approvalRunId,
           project_id: runProjectId,
@@ -1179,7 +1230,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           snapshot_after: JSON.stringify(after),
           qa_verdict: null,
           qa_reason: reason,
-          qa_model: qaJudge.model,
+          qa_model: qaJudge?.model ?? null,
           checks_json: JSON.stringify(checksResults),
           file_diffs: JSON.stringify(
             computeFileDiffs(beforeContent, contractResult.written, after),
@@ -1207,7 +1258,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       }
     }
 
-    const qaModel = qa.model ?? qaJudge.model
+    const qaModel = qa.model ?? qaJudge?.model ?? ''
     const qaKnownCost =
       qa.usd !== undefined ? qa.usd : knownCost(qaModel, qa.inputTokens, qa.outputTokens)
     const qaCost = qaKnownCost ?? 0
@@ -1242,6 +1293,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       const rejectedDiffs = computeFileDiffs(beforeContent, contractResult.written, after)
 
       const runId = insertRun({
+        roles_json: rolesJson(),
         failure_kind: 'qa',
         id: approvalRunId,
         project_id: runProjectId,
@@ -1344,6 +1396,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     const fileDiffs = computeFileDiffs(beforeContent, contractResult.written, after)
 
     const runId = insertRun({
+      roles_json: rolesJson(),
       ...(approvalRunStarted ? { id: approvalRunId } : {}),
       project_id: runProjectId,
       cli_session_id: outcome?.cliSessionId ?? null,
@@ -1430,6 +1483,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     if (!runInserted) {
       try {
         runId = insertRun({
+          roles_json: rolesJson(),
           failure_kind: mergeConflict ? 'merge_conflict' : 'unexpected',
           cli_session_id: outcome?.cliSessionId ?? null,
           instinct_ids_json: JSON.stringify(failureCtx?.instinctIds ?? []),

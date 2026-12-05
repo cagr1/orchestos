@@ -59,12 +59,12 @@ describe('buildTaskCards', () => {
     expect(cards.byTask.get('t')?.state).toBe('running')
   })
 
-  test('blocked por árbol sucio', () => {
+  test('pending con árbol sucio sigue pending y conserva los archivos', () => {
     const cards = buildTaskCards([
       held('1', 't'),
       report('2', 't', { outcome: 'pending', dirtyFiles: ['a.ts'] }),
     ])
-    expect(cards.byTask.get('t')?.state).toBe('blocked')
+    expect(cards.byTask.get('t')?.state).toBe('pending')
     expect(cards.byTask.get('t')?.reports[0]?.dirtyFiles).toEqual(['a.ts'])
   })
 

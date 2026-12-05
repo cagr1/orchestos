@@ -59,6 +59,7 @@ export function roleClient(
   cfg: OrcheConfig,
   role: RoleName,
   opts: { cwd: string; projectRoot?: string; timeoutMs?: number; deps?: RoleRunnerDeps },
+  fallback?: RoleAssignment,
 ): RoleClient {
-  return clientFromAssignment(role, resolveRole(cfg, role), opts)
+  return clientFromAssignment(role, resolveRole(cfg, role, fallback), opts)
 }

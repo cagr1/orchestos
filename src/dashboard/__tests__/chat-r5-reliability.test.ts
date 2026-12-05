@@ -205,7 +205,7 @@ it('rejects createTaskRecord without touching tasks.yaml when output is empty', 
   expect(result.sameYaml).toBe(true)
 })
 
-it('chat does not draft or create a task when required model roles are missing', async () => {
+it('chat does not create a task in a project that is not a git repository', async () => {
   const result = await isolated(`
     useTaskTool({ title: 'Modify fixture', description: 'Modify existing fixture', outputs: ['existing.txt'] })
     writeFileSync(join(root, 'orchestos.config.yaml'), 'roles:\\n  orchestrator: { agent: api, provider: openrouter, model: mock/orchestrator }\\n')
@@ -216,7 +216,7 @@ it('chat does not draft or create a task when required model roles are missing',
   `)
   expect(result.status, JSON.stringify(result.payload)).toBe(200)
   expect(result.payload.text).toContain(
-    '⚠ Could not auto-create the task: This project has no model assigned',
+    '⚠ Could not auto-create the task: This project is not a git repository',
   )
   expect(result.tasks).toEqual([])
   expect(result.calls).toBe(0)

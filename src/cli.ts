@@ -11,7 +11,7 @@ import { diagnoseTask } from './agents/diagnose.ts'
 import { resolveDashboardPaths } from './cli-dashboard-paths.ts'
 import { registerSkillCurateImportCommands } from './cli-skill-curate.ts'
 import { registerSkillFetchCommands } from './cli-skill-fetch.ts'
-import { resolveRole } from './config/load.ts'
+import { primeCliHealth, resolveRole } from './config/load.ts'
 import { orchestosDir } from './config/orchestos-home.ts'
 import { buildContextMd, estimateTokens } from './context/compress.ts'
 import { refreshProjectContext } from './context/load.ts'
@@ -48,11 +48,7 @@ import { runGraph } from './run/graph-runner.ts'
 import { runTask } from './run/harness.ts'
 import { RunLogger } from './run/logger.ts'
 import { MAX_RETRIES } from './run/qa.ts'
-import {
-  DIRTY_TREE_REASON_PREFIX,
-  DirtyTreeError,
-  resolveSandboxMode,
-} from './run/sandbox-policy.ts'
+import { resolveSandboxMode } from './run/sandbox-policy.ts'
 import { parseCostBreakdownJson } from './run/transcript-parser.ts'
 import { compileSkill } from './skills/compile.ts'
 import {
@@ -637,6 +633,7 @@ program
       // 1. Classify + resolve model
       const taskClass = classifyTask(opts.task)
       const runConfig = loadOrcheConfig(root)
+      if (!runConfig.roles.executor) await primeCliHealth()
       const runClient = roleClient(runConfig, 'executor', { cwd: root })
       const runProvider =
         runClient.agent === 'api'
@@ -1272,15 +1269,7 @@ task
           const message = err instanceof Error ? err.message : String(err)
           const log = new RunLogger(root, taskId)
           log.error(message)
-          if (err instanceof DirtyTreeError) {
-            // ERP.4.13: no hubo intento — la tarea queda pending y el hilo ofrece "Commit & Run"
-            updateTaskStatus(root, taskId, {
-              status: 'pending',
-              retry_reason: DIRTY_TREE_REASON_PREFIX + err.files.join(', '),
-            })
-          } else {
-            updateTaskStatus(root, taskId, { status: 'failed', retry_reason: message })
-          }
+          updateTaskStatus(root, taskId, { status: 'failed', retry_reason: message })
           console.error(`[task] ✗ ${taskId} failed — ${message}`)
           return 'failed'
         }

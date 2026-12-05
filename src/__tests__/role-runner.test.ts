@@ -2,10 +2,15 @@ import { describe, expect, it } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loadOrcheConfig, RoleUnassignedError, resolveRole } from '../config/load.ts'
+import {
+  loadOrcheConfig,
+  NO_AGENT_CLI_MESSAGE,
+  RoleUnassignedError,
+  resolveRole,
+} from '../config/load.ts'
 import type { OrcheConfig } from '../config/schema.ts'
 import { autoRoute } from '../router/auto-route.ts'
-import { clientFromAssignment, roleClient } from '../router/role-runner.ts'
+import { clientFromAssignment } from '../router/role-runner.ts'
 import { runTask } from '../run/harness.ts'
 import { RunLogger } from '../run/logger.ts'
 import type { Task } from '../tasks/schema.ts'
@@ -129,11 +134,13 @@ describe('role runner', () => {
     expect(apiCtx).toEqual({ projectRoot: '/project' })
   })
 
-  it('throws the exact unassigned role error', () => {
-    expect(() => roleClient(cfg(), 'reviewer', { cwd: '/tmp' })).toThrow(
-      'Reviewer role is unassigned — assign it in Settings → Model routing',
+  it('throws the no-CLI error when nothing can resolve the role', () => {
+    expect(() => resolveRole(cfg(), 'reviewer', undefined, { detect: () => [] })).toThrow(
+      NO_AGENT_CLI_MESSAGE,
     )
-    expect(() => resolveRole(cfg(), 'reviewer')).toThrow(RoleUnassignedError)
+    expect(() => resolveRole(cfg(), 'reviewer', undefined, { detect: () => [] })).toThrow(
+      RoleUnassignedError,
+    )
   })
 
   it('does not migrate an API legacy model into a CLI executor', () => {
@@ -170,12 +177,10 @@ describe('role runner', () => {
     expect(autoRoute(task, cfg())).toBeNull()
   })
 
-  it('fails before the executor provider is called when reviewer is unassigned', async () => {
+  it('does not need a reviewer when no review runs', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'orchestos-no-reviewer-'))
     const oldFetch = globalThis.fetch
-    let calls = 0
     globalThis.fetch = (async () => {
-      calls++
       return new Response('{}')
     }) as unknown as typeof fetch
     try {
@@ -190,8 +195,7 @@ describe('role runner', () => {
         }),
       })
       expect(result.status).toBe('failed')
-      expect(result.retryReason).toContain('Reviewer role is unassigned')
-      expect(calls).toBe(0)
+      expect(result.retryReason).not.toContain('Reviewer role is unassigned')
     } finally {
       globalThis.fetch = oldFetch
       rmSync(dir, { recursive: true, force: true })

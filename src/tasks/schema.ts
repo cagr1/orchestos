@@ -57,6 +57,8 @@ export interface Task {
   executor: TaskExecutor
   /** Per-task model override — wins over orchestos.config.yaml executor_heavy/light role */
   executor_model?: string
+  /** Agente del chat que creó la tarea; el harness lo usa para Revisor y Auxiliar sin asignar. */
+  chat_origin?: { agent: string; model: string }
   /** Per-task planner model — for future sub-agent planning step */
   planner_model?: string
   /** Which ExecutorEngine runs this task — undefined resolves via orchestos.config.yaml, default 'single-shot' (G.3) */
@@ -108,6 +110,7 @@ export function validateTask(t: unknown, index: number): Task {
     skill: typeof task.skill === 'string' ? task.skill : undefined,
     executor,
     executor_model: typeof task.executor_model === 'string' ? task.executor_model : undefined,
+    chat_origin: validateOrigin(task.chat_origin),
     planner_model: typeof task.planner_model === 'string' ? task.planner_model : undefined,
     engine: validateEngine(task.engine, err),
     approvalMode: validateApprovalMode(task.approvalMode, err),
@@ -301,4 +304,11 @@ function validateApprovalMode(
   if (value !== 'full' && value !== 'supervised' && value !== 'auto-edit')
     err('unknown approvalMode')
   return value as ApprovalMode
+}
+
+function validateOrigin(value: unknown): Task['chat_origin'] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const { agent, model } = value as Record<string, unknown>
+  if (typeof agent !== 'string' || !agent.trim() || typeof model !== 'string') return undefined
+  return { agent: agent.trim(), model }
 }

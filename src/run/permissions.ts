@@ -2,7 +2,6 @@
  * UI.8.6 — descripción honesta de lo que puede hacer el agente, derivada de los flags reales
  * de los builders (no de literales duplicados): si un flag cambia, el texto cambia solo.
  */
-import { resolveRole } from '../config/load.ts'
 import type { OrcheConfig } from '../config/schema.ts'
 import { CODEX_TASK_SANDBOX } from './executors/codex.ts'
 import { CLAUDE_TASK_ALLOWED_TOOLS } from './executors/external.ts'
@@ -15,12 +14,7 @@ export interface PermissionsDescription {
 }
 
 export function describePermissions(cfg: OrcheConfig): PermissionsDescription {
-  let agent: string | undefined
-  try {
-    agent = resolveRole(cfg, 'executor').agent
-  } catch {
-    agent = undefined
-  }
+  const agent = cfg.roles.executor?.agent
   let tasks = 'isolated worktree'
   if (agent === 'claude')
     tasks = `isolated worktree · tools: ${CLAUDE_TASK_ALLOWED_TOOLS.split(',').join(', ')}`

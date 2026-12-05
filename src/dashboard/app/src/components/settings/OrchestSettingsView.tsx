@@ -211,7 +211,9 @@ export function validRoutingRule(
   return Boolean(
     (rule.match.output?.length || rule.match.skill?.trim()) &&
       rule.agent &&
-      (rule.model?.trim() || rule.agent === executorAgent),
+      (rule.model?.trim() ||
+        rule.agent === executorAgent ||
+        (rule.model === '' && rule.agent !== 'api')),
   )
 }
 
@@ -1000,6 +1002,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   const [routingRoles, setRoutingRoles] = useState<
     Record<string, { agent: string; model: string; effort?: string } | null>
   >({})
+  const [routingCustomize, setRoutingCustomize] = useState(false)
+  const routingCollapsed = !routingCustomize && Object.values(routingRoles).every((role) => !role)
   const [taskAgentRules, setTaskAgentRules] = useState<RoutingRule[]>([])
   const [config, setConfig] = useState<ConfigResponse | null>(null)
   const [settingsLoading, setSettingsLoading] = useState(true)
@@ -3258,238 +3262,197 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               </span>
             }
           >
-            {suggestUnassignedRoles(routingRoles, routingCatalog, suggestedCli, hiddenClis) !==
-              routingRoles && (
-              <button
-                type="button"
-                className="self-start w-fit px-2.5 py-1.5 rounded-control border border-app text-xs text-app hover:bg-app-elevated"
-                onClick={() =>
-                  setRoutingRoles((current) =>
-                    suggestUnassignedRoles(current, routingCatalog, suggestedCli, hiddenClis),
-                  )
-                }
+            {routingCollapsed && (
+              <div
+                data-settings-anchor="routing-default"
+                className="flex items-center justify-between gap-3 rounded-card border border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)] bg-app-surface p-3.5 text-xs"
               >
-                Use {routingAgentName(suggestedCli)} for unassigned roles
-              </button>
+                <span className="text-[13px] font-medium text-app">All roles: chat agent</span>
+                <Button variant="secondary" size="sm" onClick={() => setRoutingCustomize(true)}>
+                  Customize
+                </Button>
+              </div>
             )}
-            <div className="grid grid-cols-1 gap-3 text-xs lg:grid-cols-2">
-              {(
-                [
-                  ['orchestrator', 'Orchestrator', 'Chat, drafts and task splitting'],
-                  ['executor', 'Executor', 'Runs tasks'],
-                  ['reviewer', 'Reviewer', 'QA (read-only)'],
-                  ['auxiliary', 'Auxiliary', 'Diagnose and memory judge (read-only)'],
-                ] as const
-              ).map(([key, label, desc]) => {
-                const assignment = routingRoles[key] ?? null
-                const agent = routingCatalog.find((entry) => entry.id === assignment?.agent)
-                const missingModel = missingRoleModels(routingRoles, routingCatalog).includes(key)
-                const replacement = assignment
-                  ? suggestReplacement(assignment.model, agent?.models ?? [])
-                  : null
-                const provider = providers.find((entry) => entry.id === assignment?.agent)
-                const selectedModels = agent?.models ?? []
-                const matchingModels = selectedModels.filter((model) =>
-                  `${model.name} ${model.vendor ?? ''} ${model.id}`
-                    .toLowerCase()
-                    .includes(comboboxSearch.toLowerCase()),
-                )
-                const selectedModel = selectedModels.find((model) => model.id === assignment?.model)
-                const modelEfforts = selectedModel?.efforts?.length
-                  ? selectedModel.efforts
-                  : agent?.id === 'api'
-                    ? agent.efforts
-                    : []
-                const selectedName = assignment?.model
-                  ? (selectedModels.find((model) => model.id === assignment.model)?.name ??
-                    assignment.model)
-                  : undefined
-                return (
-                  <div
-                    key={key}
-                    data-role-card
-                    data-settings-anchor={`routing-${key}`}
-                    className="relative space-y-2 rounded-card border border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)] bg-app-surface p-3.5"
+            {!routingCollapsed && (
+              <>
+                {suggestUnassignedRoles(routingRoles, routingCatalog, suggestedCli, hiddenClis) !==
+                  routingRoles && (
+                  <button
+                    type="button"
+                    className="self-start w-fit px-2.5 py-1.5 rounded-control border border-app text-xs text-app hover:bg-app-elevated"
+                    onClick={() =>
+                      setRoutingRoles((current) =>
+                        suggestUnassignedRoles(current, routingCatalog, suggestedCli, hiddenClis),
+                      )
+                    }
                   >
-                    <div>
-                      <div className="text-[13px] font-medium text-app">{label}</div>
-                      <div className="text-xs text-app-muted">{desc}</div>
-                    </div>
-                    {missingModel && assignment && (
-                      <div className="space-y-1 text-xs text-app-muted">
-                        <p>
-                          {language === 'es'
-                            ? 'No está en el catálogo de'
-                            : 'Not in the catalog of'}{' '}
-                          {routingAgentName(assignment.agent)}
-                          {provider?.version ? ` ${provider.version}` : ''}
-                        </p>
-                        {replacement && (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() =>
-                              setRoutingRoles((current) => ({
-                                ...current,
-                                [key]: { ...assignment, model: replacement },
-                              }))
-                            }
-                          >
-                            Use {replacement}
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                    <div className="relative">
-                      <button
-                        type="button"
-                        aria-label={`${label} agent`}
-                        aria-expanded={activeComboboxRole === `${key}-agent`}
-                        onClick={() =>
-                          setActiveComboboxRole(
-                            activeComboboxRole === `${key}-agent` ? null : `${key}-agent`,
-                          )
-                        }
-                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-control bg-app-bg border border-app text-xs text-app text-left"
+                    Use {routingAgentName(suggestedCli)} for unassigned roles
+                  </button>
+                )}
+                <div className="grid grid-cols-1 gap-3 text-xs lg:grid-cols-2">
+                  {(
+                    [
+                      ['orchestrator', 'Orchestrator', 'Chat, drafts and task splitting'],
+                      ['executor', 'Executor', 'Runs tasks'],
+                      ['reviewer', 'Reviewer', 'QA (read-only)'],
+                      ['auxiliary', 'Auxiliary', 'Diagnose and memory judge (read-only)'],
+                    ] as const
+                  ).map(([key, label, desc]) => {
+                    const assignment = routingRoles[key] ?? null
+                    const agent = routingCatalog.find((entry) => entry.id === assignment?.agent)
+                    const missingModel = missingRoleModels(routingRoles, routingCatalog).includes(
+                      key,
+                    )
+                    const replacement = assignment
+                      ? suggestReplacement(assignment.model, agent?.models ?? [])
+                      : null
+                    const provider = providers.find((entry) => entry.id === assignment?.agent)
+                    const selectedModels = agent?.models ?? []
+                    const matchingModels = selectedModels.filter((model) =>
+                      `${model.name} ${model.vendor ?? ''} ${model.id}`
+                        .toLowerCase()
+                        .includes(comboboxSearch.toLowerCase()),
+                    )
+                    const selectedModel = selectedModels.find(
+                      (model) => model.id === assignment?.model,
+                    )
+                    const modelEfforts = selectedModel?.efforts?.length
+                      ? selectedModel.efforts
+                      : agent?.id === 'api'
+                        ? agent.efforts
+                        : []
+                    const selectedName = assignment?.model
+                      ? (selectedModels.find((model) => model.id === assignment.model)?.name ??
+                        assignment.model)
+                      : assignment?.agent && assignment.agent !== 'api'
+                        ? `${routingAgentName(assignment.agent)} default`
+                        : undefined
+                    return (
+                      <div
+                        key={key}
+                        data-role-card
+                        data-settings-anchor={`routing-${key}`}
+                        className="relative space-y-2 rounded-card border border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)] bg-app-surface p-3.5"
                       >
-                        <span>
-                          {assignment?.agent ? routingAgentName(assignment.agent) : 'Unassigned'}
-                        </span>
-                        <ChevronDown className="w-3.5 h-3.5 text-app-muted" />
-                      </button>
-                      {activeComboboxRole === `${key}-agent` && (
-                        <div className="absolute left-0 top-full mt-1 w-full rounded-card bg-app-surface border border-app shadow-2xl z-40 max-h-56 overflow-y-auto">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRoutingRoles((current) => ({ ...current, [key]: null }))
-                              setActiveComboboxRole(null)
-                            }}
-                            className="block w-full text-left px-2.5 py-1.5 text-app"
-                          >
-                            Unassigned
-                          </button>
-                          {routingCatalog
-                            .filter((entry) =>
-                              routingAgentAllowed(key, entry, hiddenClis, assignment?.agent),
-                            )
-                            .map((entry) => (
-                              <button
-                                key={entry.id}
-                                type="button"
-                                disabled={!routingAgentEnabled(entry)}
-                                onClick={() => {
+                        <div>
+                          <div className="text-[13px] font-medium text-app">{label}</div>
+                          <div className="text-xs text-app-muted">{desc}</div>
+                        </div>
+                        {missingModel && assignment && (
+                          <div className="space-y-1 text-xs text-app-muted">
+                            <p>
+                              {language === 'es'
+                                ? 'No está en el catálogo de'
+                                : 'Not in the catalog of'}{' '}
+                              {routingAgentName(assignment.agent)}
+                              {provider?.version ? ` ${provider.version}` : ''}
+                            </p>
+                            {replacement && (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() =>
                                   setRoutingRoles((current) => ({
                                     ...current,
-                                    [key]: routingAssignment(entry),
+                                    [key]: { ...assignment, model: replacement },
                                   }))
-                                  setActiveComboboxRole(null)
-                                }}
-                                className="block w-full text-left px-2.5 py-1.5 text-app hover:bg-app-elevated disabled:opacity-50"
+                                }
                               >
-                                {entry.label ?? entry.id}
-                              </button>
-                            ))}
-                        </div>
-                      )}
-                    </div>
-                    <div className="relative">
-                      <button
-                        type="button"
-                        aria-label={`${label} model`}
-                        disabled={!agent}
-                        onClick={() => {
-                          setActiveComboboxRole(activeComboboxRole === key ? null : key)
-                          setComboboxSearch('')
-                        }}
-                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-control bg-app-bg border border-app text-xs text-app text-left disabled:opacity-50"
-                      >
-                        <span className="truncate">{selectedName || 'Select model'}</span>
-                        <ChevronDown className="w-3.5 h-3.5 text-app-muted" />
-                      </button>
-                      {activeComboboxRole === key && (
-                        // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Captura navegación y Escape de los controles del selector; dialog nativo cambiaría su comportamiento.
-                        <div
-                          role="dialog"
-                          aria-label={`${label} model selector`}
-                          className="absolute left-0 top-full mt-1 w-full rounded-card bg-app-surface border border-app shadow-2xl p-2 z-40 max-h-[55vh] overflow-y-auto"
-                          onKeyDown={(event) => {
-                            if (event.key === 'Escape') setActiveComboboxRole(null)
-                            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                              event.preventDefault()
-                              setActiveModelIndex((index) =>
-                                matchingModels.length
-                                  ? (index +
-                                      (event.key === 'ArrowDown' ? 1 : -1) +
-                                      matchingModels.length) %
-                                    matchingModels.length
-                                  : 0,
+                                Use {replacement}
+                              </Button>
+                            )}
+                          </div>
+                        )}
+                        <div className="relative">
+                          <button
+                            type="button"
+                            aria-label={`${label} agent`}
+                            aria-expanded={activeComboboxRole === `${key}-agent`}
+                            onClick={() =>
+                              setActiveComboboxRole(
+                                activeComboboxRole === `${key}-agent` ? null : `${key}-agent`,
                               )
                             }
-                            if (event.key === 'Enter' && matchingModels[activeModelIndex]) {
-                              const model = matchingModels[activeModelIndex]
-                              setRoutingRoles((current) => ({
-                                ...current,
-                                [key]: assignment
-                                  ? { ...assignment, model: model.id, effort: undefined }
-                                  : null,
-                              }))
-                              setActiveComboboxRole(null)
-                            }
-                          }}
-                        >
-                          <input
-                            ref={comboboxSearchRef}
-                            value={comboboxSearch}
-                            onChange={(event) => setComboboxSearch(event.target.value)}
-                            placeholder="Filter models..."
-                            className="w-full px-2 py-1 bg-app-bg border border-app rounded-control text-xs text-app"
-                          />
-                          {assignment?.model &&
-                            !selectedModels.some((model) => model.id === assignment.model) && (
+                            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-control bg-app-bg border border-app text-xs text-app text-left"
+                          >
+                            <span>
+                              {assignment?.agent
+                                ? routingAgentName(assignment.agent)
+                                : 'Unassigned'}
+                            </span>
+                            <ChevronDown className="w-3.5 h-3.5 text-app-muted" />
+                          </button>
+                          {activeComboboxRole === `${key}-agent` && (
+                            <div className="absolute left-0 top-full mt-1 w-full rounded-card bg-app-surface border border-app shadow-2xl z-40 max-h-56 overflow-y-auto">
                               <button
                                 type="button"
-                                className="block w-full text-left p-1.5 text-app"
-                                onClick={() => setActiveComboboxRole(null)}
-                              >
-                                {assignment.model}
-                              </button>
-                            )}
-                          {matchingModels.length === 0 && (
-                            <div className="px-2 py-2 text-app-muted">No models match</div>
-                          )}
-                          {matchingModels.map((model) =>
-                            model.id ? (
-                              <Tooltip content={model.id} key={model.id}>
-                                <button
-                                  type="button"
-                                  className="block w-full text-left p-1.5 hover:bg-app-elevated text-app"
-                                  onClick={() => {
-                                    setRoutingRoles((current) => ({
-                                      ...current,
-                                      [key]: assignment
-                                        ? { ...assignment, model: model.id, effort: undefined }
-                                        : null,
-                                    }))
-                                    setActiveComboboxRole(null)
-                                  }}
-                                >
-                                  <span className="flex items-center justify-between gap-2">
-                                    <span className="truncate">{model.name}</span>
-                                    {model.vendor && (
-                                      <span className="text-app-muted text-[10px]">
-                                        {model.vendor}
-                                      </span>
-                                    )}
-                                  </span>
-                                </button>
-                              </Tooltip>
-                            ) : (
-                              <button
-                                key={model.id}
-                                type="button"
-                                className="block w-full text-left p-1.5 hover:bg-app-elevated text-app"
                                 onClick={() => {
+                                  setRoutingRoles((current) => ({ ...current, [key]: null }))
+                                  setActiveComboboxRole(null)
+                                }}
+                                className="block w-full text-left px-2.5 py-1.5 text-app"
+                              >
+                                Unassigned
+                              </button>
+                              {routingCatalog
+                                .filter((entry) =>
+                                  routingAgentAllowed(key, entry, hiddenClis, assignment?.agent),
+                                )
+                                .map((entry) => (
+                                  <button
+                                    key={entry.id}
+                                    type="button"
+                                    disabled={!routingAgentEnabled(entry)}
+                                    onClick={() => {
+                                      setRoutingRoles((current) => ({
+                                        ...current,
+                                        [key]: routingAssignment(entry),
+                                      }))
+                                      setActiveComboboxRole(null)
+                                    }}
+                                    className="block w-full text-left px-2.5 py-1.5 text-app hover:bg-app-elevated disabled:opacity-50"
+                                  >
+                                    {entry.label ?? entry.id}
+                                  </button>
+                                ))}
+                            </div>
+                          )}
+                        </div>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            aria-label={`${label} model`}
+                            disabled={!agent}
+                            onClick={() => {
+                              setActiveComboboxRole(activeComboboxRole === key ? null : key)
+                              setComboboxSearch('')
+                            }}
+                            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-control bg-app-bg border border-app text-xs text-app text-left disabled:opacity-50"
+                          >
+                            <span className="truncate">{selectedName || 'Select model'}</span>
+                            <ChevronDown className="w-3.5 h-3.5 text-app-muted" />
+                          </button>
+                          {activeComboboxRole === key && (
+                            // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Captura navegación y Escape de los controles del selector; dialog nativo cambiaría su comportamiento.
+                            <div
+                              role="dialog"
+                              aria-label={`${label} model selector`}
+                              className="absolute left-0 top-full mt-1 w-full rounded-card bg-app-surface border border-app shadow-2xl p-2 z-40 max-h-[55vh] overflow-y-auto"
+                              onKeyDown={(event) => {
+                                if (event.key === 'Escape') setActiveComboboxRole(null)
+                                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                                  event.preventDefault()
+                                  setActiveModelIndex((index) =>
+                                    matchingModels.length
+                                      ? (index +
+                                          (event.key === 'ArrowDown' ? 1 : -1) +
+                                          matchingModels.length) %
+                                        matchingModels.length
+                                      : 0,
+                                  )
+                                }
+                                if (event.key === 'Enter' && matchingModels[activeModelIndex]) {
+                                  const model = matchingModels[activeModelIndex]
                                   setRoutingRoles((current) => ({
                                     ...current,
                                     [key]: assignment
@@ -3497,75 +3460,139 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                       : null,
                                   }))
                                   setActiveComboboxRole(null)
-                                }}
-                              >
-                                <span className="flex items-center justify-between gap-2">
-                                  <span className="truncate">{model.name}</span>
-                                  {model.vendor && (
-                                    <span className="text-app-muted text-[10px]">
-                                      {model.vendor}
+                                }
+                              }}
+                            >
+                              <input
+                                ref={comboboxSearchRef}
+                                value={comboboxSearch}
+                                onChange={(event) => setComboboxSearch(event.target.value)}
+                                placeholder="Filter models..."
+                                className="w-full px-2 py-1 bg-app-bg border border-app rounded-control text-xs text-app"
+                              />
+                              {assignment?.model &&
+                                !selectedModels.some((model) => model.id === assignment.model) && (
+                                  <button
+                                    type="button"
+                                    className="block w-full text-left p-1.5 text-app"
+                                    onClick={() => setActiveComboboxRole(null)}
+                                  >
+                                    {assignment.model}
+                                  </button>
+                                )}
+                              {matchingModels.length === 0 && (
+                                <div className="px-2 py-2 text-app-muted">No models match</div>
+                              )}
+                              {matchingModels.map((model) =>
+                                model.id ? (
+                                  <Tooltip content={model.id} key={model.id}>
+                                    <button
+                                      type="button"
+                                      className="block w-full text-left p-1.5 hover:bg-app-elevated text-app"
+                                      onClick={() => {
+                                        setRoutingRoles((current) => ({
+                                          ...current,
+                                          [key]: assignment
+                                            ? { ...assignment, model: model.id, effort: undefined }
+                                            : null,
+                                        }))
+                                        setActiveComboboxRole(null)
+                                      }}
+                                    >
+                                      <span className="flex items-center justify-between gap-2">
+                                        <span className="truncate">{model.name}</span>
+                                        {model.vendor && (
+                                          <span className="text-app-muted text-[10px]">
+                                            {model.vendor}
+                                          </span>
+                                        )}
+                                      </span>
+                                    </button>
+                                  </Tooltip>
+                                ) : (
+                                  <button
+                                    key={model.id}
+                                    type="button"
+                                    className="block w-full text-left p-1.5 hover:bg-app-elevated text-app"
+                                    onClick={() => {
+                                      setRoutingRoles((current) => ({
+                                        ...current,
+                                        [key]: assignment
+                                          ? { ...assignment, model: model.id, effort: undefined }
+                                          : null,
+                                      }))
+                                      setActiveComboboxRole(null)
+                                    }}
+                                  >
+                                    <span className="flex items-center justify-between gap-2">
+                                      <span className="truncate">{model.name}</span>
+                                      {model.vendor && (
+                                        <span className="text-app-muted text-[10px]">
+                                          {model.vendor}
+                                        </span>
+                                      )}
                                     </span>
-                                  )}
-                                </span>
-                              </button>
-                            ),
+                                  </button>
+                                ),
+                              )}
+                            </div>
                           )}
                         </div>
-                      )}
-                    </div>
-                    {modelEfforts.length ? (
-                      <div className="relative">
-                        <button
-                          type="button"
-                          aria-label={`${label} effort`}
-                          aria-expanded={activeComboboxRole === `${key}-effort`}
-                          onClick={() =>
-                            setActiveComboboxRole(
-                              activeComboboxRole === `${key}-effort` ? null : `${key}-effort`,
-                            )
-                          }
-                          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-control bg-app-bg border border-app text-xs text-app text-left"
-                        >
-                          <span>{assignment?.effort ?? 'Default effort'}</span>
-                          <ChevronDown className="w-3.5 h-3.5 text-app-muted" />
-                        </button>
-                        {activeComboboxRole === `${key}-effort` && (
-                          <div className="absolute left-0 top-full mt-1 w-full rounded-card bg-app-surface border border-app shadow-2xl z-40">
-                            {['', ...modelEfforts].map((effort) => (
-                              <button
-                                key={effort || 'default'}
-                                type="button"
-                                onClick={() => {
-                                  setRoutingRoles((current) => ({
-                                    ...current,
-                                    [key]: assignment
-                                      ? { ...assignment, effort: effort || undefined }
-                                      : null,
-                                  }))
-                                  setActiveComboboxRole(null)
-                                }}
-                                className="block w-full text-left px-2.5 py-1.5 text-app hover:bg-app-elevated"
-                              >
-                                {effort || 'Default effort'}
-                              </button>
-                            ))}
+                        {modelEfforts.length ? (
+                          <div className="relative">
+                            <button
+                              type="button"
+                              aria-label={`${label} effort`}
+                              aria-expanded={activeComboboxRole === `${key}-effort`}
+                              onClick={() =>
+                                setActiveComboboxRole(
+                                  activeComboboxRole === `${key}-effort` ? null : `${key}-effort`,
+                                )
+                              }
+                              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-control bg-app-bg border border-app text-xs text-app text-left"
+                            >
+                              <span>{assignment?.effort ?? 'Default effort'}</span>
+                              <ChevronDown className="w-3.5 h-3.5 text-app-muted" />
+                            </button>
+                            {activeComboboxRole === `${key}-effort` && (
+                              <div className="absolute left-0 top-full mt-1 w-full rounded-card bg-app-surface border border-app shadow-2xl z-40">
+                                {['', ...modelEfforts].map((effort) => (
+                                  <button
+                                    key={effort || 'default'}
+                                    type="button"
+                                    onClick={() => {
+                                      setRoutingRoles((current) => ({
+                                        ...current,
+                                        [key]: assignment
+                                          ? { ...assignment, effort: effort || undefined }
+                                          : null,
+                                      }))
+                                      setActiveComboboxRole(null)
+                                    }}
+                                    className="block w-full text-left px-2.5 py-1.5 text-app hover:bg-app-elevated"
+                                  >
+                                    {effort || 'Default effort'}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                           </div>
-                        )}
+                        ) : null}
+                        {agent?.error && <div className="text-app-muted">{agent.error}</div>}
+                        {key === 'reviewer' &&
+                          (
+                            config as (ConfigResponse & { roleWarnings?: string[] }) | null
+                          )?.roleWarnings?.includes('reviewer-same-as-executor') && (
+                            <div className="text-app-muted">
+                              Same agent and model as Executor: errors may correlate.
+                            </div>
+                          )}
                       </div>
-                    ) : null}
-                    {agent?.error && <div className="text-app-muted">{agent.error}</div>}
-                    {key === 'reviewer' &&
-                      (
-                        config as (ConfigResponse & { roleWarnings?: string[] }) | null
-                      )?.roleWarnings?.includes('reviewer-same-as-executor') && (
-                        <div className="text-app-muted">
-                          Same agent and model as Executor: errors may correlate.
-                        </div>
-                      )}
-                  </div>
-                )
-              })}
-            </div>
+                    )
+                  })}
+                </div>
+              </>
+            )}
             <div
               data-settings-anchor="routing-rules"
               className="overflow-hidden rounded-card border border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)] bg-app-surface text-xs"
@@ -3725,9 +3752,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                   .find((entry) => entry.id === rule.agent)
                                   ?.models.find((model) => model.id === rule.model)?.name ??
                                 rule.model)
-                              : rule.agent === routingRoles.executor?.agent
-                                ? 'Executor model'
-                                : 'Model required'}
+                              : rule.model === '' && rule.agent !== 'api'
+                                ? 'CLI default'
+                                : rule.agent === routingRoles.executor?.agent
+                                  ? 'Executor model'
+                                  : 'Model required'}
                           </span>
                           <ChevronDown className="w-3.5 h-3.5 text-app-muted" />
                         </button>

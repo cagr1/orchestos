@@ -3,12 +3,15 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  defaultCliAssignment,
   loadOrcheConfig,
+  NO_AGENT_CLI_MESSAGE,
   RoleUnassignedError,
   resolveRole,
   taskCreationBlocker,
 } from '../config/load.ts'
 import { handleApiConfigGet, handleApiConfigSet } from '../dashboard/handlers/config.ts'
+import { taskFieldsFromRule } from '../router/engine-cascade.ts'
 
 const cwd = process.cwd()
 afterEach(() => process.chdir(cwd))
@@ -17,7 +20,7 @@ const request = (body: unknown) =>
 const temp = () => mkdtempSync(join(tmpdir(), 'model-roles-'))
 
 describe('model roles config', () => {
-  it('blocks chat task creation only when required roles are missing', () => {
+  it('blocks chat task creation only for an invalid rule or a non-git project', () => {
     const root = temp()
     try {
       writeFileSync(
@@ -40,10 +43,13 @@ describe('model roles config', () => {
       expect(taskCreationBlocker(gitCfg, [], { isGitRepo: false })).toBeNull()
 
       writeFileSync(join(root, 'orchestos.config.yaml'), '')
-      const missing = taskCreationBlocker(loadOrcheConfig(root))!
-      expect(missing).toContain('Orchestrator and Executor')
-      expect(missing).toContain('Settings → Model routing')
-      expect(taskCreationBlocker(loadOrcheConfig(root), [], { isGitRepo: false })).toBe(missing)
+      expect(taskCreationBlocker(loadOrcheConfig(root))).toBeNull()
+      expect(
+        taskCreationBlocker(loadOrcheConfig(root), [], { isGitRepo: false, chatAgent: 'codex' }),
+      ).toContain('not a git repository')
+      expect(
+        taskCreationBlocker(loadOrcheConfig(root), [], { isGitRepo: false, chatAgent: 'api' }),
+      ).toBeNull()
       writeFileSync(
         join(root, 'orchestos.config.yaml'),
         'roles:\n  orchestrator: { agent: codex, model: m }\n  executor: { agent: codex, model: m }\n',
@@ -60,7 +66,58 @@ describe('model roles config', () => {
       expect(taskCreationBlocker(cfg, ['src/app.ts'], { isGitRepo: false })).toContain(
         'codex agent',
       )
-      expect(taskCreationBlocker(cfg, ['docs/hola.md'])).toContain('Executor role. Assign it')
+      expect(taskCreationBlocker(cfg, ['docs/hola.md'])).toBeNull()
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+  it('default CLI skips unauthenticated and unmeasured CLIs', () => {
+    const detect = () => [
+      { id: 'claude', installed: true },
+      { id: 'codex', installed: true },
+    ]
+    const health = (entries: [string, boolean][]) => () =>
+      new Map(entries.map(([id, functional]) => [id, { functional }]))
+    expect(defaultCliAssignment({ detect, health: health([]) })).toBeUndefined()
+    expect(
+      defaultCliAssignment({
+        detect,
+        health: health([
+          ['claude', false],
+          ['codex', true],
+        ]),
+      }),
+    ).toEqual({ agent: 'codex', model: '' })
+  })
+  it('persists roleChoice as its own field, without assigning a role', async () => {
+    const root = temp()
+    try {
+      writeFileSync(join(root, 'orchestos.config.yaml'), 'agent: codex\n')
+      process.chdir(root)
+      expect((await handleApiConfigSet(request({ roleChoice: 'solo' }))).status).toBe(200)
+      expect(loadOrcheConfig(root).roleChoice).toBe('solo')
+      expect(loadOrcheConfig(root).roles.reviewer).toBeUndefined()
+      const read = (await (await handleApiConfigGet(root)).json()) as { roleChoice: unknown }
+      expect(read.roleChoice).toBe('solo')
+      expect((await handleApiConfigSet(request({ roleChoice: 'otro' }))).status).toBe(400)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+  it('accepts an empty model on a CLI task rule but not on an api rule', () => {
+    const root = temp()
+    try {
+      writeFileSync(
+        join(root, 'orchestos.config.yaml'),
+        'taskAgentRules:\n  - match: { output: ["src/**"] }\n    agent: codex\n    model: ""\n  - match: { output: ["api/**"] }\n    agent: api\n    model: ""\n',
+      )
+      const cfg = loadOrcheConfig(root)
+      expect(cfg.taskAgentRules![0]!.model).toBe('')
+      expect(cfg.taskAgentRules![1]!.model).toBeUndefined()
+      expect(taskCreationBlocker(cfg, ['src/app.ts'])).toBeNull()
+      expect(taskFieldsFromRule(cfg.taskAgentRules![0]!, cfg)).toMatchObject({
+        executor_model: '',
+      })
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
@@ -98,19 +155,18 @@ describe('model roles config', () => {
       rmSync(root, { recursive: true, force: true })
     }
   })
-  it('has no role defaults and gives the exact unassigned error', () => {
+  it('has no role defaults and gives the no-CLI error', () => {
     const root = temp()
     try {
       const cfg = loadOrcheConfig(root)
       expect(cfg.roles).toEqual({})
-      expect(() => resolveRole(cfg, 'executor')).toThrow(new RoleUnassignedError('executor'))
-      try {
-        resolveRole(cfg, 'executor')
-      } catch (error) {
-        expect((error as Error).message).toBe(
-          'Executor role is unassigned — assign it in Settings → Model routing',
-        )
-      }
+      const none = { detect: () => [] }
+      expect(() => resolveRole(cfg, 'executor', undefined, none)).toThrow(
+        new RoleUnassignedError('executor', NO_AGENT_CLI_MESSAGE),
+      )
+      expect(new RoleUnassignedError('executor').message).toBe(
+        'Executor role is unassigned — assign it in Settings → Model routing',
+      )
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

@@ -24,7 +24,8 @@ import {
   taskAgentIds,
   taskFieldsFromRule,
 } from '../router/engine-cascade.ts'
-import { allClis, configuredClis } from '../run/executors/cli-registry.ts'
+import { lastKnownCliHealth, readCliHealth } from '../run/executors/cli-health.ts'
+import { allClis, configuredClis, detectInstalledClis } from '../run/executors/cli-registry.ts'
 import type { Task } from '../tasks/schema.ts'
 import { orchestosDir } from './orchestos-home.ts'
 import {
@@ -52,27 +53,55 @@ export function isAgentChoice(value: unknown): value is AgentChoice {
  * Never throws — worst case returns DEFAULT_CONFIG.
  */
 export function loadOrcheConfig(projectPath?: string): OrcheConfig {
-  const candidates: string[] = []
-  if (projectPath) candidates.push(join(projectPath, 'orchestos.config.yaml'))
-  candidates.push(join(orchestosDir(), 'config.yaml'))
+  const projectFile = projectPath ? join(projectPath, 'orchestos.config.yaml') : undefined
+  const globalRaw = readRawConfig(join(orchestosDir(), 'config.yaml'))
+  const projectRaw = projectFile ? readRawConfig(projectFile) : undefined
+  if (projectRaw && projectRaw.clis !== undefined)
+    console.error('[config] ignorando clis del proyecto: solo se permite config global')
+  const merged = mergeRawConfigs(globalRaw, projectRaw)
+  if (!merged) return { ...DEFAULT_CONFIG, clis: configuredClis() }
+  return { ...mergeWithDefaults(merged), clis: configuredClis() }
+}
 
-  for (const candidate of candidates) {
-    if (!existsSync(candidate)) continue
-    try {
-      const raw = parse(readFileSync(candidate, 'utf8')) as Record<string, unknown>
-      if (
-        projectPath &&
-        candidate === join(projectPath, 'orchestos.config.yaml') &&
-        raw.clis !== undefined
-      )
-        console.error('[config] ignorando clis del proyecto: solo se permite config global')
-      return { ...mergeWithDefaults(raw), clis: configuredClis() }
-    } catch {
-      // malformed YAML → skip to next candidate
-    }
+function readRawConfig(path: string): Record<string, unknown> | undefined {
+  if (!existsSync(path)) return undefined
+  try {
+    const raw = parse(readFileSync(path, 'utf8')) as unknown
+    return raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : undefined
+  } catch {
+    return undefined // malformed YAML → treated as absent
   }
+}
 
-  return { ...DEFAULT_CONFIG, clis: configuredClis() }
+function plainObject(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+}
+
+/** Project values override the global ones per field; `roles` and `models` merge per key. */
+function mergeRawConfigs(
+  globalRaw: Record<string, unknown> | undefined,
+  projectRaw: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (!globalRaw) return projectRaw && withoutClis(projectRaw)
+  if (!projectRaw) return globalRaw
+  const merged: Record<string, unknown> = { ...globalRaw }
+  for (const [key, value] of Object.entries(withoutClis(projectRaw))) {
+    if (key === 'roles' || key === 'models') continue
+    if (value !== undefined && value !== null) merged[key] = value
+  }
+  // `roles.<name>: null` en el proyecto desasigna el rol heredado.
+  merged.roles = { ...plainObject(globalRaw.roles), ...plainObject(projectRaw.roles) }
+  merged.models = { ...plainObject(globalRaw.models), ...plainObject(projectRaw.models) }
+  return merged
+}
+
+function withoutClis(raw: Record<string, unknown>): Record<string, unknown> {
+  const { clis: _clis, ...rest } = raw
+  return rest
 }
 
 function mergeWithDefaults(raw: Record<string, unknown>): OrcheConfig {
@@ -113,6 +142,7 @@ function mergeWithDefaults(raw: Record<string, unknown>): OrcheConfig {
     external: parseExternalConfig(raw.external),
     sandbox: parseSandboxConfig(raw.sandbox),
     permissionMode: raw.permissionMode === 'manual' ? 'manual' : undefined,
+    roleChoice: raw.roleChoice === 'solo' || raw.roleChoice === 'team' ? raw.roleChoice : undefined,
   }
 }
 
@@ -167,7 +197,8 @@ function resolveRoles(raw: Record<string, unknown>): Partial<Record<RoleName, Ro
         typeof obj.agent !== 'string' ||
         !obj.agent.trim() ||
         typeof obj.model !== 'string' ||
-        !obj.model.trim()
+        // Modelo vacío = default del CLI; solo un modelo API es obligatorio.
+        (obj.agent === 'api' && !obj.model.trim())
       ) {
         warnIgnored(`roles.${name}`, value, ['{ agent, model }'])
         continue
@@ -198,50 +229,73 @@ function resolveRoles(raw: Record<string, unknown>): Partial<Record<RoleName, Ro
 }
 
 export class RoleUnassignedError extends Error {
-  constructor(role: RoleName) {
+  constructor(role: RoleName, message?: string) {
     super(
-      `${role.charAt(0).toUpperCase()}${role.slice(1)} role is unassigned — assign it in Settings → Model routing`,
+      message ??
+        `${role.charAt(0).toUpperCase()}${role.slice(1)} role is unassigned — assign it in Settings → Model routing`,
     )
     this.name = 'RoleUnassignedError'
   }
 }
 
-export function resolveRole(cfg: OrcheConfig, role: RoleName): RoleAssignment {
-  const assignment = cfg.roles[role]
-  if (!assignment) throw new RoleUnassignedError(role)
+export const NO_AGENT_CLI_MESSAGE =
+  'No agent CLI found — install one or assign a model in Settings → Model routing'
+
+/** Sondea la salud de los CLI si nunca se midió: `defaultCliAssignment` es síncrono y solo lee la caché. */
+export async function primeCliHealth(): Promise<void> {
+  if (lastKnownCliHealth().size === 0) await readCliHealth().catch(() => [])
+}
+
+/**
+ * Primer CLI instalado y con sesión, en el orden de `cli-registry`. Sin modelo: cada CLI usa el suyo.
+ * `health` es la última medición conocida; un CLI sin medición no es elegible (`primeCliHealth` la hace antes).
+ */
+export function defaultCliAssignment(
+  deps: {
+    detect?: () => { id: string; installed: boolean }[]
+    health?: () => ReadonlyMap<string, { functional: boolean }>
+  } = {},
+): RoleAssignment | undefined {
+  const health = (deps.health ?? lastKnownCliHealth)()
+  const cli = (deps.detect ?? detectInstalledClis)().find(
+    (entry) => entry.installed && health.get(entry.id)?.functional === true,
+  )
+  return cli ? { agent: cli.id, model: '' } : undefined
+}
+
+/** Proyecto → global (ya fusionados en `cfg`) → `fallback` → CLI por defecto; sin nada, el rol sigue sin asignar. */
+export function resolveRole(
+  cfg: OrcheConfig,
+  role: RoleName,
+  fallback?: RoleAssignment,
+  deps?: Parameters<typeof defaultCliAssignment>[0],
+): RoleAssignment {
+  const assignment = cfg.roles[role] ?? fallback ?? defaultCliAssignment(deps)
+  if (!assignment) throw new RoleUnassignedError(role, NO_AGENT_CLI_MESSAGE)
   return assignment
 }
 
 /**
- * USO.44 — roles sin los que una tarea pedida desde el chat no se crea ni arranca: el orquestador redacta el
- * borrador y el ejecutor la corre (salvo que una regla `taskAgentRules` elija el agente).
- * El revisor se exige al lanzar con `launchTask`, no al crear. `null` = se puede crear.
+ * Una tarea pedida desde el chat se crea sin roles asignados: quien no tiene rol usa el agente del chat o el CLI por
+ * defecto. Solo bloquea una regla `taskAgentRules` inválida o un proyecto sin git cuyo agente exige copia aislada.
+ * `null` = se puede crear.
  */
 export function taskCreationBlocker(
   cfg: OrcheConfig,
   outputs: string[] = [],
-  options: { isGitRepo: boolean } = { isGitRepo: true },
+  options: { isGitRepo: boolean; chatAgent?: string } = { isGitRepo: true },
 ): string | null {
-  const needed: RoleName[] = [
-    'orchestrator',
-    ...(resolveProjectAgentRule(cfg.taskAgentRules, { output: outputs })
-      ? []
-      : (['executor'] as RoleName[])),
-  ]
-  const missing = needed.filter((role) => !cfg.roles[role])
-  if (!missing.length) {
-    const rule = resolveProjectAgentRule(cfg.taskAgentRules, { output: outputs })
-    const fields = rule ? taskFieldsFromRule(rule, cfg) : {}
-    if ('error' in fields) return fields.error
-    const agent = autoRoute({ ...fields } as Task, cfg)?.agent
-    if (!options.isGitRepo && agent && agent !== 'api' && agent !== 'local')
-      return `This project is not a git repository, and the ${agent} agent runs tasks only in an isolated git copy. Click "Initialize git" in the chat, or run git init and make a first commit, then ask again.`
-    return null
-  }
-  const names = missing.map((role) => `${role.charAt(0).toUpperCase()}${role.slice(1)}`)
-  const list =
-    names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
-  return `This project has no model assigned for the ${list} role${missing.length > 1 ? 's' : ''}. Assign ${missing.length > 1 ? 'them' : 'it'} in Settings → Model routing, then ask again.`
+  const rule = resolveProjectAgentRule(cfg.taskAgentRules, { output: outputs })
+  const fields = rule ? taskFieldsFromRule(rule, cfg) : {}
+  if ('error' in fields) return fields.error
+  const agent =
+    autoRoute({ ...fields } as Task, cfg)?.agent ??
+    cfg.roles.executor?.agent ??
+    options.chatAgent ??
+    defaultCliAssignment()?.agent
+  if (!options.isGitRepo && agent && agent !== 'api' && agent !== 'local')
+    return `This project is not a git repository, and the ${agent} agent runs tasks only in an isolated git copy. Click "Initialize git" in the chat, or run git init and make a first commit, then ask again.`
+  return null
 }
 
 /** Avisa en vez de descartar en silencio — un typo no debe cambiar el agente sin decirlo. */
@@ -320,7 +374,11 @@ function parseTaskAgentRules(v: unknown): TaskAgentRule[] | undefined {
     rules.push({
       match: { output, skill },
       agent: obj.agent,
-      model: typeof obj.model === 'string' && obj.model.trim() ? obj.model.trim() : undefined,
+      // Modelo vacío = default del CLI; solo un agente API exige modelo.
+      model:
+        typeof obj.model === 'string' && (obj.model.trim() || obj.agent !== 'api')
+          ? obj.model.trim()
+          : undefined,
       cli_effort: typeof obj.cli_effort === 'string' ? obj.cli_effort : undefined,
     })
   }
