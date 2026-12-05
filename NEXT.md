@@ -26,6 +26,11 @@ Cerrado 2026-12-04 (sesión Opus): **USO.75 `c8c3d734`** (no-store en toda la AP
 **USO.76 `02050698`** (Stop no pisa `done`; textos en inglés). `test:coverage` 3449/0. Dashboard de 4242 reiniciado con
 todo (12-04 11:37). Decisiones de Carlos: USO.77 (cambiar de CLI en un chat) y USO.78 (roles opcionales, GO) en `PLAN.md`.
 
+Cerrado 2026-12-04 (sesión Opus, tarde): **USO.78 `a4262390`** (roles opcionales; ejecutó Sonnet tras 3 paradas de Sol
+por huecos del spec; qa Sol: 7 defectos corregidos; `test:coverage` 3461/0; en vivo con Playwright). Docs Mintlify
+`cagr1/docs` `cfc8ee4`. Ideas nuevas en `PLAN.md`: USO.79, USO.80; WIN.6d abierto.
+Decisión pendiente de Carlos: la tarjeta Solo/Team no sale en Chat sin proyecto (no hay dónde guardar la elección).
+
 Siguiente, en orden:
 1. **USO.78 cerrado (12-04)**; pulido pendiente, chico: el botón dice "Solo claude-opus-5-5" (usar la etiqueta del
    composer, "Opus 5.5"), y "Use Codex" de la tarjeta de tarea repite lo que ofrece "Team" mientras la tarjeta Solo/Team
@@ -72,6 +77,12 @@ Dashboard de 4242: log en `/tmp/orchestos-dashboard.log`.
 Docs de Mintlify (12-04): reconciliados con `63c6f60` y subidos a `cagr1/docs` (`cfc8ee4`). Hallazgo: el loader
 no conserva `requireSpec` del YAML (`src/config/load.ts`), así que el gate de spec no se activa por config.
 El quickstart describe pasos que USO.78 quitará.
+
+Trampas (2026-12-04, tarde): si el CLI `claude` global pierde su binario nativo, el `grep` del shell de Claude Code
+también falla (es una función que lo llama): usar `/usr/bin/grep` y reinstalar con `npm install -g
+@anthropic-ai/claude-code@<versión>`; `check-ui-text` solo lee líneas que **empiezan** con "Texto visible:" (una por
+grupo); `--live` de `item:close` debe nombrar Playwright o navegador; el hook brain-no-code niega un Bash que contenga
+la cadena `src/cli.ts` aunque solo lo ejecute.
 
 Trampas (2026-12-04): el hook brain-no-code niega al cerebro tocar `src/` aun en una copia de `/tmp` (la contraprueba
 la hace el ejecutor; el sandbox de Codex a veces no abre el navegador: `listen EPERM`, el gate lo corre el cerebro);
