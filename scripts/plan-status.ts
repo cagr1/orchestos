@@ -5,7 +5,7 @@
  * (prosa + evidencia). Este módulo la parsea a una forma machine-readable
  * DERIVADA — nunca al revés. `.orchestos/feature-status.json` se regenera
  * siempre desde PLAN.md (scripts/generate-feature-status.ts) y jamás se
- * edita a mano, el mismo contrato que `runs-summary.json`.
+ * edita a mano.
  *
  * Discriminador de ítem de trabajo: checkbox, ID ASCII y título en negrita.
  * El marcador de delegación antiguo se acepta al leer, pero no forma parte

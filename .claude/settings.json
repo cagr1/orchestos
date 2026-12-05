@@ -25,9 +25,7 @@
       "Bash(git commit *)",
       "Bash(git push *)",
       "Bash(git pull *)",
-      "Bash(git fetch *)",
-      "Read(runs-summary.json)",
-      "Edit(DREAMING.md)"
+      "Bash(git fetch *)"
     ]
   },
   "description": "Allowlist mínimo para que la rutina programada orchestos-dreaming (scripts/dreaming) corra sin prompts de permiso en el sandbox cloud, donde el repo se clona fresco y .claude/settings.local.json (gitignored) no está disponible.",

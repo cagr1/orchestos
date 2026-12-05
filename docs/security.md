@@ -64,7 +64,6 @@ no evidencia de que las dependencias estén sanas. Implementación: `scripts/sec
   siguen sujetos al reset de datos de prueba).
 - `run_steps` y `chat_task_bar_events`: efímeros; purga manual tras 30 días
   (`src/db/retention.ts`). Toda purga ofrece preview, devuelve conteos por tabla y es transaccional.
-- `runs-summary.json` no incluye prompt, resultado crudo, checks completos, diffs ni memoria.
 - El diagnóstico LLM pasa por `redactSensitive()`; un proveedor externo nunca recibe una API key de
   un run antiguo.
 - Backups: copia sensible completa, `0600`, fuera de Git, sin envío automático ni purga automática.

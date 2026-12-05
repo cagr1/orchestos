@@ -3,7 +3,7 @@
  *
  * H.3.1 — regenera `.orchestos/feature-status.json` desde PLAN.md. Se corre
  * en cada pre-commit (scripts/pre-commit.sh) y queda commiteado junto con
- * PLAN.md, igual que `runs-summary.json` — nunca se edita a mano.
+ * PLAN.md — nunca se edita a mano.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'

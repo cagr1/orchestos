@@ -18,15 +18,16 @@ for (const withPostCommit of [false, true]) {
     try {
       git('init', '-q')
       writeFileSync(join(root, 'otro.txt'), 'original\n')
-      writeFileSync(join(root, 'runs-summary.json'), '[]\n')
-      git('add', '--', 'otro.txt', 'runs-summary.json')
+      mkdirSync(join(root, '.orchestos'), { recursive: true })
+      writeFileSync(join(root, '.orchestos/feature-status.json'), '[]\n')
+      git('add', '--', 'otro.txt', '.orchestos/feature-status.json')
       git('-c', 'core.hooksPath=.git/hooks', 'commit', '-qm', 'initial')
 
       const preCommit = join(root, '.git/hooks/pre-commit')
       mkdirSync(join(root, '.git/hooks'), { recursive: true })
       writeFileSync(
         preCommit,
-        "#!/usr/bin/env bash\nset -eu\nprintf '[1]\\n' > runs-summary.json\ngit add -- runs-summary.json\n",
+        "#!/usr/bin/env bash\nset -eu\nprintf '[1]\\n' > .orchestos/feature-status.json\ngit add -- .orchestos/feature-status.json\n",
       )
       chmodSync(preCommit, 0o755)
       if (withPostCommit) {
@@ -38,8 +39,10 @@ for (const withPostCommit of [false, true]) {
       writeFileSync(join(root, 'otro.txt'), 'changed\n')
       git('-c', 'core.hooksPath=.git/hooks', 'commit', '-qm', 'x', '--', 'otro.txt')
 
-      expect(git('show', 'HEAD:runs-summary.json')).toBe('[1]\n')
-      expect(git('status', '--porcelain')).toBe(withPostCommit ? '' : 'MM runs-summary.json\n')
+      expect(git('show', 'HEAD:.orchestos/feature-status.json')).toBe('[1]\n')
+      expect(git('status', '--porcelain')).toBe(
+        withPostCommit ? '' : 'MM .orchestos/feature-status.json\n',
+      )
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

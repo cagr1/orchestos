@@ -103,26 +103,8 @@ export function resolveSandboxMode(
   }
 
   // check for uncommitted changes (only relevant for worktree mode)
-  // D.5 follow-up (Mes 22, 2026-07-16) — los archivos derivados declarados llevan
-  // `exported_at: new Date().toISOString()` (scripts/export-runs-summary.ts)
-  // y se regenera en CADA `git commit` vía el hook pre-commit — incluso los
-  // que no lo tocan a propósito. Eso lo deja "sucio" con solo el timestamp
-  // distinto justo después de un commit. No es trabajo del usuario en riesgo
-  // (es 100% derivado de la DB, y el repo lo necesita commiteado para que el
-  // scheduled task de dreaming en la nube lo lea vía `git pull` — no se puede
-  // simplemente dejar de trackearlo, ver [[project-dreaming-setup]]).
-  //
-  // Mes 22/E.9 — el fix anterior solo IGNORABA este archivo en el reporte de
-  // "sucio", pero lo dejaba sucio de verdad en el working dir. Eso no rompía
-  // el chequeo de arranque, pero SÍ rompía el merge-back más tarde: `git
-  // merge` no sabe nada de nuestra regla de "ignora este archivo" y rechaza
-  // sobreescribir un cambio local sin commitear — reproducido en vivo
-  // (stderr real: "Your local changes to... runs-summary.json would be
-  // overwritten by merge"). Fix real: no solo ignorar el diff, DESCARTARLO
-  // (`git checkout --`) para que el working dir quede genuinamente limpio
-  // antes de que cualquier otra operación de git (incluido un merge futuro)
-  // lo encuentre. Best-effort — si el archivo no existe o el checkout falla
-  // por cualquier motivo, seguimos con la lógica de abajo igual.
+  // Los derivados declarados (`sandbox.derivedFiles`) se descartan, no solo se ignoran: el merge-back
+  // rechaza sobrescribir un cambio local sin commitear. Best-effort.
   const derivedFiles = derivedFilesFor(projectRoot)
   discardDerivedFiles(projectRoot, derivedFiles)
   // El worktree nace de HEAD: lo sin commitear no entra ni bloquea; se avisa cuántos archivos quedan fuera.

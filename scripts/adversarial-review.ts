@@ -1,9 +1,7 @@
 /**
  * H.10.2 — revisor adversarial nocturno, de un modelo distinto al que
- * implementó el diff del día. Corre solo, en silencio, nunca aplica nada —
- * mismo principio que Dreaming (scripts/export-runs-summary.ts + DREAMING.md),
- * nunca la misma fuente: Dreaming lee runs-summary.json, esto revisa el diff
- * del día contra el código real.
+ * implementó el diff del día.
+ * Corre solo, en silencio, nunca aplica nada; revisa el diff del día contra el código real.
  *
  * Por qué existe: incidente R.5 (2026-09-08, ver PLAN.md § H.10). Un modelo
  * cerró un ítem con 1335 tests en verde; horas después, otro modelo (sin el
@@ -503,8 +501,8 @@ export function appendToReviewMd(root: string, entries: string[]): void {
         '# REVIEW.md',
         '',
         '> Generado por `scripts/adversarial-review.ts` (H.10.2) — revisión adversarial',
-        '> nocturna, de un modelo distinto al que implementó el diff. Nunca aplica nada,',
-        '> igual que DREAMING.md. Cada entrada trae un test que falla contra el código',
+        '> nocturna, de un modelo distinto al que implementó el diff. Nunca aplica nada.',
+        '> Cada entrada trae un test que falla contra el código',
         '> real en el momento de escribirse — si el test no falla, el hallazgo se',
         '> descarta antes de llegar acá.',
         '',
