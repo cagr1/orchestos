@@ -74,18 +74,6 @@ function makeFixtures(opts: {
   )
   writeFileSync(join(root, 'CLAUDE.md'), 'x'.repeat(100))
 
-  mkdirSync(join(home, '.orchestos/nightly'), { recursive: true })
-  writeFileSync(
-    join(home, '.orchestos/nightly/ui-gates-latest.json'),
-    JSON.stringify({
-      finishedAt: new Date().toISOString(),
-      sha: 'abcdef123',
-      passed: 2,
-      total: 2,
-      failed: [],
-      flaky: [],
-    }),
-  )
   return { home, root }
 }
 
@@ -312,91 +300,5 @@ describe('startup-guard hook', () => {
     expect(result.status).toBe(0)
     expect(result.stderr).toBe('')
     expect(result.stdout).not.toContain('Actions:')
-  })
-})
-
-describe('ui-gates nocturnos al arrancar', () => {
-  it('avisa cuando la preparación impidió correr los flujos', () => {
-    const { home, root } = makeFixtures({})
-    const message = 'falta node en el PATH del LaunchAgent; reinstalar con bun run nightly:install'
-    writeFileSync(
-      join(home, '.orchestos/nightly/ui-gates-latest.json'),
-      JSON.stringify({
-        startedAt: new Date().toISOString(),
-        finishedAt: new Date().toISOString(),
-        sha: null,
-        total: 0,
-        passed: 0,
-        failed: [],
-        flaky: [],
-        preparationError: message,
-      }),
-    )
-    const result = runHook(home, root)
-    expect(result.status).toBe(0)
-    expect(result.stdout.trim()).toBe(
-      `[startup-guard] hallazgos al arrancar:\n- ui-gates nocturnos: no corrieron — ${message}`,
-    )
-  })
-
-  it('avisa por archivo ausente, corrupto o corrida de más de 36 horas', () => {
-    for (const content of [
-      null,
-      '{ invalid',
-      JSON.stringify({ finishedAt: new Date(Date.now() - 37 * 3600000).toISOString() }),
-    ]) {
-      const { home, root } = makeFixtures({})
-      const path = join(home, '.orchestos/nightly/ui-gates-latest.json')
-      if (content === null) rmSync(path)
-      else writeFileSync(path, content)
-      expect(runHook(home, root).stdout).toContain('ui-gates nocturnos: sin corrida en 36 h')
-    }
-  })
-  it('omite los avisos de nocturnas cuando están en pausa', () => {
-    const { home, root } = makeFixtures({})
-    mkdirSync(join(root, 'scripts'), { recursive: true })
-    writeFileSync(
-      join(root, 'scripts/nightly-pause.json'),
-      JSON.stringify({ paused: true, since: '2026-11-22', reason: 'etapa 2 (CI.85)' }),
-    )
-    writeFileSync(
-      join(home, '.orchestos/nightly/ui-gates-latest.json'),
-      JSON.stringify({
-        finishedAt: new Date(Date.now() - 37 * 3600000).toISOString(),
-        sleeps: [{ at: '2026-11-22T00:00:00Z' }],
-      }),
-    )
-    const output = runHook(home, root).stdout
-    expect(output).toContain('nocturnas en pausa desde 2026-11-22')
-    expect(output).not.toContain('sin corrida en 36 h')
-    expect(output).not.toContain('corrida inválida')
-  })
-  it('reanuda los avisos cuando paused es false', () => {
-    const { home, root } = makeFixtures({})
-    mkdirSync(join(root, 'scripts'), { recursive: true })
-    writeFileSync(join(root, 'scripts/nightly-pause.json'), JSON.stringify({ paused: false }))
-    writeFileSync(
-      join(home, '.orchestos/nightly/ui-gates-latest.json'),
-      JSON.stringify({ finishedAt: new Date(Date.now() - 37 * 3600000).toISOString() }),
-    )
-    expect(runHook(home, root).stdout).toContain('sin corrida en 36 h')
-  })
-  it('separa rojos y flaky con SHA y evidencia sin superar ocho líneas', () => {
-    const { home, root } = makeFixtures({})
-    const path = join(home, '.orchestos/nightly/ui-gates-latest.json')
-    writeFileSync(
-      path,
-      JSON.stringify({
-        finishedAt: new Date().toISOString(),
-        sha: '123456789',
-        failed: [{ flow: 'smoke' }],
-        flaky: [{ flow: 'plan-doc' }],
-      }),
-    )
-    const output = runHook(home, root).stdout
-    expect(output).toContain('1 rojos (smoke) en 1234567')
-    expect(output).toContain('1 flaky (plan-doc) en 1234567')
-    expect(output).toContain(`evidencia: ${path}`)
-    expect(output.trim().split('\n').length).toBeLessThanOrEqual(8)
   })
 })

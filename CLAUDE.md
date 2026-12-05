@@ -36,9 +36,8 @@ Nunca `git config user.email|user.name`, ni `--local`/`--global` salvo pedido ex
 candado, `typecheck`, `security:secrets` y Biome; `plan-gate`, `agent:live-gate` y `ui:text-gate` avisan, y PLAN.md
 staged se reconcilia con la DB (PROC.1 fila 17, 2026-12-05; antes 15 pasos que bloqueaban). Los presupuestos
 (`boundary-budget`, `mock.module`, CSS, nombre propio) corren en `bun run lint`, en CI. pre-push (`scripts/pre-push.sh`):
-`tsc`, lint y `bun run test:coverage`. Los `ui:gate` (todos, chat incluido) corren de noche en local
-(`scripts/nightly-ui-gates.ts`, `bun run nightly:install`); el resultado lo muestra el startup-guard. Antes (hasta
-2026-11-08) el pre-push corría 17 flujos + chat-gates. Gates en vivo con home temporal:
+`tsc`, lint y `bun run test:coverage`. Los `ui:gate` corren a pedido; la nocturna está apagada desde 2026-12-04
+(PROC.1). Antes (hasta 2026-11-08) el pre-push corría 17 flujos + chat-gates. Gates en vivo con home temporal:
 `bun run gate:evidence -- --label <gate-id> -- <comando>` (`AGENTS.md` § "Gates y tests").
 
 ## Verificar contra CI, no contra tu máquina
@@ -46,7 +45,7 @@ staged se reconcilia con la DB (PROC.1 fila 17, 2026-12-05; antes 15 pasos que b
 - Correr el comando exacto del workflow, `bun run test:coverage`, nunca `bun test` a secas.
 - Lo que dependa de un binario del sistema va detrás de una sonda inyectable (`ToolchainProbe`), nunca un spawn directo
   en el test.
-- Umbrales de `scripts/check-coverage.ts`: se calibran contra el log de CI, con margen, y solo suben.
+- Umbrales de `scripts/check-coverage.ts`: congelados (PROC.2, 2026-12-05; antes solo subían).
 - Bun no ve cambios a `process.env` en runtime (`os.homedir()`, `Bun.spawn` sin `env`): pasar el env o escribir la
   config en el fixture.
 - Fixtures con `git commit` llevan identidad propia (`git -c user.name=… -c user.email=… commit`).

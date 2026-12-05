@@ -20,7 +20,8 @@ La Cosecha conserva sus commits `chore(tasks)` como registro (Carlos). Carlos: p
 
 ## Orden
 
-1. USO.86 cerrado (solo Manual retiene la tarea del chat).
+1. USO.86 y USO.86.1 cerrados (solo Manual retiene la tarea del chat). **PROC.2** (tests al servicio del producto, GO
+   de Carlos 12-05): cerrar con `test:coverage` y CI verde.
 2. **USO.85** — tras la decisión de Carlos (tope por inactividad).
 3. **NORTE.1** — `bun run norte` (90 min, gasta cupo; correr en segundo plano) hasta 3 pasadas seguidas; cada fallo
    que muestre se abre como ítem. Con la primera verde, podar `scripts/ui-gate/` (PROC.1 fila 19).
@@ -34,8 +35,7 @@ antes de delegar (el preflight lo exige); las sesiones con proyecto viven en Dev
 ## Decisiones pendientes de Carlos
 
 - USO.85: tope por inactividad (N min sin salida) en vez de 20 min de reloj. Recomendación: sí.
-- Usuario principal "sabe qué quiere y no programa bien", con el diff como modo avanzado (USO.84 ya lo hace
-  opcional). Recomendación: sí. Mutación aparcada hasta después de NORTE.1. Recomendación: sí.
+- Usuario principal "sabe qué quiere y no programa bien", diff como modo avanzado (USO.84). Recomendación: sí.
 - USO.78.1: Solo/Team en Chat sin proyecto.
 - Sin respuesta desde antes: ¿quitó él `erp-piloto` (12-03 10:36)?; el 12-02 un `pkill -f "codex exec"` pudo cortar
   otro Codex suyo; la lección `5d053a98` pasó a `retired`; pruebas a mano del 11-23; `roster.conf` a gpt-6.2-sol.

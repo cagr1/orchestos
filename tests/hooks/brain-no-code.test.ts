@@ -220,6 +220,16 @@ describe('brain-no-code hook', () => {
     }
   })
 
+  it('denies Bash code writes and explains the small-fix option', () => {
+    const result = runHook(
+      tool('Bash', {
+        command: "python3 - <<'EOF'\nopen('src/a.ts','w').write('x')\nEOF",
+      }),
+    )
+    expect(result.stdout).toContain('permissionDecision":"deny')
+    expect(result.stdout).toContain('fix chico')
+  })
+
   it('allow Bash commands that only read or redirect elsewhere', () => {
     for (const command of [
       'bun test src/db/plan-items.test.ts 2>&1 | tee /tmp/log',

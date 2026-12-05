@@ -38,8 +38,8 @@ conservan su fecha y, donde una frase quedó superada, lo dice la línea "Supera
   `retry_reason` + `retry_count+1` y termina (`src/cli.ts:1343`); no reintenta solo (eso es del `graph-runner`).
   `waitForTaskRun` (`api/chat.ts`) y `runTask` (`api/tasks.ts`) comparan contra la foto previa al POST y terminan con
   `Retry scheduled: <motivo>`.
-- **Fiabilidad.** Abiertos CI.19, CI.54, CI.55, CI.57, CI.69, CI.76 (intermitentes de los ui-gates). Desde CI.70 los
-  ui-gates corren de noche (`scripts/nightly-ui-gates.ts`, resultado en el startup-guard) y el pre-push corre `tsc`,
+- **Fiabilidad.** Abiertos CI.19, CI.54, CI.55, CI.57, CI.69, CI.76 (intermitentes de los ui-gates). Los ui-gates
+  corren a pedido (nocturna apagada desde 2026-12-04, PROC.1; antes CI.70) y el pre-push corre `tsc`,
   lint y `test:coverage`; el lint falla si sube el conteo de avisos de una regla (CI.80, `scripts/lint-budget.json`). `chat-streaming` (CI.35) compara
   palabras y no Markdown crudo: el DOM renderizado no trae marcadores de lista ni cercas de código. `RunLogger.write`
   (CI.36) nunca tumba la corrida. Estado real de CI: `gh run list --workflow CI`. Chequeo de tipos completo:

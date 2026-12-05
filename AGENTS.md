@@ -98,17 +98,17 @@ o se cambie se mide con esta regla:
 
 ## Gates y tests
 
+- **Los tests sirven al producto** (PROC.2, Carlos, 2026-12-05). CI (`tsc` + lint + `test:coverage`) es la puerta;
+  la verificación de fondo es NORTE.1 (prompt → web → capturas). Un test que se rompe por un cambio de comportamiento
+  intencional y no protegía nada se borra o se reescribe, no se parchea. Tras push de código, el cerebro corre
+  `test:coverage` en segundo plano y mira `gh run list --workflow CI` antes del siguiente ítem (USO.86.1: un push con
+  solo los tests del archivo dejó CI rojo 40 min). Mutación, ui-gates nocturnos y review nocturno, fuera hasta NORTE.1
+  3/3. Antes (2026-09 a 12-04): mutación nocturna, nocturnas de ui-gates y trinquete de cobertura.
 - **Cada prueba corre una vez** (Carlos, 2026-11-08: "pasamos más tiempo en pruebas que en código… no quiero que
   se corra 3 veces"). Ejecutor: tests del ítem + su flujo nuevo, sin `test:coverage` ni otros flujos. Cerebro: el
-  flujo nuevo **1 vez** + los flujos que cubren los archivos tocados. Pre-push: `tsc`, lint y `test:coverage`. Todos
-  los flujos: de noche (`scripts/nightly-ui-gates.ts`, CI.70). Lo rojo de la noche se resuelve a la mañana antes del
-  siguiente ítem, con triage: gate desfasado → se arregla el gate (no se abre CI.\* prioritario); producto roto → ítem.
-  Al cerrar un cambio de comportamiento, grep de los flujos que lo asumen (CI.86, 2026-11-27: USO.49 rompió
-  `qa-negative` sin que nadie lo viera). Mutación nocturna sigue en pausa hasta MUT.1 (cron comentado en
-  `mutation-nightly.yml`). Antes: ui-gates y mutación en pausa del 2026-11-22 al 27 (CI.85; marca
-  `scripts/nightly-pause.json`). Un flujo que falla una vez y pasa al repetir no se repite tres veces: se abre ítem
-  CI con su evidencia. La mutación y los nocturnos se leen al arrancar (startup-guard), no se siguen durante la
-  sesión. Antes: el cerebro corría cada flujo nuevo 3 veces (desde ADE.4) y el pre-push 17 flujos + chat.
+  flujo nuevo **1 vez** + los flujos que cubren los archivos tocados. Al cerrar un cambio de comportamiento, grep de
+  los tests y flujos que lo asumen (CI.86; USO.86.1). Un flujo que falla una vez y pasa al repetir no se repite tres
+  veces: se abre ítem con su evidencia. Antes: el cerebro corría cada flujo nuevo 3 veces y el pre-push 17 flujos.
 - Verificar con el comando de CI (`bun run test:coverage`), nunca `bun test` a secas. Flaky bajo carga
   (`chat-sessions`, `context-adapters`): repetir en frío antes de culpar al diff.
 - Gate en vivo con home temporal: `bun run gate:evidence -- --label <gate-id> -- <comando>`. Migra la DB durable antes
@@ -124,8 +124,8 @@ o se cambie se mide con esta regla:
   turno = `settled` no nulo del turno (`waitTurnSettled`) o del lanzamiento (`waitLaunchSettled`), en
   `scripts/ui-gate/lib.mjs` (RUN.3.3, 2026-11-27; antes: la respuesta de `POST /api/chat`); todo flujo borra lo que
   siembra, y el cerebro lo comprueba con una consulta propia a la DB o la API.
-- Un cambio de marco (hooks, gates, harness, arnés de tests) se cierra con `test:coverage` + `bun run nightly:run`
-  (todos los flujos), una vez.
+- Un cambio de marco (hooks, gates, harness, arnés de tests) se cierra con `test:coverage`, una vez.
+- Fix chico del cerebro: con `Edit` (≤20 líneas por edición, 40 por delegación); por Bash el hook lo niega siempre.
 - Cambiar un texto que emite el producto (UI, API, CLI, mensajes de error) = `rg "<texto viejo>"` en `src/`,
   `scripts/ui-gate/` y tests; la suite completa la corre el pre-push. Cambiar la forma de una respuesta de API = grepear los fixtures
   `JSON.stringify` de `app/src/api/*.test.ts` (no están tipados).

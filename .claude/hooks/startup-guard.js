@@ -277,45 +277,6 @@ async function checkActions(findings) {
   }
 }
 
-function checkNightlyUiGates(findings) {
-  const pause = readJson(resolve(ROOT, 'scripts/nightly-pause.json'))
-  if (pause?.paused === true) {
-    const since = pause.since ? ` desde ${pause.since}` : ''
-    findings.push(
-      `nocturnas en pausa${since} (CI.85) — reanudar: paused:false en scripts/nightly-pause.json, restaurar el cron de mutation-nightly.yml y bun run nightly:install`,
-    )
-    return
-  }
-  const path = resolve(HOME, '.orchestos/nightly/ui-gates-latest.json')
-  const result = readJson(path)
-  if (result?.preparationError) {
-    findings.push(`ui-gates nocturnos: no corrieron — ${result.preparationError}`)
-    return
-  }
-  const finished = Date.parse(result?.finishedAt)
-  if (!Number.isFinite(finished) || Date.now() - finished > 36 * 60 * 60 * 1000) {
-    findings.push('ui-gates nocturnos: sin corrida en 36 h')
-  }
-  if (!result) return
-  if (Array.isArray(result.sleeps) && result.sleeps.length > 0) {
-    findings.push(
-      `ui-gates nocturnos: corrida inválida en ${String(result.sha ?? 'unknown').slice(0, 7)} — el Mac durmió ${result.sleeps.length} veces durante la corrida; sus rojos no cuentan (dejarlo enchufado y con la tapa abierta) — evidencia: ${path}`,
-    )
-    return
-  }
-  for (const [key, label] of [
-    ['failed', 'rojos'],
-    ['flaky', 'flaky'],
-  ]) {
-    if (Array.isArray(result[key]) && result[key].length > 0) {
-      const flows = result[key].map((entry) => entry?.flow).join(', ')
-      findings.push(
-        `ui-gates nocturnos: ${result[key].length} ${label} (${flows}) en ${String(result.sha ?? 'unknown').slice(0, 7)} — evidencia: ${path}`,
-      )
-    }
-  }
-}
-
 async function main() {
   const findings = []
   checkConnectorDrift(findings)
@@ -326,7 +287,6 @@ async function main() {
   }
   checkStartupWeight(findings)
   const configFindings = findings.length
-  checkNightlyUiGates(findings)
   await checkActions(findings)
 
   if (findings.length === 0) return

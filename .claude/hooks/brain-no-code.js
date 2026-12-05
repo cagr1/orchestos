@@ -198,7 +198,7 @@ function main() {
         permissionDecision: 'deny',
         permissionDecisionReason:
           denial.reason ??
-          `${MESSAGE_PREFIX} ${denial.path}${denial.sizeDenied && (input.tool_name === 'Edit' || input.tool_name === 'MultiEdit') ? ' (fix chico: Edit de hasta 20 líneas sí se permite)' : ''}`,
+          `${MESSAGE_PREFIX} ${denial.path}${(denial.sizeDenied && (input.tool_name === 'Edit' || input.tool_name === 'MultiEdit')) || input.tool_name === 'Bash' ? ' (fix chico: Edit de hasta 20 líneas sí se permite)' : ''}`,
       },
     }),
   )

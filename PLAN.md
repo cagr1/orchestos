@@ -156,6 +156,24 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   retención por archivo existente; ahora lanzan un run real y su stdout rompe el JSON. Fixture a `permissionMode: manual`.
   Hecho 2026-12-05: `test:coverage` local 3425/0 (antes 3420/5, mismos 5 que CI). Causa del hueco: USO.86 se subió
   corriendo solo los tests de los archivos tocados. Ejecutado por: mecanico; verificó Opus 5.5
+- [x] **PROC.2 — Los tests sirven al producto, no al revés.** (Carlos, 2026-12-05: "¿hacer demasiados test o mutations
+  está sobrecargando el sistema?… go con esto") Medido hoy: 360 de 767 archivos TS son test (47 %); T3 Code 22 %
+  (6.431/28.781), Orca 11 % (4.334/38.832). Ambos corren en su pre-commit solo `lint-staged`/`vp staged`, sin
+  mutación; lo pesado va en CI (Orca ~57 workflows con e2e). Esta semana los fallos reales los encontraron NORTE.1
+  (USO.85, USO.86) y la revisión qa (prompt de USO.86); la suite unitaria ninguno: su único rojo (USO.86.1) fue un
+  fixture atado al comportamiento viejo. Con la suite verde, QA aprobó La Cosecha sin imágenes. El fix de USO.86
+  (15 líneas) costó 3 rondas de delegación: el cerebro escribió con Bash, el hook lo negó sin decir que `Edit` ≤20
+  líneas sí pasa. Decisión:
+  1. CI (`tsc` + lint + `test:coverage`, ~3,5 min) es la puerta; rojo se arregla hacia adelante.
+  2. El peso de la verificación pasa a NORTE.1 (prompt → web → capturas).
+  3. Test roto por un cambio de comportamiento intencional que no protegía nada: se borra o se reescribe, no se parchea.
+  4. Umbrales de cobertura congelados (no suben); se bajan solo si un borrado del punto 3 lo exige.
+  5. Mutación, nocturnas y review nocturno siguen fuera hasta NORTE.1 3/3; vuelven solo si se escapa un fallo real.
+  6. Fuera el aviso de ui-gates nocturnos del startup-guard y el rechazo por Bash del hook dice cómo hacer un fix chico
+     (`docs/specs/PROC.2.md`).
+  Hecho 2026-12-05: reglas en `AGENTS.md` § Gates y tests, `CLAUDE.md`, `CONTEXT.md` y `check-coverage.ts`; fuera
+  `scripts/nightly-pause.json` (sin lectores). Hooks: 45/0, test nuevo rojo sin el cambio; `test:coverage` 3421/0.
+  Ejecutado por: mecanico (hooks), Opus 5.5 (reglas); revisó qa (Codex: hooks conformes); verificó Opus 5.5
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
 - [ ] **USO.81 — Dev abre la sesión de un proyecto borrado.** (La Cosecha, fallo a) En un navegador nuevo, Dev abre la

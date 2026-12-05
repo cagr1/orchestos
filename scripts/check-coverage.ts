@@ -55,7 +55,8 @@ export function parseLcovSummary(lcov: string): CoverageSummary {
  * exactamente eso al primer intento de este fix.
  *
  * Calibrar SIEMPRE contra el número de CI (el más bajo), nunca contra el local.
- * Estos números SOLO SUBEN. Antes de subirlos, mirar el log de un run real.
+ * Congelados (PROC.2, 2026-12-05): no suben para forzar tests; se bajan solo si borrar tests que no protegían
+ * nada lo exige, mirando el log de un run real de CI.
  */
 export const THRESHOLDS = {
   /** CI 2026-08-01: 72.98% */
