@@ -12,35 +12,34 @@ con medición propia en `docs/specs/PODA-1-medicion.md`. La esencia del 2026-12-
 Cambia el foco: un recorrido (prompt → web funcionando y verificada, sin salir del chat) y nada que no lo sirva hasta
 que NORTE.1 pase 3 veces seguidas. Lo demás está congelado en `PLAN.md`, no borrado.
 
-Estado: USO.78 cerrado (`a4262390`; CI verde; en vivo `docs/done/evidence/USO.78-live.log`; `test:coverage` 3461/0).
-`PLAN.md` pasó de 1.617 a 386 líneas: 117 cerrados a `docs/done/bloque-*.md`. Hecho después: USO.83 `a486d6b5`,
-PODA.1a `85fbea22` (−2.319 líneas), mutación fuera `889bf8db`, nocturnas apagadas (`launchctl disable`). Siguiente:
-PROC.1 filas 16–17 y PODA.1 cerrados (2026-12-05). USO.83.1 cerrado. PROC.1, GOV.4.1 y USO.84 cerrados. NORTE.1: script listo (`bun run norte`), línea base 1 = fail → USO.86
-(diagnóstico) y USO.85 (decisión de Carlos: tope por inactividad). La Cosecha conserva sus 2 commits `chore(tasks)` y su `tasks.yaml` como registro de dónde falló el sistema
-(Carlos, 2026-12-05): no se limpian. Carlos: pausar DREAMING en la app.
+Hecho 2026-12-05: PROC.1 cerrado (fila 16 `f158db40`, 17 `57ea6505`, cierre `3cbb0e34`: pre-commit bloquea solo
+hooks/candado/tsc/secretos/Biome; `item:close` opcional), PODA.1 cerrado (fila 5 `921b1c88`, migración 47), USO.83.1
+`971838bd` (tareas en `.orchestos/tasks.yaml`, sin commits), USO.84 `39f31c14`, GOV.4.1 `d548fe74` (aviso de /cut
+solo a 250 K), post-commit `ba7c661d`, NORTE.1 script `f06cae87`. Línea base 1 de NORTE.1 = fail (`7497488f`).
+La Cosecha conserva sus commits `chore(tasks)` como registro (Carlos). Carlos: pausar DREAMING en la app.
 
 ## Orden
 
-1. **USO.83** — internos de OrchestOS en el repo del usuario (daño a terceros: primero).
-2. **PROC.1** y **PODA.1** — por fila, con GO de Carlos; abaratan todo lo que sigue.
-3. **NORTE.1** — prueba de punta a punta repetible; su línea base ordena lo demás. Su primera corrida es el gate en
-   vivo de USO.59 y USO.60.
-4. **USO.82**, **USO.81**, **USO.78.1** — tropiezos ya vistos en ese recorrido.
-5. **VER.1** → **USO.80** → **VER.2**. Effort (Carlos, 2026-12-04): `/effort high` solo para escribir los specs de
-   VER.1 y VER.2; todo lo demás en medium.
+1. **USO.86** — diagnosticar por qué la tarea del chat queda `pending` y pide "Approve & Run"; arreglar la causa.
+2. **USO.85** — tras la decisión de Carlos (tope por inactividad).
+3. **NORTE.1** — `bun run norte` (90 min, gasta cupo; correr en segundo plano) hasta 3 pasadas seguidas; cada fallo
+   que muestre se abre como ítem. Con la primera verde, podar `scripts/ui-gate/` (PROC.1 fila 19).
+4. **USO.82**, **USO.81**, **USO.78.1**, **USO.59**, **USO.60** — si NORTE.1 los toca.
+5. **VER.1** → **USO.80** → **VER.2**. `/effort high` solo para escribir los specs de VER.1 y VER.2.
 6. **USO.70** / **USO.70.4** — solo la fila que NORTE.1 toque.
+
+Trampas de esta sesión: `plan:reconcile` y el pre-commit corren las migraciones sobre `~/.orchestos/db.sqlite` real;
+`delegate` en primer plano muere al tope de 10 min del Bash (usar segundo plano); el ítem debe existir en PLAN.md
+antes de delegar (el preflight lo exige); las sesiones con proyecto viven en Dev, no en Chat.
 
 ## Decisiones pendientes de Carlos
 
-- Usuario principal "sabe qué quiere y no programa bien", con el diff como modo avanzado (`VISION.md` y la esencia
-  de `AGENTS.md` dicen cosas distintas). Recomendación: sí.
-- Editor y terminal de Dev: se quedan como modo avanzado. Recomendación: sí; OCR y PDF salen (PODA.1 filas 6–7).
-- Mutación: aparcada fuera del árbol hasta después de NORTE.1 (PROC.1 fila 13). Recomendación: sí.
-- Filas de `docs/specs/PODA-1-medicion.md` con GO.
-- USO.83: ¿OrchestOS commitea sus tareas en la historia del usuario? USO.78.1: Solo/Team en Chat sin proyecto.
+- USO.85: tope por inactividad (N min sin salida) en vez de 20 min de reloj. Recomendación: sí.
+- Usuario principal "sabe qué quiere y no programa bien", con el diff como modo avanzado (USO.84 ya lo hace
+  opcional). Recomendación: sí. Mutación aparcada hasta después de NORTE.1. Recomendación: sí.
+- USO.78.1: Solo/Team en Chat sin proyecto.
 - Sin respuesta desde antes: ¿quitó él `erp-piloto` (12-03 10:36)?; el 12-02 un `pkill -f "codex exec"` pudo cortar
-  otro Codex suyo; la lección `5d053a98` pasó a `retired` (reversible con `setInstinctStatus`); pruebas a mano del
-  11-23 (Copy largo, selección en Dev, effort = Model routing); `roster.conf` a gpt-6.2-sol.
+  otro Codex suyo; la lección `5d053a98` pasó a `retired`; pruebas a mano del 11-23; `roster.conf` a gpt-6.2-sol.
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.1 lo toca)
 
