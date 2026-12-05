@@ -52,6 +52,14 @@
       "closedDate": null
     },
     {
+      "id": "GOV.4.1",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "El aviso de /cut sale solo por contexto, no por turnos",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "USO.82",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
