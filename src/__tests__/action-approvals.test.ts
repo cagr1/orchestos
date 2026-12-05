@@ -16,6 +16,7 @@ import {
   decideApproval,
   finishApprovalRun,
   getApprovalRun,
+  isIrreversibleCommand,
   pendingApprovals,
   resolveApproval,
 } from '../run/approvals.ts'
@@ -58,7 +59,7 @@ for (const mode of ['full', 'auto-edit', 'supervised'] as const) {
             mode === 'full' ||
             (kind === 'edit'
               ? withinProject && (mode === 'auto-edit' || always)
-              : withinProject && always)
+              : withinProject && (always || mode === 'auto-edit'))
           expect(decideApproval(mode, request, grants)).toBe(allowed ? 'auto-approve' : 'ask')
           if (kind === 'command')
             expect(decideApproval(mode, { ...request, readOnly: true }, new Set())).toBe(
@@ -69,6 +70,35 @@ for (const mode of ['full', 'auto-edit', 'supervised'] as const) {
     }
   }
 }
+
+test('auto-edit runs project commands and asks before irreversible commands', () => {
+  for (const command of [
+    'git push origin main',
+    'npm publish',
+    'gh pr merge 3',
+    'vercel deploy --prod',
+  ]) {
+    expect(isIrreversibleCommand(command)).toBe(true)
+    expect(
+      decideApproval(
+        'auto-edit',
+        { kind: 'command', detail: { command }, withinProject: true },
+        new Set(),
+      ),
+    ).toBe('ask')
+  }
+  expect(isIrreversibleCommand(undefined)).toBe(false)
+  for (const command of ['npm install', 'bun run build', 'npx vitest run']) {
+    expect(isIrreversibleCommand(command)).toBe(false)
+    expect(
+      decideApproval(
+        'auto-edit',
+        { kind: 'command', detail: { command }, withinProject: true },
+        new Set(),
+      ),
+    ).toBe('auto-approve')
+  }
+})
 
 describe('durable approval adapter', () => {
   test('pending survives a read/reload; approve, reject, duplicate and foreign IDs', async () => {

@@ -132,9 +132,9 @@ function fixture(
             turnId: 'turn',
             itemId: 'cmd',
             startedAtMs: 2,
-            command: "/bin/zsh -lc 'mkdir command-marker'",
+            command: "/bin/zsh -lc 'git push origin main'",
             cwd: '/tmp',
-            commandActions: [{ type: 'unknown', command: 'mkdir command-marker' }],
+            commandActions: [{ type: 'unknown', command: 'git push origin main' }],
             availableDecisions: ['accept', 'decline'],
           },
         })
@@ -212,7 +212,7 @@ for (const decision of ['approve', 'reject'] as const)
       const pending = pendingApprovals(f.id)
       expect(pending).toHaveLength(1)
       expect(pending[0]!.kind).toBe('command')
-      expect(pending[0]!.detail.command).toContain('mkdir command-marker')
+      expect(pending[0]!.detail.command).toContain('git push origin main')
       const requestLine = log.mock.calls
         .map(([line]) => String(line))
         .find(
@@ -221,7 +221,7 @@ for (const decision of ['approve', 'reject'] as const)
             line.includes('item/commandExecution/requestApproval'),
         )
       expect(JSON.parse(requestLine!.replace('[codex-approval] ', ''))).toMatchObject({
-        command: "/bin/zsh -lc 'mkdir command-marker'",
+        command: "/bin/zsh -lc 'git push origin main'",
         commandActions: ['unknown'],
         availableDecisions: ['accept', 'decline'],
       })

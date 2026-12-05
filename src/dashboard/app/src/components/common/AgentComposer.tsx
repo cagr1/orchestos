@@ -119,7 +119,7 @@ export const APPROVAL_MODES: { value: ApprovalMode; label: string; description: 
   {
     value: 'auto-edit',
     label: 'Auto-edit',
-    description: 'Edits files freely, asks before commands',
+    description: 'Edits and runs commands; asks before publishing',
   },
   { value: 'full', label: 'Full access', description: 'Runs without asking' },
 ]

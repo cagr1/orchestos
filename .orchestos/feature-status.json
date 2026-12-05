@@ -64,7 +64,7 @@
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "En Auto-edit, cada comando del agente espera aprobación",
-      "status": "open",
+      "status": "done",
       "closedDate": null
     },
     {
@@ -160,6 +160,46 @@
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "La verificación mira la web: compilar, servir y capturar",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "VER.3",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Criterios tipados: lo que se puede ejecutar no lo juzga un LLM",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "VER.4",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Escenarios ocultos: el agente no ve con qué se le juzga",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "VER.5",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Medir: recall del verificador y escapes",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "VER.6",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "El escape se vuelve escenario, no lección en texto",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "PROC.3",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Fuera los hooks que controlan autoría y bloquean trabajo normal",
       "status": "open",
       "closedDate": null
     },

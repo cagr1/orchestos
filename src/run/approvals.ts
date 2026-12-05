@@ -36,6 +36,16 @@ export function approvalPathWithin(projectRoot: string, path: string, cwd = proj
   }
 }
 
+export function isIrreversibleCommand(command: string | undefined): boolean {
+  if (command === undefined) return false
+  return (
+    /\bgit\s+push\b/.test(command) ||
+    /\b(npm|pnpm|yarn|bun)\s+publish\b/.test(command) ||
+    /\bgh\s+(release\s+create|pr\s+merge|repo\s+delete)\b/.test(command) ||
+    /\b(vercel|netlify)\b[^\n]*--prod\b/.test(command)
+  )
+}
+
 export function decideApproval(
   mode: ApprovalMode,
   request: ApprovalRequest,
@@ -43,6 +53,12 @@ export function decideApproval(
 ): 'auto-approve' | 'ask' {
   if (mode === 'full') return 'auto-approve'
   if (request.kind === 'command' && request.withinProject !== true) return 'ask'
+  if (
+    request.kind === 'command' &&
+    mode === 'auto-edit' &&
+    !isIrreversibleCommand(request.detail.command)
+  )
+    return 'auto-approve'
   if (request.kind === 'command' && request.readOnly === true) return 'auto-approve'
   if (request.kind === 'edit')
     return request.withinProject === true && (mode === 'auto-edit' || alwaysGranted.has('edit'))
