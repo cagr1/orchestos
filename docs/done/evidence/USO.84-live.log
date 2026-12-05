@@ -1,0 +1,5 @@
+# USO.84 en vivo 2026-12-05T10:56:00-05:00 — dashboard 4242 real (build nuevo), Playwright 1440x900, proyecto la-cosecha-orchestos, modo Dev
+codes=true : inspector Files/Diff/History visible, icono terminal en barra inferior
+codes=false: sin inspector ni su botón, sin icono terminal; sesión de agente y preview siguen
+menú + (ambos): ["Claude","Codex","OpenCode","OpenRouter","Local (Ollama)"] — sin terminal
+perfil restaurado a {"codes":true}

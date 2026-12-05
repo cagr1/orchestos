@@ -104,6 +104,7 @@ import {
   readSessionTabs,
   restoreSessionTabs,
   SESSION_TABS_KEY,
+  visibleSessionTabs,
 } from './components/dev/session-tabs'
 import type { DevServer } from './components/layout/DevServersEntry'
 import { ShellHeader } from './components/layout/ShellHeader'
@@ -118,6 +119,7 @@ import { projectsWithApprovals, threadsWithApprovals } from './components/thread
 import { Banner } from './components/ui/banner'
 import { useAttentionNotifications } from './hooks/useAttentionNotifications'
 import { stopActiveChatTurn } from './hooks/useStopChatTurn'
+import { useUserProfile } from './hooks/useUserProfile'
 import {
   readAppearanceSettings,
   resetScale,
@@ -153,6 +155,9 @@ import type {
 
 export default function App() {
   useKeybindings()
+  const profile = useUserProfile()
+  const { codes } = profile
+  const showCodeTools = codes !== false
   const { uiScale } = useAppearanceSettings()
   const [theme, setTheme] = useState<string>(() => {
     try {
@@ -190,11 +195,11 @@ export default function App() {
     window.addEventListener('beforeunload', beforeUnload)
     return () => window.removeEventListener('beforeunload', beforeUnload)
   }, [])
-  const activeDevTabs = devTabs[activeProjectId] ?? emptySessionTabs()
+  const activeDevTabs = visibleSessionTabs(devTabs[activeProjectId] ?? emptySessionTabs(), codes)
   const activeDevTab = activeDevTabs.tabs.find((tab) => tab.id === activeDevTabs.activeId)
   const activeAgentId = activeDevTab?.type === 'session' ? activeDevTab.id : null
   const handleOpenFile = (path: string, { pin }: { pin: boolean }) =>
-    updateDevTabs(activeProjectId, (tabs) => openFileTab(tabs, path, pin))
+    showCodeTools && updateDevTabs(activeProjectId, (tabs) => openFileTab(tabs, path, pin))
   const updateDevTabs = (
     projectId: string,
     update: (
@@ -709,7 +714,7 @@ export default function App() {
     { id: string; projectId: string; data: string }[]
   >([])
   const handleRunCommand = (command: string) => {
-    if (!currentProject) return
+    if (!showCodeTools || !currentProject) return
     setTerminalInputs((pending) => [
       ...pending,
       {
@@ -776,7 +781,7 @@ export default function App() {
   }, [mode, currentProjectId])
 
   const handleOpenTerminal = () => {
-    if (currentProject) updateDevTabs(currentProject.id, openTerminalTab)
+    if (showCodeTools && currentProject) updateDevTabs(currentProject.id, openTerminalTab)
   }
   const handleOpenPreview = () => {
     if (currentProject) updateDevTabs(currentProject.id, openPreviewTab)
@@ -1162,7 +1167,7 @@ export default function App() {
     if (mode !== 'settings') {
       setPreviousMode(mode)
     }
-    if (newMode === 'dev' && currentProject && !activeDevTabs.tabs.length) {
+    if (newMode === 'dev' && currentProject && !devTabs[activeProjectId]?.tabs.length) {
       let lastId: string | undefined
       try {
         const last = JSON.parse(localStorage.getItem('orchestos-last-dev') || 'null')
@@ -2027,7 +2032,7 @@ export default function App() {
         setSettingsSearchSignal((value) => value + 1)
         break
       case 'go-to-file':
-        if (!currentProject) return false
+        if (!showCodeTools || !currentProject) return false
         setIsGoToFileOpen(true)
         break
       case 'open-settings':
@@ -2049,10 +2054,11 @@ export default function App() {
         setIsLeftSidebarOpen((open) => !open)
         break
       case 'toggle-right-panel':
-        if (mode !== 'dev') return false
+        if (!showCodeTools || mode !== 'dev') return false
         setIsRightInspectorOpen((open) => !open)
         break
       case 'new-terminal':
+        if (!showCodeTools) return false
         handleOpenTerminal()
         break
       case 'close-tab':
@@ -2196,7 +2202,9 @@ export default function App() {
             mode !== 'settings' ? () => setIsLeftSidebarOpen(!isLeftSidebarOpen) : undefined
           }
           onToggleRightInspector={
-            mode === 'dev' ? () => setIsRightInspectorOpen(!isRightInspectorOpen) : undefined
+            mode === 'dev' && showCodeTools
+              ? () => setIsRightInspectorOpen(!isRightInspectorOpen)
+              : undefined
           }
           isRightInspectorOpen={isRightInspectorOpen}
         />
@@ -2264,6 +2272,7 @@ export default function App() {
               {mode === 'chat' &&
                 (!activeThread?.projectId || !deletingProjectIds.has(activeThread.projectId)) && (
                   <OrchestChatView
+                    profile={profile}
                     language={language}
                     mode={mode}
                     thread={activeThread}
@@ -2307,7 +2316,7 @@ export default function App() {
                 <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
                   <DevSessionTabs
                     onOpenSettings={() => handleOpenSettings('providers')}
-                    onOpenTerminal={handleOpenTerminal}
+                    onOpenTerminal={showCodeTools ? handleOpenTerminal : undefined}
                     onOpenBrowser={handleOpenPreview}
                     agents={currentProject?.agents ?? []}
                     state={activeDevTabs}
@@ -2352,6 +2361,7 @@ export default function App() {
                     currentProject &&
                     !deletingProjectIds.has(currentProject.id) ? (
                     <OrchestDevWorkspace
+                      codes={codes}
                       language={language}
                       mode={mode}
                       key={activeDevTab?.id ?? activeProjectId}
@@ -2528,8 +2538,9 @@ export default function App() {
             </div>
 
             {/* Right Inspector: ONLY available in Dev mode, toggleable via top header button */}
-            {mode === 'dev' && isRightInspectorOpen && currentProject && (
+            {mode === 'dev' && showCodeTools && isRightInspectorOpen && currentProject && (
               <OrcaRightInspector
+                codes={codes}
                 key={currentProject.id}
                 currentProject={currentProject}
                 projects={projects}
@@ -2564,6 +2575,7 @@ export default function App() {
                       .catch(() => {})
                   },
                   onLogs: (server) =>
+                    showCodeTools &&
                     updateDevTabs(currentProjectId, (state) => ({
                       tabs: state.tabs.some((tab) => tab.id === server.id)
                         ? state.tabs
@@ -2579,7 +2591,7 @@ export default function App() {
           status={sessionStatus}
           refreshing={refreshingUsage}
           onRefresh={() => void refreshUsage()}
-          onToggleTerminal={mode === 'dev' ? handleOpenTerminal : undefined}
+          onToggleTerminal={mode === 'dev' && showCodeTools ? handleOpenTerminal : undefined}
           terminalOpen={activeDevTab?.type === 'terminal'}
           onTogglePreview={mode === 'dev' ? handleOpenPreview : undefined}
           previewOpen={activeDevTab?.type === 'preview'}
@@ -2606,7 +2618,7 @@ export default function App() {
             )
           }}
         />
-        {isGoToFileOpen && currentProject && (
+        {showCodeTools && isGoToFileOpen && currentProject && (
           <GoToFileDialog
             projectId={currentProject.id}
             onClose={() => setIsGoToFileOpen(false)}

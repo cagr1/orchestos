@@ -125,6 +125,7 @@ export interface HistorySession {
 }
 
 interface OrcaRightInspectorProps {
+  codes?: boolean | null
   currentProject: ProjectItem
   projects: ProjectItem[]
   historySessions?: HistorySession[]
@@ -153,7 +154,10 @@ export function parseDiffPatch(patch: string): {
   }
 }
 
-export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = ({
+export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = (props) =>
+  props.codes === false ? null : <RightInspectorContent {...props} />
+
+const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
   currentProject,
   projects,
   historySessions = [],

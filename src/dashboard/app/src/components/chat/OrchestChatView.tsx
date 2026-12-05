@@ -19,7 +19,7 @@ import type { PendingApproval } from '../../api/runs'
 import { type ConfigResponse, getConfig } from '../../api/settings'
 import { useStickToBottom } from '../../hooks/useStickToBottom'
 import { useStopChatTurn } from '../../hooks/useStopChatTurn'
-import { useUserProfile } from '../../hooks/useUserProfile'
+import type { useUserProfile } from '../../hooks/useUserProfile'
 import { writeComposerDraft } from '../../lib/composer-drafts'
 import type { ChatAttachment, ChatThread, SessionStatus, TaskItem } from '../../types/orchestos'
 import { AgentComposer, type CliId } from '../common/AgentComposer'
@@ -47,6 +47,7 @@ import { formatElapsed, livePhase } from '../thread/thinking'
 import { RememberDialog } from './RememberDialog'
 
 interface OrchestChatViewProps {
+  profile?: ReturnType<typeof useUserProfile>
   mode?: 'chat' | 'dev'
   language?: 'en' | 'es'
   tasks?: TaskItem[]
@@ -79,6 +80,7 @@ const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
+  profile,
   mode = 'chat',
   language = 'en',
   thread,
@@ -140,7 +142,6 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
   const lastProjectId = useRef(thread?.projectId)
   const [liveTimeline, setLiveTimeline] = useState<TimelineResponse | null>(null)
   const [composerModel, setComposerModel] = useState('')
-  const profile = useUserProfile()
 
   useEffect(() => {
     let disposed = false
@@ -395,7 +396,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
           <div ref={contentRef}>
             {messages.length === 0 ? (
               <ThreadEmpty title={projectName || 'Chat'}>
-                {profile.codes === null && (
+                {profile?.codes === null && (
                   <div className="mt-4 rounded-card border border-app bg-app-surface p-4 space-y-3">
                     <p className="text-sm font-medium text-app">Do you write code?</p>
                     <div className="flex flex-wrap gap-2">
@@ -417,9 +418,9 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                     </div>
                   </div>
                 )}
-                {profile.error && (
+                {profile?.error && (
                   <p role="alert" className="mt-2 text-sm text-rose-400">
-                    {profile.error}
+                    {profile?.error}
                   </p>
                 )}
               </ThreadEmpty>
@@ -653,6 +654,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                         )}
                         {showCard && (
                           <TaskCard
+                            codes={profile?.codes}
                             card={{
                               ...showCard,
                               resume: tasks.find((task) => task.id === showCard.taskId)?.resume,

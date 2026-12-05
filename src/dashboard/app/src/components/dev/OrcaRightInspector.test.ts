@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'bun:test'
-import type { FileNode } from '../../types/orchestos'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import type { FileNode, ProjectItem } from '../../types/orchestos'
 import {
   allExplorerFolders,
   attachExplorerChildren,
   buildChangesTree,
   foldersToLoad,
+  OrcaRightInspector,
 } from './OrcaRightInspector'
 
 describe('OrcaRightInspector file tree', () => {
@@ -108,4 +111,23 @@ test('name search preserves and expands an ancestor whose descendant matches', a
   expect(matchesExplorerName(parent, 'NEEDLE')).toBe(true)
   expect(matchesExplorerName(parent, 'absent')).toBe(false)
   expect(matchesExplorerName(parent, 'src')).toBe(true)
+})
+
+test('the inspector is absent only when the profile explicitly disables coding', () => {
+  for (const codes of [false, true, null]) {
+    const html = renderToStaticMarkup(
+      createElement(OrcaRightInspector, {
+        codes,
+        currentProject: { id: 'p', name: 'Project', agents: [] } as unknown as ProjectItem,
+        projects: [],
+        onOpenDiff: () => {},
+        onDiffRefresh: () => {},
+        onOpenFile: () => {},
+      }),
+    )
+    expect(html.includes('Files')).toBe(codes !== false)
+    expect(html.includes('Diff')).toBe(codes !== false)
+    expect(html.includes('History')).toBe(codes !== false)
+    if (codes === false) expect(html).toBe('')
+  }
 })

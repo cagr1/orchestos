@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import type { ChatMessage, ChatThread, ProjectItem, TaskItem } from '../../types/orchestos'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import type { ChatMessage, ChatThread, ProjectItem, RunItem, TaskItem } from '../../types/orchestos'
+import { TaskRunDiff } from './TaskCard'
 import {
   approvalBlocks,
   approvalModeNotice,
@@ -403,4 +406,23 @@ test('cut and task cards stay between their exchange and the next user turn', ()
     'last exchange',
     'live exchange',
   ])
+})
+
+test('task diff visibility follows codes and keeps the run intact', () => {
+  const run = {
+    fileDiffs: [{ filePath: 'a.ts', patch: '-old\n+new', additions: 1, deletions: 1 }],
+  } as RunItem
+  const before = structuredClone(run)
+  for (const codes of [false, true, null]) {
+    const html = renderToStaticMarkup(createElement(TaskRunDiff, { codes, run }))
+    expect(html.includes('data-task-diff')).toBe(codes !== false)
+    expect(html.includes('View diff')).toBe(codes !== false)
+    expect(html.includes('-old')).toBe(codes !== false)
+    expect(run).toEqual(before)
+  }
+  expect(
+    renderToStaticMarkup(
+      createElement(TaskRunDiff, { codes: true, run: { fileDiffs: [] } as unknown as RunItem }),
+    ),
+  ).toBe('')
 })

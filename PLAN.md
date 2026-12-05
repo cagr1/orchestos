@@ -139,12 +139,17 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
 - [ ] **USO.81 — Dev abre la sesión de un proyecto borrado.** (La Cosecha, fallo a) En un navegador nuevo, Dev abre la
   sesión `85b8440f` de Demo Agro (proyecto borrado): `GET …/messages` 410. Debe abrir la del proyecto actual o
   ninguna. El prompt largo de la prueba cayó además en la sesión "hola" activa (fallo h): ver si es el mismo origen.
-- [ ] **USO.84 — "I write code" decide si se ven el diff, el editor y la terminal.** (Carlos, 2026-12-04: "si yo pongo
+- [x] **USO.84 — "I write code" decide si se ven el diff, el editor y la terminal.** (Carlos, 2026-12-04: "si yo pongo
   sí, se ve todo; si pongo no, no se muestra"; quien programa quiere ver el diff, como en otros ADE) El ajuste ya existe
   (Settings › General, `OrchestSettingsView.tsx:2057-2066`, `PUT /api/profile`) pero hoy solo entra al contexto del
   chat (`chat.ts:1746`). Con "sí": todo visible, como hoy. Con "no": chat, preview, capturas y criterios con evidencia;
   diff, editor y terminal ocultos, sin borrar nada. Auditoría de Settings del 2026-12-04 (`leer`, solo código): 88
   controles, todos guardan y se leen; sin maquetas; sin confirmar el consumidor de API keys y URL de Ollama.
+  Hecho 2026-12-05: con "no" se ocultan inspector Files/Diff/History, pestañas de diff y archivo, Go to File,
+  terminal (barra, atajo, pestañas) y "View diff" del hilo; sesiones y Preview siguen; `null` = todo visible.
+  `test:coverage` 3410/0. Gate en vivo: Playwright sobre el dashboard real, ambos valores
+  (`docs/done/evidence/USO.84-live.log`).
+  Ejecutado por: gpt-6.2-sol (criterio); verificó Opus 5.5 · Spec: docs/specs/USO.84.md
 - [ ] **USO.78.1 — Tarjeta Solo/Team: etiqueta del modelo y dato repetido.** (sale de USO.78, 2026-12-04) El botón
   dice "Solo claude-opus-5-5": usar la etiqueta del composer ("Opus 5.5"). "Use Codex" de la tarjeta de tarea repite
   lo que ofrece "Team" mientras Solo/Team está visible (cada dato una vez). Decide Carlos: en Chat sin proyecto la

@@ -15,7 +15,7 @@ que NORTE.1 pase 3 veces seguidas. Lo demás está congelado en `PLAN.md`, no bo
 Estado: USO.78 cerrado (`a4262390`; CI verde; en vivo `docs/done/evidence/USO.78-live.log`; `test:coverage` 3461/0).
 `PLAN.md` pasó de 1.617 a 386 líneas: 117 cerrados a `docs/done/bloque-*.md`. Hecho después: USO.83 `a486d6b5`,
 PODA.1a `85fbea22` (−2.319 líneas), mutación fuera `889bf8db`, nocturnas apagadas (`launchctl disable`). Siguiente:
-PROC.1 filas 16–17 y PODA.1 cerrados (2026-12-05). USO.83.1 cerrado. PROC.1 cerrado. Siguiente: USO.84, NORTE.1. La Cosecha conserva sus 2 commits `chore(tasks)` y su `tasks.yaml` como registro de dónde falló el sistema
+PROC.1 filas 16–17 y PODA.1 cerrados (2026-12-05). USO.83.1 cerrado. PROC.1, GOV.4.1 y USO.84 cerrados. Siguiente: NORTE.1. La Cosecha conserva sus 2 commits `chore(tasks)` y su `tasks.yaml` como registro de dónde falló el sistema
 (Carlos, 2026-12-05): no se limpian. Carlos: pausar DREAMING en la app.
 
 ## Orden

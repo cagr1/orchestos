@@ -13,6 +13,7 @@ import { AgentComposer, type AgentComposerProps } from '../common/AgentComposer'
 import { RoleChoiceCard } from '../thread/RoleChoiceCard'
 import { TaskCard } from '../thread/TaskCard'
 import { OrchestDevWorkspace } from './OrchestDevWorkspace'
+import { type SessionTabs, visibleSessionTabs } from './session-tabs'
 
 type WorkspaceProps = Parameters<typeof OrchestDevWorkspace>[0]
 
@@ -282,4 +283,44 @@ test('Dev mounts the Solo/Team card under the oldest task of the project only', 
       tasks,
     }),
   ).toHaveLength(0)
+})
+
+test('the non-coding Dev view hides code tabs without changing the saved selection', () => {
+  const state: SessionTabs = {
+    tabs: [
+      { type: 'diff', id: 'diff:a', path: 'a', pinned: true },
+      { type: 'file', id: 'file:a', path: 'a', pinned: true },
+      { type: 'terminal', id: 'terminal' },
+      { type: 'process', id: 'process', command: 'bun dev' },
+      { type: 'session', id: agent.id },
+      { type: 'preview', id: 'preview' },
+      { type: 'new', id: 'new' },
+    ],
+    activeId: 'file:a',
+  }
+  const before = structuredClone(state)
+  const hidden = visibleSessionTabs(state, false)
+  expect(hidden.tabs.map((tab) => tab.type)).toEqual(['session', 'preview', 'new'])
+  expect(hidden.activeId).toBe(agent.id)
+  expect(state).toEqual(before)
+  for (const codes of [true, null, undefined]) {
+    expect(visibleSessionTabs(state, codes)).toBe(state)
+    expect(visibleSessionTabs(state, codes).activeId).toBe('file:a')
+  }
+  expect(visibleSessionTabs({ tabs: state.tabs.slice(0, 4), activeId: 'terminal' }, false)).toEqual(
+    { tabs: [], activeId: null },
+  )
+  expect(visibleSessionTabs({ ...state, activeId: 'preview' }, false).activeId).toBe('preview')
+})
+
+test('Dev forwards the coding preference to its task cards', () => {
+  for (const codes of [false, true, null]) {
+    const cards = cardsFromWorkspace({
+      activeProject: project,
+      activeAgent: agent,
+      messages: [heldMessage],
+      codes,
+    })
+    expect(cards[0].props.codes).toBe(codes)
+  }
 })

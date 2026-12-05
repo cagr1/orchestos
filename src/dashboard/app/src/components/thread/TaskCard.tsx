@@ -115,7 +115,26 @@ function TaskDiff({ diff }: { diff: FileDiffEntry }) {
   )
 }
 
+export function TaskRunDiff({ codes, run }: { codes?: boolean | null; run: RunItem }) {
+  if (codes === false || run.fileDiffs.length === 0) return null
+  return (
+    <details data-task-diff>
+      <summary className="cursor-pointer text-xs text-app-muted">
+        {run.fileDiffs.length} {run.fileDiffs.length === 1 ? 'file' : 'files'} +
+        {run.fileDiffs.reduce((sum, diff) => sum + (diff.additions ?? 0), 0)} −
+        {run.fileDiffs.reduce((sum, diff) => sum + (diff.deletions ?? 0), 0)} · View diff
+      </summary>
+      <div className="mt-2 space-y-3">
+        {run.fileDiffs.map((diff) => (
+          <TaskDiff key={diff.filePath || diff.path} diff={diff} />
+        ))}
+      </div>
+    </details>
+  )
+}
+
 interface TaskCardProps {
+  codes?: boolean | null
   activeRunId?: string | null
   approvals?: PendingApproval[]
   card: TaskCardData
@@ -131,6 +150,7 @@ interface TaskCardProps {
 }
 
 export function TaskCard({
+  codes,
   card,
   activeRunId,
   approvals = [],
@@ -439,20 +459,7 @@ export function TaskCard({
             {error}
           </div>
         )}
-        {runId && run && run.fileDiffs.length > 0 && (
-          <details data-task-diff>
-            <summary className="cursor-pointer text-xs text-app-muted">
-              {run.fileDiffs.length} {run.fileDiffs.length === 1 ? 'file' : 'files'} +
-              {run.fileDiffs.reduce((sum, diff) => sum + (diff.additions ?? 0), 0)} −
-              {run.fileDiffs.reduce((sum, diff) => sum + (diff.deletions ?? 0), 0)} · View diff
-            </summary>
-            <div className="mt-2 space-y-3">
-              {run.fileDiffs.map((diff) => (
-                <TaskDiff key={diff.filePath || diff.path} diff={diff} />
-              ))}
-            </div>
-          </details>
-        )}
+        {runId && run && <TaskRunDiff codes={codes} run={run} />}
         {run?.revertedSha ? (
           <span data-task-undone className="text-xs text-app-muted">
             Undone · {run.revertedSha.slice(0, 7)}

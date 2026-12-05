@@ -9,6 +9,21 @@ export interface SessionTabs {
   tabs: DevTab[]
   activeId: string | null
 }
+export function visibleSessionTabs(
+  state: SessionTabs,
+  codes: boolean | null | undefined,
+): SessionTabs {
+  if (codes !== false) return state
+  const tabs = state.tabs.filter(
+    (tab) => tab.type === 'session' || tab.type === 'new' || tab.type === 'preview',
+  )
+  return {
+    tabs,
+    activeId: tabs.some((tab) => tab.id === state.activeId)
+      ? state.activeId
+      : (tabs[0]?.id ?? null),
+  }
+}
 export const SESSION_TABS_KEY = 'orchestos-dev-tabs'
 export const emptySessionTabs = (): SessionTabs => ({ tabs: [], activeId: null })
 export function openSessionTab(state: SessionTabs, id: string): SessionTabs {

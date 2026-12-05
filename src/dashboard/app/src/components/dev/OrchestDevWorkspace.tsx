@@ -38,6 +38,7 @@ import { assistantCopyTarget } from './copy-target'
 import { resolveNewSessionAgent } from './new-session-agent'
 
 interface OrchestDevWorkspaceProps {
+  codes?: boolean | null
   mode?: 'chat' | 'dev'
   language?: 'en' | 'es'
   activeProject: ProjectItem
@@ -170,6 +171,7 @@ function buildExchanges(timeline: TimelineResponse | null): DevExchangeData[] {
 }
 
 export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
+  codes,
   mode = 'dev',
   language = 'en',
   activeProject,
@@ -894,6 +896,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
               return (
                 <Fragment key={card.taskId}>
                   <TaskCard
+                    codes={codes}
                     card={{
                       ...card,
                       resume: task?.resume,
