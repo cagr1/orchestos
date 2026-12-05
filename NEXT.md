@@ -25,7 +25,9 @@ Antes: PROC.1, PODA.1, USO.83.1, USO.84, GOV.4.1, NORTE.1 script (ver git). Carl
 2. **NORTE.1** corrida 3 — `bun run norte` en segundo plano (90 min, gasta cupo) hasta 3 pasadas seguidas; cada fallo
    se abre como ítem. Con la primera verde, podar `scripts/ui-gate/` (PROC.1 fila 19).
 3. **USO.82**, **USO.81**, **USO.78.1**, **USO.59**, **USO.60** — si NORTE.1 los toca.
-4. **VER.1** → **USO.80** → **VER.2** (`/effort high` solo para sus specs); **USO.70**/**70.4** si NORTE.1 los toca.
+4. **VER.1** + **VER.3** → **VER.5** → **VER.2**/**VER.4** → **VER.6** (rumbo y fuentes: `docs/specs/VER-rumbo.md`;
+   `/effort high` para los specs de VER.1, VER.2 y VER.3) → **USO.80**; **PROC.3** cuando Carlos decida los hooks
+   que gobiernan a Claude; **USO.70**/**70.4** si NORTE.1 los toca.
 
 Trampas de esta sesión: `plan:reconcile` y el pre-commit corren las migraciones sobre `~/.orchestos/db.sqlite` real;
 `delegate` en primer plano muere al tope de 10 min del Bash (usar segundo plano); el ítem debe existir en PLAN.md

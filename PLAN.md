@@ -143,13 +143,17 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   ahora aprueba las que llevan >2 min y las cuenta como intervención.
 - [x] **NORTE.1.2 — `approvalSince` conserva tiempos viejos (qa).** Hecho 2026-12-05: se limpian las entradas sin
   aprobación pendiente; `run.test.ts` 15/0. Ejecutado por: mecanico; verificó Opus 5.5
-- [ ] **USO.87 — En Auto-edit, cada comando del agente espera aprobación.** (NORTE.1 corrida 2) `decideApproval`
+- [x] **USO.87 — En Auto-edit, cada comando del agente espera aprobación.** (NORTE.1 corrida 2) `decideApproval`
   (`src/run/approvals.ts:39-53`) aprueba solo ediciones y comandos `readOnly`; cualquier otro comando dentro del
   proyecto (`npm install`, build, tests) pide aprobación y el agente queda inmóvil hasta que alguien la da. Choca con
   la esencia (`AGENTS.md:11`: "corre build/tests e itera"); el mapa USO.70 fila 25 dejó la aprobación con "pausa
   visible", sin decidir qué pide el modo por defecto. GO de Carlos (2026-12-05) a la recomendación: Auto-edit aprueba también los
   comandos dentro del worktree de la tarea (el trabajo se mergea tras QA y es reversible); fuera del proyecto,
   `git push`/publicar y rutas protegidas siguen pidiendo aprobación. Spec listo: `docs/specs/USO.87.md`.
+  Hecho 2026-12-05: `isIrreversibleCommand` (push, publish, `gh pr merge`/release/repo delete, deploy `--prod`) y
+  Auto-edit aprueba el resto de comandos dentro del proyecto; texto del modo "Edits and runs commands; asks before
+  publishing". `tsc` 0; `test:coverage` 3426/0. Gate en vivo: NORTE.1 corrida 3.
+  Ejecutado por: gpt-6-luna (mecanico); qa (gpt-6.1-sol): sin defectos; verificó Opus 5.5 · Spec: docs/specs/USO.87.md
 - [x] **GOV.4.1 — El aviso de /cut sale solo por contexto, no por turnos.** (Carlos, 2026-12-05: "deberías avisarme
   con un 25 % de contexto, no antes") El hook avisó a 80 turnos con 16 % de contexto. Quitar `warnOnTurns` de
   `.claude/hooks/context-budget.js` y sus tests; queda el aviso por tokens (250 K = 25 % de 1M).
@@ -249,6 +253,37 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   y a la tarjeta como capturas. Un criterio visual o de comportamiento sin esa evidencia no pasa. Un fallo vuelve al
   agente con la captura y el motivo, en su sesión. Spec con evidencia y GO, escrito con `/effort high` (Carlos,
   2026-12-04: solo los specs de VER.1 y VER.2 van en high; todo lo demás en medium).
+  Rumbo 2026-12-05 (`docs/specs/VER-rumbo.md` §2, patrones 2 y 8): la misma verificación es también herramienta del
+  ejecutor mientras trabaja (`verify`: build, servir, navegador; salida corta con `ERROR` y motivo), como Spotify y
+  OpenAI; el harness la vuelve a correr él mismo después. Tope de 2 rondas; después, la tarjeta muestra el fallo.
+- [ ] **VER.3 — Criterios tipados: lo que se puede ejecutar no lo juzga un LLM.** (`VER-rumbo.md` §1 y §2, patrones
+  1 y 3) `create_task` emite cada criterio con su forma de prueba: `file`, `command`, `http`, `dom`, `visual` o
+  `judgment`. Los cuatro primeros los resuelve código del harness, de barato a caro, y el primer fallo vuelve al agente;
+  el juez de `qa.ts` recibe solo `visual` (con las capturas de VER.1) y `judgment`, y no puede aprobar un criterio cuyo
+  check determinista falló. La tarjeta muestra por criterio qué lo respalda; lo subjetivo dice "juicio", nunca
+  "verificado". Va con o justo después de VER.1. Spec con `/effort high` (mismo motivo que VER.1).
+- [ ] **VER.4 — Escenarios ocultos: el agente no ve con qué se le juzga.** (`VER-rumbo.md` §2, patrones 4–5: StrongDM,
+  Anthropic) Antes de teclear, un rol distinto del ejecutor escribe escenarios de usuario (Playwright) desde el prompt
+  y los guarda en `.orchestos/scenarios/<tarea>/`, fuera del worktree y del prompt del ejecutor; corren tras VER.3. El
+  ejecutor ve el requisito en prosa, no el script. Diff que toca tests, checks o config de lint, `.skip`/`.only` o
+  asserts borrados → aviso en su sesión (parte de VER.2). Spec tras VER.1 y VER.3.
+- [ ] **VER.5 — Medir: recall del verificador y escapes.** (`VER-rumbo.md` §4) (a) NORTE siembra fallos conocidos
+  sobre un resultado aprobado (borrar una imagen, romper una ruta, quitar un handler, cambiar un texto pedido) y cuenta
+  cuántos caza la verificación: ese recall es la cifra. (b) Un "no funciona / falta X" del usuario tras `done` se
+  registra contra el run (columna o tabla `escapes`) y se cuenta escapes / tareas `done`. Meta: ≤ 2 % sobre criterios
+  verificables. Sin esta cifra, ninguna capa nueva entra (cada capa entra cuando el escape medido muestra su hueco).
+- [ ] **VER.6 — El escape se vuelve escenario, no lección en texto.** (`VER-rumbo.md` §3; patrón 9) Hoy
+  `src/instincts/graduate.ts` escribe la lección como línea en `AGENTS.md` (6 instintos, 2 verificados). Un escape de
+  VER.5 genera un escenario de VER.4 que se queda en el proyecto y corre en cada tarea siguiente; la línea en texto
+  queda solo para lo que no se puede ejecutar.
+- [ ] **PROC.3 — Fuera los hooks que controlan autoría y bloquean trabajo normal.** (Carlos, 2026-12-05: "sin hooks
+  que nos prohíben hacer cosas normales"; `VER-rumbo.md` §3: se controla el resultado, no quién teclea) Inventario de
+  `.claude/settings.json`: `brain-no-code.js` (211 líneas) negó hoy un Edit de 26 líneas de USO.87 y en USO.86 un fix
+  de 15 líneas costó 3 rondas (PROC.2) → pasa a aviso; la regla de delegar sigue escrita y `cost-report` la mide.
+  `writer-lock` corre dos veces por herramienta (global `~/.claude/hooks/writer-lock.js` y `scripts/writer-lock.mjs`,
+  mismo `agent-writer.lock`) → queda uno. `subagent-budget.js` (202 líneas) solo cuenta `Agent`, no `delegate` →
+  medir si bloqueó algo real o sale. Hooks de Orca en los 15 eventos: los instala Orca, no este repo. Los hooks que
+  gobiernan al propio Claude los cambia Carlos (Claude no relaja controles sobre sí mismo); el resto, el cerebro.
 - [ ] **USO.80 — Ver qué rol actúa: color y animación por rol.** (Carlos, 2026-12-04: "hay trabajo corriendo pero el
   usuario o incluso yo no sé quién está actuando") Fila de fases en la tarjeta: Orquestador → Ejecutor → Checks →
   Revisor; la activa se anima con el color de su rol y nombra el modelo ("Codex · reviewing"). Cada rol con color
