@@ -34,7 +34,7 @@ import { TimeoutMsSchema } from '../../boundary/config-limits.ts'
 import { check } from '../../boundary/index.ts'
 import { orchestosDir } from '../../config/orchestos-home.ts'
 import type { CustomCliConfig } from '../../config/schema.ts'
-import { excludeRuntimeArtifacts } from '../git-exclude.ts'
+import { excludeRuntimeArtifacts, ignoreSelf } from '../git-exclude.ts'
 import { safeChildEnv } from '../path-policy.ts'
 import {
   type CliDiscoveryProbe,
@@ -300,6 +300,7 @@ export function provisionCliConfigHome(
     configHomeOverride ??
     join(projectRoot, '.orchestos', 'agent-home', definition.configHome.directory)
   excludeRuntimeArtifacts(projectRoot)
+  if (!configHomeOverride) ignoreSelf(join(projectRoot, '.orchestos', 'agent-home'))
   mkdirSync(path, { recursive: true })
   if (cliId === 'codex') {
     rmSync(join(path, 'cache', 'remote_plugin_catalog'), { recursive: true, force: true })

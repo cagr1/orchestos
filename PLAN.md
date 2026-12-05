@@ -66,12 +66,23 @@ Orden de trabajo (Carlos, 2026-12-04). NORTE.1 da la cifra que ordena lo demás 
 corrida); cada fallo que muestre se abre aquí con su evidencia. USO.59 y USO.60 tienen el código hecho y se cierran
 con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma solo la fila que NORTE.1 toque.
 
-- [ ] **USO.83 — OrchestOS escribe sus archivos internos en el repo del usuario.** (prueba La Cosecha, 2026-12-04,
+- [x] **USO.83 — OrchestOS escribe sus archivos internos en el repo del usuario.** (prueba La Cosecha, 2026-12-04,
   fallo c) En `la-cosecha-orchestos` quedaron versionados `.orchestos/agent-home/claude/CLAUDE.md` y `settings.json`
-  (`git ls-files .orchestos`), más dos commits de OrchestOS en la historia del usuario (`chore(tasks): add chat-…` y
-  `… pending`). USO.59 dice excluir `.orchestos/` al inicializar git: diagnosticar qué camino lo metió. Ninguna ruta de
-  `.orchestos/` entra al repo del usuario. Si OrchestOS sigue commiteando sus tareas en la historia del usuario lo
-  decide Carlos. Va primero: ensucia el repo de otra persona.
+  (commit `04e635b`). Causa: el agent-home se crea al abrir el chat, antes de que el proyecto sea repo; la exclusión
+  vive en `.git/info/exclude` (`git-exclude.ts`) y no se puede escribir sin `.git`, así que el `git init && git add -A`
+  posterior lo versionó. Arreglo: `ignoreSelf` deja un `.gitignore` con `*` dentro de `.orchestos/agent-home/`
+  (`cli-registry.ts`) y `.orchestos/worktrees/` (`sandbox.ts`): quedan fuera aunque git llegue después. Test nuevo en
+  `cli-registry.test.ts` (rojo sin el arreglo, verde con él); 4 asserts de "worktrees vacío" ajustados a
+  `['.gitignore']`. `bun run test:coverage` 3462/0; `tsc` 0. Los commits `chore(tasks)` de `tasks.yaml` en la historia
+  del usuario pasan a USO.83.1.
+  Ejecutado por: claude-opus-5-5 (fix chico) + gpt-6-luna (mecanico, 4 asserts) · revisión qa (gpt-6.1-sol): sin defectos · Spec: docs/specs/USO.83.md
+- [ ] **USO.83.1 — Las tareas de OrchestOS salen del repo y de la historia del usuario.** (Carlos, 2026-12-04: "hagamos
+  lo correcto") Hoy cada cambio de estado de una tarea escribe `tasks.yaml` en la raíz del proyecto del usuario y lo
+  commitea (`chore(tasks): add …`, `… pending`; `commitTasksYaml` en `src/dashboard/handlers/tasks.ts:444,481,804,839`
+  y `src/run/commit-tasks-yaml.ts:50`); en La Cosecha, 2 commits y un archivo de 177 líneas que el usuario no pidió.
+  Lo correcto: el estado de las tareas vive en `.orchestos/` (excluido) o en la DB, y el árbol limpio no depende de
+  commitearlo. Toca 22 archivos que leen `tasks.yaml`: plan corto (dónde vive, cómo lo ve el worktree, migración de
+  proyectos existentes) y GO antes de código.
 - [ ] **PROC.1 — El proceso no pesa más que el producto.** (revisión crítica, problema 4) Filas 13–21 de
   `docs/specs/PODA-1-medicion.md`: mutación fuera del árbol, nocturnas y review nocturno apagados (0 corridas válidas
   en 7 noches; 77 de 88 abortadas), DREAMING y `runs-summary.json` fuera, pre-commit con `tsc`, secretos y Biome (el
@@ -95,6 +106,12 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
 - [ ] **USO.81 — Dev abre la sesión de un proyecto borrado.** (La Cosecha, fallo a) En un navegador nuevo, Dev abre la
   sesión `85b8440f` de Demo Agro (proyecto borrado): `GET …/messages` 410. Debe abrir la del proyecto actual o
   ninguna. El prompt largo de la prueba cayó además en la sesión "hola" activa (fallo h): ver si es el mismo origen.
+- [ ] **USO.84 — "I write code" decide si se ven el diff, el editor y la terminal.** (Carlos, 2026-12-04: "si yo pongo
+  sí, se ve todo; si pongo no, no se muestra"; quien programa quiere ver el diff, como en otros ADE) El ajuste ya existe
+  (Settings › General, `OrchestSettingsView.tsx:2057-2066`, `PUT /api/profile`) pero hoy solo entra al contexto del
+  chat (`chat.ts:1746`). Con "sí": todo visible, como hoy. Con "no": chat, preview, capturas y criterios con evidencia;
+  diff, editor y terminal ocultos, sin borrar nada. Auditoría de Settings del 2026-12-04 (`leer`, solo código): 88
+  controles, todos guardan y se leen; sin maquetas; sin confirmar el consumidor de API keys y URL de Ollama.
 - [ ] **USO.78.1 — Tarjeta Solo/Team: etiqueta del modelo y dato repetido.** (sale de USO.78, 2026-12-04) El botón
   dice "Solo claude-opus-5-5": usar la etiqueta del composer ("Opus 5.5"). "Use Codex" de la tarjeta de tarea repite
   lo que ofrece "Team" mientras Solo/Team está visible (cada dato una vez). Decide Carlos: en Chat sin proyecto la

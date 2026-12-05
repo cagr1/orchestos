@@ -8,6 +8,7 @@ import {
   worktreeForkPoint,
   worktreeSetupArtifacts,
 } from './executors/worktree-diff.ts'
+import { ignoreSelf } from './git-exclude.ts'
 import { withGitLock } from './git-lock.ts'
 import { normalizeRelPath, resolveProjectPath } from './path-policy.ts'
 import { derivedFilesFor, discardDerivedFiles, resolveSandboxBase } from './sandbox-policy.ts'
@@ -207,7 +208,7 @@ export function createWorktree(
   }
 
   // create branch from baseBranch
-  mkdirSync(join(projectRoot, '.orchestos', 'worktrees'), { recursive: true })
+  ignoreSelf(join(projectRoot, '.orchestos', 'worktrees'))
 
   const branchResult = git(['branch', '--', branch, baseBranch], projectRoot)
   if (branchResult.exitCode !== 0) {

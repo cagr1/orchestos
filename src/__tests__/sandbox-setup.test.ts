@@ -77,7 +77,7 @@ describe('worktree setup script', () => {
           'echo FIRST; i=1; while [ "$i" -le 25 ]; do echo "line-$i"; i=$((i+1)); done; echo STDERR >&2; exit 3',
         ),
       ).toThrow(/exit 3/)
-      expect(readdirSync(join(root, '.orchestos', 'worktrees'))).toEqual([])
+      expect(readdirSync(join(root, '.orchestos', 'worktrees'))).toEqual(['.gitignore'])
       expect(git(['branch', '--list', 'orchestos/*'], root).stdout).toBe('')
       try {
         createWorktree(
@@ -116,7 +116,7 @@ describe('worktree setup script', () => {
       expect(() =>
         createWorktree('setup-timeout', 'main', root, 'echo TIMEOUT-MARKER; while :; do :; done'),
       ).toThrow(/timeout after 10 minutes[\s\S]*TIMEOUT-MARKER/)
-      expect(readdirSync(join(root, '.orchestos', 'worktrees'))).toEqual([])
+      expect(readdirSync(join(root, '.orchestos', 'worktrees'))).toEqual(['.gitignore'])
       expect(git(['branch', '--list', 'orchestos/*'], root).stdout).toBe('')
     } finally {
       probe.mockRestore()

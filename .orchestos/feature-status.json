@@ -8,6 +8,14 @@
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "OrchestOS escribe sus archivos internos en el repo del usuario",
+      "status": "done",
+      "closedDate": null
+    },
+    {
+      "id": "USO.83.1",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Las tareas de OrchestOS salen del repo y de la historia del usuario",
       "status": "open",
       "closedDate": null
     },
@@ -48,6 +56,14 @@
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "Dev abre la sesión de un proyecto borrado",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.84",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "\"I write code\" decide si se ven el diff, el editor y la terminal",
       "status": "open",
       "closedDate": null
     },

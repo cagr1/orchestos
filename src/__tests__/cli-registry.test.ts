@@ -86,6 +86,18 @@ describe('detectInstalledClis()', () => {
     expect(JSON.parse(readFileSync(home.settingsPath!, 'utf8'))).toEqual({})
   })
 
+  it('USO.83: un git init posterior no versiona el agent-home', () => {
+    const project = mkdtempSync(join(tmpdir(), 'orchestos-cli-home-nogit-'))
+    writeFileSync(join(project, 'index.html'), '<h1>hola</h1>')
+    provisionCliConfigHome(project, 'claude')
+    const git = (...args: string[]) =>
+      Bun.spawnSync(['git', ...args], { cwd: project, stdout: 'pipe', stderr: 'pipe' })
+    expect(git('init').exitCode).toBe(0)
+    expect(git('add', '-A').exitCode).toBe(0)
+    const staged = git('diff', '--cached', '--name-only').stdout.toString().trim().split('\n')
+    expect(staged).toEqual(['index.html'])
+  })
+
   it('enlaza auth.json de Codex sin copiarlo y la provisión es idempotente', () => {
     const project = mkdtempSync(join(tmpdir(), 'orchestos-codex-project-'))
     const userHome = mkdtempSync(join(tmpdir(), 'orchestos-codex-user-'))

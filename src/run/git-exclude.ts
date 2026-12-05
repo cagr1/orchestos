@@ -9,6 +9,20 @@ const ENTRIES = [
   '/.orchestos/worktrees/',
 ]
 
+/**
+ * USO.83: info/exclude only exists once the project is a repo, and a later `git init && git add -A` (by the user or
+ * an agent) would version these folders. A `.gitignore` of `*` inside them keeps them out whenever git starts.
+ */
+export function ignoreSelf(dir: string): void {
+  try {
+    mkdirSync(dir, { recursive: true })
+    const path = resolve(dir, '.gitignore')
+    if (!existsSync(path)) writeFileSync(path, '*\n', 'utf8')
+  } catch {
+    // Best effort: info/exclude still covers projects that are already repos.
+  }
+}
+
 /** Keep OrchestOS runtime files out of the user's project status without changing .gitignore. */
 export function excludeRuntimeArtifacts(projectRoot: string): void {
   try {
