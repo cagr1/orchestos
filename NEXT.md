@@ -20,8 +20,8 @@ La Cosecha conserva sus commits `chore(tasks)` como registro (Carlos). Carlos: p
 
 ## Orden
 
-1. USO.86 y USO.86.1 cerrados (solo Manual retiene la tarea del chat). **PROC.2** (tests al servicio del producto, GO
-   de Carlos 12-05): cerrar con `test:coverage` y CI verde.
+1. USO.86 y USO.86.1 cerrados (solo Manual retiene la tarea del chat). PROC.2 cerrado `aded8790` (tests al servicio
+   del producto: CI es la puerta, cobertura congelada, sin aviso nocturno).
 2. **USO.85** — tras la decisión de Carlos (tope por inactividad).
 3. **NORTE.1** — `bun run norte` (90 min, gasta cupo; correr en segundo plano) hasta 3 pasadas seguidas; cada fallo
    que muestre se abre como ítem. Con la primera verde, podar `scripts/ui-gate/` (PROC.1 fila 19).
