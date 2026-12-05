@@ -169,7 +169,6 @@ interface CommitTurnSuccessInput {
   assistantContent: string
   model?: string | null
   taskId?: string | null
-  ocrUsed?: string[]
   taskHeld?: boolean
   existingFiles?: string[]
   envelope: unknown
@@ -191,7 +190,6 @@ export function commitTurnSuccess(input: CommitTurnSuccessInput): { runId: strin
       model: input.model,
       taskId: input.taskId,
       turnId: input.turnId,
-      ocrUsed: input.ocrUsed,
       taskHeld: input.taskHeld,
       existingFiles: input.existingFiles,
     })

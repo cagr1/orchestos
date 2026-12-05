@@ -562,7 +562,7 @@ describe('CC.2 — chat sessions backend', () => {
       }), new URL('http://localhost/api/chat/sessions/' + created.id))
       const updated = await updatedResponse.json()
 
-      sessions.appendChatExchange({ sessionId: created.id, userContent: 'hola', assistantContent: 'respuesta', model: 'test-model', ocrUsed: ['image.png'] })
+      sessions.appendChatExchange({ sessionId: created.id, userContent: 'hola', assistantContent: 'respuesta', model: 'test-model' })
       const messagesResponse = handlers.handleApiChatSessionMessages(new URL('http://localhost/api/chat/sessions/' + created.id + '/messages'))
       const messages = await messagesResponse.json()
       const invalidProject = await handlers.handleApiChatSessionsCreate(new Request('http://localhost/api/chat/sessions', {
@@ -624,12 +624,11 @@ describe('CC.2 — chat sessions backend', () => {
     expect(result.updated).toMatchObject({ agent: 'claude', mode: 'code', title: 'Renamed' })
     expect(result.messagesStatus).toBe(200)
     expect(result.messages).toEqual([
-      expect.objectContaining({ role: 'user', content: 'hola', ocrUsed: ['image.png'] }),
+      expect.objectContaining({ role: 'user', content: 'hola' }),
       expect.objectContaining({
         role: 'assistant',
         content: 'respuesta',
         model: 'test-model',
-        ocrUsed: ['image.png'],
       }),
     ])
     expect(result.invalidProjectStatus).toBe(404)

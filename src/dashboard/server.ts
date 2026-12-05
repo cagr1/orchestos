@@ -97,7 +97,6 @@ import {
   handleApiProjectContextRegenerate,
   handleApiProjectDetect,
   handleApiProjectGit,
-  handleApiProjectSummary,
 } from './handlers/project.ts'
 import {
   handleApiProjectBranches,
@@ -617,13 +616,6 @@ export async function route(
   }
   if (method === 'POST' && url.pathname === '/api/project/detect') {
     return withDashboardProject(req, (project) => handleApiProjectDetect(project.root, req), {
-      requireProject: true,
-    })
-  }
-  // v0.12 D.1.c — ruta literal DEBE ir antes del catch-all GET→serveStatic
-  // de abajo (sirve un PDF binario, no HTML estático).
-  if (method === 'GET' && url.pathname === '/api/project/summary') {
-    return withDashboardProject(req, (project) => handleApiProjectSummary(project.root), {
       requireProject: true,
     })
   }

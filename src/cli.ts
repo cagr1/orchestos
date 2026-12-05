@@ -32,7 +32,6 @@ import { buildProfile } from './detect/profile.ts'
 import { buildRoadmapProfile, renderProjectProfileMarkdown } from './detect/roadmap-profile.ts'
 import { generateAgentsMd, type StackProfile } from './generators/agents-md.ts'
 import { generateContextJson } from './generators/context-json.ts'
-import { generateSummaryPdf } from './generators/summary-pdf.ts'
 import { classifyTask } from './router/classify.ts'
 import {
   contextWindowFor,
@@ -108,9 +107,8 @@ program
 program
   .command('init [path]')
   .description('Detect stack, write AGENTS.md + context.json, and save to DB')
-  .option('--pdf', 'Also generate a PDF summary')
   .option('--force', 'Overwrite an existing AGENTS.md after explicit confirmation')
-  .action(async (targetPath?: string, opts?: { pdf?: boolean; force?: boolean }) => {
+  .action(async (targetPath?: string, opts?: { force?: boolean }) => {
     const root = resolve(targetPath ?? '.')
     const agentsPath = join(root, 'AGENTS.md')
     if (existsSync(agentsPath) && !opts?.force) {
@@ -131,30 +129,6 @@ program
     console.log(`  → AGENTS.md`)
     console.log(`  → context.json`)
     console.log(`  → ~/.orchestos/db.sqlite`)
-    if (opts?.pdf) {
-      const { listRuns: lr } = require('./db/runs.ts')
-      const pdfPath = join(root, `${profile.manifest.name}-summary.pdf`)
-      await generateSummaryPdf(profile, agentsMd, pdfPath, lr(10))
-      console.log(`  → ${profile.manifest.name}-summary.pdf`)
-    }
-  })
-
-// ── summary ───────────────────────────────────────────────────────────────────
-program
-  .command('summary [path]')
-  .description('Generate a PDF summary of a project (runs init if not already saved)')
-  .option('--out <file>', 'Output PDF path (default: <project>-summary.pdf in project root)')
-  .action(async (targetPath?: string, opts?: { out?: string }) => {
-    const root = resolve(targetPath ?? '.')
-    const t0 = performance.now()
-    const profile = await buildProfile(root)
-    const agentsMd = generateAgentsMd(profile)
-    upsertProject(root, profile, agentsMd)
-    const { listRuns: lr2 } = require('./db/runs.ts')
-    const pdfPath = opts?.out ?? join(root, `${profile.manifest.name}-summary.pdf`)
-    await generateSummaryPdf(profile, agentsMd, pdfPath, lr2(10))
-    const elapsed = Math.round(performance.now() - t0)
-    console.log(`[summary] ${profile.manifest.name} → ${pdfPath} (${elapsed}ms)`)
   })
 
 // ── context ───────────────────────────────────────────────────────────────────

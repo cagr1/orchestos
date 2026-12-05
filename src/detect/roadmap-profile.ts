@@ -175,7 +175,7 @@ const DB_DEPS = [
 const AGENT_DEPS = ['@anthropic-ai/sdk', 'openai', 'langchain', '@langchain/core', 'ollama']
 
 const SERVER_ENTRY_PATTERNS = [
-  /Bun\.serve\s*\(/,
+  /Bun\.serve\s*(<[^>]*>)?\s*\(/,
   /createServer\s*\(/,
   /express\s*\(\s*\)/,
   /fastify\s*\(/,

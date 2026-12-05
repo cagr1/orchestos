@@ -143,24 +143,6 @@ test('AUD.19 task runs and compressed context only include the requested project
   assert.ok(context.includes('alpha-only')); assert.ok(!context.includes('beta-only'))
 `))
 
-test('AUD.19 project PDF receives only project runs', () =>
-  isolated(`
-  const {spyOn} = await import('bun:test')
-  const pdf = await import('./src/generators/summary-pdf.ts')
-  const a = run('aud19-a'), b = run('aud19-b')
-  let observed
-  const spy = spyOn(pdf, 'generateSummaryPdf').mockImplementation(async (_profile, _agents, path, runs) => {
-    observed = runs.map(r => r.id)
-    writeFileSync(path, '%PDF-fixture')
-  })
-  try {
-    const response = await request('/api/project/summary')
-    assert.equal(response.status, 200)
-    assert.deepEqual(observed, [a])
-    assert.ok(!observed.includes(b))
-  } finally { spy.mockRestore() }
-`))
-
 test('AUD.19 foreign session is rejected before task mutation or spawn', () =>
   isolated(`
   const session = createChatSession({projectId:'aud19-b',agent:'api'})

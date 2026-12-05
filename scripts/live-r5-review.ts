@@ -44,7 +44,6 @@ if (!exists) {
     taskId: 'held-fixture',
     taskHeld: true,
     existingFiles: ['existing.txt'],
-    ocrUsed: ['fixture.png'],
   })
   const live = createChatSession({
     projectId: fixtureId,

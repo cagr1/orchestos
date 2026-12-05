@@ -36,6 +36,14 @@
       "closedDate": null
     },
     {
+      "id": "PODA.1a",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Fuera maqueta, evals, PDF, OCR y archivos sin importador",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "NORTE.1",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

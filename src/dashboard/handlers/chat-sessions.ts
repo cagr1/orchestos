@@ -127,7 +127,6 @@ function toMessageRow(row: ChatMessageRecord): ChatMessageRow {
     content: row.content,
     model: row.model,
     taskId: row.task_id,
-    ocrUsed: row.ocr_used,
     taskHeld: row.task_held,
     existingFiles: row.existing_files,
     turnId: row.turn_id,

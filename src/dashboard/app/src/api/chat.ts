@@ -53,7 +53,6 @@ export interface ChatMessageRow {
   content: string
   model: string | null
   taskId: string | null
-  ocrUsed: string[]
   taskHeld: boolean
   existingFiles: string[]
   turnId?: string | null

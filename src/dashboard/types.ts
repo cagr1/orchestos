@@ -31,7 +31,6 @@ import type { CutReport } from './cut-check.ts'
  *   PATCH /api/chat/sessions/:id   → ChatSessionRow
  *   DELETE /api/chat/sessions/:id  → MutationResult
  *   POST /api/setup/api-key        → ApiKeyValidationResponse
- *   GET  /api/project/summary      → application/pdf      (D.1.c)
  *
  * All GET endpoints return JSON arrays sorted by most-recent first.
  * All POST endpoints return MutationResult.
@@ -111,7 +110,6 @@ export interface ChatMessageRow {
   content: string
   model: string | null
   taskId: string | null
-  ocrUsed: string[]
   // R.4-bis — sobrevive recarga: distingue una tarea "held" (creada, sin
   // correr, esperando confirmación inline) de una tarea normal ya en curso.
   taskHeld: boolean

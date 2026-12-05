@@ -38,7 +38,6 @@ interface StoredChatMessage {
   content: string
   model: string | null
   task_id: string | null
-  ocr_used: string | null
   // R.4-bis — lo que la respuesta en vivo ya sabía sobre autoTask.held, para
   // que un restore (recarga) pueda distinguir "tarea held" de "tarea normal
   // ya en ejecución" en vez de perder esa distinción al persistir solo task_id.
@@ -87,9 +86,8 @@ export interface TaskReportData {
 export interface ChatMessageRecord
   extends Omit<
     StoredChatMessage,
-    'ocr_used' | 'task_held' | 'existing_files' | 'task_report' | 'cut_report' | 'stopped'
+    'task_held' | 'existing_files' | 'task_report' | 'cut_report' | 'stopped'
   > {
-  ocr_used: string[]
   task_held: boolean
   existing_files: string[]
   cutReport?: CutReport
@@ -110,7 +108,6 @@ interface AppendChatExchangeInput {
   assistantContent: string
   model?: string | null
   taskId?: string | null
-  ocrUsed?: string[]
   taskHeld?: boolean
   existingFiles?: string[]
   turnId?: string | null
@@ -218,7 +215,6 @@ function mapMessage(row: StoredChatMessage): ChatMessageRecord {
   return {
     ...rest,
     ...(stopped ? { stopped: true } : {}),
-    ocr_used: parseStringArray(row.ocr_used),
     task_held: row.task_held === 1,
     existing_files: parseStringArray(row.existing_files),
     ...(parsedReport ? { taskReport: parsedReport } : {}),
@@ -480,25 +476,18 @@ export function appendChatExchange(input: AppendChatExchangeInput): ChatMessageR
       ])
     }
     db.run(
-      `INSERT INTO chat_messages (session_id, role, content, model, task_id, ocr_used, task_held, existing_files, turn_id, created_at)
-       VALUES (?, 'user', ?, NULL, NULL, ?, NULL, NULL, ?, ?)`,
-      [
-        input.sessionId,
-        input.userContent,
-        JSON.stringify(input.ocrUsed ?? []),
-        input.turnId ?? null,
-        exchangeCreatedAt,
-      ],
+      `INSERT INTO chat_messages (session_id, role, content, model, task_id, task_held, existing_files, turn_id, created_at)
+       VALUES (?, 'user', ?, NULL, NULL, NULL, NULL, ?, ?)`,
+      [input.sessionId, input.userContent, input.turnId ?? null, exchangeCreatedAt],
     )
     db.run(
-      `INSERT INTO chat_messages (session_id, role, content, model, task_id, ocr_used, task_held, existing_files, turn_id, created_at)
-       VALUES (?, 'assistant', ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO chat_messages (session_id, role, content, model, task_id, task_held, existing_files, turn_id, created_at)
+       VALUES (?, 'assistant', ?, ?, ?, ?, ?, ?, ?)`,
       [
         input.sessionId,
         input.assistantContent,
         input.model ?? null,
         input.taskId ?? null,
-        JSON.stringify(input.ocrUsed ?? []),
         input.taskHeld ? 1 : null,
         input.taskHeld ? JSON.stringify(input.existingFiles ?? []) : null,
         input.turnId ?? null,
@@ -521,8 +510,8 @@ export function appendTaskReport(
   const insert = db.transaction(() => {
     const now = new Date().toISOString()
     db.run(
-      `INSERT INTO chat_messages (session_id, role, content, model, task_id, ocr_used, task_held, existing_files, turn_id, task_report, created_at)
-       VALUES (?, 'assistant', ?, NULL, ?, '[]', NULL, NULL, NULL, ?, ?)`,
+      `INSERT INTO chat_messages (session_id, role, content, model, task_id, task_held, existing_files, turn_id, task_report, created_at)
+       VALUES (?, 'assistant', ?, NULL, ?, NULL, NULL, NULL, ?, ?)`,
       [sessionId, content, taskId, report ? JSON.stringify(report) : null, now],
     )
     db.run('UPDATE chat_sessions SET updated_at = ? WHERE id = ?', [now, sessionId])

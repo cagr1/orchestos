@@ -92,6 +92,15 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
 - [ ] **PODA.1 — Quitar el código que no sirve al norte y no tiene uso medido.** (revisión crítica, problema 6) Filas
   1–12 de `docs/specs/PODA-1-medicion.md`: borrar maqueta y archivos sin importador, `src/evals/`, PDF, OCR y 5 tablas
   vacías; congelar `src/analyze/`; `src/mcp/`, instincts, roadmaps y generadores se quedan. GO de Carlos por fila.
+  Hecho: PODA.1a. Falta la fila 5 (tablas vacías y `eval_trials`, con migración).
+- [x] **PODA.1a — Fuera maqueta, evals, PDF, OCR y archivos sin importador.** (filas 1–4, 6 y 7, GO de Carlos
+  2026-12-04) −2.319 líneas; `pdfkit` y `tesseract.js` fuera. Una imagen para un modelo sin visión da el error que ya
+  existía, sin OCR. Al borrar la maqueta cayó el test de dogfooding M.3: solo pasaba porque `orcaProjectData.ts`
+  contenía el texto `createServer(`; el detector no reconocía `Bun.serve<T>(` del dashboard; patrón corregido en
+  `roadmap-profile.ts:178` (fuera del spec, declarado). `test:coverage` 3436/1 (el de M.3, verde tras el arreglo);
+  `tsc` 0; qa (gpt-6.1-sol): 1 línea olvidada en `types.ts`, corregida.
+  Gate en vivo: navegador Playwright, `ui:gate smoke` 7/7 y `project-delete` 12/12, `docs/done/evidence/PODA.1a-live.json`
+  Ejecutado por: gpt-6-luna (mecanico) + claude-opus-5-5 (detector, types.ts) · Spec: docs/specs/PODA.1a.md
 - [ ] **NORTE.1 — Prueba de punta a punta repetible: de un prompt a una web verificada.** (Carlos, 2026-12-04) Un
   script crea un proyecto limpio desde el commit `04e635b` de `la-cosecha-orchestos` (imágenes y `AGENTS.md`) con el
   prompt original (copia en `~/.orchestos/e2e/la-cosecha/prompt.txt`; el repo es público y el prompt es de un

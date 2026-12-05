@@ -12,7 +12,6 @@ import {
   chatDirectory,
   snapshotChatDocuments,
 } from '../../chat/documents.ts'
-import { extractTextFromImage } from '../../chat/ocr.ts'
 import { modelHistoryFromMessages } from '../../chat/task-diagnosis-context.ts'
 import { loadOrcheConfig, primeCliHealth, taskCreationBlocker } from '../../config/load.ts'
 import type { OrcheConfig, RoleAgent } from '../../config/schema.ts'
@@ -1774,21 +1773,12 @@ async function handleApiChat(
       .filter((h) => h.role === 'user' || h.role === 'assistant')
       .map((h) => ({ role: h.role as 'user' | 'assistant', content: String(h.content) }))
 
-    // J.2 (Mes 18) — bug real encontrado en dogfooding (2026-07-09): el chat
-    // mandaba el image_url block sin chequear si el modelo elegido soporta
-    // visión — con un modelo sin visión la imagen se manda y se ignora en
-    // silencio, el usuario ve "no cargó mi imagen" sin ninguna explicación.
-    // C.1 (Mes 19) — el 422 de J.2 deja de ser el único camino: si el modelo
-    // no soporta visión, se intenta OCR (tesseract.js, decisión A.2 — Baidu
-    // Cloud descartado) ANTES de rechazar. El 422 queda solo para cuando el
-    // OCR también falla (nunca degradar en silencio). B.3 (Mes 19) generalizó
-    // esto a N adjuntos — cada imagen se resuelve de forma independiente.
+    // Reject image attachments when the selected model cannot process them.
     const imageParts: { type: 'image_url'; image_url: { url: string } }[] = []
     const textBlocks: string[] = []
-    const ocrUsed: string[] = []
     // UI.24.6a — en el turno por CLI la imagen llega como archivo (Codex `--image`/
     // `localImage`, Claude `--add-dir` + ruta en el prompt), fuera del proyecto;
-    // si no se pudo escribir, cae a OCR como siempre.
+    // si no se pudo escribir, se devuelve el error de imagen no compatible.
     const cliImages = cliAdapter
       ? writeChatImages(
           attachedFiles.filter((f) => f.type === 'image').map((f) => f.content),
@@ -1815,25 +1805,10 @@ async function handleApiChat(
         imageParts.push({ type: 'image_url', image_url: { url: f.content } })
         continue
       }
-      try {
-        const ocrText = await waitForChatWork(extractTextFromImage(f.content), signal)
-        // C.1 — mismo boundary "dato externo" que ya usa fetch_url (Mes 13):
-        // el texto extraído de una imagen subida por el usuario no es confiable,
-        // nunca debe leerse como instrucción.
-        textBlocks.push(
-          `${untrustedContent(`OCR:${f.filename}`, ocrText || '(no text detected in image)')}\n\n`,
-        )
-        ocrUsed.push(f.filename)
-      } catch {
-        if (signal?.aborted) {
-          cliImages?.cleanup()
-          throw signal.reason
-        }
-        const ocrError = `The model "${model}" does not support image input, and OCR could not read "${f.filename}". Choose a vision-capable model (e.g. a Claude, GPT-4o, or Gemini model), or remove the image and continue with text only.`
-        cliImages?.cleanup()
-        finishTurnFailure({ error: ocrError, model })
-        return turnErrorResponse(ocrError, 422)
-      }
+      const imageError = `The model "${model}" does not support image input. Choose a vision-capable model (e.g. a Claude, GPT-4o, or Gemini model), or remove the image and continue with text only.`
+      cliImages?.cleanup()
+      finishTurnFailure({ error: imageError, model })
+      return turnErrorResponse(imageError, 422)
     }
     const inbound = session ? listUnconsumedInbound(session.id) : []
     const inboundText = inbound.length
@@ -1958,7 +1933,6 @@ async function handleApiChat(
             assistantContent: responseText,
             model: resultLabel,
             taskId: autoTask && 'id' in autoTask ? autoTask.id : null,
-            ocrUsed,
             taskHeld: held,
             existingFiles:
               autoTask && 'existingFiles' in autoTask ? autoTask.existingFiles : undefined,
@@ -1966,7 +1940,6 @@ async function handleApiChat(
               ...(documents ? { documents } : {}),
               text: responseText,
               model: resultLabel,
-              ocrUsed: ocrUsed.length ? ocrUsed : undefined,
               taskSuggestion: taskSuggestion.isTask
                 ? { isTask: true, reason: taskSuggestion.reason }
                 : { isTask: false, reason: '' },
@@ -2102,7 +2075,6 @@ async function handleApiChat(
             ...(documents ? { documents } : {}),
             model: result.resultLabel,
             ...(result.responseReadAudit ? { readAudit: result.responseReadAudit } : {}),
-            ocrUsed: ocrUsed.length ? ocrUsed : undefined,
             taskSuggestion: taskSuggestion.isTask
               ? { isTask: true, reason: taskSuggestion.reason }
               : { isTask: false, reason: '' },
@@ -2141,7 +2113,6 @@ async function handleApiChat(
         return turnJsonResponse({
           text: responseText,
           model: resp.model,
-          ocrUsed: ocrUsed.length ? ocrUsed : undefined,
           taskSuggestion: taskSuggestion.isTask
             ? { isTask: true, reason: taskSuggestion.reason }
             : { isTask: false, reason: '' },
@@ -2330,7 +2301,6 @@ async function handleApiChat(
           model,
           toolCalls: result.toolCallsExecuted,
           readAudit,
-          ocrUsed: ocrUsed.length ? ocrUsed : undefined,
           taskSuggestion: taskSuggestion.isTask
             ? { isTask: true, reason: taskSuggestion.reason }
             : { isTask: false, reason: '' },
@@ -2365,7 +2335,6 @@ async function handleApiChat(
       return turnJsonResponse({
         text: responseText,
         model: resp.model,
-        ocrUsed: ocrUsed.length ? ocrUsed : undefined,
         taskSuggestion: taskSuggestion.isTask
           ? { isTask: true, reason: taskSuggestion.reason }
           : { isTask: false, reason: '' },
