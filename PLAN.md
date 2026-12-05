@@ -89,7 +89,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   En vivo (`docs/done/evidence/USO.83.1-live.log`): legado copiado, crear y borrar sin commits, árbol limpio. Lanzar y
   cerrar con agente real: sin probar en vivo (NORTE.1 lo cubre).
   Ejecutado por: gpt-6.2-sol (criterio) y gpt-6-luna (mecanico, ui-gate); verificó Opus 5.5 · Spec: docs/specs/USO.83.1.md
-- [ ] **PROC.1 — El proceso no pesa más que el producto.** (revisión crítica, problema 4) Filas 13–21 de
+- [x] **PROC.1 — El proceso no pesa más que el producto.** (revisión crítica, problema 4) Filas 13–21 de
   `docs/specs/PODA-1-medicion.md`: mutación fuera del árbol, nocturnas y review nocturno apagados (0 corridas válidas
   en 7 noches; 77 de 88 abortadas), DREAMING y `runs-summary.json` fuera, pre-commit con `tsc`, secretos y Biome (el
   resto pasa a aviso o sale), `item:close` simple. Cada trampa que se repita se vuelve check o se quita su causa;
@@ -100,7 +100,9 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `launchctl disable`; plists intactos). Fila 16 (2026-12-05): fuera del pre-commit `dreaming:export`, el script, `DREAMING.md` y
   `runs-summary.json`; la tarea programada de la app la pausa Carlos.
   Fila 17 (2026-12-05, GO de Carlos, `57ea6505`): el pre-commit bloquea solo por hooks, candado, `tsc`, secretos y
-  Biome; plan-gate, live-gate y text-gate avisan; presupuestos a `lint`. Falta `item:close` simple; fila 19 tras NORTE.1.
+  Biome; plan-gate, live-gate y text-gate avisan; presupuestos a `lint`. `item:close` pasa a atajo
+  opcional (`AGENTS.md`). Fila 19 (podar `scripts/ui-gate/`) va con NORTE.1.
+  Sin delegación: reglas y docs; el código de cada fila lo ejecutaron Luna y Sol (ver sus commits).
 - [x] **PODA.1 — Quitar el código que no sirve al norte y no tiene uso medido.** (revisión crítica, problema 6) Filas
   1–12 de `docs/specs/PODA-1-medicion.md`: borrar maqueta y archivos sin importador, `src/evals/`, PDF, OCR y 5 tablas
   vacías; congelar `src/analyze/`; `src/mcp/`, instincts, roadmaps y generadores se quedan. GO de Carlos por fila.
@@ -123,7 +125,8 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   cliente), abre el dashboard con Playwright, manda el prompt por el composer y espera la tarea hasta `done` o
   `failed`. Guarda en JSON: intervenciones humanas (todo clic, comando o llamada a la API fuera del chat; el 12-04
   hubo 3: init de git, commit de la config y `POST /api/tasks/:id/run`), minutos, costo, intentos, veredicto de QA y
-  capturas 390/1280 px de la web. La primera corrida es la línea base; cada fallo que muestre se abre en esta sección.
+  capturas 390/1280 px de la web. La primera corrida es la línea base; cada fallo que muestre se abre en esta sección. Con su primera corrida verde, podar los flujos de `scripts/ui-gate/` que prueban pantallas
+  congeladas (PROC.1 fila 19).
   Pasa con 0 intervenciones y la web funcionando (imágenes cargan, sin choques a 390 px). Corre a pedido, no en el
   pre-push ni de noche. Tres corridas seguidas en verde descongelan § "Congelados".
 - [x] **GOV.4.1 — El aviso de /cut sale solo por contexto, no por turnos.** (Carlos, 2026-12-05: "deberías avisarme

@@ -84,11 +84,9 @@ o se cambie se mide con esta regla:
 
 ## PLAN.md y su DB
 
-- **Cerrar un ítem: `bun run item:close -- --item <ID> --message "<asunto>" --body "<cuerpo + Co-Authored-By>"
-  --path <ruta>… (--executor "<modelo (rol)>" --spec docs/specs/<ID>.md | --no-delegation "<motivo>") [--live "<cómo>"
-  --evidence <ruta>…]`** (GOV.5.2): valida todo junto, marca `[x]`, escribe las líneas de gate/procedencia, borra el
-  spec, formatea, reconcilia, commitea por rutas y sube. El "Hecho:" lo escribe antes el cerebro. `--dry-run` muestra
-  sin escribir; re-correrlo tras un fallo es seguro.
+- **Cerrar un ítem**: `[x]` + "Hecho:" con evidencia en `PLAN.md` y `git commit -- <rutas>`; el pre-commit reconcilia
+  la DB y avisa (no bloquea) si falta procedencia o gate en vivo (PROC.1, 2026-12-05). `bun run item:close` sigue
+  disponible como atajo opcional (`--dry-run` muestra sin escribir). Antes (GOV.5.2) era obligatorio.
 - `PLAN.md` se renderiza desde la DB: tras editarlo a mano, `bun run plan:reconcile` una vez antes del commit. Desde
   GOV.5.1 (2026-11-27) un `[x]` sin commitear se re-reconcilia sin reabrirlo; antes había que reabrir `[ ]`,
   reconcile, `[x]`, reconcile.
