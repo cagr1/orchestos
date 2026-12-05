@@ -39,10 +39,9 @@ const MEMORY_MD_PATH = resolve(
   ROOT.replace(/[^a-zA-Z0-9]/g, '-'),
   'memory/MEMORY.md',
 )
-const ACTION_WORKFLOWS = ['CI', 'Mutation Shards', 'Secret Check', 'UI gate']
+const ACTION_WORKFLOWS = ['CI', 'Secret Check', 'UI gate']
 const ACTION_WORKFLOW_FILES = new Map([
   ['CI', 'ci.yml'],
-  ['Mutation Shards', 'mutation-nightly.yml'],
   ['Secret Check', 'security-secrets.yml'],
   ['UI gate', 'ui-gate.yml'],
 ])

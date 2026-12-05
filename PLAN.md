@@ -89,6 +89,10 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   resto pasa a aviso o sale), `item:close` simple. Cada trampa que se repita se vuelve check o se quita su causa;
   `NEXT.md` ≤ 60 líneas y sin "Trampas" (hecho el 2026-12-04). Se ejecuta por fila con GO de Carlos; no espera a
   NORTE.1 porque abarata cada ítem que sigue.
+  Hecho 2026-12-04: fila 13 (GO de Carlos; mutación fuera: 24 configs, 31 scripts, shard, workflow, deps Stryker, aviso
+  del startup-guard; vuelve con `git revert`), filas 14–15 (LaunchAgents de ui-gates y review descargados y
+  `launchctl disable`; plists intactos). Fila 16: DREAMING es tarea programada de la app de Claude, la pausa Carlos;
+  falta sacar `dreaming:export` del pre-commit. Falta fila 17 (pre-commit), a hablar con Carlos.
 - [ ] **PODA.1 — Quitar el código que no sirve al norte y no tiene uso medido.** (revisión crítica, problema 6) Filas
   1–12 de `docs/specs/PODA-1-medicion.md`: borrar maqueta y archivos sin importador, `src/evals/`, PDF, OCR y 5 tablas
   vacías; congelar `src/analyze/`; `src/mcp/`, instincts, roadmaps y generadores se quedan. GO de Carlos por fila.

@@ -106,7 +106,7 @@ const ACTION_FIXTURE: Array<{
     createdAt: '2026-10-01T00:00:00Z',
   },
   {
-    workflowName: 'Mutation Shards',
+    workflowName: 'Secret Check',
     conclusion: 'success',
     status: 'completed',
     databaseId: 2,
@@ -114,18 +114,10 @@ const ACTION_FIXTURE: Array<{
     createdAt: '2026-10-01T00:00:00Z',
   },
   {
-    workflowName: 'Secret Check',
-    conclusion: 'success',
-    status: 'completed',
-    databaseId: 3,
-    headSha: 'abcdef123456',
-    createdAt: '2026-10-01T00:00:00Z',
-  },
-  {
     workflowName: 'UI gate',
     conclusion: 'success',
     status: 'completed',
-    databaseId: 4,
+    databaseId: 3,
     headSha: 'abcdef123456',
     createdAt: '2026-10-01T00:00:00Z',
   },
@@ -137,7 +129,6 @@ function actionRun(index: number) {
 }
 
 const CI_RUN = actionRun(0)
-const MUTATION_RUN = actionRun(1)
 
 function runHook(home: string, root: string, actions = ACTION_FIXTURE) {
   const actionsPath = join(root, 'gh-runs.json')
@@ -294,15 +285,6 @@ describe('startup-guard hook', () => {
     ])
     expect(result.stdout).toContain('Actions: CI failure (1234567, 2026-10-02T00:00:00Z)')
     expect(result.stdout).toContain('gh run view 11')
-  })
-
-  it('Mutation Shards cancelled produce hallazgo', () => {
-    const { home, root } = makeFixtures({})
-    const result = runHook(home, root, [
-      ...ACTION_FIXTURE.filter((run) => run.workflowName !== 'Mutation Shards'),
-      { ...MUTATION_RUN, conclusion: 'cancelled', databaseId: 12 },
-    ])
-    expect(result.stdout).toContain('Actions: Mutation Shards cancelled')
   })
 
   it('ignora workflows que solo están in_progress', () => {
