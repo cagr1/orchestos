@@ -36,7 +36,6 @@ archivo spec (en `/tmp` sirve), no una pregunta. Tras push de código: `test:cov
 
 ## Decisiones pendientes de Carlos
 
-- Usuario principal "sabe qué quiere y no programa bien", diff como modo avanzado (USO.84). Recomendación: sí.
 - USO.78.1: Solo/Team en Chat sin proyecto.
 - Sin respuesta desde antes: ¿quitó él `erp-piloto` (12-03 10:36)?; el 12-02 un `pkill -f "codex exec"` pudo cortar
   otro Codex suyo; la lección `5d053a98` pasó a `retired`; pruebas a mano del 11-23; `roster.conf` a gpt-6.2-sol.
