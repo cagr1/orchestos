@@ -1,0 +1,29 @@
+# NORTE.1.3 — misma lógica de checks sobre la web construida por la corrida 4 (2026-12-05)
+# vite preview sobre el worktree chat-d12efd9a; recorrido de 150 ms por pantalla; script: probe.mjs (abajo)
+{"width":390,"total":27,"lazy":15,"brokenBeforeScroll":5,"brokenAfterScroll":0,"broken":[],"failed":[],"errors":[]}
+{"width":1280,"total":27,"lazy":15,"brokenBeforeScroll":5,"brokenAfterScroll":0,"broken":[],"failed":[],"errors":[]}
+
+# probe.mjs
+import { spawn } from 'node:child_process'
+import { chromium } from '/Users/carlosgallardo/Projects/projects/orchestos/node_modules/playwright/index.mjs'
+const root = process.argv[2], port = 47391, url = `http://127.0.0.1:${port}`
+const srv = spawn('npx', ['vite', 'preview', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { cwd: root, detached: true, stdio: 'ignore' })
+try {
+  for (let i = 0; i < 60; i++) { try { if ((await fetch(url)).ok) break } catch {} await new Promise(r => setTimeout(r, 500)) }
+  const browser = await chromium.launch()
+  for (const width of [390, 1280]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } })
+    const failed = [], errors = []
+    page.on('response', r => { if (r.url().startsWith(url) && r.status() >= 400) failed.push(`${r.status()} ${new URL(r.url()).pathname}`) })
+    page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+    await page.goto(url, { waitUntil: 'networkidle' })
+    const before = await page.evaluate(() => [...document.images].filter(i => !i.complete || i.naturalWidth === 0).length)
+    await page.evaluate(async () => { for (let s = 0; s < 200; s++) { if (scrollY + innerHeight >= document.documentElement.scrollHeight) break; scrollBy(0, innerHeight); await new Promise(r => setTimeout(r, 150)) } scrollTo(0, 0) })
+    await page.waitForLoadState('networkidle')
+    const imgs = await page.evaluate(() => ({ total: document.images.length, lazy: [...document.images].filter(i => i.loading === 'lazy').length, broken: [...document.images].filter(i => !i.complete || i.naturalWidth === 0).map(i => i.currentSrc || i.src) }))
+    console.log(JSON.stringify({ width, total: imgs.total, lazy: imgs.lazy, brokenBeforeScroll: before, brokenAfterScroll: imgs.broken.length, broken: imgs.broken.slice(0, 8), failed: failed.slice(0, 8), errors: errors.slice(0, 5) }))
+    await page.screenshot({ path: `/tmp/norte-probe/web-${width}.png`, fullPage: true })
+    await page.close()
+  }
+  await browser.close()
+} finally { try { process.kill(-srv.pid) } catch {} }

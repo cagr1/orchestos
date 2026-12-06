@@ -141,7 +141,13 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   arrancó sola), pero el agente pidió aprobación para su 2.º comando (`find imagenes …; node -v; npm -v`) a los 50 s,
   nadie respondió y el tope de inactividad lo cortó a los 22 min (USO.87). El script no veía aprobaciones pendientes:
   ahora aprueba las que llevan >2 min y las cuenta como intervención.
-- [ ] **NORTE.1.3 — El verde de NORTE mira la web y la conserva.** (corrida 3, 2026-12-05,
+- [ ] **NORTE.1.4 — NORTE espera lo que permite el producto y no deja nada corriendo.** (corrida 4, 2026-12-05,
+  `~/.orchestos/e2e/norte1/2026-12-05T22-34/`) El ejecutor trabajó los 90 min (128 llamadas, activo hasta el final) y
+  el tope de NORTE (90 min) lo cortó; el producto permite 2 h (`MAX_RUN_MS`). Al cerrar, NORTE paró el dashboard pero
+  no el `task run` desacoplado (sobrevive a un reinicio por diseño): `claude -p` siguió 1 h 31 min gastando cupo hasta
+  que el cerebro lo mató. Arreglo: espera 130 min y `killLeftovers` mata todo proceso con la ruta temporal única.
+  Spec: docs/specs/NORTE.1.4.md
+- [x] **NORTE.1.3 — El verde de NORTE mira la web y la conserva.** (corrida 3, 2026-12-05,
   `~/.orchestos/e2e/norte1/2026-12-05T21-58/`) Primer `pass`: 0 intervenciones, 26 min, 5,74 USD, QA `pass`. Pero
   `web-1280.png` muestra 4 de 6 tarjetas de producto vacías, fotos de "Somos La Cosecha" y mapa en blanco y dos franjas
   vacías; `verdictFor` (`scripts/norte/run.mjs:25`) no mira la web y el `pass` borró el proyecto, así que no se sabe
@@ -149,6 +155,11 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   consola por ancho; cualquiera falla el veredicto; copiar `dist/` a la carpeta de la corrida. Independiente del
   verificador del producto (VER.1): el instrumento no comparte código con lo que mide. La corrida 3 no cuenta como
   verde. Spec: docs/specs/NORTE.1.3.md
+  Hecho 2026-12-05 (`eddc7c74`): `test:coverage` 3431/0; qa sin defectos. En vivo, la misma lógica sobre la web que
+  construyó la corrida 4 (`docs/done/evidence/NORTE.1.3-probe.log`): 27 imágenes, 15 diferidas; 5 sin cargar antes del recorrido
+  y 0 después; 0 respuestas ≥ 400; 0 errores de consola. Los blancos de la corrida 3 son, con toda probabilidad,
+  imágenes diferidas que la captura sin recorrido no cargó (su proyecto ya no existe para confirmarlo).
+  Ejecutado por: gpt-6-luna (mecanico); verificó Opus 5.5
 - [x] **NORTE.1.2 — `approvalSince` conserva tiempos viejos (qa).** Hecho 2026-12-05: se limpian las entradas sin
   aprobación pendiente; `run.test.ts` 15/0. Ejecutado por: mecanico; verificó Opus 5.5
 - [x] **USO.87 — En Auto-edit, cada comando del agente espera aprobación.** (NORTE.1 corrida 2) `decideApproval`
@@ -264,6 +275,10 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Rumbo 2026-12-05 (`docs/specs/VER-rumbo.md` §2, patrones 2 y 8): la misma verificación es también herramienta del
   ejecutor mientras trabaja (`verify`: build, servir, navegador; salida corta con `ERROR` y motivo), como Spotify y
   OpenAI; el harness la vuelve a correr él mismo después. Tope de 2 rondas; después, la tarjeta muestra el fallo.
+  Corrida 4 de NORTE (2026-12-05): sin esa herramienta, el ejecutor gastó 63 de 128 llamadas y la mayor parte de 90
+  min en armarse su propia verificación (Playwright, secuencias por ancho, `ffmpeg`). Una captura de página completa
+  sin recorrido deja en blanco imágenes diferidas y secciones animadas por scroll (GSAP con pin): `verify` recorre la
+  página y captura por pantalla, no solo `fullPage`.
 - [ ] **VER.3 — Criterios tipados: lo que se puede ejecutar no lo juzga un LLM.** (`VER-rumbo.md` §1 y §2, patrones
   1 y 3) `create_task` emite cada criterio con su forma de prueba: `file`, `command`, `http`, `dom`, `visual` o
   `judgment`. Los cuatro primeros los resuelve código del harness, de barato a caro, y el primer fallo vuelve al agente;
