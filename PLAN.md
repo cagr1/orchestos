@@ -136,7 +136,9 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Corridas 3–5 (2026-12-05/06): 3 `pass` falso (NORTE.1.3), 4 fail por tope de NORTE (NORTE.1.4), 5 **pass válido
   1/3** (`2026-12-06T00-17`, `ede554b6`): 0 intervenciones, 28 min, 6,75 USD, QA `pass`, web sin imágenes rotas, sin
   respuestas ≥ 400 ni errores de consola, 0 procesos sobrantes. Sin verificar: secciones animadas por scroll (bandas
-  en blanco y mockup vacío en la captura `fullPage`): VER.1.
+  en blanco y mockup vacío en la captura `fullPage`): VER.1. Corrida 6 (`2026-12-06T00-46`): `paused` a los 5,5 min
+  por el límite de 5 h de la cuenta de Claude ("out of usage credits"); el producto pausó bien; no cuenta. Cada
+  corrida gasta ~6,75 USD del mismo cupo que la sesión: la 7 va tras el reinicio.
   Pasa con 0 intervenciones y la web funcionando (imágenes cargan, sin choques a 390 px). Corre a pedido, no en el
   pre-push ni de noche. Tres corridas seguidas en verde descongelan § "Congelados".
   2026-12-05: el script dejaba su temporal (7 carpetas, ~60 MB, borradas); ahora lo borra si pasa y, si falla, lo
@@ -287,6 +289,10 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   min en armarse su propia verificación (Playwright, secuencias por ancho, `ffmpeg`). Una captura de página completa
   sin recorrido deja en blanco imágenes diferidas y secciones animadas por scroll (GSAP con pin): `verify` recorre la
   página y captura por pantalla, no solo `fullPage`.
+  Ya existe la pieza (2026-12-06): `src/mcp/preview.ts` da `preview_navigate`, `preview_screenshot`,
+  `preview_console` y `preview_click`, pero solo se ofrecen al chat (`src/mcp/adapters.ts:7`, `server.ts:326`); el
+  transcript del ejecutor de la corrida 4 no las nombra. VER.1 empieza por ofrecérselas al ejecutor. Mismo patrón en
+  Gentle Shell (`gentle-browser`/`browser`: el agente navega, lee con refs y captura "so the agent checks its own work").
 - [ ] **VER.3 — Criterios tipados: lo que se puede ejecutar no lo juzga un LLM.** (`VER-rumbo.md` §1 y §2, patrones
   1 y 3) `create_task` emite cada criterio con su forma de prueba: `file`, `command`, `http`, `dom`, `visual` o
   `judgment`. Los cuatro primeros los resuelve código del harness, de barato a caro, y el primer fallo vuelve al agente;
