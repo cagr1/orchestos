@@ -147,6 +147,9 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   no el `task run` desacoplado (sobrevive a un reinicio por diseño): `claude -p` siguió 1 h 31 min gastando cupo hasta
   que el cerebro lo mató. Arreglo: espera 130 min y `killLeftovers` mata todo proceso con la ruta temporal única.
   Spec: docs/specs/NORTE.1.4.md
+  Código 2026-12-05: `killLeftovers` (pgrep/pkill por la ruta temporal, TERM y luego KILL) en `cleanup`; espera 130
+  min. `test:coverage` 3434/0; qa sin defectos. Falta: corrida 5 y `pgrep -f orchestos-norte-` vacío al terminar.
+  Ejecutado por: gpt-6-luna (mecanico); verificó Opus 5.5
 - [x] **NORTE.1.3 — El verde de NORTE mira la web y la conserva.** (corrida 3, 2026-12-05,
   `~/.orchestos/e2e/norte1/2026-12-05T21-58/`) Primer `pass`: 0 intervenciones, 26 min, 5,74 USD, QA `pass`. Pero
   `web-1280.png` muestra 4 de 6 tarjetas de producto vacías, fotos de "Somos La Cosecha" y mapa en blanco y dos franjas

@@ -66,6 +66,28 @@ export function summarize(result, resultPath) {
     .join('\n')
 }
 
+export async function killLeftovers(temp, exec = execFileSync, sleep = (ms) => delay(ms)) {
+  if (!temp) return 0
+  let count
+  try {
+    const matches = exec('pgrep', ['-f', temp], { encoding: 'utf8' }).trim()
+    count = matches ? matches.split('\n').length : 0
+  } catch {
+    return 0
+  }
+  if (!count) return 0
+  try {
+    exec('pkill', ['-TERM', '-f', temp])
+  } catch {}
+  try {
+    await sleep(2000)
+  } catch {}
+  try {
+    exec('pkill', ['-KILL', '-f', temp])
+  } catch {}
+  return count
+}
+
 async function freePort() {
   const server = net.createServer()
   await new Promise((resolve, reject) => {
@@ -206,7 +228,8 @@ async function waitTasks({ api, projectId, sessionId, page, composer, timeoutMs,
 
 async function main() {
   const args = process.argv.slice(2).filter((arg) => arg !== '--')
-  let timeoutMin = 90
+  // MAX_RUN_MS permite 2 h; NORTE deja 10 min para el turno de chat y QA.
+  let timeoutMin = 130
   let dryRun = false
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--dry-run') dryRun = true
@@ -251,6 +274,7 @@ async function main() {
     for (const outcome of outcomes) {
       if (outcome.status === 'rejected') result.reasons.push(`Cleanup: ${outcome.reason.message}`)
     }
+    result.leftovers = await killLeftovers(temp)
   }
   const onSignal = () => {
     result.aborted = true

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { countCosts, summarize, verdictFor, webFailures } from './run.mjs'
+import { countCosts, killLeftovers, summarize, verdictFor, webFailures } from './run.mjs'
 
 type WebCheck = {
   width: number
@@ -25,6 +25,43 @@ const passing = () => ({
 })
 
 describe('NORTE.1 pure results', () => {
+  test('killLeftovers skips an empty temp path', async () => {
+    const exec = () => {
+      throw new Error('must not execute')
+    }
+    expect(await killLeftovers('', exec)).toBe(0)
+  })
+
+  test('killLeftovers terminates processes matching the temp path', async () => {
+    const calls: Array<[string, string[]]> = []
+    const exec = (command: string, args: string[]) => {
+      calls.push([command, args])
+      return command === 'pgrep' ? '123\n456\n' : ''
+    }
+    const waits: number[] = []
+    expect(
+      await killLeftovers('/tmp/orchestos-norte-abc', exec as never, async (ms) => {
+        waits.push(ms)
+      }),
+    ).toBe(2)
+    expect(calls).toEqual([
+      ['pgrep', ['-f', '/tmp/orchestos-norte-abc']],
+      ['pkill', ['-TERM', '-f', '/tmp/orchestos-norte-abc']],
+      ['pkill', ['-KILL', '-f', '/tmp/orchestos-norte-abc']],
+    ])
+    expect(waits).toEqual([2000])
+  })
+
+  test('killLeftovers treats pgrep exit 1 as no matches', async () => {
+    const calls: string[] = []
+    const exec = (command: string) => {
+      calls.push(command)
+      throw new Error('exit 1')
+    }
+    expect(await killLeftovers('/tmp/orchestos-norte-abc', exec)).toBe(0)
+    expect(calls).toEqual(['pgrep'])
+  })
+
   test('sums known costs including zero', () => {
     expect(countCosts([{ costUsd: 0 }, { costUsd: 1.25 }, { costUsd: 2.5 }])).toEqual({
       cost_usd: 3.75,
