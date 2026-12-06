@@ -133,6 +133,10 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   chat quedó `pending` y necesitó "Approve & Run" (USO.86); el agente trabajó 20 min y lo cortó el tope de tiempo
   (`exit 143`, `timedOut`) → `paused`, sin merge, sin `package.json` ni web (USO.85). Costo registrado 0,24 USD: solo
   el turno del chat; el run cortado no reporta costo.
+  Corridas 3–5 (2026-12-05/06): 3 `pass` falso (NORTE.1.3), 4 fail por tope de NORTE (NORTE.1.4), 5 **pass válido
+  1/3** (`2026-12-06T00-17`, `ede554b6`): 0 intervenciones, 28 min, 6,75 USD, QA `pass`, web sin imágenes rotas, sin
+  respuestas ≥ 400 ni errores de consola, 0 procesos sobrantes. Sin verificar: secciones animadas por scroll (bandas
+  en blanco y mockup vacío en la captura `fullPage`): VER.1.
   Pasa con 0 intervenciones y la web funcionando (imágenes cargan, sin choques a 390 px). Corre a pedido, no en el
   pre-push ni de noche. Tres corridas seguidas en verde descongelan § "Congelados".
   2026-12-05: el script dejaba su temporal (7 carpetas, ~60 MB, borradas); ahora lo borra si pasa y, si falla, lo
@@ -141,14 +145,15 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   arrancó sola), pero el agente pidió aprobación para su 2.º comando (`find imagenes …; node -v; npm -v`) a los 50 s,
   nadie respondió y el tope de inactividad lo cortó a los 22 min (USO.87). El script no veía aprobaciones pendientes:
   ahora aprueba las que llevan >2 min y las cuenta como intervención.
-- [ ] **NORTE.1.4 — NORTE espera lo que permite el producto y no deja nada corriendo.** (corrida 4, 2026-12-05,
+- [x] **NORTE.1.4 — NORTE espera lo que permite el producto y no deja nada corriendo.** (corrida 4, 2026-12-05,
   `~/.orchestos/e2e/norte1/2026-12-05T22-34/`) El ejecutor trabajó los 90 min (128 llamadas, activo hasta el final) y
   el tope de NORTE (90 min) lo cortó; el producto permite 2 h (`MAX_RUN_MS`). Al cerrar, NORTE paró el dashboard pero
   no el `task run` desacoplado (sobrevive a un reinicio por diseño): `claude -p` siguió 1 h 31 min gastando cupo hasta
   que el cerebro lo mató. Arreglo: espera 130 min y `killLeftovers` mata todo proceso con la ruta temporal única.
   Spec: docs/specs/NORTE.1.4.md
   Código 2026-12-05: `killLeftovers` (pgrep/pkill por la ruta temporal, TERM y luego KILL) en `cleanup`; espera 130
-  min. `test:coverage` 3434/0; qa sin defectos. Falta: corrida 5 y `pgrep -f orchestos-norte-` vacío al terminar.
+  min. `test:coverage` 3434/0; qa sin defectos. Gate en vivo: corrida 5 (`~/.orchestos/e2e/norte1/2026-12-06T00-17/`)
+  `leftovers: 0` y `pgrep -f orchestos-norte-` vacío al terminar.
   Ejecutado por: gpt-6-luna (mecanico); verificó Opus 5.5
 - [x] **NORTE.1.3 — El verde de NORTE mira la web y la conserva.** (corrida 3, 2026-12-05,
   `~/.orchestos/e2e/norte1/2026-12-05T21-58/`) Primer `pass`: 0 intervenciones, 26 min, 5,74 USD, QA `pass`. Pero
