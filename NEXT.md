@@ -15,13 +15,14 @@ juez LLM solo para lo que no se ejecuta.
 Sesión 4 (2026-12-07, `/effort xhigh`): las observaciones del 12-05/06 estaban todas en git. Escritos y con GO de
 Carlos los specs VER.1.1, VER.1.2, VER.3.1, VER.3.2; GO a PROC.3 (hook a aviso) y USO.78.1 (sin tarjeta en Chat sin
 proyecto); Dreaming archivado; PROC.4 `d1b054a2` (fuera el aviso de statusLine) y PROC.3.1 `4e14fedf`.
-NORTE corrida 7: **pass 2/3** (0 intervenciones, 28 min, 7,21 USD; mismas bandas sin verificar que la 5).
+Tarde: PROC.3 `330083b9`; USO.88 `97592ee5` (sin prueba en vivo). Hallazgo: NORTE 1–9 ejecutaron con Opus sin la
+config del proyecto → racha **0/3**, y el cupo se agotó a las 13:03 (datos: `PLAN.md` § NORTE.1; MET.1).
 
 ## Orden — todo en `/effort medium` (no queda spec que pida high salvo VER.2)
 
-1. **NORTE.1** va 2/3: `bun run norte` en segundo plano para la 8.ª **tras el reinicio de las 10:40** (a las 09:50 el
-   cupo de 5 h iba en 86 %; la 6 murió por eso) (~28 min, ~7 USD); un pass
-   descongela § "Congelados"; cada fallo = ítem. Si `leftovers` > 0, mirar `leftover_commands` en su `result.json`.
+1. **NORTE.1.5** (config real, check de ejecutor, cupo y horario pico) antes de otra corrida; luego **NORTE.1** (0/3)
+   fuera de 8:00–14:00 (pico de Anthropic), una a la vez; cada fallo = ítem. Si `leftovers` > 0, mirar
+   `leftover_commands` en su `result.json`. **MET.1** espera GO de Carlos a su plan.
 2. **VER.1.1** → **VER.1.2** → **VER.3.1** → **VER.3.2**: `delegate criterio docs/specs/<ID>.md` en segundo plano,
    uno a la vez; el cerebro corre los gates y la prueba en vivo de cada spec, y cierra con un commit por ítem.
 3. **VER.5** (medir recall y escapes) → **VER.2** (spec en `/effort high`) / **VER.4** → **VER.6** → **USO.80**.
@@ -35,9 +36,11 @@ código: `test:coverage` y `gh run list` antes de seguir. `plan:reconcile` y el 
 ## Decisiones pendientes de Carlos
 
 - `roster.conf`: criterio/qa/analizar de gpt-6.1-sol a gpt-6.2-sol (sin decidir desde el 11-23).
+- MET.1: GO al plan y nivel del ejecutor; modelo de NORTE (`PLAN.md` § Decisiones pendientes).
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.1 lo toca)
 
+- USO.88 (cierre tras `result` con hijo en segundo plano): la corrida 9 murió por cupo antes de probarlo.
 - USO.72/73/74, USO.70.5 y LRN.3: cerrados por Sonnet sin agente real; Opus (12-03) los vio "no del todo bien".
 - SEC.2: Codex, modo Manual, Linux, Windows; OpenCode y CLI propios sin sandbox de archivos.
 - USO.70.3: Codex, OpenCode, motor API; contexto, rondas, 3 intentos y error del juez (cupo de Claude: visto en NORTE 6).

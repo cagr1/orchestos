@@ -148,6 +148,26 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Corrida 8 (`2026-12-07T16-49`, `199796c2`): **fail, la racha vuelve a 0/3** — 0 intervenciones, 7,24 USD; el
   agente terminó la web a los 28 min (build y tests ok, capturas propias), pero la tarea quedó `paused` por timeout a
   los 48 min y nada llegó a la rama: USO.88.
+  Corrida 9 (`2026-12-07T17-45`, `97592ee5`): **no cuenta** — el límite de 5 h de Claude la cortó a los 17 min
+  (`paused`, "out of usage credits"); USO.88 sigue sin prueba en vivo.
+  **Hallazgo 2026-12-07 (Carlos): las corridas 1–9 no probaron el método de Carlos.** El clon arranca de `04e635b`
+  (12-04 12:17), un minuto antes de `494caa5` (12-04 12:18), que agrega `orchestos.config.yaml` (ejecutor Codex ·
+  gpt-6-luna, orquestador Opus 5.5, revisor Sonnet 5.5). Sin config y con `ORCHESTOS_HOME` temporal, rige USO.78 ("sin
+  config, el agente del chat hace todo"): las 9 corridas ejecutaron con `claude -p --model claude-opus-5-5` (cada
+  `dashboard.log`) y sin aviso (0 líneas de routing en el log). El spec de NORTE.1 lo escribió el cerebro: excluyó el
+  commit de la config para no contarlo como intervención y no vio que con él se iba el routing. El cerebro leyó
+  `executor_model: claude-opus-5-5` en 9 resultados y dio 2 `pass` sin compararlo con la config. **Las `pass` 5 y 7
+  no valen para NORTE.1: racha 0/3.** El routing sí se respeta con config: en la DB real, La Cosecha del 12-04 la
+  ejecutó gpt-6-luna (2 intentos, ~8,6 min, ~0,39 USD estimado, QA `pass` de claude-sonnet-5-5) y hay 55 corridas con
+  gpt-6-luna desde el 11-22. Web de la corrida 8 (Opus) guardada en `~/.orchestos/e2e/norte1/2026-12-07T16-49/web/`
+  (Carlos: "excelente, casi una copia de la original"). Arreglo: NORTE.1.5 y MET.1.
+  **Cupo de Claude, 2026-12-07** (transcripts de `~/.claude/projects`, costo estimado; nada de claude.ai visible): la
+  ventana 11:30–16:30 se agotó a las 13:03 con ~13,6 USD — NORTE 8 ~7,5 (55 %), NORTE 9 ~3,8 (28 %), cerebro ~1,9
+  (14 %; 54 líneas de código). La ventana anterior gastó ~19,4 USD y llegó a 86 % con el mismo volumen de salida
+  (278 k tokens): esta cayó entera en horario pico (5–11 AM PT = 8:00–14:00 Ecuador), donde Anthropic anunció en marzo
+  de 2026 que el límite de 5 h se consume más rápido (vigencia sin confirmar). Una corrida con Opus de ejecutor (108
+  turnos, 28 imágenes en contexto, contexto de 19 k → 215 k, 13,8 M tokens releídos) cuesta ~7 USD. El cerebro lanzó
+  la 9 sin cupo comprobado, como la 6 → NORTE.1.5 lo vuelve check.
   Pasa con 0 intervenciones y la web funcionando (imágenes cargan, sin choques a 390 px). Corre a pedido, no en el
   pre-push ni de noche. Tres corridas seguidas en verde descongelan § "Congelados".
   2026-12-05: el script dejaba su temporal (7 carpetas, ~60 MB, borradas); ahora lo borra si pasa y, si falla, lo
@@ -164,8 +184,38 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   (2.º turno) lo cancela. Codex/OpenCode: sin verificar si un hijo en segundo plano los retiene igual.
   Hecho 2026-12-07: tests nuevos de `run-timers` 2 rojos sin el arreglo, verdes con él; `test:coverage` 3427/0;
   `tsc` 0. qa (Codex) halló que un 2.º turno pegado al `result` en el mismo chunk no cancelaba el settle → `touch`
-  por línea; su repro, verde. En vivo: NORTE corrida 9.
+  por línea; su repro, verde. En vivo: **sin probar** (la corrida 9 murió por cupo antes del `result`).
   Ejecutado por: Opus 5.5; revisó gpt (qa)
+- [ ] **NORTE.1.5 — NORTE prueba la config real y no arranca sin cupo.** (hallazgo 2026-12-07, ver NORTE.1) Tres
+  checks en `scripts/norte/run.mjs`, cada uno probado en rojo y verde: (1) el clon parte de un commit con
+  `orchestos.config.yaml` (o se le copia la del proyecto); (2) `fail` si el modelo que ejecutó no es el del rol
+  `executor` configurado o si hubo respaldo (`roles_json` del run contra la config); (3) no arranca si el cupo de 5 h
+  tiene dato de más de ~15 min, falta o deja menos de ~60 %, ni en horario pico (5–11 AM PT) sin `--force`; dice el
+  costo esperado. La fuente viva del cupo está por verificar: `~/.orchestos/claude-statusline/orchestos-usage.json`
+  estaba parado desde las 09:49 aunque PROC.4 dice que la cuota llega por `refreshClaudeUsageLive`. Borra la advertencia
+  de `NEXT.md` que reemplaza. Fix chico → cerebro + qa.
+- [ ] **MET.1 — OrchestOS replica el método de Carlos: sus reglas son checks, no texto.** (Carlos, 2026-12-07:
+  "se suponía que OrchestOS iba a replicar nuestra manera de trabajar pero corrigiendo nuestras mismas fallas") Método:
+  Opus orquesta y parte el trabajo; Sol hace QA (otro proveedor que quien escribió); Luna lo mecánico, Sonnet si pide
+  más rigor de código o pensamiento. OrchestOS hoy copia los 4 roles (los recomendó Claude, GO 2026-09-24), no las
+  reglas. Huecos verificados en código el 12-07:
+  (a) **respaldo silencioso**: sin rol `executor`, ejecuta el agente del chat sin una línea en tarea ni hilo; el aviso
+  "All roles: chat agent" vive solo en Settings › Model routing y la tarjeta Solo/Team (USO.78);
+  (b) **nadie compara lo que corrió con lo configurado**: `roles_json` se guarda por run (`src/run/harness.ts:535`)
+  pero ningún check lo contrasta con `orchestos.config.yaml`;
+  (c) **ejecutor único**: un rol `executor` (`src/config/schema.ts:15`); `create_task` no lleva nivel ni modelo
+  (`src/mcp/server.ts:145`); `taskAgentRules` elige por ruta o skill, no por dificultad;
+  (d) **QA de otro proveedor no se exige**: solo avisa si el revisor es el mismo *modelo* (`reviewer-same-as-executor`,
+  `src/dashboard/handlers/config.ts:93`); la config de La Cosecha tiene Sonnet de revisor, no Sol;
+  (e) **el orquestador no parte el trabajo**: en NORTE 8 creó una sola tarea con toda la web.
+  Principio: ningún LLM elige quién ejecuta (hoy ya es así: el harness elige); el código verifica en cada run que
+  lo ejecutado coincide con lo configurado y lo dice. Antes de código: plan corto con GO de Carlos (toca orquestador,
+  `create_task`, routing, revisor y UI) y decisión de § "Decisiones pendientes" (niveles). Referencias de otros ADE:
+  `docs/specs/MET.1-referencias.md` — lo habitual sin config es heredar el modelo en silencio; tres ideas con fuente:
+  rol sin modelo disponible = no arranca y el respaldo solo si se declara (Factory, Claude Code `fallbackModel`);
+  recibo por paso con modelo `solicitado` y `efectivo` visible en la tarjeta (Orca `launch.requested/effective`,
+  Cursor); el orquestador elige un nivel, no un modelo (Factory; Orca #19109 pasa `--model` solo si el usuario lo
+  nombró). Ninguno impone QA de otro proveedor: hay que hacerlo con un check propio.
 - [x] **NORTE.1.4 — NORTE espera lo que permite el producto y no deja nada corriendo.** (corrida 4, 2026-12-05,
   `~/.orchestos/e2e/norte1/2026-12-05T22-34/`) El ejecutor trabajó los 90 min (128 llamadas, activo hasta el final) y
   el tope de NORTE (90 min) lo cortó; el producto permite 2 h (`MAX_RUN_MS`). Al cerrar, NORTE paró el dashboard pero
@@ -551,6 +601,13 @@ e `IDEAS.md` entero.
 
 ## Decisiones pendientes de Carlos
 
+- **Nivel del ejecutor (MET.1 c)**: el 2026-09-24 Carlos decidió "la especialización por tarea va en
+  `taskAgentRules`, no en más roles". El método necesita que el orquestador marque el nivel de cada tarea. Recomendado:
+  el rol `executor` con dos niveles (`mecanico` → Luna, `criterio` → Sonnet) que el orquestador elige en `create_task`;
+  alternativa: condición por nivel en `taskAgentRules`. Precedente: Factory Droid (`complexity: light|medium|heavy`,
+  cada nivel mapea a un modelo; `docs/specs/MET.1-referencias.md`).
+- **Modelo de NORTE**: con NORTE.1.5 usa la config del proyecto (Luna ejecuta); queda decidir si alguna corrida mide
+  Opus de ejecutor (~7 USD, ~la mitad de una ventana de 5 h fuera de pico).
 - Estados de sesión `ended` con **resume/fork** (§C.3) — PI y Codex los tienen; OrchestOS no (anotado en UI.8;
   sin verificar si sigue vigente).
 ---

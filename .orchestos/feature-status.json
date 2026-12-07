@@ -60,6 +60,22 @@
       "closedDate": null
     },
     {
+      "id": "NORTE.1.5",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "NORTE prueba la config real y no arranca sin cupo",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "MET.1",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "OrchestOS replica el método de Carlos: sus reglas son checks, no texto",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "NORTE.1.4",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
