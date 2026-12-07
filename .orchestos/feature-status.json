@@ -248,7 +248,7 @@
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "Fuera los hooks que controlan autoría y bloquean trabajo normal",
-      "status": "open",
+      "status": "done",
       "closedDate": null
     },
     {
@@ -256,6 +256,14 @@
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "`brain-no-code.js` avisa, no bloquea",
+      "status": "done",
+      "closedDate": null
+    },
+    {
+      "id": "PROC.3.2",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Un solo `writer-lock`; `subagent-budget.js` fuera",
       "status": "done",
       "closedDate": null
     },

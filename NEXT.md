@@ -24,10 +24,8 @@ NORTE corrida 7: **pass 2/3** (0 intervenciones, 28 min, 7,21 USD; mismas bandas
    descongela § "Congelados"; cada fallo = ítem. Si `leftovers` > 0, mirar `leftover_commands` en su `result.json`.
 2. **VER.1.1** → **VER.1.2** → **VER.3.1** → **VER.3.2**: `delegate criterio docs/specs/<ID>.md` en segundo plano,
    uno a la vez; el cerebro corre los gates y la prueba en vivo de cada spec, y cierra con un commit por ítem.
-3. **PROC.3** (GO 12-07): hecho 3.1 (`brain-no-code.js` avisa, no bloquea); faltan un solo `writer-lock` y
-   `subagent-budget.js` medido o fuera. Fix chico → lo escribe el cerebro con `Edit`.
-4. **VER.5** (medir recall y escapes) → **VER.2** (spec en `/effort high`) / **VER.4** → **VER.6** → **USO.80**.
-5. **USO.82**, **USO.81**, **USO.78.1**, **USO.59**, **USO.60**, **USO.70**/**70.4** — si NORTE.1 los toca.
+3. **VER.5** (medir recall y escapes) → **VER.2** (spec en `/effort high`) / **VER.4** → **VER.6** → **USO.80**.
+4. **USO.82**, **USO.81**, **USO.78.1**, **USO.59**, **USO.60**, **USO.70**/**70.4** — si NORTE.1 los toca.
 
 Al delegar: commitear `PLAN.md` y el spec antes (el preflight del ejecutor lee lo commiteado); `delegate` en
 primer plano muere al tope de 10 min del Bash; `delegate qa` pide un archivo spec (en `/tmp` sirve). Tras push de

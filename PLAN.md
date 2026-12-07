@@ -333,7 +333,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `src/instincts/graduate.ts` escribe la lección como línea en `AGENTS.md` (6 instintos, 2 verificados). Un escape de
   VER.5 genera un escenario de VER.4 que se queda en el proyecto y corre en cada tarea siguiente; la línea en texto
   queda solo para lo que no se puede ejecutar.
-- [ ] **PROC.3 — Fuera los hooks que controlan autoría y bloquean trabajo normal.** (Carlos, 2026-12-05: "sin hooks
+- [x] **PROC.3 — Fuera los hooks que controlan autoría y bloquean trabajo normal.** (Carlos, 2026-12-05: "sin hooks
   que nos prohíben hacer cosas normales"; `VER-rumbo.md` §3: se controla el resultado, no quién teclea) Inventario de
   `.claude/settings.json`: `brain-no-code.js` (211 líneas) negó hoy un Edit de 26 líneas de USO.87 y en USO.86 un fix
   de 15 líneas costó 3 rondas (PROC.2) → pasa a aviso; la regla de delegar sigue escrita y `cost-report` la mide.
@@ -350,6 +350,12 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   sumando y avisa pasadas 40 líneas. Tests de hooks 52/0; `typecheck` 0. En vivo: el cerebro editó
   `brain-no-code.js` con `Edit` sin bloqueo; `Write` a `src/x.ts` da el aviso y ningún `deny`.
   Ejecutado por: gpt-6-luna (mecanico) + Opus 5.5 (texto del aviso); verificó Opus 5.5
+- [x] **PROC.3.2 — Un solo `writer-lock`; `subagent-budget.js` fuera.** Hecho 2026-12-07: del PreToolUse sale
+  `scripts/writer-lock.mjs` (queda el global `~/.claude/hooks/writer-lock.js`, que además mira árbol limpio e
+  inactividad; el `.mjs` sigue en el pre-commit para Codex/OpenCode). `subagent-budget.js` medido: 0 denegaciones
+  reales en 127 transcripts (11-23 → 12-07) → fuera hook, test, estado y `.gitignore`; el tope de 2 queda escrito en
+  las reglas globales. Tests de hooks 44/0; `typecheck` 0.
+  Ejecutado por: Opus 5.5
 - [x] **PROC.4 — Fuera el aviso "statusLine de Claude no pasa por OrchestOS".** (arranque 2026-12-07; salió en
   cada sesión sin que nadie pudiera actuar) Orca reescribe `statusLine` en `~/.claude/settings.json` al arrancar, y la
   cuota de Claude ya llega por fuente propia (`refreshClaudeUsageLive` → `orchestos-usage.json`); el archivo del tee
