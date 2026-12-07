@@ -98,7 +98,8 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Hecho 2026-12-04: fila 13 (GO de Carlos; mutación fuera: 24 configs, 31 scripts, shard, workflow, deps Stryker, aviso
   del startup-guard; vuelve con `git revert`), filas 14–15 (LaunchAgents de ui-gates y review descargados y
   `launchctl disable`; plists intactos). Fila 16 (2026-12-05): fuera del pre-commit `dreaming:export`, el script, `DREAMING.md` y
-  `runs-summary.json`; la tarea programada de la app la pausa Carlos.
+  `runs-summary.json`; la tarea programada `orchestos-dreaming` archivada el 2026-12-07 con GO de Carlos
+  (`~/.claude/scheduled-tasks.archive/orchestos-dreaming-20261207`; vuelve moviendo la carpeta).
   Fila 17 (2026-12-05, GO de Carlos, `57ea6505`): el pre-commit bloquea solo por hooks, candado, `tsc`, secretos y
   Biome; plan-gate, live-gate y text-gate avisan; presupuestos a `lint`. `item:close` pasa a atajo
   opcional (`AGENTS.md`). Fila 19 (podar `scripts/ui-gate/`) va con NORTE.1.
@@ -250,8 +251,8 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Ejecutado por: gpt-6.2-sol (criterio); verificó Opus 5.5 · Spec: docs/specs/USO.84.md
 - [ ] **USO.78.1 — Tarjeta Solo/Team: etiqueta del modelo y dato repetido.** (sale de USO.78, 2026-12-04) El botón
   dice "Solo claude-opus-5-5": usar la etiqueta del composer ("Opus 5.5"). "Use Codex" de la tarjeta de tarea repite
-  lo que ofrece "Team" mientras Solo/Team está visible (cada dato una vez). Decide Carlos: en Chat sin proyecto la
-  tarjeta no sale (no hay dónde guardar la elección).
+  lo que ofrece "Team" mientras Solo/Team está visible (cada dato una vez). Decidido por Carlos (2026-12-07): en Chat
+  sin proyecto la tarjeta no sale (no hay dónde guardar la elección).
 - [ ] **USO.59 — Un proyecto nuevo y vacío no puede crear su primera tarea.** (Carlos, 2026-11-29, Demo Agro) La
   carpeta solo tenía `.orchestos/` y `orchestos.config.yaml`; la tarea falló primero por routing y luego por "not a git
   repository", y Carlos tuvo que pulsar "Initialize git". Arreglo: si el proyecto no es repo y la carpeta solo tiene
@@ -293,12 +294,26 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `preview_console` y `preview_click`, pero solo se ofrecen al chat (`src/mcp/adapters.ts:7`, `server.ts:326`); el
   transcript del ejecutor de la corrida 4 no las nombra. VER.1 empieza por ofrecérselas al ejecutor. Mismo patrón en
   Gentle Shell (`gentle-browser`/`browser`: el agente navega, lee con refs y captura "so the agent checks its own work").
+  Specs 2026-12-07 (`/effort xhigh`; GO de Carlos el mismo día): VER.1.1 y VER.1.2.
+- [ ] **VER.1.1 — El harness verifica la web: compilar, servir, recorrer y capturar.** `src/verify/web.ts` +
+  `scripts/verify-web.ts` como un check más (`harness.ts:1036-1041`): 390 y 1280 px, recorrido por pantallas;
+  imágenes rotas, consola, ≥ 400, enlaces y anclas rotos, desborde; el fallo vuelve al agente por el camino de check.
+  Spec: docs/specs/VER.1.1.md
+- [ ] **VER.1.2 — El ejecutor tiene el navegador y `verify_web` mientras trabaja.** `preview_*` + `verify_web` por MCP
+  a Claude y Codex en tareas web; una línea en su prompt. Tras VER.1.1. Spec: docs/specs/VER.1.2.md
 - [ ] **VER.3 — Criterios tipados: lo que se puede ejecutar no lo juzga un LLM.** (`VER-rumbo.md` §1 y §2, patrones
   1 y 3) `create_task` emite cada criterio con su forma de prueba: `file`, `command`, `http`, `dom`, `visual` o
   `judgment`. Los cuatro primeros los resuelve código del harness, de barato a caro, y el primer fallo vuelve al agente;
   el juez de `qa.ts` recibe solo `visual` (con las capturas de VER.1) y `judgment`, y no puede aprobar un criterio cuyo
   check determinista falló. La tarjeta muestra por criterio qué lo respalda; lo subjetivo dice "juicio", nunca
   "verificado". Va con o justo después de VER.1. Spec con `/effort high` (mismo motivo que VER.1).
+  Specs 2026-12-07 (`/effort xhigh`; GO de Carlos el mismo día): VER.3.1 y VER.3.2.
+- [ ] **VER.3.1 — Criterios tipados: lo ejecutable lo resuelve código, antes del juez.** Unión `Criterion` (strings
+  legados = `judgment`); `file` → `command` → `http`/`dom` en `verifyWeb` → juez; el primer fallo determinista vuelve
+  al agente sin llamar al juez. Tras VER.1.1. Spec: docs/specs/VER.3.1.md
+- [ ] **VER.3.2 — El juez ve capturas y la tarjeta dice qué respalda cada criterio.** Capturas y `--add-dir` al
+  juez; evidencia de `visual` = una captura dada; etiquetas `Checked`/`Browser`/`Screenshot`/`Judgment` y
+  miniaturas. Tras VER.3.1. Spec: docs/specs/VER.3.2.md
 - [ ] **VER.4 — Escenarios ocultos: el agente no ve con qué se le juzga.** (`VER-rumbo.md` §2, patrones 4–5: StrongDM,
   Anthropic) Antes de teclear, un rol distinto del ejecutor escribe escenarios de usuario (Playwright) desde el prompt
   y los guarda en `.orchestos/scenarios/<tarea>/`, fuera del worktree y del prompt del ejecutor; corren tras VER.3. El
@@ -321,6 +336,11 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   mismo `agent-writer.lock`) → queda uno. `subagent-budget.js` (202 líneas) solo cuenta `Agent`, no `delegate` →
   medir si bloqueó algo real o sale. Hooks de Orca en los 15 eventos: los instala Orca, no este repo. Los hooks que
   gobiernan al propio Claude los cambia Carlos (Claude no relaja controles sobre sí mismo); el resto, el cerebro.
+  GO de Carlos (2026-12-07): `brain-no-code.js` pasa a aviso — "si el edit es corto el cerebro puede escribir el
+  código; se pierde más tiempo escribiendo un spec". Sin decisiones abiertas: los tres puntos se ejecutan.
+- [ ] **PROC.3.1 — `brain-no-code.js` avisa, no bloquea.** El 12-07 negó un Edit de 1 línea en
+  `.claude/hooks/startup-guard.js` (regla de `.claude/hooks/` siempre negado, `brain-no-code.js:162`) y costó una
+  delegación. Aviso por `systemMessage`/`additionalContext`, sin `deny`. Spec: docs/specs/PROC.3.1.md
 - [ ] **PROC.4 — Fuera el aviso "statusLine de Claude no pasa por OrchestOS".** (arranque 2026-12-07; salió en
   cada sesión sin que nadie pudiera actuar) Orca reescribe `statusLine` en `~/.claude/settings.json` al arrancar, y la
   cuota de Claude ya llega por fuente propia (`refreshClaudeUsageLive` → `orchestos-usage.json`); el archivo del tee
