@@ -220,6 +220,14 @@
       "closedDate": null
     },
     {
+      "id": "PROC.4",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Fuera el aviso \"statusLine de Claude no pasa por OrchestOS\"",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.80",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

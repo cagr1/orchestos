@@ -321,6 +321,11 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   mismo `agent-writer.lock`) → queda uno. `subagent-budget.js` (202 líneas) solo cuenta `Agent`, no `delegate` →
   medir si bloqueó algo real o sale. Hooks de Orca en los 15 eventos: los instala Orca, no este repo. Los hooks que
   gobiernan al propio Claude los cambia Carlos (Claude no relaja controles sobre sí mismo); el resto, el cerebro.
+- [ ] **PROC.4 — Fuera el aviso "statusLine de Claude no pasa por OrchestOS".** (arranque 2026-12-07; salió en
+  cada sesión sin que nadie pudiera actuar) Orca reescribe `statusLine` en `~/.claude/settings.json` al arrancar, y la
+  cuota de Claude ya llega por fuente propia (`refreshClaudeUsageLive` → `orchestos-usage.json`); el archivo del tee
+  está parado desde el 2026-11-13 y la cuota siguió llegando. Quitar el aviso del startup-guard y de la barra de estado;
+  la cuota vieja ya la avisa `missingData`. Spec: docs/specs/PROC.4.md
 - [ ] **USO.80 — Ver qué rol actúa: color y animación por rol.** (Carlos, 2026-12-04: "hay trabajo corriendo pero el
   usuario o incluso yo no sé quién está actuando") Fila de fases en la tarjeta: Orquestador → Ejecutor → Checks →
   Revisor; la activa se anima con el color de su rol y nombra el modelo ("Codex · reviewing"). Cada rol con color
