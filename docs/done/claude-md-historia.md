@@ -238,3 +238,12 @@ La config de carga vive en `.claude/settings.json` versionado (`disableClaudeAiC
 `enabledPlugins` `<plugin>@synced: false` para plugins sincronizados), no en la cuenta. `.claude/hooks/startup-guard.js` avisa al arrancar si hay
 conectores no declarados, plugins fuera de la allowlist o peso sobre 9k tokens; si avisa, el cerebro lo dice antes de
 trabajar, una vez. Detalle: `docs/specs/CTX-GUARD.md`.
+
+## AGENTS.md — fix chico del cerebro (versión hasta 2026-12-07)
+
+"…lo edita él (hasta 20 líneas por edición y 40 acumuladas desde la última delegación, nunca `.claude/hooks/`; hasta
+2026-11-27 el tope era 2 Edits, GOV.5.1) y `qa` revisa el diff. En Claude Code lo hace cumplir
+`.claude/hooks/brain-no-code.js` (AT.22)." · "Fix chico del cerebro: con `Edit` (≤20 líneas por edición, 40 por
+delegación); por Bash el hook lo niega siempre." Hasta 2026-11-11 el cerebro no escribía nada de código; Carlos sumó
+la excepción el 2026-11-10 (reglas globales) y el 2026-11-11 (aquí). Cambió el 2026-12-07 (PROC.3.1): el hook negó
+un Edit de 1 línea en `.claude/hooks/` y Carlos pidió que avise en vez de bloquear.

@@ -338,9 +338,13 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   gobiernan al propio Claude los cambia Carlos (Claude no relaja controles sobre sí mismo); el resto, el cerebro.
   GO de Carlos (2026-12-07): `brain-no-code.js` pasa a aviso — "si el edit es corto el cerebro puede escribir el
   código; se pierde más tiempo escribiendo un spec". Sin decisiones abiertas: los tres puntos se ejecutan.
-- [ ] **PROC.3.1 — `brain-no-code.js` avisa, no bloquea.** El 12-07 negó un Edit de 1 línea en
+- [x] **PROC.3.1 — `brain-no-code.js` avisa, no bloquea.** El 12-07 negó un Edit de 1 línea en
   `.claude/hooks/startup-guard.js` (regla de `.claude/hooks/` siempre negado, `brain-no-code.js:162`) y costó una
-  delegación. Aviso por `systemMessage`/`additionalContext`, sin `deny`. Spec: docs/specs/PROC.3.1.md
+  delegación. Aviso por `systemMessage`/`additionalContext`, sin `deny`.
+  Hecho 2026-12-07: sin `permissionDecision`; fuera la regla de `.claude/hooks/`; el contador de la sesión sigue
+  sumando y avisa pasadas 40 líneas. Tests de hooks 52/0; `typecheck` 0. En vivo: el cerebro editó
+  `brain-no-code.js` con `Edit` sin bloqueo; `Write` a `src/x.ts` da el aviso y ningún `deny`.
+  Ejecutado por: gpt-6-luna (mecanico) + Opus 5.5 (texto del aviso); verificó Opus 5.5
 - [x] **PROC.4 — Fuera el aviso "statusLine de Claude no pasa por OrchestOS".** (arranque 2026-12-07; salió en
   cada sesión sin que nadie pudiera actuar) Orca reescribe `statusLine` en `~/.claude/settings.json` al arrancar, y la
   cuota de Claude ya llega por fuente propia (`refreshClaudeUsageLive` → `orchestos-usage.json`); el archivo del tee

@@ -50,12 +50,10 @@ o se cambie se mide con esta regla:
 - Cerebro: abre el ítem en `PLAN.md`, escribe `docs/specs/<ID>.md` (qué, dónde `archivo:línea`, qué no tocar, cómo
   se verifica, qué hacer si falta un dato), delega, verifica con comandos propios y cierra. No escribe código de
   producto (`src/`, `tests/`, `scripts/`, `.claude/hooks/`) salvo **fixes chicos**: si el spec saldría más largo
-  que el diff o el archivo ya está en contexto, lo edita él (hasta 20 líneas por edición y 40 acumuladas desde la última delegación, nunca `.claude/hooks/`;
-  hasta 2026-11-27 el tope era 2 Edits, GOV.5.1) y
-  `qa` (otro proveedor) revisa el diff. Sí escribe `PLAN.md`, `NEXT.md`, `AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`,
-  `docs/`. En Claude Code lo hace cumplir `.claude/hooks/brain-no-code.js` (AT.22); en Codex rige este texto.
-  Historial: hasta 2026-11-11 el cerebro no escribía nada de código; Carlos sumó la excepción el 2026-11-10 en las
-  reglas globales y el 2026-11-11 aquí, porque delegar un fix de pocas líneas costaba más que hacerlo.
+  que el diff o el archivo ya está en contexto, lo edita él con `Edit` y `qa` (otro proveedor) revisa el diff. Sí
+  escribe `PLAN.md`, `NEXT.md`, `AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`, `docs/`. En Claude Code,
+  `.claude/hooks/brain-no-code.js` avisa (no bloquea) pasadas 20 líneas por edición o 40 en la sesión (PROC.3.1, GO
+  de Carlos 2026-12-07); en Codex rige este texto. Versiones anteriores: `docs/done/claude-md-historia.md`.
 - Delegar: el ejecutor es otro modelo (otro CLI o un subagente) que recibe solo el spec. Qué modelo hace cada rol es
   configuración del operador, no de este repo. La dificultad cambia el ejecutor, nunca quién escribe.
 - Ejecutor: implementa y corre sus tests; no commitea ni toca `PLAN.md`/`NEXT.md`. Su reporte y su `exit 0` no son
@@ -125,7 +123,7 @@ o se cambie se mide con esta regla:
   `scripts/ui-gate/lib.mjs` (RUN.3.3, 2026-11-27; antes: la respuesta de `POST /api/chat`); todo flujo borra lo que
   siembra, y el cerebro lo comprueba con una consulta propia a la DB o la API.
 - Un cambio de marco (hooks, gates, harness, arnés de tests) se cierra con `test:coverage`, una vez.
-- Fix chico del cerebro: con `Edit` (≤20 líneas por edición, 40 por delegación); por Bash el hook lo niega siempre.
+- Fix chico del cerebro: con `Edit`; escribir código por Bash da aviso (se ve peor en el diff y no se cuenta).
 - Cambiar un texto que emite el producto (UI, API, CLI, mensajes de error) = `rg "<texto viejo>"` en `src/`,
   `scripts/ui-gate/` y tests; la suite completa la corre el pre-push. Cambiar la forma de una respuesta de API = grepear los fixtures
   `JSON.stringify` de `app/src/api/*.test.ts` (no están tipados).

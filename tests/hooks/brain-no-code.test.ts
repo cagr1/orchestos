@@ -31,16 +31,18 @@ function tool(tool_name: string, tool_input: Record<string, unknown>) {
   return { tool_name, tool_input }
 }
 
-function expectDenied(input: unknown, root?: string) {
+function expectWarning(input: unknown, root?: string) {
   const result = runHook(input, root)
   expect(result.status).toBe(0)
-  expect(result.stdout).toContain('permissionDecision":"deny')
+  expect(result.stdout).toContain('"systemMessage":"Aviso:')
+  expect(result.stdout).toContain('"additionalContext":"Aviso:')
+  expect(result.stdout).not.toContain('permissionDecision')
 }
 
 describe('brain-no-code hook', () => {
-  it('deny Edit a src/', () => {
+  it('warns on Edit a src/', () => {
     const root = mkdtempSync(join(tmpdir(), 'brain-guard-root-'))
-    expectDenied(tool('Edit', { file_path: join(root, 'src/a.ts') }), root)
+    expectWarning(tool('Edit', { file_path: join(root, 'src/a.ts') }), root)
   })
 
   it('allows a 20-line Edit fix', () => {
@@ -66,13 +68,14 @@ describe('brain-no-code hook', () => {
       }),
       root,
     )
-    expect(result.stdout).toContain('permissionDecision":"deny')
-    expect(result.stdout).toContain('fix chico')
+    expect(result.stdout).toContain('Aviso: el cerebro escribe código en')
+    expect(result.stdout).toContain('(21 líneas)')
+    expect(result.stdout).not.toContain('permissionDecision')
   })
 
-  it('denies a small Edit to the guard itself', () => {
+  it('allows a one-line Edit to the guard itself', () => {
     const root = mkdtempSync(join(tmpdir(), 'brain-guard-root-'))
-    expectDenied(
+    const result = runHook(
       tool('Edit', {
         file_path: join(root, '.claude/hooks/h.js'),
         old_string: 'a',
@@ -80,11 +83,12 @@ describe('brain-no-code hook', () => {
       }),
       root,
     )
+    expect(result.stdout.trim()).toBe('')
   })
 
-  it('always denies Write to code', () => {
+  it('warns on Write to code', () => {
     const root = mkdtempSync(join(tmpdir(), 'brain-guard-root-'))
-    expectDenied(tool('Write', { file_path: join(root, 'src/a.ts'), content: 'x' }), root)
+    expectWarning(tool('Write', { file_path: join(root, 'src/a.ts'), content: 'x' }), root)
   })
 
   it('allows a MultiEdit totaling 20 lines', () => {
@@ -114,16 +118,16 @@ describe('brain-no-code hook', () => {
       }),
       root,
     )
-    expect(result.stdout).toContain('permissionDecision":"deny')
-    expect(result.stdout).toContain('fix chico')
+    expect(result.stdout).toContain('Aviso: el cerebro escribe código en')
+    expect(result.stdout).not.toContain('permissionDecision')
   })
 
-  it('denies a MultiEdit without edits', () => {
+  it('warns on a MultiEdit without edits', () => {
     const root = mkdtempSync(join(tmpdir(), 'brain-guard-root-'))
-    expectDenied(tool('MultiEdit', { file_path: join(root, 'scripts/x.ts') }), root)
+    expectWarning(tool('MultiEdit', { file_path: join(root, 'scripts/x.ts') }), root)
   })
 
-  it('denies Edit with replace_all even when the replacement is small', () => {
+  it('warns on Edit with replace_all when its size cannot be measured', () => {
     const root = mkdtempSync(join(tmpdir(), 'brain-guard-root-'))
     const result = runHook(
       tool('Edit', {
@@ -134,25 +138,25 @@ describe('brain-no-code hook', () => {
       }),
       root,
     )
-    expect(result.stdout).toContain('permissionDecision":"deny')
-    expect(result.stdout).toContain('fix chico')
+    expect(result.stdout).toContain('Aviso: el cerebro escribe código en')
+    expect(result.stdout).not.toContain('permissionDecision')
   })
 
-  it('denies Edit paths normalized into the guard directory', () => {
+  it('warns on large Edit paths normalized into the guard directory', () => {
     const root = mkdtempSync(join(tmpdir(), 'brain-guard-root-'))
-    expectDenied(
+    expectWarning(
       tool('Edit', {
         file_path: `${root}/src/../.claude/hooks/x.js`,
         old_string: 'a',
-        new_string: 'b',
+        new_string: Array(21).fill('b').join('\n'),
       }),
       root,
     )
-    expectDenied(
+    expectWarning(
       tool('Edit', {
         file_path: `${root}/.orchestos/worktrees/t/src/../.claude/hooks/h.js`,
         old_string: 'a',
-        new_string: 'b',
+        new_string: Array(21).fill('b').join('\n'),
       }),
       root,
     )
@@ -175,25 +179,39 @@ describe('brain-no-code hook', () => {
     const root = mkdtempSync(join(tmpdir(), 'brain-guard-root-'))
     const result = runHook(tool('Edit', { file_path: join(root, 'src/a.ts') }), root)
     expect(result.status).toBe(0)
-    expect(result.stdout).toContain('delega su ejecución a otro modelo')
+    expect(result.stdout).toContain('Aviso:')
     expect(result.stdout).not.toContain('Luna')
     expect(result.stdout).not.toContain('Sonnet')
     expect(result.stdout).not.toContain('ORCHESTOS_ROLE=executor')
   })
 
-  it('deny Write a tests/', () => {
+  it('warns on Write a tests/', () => {
     const root = mkdtempSync(join(tmpdir(), 'brain-guard-root-'))
-    expectDenied(tool('Write', { file_path: join(root, 'tests/x.test.ts') }), root)
+    expectWarning(tool('Write', { file_path: join(root, 'tests/x.test.ts') }), root)
   })
 
-  it('deny Edit a .claude/hooks/', () => {
+  it('warns on a large Edit a .claude/hooks/', () => {
     const root = mkdtempSync(join(tmpdir(), 'brain-guard-root-'))
-    expectDenied(tool('Edit', { file_path: join(root, '.claude/hooks/h.js') }), root)
+    expectWarning(
+      tool('Edit', {
+        file_path: join(root, '.claude/hooks/h.js'),
+        old_string: 'a',
+        new_string: Array(21).fill('x').join('\n'),
+      }),
+      root,
+    )
   })
 
-  it('deny Edit a worktree code path', () => {
+  it('warns on a large Edit in a worktree code path', () => {
     const root = mkdtempSync(join(tmpdir(), 'brain-guard-root-'))
-    expectDenied(tool('Edit', { file_path: join(root, '.orchestos/worktrees/t1/src/a.ts') }), root)
+    expectWarning(
+      tool('Edit', {
+        file_path: join(root, '.orchestos/worktrees/t1/src/a.ts'),
+        old_string: Array(21).fill('x').join('\n'),
+        new_string: 'b',
+      }),
+      root,
+    )
   })
 
   it('allow non-code and outside-root paths', () => {
@@ -207,7 +225,7 @@ describe('brain-no-code hook', () => {
     }
   })
 
-  it('deny Bash redirects, tee, sed and perl', () => {
+  it('warns on Bash redirects, tee, sed and perl', () => {
     for (const command of [
       'cat > src/a.ts <<EOF',
       'echo x >> scripts/b.ts',
@@ -216,18 +234,18 @@ describe('brain-no-code hook', () => {
       'echo x | tee src/a.ts',
     ]) {
       const result = runHook(tool('Bash', { command }))
-      expect(result.stdout).toContain('permissionDecision":"deny')
+      expect(result.stdout).toContain('Aviso:')
     }
   })
 
-  it('denies Bash code writes and explains the small-fix option', () => {
+  it('warns on Bash code writes', () => {
     const result = runHook(
       tool('Bash', {
         command: "python3 - <<'EOF'\nopen('src/a.ts','w').write('x')\nEOF",
       }),
     )
-    expect(result.stdout).toContain('permissionDecision":"deny')
-    expect(result.stdout).toContain('fix chico')
+    expect(result.stdout).toContain('Aviso:')
+    expect(result.stdout).not.toContain('permissionDecision')
   })
 
   it('allow Bash commands that only read or redirect elsewhere', () => {
@@ -242,7 +260,7 @@ describe('brain-no-code hook', () => {
     }
   })
 
-  it('deny inline interpreter scripts that write code paths', () => {
+  it('warns on inline interpreter scripts that write code paths', () => {
     const root = mkdtempSync(join(tmpdir(), 'brain-guard-root-'))
     for (const command of [
       "python3 - <<'EOF'\nopen('src/a.ts','w').write('x')\nEOF",
@@ -251,7 +269,7 @@ describe('brain-no-code hook', () => {
       `bun -e "await Bun.write('.claude/hooks/x.js','x')"`,
       `python3 - <<'EOF'\nopen('${join(root, 'src/a.ts')}','w').write('x')\nEOF`,
     ]) {
-      expectDenied(tool('Bash', { command }), root)
+      expectWarning(tool('Bash', { command }), root)
     }
   })
 
@@ -315,7 +333,7 @@ describe('GOV.4 small fix budget', () => {
 
   const sizedEdit = (lines: number) => ({ ...edit, new_string: Array(lines).fill('x').join('\n') })
 
-  it('allows three five-line edits, caps accumulated lines at 40 and isolates sessions', () => {
+  it('counts small edits, warns after 40 accumulated lines and isolates sessions', () => {
     const { root, run } = fixture()
     try {
       for (let i = 0; i < 3; i += 1) expect(run('Edit', sizedEdit(5))).toBe('')
@@ -323,11 +341,9 @@ describe('GOV.4 small fix budget', () => {
         run('MultiEdit', { file_path: 'tests/a.ts', edits: [sizedEdit(10), sizedEdit(10)] }),
       ).toBe('')
       expect(run('Edit', sizedEdit(5))).toBe('')
-      expect(run('Edit', edit)).toContain(
-        '40 líneas acumuladas desde la última delegación: reescribe el spec y re-delega',
-      )
+      expect(run('Edit', edit)).toContain('Aviso: 41 líneas de código del cerebro en esta sesión.')
       expect(JSON.parse(readFileSync(join(root, 'fixes/brain.json'), 'utf8'))).toEqual({
-        lines: 40,
+        lines: 41,
       })
       expect(run('Edit', edit, 'another')).toBe('')
     } finally {
@@ -335,22 +351,22 @@ describe('GOV.4 small fix budget', () => {
     }
   })
 
-  it('resets only on writing delegations; denied and docs edits do not count', () => {
+  it('resets only on writing delegations; oversized and docs edits do not count', () => {
     const { root, run } = fixture()
     try {
-      expect(run('Edit', sizedEdit(21))).toContain('deny')
+      expect(run('Edit', sizedEdit(21))).toContain('Aviso:')
       expect(run('Edit', { ...edit, file_path: 'docs/a.md' })).toBe('')
       expect(run('Edit', sizedEdit(20))).toBe('')
       expect(run('Edit', sizedEdit(20))).toBe('')
       for (const role of ['qa', 'leer', 'analizar']) {
         expect(run('Bash', { command: `~/.agent-method/bin/delegate ${role} x.md` })).toBe('')
-        expect(run('Edit', edit)).toContain('40 líneas acumuladas')
+        expect(run('Edit', edit)).toContain('Aviso:')
       }
       for (const role of ['criterio', 'mecanico', 'criterio-alt']) {
         expect(run('Bash', { command: `~/.agent-method/bin/delegate ${role} x.md` })).toBe('')
         expect(run('Edit', sizedEdit(20))).toBe('')
         expect(run('Edit', sizedEdit(20))).toBe('')
-        expect(run('Edit', edit)).toContain('40 líneas acumuladas')
+        expect(run('Edit', edit)).toContain('Aviso:')
       }
     } finally {
       rmSync(root, { recursive: true, force: true })

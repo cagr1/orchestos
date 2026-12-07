@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Hook `PreToolUse`: impide que el cerebro escriba código salvo fixes chicos (AT.22).
+ * Hook `PreToolUse`: avisa y mide cuando el cerebro escribe código.
  * El ejecutor explícito queda permitido y cualquier error falla abierto.
  *
  * Spec: docs/specs/AT.1.md.
@@ -14,8 +14,6 @@ const ROOT =
 const CODE_PREFIXES = ['src/', 'tests/', 'scripts/', '.claude/hooks/']
 const SMALL_FIX_MAX_LINES = 20
 const FIXES_ROOT = process.env.BRAIN_FIXES_ROOT || resolve(ROOT, '.orchestos/brain-fixes')
-const FIX_LIMIT_MESSAGE =
-  '40 líneas acumuladas desde la última delegación: reescribe el spec y re-delega'
 
 function fixesPath(input) {
   const sessionId = input?.session_id
@@ -38,12 +36,11 @@ function countSmallFix(input, size) {
   } catch {
     // Una sesión nueva empieza sin contador.
   }
-  if (lines + size > 40) return { reason: FIX_LIMIT_MESSAGE }
-  writeFixLines(path, lines + size)
-  return null
+  lines += size
+  writeFixLines(path, lines)
+  return lines > 40 ? { total: lines } : null
 }
-const MESSAGE_PREFIX =
-  'Cerebro no escribe código (AGENTS.md § Protocolo de delegación): escribe el spec en docs/specs/<ID>.md y delega su ejecución a otro modelo. Ruta:'
+const MESSAGE_PREFIX = 'Aviso: el cerebro escribe código en'
 
 function relativePath(filePath) {
   if (typeof filePath !== 'string' || filePath.length === 0) return null
@@ -146,7 +143,7 @@ function hasInlineCodeWrite(command) {
   return null
 }
 
-function shouldDeny(input) {
+function codeWriteWarning(input) {
   if (process.env.ORCHESTOS_ROLE === 'executor') return null
 
   const toolName = input?.tool_name
@@ -156,10 +153,9 @@ function shouldDeny(input) {
   if (toolName === 'Edit' || toolName === 'Write' || toolName === 'MultiEdit') {
     const path = relativePath(toolInput.file_path)
     if (!path || !isCodePath(toolInput.file_path)) return null
-    if (toolName === 'Write') return { path }
+    if (toolName === 'Write') return { path, size: lineCount(toolInput.content) }
     const size = toolName === 'Edit' ? editSize(toolInput) : multiEditSize(toolInput.edits)
-    if (size === null || size > SMALL_FIX_MAX_LINES) return { path, sizeDenied: true }
-    if (path.startsWith('.claude/hooks/')) return { path }
+    if (size === null || size > SMALL_FIX_MAX_LINES) return { path, size, sizeDenied: true }
     return countSmallFix(input, size)
   }
   if (toolName === 'NotebookEdit') {
@@ -187,19 +183,30 @@ function shouldDeny(input) {
 
 function main() {
   const input = JSON.parse(readFileSync(0, 'utf8'))
-  const result = shouldDeny(input)
+  const result = codeWriteWarning(input)
   if (!result) return
-  const denial = typeof result === 'string' ? { path: result } : result
+  if (result.total) {
+    const warning = `Aviso: ${result.total} líneas de código del cerebro en esta sesión.`
+    console.log(
+      JSON.stringify({
+        systemMessage: warning,
+        hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: warning },
+      }),
+    )
+    return
+  }
+  const size =
+    typeof result === 'string'
+      ? input.tool_name === 'Bash'
+        ? lineCount(input.tool_input.command)
+        : null
+      : (result.size ?? (input.tool_name === 'Bash' ? lineCount(input.tool_input.command) : null))
+  const warning = `${MESSAGE_PREFIX} ${typeof result === 'string' ? result : result.path} (${size ?? 'desconocido'} líneas). Lo grande se delega con un spec (AGENTS.md § Protocolo de delegación).`
 
   console.log(
     JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: 'PreToolUse',
-        permissionDecision: 'deny',
-        permissionDecisionReason:
-          denial.reason ??
-          `${MESSAGE_PREFIX} ${denial.path}${(denial.sizeDenied && (input.tool_name === 'Edit' || input.tool_name === 'MultiEdit')) || input.tool_name === 'Bash' ? ' (fix chico: Edit de hasta 20 líneas sí se permite)' : ''}`,
-      },
+      systemMessage: warning,
+      hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: warning },
     }),
   )
 }
