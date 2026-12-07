@@ -52,6 +52,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.88",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Un servidor en segundo plano deja la tarea colgada hasta el timeout",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "NORTE.1.4",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

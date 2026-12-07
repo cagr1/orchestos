@@ -145,6 +145,9 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   blanco en la captura `fullPage` (arriba del hero y antes de "Conoce tu herramienta") y el móvil de WhatsApp vacío
   (VER.1.1 lo resuelve recorriendo; su `dist` queda para esa prueba). `leftovers: 4` (la 5 dio 0): la limpieza los
   mató y `pgrep` quedó vacío, pero NORTE no guardaba cuáles eran; ahora `result.leftover_commands` los lista.
+  Corrida 8 (`2026-12-07T16-49`, `199796c2`): **fail, la racha vuelve a 0/3** — 0 intervenciones, 7,24 USD; el
+  agente terminó la web a los 28 min (build y tests ok, capturas propias), pero la tarea quedó `paused` por timeout a
+  los 48 min y nada llegó a la rama: USO.88.
   Pasa con 0 intervenciones y la web funcionando (imágenes cargan, sin choques a 390 px). Corre a pedido, no en el
   pre-push ni de noche. Tres corridas seguidas en verde descongelan § "Congelados".
   2026-12-05: el script dejaba su temporal (7 carpetas, ~60 MB, borradas); ahora lo borra si pasa y, si falla, lo
@@ -153,6 +156,16 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   arrancó sola), pero el agente pidió aprobación para su 2.º comando (`find imagenes …; node -v; npm -v`) a los 50 s,
   nadie respondió y el tope de inactividad lo cortó a los 22 min (USO.87). El script no veía aprobaciones pendientes:
   ahora aprueba las que llevan >2 min y las cuenta como intervención.
+- [x] **USO.88 — Un servidor en segundo plano deja la tarea colgada hasta el timeout.** (NORTE.1 corrida 8) El
+  agente dejó `vite preview` en un Bash de segundo plano; `claude -p` emite `result` pero no sale mientras ese hijo
+  viva (probado: `result` a los 3 s, salida a los 50 s con un `sleep 45`; luego hace un 2.º turno). OrchestOS
+  esperó 20 min sin salida → `timedOut` → `paused`, y descartó una web terminada. Arreglo: tras `result`, 60 s sin
+  salida nueva → se cierra el árbol y la respuesta vale (`startRunTimers().settle`, `external.ts`); salida nueva
+  (2.º turno) lo cancela. Codex/OpenCode: sin verificar si un hijo en segundo plano los retiene igual.
+  Hecho 2026-12-07: tests nuevos de `run-timers` 2 rojos sin el arreglo, verdes con él; `test:coverage` 3427/0;
+  `tsc` 0. qa (Codex) halló que un 2.º turno pegado al `result` en el mismo chunk no cancelaba el settle → `touch`
+  por línea; su repro, verde. En vivo: NORTE corrida 9.
+  Ejecutado por: Opus 5.5; revisó gpt (qa)
 - [x] **NORTE.1.4 — NORTE espera lo que permite el producto y no deja nada corriendo.** (corrida 4, 2026-12-05,
   `~/.orchestos/e2e/norte1/2026-12-05T22-34/`) El ejecutor trabajó los 90 min (128 llamadas, activo hasta el final) y
   el tope de NORTE (90 min) lo cortó; el producto permite 2 h (`MAX_RUN_MS`). Al cerrar, NORTE paró el dashboard pero

@@ -86,6 +86,9 @@ export class ExecutorExternalError extends Error {
 export class ClaudeSessionNotFoundError extends ExecutorExternalError {}
 
 const DEFAULT_TIMEOUT_MS = 20 * 60 * 1000 // 20min sin salida — mismo default documentado en §4 del diseño
+// `claude -p` emite `result` pero no sale mientras viva un Bash en segundo plano (p. ej. `vite preview`): sin
+// salida nueva en este plazo, la respuesta final vale y se cierra el árbol. NORTE corrida 8 (2026-12-07).
+const RESULT_SETTLE_MS = 60 * 1000
 const CLAUDE_BINARY = 'claude'
 
 /**
@@ -406,6 +409,13 @@ async function runClaudeCode(
     void terminateTree(proc)
   })
 
+  let settled = false
+  const settleAfterResult = () =>
+    timers.settle(RESULT_SETTLE_MS, () => {
+      settled = true
+      void terminateTree(proc)
+    })
+
   const reader = proc.stdout.getReader()
   const decoder = new TextDecoder()
   let stdout = ''
@@ -415,11 +425,16 @@ async function runClaudeCode(
   let apiError: string | undefined
   const consumeLine = (line: string) => {
     if (!line.trim()) return
+    // Por línea, no por chunk: un 2.º turno que llega pegado al `result` debe cancelar el settle.
+    timers.touch()
     audit.line(line)
     try {
       const evt = JSON.parse(line)
       if (evt?.type === 'rate_limit_event') recordClaudeRateLimitEvent(evt)
-      if (evt?.type === 'result') resultLine = line
+      if (evt?.type === 'result') {
+        resultLine = line
+        settleAfterResult()
+      }
       if (evt?.type === 'assistant' && typeof evt.error === 'string') apiError = evt.error
       if (evt?.type === 'assistant' && evt.message?.usage && evt.parent_tool_use_id == null) {
         const u = evt.message.usage
@@ -458,7 +473,7 @@ async function runClaudeCode(
     const exitCode = await proc.exited
     await stderrDone
     trace.end(exitCode, stderrText, timedOut)
-    if (exitCode !== 0) audit.issue('process-nonzero-exit')
+    if (exitCode !== 0 && !settled) audit.issue('process-nonzero-exit')
     if (timedOut) audit.issue('timeout')
   } catch (error) {
     audit.issue('stream-interrupted')
