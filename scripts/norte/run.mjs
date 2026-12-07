@@ -274,6 +274,15 @@ async function main() {
     for (const outcome of outcomes) {
       if (outcome.status === 'rejected') result.reasons.push(`Cleanup: ${outcome.reason.message}`)
     }
+    if (temp) {
+      try {
+        result.leftover_commands = execFileSync('pgrep', ['-fl', temp], { encoding: 'utf8' })
+          .trim()
+          .split('\n')
+          .filter(Boolean)
+          .map((line) => line.slice(0, 240))
+      } catch {}
+    }
     result.leftovers = await killLeftovers(temp)
   }
   const onSignal = () => {

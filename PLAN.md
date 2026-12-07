@@ -139,7 +139,12 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   respuestas ≥ 400 ni errores de consola, 0 procesos sobrantes. Sin verificar: secciones animadas por scroll (bandas
   en blanco y mockup vacío en la captura `fullPage`): VER.1. Corrida 6 (`2026-12-06T00-46`): `paused` a los 5,5 min
   por el límite de 5 h de la cuenta de Claude ("out of usage credits"); el producto pausó bien; no cuenta. Cada
-  corrida gasta ~6,75 USD del mismo cupo que la sesión: la 7 va tras el reinicio.
+  corrida gasta ~6,75 USD del mismo cupo que la sesión.
+  Corrida 7 (`2026-12-07T14-19`, `2bef9845`): **pass 2/3** — 0 intervenciones, 27,9 min, 7,21 USD, 1 intento, QA
+  `pass`, build ok, sin imágenes rotas, respuestas ≥ 400 ni errores de consola a 390 y 1280. Igual que la 5: bandas en
+  blanco en la captura `fullPage` (arriba del hero y antes de "Conoce tu herramienta") y el móvil de WhatsApp vacío
+  (VER.1.1 lo resuelve recorriendo; su `dist` queda para esa prueba). `leftovers: 4` (la 5 dio 0): la limpieza los
+  mató y `pgrep` quedó vacío, pero NORTE no guardaba cuáles eran; ahora `result.leftover_commands` los lista.
   Pasa con 0 intervenciones y la web funcionando (imágenes cargan, sin choques a 390 px). Corre a pedido, no en el
   pre-push ni de noche. Tres corridas seguidas en verde descongelan § "Congelados".
   2026-12-05: el script dejaba su temporal (7 carpetas, ~60 MB, borradas); ahora lo borra si pasa y, si falla, lo
@@ -352,7 +357,9 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   la cuota vieja ya la avisa `missingData`.
   Hecho 2026-12-07: −157 líneas en 8 archivos (`claude-statusline-wiring.js` borrado); test nuevo "no avisa cuando
   Orca administra statusLine" (rojo con el código anterior). `typecheck` 0; `test:coverage` 3431/0; el guard con
-  `{}` no imprime nada. Diff solo de borrado, revisado por el cerebro.
+  `{}` no imprime nada. Diff solo de borrado, revisado por el cerebro. En vivo (dashboard real, app recompilada): el
+  panel de Claude muestra 5 h y semanal sin el aviso (captura revisada por el cerebro; git ignora los `.png` de
+  evidencia).
   Ejecutado por: gpt-6-luna (mecanico); verificó Opus 5.5
 - [ ] **USO.80 — Ver qué rol actúa: color y animación por rol.** (Carlos, 2026-12-04: "hay trabajo corriendo pero el
   usuario o incluso yo no sé quién está actuando") Fila de fases en la tarjeta: Orquestador → Ejecutor → Checks →
