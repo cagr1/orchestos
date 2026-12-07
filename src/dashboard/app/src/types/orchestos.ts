@@ -380,7 +380,6 @@ export interface SessionCliStatus {
   quotaSource: boolean
   available: boolean
   observedAt: string | null
-  statuslineWired?: boolean
   context: {
     used: number
     window: number

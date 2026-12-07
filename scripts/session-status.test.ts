@@ -18,7 +18,6 @@ import {
   readActiveSessionStatuses,
   readClaudeCredentialSources,
   readClaudeStatuslineRateLimits,
-  readClaudeStatuslineWiring,
   recordClaudeRateLimitEvent,
   refreshClaudeUsageLive,
   rememberCodexLimits,
@@ -277,38 +276,6 @@ describe('session status', () => {
     ).toBe(false)
   })
 
-  test('diagnostica tee presente, ausente, inexistente y Orca solo sin cambiar settings', () => {
-    const home = temp('orchestos-wiring-')
-    mkdirSync(join(home, '.claude'))
-    const settings = join(home, '.claude/settings.json')
-    const tee = join(home, 'path with spaces', 'claude-statusline-tee.sh')
-    mkdirSync(join(home, 'path with spaces'))
-    writeFileSync(tee, '#!/bin/sh\n')
-    writeFileSync(join(home, 'claude-statusline-tee.sh'), '#!/bin/sh\n')
-    for (const [command, wired] of [
-      [`ORCHESTOS_STATUSLINE_NEXT="/orca/statusline.sh" /bin/sh "${tee}"`, true],
-      ['sh "$HOME/path with spaces/claude-statusline-tee.sh"', true],
-      [`sh "\${HOME}/path with spaces/claude-statusline-tee.sh"`, true],
-      ['sh ~/claude-statusline-tee.sh', true],
-      ['sh $HOME/claude-statusline-tee.sh', true],
-      [`sh \${HOME}/claude-statusline-tee.sh`, true],
-      ['sh "~/claude-statusline-tee.sh"', false],
-      ["sh '~/claude-statusline-tee.sh'", false],
-      [`sh '\${HOME}/claude-statusline-tee.sh'`, false],
-      [`echo "${tee}"`, false],
-      ["sh '$HOME/path with spaces/claude-statusline-tee.sh'", false],
-      [undefined, false],
-      ['/missing/claude-statusline-tee.sh', false],
-      ['/orca/claude-statusline.sh', false],
-    ] as const) {
-      writeFileSync(settings, JSON.stringify({ statusLine: { command } }))
-      expect(readClaudeStatuslineWiring(settings)).toBe(wired)
-    }
-    writeFileSync(settings, '{broken')
-    expect(readClaudeStatuslineWiring(settings)).toBe(false)
-    expect(readClaudeStatuslineWiring(join(home, 'absent.json'))).toBe(false)
-  })
-
   test('la fecha de cuota viene del statusline aunque el transcript sea reciente', async () => {
     const home = temp('orchestos-statusline-date-')
     const project = realpathSync(temp('orchestos-statusline-project-'))
@@ -339,7 +306,6 @@ describe('session status', () => {
     const claude = statuses.find((cli) => cli.id === 'claude')
     expect(claude?.observedAt).toBe(old.toISOString())
     expect(claude?.rateLimits?.windows[0]?.observedAt).toBe(old.toISOString())
-    expect(claude?.statuslineWired).toBe(false)
   })
   test('descubre Claude y Codex solo para el proyecto solicitado y ordena por mtime', () => {
     const agentHome = temp('orchestos-h75-home-')

@@ -191,7 +191,6 @@ describe('formatReset', () => {
           available: true,
           observedAt: new Date(now).toISOString(),
           context: null,
-          statuslineWired: false,
           rateLimits: {
             windows: [
               { id: 'five_hour', usedPct: 80, windowMinutes: 300, resetsAt: now / 1000 - 1 },
@@ -201,14 +200,13 @@ describe('formatReset', () => {
       ],
     }
     expect(mapQuotas(status)[0]?.quota5h).toBe(100)
-    expect(renderStatusBar(status)).toContain('Claude statusLine is not routed through OrchestOS')
     const window = status.clis[0]?.rateLimits?.windows[0]
     if (!window) throw new Error('missing quota fixture')
     window.observedAt = new Date(now - 3_600_000).toISOString()
     expect(mapQuotas(status)[0]?.quota5h).toBeNull()
   })
 
-  test('a CLI without rate limits retains the existing missing-data style and wiring warning', () => {
+  test('a CLI without rate limits retains the existing missing-data style', () => {
     const status: SessionStatus = {
       available: false,
       clis: [
@@ -224,13 +222,11 @@ describe('formatReset', () => {
           observedAt: null,
           context: null,
           rateLimits: null,
-          statuslineWired: false,
         },
       ],
     }
     const html = renderStatusBar(status)
     expect(html).toContain('>—</span>')
-    expect(html).toContain('Claude statusLine is not routed through OrchestOS')
     expect(html).not.toContain('no data since')
   })
 

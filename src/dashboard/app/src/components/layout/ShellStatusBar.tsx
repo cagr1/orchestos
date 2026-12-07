@@ -17,7 +17,6 @@ export interface CliQuotaInfo {
   resetWeekly?: string
   resetCredits?: { available: number; nextExpiresAt: number | null } | null
   missingData?: string
-  wiringWarning?: string
 }
 
 export function quotaTone(remaining: number | null): 'normal' | 'warning' | 'error' {
@@ -100,10 +99,6 @@ export function mapQuotas(status: SessionStatus | null): CliQuotaInfo[] {
             ? `no data since ${age}`
             : 'no data, date unknown'
           : undefined,
-        wiringWarning:
-          cli.statuslineWired === false
-            ? 'Claude statusLine is not routed through OrchestOS'
-            : undefined,
       }
     })
 }
@@ -188,7 +183,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
 
           return (
             <Tooltip
-              content={`${cli.name}: ${hasData ? `${pct}% ${cli.quota5h === null ? 'weekly' : '5-hour'} quota used` : (cli.missingData ?? 'No quota limits reported')}${hasData && cli.missingData ? ` · ${cli.missingData}` : ''}${cli.wiringWarning ? ` · ${cli.wiringWarning}` : ''}`}
+              content={`${cli.name}: ${hasData ? `${pct}% ${cli.quota5h === null ? 'weekly' : '5-hour'} quota used` : (cli.missingData ?? 'No quota limits reported')}${hasData && cli.missingData ? ` · ${cli.missingData}` : ''}`}
               key={cli.id}
             >
               <button
@@ -292,10 +287,9 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
               <span className="font-semibold text-xs font-sans text-app">{activeCli.name}</span>
             </div>
           </div>
-          {(activeCli.missingData || activeCli.wiringWarning) && (
+          {activeCli.missingData && (
             <div className="text-xs text-app-muted font-sans">
-              {activeCli.missingData && <p>{activeCli.missingData}</p>}
-              {activeCli.wiringWarning && <p>{activeCli.wiringWarning}</p>}
+              <p>{activeCli.missingData}</p>
             </div>
           )}
 

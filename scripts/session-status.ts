@@ -24,7 +24,6 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { globSync } from 'glob'
 import { type CliDetectionResult, detectInstalledClis } from '../src/run/executors/cli-registry.ts'
-import { isClaudeStatuslineWired } from './claude-statusline-wiring.js'
 import {
   type ContextAdapter,
   DEFAULT_ADAPTERS,
@@ -43,7 +42,6 @@ export interface SessionStatus {
   available: boolean
   /** Última escritura de la fuente (statusline de Claude o transcript), no hora del request. */
   observedAt: string | null
-  statuslineWired?: boolean
   context: SessionMetrics['context'] | null
   rateLimits: SessionMetrics['rateLimits']
 }
@@ -56,20 +54,6 @@ export interface SessionStatusResponse {
 type ClaudeStatuslineReading = {
   windows: import('./context-adapters.ts').RateLimitWindow[]
   observedAt: string
-}
-
-export function readClaudeStatuslineWiring(
-  settingsPath = join(homedir(), '.claude/settings.json'),
-): boolean {
-  try {
-    return isClaudeStatuslineWired(
-      JSON.parse(readFileSync(settingsPath, 'utf8')),
-      resolve(settingsPath, '../..'),
-      existsSync,
-    )
-  } catch {
-    return false
-  }
 }
 
 function readClaudeStatuslineFile(path: string): ClaudeStatuslineReading | null {
@@ -458,9 +442,6 @@ export async function readActiveSessionStatuses(
   const codex = detections.find((detection) => detection.id === 'codex')
   if (!explicit && options.refreshClaudeUsage) await options.refreshClaudeUsage()
   const claudeStatusline = readClaudeStatuslineRateLimits(options.agentHome)
-  const statuslineWired = readClaudeStatuslineWiring(
-    join(options.agentHome ?? homedir(), '.claude/settings.json'),
-  )
   const readCodexLimits = options.readCodexRateLimits ?? readCodexRateLimitsLive
   const liveLimits =
     !explicit && codex?.installed
@@ -550,7 +531,6 @@ export async function readActiveSessionStatuses(
       context: null,
       rateLimits: null,
     }),
-    ...(cli.id === 'claude' ? { statuslineWired } : {}),
   }))
 }
 

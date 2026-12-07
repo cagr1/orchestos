@@ -341,11 +341,15 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
 - [ ] **PROC.3.1 — `brain-no-code.js` avisa, no bloquea.** El 12-07 negó un Edit de 1 línea en
   `.claude/hooks/startup-guard.js` (regla de `.claude/hooks/` siempre negado, `brain-no-code.js:162`) y costó una
   delegación. Aviso por `systemMessage`/`additionalContext`, sin `deny`. Spec: docs/specs/PROC.3.1.md
-- [ ] **PROC.4 — Fuera el aviso "statusLine de Claude no pasa por OrchestOS".** (arranque 2026-12-07; salió en
+- [x] **PROC.4 — Fuera el aviso "statusLine de Claude no pasa por OrchestOS".** (arranque 2026-12-07; salió en
   cada sesión sin que nadie pudiera actuar) Orca reescribe `statusLine` en `~/.claude/settings.json` al arrancar, y la
   cuota de Claude ya llega por fuente propia (`refreshClaudeUsageLive` → `orchestos-usage.json`); el archivo del tee
   está parado desde el 2026-11-13 y la cuota siguió llegando. Quitar el aviso del startup-guard y de la barra de estado;
-  la cuota vieja ya la avisa `missingData`. Spec: docs/specs/PROC.4.md
+  la cuota vieja ya la avisa `missingData`.
+  Hecho 2026-12-07: −157 líneas en 8 archivos (`claude-statusline-wiring.js` borrado); test nuevo "no avisa cuando
+  Orca administra statusLine" (rojo con el código anterior). `typecheck` 0; `test:coverage` 3431/0; el guard con
+  `{}` no imprime nada. Diff solo de borrado, revisado por el cerebro.
+  Ejecutado por: gpt-6-luna (mecanico); verificó Opus 5.5
 - [ ] **USO.80 — Ver qué rol actúa: color y animación por rol.** (Carlos, 2026-12-04: "hay trabajo corriendo pero el
   usuario o incluso yo no sé quién está actuando") Fila de fases en la tarjeta: Orquestador → Ejecutor → Checks →
   Revisor; la activa se anima con el color de su rol y nombra el modelo ("Codex · reviewing"). Cada rol con color
