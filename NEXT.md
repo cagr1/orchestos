@@ -56,5 +56,5 @@ código: `test:coverage` y `gh run list` antes de seguir. `plan:reconcile` y el 
 - Dashboard 4242: log en `/tmp/orchestos-dashboard.log`; Bun no recarga: tras cambios, `bun run build:app` y reiniciar.
 - La Cosecha: `~/Projects/projects/la-cosecha-orchestos` (commit base `04e635b`); prompt y build.log en
   `~/.orchestos/e2e/la-cosecha/` (fuera del repo: es público y el prompt es de un cliente).
-- Corridas 5 y 7 de NORTE con su `dist`: `~/.orchestos/e2e/norte1/2026-12-06T00-17/` y `2026-12-07T14-19/`
-  (prueba en vivo de VER.1.1).
+- `dist` de NORTE 5, 7 y 8 (Opus) en `~/.orchestos/e2e/norte1/{2026-12-06T00-17,2026-12-07T14-19,2026-12-07T16-49/web}/`
+  (prueba en vivo de VER.1.1; la 8 se sirve con `npx vite preview` desde una copia con `node_modules`).
