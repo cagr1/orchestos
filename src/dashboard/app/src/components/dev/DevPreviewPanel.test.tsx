@@ -1,4 +1,26 @@
 import { expect, test } from 'bun:test'
+import { previewShot } from './DevPreviewPanel'
+
+test('preview screenshots require the iframe origin, source, PNG prefix and size limit', () => {
+  const source = {} as Window
+  const origin = 'http://localhost:4242'
+  const valid = {
+    origin,
+    source,
+    data: { type: 'orchestos:pick-shot', id: 'pick-1', dataUrl: 'data:image/png;base64,YQ==' },
+  } as unknown as MessageEvent
+  expect(previewShot(valid, origin, source)).toEqual({ id: 'pick-1', dataUrl: valid.data.dataUrl })
+  for (const event of [
+    { ...valid, origin: 'http://foreign.test' },
+    { ...valid, source: {} },
+    { ...valid, data: { ...valid.data, dataUrl: 'data:image/jpeg;base64,YQ==' } },
+    {
+      ...valid,
+      data: { ...valid.data, dataUrl: `data:image/png;base64,${'a'.repeat(4 * 1024 * 1024)}` },
+    },
+  ])
+    expect(previewShot(event as MessageEvent, origin, source)).toBeNull()
+})
 
 type Process = { command: string; code: number | null; url?: string }
 type Scenario = {

@@ -44,6 +44,7 @@ import {
   writeComposerDraft,
   writeComposerEffort,
 } from '../../lib/composer-drafts'
+import { consumeComposerFiles, subscribeComposerFiles } from '../../lib/composer-pending-files'
 import type { ApprovalMode, ChatAttachment } from '../../types/orchestos'
 import { Button } from '../ui/button'
 import { FileThumbnail } from '../ui/file-thumbnail'
@@ -967,6 +968,13 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
     e.target.value = ''
     addFiles(files)
   }
+
+  useEffect(() => {
+    const consume = () => addFiles(consumeComposerFiles(queueThread))
+    const unsubscribe = subscribeComposerFiles(consume)
+    consume()
+    return unsubscribe
+  })
 
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const files = Array.from(e.clipboardData.files)

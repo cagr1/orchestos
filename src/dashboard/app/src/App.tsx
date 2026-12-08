@@ -140,6 +140,7 @@ import {
   readComposerDraft,
   writeComposerDraft,
 } from './lib/composer-drafts'
+import { queueComposerFiles } from './lib/composer-pending-files'
 import {
   type CommandId,
   KEYBINDINGS,
@@ -2528,12 +2529,13 @@ export default function App() {
                           active={devBrowserOpen}
                           onAddToChat={
                             activeAgentId
-                              ? (block) => {
+                              ? (block, images) => {
                                   const draft = readComposerDraft(activeAgentId)
                                   writeComposerDraft(
                                     activeAgentId,
                                     draft ? `${draft}\n\n${block}` : block,
                                   )
+                                  queueComposerFiles(activeAgentId, images)
                                   requestAnimationFrame(() =>
                                     document
                                       .querySelector<HTMLTextAreaElement>(

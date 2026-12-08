@@ -7,6 +7,22 @@ import type { ElementPayload } from '../../../../../preview/picker'
 import { designFeedbackBlock, type SelectedElement } from './design-feedback'
 import { normalizePreviewUrl, previewUrlKey } from './preview-url'
 
+export function previewShot(event: MessageEvent, origin: string, source: Window | null) {
+  const data = event.data
+  if (
+    event.origin !== origin ||
+    !source ||
+    event.source !== source ||
+    data?.type !== 'orchestos:pick-shot' ||
+    typeof data.id !== 'string' ||
+    typeof data.dataUrl !== 'string' ||
+    !data.dataUrl.startsWith('data:image/png;base64,') ||
+    data.dataUrl.length > 4 * 1024 * 1024
+  )
+    return null
+  return { id: data.id as string, dataUrl: data.dataUrl as string }
+}
+
 export function DevPreviewPanel({
   projectId,
   active = true,
@@ -14,7 +30,7 @@ export function DevPreviewPanel({
 }: {
   projectId: string
   active?: boolean
-  onAddToChat?: (block: string) => void
+  onAddToChat?: (block: string, images: File[]) => void
 }) {
   const [url, setUrl] = useState(() =>
     normalizePreviewUrl(localStorage.getItem(previewUrlKey(projectId)) ?? ''),
@@ -73,11 +89,19 @@ export function DevPreviewPanel({
     const origin = new URL(proxyUrl).origin
     const receive = (event: MessageEvent) => {
       if (event.origin !== origin || event.source !== iframe.current?.contentWindow) return
+      const shot = previewShot(event, origin, iframe.current?.contentWindow ?? null)
+      if (shot) {
+        setSelections((items) =>
+          items.map((item) => (item.id === shot.id ? { ...item, dataUrl: shot.dataUrl } : item)),
+        )
+        return
+      }
       if (event.data?.type === 'orchestos:picker-off') setSelecting(false)
       if (event.data?.type !== 'orchestos:pick') return
       const element = event.data.element as ElementPayload
       if (
         !element ||
+        typeof element.id !== 'string' ||
         typeof element.url !== 'string' ||
         typeof element.tag !== 'string' ||
         typeof element.selector !== 'string' ||
@@ -94,7 +118,7 @@ export function DevPreviewPanel({
         pickedUrl.host = real.host
         setSelections((items) => [
           ...items,
-          { id: crypto.randomUUID(), element: { ...element, url: pickedUrl.href }, feedback: '' },
+          { id: element.id, element: { ...element, url: pickedUrl.href }, feedback: '' },
         ])
       } catch {
         /* Ignore malformed URLs sent by the preview. */
@@ -301,8 +325,11 @@ export function DevPreviewPanel({
       )}
       {selections.length > 0 && (
         <div className="shrink-0 max-h-60 overflow-auto border-t border-app p-3 space-y-2 text-xs">
-          {selections.map(({ element, feedback, id }, index) => (
+          {selections.map(({ element, feedback, id, dataUrl }, index) => (
             <div key={id} className="flex items-center gap-2">
+              {dataUrl && (
+                <img src={dataUrl} alt="" className="h-8 max-w-16 rounded-control object-contain" />
+              )}
               <span className="min-w-0 flex-1 truncate">{`<${element.tag}> ${element.text.slice(0, 40)}`}</span>
               <input
                 aria-label={`Feedback ${index + 1}`}
@@ -332,7 +359,15 @@ export function DevPreviewPanel({
               disabled={!onAddToChat}
               className="rounded-control border border-app px-2 py-1 hover:bg-app-surface disabled:opacity-50"
               onClick={() => {
-                onAddToChat?.(designFeedbackBlock(selections))
+                const images = selections.flatMap(({ dataUrl }, index) => {
+                  if (!dataUrl) return []
+                  const bytes = Uint8Array.from(
+                    atob(dataUrl.slice(dataUrl.indexOf(',') + 1)),
+                    (char) => char.charCodeAt(0),
+                  )
+                  return [new File([bytes], `element-${index + 1}.png`, { type: 'image/png' })]
+                })
+                onAddToChat?.(designFeedbackBlock(selections), images)
                 setSelections([])
                 pickerMode(false)
               }}

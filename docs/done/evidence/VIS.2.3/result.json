@@ -1,0 +1,10 @@
+{
+  "iframeSrc": "http://127.0.0.1:49994/",
+  "urlInput": "http://localhost:5173/",
+  "trayRows": 2,
+  "trayThumbs": 2,
+  "composer": "## Design feedback: /\n\n**URL:** http://localhost:5173/\n\n### 1. h1 \"VIS.2.3 live\"\n**Selector:** `h1.hero.w-\\[18px\\]`\n**Text:** \"VIS.2.3 live\"\n**Screenshot:** element-1.png (attached)\n**Feedback:** Make the title bigger\n**Styles:** `display: block; position: static; width: 495px; height: 37px; margin: 21.44px 0px; padding: 0px; color: rgb(0, 0, 0); background-color: rgba(0, 0, 0, 0); font-family: sans-serif; font-size: 32px; font-weight: 700; line-height: normal; border: 0px none rgb(0, 0, 0); border-radius: 0px; box-shadow: none; gap: normal`\n**HTML:**\n```html\n<h1 class=\"hero w-[18px]\">VIS.2.3 live</h1>\n```\n\n### 2. button \"Order now\"\n**Selector:** `button.cta`\n**Text:** \"Order now\"\n**Screenshot:** element-2.png (attached)\n**Feedback:** (none)\n**Styles:** `display: inline-block; position: static; width: 78.2344px; height: 21px; margin: 0px; padding: 1px 6px; color: rgb(0, 0, 0); background-color: rgb(239, 239, 239); font-family: Arial; font-size: 13.3333px; font-weight: 400; line-height: normal; border: 2px outset rgb(0, 0, 0); border-radius: 0px; box-shadow: none; gap: normal`\n**HTML:**\n```html\n<button class=\"cta\">Order now</button>\n```",
+  "attachments": [["element-1.png", "ready"], ["element-2.png", "ready"]],
+  "composerFocused": true,
+  "hmr": true
+}

@@ -18,7 +18,7 @@ Cupo de Claude: 7 días reinicia 12-10 16:00 UTC → ejecución en Codex.
 
 ## Orden — todo en `/effort medium`
 1. ~~USO.89 a/b~~ hecho 12-08.
-2. **VIS.2.3** (captura recortada del elemento; spec por escribir) → **VIS.3**. `delegate criterio
+2. ~~VIS.2.3~~ hecho 12-08 → **VIS.3** (spec por escribir). `delegate criterio
    docs/specs/<ID>.md` en segundo plano, uno a la vez; el cerebro corre gates y prueba en vivo (`/tmp/vis22-live/run.mjs`:
    HOME temporal + Vite + Browser + Select; si `/tmp` se limpió, rehacer desde `docs/done/evidence/VIS.2.2/`).
 3. **VER.1.1** → **VER.1.2** (el ejecutor verifica su propia web: menos vueltas de errores básicos).

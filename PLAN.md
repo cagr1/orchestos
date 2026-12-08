@@ -90,7 +90,14 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   `picker.ts`, `design-feedback.ts`, bandeja en `DevPreviewPanel.tsx`. En vivo (`/tmp/vis22-live/run.mjs`, HOME temporal +
   Vite): iframe por el proxy, input con la URL real, 2 elementos → bloque en el composer con foco, HMR por el proxy. El
   recuadro usa el acento del tema (cerebro). Capturas `docs/done/evidence/VIS.2.2/`.
-- [ ] **VIS.2.3 — Captura recortada del elemento adjunta al mensaje.** Spec: `docs/specs/VIS.2.3.md` (captura en el iframe con `modern-screenshot`; adjuntos al composer).
+- [x] **VIS.2.3 — Captura recortada del elemento adjunta al mensaje.** Hecho 12-08: el picker captura el elemento
+  dentro del iframe con `modern-screenshot` (`src/preview/picker.ts`, mensaje `orchestos:pick-shot` tras el `pick`),
+  miniatura en la bandeja, "Add to chat" lo adjunta al composer (`lib/composer-pending-files.ts`) y el bloque dice
+  `**Screenshot:** element-<n>.png (attached)`. Arreglo del cerebro en vivo: fondo opaco del ancestro (texto sobre
+  transparente salía vacío) y margen 0 en el clon (el `<h1>` salía cortado); test rojo→verde. Gates: `tsc` 0, lint 0,
+  `test:coverage` 3499/0. En vivo (HOME temporal + Vite): 2 elementos → 2 miniaturas → 2 PNG `ready` en el composer.
+  Sin turno real con imágenes (ruta de adjuntos existente, UI.24.6a). Evidencia: `docs/done/evidence/VIS.2.3/`.
+  Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglo); revisó Opus (diff de criterio)
 - [ ] **VIS.2 — Señalar en el Preview y mandarlo al chat.** El dashboard sirve la web del proyecto por su mismo
   origen (proxy con HMR) e inyecta un selector: el cursor resalta, el clic agrega al composer un chip con selector,
   HTML recortado, ~15 estilos calculados, texto y captura recortada; varias selecciones en bandeja; `Esc` sale. Sin

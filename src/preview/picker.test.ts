@@ -1,5 +1,11 @@
 import { expect, test } from 'bun:test'
-import { elementPayload, type PickElement, uniqueSelector } from './picker'
+import {
+  backdropColor,
+  elementPayload,
+  type PickElement,
+  pickWithScreenshot,
+  uniqueSelector,
+} from './picker'
 
 function element(tag = 'DIV', classes: string[] = []): PickElement {
   return {
@@ -23,6 +29,58 @@ test('selectors use ids, escape classes, and distinguish siblings', () => {
   parent.children = [element('SPAN'), el]
   el.parentElement = parent
   expect(uniqueSelector(el, () => true)).toBe('span.w-\\[18px\\]:nth-of-type(2)')
+})
+
+test('pick arrives before its screenshot with the same unique id and a bounded scale', async () => {
+  const messages: { type: string; element?: { id: string }; id?: string }[] = []
+  const el = element()
+  el.getBoundingClientRect = () => ({ x: 0, y: 0, width: 3200, height: 500 })
+  let hidden = false
+  await pickWithScreenshot(
+    el,
+    { getPropertyValue: () => '' },
+    'http://localhost/',
+    (message) => messages.push(message as (typeof messages)[number]),
+    async (target, options) => {
+      expect(messages.map((message) => message.type)).toEqual(['orchestos:pick'])
+      expect(hidden).toBe(true)
+      expect(target).toBe(el)
+      expect(options.scale).toBe(0.5)
+      return 'data:image/png;base64,YQ=='
+    },
+    3,
+    () => {
+      hidden = true
+      return () => {
+        hidden = false
+      }
+    },
+  )
+  expect(messages.map((message) => message.type)).toEqual(['orchestos:pick', 'orchestos:pick-shot'])
+  expect(messages[1]?.id).toBe(messages[0]?.element?.id)
+  expect(hidden).toBe(false)
+  expect(elementPayload(el, { getPropertyValue: () => '' }, '').id).not.toBe(messages[1]?.id)
+})
+
+test('failed captures leave only the text pick and restore the highlight', async () => {
+  const messages: unknown[] = []
+  let restored = false
+  await pickWithScreenshot(
+    element(),
+    { getPropertyValue: () => '' },
+    'http://localhost/',
+    (message) => messages.push(message),
+    async () => {
+      throw new Error('capture failed')
+    },
+    1,
+    () => () => {
+      restored = true
+    },
+  )
+  expect(messages).toHaveLength(1)
+  expect(messages[0]).toMatchObject({ type: 'orchestos:pick' })
+  expect(restored).toBe(true)
 })
 
 test('selectors stop at uniqueness or five levels', () => {
@@ -52,4 +110,17 @@ test('payload limits text, HTML, and computed styles', () => {
   expect(payload.html.endsWith('…')).toBe(true)
   expect(Object.keys(payload.styles)).toHaveLength(16)
   expect(payload.rect).toEqual({ x: 1, y: 3, width: 20, height: 11 })
+})
+
+test('the capture backdrop is the first opaque ancestor, else white', () => {
+  const page = { parentElement: null } as unknown as Element
+  const section = { parentElement: page } as unknown as Element
+  const title = { parentElement: section } as unknown as Element
+  const colors = new Map<Element, string>([
+    [title, 'rgba(0, 0, 0, 0)'],
+    [section, 'rgb(250, 240, 230)'],
+    [page, 'rgb(0, 0, 0)'],
+  ])
+  expect(backdropColor(title, (el) => colors.get(el) ?? '')).toBe('rgb(250, 240, 230)')
+  expect(backdropColor(title, () => 'transparent')).toBe('#ffffff')
 })

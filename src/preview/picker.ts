@@ -1,3 +1,5 @@
+import { domToPng } from 'modern-screenshot'
+
 export interface PickElement {
   id: string
   tagName: string
@@ -77,7 +79,9 @@ export function elementPayload(
   href: string,
 ) {
   const rect = el.getBoundingClientRect()
+  const id: string = crypto.randomUUID()
   return {
+    id,
     url: href,
     tag: el.tagName.toLowerCase(),
     selector: uniqueSelector(
@@ -101,11 +105,64 @@ export function elementPayload(
 
 export type ElementPayload = ReturnType<typeof elementPayload>
 
+// A transparent element (text on the page background) would come out as dark text on nothing.
+export function backdropColor(
+  el: Element | null,
+  colorOf: (el: Element) => string = (node) => getComputedStyle(node).backgroundColor,
+): string {
+  for (let node = el; node; node = node.parentElement) {
+    const color = colorOf(node)
+    if (color && color !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(color)) return color
+  }
+  return '#ffffff'
+}
+
+export async function pickWithScreenshot(
+  el: PickElement,
+  computed: { getPropertyValue(name: string): string },
+  href: string,
+  post: (message: unknown) => void,
+  capture: (element: PickElement, options: { scale: number }) => Promise<string> = (
+    element,
+    options,
+  ) =>
+    domToPng(element as unknown as Element, {
+      ...options,
+      backgroundColor: backdropColor(element as unknown as Element),
+      // The element's own margin would shift the clone inside its cropped canvas.
+      style: { margin: '0' },
+    }),
+  pixelRatio = 1,
+  hideHighlight: () => () => void = () => () => {},
+) {
+  const element = elementPayload(el, computed, href)
+  post({ type: 'orchestos:pick', element })
+  const rect = el.getBoundingClientRect()
+  const scale = Math.min(pixelRatio, 2, 1600 / Math.max(rect.width, rect.height, 1))
+  const restore = hideHighlight()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const dataUrl = await Promise.race([
+      capture(el, { scale }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Screenshot timed out')), 4000)
+      }),
+    ])
+    post({ type: 'orchestos:pick-shot', id: element.id, dataUrl })
+  } catch {
+    // The text selection remains usable when the page cannot be captured.
+  } finally {
+    clearTimeout(timer)
+    restore()
+  }
+}
+
 if (typeof window !== 'undefined' && window.parent !== window) {
   let on = false
   let hovered: Element | null = null
   const box = document.createElement('div')
   const label = document.createElement('span')
+  let captures = 0
   box.style.cssText =
     'position:fixed;pointer-events:none;border:2px solid #6366f1;z-index:2147483647;display:none;box-sizing:border-box'
   label.style.cssText =
@@ -157,16 +214,20 @@ if (typeof window !== 'undefined' && window.parent !== window) {
       event.preventDefault()
       event.stopPropagation()
       event.stopImmediatePropagation()
-      window.parent.postMessage(
-        {
-          type: 'orchestos:pick',
-          element: elementPayload(
-            event.target as unknown as PickElement,
-            getComputedStyle(event.target),
-            window.location.href,
-          ),
+      void pickWithScreenshot(
+        event.target as unknown as PickElement,
+        getComputedStyle(event.target),
+        window.location.href,
+        (message) => window.parent.postMessage(message, '*'),
+        undefined,
+        window.devicePixelRatio,
+        () => {
+          captures++
+          box.style.visibility = 'hidden'
+          return () => {
+            if (--captures === 0) box.style.visibility = ''
+          }
         },
-        '*',
       )
     },
     true,
