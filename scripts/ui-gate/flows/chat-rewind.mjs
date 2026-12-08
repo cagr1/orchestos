@@ -79,27 +79,44 @@ adapter.runTurn = async (input) => {
     (await page.getByRole('button', { name: 'Edit', exact: true }).count()) === 3,
     'three user exchanges',
   )
+  // Edit is in place, like an ADE: no confirmation, and nothing is discarded until the edit is sent.
+  const editor = page.getByRole('textbox', { name: 'Edit message', exact: true })
   await page.getByText('Discard this unique message', { exact: true }).hover()
   await page.getByRole('button', { name: 'Edit', exact: true }).nth(1).click()
-  const dialog = page.getByRole('dialog', { name: 'Edit message?' })
-  await shot('rewind-confirmation')
-  await dialog.getByRole('button', { name: 'Edit', exact: true }).click()
-  await page.getByText('Reply 2', { exact: true }).waitFor({ state: 'detached' })
+  await editor.waitFor()
+  await shot('rewind-inline-editor')
+  const untouched = await api(`/api/chat/sessions/${session.id}/messages?project=none`)
   await step(
-    'rewind restores text and focus',
-    (await composer.inputValue()) === 'Discard this unique message' &&
-      (await composer.evaluate((element) => element === document.activeElement)),
-    await composer.inputValue(),
+    'opening the editor asks nothing and discards nothing',
+    (await page.getByRole('dialog').count()) === 0 &&
+      (await editor.inputValue()) === 'Discard this unique message' &&
+      untouched.data.length === 6,
+    JSON.stringify({
+      dialogs: await page.getByRole('dialog').count(),
+      rows: untouched.data.length,
+    }),
   )
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await editor.waitFor({ state: 'detached' })
+  await step(
+    'cancel keeps the conversation',
+    await page.getByText('Reply 3', { exact: true }).isVisible(),
+    'Reply 3 visible',
+  )
+  await page.getByText('Discard this unique message', { exact: true }).hover()
+  await page.getByRole('button', { name: 'Edit', exact: true }).nth(1).click()
+  await editor.fill('Edited replacement')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await page.getByText('Reply 2', { exact: true }).waitFor({ state: 'detached' })
+  await page.getByText('Reply 4', { exact: true }).waitFor()
   const messages = await api(`/api/chat/sessions/${session.id}/messages?project=none`)
   await step(
-    'only earlier exchange remains',
-    messages.data.length === 2 && messages.data[0].content === 'Keep this message',
+    'sending the edit replaces the message and later exchanges',
+    messages.data.length === 4 &&
+      messages.data[0].content === 'Keep this message' &&
+      messages.data[2].content === 'Edited replacement',
     JSON.stringify(messages.data),
   )
-  await shot('rewind-composer')
-  await send('Edited replacement')
-  await page.getByText('Reply 4', { exact: true }).waitFor()
   const inputs = JSON.parse(readFileSync(capture, 'utf8'))
   await step(
     'resend receives history without discarded exchange',
@@ -114,16 +131,15 @@ adapter.runTurn = async (input) => {
   await shot('rewind-resent')
   await page.getByText('Keep this message', { exact: true }).last().hover()
   await page.getByRole('button', { name: 'Edit', exact: true }).first().click()
-  await page
-    .getByRole('dialog', { name: 'Edit message?' })
-    .getByRole('button', { name: 'Edit', exact: true })
-    .click()
+  await editor.fill('Fresh start')
+  await editor.press('Enter')
   await page.getByText('Reply 4', { exact: true }).waitFor({ state: 'detached' })
-  const empty = await api(`/api/chat/sessions/${session.id}/messages?project=none`)
+  await page.getByText('Reply 5', { exact: true }).waitFor()
+  const fresh = await api(`/api/chat/sessions/${session.id}/messages?project=none`)
   await step(
-    'rewind first message empties conversation',
-    empty.data.length === 0 && (await composer.inputValue()) === 'Keep this message',
-    JSON.stringify(empty.data),
+    'editing the first message restarts the conversation from it',
+    fresh.data.length === 2 && fresh.data[0].content === 'Fresh start',
+    JSON.stringify(fresh.data),
   )
   await shot('rewind-first')
 }

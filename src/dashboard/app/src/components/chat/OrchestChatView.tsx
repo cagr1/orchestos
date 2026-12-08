@@ -23,7 +23,6 @@ import type { useUserProfile } from '../../hooks/useUserProfile'
 import { writeComposerDraft } from '../../lib/composer-drafts'
 import type { ChatAttachment, ChatThread, SessionStatus, TaskItem } from '../../types/orchestos'
 import { AgentComposer, type CliId } from '../common/AgentComposer'
-import { ConfirmDialog } from '../common/ConfirmDialog'
 import { answerCopyText, answerText, turnOffersOpenDev } from '../thread/activity'
 import {
   type EntranceMode,
@@ -103,9 +102,11 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const composerRegionRef = useRef<HTMLDivElement>(null)
-  const [editTarget, setEditTarget] = useState<{ sessionId: string; messageId: number } | null>(
-    null,
-  )
+  const [editing, setEditing] = useState<{
+    sessionId: string
+    messageId: number
+    text: string
+  } | null>(null)
   const [rewinding, setRewinding] = useState(false)
   const { stickToBottom } = useStickToBottom(scrollContainerRef, contentRef)
   const [rememberMessage, setRememberMessage] = useState<{
@@ -333,27 +334,35 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
     )
   }
 
+  // Like an ADE: the message is edited in place and nothing is discarded until it is sent. The edited
+  // text goes through the composer's own Send, so it runs with the model and effort shown there.
   const editMessage = async () => {
-    if (!thread || editTarget?.sessionId !== thread.id || working || rewinding) return
+    if (!thread || editing?.sessionId !== thread.id || working || rewinding) return
+    const text = editing.text.trim()
+    if (!text) return
     const targetSession = thread.id
-    setEditTarget(null)
+    setEditing(null)
     setRewinding(true)
     setSendError(null)
+    let rewound = false
     try {
-      const result = await rewindSession(
-        targetSession,
-        editTarget.messageId,
-        thread.projectId ?? null,
-      )
+      const result = await rewindSession(targetSession, editing.messageId, thread.projectId ?? null)
       if (!result) return
-      writeComposerDraft(targetSession, result.content)
+      writeComposerDraft(targetSession, text)
       await onTurnSettledRef.current?.()
-      composerRegionRef.current?.querySelector('textarea')?.focus()
+      rewound = true
     } catch (error) {
       setSendError(error instanceof Error ? error.message : String(error))
     } finally {
       setRewinding(false)
     }
+    if (!rewound) return
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const send = composerRegionRef.current?.querySelector<HTMLButtonElement>(
+      'button[aria-label="Send message"]',
+    )
+    if (send && !send.disabled) send.click()
+    else composerRegionRef.current?.querySelector('textarea')?.focus()
   }
 
   const handleSendFromComposer = async (
@@ -467,7 +476,11 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                                   disabled={working || rewinding}
                                   onClick={() =>
                                     sessionId &&
-                                    setEditTarget({ sessionId, messageId: Number(msg.id) })
+                                    setEditing({
+                                      sessionId,
+                                      messageId: Number(msg.id),
+                                      text: msg.content,
+                                    })
                                   }
                                   className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
                                 >
@@ -525,7 +538,47 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                             </div>
                           )}
 
-                          {msg.content}
+                          {editing?.sessionId === sessionId &&
+                          editing.messageId === Number(msg.id) ? (
+                            <div className="flex w-full min-w-[min(32rem,60vw)] flex-col gap-2">
+                              <textarea
+                                // biome-ignore lint/a11y/noAutofocus: el usuario acaba de pulsar Edit; el foco va al texto que edita.
+                                autoFocus
+                                aria-label="Edit message"
+                                value={editing.text}
+                                rows={Math.min(10, editing.text.split('\n').length + 1)}
+                                onChange={(event) =>
+                                  setEditing({ ...editing, text: event.target.value })
+                                }
+                                onKeyDown={(event) => {
+                                  if (event.key === 'Escape') setEditing(null)
+                                  if (event.key === 'Enter' && !event.shiftKey) {
+                                    event.preventDefault()
+                                    void editMessage()
+                                  }
+                                }}
+                                className="w-full resize-none bg-transparent text-app outline-none"
+                              />
+                              <div className="flex justify-end gap-2">
+                                <Button
+                                  size="compact"
+                                  variant="secondary"
+                                  onClick={() => setEditing(null)}
+                                >
+                                  Cancel
+                                </Button>
+                                <Button
+                                  size="compact"
+                                  disabled={!editing.text.trim() || working || rewinding}
+                                  onClick={() => void editMessage()}
+                                >
+                                  Send
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            msg.content
+                          )}
                         </ChatMessage>
                       )
                     }
@@ -837,15 +890,6 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
           </div>
         </div>
       </div>
-      {editTarget && editTarget.sessionId === sessionId && (
-        <ConfirmDialog
-          title="Edit message?"
-          body="Discards later messages."
-          confirmLabel="Edit"
-          onCancel={() => setEditTarget(null)}
-          onConfirm={() => void editMessage()}
-        />
-      )}
       {rememberMessage &&
         rememberMessage.sessionId === sessionId &&
         thread?.projectId &&
