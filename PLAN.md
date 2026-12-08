@@ -251,6 +251,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   destapó que NORTE.1.5 comparaba también el turno del chat (run sin tarea) con el executor → `roleMismatches`
   filtra runs sin `taskId`, test rojo→verde. qa (Codex): sin defectos. Gates: `tsc` 0, lint 0, `test:coverage`
   3447/0.
+  Sin delegación: fix chico (4 archivos, pocas líneas, tests que lo prueban).
   Ejecutado por: Opus 5.5; revisó gpt (qa)
 - [ ] **MET.1.3 — Dos niveles del Executor.** (c) `roles.executor` con `mecanico`/`criterio`; `create_task` lleva
   `level`; el harness elige el modelo por nivel; Settings › Model routing los muestra.
