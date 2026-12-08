@@ -28,20 +28,8 @@ const BASE_COMMIT = '494caa5'
 const QUOTA_MAX_AGE_MS = 15 * 60_000
 const QUOTA_MIN_REMAINING_PCT = 60
 
-/** Horario pico de Anthropic: 5–11 AM en Pacífico, donde la ventana de 5 h rinde menos. */
-export function isPeakHour(now) {
-  const hour = Number(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/Los_Angeles',
-      hour: 'numeric',
-      hourCycle: 'h23',
-    }).format(now),
-  )
-  return hour >= 5 && hour < 11
-}
-
-/** @param {{reading: {windows: Array<{id: string, remainingPct: number, observedAt?: string}>, observedAt: string} | null, now: Date, force: boolean}} input */
-export function quotaBlockers({ reading, now, force }) {
+/** @param {{reading: {windows: Array<{id: string, remainingPct: number, observedAt?: string}>, observedAt: string} | null, now: Date}} input */
+export function quotaBlockers({ reading, now }) {
   const blockers = []
   const fiveHour = reading?.windows.find((window) => window.id === 'five_hour')
   if (!fiveHour) blockers.push('Claude 5 h quota: no reading')
@@ -54,7 +42,6 @@ export function quotaBlockers({ reading, now, force }) {
         `Claude 5 h quota: ${fiveHour.remainingPct}% left (< ${QUOTA_MIN_REMAINING_PCT}%)`,
       )
   }
-  if (!force && isPeakHour(now)) blockers.push('Peak hours (5–11 AM PT); use --force')
   return blockers
 }
 
@@ -343,10 +330,8 @@ async function main() {
   // MAX_RUN_MS permite 2 h; NORTE deja 10 min para el turno de chat y QA.
   let timeoutMin = 130
   let dryRun = false
-  let force = false
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--dry-run') dryRun = true
-    else if (args[i] === '--force') force = true
     else if (args[i] === '--timeout-min') {
       timeoutMin = Number(args[++i])
       if (!Number.isFinite(timeoutMin) || timeoutMin <= 0) throw new Error('Invalid --timeout-min')
@@ -356,7 +341,7 @@ async function main() {
   // Una corrida sin cupo muere a mitad y no cuenta (corridas 6 y 9); el dry-run no llama a ningún LLM.
   if (!dryRun) {
     const quota = readClaudeQuota()
-    const blockers = quotaBlockers({ reading: quota, now: new Date(), force })
+    const blockers = quotaBlockers({ reading: quota, now: new Date() })
     if (blockers.length) {
       process.stderr.write(`NORTE not started:\n${blockers.map((b) => `- ${b}`).join('\n')}\n`)
       process.exitCode = 1

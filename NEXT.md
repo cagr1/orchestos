@@ -20,8 +20,8 @@ Mantener NORTE.1 y los cuatro roles. Adelantar una prueba de VER.5 antes de la p
 
 ## Orden — todo en `/effort medium` (no queda spec que pida high salvo VER.2)
 
-1. **NORTE.1** (0/3), una a la vez; `bun run norte` ya exige la config, el ejecutor configurado, cupo y fuera de
-   pico (NORTE.1.5); cada fallo = ítem. Si `leftovers` > 0, mirar
+1. **NORTE.1** (0/3), una a la vez; `bun run norte` ya exige la config, el ejecutor configurado y cupo (NORTE.1.5;
+   el horario pico no se mira: el exceso del 12-07 fue Opus escribiendo código); cada fallo = ítem. Si `leftovers` > 0, mirar
    `leftover_commands` en su `result.json`. Luego **MET.1.3** → **MET.1.4** (GO 12-08; specs por escribir).
 2. **VER.1.1** → **VER.1.2** → **VER.3.1** → **VER.3.2**: `delegate criterio docs/specs/<ID>.md` en segundo plano,
    uno a la vez; el cerebro corre los gates y la prueba en vivo de cada spec, y cierra con un commit por ítem.

@@ -165,7 +165,9 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   ventana 11:30–16:30 se agotó a las 13:03 con ~13,6 USD — NORTE 8 ~7,5 (55 %), NORTE 9 ~3,8 (28 %), cerebro ~1,9
   (14 %; 54 líneas de código). La ventana anterior gastó ~19,4 USD y llegó a 86 % con el mismo volumen de salida
   (278 k tokens): esta cayó entera en horario pico (5–11 AM PT = 8:00–14:00 Ecuador), donde Anthropic anunció en marzo
-  de 2026 que el límite de 5 h se consume más rápido (vigencia sin confirmar). Una corrida con Opus de ejecutor (108
+  de 2026 que el límite de 5 h se consume más rápido (vigencia sin confirmar). **Corrección de Carlos 2026-12-08**: el
+  exceso vino de Opus escribiendo código, no del horario; el cerebro no escribe código y el horario no se mira (el
+  bloqueo por pico de NORTE se quitó el 12-08). Una corrida con Opus de ejecutor (108
   turnos, 28 imágenes en contexto, contexto de 19 k → 215 k, 13,8 M tokens releídos) cuesta ~7 USD. El cerebro lanzó
   la 9 sin cupo comprobado, como la 6 → NORTE.1.5 lo vuelve check.
   Pasa con 0 intervenciones y la web funcionando (imágenes cargan, sin choques a 390 px). Corre a pedido, no en el
@@ -190,14 +192,14 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   checks en `scripts/norte/run.mjs`, cada uno probado en rojo y verde: (1) el clon parte de un commit con
   `orchestos.config.yaml` (o se le copia la del proyecto); (2) `fail` si el modelo que ejecutó no es el del rol
   `executor` configurado o si hubo respaldo (`roles_json` del run contra la config); (3) no arranca si el cupo de 5 h
-  tiene dato de más de ~15 min, falta o deja menos de ~60 %, ni en horario pico (5–11 AM PT) sin `--force`; dice el
+  tiene dato de más de ~15 min, falta o deja menos de ~60 %; dice el
   costo esperado. La fuente viva del cupo está por verificar: `~/.orchestos/claude-statusline/orchestos-usage.json`
   estaba parado desde las 09:49 aunque PROC.4 dice que la cuota llega por `refreshClaudeUsageLive`. Borra la advertencia
   de `NEXT.md` que reemplaza. Fix chico → cerebro + qa.
   Código 2026-12-08: clon desde `494caa5` (04e635b + config) y `fail` si falta la config; `roleMismatches` compara
   cada run de `/api/runs` (`provider`/`model`/`qaModel`) con los roles que lee `loadOrcheConfig` y falla sin runs;
   `quotaBlockers` refresca el cupo con `refreshClaudeUsageLive` (la fuente viva; el archivo solo se actualiza con un
-  dashboard abierto) y bloquea sin dato, con dato de >15 min, <60 % de la ventana de 5 h o en pico sin `--force`;
+  dashboard abierto) y bloquea sin dato, con dato de >15 min, <60 % de la ventana de 5 h (el bloqueo por pico se quitó el 12-08);
   imprime el costo esperado (mediana de corridas previas con el mismo ejecutor; hoy "no data": ninguna fue con Luna).
   `result.json` guarda `roles`, `executor_configured` y `executed`. Tests: 28 verdes; las corridas 1–9 (claude/opus
   contra codex/gpt-6-luna) dan `fail`. En vivo 08:45: `bun run norte` → "Peak hours (5–11 AM PT); use --force",
@@ -642,7 +644,7 @@ e `IDEAS.md` entero.
 ## Decisiones pendientes de Carlos
 
 - **Modelo de NORTE**: con NORTE.1.5 usa la config del proyecto (Luna ejecuta); queda decidir si alguna corrida mide
-  Opus de ejecutor (~7 USD, ~la mitad de una ventana de 5 h fuera de pico).
+  Opus de ejecutor (~7 USD, ~la mitad de una ventana de 5 h).
 - Estados de sesión `ended` con **resume/fork** (§C.3) — PI y Codex los tienen; OrchestOS no (anotado en UI.8;
   sin verificar si sigue vigente).
 ---

@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import {
   countCosts,
   expectedCost,
-  isPeakHour,
   killLeftovers,
   quotaBlockers,
   roleMismatches,
@@ -217,42 +216,25 @@ describe('NORTE.1.5 config and quota', () => {
     windows: [{ id: 'five_hour', remainingPct }],
     observedAt,
   })
-  // 19:00 UTC = 11:00 PST, fuera del pico; 14:00 UTC = 06:00 PST, dentro.
-  const offPeak = new Date('2026-12-08T19:00:00Z')
-  const peak = new Date('2026-12-08T14:00:00Z')
+  const now = new Date('2026-12-08T19:00:00Z')
 
-  test('peak hours follow Pacific time', () => {
-    expect(isPeakHour(peak)).toBe(true)
-    expect(isPeakHour(offPeak)).toBe(false)
-    expect(isPeakHour(new Date('2026-12-08T12:59:00Z'))).toBe(false)
-  })
-
-  test('quota blocks when missing, stale, low or at peak without --force', () => {
-    expect(quotaBlockers({ reading: null, now: offPeak, force: false })).toEqual([
-      'Claude 5 h quota: no reading',
+  test('quota blocks when missing, stale or low', () => {
+    expect(quotaBlockers({ reading: null, now })).toEqual(['Claude 5 h quota: no reading'])
+    expect(quotaBlockers({ reading: reading(97, '2026-12-08T18:30:00Z'), now })).toEqual([
+      'Claude 5 h quota: reading is 30 min old',
     ])
-    expect(
-      quotaBlockers({ reading: reading(97, '2026-12-08T18:30:00Z'), now: offPeak, force: false }),
-    ).toEqual(['Claude 5 h quota: reading is 30 min old'])
-    expect(
-      quotaBlockers({ reading: reading(40, '2026-12-08T18:55:00Z'), now: offPeak, force: false }),
-    ).toEqual(['Claude 5 h quota: 40% left (< 60%)'])
+    expect(quotaBlockers({ reading: reading(40, '2026-12-08T18:55:00Z'), now })).toEqual([
+      'Claude 5 h quota: 40% left (< 60%)',
+    ])
     expect(
       quotaBlockers({
         reading: {
           windows: [{ id: 'five_hour', remainingPct: 90, observedAt: '2026-12-08T18:00:00Z' }],
           observedAt: '2026-12-08T18:59:00Z',
         },
-        now: offPeak,
-        force: false,
+        now,
       }),
     ).toEqual(['Claude 5 h quota: reading is 60 min old'])
-    expect(
-      quotaBlockers({ reading: reading(97, '2026-12-08T13:55:00Z'), now: peak, force: false }),
-    ).toEqual(['Peak hours (5–11 AM PT); use --force'])
-    expect(
-      quotaBlockers({ reading: reading(97, '2026-12-08T13:55:00Z'), now: peak, force: true }),
-    ).toEqual([])
   })
 
   test('expected cost is the median of earlier runs with the same executor', () => {
