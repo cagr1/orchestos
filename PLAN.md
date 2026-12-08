@@ -155,6 +155,12 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   y reintento (comportamiento previsto). Al pasar al reintento el `task run` murió con `kill() failed: EPERM` en
   `killTree` (macOS da EPERM al grupo cuyos miembros ya son zombis) → `paused`. Arreglado: EPERM se trata como ESRCH
   (`src/run/process-tree.ts`, test rojo→verde; qa Codex sin defectos).
+  Corrida 11 (`2026-12-08T15-13`, `7a8b2723`): **fail** — 0 intervenciones, 11,7 min, 0,97 USD; el arreglo de EPERM
+  se vio en vivo (3 intentos sin caída). Luna: intento 1 sin páginas (`output_missing`); 2 y 3 los rechazó Sonnet por
+  defectos reales (sin pin ni parallax de GSAP; el flag de reduced-motion se fija después del `useGSAP`) → `paused`
+  por 3 intentos. Diagnóstico: una sola tarea con toda la web en el nivel mecánico; lo atacan MET.1.3 (nivel
+  `judgment`) y MET.1.4 (partir). Correr NORTE otra vez antes de eso solo gasta cupo. Lectura de cupo al lanzar:
+  7 días 25 % (71 % a las 09:51), sin explicar.
   **Hallazgo 2026-12-07 (Carlos): las corridas 1–9 no probaron el método de Carlos.** El clon arranca de `04e635b`
   (12-04 12:17), un minuto antes de `494caa5` (12-04 12:18), que agrega `orchestos.config.yaml` (ejecutor Codex ·
   gpt-6-luna, orquestador Opus 5.5, revisor Sonnet 5.5). Sin config y con `ORCHESTOS_HOME` temporal, rige USO.78 ("sin
