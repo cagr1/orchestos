@@ -22,7 +22,7 @@ config del proyecto → racha **0/3**, y el cupo se agotó a las 13:03 (datos: `
 
 1. **NORTE.1** (0/3), una a la vez; `bun run norte` ya exige la config, el ejecutor configurado, cupo y fuera de
    pico (NORTE.1.5); cada fallo = ítem. Si `leftovers` > 0, mirar
-   `leftover_commands` en su `result.json`. **MET.1** espera GO de Carlos a su plan.
+   `leftover_commands` en su `result.json`. **MET.1** con GO (12-08): MET.1.1 → 1.2 → 1.3 → 1.4, specs por escribir.
 2. **VER.1.1** → **VER.1.2** → **VER.3.1** → **VER.3.2**: `delegate criterio docs/specs/<ID>.md` en segundo plano,
    uno a la vez; el cerebro corre los gates y la prueba en vivo de cada spec, y cierra con un commit por ítem.
 3. **VER.5** (medir recall y escapes) → **VER.2** (spec en `/effort high`) / **VER.4** → **VER.6** → **USO.80**.
@@ -36,7 +36,7 @@ código: `test:coverage` y `gh run list` antes de seguir. `plan:reconcile` y el 
 ## Decisiones pendientes de Carlos
 
 - `roster.conf`: criterio/qa/analizar de gpt-6.1-sol a gpt-6.2-sol (sin decidir desde el 11-23).
-- MET.1: GO al plan y nivel del ejecutor; modelo de NORTE (`PLAN.md` § Decisiones pendientes).
+- Modelo de NORTE (`PLAN.md` § Decisiones pendientes).
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.1 lo toca)
 

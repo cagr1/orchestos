@@ -227,6 +227,17 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   recibo por paso con modelo `solicitado` y `efectivo` visible en la tarjeta (Orca `launch.requested/effective`,
   Cursor); el orquestador elige un nivel, no un modelo (Factory; Orca #19109 pasa `--model` solo si el usuario lo
   nombró). Ninguno impone QA de otro proveedor: hay que hacerlo con un check propio.
+  **GO de Carlos 2026-12-08**: lo ejecutado distinto de lo configurado **avisa, no bloquea** (respeta USO.78 y
+  libertad con verificación); nivel del ejecutor = **dos niveles del rol Executor** (`mecanico` → Luna, `criterio` →
+  Sonnet), el orquestador elige el nivel en `create_task`, nunca el modelo. Orden:
+  - [ ] **MET.1.1 — Recibo por tarea: configurado contra ejecutado.** (a)+(b) El run guarda el modelo pedido por la
+    config y el efectivo; si difieren o ejecutó el agente del chat por falta de rol, una línea en la tarjeta de la
+    tarea y en el hilo. Sin bloquear.
+  - [ ] **MET.1.2 — QA de otro proveedor, visible.** (d) Revisor del mismo proveedor que el ejecutor → se ve en la
+    tarjeta (hoy solo avisa si es el mismo modelo).
+  - [ ] **MET.1.3 — Dos niveles del Executor.** (c) `roles.executor` con `mecanico`/`criterio`; `create_task` lleva
+    `level`; el harness elige el modelo por nivel; Settings › Model routing los muestra.
+  - [ ] **MET.1.4 — El orquestador parte el trabajo.** (e) Una web de La Cosecha = varias tareas con nivel, no una.
 - [x] **NORTE.1.4 — NORTE espera lo que permite el producto y no deja nada corriendo.** (corrida 4, 2026-12-05,
   `~/.orchestos/e2e/norte1/2026-12-05T22-34/`) El ejecutor trabajó los 90 min (128 llamadas, activo hasta el final) y
   el tope de NORTE (90 min) lo cortó; el producto permite 2 h (`MAX_RUN_MS`). Al cerrar, NORTE paró el dashboard pero
@@ -612,11 +623,6 @@ e `IDEAS.md` entero.
 
 ## Decisiones pendientes de Carlos
 
-- **Nivel del ejecutor (MET.1 c)**: el 2026-09-24 Carlos decidió "la especialización por tarea va en
-  `taskAgentRules`, no en más roles". El método necesita que el orquestador marque el nivel de cada tarea. Recomendado:
-  el rol `executor` con dos niveles (`mecanico` → Luna, `criterio` → Sonnet) que el orquestador elige en `create_task`;
-  alternativa: condición por nivel en `taskAgentRules`. Precedente: Factory Droid (`complexity: light|medium|heavy`,
-  cada nivel mapea a un modelo; `docs/specs/MET.1-referencias.md`).
 - **Modelo de NORTE**: con NORTE.1.5 usa la config del proyecto (Luna ejecuta); queda decidir si alguna corrida mide
   Opus de ejecutor (~7 USD, ~la mitad de una ventana de 5 h fuera de pico).
 - Estados de sesión `ended` con **resume/fork** (§C.3) — PI y Codex los tienen; OrchestOS no (anotado en UI.8;
