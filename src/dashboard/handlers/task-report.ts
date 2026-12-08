@@ -52,7 +52,10 @@ function relativeWorktreePaths(text: string): string {
 
 const RoleChoiceSchema = z.object({ agent: z.string(), model: z.string() })
 const RunRolesSchema = z.object({
-  executor: RoleChoiceSchema.optional(),
+  executor: RoleChoiceSchema.extend({
+    source: z.enum(['config', 'task', 'chat-agent', 'override']).optional(),
+  }).optional(),
+  configured: RoleChoiceSchema.optional(),
   reviewer: RoleChoiceSchema.optional(),
   excluded: z.array(z.string()).optional(),
 })
@@ -62,6 +65,21 @@ function runRoles(run: { roles_json?: string | null } | null): RunRoles | null {
   if (!run?.roles_json) return null
   const parsed = parseJson(RunRolesSchema, run.roles_json)
   return parsed.ok ? parsed.data : null
+}
+
+function executorNote(run: { roles_json?: string | null } | null): TaskReportData['executor'] {
+  const { executor, configured } = runRoles(run) ?? {}
+  if (!executor?.source) return undefined
+  const label = ({ agent, model }: z.infer<typeof RoleChoiceSchema>) =>
+    model
+      ? `${agent}/${model}`
+      : (detectInstalledClis().find((cli) => cli.id === agent)?.label ?? agent)
+  const ran = label(executor)
+  if (executor.source === 'chat-agent') return { ran, reason: 'no-executor-role' }
+  if (executor.source === 'task') return undefined
+  if (configured && (configured.agent !== executor.agent || configured.model !== executor.model))
+    return { ran, configured: label(configured), reason: 'mismatch' }
+  return undefined
 }
 
 /**
@@ -162,6 +180,7 @@ function buildTaskReportData(
   const verifiedDone = status === 'done' && run?.status === 'done'
   const outcome = status === 'done' && !verifiedDone ? (run?.status ?? 'pending') : status
   const review = reviewNote(root, run)
+  const executor = executorNote(run)
   const excludedFiles = stillExcluded(root, run)
   const providerModel = run ? ` · ${run.provider}/${run.model}` : ''
   const unverifiedCount =
@@ -201,6 +220,7 @@ function buildTaskReportData(
       ...attempt,
       ...(run ? { provider: run.provider, model: run.model, runId: run.id } : {}),
       ...(review ? { review } : {}),
+      ...(executor ? { executor } : {}),
       ...(excludedFiles ? { excludedFiles } : {}),
       summary: summary || 'No run was recorded.',
     },

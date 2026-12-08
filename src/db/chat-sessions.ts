@@ -62,6 +62,7 @@ export interface TaskDiagnosis {
 }
 
 export interface TaskReportData {
+  executor?: { ran: string; configured?: string; reason: 'no-executor-role' | 'mismatch' }
   diagnosis?: TaskDiagnosis
   interrupted?: boolean
   outcome: string
@@ -163,6 +164,14 @@ function parseReview(value: unknown): TaskReportData['review'] {
   }
 }
 
+function parseExecutor(value: unknown): TaskReportData['executor'] {
+  if (!value || typeof value !== 'object') return undefined
+  const { ran, configured, reason } = value as Record<string, unknown>
+  if (typeof ran !== 'string' || (reason !== 'no-executor-role' && reason !== 'mismatch'))
+    return undefined
+  return { ran, reason, ...(typeof configured === 'string' ? { configured } : {}) }
+}
+
 function parseTaskReport(value: string | null): TaskReportData | undefined {
   if (!value) return undefined
   try {
@@ -197,6 +206,7 @@ function parseTaskReport(value: string | null): TaskReportData | undefined {
           : undefined,
       approvalCli: text(raw.approvalCli),
       review: parseReview(raw.review),
+      executor: parseExecutor(raw.executor),
       excludedFiles: count(raw.excludedFiles),
     }
     const extras = Object.fromEntries(

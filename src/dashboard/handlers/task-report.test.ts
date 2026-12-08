@@ -416,6 +416,65 @@ it('interruptions remain failed and carry only the resume marker, without diagno
 })
 
 describe('run roles in the task report', () => {
+  it.each(['done', 'failed', 'paused'])(
+    'reports the chat-agent fallback for %s tasks, including an empty CLI model',
+    (status) => {
+      const fixture = setup(status)
+      addRun(
+        fixture.taskId,
+        'result',
+        fixture.projectId,
+        status === 'done' ? 'done' : 'failed',
+        'codex',
+        {
+          roles_json: JSON.stringify({
+            executor: { agent: 'codex', model: '', source: 'chat-agent' },
+          }),
+        },
+      )
+      expect(reportData(fixture)?.executor).toEqual({ ran: 'Codex', reason: 'no-executor-role' })
+    },
+  )
+
+  it.each([
+    [
+      { agent: 'api', model: 'requested' },
+      { agent: 'api', model: 'actual' },
+    ],
+    [
+      { agent: 'codex', model: 'same' },
+      { agent: 'claude', model: 'same' },
+    ],
+  ])('reports a configured/actual mismatch', (configured, executor) => {
+    const fixture = setup('done')
+    addRun(fixture.taskId, 'ok', fixture.projectId, 'done', executor.agent, {
+      roles_json: JSON.stringify({ executor: { ...executor, source: 'override' }, configured }),
+    })
+    expect(reportData(fixture)?.executor).toEqual({
+      ran: `${executor.agent}/${executor.model}`,
+      configured: `${configured.agent}/${configured.model}`,
+      reason: 'mismatch',
+    })
+  })
+
+  it.each([
+    {
+      executor: { agent: 'codex', model: 'm', source: 'config' },
+      configured: { agent: 'codex', model: 'm' },
+    },
+    {
+      executor: { agent: 'codex', model: 'task-model', source: 'task' },
+      configured: { agent: 'claude', model: 'configured-model' },
+    },
+    { executor: { agent: 'codex', model: 'old-model' } },
+  ])('omits executor notices for matching, task-specific and old runs', (roles) => {
+    const fixture = setup('done')
+    addRun(fixture.taskId, 'ok', fixture.projectId, 'done', 'codex', {
+      roles_json: JSON.stringify(roles),
+    })
+    expect(reportData(fixture)?.executor).toBeUndefined()
+  })
+
   const roles = (executor: [string, string], reviewer: [string, string], excluded?: string[]) =>
     JSON.stringify({
       executor: { agent: executor[0], model: executor[1] },

@@ -292,12 +292,21 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     ctx.taskClass = t.task_class ?? classifyTask(t.description)
     const effectiveConfig = orcheConfig ?? loadOrcheConfig(projectRoot)
     let route = autoRoute(t, effectiveConfig)
+    // Sin rol Executor, el chat escribe su propio agente en la tarea al crearla (chatAgentTaskFields): también es
+    // el respaldo, aunque llegue como modelo de la tarea. Una regla de proyecto que eligió otro modelo no lo es.
+    let chatAgentFallback =
+      !effectiveConfig.roles.executor &&
+      route?.source === 'task' &&
+      route.agent === t.chat_origin?.agent &&
+      route.model === t.chat_origin.model
     // Sin rol Executor ni motor propio, la tarea corre con el CLI por defecto (su modelo, vacío).
     if (!route && !modelOverride && !t.engine && !effectiveConfig.roles.executor) {
       await primeCliHealth()
       const fallback = defaultCliAssignment()
-      if (fallback && taskEngineForCli(fallback.agent))
+      if (fallback && taskEngineForCli(fallback.agent)) {
         route = { agent: fallback.agent, provider: fallback.agent, model: '', source: 'executor' }
+        chatAgentFallback = true
+      }
     }
     if (!route && !modelOverride) {
       const engineCli = cliForTaskEngine(t.engine)
@@ -324,7 +333,24 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       effectiveConfig.roles.reviewer ?? reviewerFallback ?? defaultCliAssignment()
     rolesJson = () =>
       JSON.stringify({
-        executor: route ? { agent: route.agent, model: route.model } : undefined,
+        executor: {
+          agent: routeAgent,
+          model: ctx.model,
+          source:
+            modelOverride !== undefined && modelOverride !== route?.model
+              ? 'override'
+              : chatAgentFallback
+                ? 'chat-agent'
+                : route?.source === 'task'
+                  ? 'task'
+                  : 'config',
+        },
+        configured: effectiveConfig.roles.executor
+          ? {
+              agent: effectiveConfig.roles.executor.agent,
+              model: effectiveConfig.roles.executor.model,
+            }
+          : undefined,
         reviewer: effectiveReviewer
           ? { agent: effectiveReviewer.agent, model: effectiveReviewer.model }
           : undefined,

@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test'
 import { Children, createElement, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import type { ChatMessage } from '../../types/orchestos'
 import { Button } from '../ui/button'
 import { TaskCard } from './TaskCard'
-import type { TaskCardData } from './taskCards'
+import { buildTaskCards, type TaskCardData } from './taskCards'
 
 const base: TaskCardData = {
   taskId: 'task',
@@ -15,6 +16,34 @@ const base: TaskCardData = {
   anchorText: '',
   showAnchorText: false,
 }
+
+test('executor receipts reach the card and appear in every state', () => {
+  for (const state of ['paused', 'failed', 'done', 'running', 'held', 'pending'] as const) {
+    for (const [executor, line] of [
+      [{ ran: 'Codex', reason: 'no-executor-role' }, 'No Executor role'],
+      [
+        { ran: 'api/actual', configured: 'api/requested', reason: 'mismatch' },
+        'Configured api/requested',
+      ],
+    ] as const) {
+      const message: ChatMessage = {
+        id: 'receipt',
+        timestamp: '2026-12-08T00:00:00Z',
+        role: 'assistant',
+        content: 'result',
+        taskId: 'task',
+        taskReport: { outcome: 'done', summary: 'ok', executor },
+      }
+      const card = buildTaskCards([message]).byTask.get('task')!
+      const html = renderToStaticMarkup(createElement(TaskCard, { card: { ...card, state } }))
+      expect(html).toContain(line)
+      expect(html.split(line)).toHaveLength(2)
+    }
+    expect(renderToStaticMarkup(createElement(TaskCard, { card: { ...base, state } }))).not.toMatch(
+      /No Executor role|Configured /,
+    )
+  }
+})
 
 test('Stop appears only while running and respects busy', () => {
   for (const state of ['paused', 'failed', 'done', 'running', 'held', 'pending'] as const) {
@@ -92,4 +121,25 @@ test('done card shows excluded uncommitted files and who reviewed', () => {
   const other = html(card({ review: { sameModel: false, reviewer: 'Codex' } }))
   expect(other).toContain('Reviewed by Codex')
   expect(other).not.toContain('same model')
+})
+
+test('without a model in the status line, the receipt names who ran', () => {
+  const message: ChatMessage = {
+    id: 'receipt',
+    timestamp: '2026-12-08T00:00:00Z',
+    role: 'assistant',
+    content: 'result',
+    taskId: 'task',
+    taskReport: {
+      outcome: 'done',
+      summary: 'ok',
+      provider: 'codex',
+      model: '',
+      executor: { ran: 'Codex', reason: 'no-executor-role' },
+    },
+  }
+  const card = buildTaskCards([message]).byTask.get('task')!
+  expect(renderToStaticMarkup(createElement(TaskCard, { card }))).toContain(
+    'No Executor role · Codex',
+  )
 })

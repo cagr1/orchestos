@@ -281,6 +281,7 @@ export interface ChatMessage {
     model?: string
     summary?: string
     review?: { sameModel: boolean; reviewer?: string; alternative?: { id: string; label: string } }
+    executor?: { ran: string; configured?: string; reason: 'no-executor-role' | 'mismatch' }
     excludedFiles?: number
   }
 }

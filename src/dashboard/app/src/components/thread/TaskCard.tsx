@@ -425,6 +425,13 @@ export function TaskCard({
               <ThreadMarkdown text={reportText(last, card.taskId)} streaming={false} />
             </div>
           ))}
+        {last?.executor && (
+          <p className="text-xs text-app-muted">
+            {last.executor.reason === 'no-executor-role'
+              ? `No Executor role${last.model ? '' : ` · ${last.executor.ran}`}`
+              : `Configured ${last.executor.configured}`}
+          </p>
+        )}
         {card.state === 'done' && last?.review && !reviewerSet && (
           <div className="flex items-center gap-2 text-xs text-app-muted">
             <span>

@@ -16,6 +16,7 @@ export interface TaskCardReport {
   dirtyFiles: string[]
   excludedFiles?: number
   review?: NonNullable<ChatMessage['taskReport']>['review']
+  executor?: NonNullable<ChatMessage['taskReport']>['executor']
   runId?: string | null
   approvalMode?: 'supervised' | 'auto-edit' | 'full'
   requestedApprovalMode?: 'supervised' | 'auto-edit' | 'full'
@@ -95,6 +96,7 @@ export function buildTaskCards(
       content: message.content,
       dirtyFiles: message.taskReport.dirtyFiles ?? [],
       review: message.taskReport.review,
+      executor: message.taskReport.executor,
       excludedFiles: message.taskReport.excludedFiles,
       runId: message.taskReport.runId,
     })

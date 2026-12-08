@@ -766,3 +766,10 @@ con aviso antepuesto al resultado, conservando checks y QA. El caso de cero escr
 **Por qué**: registra un resultado solo tras persistir un veredicto QA real, incluso si devuelve retry o paused;
 los fallos sin veredicto del juez no alteran la confianza y los ids vacíos no generan observaciones.
 **Fuente**: `docs/specs/LRN.3.md`.
+
+## 2026-12-08 — Codex (ejecutor MET.1.1)
+
+**Regla tocada**: `src/run/harness.ts`, procedencia del ejecutor en `roles_json`.
+**Clasificación**: RESPETÓ.
+**Por qué**: guarda el ejecutor efectivo, su procedencia y el rol configurado sin cambiar la ruta ni bloquearla.
+**Fuente**: `docs/specs/MET.1.1.md`.

@@ -230,10 +230,18 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   **GO de Carlos 2026-12-08**: lo ejecutado distinto de lo configurado **avisa, no bloquea** (respeta USO.78 y
   libertad con verificación); nivel del ejecutor = **dos niveles del rol Executor** (`mecanico` → Luna, `criterio` →
   Sonnet), el orquestador elige el nivel en `create_task`, nunca el modelo. Orden:
-- [ ] **MET.1.1 — Recibo por tarea: configurado contra ejecutado.** (a)+(b) El run guarda el modelo pedido por la
+- [x] **MET.1.1 — Recibo por tarea: configurado contra ejecutado.** (a)+(b) El run guarda el modelo pedido por la
   config y el efectivo; si difieren o ejecutó el agente del chat por falta de rol, una línea en la tarjeta de la
   tarea y en el hilo. Sin bloquear.
-  Spec: docs/specs/MET.1.1.md
+  Código 2026-12-08: `roles_json` guarda el ejecutor efectivo con `source` (`config`/`task`/`chat-agent`/`override`)
+  y `configured`; `executorNote` (`task-report.ts`) da `no-executor-role` o `mismatch`; la tarjeta pinta "No
+  Executor role" o "Configured <modelo>" en cualquier estado (el modelo ejecutado ya está en la línea de estado; si
+  falta, la línea lo nombra). Hallazgo en vivo del cerebro: la tarea del chat llega con `executor_model` del chat
+  (`chatAgentTaskFields`, `chat.ts:233`) y se leía como `task` → cuenta como `chat-agent` si coincide con
+  `chat_origin`. qa (Codex): 2 hallazgos con contraprueba (regla de proyecto marcada como respaldo; respaldo sin
+  modelo no nombraba al ejecutor) → corregidos con test. Gates: `tsc` 0, lint 0, `test:coverage` 3447/0. En vivo
+  (HOME temporal, proyecto sin config, tarea por chat): tarjeta "Done claude/claude-opus-5-5 · No Executor role";
+  ~0,40 USD en 3 corridas. Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglos); revisó gpt (qa)
 - [ ] **MET.1.2 — QA de otro proveedor, visible.** (d) Revisor del mismo proveedor que el ejecutor → se ve en la
   tarjeta (hoy solo avisa si es el mismo modelo).
 - [ ] **MET.1.3 — Dos niveles del Executor.** (c) `roles.executor` con `mecanico`/`criterio`; `create_task` lleva
