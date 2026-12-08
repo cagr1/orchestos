@@ -6,24 +6,17 @@ líneas ni lleva "Trampas": una trampa que se repite se vuelve check o se quita 
 Arranque: `bun run agent:preflight -- --item <ID> --agent claude`. Lista viva: `bun run next`.
 
 ## Rumbo
-Un recorrido: prompt → web funcionando y verificada, sin salir del chat; nada que no lo sirva hasta que NORTE.1 pase
-3 veces seguidas (revisión crítica del 12-04, `docs/specs/PODA-1-medicion.md`; esencia en `AGENTS.md`). Cómo se
-verifica: `docs/specs/VER-rumbo.md` — determinista antes que juicio, la verificación es herramienta del agente, el
-juez LLM solo para lo que no se ejecuta.
-12-08: NORTE.1.5 `5efe531b`, MET.1.1–1.4 cerrados (probados en vivo; detalle en `PLAN.md`). NORTE 10–11 con Luna: fail (EPERM arreglado `7a8b2723`; luego 3 QA fail con la web en una tarea).
+Codo a codo (Carlos, 12-08, GO): ver la web en vivo, señalar con el puntero, mandarlo al chat y ver el cambio; el
+one-shot sin intervención da AI slop. Referencias: `docs/specs/VIS-referencias.md` (Orca Design Mode, Claude
+desktop Preview). NORTE.1 retirado (0/3); lo reemplaza NORTE.2 (web desde cero, vuelta señalar→cambio < 2 min).
+12-08: MET.1 cerrado (MET.1.4 `a39691ab`: el chat parte el trabajo en cadena serial).
 
-## Recomendación para Opus (2026-12-08)
-Mantener NORTE.1 y los cuatro roles. Adelantar una prueba de VER.5 antes de la próxima corrida completa.
-- **VER.5** — En una web guardada de NORTE, comprobar en el navegador qué hace un botón. En una copia, romper solo su acción y conservar su aspecto. Evaluar ambas con el mismo criterio y guardar los dos veredictos del QA actual. Repetir tras VER.1 y VER.3. La mejora queda demostrada si QA aprueba la original y detecta la acción rota que antes dejó pasar.
-
-## Orden — todo en `/effort medium` (no queda spec que pida high salvo VER.2)
-1. **NORTE.1** (0/3), una a la vez; `bun run norte` ya exige la config, el ejecutor configurado y cupo (NORTE.1.5); cada
-   fallo = ítem. Si `leftovers` > 0, mirar `leftover_commands` en su `result.json`. MET.1.4 cerrado: el chat parte el
-   trabajo en una cadena serial; la próxima corrida dice si con Luna la web partida pasa QA (corrida 11 no pasó entera).
-2. **VER.1.1** → **VER.1.2** → **VER.3.1** → **VER.3.2**: `delegate criterio docs/specs/<ID>.md` en segundo plano,
-   uno a la vez; el cerebro corre los gates y la prueba en vivo de cada spec, y cierra con un commit por ítem.
-3. **VER.5** (medir recall y escapes) → **VER.2** (spec en `/effort high`) / **VER.4** → **VER.6** → **USO.80**.
-4. **USO.82**, **USO.81**, **USO.78.1**, **USO.59**, **USO.60**, **USO.70**/**70.4** — si NORTE.1 los toca.
+## Orden — todo en `/effort medium`
+1. **VIS.1** (spec `docs/specs/VIS.1.md`) → **VIS.2** (proxy mismo origen + selector; spec por escribir) → **VIS.3**.
+   `delegate criterio docs/specs/<ID>.md` en segundo plano, uno a la vez; el cerebro corre gates y prueba en vivo.
+2. **VER.1.1** → **VER.1.2** (el ejecutor verifica su propia web: menos vueltas de errores básicos).
+3. **NORTE.2** con Carlos, en vivo.
+4. VER.3/5/2/4/6, USO.80/82/81/78.1/59/60/70 — solo si una vuelta real los toca.
 
 Al delegar: commitear `PLAN.md` y el spec antes (el preflight del ejecutor lee lo commiteado); `delegate` en
 primer plano muere al tope de 10 min del Bash; `delegate qa` pide un archivo spec (en `/tmp` sirve). Tras push de
@@ -32,7 +25,6 @@ código: `test:coverage` y `gh run list` antes de seguir. `plan:reconcile` y el 
 
 ## Decisiones pendientes de Carlos
 - `roster.conf`: criterio/qa/analizar de gpt-6.1-sol a gpt-6.2-sol (sin decidir desde el 11-23).
-- Modelo de NORTE (`PLAN.md` § Decisiones pendientes).
 
 ## Sin explicar
 - Cupo de 7 días de Claude: 71 % → 25 % en 22 min del 12-08 con ~1 USD gastado. Settings › Tasks › Agent resuelve

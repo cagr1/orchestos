@@ -4,6 +4,38 @@
   "note": "Derivado, no editar a mano — bun run plan:status regenera.",
   "items": [
     {
+      "id": "VIS.1",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "El Preview se abre solo",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "VIS.2",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Señalar en el Preview y mandarlo al chat",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "VIS.3",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "La vuelta se cierra sola",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "NORTE.2",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Una web desde cero, codo a codo",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.83",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
@@ -48,7 +80,7 @@
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "Prueba de punta a punta repetible: de un prompt a una web verificada",
-      "status": "open",
+      "status": "done",
       "closedDate": null
     },
     {
@@ -365,7 +397,7 @@
     },
     {
       "id": "USO.74.2",
-      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "sprint": "Congelados hasta que NORTE.2 pase",
       "block": null,
       "title": "Rewind que también revierte los archivos (opción de T3)",
       "status": "open",
@@ -373,7 +405,7 @@
     },
     {
       "id": "USO.79",
-      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "sprint": "Congelados hasta que NORTE.2 pase",
       "block": null,
       "title": "El usuario aprende a repartir roles por evidencia, no por texto",
       "status": "open",
@@ -381,7 +413,7 @@
     },
     {
       "id": "USO.77",
-      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "sprint": "Congelados hasta que NORTE.2 pase",
       "block": null,
       "title": "Cambiar de CLI dentro de un chat",
       "status": "open",
@@ -389,7 +421,7 @@
     },
     {
       "id": "LRN.3.2",
-      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "sprint": "Congelados hasta que NORTE.2 pase",
       "block": null,
       "title": "Un fix de producto manda su lección a `review`",
       "status": "open",
@@ -397,7 +429,7 @@
     },
     {
       "id": "USO.69",
-      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "sprint": "Congelados hasta que NORTE.2 pase",
       "block": null,
       "title": "Ninguna skill activa por defecto; el usuario elige por proyecto",
       "status": "open",
@@ -405,7 +437,7 @@
     },
     {
       "id": "USO.66",
-      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "sprint": "Congelados hasta que NORTE.2 pase",
       "block": null,
       "title": "Preview muestra la página que maneja el agente",
       "status": "open",
@@ -413,7 +445,7 @@
     },
     {
       "id": "LRN.1",
-      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "sprint": "Congelados hasta que NORTE.2 pase",
       "block": null,
       "title": "OrchestOS aprende de los errores",
       "status": "open",
@@ -421,7 +453,7 @@
     },
     {
       "id": "LRN.2",
-      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "sprint": "Congelados hasta que NORTE.2 pase",
       "block": null,
       "title": "Una lección probada se gradúa a check, no solo a `AGENTS.md`",
       "status": "open",
@@ -429,7 +461,7 @@
     },
     {
       "id": "MUT.1",
-      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "sprint": "Congelados hasta que NORTE.2 pase",
       "block": null,
       "title": "Shards de mutación pasan de 3 h",
       "status": "open",
@@ -437,7 +469,7 @@
     },
     {
       "id": "WIN.1",
-      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "sprint": "Congelados hasta que NORTE.2 pase",
       "block": "Windows (etapa 3)",
       "title": "Prueba de humo en Windows: instalar, arrancar el dashboard, un turno de chat y una tarea",
       "status": "open",
@@ -445,7 +477,7 @@
     },
     {
       "id": "WIN.6",
-      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "sprint": "Congelados hasta que NORTE.2 pase",
       "block": "Windows (etapa 3)",
       "title": "CLIs y procesos en Windows",
       "status": "open",
@@ -453,7 +485,7 @@
     },
     {
       "id": "WIN.6d",
-      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "sprint": "Congelados hasta que NORTE.2 pase",
       "block": "Windows (etapa 3)",
       "title": "Claude y OpenCode instalados por npm (`.cmd`) arrancan tareas en Windows",
       "status": "open",
@@ -461,7 +493,7 @@
     },
     {
       "id": "WIN.7",
-      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "sprint": "Congelados hasta que NORTE.2 pase",
       "block": "Windows (etapa 3)",
       "title": "Scripts de desarrollo en Windows",
       "status": "open",
@@ -469,7 +501,7 @@
     },
     {
       "id": "WIN.11",
-      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "sprint": "Congelados hasta que NORTE.2 pase",
       "block": "Windows (etapa 3)",
       "title": "Probar OrchestOS con IA local (Ollama) en Windows",
       "status": "open",
@@ -477,7 +509,7 @@
     },
     {
       "id": "WIN.20",
-      "sprint": "Congelados hasta que NORTE.1 pase 3 veces seguidas",
+      "sprint": "Congelados hasta que NORTE.2 pase",
       "block": "Windows (etapa 3)",
       "title": "Rojos de Windows que pueden ser producto",
       "status": "open",

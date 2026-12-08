@@ -13,6 +13,12 @@ Ideas pendientes → ver [IDEAS.md](IDEAS.md).
 
 ## Rumbo
 
+**Codo a codo (Carlos, 2026-12-08, GO):** una web buena no sale de un one-shot sin intervención (da lo genérico,
+AI slop); sale de verla en vivo, señalar con el puntero la parte a cambiar, mandarla al chat y ver el cambio. Lo
+hacen Orca (Design Mode), Claude desktop (Preview + selección), Cursor, Lovable y Bolt (`docs/specs/VIS-referencias.md`).
+Orden: VIS.1 → VIS.2 → VIS.3, luego VER.1.1/1.2. NORTE.1 ("0 intervenciones", copia de La Cosecha) se retira:
+lo reemplaza NORTE.2. El norte de abajo (2026-12-04) sigue en lo que no contradiga esto.
+
 **Norte (Carlos, 2026-12-04, GO al plan de la revisión crítica `MemoriesMD/outputs/2026-12-04-orchestos-revision-critica.md`):
 de un prompt a una web funcionando y verificada, sin salir del chat.** Quien lo usa sabe qué quiere construir y no
 programa bien: ve el chat, el preview, las capturas, los criterios con su evidencia y qué rol está actuando (USO.80);
@@ -61,6 +67,18 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
 (2026-11-23): "los controles se quedan, falla la calibración"; esta decisión la amplía a todos los controles.
 
 ## Norte — de un prompt a una web verificada
+
+- [ ] **VIS.1 — El Preview se abre solo.** Detecta el comando del proyecto (`dev`/`start` del `package.json`, con
+  instalación si falta `node_modules`), lo arranca como proceso de Dev al abrir Preview y carga su URL sin pegarla.
+  Spec: docs/specs/VIS.1.md
+- [ ] **VIS.2 — Señalar en el Preview y mandarlo al chat.** El dashboard sirve la web del proyecto por su mismo
+  origen (proxy con HMR) e inyecta un selector: el cursor resalta, el clic agrega al composer un chip con selector,
+  HTML recortado, ~15 estilos calculados, texto y captura recortada; varias selecciones en bandeja; `Esc` sale. Sin
+  archivo:línea por ahora (Claude desktop tampoco lo da).
+- [ ] **VIS.3 — La vuelta se cierra sola.** Al integrarse la tarea, el Preview muestra el cambio (HMR o recarga) y la
+  tarjeta trae la captura del elemento señalado antes y después.
+- [ ] **NORTE.2 — Una web desde cero, codo a codo.** Sesión real con Carlos, proyecto nuevo (no copia): primera
+  versión en < 15 min; cada vuelta señalar → cambio visible en < 2 min. Se mide en vivo; NORTE.1 queda retirado.
 
 Orden de trabajo (Carlos, 2026-12-04). NORTE.1 da la cifra que ordena lo demás (intervenciones humanas por
 corrida); cada fallo que muestre se abre aquí con su evidencia. USO.59 y USO.60 tienen el código hecho y se cierran
@@ -120,7 +138,8 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `tsc` 0; qa (gpt-6.1-sol): 1 línea olvidada en `types.ts`, corregida.
   Gate en vivo: navegador Playwright, `ui:gate smoke` 7/7 y `project-delete` 12/12, `docs/done/evidence/PODA.1a-live.json`
   Ejecutado por: gpt-6-luna (mecanico) + claude-opus-5-5 (detector, types.ts) · Spec: docs/specs/PODA.1a.md
-- [ ] **NORTE.1 — Prueba de punta a punta repetible: de un prompt a una web verificada.** (Carlos, 2026-12-04) Un
+- [x] **NORTE.1 — Prueba de punta a punta repetible: de un prompt a una web verificada.** **Retirado 2026-12-08
+  (Carlos): lo reemplaza NORTE.2 (codo a codo); racha final 0/3.** Sin delegación: retiro por decisión de producto. (Carlos, 2026-12-04) Un
   script crea un proyecto limpio desde el commit `04e635b` de `la-cosecha-orchestos` (imágenes y `AGENTS.md`) con el
   prompt original (copia en `~/.orchestos/e2e/la-cosecha/prompt.txt`; el repo es público y el prompt es de un
   cliente), abre el dashboard con Playwright, manda el prompt por el composer y espera la tarea hasta `done` o
@@ -531,7 +550,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   punta (`RunRecord.usd_cost`, `ExecutorOutcome.usd`, CLI, evals, `graph-runner.ts:531`, UI `—`); la primera vuelta
   de USO.70.2 lo intentó y rompió 9 consumidores. Ítem propio; no daña hoy (solo modelos nuevos sin precio).
 
-## Congelados hasta que NORTE.1 pase 3 veces seguidas
+## Congelados hasta que NORTE.2 pase
 
 Ni se toman ni se descartan (Carlos, 2026-12-04, GO al plan de la revisión crítica). Al descongelar, cada uno se
 revisa contra el norte antes de volver al orden. Fuera del plan, también congelados: Electron (`IDEAS.md` #41), Rust
