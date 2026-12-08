@@ -121,6 +121,10 @@ test('done card shows excluded uncommitted files and who reviewed', () => {
   const other = html(card({ review: { sameModel: false, reviewer: 'Codex' } }))
   expect(other).toContain('Reviewed by Codex')
   expect(other).not.toContain('same model')
+  expect(other).not.toContain('same provider')
+  expect(
+    html(card({ review: { sameModel: false, sameProvider: true, reviewer: 'Claude Code' } })),
+  ).toContain('Reviewed by Claude Code · same provider')
 })
 
 test('without a model in the status line, the receipt names who ran', () => {

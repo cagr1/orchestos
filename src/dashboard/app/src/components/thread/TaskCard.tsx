@@ -437,7 +437,7 @@ export function TaskCard({
             <span>
               {last.review.sameModel
                 ? 'Reviewed by the same model'
-                : `Reviewed by ${last.review.reviewer ?? 'another agent'}`}
+                : `Reviewed by ${last.review.reviewer ?? 'another agent'}${last.review.sameProvider ? ' · same provider' : ''}`}
             </span>
             {last.review.alternative && (
               <Button

@@ -243,8 +243,15 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   (HOME temporal, proyecto sin config, tarea por chat): tarjeta "Done claude/claude-opus-5-5 · No Executor role";
   ~0,40 USD en 3 corridas.
   Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglos); revisó gpt (qa)
-- [ ] **MET.1.2 — QA de otro proveedor, visible.** (d) Revisor del mismo proveedor que el ejecutor → se ve en la
+- [x] **MET.1.2 — QA de otro proveedor, visible.** (d) Revisor del mismo proveedor que el ejecutor → se ve en la
   tarjeta (hoy solo avisa si es el mismo modelo).
+  Código 2026-12-08: `reviewNote` agrega `sameProvider` (mismo agente CLI, distinto modelo; no `api`); la tarjeta
+  dice "Reviewed by <X> · same provider". En vivo (HOME temporal, config Haiku ejecutor + Sonnet revisor): "Done
+  claude/claude-haiku-5-5 · Reviewed by Claude Code · same provider" y sin aviso de ejecutor (coincide). Esa prueba
+  destapó que NORTE.1.5 comparaba también el turno del chat (run sin tarea) con el executor → `roleMismatches`
+  filtra runs sin `taskId`, test rojo→verde. qa (Codex): sin defectos. Gates: `tsc` 0, lint 0, `test:coverage`
+  3447/0.
+  Ejecutado por: Opus 5.5; revisó gpt (qa)
 - [ ] **MET.1.3 — Dos niveles del Executor.** (c) `roles.executor` con `mecanico`/`criterio`; `create_task` lleva
   `level`; el harness elige el modelo por nivel; Settings › Model routing los muestra.
 - [ ] **MET.1.4 — El orquestador parte el trabajo.** (e) Una web de La Cosecha = varias tareas con nivel, no una.

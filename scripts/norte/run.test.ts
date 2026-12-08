@@ -201,6 +201,16 @@ describe('NORTE.1.5 config and quota', () => {
     ).toEqual([])
     expect(roleMismatches([], {})).toEqual(['Config has no executor role'])
     expect(roleMismatches([], roles)).toEqual(['No executor runs to check'])
+    // El turno del chat (orquestador, sin tarea) no se compara con el executor.
+    expect(
+      roleMismatches(
+        [
+          { taskId: null, provider: 'claude', model: 'claude-opus-5-5', qaModel: null },
+          { taskId: 't1', provider: 'codex', model: 'gpt-6-luna', qaModel: 'claude-sonnet-5-5' },
+        ],
+        roles,
+      ),
+    ).toEqual([])
   })
 
   const reading = (remainingPct: number, observedAt: string) => ({

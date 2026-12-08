@@ -61,9 +61,11 @@ export function quotaBlockers({ reading, now, force }) {
 const label = (role) => (role ? `${role.agent}/${role.model}` : 'none')
 
 /** Lo que ejecutó cada run contra los roles de la config: un respaldo o un modelo distinto invalida la corrida. */
-export function roleMismatches(runs, roles) {
+export function roleMismatches(allRuns, roles) {
   const mismatches = []
   if (!roles?.executor) return ['Config has no executor role']
+  // Los turnos del chat (orquestador) también son runs, sin tarea: no los ejecuta el rol executor.
+  const runs = allRuns.filter((run) => run.taskId)
   if (!runs.length) return ['No executor runs to check']
   const executorProvider =
     roles.executor.agent === 'api' ? roles.executor.provider : roles.executor.agent

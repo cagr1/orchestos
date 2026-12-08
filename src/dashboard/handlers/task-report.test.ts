@@ -502,6 +502,19 @@ describe('run roles in the task report', () => {
       reviewer: expect.stringMatching(/codex/i),
     })
 
+    // QA de otro proveedor: Opus escribe y Sonnet revisa = mismo proveedor, se dice.
+    const provider = setup('done')
+    addRun(provider.taskId, 'ok', provider.projectId, 'done', 'claude', {
+      qa_verdict: 'pass',
+      roles_json: roles(['claude', 'claude-opus-5-5'], ['claude', 'claude-sonnet-5-5']),
+    })
+    reportTaskOutcome(provider.root, provider.session.id, provider.taskId, provider.projectId)
+    expect(listChatMessages(provider.session.id)[0]?.taskReport?.review).toMatchObject({
+      sameModel: false,
+      sameProvider: true,
+    })
+    expect(listChatMessages(other.session.id)[0]?.taskReport?.review?.sameProvider).toBeUndefined()
+
     const none = setup('done')
     addRun(none.taskId, 'ok', none.projectId, 'done', 'claude', {
       qa_verdict: 'skipped',

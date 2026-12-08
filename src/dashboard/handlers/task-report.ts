@@ -97,6 +97,10 @@ function reviewNote(
   if (!sameModel)
     return {
       sameModel,
+      // QA debe ser de otro proveedor que quien escribió; con CLIs, el agente es el proveedor.
+      ...(executor.agent === reviewer.agent && executor.agent !== 'api'
+        ? { sameProvider: true }
+        : {}),
       reviewer:
         detectInstalledClis().find((cli) => cli.id === reviewer.agent)?.label ?? reviewer.agent,
     }

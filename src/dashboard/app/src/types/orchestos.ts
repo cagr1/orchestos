@@ -280,7 +280,12 @@ export interface ChatMessage {
     provider?: string
     model?: string
     summary?: string
-    review?: { sameModel: boolean; reviewer?: string; alternative?: { id: string; label: string } }
+    review?: {
+      sameModel: boolean
+      sameProvider?: boolean
+      reviewer?: string
+      alternative?: { id: string; label: string }
+    }
     executor?: { ran: string; configured?: string; reason: 'no-executor-role' | 'mismatch' }
     excludedFiles?: number
   }

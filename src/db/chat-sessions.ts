@@ -79,7 +79,12 @@ export interface TaskReportData {
   summary?: string
   /** Revisor sin asignar: revisó el mismo modelo; `alternative` = otro CLI instalado que el usuario puede elegir. */
   /** Revisión que corrió: `sameModel` = Ejecutor y Revisor efectivos coinciden; si no, `reviewer` nombra al agente. */
-  review?: { sameModel: boolean; reviewer?: string; alternative?: { id: string; label: string } }
+  review?: {
+    sameModel: boolean
+    sameProvider?: boolean
+    reviewer?: string
+    alternative?: { id: string; label: string }
+  }
   /** Archivos sin commit que el run dejó fuera de su copia y siguen sucios. */
   excludedFiles?: number
 }
@@ -151,12 +156,13 @@ function parseTaskDiagnosis(value: unknown): TaskDiagnosis | undefined {
 
 function parseReview(value: unknown): TaskReportData['review'] {
   if (!value || typeof value !== 'object') return undefined
-  const { sameModel, reviewer, alternative } = value as Record<string, unknown>
+  const { sameModel, sameProvider, reviewer, alternative } = value as Record<string, unknown>
   if (typeof sameModel !== 'boolean') return undefined
   const alt =
     alternative && typeof alternative === 'object' ? (alternative as Record<string, unknown>) : null
   return {
     sameModel,
+    ...(sameProvider === true ? { sameProvider } : {}),
     ...(typeof reviewer === 'string' ? { reviewer } : {}),
     ...(alt && typeof alt.id === 'string' && typeof alt.label === 'string'
       ? { alternative: { id: alt.id, label: alt.label } }
