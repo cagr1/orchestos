@@ -12,11 +12,11 @@ Un recorrido: prompt → web funcionando y verificada, sin salir del chat; nada 
 verifica: `docs/specs/VER-rumbo.md` — determinista antes que juicio, la verificación es herramienta del agente, el
 juez LLM solo para lo que no se ejecuta.
 
-Sesión 4 (2026-12-07, `/effort xhigh`): las observaciones del 12-05/06 estaban todas en git. Escritos y con GO de
-Carlos los specs VER.1.1, VER.1.2, VER.3.1, VER.3.2; GO a PROC.3 (hook a aviso) y USO.78.1 (sin tarjeta en Chat sin
-proyecto); Dreaming archivado; PROC.4 `d1b054a2` (fuera el aviso de statusLine) y PROC.3.1 `4e14fedf`.
-Tarde: PROC.3 `330083b9`; USO.88 `97592ee5` (sin prueba en vivo). Hallazgo: NORTE 1–9 ejecutaron con Opus sin la
-config del proyecto → racha **0/3**, y el cupo se agotó a las 13:03 (datos: `PLAN.md` § NORTE.1; MET.1).
+## Recomendación para Opus (2026-12-08)
+
+Mantener NORTE.1 y los cuatro roles. Adelantar una prueba de VER.5 antes de la próxima corrida completa.
+- **VER.5** — En una web guardada de NORTE, comprobar en el navegador qué hace un botón. En una copia, romper solo su acción y conservar su aspecto. Evaluar ambas con el mismo criterio y guardar los dos veredictos del QA actual. Repetir tras VER.1 y VER.3. La mejora queda demostrada si QA aprueba la original y detecta la acción rota que antes dejó pasar.
+- **MET.1.4** — Propuesta para el spec: el orquestador decide si conviene dividir la tarea según sus dependencias. El criterio de éxito es que el recorrido pedido funcione en la entrega integrada, tanto con un ejecutor como con varios.
 
 ## Orden — todo en `/effort medium` (no queda spec que pida high salvo VER.2)
 
