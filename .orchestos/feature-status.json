@@ -12,6 +12,30 @@
       "closedDate": null
     },
     {
+      "id": "VIS.2.1",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "El navegador al lado de la sesión",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "VIS.2.2",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Proxy con HMR y selector de elementos → composer",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "VIS.2.3",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Captura recortada del elemento adjunta al mensaje",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "VIS.2",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

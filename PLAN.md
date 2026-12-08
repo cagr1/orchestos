@@ -78,6 +78,11 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   `node_modules`): botón Browser → `npm install && npm run dev` solo, iframe en `http://localhost:5173/` con la
   página, Preview sigue activo; recargar el dashboard reusa el proceso (0 POST). Evidencia: `docs/done/evidence/VIS.1/`.
   Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglo); revisó Opus (diff de criterio)
+- [ ] **VIS.2.1 — El navegador al lado de la sesión.** Browser abre un panel redimensionable junto a la sesión, no
+  una pestaña; cierra el inspector mientras está abierto. Spec: docs/specs/VIS.2.1.md
+- [ ] **VIS.2.2 — Proxy con HMR y selector de elementos → composer.** (formato del bloque: el que Carlos pegó el
+  12-08 — URL, `Intent`, `Selector`, `Text`, `Feedback` por elemento.)
+- [ ] **VIS.2.3 — Captura recortada del elemento adjunta al mensaje.**
 - [ ] **VIS.2 — Señalar en el Preview y mandarlo al chat.** El dashboard sirve la web del proyecto por su mismo
   origen (proxy con HMR) e inyecta un selector: el cursor resalta, el clic agrega al composer un chip con selector,
   HTML recortado, ~15 estilos calculados, texto y captura recortada; varias selecciones en bandeja; `Esc` sale. Sin
