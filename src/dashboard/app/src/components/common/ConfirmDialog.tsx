@@ -61,7 +61,7 @@ export function ConfirmDialog({
     >
       <div
         ref={panel}
-        className="w-full max-w-sm rounded-card bg-app-surface border border-rose-800/50 p-5 shadow-2xl space-y-4"
+        className="w-full max-w-sm rounded-card bg-app-surface border border-app p-5 shadow-2xl space-y-4"
       >
         <h2 id={id} className="text-sm font-semibold text-app">
           {title}

@@ -4284,7 +4284,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
         >
-          <div className="w-full max-w-md rounded-card bg-app-surface border border-rose-800 p-5 shadow-2xl space-y-4 text-xs">
+          <div className="w-full max-w-md rounded-card bg-app-surface border border-app p-5 shadow-2xl space-y-4 text-xs">
             <div className="flex items-center gap-2 text-rose-400 font-semibold text-sm">
               <AlertTriangle className="w-4 h-4" />
               <span>Confirm Data Purge</span>
@@ -4330,7 +4330,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
         >
-          <div className="w-full max-w-md rounded-card bg-app-surface border border-rose-800 p-5 shadow-2xl space-y-4 text-xs">
+          <div className="w-full max-w-md rounded-card bg-app-surface border border-app p-5 shadow-2xl space-y-4 text-xs">
             <div className="flex items-center gap-2 text-rose-400 font-bold text-sm">
               <ShieldAlert className="w-4 h-4" />
               <span>Confirm Reset OrchestOS</span>

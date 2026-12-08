@@ -55,7 +55,7 @@ export function DiscardChangesModal({
       aria-labelledby="discard-changes-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs"
     >
-      <div className="w-full max-w-sm rounded-card bg-app-surface border border-rose-800/50 p-5 shadow-2xl space-y-4">
+      <div className="w-full max-w-sm rounded-card bg-app-surface border border-app p-5 shadow-2xl space-y-4">
         <div className="flex items-center justify-between border-b border-app pb-3">
           <div className="flex items-center gap-2 text-rose-400 font-semibold text-sm">
             <AlertTriangle className="w-4 h-4" />
