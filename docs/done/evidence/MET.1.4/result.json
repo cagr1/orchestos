@@ -1,0 +1,53 @@
+{
+  "runs": [
+    {
+      "task_id": "chat-b8f047b7-1ecd-4a47-b960-5339946b2ad6",
+      "model": "claude-haiku-5-5",
+      "status": "done",
+      "qa_verdict": "skipped",
+      "created_at": "2026-12-08T16:20:34.398Z",
+      "elapsed_ms": 10160
+    },
+    {
+      "task_id": "chat-b8f047b7-1ecd-4a47-b960-5339946b2ad6-2",
+      "model": "claude-haiku-5-5",
+      "status": "done",
+      "qa_verdict": "skipped",
+      "created_at": "2026-12-08T16:20:43.237Z",
+      "elapsed_ms": 8506
+    },
+    {
+      "task_id": "chat-b8f047b7-1ecd-4a47-b960-5339946b2ad6-3",
+      "model": "claude-haiku-5-5",
+      "status": "done",
+      "qa_verdict": "skipped",
+      "created_at": "2026-12-08T16:20:50.474Z",
+      "elapsed_ms": 6926
+    }
+  ],
+  "launches": [
+    {
+      "task_id": "chat-b8f047b7-1ecd-4a47-b960-5339946b2ad6",
+      "session_id": "89645c1a-0130-473d-926f-e2b66011fab3",
+      "started_at": "2026-12-08T16:20:23.918Z",
+      "settled_at": "2026-12-08T16:20:34.405Z",
+      "outcome": "completed"
+    },
+    {
+      "task_id": "chat-b8f047b7-1ecd-4a47-b960-5339946b2ad6-2",
+      "session_id": "89645c1a-0130-473d-926f-e2b66011fab3",
+      "started_at": "2026-12-08T16:20:34.407Z",
+      "settled_at": "2026-12-08T16:20:43.244Z",
+      "outcome": "completed"
+    },
+    {
+      "task_id": "chat-b8f047b7-1ecd-4a47-b960-5339946b2ad6-3",
+      "session_id": "89645c1a-0130-473d-926f-e2b66011fab3",
+      "started_at": "2026-12-08T16:20:43.245Z",
+      "settled_at": "2026-12-08T16:20:50.481Z",
+      "outcome": "completed"
+    }
+  ],
+  "files": "README.md\na.txt\nb.txt\nc.txt\norchestos.config.yaml\n",
+  "log": "1b7d7a8 orchestos(chat-b8f047b7-1ecd-4a47-b960-5339946b2ad6-3): Create the file c.txt in the project root containing exactly the text \"c\n2ce475e orchestos(chat-b8f047b7-1ecd-4a47-b960-5339946b2ad6-2): Create the file b.txt in the project root containing exactly the text \"b\ncb224d8 orchestos(chat-b8f047b7-1ecd-4a47-b960-5339946b2ad6): Create the file a.txt in the project root containing exactly the text \"a\n7d9a555 init\n"
+}

@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'bun:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { KNOWN_CLIS } from '../../run/executors/cli-registry.ts'
 import { buildClaudeChatArgs } from '../../run/executors/external.ts'
 import { buildAutoTaskInstruction } from '../handlers/chat.ts'
@@ -6,7 +9,9 @@ import { buildAutoTaskInstruction } from '../handlers/chat.ts'
 describe('create_task en el chat', () => {
   it('la regla es una línea que nombra la herramienta', () => {
     const instruction = buildAutoTaskInstruction({ hasProjectContext: true, mode: 'code' })
-    expect(instruction).toStartWith('If files must be created or modified, call `create_task`;')
+    expect(instruction).toContain('split the work into tasks')
+    expect(instruction).toContain('execution order (at most 8)')
+    expect(instruction).toContain('merged result of the previous one')
     expect(instruction).not.toContain('\n')
     expect(instruction).toContain('Automatic checks verify declared outputs')
     expect(instruction).toContain('run applicable task/project checks')
@@ -75,3 +80,149 @@ describe('create_task en el chat', () => {
     expect(kinds.opencode).toBe('none')
   })
 })
+
+it('creates ordered chains per turn, deduplicates tool calls, validates all and caps at eight', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'chat-chain-test-'))
+  try {
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        '-e',
+        String.raw`
+      const assert = (await import('node:assert/strict')).default
+      const { spyOn } = await import('bun:test')
+      const { mkdirSync, writeFileSync } = await import('node:fs')
+      const { join } = await import('node:path')
+      const { runMigrations } = await import('./src/db/migrate.ts')
+      const { db } = await import('./src/db/sqlite.ts')
+      const { upsertProject, getProject } = await import('./src/db/projects.ts')
+      const { createChatSession } = await import('./src/db/chat-sessions.ts')
+      const { getLastTurn } = await import('./src/db/chat-turns.ts')
+      const { loadTasks, tasksPath } = await import('./src/tasks/loader.ts')
+      const projectHandler = await import('./src/dashboard/handlers/project.ts')
+      const tasksHandler = await import('./src/dashboard/handlers/tasks.ts')
+      const toolCalls = await import('./src/providers/tool-call.ts')
+      const { cliChatAdapterFor } = await import('./src/run/executors/chat-adapters.ts')
+      const { uninstrumentedReadAudit } = await import('./src/run/read-audit.ts')
+      const { readCliModelCatalogsCached } = await import('./src/dashboard/chat-cli-models.ts')
+      await readCliModelCatalogsCached({ read: async () => [] })
+      let draftCalls = 0
+      spyOn(projectHandler, 'buildNaturalDraft').mockImplementation(async () => {
+        draftCalls++
+        return { id: 'draft', description: 'Unused', taskClass: 'code', skillOptions: [] }
+      })
+      const launches = []
+      spyOn(tasksHandler, 'spawnTaskRun').mockImplementation((...args) => {
+        launches.push(args)
+        return 'test-launch'
+      })
+      let scenario = ''
+      const createRecord = tasksHandler.createTaskRecord
+      spyOn(tasksHandler, 'createTaskRecord').mockImplementation((root, params, options) =>
+        scenario === 'creation-failure' && params.output[0] === 'file-1.txt'
+          ? { error: 'injected creation failure', status: 500 } : createRecord(root, params, options))
+      spyOn(toolCalls, 'supportsToolCalling').mockReturnValue(true)
+      let proposals = []
+      spyOn(toolCalls, 'runToolLoop').mockImplementation(async (_provider, _model, options) => {
+        for (const proposal of proposals) await options.executeTool('create_task', proposal)
+        return { text: 'Proposed.', inputTokens: 1, outputTokens: 1 }
+      })
+      const { handleApiChat } = await import('./src/dashboard/handlers/chat.ts')
+      runMigrations()
+      mkdirSync(join(process.env.ORCHESTOS_HOME, '.orchestos/cache'), { recursive: true })
+      writeFileSync(join(process.env.ORCHESTOS_HOME, '.orchestos/cache/models.json'), JSON.stringify({ schemaVersion: 2, fetchedAt: Date.now(), models: {} }))
+      for (scenario of ['three', 'duplicate', 'invalid', 'nine', 'manual', 'api', 'creation-failure', 'ignored', 'all-ignored']) {
+        const root = join(process.env.ORCHESTOS_HOME, scenario)
+        mkdirSync(root)
+        writeFileSync(tasksPath(root), 'version: 1\nproject: fixture\ntasks: []\n')
+        if (scenario.includes('ignored')) {
+          assert.equal(Bun.spawnSync(['git', 'init', '-q', root]).exitCode, 0)
+          writeFileSync(join(root, '.gitignore'), scenario === 'all-ignored' ? '*.txt\n' : 'file-1.txt\n')
+        }
+        const agent = scenario === 'api' ? 'api' : 'codex'
+        writeFileSync(join(root, 'orchestos.config.yaml'), 'permissionMode: ' + (scenario === 'manual' ? 'manual' : 'yolo') + '\nroles:\n  orchestrator: { agent: ' + agent + ', model: fixture }\n  executor: { agent: api, provider: openrouter, model: fixture }\n')
+        upsertProject(root, {}, '')
+        const project = getProject(root)
+        const session = createChatSession({ projectId: project.id, agent, mode: 'code' })
+        const count = scenario === 'nine' ? 9 : scenario === 'duplicate' ? 2 : 3
+        proposals = Array.from({ length: count }, (_, i) => ({ title: 'File ' + i, description: 'Build file ' + i, outputs: scenario === 'invalid' && i === 1 ? [] : ['file-' + i + '.txt'], acceptance_criteria: ['Verify file ' + i], level: i % 2 ? 'judgment' : 'mechanical' }))
+        cliChatAdapterFor('codex').runTurn = async input => {
+          for (let i = 0; i < count; i++) input.onStep({
+            type: 'tool_use', label: 'mcp__orchestos__create_task',
+            toolUseId: scenario === 'duplicate' ? 'same' : 'tool-' + i,
+            detail: JSON.stringify(proposals[i]),
+          })
+          return { text: 'Proposed.', resultLabel: 'fixture', inputTokens: 1, outputTokens: 1, readAudit: uninstrumentedReadAudit() }
+        }
+        const beforeLaunch = launches.length
+        const beforeDraft = draftCalls
+        const response = await handleApiChat(new Request('http://localhost/api/chat?project=' + project.id, { method: 'POST', body: JSON.stringify({ sessionId: session.id, message: 'Build three files' }) }))
+        const payload = await response.json()
+        assert.equal(response.status, 200, JSON.stringify(payload))
+        const tasks = loadTasks(root).tasks
+        if (scenario === 'creation-failure' || scenario === 'all-ignored') {
+          assert.equal(tasks.length, scenario === 'creation-failure' ? 1 : 0)
+          if (scenario === 'creation-failure') {
+            assert.equal(payload.autoTask.error, 'injected creation failure')
+            assert.equal(tasks[0].status, 'pending')
+          } else assert.equal(payload.autoTaskSkipped, true)
+          assert.equal(launches.length, beforeLaunch)
+          assert.equal(draftCalls, beforeDraft + 1)
+          continue
+        }
+        if (scenario === 'invalid') {
+          assert.equal(tasks.length, 0)
+          assert.match(payload.autoTask.error, /create_task:/)
+          assert.equal(launches.length, beforeLaunch)
+          assert.equal(draftCalls, beforeDraft)
+          continue
+        }
+        const expectedCount = scenario === 'nine' ? 8 : scenario === 'duplicate' ? 1 : scenario === 'ignored' ? 2 : 3
+        assert.equal(tasks.length, expectedCount, scenario + ': ' + JSON.stringify(payload))
+        const turn = getLastTurn(session.id)
+        const ids = tasks.map((task, i) => 'chat-' + turn.id + (i ? '-' + (i + 1) : ''))
+        assert.deepEqual(tasks.map(t => t.id), ids)
+        assert.deepEqual(tasks.map(t => t.depends_on), ids.map((_, i) => i ? [ids[i - 1]] : []))
+        assert.deepEqual(payload.autoTask.queued, ids.slice(1))
+        assert.equal(draftCalls, beforeDraft + 1)
+        assert.ok(tasks.every(t => t.status === 'pending'))
+        const keptProposals = proposals.filter(p => scenario !== 'ignored' || p.outputs[0] !== 'file-1.txt').slice(0, expectedCount)
+        assert.deepEqual(tasks.map(t => t.description), keptProposals.map(p => p.description))
+        assert.deepEqual(tasks.map(t => t.executor_level), keptProposals.map(p => p.level))
+        assert.deepEqual(tasks.map(t => t.acceptance_criteria), keptProposals.map(p => p.acceptance_criteria))
+        if (expectedCount > 1) assert.ok(payload.text.includes('Then: ' + ids.slice(1).map(id => '\x60' + id + '\x60').join(', ') + '.'))
+        if (scenario === 'manual') {
+          assert.equal(payload.autoTask.held, true)
+          assert.equal(launches.length, beforeLaunch)
+        } else {
+          assert.equal(launches.length, beforeLaunch + 1)
+          assert.equal(launches.at(-1)[1], ids[0])
+          assert.equal(launches.at(-1)[4], session.id)
+        }
+        if (scenario === 'nine') assert.match(payload.text, /8.*limit|limit.*8/i)
+      }
+      console.log('chain scenarios passed')
+      db.close()
+    `,
+      ],
+      {
+        env: {
+          ...process.env,
+          ORCHESTOS_HOME: home,
+          ORCHESTOS_CLAUDE_USAGE_LIVE: '0',
+          OPENROUTER_API_KEY: 'fixture-key',
+        },
+        stdout: 'pipe',
+        stderr: 'pipe',
+      },
+    )
+    const [code, stdout, stderr] = await Promise.all([
+      child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ])
+    expect(code, stdout + stderr).toBe(0)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+}, 30_000)

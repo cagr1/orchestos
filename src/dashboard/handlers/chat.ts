@@ -162,6 +162,8 @@ import { createTaskRecord, launchTask, spawnTaskRun } from './tasks.ts'
 const VALID_EFFORTS = ['low', 'medium', 'high'] as const
 type ReasoningEffort = (typeof VALID_EFFORTS)[number]
 
+const MAX_TASKS_PER_TURN = 8
+
 export function buildAutoTaskInstruction({
   hasProjectContext,
   mode,
@@ -189,7 +191,7 @@ export function buildAutoTaskInstruction({
     permissionMode === 'manual'
       ? 'Created tasks wait until the user clicks Run on the task card (Manual permissions).'
       : 'Created tasks start automatically.'
-  return `If files must be created or modified, call \`create_task\`; answer everything else yourself. ${execution} Never claim a waiting task is running. Automatic checks verify declared outputs and run applicable task/project checks. Pass \`acceptance_criteria\` only for results those checks do not cover; an LLM reviewer runs when criteria or review gates apply. ${runToolOffered ? 'To start or retry a pending, failed or paused task, call `run_task` with its id; it only requests the run, so never say it finished. To cancel or delete a task, direct the user to its task card: you have no tool for that and must not claim to have done it.' : 'To retry, cancel or delete a task, direct the user to its task card: you have no tool for those actions and must not claim to have performed them.'} create_task only proposes the task; OrchestOS creates it after your reply. If create_task returns an error, tell the user that exact error and what to do; never say the task was created.${statusToolsOffered ? ' In a later turn, check it with `get_task_status` or `list_tasks` before saying it started, finished or failed.' : ''}`
+  return `If files must be created or modified, split the work into tasks that one executor can finish and verify on its own (for a website: one task per page section or concern, plus one for shared setup first), calling \`create_task\` once per task in execution order (at most 8). Tasks from one reply run one at a time, each starting from the merged result of the previous one; if one fails, the next ones wait. Each description must be self-contained and name the files it builds on. A single small change is one task; answer everything else yourself. ${execution} Never claim a waiting task is running. Automatic checks verify declared outputs and run applicable task/project checks. Pass \`acceptance_criteria\` only for results those checks do not cover; an LLM reviewer runs when criteria or review gates apply. ${runToolOffered ? 'To start or retry a pending, failed or paused task, call `run_task` with its id; it only requests the run, so never say it finished. To cancel or delete a task, direct the user to its task card: you have no tool for that and must not claim to have done it.' : 'To retry, cancel or delete a task, direct the user to its task card: you have no tool for those actions and must not claim to have performed them.'} create_task only proposes the task; OrchestOS creates it after your reply. If create_task returns an error, tell the user that exact error and what to do; never say the task was created.${statusToolsOffered ? ' In a later turn, check it with `get_task_status` or `list_tasks` before saying it started, finished or failed.' : ''}`
 }
 
 const RUNNABLE_TASK_STATUSES = ['pending', 'failed', 'paused']
@@ -1271,7 +1273,18 @@ async function handleApiChat(
     let chatStepSeq = 0
     const persistedNotices = new Set<string>()
     // AT.20 — la fuente de verdad de "crear tarea" es la llamada a `create_task` en el stream del CLI.
-    let taskProposal: TaskProposal | null = null
+    const taskProposals: TaskProposal[] = []
+    const taskToolUseIds = new Set<string>()
+    let taskLimitReached = false
+    const collectTaskProposal = (proposal: TaskProposal | null, toolUseId?: string): void => {
+      if (!proposal || (toolUseId && taskToolUseIds.has(toolUseId))) return
+      if (toolUseId) taskToolUseIds.add(toolUseId)
+      if (taskProposals.length >= MAX_TASKS_PER_TURN) {
+        taskLimitReached = true
+        return
+      }
+      taskProposals.push(proposal)
+    }
     let runTaskProposal: RunTaskProposal | null = null
     const lessonProposals: Array<Extract<LessonProposal, { ok: true }>> = []
     const collectLessonProposal = (proposal: LessonProposal | null): void => {
@@ -1310,7 +1323,7 @@ async function handleApiChat(
         if (persistedNotices.has(key)) return
         persistedNotices.add(key)
       }
-      taskProposal ??= taskProposalFromStep(step)
+      collectTaskProposal(taskProposalFromStep(step), step.toolUseId)
       runTaskProposal ??= runTaskProposalFromStep(step)
       collectLessonProposal(lessonProposalFromStep(step))
       collectSessionMessage(messageSessionProposalFromStep(step))
@@ -1459,24 +1472,31 @@ async function handleApiChat(
     const barShownByCount = rawHistory.length + 1 >= 3
     let taskSuggestion = { isTask: false, reason: '' }
     let autoTask:
-      | { id: string; launchId: string }
-      | { id: string; held: true; existingFiles: string[] }
+      | { id: string; launchId: string; queued: string[] }
+      | { id: string; held: true; existingFiles: string[]; queued: string[] }
       | { error: string }
       | null = null
     let autoTaskSkipped = false
     const settleTaskIntent = async (rawText: string) => {
       signal?.throwIfAborted()
-      const proposal = taskProposal as TaskProposal | null
-      const isTask = proposal !== null
+      const isTask = taskProposals.length > 0
       const text = rawText.trimEnd()
       taskSuggestion = { isTask, reason: isTask ? 'create_task' : '' }
       if (!chatAgent && !loadOrcheConfig(root).roles.executor) await primeCliHealth()
-      if (proposal && !proposal.ok) autoTask = { error: `create_task: ${proposal.error}` }
-      else if (proposal && hasProjectContext && sessionAllowsTaskExecution(session?.mode ?? null)) {
-        const blocker = taskCreationBlocker(loadOrcheConfig(root), proposal.args.outputs, {
-          isGitRepo: ensureGitForEmptyProject(root),
-          chatAgent,
-        })
+      const invalid = taskProposals.find((proposal) => !proposal.ok)
+      if (invalid && !invalid.ok) autoTask = { error: `create_task: ${invalid.error}` }
+      else if (isTask && hasProjectContext && sessionAllowsTaskExecution(session?.mode ?? null)) {
+        const proposals = taskProposals.filter((proposal) => proposal.ok)
+        const cfg = loadOrcheConfig(root)
+        const isGitRepo = ensureGitForEmptyProject(root)
+        let blocker: string | null = null
+        for (const proposal of proposals) {
+          blocker = taskCreationBlocker(cfg, proposal.args.outputs, {
+            isGitRepo,
+            chatAgent,
+          })
+          if (blocker) break
+        }
         if (blocker) autoTask = { error: blocker }
         else {
           try {
@@ -1493,13 +1513,12 @@ async function handleApiChat(
                 : undefined,
             )
             signal?.throwIfAborted()
-            // Salidas y descripción son las que el modelo pasó a la herramienta, no las que adivina el borrador.
-            draft.description = proposal.args.description
-            const output = dropIgnoredOutputs(root, proposal.args.outputs)
-            if (output.length === 0) autoTaskSkipped = true
-            else {
-              const skill = pickAutoSkill(draft.skillOptions, root)
-              const cfg = loadOrcheConfig(root)
+            const skill = pickAutoSkill(draft.skillOptions, root)
+            const createdTasks: Array<{ id: string; existingFiles: string[] }> = []
+            let firstId = draft.id
+            for (const proposal of proposals) {
+              const output = dropIgnoredOutputs(root, proposal.args.outputs)
+              if (output.length === 0) continue
               const projectRule = resolveProjectAgentRule(cfg.taskAgentRules, {
                 output,
                 skill,
@@ -1509,18 +1528,22 @@ async function handleApiChat(
                 : chatAgentTaskFields(cfg, chatAssignment)
               if ('error' in ruleFields) {
                 autoTask = { error: ruleFields.error }
+                break
               } else {
                 const existingFiles = output.filter((f: string) => existsSync(join(root, f)))
                 signal?.throwIfAborted()
-                const reservedId = activeTurnId
-                  ? reserveTurnTask(activeTurnId, CHAT_TURN_OWNER)
-                  : null
+                const index = createdTasks.length
+                if (index === 0)
+                  firstId = activeTurnId ? reserveTurnTask(activeTurnId, CHAT_TURN_OWNER) : draft.id
+                const id = index === 0 ? firstId : `${firstId}-${index + 1}`
+                const previous = createdTasks.at(-1)
                 const created = createTaskRecord(
                   root,
                   {
-                    id: reservedId ?? draft.id,
-                    description: draft.description,
+                    id,
+                    description: proposal.args.description,
                     output,
+                    depends_on: previous ? [previous.id] : [],
                     acceptance_criteria: proposal.args.acceptance_criteria,
                     ...(proposal.args.level ? { executor_level: proposal.args.level } : {}),
                     approvalMode,
@@ -1533,15 +1556,26 @@ async function handleApiChat(
                       : {}),
                     skill,
                   },
-                  { reservedId: reservedId !== null },
+                  { reservedId: activeTurnId !== null || index > 0 },
                 )
-                if ('error' in created) autoTask = { error: created.error }
-                else if (cfg.permissionMode === 'manual')
-                  autoTask = { id: created.id, held: true, existingFiles }
+                if ('error' in created) {
+                  autoTask = { error: created.error }
+                  break
+                }
+                if (index === 0) firstId = created.id
+                createdTasks.push({ id: created.id, existingFiles })
+              }
+            }
+            if (!autoTask) {
+              const first = createdTasks[0]
+              if (!first) autoTaskSkipped = true
+              else {
+                const queued = createdTasks.slice(1).map((task) => task.id)
+                if (cfg.permissionMode === 'manual') autoTask = { ...first, held: true, queued }
                 else {
                   if (activeTurnId) requireTurnOwner(activeTurnId, CHAT_TURN_OWNER)
-                  const launchId = spawnTaskRun(root, created.id, undefined, undefined, session?.id)
-                  autoTask = { id: created.id, launchId }
+                  const launchId = spawnTaskRun(root, first.id, undefined, undefined, session?.id)
+                  autoTask = { id: first.id, launchId, queued }
                 }
               }
             }
@@ -1556,17 +1590,27 @@ async function handleApiChat(
         runProposal &&
         hasProjectContext &&
         sessionAllowsTaskExecution(session?.mode ?? null)
-      )
-        autoTask = await requestTaskRun(runProposal, root, project.id, session?.id)
-      const note = autoTaskSkipped
-        ? '\n\n⚠ No task created: every output file is ignored by Git.'
-        : autoTask && 'held' in autoTask
-          ? `\n\n⏸ Created task \`${autoTask.id}\`, waiting for your approval before it runs (Manual permissions).`
-          : autoTask && 'id' in autoTask
-            ? `\n\n▶ Run requested for task \`${autoTask.id}\`.`
-            : autoTask && 'error' in autoTask
-              ? `\n\n⚠ Could not auto-create the task: ${autoTask.error}`
-              : ''
+      ) {
+        const requested = await requestTaskRun(runProposal, root, project.id, session?.id)
+        autoTask = 'id' in requested ? { ...requested, queued: [] } : requested
+      }
+      const chainNote =
+        autoTask && 'id' in autoTask && autoTask.queued?.length
+          ? ` Then: ${autoTask.queued.map((id) => `\`${id}\``).join(', ')}.`
+          : ''
+      const note =
+        (autoTaskSkipped
+          ? '\n\n⚠ No task created: every output file is ignored by Git.'
+          : autoTask && 'held' in autoTask
+            ? `\n\n⏸ Created task \`${autoTask.id}\`, waiting for your approval before it runs (Manual permissions).${chainNote}`
+            : autoTask && 'id' in autoTask
+              ? `\n\n▶ Run requested for task \`${autoTask.id}\`.${chainNote}`
+              : autoTask && 'error' in autoTask
+                ? `\n\n⚠ Could not auto-create the task: ${autoTask.error}`
+                : '') +
+        (taskLimitReached
+          ? `\n\n⚠ Task limit: ${MAX_TASKS_PER_TURN} per turn; additional proposals were not created.`
+          : '')
       logChatTaskBarEvent({
         kind: 'message',
         message,
@@ -2197,7 +2241,7 @@ async function handleApiChat(
         const createTaskTool = taskToolOffered
           ? createTaskApiTool(
               (proposal) => {
-                taskProposal = proposal
+                collectTaskProposal(proposal)
               },
               (args) =>
                 taskCreationBlocker(loadOrcheConfig(root), args.outputs, {

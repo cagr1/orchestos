@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createChatSession, deleteChatSession, listChatMessages } from '../../db/chat-sessions.ts'
@@ -15,6 +15,7 @@ import { settleTaskRun } from './task-report.ts'
 import {
   commandIsRunnerOf,
   INTERRUPTED_REASON,
+  nextChainedTask,
   type RunnerProbe,
   reconcileTaskRuns,
   settleExitedTaskRun,
@@ -86,6 +87,69 @@ const reports = (sessionId: string, taskId: string) =>
   listChatMessages(sessionId).filter((m) => m.task_id === taskId)
 
 const watching = (root: string) => listTaskRunWatch().filter((r) => r.root === root)
+
+describe('nextChainedTask', () => {
+  it('requires all dependencies done and chooses the first pending dependent in file order', () => {
+    const tasks = [
+      { id: 'a', status: 'done', depends_on: [] },
+      { id: 'b', status: 'pending', depends_on: ['a', 'missing'] },
+      { id: 'c', status: 'pending', depends_on: ['a'] },
+      { id: 'd', status: 'pending', depends_on: ['a'] },
+    ]
+    expect(nextChainedTask(tasks, 'a')).toBe('c')
+    expect(nextChainedTask(tasks, 'absent')).toBeNull()
+    tasks[0]!.status = 'failed'
+    expect(nextChainedTask(tasks, 'a')).toBeNull()
+    tasks[0]!.status = 'running'
+    expect(nextChainedTask(tasks, 'a')).toBeNull()
+    expect(nextChainedTask([], 'a')).toBeNull()
+  })
+})
+
+describe('chain launch after settle', () => {
+  for (const scenario of [
+    'automatic',
+    'restart',
+    'manual',
+    'no-session',
+    'failed',
+    'launch-error',
+  ]) {
+    it(scenario, () => {
+      const { root, taskId, row, sessionId } = setup(scenario === 'failed' ? 'failed' : 'done', {
+        withSession: scenario !== 'no-session',
+        withLaunch: true,
+      })
+      writeFileSync(
+        join(root, 'orchestos.config.yaml'),
+        `permissionMode: ${scenario === 'manual' ? 'manual' : 'yolo'}\n`,
+      )
+      appendFileSync(
+        taskFilePath(root),
+        `  - id: next\n    description: Next\n    output: [next.txt]\n    status: pending\n    depends_on: [${taskId}]\n`,
+      )
+      const launches: unknown[][] = []
+      const launch: typeof import('./tasks.ts').spawnTaskRun = (...args) => {
+        launches.push(args)
+        expect(watching(root)).toHaveLength(0)
+        if (scenario === 'launch-error') throw new Error('injected launch error')
+        return 'next-launch'
+      }
+      if (scenario === 'restart')
+        reconcileTaskRuns({ probe: dead, schedule: noSchedule, launch }).stop()
+      else settleExitedTaskRun(row, launch)
+      expect(launches).toEqual(
+        ['automatic', 'restart', 'launch-error'].includes(scenario)
+          ? [[root, 'next', undefined, row.project_id, sessionId]]
+          : [],
+      )
+      expect(watching(root)).toHaveLength(0)
+      expect(getTaskLaunch(row.launch_id!)?.outcome).toBe(
+        scenario === 'failed' ? 'failed' : 'completed',
+      )
+    })
+  }
+})
 
 describe('reconcileTaskRuns', () => {
   for (const status of ['done', 'failed', 'failed_permanent', 'blocked']) {

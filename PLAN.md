@@ -218,7 +218,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   en la captura. qa (Codex): 3 hallazgos con contraprueba (runs vacíos pasaban, timestamp de la ventana de 5 h,
   mediana par) → corregidos y en los tests. El cupo semanal (28 % libre el 12-08) se imprime, no bloquea.
   Ejecutado por: Opus 5.5; revisó gpt (qa)
-- [ ] **MET.1 — OrchestOS replica el método de Carlos: sus reglas son checks, no texto.** (Carlos, 2026-12-07:
+- [x] **MET.1 — OrchestOS replica el método de Carlos: sus reglas son checks, no texto.** (Carlos, 2026-12-07:
   "se suponía que OrchestOS iba a replicar nuestra manera de trabajar pero corrigiendo nuestras mismas fallas") Método:
   Opus orquesta y parte el trabajo; Sol hace QA (otro proveedor que quien escribió); Luna lo mecánico, Sonnet si pide
   más rigor de código o pensamiento. OrchestOS hoy copia los 4 roles (los recomendó Claude, GO 2026-09-24), no las
@@ -280,8 +280,17 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Deuda vista (previa, no de MET.1.3): la columna Agent de Settings › Tasks resuelve con la config actual
   (`src/dashboard/handlers/tasks.ts:171`), así que una tarea `done` muestra el modelo de hoy, no el que la ejecutó.
   Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglos y prueba en vivo); revisó el cerebro (diff de criterio)
-- [ ] **MET.1.4 — El orquestador parte el trabajo.** (e) Una web de La Cosecha = varias tareas con nivel, no una.
-  Spec: docs/specs/MET.1.4.md
+- [x] **MET.1.4 — El orquestador parte el trabajo.** (e) Una web de La Cosecha = varias tareas con nivel, no una.
+  Código 2026-12-08: las llamadas a `create_task` de un turno forman una cadena en el orden en que se llamaron (tope
+  8; `chat-<turn>`, `-2`, `-3`… con `depends_on` a la anterior); se lanza la primera y `reconcileRow` lanza la
+  siguiente al quedar `done` si la tarea vino de una sesión y el modo no es manual (`nextChainedTask`). El prompt pide
+  partir (una tarea por sección o asunto). NORTE no cuenta como intervención una tarea que espera su dependencia y da
+  por terminada una cadena cortada, también en forma transitiva (A falla → C cuenta; arreglo del cerebro, test
+  rojo→verde). Gates: `tsc` 0, lint 0, `test:coverage` 3471/0. En vivo (HOME temporal, Sonnet orquestador, Haiku
+  ejecutor, ~0,1 USD): 3 tareas encadenadas, lanzamientos sin solaparse (cada uno arranca 2 ms después del cierre
+  del anterior), 3 commits en `main`, reporte de cada una en el hilo. Evidencia: `docs/done/evidence/MET.1.4/`.
+  Visto, sin abrir ítem: el panel Files no mostraba `a/b/c.txt` en la captura (sin refrescar).
+  Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglo NORTE); revisó Opus (diff de criterio)
 - [x] **NORTE.1.4 — NORTE espera lo que permite el producto y no deja nada corriendo.** (corrida 4, 2026-12-05,
   `~/.orchestos/e2e/norte1/2026-12-05T22-34/`) El ejecutor trabajó los 90 min (128 llamadas, activo hasta el final) y
   el tope de NORTE (90 min) lo cortó; el producto permite 2 h (`MAX_RUN_MS`). Al cerrar, NORTE paró el dashboard pero

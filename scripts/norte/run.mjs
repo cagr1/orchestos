@@ -243,6 +243,33 @@ async function exists(filename) {
   }
 }
 
+export function waitingForDependencies(task, tasks) {
+  return (
+    task.dependsOn?.some(
+      (id) => tasks.find((candidate) => candidate.id === id)?.status !== 'done',
+    ) ?? false
+  )
+}
+
+/** Pendiente detrás de una dependencia cortada, directa o a través de otra pendiente: no va a correr. */
+function chainCut(task, tasks, seen = new Set()) {
+  if (task.status !== 'pending' || seen.has(task.id)) return false
+  seen.add(task.id)
+  return Boolean(
+    task.dependsOn?.some((id) => {
+      const dependency = tasks.find((candidate) => candidate.id === id)
+      return (
+        ['failed_permanent', 'paused'].includes(dependency?.status) ||
+        (dependency !== undefined && chainCut(dependency, tasks, seen))
+      )
+    }),
+  )
+}
+
+export function taskWaitFinished(task, tasks) {
+  return (terminal.has(task.status) && Boolean(task.launch?.settled)) || chainCut(task, tasks)
+}
+
 async function waitTasks({ api, projectId, sessionId, page, composer, timeoutMs, result }) {
   const headers = { 'x-orchestos-project-id': projectId }
   const deadline = Date.now() + timeoutMs
@@ -267,8 +294,7 @@ async function waitTasks({ api, projectId, sessionId, page, composer, timeoutMs,
   while (Date.now() < deadline) {
     const { tasks } = (await api('/api/tasks', { headers })).data
     result.tasks = tasks
-    if (tasks.length && tasks.every((task) => terminal.has(task.status) && task.launch?.settled))
-      return
+    if (tasks.length && tasks.every((task) => taskWaitFinished(task, tasks))) return
 
     const timeline = (
       await api(`/api/chat/sessions/${encodeURIComponent(sessionId)}/timeline`, { headers })
@@ -288,7 +314,7 @@ async function waitTasks({ api, projectId, sessionId, page, composer, timeoutMs,
     }
 
     for (const task of tasks) {
-      if (task.status !== 'pending' || task.launch) {
+      if (task.status !== 'pending' || task.launch || waitingForDependencies(task, tasks)) {
         pendingSince.delete(task.id)
         continue
       }

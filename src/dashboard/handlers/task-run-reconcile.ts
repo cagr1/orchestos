@@ -1,9 +1,11 @@
+import { loadOrcheConfig } from '../../config/load.ts'
 import { getProject } from '../../db/projects.ts'
 import type { TaskLaunchSettled } from '../../db/task-launches.ts'
 import { getTaskRunWatch, listTaskRunWatch, type TaskRunWatchRow } from '../../db/task-run-watch.ts'
 import { DIRTY_TREE_REASON_PREFIX } from '../../run/sandbox-policy.ts'
 import { loadTasks, updateTaskStatus } from '../../tasks/loader.ts'
 import { settleTaskRun } from './task-report.ts'
+import { spawnTaskRun } from './tasks.ts'
 
 export const INTERRUPTED_REASON = 'Interrupted: the task runner stopped before the task finished.'
 
@@ -52,10 +54,26 @@ export function commandIsRunnerOf(command: string, taskId: string): boolean {
 }
 
 interface ReconcileOptions {
+  launch?: typeof spawnTaskRun
   probe?: RunnerProbe
   pollMs?: number
   /** Inyectable para tests: por defecto un `setInterval` con `unref`. */
   schedule?: (fn: () => void, ms: number) => { stop(): void }
+}
+
+export function nextChainedTask(
+  tasks: ReadonlyArray<{ id: string; status: string; depends_on?: string[] }>,
+  doneId: string,
+): string | null {
+  const done = new Set(tasks.filter((task) => task.status === 'done').map((task) => task.id))
+  return (
+    tasks.find(
+      (task) =>
+        task.status === 'pending' &&
+        task.depends_on?.includes(doneId) &&
+        task.depends_on.every((id) => done.has(id)),
+    )?.id ?? null
+  )
 }
 
 const defaultSchedule: NonNullable<ReconcileOptions['schedule']> = (fn, ms) => {
@@ -95,6 +113,7 @@ export function taskRunSettled(
 function reconcileRow(
   row: TaskRunWatchRow,
   probe: RunnerProbe,
+  launch: typeof spawnTaskRun,
 ): 'settled' | 'watching' | 'dropped' {
   const current = getTaskRunWatch(row.root, row.task_id)
   if (!current || current.pid !== row.pid || current.created_at !== row.created_at) return 'dropped'
@@ -126,6 +145,16 @@ function reconcileRow(
     (task.status === 'pending' && Boolean(task.retry_reason?.startsWith(DIRTY_TREE_REASON_PREFIX)))
   if (terminal) {
     settleTaskRun(row, result)
+    if (task.status === 'done' && row.session_id) {
+      try {
+        if (loadOrcheConfig(row.root).permissionMode !== 'manual') {
+          const next = nextChainedTask(loadTasks(row.root).tasks, task.id)
+          if (next) launch(row.root, next, undefined, row.project_id, row.session_id)
+        }
+      } catch (error) {
+        console.error(`Could not launch next chained task after ${row.task_id}`, error)
+      }
+    }
     return 'settled'
   }
   // `pending` justo tras lanzar (el runner aún no pasó a running) con runner vivo
@@ -144,13 +173,13 @@ function reconcileRow(
 const runnerGone: RunnerProbe = () => false
 
 /** El runner de esta sesión ya salió: cierra la fila por el mismo camino que el reconcile. */
-export function settleExitedTaskRun(row: TaskRunWatchRow): void {
-  reconcileRow(row, runnerGone)
+export function settleExitedTaskRun(row: TaskRunWatchRow, launch = spawnTaskRun): void {
+  reconcileRow(row, runnerGone, launch)
 }
 
 /**
  * R.8.4 — al arrancar, cierra los reportes que el reinicio dejó huérfanos.
- * Nunca relanza un run. Errores por fila aislados.
+ * No relanza runs; puede lanzar la siguiente tarea de una cadena. Errores por fila aislados.
  */
 export function reconcileTaskRuns(options: ReconcileOptions = {}): { stop(): void } {
   const probe = options.probe ?? psRunnerProbe
@@ -177,7 +206,7 @@ export function reconcileTaskRuns(options: ReconcileOptions = {}): { stop(): voi
     else rows = rows.filter((row) => inherited?.has(keyOf(row)))
     for (const row of rows) {
       try {
-        if (reconcileRow(row, probe) === 'watching') watching += 1
+        if (reconcileRow(row, probe, options.launch ?? spawnTaskRun) === 'watching') watching += 1
       } catch (error) {
         console.error(`Could not reconcile task run ${row.task_id}`, error)
       }

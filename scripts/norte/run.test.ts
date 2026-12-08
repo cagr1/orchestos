@@ -6,7 +6,9 @@ import {
   quotaBlockers,
   roleMismatches,
   summarize,
+  taskWaitFinished,
   verdictFor,
+  waitingForDependencies,
   webFailures,
 } from './run.mjs'
 
@@ -34,6 +36,30 @@ const passing = () => ({
 })
 
 describe('NORTE.1 pure results', () => {
+  test('a chained pending task waits without intervention and finishes waiting if its dependency stops', () => {
+    const first = { id: 'first', status: 'running', launch: { settled: null } }
+    const next = { id: 'next', status: 'pending', dependsOn: ['first'] }
+    const tasks = [first, next]
+    expect(waitingForDependencies(next, tasks)).toBe(true)
+    expect(taskWaitFinished(next, tasks)).toBe(false)
+    for (const status of ['failed_permanent', 'paused']) {
+      first.status = status
+      expect(taskWaitFinished(next, tasks)).toBe(true)
+    }
+    first.status = 'done'
+    expect(waitingForDependencies(next, tasks)).toBe(false)
+    expect(taskWaitFinished(next, tasks)).toBe(false)
+    expect(taskWaitFinished({ ...next, status: 'done', launch: { settled: {} } }, tasks)).toBe(true)
+    expect(taskWaitFinished({ ...next, status: 'done' }, tasks)).toBe(false)
+  })
+  test('a pending task behind a cut chain counts as finished', () => {
+    const head = { id: 'a', status: 'failed_permanent', dependsOn: [] as string[] }
+    const last = { id: 'c', status: 'pending', dependsOn: ['b'] }
+    const tasks = [head, { id: 'b', status: 'pending', dependsOn: ['a'] }, last]
+    expect(taskWaitFinished(last, tasks)).toBe(true)
+    head.status = 'running'
+    expect(taskWaitFinished(last, tasks)).toBe(false)
+  })
   test('killLeftovers skips an empty temp path', async () => {
     const exec = () => {
       throw new Error('must not execute')

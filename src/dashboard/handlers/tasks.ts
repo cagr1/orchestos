@@ -341,6 +341,7 @@ interface CreateTaskParams {
   id?: string
   description: string
   output?: string[]
+  depends_on?: string[]
   acceptance_criteria?: string[]
   executor?: string
   executor_model?: string
@@ -419,6 +420,7 @@ function createTaskRecord(
         retry_count: 0,
       }
       if (criteria.length) newTask.acceptance_criteria = criteria
+      if (params.depends_on?.length) newTask.depends_on = params.depends_on
       if (executor) newTask.executor = executor
       if (executorModel !== undefined) newTask.executor_model = executorModel
       if (params.executor_level !== undefined) newTask.executor_level = params.executor_level
