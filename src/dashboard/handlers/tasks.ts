@@ -344,6 +344,7 @@ interface CreateTaskParams {
   acceptance_criteria?: string[]
   executor?: string
   executor_model?: string
+  executor_level?: 'mechanical' | 'judgment'
   engine?: string
   chat_origin?: { agent: string; model: string }
   cli_effort?: string
@@ -420,6 +421,7 @@ function createTaskRecord(
       if (criteria.length) newTask.acceptance_criteria = criteria
       if (executor) newTask.executor = executor
       if (executorModel !== undefined) newTask.executor_model = executorModel
+      if (params.executor_level !== undefined) newTask.executor_level = params.executor_level
       if (params.chat_origin) newTask.chat_origin = params.chat_origin
       if (engine) newTask.engine = engine
       if (cliEffort) newTask.cli_effort = cliEffort

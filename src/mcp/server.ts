@@ -140,11 +140,18 @@ export interface CreateTaskArgs {
   description: string
   outputs: string[]
   acceptance_criteria?: string[]
+  level?: 'mechanical' | 'judgment'
 }
 
 export const CREATE_TASK_SCHEMA = {
   type: 'object',
   properties: {
+    level: {
+      type: 'string',
+      enum: ['mechanical', 'judgment'],
+      description:
+        'mechanical: a bounded, fully specified change. judgment: needs design decisions, debugging or rigor. Defaults to mechanical. You choose the level, never the model.',
+    },
     title: { type: 'string', description: 'Short task title.' },
     description: {
       type: 'string',
@@ -173,7 +180,12 @@ export function parseCreateTaskArgs(
 ): { ok: true; args: CreateTaskArgs } | { ok: false; error: string } {
   if (!input || typeof input !== 'object' || Array.isArray(input))
     return { ok: false, error: 'arguments must be an object' }
-  const { title, description, outputs, acceptance_criteria } = input as Record<string, unknown>
+  const { title, description, outputs, acceptance_criteria, level } = input as Record<
+    string,
+    unknown
+  >
+  if (level !== undefined && level !== 'mechanical' && level !== 'judgment')
+    return { ok: false, error: '`level` must be mechanical or judgment' }
   if (typeof title !== 'string' || !title.trim())
     return { ok: false, error: '`title` must be a non-empty string' }
   if (typeof description !== 'string' || !description.trim())
@@ -202,6 +214,7 @@ export function parseCreateTaskArgs(
       description: description.trim(),
       outputs: clean,
       ...(criteria ? { acceptance_criteria: criteria } : {}),
+      ...(level !== undefined ? { level } : {}),
     },
   }
 }

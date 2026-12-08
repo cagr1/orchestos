@@ -21,18 +21,68 @@ afterEach(() => {
 })
 
 test.each([
-  [undefined, undefined, undefined, 'chat-agent', undefined],
-  [{ agent: 'claude', model: 'configured' }, undefined, undefined, 'config', undefined],
-  [{ agent: 'claude', model: 'configured' }, 'override', undefined, 'override', undefined],
-  [{ agent: 'claude', model: 'configured' }, 'configured', undefined, 'config', undefined],
-  [{ agent: 'claude', model: 'configured' }, undefined, 'task-model', 'task', undefined],
+  [undefined, undefined, undefined, 'chat-agent', undefined, undefined, undefined],
+  [
+    { agent: 'claude', model: 'configured' },
+    undefined,
+    undefined,
+    'config',
+    undefined,
+    undefined,
+    undefined,
+  ],
+  [
+    { agent: 'claude', model: 'configured' },
+    'override',
+    undefined,
+    'override',
+    undefined,
+    undefined,
+    undefined,
+  ],
+  [
+    { agent: 'claude', model: 'configured' },
+    'configured',
+    undefined,
+    'config',
+    undefined,
+    undefined,
+    undefined,
+  ],
+  [
+    { agent: 'claude', model: 'configured' },
+    undefined,
+    'task-model',
+    'task',
+    undefined,
+    undefined,
+    undefined,
+  ],
   // El chat fija su agente en la tarea al crearla sin rol Executor (chatAgentTaskFields): sigue siendo respaldo.
-  [undefined, undefined, 'chat-model', 'chat-agent', undefined],
+  [undefined, undefined, 'chat-model', 'chat-agent', undefined, undefined, undefined],
   // Una regla de proyecto eligió otro modelo que el del chat: no es respaldo.
-  [undefined, undefined, 'rule-model', 'task', 'chat-model'],
+  [undefined, undefined, 'rule-model', 'task', 'chat-model', undefined, undefined],
+  [
+    { agent: 'claude', model: 'mechanical' },
+    undefined,
+    undefined,
+    'config',
+    undefined,
+    'judgment',
+    { agent: 'claude', model: 'sonnet' },
+  ],
+  [
+    { agent: 'claude', model: 'mechanical' },
+    undefined,
+    undefined,
+    'config',
+    undefined,
+    'judgment',
+    undefined,
+  ],
 ] as const)(
   'persists executor provenance (%s, %s, %s)',
-  async (executor, modelOverride, taskModel, source, chatModel) => {
+  async (executor, modelOverride, taskModel, source, chatModel, level, judgment) => {
     const root = mkdtempSync(join(tmpdir(), 'orchestos-executor-receipt-'))
     roots.push(root)
     spies.push(
@@ -51,12 +101,16 @@ test.each([
       modelOverride,
       orcheConfig: {
         ...DEFAULT_CONFIG,
-        roles: executor ? { executor: executor as RoleAssignment } : {},
+        roles: {
+          ...(executor ? { executor: executor as RoleAssignment } : {}),
+          ...(judgment ? { executor_judgment: judgment } : {}),
+        },
       },
       task: {
         id: 'receipt',
         description: 'Executor receipt',
         executor: 'openrouter',
+        executor_level: level,
         ...(taskModel ? { engine: 'external', executor_model: taskModel } : {}),
         ...(taskModel && !executor
           ? { chat_origin: { agent: 'claude', model: chatModel ?? taskModel } }
@@ -73,11 +127,13 @@ test.each([
     const roles = JSON.parse(getRun(result.runId)!.roles_json!)
     expect(roles.executor).toEqual({
       agent: 'claude',
-      model: modelOverride ?? taskModel ?? executor?.model ?? '',
+      model: modelOverride ?? taskModel ?? judgment?.model ?? executor?.model ?? '',
       source,
+      level: level ?? 'mechanical',
+      ...(level === 'judgment' && !judgment ? { levelFallback: true } : {}),
     })
     expect(roles.configured).toEqual(
-      executor ? { agent: executor.agent, model: executor.model } : undefined,
+      judgment ?? (executor ? { agent: executor.agent, model: executor.model } : undefined),
     )
     expect(externalEngine.run).toHaveBeenCalledTimes(1)
   },

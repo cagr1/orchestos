@@ -12,7 +12,13 @@ export interface ModelRoleConfig {
   model: string // e.g. 'claude-opus-4-7', 'deepseek/deepseek-v3' (empty for codex)
 }
 
-export const ROLE_NAMES = ['orchestrator', 'executor', 'reviewer', 'auxiliary'] as const
+export const ROLE_NAMES = [
+  'orchestrator',
+  'executor',
+  'executor_judgment',
+  'reviewer',
+  'auxiliary',
+] as const
 export type RoleName = (typeof ROLE_NAMES)[number]
 export type RoleAgent = string
 export interface RoleAssignment {

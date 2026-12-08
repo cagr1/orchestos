@@ -429,7 +429,9 @@ export function TaskCard({
           <p className="text-xs text-app-muted">
             {last.executor.reason === 'no-executor-role'
               ? `No Executor role${last.model ? '' : ` · ${last.executor.ran}`}`
-              : `Configured ${last.executor.configured}`}
+              : last.executor.reason === 'no-judgment-level'
+                ? `No Judgment level${last.model ? '' : ` · ${last.executor.ran}`}`
+                : `Configured ${last.executor.configured}`}
           </p>
         )}
         {card.state === 'done' && last?.review && !reviewerSet && (

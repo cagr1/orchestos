@@ -436,6 +436,27 @@ describe('run roles in the task report', () => {
     },
   )
 
+  // Sin rol Executor manda ese aviso: el del nivel supone que el Executor existe.
+  it.each([
+    ['config', 'no-judgment-level'],
+    ['task', 'no-judgment-level'],
+    ['chat-agent', 'no-executor-role'],
+  ] as const)('reports an unconfigured judgment level (%s)', (source, reason) => {
+    const fixture = setup('done')
+    addRun(fixture.taskId, 'ok', fixture.projectId, 'done', 'codex', {
+      roles_json: JSON.stringify({
+        executor: {
+          agent: 'codex',
+          model: 'luna',
+          source,
+          level: 'judgment',
+          levelFallback: true,
+        },
+      }),
+    })
+    expect(reportData(fixture)?.executor).toEqual({ ran: 'codex/luna', reason })
+  })
+
   it.each([
     [
       { agent: 'api', model: 'requested' },

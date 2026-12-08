@@ -54,10 +54,15 @@ export function roleMismatches(allRuns, roles) {
   // Los turnos del chat (orquestador) también son runs, sin tarea: no los ejecuta el rol executor.
   const runs = allRuns.filter((run) => run.taskId)
   if (!runs.length) return ['No executor runs to check']
-  const executorProvider =
-    roles.executor.agent === 'api' ? roles.executor.provider : roles.executor.agent
+  const executors = [roles.executor, roles.executor_judgment].filter(Boolean)
   for (const run of runs) {
-    if (run.provider !== executorProvider || run.model !== roles.executor.model)
+    if (
+      !executors.some(
+        (executor) =>
+          run.provider === (executor.agent === 'api' ? executor.provider : executor.agent) &&
+          run.model === executor.model,
+      )
+    )
       mismatches.push(
         `${run.taskId}: executor ran ${run.provider}/${run.model || 'default'}, configured ${label(roles.executor)}`,
       )

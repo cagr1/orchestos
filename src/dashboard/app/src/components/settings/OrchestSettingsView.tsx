@@ -3293,7 +3293,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   {(
                     [
                       ['orchestrator', 'Orchestrator', 'Chat, drafts and task splitting'],
-                      ['executor', 'Executor', 'Runs tasks'],
+                      ['executor', 'Executor · Mechanical', 'Specified tasks'],
+                      ['executor_judgment', 'Executor · Judgment', 'Design and debugging'],
                       ['reviewer', 'Reviewer', 'QA (read-only)'],
                       ['auxiliary', 'Auxiliary', 'Diagnose and memory judge (read-only)'],
                     ] as const

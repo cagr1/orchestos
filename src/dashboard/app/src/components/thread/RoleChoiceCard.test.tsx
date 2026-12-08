@@ -40,6 +40,7 @@ test('card appears only with 2+ ready CLIs and no saved choice', () => {
 test('card never appears when any role is assigned', () => {
   const both = [provider('claude'), provider('codex')]
   expect(roleChoiceFor(both, 'claude', null, { reviewer: null, qa: null })?.other.id).toBe('codex')
+  expect(roleChoiceFor(both, 'claude', null, { executor_judgment: null })?.other.id).toBe('codex')
   expect(
     roleChoiceFor(both, 'claude', null, { reviewer: { agent: 'codex', model: '' } }),
   ).toBeNull()

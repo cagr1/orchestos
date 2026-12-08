@@ -22,6 +22,16 @@ const cli: RoutingAgent = {
 }
 
 describe('ONB.2 routing suggestions', () => {
+  test('places the judgment executor directly after mechanical', () => {
+    expect(ROUTING_ROLE_KEYS).toEqual([
+      'orchestrator',
+      'executor',
+      'executor_judgment',
+      'reviewer',
+      'auxiliary',
+    ])
+    expect(routingAgentAllowed('executor_judgment', { ...cli, taskEngine: false }, [])).toBe(false)
+  })
   test('fills each unassigned role with the selector default model', () => {
     const roles = suggestUnassignedRoles({}, [cli], 'codex', [])
     for (const role of ROUTING_ROLE_KEYS)
@@ -46,6 +56,7 @@ describe('ONB.2 routing suggestions', () => {
     const generic = { ...cli, id: 'custom', generic: true, models: [] }
     expect(suggestUnassignedRoles({}, [generic], 'custom', [])).toEqual({
       executor: { agent: 'custom', model: 'default' },
+      executor_judgment: { agent: 'custom', model: 'default' },
     })
   })
   test('taskEngine false excludes executor, matching the selector', () => {

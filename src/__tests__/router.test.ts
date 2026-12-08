@@ -71,6 +71,77 @@ function makeTask(description: string, overrides: Partial<Task> = {}): Task {
 }
 
 describe('autoRoute', () => {
+  const judgmentConfig = {
+    ...baseConfig,
+    roles: {
+      ...baseConfig.roles,
+      executor_judgment: { agent: 'claude', model: 'sonnet', effort: 'medium' },
+    },
+  }
+  it('routes judgment to its configured role, including a matching CLI engine', () => {
+    for (const engine of [undefined, 'external'])
+      expect(
+        autoRoute(makeTask('Debug', { executor_level: 'judgment', engine }), judgmentConfig),
+      ).toEqual({
+        agent: 'claude',
+        provider: 'claude',
+        model: 'sonnet',
+        effort: 'medium',
+        source: 'executor',
+        level: 'judgment',
+      })
+  })
+  it('falls back to mechanical without blocking an unconfigured judgment level', () => {
+    expect(autoRoute(makeTask('Debug', { executor_level: 'judgment' }), baseConfig)).toMatchObject({
+      agent: 'codex',
+      model: 'gpt-6-luna',
+      level: 'judgment',
+      levelFallback: true,
+    })
+  })
+  it('keeps mechanical as the default and respects task model overrides', () => {
+    for (const executor_level of [undefined, 'mechanical'] as const)
+      expect(autoRoute(makeTask('Edit', { executor_level }), judgmentConfig)).toMatchObject({
+        model: 'gpt-6-luna',
+        level: 'mechanical',
+      })
+    for (const engine of [undefined, 'external'])
+      expect(
+        autoRoute(
+          makeTask('Debug', { executor_level: 'judgment', engine, executor_model: 'own' }),
+          judgmentConfig,
+        ),
+      ).toMatchObject({
+        model: 'own',
+        source: 'task',
+        level: 'judgment',
+      })
+  })
+  it('a project rule that pins another CLI wins over the judgment level', () => {
+    expect(
+      autoRoute(makeTask('Debug', { executor_level: 'judgment', engine: 'codex' }), judgmentConfig),
+    ).toEqual({
+      agent: 'codex',
+      provider: 'codex',
+      model: 'gpt-6-luna',
+      effort: 'medium',
+      source: 'executor',
+      level: 'mechanical',
+    })
+    expect(
+      autoRoute(
+        makeTask('Debug', { executor_level: 'judgment', engine: 'codex', executor_model: 'own' }),
+        judgmentConfig,
+      ),
+    ).toEqual({
+      agent: 'codex',
+      provider: 'codex',
+      model: 'own',
+      effort: 'medium',
+      source: 'task',
+      level: 'mechanical',
+    })
+  })
   it('routes the executor role and carries effort', () => {
     expect(autoRoute(makeTask('Add a feature'), baseConfig)).toEqual({
       agent: 'codex',
@@ -78,11 +149,18 @@ describe('autoRoute', () => {
       model: 'gpt-6-luna',
       effort: 'medium',
       source: 'executor',
+      level: 'mechanical',
     })
   })
   it('task executor_model is an explicit API route', () => {
     expect(autoRoute(makeTask('Fix it', { executor_model: 'openai/gpt-4.1' }), baseConfig)).toEqual(
-      { agent: 'api', provider: 'openrouter', model: 'openai/gpt-4.1', source: 'task' },
+      {
+        agent: 'api',
+        provider: 'openrouter',
+        model: 'openai/gpt-4.1',
+        source: 'task',
+        level: 'mechanical',
+      },
     )
   })
   it('routes CLI engine to its declared agent and model', () => {
@@ -93,6 +171,7 @@ describe('autoRoute', () => {
       provider: 'claude',
       model: 'haiku',
       source: 'task',
+      level: 'mechanical',
     })
   })
   it('does not borrow the Executor model for a different CLI', () => {

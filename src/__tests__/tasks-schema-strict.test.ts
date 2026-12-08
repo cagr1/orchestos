@@ -4,6 +4,13 @@ import { validateTask, validateTasksFile } from '../tasks/schema.ts'
 const base = { id: 'a', description: 'd', output: ['x.ts'] }
 
 describe('strict task schema validation', () => {
+  it('validates optional executor levels', () => {
+    for (const executor_level of ['mechanical', 'judgment'] as const)
+      expect(validateTask({ ...base, executor_level }, 0).executor_level).toBe(executor_level)
+    expect(validateTask(base, 0).executor_level).toBeUndefined()
+    for (const executor_level of ['design', '', 3, null])
+      expect(() => validateTask({ ...base, executor_level }, 0)).toThrow('executor_level')
+  })
   it('rejects non-string output entries', () => {
     expect(() => validateTask({ ...base, output: [123] }, 0)).toThrow('output[0]')
   })

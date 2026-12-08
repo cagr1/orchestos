@@ -266,9 +266,20 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   3447/0.
   Sin delegación: fix chico (4 archivos, pocas líneas, tests que lo prueban).
   Ejecutado por: Opus 5.5; revisó gpt (qa)
-- [ ] **MET.1.3 — Dos niveles del Executor.** (c) `roles.executor` con `mecanico`/`criterio`; `create_task` lleva
+- [x] **MET.1.3 — Dos niveles del Executor.** (c) `roles.executor` con `mecanico`/`criterio`; `create_task` lleva
   `level`; el harness elige el modelo por nivel; Settings › Model routing los muestra.
-  Spec: docs/specs/MET.1.3.md (2026-12-08; niveles `mechanical`/`judgment`, rol nuevo `executor_judgment`).
+  Código 2026-12-08: niveles `mechanical` (= `roles.executor`) y `judgment` (rol nuevo `executor_judgment` en
+  `ROLE_NAMES`); `create_task.level` → `task.executor_level`; `autoRoute` usa el rol del nivel y, sin
+  `executor_judgment`, corre el mecánico con `levelFallback` → tarjeta "No Judgment level" (sin rol Executor manda
+  "No Executor role"). Una regla de proyecto que fija otro CLI gana sobre el nivel (conflicto que destapó el
+  ejecutor; arreglo del cerebro con test). NORTE acepta runs de cualquiera de los dos niveles. Gates: `tsc` 0, lint
+  0, `test:coverage` 3461/0. En vivo (HOME temporal, Haiku mecánico + Sonnet judgment, orquestador Sonnet, ~0,3 USD):
+  tarea judgment → `claude-sonnet-5-5`, `level: judgment`, sin aviso; sin `executor_judgment` → `claude-haiku-5-5`,
+  `levelFallback`, tarjeta "Done claude/claude-haiku-5-5 · No Judgment level"; Model routing muestra "Executor ·
+  Mechanical" y "Executor · Judgment". Evidencia: `docs/done/evidence/MET.1.3/`.
+  Deuda vista (previa, no de MET.1.3): la columna Agent de Settings › Tasks resuelve con la config actual
+  (`src/dashboard/handlers/tasks.ts:171`), así que una tarea `done` muestra el modelo de hoy, no el que la ejecutó.
+  Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglos y prueba en vivo); revisó el cerebro (diff de criterio)
 - [ ] **MET.1.4 — El orquestador parte el trabajo.** (e) Una web de La Cosecha = varias tareas con nivel, no una.
 - [x] **NORTE.1.4 — NORTE espera lo que permite el producto y no deja nada corriendo.** (corrida 4, 2026-12-05,
   `~/.orchestos/e2e/norte1/2026-12-05T22-34/`) El ejecutor trabajó los 90 min (128 llamadas, activo hasta el final) y

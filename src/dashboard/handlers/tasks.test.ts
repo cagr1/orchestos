@@ -13,6 +13,7 @@ import {
 } from '../../run/approvals.ts'
 import { loadTasks, tasksPath as taskFilePath, updateTaskStatus } from '../../tasks/loader.ts'
 import {
+  createTaskRecord,
   handleApiTaskLaunch,
   handleApiTasks,
   handleApiTasksCommitRun,
@@ -23,6 +24,22 @@ import {
 } from './tasks.ts'
 
 const roots: string[] = []
+test('createTaskRecord persists the requested executor level through YAML reload', () => {
+  const root = mkdtempSync(join(tmpdir(), 'orchestos-executor-level-'))
+  roots.push(root)
+  for (const executor_level of ['mechanical', 'judgment'] as const) {
+    const result = createTaskRecord(root, {
+      id: executor_level,
+      description: 'Level task',
+      output: ['out.txt'],
+      executor_level,
+    })
+    expect(result).toEqual({ id: executor_level })
+    expect(loadTasks(root).tasks.find((task) => task.id === executor_level)?.executor_level).toBe(
+      executor_level,
+    )
+  }
+})
 afterAll(() =>
   roots.forEach((root) => {
     db.run('DELETE FROM task_run_watch WHERE root = ?', [root])

@@ -54,6 +54,8 @@ const RoleChoiceSchema = z.object({ agent: z.string(), model: z.string() })
 const RunRolesSchema = z.object({
   executor: RoleChoiceSchema.extend({
     source: z.enum(['config', 'task', 'chat-agent', 'override']).optional(),
+    level: z.enum(['mechanical', 'judgment']).optional(),
+    levelFallback: z.boolean().optional(),
   }).optional(),
   configured: RoleChoiceSchema.optional(),
   reviewer: RoleChoiceSchema.optional(),
@@ -76,6 +78,7 @@ function executorNote(run: { roles_json?: string | null } | null): TaskReportDat
       : (detectInstalledClis().find((cli) => cli.id === agent)?.label ?? agent)
   const ran = label(executor)
   if (executor.source === 'chat-agent') return { ran, reason: 'no-executor-role' }
+  if (executor.levelFallback) return { ran, reason: 'no-judgment-level' }
   if (executor.source === 'task') return undefined
   if (configured && (configured.agent !== executor.agent || configured.model !== executor.model))
     return { ran, configured: label(configured), reason: 'mismatch' }

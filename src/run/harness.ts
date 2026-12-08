@@ -304,7 +304,13 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       await primeCliHealth()
       const fallback = defaultCliAssignment()
       if (fallback && taskEngineForCli(fallback.agent)) {
-        route = { agent: fallback.agent, provider: fallback.agent, model: '', source: 'executor' }
+        route = {
+          agent: fallback.agent,
+          provider: fallback.agent,
+          model: '',
+          source: 'executor',
+          level: t.executor_level ?? 'mechanical',
+        }
         chatAgentFallback = true
       }
     }
@@ -331,11 +337,17 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         : undefined)
     const effectiveReviewer =
       effectiveConfig.roles.reviewer ?? reviewerFallback ?? defaultCliAssignment()
+    const configuredExecutor =
+      route?.level === 'judgment'
+        ? (effectiveConfig.roles.executor_judgment ?? effectiveConfig.roles.executor)
+        : effectiveConfig.roles.executor
     rolesJson = () =>
       JSON.stringify({
         executor: {
           agent: routeAgent,
           model: ctx.model,
+          level: route?.level ?? t.executor_level ?? 'mechanical',
+          ...(route?.levelFallback ? { levelFallback: true } : {}),
           source:
             modelOverride !== undefined && modelOverride !== route?.model
               ? 'override'
@@ -345,10 +357,10 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
                   ? 'task'
                   : 'config',
         },
-        configured: effectiveConfig.roles.executor
+        configured: configuredExecutor
           ? {
-              agent: effectiveConfig.roles.executor.agent,
-              model: effectiveConfig.roles.executor.model,
+              agent: configuredExecutor.agent,
+              model: configuredExecutor.model,
             }
           : undefined,
         reviewer: effectiveReviewer

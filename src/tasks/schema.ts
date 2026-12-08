@@ -57,6 +57,7 @@ export interface Task {
   executor: TaskExecutor
   /** Per-task model override — wins over orchestos.config.yaml executor_heavy/light role */
   executor_model?: string
+  executor_level?: 'mechanical' | 'judgment'
   /** Agente del chat que creó la tarea; el harness lo usa para Revisor y Auxiliar sin asignar. */
   chat_origin?: { agent: string; model: string }
   /** Per-task planner model — for future sub-agent planning step */
@@ -110,6 +111,7 @@ export function validateTask(t: unknown, index: number): Task {
     skill: typeof task.skill === 'string' ? task.skill : undefined,
     executor,
     executor_model: typeof task.executor_model === 'string' ? task.executor_model : undefined,
+    executor_level: validateExecutorLevel(task.executor_level, err),
     chat_origin: validateOrigin(task.chat_origin),
     planner_model: typeof task.planner_model === 'string' ? task.planner_model : undefined,
     engine: validateEngine(task.engine, err),
@@ -129,6 +131,15 @@ export function validateTask(t: unknown, index: number): Task {
     qa_verdict: validateMember(task.qa_verdict, QA_VERDICTS, 'qa_verdict', err),
     run_id: typeof task.run_id === 'string' ? task.run_id : undefined,
   }
+}
+
+function validateExecutorLevel(
+  value: unknown,
+  err: (msg: string) => never,
+): Task['executor_level'] {
+  if (value === undefined) return undefined
+  if (value !== 'mechanical' && value !== 'judgment') err('unknown executor_level')
+  return value as Task['executor_level']
 }
 
 function validateSavedAttempt(value: unknown, err: (msg: string) => never): string | undefined {

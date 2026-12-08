@@ -17,7 +17,13 @@ export type RoutingAgent = {
 }
 
 export type RoutingRoles = Record<string, { agent: string; model: string; effort?: string } | null>
-export const ROUTING_ROLE_KEYS = ['orchestrator', 'executor', 'reviewer', 'auxiliary'] as const
+export const ROUTING_ROLE_KEYS = [
+  'orchestrator',
+  'executor',
+  'executor_judgment',
+  'reviewer',
+  'auxiliary',
+] as const
 
 export function missingRoleModels(roles: RoutingRoles, catalog: RoutingAgent[]): string[] {
   return Object.keys(roles).filter((role) => {
@@ -61,12 +67,13 @@ export function routingAgentAllowed(
   hidden: string[],
   assigned?: string,
 ) {
+  const executor = role === 'executor' || role === 'executor_judgment'
   return (
     entry.installed &&
     (entry.id === assigned || !hidden.includes(entry.id)) &&
     (role !== 'orchestrator' || entry.id !== 'opencode') &&
-    (role === 'executor' || !entry.generic) &&
-    (role !== 'executor' || entry.taskEngine !== false)
+    (executor || !entry.generic) &&
+    (!executor || entry.taskEngine !== false)
   )
 }
 

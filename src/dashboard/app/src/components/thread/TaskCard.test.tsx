@@ -21,6 +21,7 @@ test('executor receipts reach the card and appear in every state', () => {
   for (const state of ['paused', 'failed', 'done', 'running', 'held', 'pending'] as const) {
     for (const [executor, line] of [
       [{ ran: 'Codex', reason: 'no-executor-role' }, 'No Executor role'],
+      [{ ran: 'codex/luna', reason: 'no-judgment-level' }, 'No Judgment level'],
       [
         { ran: 'api/actual', configured: 'api/requested', reason: 'mismatch' },
         'Configured api/requested',

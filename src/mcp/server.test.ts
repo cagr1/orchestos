@@ -233,6 +233,16 @@ describe('servidor MCP de OrchestOS (stdio real)', () => {
 })
 
 describe('parseCreateTaskArgs', () => {
+  test('level accepts only the two executor levels and stays absent by default', () => {
+    for (const level of ['mechanical', 'judgment'] as const)
+      expect(parseCreateTaskArgs({ ...validArgs, level })).toEqual({
+        ok: true,
+        args: { ...validArgs, level },
+      })
+    for (const level of ['design', '', null, 1])
+      expect(parseCreateTaskArgs({ ...validArgs, level }).ok).toBe(false)
+    expect(parseCreateTaskArgs(validArgs)).toEqual({ ok: true, args: validArgs })
+  })
   test('normaliza y valida', () => {
     expect(parseCreateTaskArgs({ ...validArgs, outputs: [' a.txt ', ''] })).toEqual({
       ok: true,

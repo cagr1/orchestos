@@ -286,7 +286,11 @@ export interface ChatMessage {
       reviewer?: string
       alternative?: { id: string; label: string }
     }
-    executor?: { ran: string; configured?: string; reason: 'no-executor-role' | 'mismatch' }
+    executor?: {
+      ran: string
+      configured?: string
+      reason: 'no-executor-role' | 'no-judgment-level' | 'mismatch'
+    }
     excludedFiles?: number
   }
 }

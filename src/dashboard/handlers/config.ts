@@ -202,7 +202,11 @@ async function setConfig(req: Request, root: string): Promise<Response> {
         (assignment.agent === 'api' && !assignment.model.trim())
       )
         return errorResponse(`invalid assignment for role '${name}'`, 400)
-      if (name !== 'executor' && configuredClis().some((cli) => cli.id === assignment.agent))
+      if (
+        name !== 'executor' &&
+        name !== 'executor_judgment' &&
+        configuredClis().some((cli) => cli.id === assignment.agent)
+      )
         return errorResponse(
           'un CLI genérico solo puede ser Ejecutor: chat y revisión necesitan streaming',
           400,

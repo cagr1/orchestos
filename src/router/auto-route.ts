@@ -8,28 +8,52 @@ interface RouteResult {
   model: string
   effort?: string
   source: 'task' | 'executor'
+  level: NonNullable<Task['executor_level']>
+  levelFallback?: true
 }
 
 export function autoRoute(task: Task, cfg: OrcheConfig): RouteResult | null {
-  const executor = cfg.roles.executor
+  const level = task.executor_level ?? 'mechanical'
+  const levelFallback = level === 'judgment' && !cfg.roles.executor_judgment
+  const executor =
+    level === 'judgment' ? (cfg.roles.executor_judgment ?? cfg.roles.executor) : cfg.roles.executor
+  const levelFields: Pick<RouteResult, 'level' | 'levelFallback'> = {
+    level,
+    ...(levelFallback ? { levelFallback: true as const } : {}),
+  }
   const cliAgent = cliForTaskEngine(task.engine)
   if (cliAgent) {
-    const model = task.executor_model ?? (executor?.agent === cliAgent ? executor.model : undefined)
+    // Una regla de proyecto fija el motor y gana sobre el nivel: si el rol judgment es de otro CLI, rige el mecánico.
+    const cliExecutor = executor?.agent === cliAgent ? executor : cfg.roles.executor
+    if (cliExecutor !== executor) {
+      levelFields.level = 'mechanical'
+      delete levelFields.levelFallback
+    }
+    const model =
+      task.executor_model ?? (cliExecutor?.agent === cliAgent ? cliExecutor.model : undefined)
     // Modelo vacío = default del CLI; solo `undefined` es "sin modelo".
     if (model === undefined) return null
     return {
+      ...levelFields,
       agent: cliAgent,
       provider: cliAgent,
       model,
-      effort: executor?.agent === cliAgent ? executor.effort : undefined,
+      effort: cliExecutor?.agent === cliAgent ? cliExecutor.effort : undefined,
       source: task.executor_model !== undefined ? 'task' : 'executor',
     }
   }
   if (task.executor_model)
-    return { agent: 'api', provider: task.executor, model: task.executor_model, source: 'task' }
+    return {
+      ...levelFields,
+      agent: 'api',
+      provider: task.executor,
+      model: task.executor_model,
+      source: 'task',
+    }
   const a = executor
   if (!a) return null
   return {
+    ...levelFields,
     agent: a.agent,
     provider: a.provider ?? (a.agent === 'api' ? 'openrouter' : a.agent),
     model: a.model,

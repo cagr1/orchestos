@@ -32,6 +32,7 @@ describe('handleApiConfigSet — agent', () => {
     const dir = mkdtempSync(join(tmpdir(), 'orchestos-cfg1-'))
     const roles = {
       executor: { agent: 'codex', model: 'executor-model', effort: 'medium' },
+      executor_judgment: { agent: 'claude', model: 'sonnet', effort: 'medium' },
       auxiliary: { agent: 'codex', model: 'auxiliary-model' },
       orchestrator: { agent: 'claude', model: 'orchestrator-model' },
       reviewer: { agent: 'claude', model: 'reviewer-model' },

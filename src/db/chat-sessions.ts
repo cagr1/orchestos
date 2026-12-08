@@ -62,7 +62,11 @@ export interface TaskDiagnosis {
 }
 
 export interface TaskReportData {
-  executor?: { ran: string; configured?: string; reason: 'no-executor-role' | 'mismatch' }
+  executor?: {
+    ran: string
+    configured?: string
+    reason: 'no-executor-role' | 'no-judgment-level' | 'mismatch'
+  }
   diagnosis?: TaskDiagnosis
   interrupted?: boolean
   outcome: string
@@ -173,7 +177,10 @@ function parseReview(value: unknown): TaskReportData['review'] {
 function parseExecutor(value: unknown): TaskReportData['executor'] {
   if (!value || typeof value !== 'object') return undefined
   const { ran, configured, reason } = value as Record<string, unknown>
-  if (typeof ran !== 'string' || (reason !== 'no-executor-role' && reason !== 'mismatch'))
+  if (
+    typeof ran !== 'string' ||
+    (reason !== 'no-executor-role' && reason !== 'no-judgment-level' && reason !== 'mismatch')
+  )
     return undefined
   return { ran, reason, ...(typeof configured === 'string' ? { configured } : {}) }
 }

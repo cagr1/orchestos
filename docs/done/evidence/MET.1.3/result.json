@@ -1,0 +1,26 @@
+[
+  {
+    "n": 1,
+    "judgment": true,
+    "run": {
+      "task_id": "chat-d89d6401-0ce3-4017-a85b-233b8bb8dc5d",
+      "provider": "claude",
+      "model": "claude-sonnet-5-5",
+      "status": "done",
+      "qa_verdict": "pass",
+      "roles_json": "{\"executor\":{\"agent\":\"claude\",\"model\":\"claude-sonnet-5-5\",\"level\":\"judgment\",\"source\":\"config\"},\"configured\":{\"agent\":\"claude\",\"model\":\"claude-sonnet-5-5\"},\"reviewer\":{\"agent\":\"claude\",\"model\":\"claude-haiku-5-5\"}}"
+    }
+  },
+  {
+    "n": 2,
+    "judgment": false,
+    "run": {
+      "task_id": "chat-a174b02e-8f22-4055-a32d-44a09acadf86",
+      "provider": "claude",
+      "model": "claude-haiku-5-5",
+      "status": "done",
+      "qa_verdict": "pass",
+      "roles_json": "{\"executor\":{\"agent\":\"claude\",\"model\":\"claude-haiku-5-5\",\"level\":\"judgment\",\"levelFallback\":true,\"source\":\"config\"},\"configured\":{\"agent\":\"claude\",\"model\":\"claude-haiku-5-5\"},\"reviewer\":{\"agent\":\"claude\",\"model\":\"claude-haiku-5-5\"}}"
+    }
+  }
+]

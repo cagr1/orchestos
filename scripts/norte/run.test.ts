@@ -167,6 +167,27 @@ describe('NORTE.1 pure results', () => {
 })
 
 describe('NORTE.1.5 config and quota', () => {
+  test('accepts either configured executor level but rejects a third model', () => {
+    const levels = {
+      executor: { agent: 'codex', model: 'luna' },
+      executor_judgment: { agent: 'claude', model: 'sonnet' },
+    }
+    expect(
+      roleMismatches(
+        [
+          { taskId: 'm', provider: 'codex', model: 'luna' },
+          { taskId: 'j', provider: 'claude', model: 'sonnet' },
+        ],
+        levels,
+      ),
+    ).toEqual([])
+    expect(
+      roleMismatches([{ taskId: 'other', provider: 'claude', model: 'opus' }], levels),
+    ).toHaveLength(1)
+    expect(
+      roleMismatches([{ taskId: 'wrong-provider', provider: 'codex', model: 'sonnet' }], levels),
+    ).toHaveLength(1)
+  })
   const roles = {
     executor: { agent: 'codex', model: 'gpt-6-luna' },
     reviewer: { agent: 'claude', model: 'claude-sonnet-5-5' },
