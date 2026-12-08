@@ -2161,7 +2161,7 @@ export default function App() {
     >
       <TooltipProvider>
         {staleDashboard && dashboardBuild?.headCommit && (
-          <div className="fixed bottom-10 right-4 z-[60] w-80 rounded-control bg-app-surface shadow-2xl">
+          <div className="fixed right-4 top-14 z-[60] w-80 rounded-control bg-app-surface shadow-2xl">
             <Banner
               key={dashboardBuild.headCommit}
               status="info"
