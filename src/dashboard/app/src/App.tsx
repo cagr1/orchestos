@@ -121,7 +121,7 @@ import {
   type SettingsSection,
 } from './components/settings/OrchestSettingsView'
 import { projectsWithApprovals, threadsWithApprovals } from './components/thread/taskCards'
-import { Banner } from './components/ui/banner'
+import { Banner, BannerDescription, BannerTitle } from './components/ui/banner'
 import { useAttentionNotifications } from './hooks/useAttentionNotifications'
 import { stopActiveChatTurn } from './hooks/useStopChatTurn'
 import { useUserProfile } from './hooks/useUserProfile'
@@ -2161,20 +2161,30 @@ export default function App() {
     >
       <TooltipProvider>
         {staleDashboard && dashboardBuild?.headCommit && (
-          <Banner
-            key={dashboardBuild.headCommit}
-            variant="fixed"
-            dismissible
-            open={!dismissedBuilds.has(dashboardBuild.headCommit)}
-            onDismiss={() => {
-              const commit = dashboardBuild.headCommit
-              if (commit) setDismissedBuilds((previous) => new Set(previous).add(commit))
-            }}
-          >
-            {language === 'es'
-              ? `OrchestOS cambió desde que arrancó este dashboard (${staleDashboard.from} → ${staleDashboard.to}). Reinícialo para ver los cambios.`
-              : `OrchestOS changed since this dashboard started (${staleDashboard.from} → ${staleDashboard.to}). Restart it to see the changes.`}
-          </Banner>
+          <div className="fixed bottom-10 right-4 z-[60] w-80 rounded-control bg-app-surface shadow-2xl">
+            <Banner
+              key={dashboardBuild.headCommit}
+              status="info"
+              dismissible
+              open={!dismissedBuilds.has(dashboardBuild.headCommit)}
+              onDismiss={() => {
+                const commit = dashboardBuild.headCommit
+                if (commit) setDismissedBuilds((previous) => new Set(previous).add(commit))
+              }}
+            >
+              <BannerTitle>
+                {language === 'es' ? 'Actualización disponible' : 'Update available'}
+              </BannerTitle>
+              <BannerDescription>
+                {language === 'es'
+                  ? 'Reinicia el dashboard para verla.'
+                  : 'Restart the dashboard to see it.'}{' '}
+                <span className="font-mono">
+                  {staleDashboard.from} → {staleDashboard.to}
+                </span>
+              </BannerDescription>
+            </Banner>
+          </div>
         )}
         {confirmation && (
           <ConfirmDialog
