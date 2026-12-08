@@ -34,10 +34,7 @@ export const ContextRing: React.FC<ContextRingProps> = ({
 
   const clamped = Math.min(100, Math.max(0, percent))
   const r = 7
-  const angle = (clamped / 100) * 2 * Math.PI
-  const sectorEndX = 10 + 5 * Math.cos(angle)
-  const sectorEndY = 10 + 5 * Math.sin(angle)
-  const sectorPath = `M 15 10 A 5 5 0 ${clamped > 50 ? 1 : 0} 1 ${sectorEndX} ${sectorEndY} L 10 10 Z`
+  const circumference = 2 * Math.PI * r
 
   let strokeColor = 'var(--app-accent, #6366f1)'
   let textColorClass = 'text-app-accent'
@@ -62,7 +59,7 @@ export const ContextRing: React.FC<ContextRingProps> = ({
       tabIndex={0}
       aria-label={`Context window usage: ${clamped}%`}
     >
-      {/* 18px circular gauge */}
+      {/* Anillo de 18 px */}
       <svg
         className="w-[18px] h-[18px] -rotate-90 flex-shrink-0"
         viewBox="0 0 20 20"
@@ -78,12 +75,18 @@ export const ContextRing: React.FC<ContextRingProps> = ({
           strokeWidth="2"
           className="text-app-muted/20"
         />
-        {/* Fill */}
-        {clamped === 100 ? (
-          <circle cx="10" cy="10" r="5" fill={strokeColor} />
-        ) : clamped > 0 ? (
-          <path d={sectorPath} fill={strokeColor} />
-        ) : null}
+        {clamped > 0 && (
+          <circle
+            cx="10"
+            cy="10"
+            r={r}
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeDasharray={`${(clamped / 100) * circumference} ${circumference}`}
+          />
+        )}
       </svg>
 
       {/* No number under 50%, a short mono 62% from 50% */}

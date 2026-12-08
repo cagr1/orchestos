@@ -1484,7 +1484,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
         </div>
 
         {/* Bottom Bar inside Composer */}
-        <div className="flex items-center justify-between pt-2 mt-1 border-t border-app/50 text-xs">
+        <div className="flex items-center justify-between pt-2 mt-1 text-xs">
           {/* Left: Attachment + CLI Selector + Model/Effort Dropdown */}
           <div className="flex items-center gap-2">
             {/* Attachment paperclip */}
