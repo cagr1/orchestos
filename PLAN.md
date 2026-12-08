@@ -281,6 +281,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   (`src/dashboard/handlers/tasks.ts:171`), así que una tarea `done` muestra el modelo de hoy, no el que la ejecutó.
   Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglos y prueba en vivo); revisó el cerebro (diff de criterio)
 - [ ] **MET.1.4 — El orquestador parte el trabajo.** (e) Una web de La Cosecha = varias tareas con nivel, no una.
+  Spec: docs/specs/MET.1.4.md
 - [x] **NORTE.1.4 — NORTE espera lo que permite el producto y no deja nada corriendo.** (corrida 4, 2026-12-05,
   `~/.orchestos/e2e/norte1/2026-12-05T22-34/`) El ejecutor trabajó los 90 min (128 llamadas, activo hasta el final) y
   el tope de NORTE (90 min) lo cortó; el producto permite 2 h (`MAX_RUN_MS`). Al cerrar, NORTE paró el dashboard pero
