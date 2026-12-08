@@ -742,7 +742,7 @@ export default function App() {
           `/api/dev-processes?project=${encodeURIComponent(currentProjectId)}`,
         )
         if (!response.ok) return
-        const entries = (await response.json()) as DevServer[]
+        const entries = (await response.json()) as (DevServer & { origin?: 'preview' })[]
         if (disposed) return
         setDevServers({ projectId: currentProjectId, entries })
         const fresh = entries.filter(
@@ -759,7 +759,11 @@ export default function App() {
               tabs.push({ type: 'process', id: entry.id, command: entry.command })
           return {
             ...current,
-            [currentProjectId]: { tabs, activeId: fresh.at(-1)?.id ?? state.activeId },
+            [currentProjectId]: {
+              tabs,
+              activeId:
+                fresh.filter((entry) => entry.origin !== 'preview').at(-1)?.id ?? state.activeId,
+            },
           }
         })
       } catch {

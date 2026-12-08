@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { db } from '../db/sqlite.ts'
@@ -12,6 +12,7 @@ import {
   devProcessInfo,
   getDevProcess,
   listDevProcesses,
+  projectDevCommand,
   restartDevProcess,
   startDevProcess,
   stopDevProcess,
@@ -46,6 +47,77 @@ async function until(predicate: () => boolean) {
     await Bun.sleep(10)
   }
 }
+
+test('project dev command prefers dev, falls back to start and installs missing dependencies', () => {
+  const root = fixture()
+  expect(projectDevCommand(root)).toBeNull()
+  const manifest = (scripts: unknown) =>
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts }))
+  manifest({})
+  expect(projectDevCommand(root)).toBeNull()
+  manifest({ dev: 'vite', start: 'other' })
+  expect(projectDevCommand(root)).toBe('npm install && npm run dev')
+  mkdirSync(join(root, 'node_modules'))
+  expect(projectDevCommand(root)).toBe('npm run dev')
+  manifest({ dev: '  ', start: 'vite' })
+  expect(projectDevCommand(root)).toBe('npm run start')
+  manifest({ dev: 'vite' })
+  for (const [lock, pm] of [
+    ['yarn.lock', 'yarn'],
+    ['pnpm-lock.yaml', 'pnpm'],
+    ['bun.lockb', 'bun'],
+    ['bun.lock', 'bun'],
+  ]) {
+    writeFileSync(join(root, lock!), '')
+    expect(projectDevCommand(root)).toBe(`${pm} run dev`)
+  }
+  writeFileSync(join(root, 'package.json'), '{')
+  expect(projectDevCommand(root)).toBeNull()
+})
+
+test('command API requires a project and preview origin survives POST and GET with strict validation', async () => {
+  const root = fixture()
+  const { server } = startServer(0)
+  servers.push(server)
+  const base = `http://127.0.0.1:${server.port}/api/dev-processes`
+  const headers = {
+    'x-orchestos-token': loadOrCreateDashboardToken(),
+    'x-orchestos-project-id': 'uso63-process',
+  }
+  expect(await (await fetch(`${base}/command`, { headers })).json()).toEqual({ command: null })
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts: { dev: 'vite' } }))
+  expect(await (await fetch(`${base}/command`, { headers })).json()).toEqual({
+    command: 'npm install && npm run dev',
+  })
+  expect(
+    (
+      await fetch(`${base}/command?project=none`, {
+        headers: { 'x-orchestos-token': headers['x-orchestos-token'] },
+      })
+    ).status,
+  ).toBe(400)
+  expect(
+    (
+      await fetch(base, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ command: 'sleep 30', origin: 'preview' }),
+      })
+    ).status,
+  ).toBe(200)
+  expect(await (await fetch(base, { headers })).json()).toMatchObject([
+    { command: 'sleep 30', origin: 'preview', code: null },
+  ])
+  expect(
+    (
+      await fetch(base, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ command: 'sleep 30', origin: 'preview', unknown: true }),
+      })
+    ).status,
+  ).toBe(400)
+})
 
 test('shell command uses the platform login-command form', () => {
   expect(devCommand('echo hi', 'darwin', ['/bin/zsh', '-l'])).toEqual([

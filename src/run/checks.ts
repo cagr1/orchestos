@@ -60,20 +60,23 @@ function testAssertionCheckFor(path: string): Check {
   }
 }
 
+export function packageManagerFor(root: string): string {
+  return existsSync(join(root, 'bun.lock')) || existsSync(join(root, 'bun.lockb'))
+    ? 'bun'
+    : existsSync(join(root, 'pnpm-lock.yaml'))
+      ? 'pnpm'
+      : existsSync(join(root, 'yarn.lock'))
+        ? 'yarn'
+        : 'npm'
+}
+
 export function projectScriptChecksFor(effectiveRoot: string): Check[] {
   const schema = z.object({ scripts: z.record(z.string(), z.unknown()).optional() })
   try {
     const parsed = parseJson(schema, readFileSync(join(effectiveRoot, 'package.json'), 'utf-8'))
     if (!parsed.ok || !parsed.data.scripts) return []
     const scripts = parsed.data.scripts
-    const pm =
-      existsSync(join(effectiveRoot, 'bun.lock')) || existsSync(join(effectiveRoot, 'bun.lockb'))
-        ? 'bun'
-        : existsSync(join(effectiveRoot, 'pnpm-lock.yaml'))
-          ? 'pnpm'
-          : existsSync(join(effectiveRoot, 'yarn.lock'))
-            ? 'yarn'
-            : 'npm'
+    const pm = packageManagerFor(effectiveRoot)
     const checks: Check[] = []
     if (typeof scripts.build === 'string' && scripts.build.trim()) {
       checks.push({ cmd: `${pm} run build`, timeout_ms: PROJECT_SCRIPT_TIMEOUT_MS })

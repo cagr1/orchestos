@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
 import { connect } from 'node:net'
+import { join } from 'node:path'
+import { parseJson, z } from '../boundary/index.ts'
 import { parseTerminalCommand, RUN_IN_TERMINAL_RESPONSE } from '../mcp/run-in-terminal.ts'
+import { packageManagerFor } from '../run/checks.ts'
 import { createTerminalSession, resolveShellCommand } from './terminal.ts'
 
 type Event = Uint8Array | { type: 'exit'; code: number }
@@ -9,6 +13,7 @@ type Managed = {
   project: string
   root: string
   command: string
+  origin?: 'preview'
   code: number | null
   url?: string
   session?: ReturnType<typeof createTerminalSession>
@@ -20,6 +25,7 @@ export function devProcessInfo(process: Managed) {
   return {
     id: process.id,
     command: process.command,
+    origin: process.origin,
     code: process.code,
     pid: process.session?.pid,
     url: process.url,
@@ -79,7 +85,27 @@ function launch(entry: Managed) {
   processes.set(entry.id, entry)
   return { entry, text: RUN_IN_TERMINAL_RESPONSE }
 }
-export function startDevProcess(project: string, root: string, input: unknown) {
+export function projectDevCommand(root: string): string | null {
+  try {
+    const parsed = parseJson(
+      z.object({ scripts: z.record(z.string(), z.unknown()).optional() }),
+      readFileSync(join(root, 'package.json'), 'utf-8'),
+    )
+    if (!parsed.ok) return null
+    const scripts = parsed.data.scripts
+    const script = ['dev', 'start'].find(
+      (name) => typeof scripts?.[name] === 'string' && scripts[name].trim(),
+    )
+    if (!script) return null
+    const pm = packageManagerFor(root)
+    const command = `${pm} run ${script}`
+    return existsSync(join(root, 'node_modules')) ? command : `${pm} install && ${command}`
+  } catch {
+    return null
+  }
+}
+
+export function startDevProcess(project: string, root: string, input: unknown, origin?: 'preview') {
   const args = parseTerminalCommand(input)
   if (!args.ok) throw new Error(args.error)
   return launch({
@@ -87,6 +113,7 @@ export function startDevProcess(project: string, root: string, input: unknown) {
     project,
     root,
     command: args.data.command,
+    origin,
     code: null,
     buffer: Buffer.alloc(0),
     subscribers: new Set(),

@@ -1,0 +1,7 @@
+{
+  "src": "http://localhost:5173/",
+  "previewTabStillActive": 1,
+  "postsFirst": ["{\"command\":\"npm install && npm run dev\",\"origin\":\"preview\"}"],
+  "postsAfterReload": [],
+  "processes": "{\"error\":\"Project not found\"}"
+}

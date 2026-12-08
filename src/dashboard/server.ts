@@ -16,6 +16,7 @@ import {
   devProcessInfo,
   getDevProcess,
   listDevProcesses,
+  projectDevCommand,
   restartDevProcess,
   startDevProcess,
   stopDevProcess,
@@ -536,20 +537,36 @@ export async function route(
 
   if (
     url.pathname === '/api/dev-processes' ||
+    url.pathname === '/api/dev-processes/command' ||
     /^\/api\/dev-processes\/[^/]+\/(stop|restart)$/.test(url.pathname)
   ) {
     try {
       const scope = requestScope(req)
       if (scope.kind === 'none' || !scope.id) return errorResponse('project required', 400)
+      if (url.pathname === '/api/dev-processes/command') {
+        return method === 'GET'
+          ? Response.json({ command: projectDevCommand(scope.root) })
+          : errorResponse('Method not allowed', 405)
+      }
       if (url.pathname === '/api/dev-processes') {
         if (method === 'GET') return Response.json(listDevProcesses(scope.id))
         if (method === 'POST') {
           const parsed = await readBody(
-            z.object({ command: z.string().max(500).trim().min(1) }).strict(),
+            z
+              .object({
+                command: z.string().max(500).trim().min(1),
+                origin: z.literal('preview').optional(),
+              })
+              .strict(),
             req,
           )
           if (!parsed.ok) return badRequest(parsed.error)
-          const result = startDevProcess(scope.id, scope.root, parsed.data)
+          const result = startDevProcess(
+            scope.id,
+            scope.root,
+            { command: parsed.data.command },
+            parsed.data.origin,
+          )
           return new Response(result.text)
         }
       } else if (method === 'POST') {

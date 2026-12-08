@@ -68,9 +68,16 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
 
 ## Norte — de un prompt a una web verificada
 
-- [ ] **VIS.1 — El Preview se abre solo.** Detecta el comando del proyecto (`dev`/`start` del `package.json`, con
+- [x] **VIS.1 — El Preview se abre solo.** Detecta el comando del proyecto (`dev`/`start` del `package.json`, con
   instalación si falta `node_modules`), lo arranca como proceso de Dev al abrir Preview y carga su URL sin pegarla.
-  Spec: docs/specs/VIS.1.md
+  Código 2026-12-08: `projectDevCommand` + `GET /api/dev-processes/command`; `POST` con `origin: 'preview'` agrega
+  la pestaña del proceso sin quitarle el foco a Preview; Preview reusa un proceso vivo con URL o arranca el comando
+  y sondea hasta 90 s (`Starting…` / `Dev server exited (n)` / `No URL from …`); `packageManagerFor` compartido con
+  `checks.ts`. Arreglo del cerebro en vivo: mientras arrancaba, el cuerpo repetía "Run your dev server…" junto a
+  `Starting…` (test rojo→verde). Gates: `tsc` 0, lint 0, `test:coverage` 3481/0. En vivo (HOME temporal, Vite sin
+  `node_modules`): botón Browser → `npm install && npm run dev` solo, iframe en `http://localhost:5173/` con la
+  página, Preview sigue activo; recargar el dashboard reusa el proceso (0 POST). Evidencia: `docs/done/evidence/VIS.1/`.
+  Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglo); revisó Opus (diff de criterio)
 - [ ] **VIS.2 — Señalar en el Preview y mandarlo al chat.** El dashboard sirve la web del proyecto por su mismo
   origen (proxy con HMR) e inyecta un selector: el cursor resalta, el clic agrega al composer un chip con selector,
   HTML recortado, ~15 estilos calculados, texto y captura recortada; varias selecciones en bandeja; `Esc` sale. Sin

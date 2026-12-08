@@ -18,31 +18,97 @@ export function DevPreviewPanel({
   const [input, setInput] = useState(url ?? '')
   const [invalid, setInvalid] = useState(false)
   const [revision, setRevision] = useState(0)
+  const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null)
   const editVersion = useRef(0)
+  const manualProject = useRef<string | null>(null)
   useEffect(() => {
-    if (!active) return
+    if (!active || manualProject.current === projectId) return
     const saved = normalizePreviewUrl(localStorage.getItem(previewUrlKey(projectId)) ?? '')
     setUrl(saved)
     setInput(saved ?? '')
     setInvalid(false)
+    setStatus(null)
     const controller = new AbortController()
     const version = editVersion.current
-    void getPreviewUrl(projectId, controller.signal)
-      .then((saved) => {
-        if (
-          controller.signal.aborted ||
-          editVersion.current !== version ||
-          typeof saved !== 'string'
-        )
-          return
-        const next = normalizePreviewUrl(saved)
-        if (!next) return
+    let pollTimer: ReturnType<typeof setTimeout> | undefined
+    let deadlineTimer: ReturnType<typeof setTimeout> | undefined
+    const current = () => !controller.signal.aborted && editVersion.current === version
+    const choose = (next: string) => {
+      if (!current()) return
+      setUrl(next)
+      setInput(next)
+      setStatus(null)
+      localStorage.setItem(previewUrlKey(projectId), next)
+      void savePreviewUrl(projectId, next).catch(() => {})
+      clearTimeout(deadlineTimer)
+    }
+    const path = `/api/dev-processes?project=${encodeURIComponent(projectId)}`
+    type Process = { command: string; code: number | null; url?: string }
+    const list = async (): Promise<Process[]> => {
+      const response = await fetch(path, { signal: controller.signal })
+      if (!response.ok) throw new Error('Dev processes unavailable')
+      return response.json()
+    }
+    void (async () => {
+      const stored = await getPreviewUrl(projectId, controller.signal).catch(() => null)
+      if (!current()) return
+      const next = typeof stored === 'string' ? normalizePreviewUrl(stored) : null
+      if (next) {
         setUrl(next)
         setInput(next)
         localStorage.setItem(previewUrlKey(projectId), next)
+      }
+      const entries = await list()
+      if (!current()) return
+      const live = entries.find((entry) => entry.code === null && entry.url)
+      if (live?.url) {
+        choose(live.url)
+        return
+      }
+      const response = await fetch(
+        `/api/dev-processes/command?project=${encodeURIComponent(projectId)}`,
+        { signal: controller.signal },
+      )
+      if (!response.ok) return
+      const { command } = (await response.json()) as { command: string | null }
+      if (!current() || !command) return
+      setStatus({ text: `Starting ${command}…` })
+      deadlineTimer = setTimeout(() => {
+        if (current()) setStatus({ text: `No URL from ${command}` })
+        clearTimeout(pollTimer)
+        controller.abort()
+      }, 90_000)
+      const started = await fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ command, origin: 'preview' }),
+        signal: controller.signal,
       })
-      .catch(() => {})
-    return () => controller.abort()
+      if (!started.ok) throw new Error('Dev process could not start')
+      const poll = async () => {
+        const processes = await list()
+        if (!current()) return
+        const process =
+          processes.find((entry) => entry.command === command && entry.code === null) ??
+          processes.findLast((entry) => entry.command === command)
+        if (process?.url) choose(process.url)
+        else if (process && process.code !== null) {
+          clearTimeout(deadlineTimer)
+          setStatus({ text: `Dev server exited (${process.code})`, error: true })
+        } else pollTimer = setTimeout(() => void poll().catch(failed), 1000)
+      }
+      await poll()
+    })().catch(failed)
+    function failed() {
+      if (!current()) return
+      clearTimeout(deadlineTimer)
+      setStatus(null)
+    }
+    return () => {
+      controller.abort()
+      clearTimeout(pollTimer)
+      clearTimeout(deadlineTimer)
+    }
   }, [projectId, active])
 
   return (
@@ -66,11 +132,16 @@ export function DevPreviewPanel({
               if (!next) return
               setUrl(next)
               setInput(next)
+              manualProject.current = projectId
+              setStatus(null)
               editVersion.current++
               localStorage.setItem(previewUrlKey(projectId), next)
               void savePreviewUrl(projectId, next).catch(() => {})
             }}
           />
+          {status && (
+            <p className={status.error ? 'text-app-error' : 'text-app-muted'}>{status.text}</p>
+          )}
           {url && !localPreviewUrl(url) && (
             <p className="text-app-muted">The agent can only open localhost URLs</p>
           )}
@@ -112,7 +183,7 @@ export function DevPreviewPanel({
         />
       ) : (
         <div className="flex flex-1 items-center justify-center p-6 text-sm text-app-muted">
-          Run your dev server in the terminal and enter its URL above
+          {!status && 'Run your dev server in the terminal and enter its URL above'}
         </div>
       )}
     </section>
