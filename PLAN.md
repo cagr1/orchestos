@@ -242,7 +242,8 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   nombró). Ninguno impone QA de otro proveedor: hay que hacerlo con un check propio.
   **GO de Carlos 2026-12-08**: lo ejecutado distinto de lo configurado **avisa, no bloquea** (respeta USO.78 y
   libertad con verificación); nivel del ejecutor = **dos niveles del rol Executor** (`mecanico` → Luna, `criterio` →
-  Sonnet), el orquestador elige el nivel en `create_task`, nunca el modelo. Orden:
+  Sonnet), el orquestador elige el nivel en `create_task`, nunca el modelo. Cerrado al cerrar sus cuatro hijos.
+  Sin delegación: padre, se cierra con sus hijos. Orden:
 - [x] **MET.1.1 — Recibo por tarea: configurado contra ejecutado.** (a)+(b) El run guarda el modelo pedido por la
   config y el efectivo; si difieren o ejecutó el agente del chat por falta de rol, una línea en la tarjeta de la
   tarea y en el hilo. Sin bloquear.
