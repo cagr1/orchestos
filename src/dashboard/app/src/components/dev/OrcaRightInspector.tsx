@@ -526,7 +526,7 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
       {/* Top Header with Tab Switcher (No redundant X button - only single toggle in ShellHeader) */}
       <div
         data-inspector-tabs
-        className="h-10 border-b border-app px-2 flex items-center justify-between bg-app-surface/40 flex-shrink-0"
+        className="h-10 border-b border-app px-2 flex items-center justify-between flex-shrink-0"
       >
         <div className="flex items-center gap-1 w-full justify-between">
           <Tooltip content="Project File Explorer">
