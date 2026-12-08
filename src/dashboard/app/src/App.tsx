@@ -2259,6 +2259,9 @@ export default function App() {
           isRightInspectorOpen={isRightInspectorOpen}
           navOpen={mode !== 'settings' && isLeftSidebarOpen}
           panelSurface={mode !== 'settings'}
+          inspectorOpen={
+            mode === 'dev' && showCodeTools && isRightInspectorOpen && !!currentProject
+          }
           onTogglePreview={mode === 'dev' ? handleOpenPreview : undefined}
           previewOpen={devBrowserOpen}
           onToggleTerminal={mode === 'dev' && showCodeTools ? handleOpenTerminal : undefined}

@@ -12,6 +12,7 @@ interface ShellHeaderProps {
   navOpen?: boolean
   /** The panel's surface reaches the top: tabs and right controls sit on it, one body with the panel. */
   panelSurface?: boolean
+  inspectorOpen?: boolean
   /** Presentes solo en Dev. */
   onTogglePreview?: () => void
   previewOpen?: boolean
@@ -31,11 +32,57 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
   isRightInspectorOpen = true,
   navOpen = false,
   panelSurface = false,
+  inspectorOpen = false,
   onTogglePreview,
   previewOpen = false,
   onToggleTerminal,
   terminalOpen = false,
 }) => {
+  const toggles = (
+    <div className="flex items-center gap-1">
+      {onTogglePreview && (
+        <Tooltip content="Browser">
+          <button
+            type="button"
+            data-preview-toggle
+            onClick={onTogglePreview}
+            aria-pressed={previewOpen}
+            aria-label="Browser"
+            className={toggleClass(previewOpen)}
+          >
+            <Globe className="w-3.5 h-3.5" />
+          </button>
+        </Tooltip>
+      )}
+      {onToggleTerminal && (
+        <Tooltip content="Terminal (Ctrl+`)">
+          <button
+            type="button"
+            data-terminal-toggle
+            onClick={onToggleTerminal}
+            aria-pressed={terminalOpen}
+            aria-label="Terminal"
+            className={toggleClass(terminalOpen)}
+          >
+            <SquareTerminal className="w-3.5 h-3.5" />
+          </button>
+        </Tooltip>
+      )}
+      {onToggleRightInspector && (
+        <Tooltip content="Toggle Right Workspace Panel">
+          <button
+            type="button"
+            onClick={onToggleRightInspector}
+            aria-pressed={isRightInspectorOpen}
+            className="p-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-surface transition-colors"
+            aria-label="Toggle Right Workspace Panel"
+          >
+            <PanelRight className="w-3.5 h-3.5" />
+          </button>
+        </Tooltip>
+      )}
+    </div>
+  )
   return (
     <header
       data-shell-header
@@ -83,54 +130,20 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
 
       {/* Dev session tabs are portaled here: one strip with the panel below, like a browser. */}
       <div
-        className={`flex h-full min-w-0 flex-1 items-center pr-3.5 ${panelSurface ? 'bg-app-surface rounded-tl-[10px]' : ''}`}
+        className={`flex h-full min-w-0 flex-1 items-center ${inspectorOpen ? '' : 'pr-3.5'} ${panelSurface ? 'bg-app-surface rounded-tl-[10px]' : ''}`}
       >
         <div id="shell-header-tabs" className="flex h-full min-w-0 flex-1 items-center" />
-
-        <div className="flex items-center gap-1">
-          {onTogglePreview && (
-            <Tooltip content="Browser">
-              <button
-                type="button"
-                data-preview-toggle
-                onClick={onTogglePreview}
-                aria-pressed={previewOpen}
-                aria-label="Browser"
-                className={toggleClass(previewOpen)}
-              >
-                <Globe className="w-3.5 h-3.5" />
-              </button>
-            </Tooltip>
-          )}
-          {onToggleTerminal && (
-            <Tooltip content="Terminal (Ctrl+`)">
-              <button
-                type="button"
-                data-terminal-toggle
-                onClick={onToggleTerminal}
-                aria-pressed={terminalOpen}
-                aria-label="Terminal"
-                className={toggleClass(terminalOpen)}
-              >
-                <SquareTerminal className="w-3.5 h-3.5" />
-              </button>
-            </Tooltip>
-          )}
-          {onToggleRightInspector && (
-            <Tooltip content="Toggle Right Workspace Panel">
-              <button
-                type="button"
-                onClick={onToggleRightInspector}
-                aria-pressed={isRightInspectorOpen}
-                className="p-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-surface transition-colors"
-                aria-label="Toggle Right Workspace Panel"
-              >
-                <PanelRight className="w-3.5 h-3.5" />
-              </button>
-            </Tooltip>
-          )}
-        </div>
+        {!inspectorOpen && toggles}
       </div>
+      {/* Over an open inspector the controls take its background and its divider runs to the top. */}
+      {inspectorOpen && (
+        <div
+          className="flex h-full shrink-0 items-center justify-end border-l border-app bg-app-bg pr-3.5"
+          style={{ width: 'var(--inspector-width)' }}
+        >
+          {toggles}
+        </div>
+      )}
     </header>
   )
 }

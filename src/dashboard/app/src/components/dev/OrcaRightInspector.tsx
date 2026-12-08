@@ -507,6 +507,7 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
   return (
     <ResizableAside
       side="right"
+      widthVar="--inspector-width"
       className="flex-shrink-0 border-l border-app bg-app-bg flex flex-col h-full text-app select-none z-10"
     >
       {/* Top Header with Tab Switcher (No redundant X button - only single toggle in ShellHeader) */}
