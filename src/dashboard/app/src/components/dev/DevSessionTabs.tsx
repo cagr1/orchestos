@@ -1,5 +1,6 @@
 import { GitCompare, Loader2, Plus, SquareTerminal, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Tooltip } from '@/components/ui/tooltip'
 import { getConfig } from '../../api/settings'
 import type { AgentItem } from '../../types/orchestos'
@@ -99,6 +100,8 @@ export function DevSessionTabs({
       ?.querySelector<HTMLElement>('[aria-selected="true"]')
       ?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
   }, [state.activeId])
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
+  useEffect(() => setHeaderSlot(document.getElementById('shell-header-tabs')), [])
   const fade = `linear-gradient(to right, ${hidden.left ? 'transparent' : '#000'}, #000 24px, #000 calc(100% - 24px), ${hidden.right ? 'transparent' : '#000'})`
   const choose = (option: LaunchOption) => {
     setAnchor(null)
@@ -112,10 +115,14 @@ export function DevSessionTabs({
       }),
     )
   }
-  return (
+  const strip = (
     <div
       data-dev-session-tabs
-      className="flex h-10 min-w-0 shrink-0 items-center gap-1 bg-app-bg px-2 py-1"
+      className={
+        headerSlot
+          ? 'flex h-full min-w-0 items-end gap-1 pl-3'
+          : 'flex h-10 min-w-0 shrink-0 items-center gap-1 bg-app-bg px-2 py-1'
+      }
     >
       <div
         role="tablist"
@@ -127,7 +134,7 @@ export function DevSessionTabs({
         }}
         onScroll={measure}
         style={{ maskImage: fade, WebkitMaskImage: fade }}
-        className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className={`flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${headerSlot ? 'h-full items-end' : 'items-center'}`}
       >
         {state.tabs.map((tab) => {
           const session =
@@ -145,7 +152,7 @@ export function DevSessionTabs({
           return (
             <div
               key={tab.id}
-              className={`group relative flex w-56 min-w-32 shrink items-center rounded-lg ${state.activeId === tab.id ? 'bg-app-surface text-app' : 'text-app-muted hover:bg-app-hover hover:text-app'}`}
+              className={`group relative flex w-56 min-w-32 shrink items-center ${headerSlot ? 'h-9 rounded-t-[10px]' : 'rounded-lg'} ${state.activeId === tab.id ? 'bg-app-surface text-app' : `text-app-muted hover:text-app ${headerSlot ? 'mb-1 h-8 rounded-[8px] hover:bg-app-surface/50' : 'hover:bg-app-hover'}`}`}
             >
               {(tab.type === 'file' || tab.type === 'diff' ? tab.path : title) ? (
                 <Tooltip content={tab.type === 'file' || tab.type === 'diff' ? tab.path : title}>
@@ -272,7 +279,7 @@ export function DevSessionTabs({
           const rect = event.currentTarget.getBoundingClientRect()
           setAnchor(anchor ? null : { left: rect.left, top: rect.bottom + 4 })
         }}
-        className="shrink-0 rounded-lg p-2 text-app-muted hover:bg-app-hover hover:text-app"
+        className={`shrink-0 rounded-lg p-2 text-app-muted hover:bg-app-hover hover:text-app ${headerSlot ? 'mb-0.5' : ''}`}
       >
         <Plus size={16} />
       </button>
@@ -289,4 +296,5 @@ export function DevSessionTabs({
       )}
     </div>
   )
+  return headerSlot ? createPortal(strip, headerSlot) : strip
 }

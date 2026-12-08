@@ -2257,6 +2257,7 @@ export default function App() {
               : undefined
           }
           isRightInspectorOpen={isRightInspectorOpen}
+          navOpen={mode !== 'settings' && isLeftSidebarOpen}
           onTogglePreview={mode === 'dev' ? handleOpenPreview : undefined}
           previewOpen={devBrowserOpen}
           onToggleTerminal={mode === 'dev' && showCodeTools ? handleOpenTerminal : undefined}

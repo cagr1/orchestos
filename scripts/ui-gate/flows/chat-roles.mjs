@@ -133,7 +133,15 @@ export default async function chatRoles({ page, api, step, shot, visible, cleanu
     }
     return false
   }
-  await page.getByRole('button', { name: /GPT-6-Luna · medium/ }).waitFor({ state: 'visible' })
+  await page
+    .getByRole('button', { name: /GPT-6-Luna/i })
+    .first()
+    .waitFor({ state: 'visible' })
+  await page
+    .locator('[data-effort-control]')
+    .filter({ hasText: /^\s*medium\s*$/ })
+    .last()
+    .waitFor({ state: 'visible' })
   await sendTurn('How many lines are in the README?')
   await step(
     'question turn receives a response',

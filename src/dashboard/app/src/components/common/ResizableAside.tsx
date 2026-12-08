@@ -11,12 +11,15 @@ export function ResizableAside({
   children,
   storageId,
   limits,
+  widthVar,
 }: {
   side: 'left' | 'right'
   className: string
   children: ReactNode
   storageId?: string
   limits?: { min: number; max: number; initial: number }
+  /** Publishes the width as a CSS variable so the header can line up with this aside. */
+  widthVar?: string
 }) {
   const { min, max, initial } = limits ?? defaultLimits[side]
   // v2: until 2026-11-19 every first load saved the default, so a new `initial` never reached anyone.
@@ -86,6 +89,13 @@ export function ResizableAside({
     drag.current = null
     setDragging(false)
   }
+  useEffect(() => {
+    if (!widthVar) return
+    document.documentElement.style.setProperty(widthVar, `${renderedWidth}px`)
+    return () => {
+      document.documentElement.style.removeProperty(widthVar)
+    }
+  }, [widthVar, renderedWidth])
   return (
     <aside
       ref={aside}

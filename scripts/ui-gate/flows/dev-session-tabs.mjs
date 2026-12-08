@@ -407,7 +407,11 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   await fresh
     .getByRole('heading', { name: `What should we work on in ${basename(root)}?`, exact: true })
     .waitFor()
-  await fresh.getByRole('button', { name: /Luna.*medium/i }).waitFor()
+  await fresh.getByRole('button', { name: /Luna/i }).first().waitFor()
+  await fresh
+    .locator('[data-effort-control]')
+    .filter({ hasText: /^\s*medium\s*$/ })
+    .waitFor()
   const centered = await fresh.evaluate((root) => {
     const composer = root.querySelector('[data-composer-region]').getBoundingClientRect()
     const area = root.getBoundingClientRect()

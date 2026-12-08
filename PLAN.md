@@ -108,6 +108,9 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   Editar un mensaje: sin diálogo; editor dentro del mensaje, y solo al enviar se descarta lo posterior (como los
   ADE); sale por el Send del composer con su modelo y esfuerzo. `ui:gate chat-rewind` 6/6. Dev igual (no tenía
   Edit): retrocede solo la conversación, los archivos quedan; `ui:gate dev-rewind` 3/3 con turno real de Haiku.
+  Pestañas de Dev en la barra superior, a la altura del logo; la activa se funde con el panel (como un navegador);
+  sin líneas bajo la cabecera ni junto al sidebar. `ui:gate` shell-look 75/75, dev-session-tabs 50/50, dev-terminal 18/18.
+  Alertas (borrar proyecto, confirmar, descartar, Settings) con borde neutro; rojo solo el título y el botón.
   Sin delegación: fixes de una a cinco líneas, hechos por el cerebro con captura.
 - [ ] **NORTE.2 — Una web desde cero, codo a codo.** Sesión real con Carlos, proyecto nuevo (no copia): primera
   versión en < 15 min; cada vuelta señalar → cambio visible en < 2 min. Se mide en vivo; NORTE.1 queda retirado.

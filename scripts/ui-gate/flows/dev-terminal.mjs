@@ -86,11 +86,13 @@ export default async function devTerminal({ page, api, step, visible, cleanup, s
     await panel.evaluate((el) => {
       const area = el.parentElement.parentElement
       const rect = el.getBoundingClientRect()
-      const tabs = area.querySelector('[data-dev-session-tabs]').getBoundingClientRect()
+      // The tabs live in the header strip (12-08), so the terminal fills the whole center column.
+      const tabs = area.querySelector('[data-dev-session-tabs]')
+      const tabsHeight = tabs ? tabs.getBoundingClientRect().height : 0
       const center = area.getBoundingClientRect()
       return (
         Math.abs(rect.width - center.width) < 2 &&
-        Math.abs(rect.height - (center.height - tabs.height)) < 2
+        Math.abs(rect.height - (center.height - tabsHeight)) < 2
       )
     }),
   )

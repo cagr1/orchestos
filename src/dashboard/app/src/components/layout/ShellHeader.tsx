@@ -8,6 +8,8 @@ interface ShellHeaderProps {
   onToggleLeftSidebar?: () => void
   onToggleRightInspector?: () => void
   isRightInspectorOpen?: boolean
+  /** With the sidebar open, the brand block is as wide as it, so the tabs start over the panel. */
+  navOpen?: boolean
   /** Presentes solo en Dev. */
   onTogglePreview?: () => void
   previewOpen?: boolean
@@ -25,6 +27,7 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
   onToggleLeftSidebar,
   onToggleRightInspector,
   isRightInspectorOpen = true,
+  navOpen = false,
   onTogglePreview,
   previewOpen = false,
   onToggleTerminal,
@@ -33,10 +36,13 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
   return (
     <header
       data-shell-header
-      className="h-11 border-b border-app bg-app-bg px-3.5 flex items-center justify-between select-none text-app flex-shrink-0 z-20"
+      className="h-11 bg-app-bg pr-3.5 flex items-center select-none text-app flex-shrink-0 z-20"
     >
       {/* Left: Brand + Search + Sidebar Toggle */}
-      <div className="flex items-center gap-3">
+      <div
+        className="flex shrink-0 items-center gap-3 pl-3.5"
+        style={navOpen ? { width: 'var(--nav-width)' } : undefined}
+      >
         <div className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-app cursor-pointer select-none">
           <BrandMark className="h-[22px] w-[22px] text-app" />
           <span className="text-app">Orchest</span>
@@ -72,7 +78,9 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
         </div>
       </div>
 
-      {/* Right: Only single toggle button for right inspector (status indicator removed as requested) */}
+      {/* Dev session tabs are portaled here: one strip with the panel below, like a browser. */}
+      <div id="shell-header-tabs" className="flex h-full min-w-0 flex-1 items-end" />
+
       <div className="flex items-center gap-1">
         {onTogglePreview && (
           <Tooltip content="Browser">

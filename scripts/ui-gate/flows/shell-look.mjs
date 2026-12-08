@@ -120,9 +120,8 @@ export default async function shellLook({
     )
     await step(
       `${view}: sidebar divider and flat header`,
-      facts.sidebarBorderRight.every((w) => (view === 'chat' ? w > 0 : w === 0)) &&
-        // USO.4 (705e205a): divisor de 1 px bajo la barra superior, a propósito.
-        facts.headerBorderBottom === 1,
+      // 12-08 (Carlos): sin líneas; el panel más claro y su esquina redonda separan, como un navegador.
+      facts.sidebarBorderRight.every((w) => w === 0) && facts.headerBorderBottom === 0,
       `aside border-right=${facts.sidebarBorderRight.join(',')} header border-bottom=${facts.headerBorderBottom}`,
     )
     await step(
@@ -881,19 +880,22 @@ export default async function shellLook({
     const devSessionTabs = document.querySelector('[data-dev-session-tabs]')
     if (!inspector || !devSessionTabs) return null
     return {
-      inspectorBottom: inspector.getBoundingClientRect().bottom,
+      // Tabs sit in the header strip (12-08): the inspector starts right under them.
+      inspectorTop: inspector.getBoundingClientRect().top,
       devSessionTabsBottom: devSessionTabs.getBoundingClientRect().bottom,
     }
   })
   await step(
-    'inspector line aligned',
+    'inspector starts under the header tabs',
     inspectorAlignment !== null &&
-      Math.abs(inspectorAlignment.inspectorBottom - inspectorAlignment.devSessionTabsBottom) <= 1,
+      Math.abs(inspectorAlignment.inspectorTop - inspectorAlignment.devSessionTabsBottom) <= 1,
     JSON.stringify(inspectorAlignment),
   )
   // UI.27.3 — the same separator supports both sides, persistence, limits and keyboard input.
   const resize = async (side, delta) => {
-    const separator = page.locator(`[data-resizable-aside="${side}"] hr[aria-label^="Resize"]`)
+    const separator = page.locator(
+      `[data-resizable-aside="${side}"] hr[aria-label^="Resize"]:visible`,
+    )
     const box = await separator.boundingBox()
     if (!box) throw new Error(`Missing ${side} separator`)
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
@@ -908,13 +910,15 @@ export default async function shellLook({
   }
   const asideWidth = (side) =>
     page
-      .locator(`[data-resizable-aside="${side}"]`)
+      .locator(`[data-resizable-aside="${side}"]:visible`)
       .evaluate((el) => el.getBoundingClientRect().width)
   for (const [side, initial, delta, min, max] of [
     ['left', 256, 64, 200, 420],
     ['right', 300, -80, 280, 640],
   ]) {
-    const separator = page.locator(`[data-resizable-aside="${side}"] hr[aria-label^="Resize"]`)
+    const separator = page.locator(
+      `[data-resizable-aside="${side}"] hr[aria-label^="Resize"]:visible`,
+    )
     await separator.dblclick()
     const capture = await resize(side, delta)
     const changed = await asideWidth(side)
@@ -964,12 +968,15 @@ export default async function shellLook({
     .evaluate((el) => el.getBoundingClientRect().width)
   await step('resizing preserves 360px central thread', centerWidth >= 359, String(centerWidth))
   for (const side of ['left', 'right'])
-    await page.locator(`[data-resizable-aside="${side}"] hr[aria-label^="Resize"]`).dblclick()
+    await page
+      .locator(`[data-resizable-aside="${side}"] hr[aria-label^="Resize"]:visible`)
+      .dblclick()
   await page.getByRole('button', { name: 'Toggle Navigation Sidebar', exact: true }).click()
   await step(
     'collapsed navigation has no resize handle',
-    (await page.locator('[data-resizable-aside="left"] hr[aria-label^="Resize"]').isVisible()) ===
-      false,
+    (await page
+      .locator('[data-resizable-aside="left"] hr[aria-label^="Resize"]:visible')
+      .isVisible()) === false,
     'left separator hidden',
   )
   await page.getByRole('button', { name: 'Toggle Navigation Sidebar', exact: true }).click()

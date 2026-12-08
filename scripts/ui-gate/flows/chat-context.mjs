@@ -152,7 +152,15 @@ export default async function chatContext({
   await projectButton.click()
 
   const codexSession = await startChat(page, 'Codex', basename(projectRoot))
-  await page.getByRole('button', { name: /GPT-6-Luna · medium/i }).waitFor({ state: 'visible' })
+  await page
+    .getByRole('button', { name: /GPT-6-Luna/i })
+    .first()
+    .waitFor({ state: 'visible' })
+  await page
+    .locator('[data-effort-control]')
+    .filter({ hasText: /^\s*medium\s*$/ })
+    .last()
+    .waitFor({ state: 'visible' })
   const composer = page.locator('textarea:visible').last()
   const codexReply = await sendTurn(page, api, project.id, codexSession.id, composer, prompt)
   const codexPrompt = readFileSync(join(captureDir, `chat-prompt-${codexSession.id}.txt`), 'utf8')

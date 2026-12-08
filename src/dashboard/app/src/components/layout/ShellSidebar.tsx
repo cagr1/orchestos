@@ -108,7 +108,8 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
   return (
     <ResizableAside
       side="left"
-      className="flex-shrink-0 border-r border-app bg-app-bg flex flex-col justify-between select-none text-app z-10"
+      widthVar="--nav-width"
+      className="flex-shrink-0 bg-app-bg flex flex-col justify-between select-none text-app z-10"
     >
       {/* Top Segmented Controls: [ Chat ] vs [ </> Dev ] */}
       <div className="p-3">
