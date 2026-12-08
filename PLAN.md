@@ -100,6 +100,8 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   inspector) y `DevSessionTabs.tsx`; captura `docs/done/evidence/USO.89/dev-browser.png`. También: el aviso de versión
   nueva es una notificación arriba a la derecha (`fe6ba769`). Graphite y Carbon usan el acento que promete
   Settings (gris, blanco), no azul: foco y notificaciones lo siguen (`--info`/`--focus-ring` = `--app-accent`).
+  Modelo y esfuerzo en selectores separados en el composer (Chat y Dev; esfuerzo = pastilla con menú, como
+  Auto-edit); flows `ui:gate` ajustados. Captura `docs/done/evidence/UI-effort-pill/`.
   Sin delegación: fixes de una a cinco líneas, hechos por el cerebro con captura.
 - [ ] **NORTE.2 — Una web desde cero, codo a codo.** Sesión real con Carlos, proyecto nuevo (no copia): primera
   versión en < 15 min; cada vuelta señalar → cambio visible en < 2 min. Se mide en vivo; NORTE.1 queda retirado.

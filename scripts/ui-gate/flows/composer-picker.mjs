@@ -80,7 +80,7 @@ export default async function composerPicker({ page, api, step, shot, visible, c
     .locator('[data-composer-region] button.font-mono:not([aria-label])')
     .last()
   await codexControl.click()
-  const selector = page.getByRole('dialog', { name: 'Model and effort selector' })
+  const selector = page.getByRole('dialog', { name: 'Model selector' })
   const codexSearch = selector.getByLabel('Search models')
   await step('Codex model selector has no search input', (await codexSearch.count()) === 0)
   const codexModelList = selector.locator('.overflow-y-auto')
@@ -150,10 +150,14 @@ export default async function composerPicker({ page, api, step, shot, visible, c
   await snapshotSession('after-click')
   await codexControl.click()
   await snapshotSession('reopened')
-  const codexEffortSection = selector.getByText('Effort', { exact: true }).locator('xpath=..')
+  await page.keyboard.press('Escape')
+  await page.locator('[data-composer-region] [data-effort-control]').last().click()
+  const codexEffortSection = page.getByRole('menu', { name: 'Effort levels' })
   const codexEffortsVisible = await Promise.all(
     codexModel.efforts.map((effort) =>
-      codexEffortSection.getByRole('button', { name: new RegExp(`^${effort}$`, 'i') }).isVisible(),
+      codexEffortSection
+        .getByRole('menuitemradio', { name: new RegExp(`^${effort}$`, 'i') })
+        .isVisible(),
     ),
   )
   let effortDetail = JSON.stringify({ model: codexModel.id, efforts: codexModel.efforts })
@@ -169,7 +173,7 @@ export default async function composerPicker({ page, api, step, shot, visible, c
       })),
     )
     const visibleEfforts = await codexEffortSection
-      .getByRole('button')
+      .getByRole('menuitemradio')
       .evaluateAll((buttons) =>
         buttons
           .filter((button) => button.getClientRects().length > 0)

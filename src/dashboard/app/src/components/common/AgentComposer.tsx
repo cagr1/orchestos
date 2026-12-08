@@ -206,7 +206,7 @@ const SLASH_COMMANDS: SlashCommand[] = [
   { cmd: '/cut', label: 'Wrap up: hand off, commit and push', source: 'builtin' },
   { cmd: '/rename', label: 'Rename this conversation', source: 'builtin' },
   { cmd: '/usage', label: 'Open CLI usage', source: 'builtin' },
-  { cmd: '/model', label: 'Choose model and effort', source: 'builtin' },
+  { cmd: '/model', label: 'Choose model', source: 'builtin' },
   { cmd: '/archive', label: 'Archive this conversation', source: 'builtin' },
 ]
 
@@ -526,6 +526,16 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
   }, [showApprovalMenu])
+  const [showEffortMenu, setShowEffortMenu] = useState(false)
+  const effortMenuRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!showEffortMenu) return
+    const close = (event: MouseEvent) => {
+      if (!effortMenuRef.current?.contains(event.target as Node)) setShowEffortMenu(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [showEffortMenu])
   const [activeModelIndex, setActiveModelIndex] = useState(0)
   const [attachments, setAttachments] = useState<ChatAttachment[]>([])
   const [attachError, setAttachError] = useState<string | null>(null)
@@ -1154,14 +1164,14 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
         </div>
       )}
 
-      {/* Model & Effort Unified Dropdown */}
+      {/* Model Dropdown */}
       {showDropdown && (
         // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Captura navegación y Escape de los controles del selector; no es una acción por clic.
         <div
           ref={dropdownRef}
           role="dialog"
-          aria-label="Model and effort selector"
-          className="absolute left-10 bottom-12 w-80 max-h-[55vh] overflow-hidden rounded-card bg-app-surface border border-app shadow-2xl p-3 z-50 animate-in fade-in duration-100 text-xs text-app select-none"
+          aria-label="Model selector"
+          className="absolute left-10 bottom-12 w-72 max-h-[55vh] overflow-hidden rounded-card bg-app-surface border border-app shadow-2xl p-3 z-50 animate-in fade-in duration-100 text-xs text-app select-none"
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
               setShowDropdown(false)
@@ -1183,8 +1193,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
             }
           }}
         >
-          <div className="grid grid-cols-[1fr_110px] gap-3">
-            {/* Left: Models */}
+          <div>
             <div className="min-w-0 space-y-1 px-2">
               <div className="text-[10px] font-mono uppercase tracking-wider text-app-muted mb-1.5">
                 Model
@@ -1266,39 +1275,6 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                 )}
               </div>
             </div>
-
-            {/* Right: 4-step vertical slider for Effort */}
-            {effortSteps.length > 0 && (
-              <div className="space-y-1 border-l border-app pl-3">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-app-muted mb-1.5">
-                  Effort
-                </div>
-                <div className="flex flex-col gap-1 relative py-1">
-                  {effortSteps.map((step) => {
-                    const isActive = step === selectedEffort
-                    return (
-                      <button
-                        key={step}
-                        type="button"
-                        onClick={() => chooseEffort(step)}
-                        className={`flex items-center gap-2 px-2 py-1 rounded-control text-xs transition-colors text-left ${
-                          isActive
-                            ? 'text-app font-semibold bg-app-elevated border border-app'
-                            : 'text-app-muted hover:text-app hover:bg-app-elevated/40'
-                        }`}
-                      >
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
-                            isActive ? 'bg-app-accent' : 'bg-app-muted/40'
-                          }`}
-                        />
-                        <span>{step[0]?.toUpperCase() + step.slice(1)}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
           </div>
         </div>
       )}
@@ -1571,25 +1547,21 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
               </div>
             )}
 
-            {/* Model and effort merged into one compact dropdown Sonnet 3.7 · High ▾ */}
             <div className="flex flex-col items-start">
-              <Tooltip content="Select model and reasoning effort">
+              <Tooltip content="Select model">
                 <button
                   type="button"
                   onClick={() => {
                     if (modelsReady) {
                       setActiveModelIndex(0)
+                      setShowEffortMenu(false)
                       setShowDropdown(!showDropdown)
                     }
                   }}
                   disabled={!modelsReady}
                   className="flex items-center gap-1 px-2 py-1 rounded-control bg-app-bg border border-app/60 hover:border-app text-app text-[11px] font-mono transition-colors disabled:cursor-not-allowed disabled:text-app-muted"
                 >
-                  <span>
-                    {isLoadingModels
-                      ? 'Loading models…'
-                      : `${shortModelLabel}${effortSteps.length && effortSteps.includes(selectedEffort) ? ` · ${selectedEffort}` : ''}`}
-                  </span>
+                  <span>{isLoadingModels ? 'Loading models…' : shortModelLabel}</span>
                   <ChevronDown className="w-3 h-3 text-app-muted" />
                 </button>
               </Tooltip>
@@ -1599,6 +1571,61 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                 </div>
               )}
             </div>
+            {effortSteps.length > 0 && (
+              // biome-ignore lint/a11y/noStaticElementInteractions: Captura Escape de los controles para cerrar el menú; no es una acción por clic.
+              // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Captura Escape de los controles para cerrar el menú; no es una acción por clic.
+              <div
+                ref={effortMenuRef}
+                className="relative"
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setShowEffortMenu(false)
+                }}
+              >
+                <button
+                  type="button"
+                  data-effort-control
+                  aria-label="Reasoning effort"
+                  aria-haspopup="menu"
+                  aria-expanded={showEffortMenu}
+                  onClick={() => {
+                    setShowEffortMenu(!showEffortMenu)
+                    setShowDropdown(false)
+                  }}
+                  className="flex items-center gap-1 px-2 py-1 rounded-control bg-app-bg border border-app/60 hover:border-app text-app text-[11px] font-mono transition-colors"
+                >
+                  {effortSteps.includes(selectedEffort) ? selectedEffort : 'auto'}
+                  <ChevronDown className="w-3 h-3 text-app-muted" />
+                </button>
+                {showEffortMenu && (
+                  <div
+                    role="menu"
+                    aria-label="Effort levels"
+                    className="absolute left-0 bottom-full mb-2 w-40 rounded-card bg-app-surface border border-app shadow-2xl p-1.5 z-50 text-xs text-app"
+                  >
+                    {effortSteps.map((step) => (
+                      <button
+                        key={step}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={selectedEffort === step}
+                        onClick={() => {
+                          chooseEffort(step)
+                          setShowEffortMenu(false)
+                        }}
+                        className="w-full flex items-center justify-between px-2 py-1.5 rounded-control text-left text-app-muted hover:text-app hover:bg-app-elevated/40"
+                      >
+                        <span className={selectedEffort === step ? 'text-app' : ''}>
+                          {step[0]?.toUpperCase() + step.slice(1)}
+                        </span>
+                        {selectedEffort === step && (
+                          <Check className="w-3.5 h-3.5 text-app-accent" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             {hasProject && (
               // biome-ignore lint/a11y/noStaticElementInteractions: Captura Escape de los controles para cerrar el menú; no es una acción por clic.
               // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Captura Escape de los controles para cerrar el menú; no es una acción por clic.

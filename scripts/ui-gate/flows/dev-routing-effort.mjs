@@ -98,15 +98,15 @@ export default async function devRoutingEffort({ page, api, step, shot, cleanup,
   const projectButton = page.getByRole('button', { name: basename(projectRoot), exact: true })
   await projectButton.click()
   await page.getByText('USO44 previous high turn', { exact: true }).waitFor()
-  const control = page.locator('[data-composer-region] button.font-mono:not([aria-label])').last()
+  const control = page.locator('[data-composer-region] [data-effort-control]').last()
   await page.waitForFunction(() =>
-    [
-      ...document.querySelectorAll('[data-composer-region] button.font-mono:not([aria-label])'),
-    ].some((button) => button.textContent.trim().endsWith('· medium')),
+    [...document.querySelectorAll('[data-composer-region] [data-effort-control]')].some(
+      (button) => button.textContent.trim() === 'medium',
+    ),
   )
   await step(
     'existing session starts with routing medium',
-    (await control.innerText()).trim().endsWith('· medium'),
+    (await control.innerText()).trim() === 'medium',
   )
   await shot('existing-routing-medium')
   await page.getByText('USO44 previous high turn', { exact: true }).click()
@@ -114,7 +114,7 @@ export default async function devRoutingEffort({ page, api, step, shot, cleanup,
   await page.waitForTimeout(1000)
   await step(
     'thread and sidebar clicks preserve medium',
-    (await control.innerText()).trim().endsWith('· medium'),
+    (await control.innerText()).trim() === 'medium',
   )
   await shot('clicks-preserve-medium')
   const response = page.waitForResponse(
@@ -139,9 +139,9 @@ export default async function devRoutingEffort({ page, api, step, shot, cleanup,
   await shot('completed-medium-turn')
   // USO.48: lo elegido a mano se queda al irse a otra vista y volver, y tras recargar.
   await control.click()
-  await page.getByRole('button', { name: 'High', exact: true }).click()
+  await page.getByRole('menuitemradio', { name: 'High', exact: true }).click()
   await page.keyboard.press('Escape')
-  await control.filter({ hasText: /· high\s*$/ }).waitFor()
+  await control.filter({ hasText: /^\s*high\s*$/ }).waitFor()
   await page.getByRole('button', { name: 'Chat', exact: true }).click()
   await page.waitForTimeout(500)
   await page.getByRole('button', { name: 'Dev', exact: true }).click()
@@ -149,7 +149,7 @@ export default async function devRoutingEffort({ page, api, step, shot, cleanup,
   await page.waitForTimeout(1000)
   await step(
     'manual high survives leaving Dev and coming back',
-    (await control.innerText()).trim().endsWith('· high'),
+    (await control.innerText()).trim() === 'high',
     await control.innerText(),
   )
   await shot('manual-high-after-return')
@@ -159,7 +159,7 @@ export default async function devRoutingEffort({ page, api, step, shot, cleanup,
   await page.waitForTimeout(1000)
   await step(
     'manual high survives a reload',
-    (await control.innerText()).trim().endsWith('· high'),
+    (await control.innerText()).trim() === 'high',
     await control.innerText(),
   )
   await page.getByRole('button', { name: 'New tab', exact: true }).click()
@@ -168,16 +168,16 @@ export default async function devRoutingEffort({ page, api, step, shot, cleanup,
     .getByRole('option', { name: 'Claude', exact: true })
     .click()
   await page.locator('[data-new-session-tab][aria-selected="true"]').waitFor()
-  await control.filter({ hasText: /· medium\s*$/ }).waitFor()
+  await control.filter({ hasText: /^\s*medium\s*$/ }).waitFor()
   await step(
     'new session tab starts with routing medium',
-    (await control.innerText()).trim().endsWith('· medium'),
+    (await control.innerText()).trim() === 'medium',
   )
   // USO.48: en la pestaña nueva, elegir high y enviar crea la sesión con high y la pestaña siguiente vuelve a routing.
   await control.click()
-  await page.getByRole('button', { name: 'High', exact: true }).click()
+  await page.getByRole('menuitemradio', { name: 'High', exact: true }).click()
   await page.keyboard.press('Escape')
-  await control.filter({ hasText: /· high\s*$/ }).waitFor()
+  await control.filter({ hasText: /^\s*high\s*$/ }).waitFor()
   const newTabResponse = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/chat',
@@ -194,7 +194,7 @@ export default async function devRoutingEffort({ page, api, step, shot, cleanup,
     newTabCompleted.ok() &&
       newTabBody.effort === 'high' &&
       newTabBody.sessionId !== sessionId &&
-      (await control.innerText()).trim().endsWith('· high'),
+      (await control.innerText()).trim() === 'high',
     JSON.stringify({
       effort: newTabBody.effort,
       sessionId: newTabBody.sessionId,
@@ -208,9 +208,9 @@ export default async function devRoutingEffort({ page, api, step, shot, cleanup,
     .getByRole('option', { name: 'Claude', exact: true })
     .click()
   await page.locator('[data-new-session-tab][aria-selected="true"]').waitFor()
-  await control.filter({ hasText: /· medium\s*$/ }).waitFor()
+  await control.filter({ hasText: /^\s*medium\s*$/ }).waitFor()
   await step(
     'next new tab is back on routing medium',
-    (await control.innerText()).trim().endsWith('· medium'),
+    (await control.innerText()).trim() === 'medium',
   )
 }

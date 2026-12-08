@@ -279,18 +279,14 @@ export default async function appearance({
     await shot(`picker-${value}`)
     await step(
       `composer picker stays inside viewport at ${value}`,
-      await page
-        .getByRole('dialog', { name: 'Model and effort selector', exact: true })
-        .evaluate((el) => {
-          const r = el.getBoundingClientRect()
-          return (
-            r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1
-          )
-        }),
+      await page.getByRole('dialog', { name: 'Model selector', exact: true }).evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        return r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1
+      }),
     )
     await page.getByRole('button', { name: 'Files', exact: true }).click()
     await page
-      .getByRole('dialog', { name: 'Model and effort selector', exact: true })
+      .getByRole('dialog', { name: 'Model selector', exact: true })
       .waitFor({ state: 'detached' })
     await page.keyboard.press(`${primary}+KeyK`)
     const palette = page.getByRole('dialog', { name: 'Command palette', exact: true })

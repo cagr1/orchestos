@@ -111,16 +111,14 @@ async function checkAnswer(page, step, shot, view, root) {
 
 async function checkEffort(page, step, shot, view) {
   // USO.44 — el effort elegido sobrevive al cerrar el selector con clics fuera.
-  const control = page.locator('[data-composer-region] button.font-mono:not([aria-label])').last()
+  const control = page.locator('[data-composer-region] [data-effort-control]').last()
   await control.click()
-  const selector = page.getByRole('dialog', { name: 'Model and effort selector' })
+  const selector = page.getByRole('menu', { name: 'Effort levels' })
   await selector.waitFor({ timeout: 10_000 })
-  const buttons = selector
-    .locator('button')
-    .filter({ hasText: /^(minimal|low|medium|high|xhigh|max)$/i })
+  const buttons = selector.getByRole('menuitemradio')
   const efforts = (await buttons.allInnerTexts()).map((e) => e.trim())
   const before = await control.innerText()
-  const target = efforts.find((e) => !before.toLowerCase().endsWith(`· ${e.toLowerCase()}`))
+  const target = efforts.find((e) => before.trim().toLowerCase() !== e.toLowerCase())
   if (!target) throw new Error(`no alternate effort: ${JSON.stringify({ efforts, before })}`)
   await buttons.filter({ hasText: new RegExp(`^${target}$`, 'i') }).click()
   const chosen = await control.innerText()
