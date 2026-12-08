@@ -9,37 +9,37 @@ Arranque: `bun run agent:preflight -- --item <ID> --agent claude`. Lista viva: `
 Codo a codo (Carlos, 12-08, GO): ver la web en vivo, señalar con el puntero, mandarlo al chat y ver el cambio; el
 one-shot sin intervención da AI slop. Referencias: `docs/specs/VIS-referencias.md` (Orca Design Mode, Claude
 desktop Preview). NORTE.1 retirado (0/3); lo reemplaza NORTE.2 (web desde cero, vuelta señalar→cambio < 2 min).
-12-08: VIS.2.1 `a0bf2072`, USO.89 `cef81ffb`, VIS.2.2 `0d443055` (Select en el Preview → bloque al composer).
-Señalamientos de Carlos cerrados 12-08 tarde: aviso de versión como notificación `b3dbb3d6`, acento propio de
-Graphite/Carbon `d6aec1b4`, modelo y esfuerzo separados `09526210`, Edit en el mismo mensaje (Chat `e91ca567`, Dev
-`f29f9f86`), resize sin línea `71bb8e2d`, pestañas de Dev en la barra superior `a08ede0e`/`208a8035`, divisor del
-inspector hasta arriba `210b816f`, alertas sin borde rojo `ef64a4f9`, colores de git en el explorador `83ab948b`.
+12-08: VIS.2.1 `a0bf2072`, USO.89 `cef81ffb`, VIS.2.2 `0d443055`, VIS.2.3 `f972457e` (captura recortada del
+elemento → PNG adjunto en el composer; CI verde en `c3597cb7`). Señalamientos de UI de Carlos 12-08 cerrados (último
+lote: pestañas del inspector sin fondo propio `30bb01be`, barra lateral colapsada solo con su botón `e35d2543`,
+controles del composer como texto y Select solo icono `062fb147`); los anteriores, en git.
 Cupo de Claude: 7 días reinicia 12-10 16:00 UTC → ejecución en Codex.
 
 ## Orden — todo en `/effort medium`
 1. ~~USO.89 a/b~~ hecho 12-08.
-2. ~~VIS.2.3~~ hecho 12-08 → **VIS.3** (spec por escribir). `delegate criterio
-   docs/specs/<ID>.md` en segundo plano, uno a la vez; el cerebro corre gates y prueba en vivo (`/tmp/vis22-live/run.mjs`:
-   HOME temporal + Vite + Browser + Select; si `/tmp` se limpió, rehacer desde `docs/done/evidence/VIS.2.2/`).
+2. **VIS.3** (spec por escribir: al integrarse la tarea, el Preview muestra el cambio y la tarjeta trae la captura
+   del elemento antes/después; la captura ya existe en `src/preview/picker.ts`). `delegate criterio
+   docs/specs/<ID>.md` en segundo plano, uno a la vez; el cerebro corre gates y prueba en vivo (`/tmp/vis23-live/run.mjs`:
+   HOME temporal + Vite + Browser + Select + miniaturas/adjuntos; si `/tmp` se limpió, rehacer con `result.json` de
+   `docs/done/evidence/VIS.2.3/`). Scripts de prueba fuera de `docs/` (Biome los lintea).
 3. **VER.1.1** → **VER.1.2** (el ejecutor verifica su propia web: menos vueltas de errores básicos).
 4. **NORTE.2** con Carlos, en vivo.
 5. VER.3/5/2/4/6, USO.80/82/81/78.1/59/60/70 — solo si una vuelta real los toca.
 
-Carlos manda feedback de UI con su herramienta (bloques "Design Feedback" con Selector/Text/Feedback): cada punto se
-verifica en código y se corrige con captura; si choca con archivos del ejecutor, se anota y va después.
+Feedback de UI de Carlos ("Design Feedback" con Selector/Text/Feedback): verificar en código, corregir con captura.
 Sin investigar: `ui:gate chat-context` y `chat-roles` fallan en lo que hace el agente real (contexto del chat,
 crear la tarea), no en la UI. Sesiones de Dev con proyecto no pasan por el adaptador falso de los flows (usar turno
 real corto con Haiku, como `dev-rewind`).
-Pendiente sin ítem: el cupo de Claude solo se refresca con una pestaña abierta (sondeo del navegador); propuesta:
-sondeo del servidor cada 60 s + antigüedad visible si > 2 min.
+Pendiente sin ítem: cupo de Claude solo se refresca con pestaña abierta → sondeo del servidor cada 60 s.
 
 Al delegar: commitear `PLAN.md` y el spec antes (el preflight del ejecutor lee lo commiteado); `delegate` en
 primer plano muere al tope de 10 min del Bash; `delegate qa` pide un archivo spec (en `/tmp` sirve). Tras push de
-código: `test:coverage` y `gh run list` antes de seguir. `plan:reconcile` y el pre-commit migran
-`~/.orchestos/db.sqlite` real. Las sesiones con proyecto viven en Dev, no en Chat.
+código: `test:coverage` y `gh run list`. `plan:reconcile` y el pre-commit migran `~/.orchestos/db.sqlite` real.
 
 ## Decisiones pendientes de Carlos
 - Edit en Dev retrocede solo la conversación; ¿también restaurar los archivos que tocaron los turnos descartados?
+- `orchestos.config.yaml` sin commitear (no es del cerebro, probablemente Settings): auxiliary → gpt-6.2-sol sin
+  esfuerzo, `executor_judgment: null`. ¿Se commitea?
 - `roster.conf`: criterio/qa/analizar de gpt-6.1-sol a gpt-6.2-sol (sin decidir desde el 11-23).
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.1 lo toca)
