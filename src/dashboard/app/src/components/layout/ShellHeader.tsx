@@ -83,6 +83,7 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
       )}
     </div>
   )
+  const navCollapsed = !!onToggleLeftSidebar && !navOpen
   return (
     <header
       data-shell-header
@@ -93,24 +94,28 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
         className="flex shrink-0 items-center gap-3 pl-3.5"
         style={navOpen ? { width: 'var(--nav-width)' } : undefined}
       >
-        <div className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-app cursor-pointer select-none">
-          <BrandMark className="h-[22px] w-[22px] text-app" />
-          <span className="text-app">Orchest</span>
-          <span className="text-app-accent">OS</span>
-        </div>
+        {/* Collapsed, only the toggle stays: brand and search belong to the open sidebar (⌘K still searches). */}
+        {!navCollapsed && (
+          <div className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-app cursor-pointer select-none">
+            <BrandMark className="h-[22px] w-[22px] text-app" />
+            <span className="text-app">Orchest</span>
+            <span className="text-app-accent">OS</span>
+          </div>
+        )}
 
-        <div className="flex items-center gap-1 ml-1">
-          {/* Quick search button */}
-          <Tooltip content="Search tasks, runs, specs (⌘K)">
-            <button
-              type="button"
-              onClick={onOpenCommandPalette}
-              className="p-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-surface transition-colors"
-              aria-label="Open Command Palette"
-            >
-              <Search className="w-3.5 h-3.5" />
-            </button>
-          </Tooltip>
+        <div className={`flex items-center gap-1 ${navCollapsed ? '' : 'ml-1'}`}>
+          {!navCollapsed && (
+            <Tooltip content="Search tasks, runs, specs (⌘K)">
+              <button
+                type="button"
+                onClick={onOpenCommandPalette}
+                className="p-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-surface transition-colors"
+                aria-label="Open Command Palette"
+              >
+                <Search className="w-3.5 h-3.5" />
+              </button>
+            </Tooltip>
+          )}
 
           {/* Toggle left sidebar button */}
           {onToggleLeftSidebar && (
