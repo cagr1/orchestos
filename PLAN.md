@@ -150,6 +150,11 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   los 48 min y nada llegó a la rama: USO.88.
   Corrida 9 (`2026-12-07T17-45`, `97592ee5`): **no cuenta** — el límite de 5 h de Claude la cortó a los 17 min
   (`paused`, "out of usage credits"); USO.88 sigue sin prueba en vivo.
+  Corrida 10 (`2026-12-08T14-51`, `ba1eaed6`, primera con la config: Luna ejecuta): **fail** — 0 intervenciones,
+  13,6 min, 0,14 USD. Intento 1 (13 min): Luna dejó todo en `App.tsx` sin las páginas declaradas → `output_missing`
+  y reintento (comportamiento previsto). Al pasar al reintento el `task run` murió con `kill() failed: EPERM` en
+  `killTree` (macOS da EPERM al grupo cuyos miembros ya son zombis) → `paused`. Arreglado: EPERM se trata como ESRCH
+  (`src/run/process-tree.ts`, test rojo→verde; qa Codex sin defectos).
   **Hallazgo 2026-12-07 (Carlos): las corridas 1–9 no probaron el método de Carlos.** El clon arranca de `04e635b`
   (12-04 12:17), un minuto antes de `494caa5` (12-04 12:18), que agrega `orchestos.config.yaml` (ejecutor Codex ·
   gpt-6-luna, orquestador Opus 5.5, revisor Sonnet 5.5). Sin config y con `ORCHESTOS_HOME` temporal, rige USO.78 ("sin

@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'bun:test'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { spawnTree, terminateTree, treeSpawnOptions } from './process-tree.ts'
+import { killTree, spawnTree, terminateTree, treeSpawnOptions } from './process-tree.ts'
 
 const roots: string[] = []
 afterEach(() => {
@@ -109,4 +109,21 @@ test('WIN.6c — en Windows no se lanza detached (abriría una consola visible) 
   expect(treeSpawnOptions('win32')).toEqual({ detached: false, windowsHide: true })
   expect(treeSpawnOptions('darwin')).toEqual({ detached: true })
   expect(treeSpawnOptions('linux')).toEqual({ detached: true })
+})
+
+test('a group macOS refuses to signal (EPERM) falls back to the process instead of throwing', () => {
+  if (process.platform === 'win32') return
+  const original = process.kill
+  const signals: string[] = []
+  process.kill = (() => {
+    throw Object.assign(new Error('kill() failed: EPERM'), { code: 'EPERM' })
+  }) as typeof process.kill
+  try {
+    expect(() =>
+      killTree({ pid: 4242, kill: (signal) => signals.push(signal) }, 'SIGKILL'),
+    ).not.toThrow()
+  } finally {
+    process.kill = original
+  }
+  expect(signals).toEqual(['SIGKILL'])
 })

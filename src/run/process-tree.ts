@@ -47,7 +47,9 @@ export function killTree(proc: TreeProcess, signal: NodeJS.Signals): void {
     }
     process.kill(-proc.pid, signal)
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error
+    // macOS da EPERM al grupo cuyos miembros ya son zombis; tirarlo mató el `task run` de NORTE 10 al reintentar.
+    const code = (error as NodeJS.ErrnoException).code
+    if (code !== 'ESRCH' && code !== 'EPERM') throw error
     proc.kill(signal)
   }
 }
