@@ -257,6 +257,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Ejecutado por: Opus 5.5; revisó gpt (qa)
 - [ ] **MET.1.3 — Dos niveles del Executor.** (c) `roles.executor` con `mecanico`/`criterio`; `create_task` lleva
   `level`; el harness elige el modelo por nivel; Settings › Model routing los muestra.
+  Spec: docs/specs/MET.1.3.md (2026-12-08; niveles `mechanical`/`judgment`, rol nuevo `executor_judgment`).
 - [ ] **MET.1.4 — El orquestador parte el trabajo.** (e) Una web de La Cosecha = varias tareas con nivel, no una.
 - [x] **NORTE.1.4 — NORTE espera lo que permite el producto y no deja nada corriendo.** (corrida 4, 2026-12-05,
   `~/.orchestos/e2e/norte1/2026-12-05T22-34/`) El ejecutor trabajó los 90 min (128 llamadas, activo hasta el final) y
