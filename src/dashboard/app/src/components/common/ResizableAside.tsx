@@ -135,7 +135,7 @@ export function ResizableAside({
           onLostPointerCapture={stopDragging}
         />
         <span
-          className={`pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 group-hover:bg-app-accent group-focus-within:bg-app-accent ${dragging ? 'bg-app-accent' : ''}`}
+          className={`pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 group-has-[:focus-visible]:bg-app-border ${dragging ? 'bg-app-border' : ''}`}
         />
       </div>
       {children}
