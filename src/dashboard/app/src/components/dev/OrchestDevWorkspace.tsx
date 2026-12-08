@@ -6,11 +6,17 @@ import { ChatMessage } from '@/components/ui/chat-message'
 import { FileThumbnail } from '@/components/ui/file-thumbnail'
 import { Tooltip } from '@/components/ui/tooltip'
 import type { ChatMessageRow, TimelineStep, TimelineTurn } from '../../api/chat'
-import { getSessionContext, getTimeline, type TimelineResponse } from '../../api/chat'
+import {
+  getSessionContext,
+  getTimeline,
+  rewindSession,
+  type TimelineResponse,
+} from '../../api/chat'
 import type { PendingApproval } from '../../api/runs'
 import { type ConfigResponse, getConfig } from '../../api/settings'
 import { useStickToBottom } from '../../hooks/useStickToBottom'
 import { useStopChatTurn } from '../../hooks/useStopChatTurn'
+import { writeComposerDraft } from '../../lib/composer-drafts'
 import type {
   AgentItem,
   SessionStatus as ApiSessionStatus,
@@ -20,6 +26,7 @@ import type {
   TaskItem,
   ChatMessage as ThreadMessage,
 } from '../../types/orchestos'
+import { InlineMessageEditor, sendThroughComposer } from '../chat/InlineMessageEditor'
 import { RememberDialog } from '../chat/RememberDialog'
 import { AgentComposer, type CliId } from '../common/AgentComposer'
 import { answerCopyText, answerText } from '../thread/activity'
@@ -347,6 +354,39 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
   const exchanges = buildExchanges(timeline)
   const lastCutReportId = timeline?.messages.findLast((row) => row.cutReport)?.id
   const isWorking = sessionStatus === 'working' || timeline?.pending === true
+  const composerRegionRef = useRef<HTMLDivElement>(null)
+  const [editing, setEditing] = useState<{
+    sessionId: string
+    messageId: number
+    text: string
+  } | null>(null)
+  const [rewinding, setRewinding] = useState(false)
+  // Same as Chat: edited in place, nothing discarded until sent, and sent through the composer.
+  // Rewinding rewinds the conversation only; files the later turns changed stay as they are.
+  const editMessage = async () => {
+    if (!activeAgent || editing?.sessionId !== activeAgent.id || isWorking || rewinding) return
+    const text = editing.text.trim()
+    if (!text) return
+    const sessionId = activeAgent.id
+    const projectId = activeAgent.projectId ?? null
+    setEditing(null)
+    setRewinding(true)
+    let rewound = false
+    try {
+      await rewindSession(sessionId, editing.messageId, projectId)
+      writeComposerDraft(sessionId, text)
+      setTimeline(await getTimeline(sessionId, projectId))
+      rewound = true
+    } catch (error) {
+      setSendError({
+        message: error instanceof Error ? error.message : String(error),
+        sentAt: Date.now(),
+      })
+    } finally {
+      setRewinding(false)
+    }
+    if (rewound) await sendThroughComposer(composerRegionRef.current)
+  }
   const pendingTurn = timeline?.turns.find((turn) => turn.status === 'pending')
   const [nowMs, setNowMs] = useState(Date.now)
   useEffect(() => {
@@ -541,25 +581,43 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
               })}
               actions={
                 exchangeUserMessage && visibleUserMessage === exchangeUserMessage ? (
-                  <Tooltip content="Copy">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void handleCopyMessage(
-                          exchangeUserMessage.id.toString(),
-                          exchangeUserMessage.content,
-                        )
-                      }
-                      className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
-                      aria-label="Copy"
-                    >
-                      {copiedMessageId === exchangeUserMessage.id.toString() ? (
-                        <Check className="w-3 h-3" />
-                      ) : (
-                        <Copy className="w-3 h-3" />
-                      )}
-                    </button>
-                  </Tooltip>
+                  <>
+                    <Tooltip content="Copy">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleCopyMessage(
+                            exchangeUserMessage.id.toString(),
+                            exchangeUserMessage.content,
+                          )
+                        }
+                        className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
+                        aria-label="Copy"
+                      >
+                        {copiedMessageId === exchangeUserMessage.id.toString() ? (
+                          <Check className="w-3 h-3" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                      </button>
+                    </Tooltip>
+                    {activeAgent && (
+                      <button
+                        type="button"
+                        disabled={isWorking || rewinding}
+                        onClick={() =>
+                          setEditing({
+                            sessionId: activeAgent.id,
+                            messageId: exchangeUserMessage.id,
+                            text: exchangeUserMessage.content,
+                          })
+                        }
+                        className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
+                      >
+                        Edit
+                      </button>
+                    )}
+                  </>
                 ) : undefined
               }
             >
@@ -590,7 +648,19 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                   )}
                 </div>
               ) : null}
-              {visibleUserMessage.content}
+              {editing?.sessionId === activeAgent?.id &&
+              exchangeUserMessage &&
+              editing.messageId === exchangeUserMessage.id ? (
+                <InlineMessageEditor
+                  value={editing.text}
+                  onChange={(text) => setEditing({ ...editing, text })}
+                  onCancel={() => setEditing(null)}
+                  onSend={() => void editMessage()}
+                  sendDisabled={!editing.text.trim() || isWorking || rewinding}
+                />
+              ) : (
+                visibleUserMessage.content
+              )}
             </ChatMessage>
           </div>
         )}
@@ -944,6 +1014,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
       {/* 2. COMPOSER (Chat and Dev share it) */}
       {/* Keep the composer mounted while a selected session hydrates: uploads belong to its draft. */}
       <div
+        ref={composerRegionRef}
         data-composer-region
         data-permission-mode={permissions?.mode}
         className={activeAgent ? 'p-3 flex-shrink-0' : 'w-full max-w-3xl lg:max-w-4xl space-y-4'}

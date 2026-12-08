@@ -43,6 +43,7 @@ import { ThreadThinking } from '../thread/ThreadThinking'
 import { TurnActivity } from '../thread/TurnActivity'
 import { buildTaskCards } from '../thread/taskCards'
 import { formatElapsed, livePhase } from '../thread/thinking'
+import { InlineMessageEditor, sendThroughComposer } from './InlineMessageEditor'
 import { RememberDialog } from './RememberDialog'
 
 interface OrchestChatViewProps {
@@ -356,13 +357,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
     } finally {
       setRewinding(false)
     }
-    if (!rewound) return
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    const send = composerRegionRef.current?.querySelector<HTMLButtonElement>(
-      'button[aria-label="Send message"]',
-    )
-    if (send && !send.disabled) send.click()
-    else composerRegionRef.current?.querySelector('textarea')?.focus()
+    if (rewound) await sendThroughComposer(composerRegionRef.current)
   }
 
   const handleSendFromComposer = async (
@@ -540,42 +535,13 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
 
                           {editing?.sessionId === sessionId &&
                           editing.messageId === Number(msg.id) ? (
-                            <div className="flex w-full min-w-[min(32rem,60vw)] flex-col gap-2">
-                              <textarea
-                                // biome-ignore lint/a11y/noAutofocus: el usuario acaba de pulsar Edit; el foco va al texto que edita.
-                                autoFocus
-                                aria-label="Edit message"
-                                value={editing.text}
-                                rows={Math.min(10, editing.text.split('\n').length + 1)}
-                                onChange={(event) =>
-                                  setEditing({ ...editing, text: event.target.value })
-                                }
-                                onKeyDown={(event) => {
-                                  if (event.key === 'Escape') setEditing(null)
-                                  if (event.key === 'Enter' && !event.shiftKey) {
-                                    event.preventDefault()
-                                    void editMessage()
-                                  }
-                                }}
-                                className="w-full resize-none bg-transparent text-app outline-none"
-                              />
-                              <div className="flex justify-end gap-2">
-                                <Button
-                                  size="compact"
-                                  variant="secondary"
-                                  onClick={() => setEditing(null)}
-                                >
-                                  Cancel
-                                </Button>
-                                <Button
-                                  size="compact"
-                                  disabled={!editing.text.trim() || working || rewinding}
-                                  onClick={() => void editMessage()}
-                                >
-                                  Send
-                                </Button>
-                              </div>
-                            </div>
+                            <InlineMessageEditor
+                              value={editing.text}
+                              onChange={(text) => setEditing({ ...editing, text })}
+                              onCancel={() => setEditing(null)}
+                              onSend={() => void editMessage()}
+                              sendDisabled={!editing.text.trim() || working || rewinding}
+                            />
                           ) : (
                             msg.content
                           )}
