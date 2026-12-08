@@ -42,10 +42,6 @@ código: `test:coverage` y `gh run list` antes de seguir. `plan:reconcile` y el 
 - Edit en Dev retrocede solo la conversación; ¿también restaurar los archivos que tocaron los turnos descartados?
 - `roster.conf`: criterio/qa/analizar de gpt-6.1-sol a gpt-6.2-sol (sin decidir desde el 11-23).
 
-## Sin explicar
-- Cupo de 7 días de Claude: 71 % → 25 % en 22 min del 12-08 con ~1 USD gastado. Settings › Tasks › Agent resuelve
-  con la config actual, no con lo que ejecutó (`tasks.ts:171`).
-
 ## Sin probar en vivo (se abre ítem solo si NORTE.1 lo toca)
 - USO.88 (cierre tras `result` con hijo en segundo plano): la corrida 9 murió por cupo antes de probarlo.
 - USO.72/73/74, USO.70.5 y LRN.3: cerrados por Sonnet sin agente real; Opus (12-03) los vio "no del todo bien".
@@ -54,11 +50,10 @@ código: `test:coverage` y `gh run list` antes de seguir. `plan:reconcile` y el 
 - `requireSpec` del YAML no llega a la config (`src/config/load.ts`): el gate de spec no se activa por config.
 
 ## Decisiones vigentes
-- Árbol sucio = tarea `pending` + "Commit & Run" en el hilo (revisado 2026-12-01: tiene salida reversible).
-- Nada hardcodeado en quién ejecutó una tarea; Memory = entrada mecánica por tarea, sin LLM. Horario pico: no se mira.
+- Árbol sucio = tarea `pending` + "Commit & Run"; nada hardcodeado en quién ejecutó; Memory mecánica, sin LLM.
 
 ## Entorno
-- Dashboard 4242: log en `/tmp/orchestos-dashboard.log`; Bun no recarga: tras cambios, `bun run build:app` y reiniciar.
+- Dashboard 4242: log en `/tmp/orchestos-dash.log`; Bun no recarga: tras cambios, `bun run build:app` y reiniciar.
 - La Cosecha: `~/Projects/projects/la-cosecha-orchestos` (NORTE clona `494caa5` = `04e635b` + config); prompt y build.log en
   `~/.orchestos/e2e/la-cosecha/` (fuera del repo: es público y el prompt es de un cliente).
 - `dist` de NORTE 5, 7 y 8 (Opus) en `~/.orchestos/e2e/norte1/{2026-12-06T00-17,2026-12-07T14-19,2026-12-07T16-49/web}/`
