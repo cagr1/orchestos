@@ -24,8 +24,8 @@ Mantener NORTE.1 y los cuatro roles. Adelantar una prueba de VER.5 antes de la p
 1. **NORTE.1** (0/3), una a la vez; `bun run norte` ya exige la config, el ejecutor configurado y cupo (NORTE.1.5;
    el horario pico no se mira: el exceso del 12-07 fue Opus escribiendo código); cada fallo = ítem. Si `leftovers` > 0, mirar
    `leftover_commands` en su `result.json`. Antes de la próxima: **MET.1.4** (GO 12-08; spec por escribir desde `docs/specs/MET.1.4-mapa.md`: hoy el chat crea
-   una tarea por turno, `create_task` no lleva dependencias y el auto-run no encadena) — con
-   Luna, una sola tarea con toda la web no pasa QA (corrida 11).
+   una tarea por turno, `create_task` no lleva dependencias y el auto-run no encadena; serial por decisión, sin
+   paralelismo) — con Luna, una sola tarea con toda la web no pasa QA (corrida 11).
 2. **VER.1.1** → **VER.1.2** → **VER.3.1** → **VER.3.2**: `delegate criterio docs/specs/<ID>.md` en segundo plano,
    uno a la vez; el cerebro corre los gates y la prueba en vivo de cada spec, y cierra con un commit por ítem.
 3. **VER.5** (medir recall y escapes) → **VER.2** (spec en `/effort high`) / **VER.4** → **VER.6** → **USO.80**.
@@ -40,6 +40,12 @@ código: `test:coverage` y `gh run list` antes de seguir. `plan:reconcile` y el 
 
 - `roster.conf`: criterio/qa/analizar de gpt-6.1-sol a gpt-6.2-sol (sin decidir desde el 11-23).
 - Modelo de NORTE (`PLAN.md` § Decisiones pendientes).
+
+## Sin explicar
+
+- Cupo de 7 días de Claude: 71 % → 25 % entre las 09:51 y las 10:13 del 12-08, con ~1 USD gastado (`PLAN.md`
+  corrida 11).
+- Settings › Tasks, columna Agent: resuelve con la config actual, no con lo que ejecutó (`tasks.ts:171`).
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.1 lo toca)
 
