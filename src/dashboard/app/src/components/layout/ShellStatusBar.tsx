@@ -19,12 +19,30 @@ export interface CliQuotaInfo {
   missingData?: string
 }
 
-export function quotaTone(remaining: number | null): 'normal' | 'warning' | 'error' {
+type QuotaTone = 'normal' | 'caution' | 'warning' | 'error'
+
+/** Uso: < 50 verde, 50–70 amarillo, 70–90 naranja, > 90 rojo. */
+export function quotaTone(remaining: number | null): QuotaTone {
   if (remaining === null) return 'normal'
   const used = 100 - remaining
-  if (used > 80) return 'error'
-  if (used >= 60) return 'warning'
+  if (used > 90) return 'error'
+  if (used >= 70) return 'warning'
+  if (used >= 50) return 'caution'
   return 'normal'
+}
+
+const QUOTA_BAR: Record<QuotaTone, string> = {
+  normal: 'bg-emerald-400',
+  caution: 'bg-yellow-400',
+  warning: 'bg-orange-500',
+  error: 'bg-app-error',
+}
+
+function quotaText(tone: QuotaTone, normal: string): string {
+  if (tone === 'error') return 'text-app-error'
+  if (tone === 'warning') return 'text-orange-400'
+  if (tone === 'caution') return 'text-yellow-400'
+  return normal
 }
 
 export function formatReset(epochSeconds: number | null): string | undefined {
@@ -200,14 +218,14 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
                 <div className="w-12 h-1 bg-app-elevated rounded-pill overflow-hidden flex-shrink-0">
                   {hasData && (
                     <div
-                      className={`h-full ${tone === 'error' ? 'bg-app-error' : tone === 'warning' ? 'bg-orange-500' : 'bg-emerald-400'} rounded-pill transition-all`}
+                      className={`h-full ${QUOTA_BAR[tone]} rounded-pill transition-all`}
                       data-quota-tone={tone}
                       style={{ width: `${pct}%` }}
                     />
                   )}
                 </div>
                 <span
-                  className={`text-[11px] ${tone === 'error' ? 'text-app-error' : tone === 'warning' ? 'text-orange-400' : 'text-app-muted'}`}
+                  className={`text-[11px] ${quotaText(tone, 'text-app-muted')}`}
                   data-quota-tone={tone}
                 >
                   {hasData ? `${pct}%` : '—'}
@@ -304,7 +322,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
                     <span className="text-app-muted">5-hour</span>
                     <div className="flex items-center gap-1.5 font-mono text-[11px]">
                       <span
-                        className={`font-semibold ${fiveHourTone === 'error' ? 'text-app-error' : fiveHourTone === 'warning' ? 'text-orange-400' : 'text-app'}`}
+                        className={`font-semibold ${quotaText(fiveHourTone, 'text-app')}`}
                         data-quota-tone={fiveHourTone}
                       >
                         {Math.round(100 - activeCli.quota5h)}%
@@ -315,7 +333,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
                   </div>
                   <div className="w-full h-1 bg-app-elevated rounded-pill overflow-hidden">
                     <div
-                      className={`h-full ${fiveHourTone === 'error' ? 'bg-app-error' : fiveHourTone === 'warning' ? 'bg-orange-500' : 'bg-emerald-400'} rounded-pill`}
+                      className={`h-full ${QUOTA_BAR[fiveHourTone]} rounded-pill`}
                       data-quota-tone={fiveHourTone}
                       style={{ width: `${Math.round(100 - activeCli.quota5h)}%` }}
                     />
@@ -330,7 +348,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
                     <span className="text-app-muted">Weekly</span>
                     <div className="flex items-center gap-1.5 font-mono text-[11px]">
                       <span
-                        className={`font-semibold ${weeklyTone === 'error' ? 'text-app-error' : weeklyTone === 'warning' ? 'text-orange-400' : 'text-app'}`}
+                        className={`font-semibold ${quotaText(weeklyTone, 'text-app')}`}
                         data-quota-tone={weeklyTone}
                       >
                         {Math.round(100 - activeCli.quotaWeekly)}%
@@ -341,7 +359,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
                   </div>
                   <div className="w-full h-1 bg-app-elevated rounded-pill overflow-hidden">
                     <div
-                      className={`h-full ${weeklyTone === 'error' ? 'bg-app-error' : weeklyTone === 'warning' ? 'bg-orange-500' : 'bg-emerald-400'} rounded-pill`}
+                      className={`h-full ${QUOTA_BAR[weeklyTone]} rounded-pill`}
                       data-quota-tone={weeklyTone}
                       style={{ width: `${Math.round(100 - activeCli.quotaWeekly)}%` }}
                     />

@@ -36,10 +36,12 @@ describe('quotaTone', () => {
   test.each([
     [null, 'normal'],
     [100, 'normal'],
-    [41, 'normal'],
-    [40, 'warning'],
-    [20, 'warning'],
-    [19, 'error'],
+    [51, 'normal'],
+    [50, 'caution'],
+    [31, 'caution'],
+    [30, 'warning'],
+    [10, 'warning'],
+    [9, 'error'],
     [0, 'error'],
   ] as const)('maps %s remaining to %s', (remaining, tone) => {
     expect(quotaTone(remaining)).toBe(tone)
