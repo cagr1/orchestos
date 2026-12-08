@@ -85,8 +85,11 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   3485/0. En vivo (HOME temporal, Vite): sesión y composer a la izquierda, web a la derecha (591 px); arrastrar → 744
   px y persiste al recargar; el inspector se oculta al abrir y vuelve al cerrar. Evidencia: `docs/done/evidence/VIS.2.1/`.
   Ejecutado por: gpt-6.1-sol (criterio); revisó Opus (gates y prueba en vivo)
-- [ ] **VIS.2.2 — Proxy con HMR y selector de elementos → composer.** (formato del bloque: el que Carlos pegó el
-  12-08 — URL, `Intent`, `Selector`, `Text`, `Feedback` por elemento.) Spec: docs/specs/VIS.2.2.md
+- [x] **VIS.2.2 — Proxy con HMR y selector de elementos → composer.** (formato del bloque: el que Carlos pegó el
+  12-08 — URL, `Intent`, `Selector`, `Text`, `Feedback` por elemento.) Hecho 12-08 (Codex, criterio): `src/preview/proxy.ts`,
+  `picker.ts`, `design-feedback.ts`, bandeja en `DevPreviewPanel.tsx`. En vivo (`/tmp/vis22-live/run.mjs`, HOME temporal +
+  Vite): iframe por el proxy, input con la URL real, 2 elementos → bloque en el composer con foco, HMR por el proxy. El
+  recuadro usa el acento del tema (cerebro). Capturas `docs/done/evidence/VIS.2.2/`.
 - [ ] **VIS.2.3 — Captura recortada del elemento adjunta al mensaje.**
 - [ ] **VIS.2 — Señalar en el Preview y mandarlo al chat.** El dashboard sirve la web del proyecto por su mismo
   origen (proxy con HMR) e inyecta un selector: el cursor resalta, el clic agrega al composer un chip con selector,

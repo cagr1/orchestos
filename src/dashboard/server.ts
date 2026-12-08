@@ -6,6 +6,7 @@ import { getChatSession } from '../db/chat-sessions.ts'
 import { reconcileChatTurns } from '../db/chat-turns.ts'
 import { listProjects as attemptProjects } from '../db/projects.ts'
 import { listRunsByTaskId as attemptRuns } from '../db/runs.ts'
+import { stopPreviewProxies } from '../preview/proxy.ts'
 import { pruneAttempts } from '../run/attempts.ts'
 import { applyCliSearchPath } from '../run/executors/cli-discovery.ts'
 import { stopCodexAppServers } from '../run/executors/codex-app-server.ts'
@@ -90,7 +91,11 @@ import {
   handleApiPlanPrepareClose,
 } from './handlers/plan.ts'
 import { handleApiPlanDoc } from './handlers/plan-doc.ts'
-import { handleApiPreviewShot, handleApiPreviewUrl } from './handlers/previews.ts'
+import {
+  handleApiPreviewProxy,
+  handleApiPreviewShot,
+  handleApiPreviewUrl,
+} from './handlers/previews.ts'
 import { handleApiProfileGet, handleApiProfilePut } from './handlers/profile.ts'
 import {
   handleApiNatural,
@@ -585,6 +590,9 @@ export async function route(
       return errorResponse(error instanceof Error ? error.message : String(error), 400)
     }
   }
+  const previewProxyMatch = url.pathname.match(/^\/api\/projects\/([^/]+)\/preview-proxy$/)
+  if (method === 'GET' && previewProxyMatch)
+    return handleApiPreviewProxy(req, decodeURIComponent(previewProxyMatch[1] ?? ''))
   const previewUrlMatch = url.pathname.match(/^\/api\/projects\/([^/]+)\/preview-url$/)
   if ((method === 'GET' || method === 'PUT') && previewUrlMatch)
     return handleApiPreviewUrl(req, decodeURIComponent(previewUrlMatch[1] ?? ''))
@@ -1082,6 +1090,7 @@ export function startServer(
         codexStopped,
         stopTerminalSessions(),
         stopDevProcesses(),
+        stopPreviewProxies(),
       ]).then(() => {})
     }
     return stop(...args)

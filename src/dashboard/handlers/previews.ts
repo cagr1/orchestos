@@ -4,7 +4,16 @@ import { readBody, z } from '../../boundary/index.ts'
 import { getProjectById } from '../../db/projects.ts'
 import { localPreviewUrl } from '../../preview/local-url.ts'
 import { previewDir, validPreviewShotName } from '../../preview/paths.ts'
+import { projectPreviewProxy } from '../../preview/proxy.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
+
+export async function handleApiPreviewProxy(req: Request, projectId: string): Promise<Response> {
+  const project = getProjectById(projectId)
+  if (!project || project.removed_at) return errorResponse('Project not found', 404)
+  const target = localPreviewUrl(new URL(req.url).searchParams.get('target') ?? '')
+  if (!target) return errorResponse('target must be a local HTTP URL', 400)
+  return jsonResponse({ url: await projectPreviewProxy(projectId, target) })
+}
 
 export async function handleApiPreviewUrl(req: Request, projectId: string): Promise<Response> {
   const project = getProjectById(projectId)

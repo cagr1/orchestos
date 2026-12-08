@@ -15,7 +15,7 @@ Cupo de Claude al 12-08 ~13:00: 7 días 79 % usado (reinicia 12-10 16:00 UTC) �
 
 ## Orden — todo en `/effort medium`
 1. ~~USO.89 a/b~~ hecho 12-08.
-2. **VIS.2.2** (spec listo `docs/specs/VIS.2.2.md`) → **VIS.2.3** (captura recortada; spec por escribir) → **VIS.3**.
+2. ~~VIS.2.2~~ hecho 12-08 → **VIS.2.3** (captura recortada; spec por escribir) → **VIS.3**.
    `delegate criterio docs/specs/<ID>.md` en segundo plano, uno a la vez; el cerebro corre gates y prueba en vivo
    (scripts de prueba reusables en `/tmp/vis21-live/run.mjs`: HOME temporal + Vite + sesión + Browser).
 3. **VER.1.1** → **VER.1.2** (el ejecutor verifica su propia web: menos vueltas de errores básicos).

@@ -1,16 +1,20 @@
-import { ExternalLink, RotateCw } from 'lucide-react'
+import { ExternalLink, MousePointerClick, RotateCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { getPreviewUrl, savePreviewUrl } from '@/api/projects'
 import { Tooltip } from '@/components/ui/tooltip'
 import { localPreviewUrl } from '../../../../../preview/local-url'
+import type { ElementPayload } from '../../../../../preview/picker'
+import { designFeedbackBlock, type SelectedElement } from './design-feedback'
 import { normalizePreviewUrl, previewUrlKey } from './preview-url'
 
 export function DevPreviewPanel({
   projectId,
   active = true,
+  onAddToChat,
 }: {
   projectId: string
   active?: boolean
+  onAddToChat?: (block: string) => void
 }) {
   const [url, setUrl] = useState(() =>
     normalizePreviewUrl(localStorage.getItem(previewUrlKey(projectId)) ?? ''),
@@ -19,6 +23,86 @@ export function DevPreviewPanel({
   const [invalid, setInvalid] = useState(false)
   const [revision, setRevision] = useState(0)
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null)
+  const [proxy, setProxy] = useState<{ target: string; url: string } | null>(null)
+  const [selecting, setSelecting] = useState(false)
+  const [selections, setSelections] = useState<(SelectedElement & { id: string })[]>([])
+  const iframe = useRef<HTMLIFrameElement>(null)
+  const proxyUrl = proxy?.target === url ? proxy.url : null
+  // The highlight inside the page follows the dashboard theme, like every other accent.
+  const pickerColors = () => {
+    const style = getComputedStyle(document.documentElement)
+    return {
+      color: style.getPropertyValue('--app-accent').trim(),
+      ink: style.getPropertyValue('--app-bg').trim(),
+    }
+  }
+  const pickerMode = (on: boolean) => {
+    setSelecting(on)
+    if (proxyUrl)
+      iframe.current?.contentWindow?.postMessage(
+        { type: 'orchestos:picker', on, ...pickerColors() },
+        new URL(proxyUrl).origin,
+      )
+  }
+  useEffect(() => {
+    setSelecting(false)
+    setProxy(null)
+    if (!url) return
+    const controller = new AbortController()
+    void fetch(
+      `/api/projects/${encodeURIComponent(projectId)}/preview-proxy?target=${encodeURIComponent(url)}`,
+      { signal: controller.signal },
+    )
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Preview proxy unavailable')
+        const result = (await response.json()) as { url: string }
+        if (!controller.signal.aborted) {
+          const target = new URL(url)
+          const proxied = new URL(result.url)
+          proxied.pathname = target.pathname
+          proxied.search = target.search
+          proxied.hash = target.hash
+          setProxy({ target: url, url: proxied.href })
+        }
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [url, projectId])
+  useEffect(() => {
+    if (!proxyUrl || !url) return
+    const origin = new URL(proxyUrl).origin
+    const receive = (event: MessageEvent) => {
+      if (event.origin !== origin || event.source !== iframe.current?.contentWindow) return
+      if (event.data?.type === 'orchestos:picker-off') setSelecting(false)
+      if (event.data?.type !== 'orchestos:pick') return
+      const element = event.data.element as ElementPayload
+      if (
+        !element ||
+        typeof element.url !== 'string' ||
+        typeof element.tag !== 'string' ||
+        typeof element.selector !== 'string' ||
+        typeof element.text !== 'string' ||
+        typeof element.html !== 'string' ||
+        !element.styles ||
+        typeof element.styles !== 'object'
+      )
+        return
+      try {
+        const pickedUrl = new URL(element.url)
+        const real = new URL(url)
+        pickedUrl.protocol = real.protocol
+        pickedUrl.host = real.host
+        setSelections((items) => [
+          ...items,
+          { id: crypto.randomUUID(), element: { ...element, url: pickedUrl.href }, feedback: '' },
+        ])
+      } catch {
+        /* Ignore malformed URLs sent by the preview. */
+      }
+    }
+    window.addEventListener('message', receive)
+    return () => window.removeEventListener('message', receive)
+  }, [proxyUrl, url])
   const editVersion = useRef(0)
   const manualProject = useRef<string | null>(null)
   useEffect(() => {
@@ -151,12 +235,28 @@ export function DevPreviewPanel({
             </p>
           )}
         </div>
+        <Tooltip content="Select element">
+          <button
+            type="button"
+            aria-label="Select element"
+            aria-pressed={selecting}
+            disabled={!proxyUrl}
+            onClick={() => pickerMode(!selecting)}
+            className={`inline-flex items-center gap-1 p-1 rounded-control hover:bg-app-surface disabled:opacity-50 ${selecting ? 'text-app-accent' : 'text-app-muted hover:text-app'}`}
+          >
+            <MousePointerClick className="w-3.5 h-3.5" />
+            <span>Select</span>
+          </button>
+        </Tooltip>
         <Tooltip content="Reload">
           <button
             type="button"
             aria-label="Reload"
             disabled={!url}
-            onClick={() => setRevision((value) => value + 1)}
+            onClick={() => {
+              pickerMode(false)
+              setRevision((value) => value + 1)
+            }}
             className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface disabled:opacity-50"
           >
             <RotateCw className="w-3.5 h-3.5" />
@@ -176,14 +276,71 @@ export function DevPreviewPanel({
       </header>
       {url ? (
         <iframe
+          ref={(frame) => {
+            iframe.current = frame
+            if (!frame) return
+            const loaded = () => {
+              setSelecting(false)
+              if (proxyUrl)
+                frame.contentWindow?.postMessage(
+                  { type: 'orchestos:picker', on: false },
+                  new URL(proxyUrl).origin,
+                )
+            }
+            frame.addEventListener('load', loaded)
+            return () => frame.removeEventListener('load', loaded)
+          }}
           key={revision}
           title="Preview"
-          src={url}
+          src={proxyUrl ?? url}
           className="flex-1 w-full border-0 bg-white"
         />
       ) : (
         <div className="flex flex-1 items-center justify-center p-6 text-sm text-app-muted">
           {!status && 'Run your dev server in the terminal and enter its URL above'}
+        </div>
+      )}
+      {selections.length > 0 && (
+        <div className="shrink-0 max-h-60 overflow-auto border-t border-app p-3 space-y-2 text-xs">
+          {selections.map(({ element, feedback, id }, index) => (
+            <div key={id} className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate">{`<${element.tag}> ${element.text.slice(0, 40)}`}</span>
+              <input
+                aria-label={`Feedback ${index + 1}`}
+                placeholder="What to change"
+                value={feedback}
+                className="min-w-0 flex-1 rounded-control border border-app bg-app-bg px-2 py-1 outline-none focus:border-app-accent"
+                onChange={(event) =>
+                  setSelections((items) =>
+                    items.map((item, i) =>
+                      i === index ? { ...item, feedback: event.target.value } : item,
+                    ),
+                  )
+                }
+              />
+              <button
+                type="button"
+                aria-label={`Remove element ${index + 1}`}
+                onClick={() => setSelections((items) => items.filter((_, i) => i !== index))}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <Tooltip content={onAddToChat ? 'Add to chat' : 'Open a session'}>
+            <button
+              type="button"
+              disabled={!onAddToChat}
+              className="rounded-control border border-app px-2 py-1 hover:bg-app-surface disabled:opacity-50"
+              onClick={() => {
+                onAddToChat?.(designFeedbackBlock(selections))
+                setSelections([])
+                pickerMode(false)
+              }}
+            >
+              Add to chat
+            </button>
+          </Tooltip>
         </div>
       )}
     </section>

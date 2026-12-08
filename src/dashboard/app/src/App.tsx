@@ -134,7 +134,12 @@ import {
 } from './lib/appearance-settings'
 import { discardChatQueue, queueDevSessionMessage, writeChatQueue } from './lib/chat-queue'
 import { readChatSettings, writeChatSettings } from './lib/chat-settings'
-import { moveComposerDraft, moveComposerEffort } from './lib/composer-drafts'
+import {
+  moveComposerDraft,
+  moveComposerEffort,
+  readComposerDraft,
+  writeComposerDraft,
+} from './lib/composer-drafts'
 import {
   type CommandId,
   KEYBINDINGS,
@@ -2518,6 +2523,24 @@ export default function App() {
                           key={`${currentProject.id}:${previewRevision}`}
                           projectId={currentProject.id}
                           active={devBrowserOpen}
+                          onAddToChat={
+                            activeAgentId
+                              ? (block) => {
+                                  const draft = readComposerDraft(activeAgentId)
+                                  writeComposerDraft(
+                                    activeAgentId,
+                                    draft ? `${draft}\n\n${block}` : block,
+                                  )
+                                  requestAnimationFrame(() =>
+                                    document
+                                      .querySelector<HTMLTextAreaElement>(
+                                        '[data-composer-region] textarea',
+                                      )
+                                      ?.focus(),
+                                  )
+                                }
+                              : undefined
+                          }
                         />
                       </ResizableAside>
                     </div>

@@ -18,11 +18,21 @@ test('project Preview URLs and shots persist locally and reject invalid input', 
       import { db } from './src/db/sqlite.ts'
       import { upsertProject, getProject, deleteProject } from './src/db/projects.ts'
       import { previewDir } from './src/preview/paths.ts'
-      import { handleApiPreviewUrl, handleApiPreviewShot } from './src/dashboard/handlers/previews.ts'
+      import { handleApiPreviewUrl, handleApiPreviewShot, handleApiPreviewProxy } from './src/dashboard/handlers/previews.ts'
+      import { stopPreviewProxies } from './src/preview/proxy.ts'
       runMigrations()
       const root = join(process.env.ORCHESTOS_HOME, 'project')
       upsertProject(root, {}, '')
       const project = getProject(root)
+      const proxy = (target, id = project.id) => handleApiPreviewProxy(new Request('http://localhost/api/projects/' + id + '/preview-proxy?target=' + encodeURIComponent(target)), id)
+      expect((await proxy('https://example.com')).status).toBe(400)
+      expect((await proxy('http://localhost:5173', 'missing')).status).toBe(404)
+      const first = await (await proxy('http://localhost:5173')).json()
+      expect(await (await proxy('http://localhost:5173')).json()).toEqual(first)
+      const second = await (await proxy('http://localhost:5174')).json()
+      expect(second.url).not.toBe(first.url)
+      await expect(fetch(first.url)).rejects.toThrow()
+      await stopPreviewProxies()
       const get = (id = project.id) => handleApiPreviewUrl(new Request('http://localhost/', { method: 'GET' }), id)
       const put = (url, id = project.id) => handleApiPreviewUrl(new Request('http://localhost/', { method: 'PUT', body: JSON.stringify({ url }) }), id)
       expect(await (await get()).json()).toEqual({ url: null })
