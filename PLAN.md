@@ -233,6 +233,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   - [ ] **MET.1.1 — Recibo por tarea: configurado contra ejecutado.** (a)+(b) El run guarda el modelo pedido por la
     config y el efectivo; si difieren o ejecutó el agente del chat por falta de rol, una línea en la tarjeta de la
     tarea y en el hilo. Sin bloquear.
+    Spec: docs/specs/MET.1.1.md
   - [ ] **MET.1.2 — QA de otro proveedor, visible.** (d) Revisor del mismo proveedor que el ejecutor → se ve en la
     tarjeta (hoy solo avisa si es el mismo modelo).
   - [ ] **MET.1.3 — Dos niveles del Executor.** (c) `roles.executor` con `mecanico`/`criterio`; `create_task` lleva
