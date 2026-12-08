@@ -16,7 +16,7 @@ import {
   Upload,
 } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
 import { getExplorerTree, searchExplorerContents } from '../../api/explorer'
 import { type GitChange, getGitChanges } from '../../api/git'
@@ -27,6 +27,7 @@ import { ProviderLogo } from '../common/ProviderLogos'
 import { ResizableAside } from '../common/ResizableAside'
 import { FileIcon } from '../ui/file-icon'
 import type { OpenPathRequest } from './file-tabs'
+import { GIT_TONE_TEXT, gitDecorations } from './git-decorations'
 
 export function attachExplorerChildren(
   nodes: FileNode[],
@@ -281,7 +282,8 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: refresh fuerza la lectura al pulsar Refresh git changes.
   useEffect(() => {
-    if (activeTab !== 'diff') return
+    // Files also reads it: the explorer colors changed files and their folders, like VS Code.
+    if (activeTab !== 'diff' && activeTab !== 'files') return
     let cancelled = false
     const load = async () => {
       try {
@@ -289,7 +291,7 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
         if (!cancelled) {
           setGitFiles(data.files)
           setGitError(false)
-          refreshRef.current()
+          if (activeTab === 'diff') refreshRef.current()
         }
       } catch {
         if (!cancelled) setGitError(true)
@@ -344,6 +346,7 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
     historyByProject[key].push(s)
   })
 
+  const decorations = useMemo(() => gitDecorations(gitFiles), [gitFiles])
   const renderTree = (nodes: FileNode[], depth = 0) => {
     return nodes
       .filter((node) => {
@@ -356,6 +359,8 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
         const isExpanded =
           !!searchQuery || (Object.hasOwn(expandedFolders, node.path) && expandedFolders[node.path])
         const isSelected = activeFilePath === node.path
+        const decoration = decorations.get(node.path)
+        const tone = decoration ? GIT_TONE_TEXT[decoration.tone] : ''
 
         return (
           <div key={node.path} className="select-none">
@@ -400,8 +405,16 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
                     <FileIcon name={node.name} kind="file" className="w-3.5 h-3.5 flex-shrink-0" />
                   </>
                 )}
-                <span className="truncate">{node.name}</span>
+                <span className={`truncate ${tone}`}>{node.name}</span>
               </div>
+              {decoration && (
+                <span
+                  data-git-decoration={decoration.tone}
+                  className={`ml-2 flex-shrink-0 font-mono text-[10px] ${tone}`}
+                >
+                  {decoration.badge ?? '•'}
+                </span>
+              )}
             </button>
 
             {isFolder &&
@@ -564,7 +577,7 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
       {activeTab === 'files' && (
         <div className="flex-1 flex flex-col overflow-hidden">
           {/* Project Title + Action Icons */}
-          <div className="p-3 border-b border-app flex items-center justify-between flex-shrink-0">
+          <div className="p-3 flex items-center justify-between flex-shrink-0">
             <div className="flex items-center gap-2">
               <span className="font-semibold text-xs text-app tracking-wide truncate max-w-[180px]">
                 {currentProject.name}
@@ -616,7 +629,7 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
           </div>
 
           {/* Search box with integrated Aa / {} mode toggle */}
-          <div className="p-2 border-b border-app flex-shrink-0">
+          <div className="p-2 flex-shrink-0">
             <div className="relative flex items-center">
               <Search className="w-3.5 h-3.5 text-app-muted absolute left-2.5 pointer-events-none" />
               <input
@@ -675,7 +688,7 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
       {/* TAB 2: Worktree Diff */}
       {activeTab === 'diff' && (
         <div className="flex-1 flex flex-col overflow-hidden">
-          <div className="p-3 border-b border-app flex items-center justify-between flex-shrink-0">
+          <div className="p-3 flex items-center justify-between flex-shrink-0">
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold text-app">CHANGES</span>
               <span className="px-1.5 rounded-pill bg-app-surface text-xs text-app-muted">
@@ -726,7 +739,7 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
       {activeTab === 'history' && (
         <div className="flex-1 flex flex-col overflow-hidden">
           {/* Header: Title + "N shown" */}
-          <div className="p-3 border-b border-app flex items-center justify-between flex-shrink-0">
+          <div className="p-3 flex items-center justify-between flex-shrink-0">
             <div className="flex items-center gap-2">
               <h2 className="text-xs font-bold uppercase tracking-wider text-app">History</h2>
               <span className="px-2 py-0.5 rounded-pill bg-app-surface border border-app text-xs font-mono text-app-muted">
@@ -736,7 +749,7 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
           </div>
 
           {/* Segmented control: Workspace | Project | All */}
-          <div className="p-2 border-b border-app space-y-2 flex-shrink-0">
+          <div className="p-2 space-y-2 flex-shrink-0">
             <div className="grid grid-cols-3 gap-1 p-0.5 bg-app-surface rounded-control border border-app text-xs">
               <button
                 type="button"
