@@ -2252,6 +2252,10 @@ export default function App() {
               : undefined
           }
           isRightInspectorOpen={isRightInspectorOpen}
+          onTogglePreview={mode === 'dev' ? handleOpenPreview : undefined}
+          previewOpen={devBrowserOpen}
+          onToggleTerminal={mode === 'dev' && showCodeTools ? handleOpenTerminal : undefined}
+          terminalOpen={activeDevTab?.type === 'terminal'}
         />
 
         {/* Main App Workspace Layout */}
@@ -2645,10 +2649,6 @@ export default function App() {
           status={sessionStatus}
           refreshing={refreshingUsage}
           onRefresh={() => void refreshUsage()}
-          onToggleTerminal={mode === 'dev' && showCodeTools ? handleOpenTerminal : undefined}
-          terminalOpen={activeDevTab?.type === 'terminal'}
-          onTogglePreview={mode === 'dev' ? handleOpenPreview : undefined}
-          previewOpen={devBrowserOpen}
         />
         {showCloneProject && (
           <CloneProjectDialog

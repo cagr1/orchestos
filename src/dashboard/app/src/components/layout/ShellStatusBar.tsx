@@ -1,4 +1,4 @@
-import { Globe, RefreshCw, SquareTerminal } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -125,11 +125,6 @@ interface ShellStatusBarProps {
   status?: SessionStatus | null
   refreshing?: boolean
   onRefresh?: () => void
-  /** Presente solo en Dev: muestra el botón Terminal. */
-  onToggleTerminal?: () => void
-  terminalOpen?: boolean
-  onTogglePreview?: () => void
-  previewOpen?: boolean
   servers?: DevServersProps
 }
 
@@ -137,10 +132,6 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
   status: incomingStatus,
   refreshing = false,
   onRefresh,
-  onToggleTerminal,
-  terminalOpen = false,
-  onTogglePreview,
-  previewOpen = false,
   servers,
 }) => {
   const [hasUpdates, setHasUpdates] = useState(false)
@@ -189,7 +180,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
 
   return (
     <footer
-      className={`${quotas.length === 0 && !onToggleTerminal && !onTogglePreview && !hasUpdates ? 'hidden' : 'flex'} h-7 border-t border-app bg-app-bg px-3 items-center justify-between select-none text-xs flex-shrink-0 z-30 relative font-mono`}
+      className={`${quotas.length === 0 && !servers && !hasUpdates ? 'hidden' : 'flex'} h-7 border-t border-app bg-app-bg px-3 items-center justify-between select-none text-xs flex-shrink-0 z-30 relative font-mono`}
     >
       {/* Functional CLIs with a quota source */}
       <div className="flex items-center gap-4">
@@ -255,42 +246,6 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
       <div className="ml-auto flex items-center">
         {servers && <DevServersEntry key={servers.projectId} {...servers} />}
         <CliUpdatesEntry onVisibilityChange={setHasUpdates} />
-        {onTogglePreview && (
-          <Tooltip content="Browser">
-            <button
-              type="button"
-              data-preview-toggle
-              onClick={onTogglePreview}
-              aria-pressed={previewOpen}
-              aria-label="Browser"
-              className={`${hasUpdates ? '' : 'ml-auto '}flex items-center p-1 rounded-control transition-colors ${
-                previewOpen
-                  ? 'bg-app-elevated border border-app text-app'
-                  : 'hover:bg-app-surface/60 text-app-muted hover:text-app'
-              }`}
-            >
-              <Globe className="w-3.5 h-3.5" />
-            </button>
-          </Tooltip>
-        )}
-        {onToggleTerminal && (
-          <Tooltip content="Terminal (Ctrl+`)">
-            <button
-              type="button"
-              data-terminal-toggle
-              onClick={onToggleTerminal}
-              aria-pressed={terminalOpen}
-              aria-label="Terminal"
-              className={`${onTogglePreview || hasUpdates ? '' : 'ml-auto '}flex items-center p-1 rounded-control transition-colors ${
-                terminalOpen
-                  ? 'bg-app-elevated border border-app text-app'
-                  : 'hover:bg-app-surface/60 text-app-muted hover:text-app'
-              }`}
-            >
-              <SquareTerminal className="w-3.5 h-3.5" />
-            </button>
-          </Tooltip>
-        )}
       </div>
 
       {/* Floating Detail Panel (above the bar, not clipped) */}

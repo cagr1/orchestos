@@ -115,7 +115,7 @@ export function DevSessionTabs({
   return (
     <div
       data-dev-session-tabs
-      className="flex h-10 min-w-0 shrink-0 items-center gap-1 border-b border-app bg-app-bg px-2 py-1"
+      className="flex h-10 min-w-0 shrink-0 items-center gap-1 bg-app-bg px-2 py-1"
     >
       <div
         role="tablist"

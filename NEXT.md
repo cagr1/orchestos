@@ -14,8 +14,7 @@ viejo ganaba por 1 s de `resets_at`), barra de cupo en 4 tramos `371789c5`, comp
 Cupo de Claude al 12-08 ~13:00: 7 días 79 % usado (reinicia 12-10 16:00 UTC) → ejecución en Codex.
 
 ## Orden — todo en `/effort medium`
-1. **USO.89 a/b** (fix chico del cerebro): Browser y terminal de la barra de estado → arriba a la derecha sobre el
-   inspector; sin línea inferior en la fila de pestañas de Dev (`DevSessionTabs`, `div.flex.h-10`). Captura en vivo.
+1. ~~USO.89 a/b~~ hecho 12-08.
 2. **VIS.2.2** (spec listo `docs/specs/VIS.2.2.md`) → **VIS.2.3** (captura recortada; spec por escribir) → **VIS.3**.
    `delegate criterio docs/specs/<ID>.md` en segundo plano, uno a la vez; el cerebro corre gates y prueba en vivo
    (scripts de prueba reusables en `/tmp/vis21-live/run.mjs`: HOME temporal + Vite + sesión + Browser).

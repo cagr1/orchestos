@@ -1,4 +1,4 @@
-import { PanelLeft, PanelRight, Search } from 'lucide-react'
+import { Globe, PanelLeft, PanelRight, Search, SquareTerminal } from 'lucide-react'
 import type React from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
 import { BrandMark } from './BrandMark'
@@ -8,13 +8,27 @@ interface ShellHeaderProps {
   onToggleLeftSidebar?: () => void
   onToggleRightInspector?: () => void
   isRightInspectorOpen?: boolean
+  /** Presentes solo en Dev. */
+  onTogglePreview?: () => void
+  previewOpen?: boolean
+  onToggleTerminal?: () => void
+  terminalOpen?: boolean
 }
+
+const toggleClass = (pressed: boolean) =>
+  `p-1.5 rounded-control transition-colors ${
+    pressed ? 'bg-app-surface text-app' : 'text-app-muted hover:text-app hover:bg-app-surface'
+  }`
 
 export const ShellHeader: React.FC<ShellHeaderProps> = ({
   onOpenCommandPalette,
   onToggleLeftSidebar,
   onToggleRightInspector,
   isRightInspectorOpen = true,
+  onTogglePreview,
+  previewOpen = false,
+  onToggleTerminal,
+  terminalOpen = false,
 }) => {
   return (
     <header
@@ -59,7 +73,35 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
       </div>
 
       {/* Right: Only single toggle button for right inspector (status indicator removed as requested) */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1">
+        {onTogglePreview && (
+          <Tooltip content="Browser">
+            <button
+              type="button"
+              data-preview-toggle
+              onClick={onTogglePreview}
+              aria-pressed={previewOpen}
+              aria-label="Browser"
+              className={toggleClass(previewOpen)}
+            >
+              <Globe className="w-3.5 h-3.5" />
+            </button>
+          </Tooltip>
+        )}
+        {onToggleTerminal && (
+          <Tooltip content="Terminal (Ctrl+`)">
+            <button
+              type="button"
+              data-terminal-toggle
+              onClick={onToggleTerminal}
+              aria-pressed={terminalOpen}
+              aria-label="Terminal"
+              className={toggleClass(terminalOpen)}
+            >
+              <SquareTerminal className="w-3.5 h-3.5" />
+            </button>
+          </Tooltip>
+        )}
         {onToggleRightInspector && (
           <Tooltip content="Toggle Right Workspace Panel">
             <button
