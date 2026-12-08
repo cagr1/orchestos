@@ -20,8 +20,8 @@ config del proyecto → racha **0/3**, y el cupo se agotó a las 13:03 (datos: `
 
 ## Orden — todo en `/effort medium` (no queda spec que pida high salvo VER.2)
 
-1. **NORTE.1.5** (config real, check de ejecutor, cupo y horario pico) antes de otra corrida; luego **NORTE.1** (0/3)
-   fuera de 8:00–14:00 (pico de Anthropic), una a la vez; cada fallo = ítem. Si `leftovers` > 0, mirar
+1. **NORTE.1** (0/3), una a la vez; `bun run norte` ya exige la config, el ejecutor configurado, cupo y fuera de
+   pico (NORTE.1.5); cada fallo = ítem. Si `leftovers` > 0, mirar
    `leftover_commands` en su `result.json`. **MET.1** espera GO de Carlos a su plan.
 2. **VER.1.1** → **VER.1.2** → **VER.3.1** → **VER.3.2**: `delegate criterio docs/specs/<ID>.md` en segundo plano,
    uno a la vez; el cerebro corre los gates y la prueba en vivo de cada spec, y cierra con un commit por ítem.

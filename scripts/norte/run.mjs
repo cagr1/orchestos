@@ -2,7 +2,17 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { closeSync, openSync } from 'node:fs'
-import { access, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import {
+  access,
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import net from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
@@ -12,6 +22,106 @@ import { chromium } from 'playwright'
 import { knownTurnIds, run } from '../ui-gate/lib.mjs'
 
 const terminal = new Set(['done', 'failed_permanent', 'paused'])
+// 04e635b + orchestos.config.yaml (roles de Carlos): sin la config, el chat ejecuta todo (USO.78) y NORTE no prueba
+// el método.
+const BASE_COMMIT = '494caa5'
+const QUOTA_MAX_AGE_MS = 15 * 60_000
+const QUOTA_MIN_REMAINING_PCT = 60
+
+/** Horario pico de Anthropic: 5–11 AM en Pacífico, donde la ventana de 5 h rinde menos. */
+export function isPeakHour(now) {
+  const hour = Number(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Los_Angeles',
+      hour: 'numeric',
+      hourCycle: 'h23',
+    }).format(now),
+  )
+  return hour >= 5 && hour < 11
+}
+
+/** @param {{reading: {windows: Array<{id: string, remainingPct: number, observedAt?: string}>, observedAt: string} | null, now: Date, force: boolean}} input */
+export function quotaBlockers({ reading, now, force }) {
+  const blockers = []
+  const fiveHour = reading?.windows.find((window) => window.id === 'five_hour')
+  if (!fiveHour) blockers.push('Claude 5 h quota: no reading')
+  else {
+    const age = now.getTime() - Date.parse(fiveHour.observedAt ?? reading.observedAt)
+    if (!(age <= QUOTA_MAX_AGE_MS))
+      blockers.push(`Claude 5 h quota: reading is ${Math.round(age / 60_000)} min old`)
+    if (fiveHour.remainingPct < QUOTA_MIN_REMAINING_PCT)
+      blockers.push(
+        `Claude 5 h quota: ${fiveHour.remainingPct}% left (< ${QUOTA_MIN_REMAINING_PCT}%)`,
+      )
+  }
+  if (!force && isPeakHour(now)) blockers.push('Peak hours (5–11 AM PT); use --force')
+  return blockers
+}
+
+const label = (role) => (role ? `${role.agent}/${role.model}` : 'none')
+
+/** Lo que ejecutó cada run contra los roles de la config: un respaldo o un modelo distinto invalida la corrida. */
+export function roleMismatches(runs, roles) {
+  const mismatches = []
+  if (!roles?.executor) return ['Config has no executor role']
+  if (!runs.length) return ['No executor runs to check']
+  const executorProvider =
+    roles.executor.agent === 'api' ? roles.executor.provider : roles.executor.agent
+  for (const run of runs) {
+    if (run.provider !== executorProvider || run.model !== roles.executor.model)
+      mismatches.push(
+        `${run.taskId}: executor ran ${run.provider}/${run.model || 'default'}, configured ${label(roles.executor)}`,
+      )
+    if (run.qaModel && roles.reviewer && run.qaModel !== roles.reviewer.model)
+      mismatches.push(
+        `${run.taskId}: reviewer ran ${run.qaModel}, configured ${label(roles.reviewer)}`,
+      )
+  }
+  return mismatches
+}
+
+/** Mediana del costo de corridas anteriores con el mismo ejecutor; null sin dato. */
+export function expectedCost(results, executor) {
+  const costs = results
+    .filter((result) => result.executor_configured === executor && Number.isFinite(result.cost_usd))
+    .map((result) => result.cost_usd)
+    .sort((a, b) => a - b)
+  if (!costs.length) return null
+  const middle = Math.floor(costs.length / 2)
+  return costs.length % 2 ? costs[middle] : (costs[middle - 1] + costs[middle]) / 2
+}
+
+function bunEval(source, args = [], env = process.env) {
+  return execFileSync('bun', ['-e', source, ...args], { env, encoding: 'utf8', stdio: 'pipe' })
+}
+
+function readProjectRoles(root) {
+  return JSON.parse(
+    bunEval(
+      'import { loadOrcheConfig } from "./src/config/load.ts"; console.log(JSON.stringify(loadOrcheConfig(process.argv[1]).roles))',
+      [root],
+    ),
+  )
+}
+
+function readClaudeQuota() {
+  return JSON.parse(
+    bunEval(
+      'import { refreshClaudeUsageLive, readClaudeStatuslineRateLimits } from "./scripts/session-status.ts"; await refreshClaudeUsageLive({ timeoutMs: 5000 }); console.log(JSON.stringify(readClaudeStatuslineRateLimits()))',
+    ),
+  )
+}
+
+async function previousResults(dir) {
+  const entries = await readdir(dir).catch(() => [])
+  const results = []
+  for (const entry of entries) {
+    try {
+      results.push(JSON.parse(await readFile(path.join(dir, entry, 'result.json'), 'utf8')))
+    } catch {}
+  }
+  return results
+}
 
 export function countCosts(runs) {
   const unknown_cost_count = runs.filter((run) => !Number.isFinite(run.costUsd)).length
@@ -231,12 +341,28 @@ async function main() {
   // MAX_RUN_MS permite 2 h; NORTE deja 10 min para el turno de chat y QA.
   let timeoutMin = 130
   let dryRun = false
+  let force = false
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--dry-run') dryRun = true
+    else if (args[i] === '--force') force = true
     else if (args[i] === '--timeout-min') {
       timeoutMin = Number(args[++i])
       if (!Number.isFinite(timeoutMin) || timeoutMin <= 0) throw new Error('Invalid --timeout-min')
     } else throw new Error(`Unknown argument: ${args[i]}`)
+  }
+
+  // Una corrida sin cupo muere a mitad y no cuenta (corridas 6 y 9); el dry-run no llama a ningún LLM.
+  if (!dryRun) {
+    const quota = readClaudeQuota()
+    const blockers = quotaBlockers({ reading: quota, now: new Date(), force })
+    if (blockers.length) {
+      process.stderr.write(`NORTE not started:\n${blockers.map((b) => `- ${b}`).join('\n')}\n`)
+      process.exitCode = 1
+      return
+    }
+    process.stdout.write(
+      `Claude quota: ${quota.windows.map((w) => `${w.id} ${w.remainingPct}% left`).join(', ')}\n`,
+    )
   }
 
   const started = Date.now()
@@ -298,7 +424,18 @@ async function main() {
     await mkdir(home, { recursive: true })
     const root = path.join(temp, 'la-cosecha-orchestos')
     run('git', ['clone', path.join(homedir(), 'Projects/projects/la-cosecha-orchestos'), root])
-    run('git', ['checkout', '-B', 'main', '04e635b'], root)
+    run('git', ['checkout', '-B', 'main', BASE_COMMIT], root)
+    if (!(await exists(path.join(root, 'orchestos.config.yaml'))))
+      throw new Error(`No orchestos.config.yaml at ${BASE_COMMIT}`)
+    result.roles = readProjectRoles(root)
+    result.executor_configured = label(result.roles.executor)
+    const cost = expectedCost(
+      await previousResults(path.dirname(output)),
+      result.executor_configured,
+    )
+    process.stdout.write(
+      `Executor: ${result.executor_configured}; expected cost: ${cost === null ? 'no data' : `~${cost.toFixed(2)} USD`}\n`,
+    )
     secretPrompt = await readFile(
       path.join(homedir(), '.orchestos/e2e/la-cosecha/prompt.txt'),
       'utf8',
@@ -469,13 +606,17 @@ async function main() {
   } finally {
     try {
       if (api && projectId) {
-        Object.assign(
-          result,
-          countCosts(
-            (await api('/api/runs?limit=200', { headers: { 'x-orchestos-project-id': projectId } }))
-              .data,
-          ),
-        )
+        const runs = (
+          await api('/api/runs?limit=200', { headers: { 'x-orchestos-project-id': projectId } })
+        ).data
+        Object.assign(result, countCosts(runs))
+        result.executed = runs.map(({ taskId, provider, model, qaModel }) => ({
+          taskId,
+          provider,
+          model,
+          qaModel,
+        }))
+        if (!dryRun) result.reasons.push(...roleMismatches(runs, result.roles))
       }
     } catch (error) {
       result.reasons.push(error.message)

@@ -186,7 +186,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `tsc` 0. qa (Codex) halló que un 2.º turno pegado al `result` en el mismo chunk no cancelaba el settle → `touch`
   por línea; su repro, verde. En vivo: **sin probar** (la corrida 9 murió por cupo antes del `result`).
   Ejecutado por: Opus 5.5; revisó gpt (qa)
-- [ ] **NORTE.1.5 — NORTE prueba la config real y no arranca sin cupo.** (hallazgo 2026-12-07, ver NORTE.1) Tres
+- [x] **NORTE.1.5 — NORTE prueba la config real y no arranca sin cupo.** (hallazgo 2026-12-07, ver NORTE.1) Tres
   checks en `scripts/norte/run.mjs`, cada uno probado en rojo y verde: (1) el clon parte de un commit con
   `orchestos.config.yaml` (o se le copia la del proyecto); (2) `fail` si el modelo que ejecutó no es el del rol
   `executor` configurado o si hubo respaldo (`roles_json` del run contra la config); (3) no arranca si el cupo de 5 h
@@ -194,6 +194,17 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   costo esperado. La fuente viva del cupo está por verificar: `~/.orchestos/claude-statusline/orchestos-usage.json`
   estaba parado desde las 09:49 aunque PROC.4 dice que la cuota llega por `refreshClaudeUsageLive`. Borra la advertencia
   de `NEXT.md` que reemplaza. Fix chico → cerebro + qa.
+  Código 2026-12-08: clon desde `494caa5` (04e635b + config) y `fail` si falta la config; `roleMismatches` compara
+  cada run de `/api/runs` (`provider`/`model`/`qaModel`) con los roles que lee `loadOrcheConfig` y falla sin runs;
+  `quotaBlockers` refresca el cupo con `refreshClaudeUsageLive` (la fuente viva; el archivo solo se actualiza con un
+  dashboard abierto) y bloquea sin dato, con dato de >15 min, <60 % de la ventana de 5 h o en pico sin `--force`;
+  imprime el costo esperado (mediana de corridas previas con el mismo ejecutor; hoy "no data": ninguna fue con Luna).
+  `result.json` guarda `roles`, `executor_configured` y `executed`. Tests: 28 verdes; las corridas 1–9 (claude/opus
+  contra codex/gpt-6-luna) dan `fail`. En vivo 08:45: `bun run norte` → "Peak hours (5–11 AM PT); use --force",
+  exit 1; `--dry-run` → "Executor: codex/gpt-6-luna", clon con `orchestos.config.yaml`, orquestador Opus 5.5 medium
+  en la captura. qa (Codex): 3 hallazgos con contraprueba (runs vacíos pasaban, timestamp de la ventana de 5 h,
+  mediana par) → corregidos y en los tests. El cupo semanal (28 % libre el 12-08) se imprime, no bloquea.
+  Ejecutado por: Opus 5.5; revisó gpt (qa)
 - [ ] **MET.1 — OrchestOS replica el método de Carlos: sus reglas son checks, no texto.** (Carlos, 2026-12-07:
   "se suponía que OrchestOS iba a replicar nuestra manera de trabajar pero corrigiendo nuestras mismas fallas") Método:
   Opus orquesta y parte el trabajo; Sol hace QA (otro proveedor que quien escribió); Luna lo mecánico, Sonnet si pide

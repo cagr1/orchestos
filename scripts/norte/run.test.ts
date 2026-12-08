@@ -1,5 +1,15 @@
 import { describe, expect, test } from 'bun:test'
-import { countCosts, killLeftovers, summarize, verdictFor, webFailures } from './run.mjs'
+import {
+  countCosts,
+  expectedCost,
+  isPeakHour,
+  killLeftovers,
+  quotaBlockers,
+  roleMismatches,
+  summarize,
+  verdictFor,
+  webFailures,
+} from './run.mjs'
 
 type WebCheck = {
   width: number
@@ -154,5 +164,95 @@ describe('NORTE.1 pure results', () => {
     expect(
       summarize({ verdict: 'fail', cost_usd: null, reasons: ['a\nb'] }, '/tmp/result.json'),
     ).toBe('verdict: fail\ncost_usd: null\nreasons: ["a\\nb"]\nresult_json: /tmp/result.json')
+  })
+})
+
+describe('NORTE.1.5 config and quota', () => {
+  const roles = {
+    executor: { agent: 'codex', model: 'gpt-6-luna' },
+    reviewer: { agent: 'claude', model: 'claude-sonnet-5-5' },
+  }
+
+  test('a run on the chat agent instead of the configured executor fails (NORTE 1–9)', () => {
+    expect(
+      roleMismatches(
+        [
+          {
+            taskId: 't1',
+            provider: 'claude',
+            model: 'claude-opus-5-5',
+            qaModel: 'claude-opus-5-5',
+          },
+        ],
+        roles,
+      ),
+    ).toEqual([
+      't1: executor ran claude/claude-opus-5-5, configured codex/gpt-6-luna',
+      't1: reviewer ran claude-opus-5-5, configured claude/claude-sonnet-5-5',
+    ])
+  })
+
+  test('the configured executor and reviewer pass; no executor role fails', () => {
+    expect(
+      roleMismatches(
+        [{ taskId: 't1', provider: 'codex', model: 'gpt-6-luna', qaModel: 'claude-sonnet-5-5' }],
+        roles,
+      ),
+    ).toEqual([])
+    expect(roleMismatches([], {})).toEqual(['Config has no executor role'])
+    expect(roleMismatches([], roles)).toEqual(['No executor runs to check'])
+  })
+
+  const reading = (remainingPct: number, observedAt: string) => ({
+    windows: [{ id: 'five_hour', remainingPct }],
+    observedAt,
+  })
+  // 19:00 UTC = 11:00 PST, fuera del pico; 14:00 UTC = 06:00 PST, dentro.
+  const offPeak = new Date('2026-12-08T19:00:00Z')
+  const peak = new Date('2026-12-08T14:00:00Z')
+
+  test('peak hours follow Pacific time', () => {
+    expect(isPeakHour(peak)).toBe(true)
+    expect(isPeakHour(offPeak)).toBe(false)
+    expect(isPeakHour(new Date('2026-12-08T12:59:00Z'))).toBe(false)
+  })
+
+  test('quota blocks when missing, stale, low or at peak without --force', () => {
+    expect(quotaBlockers({ reading: null, now: offPeak, force: false })).toEqual([
+      'Claude 5 h quota: no reading',
+    ])
+    expect(
+      quotaBlockers({ reading: reading(97, '2026-12-08T18:30:00Z'), now: offPeak, force: false }),
+    ).toEqual(['Claude 5 h quota: reading is 30 min old'])
+    expect(
+      quotaBlockers({ reading: reading(40, '2026-12-08T18:55:00Z'), now: offPeak, force: false }),
+    ).toEqual(['Claude 5 h quota: 40% left (< 60%)'])
+    expect(
+      quotaBlockers({
+        reading: {
+          windows: [{ id: 'five_hour', remainingPct: 90, observedAt: '2026-12-08T18:00:00Z' }],
+          observedAt: '2026-12-08T18:59:00Z',
+        },
+        now: offPeak,
+        force: false,
+      }),
+    ).toEqual(['Claude 5 h quota: reading is 60 min old'])
+    expect(
+      quotaBlockers({ reading: reading(97, '2026-12-08T13:55:00Z'), now: peak, force: false }),
+    ).toEqual(['Peak hours (5–11 AM PT); use --force'])
+    expect(
+      quotaBlockers({ reading: reading(97, '2026-12-08T13:55:00Z'), now: peak, force: true }),
+    ).toEqual([])
+  })
+
+  test('expected cost is the median of earlier runs with the same executor', () => {
+    const results = [
+      { executor_configured: 'codex/gpt-6-luna', cost_usd: 0.3 },
+      { executor_configured: 'codex/gpt-6-luna', cost_usd: 0.5 },
+      { executor_configured: 'codex/gpt-6-luna', cost_usd: null },
+      { cost_usd: 7.5 },
+    ]
+    expect(expectedCost(results, 'codex/gpt-6-luna')).toBeCloseTo(0.4)
+    expect(expectedCost(results, 'claude/claude-opus-5-5')).toBeNull()
   })
 })
