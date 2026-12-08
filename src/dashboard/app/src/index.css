@@ -70,8 +70,8 @@
     --app-border: #282e3b;
     --app-text: #f3f4f6;
     --app-text-muted: #9ca3af;
-    --app-accent: #60a5fa;
-    --app-accent-hover: #3b82f6;
+    --app-accent: #a1a1aa;
+    --app-accent-hover: #d4d4d8;
     --app-success: #34d399;
     --app-warning: #fbbf24;
     --app-error: #fb7185;
@@ -84,8 +84,8 @@
     --app-border: #27272a;
     --app-text: #fafafa;
     --app-text-muted: #a1a1aa;
-    --app-accent: #38bdf8;
-    --app-accent-hover: #0284c7;
+    --app-accent: #f4f4f5;
+    --app-accent-hover: #d4d4d8;
     --app-success: #22c55e;
     --app-warning: #eab308;
     --app-error: #ef4444;
