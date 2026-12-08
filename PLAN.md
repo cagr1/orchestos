@@ -90,7 +90,7 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   `picker.ts`, `design-feedback.ts`, bandeja en `DevPreviewPanel.tsx`. En vivo (`/tmp/vis22-live/run.mjs`, HOME temporal +
   Vite): iframe por el proxy, input con la URL real, 2 elementos → bloque en el composer con foco, HMR por el proxy. El
   recuadro usa el acento del tema (cerebro). Capturas `docs/done/evidence/VIS.2.2/`.
-- [ ] **VIS.2.3 — Captura recortada del elemento adjunta al mensaje.**
+- [ ] **VIS.2.3 — Captura recortada del elemento adjunta al mensaje.** Spec: `docs/specs/VIS.2.3.md` (captura en el iframe con `modern-screenshot`; adjuntos al composer).
 - [ ] **VIS.2 — Señalar en el Preview y mandarlo al chat.** El dashboard sirve la web del proyecto por su mismo
   origen (proxy con HMR) e inyecta un selector: el cursor resalta, el clic agrega al composer un chip con selector,
   HTML recortado, ~15 estilos calculados, texto y captura recortada; varias selecciones en bandeja; `Esc` sale. Sin
