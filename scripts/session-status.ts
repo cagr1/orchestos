@@ -309,6 +309,8 @@ export function recordClaudeRateLimitEvent(
   }
 }
 
+const SAME_WINDOW_RESET_TOLERANCE_S = 60
+
 /** Selects the newest monotonic value for each Claude quota window. */
 export function readClaudeStatuslineRateLimits(
   agentHome = homedir(),
@@ -345,10 +347,12 @@ export function readClaudeStatuslineRateLimits(
   for (const reading of readings) {
     for (const window of reading.windows) {
       const current = byWindow.get(window.id)
+      // La API en vivo trunca `resets_at` (…599) y el stream lo da entero (…600): segundos de diferencia = misma ventana.
+      const resetGap = (window.resetsAt ?? 0) - (current?.resetsAt ?? 0)
       if (
         !current ||
-        (window.resetsAt ?? 0) > (current.resetsAt ?? 0) ||
-        ((window.resetsAt ?? 0) === (current.resetsAt ?? 0) &&
+        resetGap > SAME_WINDOW_RESET_TOLERANCE_S ||
+        (Math.abs(resetGap) <= SAME_WINDOW_RESET_TOLERANCE_S &&
           (window.usedPct > current.usedPct ||
             (window.usedPct === current.usedPct &&
               (window.observedAt ?? '') > (current.observedAt ?? ''))))

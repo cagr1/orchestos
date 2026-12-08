@@ -230,6 +230,29 @@ describe('Claude live usage', () => {
 })
 
 describe('session status', () => {
+  test('a quota window whose reset differs by seconds is the same window: the higher use wins', () => {
+    const agentHome = temp('orchestos-quota-same-window-')
+    const statusHome = join(agentHome, '.orchestos')
+    const dir = join(statusHome, 'claude-statusline')
+    mkdirSync(dir, { recursive: true })
+    // Archivo viejo de stream (resets_at entero) y lectura en vivo (resets_at truncado un segundo antes).
+    writeFileSync(
+      join(dir, 'orchestos-stream.json'),
+      JSON.stringify({
+        rate_limits: { seven_day: { used_percentage: 29, resets_at: 1_796_889_600 } },
+      }),
+    )
+    writeFileSync(
+      join(dir, 'orchestos-usage.json'),
+      JSON.stringify({
+        rate_limits: { seven_day: { used_percentage: 79, resets_at: 1_796_889_599 } },
+      }),
+    )
+    expect(readClaudeStatuslineRateLimits(agentHome, statusHome)?.windows).toEqual([
+      expect.objectContaining({ id: 'seven_day', usedPct: 79 }),
+    ])
+  })
+
   test('records Claude stream quota events atomically in the statusline reader format', () => {
     const agentHome = temp('orchestos-stream-quota-')
     const rateLimitEvent = {
