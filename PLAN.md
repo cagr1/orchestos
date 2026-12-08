@@ -81,7 +81,7 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
 - [ ] **VIS.2.1 — El navegador al lado de la sesión.** Browser abre un panel redimensionable junto a la sesión, no
   una pestaña; cierra el inspector mientras está abierto. Spec: docs/specs/VIS.2.1.md
 - [ ] **VIS.2.2 — Proxy con HMR y selector de elementos → composer.** (formato del bloque: el que Carlos pegó el
-  12-08 — URL, `Intent`, `Selector`, `Text`, `Feedback` por elemento.)
+  12-08 — URL, `Intent`, `Selector`, `Text`, `Feedback` por elemento.) Spec: docs/specs/VIS.2.2.md
 - [ ] **VIS.2.3 — Captura recortada del elemento adjunta al mensaje.**
 - [ ] **VIS.2 — Señalar en el Preview y mandarlo al chat.** El dashboard sirve la web del proyecto por su mismo
   origen (proxy con HMR) e inyecta un selector: el cursor resalta, el clic agrega al composer un chip con selector,
