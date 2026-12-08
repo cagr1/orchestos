@@ -230,15 +230,15 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   **GO de Carlos 2026-12-08**: lo ejecutado distinto de lo configurado **avisa, no bloquea** (respeta USO.78 y
   libertad con verificación); nivel del ejecutor = **dos niveles del rol Executor** (`mecanico` → Luna, `criterio` →
   Sonnet), el orquestador elige el nivel en `create_task`, nunca el modelo. Orden:
-  - [ ] **MET.1.1 — Recibo por tarea: configurado contra ejecutado.** (a)+(b) El run guarda el modelo pedido por la
-    config y el efectivo; si difieren o ejecutó el agente del chat por falta de rol, una línea en la tarjeta de la
-    tarea y en el hilo. Sin bloquear.
-    Spec: docs/specs/MET.1.1.md
-  - [ ] **MET.1.2 — QA de otro proveedor, visible.** (d) Revisor del mismo proveedor que el ejecutor → se ve en la
-    tarjeta (hoy solo avisa si es el mismo modelo).
-  - [ ] **MET.1.3 — Dos niveles del Executor.** (c) `roles.executor` con `mecanico`/`criterio`; `create_task` lleva
-    `level`; el harness elige el modelo por nivel; Settings › Model routing los muestra.
-  - [ ] **MET.1.4 — El orquestador parte el trabajo.** (e) Una web de La Cosecha = varias tareas con nivel, no una.
+- [ ] **MET.1.1 — Recibo por tarea: configurado contra ejecutado.** (a)+(b) El run guarda el modelo pedido por la
+  config y el efectivo; si difieren o ejecutó el agente del chat por falta de rol, una línea en la tarjeta de la
+  tarea y en el hilo. Sin bloquear.
+  Spec: docs/specs/MET.1.1.md
+- [ ] **MET.1.2 — QA de otro proveedor, visible.** (d) Revisor del mismo proveedor que el ejecutor → se ve en la
+  tarjeta (hoy solo avisa si es el mismo modelo).
+- [ ] **MET.1.3 — Dos niveles del Executor.** (c) `roles.executor` con `mecanico`/`criterio`; `create_task` lleva
+  `level`; el harness elige el modelo por nivel; Settings › Model routing los muestra.
+- [ ] **MET.1.4 — El orquestador parte el trabajo.** (e) Una web de La Cosecha = varias tareas con nivel, no una.
 - [x] **NORTE.1.4 — NORTE espera lo que permite el producto y no deja nada corriendo.** (corrida 4, 2026-12-05,
   `~/.orchestos/e2e/norte1/2026-12-05T22-34/`) El ejecutor trabajó los 90 min (128 llamadas, activo hasta el final) y
   el tope de NORTE (90 min) lo cortó; el producto permite 2 h (`MAX_RUN_MS`). Al cerrar, NORTE paró el dashboard pero
