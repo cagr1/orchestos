@@ -1462,7 +1462,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
         {/* Bottom Bar inside Composer */}
         <div className="flex items-center justify-between pt-2 mt-1 text-xs">
           {/* Left: Attachment + CLI Selector + Model/Effort Dropdown */}
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-1">
             {/* Attachment paperclip */}
             <input
               type="file"
@@ -1547,7 +1547,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
               </div>
             )}
 
-            <div className="flex flex-col items-start">
+            <div className="flex shrink-0 flex-col items-start">
               <Tooltip content="Select model">
                 <button
                   type="button"
@@ -1559,10 +1559,12 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                     }
                   }}
                   disabled={!modelsReady}
-                  className="flex items-center gap-1 px-2 py-1 rounded-control bg-app-bg border border-app/60 hover:border-app text-app text-[11px] font-mono transition-colors disabled:cursor-not-allowed disabled:text-app-muted"
+                  className="flex max-w-full items-center gap-1 whitespace-nowrap px-1.5 py-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated/40 text-[11px] font-mono transition-colors disabled:cursor-not-allowed"
                 >
-                  <span>{isLoadingModels ? 'Loading models…' : shortModelLabel}</span>
-                  <ChevronDown className="w-3 h-3 text-app-muted" />
+                  <span className="truncate">
+                    {isLoadingModels ? 'Loading models…' : shortModelLabel}
+                  </span>
+                  <ChevronDown className="w-3 h-3 shrink-0 text-app-muted" />
                 </button>
               </Tooltip>
               {currentCliConfig.error && (
@@ -1591,10 +1593,10 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                     setShowEffortMenu(!showEffortMenu)
                     setShowDropdown(false)
                   }}
-                  className="flex items-center gap-1 px-2 py-1 rounded-control bg-app-bg border border-app/60 hover:border-app text-app text-[11px] font-mono transition-colors"
+                  className="flex items-center gap-1 whitespace-nowrap px-1.5 py-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated/40 text-[11px] font-mono transition-colors"
                 >
                   {effortSteps.includes(selectedEffort) ? selectedEffort : 'auto'}
-                  <ChevronDown className="w-3 h-3 text-app-muted" />
+                  <ChevronDown className="w-3 h-3 shrink-0 text-app-muted" />
                 </button>
                 {showEffortMenu && (
                   <div
@@ -1631,7 +1633,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
               // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Captura Escape de los controles para cerrar el menú; no es una acción por clic.
               <div
                 ref={approvalMenuRef}
-                className="relative"
+                className="relative min-w-0"
                 onKeyDown={(event) => {
                   if (event.key === 'Escape') setShowApprovalMenu(false)
                 }}
@@ -1645,10 +1647,12 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                     setShowApprovalMenu(!showApprovalMenu)
                     setShowDropdown(false)
                   }}
-                  className="flex items-center gap-1 px-2 py-1 rounded-control bg-app-bg border border-app/60 hover:border-app text-app text-[11px] font-mono transition-colors"
+                  className="flex max-w-full items-center gap-1 whitespace-nowrap px-1.5 py-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated/40 text-[11px] font-mono transition-colors"
                 >
-                  {APPROVAL_MODES.find((option) => option.value === approvalMode)?.label}
-                  <ChevronDown className="w-3 h-3 text-app-muted" />
+                  <span className="truncate">
+                    {APPROVAL_MODES.find((option) => option.value === approvalMode)?.label}
+                  </span>
+                  <ChevronDown className="w-3 h-3 shrink-0 text-app-muted" />
                 </button>
                 {showApprovalMenu && (
                   <div

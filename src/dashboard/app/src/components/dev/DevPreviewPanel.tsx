@@ -242,10 +242,9 @@ export function DevPreviewPanel({
             aria-pressed={selecting}
             disabled={!proxyUrl}
             onClick={() => pickerMode(!selecting)}
-            className={`inline-flex items-center gap-1 p-1 rounded-control hover:bg-app-surface disabled:opacity-50 ${selecting ? 'text-app-accent' : 'text-app-muted hover:text-app'}`}
+            className={`inline-flex items-center p-1 rounded-control hover:bg-app-surface disabled:opacity-50 ${selecting ? 'text-app-accent' : 'text-app-muted hover:text-app'}`}
           >
             <MousePointerClick className="w-3.5 h-3.5" />
-            <span>Select</span>
           </button>
         </Tooltip>
         <Tooltip content="Reload">

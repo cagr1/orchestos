@@ -91,7 +91,7 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
     >
       {/* Left: Brand + Search + Sidebar Toggle */}
       <div
-        className="flex shrink-0 items-center gap-3 pl-3.5"
+        className={`flex h-full shrink-0 items-center gap-3 pl-3.5 ${navCollapsed && panelSurface ? 'bg-app-surface pr-1' : ''}`}
         style={navOpen ? { width: 'var(--nav-width)' } : undefined}
       >
         {/* Collapsed, only the toggle stays: brand and search belong to the open sidebar (⌘K still searches). */}
@@ -135,7 +135,7 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
 
       {/* Dev session tabs are portaled here: one strip with the panel below, like a browser. */}
       <div
-        className={`flex h-full min-w-0 flex-1 items-center ${inspectorOpen ? '' : 'pr-3.5'} ${panelSurface ? 'bg-app-surface rounded-tl-[10px]' : ''}`}
+        className={`flex h-full min-w-0 flex-1 items-center ${inspectorOpen ? '' : 'pr-3.5'} ${panelSurface ? `bg-app-surface ${navCollapsed ? '' : 'rounded-tl-[10px]'}` : ''}`}
       >
         <div id="shell-header-tabs" className="flex h-full min-w-0 flex-1 items-center" />
         {!inspectorOpen && toggles}
