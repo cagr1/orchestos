@@ -23,7 +23,8 @@ Mantener NORTE.1 y los cuatro roles. Adelantar una prueba de VER.5 antes de la p
 
 1. **NORTE.1** (0/3), una a la vez; `bun run norte` ya exige la config, el ejecutor configurado y cupo (NORTE.1.5;
    el horario pico no se mira: el exceso del 12-07 fue Opus escribiendo código); cada fallo = ítem. Si `leftovers` > 0, mirar
-   `leftover_commands` en su `result.json`. Antes de la próxima: **MET.1.4** (GO 12-08; spec por escribir) — con
+   `leftover_commands` en su `result.json`. Antes de la próxima: **MET.1.4** (GO 12-08; spec por escribir desde `docs/specs/MET.1.4-mapa.md`: hoy el chat crea
+   una tarea por turno, `create_task` no lleva dependencias y el auto-run no encadena) — con
    Luna, una sola tarea con toda la web no pasa QA (corrida 11).
 2. **VER.1.1** → **VER.1.2** → **VER.3.1** → **VER.3.2**: `delegate criterio docs/specs/<ID>.md` en segundo plano,
    uno a la vez; el cerebro corre los gates y la prueba en vivo de cada spec, y cierra con un commit por ítem.
