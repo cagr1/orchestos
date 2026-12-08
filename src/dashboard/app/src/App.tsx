@@ -2258,6 +2258,7 @@ export default function App() {
           }
           isRightInspectorOpen={isRightInspectorOpen}
           navOpen={mode !== 'settings' && isLeftSidebarOpen}
+          panelSurface={mode !== 'settings'}
           onTogglePreview={mode === 'dev' ? handleOpenPreview : undefined}
           previewOpen={devBrowserOpen}
           onToggleTerminal={mode === 'dev' && showCodeTools ? handleOpenTerminal : undefined}
@@ -2317,9 +2318,7 @@ export default function App() {
 
           {/* Panel: everything right of the sidebar, a lighter surface under the header */}
           <div
-            className={`flex-1 flex overflow-hidden ${
-              mode === 'settings' ? '' : 'bg-app-surface rounded-tl-[10px]'
-            }`}
+            className={`flex-1 flex overflow-hidden ${mode === 'settings' ? '' : 'bg-app-surface'}`}
           >
             {/* Center Canvas / Views */}
             <div className="flex-1 min-w-[360px] flex overflow-hidden">

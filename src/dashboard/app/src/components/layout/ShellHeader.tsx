@@ -10,6 +10,8 @@ interface ShellHeaderProps {
   isRightInspectorOpen?: boolean
   /** With the sidebar open, the brand block is as wide as it, so the tabs start over the panel. */
   navOpen?: boolean
+  /** The panel's surface reaches the top: tabs and right controls sit on it, one body with the panel. */
+  panelSurface?: boolean
   /** Presentes solo en Dev. */
   onTogglePreview?: () => void
   previewOpen?: boolean
@@ -28,6 +30,7 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
   onToggleRightInspector,
   isRightInspectorOpen = true,
   navOpen = false,
+  panelSurface = false,
   onTogglePreview,
   previewOpen = false,
   onToggleTerminal,
@@ -36,7 +39,7 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
   return (
     <header
       data-shell-header
-      className="h-11 bg-app-bg pr-3.5 flex items-center select-none text-app flex-shrink-0 z-20"
+      className="h-11 bg-app-bg flex items-center select-none text-app flex-shrink-0 z-20"
     >
       {/* Left: Brand + Search + Sidebar Toggle */}
       <div
@@ -79,50 +82,54 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
       </div>
 
       {/* Dev session tabs are portaled here: one strip with the panel below, like a browser. */}
-      <div id="shell-header-tabs" className="flex h-full min-w-0 flex-1 items-end" />
+      <div
+        className={`flex h-full min-w-0 flex-1 items-center pr-3.5 ${panelSurface ? 'bg-app-surface rounded-tl-[10px]' : ''}`}
+      >
+        <div id="shell-header-tabs" className="flex h-full min-w-0 flex-1 items-center" />
 
-      <div className="flex items-center gap-1">
-        {onTogglePreview && (
-          <Tooltip content="Browser">
-            <button
-              type="button"
-              data-preview-toggle
-              onClick={onTogglePreview}
-              aria-pressed={previewOpen}
-              aria-label="Browser"
-              className={toggleClass(previewOpen)}
-            >
-              <Globe className="w-3.5 h-3.5" />
-            </button>
-          </Tooltip>
-        )}
-        {onToggleTerminal && (
-          <Tooltip content="Terminal (Ctrl+`)">
-            <button
-              type="button"
-              data-terminal-toggle
-              onClick={onToggleTerminal}
-              aria-pressed={terminalOpen}
-              aria-label="Terminal"
-              className={toggleClass(terminalOpen)}
-            >
-              <SquareTerminal className="w-3.5 h-3.5" />
-            </button>
-          </Tooltip>
-        )}
-        {onToggleRightInspector && (
-          <Tooltip content="Toggle Right Workspace Panel">
-            <button
-              type="button"
-              onClick={onToggleRightInspector}
-              aria-pressed={isRightInspectorOpen}
-              className="p-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-surface transition-colors"
-              aria-label="Toggle Right Workspace Panel"
-            >
-              <PanelRight className="w-3.5 h-3.5" />
-            </button>
-          </Tooltip>
-        )}
+        <div className="flex items-center gap-1">
+          {onTogglePreview && (
+            <Tooltip content="Browser">
+              <button
+                type="button"
+                data-preview-toggle
+                onClick={onTogglePreview}
+                aria-pressed={previewOpen}
+                aria-label="Browser"
+                className={toggleClass(previewOpen)}
+              >
+                <Globe className="w-3.5 h-3.5" />
+              </button>
+            </Tooltip>
+          )}
+          {onToggleTerminal && (
+            <Tooltip content="Terminal (Ctrl+`)">
+              <button
+                type="button"
+                data-terminal-toggle
+                onClick={onToggleTerminal}
+                aria-pressed={terminalOpen}
+                aria-label="Terminal"
+                className={toggleClass(terminalOpen)}
+              >
+                <SquareTerminal className="w-3.5 h-3.5" />
+              </button>
+            </Tooltip>
+          )}
+          {onToggleRightInspector && (
+            <Tooltip content="Toggle Right Workspace Panel">
+              <button
+                type="button"
+                onClick={onToggleRightInspector}
+                aria-pressed={isRightInspectorOpen}
+                className="p-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-surface transition-colors"
+                aria-label="Toggle Right Workspace Panel"
+              >
+                <PanelRight className="w-3.5 h-3.5" />
+              </button>
+            </Tooltip>
+          )}
+        </div>
       </div>
     </header>
   )
