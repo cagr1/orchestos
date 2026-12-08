@@ -241,7 +241,8 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `chat_origin`. qa (Codex): 2 hallazgos con contraprueba (regla de proyecto marcada como respaldo; respaldo sin
   modelo no nombraba al ejecutor) → corregidos con test. Gates: `tsc` 0, lint 0, `test:coverage` 3447/0. En vivo
   (HOME temporal, proyecto sin config, tarea por chat): tarjeta "Done claude/claude-opus-5-5 · No Executor role";
-  ~0,40 USD en 3 corridas. Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglos); revisó gpt (qa)
+  ~0,40 USD en 3 corridas.
+  Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglos); revisó gpt (qa)
 - [ ] **MET.1.2 — QA de otro proveedor, visible.** (d) Revisor del mismo proveedor que el ejecutor → se ve en la
   tarjeta (hoy solo avisa si es el mismo modelo).
 - [ ] **MET.1.3 — Dos niveles del Executor.** (c) `roles.executor` con `mecanico`/`criterio`; `create_task` lleva
