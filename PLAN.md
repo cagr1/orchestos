@@ -78,8 +78,13 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   `node_modules`): botón Browser → `npm install && npm run dev` solo, iframe en `http://localhost:5173/` con la
   página, Preview sigue activo; recargar el dashboard reusa el proceso (0 POST). Evidencia: `docs/done/evidence/VIS.1/`.
   Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglo); revisó Opus (diff de criterio)
-- [ ] **VIS.2.1 — El navegador al lado de la sesión.** Browser abre un panel redimensionable junto a la sesión, no
-  una pestaña; cierra el inspector mientras está abierto. Spec: docs/specs/VIS.2.1.md
+- [x] **VIS.2.1 — El navegador al lado de la sesión.** Browser abre un panel redimensionable junto a la sesión, no
+  una pestaña; cierra el inspector mientras está abierto.
+  Código 2026-12-08: `devBrowserOpen` por proyecto (`dev-browser.ts`), `ResizableAside` con `storageId`/`limits`,
+  pestañas `preview` viejas se migran al panel; `openPreviewTab` borrado. Gates: `tsc` 0, lint 0, `test:coverage`
+  3485/0. En vivo (HOME temporal, Vite): sesión y composer a la izquierda, web a la derecha (591 px); arrastrar → 744
+  px y persiste al recargar; el inspector se oculta al abrir y vuelve al cerrar. Evidencia: `docs/done/evidence/VIS.2.1/`.
+  Ejecutado por: gpt-6.1-sol (criterio); revisó Opus (gates y prueba en vivo)
 - [ ] **VIS.2.2 — Proxy con HMR y selector de elementos → composer.** (formato del bloque: el que Carlos pegó el
   12-08 — URL, `Intent`, `Selector`, `Text`, `Feedback` por elemento.) Spec: docs/specs/VIS.2.2.md
 - [ ] **VIS.2.3 — Captura recortada del elemento adjunta al mensaje.**
@@ -89,6 +94,9 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   archivo:línea por ahora (Claude desktop tampoco lo da).
 - [ ] **VIS.3 — La vuelta se cierra sola.** Al integrarse la tarea, el Preview muestra el cambio (HMR o recarga) y la
   tarjeta trae la captura del elemento señalado antes y después.
+- [ ] **USO.89 — Señalamientos de Carlos sobre el dashboard (12-08).** (a) Browser y terminal de la barra de estado
+  → arriba a la derecha, sobre el inspector (estándar de ADE); (b) sin la línea inferior de la fila de pestañas de
+  Dev; (c) el proyecto activo se marca en la barra lateral (hecho 12-08, captura `docs/done/evidence/VIS.2.1/split.png`). Después de VIS.2.1 (mismos archivos).
 - [ ] **NORTE.2 — Una web desde cero, codo a codo.** Sesión real con Carlos, proyecto nuevo (no copia): primera
   versión en < 15 min; cada vuelta señalar → cambio visible en < 2 min. Se mide en vivo; NORTE.1 queda retirado.
 

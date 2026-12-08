@@ -293,14 +293,13 @@ test('the non-coding Dev view hides code tabs without changing the saved selecti
       { type: 'terminal', id: 'terminal' },
       { type: 'process', id: 'process', command: 'bun dev' },
       { type: 'session', id: agent.id },
-      { type: 'preview', id: 'preview' },
       { type: 'new', id: 'new' },
     ],
     activeId: 'file:a',
   }
   const before = structuredClone(state)
   const hidden = visibleSessionTabs(state, false)
-  expect(hidden.tabs.map((tab) => tab.type)).toEqual(['session', 'preview', 'new'])
+  expect(hidden.tabs.map((tab) => tab.type)).toEqual(['session', 'new'])
   expect(hidden.activeId).toBe(agent.id)
   expect(state).toEqual(before)
   for (const codes of [true, null, undefined]) {
@@ -310,7 +309,7 @@ test('the non-coding Dev view hides code tabs without changing the saved selecti
   expect(visibleSessionTabs({ tabs: state.tabs.slice(0, 4), activeId: 'terminal' }, false)).toEqual(
     { tabs: [], activeId: null },
   )
-  expect(visibleSessionTabs({ ...state, activeId: 'preview' }, false).activeId).toBe('preview')
+  expect(visibleSessionTabs({ ...state, activeId: 'new' }, false).activeId).toBe('new')
 })
 
 test('Dev forwards the coding preference to its task cards', () => {

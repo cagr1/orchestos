@@ -16,7 +16,7 @@
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "El navegador al lado de la sesión",
-      "status": "open",
+      "status": "done",
       "closedDate": null
     },
     {
@@ -48,6 +48,14 @@
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "La vuelta se cierra sola",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.89",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Señalamientos de Carlos sobre el dashboard (12-08)",
       "status": "open",
       "closedDate": null
     },

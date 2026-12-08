@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 
-const limits = {
+const defaultLimits = {
   left: { min: 200, max: 420, initial: 256 },
   right: { min: 280, max: 640, initial: 300 },
 }
@@ -9,14 +9,18 @@ export function ResizableAside({
   side,
   className,
   children,
+  storageId,
+  limits,
 }: {
   side: 'left' | 'right'
   className: string
   children: ReactNode
+  storageId?: string
+  limits?: { min: number; max: number; initial: number }
 }) {
-  const { min, max, initial } = limits[side]
+  const { min, max, initial } = limits ?? defaultLimits[side]
   // v2: until 2026-11-19 every first load saved the default, so a new `initial` never reached anyone.
-  const storageKey = `orchestos-aside-${side}-width-v2`
+  const storageKey = storageId ?? `orchestos-aside-${side}-width-v2`
   const [width, setWidth] = useState(() => {
     try {
       const saved = Number(localStorage.getItem(storageKey))
@@ -42,13 +46,13 @@ export function ResizableAside({
   }, [storageKey, width, initial])
 
   useEffect(() => {
-    const workspace = aside.current?.closest('[data-shell-workspace]')
+    const workspace = aside.current?.closest('[data-dev-browser-workspace], [data-shell-workspace]')
     if (!workspace) return
     const measure = () => {
-      const other = workspace.querySelector<HTMLElement>(
-        `[data-resizable-aside="${side === 'left' ? 'right' : 'left'}"]`,
-      )
-      const remaining = workspace.clientWidth - (other?.getBoundingClientRect().width ?? 0) - 360
+      const others = [...workspace.querySelectorAll<HTMLElement>('[data-resizable-aside]')]
+        .filter((element) => element !== aside.current && !element.contains(aside.current))
+        .reduce((width, element) => width + element.getBoundingClientRect().width, 0)
+      const remaining = workspace.clientWidth - others - 360
       setAvailableMax(Math.max(min, Math.min(max, remaining)))
     }
     const observer = new ResizeObserver(measure)
@@ -65,7 +69,7 @@ export function ResizableAside({
       observer.disconnect()
       mutations.disconnect()
     }
-  }, [side, min, max])
+  }, [min, max])
 
   useEffect(() => {
     if (!dragging) return

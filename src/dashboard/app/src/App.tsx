@@ -73,11 +73,17 @@ import { CloneProjectDialog } from './components/common/CloneProjectDialog'
 import { CommandPalette } from './components/common/CommandPalette'
 import { ConfirmDialog } from './components/common/ConfirmDialog'
 import type { ProjectAddAction } from './components/common/ProjectAddButton'
+import { ResizableAside } from './components/common/ResizableAside'
 import { DevDiffPanel } from './components/dev/DevDiffPanel'
 import { DevFilePanel } from './components/dev/DevFilePanel'
 import { DevPreviewPanel } from './components/dev/DevPreviewPanel'
 import { DevSessionTabs } from './components/dev/DevSessionTabs'
 import { DiscardChangesModal } from './components/dev/DiscardChangesModal'
+import {
+  browserInspectorTransition,
+  devBrowserKey,
+  readDevBrowserState,
+} from './components/dev/dev-browser'
 import {
   dirtyPaths,
   drop,
@@ -97,7 +103,6 @@ import {
   convertNewTab,
   emptySessionTabs,
   openNewTab,
-  openPreviewTab,
   openSessionTab,
   openTerminalTab,
   persistedDevTabs,
@@ -181,6 +186,37 @@ export default function App() {
   const [deletingProjectIds, setDeletingProjectIds] = useState<Set<string>>(() => new Set())
   const [activeProjectId, setActiveProjectId] = useState<string>('')
   const [diffRevision, setDiffRevision] = useState(0)
+  const [devBrowsers, setDevBrowsers] = useState(readDevBrowserState)
+  const devBrowserOpen = devBrowsers[activeProjectId] ?? false
+  const inspectorMemory = useRef<ReturnType<typeof browserInspectorTransition>['memory'] | null>(
+    null,
+  )
+  const inspectorOpenRef = useRef(isRightInspectorOpen)
+  inspectorOpenRef.current = isRightInspectorOpen
+  const [browserInitialWidth, setBrowserInitialWidth] = useState<number | null>(null)
+  const measureBrowserWorkspace = useCallback((node: HTMLDivElement | null) => {
+    if (node) setBrowserInitialWidth(Math.max(360, Math.min(1400, node.clientWidth / 2 || 560)))
+  }, [])
+  useEffect(() => {
+    const next = browserInspectorTransition(
+      inspectorMemory.current,
+      activeProjectId,
+      devBrowserOpen,
+      inspectorOpenRef.current,
+    )
+    inspectorMemory.current = next.memory
+    setIsRightInspectorOpen(next.inspectorOpen)
+  }, [activeProjectId, devBrowserOpen])
+  useEffect(() => {
+    try {
+      for (const [id, open] of Object.entries(devBrowsers)) {
+        if (open) localStorage.setItem(devBrowserKey(id), '1')
+        else localStorage.removeItem(devBrowserKey(id))
+      }
+    } catch {
+      /* Storage may be disabled. */
+    }
+  }, [devBrowsers])
   const [devTabs, setDevTabs] = useState(readSessionTabs)
   useSyncExternalStore(subscribe, getSnapshot)
   const dirtyFileTabs = new Set([...dirtyPaths(activeProjectId)].map((path) => `file:${path}`))
@@ -250,18 +286,12 @@ export default function App() {
                 }
               })(),
             )
-            if (
-              !live?.tabs.some(
-                (tab) =>
-                  tab.type === 'terminal' || tab.type === 'preview' || tab.type === 'process',
-              )
-            )
+            if (!live?.tabs.some((tab) => tab.type === 'terminal' || tab.type === 'process'))
               return restored
             const tabs = live.tabs.filter(
               (tab) =>
                 tab.type === 'terminal' ||
                 tab.type === 'process' ||
-                tab.type === 'preview' ||
                 restored.tabs.some((item) => item.id === tab.id),
             )
             return {
@@ -788,7 +818,8 @@ export default function App() {
     if (showCodeTools && currentProject) updateDevTabs(currentProject.id, openTerminalTab)
   }
   const handleOpenPreview = () => {
-    if (currentProject) updateDevTabs(currentProject.id, openPreviewTab)
+    if (currentProject)
+      setDevBrowsers((opened) => ({ ...opened, [currentProject.id]: !devBrowserOpen }))
   }
 
   const activeThread = threads.find(
@@ -2317,157 +2348,166 @@ export default function App() {
 
               {/* VIEW 2: DEV WORKSPACE */}
               {mode === 'dev' && (
-                <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
-                  <DevSessionTabs
-                    onOpenSettings={() => handleOpenSettings('providers')}
-                    onOpenTerminal={showCodeTools ? handleOpenTerminal : undefined}
-                    onOpenBrowser={handleOpenPreview}
-                    agents={currentProject?.agents ?? []}
-                    state={activeDevTabs}
-                    runningSessionIds={runningSessionIds}
-                    dirtyFileTabs={dirtyFileTabs}
-                    projectId={activeProjectId}
-                    onSelect={selectDevTab}
-                    onPin={(request) =>
-                      updateDevTabs(activeProjectId, (tabs) => openPathTab(tabs, request))
-                    }
-                    onClose={(id) => closeDevTab(activeProjectId, id)}
-                    onNew={(action) => {
-                      if (action.kind === 'create-session') {
-                        handleCreateAgentInProject(activeProjectId, action.agent, '', 'OpenCode')
-                      } else {
-                        updateDevTabs(activeProjectId, (tabs) =>
-                          openNewTab(tabs, undefined, action.agent),
-                        )
-                      }
-                    }}
-                  />
-                  {activeDevTab?.type === 'diff' ? (
-                    <DevDiffPanel
-                      key={`${activeProjectId}:${activeDevTab.path}`}
+                <div
+                  data-dev-browser-workspace
+                  className="flex-1 min-w-0 flex overflow-hidden"
+                  ref={measureBrowserWorkspace}
+                >
+                  <div className="flex-1 min-w-[360px] flex flex-col overflow-hidden">
+                    <DevSessionTabs
+                      onOpenSettings={() => handleOpenSettings('providers')}
+                      onOpenTerminal={showCodeTools ? handleOpenTerminal : undefined}
+                      onOpenBrowser={handleOpenPreview}
+                      agents={currentProject?.agents ?? []}
+                      state={activeDevTabs}
+                      runningSessionIds={runningSessionIds}
+                      dirtyFileTabs={dirtyFileTabs}
                       projectId={activeProjectId}
-                      path={activeDevTab.path}
-                      revision={diffRevision}
-                      onOpenFile={handleOpenFile}
-                    />
-                  ) : activeDevTab?.type === 'file' ? (
-                    <DevFilePanel
-                      key={activeProjectId}
-                      projectId={activeProjectId}
-                      path={activeDevTab.path}
-                      onClose={(path) => closeDevTab(activeProjectId, `file:${path}`)}
-                    />
-                  ) : activeDevTab &&
-                    activeDevTab.type !== 'terminal' &&
-                    activeDevTab.type !== 'process' &&
-                    activeDevTab.type !== 'preview' &&
-                    activeAgent?.agent !== 'opencode' &&
-                    currentProject &&
-                    !deletingProjectIds.has(currentProject.id) ? (
-                    <OrchestDevWorkspace
-                      codes={codes}
-                      language={language}
-                      mode={mode}
-                      key={activeDevTab?.id ?? activeProjectId}
-                      activeProject={currentProject}
-                      activeAgent={activeAgent}
-                      messages={activeThread?.messages ?? []}
-                      tasks={activeThreadTasks}
-                      approvals={
-                        approvals?.projectId === activeThread?.projectId ? approvals?.byRun : {}
+                      onSelect={selectDevTab}
+                      onPin={(request) =>
+                        updateDevTabs(activeProjectId, (tabs) => openPathTab(tabs, request))
                       }
-                      onApproveHeldTask={handleApproveHeldTask}
-                      onRejectHeldTask={handleRejectHeldTask}
-                      onRetryTask={handleApproveHeldTask}
-                      onApplyTask={handleApplyTask}
-                      onCommitRunTask={handleCommitRunTask}
-                      onViewEvidence={async (runId) => {
-                        if (!activeThread?.projectId) return
-                        const evidence = await getRun(runId, activeThread.projectId)
-                        setRuns((current) => [
-                          evidence,
-                          ...current.filter((run) => run.id !== runId),
-                        ])
-                        setEvidenceRunId(runId)
-                        handleOpenSettings(`project_${activeThread.projectId}`, 'runs')
-                      }}
-                      newSessionAgent={activeDevTab.type === 'new' ? activeDevTab.agent : undefined}
-                      onCloseAgent={handleCloseAgent}
-                      onSendMessage={handleDevSendMessage}
-                      onTimelinePending={handleDevTimelinePending}
-                      onRunCommand={handleRunCommand}
-                      sessionStatus={sessionStatus}
-                      onSlashCommand={handleSlashCommand}
-                      onContinueSession={(message) => {
-                        if (!activeAgent) return
-                        handleCreateAgentInProject(
-                          currentProject.id,
-                          activeAgent.agent ?? '',
-                          activeAgent.model,
-                          'New conversation',
-                          message,
-                          activeAgent.effort,
-                        )
+                      onClose={(id) => closeDevTab(activeProjectId, id)}
+                      onNew={(action) => {
+                        if (action.kind === 'create-session') {
+                          handleCreateAgentInProject(activeProjectId, action.agent, '', 'OpenCode')
+                        } else {
+                          updateDevTabs(activeProjectId, (tabs) =>
+                            openNewTab(tabs, undefined, action.agent),
+                          )
+                        }
                       }}
                     />
-                  ) : null}
-                  {currentProject &&
-                    activeDevTabs.tabs.map((tab) => {
-                      if (tab.type === 'preview')
+                    {activeDevTab?.type === 'diff' ? (
+                      <DevDiffPanel
+                        key={`${activeProjectId}:${activeDevTab.path}`}
+                        projectId={activeProjectId}
+                        path={activeDevTab.path}
+                        revision={diffRevision}
+                        onOpenFile={handleOpenFile}
+                      />
+                    ) : activeDevTab?.type === 'file' ? (
+                      <DevFilePanel
+                        key={activeProjectId}
+                        projectId={activeProjectId}
+                        path={activeDevTab.path}
+                        onClose={(path) => closeDevTab(activeProjectId, `file:${path}`)}
+                      />
+                    ) : activeDevTab &&
+                      activeDevTab.type !== 'terminal' &&
+                      activeDevTab.type !== 'process' &&
+                      activeAgent?.agent !== 'opencode' &&
+                      currentProject &&
+                      !deletingProjectIds.has(currentProject.id) ? (
+                      <OrchestDevWorkspace
+                        codes={codes}
+                        language={language}
+                        mode={mode}
+                        key={activeDevTab?.id ?? activeProjectId}
+                        activeProject={currentProject}
+                        activeAgent={activeAgent}
+                        messages={activeThread?.messages ?? []}
+                        tasks={activeThreadTasks}
+                        approvals={
+                          approvals?.projectId === activeThread?.projectId ? approvals?.byRun : {}
+                        }
+                        onApproveHeldTask={handleApproveHeldTask}
+                        onRejectHeldTask={handleRejectHeldTask}
+                        onRetryTask={handleApproveHeldTask}
+                        onApplyTask={handleApplyTask}
+                        onCommitRunTask={handleCommitRunTask}
+                        onViewEvidence={async (runId) => {
+                          if (!activeThread?.projectId) return
+                          const evidence = await getRun(runId, activeThread.projectId)
+                          setRuns((current) => [
+                            evidence,
+                            ...current.filter((run) => run.id !== runId),
+                          ])
+                          setEvidenceRunId(runId)
+                          handleOpenSettings(`project_${activeThread.projectId}`, 'runs')
+                        }}
+                        newSessionAgent={
+                          activeDevTab.type === 'new' ? activeDevTab.agent : undefined
+                        }
+                        onCloseAgent={handleCloseAgent}
+                        onSendMessage={handleDevSendMessage}
+                        onTimelinePending={handleDevTimelinePending}
+                        onRunCommand={handleRunCommand}
+                        sessionStatus={sessionStatus}
+                        onSlashCommand={handleSlashCommand}
+                        onContinueSession={(message) => {
+                          if (!activeAgent) return
+                          handleCreateAgentInProject(
+                            currentProject.id,
+                            activeAgent.agent ?? '',
+                            activeAgent.model,
+                            'New conversation',
+                            message,
+                            activeAgent.effort,
+                          )
+                        }}
+                      />
+                    ) : null}
+                    {currentProject &&
+                      activeDevTabs.tabs.map((tab) => {
+                        const isProcess = tab.type === 'process'
+                        const isShell = tab.type === 'terminal'
+                        if (
+                          !isShell &&
+                          !isProcess &&
+                          !(
+                            tab.type === 'session' &&
+                            currentProject.agents.some(
+                              (agent) => agent.id === tab.id && agent.agent === 'opencode',
+                            )
+                          )
+                        )
+                          return null
                         return (
                           <div
                             key={tab.id}
                             hidden={tab.id !== activeDevTabs.activeId}
-                            data-dev-preview=""
-                            className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col"
+                            data-dev-terminal={isShell ? '' : undefined}
+                            className="flex-1 min-h-0 min-w-0 overflow-hidden"
                           >
-                            <DevPreviewPanel
-                              key={previewRevision}
+                            <OpenCodeTerminal
                               projectId={currentProject.id}
-                              active={tab.id === activeDevTabs.activeId}
+                              kind={isProcess ? 'process' : isShell ? 'shell' : 'opencode'}
+                              processId={isProcess ? tab.id : undefined}
+                              pendingInput={
+                                isShell
+                                  ? terminalInputs.filter(
+                                      (input) => input.projectId === currentProject.id,
+                                    )
+                                  : undefined
+                              }
+                              onInputConsumed={(id) =>
+                                setTerminalInputs((pending) =>
+                                  pending.filter((input) => input.id !== id),
+                                )
+                              }
                             />
                           </div>
                         )
-                      const isProcess = tab.type === 'process'
-                      const isShell = tab.type === 'terminal'
-                      if (
-                        !isShell &&
-                        !isProcess &&
-                        !(
-                          tab.type === 'session' &&
-                          currentProject.agents.some(
-                            (agent) => agent.id === tab.id && agent.agent === 'opencode',
-                          )
-                        )
-                      )
-                        return null
-                      return (
-                        <div
-                          key={tab.id}
-                          hidden={tab.id !== activeDevTabs.activeId}
-                          data-dev-terminal={isShell ? '' : undefined}
-                          className="flex-1 min-h-0 min-w-0 overflow-hidden"
-                        >
-                          <OpenCodeTerminal
-                            projectId={currentProject.id}
-                            kind={isProcess ? 'process' : isShell ? 'shell' : 'opencode'}
-                            processId={isProcess ? tab.id : undefined}
-                            pendingInput={
-                              isShell
-                                ? terminalInputs.filter(
-                                    (input) => input.projectId === currentProject.id,
-                                  )
-                                : undefined
-                            }
-                            onInputConsumed={(id) =>
-                              setTerminalInputs((pending) =>
-                                pending.filter((input) => input.id !== id),
-                              )
-                            }
-                          />
-                        </div>
-                      )
-                    })}
+                      })}
+                  </div>
+                  {currentProject && browserInitialWidth !== null && (
+                    <div hidden={!devBrowserOpen} className="shrink-0 h-full" data-dev-preview="">
+                      <ResizableAside
+                        key={currentProject.id}
+                        side="right"
+                        storageId="orchestos-dev-browser-width"
+                        limits={{ min: 360, max: 1400, initial: browserInitialWidth }}
+                        className="h-full flex flex-col overflow-hidden border-l border-app-border"
+                      >
+                        <DevPreviewPanel
+                          key={`${currentProject.id}:${previewRevision}`}
+                          projectId={currentProject.id}
+                          active={devBrowserOpen}
+                        />
+                      </ResizableAside>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -2574,7 +2614,7 @@ export default function App() {
                     void savePreviewUrl(currentProjectId, server.url)
                       .then(() => {
                         setPreviewRevision((revision) => revision + 1)
-                        updateDevTabs(currentProjectId, openPreviewTab)
+                        setDevBrowsers((opened) => ({ ...opened, [currentProjectId]: true }))
                       })
                       .catch(() => {})
                   },
@@ -2598,7 +2638,7 @@ export default function App() {
           onToggleTerminal={mode === 'dev' && showCodeTools ? handleOpenTerminal : undefined}
           terminalOpen={activeDevTab?.type === 'terminal'}
           onTogglePreview={mode === 'dev' ? handleOpenPreview : undefined}
-          previewOpen={activeDevTab?.type === 'preview'}
+          previewOpen={devBrowserOpen}
         />
         {showCloneProject && (
           <CloneProjectDialog

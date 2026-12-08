@@ -64,6 +64,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
   onNewChat,
   onDeleteChat,
   projects,
+  activeProjectId,
   onSelectProject,
   onNewProject,
   onOpenSettings,
@@ -253,7 +254,12 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
               return (
                 <div key={proj.id} className="space-y-0.5 relative">
                   {/* Project Row Button: Click only toggles expand/collapse */}
-                  <div className="group relative flex h-7 items-center justify-between px-2 rounded-control text-[12.5px] font-medium text-app-muted transition-colors hover:bg-app-surface hover:text-app">
+                  <div
+                    data-active-project={proj.id === activeProjectId ? '' : undefined}
+                    className={`group relative flex h-7 items-center justify-between px-2 rounded-control text-[12.5px] font-medium transition-colors hover:bg-app-surface hover:text-app ${
+                      proj.id === activeProjectId ? 'bg-app-surface/60 text-app' : 'text-app-muted'
+                    }`}
+                  >
                     <Tooltip content={`Toggle ${proj.name} agents`} side="right">
                       <button
                         type="button"
@@ -265,7 +271,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                       >
                         <ProjectIcon
                           name={proj.icon}
-                          className="w-4 h-4 flex-shrink-0 text-app-muted"
+                          className={`w-4 h-4 flex-shrink-0 ${proj.id === activeProjectId ? 'text-app' : 'text-app-muted'}`}
                         />
                         {proj.name ? (
                           <Tooltip content={proj.name} side="right">
