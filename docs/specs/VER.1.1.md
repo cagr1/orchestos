@@ -13,14 +13,14 @@ corren `build`/`test` (`src/run/checks.ts:63-93`, `:116-135`) y nadie abre la p�
 ## Diseño
 
 La verificación entra como **un check más** del harness. Así reusa el camino que ya existe: primer check fallido →
-`formatCheckFailure` → `retryReason` al siguiente intento, con el worktree conservado (`src/run/harness.ts:1045-1125`),
+`formatCheckFailure` → `retryReason` al siguiente intento, con el worktree conservado (`src/run/harness.ts:1081-1160`),
 hasta `MAX_RETRIES` (`src/run/qa.ts:332`). No se toca el juez ni la UI en este ítem.
 
 ### 1. `src/verify/web.ts` (nuevo)
 
 - `detectWeb(root)`:
-  - `package.json` con `scripts.build` no vacío → `{ kind: 'build', pm }` (`pm` igual que `projectScriptChecksFor`,
-    `src/run/checks.ts:68-75`; extraer esa elección a una función compartida en vez de copiarla).
+  - `package.json` con `scripts.build` no vacío → `{ kind: 'build', pm }` (`pm` con `packageManagerFor`, ya exportada en
+    `src/run/checks.ts:63-71`).
   - si no, `index.html` en la raíz → `{ kind: 'static', dir: root }`.
   - si no → `{ kind: 'none' }`.
 - `outputDir(root)`: primera de `dist`, `build`, `out` que tenga `index.html`; `null` si ninguna.
@@ -28,7 +28,7 @@ hasta `MAX_RETRIES` (`src/run/qa.ts:332`). No se toca el juez ni la UI en este �
   extensión que no existe → `index.html` (SPA). Ruta que sale de `dir` (`..`, `%2e%2e`) → 404. Devuelve
   `{ url, stop }`.
 - `inspect(url, outDir, browser)`: `browser` inyectable (`{ newPage(viewport) }`), por defecto `chromium` de
-  Playwright como en `src/mcp/preview.ts:57-76`. Para cada ancho, `390×844` y `1280×800`:
+  Playwright como en `src/mcp/preview.ts:57-78`. Para cada ancho, `390×844` y `1280×800`:
   1. Escuchar `console` de tipo `error`, `pageerror`, `response` con estado ≥ 400 y `requestfailed` del mismo origen
      (ignorar `net::ERR_ABORTED`).
   2. `goto(url, { waitUntil: 'load', timeout: 30_000 })`; `waitForLoadState('networkidle', { timeout: 5_000 })` sin
@@ -75,7 +75,7 @@ CLI fino: `bun scripts/verify-web.ts --root <abs> --out <abs> [--no-build]` → 
   un `Check` con el mismo patrón que `testAssertionCheckFor` (`src/run/checks.ts:54-61`):
   `${commandArgument(process.execPath)} run ${commandArgument(<scripts/verify-web.ts>)} --root … --out …` +
   ` --no-build` si `built`, `timeout_ms: 600_000`, `trusted: true`.
-- `src/run/harness.ts:1036-1041`: añadir al final de `effectiveChecks`
+- `src/run/harness.ts:1074-1079`: añadir al final de `effectiveChecks`
   `...webVerifyChecksFor(ctx.effectiveRoot, outDir, baseChecks.some((c) => /\brun build$/.test(c.cmd)))`, con
   `outDir = join(orchestosDir(), 'verify', runProjectId ?? 'local', <task.id con [^\w.-] → _>, String(ctx.task.retry_count + 1))`
   (`orchestosDir` de `src/config/orchestos-home.ts:8`; `runProjectId` en `harness.ts:164`). Va también con `checks:`
