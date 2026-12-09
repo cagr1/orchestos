@@ -92,6 +92,19 @@ interface DevExchangeData {
   optimistic?: boolean
 }
 
+function requestPreviewAfter(
+  requests: Map<string, string>,
+  projectId: string | null | undefined,
+  content: string,
+  selectors: string[],
+) {
+  const requestId = crypto.randomUUID()
+  requests.set(requestId, content)
+  window.dispatchEvent(
+    new CustomEvent('orchestos-preview-after', { detail: { projectId, requestId, selectors } }),
+  )
+}
+
 // The whole element, not a square crop: a heading is wide and its center is often background.
 function ElementShot({ file }: { file: File }) {
   const [url, setUrl] = useState<string | null>(null)
@@ -305,17 +318,6 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
     null,
   )
   const previewRequests = useRef(new Map<string, string>())
-  const requestPreviewAfter = (
-    projectId: string | null | undefined,
-    content: string,
-    selectors: string[],
-  ) => {
-    const requestId = crypto.randomUUID()
-    previewRequests.current.set(requestId, content)
-    window.dispatchEvent(
-      new CustomEvent('orchestos-preview-after', { detail: { projectId, requestId, selectors } }),
-    )
-  }
   const [afterShots, setAfterShots] = useState(
     new Map<string, { selector: string; file: File | null }[]>(),
   )
@@ -383,7 +385,12 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
             }
             if (selectors.length) {
               previewTurns.current.add(turnId)
-              requestPreviewAfter(activeAgent.projectId, content, selectors)
+              requestPreviewAfter(
+                previewRequests.current,
+                activeAgent.projectId,
+                content,
+                selectors,
+              )
             }
             for (const turn of next.turns)
               for (const step of turn.steps) {
@@ -459,7 +466,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
       const selectors = feedbackAfterTask(previous, status, key, content, previewTurns.current)
       if (!selectors.length) continue
       previewTurns.current.add(key)
-      requestPreviewAfter(activeAgent.projectId, content, selectors)
+      requestPreviewAfter(previewRequests.current, activeAgent.projectId, content, selectors)
     }
   })
   const lastCutReportId = timeline?.messages.findLast((row) => row.cutReport)?.id
