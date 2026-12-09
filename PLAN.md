@@ -98,12 +98,13 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   `test:coverage` 3499/0. En vivo (HOME temporal + Vite): 2 elementos → 2 miniaturas → 2 PNG `ready` en el composer.
   Sin turno real con imágenes (ruta de adjuntos existente, UI.24.6a). Evidencia: `docs/done/evidence/VIS.2.3/`.
   Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglo); revisó Opus (diff de criterio)
-- [ ] **VIS.2 — Señalar en el Preview y mandarlo al chat.** El dashboard sirve la web del proyecto por su mismo
+- [x] **VIS.2 — Señalar en el Preview y mandarlo al chat.** El dashboard sirve la web del proyecto por su mismo
   origen (proxy con HMR) e inyecta un selector: el cursor resalta, el clic agrega al composer un chip con selector,
   HTML recortado, ~15 estilos calculados, texto y captura recortada; varias selecciones en bandeja; `Esc` sale. Sin
-  archivo:línea por ahora (Claude desktop tampoco lo da).
-- [ ] **VIS.3 — La vuelta se cierra sola.** Al integrarse la tarea, el Preview muestra el cambio (HMR o recarga) y la
-  tarjeta trae la captura del elemento señalado antes y después.
+  archivo:línea por ahora (Claude desktop tampoco lo da). Cerrado con sus hijos VIS.2.1–2.3.
+- [ ] **VIS.3 — La vuelta se cierra sola.** En Dev (Carlos, 12-09: no en tareas de Chat; el Browser solo existe en
+  Dev y ahí el agente edita el árbol vivo): al terminar un turno con `## Design feedback` que editó archivos, el
+  Preview se recarga y bajo la respuesta aparece Before/After de cada elemento señalado. Spec `docs/specs/VIS.3.md`.
 - [x] **USO.89 — Señalamientos de Carlos sobre el dashboard (12-08).** (a) Browser y terminal de la barra de estado
   → arriba a la derecha, sobre el inspector (estándar de ADE); (b) sin la línea inferior de la fila de pestañas de
   Dev; (c) el proyecto activo se marca en la barra lateral (hecho 12-08, captura `docs/done/evidence/VIS.2.1/split.png`). Después de VIS.2.1 (mismos archivos). Hecho 12-08: a y b en `ShellHeader.tsx` (Browser/Terminal antes del
