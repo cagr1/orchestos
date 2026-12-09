@@ -120,9 +120,9 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     dentro de la página, que es de otro origen). Gate en vivo: Playwright, enlace → About, Back → Home, Forward → About
     (mismo `result.json` de VIS.4.1). Ejecutado por: Opus 5.5 (fix chico).
   - [ ] **VIS.4.3 — Bandeja flotante.** La bandeja de elementos señalados hoy ocupa el pie del Browser y tapa la
-    página; pasa a una tarjeta flotante con estilo (como Claude desktop).
+    página; pasa a una tarjeta flotante con estilo (como Claude desktop). Spec `docs/specs/VIS.4.3-4.md`.
   - [ ] **VIS.4.4 — Elegir a qué agente mandar.** "Add to chat" ofrece los agentes abiertos del proyecto (p. ej.
-    Claude y Codex), no solo el activo.
+    Claude y Codex), no solo el activo. Spec `docs/specs/VIS.4.3-4.md`.
   - [ ] **VIS.4.5 — Browser como pestaña al lado del chat.** Abre como pestaña propia y se acomoda junto al chat,
     como Claude desktop (hoy es un panel redimensionable de la sesión, VIS.2.1).
   - [ ] **VIS.4.6 — Opciones de navegador.** Las de siempre (Orca y Claude desktop): investigar el código de Orca y
