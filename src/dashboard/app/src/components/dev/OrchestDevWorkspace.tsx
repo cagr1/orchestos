@@ -42,6 +42,7 @@ import { TurnActivity } from '../thread/TurnActivity'
 import { buildTaskCards, interleaveReportCards } from '../thread/taskCards'
 import { formatElapsed, parseDbTime } from '../thread/thinking'
 import { assistantCopyTarget } from './copy-target'
+import { feedbackAfterTask, feedbackAfterTurn, type PreviewAfterShot } from './design-feedback'
 import { resolveNewSessionAgent } from './new-session-agent'
 
 interface OrchestDevWorkspaceProps {
@@ -89,6 +90,19 @@ interface DevExchangeData {
   commands: TimelineResponse['commands']
   inbound?: InboundSessionMessage
   optimistic?: boolean
+}
+
+// The whole element, not a square crop: a heading is wide and its center is often background.
+function ElementShot({ file }: { file: File }) {
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    const next = URL.createObjectURL(file)
+    setUrl(next)
+    return () => URL.revokeObjectURL(next)
+  }, [file])
+  return url ? (
+    <img src={url} alt="" className="max-w-full w-[240px] rounded-control border border-app" />
+  ) : null
 }
 
 function buildExchanges(timeline: TimelineResponse | null): DevExchangeData[] {
@@ -286,6 +300,53 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
   }, [activeAgent?.id])
 
   const processSteps = useRef(new Set<string>())
+  const previewTurns = useRef(new Set<string>())
+  const previewPending = useRef<{ sessionId: string; turnId: string; pending: boolean } | null>(
+    null,
+  )
+  const previewRequests = useRef(new Map<string, string>())
+  const requestPreviewAfter = (
+    projectId: string | null | undefined,
+    content: string,
+    selectors: string[],
+  ) => {
+    const requestId = crypto.randomUUID()
+    previewRequests.current.set(requestId, content)
+    window.dispatchEvent(
+      new CustomEvent('orchestos-preview-after', { detail: { projectId, requestId, selectors } }),
+    )
+  }
+  const [afterShots, setAfterShots] = useState(
+    new Map<string, { selector: string; file: File | null }[]>(),
+  )
+  useEffect(() => {
+    const receive = (event: Event) => {
+      const { requestId, shots } = (event as CustomEvent).detail as {
+        requestId: string
+        shots: PreviewAfterShot[]
+      }
+      const content = previewRequests.current.get(requestId)
+      if (content === undefined) return
+      previewRequests.current.delete(requestId)
+      const files = shots.map(({ selector, dataUrl }) => ({
+        selector,
+        file: dataUrl
+          ? new File(
+              [
+                Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), (c) =>
+                  c.charCodeAt(0),
+                ),
+              ],
+              `${selector}.png`,
+              { type: 'image/png' },
+            )
+          : null,
+      }))
+      setAfterShots((previous) => new Map(previous).set(content, files))
+    }
+    window.addEventListener('orchestos-preview-after-result', receive)
+    return () => window.removeEventListener('orchestos-preview-after-result', receive)
+  }, [])
   useEffect(() => {
     if (!activeAgent?.id) {
       setTimeline(null)
@@ -300,6 +361,30 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
       return getTimeline(activeAgent.id, activeAgent.projectId ?? null, controller.signal)
         .then((next) => {
           if (!disposed) {
+            const previous = previewPending.current
+            const turnId =
+              previous?.sessionId === activeAgent.id && previous.pending
+                ? previous.turnId
+                : (next.live?.turnId ?? next.turns.at(-1)?.id ?? '')
+            const exchange = buildExchanges(next).find((exchange) => exchange.id === turnId)
+            const content = exchange?.userMessage?.content ?? ''
+            const selectors = feedbackAfterTurn(
+              mode === 'dev' && previous?.sessionId === activeAgent.id && previous.pending,
+              next.pending,
+              turnId,
+              content,
+              exchange?.steps ?? [],
+              previewTurns.current,
+            )
+            previewPending.current = {
+              sessionId: activeAgent.id,
+              turnId: next.live?.turnId ?? next.turns.at(-1)?.id ?? '',
+              pending: next.pending,
+            }
+            if (selectors.length) {
+              previewTurns.current.add(turnId)
+              requestPreviewAfter(activeAgent.projectId, content, selectors)
+            }
             for (const turn of next.turns)
               for (const step of turn.steps) {
                 const key = `${turn.id}:${step.seq}`
@@ -333,7 +418,14 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
       window.clearInterval(timer)
       for (const controller of controllers) controller.abort()
     }
-  }, [activeAgent?.id, activeAgent?.projectId, sessionStatus, timeline?.pending, onTimelinePending])
+  }, [
+    activeAgent?.id,
+    activeAgent?.projectId,
+    sessionStatus,
+    timeline?.pending,
+    onTimelinePending,
+    mode,
+  ])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: los mensajes nuevos invalidan el contexto compartido del composer.
   useEffect(() => {
@@ -352,6 +444,24 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
   }, [activeAgent?.id, activeAgent?.model, activeAgent?.projectId, timeline?.messages.length])
 
   const exchanges = buildExchanges(timeline)
+  const taskStatuses = useRef(new Map<string, string>())
+  useEffect(() => {
+    if (mode !== 'dev' || !activeAgent?.projectId) return
+    for (const card of taskCards.byTask.values()) {
+      const status = tasks.find((task) => task.id === card.taskId)?.status
+      if (!status) continue
+      const previous = taskStatuses.current.get(card.taskId)
+      taskStatuses.current.set(card.taskId, status)
+      const content =
+        exchanges.find((exchange) => String(exchange.assistantMessage?.id) === card.anchorId)
+          ?.userMessage?.content ?? ''
+      const key = `task:${card.taskId}`
+      const selectors = feedbackAfterTask(previous, status, key, content, previewTurns.current)
+      if (!selectors.length) continue
+      previewTurns.current.add(key)
+      requestPreviewAfter(activeAgent.projectId, content, selectors)
+    }
+  })
   const lastCutReportId = timeline?.messages.findLast((row) => row.cutReport)?.id
   const isWorking = sessionStatus === 'working' || timeline?.pending === true
   const composerRegionRef = useRef<HTMLDivElement>(null)
@@ -534,6 +644,15 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
         }
       : exchangeUserMessage
     const steps = exchange.steps
+    const comparisons = (afterShots.get(visibleUserMessage?.content ?? '') ?? []).map(
+      (shot, index) => ({
+        ...shot,
+        name: `element-${index + 1}.png`,
+        before: sentAttachments.current
+          .get(visibleUserMessage?.content ?? '')
+          ?.find((attachment) => attachment.name === `element-${index + 1}.png`)?.file,
+      }),
+    )
     const failedCommands = exchange.commands.filter((command) => command.exitCode !== 0)
     const passedCommands = exchange.commands.filter((command) => command.exitCode === 0)
     const hasRealTurn = Boolean(
@@ -912,6 +1031,22 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                 text={visibleAssistantMessage}
                 streaming={Boolean(isCurrentExchange && timeline?.pending)}
               />
+            )}
+            {comparisons.some((shot) => shot.before || shot.file) && (
+              <div className="space-y-2 mt-2">
+                {comparisons.map((shot) => (
+                  <div key={shot.name} className="flex gap-3 text-xs text-app-muted">
+                    <div className="flex flex-col gap-1">
+                      <span>Before</span>
+                      {shot.before ? <ElementShot file={shot.before} /> : <div>Not found</div>}
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <span>After</span>
+                      {shot.file ? <ElementShot file={shot.file} /> : <div>Not found</div>}
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
             <StoppedResponse stopped={exchange.assistantMessage?.stopped} />
           </ChatMessage>

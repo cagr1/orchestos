@@ -2,6 +2,48 @@ import type { ElementPayload } from '../../../../../preview/picker'
 
 export type SelectedElement = { element: ElementPayload; feedback: string; dataUrl?: string }
 
+export type PreviewAfterShot = { selector: string; dataUrl: string | null }
+
+export function feedbackSelectors(content: string): string[] {
+  const block = content.match(/^## Design feedback[^\n]*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m)
+  if (!block) return []
+  return Array.from(block[1].matchAll(/^\*\*Selector:\*\* `([^\n]+)`$/gm), (match) => match[1])
+}
+
+export function feedbackAfterTurn(
+  wasPending: boolean,
+  pending: boolean,
+  turnId: string,
+  content: string,
+  steps: { added: number | null; removed: number | null; tool: string | null }[],
+  requested: ReadonlySet<string>,
+): string[] {
+  if (!wasPending || pending || requested.has(turnId)) return []
+  if (
+    !steps.some(
+      (step) =>
+        (step.added ?? 0) > 0 ||
+        (step.removed ?? 0) > 0 ||
+        /^(?:Edit|Write)$/i.test(step.tool ?? ''),
+    )
+  )
+    return []
+  return feedbackSelectors(content)
+}
+
+// A Dev turn can hand the change to a task: the element is captured again once the task is integrated.
+export function feedbackAfterTask(
+  previousStatus: string | undefined,
+  status: string,
+  key: string,
+  content: string,
+  requested: ReadonlySet<string>,
+): string[] {
+  if (status !== 'done' || !previousStatus || previousStatus === 'done' || requested.has(key))
+    return []
+  return feedbackSelectors(content)
+}
+
 export function designFeedbackBlock(selections: SelectedElement[]): string {
   const url = selections[0]?.element.url ?? ''
   return `## Design feedback: ${new URL(url).pathname}\n\n**URL:** ${url}\n\n${selections

@@ -117,11 +117,9 @@ export function backdropColor(
   return '#ffffff'
 }
 
-export async function pickWithScreenshot(
+export async function captureElement(
   el: PickElement,
-  computed: { getPropertyValue(name: string): string },
-  href: string,
-  post: (message: unknown) => void,
+  pixelRatio: number,
   capture: (element: PickElement, options: { scale: number }) => Promise<string> = (
     element,
     options,
@@ -132,29 +130,65 @@ export async function pickWithScreenshot(
       // The element's own margin would shift the clone inside its cropped canvas.
       style: { margin: '0' },
     }),
-  pixelRatio = 1,
-  hideHighlight: () => () => void = () => () => {},
 ) {
-  const element = elementPayload(el, computed, href)
-  post({ type: 'orchestos:pick', element })
   const rect = el.getBoundingClientRect()
   const scale = Math.min(pixelRatio, 2, 1600 / Math.max(rect.width, rect.height, 1))
-  const restore = hideHighlight()
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    const dataUrl = await Promise.race([
+    return await Promise.race([
       capture(el, { scale }),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error('Screenshot timed out')), 4000)
       }),
     ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export async function pickWithScreenshot(
+  el: PickElement,
+  computed: { getPropertyValue(name: string): string },
+  href: string,
+  post: (message: unknown) => void,
+  capture?: Parameters<typeof captureElement>[2],
+  pixelRatio = 1,
+  hideHighlight: () => () => void = () => () => {},
+) {
+  const element = elementPayload(el, computed, href)
+  post({ type: 'orchestos:pick', element })
+  const restore = hideHighlight()
+  try {
+    const dataUrl = await captureElement(el, pixelRatio, capture)
     post({ type: 'orchestos:pick-shot', id: element.id, dataUrl })
   } catch {
     // The text selection remains usable when the page cannot be captured.
   } finally {
-    clearTimeout(timer)
     restore()
   }
+}
+
+export async function captureSelectors(
+  requestId: string,
+  selectors: string[],
+  post: (message: unknown) => void,
+  pixelRatio: number,
+  query: (selector: string) => PickElement | null = (selector) =>
+    document.querySelector(selector) as unknown as PickElement | null,
+  capture?: Parameters<typeof captureElement>[2],
+) {
+  await Promise.all(
+    selectors.map(async (selector) => {
+      let dataUrl: string | null = null
+      try {
+        const el = query(selector)
+        if (el) dataUrl = await captureElement(el, pixelRatio, capture)
+      } catch {
+        // Missing, invalid and uncapturable selectors share the same response.
+      }
+      post({ type: 'orchestos:capture-shot', requestId, selector, dataUrl })
+    }),
+  )
 }
 
 if (typeof window !== 'undefined' && window.parent !== window) {
@@ -175,6 +209,25 @@ if (typeof window !== 'undefined' && window.parent !== window) {
     if (on && !box.isConnected) document.documentElement.append(box)
   }
   window.addEventListener('message', (event) => {
+    if (event.source !== window.parent) return
+    if (
+      event.data?.type === 'orchestos:capture' &&
+      typeof event.data.requestId === 'string' &&
+      Array.isArray(event.data.selectors) &&
+      event.data.selectors.every((selector: unknown) => typeof selector === 'string')
+    ) {
+      captures++
+      box.style.visibility = 'hidden'
+      void captureSelectors(
+        event.data.requestId,
+        event.data.selectors,
+        (message) => window.parent.postMessage(message, '*'),
+        window.devicePixelRatio,
+      ).finally(() => {
+        if (--captures === 0) box.style.visibility = ''
+      })
+      return
+    }
     if (
       event.source === window.parent &&
       event.data?.type === 'orchestos:picker' &&

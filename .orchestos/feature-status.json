@@ -48,6 +48,14 @@
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "La vuelta se cierra sola",
+      "status": "done",
+      "closedDate": null
+    },
+    {
+      "id": "VIS.4",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "El Browser como el de un ADE (Carlos, 12-09)",
       "status": "open",
       "closedDate": null
     },

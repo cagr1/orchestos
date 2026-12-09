@@ -102,9 +102,27 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   origen (proxy con HMR) e inyecta un selector: el cursor resalta, el clic agrega al composer un chip con selector,
   HTML recortado, ~15 estilos calculados, texto y captura recortada; varias selecciones en bandeja; `Esc` sale. Sin
   archivo:línea por ahora (Claude desktop tampoco lo da). Cerrado con sus hijos VIS.2.1–2.3.
-- [ ] **VIS.3 — La vuelta se cierra sola.** En Dev (Carlos, 12-09: no en tareas de Chat; el Browser solo existe en
-  Dev y ahí el agente edita el árbol vivo): al terminar un turno con `## Design feedback` que editó archivos, el
-  Preview se recarga y bajo la respuesta aparece Before/After de cada elemento señalado. Spec `docs/specs/VIS.3.md`.
+- [x] **VIS.3 — La vuelta se cierra sola.** En Dev (Carlos, 12-09: no en tareas de Chat; el Browser solo existe en
+  Dev): al terminar un turno con `## Design feedback` que editó archivos, o al integrarse la tarea que ese turno
+  creó, el Preview se recarga, se recaptura cada selector (`orchestos:capture` en `src/preview/picker.ts`) y bajo la
+  respuesta aparece Before/After del elemento (en memoria, como los adjuntos). Hecho 12-09: Codex (criterio) el
+  turno; el cerebro, en vivo, el disparo por tarea (Haiku en Dev propuso tarea en vez de editar) y la imagen entera
+  en lugar de miniatura cuadrada (un `<h1>` salía en blanco). En vivo (HOME temporal + Vite + turno real Haiku):
+  Preview muestra "VIS.3 after" sin recargar a mano, Before/After legibles. `test:coverage` 3503/0 (antes del arreglo
+  del cerebro), tests tocados 75/0. Evidencia: `docs/done/evidence/VIS.3/`.
+  Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglo en vivo); revisó Opus (diff de criterio)
+- [ ] **VIS.4 — El Browser como el de un ADE (Carlos, 12-09).** Referencias: Claude desktop (Preview) y Orca (código).
+  - [ ] **VIS.4.1 — Señalar como Figma.** Hover con borde azul; lo seleccionado queda con fondo azul translúcido
+    hasta mandarlo o quitarlo; la etiqueta va fuera del elemento (hoy tapa su texto). Fix chico del cerebro.
+  - [ ] **VIS.4.2 — Atrás y adelante.** Orden de la barra: atrás, adelante, recargar, dirección. Fix chico del cerebro.
+  - [ ] **VIS.4.3 — Bandeja flotante.** La bandeja de elementos señalados hoy ocupa el pie del Browser y tapa la
+    página; pasa a una tarjeta flotante con estilo (como Claude desktop).
+  - [ ] **VIS.4.4 — Elegir a qué agente mandar.** "Add to chat" ofrece los agentes abiertos del proyecto (p. ej.
+    Claude y Codex), no solo el activo.
+  - [ ] **VIS.4.5 — Browser como pestaña al lado del chat.** Abre como pestaña propia y se acomoda junto al chat,
+    como Claude desktop (hoy es un panel redimensionable de la sesión, VIS.2.1).
+  - [ ] **VIS.4.6 — Opciones de navegador.** Las de siempre (Orca y Claude desktop): investigar el código de Orca y
+    elegir el conjunto antes del spec.
 - [x] **USO.89 — Señalamientos de Carlos sobre el dashboard (12-08).** (a) Browser y terminal de la barra de estado
   → arriba a la derecha, sobre el inspector (estándar de ADE); (b) sin la línea inferior de la fila de pestañas de
   Dev; (c) el proyecto activo se marca en la barra lateral (hecho 12-08, captura `docs/done/evidence/VIS.2.1/split.png`). Después de VIS.2.1 (mismos archivos). Hecho 12-08: a y b en `ShellHeader.tsx` (Browser/Terminal antes del

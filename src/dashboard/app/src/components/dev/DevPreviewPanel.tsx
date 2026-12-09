@@ -4,23 +4,31 @@ import { getPreviewUrl, savePreviewUrl } from '@/api/projects'
 import { Tooltip } from '@/components/ui/tooltip'
 import { localPreviewUrl } from '../../../../../preview/local-url'
 import type { ElementPayload } from '../../../../../preview/picker'
-import { designFeedbackBlock, type SelectedElement } from './design-feedback'
+import { designFeedbackBlock, type PreviewAfterShot, type SelectedElement } from './design-feedback'
 import { normalizePreviewUrl, previewUrlKey } from './preview-url'
 
-export function previewShot(event: MessageEvent, origin: string, source: Window | null) {
+export function previewShot(
+  event: MessageEvent,
+  origin: string,
+  source: Window | null,
+  type = 'orchestos:pick-shot',
+) {
   const data = event.data
   if (
     event.origin !== origin ||
     !source ||
     event.source !== source ||
-    data?.type !== 'orchestos:pick-shot' ||
-    typeof data.id !== 'string' ||
+    data?.type !== type ||
+    typeof (type === 'orchestos:pick-shot' ? data.id : data.requestId) !== 'string' ||
     typeof data.dataUrl !== 'string' ||
     !data.dataUrl.startsWith('data:image/png;base64,') ||
     data.dataUrl.length > 4 * 1024 * 1024
   )
     return null
-  return { id: data.id as string, dataUrl: data.dataUrl as string }
+  return {
+    id: (type === 'orchestos:pick-shot' ? data.id : data.requestId) as string,
+    dataUrl: data.dataUrl as string,
+  }
 }
 
 export function DevPreviewPanel({
@@ -43,7 +51,83 @@ export function DevPreviewPanel({
   const [selecting, setSelecting] = useState(false)
   const [selections, setSelections] = useState<(SelectedElement & { id: string })[]>([])
   const iframe = useRef<HTMLIFrameElement>(null)
+  const afterLoads = useRef(new Set<() => void>())
   const proxyUrl = proxy?.target === url ? proxy.url : null
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const cleanups = new Set<() => void>()
+    const receive = (event: Event) => {
+      const detail = (event as CustomEvent).detail
+      if (
+        detail?.projectId !== projectId ||
+        typeof detail.requestId !== 'string' ||
+        !Array.isArray(detail.selectors) ||
+        !detail.selectors.every((selector: unknown) => typeof selector === 'string')
+      )
+        return
+      const { requestId, selectors } = detail as { requestId: string; selectors: string[] }
+      const reply = (shots: PreviewAfterShot[]) =>
+        window.dispatchEvent(
+          new CustomEvent('orchestos-preview-after-result', { detail: { requestId, shots } }),
+        )
+      if (!active || !proxyUrl) {
+        reply([])
+        return
+      }
+      const origin = new URL(proxyUrl).origin
+      const shots = new Map<string, string | null>()
+      let delay: ReturnType<typeof setTimeout> | undefined
+      let sent = false
+      const finish = () => {
+        clearTimeout(timeout)
+        clearTimeout(delay)
+        afterLoads.current.delete(loaded)
+        window.removeEventListener('message', shot)
+        cleanups.delete(finish)
+        reply(selectors.map((selector) => ({ selector, dataUrl: shots.get(selector) ?? null })))
+      }
+      const shot = (event: MessageEvent) => {
+        if (
+          !sent ||
+          event.origin !== origin ||
+          event.source !== iframe.current?.contentWindow ||
+          event.data?.type !== 'orchestos:capture-shot' ||
+          event.data.requestId !== requestId ||
+          !selectors.includes(event.data.selector)
+        )
+          return
+        const valid = previewShot(
+          event,
+          origin,
+          iframe.current?.contentWindow ?? null,
+          'orchestos:capture-shot',
+        )
+        if (!valid && event.data.dataUrl !== null) return
+        shots.set(event.data.selector, valid?.dataUrl ?? null)
+        if (selectors.every((selector) => shots.has(selector))) finish()
+      }
+      const loaded = () => {
+        afterLoads.current.delete(loaded)
+        delay = setTimeout(() => {
+          sent = true
+          iframe.current?.contentWindow?.postMessage(
+            { type: 'orchestos:capture', requestId, selectors },
+            origin,
+          )
+        }, 600)
+      }
+      const timeout = setTimeout(finish, 10_000)
+      cleanups.add(finish)
+      afterLoads.current.add(loaded)
+      window.addEventListener('message', shot)
+      setRevision((value) => value + 1)
+    }
+    window.addEventListener('orchestos-preview-after', receive)
+    return () => {
+      window.removeEventListener('orchestos-preview-after', receive)
+      for (const finish of cleanups) finish()
+    }
+  }, [projectId, active, proxyUrl])
   // The highlight inside the page follows the dashboard theme, like every other accent.
   const pickerColors = () => {
     const style = getComputedStyle(document.documentElement)
@@ -304,6 +388,7 @@ export function DevPreviewPanel({
             if (!frame) return
             const loaded = () => {
               setSelecting(false)
+              for (const afterLoad of afterLoads.current) afterLoad()
               if (proxyUrl)
                 frame.contentWindow?.postMessage(
                   { type: 'orchestos:picker', on: false },

@@ -1,11 +1,41 @@
 import { expect, test } from 'bun:test'
 import {
   backdropColor,
+  captureSelectors,
   elementPayload,
   type PickElement,
   pickWithScreenshot,
   uniqueSelector,
 } from './picker'
+
+test('selector captures respond once per selector, including missing, invalid and failed elements', async () => {
+  const messages: unknown[] = []
+  const found = element()
+  const failed = element()
+  await captureSelectors(
+    'after-1',
+    ['#found', '#missing', '[', '#failed'],
+    (message) => messages.push(message),
+    2,
+    (selector) => {
+      if (selector === '[') throw new Error('Invalid selector')
+      return selector === '#found' ? found : selector === '#failed' ? failed : null
+    },
+    async (el, options) => {
+      expect(options.scale).toBe(2)
+      if (el === failed) throw new Error('Capture failed')
+      return 'data:image/png;base64,YQ=='
+    },
+  )
+  expect(messages).toHaveLength(4)
+  for (const selector of ['#found', '#missing', '[', '#failed'])
+    expect(messages).toContainEqual({
+      type: 'orchestos:capture-shot',
+      requestId: 'after-1',
+      selector,
+      dataUrl: selector === '#found' ? 'data:image/png;base64,YQ==' : null,
+    })
+})
 
 function element(tag = 'DIV', classes: string[] = []): PickElement {
   return {
