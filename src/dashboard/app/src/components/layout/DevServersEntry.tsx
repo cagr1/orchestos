@@ -80,11 +80,14 @@ export function DevServersEntry({ entries, projectId, onOpen, onLogs }: DevServe
     <div ref={root} className="relative ml-auto">
       <button
         type="button"
+        data-dev-servers-entry
+        aria-label={label}
+        title={label}
         onClick={() => (open ? close() : setOpen(true))}
         className="flex items-center gap-1.5 py-0.5 px-1 rounded-control transition-colors hover:bg-app-surface/60 text-app-muted hover:text-app"
       >
         <Server className="w-3.5 h-3.5" />
-        {label}
+        {running.length + busy.length}
       </button>
       {open && (
         <div className="absolute right-0 bottom-full mb-1.5 w-64 p-3 rounded-control bg-app-surface border border-app shadow-2xl z-50 text-app animate-in fade-in zoom-in-95 duration-100">
