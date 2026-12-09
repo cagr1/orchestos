@@ -111,7 +111,7 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   Preview muestra "VIS.3 after" sin recargar a mano, Before/After legibles. `test:coverage` 3503/0 (antes del arreglo
   del cerebro), tests tocados 75/0. Evidencia: `docs/done/evidence/VIS.3/`.
   Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglo en vivo); revisó Opus (diff de criterio)
-- [ ] **VIS.4 — El Browser como el de un ADE (Carlos, 12-09).** Referencias: Claude desktop (Preview) y Orca (código).
+- [x] **VIS.4 — El Browser como el de un ADE (Carlos, 12-09).** Referencias: Claude desktop (Preview) y Orca (código).
   - [x] **VIS.4.1 — Señalar como Figma.** Hover con borde azul (`#0d99ff`, deja el acento del tema); lo seleccionado
     queda con fondo azul translúcido hasta mandarlo o quitarlo (`orchestos:picker-selected`); la etiqueta va encima
     del elemento (debajo si no cabe). Gate en vivo: Playwright, HOME temporal + Vite: 2 marcas, quitar una → 1;
@@ -129,9 +129,11 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     `<h1>` salía en blanco). Gate en vivo: Playwright, sesiones Claude A y Codex B → menú ["Claude A","Codex B"],
     Codex B activa con `element-1.png` ready (mismo `result.json` de VIS.4.3). `test:coverage` 3508/0.
     Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglos); revisó Opus.
-  - [ ] **VIS.4.5 — Browser como pestaña al lado del chat.** Abre como pestaña propia y se acomoda junto al chat,
-    como Claude desktop (hoy es un panel redimensionable de la sesión, VIS.2.1). Carlos 12-09: pestaña en la barra de
-    pestañas que al abrirse ocupa el panel derecho junto al chat (visible); cerrarla cierra el panel. Después de VIS.4.6. Spec `docs/specs/VIS.4.5.md`.
+  - [x] **VIS.4.5 — Browser como pestaña al lado del chat.** Con el Browser abierto, la barra de pestañas de Dev
+    muestra "Browser" (Globe) junto a las sesiones; el panel sigue a la derecha con el chat visible; cerrar la pestaña
+    cierra el panel. Derivada de `devBrowsers`, sin estado nuevo. Gate en vivo: Playwright, HOME temporal + Vite:
+    Globe → pestaña visible y chat visible, persiste al recargar, cerrar → panel oculto y Globe sin `aria-pressed`;
+    `docs/done/evidence/VIS.4.5/result.json`. `test:coverage` 3514/0. Ejecutado por: gpt-6.1-sol (criterio); revisó Opus.
   - [x] **VIS.4.6 — Opciones de navegador.** Menú ⋯ (reemplaza el botón "Open in browser"): Zoom (50–200 %),
     Viewport (Default + 7 presets de Orca, `stablyai/orca` `browser-viewport-preset-label.ts`), Hard reload (borra
     Cache Storage y service workers de la página y recarga), Copy URL, Open in browser; zoom y viewport persisten por

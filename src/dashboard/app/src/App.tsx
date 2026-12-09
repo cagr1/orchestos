@@ -2381,6 +2381,10 @@ export default function App() {
                       onOpenSettings={() => handleOpenSettings('providers')}
                       onOpenTerminal={showCodeTools ? handleOpenTerminal : undefined}
                       onOpenBrowser={handleOpenPreview}
+                      browserOpen={devBrowserOpen}
+                      onCloseBrowser={() => {
+                        if (devBrowserOpen) handleOpenPreview()
+                      }}
                       agents={currentProject?.agents ?? []}
                       state={activeDevTabs}
                       runningSessionIds={runningSessionIds}

@@ -1,4 +1,4 @@
-import { GitCompare, Loader2, Plus, SquareTerminal, X } from 'lucide-react'
+import { GitCompare, Globe, Loader2, Plus, SquareTerminal, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -22,6 +22,8 @@ export function DevSessionTabs({
   onOpenSettings,
   onOpenTerminal,
   onOpenBrowser,
+  browserOpen,
+  onCloseBrowser,
   onPin,
   runningSessionIds,
   dirtyFileTabs,
@@ -34,6 +36,8 @@ export function DevSessionTabs({
   onNew: (action: ReturnType<typeof devSessionAction>) => void
   onOpenTerminal?: () => void
   onOpenBrowser?: () => void
+  browserOpen: boolean
+  onCloseBrowser: () => void
   onOpenSettings: () => void
   onPin: (request: OpenPathRequest) => void
   runningSessionIds: Set<string>
@@ -268,6 +272,31 @@ export function DevSessionTabs({
             </div>
           )
         })}
+        {browserOpen && (
+          <div
+            className={`group relative flex w-56 min-w-32 shrink items-center rounded-lg ${headerSlot ? 'h-8 bg-app-elevated text-app shadow-xs' : 'bg-app-surface text-app'}`}
+          >
+            <Tooltip content="Browser">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={true}
+                className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 pr-8 text-left text-xs whitespace-nowrap"
+              >
+                <Globe size={14} />
+                <span className="min-w-0 flex-1 truncate">Browser</span>
+              </button>
+            </Tooltip>
+            <button
+              type="button"
+              aria-label="Close tab Browser"
+              onClick={onCloseBrowser}
+              className="absolute right-1 rounded-control p-1 text-app-muted opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-app-hover hover:text-app focus:opacity-100"
+            >
+              <X size={12} />
+            </button>
+          </div>
+        )}
       </div>
       <button
         type="button"
