@@ -17,11 +17,9 @@ Cupo de Claude: 7 días reinicia 12-10 16:00 UTC → ejecución en Codex.
 
 ## Orden — todo en `/effort medium`
 1. ~~USO.89 a/b~~ hecho 12-08.
-2. **VIS.3** (spec por escribir: al integrarse la tarea, el Preview muestra el cambio y la tarjeta trae la captura
-   del elemento antes/después; la captura ya existe en `src/preview/picker.ts`). `delegate criterio
-   docs/specs/<ID>.md` en segundo plano, uno a la vez; el cerebro corre gates y prueba en vivo (`/tmp/vis23-live/run.mjs`:
-   HOME temporal + Vite + Browser + Select + miniaturas/adjuntos; si `/tmp` se limpió, rehacer con `result.json` de
-   `docs/done/evidence/VIS.2.3/`). Scripts de prueba fuera de `docs/` (Biome los lintea).
+2. ~~VIS.3~~ hecho 12-09 (`a8eb9caa`); VIS.4.1/4.2 hechos (`40034ba3`). Sigue **VIS.4.3–4.6** (pedido de Carlos
+   12-09: bandeja flotante, elegir agente, Browser como pestaña, opciones de navegador vía código de Orca). Prueba en
+   vivo: `/tmp/vis3-live/{run,vis4}.mjs` (HOME temporal + Vite; `run.mjs` hace un turno real con Haiku).
 3. **VER.1.1** → **VER.1.2** (el ejecutor verifica su propia web: menos vueltas de errores básicos).
 4. **NORTE.2** con Carlos, en vivo.
 5. VER.3/5/2/4/6, USO.80/82/81/78.1/59/60/70 — solo si una vuelta real los toca.
