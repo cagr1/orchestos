@@ -131,7 +131,7 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglos); revisó Opus.
   - [ ] **VIS.4.5 — Browser como pestaña al lado del chat.** Abre como pestaña propia y se acomoda junto al chat,
     como Claude desktop (hoy es un panel redimensionable de la sesión, VIS.2.1). Carlos 12-09: pestaña en la barra de
-    pestañas que al abrirse ocupa el panel derecho junto al chat (visible); cerrarla cierra el panel. Después de VIS.4.6.
+    pestañas que al abrirse ocupa el panel derecho junto al chat (visible); cerrarla cierra el panel. Después de VIS.4.6. Spec `docs/specs/VIS.4.5.md`.
   - [ ] **VIS.4.6 — Opciones de navegador.** Las de siempre (Orca y Claude desktop): investigar el código de Orca y
     elegir el conjunto antes del spec. Incluye: la dirección sigue a la página al navegar dentro de ella (hoy se
     queda en la URL inicial). Investigado 12-09 (código de `stablyai/orca`, `browser-pane/assemble-chrome/toolbar/
