@@ -9,10 +9,9 @@ Arranque: `bun run agent:preflight -- --item <ID> --agent claude`. Lista viva: `
 Codo a codo (Carlos, 12-08, GO): ver la web en vivo, señalar con el puntero, mandarlo al chat y ver el cambio; el
 one-shot sin intervención da AI slop. Referencias: `docs/specs/VIS-referencias.md` (Orca Design Mode, Claude
 desktop Preview). NORTE.1 retirado (0/3); lo reemplaza NORTE.2 (web desde cero, vuelta señalar→cambio < 2 min).
-12-08: VIS.2.1 `a0bf2072`, USO.89 `cef81ffb`, VIS.2.2 `0d443055`, VIS.2.3 `f972457e` (captura recortada del
-elemento → PNG adjunto en el composer; CI verde en `c3597cb7`). Señalamientos de UI de Carlos 12-08 cerrados (último
-lote: pestañas del inspector sin fondo propio `30bb01be`, barra lateral colapsada solo con su botón `e35d2543`,
-controles del composer como texto y Select solo icono `062fb147`); los anteriores, en git.
+12-09: VIS.3 `a8eb9caa` (antes/después del elemento al terminar el turno de Dev o integrarse su tarea), VIS.4.1/4.2
+`40034ba3`, 4.3/4.4 `724ebe6d`, 4.6 `c4eaf157`, 4.5 `9c52c201` (VIS.4 cerrado); pie con solo números (CLI
+`90bf9aee`, servers `e4f957d3`); bloque de Design feedback sin estilos `ca4547f1`. CI verde hasta `0484b83f`.
 Cupo de Claude: 7 días reinicia 12-10 16:00 UTC → ejecución en Codex.
 
 ## Orden — todo en `/effort medium`
@@ -28,12 +27,18 @@ Sin investigar: `ui:gate chat-context` y `chat-roles` fallan en lo que hace el a
 crear la tarea), no en la UI. Sesiones de Dev con proyecto no pasan por el adaptador falso de los flows (usar turno
 real corto con Haiku, como `dev-rewind`).
 Pendiente sin ítem: cupo de Claude solo se refresca con pestaña abierta → sondeo del servidor cada 60 s.
+Trampa (12-09): en Dev el agente puede proponer una tarea en vez de editar; todo lo que espere "el cambio" debe
+cubrir turno con ediciones Y tarea integrada (VIS.3). Codex reporta timeouts de `worktree-contract` en su sandbox;
+en local pasan (3514/0): no es regresión.
 
 Al delegar: commitear `PLAN.md` y el spec antes (el preflight del ejecutor lee lo commiteado); `delegate` en
 primer plano muere al tope de 10 min del Bash; `delegate qa` pide un archivo spec (en `/tmp` sirve). Tras push de
 código: `test:coverage` y `gh run list`. `plan:reconcile` y el pre-commit migran `~/.orchestos/db.sqlite` real.
 
 ## Decisiones pendientes de Carlos
+- Caché del motor API (12-09): `src/providers/anthropic.ts` sin `cache_control` ni tokens de caché; pesa poco
+  (CLI antes que API). ¿Ítem o se deja? Recomendación: ítem solo si se usará el motor API.
+- Claude CLI `next` (2.1.340) no se ofrece como update: OrchestOS compara con `latest` (2.1.337 = instalada). Correcto.
 - Edit en Dev retrocede solo la conversación; ¿también restaurar los archivos que tocaron los turnos descartados?
 - `orchestos.config.yaml` sin commitear (no es del cerebro, probablemente Settings): auxiliary → gpt-6.2-sol sin
   esfuerzo, `executor_judgment: null`. ¿Se commitea?
