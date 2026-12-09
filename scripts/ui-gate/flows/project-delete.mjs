@@ -90,6 +90,13 @@ export default async function projectDelete({
   await projectRow.hover()
   const actions = projectRow.getByRole('button', { name: 'Project actions', exact: true })
   await step('project actions visible on hover', await visible(actions), 'ellipsis action')
+  // The row tooltip opens over the action icons; it must not swallow their clicks.
+  await page
+    .locator('[data-radix-popper-content-wrapper]', {
+      hasText: `Toggle ${basename(projectRoot)} agents`,
+    })
+    .first()
+    .waitFor({ state: 'visible', timeout: 5_000 })
   await actions.click()
   await step(
     'menu has exactly settings and delete',

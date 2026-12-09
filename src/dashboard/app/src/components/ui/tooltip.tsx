@@ -200,6 +200,11 @@ function Tooltip({
             side={side}
             sideOffset={sideOffset}
             forceMount
+            // Radix's positioning wrapper still takes hits and would cover
+            // neighbouring buttons (the row icons under a side="right" tooltip).
+            ref={(node) => {
+              if (node?.parentElement) node.parentElement.style.pointerEvents = "none";
+            }}
             className={cn("pointer-events-none z-50", contentClassName)}
           >
             <motion.div
