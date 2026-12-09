@@ -3,7 +3,9 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
+  Copy,
   ExternalLink,
+  MoreHorizontal,
   MousePointerClick,
   RotateCw,
   X,
@@ -16,7 +18,15 @@ import { localPreviewUrl } from '../../../../../preview/local-url'
 import type { ElementPayload } from '../../../../../preview/picker'
 import { type AddToChatTarget, addToChatTarget } from './add-to-chat-target'
 import { designFeedbackBlock, type PreviewAfterShot, type SelectedElement } from './design-feedback'
-import { normalizePreviewUrl, previewUrlKey } from './preview-url'
+import {
+  normalizePreviewUrl,
+  previewLocation,
+  previewOptionsKey,
+  previewUrlKey,
+  previewViewports,
+  readPreviewOptions,
+  stepPreviewZoom,
+} from './preview-url'
 
 export function previewShot(
   event: MessageEvent,
@@ -59,6 +69,43 @@ export function DevPreviewPanel({
     normalizePreviewUrl(localStorage.getItem(previewUrlKey(projectId)) ?? ''),
   )
   const [input, setInput] = useState(url ?? '')
+  const addressInput = useRef<HTMLInputElement>(null)
+  const [options, setOptions] = useState(() => readPreviewOptions(projectId))
+  const [optionsOpen, setOptionsOpen] = useState(false)
+  const optionsMenu = useRef<HTMLDivElement>(null)
+  const optionsToggle = useRef<HTMLButtonElement>(null)
+  const viewport = previewViewports.find((preset) => preset.name === options.viewport)
+  const currentAddress = useRef(url ?? '')
+  useEffect(() => {
+    setOptions(readPreviewOptions(projectId))
+    setOptionsOpen(false)
+  }, [projectId])
+  const changeOptions = (next: typeof options) => {
+    setOptions(next)
+    localStorage.setItem(previewOptionsKey(projectId), JSON.stringify(next))
+  }
+  useEffect(() => {
+    if (!optionsOpen) return
+    const outside = (event: PointerEvent) => {
+      if (
+        !optionsMenu.current?.contains(event.target as Node) &&
+        !optionsToggle.current?.contains(event.target as Node)
+      )
+        setOptionsOpen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOptionsOpen(false)
+    }
+    const onBlur = () => setOptionsOpen(false)
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', onKeyDown)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [optionsOpen])
   const [invalid, setInvalid] = useState(false)
   const [revision, setRevision] = useState(0)
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null)
@@ -94,6 +141,16 @@ export function DevPreviewPanel({
   const iframe = useRef<HTMLIFrameElement>(null)
   const afterLoads = useRef(new Set<() => void>())
   const proxyUrl = proxy?.target === url ? proxy.url : null
+  useEffect(() => {
+    currentAddress.current = url ?? ''
+  }, [url])
+  useEffect(() => {
+    if (proxyUrl)
+      iframe.current?.contentWindow?.postMessage(
+        { type: 'orchestos:zoom', factor: options.zoom / 100 },
+        new URL(proxyUrl).origin,
+      )
+  }, [options.zoom, proxyUrl])
   useEffect(() => {
     if (typeof window === 'undefined') return
     const cleanups = new Set<() => void>()
@@ -214,6 +271,12 @@ export function DevPreviewPanel({
     const origin = new URL(proxyUrl).origin
     const receive = (event: MessageEvent) => {
       if (event.origin !== origin || event.source !== iframe.current?.contentWindow) return
+      const location = previewLocation(event, proxyUrl, url, iframe.current?.contentWindow ?? null)
+      if (location) {
+        currentAddress.current = location
+        if (document.activeElement !== addressInput.current) setInput(location)
+        return
+      }
       const shot = previewShot(event, origin, iframe.current?.contentWindow ?? null)
       if (shot) {
         setSelections((items) =>
@@ -415,6 +478,7 @@ export function DevPreviewPanel({
         </Tooltip>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <input
+            ref={addressInput}
             type="text"
             placeholder="http://localhost:3000"
             value={input}
@@ -462,40 +526,159 @@ export function DevPreviewPanel({
             <MousePointerClick className="w-3.5 h-3.5" />
           </button>
         </Tooltip>
-        <Tooltip content="Open in browser">
-          <button
-            type="button"
-            aria-label="Open in browser"
-            disabled={!url}
-            onClick={() => url && window.open(url, '_blank', 'noopener')}
-            className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface disabled:opacity-50"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-          </button>
-        </Tooltip>
+        <div className="relative">
+          <Tooltip content="Browser options">
+            <button
+              ref={optionsToggle}
+              type="button"
+              aria-label="Browser options"
+              aria-haspopup="menu"
+              aria-expanded={optionsOpen}
+              onClick={() => setOptionsOpen((open) => !open)}
+              className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface"
+            >
+              <MoreHorizontal className="w-3.5 h-3.5" />
+            </button>
+          </Tooltip>
+          {optionsOpen && (
+            <div
+              ref={optionsMenu}
+              role="menu"
+              className="absolute right-0 top-full mt-1.5 min-w-48 rounded-control bg-app-surface border border-app shadow-2xl p-1 z-50 text-xs"
+            >
+              <div className="flex w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated">
+                <span className="mr-auto">Zoom</span>
+                <button
+                  type="button"
+                  aria-label="Zoom out"
+                  disabled={options.zoom === 50}
+                  className="px-1 disabled:opacity-50"
+                  onClick={() =>
+                    changeOptions({ ...options, zoom: stepPreviewZoom(options.zoom, -1) })
+                  }
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  aria-label="Reset zoom"
+                  onClick={() => changeOptions({ ...options, zoom: 100 })}
+                >
+                  {options.zoom}%
+                </button>
+                <button
+                  type="button"
+                  aria-label="Zoom in"
+                  disabled={options.zoom === 200}
+                  className="px-1 disabled:opacity-50"
+                  onClick={() =>
+                    changeOptions({ ...options, zoom: stepPreviewZoom(options.zoom, 1) })
+                  }
+                >
+                  +
+                </button>
+              </div>
+              <div className="my-1 border-t border-app" />
+              <div className="px-2 py-1 text-app-muted">Viewport</div>
+              {previewViewports.map((preset) => (
+                <button
+                  key={preset.name}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={options.viewport === preset.name}
+                  className="flex w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated"
+                  onClick={() => changeOptions({ ...options, viewport: preset.name })}
+                >
+                  <span className="w-3.5">
+                    {options.viewport === preset.name && <Check className="w-3.5 h-3.5" />}
+                  </span>
+                  {preset.name}
+                  {'width' in preset && (
+                    <span className="ml-auto text-app-muted">
+                      {preset.width}×{preset.height}
+                    </span>
+                  )}
+                </button>
+              ))}
+              <div className="my-1 border-t border-app" />
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!proxyUrl}
+                className="flex w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated disabled:opacity-50"
+                onClick={() => {
+                  if (proxyUrl)
+                    iframe.current?.contentWindow?.postMessage(
+                      { type: 'orchestos:hard-reload' },
+                      new URL(proxyUrl).origin,
+                    )
+                  setOptionsOpen(false)
+                }}
+              >
+                <RotateCw className="w-3.5 h-3.5" /> Hard reload
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!url}
+                className="flex w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated disabled:opacity-50"
+                onClick={() => {
+                  void navigator.clipboard.writeText(currentAddress.current)
+                  setOptionsOpen(false)
+                }}
+              >
+                <Copy className="w-3.5 h-3.5" /> Copy URL
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!url}
+                className="flex w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated disabled:opacity-50"
+                onClick={() => {
+                  window.open(currentAddress.current, '_blank', 'noopener')
+                  setOptionsOpen(false)
+                }}
+              >
+                <ExternalLink className="w-3.5 h-3.5" /> Open in browser
+              </button>
+            </div>
+          )}
+        </div>
       </header>
       {url ? (
-        <iframe
-          ref={(frame) => {
-            iframe.current = frame
-            if (!frame) return
-            const loaded = () => {
-              setSelecting(false)
-              for (const afterLoad of afterLoads.current) afterLoad()
-              if (proxyUrl)
-                frame.contentWindow?.postMessage(
-                  { type: 'orchestos:picker', on: false },
-                  new URL(proxyUrl).origin,
-                )
+        <div className="flex flex-1 min-h-0 overflow-auto bg-app-bg">
+          <iframe
+            ref={(frame) => {
+              iframe.current = frame
+              if (!frame) return
+              const loaded = () => {
+                setSelecting(false)
+                for (const afterLoad of afterLoads.current) afterLoad()
+                if (proxyUrl) {
+                  frame.contentWindow?.postMessage(
+                    { type: 'orchestos:picker', on: false },
+                    new URL(proxyUrl).origin,
+                  )
+                  frame.contentWindow?.postMessage(
+                    { type: 'orchestos:zoom', factor: options.zoom / 100 },
+                    new URL(proxyUrl).origin,
+                  )
+                }
+              }
+              frame.addEventListener('load', loaded)
+              return () => frame.removeEventListener('load', loaded)
+            }}
+            key={revision}
+            title="Preview"
+            src={proxyUrl ?? url}
+            className="shrink-0 mx-auto border-0 bg-white"
+            style={
+              viewport && 'width' in viewport
+                ? { width: viewport.width, height: viewport.height }
+                : { width: '100%', height: '100%' }
             }
-            frame.addEventListener('load', loaded)
-            return () => frame.removeEventListener('load', loaded)
-          }}
-          key={revision}
-          title="Preview"
-          src={proxyUrl ?? url}
-          className="flex-1 w-full border-0 bg-white"
-        />
+          />
+        </div>
       ) : (
         <div className="flex flex-1 items-center justify-center p-6 text-sm text-app-muted">
           {!status && 'Run your dev server in the terminal and enter its URL above'}

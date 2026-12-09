@@ -105,6 +105,10 @@ export function elementPayload(
 
 export type ElementPayload = ReturnType<typeof elementPayload>
 
+export function validPreviewZoom(factor: unknown): factor is number {
+  return typeof factor === 'number' && Number.isFinite(factor) && factor >= 0.25 && factor <= 3
+}
+
 // A transparent element (text on the page background) would come out as dark text on nothing.
 export function backdropColor(
   el: Element | null,
@@ -192,6 +196,19 @@ export async function captureSelectors(
 }
 
 if (typeof window !== 'undefined' && window.parent !== window) {
+  const reportLocation = () =>
+    window.parent.postMessage({ type: 'orchestos:location', href: location.href }, '*')
+  for (const method of ['pushState', 'replaceState'] as const) {
+    const original = history[method]
+    history[method] = function (...args: Parameters<History[typeof method]>) {
+      original.apply(this, args)
+      reportLocation()
+    }
+  }
+  window.addEventListener('popstate', reportLocation)
+  window.addEventListener('hashchange', reportLocation)
+  window.addEventListener('load', reportLocation)
+  reportLocation()
   let on = false
   let hovered: Element | null = null
   const box = document.createElement('div')
@@ -234,6 +251,32 @@ if (typeof window !== 'undefined' && window.parent !== window) {
   }
   window.addEventListener('message', (event) => {
     if (event.source !== window.parent) return
+    if (event.data?.type === 'orchestos:zoom' && validPreviewZoom(event.data.factor)) {
+      document.documentElement.style.zoom = String(event.data.factor)
+      placeMarks()
+      if (hovered) place(box, hovered)
+      return
+    }
+    if (event.data?.type === 'orchestos:hard-reload') {
+      void (async () => {
+        await Promise.allSettled([
+          (async () => {
+            if ('caches' in window)
+              await Promise.all((await caches.keys()).map((key) => caches.delete(key)))
+          })(),
+          (async () => {
+            if (navigator.serviceWorker)
+              await Promise.all(
+                (await navigator.serviceWorker.getRegistrations()).map((worker) =>
+                  worker.unregister(),
+                ),
+              )
+          })(),
+        ])
+        location.reload()
+      })()
+      return
+    }
     if (
       event.data?.type === 'orchestos:capture' &&
       typeof event.data.requestId === 'string' &&

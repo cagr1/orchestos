@@ -6,6 +6,7 @@ import {
   type PickElement,
   pickWithScreenshot,
   uniqueSelector,
+  validPreviewZoom,
 } from './picker'
 
 test('selector captures respond once per selector, including missing, invalid and failed elements', async () => {
@@ -153,4 +154,9 @@ test('the capture backdrop is the first opaque ancestor, else white', () => {
   ])
   expect(backdropColor(title, (el) => colors.get(el) ?? '')).toBe('rgb(250, 240, 230)')
   expect(backdropColor(title, () => 'transparent')).toBe('#ffffff')
+})
+test('preview zoom accepts only finite numeric factors between 0.25 and 3', () => {
+  for (const factor of [0.25, 0.5, 1, 1.5, 2, 3]) expect(validPreviewZoom(factor)).toBe(true)
+  for (const factor of [0.24, 3.01, -1, 0, NaN, Infinity, '1', null, undefined, {}])
+    expect(validPreviewZoom(factor)).toBe(false)
 })

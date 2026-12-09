@@ -132,15 +132,14 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   - [ ] **VIS.4.5 — Browser como pestaña al lado del chat.** Abre como pestaña propia y se acomoda junto al chat,
     como Claude desktop (hoy es un panel redimensionable de la sesión, VIS.2.1). Carlos 12-09: pestaña en la barra de
     pestañas que al abrirse ocupa el panel derecho junto al chat (visible); cerrarla cierra el panel. Después de VIS.4.6. Spec `docs/specs/VIS.4.5.md`.
-  - [ ] **VIS.4.6 — Opciones de navegador.** Las de siempre (Orca y Claude desktop): investigar el código de Orca y
-    elegir el conjunto antes del spec. Incluye: la dirección sigue a la página al navegar dentro de ella (hoy se
-    queda en la URL inicial). Investigado 12-09 (código de `stablyai/orca`, `browser-pane/assemble-chrome/toolbar/
-    browser-toolbar-menu-dropdown.tsx`): menú ⋯ con Find on page, Zoom, Fit width, Viewport Size (7 presets: 320×568
-    … 1920×1080), Appearance, Hard Reload, DevTools, Open in default browser, History, cookies/perfil. Claude desktop
-    (docs): ⋮ con Keep cookies, Clear browsing data, Open links in built-in browser, Auto-verify. Nuestro Browser es
-    un iframe, no un webview: DevTools, cookies, perfil e historial no aplican. Propuesta: ⋯ con Zoom, Viewport Size
-    (presets de Orca), Hard Reload, Copy URL y Open in browser, más la dirección sincronizada. Carlos 12-09: GO al
-    conjunto propuesto. Spec `docs/specs/VIS.4.6.md`.
+  - [x] **VIS.4.6 — Opciones de navegador.** Menú ⋯ (reemplaza el botón "Open in browser"): Zoom (50–200 %),
+    Viewport (Default + 7 presets de Orca, `stablyai/orca` `browser-viewport-preset-label.ts`), Hard reload (borra
+    Cache Storage y service workers de la página y recarga), Copy URL, Open in browser; zoom y viewport persisten por
+    proyecto. La dirección sigue a la página (`orchestos:location` desde `picker.ts`, también pushState/hash). DevTools,
+    cookies, perfiles e historial no aplican a un iframe (Carlos, 12-09: GO al conjunto). Cerebro: icono de Copy URL.
+    Gate en vivo: Playwright, HOME temporal + Vite: zoom 1.5 persiste tras recargar, Mobile M → iframe 375 px,
+    About → dirección `/about.html`, Copy URL = dirección real; `docs/done/evidence/VIS.4.6/result.json`.
+    `test:coverage` 3512/0. Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (icono); revisó Opus.
 - [x] **USO.89 — Señalamientos de Carlos sobre el dashboard (12-08).** (a) Browser y terminal de la barra de estado
   → arriba a la derecha, sobre el inspector (estándar de ADE); (b) sin la línea inferior de la fila de pestañas de
   Dev; (c) el proyecto activo se marca en la barra lateral (hecho 12-08, captura `docs/done/evidence/VIS.2.1/split.png`). Después de VIS.2.1 (mismos archivos). Hecho 12-08: a y b en `ShellHeader.tsx` (Browser/Terminal antes del

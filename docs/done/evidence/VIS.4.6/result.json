@@ -1,0 +1,8 @@
+{
+  "created": null,
+  "zoomInPage": "1.5",
+  "zoomAfterReload": "1.5",
+  "iframeWidth": 375,
+  "address": "http://localhost:5173/about.html",
+  "clipboard": "http://localhost:5173/about.html"
+}
