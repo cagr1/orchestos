@@ -112,9 +112,13 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   del cerebro), tests tocados 75/0. Evidencia: `docs/done/evidence/VIS.3/`.
   Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglo en vivo); revisó Opus (diff de criterio)
 - [ ] **VIS.4 — El Browser como el de un ADE (Carlos, 12-09).** Referencias: Claude desktop (Preview) y Orca (código).
-  - [ ] **VIS.4.1 — Señalar como Figma.** Hover con borde azul; lo seleccionado queda con fondo azul translúcido
-    hasta mandarlo o quitarlo; la etiqueta va fuera del elemento (hoy tapa su texto). Fix chico del cerebro.
-  - [ ] **VIS.4.2 — Atrás y adelante.** Orden de la barra: atrás, adelante, recargar, dirección. Fix chico del cerebro.
+  - [x] **VIS.4.1 — Señalar como Figma.** Hover con borde azul (`#0d99ff`, deja el acento del tema); lo seleccionado
+    queda con fondo azul translúcido hasta mandarlo o quitarlo (`orchestos:picker-selected`); la etiqueta va encima
+    del elemento (debajo si no cabe). Gate en vivo: Playwright, HOME temporal + Vite: 2 marcas, quitar una → 1;
+    `docs/done/evidence/VIS.4.1/result.json`. Ejecutado por: Opus 5.5 (fix chico).
+  - [x] **VIS.4.2 — Atrás y adelante.** Barra: atrás, adelante, recargar, dirección (`orchestos:nav` → `history.go`
+    dentro de la página, que es de otro origen). Gate en vivo: Playwright, enlace → About, Back → Home, Forward → About
+    (mismo `result.json` de VIS.4.1). Ejecutado por: Opus 5.5 (fix chico).
   - [ ] **VIS.4.3 — Bandeja flotante.** La bandeja de elementos señalados hoy ocupa el pie del Browser y tapa la
     página; pasa a una tarjeta flotante con estilo (como Claude desktop).
   - [ ] **VIS.4.4 — Elegir a qué agente mandar.** "Add to chat" ofrece los agentes abiertos del proyecto (p. ej.
@@ -122,7 +126,8 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   - [ ] **VIS.4.5 — Browser como pestaña al lado del chat.** Abre como pestaña propia y se acomoda junto al chat,
     como Claude desktop (hoy es un panel redimensionable de la sesión, VIS.2.1).
   - [ ] **VIS.4.6 — Opciones de navegador.** Las de siempre (Orca y Claude desktop): investigar el código de Orca y
-    elegir el conjunto antes del spec.
+    elegir el conjunto antes del spec. Incluye: la dirección sigue a la página al navegar dentro de ella (hoy se
+    queda en la URL inicial).
 - [x] **USO.89 — Señalamientos de Carlos sobre el dashboard (12-08).** (a) Browser y terminal de la barra de estado
   → arriba a la derecha, sobre el inspector (estándar de ADE); (b) sin la línea inferior de la fila de pestañas de
   Dev; (c) el proyecto activo se marca en la barra lateral (hecho 12-08, captura `docs/done/evidence/VIS.2.1/split.png`). Después de VIS.2.1 (mismos archivos). Hecho 12-08: a y b en `ShellHeader.tsx` (Browser/Terminal antes del

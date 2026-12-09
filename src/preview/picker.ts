@@ -197,11 +197,35 @@ if (typeof window !== 'undefined' && window.parent !== window) {
   const box = document.createElement('div')
   const label = document.createElement('span')
   let captures = 0
-  box.style.cssText =
-    'position:fixed;pointer-events:none;border:2px solid #6366f1;z-index:2147483647;display:none;box-sizing:border-box'
-  label.style.cssText =
-    'position:absolute;left:0;top:0;background:#6366f1;color:white;font:11px sans-serif;padding:2px 4px;white-space:nowrap;pointer-events:none'
+  // Like Figma: hover is a blue outline, a picked element keeps a blue tint until it is sent or removed.
+  const blue = '#0d99ff'
+  box.style.cssText = `position:fixed;pointer-events:none;border:1.5px solid ${blue};z-index:2147483647;display:none;box-sizing:border-box`
+  label.style.cssText = `position:absolute;left:-1.5px;bottom:100%;margin-bottom:2px;background:${blue};color:white;font:500 11px/16px system-ui,sans-serif;padding:0 5px;border-radius:3px;white-space:nowrap;pointer-events:none`
   box.append(label)
+  const marks = new Map<string, { el: Element; mark: HTMLDivElement }>()
+  const place = (target: HTMLElement, el: Element) => {
+    const rect = el.getBoundingClientRect()
+    Object.assign(target.style, {
+      left: `${rect.x}px`,
+      top: `${rect.y}px`,
+      width: `${rect.width}px`,
+      height: `${rect.height}px`,
+    })
+    return rect
+  }
+  const placeMarks = () => {
+    for (const { el, mark } of marks.values()) place(mark, el)
+  }
+  const markPicked = (id: string, el: Element) => {
+    const mark = document.createElement('div')
+    mark.style.cssText = `position:fixed;pointer-events:none;border:2px solid ${blue};background:rgba(13,153,255,0.14);z-index:2147483646;box-sizing:border-box`
+    place(mark, el)
+    document.documentElement.append(mark)
+    marks.get(id)?.mark.remove()
+    marks.set(id, { el, mark })
+  }
+  window.addEventListener('scroll', placeMarks, true)
+  window.addEventListener('resize', placeMarks)
   const setOn = (value: boolean) => {
     on = value
     hovered = null
@@ -228,33 +252,33 @@ if (typeof window !== 'undefined' && window.parent !== window) {
       })
       return
     }
-    if (
-      event.source === window.parent &&
-      event.data?.type === 'orchestos:picker' &&
-      typeof event.data.on === 'boolean'
-    ) {
-      const { color, ink } = event.data
-      if (typeof color === 'string' && CSS.supports('color', color)) {
-        box.style.borderColor = color
-        label.style.background = color
-      }
-      if (typeof ink === 'string' && CSS.supports('color', ink)) label.style.color = ink
-      setOn(event.data.on)
+    if (event.data?.type === 'orchestos:picker-selected' && Array.isArray(event.data.ids)) {
+      for (const [id, { mark }] of marks)
+        if (!event.data.ids.includes(id)) {
+          mark.remove()
+          marks.delete(id)
+        }
+      return
     }
+    // The page is cross-origin to the dashboard: only it can move through its own history.
+    if (event.data?.type === 'orchestos:nav' && (event.data.step === -1 || event.data.step === 1)) {
+      history.go(event.data.step)
+      return
+    }
+    if (event.data?.type === 'orchestos:picker' && typeof event.data.on === 'boolean')
+      setOn(event.data.on)
   })
   window.addEventListener(
     'mousemove',
     (event) => {
       if (!on || !(event.target instanceof Element)) return
       hovered = event.target
-      const rect = hovered.getBoundingClientRect()
-      Object.assign(box.style, {
-        display: 'block',
-        left: `${rect.x}px`,
-        top: `${rect.y}px`,
-        width: `${rect.width}px`,
-        height: `${rect.height}px`,
-      })
+      box.style.display = 'block'
+      const rect = place(box, hovered)
+      // Near the top edge the label goes below the element instead of being cut off.
+      label.style.bottom = rect.y < 20 ? 'auto' : '100%'
+      label.style.top = rect.y < 20 ? '100%' : 'auto'
+      label.style.marginTop = rect.y < 20 ? '2px' : '0'
       label.textContent =
         hovered.tagName.toLowerCase() + (hovered.classList[0] ? `.${hovered.classList[0]}` : '')
     },
@@ -267,11 +291,16 @@ if (typeof window !== 'undefined' && window.parent !== window) {
       event.preventDefault()
       event.stopPropagation()
       event.stopImmediatePropagation()
+      const target = event.target
       void pickWithScreenshot(
-        event.target as unknown as PickElement,
-        getComputedStyle(event.target),
+        target as unknown as PickElement,
+        getComputedStyle(target),
         window.location.href,
-        (message) => window.parent.postMessage(message, '*'),
+        (message) => {
+          const { type, element } = message as { type?: string; element?: { id: string } }
+          if (type === 'orchestos:pick' && element) markPicked(element.id, target)
+          window.parent.postMessage(message, '*')
+        },
         undefined,
         window.devicePixelRatio,
         () => {

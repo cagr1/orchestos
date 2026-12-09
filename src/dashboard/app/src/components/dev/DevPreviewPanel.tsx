@@ -1,4 +1,4 @@
-import { ExternalLink, MousePointerClick, RotateCw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ExternalLink, MousePointerClick, RotateCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { getPreviewUrl, savePreviewUrl } from '@/api/projects'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -128,19 +128,19 @@ export function DevPreviewPanel({
       for (const finish of cleanups) finish()
     }
   }, [projectId, active, proxyUrl])
-  // The highlight inside the page follows the dashboard theme, like every other accent.
-  const pickerColors = () => {
-    const style = getComputedStyle(document.documentElement)
-    return {
-      color: style.getPropertyValue('--app-accent').trim(),
-      ink: style.getPropertyValue('--app-bg').trim(),
-    }
-  }
+  // The page keeps a tint only on what is still in the tray.
+  useEffect(() => {
+    if (proxyUrl)
+      iframe.current?.contentWindow?.postMessage(
+        { type: 'orchestos:picker-selected', ids: selections.map(({ id }) => id) },
+        new URL(proxyUrl).origin,
+      )
+  }, [selections, proxyUrl])
   const pickerMode = (on: boolean) => {
     setSelecting(on)
     if (proxyUrl)
       iframe.current?.contentWindow?.postMessage(
-        { type: 'orchestos:picker', on, ...pickerColors() },
+        { type: 'orchestos:picker', on },
         new URL(proxyUrl).origin,
       )
   }
@@ -306,6 +306,56 @@ export function DevPreviewPanel({
   return (
     <section className="flex flex-1 min-h-0 min-w-0 flex-col">
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-app px-3 py-2 text-xs">
+        <Tooltip content="Back">
+          <button
+            type="button"
+            aria-label="Back"
+            disabled={!proxyUrl}
+            onClick={() => {
+              pickerMode(false)
+              if (proxyUrl)
+                iframe.current?.contentWindow?.postMessage(
+                  { type: 'orchestos:nav', step: -1 },
+                  new URL(proxyUrl).origin,
+                )
+            }}
+            className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface disabled:opacity-50"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+          </button>
+        </Tooltip>
+        <Tooltip content="Forward">
+          <button
+            type="button"
+            aria-label="Forward"
+            disabled={!proxyUrl}
+            onClick={() => {
+              pickerMode(false)
+              if (proxyUrl)
+                iframe.current?.contentWindow?.postMessage(
+                  { type: 'orchestos:nav', step: 1 },
+                  new URL(proxyUrl).origin,
+                )
+            }}
+            className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface disabled:opacity-50"
+          >
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </Tooltip>
+        <Tooltip content="Reload">
+          <button
+            type="button"
+            aria-label="Reload"
+            disabled={!url}
+            onClick={() => {
+              pickerMode(false)
+              setRevision((value) => value + 1)
+            }}
+            className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface disabled:opacity-50"
+          >
+            <RotateCw className="w-3.5 h-3.5" />
+          </button>
+        </Tooltip>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <input
             type="text"
@@ -353,20 +403,6 @@ export function DevPreviewPanel({
             className={`inline-flex items-center p-1 rounded-control hover:bg-app-surface disabled:opacity-50 ${selecting ? 'text-app-accent' : 'text-app-muted hover:text-app'}`}
           >
             <MousePointerClick className="w-3.5 h-3.5" />
-          </button>
-        </Tooltip>
-        <Tooltip content="Reload">
-          <button
-            type="button"
-            aria-label="Reload"
-            disabled={!url}
-            onClick={() => {
-              pickerMode(false)
-              setRevision((value) => value + 1)
-            }}
-            className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface disabled:opacity-50"
-          >
-            <RotateCw className="w-3.5 h-3.5" />
           </button>
         </Tooltip>
         <Tooltip content="Open in browser">
