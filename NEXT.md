@@ -38,7 +38,6 @@ código: `test:coverage` y `gh run list`. `plan:reconcile` y el pre-commit migra
 ## Decisiones pendientes de Carlos
 - Caché del motor API (12-09): `src/providers/anthropic.ts` sin `cache_control` ni tokens de caché; pesa poco
   (CLI antes que API). ¿Ítem o se deja? Recomendación: ítem solo si se usará el motor API.
-- Claude CLI `next` (2.1.340) no se ofrece como update: OrchestOS compara con `latest` (2.1.337 = instalada). Correcto.
 - Edit en Dev retrocede solo la conversación; ¿también restaurar los archivos que tocaron los turnos descartados?
 - `orchestos.config.yaml` sin commitear (no es del cerebro, probablemente Settings): auxiliary → gpt-6.2-sol sin
   esfuerzo, `executor_judgment: null`. ¿Se commitea?
