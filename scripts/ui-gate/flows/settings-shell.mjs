@@ -54,6 +54,63 @@ export default async function settingsShell({ page, api, step, shot, cleanup, ex
         (await page.locator('main [data-page-header] > p').count()) === 0,
     )
   }
+  await sidebar.getByRole('button', { name: 'API keys', exact: true }).click()
+  const openRouterRow = page.locator('[data-api-key-row="openrouter"]')
+  const openRouterLogo = openRouterRow.locator('img:visible')
+  const ollama = page.locator('[data-settings-anchor="api-ollama"]')
+  const ollamaUrl = page.locator('[data-settings-anchor="api-ollama-url"]')
+  const logoLoaded = (variant) =>
+    openRouterLogo.evaluate(async (logo, expectedVariant) => {
+      await logo.decode()
+      return logo.src.endsWith(`openrouter-${expectedVariant}.svg`)
+    }, variant)
+  const ollamaMask = await ollama
+    .locator('span[style*="mask-image"]')
+    .evaluate((logo) => getComputedStyle(logo).maskImage)
+  await step(
+    'API keys uses the OpenRouter and Ollama marks',
+    (await logoLoaded('cloud')) && ollamaMask.includes('ollama-icon.svg'),
+  )
+  await step(
+    'Ollama URL has an input label and no duplicate icon',
+    (await ollamaUrl.getByLabel('Ollama URL').count()) === 1 &&
+      (await ollamaUrl.locator('svg, img, [style*="mask-image"]').count()) === 0,
+  )
+  await shot('settings-provider-icons')
+  await sidebar.getByRole('button', { name: 'Appearance', exact: true }).click()
+  const scale = page.getByLabel('Interface scale')
+  const scaleStyle = await scale.evaluate((select) => {
+    const style = getComputedStyle(select)
+    const reset = select.closest('[data-settings-row]').querySelector('button')
+    return {
+      appearance: style.appearance,
+      right: parseFloat(style.paddingRight),
+      gap: reset.getBoundingClientRect().left - select.getBoundingClientRect().right,
+    }
+  })
+  await scale.selectOption('1.1')
+  await step(
+    'Interface scale is spaced from the chevron and Reset and remains selectable',
+    scaleStyle.appearance === 'none' &&
+      scaleStyle.right >= 32 &&
+      scaleStyle.gap >= 7 &&
+      (await scale.inputValue()) === '1.1',
+  )
+  await scale.selectOption('1')
+  await shot('settings-interface-scale')
+  await page.locator('[data-settings-anchor="theme-light"]').click()
+  await sidebar.getByRole('button', { name: 'API keys', exact: true }).click()
+  await step('OpenRouter uses its dark glyph in the light theme', await logoLoaded('ink'))
+  await shot('settings-provider-icons-light')
+  await sidebar.getByRole('button', { name: 'Terminal', exact: true }).click()
+  const font = page.getByRole('combobox', { name: 'Font family' })
+  const fontSize = await font.boundingBox()
+  await step(
+    'Terminal font picker fits the settings row',
+    Boolean(fontSize && fontSize.width <= 168 && fontSize.height <= 40) &&
+      (await font.locator('option').count()) === 6,
+  )
+  await shot('settings-terminal-font')
   await sidebar.getByRole('button', { name: 'Executor', exact: true }).click()
   const before = (await api('/api/config', { headers })).data.externalTimeoutMinutes
   const row = page.locator('[data-settings-anchor="executor-timeout"]')

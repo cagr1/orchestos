@@ -65,7 +65,11 @@ import {
 } from '@/lib/keybindings'
 import { useNotificationSettings, writeNotificationSettings } from '@/lib/notification-settings'
 import { spring } from '@/lib/springs'
-import { useTerminalSettings, writeTerminalSettings } from '@/lib/terminal-settings'
+import {
+  DEFAULT_TERMINAL_SETTINGS,
+  useTerminalSettings,
+  writeTerminalSettings,
+} from '@/lib/terminal-settings'
 import type { TaskClass } from '../../../../../router/classify'
 import { getDefaultChatAgent } from '../../api/chat'
 import type {
@@ -144,6 +148,30 @@ import {
 } from './routing-roles'
 import { StorageSettings } from './StorageSettings'
 import { UsageDashboard } from './UsageDashboard'
+
+const TERMINAL_FONTS = [
+  { label: 'Fira Code', value: DEFAULT_TERMINAL_SETTINGS.fontFamily },
+  { label: 'Monospace', value: 'ui-monospace, monospace' },
+  { label: 'Menlo', value: 'Menlo, monospace' },
+  { label: 'Monaco', value: 'Monaco, monospace' },
+  { label: 'Consolas', value: 'Consolas, monospace' },
+  { label: 'Courier New', value: 'Courier New, monospace' },
+]
+
+function SettingsSelect({ className = '', ...props }: React.ComponentPropsWithoutRef<'select'>) {
+  return (
+    <div className="relative">
+      <select
+        {...props}
+        className={`appearance-none rounded-control border border-app bg-app-bg py-2 pl-3 pr-9 text-sm ${className}`}
+      />
+      <ChevronDown
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 right-3 size-3.5 -translate-y-1/2 text-app-muted"
+      />
+    </div>
+  )
+}
 
 const PROVIDER_INSTALL_URLS: Record<string, string> = {
   claude: 'https://code.claude.com/docs/en/setup',
@@ -851,7 +879,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   const [activeSection, setActiveSection] = useState<SettingsSection>(initialSection)
   const appearanceSettings = useAppearanceSettings()
   const terminalSettings = useTerminalSettings()
-  const [terminalFontDraft, setTerminalFontDraft] = useState<string | null>(null)
+  const terminalFont = terminalSettings.fontFamily
   const editorSettings = useEditorSettings()
   const diffSettings = useDiffSettings()
   const notificationSettings = useNotificationSettings()
@@ -2126,26 +2154,27 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
             </div>
             <SettingsGroup>
               <SettingsRow label="Interface scale" data-settings-anchor="interface-scale">
-                <select
-                  aria-label="Interface scale"
-                  value={appearanceSettings.uiScale}
-                  onChange={(event) =>
-                    writeAppearanceSettings({ uiScale: Number(event.target.value) })
-                  }
-                  className="rounded-control border border-app bg-app-bg px-3 py-1.5 text-sm"
-                >
-                  {UI_SCALES.map((scale) => (
-                    <option key={scale} value={scale}>
-                      {Math.round(scale * 100)}%
-                    </option>
-                  ))}
-                </select>
-                <Button
-                  variant="secondary"
-                  onClick={() => writeAppearanceSettings({ uiScale: resetScale() })}
-                >
-                  Reset
-                </Button>
+                <div className="flex items-center gap-2">
+                  <SettingsSelect
+                    aria-label="Interface scale"
+                    value={appearanceSettings.uiScale}
+                    onChange={(event) =>
+                      writeAppearanceSettings({ uiScale: Number(event.target.value) })
+                    }
+                  >
+                    {UI_SCALES.map((scale) => (
+                      <option key={scale} value={scale}>
+                        {Math.round(scale * 100)}%
+                      </option>
+                    ))}
+                  </SettingsSelect>
+                  <Button
+                    variant="secondary"
+                    onClick={() => writeAppearanceSettings({ uiScale: resetScale() })}
+                  >
+                    Reset
+                  </Button>
+                </div>
               </SettingsRow>
               <SettingsRow label="Show git-ignored files" data-settings-anchor="show-git-ignored">
                 <input
@@ -2449,21 +2478,23 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
           <SettingsPage title="Terminal">
             <SettingsGroup>
               <SettingsRow data-settings-anchor="terminal-font-family" label="Font family">
-                <input
+                <SettingsSelect
                   aria-label="Font family"
-                  type="text"
-                  maxLength={200}
-                  className="rounded-control bg-app-surface px-2 py-1 text-sm text-app"
-                  value={terminalFontDraft ?? terminalSettings.fontFamily}
-                  onChange={(event) => setTerminalFontDraft(event.target.value)}
-                  onBlur={(event) => {
-                    writeTerminalSettings({ fontFamily: event.target.value })
-                    setTerminalFontDraft(null)
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') event.currentTarget.blur()
-                  }}
-                />
+                  className="w-40 truncate"
+                  value={terminalFont}
+                  onChange={(event) => writeTerminalSettings({ fontFamily: event.target.value })}
+                >
+                  {!TERMINAL_FONTS.some(({ value }) => value === terminalFont) && (
+                    <option value={terminalFont}>
+                      {terminalFont.split(',')[0].replace(/['"]/g, '').slice(0, 28)}
+                    </option>
+                  )}
+                  {TERMINAL_FONTS.map(({ label, value }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </SettingsSelect>
               </SettingsRow>
               {(
                 [
@@ -3107,12 +3138,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <ProviderLogo
-                          id={
-                            { openrouter: 'gemini', anthropic: 'claude', openai: 'codex' }[provider]
-                          }
-                          className={`h-4 w-4 ${provider === 'openrouter' ? 'text-app-accent' : ''}`}
-                        />
+                        <ProviderLogo id={provider} className="h-4 w-4" />
                         <span className="text-[13px] font-medium text-app">{label}</span>
                         <span
                           className={`min-w-10 text-[10px] ${key.set ? 'text-app-success' : 'text-app-muted'}`}
@@ -3215,7 +3241,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 data-settings-anchor="api-ollama"
                 label={
                   <span className="flex items-center gap-2">
-                    <Server className="h-4 w-4 text-app-muted" />
+                    <ProviderLogo id="ollama" className="h-4 w-4" />
                     <span>Ollama Local</span>
                     <span
                       className={`text-[10px] ${localProvider?.available ? 'text-app-success' : 'text-app-muted'}`}
@@ -3232,12 +3258,12 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               />
               <div data-settings-anchor="api-ollama-url" className="space-y-2 px-4 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Server className="h-4 w-4 text-app-muted" />
-                    <span className="text-[13px] font-medium text-app">Ollama URL</span>
-                  </div>
+                  <label htmlFor="ollama-url" className="text-[13px] font-medium text-app">
+                    Ollama URL
+                  </label>
                 </div>
                 <input
+                  id="ollama-url"
                   type="url"
                   onBlur={() => {
                     if (ollamaHost !== apiKeys.ollama.masked) void handleSaveOllama()

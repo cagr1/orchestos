@@ -77,11 +77,12 @@ export default async function terminalSettings({
     await panel.evaluate((el) => {
       const area = el.parentElement.parentElement
       const rect = el.getBoundingClientRect()
-      const tabs = area.querySelector('[data-dev-session-tabs]').getBoundingClientRect()
+      const tabs = area.querySelector('[data-dev-session-tabs]')
+      const tabsHeight = tabs?.getBoundingClientRect().height ?? 0
       const center = area.getBoundingClientRect()
       return (
         Math.abs(rect.width - center.width) < 2 &&
-        Math.abs(rect.height - (center.height - tabs.height)) < 2
+        Math.abs(rect.height - (center.height - tabsHeight)) < 2
       )
     }),
   )
@@ -194,9 +195,8 @@ export default async function terminalSettings({
     await step('line height updates mounted terminal', (await measure()).height > after.height)
     await other.getByRole('spinbutton', { name: 'Scrollback', exact: true }).fill('100')
     await other
-      .getByRole('textbox', { name: 'Font family', exact: true })
-      .fill('Courier New, monospace')
-    await other.getByRole('textbox', { name: 'Font family', exact: true }).press('Enter')
+      .getByRole('combobox', { name: 'Font family', exact: true })
+      .selectOption({ label: 'Courier New' })
     await page.waitForFunction(() =>
       getComputedStyle(document.querySelector('.xterm-rows')).fontFamily.includes('Courier New'),
     )
@@ -319,7 +319,7 @@ export default async function terminalSettings({
     await sidebar.getByRole('button', { name: 'Terminal', exact: true }).click()
     await step(
       'font family persists after reload',
-      (await other.getByRole('textbox', { name: 'Font family', exact: true }).inputValue()) ===
+      (await other.getByRole('combobox', { name: 'Font family', exact: true }).inputValue()) ===
         'Courier New, monospace',
     )
     await step(

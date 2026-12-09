@@ -68,6 +68,12 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
 
 ## Norte — de un prompt a una web verificada
 
+- [x] **BRAND.1 — Marcas de proveedores, escala y fuente de terminal en Settings.**
+  Hecho: marcas de OpenRouter y Ollama, separación entre escala y Reset y selector compacto de fuentes.
+  Gate en vivo: navegador Playwright, `settings-shell` 29/29 y `terminal-settings` 19/19 en `docs/done/evidence/BRAND.1-live.json`.
+  Ejecutado por: Codex · Spec: docs/specs/BRAND.1.md
+  Texto visible: nombres de las fuentes para elegirlas.
+
 - [x] **VIS.1 — El Preview se abre solo.** Detecta el comando del proyecto (`dev`/`start` del `package.json`, con
   instalación si falta `node_modules`), lo arranca como proceso de Dev al abrir Preview y carga su URL sin pegarla.
   Código 2026-12-08: `projectDevCommand` + `GET /api/dev-processes/command`; `POST` con `origin: 'preview'` agrega

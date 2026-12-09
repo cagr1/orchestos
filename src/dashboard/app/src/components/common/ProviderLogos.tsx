@@ -7,6 +7,8 @@ import grokAsset from '../../assets/providers/grok.svg'
 import kimiAsset from '../../assets/providers/kimi.svg'
 import ollamaAsset from '../../assets/providers/ollama-icon.svg'
 import opencodeAsset from '../../assets/providers/opencode.svg'
+import openRouterCloud from '../../assets/providers/openrouter-cloud.svg'
+import openRouterInk from '../../assets/providers/openrouter-ink.svg'
 
 export interface ProviderLogoProps {
   id:
@@ -33,6 +35,27 @@ export const ProviderLogo: React.FC<ProviderLogoProps> = ({
 }) => {
   const norm = id.toLowerCase()
   const style = size ? { width: size, height: size } : undefined
+  if (norm === 'openrouter') {
+    return (
+      <>
+        <img
+          src={openRouterCloud}
+          alt=""
+          className={`${className} object-contain [[data-theme=light]_&]:hidden`}
+          style={style}
+          aria-hidden="true"
+        />
+        <img
+          src={openRouterInk}
+          alt=""
+          className={`${className} hidden object-contain [[data-theme=light]_&]:block`}
+          style={style}
+          aria-hidden="true"
+        />
+      </>
+    )
+  }
+
   const asset =
     norm.includes('claude') || norm.includes('anthropic')
       ? claudeAsset

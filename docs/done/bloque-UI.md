@@ -1154,3 +1154,11 @@ En todos: `prefers-reduced-motion` = cambios instantáneos o fundidos cortos.
   Gate en vivo: navegador real (Playwright), `docs/done/evidence/UI.70-live.json`
   Revisión: Opus (diff de build, resolver, hook, componente y usos leído).
   Ejecutado por: codex gpt-6.1-sol (criterio) · Spec: docs/specs/UI.70.md
+
+- [x] **BRAND.1 — Marcas de proveedores, escala y fuente de terminal en Settings.**
+  OpenRouter usa las variantes Ink y Cloud del SVG oficial. La fila de estado de Ollama usa su marca y la URL
+  tiene una etiqueta asociada al campo. Escala y Reset tienen 8 px de separación. La terminal ofrece seis fuentes
+  en un selector nativo y respeta una fuente personalizada que ya estaba guardada.
+  Gate en vivo: navegador Playwright, `settings-shell` 29/29 y `terminal-settings` 19/19 en `docs/done/evidence/BRAND.1-live.json`.
+  Revisión: Codex QA y capturas de Claves de API en claro y oscuro, Apariencia y Terminal. Sin revisión de otro proveedor.
+  Ejecutado por: Codex · Spec: docs/specs/BRAND.1.md
