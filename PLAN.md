@@ -517,7 +517,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   proyecto, sin capturas; el juez QA recibe los outputs preservados, leídos con `resolveProjectPath` (qa: symlink fuera
   del root, corregido). Tests: `bun run test:coverage` 3296/0. Falta: gate en vivo (relanzar la tarea en Demo Agro).
   Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 (lockfile en harness, symlink) · revisión qa: 1 defecto, corregido
-- [x] **VER.1 — La verificación mira la web: compilar, servir y capturar.** (Cerrado 2026-12-09: VER.1.1 y VER.1.2.) (La Cosecha, fallos i–k; problema 1 de la
+- [x] **VER.1 — La verificación mira la web: compilar, servir y capturar.** (Cerrado 2026-12-09: VER.1.1 y VER.1.2. Sin delegación: padre, lo cierran sus hijos.) (La Cosecha, fallos i–k; problema 1 de la
   revisión crítica) Hoy el revisor solo lee el texto de los archivos (`src/run/qa.ts:155-167`) y su prompt deja pasar
   un criterio de comportamiento en vivo marcado como no verificado (`qa.ts:163`): así pasó una web sin ninguna imagen
   (run `77bd64bb`, "podrían no cargar"). Hacer, sin pedírselo al agente: si el proyecto es web, OrchestOS compila,
