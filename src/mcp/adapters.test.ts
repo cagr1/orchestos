@@ -1,4 +1,9 @@
 import { expect, test } from 'bun:test'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { orchestosDir } from '../config/orchestos-home.ts'
+import * as adapters from './adapters.ts'
 import {
   claudeMcpArgs,
   codexMcpThreadConfig,
@@ -7,8 +12,32 @@ import {
   messageSessionApiTool,
   messageSessionProposalFromStep,
   orchestosMcpServerCommand,
+  VERIFY_WEB_PROMPT_LINE,
+  withVerifyWebLine,
 } from './adapters.ts'
+import { PREVIEW_TOOLS } from './preview.ts'
 import { MESSAGE_SESSION_RESPONSE } from './server.ts'
+
+test('VER.1.2 task MCP offer requires web and sanitizes the task directory', () => {
+  const root = mkdtempSync(join(tmpdir(), 'ver12-offer-'))
+  const task = { id: '../task/a: b' }
+  try {
+    expect(adapters.taskMcpOffer(task, root)).toBeUndefined()
+    expect(adapters.taskMcpOffer({ ...task, output: ['src/main.ts'] }, root)).toBeUndefined()
+    expect(adapters.taskMcpOffer({ ...task, output: ['index.html'] }, root)?.tools).toContain(
+      'verify_web',
+    )
+    expect(adapters.taskMcpOffer({ ...task, output: ['src/App.tsx'] }, root)).toBeDefined()
+    writeFileSync(join(root, 'index.html'), '<h1>Web</h1>')
+    expect(adapters.taskMcpOffer(task, root)).toEqual({
+      tools: [...PREVIEW_TOOLS, 'verify_web'],
+      root,
+      previewDir: join(orchestosDir(), 'verify', 'agent', '.._task_a__b'),
+    })
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
 
 test('MSG.1 recognizes message_session steps and API calls with the same parser', async () => {
   const input = { session_id: 'target', content: 'review' }
@@ -45,4 +74,11 @@ test('Preview directory reaches MCP commands, adapters and offer identity', () =
   })
   expect(mcpOfferKey(offer)).not.toBe(mcpOfferKey({ ...offer, previewDir: '/other' }))
   expect(mcpOfferKey(offer)).not.toBe(mcpOfferKey({ ...offer, previewDir: undefined }))
+})
+
+test('VER.1.2 withVerifyWebLine adds the instruction only when verify_web is offered, also on resume prompts', () => {
+  const offer = { tools: ['verify_web'], root: '/web', previewDir: '/p' }
+  expect(withVerifyWebLine('fix it', offer)).toBe(`fix it\n\n${VERIFY_WEB_PROMPT_LINE}\n`)
+  expect(withVerifyWebLine('fix it', undefined)).toBe('fix it')
+  expect(withVerifyWebLine('fix it', { ...offer, tools: ['create_task'] })).toBe('fix it')
 })

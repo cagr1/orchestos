@@ -517,7 +517,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   proyecto, sin capturas; el juez QA recibe los outputs preservados, leídos con `resolveProjectPath` (qa: symlink fuera
   del root, corregido). Tests: `bun run test:coverage` 3296/0. Falta: gate en vivo (relanzar la tarea en Demo Agro).
   Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 (lockfile en harness, symlink) · revisión qa: 1 defecto, corregido
-- [ ] **VER.1 — La verificación mira la web: compilar, servir y capturar.** (La Cosecha, fallos i–k; problema 1 de la
+- [x] **VER.1 — La verificación mira la web: compilar, servir y capturar.** (Cerrado 2026-12-09: VER.1.1 y VER.1.2.) (La Cosecha, fallos i–k; problema 1 de la
   revisión crítica) Hoy el revisor solo lee el texto de los archivos (`src/run/qa.ts:155-167`) y su prompt deja pasar
   un criterio de comportamiento en vivo marcado como no verificado (`qa.ts:163`): así pasó una web sin ninguna imagen
   (run `77bd64bb`, "podrían no cargar"). Hacer, sin pedírselo al agente: si el proyecto es web, OrchestOS compila,
@@ -547,8 +547,14 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   (fixture: las 4 clases, exit 1; corrida 5: PASS, bandas con contenido). `test:coverage` 3539/0.
   Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 (señal web, recorrido, test de traversal) · qa: 1
   defecto (webpack sin index.html), corregido
-- [ ] **VER.1.2 — El ejecutor tiene el navegador y `verify_web` mientras trabaja.** `preview_*` + `verify_web` por MCP
-  a Claude y Codex en tareas web; una línea en su prompt. Tras VER.1.1. Spec: docs/specs/VER.1.2.md
+- [x] **VER.1.2 — El ejecutor tiene el navegador y `verify_web` mientras trabaja.** `preview_*` + `verify_web` por MCP
+  a Claude y Codex en tareas web; una línea en su prompt. Cerrado 2026-12-09. Fuera del spec: la línea va solo en
+  los motores con oferta (no en `prompt.ts`, que comparten OpenCode y la API), también al reanudar; la oferta se
+  hace también si `output` declara archivos web (web desde cero sin `index.html`). En vivo, tarea real: Claude y
+  Codex llaman `mcp__orchestos__verify_web` y corrigen; web desde cero también
+  (`docs/done/evidence/VER.1.2-live.log`). `test:coverage` 3547/0 (un timeout aislado de `task-report.test.ts`
+  en una corrida: pasa 3/3 solo y en la siguiente completa).
+  Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 · qa: gpt-6.1-sol (resume sin la línea, corregido) + sonnet (sin defectos; `verify_web` compila sin `approve_action`, igual que el check de build del harness tras la tarea)
 - [ ] **VER.3 — Criterios tipados: lo que se puede ejecutar no lo juzga un LLM.** (`VER-rumbo.md` §1 y §2, patrones
   1 y 3) `create_task` emite cada criterio con su forma de prueba: `file`, `command`, `http`, `dom`, `visual` o
   `judgment`. Los cuatro primeros los resuelve código del harness, de barato a caro, y el primer fallo vuelve al agente;

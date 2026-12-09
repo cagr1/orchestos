@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runToolLoop } from '../providers/tool-call.ts'
@@ -33,6 +33,68 @@ import {
 } from './server.ts'
 
 const SERVER = join(import.meta.dir, 'server.ts')
+
+test('VER.1.2 verify_web is listed and accepted only when offered with a preview directory', async () => {
+  for (const previewDir of [undefined, '/preview']) {
+    for (const tools of [[], ['verify_web']]) {
+      const options = { tools, root: '/project', previewDir }
+      const listed: any = await handleMcpMessage({ id: 1, method: 'tools/list' }, options)
+      const offered = Boolean(previewDir && tools.length)
+      expect(listed.result.tools.some((tool: any) => tool.name === 'verify_web')).toBe(offered)
+      if (!offered) {
+        const called: any = await handleMcpMessage(
+          { id: 2, method: 'tools/call', params: { name: 'verify_web', arguments: {} } },
+          options,
+        )
+        expect(called.error.code).toBe(-32602)
+      }
+    }
+  }
+})
+
+test('VER.1.2 verify_web returns injected text, error status and first shot per viewport', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ver12-server-'))
+  const calls: unknown[] = []
+  try {
+    for (const exitCode of [0, 1]) {
+      const response: any = await handleMcpMessage(
+        { id: 1, method: 'tools/call', params: { name: 'verify_web', arguments: {} } },
+        {
+          tools: ['verify_web'],
+          root: '/project',
+          previewDir: dir,
+          verifyWeb: async (options) => {
+            calls.push(options)
+            mkdirSync(options.outDir, { recursive: true })
+            for (const name of ['390-02.png', '1280-01.png', '390-01.png', '1280-02.png'])
+              writeFileSync(join(options.outDir, name), name)
+            return { exitCode, text: `result ${exitCode}` }
+          },
+        },
+      )
+      expect(response.result).toEqual({
+        content: [
+          { type: 'text', text: `result ${exitCode}` },
+          ...['390-01.png', '1280-01.png'].map((name) => ({
+            type: 'image',
+            data: Buffer.from(name).toString('base64'),
+            mimeType: 'image/png',
+          })),
+        ],
+        isError: exitCode === 1,
+      })
+    }
+    expect(calls).toEqual(
+      [0, 1].map(() => ({
+        root: '/project',
+        build: true,
+        outDir: expect.stringMatching(new RegExp(`^${dir}/verify/[^:]+$`)),
+      })),
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
 
 async function talk(
   args: string[],

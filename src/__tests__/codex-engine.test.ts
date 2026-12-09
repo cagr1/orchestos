@@ -98,6 +98,26 @@ afterEach(() => {
 
 const originalSpawn = Bun.spawn
 
+it('VER.1.2 task exec and resumed exec carry the web MCP offer', () => {
+  const offer = { tools: ['verify_web'], root: '/web', previewDir: '/previews/task' }
+  for (const args of [
+    buildCodexArgs('prompt', undefined, undefined, offer),
+    buildCodexResumeArgs('session', undefined, undefined, offer),
+  ]) {
+    expect(args).toContain('mcp_servers.orchestos.default_tools_approval_mode="approve"')
+    const config = args.find((arg) => arg.startsWith('mcp_servers.orchestos.args='))!
+    expect(JSON.parse(config.split('=').slice(1).join('='))).toEqual([
+      join(import.meta.dir, '../mcp/server.ts'),
+      '--tools',
+      'verify_web',
+      '--root',
+      '/web',
+      '--preview-dir',
+      '/previews/task',
+    ])
+  }
+})
+
 interface MockProc {
   stdout: ReadableStream<Uint8Array>
   stderr: ReadableStream<Uint8Array>

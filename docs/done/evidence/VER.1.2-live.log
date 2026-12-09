@@ -1,0 +1,31 @@
+# VER.1.2 en vivo — 2026-12-09, tarea real `orchestos task run` (HOME temporal, proyecto /tmp/ver12-live/web)
+Tarea: index.html con imagen rota, ancla #contacto sin destino y bloque de 700 px.
+
+## Claude (claude-haiku-5-5, low)
+args: --mcp-config presente, --allowedTools con mcp__orchestos__*
+1 | Read | {"file_path":"/private/tmp/ver12-live/web/.orchestos/worktrees/fix-web-1796850826980/index
+3 | Write | {"file_path":"/private/tmp/ver12-live/web/.orchestos/worktrees/fix-web-1796850826980/index
+5 | mcp__orchestos__verify_web | {}
+7 | text | `index.html` now passes `verify_web` at 390px and 1280px: no images, the `#contacto` ancho
+8 | step_finish | 
+check del harness (VER.1.1): verde
+
+## Codex (gpt-6-luna, low)
+2 | command | /bin/zsh -lc "pwd && rg --files -g 'AGENTS.md' -g 'package.json' -g 'index.html' -g '*lock
+3 | command | /bin/zsh -lc 'cat index.html && rg --files'
+5 | command | /bin/zsh -lc "cat orchestos.config.yaml && cat tasks.yaml && rg -n \"verify_web|build|test
+6 | file_change | /private/tmp/ver12-live/web/.orchestos/worktrees/fix-web-1796850862725/index.html
+7 | mcp__orchestos__verify_web | {}
+9 | command | /bin/zsh -lc "git status --short && git diff -- index.html && rg --files -g 'package.json'
+11 | step_finish | 
+check del harness (VER.1.1): verde
+
+Ninguno instaló Playwright por su cuenta. Capturas del agente: $ORCHESTOS_HOME/.orchestos/verify/agent/fix-web/verify/<ISO>/
+
+## Web desde cero (proyecto vacío, output: [index.html]) — Claude haiku, low
+Antes del ajuste de taskMcpOffer no había oferta (sin index.html al empezar).
+1 | Bash
+4 | Write
+5 | mcp__orchestos__verify_web
+9 | step_finish
+check del harness (VER.1.1): verde

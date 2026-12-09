@@ -19,6 +19,16 @@ function makeTask(overrides: Partial<Task> = {}): Task {
   }
 }
 
+it('VER.1.2 keeps verify_web out of the shared prompt: OpenCode and the API engine do not get the tool', () => {
+  const root = mkdtempSync(join(tmpdir(), 'ver12-prompt-'))
+  try {
+    writeFileSync(join(root, 'index.html'), '<h1>Web</h1>')
+    expect(buildPrompt(makeTask(), '', root).userContent).not.toContain('verify_web')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 describe('buildPrompt — F1.1 retry feedback', () => {
   it('without previousFailure returns the current prompt unchanged', () => {
     const task = makeTask()

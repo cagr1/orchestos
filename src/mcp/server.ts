@@ -5,6 +5,7 @@ import {
   RUN_IN_TERMINAL_TOOL,
   runInTerminal,
 } from './run-in-terminal.ts'
+
 /**
  * src/mcp/server.ts — AT.20
  *
@@ -17,7 +18,10 @@ import {
  * Uso: `bun src/mcp/server.ts --tools create_task,run_readonly --root <abs>`.
  */
 
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { ApprovalMode } from '../run/approvals.ts'
+import { verifyWeb } from '../verify/web.ts'
 import { PREVIEW_TOOLS, PreviewSession, previewToolDefinitions } from './preview.ts'
 import { RUN_READONLY_TOOL, readonlyToolDefinition, runReadonly } from './readonly.ts'
 import {
@@ -228,6 +232,7 @@ export interface McpServerOptions {
   project?: string
   previewDir?: string
   previewSession?: PreviewSession
+  verifyWeb?: typeof verifyWeb
   approvalRun?: string
   approvalMode?: ApprovalMode
 }
@@ -339,6 +344,16 @@ export async function handleMcpMessage(
           ...(options.previewDir
             ? previewToolDefinitions().filter((tool) => options.tools.includes(tool.name))
             : []),
+          ...(options.previewDir && options.tools.includes('verify_web')
+            ? [
+                {
+                  name: 'verify_web',
+                  description:
+                    'Build, serve and open this web project at 390 and 1280 px; scrolls the whole page and reports broken images, console errors, broken links and horizontal overflow. Call it before finishing a web task.',
+                  inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+                },
+              ]
+            : []),
         ],
       })
     case 'tools/call': {
@@ -347,6 +362,38 @@ export async function handleMcpMessage(
         result({ content: [{ type: 'text', text: value }], isError })
       if (typeof name !== 'string' || !options.tools.includes(name))
         return failure(-32602, `Unknown tool: ${name}`)
+      if (name === 'verify_web') {
+        if (!options.previewDir) return failure(-32602, `Unknown tool: ${name}`)
+        const args = check(z.object({}).strict(), message.params?.arguments ?? {})
+        if (!args.ok) return text(args.error, true)
+        const outDir = join(
+          options.previewDir,
+          'verify',
+          new Date().toISOString().replace(/:/g, '-'),
+        )
+        const out = await (options.verifyWeb ?? verifyWeb)({
+          root: options.root,
+          outDir,
+          build: true,
+        })
+        const files = existsSync(outDir) ? readdirSync(outDir).sort() : []
+        const shots = [390, 1280].flatMap((width) => {
+          const shot = files.find((file) => new RegExp(`^${width}-\\d+\\.png$`).test(file))
+          return shot
+            ? [
+                {
+                  type: 'image' as const,
+                  data: readFileSync(join(outDir, shot)).toString('base64'),
+                  mimeType: 'image/png',
+                },
+              ]
+            : []
+        })
+        return result({
+          content: [{ type: 'text', text: out.text }, ...shots],
+          isError: out.exitCode === 1,
+        })
+      }
       if (PREVIEW_TOOLS.some((tool) => tool === name)) {
         if (!options.previewDir) return failure(-32602, `Unknown tool: ${name}`)
         options.previewSession ??= new PreviewSession(options.previewDir)

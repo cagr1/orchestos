@@ -1,5 +1,5 @@
 import { startDevProcess } from '../dashboard/dev-processes.ts'
-import { type PreviewSession, previewToolDefinitions } from './preview.ts'
+import { PREVIEW_TOOLS, type PreviewSession, previewToolDefinitions } from './preview.ts'
 import { parseTerminalCommand, RUN_IN_TERMINAL_DEFINITION } from './run-in-terminal.ts'
 /**
  * src/mcp/adapters.ts — AT.20
@@ -18,8 +18,11 @@ import { parseTerminalCommand, RUN_IN_TERMINAL_DEFINITION } from './run-in-termi
 
 import { join } from 'node:path'
 import { parseJson, z } from '../boundary/index.ts'
+import { orchestosDir } from '../config/orchestos-home.ts'
 import type { ToolDef, ToolExecutor } from '../providers/tool-call.ts'
 import type { ExecutorStepEvent } from '../run/executors/step-event.ts'
+import type { Task } from '../tasks/schema.ts'
+import { detectWeb } from '../verify/web.ts'
 import { RUN_READONLY_TOOL, readonlyToolDefinition, runReadonly } from './readonly.ts'
 import {
   CREATE_TASK_RESPONSE,
@@ -74,6 +77,30 @@ export interface McpOffer {
   dashboardPort?: number
   project?: string
   previewDir?: string
+}
+
+/** Solo los motores que reciben la oferta (Claude, Codex) añaden esta línea a su prompt. */
+export const VERIFY_WEB_PROMPT_LINE =
+  'This is a web project: call `verify_web` before you finish and fix every ERROR it reports; OrchestOS runs the same check after you.'
+
+export function withVerifyWebLine(text: string, offer: McpOffer | undefined): string {
+  return offer?.tools.includes('verify_web') ? `${text}\n\n${VERIFY_WEB_PROMPT_LINE}\n` : text
+}
+
+// A web built from scratch has no index.html yet: its declared outputs are the only signal.
+const WEB_OUTPUT = /\.(html|jsx|tsx|vue|svelte|astro)$/i
+
+export function taskMcpOffer(
+  task: Pick<Task, 'id'> & Partial<Pick<Task, 'output'>>,
+  effectiveRoot: string,
+): McpOffer | undefined {
+  const declaresWeb = (task.output ?? []).some((path) => WEB_OUTPUT.test(path))
+  if (!declaresWeb && detectWeb(effectiveRoot).kind === 'none') return undefined
+  return {
+    tools: [...PREVIEW_TOOLS, 'verify_web'],
+    root: effectiveRoot,
+    previewDir: join(orchestosDir(), 'verify', 'agent', task.id.replace(/[^\w.-]/g, '_')),
+  }
 }
 
 /** Clave estable del conjunto ofrecido; el hilo de Codex se reabre si cambia (herramientas o raíz). */

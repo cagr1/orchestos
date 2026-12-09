@@ -49,6 +49,8 @@ import {
   codexMcpThreadConfig,
   type McpOffer,
   mcpOfferKey,
+  taskMcpOffer,
+  withVerifyWebLine,
 } from '../../mcp/adapters.ts'
 import { getCatalog } from '../../router/model-catalog.ts'
 import { knownCostWithCache } from '../../router/pricing.ts'
@@ -143,7 +145,12 @@ function buildCodexPrompt(ctx: Parameters<ExecutorEngine['run']>[0]): string {
     .join('\n\n')
 }
 
-export function buildCodexArgs(_prompt: string, model?: string, cliEffort?: string): string[] {
+export function buildCodexArgs(
+  _prompt: string,
+  model?: string,
+  cliEffort?: string,
+  mcpOffer?: McpOffer,
+): string[] {
   const args = [
     'exec',
     '-',
@@ -160,6 +167,7 @@ export function buildCodexArgs(_prompt: string, model?: string, cliEffort?: stri
   ]
   if (model) args.push('-m', model)
   if (cliEffort) args.push('-c', `model_reasoning_effort=${cliEffort}`)
+  if (mcpOffer?.tools.length) args.push(...codexExecMcpArgs(mcpOffer))
   return args
 }
 
@@ -167,6 +175,7 @@ export function buildCodexResumeArgs(
   sessionId: string,
   model?: string,
   cliEffort?: string,
+  mcpOffer?: McpOffer,
 ): string[] {
   const args = [
     'exec',
@@ -184,6 +193,7 @@ export function buildCodexResumeArgs(
   ]
   if (model) args.push('-m', model)
   if (cliEffort) args.push('-c', `model_reasoning_effort=${cliEffort}`)
+  if (mcpOffer?.tools.length) args.push(...codexExecMcpArgs(mcpOffer))
   return args
 }
 
@@ -715,7 +725,8 @@ export const codexEngine: ExecutorEngine = {
       )
     }
 
-    const prompt = buildCodexPrompt(ctx)
+    const mcpOffer = taskMcpOffer(ctx.task, ctx.effectiveRoot)
+    const prompt = withVerifyWebLine(buildCodexPrompt(ctx), mcpOffer)
     const codexModel = orchestosModelToCodexModel(ctx.model)
 
     // BB.6 — se valida ANTES del spawn, no después: si el costo no va a poder
@@ -756,6 +767,7 @@ export const codexEngine: ExecutorEngine = {
           timeoutMs,
           approvals: opts.approvals,
           onStep: opts.onStep,
+          threadConfig: mcpOffer ? codexMcpThreadConfig(mcpOffer) : undefined,
         })
       } finally {
         server.kill()
@@ -765,12 +777,12 @@ export const codexEngine: ExecutorEngine = {
       resumedSessionId = sessionId
       let began = false
       const execute = async () => {
-        const input = sessionId ? correctionPrompt(ctx.task) : prompt
+        const input = sessionId ? withVerifyWebLine(correctionPrompt(ctx.task), mcpOffer) : prompt
         const result = await runCodex(
           ctx.effectiveRoot,
           sessionId
-            ? buildCodexResumeArgs(sessionId, codexModel, ctx.cliEffort)
-            : buildCodexArgs(input, codexModel, ctx.cliEffort),
+            ? buildCodexResumeArgs(sessionId, codexModel, ctx.cliEffort, mcpOffer)
+            : buildCodexArgs(input, codexModel, ctx.cliEffort, mcpOffer),
           timeoutMs,
           (step) => {
             if (step.type === 'tool_use' || step.type === 'text' || step.type === 'reasoning')

@@ -1068,6 +1068,7 @@ export class CodexAppServer {
     timeoutMs: number
     approvals: ApprovalAdapter
     onStep?: (event: ExecutorStepEvent) => void
+    threadConfig?: Record<string, unknown>
   }) {
     await this.ensureReady()
     const started = await this.request('thread/start', {
@@ -1078,6 +1079,7 @@ export class CodexAppServer {
       approvalsReviewer: 'user',
       model: input.model,
       ephemeral: true,
+      ...(input.threadConfig ? { config: input.threadConfig } : {}),
     })
     const threadId = started?.thread?.id
     if (typeof threadId !== 'string') throw new CodexAppServerError('Missing task thread.id', true)

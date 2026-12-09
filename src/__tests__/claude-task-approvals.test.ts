@@ -197,6 +197,50 @@ test('MCP auto-edit approves inside the project without a pending request; malfo
   finishApprovalRun(run.runId)
 })
 
+test('VER.1.2 Claude merges task tools into one server and allowedTools flag, including resume', () => {
+  const offer = {
+    tools: [
+      'preview_navigate',
+      'preview_screenshot',
+      'preview_console',
+      'preview_click',
+      'verify_web',
+    ],
+    root: '/web',
+    previewDir: '/previews/task',
+  }
+  for (const mode of ['full', 'auto-edit', 'supervised'] as const) {
+    for (const resume of [undefined, 'previous-session']) {
+      const args = buildClaudeArgs(
+        'prompt',
+        undefined,
+        undefined,
+        false,
+        '/settings.json',
+        { runId: 'r', mode },
+        offer.root,
+        resume,
+        offer,
+      )
+      const value = (flag: string) => args[args.indexOf(flag) + 1]!
+      expect(args.filter((arg) => arg === '--mcp-config')).toHaveLength(1)
+      expect(args.filter((arg) => arg === '--allowedTools')).toHaveLength(1)
+      expect(value('--allowedTools').split(',')).toContain('mcp__orchestos__verify_web')
+      expect(value('--allowedTools')).toStartWith(
+        mode === 'full' ? CLAUDE_TASK_ALLOWED_TOOLS : 'Read,Glob,Grep',
+      )
+      const servers = JSON.parse(value('--mcp-config')).mcpServers
+      expect(Object.keys(servers)).toEqual(['orchestos'])
+      const serverArgs = servers.orchestos.args
+      expect(serverArgs[serverArgs.indexOf('--tools') + 1]).toBe(
+        [...(mode === 'full' ? [] : ['approve_action']), ...offer.tools].join(','),
+      )
+      expect(serverArgs.slice(-2)).toEqual(['--preview-dir', offer.previewDir])
+      if (resume) expect(value('--resume')).toBe(resume)
+    }
+  }
+})
+
 test('full arguments allow shell and edits; manual modes offer only approval MCP and preapprove only reads', () => {
   const full = [
     '-p',

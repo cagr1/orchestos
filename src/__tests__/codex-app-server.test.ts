@@ -63,6 +63,49 @@ function store() {
 }
 
 describe('Codex app-server', () => {
+  test('VER.1.2 taskTurn sends the web MCP config to its task thread', async () => {
+    const calls: any[] = []
+    const config = codexMcpThreadConfig({
+      tools: ['verify_web'],
+      root: '/web',
+      previewDir: '/previews/task',
+    })
+    const server = new CodexAppServer({
+      binary: 'fake',
+      env: {},
+      store: store().api,
+      spawnProcess: () =>
+        fakeProcess((request, stdout) => {
+          calls.push(request)
+          if (request.method === 'initialize') reply(stdout, request, {})
+          if (request.method === 'thread/start') reply(stdout, request, { thread: { id: 't' } })
+          if (request.method !== 'turn/start') return
+          reply(stdout, request, { turn: { id: 'u' } })
+          queueMicrotask(() => {
+            stdout.write(
+              `${JSON.stringify({ method: 'thread/tokenUsage/updated', params: { threadId: 't', turnId: 'u', tokenUsage: { last: { inputTokens: 1, outputTokens: 1 } } } })}\n`,
+            )
+            stdout.write(
+              `${JSON.stringify({ method: 'turn/completed', params: { threadId: 't', turn: { id: 'u', status: 'completed' } } })}\n`,
+            )
+          })
+        }),
+    })
+    try {
+      await server.taskTurn({
+        cwd: '/web',
+        prompt: 'verify',
+        model: 'test',
+        timeoutMs: 1000,
+        approvals: { runId: 'ver12', mode: 'auto-edit', requestApproval: async () => 'approve' },
+        threadConfig: config,
+      })
+      expect(calls.find((call) => call.method === 'thread/start').params.config).toEqual(config)
+    } finally {
+      await server.kill()
+    }
+  })
+
   test('USO.60: tasks have network while ordinary chat does not', async () => {
     const policies: unknown[] = []
     const server = new CodexAppServer({

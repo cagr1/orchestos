@@ -28,7 +28,12 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { recordClaudeRateLimitEvent } from '../../../scripts/session-status.ts'
 import { orchestosDir } from '../../config/orchestos-home.ts'
-import { claudeMcpArgs, type McpOffer } from '../../mcp/adapters.ts'
+import {
+  claudeMcpArgs,
+  type McpOffer,
+  taskMcpOffer,
+  withVerifyWebLine,
+} from '../../mcp/adapters.ts'
 import type { ApprovalAdapter } from '../approvals.ts'
 import { cliChildEnv } from '../path-policy.ts'
 import { ClaudeReadAudit, type ReadAudit, successfulReadPaths } from '../read-audit.ts'
@@ -265,6 +270,7 @@ export function buildClaudeArgs(
   approvals?: Pick<ApprovalAdapter, 'runId' | 'mode'>,
   projectRoot = process.cwd(),
   resumeSessionId?: string,
+  mcpOffer?: McpOffer,
 ): string[] {
   const args = [
     '-p',
@@ -305,18 +311,29 @@ export function buildClaudeArgs(
             args: [
               join(import.meta.dir, '../../mcp/server.ts'),
               '--tools',
-              'approve_action',
+              ['approve_action', ...(mcpOffer?.tools ?? [])].join(','),
               '--approval-run',
               approvals.runId,
               '--approval-mode',
               approvals.mode,
               '--root',
               projectRoot,
+              ...(mcpOffer?.previewDir ? ['--preview-dir', mcpOffer.previewDir] : []),
             ],
           },
         },
       }),
     )
+  } else if (mcpOffer?.tools.length) {
+    const mcpArgs = claudeMcpArgs(mcpOffer)
+    args.push(...mcpArgs.slice(0, 2))
+  }
+  if (mcpOffer?.tools.length) {
+    const allowedIndex = args.indexOf('--allowedTools') + 1
+    args[allowedIndex] = [
+      args[allowedIndex],
+      ...mcpOffer.tools.map((tool) => `mcp__orchestos__${tool}`),
+    ].join(',')
   }
   if (resumeSessionId) args.push('--resume', resumeSessionId)
   return args
@@ -330,6 +347,7 @@ export function buildClaudeArgsDisplay(
   approvals?: Pick<ApprovalAdapter, 'runId' | 'mode'>,
   projectRoot = process.cwd(),
   resumeSessionId?: string,
+  mcpOffer?: McpOffer,
 ): string[] {
   return buildClaudeArgs(
     '<contract>',
@@ -340,6 +358,7 @@ export function buildClaudeArgsDisplay(
     approvals,
     projectRoot,
     resumeSessionId,
+    mcpOffer,
   )
 }
 
@@ -818,6 +837,7 @@ export const externalEngine: ExecutorEngine = {
     }
     const approvals = approvalMode !== 'full' ? opts.approvals : undefined
     const resumeSessionId = ctx.task.resume?.session_id
+    const mcpOffer = taskMcpOffer(ctx.task, ctx.effectiveRoot)
     let began = false
     const fresh = () =>
       externalEngine.run(
@@ -851,8 +871,12 @@ export const externalEngine: ExecutorEngine = {
           approvals,
           ctx.effectiveRoot,
           resumeSessionId,
+          mcpOffer,
         ),
-        resumeSessionId ? correctionPrompt(ctx.task) : ctx.prompt.userContent,
+        withVerifyWebLine(
+          resumeSessionId ? correctionPrompt(ctx.task) : ctx.prompt.userContent,
+          mcpOffer,
+        ),
         timeoutMs,
         (step) => {
           if (step.type === 'tool_use' || step.type === 'text' || step.type === 'reasoning')
@@ -965,6 +989,7 @@ export const externalEngine: ExecutorEngine = {
             approvals,
             ctx.effectiveRoot,
             resumeSessionId,
+            mcpOffer,
           ),
         },
       ],
