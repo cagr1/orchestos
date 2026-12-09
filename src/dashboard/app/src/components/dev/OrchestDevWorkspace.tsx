@@ -1065,7 +1065,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
   return (
     <main
       data-dev-new-session={!activeAgent ? '' : undefined}
-      className={`flex-1 flex flex-col text-app overflow-hidden ${activeAgent ? 'h-full relative select-none' : 'items-center justify-center p-8'}`}
+      className={`flex-1 flex flex-col text-app overflow-hidden ${activeAgent ? 'h-full relative' : 'items-center justify-center p-8'}`}
     >
       {/* 1. TIMELINE (Centered, same max width as Chat) */}
       <div

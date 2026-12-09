@@ -8,7 +8,7 @@ interface ContextViewProps {
 
 export const ContextView: React.FC<ContextViewProps> = ({ context }) => {
   return (
-    <div data-view="graph" className="flex min-h-full flex-1 flex-col overflow-hidden select-none">
+    <div data-view="graph" className="flex min-h-full flex-1 flex-col overflow-hidden">
       {/* Top Bar */}
       <div data-view-header="graph" className="flex items-center justify-between px-6 py-3">
         <div className="inline-flex items-center gap-0.5 rounded-control bg-app-bg p-0.5">

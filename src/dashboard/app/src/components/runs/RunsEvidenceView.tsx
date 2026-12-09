@@ -88,7 +88,7 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
   // If a run is selected: Open detail view replacing the list to avoid squashing the table!
   if (selectedRun) {
     return (
-      <div className="flex-1 flex flex-col overflow-hidden bg-app-bg text-app select-none">
+      <div className="flex-1 flex flex-col overflow-hidden bg-app-bg text-app">
         {/* Top Back Nav */}
         <div className="p-3 border-b border-app bg-app-surface/60 flex items-center justify-between flex-shrink-0">
           <button
@@ -381,7 +381,7 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
 
   // Normal List View
   return (
-    <div className="flex-1 flex flex-col overflow-hidden text-app select-none px-6">
+    <div className="flex-1 flex flex-col overflow-hidden text-app px-6">
       <div className="flex-shrink-0 pt-4">
         <StatStrip
           items={[

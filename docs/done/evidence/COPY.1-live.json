@@ -1,0 +1,173 @@
+{
+  "red": {
+    "nombre": "Settings title text can be selected by dragging",
+    "ok": false,
+    "detalle": "failed"
+  },
+  "green": {
+    "flujo": "settings-shell",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "navigation group App",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "navigation group Agents",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "navigation group Observe",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "navigation group Protect",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "navigation group Projects",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "General has an icon and title only",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Appearance has an icon and title only",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Keybindings has an icon and title only",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Terminal has an icon and title only",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Providers has an icon and title only",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Model routing has an icon and title only",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Executor has an icon and title only",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "API keys has an icon and title only",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Health has an icon and title only",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Usage has an icon and title only",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Danger zone has an icon and title only",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Settings title text can be selected by dragging",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "API keys uses the OpenRouter and Ollama marks",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Ollama URL has an input label and no duplicate icon",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Interface scale is spaced from the chevron and Reset and remains selectable",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "OpenRouter uses its dark glyph in the light theme",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Terminal font picker fits the settings row",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "timeout saves immediately",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "timeout survives reload",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "search highlights the matching Timeout row",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "save error shows reason and restores timeout",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "timeout above 24 h is rejected and the stepper stops at 1440",
+        "ok": true,
+        "detalle": "400 {\"error\":\"externalTimeoutMinutes debe ser un entero entre 1 y 1440\"} · Timeout\nStop the CLI if it runs longer than this\n1440min"
+      },
+      {
+        "nombre": "API key with a line break is rejected and a valid key still saves",
+        "ok": true,
+        "detalle": "400 {\"error\":\"OPENAI_API_KEY must be a single line\"} · 200 sk-aud••••0000 · 400"
+      },
+      {
+        "nombre": "leaving an incomplete rule discards only its local draft",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "global save bar is absent",
+        "ok": true,
+        "detalle": "ok"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "settings-selected-title.png",
+      "settings-provider-icons.png",
+      "settings-interface-scale.png",
+      "settings-provider-icons-light.png",
+      "settings-terminal-font.png",
+      "settings-timeout-highlight.png"
+    ]
+  }
+}

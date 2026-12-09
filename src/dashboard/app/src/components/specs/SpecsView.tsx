@@ -37,7 +37,7 @@ export const SpecsView: React.FC<SpecsViewProps> = ({
   )
 
   return (
-    <div data-view="specs" className="flex min-h-full flex-1 overflow-hidden select-none">
+    <div data-view="specs" className="flex min-h-full flex-1 overflow-hidden">
       {/* Left List */}
       <div className={`flex w-80 shrink-0 flex-col border-r ${LINE}`}>
         <div className="space-y-2.5 p-3.5">

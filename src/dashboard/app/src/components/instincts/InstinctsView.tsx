@@ -117,10 +117,7 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
     }`
 
   return (
-    <div
-      data-instincts-view
-      className="flex min-h-full flex-1 flex-col overflow-hidden select-none"
-    >
+    <div data-instincts-view className="flex min-h-full flex-1 flex-col overflow-hidden">
       {/* Top Bar */}
       <div className="flex items-center justify-between px-6 py-3">
         <div className="flex items-center gap-3">

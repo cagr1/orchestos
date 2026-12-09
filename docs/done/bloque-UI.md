@@ -1162,3 +1162,9 @@ En todos: `prefers-reduced-motion` = cambios instantáneos o fundidos cortos.
   Gate en vivo: navegador Playwright, `settings-shell` 29/29 y `terminal-settings` 19/19 en `docs/done/evidence/BRAND.1-live.json`.
   Revisión: Codex QA y capturas de Claves de API en claro y oscuro, Apariencia y Terminal. Sin revisión de otro proveedor.
   Ejecutado por: Codex · Spec: docs/specs/BRAND.1.md
+
+- [x] **COPY.1 — Selección de texto en el dashboard y Settings.**
+  El `select-none` del shell y de las vistas completas impedía seleccionar texto con el puntero.
+  Gate en vivo: navegador Playwright, arrastre sobre Claves de API rojo→verde, `settings-shell` 30/30 y captura revisada.
+  Evidencia en `docs/done/evidence/COPY.1-live.json`. Typecheck y lint 0. Revisó Codex QA, sin revisión de otro proveedor.
+  Ejecutado por: Codex gpt-6-luna · Spec: docs/specs/COPY.1.md

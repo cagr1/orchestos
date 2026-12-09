@@ -54,7 +54,7 @@ export const MemoryView: React.FC<MemoryViewProps> = ({ memories, onResolveConfl
   }
 
   return (
-    <div data-view="memory" className="flex min-h-full flex-1 flex-col overflow-hidden select-none">
+    <div data-view="memory" className="flex min-h-full flex-1 flex-col overflow-hidden">
       {/* Top Bar */}
       <div data-view-header="memory" className="flex items-center justify-between px-6 py-3">
         <div className="flex items-center gap-3">

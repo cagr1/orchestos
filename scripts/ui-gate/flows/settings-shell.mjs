@@ -55,6 +55,22 @@ export default async function settingsShell({ page, api, step, shot, cleanup, ex
     )
   }
   await sidebar.getByRole('button', { name: 'API keys', exact: true }).click()
+  const titleText = await page
+    .getByRole('heading', { name: 'API keys', exact: true })
+    .evaluate((title) => {
+      const range = document.createRange()
+      range.selectNodeContents(title)
+      const { left, right, top, height } = range.getBoundingClientRect()
+      return { left, right, y: top + height / 2 }
+    })
+  await page.mouse.move(titleText.left - 1, titleText.y)
+  await page.mouse.down()
+  await page.mouse.move(titleText.right + 1, titleText.y, { steps: 12 })
+  await page.mouse.up()
+  const selectedTitle = await page.evaluate(() => window.getSelection().toString().trim())
+  await step('Settings title text can be selected by dragging', selectedTitle === 'API keys')
+  await shot('settings-selected-title')
+  await page.evaluate(() => window.getSelection().removeAllRanges())
   const openRouterRow = page.locator('[data-api-key-row="openrouter"]')
   const openRouterLogo = openRouterRow.locator('img:visible')
   const ollama = page.locator('[data-settings-anchor="api-ollama"]')

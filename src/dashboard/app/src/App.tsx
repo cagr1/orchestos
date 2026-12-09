@@ -2163,7 +2163,7 @@ export default function App() {
     <div
       data-theme={theme}
       style={{ width: `calc(100vw / ${uiScale})`, height: `calc(100vh / ${uiScale})` }}
-      className="h-screen w-screen flex flex-col bg-app-bg text-app font-sans overflow-hidden select-none"
+      className="h-screen w-screen flex flex-col bg-app-bg text-app font-sans overflow-hidden"
     >
       <TooltipProvider>
         {staleDashboard && dashboardBuild?.headCommit && (

@@ -68,6 +68,11 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
 
 ## Norte — de un prompt a una web verificada
 
+- [x] **COPY.1 — Selección de texto en el dashboard y Settings.**
+  Hecho: se retiró el bloqueo de selección en los contenedores de contenido.
+  Gate en vivo: navegador Playwright, arrastre sobre el título de Claves de API rojo→verde, `settings-shell` 30/30 en `docs/done/evidence/COPY.1-live.json`.
+  Ejecutado por: Codex gpt-6-luna · Spec: docs/specs/COPY.1.md
+
 - [x] **BRAND.1 — Marcas de proveedores, escala y fuente de terminal en Settings.**
   Hecho: marcas de OpenRouter y Ollama, separación entre escala y Reset y selector compacto de fuentes.
   Gate en vivo: navegador Playwright, `settings-shell` 29/29 y `terminal-settings` 19/19 en `docs/done/evidence/BRAND.1-live.json`.

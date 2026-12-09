@@ -391,7 +391,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex-1 flex flex-col h-full text-app overflow-hidden relative select-none">
+      <div className="flex-1 flex flex-col h-full text-app overflow-hidden relative">
         {/* Scrollable messages container */}
         <div
           ref={scrollContainerRef}

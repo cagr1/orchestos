@@ -144,7 +144,7 @@ export const PlanBoardView: React.FC<PlanBoardViewProps> = ({
   const lineClass = 'border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)]'
 
   return (
-    <div data-plan-view className="flex min-h-full flex-1 flex-col overflow-hidden select-none">
+    <div data-plan-view className="flex min-h-full flex-1 flex-col overflow-hidden">
       {/* Top Bar with View Mode Toggle and Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-3">
         <div className="flex items-center gap-3">

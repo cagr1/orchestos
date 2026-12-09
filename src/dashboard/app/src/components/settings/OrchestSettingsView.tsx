@@ -1737,7 +1737,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
           event.target.blur()
         }
       }}
-      className="flex-1 flex h-full text-app overflow-hidden select-none"
+      className="flex-1 flex h-full text-app overflow-hidden"
     >
       <AnimatePresence>
         {paletteOpen && (

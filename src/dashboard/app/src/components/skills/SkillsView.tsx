@@ -68,7 +68,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
   })
 
   return (
-    <div data-view="skills" className="flex min-h-full flex-1 flex-col overflow-hidden select-none">
+    <div data-view="skills" className="flex min-h-full flex-1 flex-col overflow-hidden">
       {/* Top Bar */}
       <div
         data-view-header="skills"
