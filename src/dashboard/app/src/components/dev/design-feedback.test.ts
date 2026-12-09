@@ -25,8 +25,8 @@ test('feedback numbers elements and includes the real URL and empty feedback', (
     ]),
   ).toBe(
     '## Design feedback: /about\n\n**URL:** http://localhost:5173/about\n\n' +
-      '### 1. h1 "Hello"\n**Selector:** `#title`\n**Text:** "Hello"\n**Feedback:** (none)\n**Styles:** `color: red`\n**HTML:**\n```html\n<h1 id="title">Hello</h1>\n```\n\n' +
-      '### 2. button "Hello"\n**Selector:** `#title`\n**Text:** "Hello"\n**Feedback:** Bigger\n**Styles:** `color: red`\n**HTML:**\n```html\n<h1 id="title">Hello</h1>\n```',
+      '### 1. h1 "Hello"\n**Selector:** `#title`\n**Text:** "Hello"\n**Feedback:** (none)\n**HTML:**\n```html\n<h1 id="title">Hello</h1>\n```\n\n' +
+      '### 2. button "Hello"\n**Selector:** `#title`\n**Text:** "Hello"\n**Feedback:** Bigger\n**HTML:**\n```html\n<h1 id="title">Hello</h1>\n```',
   )
   const withShot = designFeedbackBlock([
     { element, feedback: '' },
