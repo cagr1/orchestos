@@ -20,7 +20,7 @@ async function build(): Promise<boolean> {
     minify: true,
     sourcemap: 'linked',
     publicPath: '/app/dist/',
-    loader: { '.woff': 'file', '.woff2': 'file' },
+    loader: { '.woff': 'file', '.woff2': 'file', '.png': 'file' },
     naming: { entry: '[name].[ext]', chunk: '[name]-[hash].[ext]', asset: '[name].[ext]' },
     plugins: [tailwind],
     // USO.3: sin esto sale React de desarrollo y StrictMode duplica cada carga de la UI servida.

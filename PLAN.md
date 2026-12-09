@@ -68,6 +68,11 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
 
 ## Norte — de un prompt a una web verificada
 
+- [x] **PROV.2 — Iconos propios en el catálogo de CLI.**
+  Hecho: los diez CLI de Más CLI tienen iconos empacados; se verificaron en claro y oscuro.
+  Gate en vivo: navegador Playwright, `providers` 25/25 en `docs/done/evidence/PROV.2-live.json`.
+  Ejecutado por: Codex · Spec: docs/specs/PROV.2.md
+
 - [x] **PROV.1 — Diez CLI adicionales visibles en Providers.**
   Hecho: catálogo local con comando, detección por PATH y documentación de instalación.
   Gate en vivo: navegador Playwright, `providers` 25/25 y refresco de Grok en `docs/done/evidence/PROV.1-live.json`.

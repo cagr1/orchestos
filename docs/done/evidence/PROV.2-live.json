@@ -1,0 +1,136 @@
+[
+  {
+    "flujo": "providers",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "General and navigation load while Usage is still pending (delayed 8 s)",
+        "ok": true,
+        "detalle": "settingsReadyMs=389 usagePending=true"
+      },
+      {
+        "nombre": "Providers shows a header loading indicator without an empty Installed group",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "installed Claude and missing Gemini are grouped separately",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "More CLIs lists exactly ten entries",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "catalog grok shows its mark, command, installation link and detected state",
+        "ok": true,
+        "detalle": "{\"id\":\"grok\",\"label\":\"Grok Build\",\"command\":\"grok\",\"installUrl\":\"https://docs.grok.com/build/overview\",\"installed\":true}"
+      },
+      {
+        "nombre": "catalog minimax shows its mark, command, installation link and detected state",
+        "ok": true,
+        "detalle": "{\"id\":\"minimax\",\"label\":\"MiniMax Code\",\"command\":\"mcode\",\"installUrl\":\"https://github.com/MiniMax-AI/minimax-code\",\"installed\":false}"
+      },
+      {
+        "nombre": "catalog muse shows its mark, command, installation link and detected state",
+        "ok": true,
+        "detalle": "{\"id\":\"muse\",\"label\":\"Muse Code\",\"command\":\"muse\",\"installUrl\":\"https://dev.meta.ai/docs/muse-code\",\"installed\":false}"
+      },
+      {
+        "nombre": "catalog cursor shows its mark, command, installation link and detected state",
+        "ok": true,
+        "detalle": "{\"id\":\"cursor\",\"label\":\"Cursor CLI\",\"command\":\"cursor-agent\",\"installUrl\":\"https://cursor.com/cli\",\"installed\":false}"
+      },
+      {
+        "nombre": "catalog copilot shows its mark, command, installation link and detected state",
+        "ok": true,
+        "detalle": "{\"id\":\"copilot\",\"label\":\"GitHub Copilot CLI\",\"command\":\"copilot\",\"installUrl\":\"https://github.com/github/copilot-cli\",\"installed\":false}"
+      },
+      {
+        "nombre": "catalog antigravity shows its mark, command, installation link and detected state",
+        "ok": true,
+        "detalle": "{\"id\":\"antigravity\",\"label\":\"Antigravity CLI\",\"command\":\"agy\",\"installUrl\":\"https://antigravity.google/docs/getting-started/?tab=cli\",\"installed\":false}"
+      },
+      {
+        "nombre": "catalog qwen shows its mark, command, installation link and detected state",
+        "ok": true,
+        "detalle": "{\"id\":\"qwen\",\"label\":\"Qwen Code\",\"command\":\"qwen\",\"installUrl\":\"https://github.com/QwenLM/qwen-code\",\"installed\":false}"
+      },
+      {
+        "nombre": "catalog mistral shows its mark, command, installation link and detected state",
+        "ok": true,
+        "detalle": "{\"id\":\"mistral\",\"label\":\"Mistral Vibe\",\"command\":\"vibe\",\"installUrl\":\"https://github.com/mistralai/mistral-vibe\",\"installed\":false}"
+      },
+      {
+        "nombre": "catalog factory shows its mark, command, installation link and detected state",
+        "ok": true,
+        "detalle": "{\"id\":\"factory\",\"label\":\"Factory Droid\",\"command\":\"droid\",\"installUrl\":\"https://docs.factory.com/droid-cli/quickstart\",\"installed\":false}"
+      },
+      {
+        "nombre": "catalog amp shows its mark, command, installation link and detected state",
+        "ok": true,
+        "detalle": "{\"id\":\"amp\",\"label\":\"Amp\",\"command\":\"amp\",\"installUrl\":\"https://ampcode.com/docs/cli\",\"installed\":false}"
+      },
+      {
+        "nombre": "catalog has no agent selectors or switches",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "version, masked account, plan and model count are shown",
+        "ok": true,
+        "detalle": "{\"card\":\"Claude Code\\n1.2.3\\n→ 2.1.337\\nUpdate\\nc•••@example.test · pro · 13 models\\nShow in picker\",\"providers\":{\"providers\":[{\"id\":\"claude\",\"label\":\"Claude Code\",\"installed\":true,\"path\":\"/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-ui-providers-WKApDF/claude\",\"version\":\"1.2.3\",\"latestVersion\":\"2.1.337\",\"updateAvailable\":true,\"auth\":{\"account\":\"carlos@example.test\",\"plan\":\"pro\",\"status\":\"ok\"},\"functional\":true,\"authDetail\":\"oauth_token · pro\",\"checkedAt\":1796851356067,\"models\":[\"claude-opus-5-5\",\"claude-sonnet-5-5\",\"claude-fable-5-2\",\"claude-haiku-5-5\",\"claude-fable-5-1\",\"claude-haiku-4-5-20251001\",\"claude-sonnet-5\",\"claude-opus-5\",\"claude-fable-5\",\"claude-opus-4-8\",\"claude-opus-4-7\",\"claude-opus-4-6\",\"claude-sonnet-4-6\"],\"taskEngine\":true,\"session\":\"chat\",\"defaultModel\":\"sonnet\"},{\"id\":\"codex\",\"label\":\"Codex\",\"installed\":true,\"path\":\"/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-ui-providers-WKApDF/codex\",\"version\":\"1.2.3\",\"latestVersion\":\"0.175.0\",\"updateAvailable\":false,\"auth\":{\"status\":\"missing\"},\"functional\":false,\"checkedAt\":1796851356069,\"models\":[\"gpt-6.2-sol\",\"gpt-6.2-astra\",\"gpt-6.1-terra\",\"gpt-6.1-sol\",\"gpt-6-astra\",\"gpt-6-sol\",\"gpt-6-luna\",\"gpt-5.6-luna\"],\"taskEngine\":true,\"session\":\"chat\"},{\"id\":\"opencode\",\"label\":\"opencode\",\"installed\":false,\"path\":null,\"version\":null,\"latestVersion\":\"2.5.1\",\"updateAvailable\":false,\"auth\":{\"status\":\"unknown\"},\"functional\":false,\"checkedAt\":1796851356070,\"models\":[],\"taskEngine\":true,\"session\":\"terminal\"},{\"id\":\"deepseek\",\"label\":\"DeepSeek\",\"installed\":false,\"path\":null,\"version\":null,\"latestVersion\":null,\"updateAvailable\":false,\"auth\":{\"status\":\"unknown\"},\"functional\":false,\"checkedAt\":1796851356070,\"models\":[],\"taskEngine\":false,\"session\":null},{\"id\":\"gemini\",\"label\":\"Gemini\",\"installed\":false,\"path\":null,\"version\":null,\"latestVersion\":null,\"updateAvailable\":false,\"auth\":{\"status\":\"unknown\"},\"functional\":false,\"checkedAt\":1796851356070,\"models\":[],\"taskEngine\":false,\"session\":null},{\"id\":\"kimi\",\"label\":\"Kimi\",\"installed\":false,\"path\":null,\"version\":null,\"latestVersion\":null,\"updateAvailable\":false,\"auth\":{\"status\":\"unknown\"},\"functional\":false,\"checkedAt\":1796851356070,\"models\":[],\"taskEngine\":false,\"session\":null},{\"id\":\"glm\",\"label\":\"GLM\",\"installed\":false,\"path\":null,\"version\":null,\"latestVersion\":null,\"updateAvailable\":false,\"auth\":{\"status\":\"unknown\"},\"functional\":false,\"checkedAt\":1796851356070,\"models\":[],\"taskEngine\":false,\"session\":null}],\"catalog\":[{\"id\":\"grok\",\"label\":\"Grok Build\",\"command\":\"grok\",\"installUrl\":\"https://docs.grok.com/build/overview\",\"installed\":true},{\"id\":\"minimax\",\"label\":\"MiniMax Code\",\"command\":\"mcode\",\"installUrl\":\"https://github.com/MiniMax-AI/minimax-code\",\"installed\":false},{\"id\":\"muse\",\"label\":\"Muse Code\",\"command\":\"muse\",\"installUrl\":\"https://dev.meta.ai/docs/muse-code\",\"installed\":false},{\"id\":\"cursor\",\"label\":\"Cursor CLI\",\"command\":\"cursor-agent\",\"installUrl\":\"https://cursor.com/cli\",\"installed\":false},{\"id\":\"copilot\",\"label\":\"GitHub Copilot CLI\",\"command\":\"copilot\",\"installUrl\":\"https://github.com/github/copilot-cli\",\"installed\":false},{\"id\":\"antigravity\",\"label\":\"Antigravity CLI\",\"command\":\"agy\",\"installUrl\":\"https://antigravity.google/docs/getting-started/?tab=cli\",\"installed\":false},{\"id\":\"qwen\",\"label\":\"Qwen Code\",\"command\":\"qwen\",\"installUrl\":\"https://github.com/QwenLM/qwen-code\",\"installed\":false},{\"id\":\"mistral\",\"label\":\"Mistral Vibe\",\"command\":\"vibe\",\"installUrl\":\"https://github.com/mistralai/mistral-vibe\",\"installed\":false},{\"id\":\"factory\",\"label\":\"Factory Droid\",\"command\":\"droid\",\"installUrl\":\"https://docs.factory.com/droid-cli/quickstart\",\"installed\":false},{\"id\":\"amp\",\"label\":\"Amp\",\"command\":\"amp\",\"installUrl\":\"https://ampcode.com/docs/cli\",\"installed\":false}]},\"modelCount\":13}"
+      },
+      {
+        "nombre": "Providers has no model selectors",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "missing session offers a copyable login command",
+        "ok": true,
+        "detalle": "{\"card\":\"Codex\\n1.2.3\\nSigned out · 8 models\\nShow in picker\\ncodex login\",\"providers\":{\"providers\":[{\"id\":\"claude\",\"label\":\"Claude Code\",\"installed\":true,\"path\":\"/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-ui-providers-WKApDF/claude\",\"version\":\"1.2.3\",\"latestVersion\":\"2.1.337\",\"updateAvailable\":true,\"auth\":{\"account\":\"carlos@example.test\",\"plan\":\"pro\",\"status\":\"ok\"},\"functional\":true,\"authDetail\":\"oauth_token · pro\",\"checkedAt\":1796851356067,\"models\":[\"claude-opus-5-5\",\"claude-sonnet-5-5\",\"claude-fable-5-2\",\"claude-haiku-5-5\",\"claude-fable-5-1\",\"claude-haiku-4-5-20251001\",\"claude-sonnet-5\",\"claude-opus-5\",\"claude-fable-5\",\"claude-opus-4-8\",\"claude-opus-4-7\",\"claude-opus-4-6\",\"claude-sonnet-4-6\"],\"taskEngine\":true,\"session\":\"chat\",\"defaultModel\":\"sonnet\"},{\"id\":\"codex\",\"label\":\"Codex\",\"installed\":true,\"path\":\"/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-ui-providers-WKApDF/codex\",\"version\":\"1.2.3\",\"latestVersion\":\"0.175.0\",\"updateAvailable\":false,\"auth\":{\"status\":\"missing\"},\"functional\":false,\"checkedAt\":1796851356069,\"models\":[\"gpt-6.2-sol\",\"gpt-6.2-astra\",\"gpt-6.1-terra\",\"gpt-6.1-sol\",\"gpt-6-astra\",\"gpt-6-sol\",\"gpt-6-luna\",\"gpt-5.6-luna\"],\"taskEngine\":true,\"session\":\"chat\"},{\"id\":\"opencode\",\"label\":\"opencode\",\"installed\":false,\"path\":null,\"version\":null,\"latestVersion\":\"2.5.1\",\"updateAvailable\":false,\"auth\":{\"status\":\"unknown\"},\"functional\":false,\"checkedAt\":1796851356070,\"models\":[],\"taskEngine\":true,\"session\":\"terminal\"},{\"id\":\"deepseek\",\"label\":\"DeepSeek\",\"installed\":false,\"path\":null,\"version\":null,\"latestVersion\":null,\"updateAvailable\":false,\"auth\":{\"status\":\"unknown\"},\"functional\":false,\"checkedAt\":1796851356070,\"models\":[],\"taskEngine\":false,\"session\":null},{\"id\":\"gemini\",\"label\":\"Gemini\",\"installed\":false,\"path\":null,\"version\":null,\"latestVersion\":null,\"updateAvailable\":false,\"auth\":{\"status\":\"unknown\"},\"functional\":false,\"checkedAt\":1796851356070,\"models\":[],\"taskEngine\":false,\"session\":null},{\"id\":\"kimi\",\"label\":\"Kimi\",\"installed\":false,\"path\":null,\"version\":null,\"latestVersion\":null,\"updateAvailable\":false,\"auth\":{\"status\":\"unknown\"},\"functional\":false,\"checkedAt\":1796851356070,\"models\":[],\"taskEngine\":false,\"session\":null},{\"id\":\"glm\",\"label\":\"GLM\",\"installed\":false,\"path\":null,\"version\":null,\"latestVersion\":null,\"updateAvailable\":false,\"auth\":{\"status\":\"unknown\"},\"functional\":false,\"checkedAt\":1796851356070,\"models\":[],\"taskEngine\":false,\"session\":null}],\"catalog\":[{\"id\":\"grok\",\"label\":\"Grok Build\",\"command\":\"grok\",\"installUrl\":\"https://docs.grok.com/build/overview\",\"installed\":true},{\"id\":\"minimax\",\"label\":\"MiniMax Code\",\"command\":\"mcode\",\"installUrl\":\"https://github.com/MiniMax-AI/minimax-code\",\"installed\":false},{\"id\":\"muse\",\"label\":\"Muse Code\",\"command\":\"muse\",\"installUrl\":\"https://dev.meta.ai/docs/muse-code\",\"installed\":false},{\"id\":\"cursor\",\"label\":\"Cursor CLI\",\"command\":\"cursor-agent\",\"installUrl\":\"https://cursor.com/cli\",\"installed\":false},{\"id\":\"copilot\",\"label\":\"GitHub Copilot CLI\",\"command\":\"copilot\",\"installUrl\":\"https://github.com/github/copilot-cli\",\"installed\":false},{\"id\":\"antigravity\",\"label\":\"Antigravity CLI\",\"command\":\"agy\",\"installUrl\":\"https://antigravity.google/docs/getting-started/?tab=cli\",\"installed\":false},{\"id\":\"qwen\",\"label\":\"Qwen Code\",\"command\":\"qwen\",\"installUrl\":\"https://github.com/QwenLM/qwen-code\",\"installed\":false},{\"id\":\"mistral\",\"label\":\"Mistral Vibe\",\"command\":\"vibe\",\"installUrl\":\"https://github.com/mistralai/mistral-vibe\",\"installed\":false},{\"id\":\"factory\",\"label\":\"Factory Droid\",\"command\":\"droid\",\"installUrl\":\"https://docs.factory.com/droid-cli/quickstart\",\"installed\":false},{\"id\":\"amp\",\"label\":\"Amp\",\"command\":\"amp\",\"installUrl\":\"https://ampcode.com/docs/cli\",\"installed\":false}]}}"
+      },
+      {
+        "nombre": "Executor model persists after reload in Model routing",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "refresh requests a fresh provider probe",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "refresh updates catalog detection after removing grok from PATH",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "picker visibility persists after reload",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Model routing shares Executor model and retains hidden current agent",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "hidden CLI is absent from other role pickers after reload",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Executor role remains assigned on disk",
+        "ok": true,
+        "detalle": "ok"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": ["providers-catalog.png", "providers.png", "providers-hidden-routing.png"]
+  }
+]

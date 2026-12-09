@@ -168,9 +168,24 @@ Object.assign(systemProviderProbe, discovery, { env: { ...process.env, CODEX_HOM
   for (const [id, label, command, installUrl] of catalogEntries) {
     const row = page.locator(`[data-cli-catalog-id="${id}"]`)
     const entry = providerSnapshot.catalog?.find((cli) => cli.id === id)
+    const svgMark = id === 'grok' ? 'grok.svg' : id === 'copilot' ? 'cli-copilot.svg' : null
+    const logo = row.locator(svgMark ? '[style*="mask-image"]' : 'img')
+    const branded = await logo.evaluate(async (icon, expected) => {
+      if (icon instanceof HTMLImageElement) {
+        await icon.decode()
+        return icon.src.endsWith(`/${expected}`)
+      }
+      const url = getComputedStyle(icon).maskImage.match(/^url\("?([^")]+)"?\)$/)?.[1]
+      if (!url?.endsWith(`/${expected}`)) return false
+      const image = new Image()
+      image.src = url
+      await image.decode()
+      return true
+    }, svgMark ?? `cli-${id}.png`)
     await step(
-      `catalog ${id} shows its command, installation link and detected state`,
-      (await row.getByText(label, { exact: true }).count()) === 1 &&
+      `catalog ${id} shows its mark, command, installation link and detected state`,
+      branded &&
+        (await row.getByText(label, { exact: true }).count()) === 1 &&
         (await row.getByText(command, { exact: true }).count()) === 1 &&
         (await row
           .getByRole('link', { name: /How to install|Cómo instalar/ })

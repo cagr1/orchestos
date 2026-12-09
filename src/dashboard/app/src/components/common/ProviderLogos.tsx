@@ -1,6 +1,15 @@
 import type React from 'react'
 import chatgptAsset from '../../assets/providers/chatgpt.svg'
 import claudeAsset from '../../assets/providers/claude.svg'
+import ampAsset from '../../assets/providers/cli-marks/cli-amp.png'
+import antigravityAsset from '../../assets/providers/cli-marks/cli-antigravity.png'
+import copilotAsset from '../../assets/providers/cli-marks/cli-copilot.svg'
+import cursorAsset from '../../assets/providers/cli-marks/cli-cursor.png'
+import factoryAsset from '../../assets/providers/cli-marks/cli-factory.png'
+import minimaxAsset from '../../assets/providers/cli-marks/cli-minimax.png'
+import mistralAsset from '../../assets/providers/cli-marks/cli-mistral.png'
+import museAsset from '../../assets/providers/cli-marks/cli-muse.png'
+import qwenAsset from '../../assets/providers/cli-marks/cli-qwen.png'
 import deepseekAsset from '../../assets/providers/deepseek.svg'
 import geminiAsset from '../../assets/providers/gemini.svg'
 import grokAsset from '../../assets/providers/grok.svg'
@@ -9,6 +18,17 @@ import ollamaAsset from '../../assets/providers/ollama-icon.svg'
 import opencodeAsset from '../../assets/providers/opencode.svg'
 import openRouterCloud from '../../assets/providers/openrouter-cloud.svg'
 import openRouterInk from '../../assets/providers/openrouter-ink.svg'
+
+const cliMarks = new Map([
+  ['amp', ampAsset],
+  ['antigravity', antigravityAsset],
+  ['cursor', cursorAsset],
+  ['factory', factoryAsset],
+  ['minimax', minimaxAsset],
+  ['mistral', mistralAsset],
+  ['muse', museAsset],
+  ['qwen', qwenAsset],
+])
 
 export interface ProviderLogoProps {
   id:
@@ -35,6 +55,19 @@ export const ProviderLogo: React.FC<ProviderLogoProps> = ({
 }) => {
   const norm = id.toLowerCase()
   const style = size ? { width: size, height: size } : undefined
+  const cliMark = cliMarks.get(norm)
+  if (cliMark) {
+    return (
+      <img
+        src={cliMark}
+        alt=""
+        className={`${className} shrink-0 rounded-sm object-contain`}
+        style={style}
+        aria-hidden="true"
+      />
+    )
+  }
+
   if (norm === 'openrouter') {
     return (
       <>
@@ -57,30 +90,33 @@ export const ProviderLogo: React.FC<ProviderLogoProps> = ({
   }
 
   const asset =
-    norm.includes('claude') || norm.includes('anthropic')
-      ? claudeAsset
-      : norm.includes('codex') ||
-          norm.includes('chatgpt') ||
-          norm.includes('openai') ||
-          norm.includes('gpt')
-        ? chatgptAsset
-        : norm.includes('deepseek')
-          ? deepseekAsset
-          : norm.includes('opencode')
-            ? opencodeAsset
-            : norm.includes('gemini') || norm.includes('google')
-              ? geminiAsset
-              : norm.includes('kimi') || norm.includes('moonshot')
-                ? kimiAsset
-                : norm.includes('grok') || norm.includes('xai')
-                  ? grokAsset
-                  : norm.includes('ollama')
-                    ? ollamaAsset
-                    : null
+    norm === 'copilot'
+      ? copilotAsset
+      : norm.includes('claude') || norm.includes('anthropic')
+        ? claudeAsset
+        : norm.includes('codex') ||
+            norm.includes('chatgpt') ||
+            norm.includes('openai') ||
+            norm.includes('gpt')
+          ? chatgptAsset
+          : norm.includes('deepseek')
+            ? deepseekAsset
+            : norm.includes('opencode')
+              ? opencodeAsset
+              : norm.includes('gemini') || norm.includes('google')
+                ? geminiAsset
+                : norm.includes('kimi') || norm.includes('moonshot')
+                  ? kimiAsset
+                  : norm.includes('grok') || norm.includes('xai')
+                    ? grokAsset
+                    : norm.includes('ollama')
+                      ? ollamaAsset
+                      : null
 
   if (
     asset &&
     (asset === chatgptAsset ||
+      asset === copilotAsset ||
       asset === grokAsset ||
       norm.includes('opencode') ||
       norm.includes('ollama'))
