@@ -1,9 +1,20 @@
-import { ArrowLeft, ArrowRight, ExternalLink, MousePointerClick, RotateCw } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ExternalLink,
+  MousePointerClick,
+  RotateCw,
+  X,
+} from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { getPreviewUrl, savePreviewUrl } from '@/api/projects'
+import { ProviderLogo } from '@/components/common/ProviderLogos'
 import { Tooltip } from '@/components/ui/tooltip'
 import { localPreviewUrl } from '../../../../../preview/local-url'
 import type { ElementPayload } from '../../../../../preview/picker'
+import { type AddToChatTarget, addToChatTarget } from './add-to-chat-target'
 import { designFeedbackBlock, type PreviewAfterShot, type SelectedElement } from './design-feedback'
 import { normalizePreviewUrl, previewUrlKey } from './preview-url'
 
@@ -34,11 +45,15 @@ export function previewShot(
 export function DevPreviewPanel({
   projectId,
   active = true,
+  targets,
+  activeTargetId,
   onAddToChat,
 }: {
   projectId: string
   active?: boolean
-  onAddToChat?: (block: string, images: File[]) => void
+  targets: AddToChatTarget[]
+  activeTargetId: string | null
+  onAddToChat?: (block: string, images: File[], targetId: string) => void
 }) {
   const [url, setUrl] = useState(() =>
     normalizePreviewUrl(localStorage.getItem(previewUrlKey(projectId)) ?? ''),
@@ -50,6 +65,32 @@ export function DevPreviewPanel({
   const [proxy, setProxy] = useState<{ target: string; url: string } | null>(null)
   const [selecting, setSelecting] = useState(false)
   const [selections, setSelections] = useState<(SelectedElement & { id: string })[]>([])
+  const [targetsOpen, setTargetsOpen] = useState(false)
+  const targetPicker = useRef<HTMLDivElement>(null)
+  const targetToggle = useRef<HTMLButtonElement>(null)
+  const targetId = addToChatTarget(targets, activeTargetId)
+  useEffect(() => {
+    if (!targetsOpen) return
+    const outside = (event: PointerEvent) => {
+      if (
+        !targetPicker.current?.contains(event.target as Node) &&
+        !targetToggle.current?.contains(event.target as Node)
+      )
+        setTargetsOpen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setTargetsOpen(false)
+    }
+    const onBlur = () => setTargetsOpen(false)
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', onKeyDown)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [targetsOpen])
   const iframe = useRef<HTMLIFrameElement>(null)
   const afterLoads = useRef(new Set<() => void>())
   const proxyUrl = proxy?.target === url ? proxy.url : null
@@ -303,8 +344,24 @@ export function DevPreviewPanel({
     }
   }, [projectId, active])
 
+  const addToChat = (chosen?: string) => {
+    const destination = addToChatTarget(targets, activeTargetId, chosen)
+    if (!destination || !onAddToChat) return
+    const images = selections.flatMap(({ dataUrl }, index) => {
+      if (!dataUrl) return []
+      const bytes = Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), (char) =>
+        char.charCodeAt(0),
+      )
+      return [new File([bytes], `element-${index + 1}.png`, { type: 'image/png' })]
+    })
+    onAddToChat(designFeedbackBlock(selections), images, destination)
+    setTargetsOpen(false)
+    setSelections([])
+    pickerMode(false)
+  }
+
   return (
-    <section className="flex flex-1 min-h-0 min-w-0 flex-col">
+    <section className="relative flex flex-1 min-h-0 min-w-0 flex-col">
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-app px-3 py-2 text-xs">
         <Tooltip content="Back">
           <button
@@ -445,57 +502,89 @@ export function DevPreviewPanel({
         </div>
       )}
       {selections.length > 0 && (
-        <div className="shrink-0 max-h-60 overflow-auto border-t border-app p-3 space-y-2 text-xs">
-          {selections.map(({ element, feedback, id, dataUrl }, index) => (
-            <div key={id} className="flex items-center gap-2">
-              {dataUrl && (
-                <img src={dataUrl} alt="" className="h-8 max-w-16 rounded-control object-contain" />
-              )}
-              <span className="min-w-0 flex-1 truncate">{`<${element.tag}> ${element.text.slice(0, 40)}`}</span>
-              <input
-                aria-label={`Feedback ${index + 1}`}
-                placeholder="What to change"
-                value={feedback}
-                className="min-w-0 flex-1 rounded-control border border-app bg-app-bg px-2 py-1 outline-none focus:border-app-accent"
-                onChange={(event) =>
-                  setSelections((items) =>
-                    items.map((item, i) =>
-                      i === index ? { ...item, feedback: event.target.value } : item,
-                    ),
-                  )
-                }
-              />
-              <button
-                type="button"
-                aria-label={`Remove element ${index + 1}`}
-                onClick={() => setSelections((items) => items.filter((_, i) => i !== index))}
-              >
-                ×
-              </button>
-            </div>
-          ))}
-          <Tooltip content={onAddToChat ? 'Add to chat' : 'Open a session'}>
-            <button
-              type="button"
-              disabled={!onAddToChat}
-              className="rounded-control border border-app px-2 py-1 hover:bg-app-surface disabled:opacity-50"
-              onClick={() => {
-                const images = selections.flatMap(({ dataUrl }, index) => {
-                  if (!dataUrl) return []
-                  const bytes = Uint8Array.from(
-                    atob(dataUrl.slice(dataUrl.indexOf(',') + 1)),
-                    (char) => char.charCodeAt(0),
-                  )
-                  return [new File([bytes], `element-${index + 1}.png`, { type: 'image/png' })]
-                })
-                onAddToChat?.(designFeedbackBlock(selections), images)
-                setSelections([])
-                pickerMode(false)
-              }}
+        <div className="absolute bottom-3 right-3 left-3 max-w-[420px] ml-auto text-xs">
+          {targetsOpen && targets.length > 1 && (
+            <div
+              ref={targetPicker}
+              role="menu"
+              className="absolute bottom-full right-0 mb-1.5 max-h-60 overflow-auto min-w-40 rounded-control bg-app-surface border border-app shadow-2xl p-3 z-50"
             >
-              Add to chat
-            </button>
-          </Tooltip>
+              {targets.map((target) => (
+                <button
+                  key={target.id}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => addToChat(target.id)}
+                  className="flex w-full items-center gap-2 rounded-control p-1 text-left hover:bg-app-elevated"
+                >
+                  <ProviderLogo id={target.agent} size={14} />
+                  <span className="flex-1">{target.name}</span>
+                  {target.id === activeTargetId && <Check size={14} />}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="max-h-60 overflow-auto rounded-control bg-app-surface border border-app shadow-2xl p-3 space-y-2">
+            {selections.map(({ element, feedback, id, dataUrl }, index) => (
+              <div key={id} className="flex items-center gap-2">
+                {dataUrl && (
+                  <img
+                    src={dataUrl}
+                    alt=""
+                    className="h-8 max-w-16 rounded-control object-contain"
+                  />
+                )}
+                <span className="min-w-0 flex-1 truncate">{`<${element.tag}> ${element.text.slice(0, 40)}`}</span>
+                <input
+                  aria-label={`Feedback ${index + 1}`}
+                  placeholder="What to change"
+                  value={feedback}
+                  className="min-w-0 flex-1 rounded-control border border-app bg-app-bg px-2 py-1 outline-none focus:border-app-accent"
+                  onChange={(event) =>
+                    setSelections((items) =>
+                      items.map((item, i) =>
+                        i === index ? { ...item, feedback: event.target.value } : item,
+                      ),
+                    )
+                  }
+                />
+                <button
+                  type="button"
+                  aria-label={`Remove element ${index + 1}`}
+                  className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated"
+                  onClick={() => setSelections((items) => items.filter((_, i) => i !== index))}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+            <div className="inline-flex items-center">
+              <Tooltip content={targetId && onAddToChat ? 'Add to chat' : 'Open a session'}>
+                <button
+                  type="button"
+                  disabled={!targetId || !onAddToChat}
+                  className={`rounded-control border border-app px-2 py-1 hover:bg-app-elevated disabled:opacity-50 ${targets.length > 1 ? 'rounded-r-none' : ''}`}
+                  onClick={() => addToChat()}
+                >
+                  Add to chat
+                </button>
+              </Tooltip>
+              {targets.length > 1 && (
+                <button
+                  type="button"
+                  ref={targetToggle}
+                  aria-label="Choose agent"
+                  aria-haspopup="menu"
+                  aria-expanded={targetsOpen}
+                  disabled={!onAddToChat}
+                  onClick={() => setTargetsOpen((open) => !open)}
+                  className="rounded-control rounded-l-none border border-l-0 border-app px-1 py-1 hover:bg-app-elevated disabled:opacity-50"
+                >
+                  <ChevronDown size={16} />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </section>

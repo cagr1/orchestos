@@ -1,7 +1,7 @@
 "use client";
 
 import { FileText } from "lucide-react";
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 import { useShape } from "@/lib/shape-context";
 
@@ -78,6 +78,8 @@ function FileThumbnail({ file, size, radius, className }: FileThumbnailProps) {
   // one-frame "before URL" state is covered by the bg-accent (no fallback
   // icon shown for images), so the transition is visually clean.
   const imageUrl = useObjectUrl(isImage ? file : null);
+  // A cropped element (a heading, a nav bar) is far wider than tall: cover would show only its background.
+  const [elongated, setElongated] = useState(false);
 
   const extension = file.name.split(".").pop()?.toUpperCase() ?? "FILE";
 
@@ -103,7 +105,14 @@ function FileThumbnail({ file, size, radius, className }: FileThumbnailProps) {
         <img
           src={imageUrl}
           alt={file.name}
-          className="absolute inset-0 w-full h-full object-cover"
+          onLoad={(event) => {
+            const { naturalWidth: w, naturalHeight: h } = event.currentTarget;
+            setElongated(Math.max(w, h) > 2 * Math.min(w, h));
+          }}
+          className={cn(
+            "absolute inset-0 w-full h-full",
+            elongated ? "object-contain bg-white" : "object-cover",
+          )}
         />
       ) : isImage ? (
         // Circular spinner while we wait for the preview to be ready.

@@ -1,0 +1,7 @@
+{
+  "created": null,
+  "menu": ["Claude A", "Codex B"],
+  "composerHasBlock": true,
+  "attachments": [["element-1.png", "ready"]],
+  "activeTab": ["Codex B"]
+}

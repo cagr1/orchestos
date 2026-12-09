@@ -2527,25 +2527,33 @@ export default function App() {
                           key={`${currentProject.id}:${previewRevision}`}
                           projectId={currentProject.id}
                           active={devBrowserOpen}
-                          onAddToChat={
-                            activeAgentId
-                              ? (block, images) => {
-                                  const draft = readComposerDraft(activeAgentId)
-                                  writeComposerDraft(
-                                    activeAgentId,
-                                    draft ? `${draft}\n\n${block}` : block,
-                                  )
-                                  queueComposerFiles(activeAgentId, images)
-                                  requestAnimationFrame(() =>
-                                    document
-                                      .querySelector<HTMLTextAreaElement>(
-                                        '[data-composer-region] textarea',
-                                      )
-                                      ?.focus(),
-                                  )
-                                }
-                              : undefined
-                          }
+                          targets={activeDevTabs.tabs.flatMap((tab) => {
+                            if (tab.type !== 'session') return []
+                            const session = currentProject.agents.find(
+                              (agent) => agent.id === tab.id,
+                            )
+                            return [
+                              {
+                                id: tab.id,
+                                name: session?.name ?? 'Session',
+                                agent: session?.agent ?? '',
+                              },
+                            ]
+                          })}
+                          activeTargetId={activeDevTabs.activeId}
+                          onAddToChat={(block, images, targetId) => {
+                            const draft = readComposerDraft(targetId)
+                            writeComposerDraft(targetId, draft ? `${draft}\n\n${block}` : block)
+                            queueComposerFiles(targetId, images)
+                            if (targetId !== activeDevTabs.activeId) selectDevTab(targetId)
+                            requestAnimationFrame(() =>
+                              document
+                                .querySelector<HTMLTextAreaElement>(
+                                  '[data-composer-region] textarea',
+                                )
+                                ?.focus(),
+                            )
+                          }}
                         />
                       </ResizableAside>
                     </div>

@@ -100,7 +100,7 @@ function preview(options: Scenario): {
       cursor = 0;
       dirty = false;
       nodes = [];
-      const tree = DevPreviewPanel({ projectId: 'vis1' });
+      const tree = DevPreviewPanel({ projectId: 'vis1', targets: [], activeTargetId: null });
       function visit(node) {
         React.Children.forEach(node, (child) => {
           if (React.isValidElement(child)) {

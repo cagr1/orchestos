@@ -119,15 +119,26 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   - [x] **VIS.4.2 — Atrás y adelante.** Barra: atrás, adelante, recargar, dirección (`orchestos:nav` → `history.go`
     dentro de la página, que es de otro origen). Gate en vivo: Playwright, enlace → About, Back → Home, Forward → About
     (mismo `result.json` de VIS.4.1). Ejecutado por: Opus 5.5 (fix chico).
-  - [ ] **VIS.4.3 — Bandeja flotante.** La bandeja de elementos señalados hoy ocupa el pie del Browser y tapa la
-    página; pasa a una tarjeta flotante con estilo (como Claude desktop). Spec `docs/specs/VIS.4.3-4.md`.
-  - [ ] **VIS.4.4 — Elegir a qué agente mandar.** "Add to chat" ofrece los agentes abiertos del proyecto (p. ej.
-    Claude y Codex), no solo el activo. Spec `docs/specs/VIS.4.3-4.md`.
+  - [x] **VIS.4.3 — Bandeja flotante.** La bandeja es una tarjeta flotante sobre la página (abajo a la derecha,
+    `max-w-[420px]`, estilo de los popovers vecinos); el iframe ocupa todo el alto. Gate en vivo: Playwright, HOME
+    temporal + Vite, captura con la página visible detrás; `docs/done/evidence/VIS.4.3/result.json`.
+    Ejecutado por: gpt-6.1-sol (criterio); revisó Opus (diff de criterio).
+  - [x] **VIS.4.4 — Elegir a qué agente mandar.** Con 2+ sesiones abiertas, "Add to chat" + chevron "Choose agent"
+    con las sesiones (logo + nombre, la activa con check); elegir otra cambia a su pestaña con bloque y PNG en su
+    composer. Cerebro: nombre accesible del chevron y miniaturas muy alargadas (>2:1) enteras en `FileThumbnail` (un
+    `<h1>` salía en blanco). Gate en vivo: Playwright, sesiones Claude A y Codex B → menú ["Claude A","Codex B"],
+    Codex B activa con `element-1.png` ready (mismo `result.json` de VIS.4.3). `test:coverage` 3508/0.
+    Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglos); revisó Opus.
   - [ ] **VIS.4.5 — Browser como pestaña al lado del chat.** Abre como pestaña propia y se acomoda junto al chat,
     como Claude desktop (hoy es un panel redimensionable de la sesión, VIS.2.1).
   - [ ] **VIS.4.6 — Opciones de navegador.** Las de siempre (Orca y Claude desktop): investigar el código de Orca y
     elegir el conjunto antes del spec. Incluye: la dirección sigue a la página al navegar dentro de ella (hoy se
-    queda en la URL inicial).
+    queda en la URL inicial). Investigado 12-09 (código de `stablyai/orca`, `browser-pane/assemble-chrome/toolbar/
+    browser-toolbar-menu-dropdown.tsx`): menú ⋯ con Find on page, Zoom, Fit width, Viewport Size (7 presets: 320×568
+    … 1920×1080), Appearance, Hard Reload, DevTools, Open in default browser, History, cookies/perfil. Claude desktop
+    (docs): ⋮ con Keep cookies, Clear browsing data, Open links in built-in browser, Auto-verify. Nuestro Browser es
+    un iframe, no un webview: DevTools, cookies, perfil e historial no aplican. Propuesta: ⋯ con Zoom, Viewport Size
+    (presets de Orca), Hard Reload, Copy URL y Open in browser, más la dirección sincronizada.
 - [x] **USO.89 — Señalamientos de Carlos sobre el dashboard (12-08).** (a) Browser y terminal de la barra de estado
   → arriba a la derecha, sobre el inspector (estándar de ADE); (b) sin la línea inferior de la fila de pestañas de
   Dev; (c) el proyecto activo se marca en la barra lateral (hecho 12-08, captura `docs/done/evidence/VIS.2.1/split.png`). Después de VIS.2.1 (mismos archivos). Hecho 12-08: a y b en `ShellHeader.tsx` (Browser/Terminal antes del
