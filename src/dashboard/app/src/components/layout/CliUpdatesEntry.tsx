@@ -130,6 +130,8 @@ export function CliUpdatesEntry({
       <button
         type="button"
         data-cli-updates-entry
+        aria-label={cliUpdatesLabel(updates.length)}
+        title={cliUpdatesLabel(updates.length)}
         onClick={() => {
           if (open) close()
           else {
@@ -141,7 +143,7 @@ export function CliUpdatesEntry({
         className="flex items-center gap-1.5 py-0.5 px-1 rounded-control transition-colors hover:bg-app-surface/60 text-app-muted hover:text-app"
       >
         <ArrowUpCircle size={14} />
-        {cliUpdatesLabel(updates.length)}
+        {updates.length}
       </button>
       {open && (
         <div className="absolute right-0 bottom-full mb-1.5 w-80 p-3 rounded-control bg-app-surface border border-app shadow-2xl z-50 text-app font-sans space-y-3">
