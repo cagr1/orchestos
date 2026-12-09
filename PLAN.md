@@ -130,7 +130,8 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     Codex B activa con `element-1.png` ready (mismo `result.json` de VIS.4.3). `test:coverage` 3508/0.
     Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (arreglos); revisó Opus.
   - [ ] **VIS.4.5 — Browser como pestaña al lado del chat.** Abre como pestaña propia y se acomoda junto al chat,
-    como Claude desktop (hoy es un panel redimensionable de la sesión, VIS.2.1).
+    como Claude desktop (hoy es un panel redimensionable de la sesión, VIS.2.1). Carlos 12-09: pestaña en la barra de
+    pestañas que al abrirse ocupa el panel derecho junto al chat (visible); cerrarla cierra el panel. Después de VIS.4.6.
   - [ ] **VIS.4.6 — Opciones de navegador.** Las de siempre (Orca y Claude desktop): investigar el código de Orca y
     elegir el conjunto antes del spec. Incluye: la dirección sigue a la página al navegar dentro de ella (hoy se
     queda en la URL inicial). Investigado 12-09 (código de `stablyai/orca`, `browser-pane/assemble-chrome/toolbar/
@@ -138,7 +139,8 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     … 1920×1080), Appearance, Hard Reload, DevTools, Open in default browser, History, cookies/perfil. Claude desktop
     (docs): ⋮ con Keep cookies, Clear browsing data, Open links in built-in browser, Auto-verify. Nuestro Browser es
     un iframe, no un webview: DevTools, cookies, perfil e historial no aplican. Propuesta: ⋯ con Zoom, Viewport Size
-    (presets de Orca), Hard Reload, Copy URL y Open in browser, más la dirección sincronizada.
+    (presets de Orca), Hard Reload, Copy URL y Open in browser, más la dirección sincronizada. Carlos 12-09: GO al
+    conjunto propuesto. Spec `docs/specs/VIS.4.6.md`.
 - [x] **USO.89 — Señalamientos de Carlos sobre el dashboard (12-08).** (a) Browser y terminal de la barra de estado
   → arriba a la derecha, sobre el inspector (estándar de ADE); (b) sin la línea inferior de la fila de pestañas de
   Dev; (c) el proyecto activo se marca en la barra lateral (hecho 12-08, captura `docs/done/evidence/VIS.2.1/split.png`). Después de VIS.2.1 (mismos archivos). Hecho 12-08: a y b en `ShellHeader.tsx` (Browser/Terminal antes del
