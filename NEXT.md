@@ -39,8 +39,7 @@ código: `test:coverage` y `gh run list`. `plan:reconcile` y el pre-commit migra
 - Caché del motor API (12-09): `src/providers/anthropic.ts` sin `cache_control` ni tokens de caché; pesa poco
   (CLI antes que API). ¿Ítem o se deja? Recomendación: ítem solo si se usará el motor API.
 - Edit en Dev retrocede solo la conversación; ¿también restaurar los archivos que tocaron los turnos descartados?
-- `orchestos.config.yaml` sin commitear (no es del cerebro, probablemente Settings): auxiliary → gpt-6.2-sol sin
-  esfuerzo, `executor_judgment: null`. ¿Se commitea?
+- `orchestos.config.yaml` sin commitear (¿Settings?): auxiliary → gpt-6.2-sol, `executor_judgment: null`. ¿Commit?
 - `roster.conf`: criterio/qa/analizar de gpt-6.1-sol a gpt-6.2-sol (sin decidir desde el 11-23).
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.1 lo toca)
