@@ -73,6 +73,7 @@ import {
 import type { TaskClass } from '../../../../../router/classify'
 import { getDefaultChatAgent } from '../../api/chat'
 import type {
+  CliCatalogEntry,
   ConfigResponse,
   CustomCliEntry,
   ExecutorModesResponse,
@@ -1062,6 +1063,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   const [timeoutMinutes, setTimeoutMinutes] = useState<number>(20)
 
   const [providers, setProviders] = useState<ProviderSnapshot[]>([])
+  const [cliCatalog, setCliCatalog] = useState<CliCatalogEntry[]>([])
   const [providersLoading, setProvidersLoading] = useState(true)
   const [hiddenClis, setHiddenClis] = useState<string[]>([])
   const [providerUpdatedAt, setProviderUpdatedAt] = useState<number | null>(null)
@@ -1101,6 +1103,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
     try {
       const result = await getProviders(true, configProjectId)
       setProviders(result.providers)
+      setCliCatalog(result.catalog ?? [])
       setProviderUpdatedAt(Date.now())
       setProviderNow(Date.now())
       setProviderError(null)
@@ -1320,6 +1323,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       .then((nextProviders) => {
         if (disposed) return
         setProviders(nextProviders.providers)
+        setCliCatalog(nextProviders.catalog ?? [])
         setProviderUpdatedAt(Date.now())
         setProviderNow(Date.now())
       })
@@ -2850,6 +2854,51 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                           >
                             {language === 'es' ? 'Cómo instalar' : 'How to install'}
                           </a>
+                        </SettingsRow>
+                      </div>
+                    ))}
+                </SettingsGroup>
+                <SettingsGroup title={language === 'es' ? 'Más CLI' : 'More CLIs'}>
+                  {cliCatalog
+                    .filter(
+                      (cli) =>
+                        !providers.some((provider) => provider.id === cli.id) &&
+                        !customClis.some((custom) => custom.id === cli.id),
+                    )
+                    .map((cli) => (
+                      <div
+                        key={cli.id}
+                        data-cli-catalog-id={cli.id}
+                        data-cli-catalog-installed={cli.installed}
+                      >
+                        <SettingsRow
+                          label={
+                            <span className="flex items-center gap-2">
+                              <ProviderLogo id={cli.id} className="size-5" />
+                              {cli.label}
+                            </span>
+                          }
+                          description={<span className="font-mono">{cli.command}</span>}
+                        >
+                          <div className="flex items-center gap-4">
+                            <span className="text-xs text-app-muted">
+                              {cli.installed
+                                ? language === 'es'
+                                  ? 'Instalado'
+                                  : 'Installed'
+                                : language === 'es'
+                                  ? 'No encontrado'
+                                  : 'Not found'}
+                            </span>
+                            <a
+                              className="text-xs text-app-muted hover:text-app underline"
+                              href={cli.installUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {language === 'es' ? 'Cómo instalar' : 'How to install'}
+                            </a>
+                          </div>
                         </SettingsRow>
                       </div>
                     ))}

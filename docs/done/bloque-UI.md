@@ -1168,3 +1168,12 @@ En todos: `prefers-reduced-motion` = cambios instantáneos o fundidos cortos.
   Gate en vivo: navegador Playwright, arrastre sobre Claves de API rojo→verde, `settings-shell` 30/30 y captura revisada.
   Evidencia en `docs/done/evidence/COPY.1-live.json`. Typecheck y lint 0. Revisó Codex QA, sin revisión de otro proveedor.
   Ejecutado por: Codex gpt-6-luna · Spec: docs/specs/COPY.1.md
+
+- [x] **PROV.1 — Diez CLI adicionales visibles en Providers.**
+  Grok Build, MiniMax Code, Muse Code, Cursor CLI, GitHub Copilot CLI, Antigravity CLI, Qwen Code, Mistral Vibe,
+  Factory Droid y Amp. Cada fila muestra comando, estado local y documentación del proveedor.
+  El catálogo no ejecuta los binarios, consulta credenciales ni añade capacidades de chat, tareas o cuota.
+  Gate en vivo: navegador Playwright, `providers` 25/25 y refresco de Grok tras retirarlo del PATH.
+  Evidencia en `docs/done/evidence/PROV.1-live.json`. Typecheck y lint 0. Tests de proveedores y settings 22/22.
+  Revisión: Codex, sin revisión de otro proveedor. Alcance trazado según el insight INS-2026-005.
+  Ejecutado por: Codex gpt-6.1-sol · Spec: docs/specs/PROV.1.md

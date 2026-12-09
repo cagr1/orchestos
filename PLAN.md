@@ -68,6 +68,12 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
 
 ## Norte — de un prompt a una web verificada
 
+- [x] **PROV.1 — Diez CLI adicionales visibles en Providers.**
+  Hecho: catálogo local con comando, detección por PATH y documentación de instalación.
+  Gate en vivo: navegador Playwright, `providers` 25/25 y refresco de Grok en `docs/done/evidence/PROV.1-live.json`.
+  Ejecutado por: Codex gpt-6.1-sol · Spec: docs/specs/PROV.1.md
+  Texto visible: «Más CLI» / «More CLIs», nombres de los CLI y los estados «Instalado» / «Installed» y «No encontrado» / «Not found», que informan qué detectó OrchestOS.
+
 - [x] **COPY.1 — Selección de texto en el dashboard y Settings.**
   Hecho: se retiró el bloqueo de selección en los contenedores de contenido.
   Gate en vivo: navegador Playwright, arrastre sobre el título de Claves de API rojo→verde, `settings-shell` 30/30 en `docs/done/evidence/COPY.1-live.json`.

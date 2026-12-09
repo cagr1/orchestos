@@ -30,6 +30,8 @@ esac
     { mode: 0o755 },
   )
   const codexBinary = join(fixture, 'codex')
+  const grokBinary = join(fixture, 'grok')
+  writeFileSync(grokBinary, '#!/bin/sh\nexit 99\n', { mode: 0o755 })
   writeFileSync(
     codexBinary,
     `#!/bin/sh
@@ -48,7 +50,8 @@ import { systemCliDiscoveryProbe } from ${JSON.stringify(resolve('src/run/execut
 import { systemCliHealthProbe } from ${JSON.stringify(resolve('src/run/executors/cli-health.ts'))}
 import { systemProviderProbe } from ${JSON.stringify(resolve('src/dashboard/handlers/providers.ts'))}
 const discovery = { home: ${JSON.stringify(home)}, loginPath: () => null,
-  which: (binary) => binary === 'claude' ? ${JSON.stringify(binary)} : binary === 'codex' ? ${JSON.stringify(codexBinary)} : null }
+  env: { ...process.env, PATH: ${JSON.stringify(fixture)} },
+  which: (binary, searchPath) => binary === 'claude' ? ${JSON.stringify(binary)} : binary === 'codex' ? ${JSON.stringify(codexBinary)} : binary === 'grok' ? Bun.which(binary, { PATH: searchPath }) : null }
 Object.assign(systemCliDiscoveryProbe, discovery)
 Object.assign(systemCliHealthProbe, discovery)
 Object.assign(systemProviderProbe, discovery, { env: { ...process.env, CODEX_HOME: ${JSON.stringify(join(home, '.codex'))} } })
@@ -141,6 +144,58 @@ Object.assign(systemProviderProbe, discovery, { env: { ...process.env, CODEX_HOM
   )?.models
   const modelCount = chatModels?.length ?? 0
   const providerSnapshot = (await api('/api/providers', { headers })).data
+  const catalogEntries = [
+    ['grok', 'Grok Build', 'grok', 'https://docs.grok.com/build/overview'],
+    ['minimax', 'MiniMax Code', 'mcode', 'https://github.com/MiniMax-AI/minimax-code'],
+    ['muse', 'Muse Code', 'muse', 'https://dev.meta.ai/docs/muse-code'],
+    ['cursor', 'Cursor CLI', 'cursor-agent', 'https://cursor.com/cli'],
+    ['copilot', 'GitHub Copilot CLI', 'copilot', 'https://github.com/github/copilot-cli'],
+    [
+      'antigravity',
+      'Antigravity CLI',
+      'agy',
+      'https://antigravity.google/docs/getting-started/?tab=cli',
+    ],
+    ['qwen', 'Qwen Code', 'qwen', 'https://github.com/QwenLM/qwen-code'],
+    ['mistral', 'Mistral Vibe', 'vibe', 'https://github.com/mistralai/mistral-vibe'],
+    ['factory', 'Factory Droid', 'droid', 'https://docs.factory.com/droid-cli/quickstart'],
+    ['amp', 'Amp', 'amp', 'https://ampcode.com/docs/cli'],
+  ]
+  await step(
+    'More CLIs lists exactly ten entries',
+    (await page.locator('[data-cli-catalog-id]').count()) === 10,
+  )
+  for (const [id, label, command, installUrl] of catalogEntries) {
+    const row = page.locator(`[data-cli-catalog-id="${id}"]`)
+    const entry = providerSnapshot.catalog?.find((cli) => cli.id === id)
+    await step(
+      `catalog ${id} shows its command, installation link and detected state`,
+      (await row.getByText(label, { exact: true }).count()) === 1 &&
+        (await row.getByText(command, { exact: true }).count()) === 1 &&
+        (await row
+          .getByRole('link', { name: /How to install|Cómo instalar/ })
+          .getAttribute('href')) === installUrl &&
+        (await row.getAttribute('data-cli-catalog-installed')) === String(id === 'grok') &&
+        (await row
+          .getByText(id === 'grok' ? /^(Installed|Instalado)$/ : /^(Not found|No encontrado)$/)
+          .count()) === 1 &&
+        entry?.command === command &&
+        entry?.installUrl === installUrl &&
+        entry?.installed === (id === 'grok'),
+      JSON.stringify(entry),
+    )
+  }
+  await step(
+    'catalog has no agent selectors or switches',
+    (await page.locator('[data-cli-catalog-id]').getByRole('switch').count()) === 0 &&
+      (await page
+        .locator('[data-cli-catalog-id] select, [data-cli-catalog-id] [role="combobox"]')
+        .count()) === 0,
+  )
+  await page.getByRole('heading', { name: /More CLIs|Más CLI/ }).evaluate((heading) => {
+    heading.scrollIntoView({ block: 'start' })
+  })
+  await shot('providers-catalog')
   const claudeText = await claude.innerText()
   const codexText = await codex.innerText()
   await step(
@@ -169,7 +224,7 @@ Object.assign(systemProviderProbe, discovery, { env: { ...process.env, CODEX_HOM
   await open('Model routing')
   const executorModel = page
     .locator('[data-settings-anchor="routing-executor"]')
-    .getByLabel('Executor model', { exact: true })
+    .getByLabel('Executor · Mechanical model', { exact: true })
   await executorModel.click()
   const modelSearch = page.getByPlaceholder('Filter models...')
   const choices = modelSearch.locator('..').getByRole('button')
@@ -189,9 +244,21 @@ Object.assign(systemProviderProbe, discovery, { env: { ...process.env, CODEX_HOM
   )
   await open('Providers')
   await shot('providers')
+  rmSync(grokBinary)
   const refreshed = page.waitForResponse((res) => res.url().includes('/api/providers?refresh=1'))
   await page.getByRole('button', { name: /Refresh providers|Refrescar providers/ }).click()
-  await step('refresh requests a fresh provider probe', (await refreshed).ok())
+  const refreshedResponse = await refreshed
+  await step('refresh requests a fresh provider probe', refreshedResponse.ok())
+  await page.locator('[data-cli-catalog-id="grok"][data-cli-catalog-installed="false"]').waitFor()
+  await step(
+    'refresh updates catalog detection after removing grok from PATH',
+    (await refreshedResponse.json()).catalog.find((cli) => cli.id === 'grok')?.installed ===
+      false &&
+      (await page
+        .locator('[data-cli-catalog-id="grok"]')
+        .getByText(/^(Not found|No encontrado)$/)
+        .count()) === 1,
+  )
   const hidden = page.waitForResponse(
     (res) => res.url().endsWith('/api/clis') && res.request().method() === 'PUT',
   )
@@ -207,8 +274,8 @@ Object.assign(systemProviderProbe, discovery, { env: { ...process.env, CODEX_HOM
   const executor = page.locator('[data-settings-anchor="routing-executor"]')
   await step(
     'Model routing shares Executor model and retains hidden current agent',
-    squash(await executor.getByLabel('Executor model', { exact: true }).innerText()) ===
-      squash(chosen.name) && /Claude/.test(await executor.getByLabel('Executor agent').innerText()),
+    squash(await executorModel.innerText()) === squash(chosen.name) &&
+      /Claude/.test(await executor.getByLabel('Executor · Mechanical agent').innerText()),
   )
   const reviewer = page.locator('[data-settings-anchor="routing-reviewer"]')
   await reviewer.getByLabel('Reviewer agent').click()

@@ -4,6 +4,14 @@
   "note": "Derivado, no editar a mano — bun run plan:status regenera.",
   "items": [
     {
+      "id": "PROV.1",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Diez CLI adicionales visibles en Providers",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "COPY.1",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

@@ -298,11 +298,19 @@ export interface ProviderSnapshot {
   models: string[]
 }
 
+export interface CliCatalogEntry {
+  id: string
+  label: string
+  command: string
+  installUrl: string
+  installed: boolean
+}
+
 export async function getProviders(
   refresh = false,
   projectId?: string,
   signal?: AbortSignal,
-): Promise<{ providers: ProviderSnapshot[] }> {
+): Promise<{ providers: ProviderSnapshot[]; catalog?: CliCatalogEntry[] }> {
   return request(`/api/providers${refresh ? '?refresh=1' : ''}`, {
     ...(projectId ? { headers: { 'x-orchestos-project-id': projectId } } : {}),
     signal,

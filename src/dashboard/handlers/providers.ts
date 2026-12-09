@@ -3,6 +3,11 @@ import { join } from 'node:path'
 import { loadOrcheConfig } from '../../config/load.ts'
 import { cliChatAdapterFor } from '../../run/executors/chat-adapters.ts'
 import {
+  type CliDiscoveryProbe,
+  cliSearchPath,
+  systemCliDiscoveryProbe,
+} from '../../run/executors/cli-discovery.ts'
+import {
   type CliHealth,
   type CliHealthProbe,
   createCliHealthReader,
@@ -270,10 +275,77 @@ function hasUpdate(installed: string | null, latest: string | null): boolean {
 
 export const readProviders = createProviderReader()
 
+const CLI_CATALOG = [
+  {
+    id: 'grok',
+    label: 'Grok Build',
+    command: 'grok',
+    installUrl: 'https://docs.grok.com/build/overview',
+  },
+  {
+    id: 'minimax',
+    label: 'MiniMax Code',
+    command: 'mcode',
+    installUrl: 'https://github.com/MiniMax-AI/minimax-code',
+  },
+  {
+    id: 'muse',
+    label: 'Muse Code',
+    command: 'muse',
+    installUrl: 'https://dev.meta.ai/docs/muse-code',
+  },
+  {
+    id: 'cursor',
+    label: 'Cursor CLI',
+    command: 'cursor-agent',
+    installUrl: 'https://cursor.com/cli',
+  },
+  {
+    id: 'copilot',
+    label: 'GitHub Copilot CLI',
+    command: 'copilot',
+    installUrl: 'https://github.com/github/copilot-cli',
+  },
+  {
+    id: 'antigravity',
+    label: 'Antigravity CLI',
+    command: 'agy',
+    installUrl: 'https://antigravity.google/docs/getting-started/?tab=cli',
+  },
+  {
+    id: 'qwen',
+    label: 'Qwen Code',
+    command: 'qwen',
+    installUrl: 'https://github.com/QwenLM/qwen-code',
+  },
+  {
+    id: 'mistral',
+    label: 'Mistral Vibe',
+    command: 'vibe',
+    installUrl: 'https://github.com/mistralai/mistral-vibe',
+  },
+  {
+    id: 'factory',
+    label: 'Factory Droid',
+    command: 'droid',
+    installUrl: 'https://docs.factory.com/droid-cli/quickstart',
+  },
+  { id: 'amp', label: 'Amp', command: 'amp', installUrl: 'https://ampcode.com/docs/cli' },
+]
+
 export async function handleApiProviders(
   url: URL,
   root = process.cwd(),
   reader = readProviders,
+  probe: CliDiscoveryProbe = systemCliDiscoveryProbe,
 ): Promise<Response> {
-  return jsonResponse({ providers: await reader(root, url.searchParams.get('refresh') === '1') })
+  const searchPath = cliSearchPath(probe)
+  const catalog = CLI_CATALOG.map((cli) => ({
+    ...cli,
+    installed: probe.which(cli.command, searchPath) !== null,
+  }))
+  return jsonResponse({
+    providers: await reader(root, url.searchParams.get('refresh') === '1'),
+    catalog,
+  })
 }
