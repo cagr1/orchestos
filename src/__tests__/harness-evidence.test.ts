@@ -18,6 +18,7 @@ import * as instinctStore from '../instincts/store.ts'
 import { calcCost } from '../router/pricing.ts'
 import * as roleRunner from '../router/role-runner.ts'
 import * as attempts from '../run/attempts.ts'
+import * as checkRunner from '../run/checks.ts'
 import { CliFailure } from '../run/executors/cli-failure.ts'
 import { singleShotEngine } from '../run/executors/single-shot.ts'
 import { buildPrompt, previousFailureForTask } from '../run/prompt.ts'
@@ -235,6 +236,60 @@ describe('AUD.3 — una excepción inesperada deja una fila de run', () => {
 })
 
 describe('F3.3 — every failure path leaves a row in runs and a non-empty runId', () => {
+  it('VER.1.1: verifies web output in the worktree even with declared checks', async () => {
+    const dir = tmpDir()
+    const git = (...args: string[]) => {
+      const result = Bun.spawnSync(['git', ...args], { cwd: dir })
+      expect(result.exitCode).toBe(0)
+    }
+    git('init', '-b', 'main')
+    git(
+      '-c',
+      'user.name=Harness fixture',
+      '-c',
+      'user.email=fixture@example.test',
+      'commit',
+      '--allow-empty',
+      '-m',
+      'fixture',
+    )
+    const engine = spyOn(singleShotEngine, 'run').mockResolvedValue({
+      files: [{ path: 'index.html', content: '<h1>Verified website fixture</h1>' }],
+      inputTokens: 1,
+      outputTokens: 1,
+      usd: 0,
+      iterations: 1,
+      costByIteration: [],
+      log: [],
+    })
+    const checks = spyOn(checkRunner, 'runChecks').mockImplementation(async (items, root) => {
+      expect(root).not.toBe(dir)
+      expect(existsSync(join(root, 'index.html'))).toBe(true)
+      return items.map(({ cmd }) => ({
+        cmd,
+        exitCode: 1,
+        stdout: 'fixture check failed',
+        stderr: '',
+        elapsedMs: 1,
+        timedOut: false,
+      }))
+    })
+    try {
+      const task = baseTask({ output: ['index.html'], checks: [{ cmd: 'bun run build' }] })
+      const result = await callRunTask(task, dir, undefined, null, false, 'main')
+      const { getRun } = await import('../db/runs.ts')
+      const recorded = JSON.parse(getRun(result.runId)!.checks_json!) as Array<{ cmd: string }>
+      expect(recorded).toHaveLength(2)
+      expect(recorded[1]!.cmd).toContain('verify-web.ts')
+      expect(recorded[1]!.cmd).toContain('--no-build')
+      expect(recorded[1]!.cmd).toContain('/verify/local/f3-3-evidence/1')
+    } finally {
+      checks.mockRestore()
+      engine.mockRestore()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('persists a provider CliFailure quota kind', async () => {
     process.env.OPENROUTER_API_KEY = ['test', 'quota', 'key'].join('-')
     installMockFetch([() => new CliFailure({ kind: 'quota', message: 'quota exhausted' })])

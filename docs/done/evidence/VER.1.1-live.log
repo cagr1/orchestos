@@ -1,0 +1,25 @@
+# VER.1.1 en vivo — 2026-12-09T20:39:23Z, Chromium real
+
+## fixture broken-site
+verify-web: FAIL — ./ served at 390 and 1280 px
+ERROR 390px HTTP 404: /missing.jpg
+ERROR 390px console: Failed to load resource: the server responded with a status of 404 (Not Found)
+ERROR 390px console: fixture console error
+ERROR 390px broken image /missing.jpg
+ERROR 390px horizontal overflow: content 600px wide in a 390px window
+ERROR link #nope has no target (×2)
+ERROR 1280px HTTP 404: /missing.jpg
+ERROR 1280px console: Failed to load resource: the server responded with a status of 404 (Not Found)
+ERROR 1280px console: fixture console error
+ERROR 1280px broken image /missing.jpg
+OK 390px: 7 images, 1 links, 5 screens
+OK 1280px: 7 images, 1 links, 5 screens
+exit 1
+
+## NORTE corrida 5 (2026-12-06T00-17/dist, --no-build)
+Antes del arreglo del recorrido: 4 'broken image' falsas a 390 px (lazy bajo la captura 12; los archivos existen).
+verify-web: PASS — ./ served at 390 and 1280 px
+OK 390px: 27 images, 43 links, 12 screens
+OK 1280px: 27 images, 43 links, 12 screens
+exit 0
+Capturas revisadas (1280-04, 1280-08, 390-11): bandas con contenido.

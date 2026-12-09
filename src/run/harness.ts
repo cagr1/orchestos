@@ -9,6 +9,7 @@ import {
   primeCliHealth,
   RoleUnassignedError,
 } from '../config/load.ts'
+import { orchestosDir } from '../config/orchestos-home.ts'
 import type { OrcheConfig, RoleAssignment } from '../config/schema.ts'
 import { readUserProfile } from '../config/user-profile.ts'
 import { estimateTokens } from '../context/compress.ts'
@@ -41,6 +42,7 @@ import {
   formatCheckFailure,
   roadmapChecksFor,
   runChecks,
+  webVerifyChecksFor,
 } from './checks.ts'
 import {
   enforceContract,
@@ -1071,10 +1073,22 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         ? declaredChecks
         : defaultChecksFor(ctx.task.output, ctx.effectiveRoot)
     const declaredCommands = new Set(baseChecks.map((check) => check.cmd))
+    const outDir = join(
+      orchestosDir(),
+      'verify',
+      runProjectId ?? 'local',
+      ctx.task.id.replace(/[^\w.-]/g, '_'),
+      String(ctx.task.retry_count + 1),
+    )
     const effectiveChecks = [
       ...baseChecks,
       ...roadmapChecksFor(ctx.task.output, ctx.effectiveRoot).filter(
         (check) => !declaredCommands.has(check.cmd),
+      ),
+      ...webVerifyChecksFor(
+        ctx.effectiveRoot,
+        outDir,
+        baseChecks.some((check) => /\brun build$/.test(check.cmd)),
       ),
     ]
     let checksResults: CheckResult[] = []

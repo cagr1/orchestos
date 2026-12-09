@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { parseJson, z } from '../boundary/index.ts'
 import type { Check } from '../tasks/schema.ts'
+import { detectWeb } from '../verify/web.ts'
 import { jsSyntaxCheckForHtmlFile, jsSyntaxCheckForJsFile } from './html-script-check.ts'
 import type { RunLogger } from './logger.ts'
 import { PathPolicyError, resolveProjectCwd, safeChildEnv } from './path-policy.ts'
@@ -58,6 +59,18 @@ function testAssertionCheckFor(path: string): Check {
     timeout_ms: TEST_ASSERTION_CHECK_TIMEOUT_MS,
     trusted: true,
   }
+}
+
+export function webVerifyChecksFor(root: string, outDir: string, built: boolean): Check[] {
+  if (detectWeb(root).kind === 'none') return []
+  const checker = resolve(import.meta.dir, '../../scripts/verify-web.ts')
+  return [
+    {
+      cmd: `${commandArgument(process.execPath)} run ${commandArgument(checker)} --root ${commandArgument(root)} --out ${commandArgument(outDir)}${built ? ' --no-build' : ''}`,
+      timeout_ms: 600_000,
+      trusted: true,
+    },
+  ]
 }
 
 export function packageManagerFor(root: string): string {

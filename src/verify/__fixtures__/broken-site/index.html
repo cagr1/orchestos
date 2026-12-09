@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Broken verification fixture</title>
+    <style>
+      body { margin: 0; font-family: sans-serif; }
+      .wide { width: 600px; height: 100px; background: coral; }
+      .spacer { height: 1000px; }
+      img.lazy { display: block; width: 200px; height: 240px; margin: 80px 0; }
+    </style>
+  </head>
+  <body>
+    <h1>Broken website verification fixture</h1>
+    <img src="/missing.jpg" alt="Broken">
+    <a href="#nope">Missing anchor</a>
+    <div class="wide">Horizontal overflow on mobile</div>
+    <div class="spacer"></div>
+    <img class="lazy" loading="lazy" alt="Lazy 1" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='240'%3E%3Crect width='200' height='240' fill='seagreen'/%3E%3C/svg%3E">
+    <img class="lazy" loading="lazy" alt="Lazy 2" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='240'%3E%3Crect width='200' height='240' fill='seagreen'/%3E%3C/svg%3E">
+    <img class="lazy" loading="lazy" alt="Lazy 3" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='240'%3E%3Crect width='200' height='240' fill='seagreen'/%3E%3C/svg%3E">
+    <img class="lazy" loading="lazy" alt="Lazy 4" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='240'%3E%3Crect width='200' height='240' fill='seagreen'/%3E%3C/svg%3E">
+    <img class="lazy" loading="lazy" alt="Lazy 5" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='240'%3E%3Crect width='200' height='240' fill='seagreen'/%3E%3C/svg%3E">
+    <img class="lazy" loading="lazy" alt="Lazy 6" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='240'%3E%3Crect width='200' height='240' fill='seagreen'/%3E%3C/svg%3E">
+    <script>console.error('fixture console error')</script>
+  </body>
+</html>

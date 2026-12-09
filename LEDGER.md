@@ -773,3 +773,11 @@ los fallos sin veredicto del juez no alteran la confianza y los ids vacíos no g
 **Clasificación**: RESPETÓ.
 **Por qué**: guarda el ejecutor efectivo, su procedencia y el rol configurado sin cambiar la ruta ni bloquearla.
 **Fuente**: `docs/specs/MET.1.1.md`.
+
+## 2026-12-09 — Codex (ejecutor VER.1.1)
+
+**Regla tocada**: `src/run/harness.ts`, checks del producto web.
+**Clasificación**: RESPETÓ.
+**Por qué**: añade verificación web después de los checks existentes, incluso los declarados;
+los errores vuelven por el mismo camino de reintento con el trabajo conservado.
+**Fuente**: `docs/specs/VER.1.1.md`.

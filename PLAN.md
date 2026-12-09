@@ -538,10 +538,15 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   transcript del ejecutor de la corrida 4 no las nombra. VER.1 empieza por ofrecérselas al ejecutor. Mismo patrón en
   Gentle Shell (`gentle-browser`/`browser`: el agente navega, lee con refs y captura "so the agent checks its own work").
   Specs 2026-12-07 (`/effort xhigh`; GO de Carlos el mismo día): VER.1.1 y VER.1.2.
-- [ ] **VER.1.1 — El harness verifica la web: compilar, servir, recorrer y capturar.** `src/verify/web.ts` +
-  `scripts/verify-web.ts` como un check más (`harness.ts:1036-1041`): 390 y 1280 px, recorrido por pantallas;
+- [x] **VER.1.1 — El harness verifica la web: compilar, servir, recorrer y capturar.** `src/verify/web.ts` +
+  `scripts/verify-web.ts` como un check más (`harness.ts:1076-1093`): 390 y 1280 px, recorrido por pantallas;
   imágenes rotas, consola, ≥ 400, enlaces y anclas rotos, desborde; el fallo vuelve al agente por el camino de check.
-  Spec: docs/specs/VER.1.1.md
+  Cerrado 2026-12-09. Fuera del spec: solo es web un `build` con señal web (index.html, dist/ ya generado o
+  dependencia web; si no, una librería `tsc` fallaba cada tarea); el tope de 12 capturas no corta el recorrido (la
+  corrida 5 daba 4 imágenes lazy falsas a 390 px). En vivo con Chromium: `docs/done/evidence/VER.1.1-live.log`
+  (fixture: las 4 clases, exit 1; corrida 5: PASS, bandas con contenido). `test:coverage` 3539/0.
+  Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 (señal web, recorrido, test de traversal) · qa: 1
+  defecto (webpack sin index.html), corregido
 - [ ] **VER.1.2 — El ejecutor tiene el navegador y `verify_web` mientras trabaja.** `preview_*` + `verify_web` por MCP
   a Claude y Codex en tareas web; una línea en su prompt. Tras VER.1.1. Spec: docs/specs/VER.1.2.md
 - [ ] **VER.3 — Criterios tipados: lo que se puede ejecutar no lo juzga un LLM.** (`VER-rumbo.md` §1 y §2, patrones

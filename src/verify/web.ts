@@ -1,0 +1,363 @@
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { extname, join, relative, resolve, sep } from 'node:path'
+import type { Browser, Page } from 'playwright'
+import { parseJson, z } from '../boundary/index.ts'
+import { packageManagerFor } from '../run/checks.ts'
+import { spawnTree, terminateTree } from '../run/process-tree.ts'
+
+type WebProject = { kind: 'build'; pm: string } | { kind: 'static'; dir: string } | { kind: 'none' }
+
+const manifestSchema = z.object({
+  scripts: z.object({ build: z.unknown().optional() }).optional(),
+  dependencies: z.record(z.string(), z.unknown()).optional(),
+  devDependencies: z.record(z.string(), z.unknown()).optional(),
+})
+
+function manifest(root: string): z.infer<typeof manifestSchema> {
+  try {
+    const parsed = parseJson(manifestSchema, readFileSync(join(root, 'package.json'), 'utf8'))
+    return parsed.ok ? parsed.data : {}
+  } catch {
+    return {}
+  }
+}
+
+const WEB_DEPENDENCIES = [
+  'vite',
+  'react-scripts',
+  'parcel',
+  'webpack-dev-server',
+  'html-webpack-plugin',
+  'next',
+  'nuxt',
+  'astro',
+  'gatsby',
+  '@sveltejs/kit',
+  '@angular/core',
+]
+
+// A build script alone is not a web signal: a library built with tsc has one and no page to open.
+function looksLikeWeb(root: string, pkg: z.infer<typeof manifestSchema>): boolean {
+  if (['index.html', 'public/index.html', 'src/index.html'].some((p) => existsSync(join(root, p))))
+    return true
+  if (outputDir(root)) return true
+  return Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).some(
+    (name) => WEB_DEPENDENCIES.includes(name) || name.startsWith('@remix-run/'),
+  )
+}
+
+export function detectWeb(root: string): WebProject {
+  const pkg = manifest(root)
+  const build = pkg.scripts?.build
+  if (typeof build === 'string' && build.trim() && looksLikeWeb(root, pkg))
+    return { kind: 'build', pm: packageManagerFor(root) }
+  if (existsSync(join(root, 'index.html'))) return { kind: 'static', dir: root }
+  return { kind: 'none' }
+}
+
+export function outputDir(root: string): string | null {
+  return (
+    ['dist', 'build', 'out']
+      .map((dir) => join(root, dir))
+      .find((dir) => existsSync(join(dir, 'index.html'))) ?? null
+  )
+}
+
+export function serveStatic(dir: string): { url: string; stop(): void } {
+  const root = realpathSync(dir)
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(request) {
+      const missing = () => new Response('Not found', { status: 404 })
+      let path: string
+      try {
+        const rawPath = request.url.replace(/^https?:\/\/[^/]+/, '').split('?')[0] || '/'
+        path = decodeURIComponent(rawPath)
+      } catch {
+        return missing()
+      }
+      if (path.includes('\0') || path.split(/[\\/]/).includes('..')) return missing()
+      let file = resolve(root, `.${path}`)
+      const inside = (candidate: string) => {
+        const rel = relative(root, candidate)
+        return rel !== '..' && !rel.startsWith(`..${sep}`) && !rel.startsWith(sep)
+      }
+      if (!inside(file)) return missing()
+      try {
+        if (!existsSync(file)) {
+          if (extname(path)) return missing()
+          file = join(root, 'index.html')
+        } else if (statSync(file).isDirectory()) file = join(file, 'index.html')
+        if (!inside(realpathSync(file)) || !statSync(file).isFile()) return missing()
+        return new Response(Bun.file(file))
+      } catch {
+        return missing()
+      }
+    },
+  })
+  return {
+    url: `http://127.0.0.1:${server.port}`,
+    stop: () => {
+      server.stop(true)
+    },
+  }
+}
+
+export interface WebBrowser {
+  newPage(viewport: { width: number; height: number }): Promise<Page>
+  close(): Promise<void>
+}
+
+export interface WebFindings {
+  source: string
+  errors: string[]
+  viewports: Array<{ width: number; images: number; links: number; screens: number }>
+  shots: string[]
+}
+
+class BrowserUnavailable extends Error {}
+
+export async function inspect(
+  url: string,
+  outDir: string,
+  browser: WebBrowser,
+): Promise<WebFindings> {
+  mkdirSync(outDir, { recursive: true })
+  const findings: WebFindings = { source: url, errors: [], viewports: [], shots: [] }
+  const origin = new URL(url).origin
+  const local = (value: string) => new URL(value, url).origin === origin
+  const display = (value: string) => {
+    const parsed = new URL(value, url)
+    return parsed.origin === origin ? `${parsed.pathname}${parsed.search}` : parsed.href
+  }
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 1280, height: 800 },
+  ]) {
+    const { width, height } = viewport
+    let page: Page
+    try {
+      page = await browser.newPage(viewport)
+    } catch (error) {
+      throw new BrowserUnavailable(error instanceof Error ? error.message : String(error))
+    }
+    const record = (error: string) => findings.errors.push(error)
+    try {
+      page.on('console', (message) => {
+        if (message.type() === 'error') record(`${width}px console: ${message.text()}`)
+      })
+      page.on('pageerror', (error) => record(`${width}px console: ${error.message}`))
+      page.on('response', (response) => {
+        if (response.status() >= 400 && local(response.url()))
+          record(`${width}px HTTP ${response.status()}: ${display(response.url())}`)
+      })
+      page.on('requestfailed', (request) => {
+        const error = request.failure()?.errorText ?? ''
+        if (local(request.url()) && !error.includes('net::ERR_ABORTED'))
+          record(`${width}px request failed: ${display(request.url())} ${error}`)
+      })
+      await page.goto(url, { waitUntil: 'load', timeout: 30_000 })
+      const idle = () => page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {})
+      await idle()
+      // The 12-shot cap limits files, not the walk: lazy images below it must still enter the viewport.
+      let screens = 0
+      for (let step = 0; step < 60; step++) {
+        if (screens < 12) {
+          const path = join(outDir, `${width}-${String(++screens).padStart(2, '0')}.png`)
+          await page.screenshot({ path })
+          findings.shots.push(path)
+        }
+        const end = await page.evaluate(
+          () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1,
+        )
+        if (end) break
+        await page.evaluate((distance) => window.scrollBy(0, distance), height * 0.85)
+        await page.waitForTimeout(350)
+      }
+      await idle()
+      const measured = await page.evaluate(() => {
+        const images = Array.from(document.images).filter((image) => image.getAttribute('src'))
+        const anchors = Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'))
+          .map((a) => a.getAttribute('href') ?? '')
+          .filter((href) => href.length > 1)
+          .filter((href) => {
+            try {
+              return !document.getElementById(decodeURIComponent(href.slice(1)))
+            } catch {
+              return true
+            }
+          })
+        return {
+          images: images.length,
+          brokenImages: images
+            .filter((image) => !(image.complete && image.naturalWidth > 0))
+            .map((image) => image.getAttribute('src') ?? ''),
+          scrollWidth: Math.max(
+            document.documentElement.scrollWidth,
+            document.body?.scrollWidth ?? 0,
+          ),
+          innerWidth: window.innerWidth,
+          blank: (document.body?.innerText.trim().length ?? 0) < 20 && images.length === 0,
+          anchors,
+          links: Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href]')).map(
+            (a) => a.getAttribute('href') ?? '',
+          ),
+        }
+      })
+      for (const image of measured.brokenImages) record(`${width}px broken image ${image}`)
+      if (measured.scrollWidth - measured.innerWidth > 1)
+        record(
+          `${width}px horizontal overflow: content ${measured.scrollWidth}px wide in a ${measured.innerWidth}px window`,
+        )
+      if (measured.blank) record(`${width}px blank page`)
+      for (const anchor of measured.anchors) record(`link ${anchor} has no target`)
+      findings.viewports.push({
+        width,
+        images: measured.images,
+        links: measured.links.length,
+        screens,
+      })
+      if (width === 1280) {
+        const paths = new Set<string>()
+        for (const href of measured.links) {
+          if (href.startsWith('#')) continue
+          let link: URL
+          try {
+            link = new URL(href, url)
+          } catch {
+            continue
+          }
+          if (link.origin !== origin || paths.has(link.pathname)) continue
+          paths.add(link.pathname)
+          try {
+            const response = await page.request.get(link.href)
+            try {
+              if (response.status() >= 400) record(`GET ${link.pathname} → ${response.status()}`)
+            } finally {
+              await response.dispose()
+            }
+          } catch (error) {
+            record(
+              `GET ${link.pathname}: ${error instanceof Error ? error.message : String(error)}`,
+            )
+          }
+          if (paths.size >= 30) break
+        }
+      }
+    } catch (error) {
+      record(
+        `${width}px inspection failed: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    } finally {
+      await page.close()
+    }
+  }
+  return findings
+}
+
+export function summarize(findings: WebFindings): { exitCode: number; text: string } {
+  const errors = new Map<string, number>()
+  for (const message of findings.errors) {
+    const line = message.replace(/[\r\n]+/g, ' ')
+    errors.set(line, (errors.get(line) ?? 0) + 1)
+  }
+  const lines = [
+    `verify-web: ${errors.size ? 'FAIL' : 'PASS'} — ${findings.source} served at 390 and 1280 px`,
+  ]
+  for (const [error, count] of [...errors].slice(0, 40))
+    lines.push(`ERROR ${error}${count > 1 ? ` (×${count})` : ''}`)
+  for (const viewport of findings.viewports)
+    lines.push(
+      `OK ${viewport.width}px: ${viewport.images} images, ${viewport.links} links, ${viewport.screens} screens`,
+    )
+  if (findings.shots.length)
+    lines.push(`shots: ${findings.shots.join(' ')} (${findings.shots.length})`)
+  return { exitCode: errors.size ? 1 : 0, text: lines.join('\n') }
+}
+
+export async function verifyWeb(options: {
+  root: string
+  outDir: string
+  build: boolean
+  browser?: WebBrowser
+}): Promise<{ exitCode: number; text: string }> {
+  const { root, outDir, build } = options
+  const project = detectWeb(root)
+  const skipped = (reason: string) => ({ exitCode: 0, text: `verify-web: SKIPPED — ${reason}` })
+  const failed = (reason: string) => ({ exitCode: 1, text: `verify-web: FAIL\nERROR ${reason}` })
+  if (project.kind === 'none') return skipped('not a web project')
+  if (project.kind === 'build' && build) {
+    if (!existsSync(join(root, 'node_modules')))
+      return failed(`dependencies not installed: run ${project.pm} install`)
+    try {
+      const proc = spawnTree([project.pm, 'run', 'build'], {
+        cwd: root,
+        stdout: 'pipe',
+        stderr: 'pipe',
+      })
+      let timedOut = false
+      const timer = setTimeout(() => {
+        timedOut = true
+        void terminateTree(proc)
+      }, 300_000)
+      try {
+        const [exit, stdout, stderr] = await Promise.all([
+          proc.exited,
+          new Response(proc.stdout).text(),
+          new Response(proc.stderr).text(),
+        ])
+        if (exit !== 0 || timedOut)
+          return failed(
+            `build failed\n${[stdout, stderr].filter(Boolean).join('\n').trim().split('\n').slice(-20).join('\n')}`,
+          )
+      } finally {
+        clearTimeout(timer)
+      }
+    } catch (error) {
+      return failed(`build failed\n${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  const dir = project.kind === 'static' ? project.dir : outputDir(root)
+  if (!dir) {
+    const pkg = manifest(root)
+    const framework = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).find(
+      (name) =>
+        ['next', 'nuxt', '@sveltejs/kit', 'astro'].includes(name) || name.startsWith('@remix-run/'),
+    )
+    if (framework) return skipped(`${framework} renders on a server: not verified yet`)
+    return failed('build produced no index.html in dist/, build/ or out/')
+  }
+  let browser = options.browser
+  let server: ReturnType<typeof serveStatic> | undefined
+  try {
+    if (!browser) {
+      let chromiumBrowser: Browser
+      try {
+        const { chromium } = await import('playwright')
+        chromiumBrowser = await chromium.launch({ headless: true })
+      } catch (error) {
+        return skipped(
+          `browser unavailable: ${error instanceof Error ? error.message : String(error)}`,
+        )
+      }
+      browser = {
+        newPage: (viewport) => chromiumBrowser.newPage({ viewport, serviceWorkers: 'block' }),
+        close: () => chromiumBrowser.close(),
+      }
+    }
+    server = serveStatic(dir)
+    const findings = await inspect(server.url, outDir, browser)
+    findings.source = `${relative(root, dir) || '.'}/`
+    return summarize(findings)
+  } catch (error) {
+    if (error instanceof BrowserUnavailable) return skipped(`browser unavailable: ${error.message}`)
+    return failed(error instanceof Error ? error.message : String(error))
+  } finally {
+    try {
+      server?.stop()
+    } finally {
+      await browser?.close()
+    }
+  }
+}
