@@ -2,10 +2,10 @@
   "lint/complexity/noThisInStatic": 1,
   "lint/correctness/noUnusedFunctionParameters": 12,
   "lint/correctness/noUnusedVariables": 6,
-  "lint/style/noNonNullAssertion": 86,
+  "lint/style/noNonNullAssertion": 85,
   "lint/suspicious/noArrayIndexKey": 12,
   "lint/suspicious/noConfusingVoidType": 2,
-  "lint/suspicious/noExplicitAny": 134,
+  "lint/suspicious/noExplicitAny": 131,
   "lint/suspicious/noGlobalIsNan": 2,
   "lint/suspicious/noImplicitAnyLet": 13
 }
