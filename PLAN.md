@@ -164,6 +164,11 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     Gate en vivo: Playwright, HOME temporal + Vite: zoom 1.5 persiste tras recargar, Mobile M → iframe 375 px,
     About → dirección `/about.html`, Copy URL = dirección real; `docs/done/evidence/VIS.4.6/result.json`.
     `test:coverage` 3512/0. Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (icono); revisó Opus.
+- [ ] **VIS.5 — El Browser abre sitios externos (Carlos, 12-10).** GitHub, Google y la mayoría prohíben el iframe
+  (`X-Frame-Options`/`frame-ancestors`): panel en blanco sin aviso (reproducido 12-10; example.com y localhost sí).
+  Decisión de Carlos: pasar las direcciones externas por el proxy local (quita la prohibición; el selector funciona
+  en referencias) y, si aun así no carga, un aviso de una línea con Open in browser. El navegador del agente (MCP)
+  sigue solo local. Spec: docs/specs/VIS.5.md
 - [x] **USO.89 — Señalamientos de Carlos sobre el dashboard (12-08).** (a) Browser y terminal de la barra de estado
   → arriba a la derecha, sobre el inspector (estándar de ADE); (b) sin la línea inferior de la fila de pestañas de
   Dev; (c) el proyecto activo se marca en la barra lateral (hecho 12-08, captura `docs/done/evidence/VIS.2.1/split.png`). Después de VIS.2.1 (mismos archivos). Hecho 12-08: a y b en `ShellHeader.tsx` (Browser/Terminal antes del
