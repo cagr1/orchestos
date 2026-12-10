@@ -12,13 +12,13 @@ desktop Preview). NORTE.1 retirado (0/3); lo reemplaza NORTE.2 (web desde cero, 
 12-09: VIS.3 `a8eb9caa` (antes/después del elemento al terminar el turno de Dev o integrarse su tarea), VIS.4.1/4.2
 `40034ba3`, 4.3/4.4 `724ebe6d`, 4.6 `c4eaf157`, 4.5 `9c52c201` (VIS.4 cerrado); pie con solo números (CLI
 `90bf9aee`, servers `e4f957d3`); bloque de Design feedback sin estilos `ca4547f1`. CI verde hasta `0484b83f`.
-Cupo de Claude: 7 días reinicia 12-10 16:00 UTC → ejecución en Codex.
 
 ## Orden — todo en `/effort medium`
 1. ~~USO.89 a/b~~ hecho 12-08.
 2. ~~VIS.3, VIS.4.1–4.6~~ hechos 12-09 (Browser como ADE: Figma, atrás/adelante, bandeja flotante, elegir agente,
    pestaña, menú ⋯). Prueba en vivo: `/tmp/vis3-live/*.mjs` (HOME temporal + Vite; `run.mjs` hace turno real Haiku).
 3. ~~VER.1.1~~ `7edd08e1`, ~~VER.1.2~~ `ab7e6411` (Claude y Codex llaman `verify_web` en tareas web; VER.1 cerrado).
+   ~~VIS.5~~ `1b7fc465` (12-10): el Browser abre sitios externos por el proxy (GitHub, Google); el agente, solo local.
 4. **NORTE.2** con Carlos, en vivo.
 5. VER.3/5/2/4/6, USO.80/82/81/78.1/59/60/70 — solo si una vuelta real los toca.
 
