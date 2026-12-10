@@ -277,6 +277,15 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     13 ms. Los GET "pendientes" desde t0 son de la carga anterior a la recarga del ensayo (ruido). Siguiente paso:
     reproducir solo ese POST (mismo comando que el agente, `npm install && npm run dev`, a la vez) y ver dónde se
     queda; y que el panel no bloquee su búsqueda de URL esperando ese POST.
+    Causa (12-10, pasos del agente en la DB del ensayo 5): el POST no colgaba — Playwright no emite
+    `requestfinished` si la página no lee el cuerpo. 20:58:54 el panel lanza `npm install && npm run dev`; 20:58:55
+    el agente lanza `npm run dev`, que por 2.11 reemplaza (mata) al del panel; el panel ve su proceso muerto, dice
+    "Dev server exited" y deja de mirar: nunca adopta el 5173 del agente. Hecho: el poll del panel
+    (`DevPreviewPanel.tsx`) sigue cada 1 s y toma el último servidor vivo con URL, sea de quien sea; los 90 s solo
+    avisan. Ensayo: request terminado = con respuesta; `inflight` se limpia tras el reload. Test `NORTE.2.13` en
+    `DevPreviewPanel.test.tsx` (rojo sin el arreglo). Gate en vivo (carrera reproducida, iframe a los 7 s):
+    `docs/done/evidence/NORTE.2.13/race-probe.log`. Falta: el síntoma de B (subida y "Loading models…") en el ensayo 6.
+    Sin delegación: fix chico del cerebro. Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): sin defectos
   Después de NORTE.2 (Carlos, 12-10): varios agentes en paralelo sin pisarse (`IDEAS.md` #56). Hoy corre una
   tarea a la vez; primero se cierran los pendientes de NORTE.2.
   - [ ] **NORTE.2.5 — Un turno de Dev que edita no se corta a los 2 min.** (ensayo 2, 12-10: turno de Codex muerto a

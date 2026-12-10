@@ -431,8 +431,6 @@ export function DevPreviewPanel({
       setStatus({ text: `Starting ${command}…` })
       deadlineTimer = setTimeout(() => {
         if (current()) setStatus({ text: `No URL from ${command}` })
-        clearTimeout(pollTimer)
-        controller.abort()
       }, 90_000)
       const started = await fetch(path, {
         method: 'POST',
@@ -441,17 +439,22 @@ export function DevPreviewPanel({
         signal: controller.signal,
       })
       if (!started.ok) throw new Error('Dev process could not start')
+      // NORTE.2.13: el agente puede reemplazar el servidor del panel con otro comando; el panel sigue
+      // mirando y toma el servidor vivo, sea de quien sea.
+      let exited: number | null = null
       const poll = async () => {
         const processes = await list()
         if (!current()) return
-        const process =
-          processes.find((entry) => entry.command === command && entry.code === null) ??
-          processes.findLast((entry) => entry.command === command)
-        if (process?.url) choose(process.url)
-        else if (process && process.code !== null) {
+        const live = processes.findLast((entry) => entry.code === null && entry.url)
+        if (live?.url) return choose(live.url)
+        const own = processes.findLast((entry) => entry.command === command)
+        const running = processes.some((entry) => entry.code === null)
+        if (own?.code != null && !running && exited !== own.code) {
+          exited = own.code
           clearTimeout(deadlineTimer)
-          setStatus({ text: `Dev server exited (${process.code})`, error: true })
-        } else pollTimer = setTimeout(() => void poll().catch(failed), 1000)
+          setStatus({ text: `Dev server exited (${own.code})`, error: true })
+        }
+        pollTimer = setTimeout(() => void poll().catch(failed), 1000)
       }
       await poll()
     })().catch(failed)

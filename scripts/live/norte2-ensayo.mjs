@@ -244,8 +244,9 @@ try {
   page.on('request', (req) =>
     inflight.set(req, { method: req.method(), url: req.url().replace(base, ''), at: Date.now() }),
   )
-  for (const done of ['requestfinished', 'requestfailed'])
-    page.on(done, (req) => inflight.delete(req))
+  // Con respuesta, el servidor ya contestó: \`requestfinished\` no llega si la página no lee el cuerpo (NORTE.2.13).
+  page.on('response', (res) => inflight.delete(res.request()))
+  page.on('requestfailed', (req) => inflight.delete(req))
   page.setDefaultTimeout(10_000)
   await page.goto(`${base}/#t=${token}`, { waitUntil: 'domcontentloaded' })
   await page.evaluate(
@@ -256,6 +257,7 @@ try {
     { projectId: project.id, sessionId },
   )
   await page.reload({ waitUntil: 'domcontentloaded' })
+  inflight.clear()
   await page.getByRole('button', { name: 'Dev', exact: true }).click()
   await page.getByRole('button', { name: 'cafe-alto', exact: true }).click()
   composer = page.locator('[data-composer-region] textarea:visible').last()

@@ -22,13 +22,15 @@ test('preview screenshots require the iframe origin, source, PNG prefix and size
     expect(previewShot(event as MessageEvent, origin, source)).toBeNull()
 })
 
-type Process = { command: string; code: number | null; url?: string }
+type Process = { command: string; origin?: string; code: number | null; url?: string }
 type Scenario = {
   entries?: Process[]
   command?: string | null
   /** NORTE.2.2: answers of successive command reads (the project gains a dev script mid-session). */
   commands?: (string | null)[]
   next?: Process[]
+  /** Successive list answers after the POST; the last one repeats. */
+  sequence?: Process[][]
   saved?: string
   manual?: string
   waitFor: string
@@ -90,6 +92,7 @@ function preview(options: Scenario): {
           started = true;
           return new Response('Started');
         }
+        if (started && options.sequence) return Response.json(options.sequence.length > 1 ? options.sequence.shift() : options.sequence[0]);
         return Response.json((started ? options.next : options.entries) ?? []);
       }
       if (init.method === 'PUT') {
@@ -199,6 +202,21 @@ test('Preview reports a process exit before a URL', () => {
   expect(result.text).toContain('Dev server exited (1)')
   expect(result.text).not.toContain('Run your dev server')
   expect(result.url).toBeUndefined()
+})
+
+test('NORTE.2.13: Preview adopts the agent server after the agent replaced its own', () => {
+  const result = preview({
+    command: 'npm install && npm run dev',
+    sequence: [
+      [{ command: 'npm install && npm run dev', origin: 'preview', code: 143 }],
+      [
+        { command: 'npm install && npm run dev', origin: 'preview', code: 143 },
+        { command: 'npm run dev', origin: 'agent', code: null, url: 'http://localhost:5173/' },
+      ],
+    ],
+    waitFor: 'http://localhost:5173/',
+  })
+  expect(result.url).toBe('http://localhost:5173/')
 })
 
 test('Preview without a command retains its empty text', () => {
