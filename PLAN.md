@@ -221,18 +221,26 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   - [ ] **NORTE.2.6 — Sin tope de reloj; vigilar inactividad.** (Carlos, 12-10: "un límite de tiempo es jugar CONTRA
     el agente") Quitar todo tope total sobre trabajo de agente (chat, tareas, app-server de Codex, CLI genérico,
     OpenCode server; inventario en `/tmp/n26-leer.log`, rehacer si se perdió). Inactividad = sin eventos del agente,
-    sin contar un comando abierto. Propuesta pendiente de GO: aviso a los 5 min, reintento automático a los 20.
+    sin contar un comando abierto. Decidido (Carlos, 12-10, "5 min es mucho"): **aviso a los 90 s** sin eventos,
+    **recuperación a los 5 min** (terminar el proceso y reintentar una vez en la misma sesión con "continúa donde
+    quedaste"; si vuelve a colgarse, detenido con el motivo a la vista). Un comando abierto no cuenta: se muestra
+    "comando en curso".
   - [ ] **NORTE.2.7 — Enter con un adjunto subiendo se pierde (causa de USO.82).** (ensayo 3, fase B)
     `AgentComposer.tsx:763` retorna sin recordar el envío; el usuario no ve nada. Arreglo: recordar el envío,
     mostrar "Pendiente" y pasar por la cola existente al terminar la subida (la cola ya muestra "Queued").
     Script: aceptar cola mientras el turno A sigue (codo a codo = mandar feedback con el agente trabajando).
   - [ ] **NORTE.2.8 — La tarea no parte de lo hecho en Dev.** (ensayo 3, fase C) El worktree sale de HEAD
     (`sandbox.ts:213`); lo editado en Dev sin commitear queda fuera (`harness.ts:268`) → "no changes" ×2 y paused.
-    La regla "árbol sucio = pending + Commit & Run" solo se aplica en modo manual (`chat.ts:1581`). Decisión pendiente.
+    La regla "árbol sucio = pending + Commit & Run" solo se aplica en modo manual (`chat.ts:1581`). Decidido (Carlos,
+    12-10, opción a): la tarea parte de lo que se ve en Dev — foto del estado actual (incluidos archivos sin commitear,
+    p. ej. `git stash create` + no rastreados) como base del worktree, sin commitear en la rama del usuario. Reemplaza
+    la regla de NEXT "Árbol sucio = pending + Commit & Run".
   - [ ] **NORTE.2.9 — verify-web sirve un Vite sin script `build` como estático** (`src/verify/web.ts:49,54`) → JSX
     crudo, página vacía. Compilar con el bundler detectado o verificar contra el servidor de desarrollo.
   - [ ] **NORTE.2.10 — Herramientas del agente en Dev:** `run_in_terminal` falló "por falta de token del dashboard"
     (con token, como el arnés) y `preview_screenshot` devolvió una captura en blanco (ensayo 3, `A.png`).
+  Después de NORTE.2 (Carlos, 12-10): varios agentes en paralelo sin pisarse (`IDEAS.md` #56). Hoy corre una
+  tarea a la vez; primero se cierran los pendientes de NORTE.2.
   - [ ] **NORTE.2.5 — Un turno de Dev que edita no se corta a los 2 min.** (ensayo 2, 12-10: turno de Codex muerto a
     los 121 s sin escribir nada) El tope de 120 s del chat (`handlers/chat.ts`) era para respuestas de texto. Hecho:
     `chatTurnTimeoutMs` (`src/chat/turn-timeout.ts`) da 30 min con `canEdit` (Stop corta antes), 120 s sin; `POST

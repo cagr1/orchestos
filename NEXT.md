@@ -52,7 +52,8 @@ código: `test:coverage` y `gh run list`. `plan:reconcile` y el pre-commit migra
 - `requireSpec` del YAML no llega a la config (`src/config/load.ts`): el gate de spec no se activa por config.
 
 ## Decisiones vigentes
-- Árbol sucio = tarea `pending` + "Commit & Run"; nada hardcodeado en quién ejecutó; Memory mecánica, sin LLM.
+- Tarea parte de lo visto en Dev (foto del árbol, NORTE.2.8; reemplaza "Árbol sucio = pending + Commit & Run"); nada
+  hardcodeado en quién ejecutó; Memory mecánica, sin LLM. Agentes sin tope de reloj: inactividad 90 s aviso / 5 min recupera.
 
 ## Entorno
 - Dashboard 4242: log en `/tmp/orchestos-dash.log`; Bun no recarga: tras cambios, `bun run build:app` y reiniciar.
