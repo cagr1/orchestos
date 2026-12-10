@@ -289,7 +289,7 @@ export function listChatSessions(
   if (projectId === undefined) {
     return db
       .query<ChatSessionRecord, []>(
-        `SELECT * FROM chat_sessions WHERE 1 = 1${archiveSql} ORDER BY updated_at DESC, created_at DESC`,
+        `SELECT * FROM chat_sessions WHERE (project_id IS NULL OR project_id IN (SELECT id FROM projects WHERE removed_at IS NULL))${archiveSql} ORDER BY updated_at DESC, created_at DESC`,
       )
       .all()
   }

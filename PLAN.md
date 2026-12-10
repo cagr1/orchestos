@@ -514,9 +514,17 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `--no-verify`").
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
-- [ ] **USO.81 — Dev abre la sesión de un proyecto borrado.** (La Cosecha, fallo a) En un navegador nuevo, Dev abre la
+  2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).
+  Enter y el botón llaman a `handleSend`; con turno en curso Enter encola en silencio y el botón está deshabilitado
+  (`AgentComposer.tsx:856`): candidato si reaparece. Se vuelve a mirar en el ensayo de NORTE.2.
+- [x] **USO.81 — Dev abre la sesión de un proyecto borrado.** (La Cosecha, fallo a) En un navegador nuevo, Dev abre la
   sesión `85b8440f` de Demo Agro (proyecto borrado): `GET …/messages` 410. Debe abrir la del proyecto actual o
   ninguna. El prompt largo de la prueba cayó además en la sesión "hola" activa (fallo h): ver si es el mismo origen.
+  Causa (12-10): el historial global (`GET /api/chat/sessions?archived=1` → `listChatSessions(undefined)`) traía
+  sesiones de proyectos quitados (`removed_at`) y el cliente pedía sus mensajes → 410. Arreglo: la consulta excluye
+  proyectos quitados (`src/db/chat-sessions.ts`); restaurar el proyecto las devuelve. Test `USO.81` en
+  `chat-sessions.test.ts` (rojo sin el arreglo). En vivo: perfil limpio sin petición a la sesión. El fallo h no se reprodujo.
+  Ejecutado por: claude-opus-5-5 (fix chico) · revisión qa (gpt-6.1-sol): sin defectos · Gate en vivo: docs/done/evidence/USO.81/live.log
 - [x] **USO.84 — "I write code" decide si se ven el diff, el editor y la terminal.** (Carlos, 2026-12-04: "si yo pongo
   sí, se ve todo; si pongo no, no se muestra"; quien programa quiere ver el diff, como en otros ADE) El ajuste ya existe
   (Settings › General, `OrchestSettingsView.tsx:2057-2066`, `PUT /api/profile`) pero hoy solo entra al contexto del

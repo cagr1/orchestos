@@ -1431,6 +1431,32 @@ describe('CC.2 — chat sessions backend', () => {
     expect(result.marker).toBe(true)
   })
 
+  it('USO.81: el historial global no trae sesiones de un proyecto quitado', async () => {
+    const result = await runIsolated(`
+      const { runMigrations } = await import('./src/db/migrate.ts')
+      const { db } = await import('./src/db/sqlite.ts')
+      const sessions = await import('./src/db/chat-sessions.ts')
+      const { route } = await import('./src/dashboard/server.ts')
+      runMigrations()
+      const now = new Date().toISOString()
+      db.run('INSERT INTO projects (id, path, stack_profile, agents_md, last_updated) VALUES (?, ?, ?, ?, ?)', ['gone', '/nonexistent/gone', '{}', '', now])
+      db.run('INSERT INTO projects (id, path, stack_profile, agents_md, last_updated) VALUES (?, ?, ?, ?, ?)', ['live', process.env.ORCHESTOS_HOME, '{}', '', now])
+      const ids = {}
+      for (const projectId of ['gone', 'live', null]) {
+        const s = sessions.createChatSession({ projectId, agent: 'api', title: 't' })
+        sessions.archiveChatSession(s.id)
+        ids[projectId ?? 'general'] = s.id
+      }
+      await route(new Request('http://localhost:4330/api/projects/gone', { method: 'DELETE', headers: { Origin: 'http://localhost:4330' } }), 4330)
+      const archived = await route(new Request('http://localhost:4330/api/chat/sessions?archived=1'), 4330)
+      process.stdout.write(JSON.stringify({ ids, listed: (await archived.json()).map((row) => row.id) }))
+      db.close()
+    `)
+    const ids = result.ids as Record<'gone' | 'live' | 'general', string>
+    expect(result.listed).not.toContain(ids.gone)
+    expect(result.listed).toEqual(expect.arrayContaining([ids.live, ids.general]))
+  })
+
   it('timeline devuelve turnos, pasos y !cmd intercalados por created_at', async () => {
     const result = await runIsolated(`
       const { runMigrations } = await import('./src/db/migrate.ts')

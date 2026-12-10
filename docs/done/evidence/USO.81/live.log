@@ -1,0 +1,3 @@
+2026-12-10 dashboard real 4242, perfil de navegador limpio (Playwright)
+antes: GET /api/chat/sessions?archived=1 traía 85b8440f (proyecto 287853d9fd37e9e4, removed_at 2026-12-03) -> GET .../messages 410
+después: node /tmp/uso82/who.mjs sin peticiones a 85b8440f; Enter en Chat y Dev -> POST /api/chat (USO.82 no se reproduce)
