@@ -237,6 +237,8 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     12-10, opción a): la tarea parte de lo que se ve en Dev — foto del estado actual (incluidos archivos sin commitear,
     p. ej. `git stash create` + no rastreados) como base del worktree, sin commitear en la rama del usuario. Reemplaza
     la regla de NEXT "Árbol sucio = pending + Commit & Run".
+    Al aceptar (Carlos, 12-10): si partió de una foto, sus cambios se aplican sin commit sobre el árbol del usuario;
+    de HEAD limpio, como hoy. Spec: `docs/specs/NORTE.2.8.md`.
   - [ ] **NORTE.2.9 — verify-web sirve un Vite sin script `build` como estático** (`src/verify/web.ts:49,54`) → JSX
     crudo, página vacía. Compilar con el bundler detectado o verificar contra el servidor de desarrollo.
   - [ ] **NORTE.2.10 — Herramientas del agente en Dev:** `run_in_terminal` falló "por falta de token del dashboard"
