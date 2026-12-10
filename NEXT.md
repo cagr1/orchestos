@@ -41,7 +41,8 @@ código: `test:coverage` y `gh run list`. `plan:reconcile` y el pre-commit migra
   (CLI antes que API). ¿Ítem o se deja? Recomendación: ítem solo si se usará el motor API.
 - Edit en Dev retrocede solo la conversación; ¿también restaurar los archivos que tocaron los turnos descartados?
 - `orchestos.config.yaml` sin commitear (¿Settings?): auxiliary → gpt-6.2-sol, `executor_judgment: null`. ¿Commit?
-- `roster.conf`: criterio/qa/analizar de gpt-6.1-sol a gpt-6.2-sol (sin decidir desde el 11-23).
+- `roster.conf`: criterio/qa/analizar de gpt-6.1-sol a gpt-6.2-sol (sin decidir desde el 11-23). Sin subagentes
+  Claude desde 12-10: criterio-alt → gpt-6.2-sol, investigar → Codex `--search` (vault `d960d56`).
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.1 lo toca)
 - USO.88 (cierre tras `result` con hijo en segundo plano): la corrida 9 murió por cupo antes de probarlo.
