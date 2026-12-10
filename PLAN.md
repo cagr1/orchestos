@@ -169,6 +169,9 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   Decisión de Carlos: pasar las direcciones externas por el proxy local (quita la prohibición; el selector funciona
   en referencias) y, si aun así no carga, un aviso de una línea con Open in browser. El navegador del agente (MCP)
   sigue solo local. Spec: docs/specs/VIS.5.md
+  - [ ] **VIS.5.1 — Correcciones de VIS.5.** QA de Codex: cookies entre sitios (P1), puerto del proxy en la
+    dirección y selecciones falsificadas (P2); en vivo: Google redirige fuera del proxy; `https` por defecto.
+    Spec: docs/specs/VIS.5.1.md
 - [x] **USO.89 — Señalamientos de Carlos sobre el dashboard (12-08).** (a) Browser y terminal de la barra de estado
   → arriba a la derecha, sobre el inspector (estándar de ADE); (b) sin la línea inferior de la fila de pestañas de
   Dev; (c) el proyecto activo se marca en la barra lateral (hecho 12-08, captura `docs/done/evidence/VIS.2.1/split.png`). Después de VIS.2.1 (mismos archivos). Hecho 12-08: a y b en `ShellHeader.tsx` (Browser/Terminal antes del
