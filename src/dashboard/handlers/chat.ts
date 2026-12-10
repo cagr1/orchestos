@@ -13,6 +13,7 @@ import {
   snapshotChatDocuments,
 } from '../../chat/documents.ts'
 import { modelHistoryFromMessages } from '../../chat/task-diagnosis-context.ts'
+import { chatTurnTimeoutMs } from '../../chat/turn-timeout.ts'
 import { loadOrcheConfig, primeCliHealth, taskCreationBlocker } from '../../config/load.ts'
 import type { OrcheConfig, RoleAgent } from '../../config/schema.ts'
 import { readUserProfile } from '../../config/user-profile.ts'
@@ -2087,10 +2088,7 @@ async function handleApiChat(
             cwd: isolatedCwd ?? root,
             system: systemPrompt,
             message: combinedText,
-            timeout: (() => {
-              const value = Number(process.env.ORCHESTOS_CHAT_TURN_TIMEOUT_MS)
-              return Number.isSafeInteger(value) && value > 0 ? value : 120_000
-            })(),
+            timeout: chatTurnTimeoutMs(canEdit),
             model,
             effort: cliEffort,
             hasProjectContext,

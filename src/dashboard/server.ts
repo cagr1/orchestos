@@ -931,7 +931,11 @@ export function startServer(
       const denied = guardRequest(req, server.port ?? port, dashboardToken)
       if (denied) return denied
       const url = new URL(req.url)
-      if (req.method === 'POST' && /^\/api\/providers\/[^/]+\/update$/.test(url.pathname))
+      // A Dev turn that edits can run for minutes without sending bytes (NORTE.2.5).
+      if (
+        req.method === 'POST' &&
+        (/^\/api\/providers\/[^/]+\/update$/.test(url.pathname) || url.pathname === '/api/chat')
+      )
         server.timeout(req, 0)
       if (url.pathname !== '/api/terminal')
         return withUiBundleWarning(
