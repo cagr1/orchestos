@@ -110,8 +110,26 @@ export function mcpOfferKey(offer: McpOffer | undefined): string {
     : ''
 }
 
-export function orchestosMcpServerCommand(offer: McpOffer): { command: string; args: string[] } {
+/**
+ * Codex lanza los servidores MCP con un entorno mínimo: sin esto, `run_in_terminal` lee el token de otro
+ * ORCHESTOS_HOME y el dashboard responde "dashboard token required".
+ */
+function orchestosMcpServerEnv(): Record<string, string> {
+  const env: Record<string, string> = {}
+  for (const key of ['ORCHESTOS_HOME', 'ORCHESTOS_DASHBOARD_TOKEN']) {
+    const value = process.env[key]
+    if (value) env[key] = value
+  }
+  return env
+}
+
+export function orchestosMcpServerCommand(offer: McpOffer): {
+  command: string
+  args: string[]
+  env: Record<string, string>
+} {
   return {
+    env: orchestosMcpServerEnv(),
     command: process.execPath,
     args: [
       SERVER_PATH,
@@ -129,10 +147,10 @@ export function orchestosMcpServerCommand(offer: McpOffer): { command: string; a
 
 /** Claude: `--mcp-config` va en CADA invocación (también con `--resume`). Compatible con `--strict-mcp-config`. */
 export function claudeMcpArgs(offer: McpOffer): string[] {
-  const { command, args } = orchestosMcpServerCommand(offer)
+  const { command, args, env } = orchestosMcpServerCommand(offer)
   return [
     '--mcp-config',
-    JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: { command, args } } }),
+    JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: { command, args, env } } }),
     '--allowedTools',
     ...offer.tools.map((tool) => `mcp__${MCP_SERVER_NAME}__${tool}`),
   ]
@@ -140,19 +158,23 @@ export function claudeMcpArgs(offer: McpOffer): string[] {
 
 /** Codex app-server: override de config por hilo (`thread/start` y `thread/resume`). */
 export function codexMcpThreadConfig(offer: McpOffer): Record<string, unknown> {
-  const { command, args } = orchestosMcpServerCommand(offer)
+  const { command, args, env } = orchestosMcpServerCommand(offer)
   return {
     mcp_servers: {
-      [MCP_SERVER_NAME]: { command, args, default_tools_approval_mode: 'approve' },
+      [MCP_SERVER_NAME]: { command, args, env, default_tools_approval_mode: 'approve' },
     },
   }
 }
 
 /** `codex exec` (respaldo sin app-server): mismo servidor por `-c`; verificado con codex-cli 0.163.0. */
 export function codexExecMcpArgs(offer: McpOffer): string[] {
-  const { command, args } = orchestosMcpServerCommand(offer)
+  const { command, args, env } = orchestosMcpServerCommand(offer)
   const prefix = `mcp_servers.${MCP_SERVER_NAME}`
   return [
+    '-c',
+    `${prefix}.env={${Object.entries(env)
+      .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
+      .join(',')}}`,
     '-c',
     `${prefix}.command=${JSON.stringify(command)}`,
     '-c',

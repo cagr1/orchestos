@@ -247,8 +247,12 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     dist` (el `--outDir` fija dónde busca `outputDir()`, hallazgo de `qa`). Test `NORTE.2.9` en `web.test.ts`. Gate en
     vivo: el Vite del ensayo 3 pasa con la página real, también con `build.outDir` propio,
     `docs/done/evidence/NORTE.2.9/live.log`. Fuera: con script `build` y `outDir` propio sigue sin encontrarse.
-  - [ ] **NORTE.2.10 — Herramientas del agente en Dev:** `run_in_terminal` falló "por falta de token del dashboard"
+  - [x] **NORTE.2.10 — Herramientas del agente en Dev:** `run_in_terminal` falló "por falta de token del dashboard"
     (con token, como el arnés) y `preview_screenshot` devolvió una captura en blanco (ensayo 3, `A.png`).
+    Causa: Codex lanza el servidor MCP con entorno mínimo; sin `ORCHESTOS_HOME`/`ORCHESTOS_DASHBOARD_TOKEN` leía otro
+    token. Hecho: `env` explícito en las tres configuraciones MCP (`adapters.ts`); test `NORTE.2.10`. La captura en
+    blanco era real: la página había caído (`lucide-react` sin `Instagram`); la siguiente salió bien. Gate en vivo:
+    ensayo 4.
   Después de NORTE.2 (Carlos, 12-10): varios agentes en paralelo sin pisarse (`IDEAS.md` #56). Hoy corre una
   tarea a la vez; primero se cierran los pendientes de NORTE.2.
   - [ ] **NORTE.2.5 — Un turno de Dev que edita no se corta a los 2 min.** (ensayo 2, 12-10: turno de Codex muerto a

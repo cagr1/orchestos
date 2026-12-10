@@ -6,6 +6,7 @@ import { orchestosDir } from '../config/orchestos-home.ts'
 import * as adapters from './adapters.ts'
 import {
   claudeMcpArgs,
+  codexExecMcpArgs,
   codexMcpThreadConfig,
   MESSAGE_SESSION_STEP_LABEL,
   mcpOfferKey,
@@ -81,4 +82,30 @@ test('VER.1.2 withVerifyWebLine adds the instruction only when verify_web is off
   expect(withVerifyWebLine('fix it', offer)).toBe(`fix it\n\n${VERIFY_WEB_PROMPT_LINE}\n`)
   expect(withVerifyWebLine('fix it', undefined)).toBe('fix it')
   expect(withVerifyWebLine('fix it', { ...offer, tools: ['create_task'] })).toBe('fix it')
+})
+
+test('NORTE.2.10 the MCP server receives the dashboard home and token Codex would otherwise drop', () => {
+  const saved = {
+    home: process.env.ORCHESTOS_HOME,
+    dashboard: process.env.ORCHESTOS_DASHBOARD_TOKEN,
+  }
+  process.env.ORCHESTOS_HOME = '/tmp/orchestos-home'
+  process.env.ORCHESTOS_DASHBOARD_TOKEN = 'tok'
+  try {
+    const offer = { tools: ['run_in_terminal'], root: '/p', dashboardPort: 4242, project: 'p1' }
+    const env = { ORCHESTOS_HOME: '/tmp/orchestos-home', ORCHESTOS_DASHBOARD_TOKEN: 'tok' }
+    expect(orchestosMcpServerCommand(offer).env).toEqual(env)
+    expect(JSON.parse(claudeMcpArgs(offer)[1] ?? '{}').mcpServers.orchestos.env).toEqual(env)
+    expect(codexMcpThreadConfig(offer)).toMatchObject({ mcp_servers: { orchestos: { env } } })
+    expect(codexExecMcpArgs(offer)).toContain(
+      'mcp_servers.orchestos.env={ORCHESTOS_HOME="/tmp/orchestos-home",ORCHESTOS_DASHBOARD_TOKEN="tok"}',
+    )
+  } finally {
+    for (const [key, value] of [
+      ['ORCHESTOS_HOME', saved.home],
+      ['ORCHESTOS_DASHBOARD_TOKEN', saved.dashboard],
+    ] as const)
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+  }
 })
