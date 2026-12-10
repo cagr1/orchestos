@@ -230,6 +230,21 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     5 paradas del ejecutor sin editar (criterio ×4, criterio-alt ×1), cada una por un caso no cubierto: la plantilla
     de `delegate` ("si debes decidir algo que el spec no cubre, para") prevalece sobre la regla de ambigüedad del
     spec. No bloquea NORTE.2 (2.5 da 30 min al turno que edita). Pendiente de Carlos: cómo seguir.
+  - [ ] **NORTE.2.14 — Un solo servidor por proyecto; el Browser no lo arranca solo.** (Carlos, 12-10: "al abrir el
+    browser levanta el servidor; lo normal es un botón"; en el ensayo 6 quedaron 4 pestañas de terminal.) Referentes
+    (INS-2026-038; investigación `delegate investigar` + docs leídas 12-10): Claude Code Desktop define el servidor
+    como configuración con nombre (`.claude/launch.json`), lo inicia el agente o el usuario desde un menú "Dev
+    servers" del Browser, se adjunta uno vivo por URL y `autoPort` resuelve el puerto; Replit usa botón Run + `.replit`;
+    ningún referente documentado lo arranca por abrir el preview. Orca: sus docs no lo cubren (no verificado).
+    Plan (GO pendiente):
+    1. Browser sin auto-arranque: servidor vivo → se muestra; si no, botón Start con el comando detectado, y
+       Start/Stop en el encabezado (`DevPreviewPanel.tsx`).
+    2. Un solo servidor por proyecto, identificado por nombre (`dev`), no por el texto del comando: agente y botón
+       arrancan el mismo; arrancarlo de nuevo lo reemplaza en la misma pestaña (`dev-processes.ts`).
+    3. `run_in_terminal` del agente pasa a ser solo para el servidor (nombre y descripción de la herramienta); los
+       comandos de una vez (install, build, test) el agente ya los corre con su propio shell, plegados en el hilo.
+    Fuera: varios servidores (frontend + API), `autoPort`, archivo de configuración propio. Se miden en vivo con
+    Carlos antes de sumarlos.
   - [ ] **NORTE.2.6b — Reintento único tras 5 min de inactividad.** Después de 2.6a. Spec base con contratos
     verificados y 5 huecos por cerrar antes de delegar: `docs/specs/NORTE.2.6b.md`.
   - [x] **NORTE.2.7 — Enter con un adjunto subiendo se pierde (causa de USO.82).** (ensayo 3, fase B)
