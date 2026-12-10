@@ -270,6 +270,13 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     feedback quedó en Pending con `element-1.png` subiendo y el composer en "Loading models…" más de 6 min; el
     servidor respondía bien (`/api/chat/cli-models` 0,4 s). Sospecha: fetch del navegador colgados (pool de
     conexiones u otra causa); diagnosticar con una reproducción acotada antes de tocar código.
+    Ensayo 5 (12-10, `docs/done/evidence/NORTE.2.1/ensayo-5.json`, límites nuevos): A falla a los 15 min aunque el
+    agente terminó en ~3 min — `run_in_terminal` respondió la URL real y su `preview_*` vio la web (2.10/2.12 bien).
+    El panel Browser nunca mostró la página (`browserUrl: null`): su `POST /api/dev-processes` (auto-arranque,
+    `DevPreviewPanel.tsx:~437`) quedó 786 s sin respuesta y el bucle del panel espera ahí; `/api/health` respondía en
+    13 ms. Los GET "pendientes" desde t0 son de la carga anterior a la recarga del ensayo (ruido). Siguiente paso:
+    reproducir solo ese POST (mismo comando que el agente, `npm install && npm run dev`, a la vez) y ver dónde se
+    queda; y que el panel no bloquee su búsqueda de URL esperando ese POST.
   Después de NORTE.2 (Carlos, 12-10): varios agentes en paralelo sin pisarse (`IDEAS.md` #56). Hoy corre una
   tarea a la vez; primero se cierran los pendientes de NORTE.2.
   - [ ] **NORTE.2.5 — Un turno de Dev que edita no se corta a los 2 min.** (ensayo 2, 12-10: turno de Codex muerto a

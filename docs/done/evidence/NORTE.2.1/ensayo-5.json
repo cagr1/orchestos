@@ -1,0 +1,62 @@
+{
+  "phases": {
+    "A": {
+      "ms": 901023,
+      "ok": false,
+      "error": "Error: Timeout: Preview Café Alto",
+      "screenshots": ["A.png"],
+      "enterAt": 1796936219879,
+      "queued": true,
+      "enterFailed": false,
+      "proposedTaskInsteadOfEdit": false,
+      "browserUrl": null,
+      "gitExists": true,
+      "diagnosis": {
+        "pending": [
+          {
+            "method": "GET",
+            "url": "/api/chat/models",
+            "at": 1796936219526,
+            "openMs": 901345
+          },
+          {
+            "method": "GET",
+            "url": "/api/chat/cli-models",
+            "at": 1796936219526,
+            "openMs": 901345
+          },
+          {
+            "method": "GET",
+            "url": "/api/chat/default-agent",
+            "at": 1796936219527,
+            "openMs": 901344
+          },
+          {
+            "method": "GET",
+            "url": "/api/chat/sessions?project=d367b16e9d95d470",
+            "at": 1796936219590,
+            "openMs": 901281
+          },
+          {
+            "method": "POST",
+            "url": "/api/dev-processes?project=d367b16e9d95d470",
+            "at": 1796936334669,
+            "openMs": 786202
+          }
+        ],
+        "health": {
+          "r": 200,
+          "ms": 13
+        }
+      }
+    },
+    "B": {
+      "ms": 0,
+      "ok": false,
+      "error": "Requiere A ok",
+      "skipped": true,
+      "screenshots": []
+    }
+  },
+  "totalMs": 905313
+}
