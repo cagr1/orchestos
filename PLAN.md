@@ -198,6 +198,17 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   - [ ] **NORTE.2.1 — Ensayo automático antes de hacerlo con Carlos.** (Carlos, 2026-12-10: "no probarlo a medias")
     Script que recorre proyecto vacío → primera versión → señalar → cambio → primera tarea, con agentes Codex, y
     deja tiempos y fallos. Spec: `docs/specs/NORTE.2.1.md`.
+    Ensayo 1 (12-10, `docs/done/evidence/NORTE.2.1/ensayo-1.log`): A falla a los 20 min — el agente de Dev propuso
+    una tarea en vez de editar; la tarea hizo la web (done, QA pass con build y verificación web) pero el Browser se
+    quedó en `localhost:3000` "Run your dev server…": nadie levanta el servidor. B no corrió. C: USO.59 y USO.60
+    pasan (git solo, tarea done + QA pass en ~2 min); el banner "not a git repository" siguió visible con `.git` ya
+    creado. Enter envió siempre (USO.82 no aparece). Script corregido: la tarea arranca sola, sin botón Run.
+  - [ ] **NORTE.2.2 — Vista previa automática.** OrchestOS levanta el servidor de desarrollo del proyecto y el
+    Browser lo carga solo; hoy no existe (los gates de VIS arrancaban Vite desde el script). Pendiente de GO.
+  - [ ] **NORTE.2.3 — En Dev el agente edita, no propone tarea.** Salvo que se le pida una tarea. Pendiente de GO.
+  - [ ] **NORTE.2.4 — Proyecto vacío nace con git.** Banner "not a git repository" en un proyecto vacío y visible
+    aun con `.git` creado (lee el estado una vez). Choca con `src/projects/ensure.ts:5` ("registrar nunca implica
+    inicializar"). Pendiente de GO.
 
 Orden de trabajo (Carlos, 2026-12-04). NORTE.1 da la cifra que ordena lo demás (intervenciones humanas por
 corrida); cada fallo que muestre se abre aquí con su evidencia. USO.59 y USO.60 tienen el código hecho y se cierran

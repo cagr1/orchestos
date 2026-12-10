@@ -1,0 +1,7 @@
+Ensayo 1 — 2026-12-10, agentes Codex (luna/sol), proyecto vacío cafe-alto
+{"phase":"A","ms":1201004,"ok":false,"error":"Error: Timeout: Preview Café Alto","screenshots":["A.png"],"enterAt":1796914728262,"enterFailed":false,"proposedTaskInsteadOfEdit":true,"browserUrl":null,"gitExists":true}
+[task] Running: chat-e842a838-9fc8-454d-9374-a8f7ab944210
+[task] ✓ chat-e842a838-9fc8-454d-9374-a8f7ab944210 done · QA pass — La implementación cumple los tres criterios y las comprobaciones de compilación y web finalizaron correctamente.
+[task] Running: chat-67cf1cb9-3455-4742-994a-e875822ce732
+[task] ✓ chat-67cf1cb9-3455-4742-994a-e875822ce732 done · QA pass — La sección contiene exactamente tres testimonios breves en español y estilos coherentes con adaptación a móvil y escritorio.
+Fase C: tarea arrancó sola y terminó done/QA pass en ~2 min; el script esperó un botón Run inexistente (corregido) y se cortó a mano.
