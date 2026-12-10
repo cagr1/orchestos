@@ -13,11 +13,13 @@ import {
   fileReferenceToken,
   LOCAL_UNAVAILABLE,
   localCliConfig,
+  pendingUploadFailed,
   persistApprovalMode,
   readApprovalMode,
   selectionFromDefaults,
   sendComposerCliCommand,
   sendComposerDraft,
+  sendMustWait,
   slashCommandGroups,
 } from './AgentComposer'
 
@@ -593,4 +595,23 @@ test('/cut belongs to OrchestOS in Dev and is absent in Chat', () => {
       { name: 'cut', cli: 'codex', source: 'skill', description: 'CLI cut', kind: 'prompt' },
     ]),
   ).toBeUndefined()
+})
+
+test('NORTE.2.7 Enter waits for an uploading attachment or loading models instead of dropping', () => {
+  const uploading = [{ status: 'ready' }, { status: 'uploading' }]
+  const ready = [{ status: 'ready' }, { status: 'error' }]
+  expect(sendMustWait(uploading, false, false)).toBe(true)
+  expect(sendMustWait(uploading, true, false)).toBe(true)
+  expect(sendMustWait(ready, false, true)).toBe(true)
+  expect(sendMustWait(ready, true, true)).toBe(false)
+  expect(sendMustWait(ready, false, false)).toBe(false)
+})
+
+test('NORTE.2.7 a failed upload cancels the pending send; an older failed chip does not', () => {
+  const attachments = [
+    { id: 'old', status: 'error' },
+    { id: 'new', status: 'ready' },
+  ]
+  expect(pendingUploadFailed(['new'], attachments)).toBe(false)
+  expect(pendingUploadFailed(['new'], [attachments[0], { id: 'new', status: 'error' }])).toBe(true)
 })

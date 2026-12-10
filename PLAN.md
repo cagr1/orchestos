@@ -225,10 +225,12 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     **recuperación a los 5 min** (terminar el proceso y reintentar una vez en la misma sesión con "continúa donde
     quedaste"; si vuelve a colgarse, detenido con el motivo a la vista). Un comando abierto no cuenta: se muestra
     "comando en curso".
-  - [ ] **NORTE.2.7 — Enter con un adjunto subiendo se pierde (causa de USO.82).** (ensayo 3, fase B)
-    `AgentComposer.tsx:763` retorna sin recordar el envío; el usuario no ve nada. Arreglo: recordar el envío,
-    mostrar "Pendiente" y pasar por la cola existente al terminar la subida (la cola ya muestra "Queued").
-    Script: aceptar cola mientras el turno A sigue (codo a codo = mandar feedback con el agente trabajando).
+  - [x] **NORTE.2.7 — Enter con un adjunto subiendo se pierde (causa de USO.82).** (ensayo 3, fase B)
+    Enter o Send con subida en curso o modelos cargando deja fila "Pending" (X cancela; se cancela al cambiar de
+    hilo) y sale al quedar listo, a la cola si el turno sigue (`sendMustWait`, reemplaza el ref de CI.25). El
+    ensayo acepta Queued/Pending como envío. Test `NORTE.2.7` en `AgentComposer.test.ts`. Gate en vivo: subida
+    retenida, 0 POST durante la subida, POST con `fileIds` al terminar; si la subida falla, 0 POST y borrador
+    intacto (hallazgo de `qa`), `docs/done/evidence/NORTE.2.7-live.json`.
   - [ ] **NORTE.2.8 — La tarea no parte de lo hecho en Dev.** (ensayo 3, fase C) El worktree sale de HEAD
     (`sandbox.ts:213`); lo editado en Dev sin commitear queda fuera (`harness.ts:268`) → "no changes" ×2 y paused.
     La regla "árbol sucio = pending + Commit & Run" solo se aplica en modo manual (`chat.ts:1581`). Decidido (Carlos,

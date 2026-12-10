@@ -372,7 +372,8 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
   )
   const [availableClis, setAvailableClis] = useState<CliConfig[]>([])
   const [isLoadingModels, setIsLoadingModels] = useState(true)
-  const sendWhenReadyRef = useRef(false)
+  // IDs de los adjuntos que se subían cuando se pidió el envío; null = nada pendiente.
+  const [sendPending, setSendPending] = useState<string[] | null>(null)
   const [activeCli, setActiveCli] = useState<CliId>(lockedCli ?? defaultCli)
   const fallbackCli = CLIS.find((cli) => cli.id === (lockedCli ?? defaultCli)) ?? CLIS[0]
   const initialModel = defaultModel ?? ''
@@ -760,12 +761,10 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
 
   const handleSend = async () => {
     if (orchestratorLoading || (!inputText.trim() && !hasSendableAttachments)) return
-    if (attachments.some((att) => att.status === 'uploading')) return
-    if (!isShellMode && isLoadingModels) {
-      // CI.25 — antes el Enter se descartaba sin rastro mientras cargaban los modelos (p. ej.
-      // justo tras recargar): el texto quedaba en la caja y nada se enviaba. Se recuerda y se
-      // envía en cuanto el catálogo termina de cargar.
-      sendWhenReadyRef.current = true
+    // Un Enter durante la subida de un adjunto o la carga de modelos no se descarta: se recuerda y
+    // sale al quedar listo (a la cola si el turno sigue).
+    if (sendMustWait(attachments, isShellMode, isLoadingModels)) {
+      setSendPending(attachments.filter((att) => att.status === 'uploading').map((att) => att.id))
       return
     }
     if (!isShellMode && currentCliConfig.models.length === 0) return
@@ -1013,9 +1012,14 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
   const filteredModels = currentCliConfig.models
   const modelsReady = !isLoadingModels && currentCliConfig.models.length > 0
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: un envío pendiente no viaja a otro hilo
+  useEffect(() => setSendPending(null), [queueThread])
+
   useEffect(() => {
-    if (isLoadingModels || !sendWhenReadyRef.current) return
-    sendWhenReadyRef.current = false
+    if (!sendPending || sendMustWait(attachments, isShellMode, isLoadingModels)) return
+    setSendPending(null)
+    // Si falló la subida que se esperaba, no se manda el texto sin su archivo: queda el error a la vista.
+    if (pendingUploadFailed(sendPending, attachments)) return
     void handleSend()
   })
 
@@ -1066,6 +1070,22 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
               {interrupted.hasAttachments ? 'Restore message' : 'Resume'}
             </Button>
           )}
+        </div>
+      )}
+      {sendPending !== null && (
+        <div
+          data-pending-message
+          className="flex items-center gap-2 mb-2 px-3 py-2 rounded-control bg-app-surface border border-app text-xs text-app-muted"
+        >
+          <span className="flex-1">Pending</span>
+          <button
+            type="button"
+            aria-label="Cancel pending send"
+            className="p-1 rounded-control hover:bg-app-elevated hover:text-app"
+            onClick={() => setSendPending(null)}
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
       {queuedMessages.map((message) => (
@@ -1714,8 +1734,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
               sendDisabled={
                 (!inputText.trim() && !hasSendableAttachments) ||
                 (!isShellMode && !modelsReady) ||
-                orchestratorLoading ||
-                attachments.some((att) => att.status === 'uploading')
+                orchestratorLoading
               }
             />
           </div>
@@ -1732,6 +1751,21 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
       </div>
     </div>
   )
+}
+
+export function sendMustWait(
+  attachments: { status?: string }[],
+  isShellMode: boolean,
+  isLoadingModels: boolean,
+): boolean {
+  return attachments.some((att) => att.status === 'uploading') || (!isShellMode && isLoadingModels)
+}
+
+export function pendingUploadFailed(
+  waitedIds: string[],
+  attachments: { id: string; status?: string }[],
+): boolean {
+  return attachments.some((att) => waitedIds.includes(att.id) && att.status === 'error')
 }
 
 export function ComposerSubmitButton({

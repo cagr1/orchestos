@@ -1,0 +1,30 @@
+{
+  "uploadOk": {
+    "ok": true,
+    "error": null,
+    "screenshots": ["pending.png"],
+    "pendingVisible": true,
+    "postsWhileUploading": 0,
+    "posted": {
+      "sessionId": "21e37095-6a4d-45a9-b30f-44686ca15c71",
+      "history": [],
+      "message": "mira el adjunto",
+      "requestKey": "c925347a-7478-4b14-986d-e556e3c1bc8a",
+      "approvalMode": "auto-edit",
+      "agent": "codex",
+      "model": "gpt-6-luna",
+      "fileIds": ["dd81c923-a7d0-4038-ae34-a8bdd12dc74d"],
+      "effort": "medium"
+    },
+    "pendingGone": true
+  },
+  "uploadFails": {
+    "ok": true,
+    "error": null,
+    "screenshots": ["pending.png", "failed.png"],
+    "pendingVisible": true,
+    "postsWhileUploading": 0,
+    "postsAfterFailure": 0,
+    "draftKept": true
+  }
+}

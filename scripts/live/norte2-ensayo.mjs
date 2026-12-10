@@ -104,7 +104,26 @@ async function send(entry, remaining, message) {
     )
   entry.enterAt = Date.now()
   await composer.press('Enter', { timeout: remaining() })
-  entry.enterFailed = !(await request)
+  // Codo a codo: mandar con el agente trabajando o con un adjunto subiendo deja el mensaje en cola
+  // (Queued/Pending) y sale después; eso es un envío aceptado, no un Enter perdido.
+  const held = page
+    .locator('[data-queued-message], [data-pending-message]')
+    .first()
+    .waitFor({ state: 'visible', timeout: Math.min(5000, remaining()) })
+    .then(
+      () => true,
+      () => false,
+    )
+  const accepted = await new Promise((resolve) => {
+    let pending = 2
+    const settle = (ok) => (ok ? resolve(true) : --pending === 0 && resolve(false))
+    request.then(settle)
+    held.then((ok) => {
+      if (ok) entry.queued = true
+      settle(ok)
+    })
+  })
+  entry.enterFailed = !accepted
   if (entry.enterFailed) {
     const fallback = page
       .waitForRequest(
