@@ -5,7 +5,10 @@ import { parseJson, z } from '../boundary/index.ts'
 import { packageManagerFor } from '../run/checks.ts'
 import { spawnTree, terminateTree } from '../run/process-tree.ts'
 
-type WebProject = { kind: 'build'; pm: string } | { kind: 'static'; dir: string } | { kind: 'none' }
+type WebProject =
+  | { kind: 'build'; pm: string; command: string[] }
+  | { kind: 'static'; dir: string }
+  | { kind: 'none' }
 
 const manifestSchema = z.object({
   scripts: z.object({ build: z.unknown().optional() }).optional(),
@@ -49,8 +52,23 @@ function looksLikeWeb(root: string, pkg: z.infer<typeof manifestSchema>): boolea
 export function detectWeb(root: string): WebProject {
   const pkg = manifest(root)
   const build = pkg.scripts?.build
-  if (typeof build === 'string' && build.trim() && looksLikeWeb(root, pkg))
-    return { kind: 'build', pm: packageManagerFor(root) }
+  if (typeof build === 'string' && build.trim() && looksLikeWeb(root, pkg)) {
+    const pm = packageManagerFor(root)
+    return { kind: 'build', pm, command: [pm, 'run', 'build'] }
+  }
+  // Un Vite recién creado puede no tener script `build`: servir su index.html como estático da JSX crudo.
+  if ('vite' in { ...pkg.dependencies, ...pkg.devDependencies })
+    return {
+      kind: 'build',
+      pm: packageManagerFor(root),
+      command: [
+        join(root, 'node_modules', '.bin', process.platform === 'win32' ? 'vite.cmd' : 'vite'),
+        'build',
+        // `outputDir()` busca dist/: un `build.outDir` propio del vite.config no se encontraría.
+        '--outDir',
+        'dist',
+      ],
+    }
   if (existsSync(join(root, 'index.html'))) return { kind: 'static', dir: root }
   return { kind: 'none' }
 }
@@ -291,7 +309,7 @@ export async function verifyWeb(options: {
     if (!existsSync(join(root, 'node_modules')))
       return failed(`dependencies not installed: run ${project.pm} install`)
     try {
-      const proc = spawnTree([project.pm, 'run', 'build'], {
+      const proc = spawnTree(project.command, {
         cwd: root,
         stdout: 'pipe',
         stderr: 'pipe',

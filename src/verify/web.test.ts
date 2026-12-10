@@ -45,7 +45,7 @@ test('detectWeb selects build before static, with the project package manager', 
   expect(detectWeb(dir).kind).toBe('static')
   manifest(dir, { scripts: { build: 'vite build' } })
   writeFileSync(join(dir, 'bun.lock'), '')
-  expect(detectWeb(dir)).toEqual({ kind: 'build', pm: 'bun' })
+  expect(detectWeb(dir)).toEqual({ kind: 'build', pm: 'bun', command: ['bun', 'run', 'build'] })
   writeFileSync(join(dir, 'package.json'), '{')
   expect(detectWeb(dir).kind).toBe('static')
 })
@@ -313,3 +313,14 @@ test.each(['next', 'nuxt', '@remix-run/react', '@sveltejs/kit', 'astro'])(
     expect(result.text).toContain(`SKIPPED — ${framework} renders on a server: not verified yet`)
   },
 )
+
+test('NORTE.2.9 a Vite project without a build script is built with vite, not served raw', () => {
+  const dir = root()
+  writeFileSync(join(dir, 'index.html'), '<script type="module" src="/src/main.jsx"></script>')
+  manifest(dir, { devDependencies: { vite: '7' } })
+  expect(detectWeb(dir)).toEqual({
+    kind: 'build',
+    pm: 'npm',
+    command: [join(dir, 'node_modules', '.bin', 'vite'), 'build', '--outDir', 'dist'],
+  })
+})
