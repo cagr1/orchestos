@@ -1,13 +1,12 @@
-# NORTE.2.6 — Sin tope de reloj; se vigila la inactividad
+# NORTE.2.6 — Sin tope de reloj; se vigila la inactividad (2.6a: detener; reintento en 2.6b)
 
 Decidido por Carlos (2026-12-10). "Un límite de tiempo es jugar contra el agente."
 
 - Ningún trabajo de agente tiene tope total de reloj.
 - **Inactividad** = el agente no emite eventos. Un comando abierto no cuenta como inactividad.
 - A los **90 s** de inactividad se muestra un aviso.
-- A los **5 min** se recupera: se termina el proceso y se reintenta **una vez** en la misma sesión con
-  "Continúa donde quedaste.".
-- Si vuelve a colgarse, queda detenido con el motivo a la vista.
+- A los **5 min** se recupera (decisión de Carlos). Por tamaño se entrega en dos: **este spec (2.6a)** detiene con
+  el motivo a la vista; el reintento único en la misma sesión con "Continúa donde quedaste." es NORTE.2.6b.
 - Mientras hay un comando abierto se muestra "Command running" y el reloj de inactividad no corre.
 
 ## Hoy (inventario de `delegate leer`, 2026-12-10; las líneas pueden haberse movido algunas)
@@ -45,7 +44,8 @@ Decidido por Carlos (2026-12-10). "Un límite de tiempo es jugar contra el agent
    - el máximo de 2 h de `startRunTimers`;
    - los totales del app-server (chat y tarea);
    - el del CLI genérico.
-   `external.timeoutMs` y `timeoutMs` de CLI propios dejan de leerse. La config que los traiga se acepta sin error y
+   `external.timeoutMs` y `timeoutMs` de CLI propios dejan de leerse para el trabajo del agente; el revisor QA
+   (`harness.ts:~377` → `roleClient`) los sigue usando como hoy. La config que los traiga se acepta sin error y
    se ignora; quitar los campos de los defaults y de la UI de Settings si aparecen ahí. Revisar
    `orchestos.config.yaml` del repo (`external.timeoutMs`) y los tests que los usan.
 3. **Comando abierto**: marcar inicio y fin de cada comando con los eventos que ya existen.
@@ -53,20 +53,35 @@ Decidido por Carlos (2026-12-10). "Un límite de tiempo es jugar contra el agent
    - Claude: `tool_use` de Bash hasta su `tool_result`.
    - OpenCode / CLI genérico: si no hay señal de comando, solo `touch()`.
    - Leer el parser de cada uno; no inventar eventos.
-4. **Recuperación a los 5 min**:
-   - Terminar el árbol de procesos con `terminateTree`, que ya existe.
-   - Reintentar una vez en la **misma sesión**: `--resume` o `thread/resume`, según lo que ya use cada executor.
-     Prompt: `Continúa donde quedaste.`
-   - Un segundo cuelgue termina el turno o la tarea como detenido con motivo visible:
-     `No agent activity for 5 min (2 attempts)`. En tareas va en el `retry_reason`/error de siempre; en chat,
-     en el aviso existente de fallo.
-   - Si el executor no puede reanudar sesión (CLI genérico), se detiene directamente con el motivo.
+4. **A los 5 min sin actividad se detiene** (la recuperación automática es NORTE.2.6b, `docs/specs/NORTE.2.6b.md`):
+   - Proceso propio: terminar el árbol con `terminateTree`. Codex app-server (compartido entre chats del proyecto,
+     `codex.ts:~472`): NO se termina el proceso; `turn/interrupt` del turno (ya existe, `codex-app-server.ts:~861`)
+     y ese turno falla con el motivo. Los demás turnos siguen.
+   - Motivo visible: `No agent activity for 5 min`. Tarea: como **pausa tipada** (`pauseReason`, el camino que
+     conserva intento y archivos, `harness.ts:~835`; la sesión no se conserva en 2.6a: el reintento es 2.6b), nunca llega a QA ni cuenta como éxito, aun sin salida
+     parseable. Chat: el aviso de fallo existente.
+   - **Esperando aprobación del usuario** no es inactividad: el vigilante se suspende mientras hay una aprobación
+     pendiente (`codex-app-server.ts:~250`, `opencode-server.ts:~239`) y se reinicia al responder.
+   - **Claude con `result`**: el cierre a los 60 s tras `result` (`external.ts:~94/431`) sigue siendo éxito; al
+     llegar `result` se apaga el vigilante y se limpian los comandos abiertos.
+   - **QA no cambia**: las llamadas del revisor (`roleClient` → `chat-adapters.ts:~137`, `role-runner.ts:~36`)
+     comparten funciones con el chat; se distinguen con un parámetro explícito y conservan su comportamiento actual.
+   - Codex exec: usar los eventos que su parser ya ve (`step-event.ts:~347/355`, `item.completed` de
+     `command_execution`). Si exec no da evento de inicio de comando, solo `touch()`; no inventar eventos.
 5. **UI** (`src/dashboard/app/**`):
    - Durante un turno de chat o una tarea, a los 90 s sin eventos aparece una línea de estado `No activity · 1:30`
      que avanza. Mientras hay un comando abierto, la línea es `Command running`.
    - La línea va donde hoy se ve el estado del turno (buscar el indicador de "working"/spinner del hilo y la tarjeta
      de tarea) y copia su estilo: misma tipografía y color muted, sin tarjeta nueva ni texto explicativo.
-   - Llega por el mismo canal de eventos/steps que ya usa el hilo. Un tipo de evento nuevo es válido si hace falta.
+   - Llega por el mismo canal de eventos/steps que ya usa el hilo, como un estado específico: instante de la última
+     actividad + comandos abiertos. El contador lo calcula la UI desde ese instante (no se infiere de los pasos
+     visibles). Desaparece con la siguiente actividad o al terminar el turno/tarea.
+
+## Ambigüedades
+
+Ante un caso que el spec no cubre: elegir la opción más simple que cumpla el principio (sin tope total, detener a
+5 min sin eventos con motivo visible, no romper lo de "No tocar"), anotarla en el reporte y seguir. Parar solo si
+la única salida rompe "No tocar" o borra datos del usuario.
 
 ## No tocar
 
@@ -79,15 +94,15 @@ Decidido por Carlos (2026-12-10). "Un límite de tiempo es jugar contra el agent
 
 - Unit tests del vigilante con reloj inyectable:
   - aviso a 90 s;
-  - recuperación a 5 min;
+  - detención a 5 min;
   - un comando abierto pausa el reloj;
   - `touch` reinicia;
   - sin máximo total: 3 h de actividad no corta.
-- Por executor (Claude, Codex exec, app-server chat y tarea, OpenCode):
-  - un proceso falso que deja de emitir provoca un reintento con "Continúa donde quedaste." en la misma sesión;
-  - el segundo cuelgue termina detenido con el motivo.
+- Por executor (Claude, Codex exec, app-server chat y tarea, OpenCode, CLI genérico): un proceso falso que deja de
+  emitir termina detenido con `No agent activity for 5 min`; en app-server, otro turno activo del mismo proceso sigue.
+- Una aprobación pendiente de más de 5 min no detiene; QA conserva su comportamiento.
 - Test de que un turno de chat de 3 min con actividad continua no se corta. Hoy falla con el tope de 120 s.
 - Cada test nuevo tiene que fallar contra el código actual.
 - `bunx tsc --noEmit`, `bun run typecheck`, `bun run test:coverage` y `bunx biome check <archivos>`.
-- Gate en vivo de UI con `ORCHESTOS_IDLE_WARN_MS=3000` y un CLI falso que se queda callado: captura de
-  `No activity` en el hilo, guardada como `.json` o `.log` en `docs/done/evidence/NORTE.2.6/`.
+- Gate en vivo de UI con `ORCHESTOS_IDLE_WARN_MS=3000` y un CLI falso que se queda callado: captura temporal
+  mirada (PNG fuera del repo) y resultado en `docs/done/evidence/NORTE.2.6-live.json`.
