@@ -42,6 +42,7 @@ export interface CliRoleResult {
 
 export interface CliTurnInput extends CliRoleInput {
   cut?: boolean
+  devApprovalMode?: 'full' | 'auto-edit' | 'supervised'
   readDirs?: string[]
   generalChat?: boolean
   signal?: AbortSignal
@@ -179,6 +180,7 @@ registerCliChatAdapter('claude', {
           i.generalChat,
           i.cut,
           i.readDirs,
+          i.devApprovalMode,
         )
       let result: Awaited<ReturnType<typeof runTurn>>
       try {
@@ -263,6 +265,7 @@ registerCliChatAdapter('codex', {
       i.mcpOffer,
       i.signal,
       i.cut,
+      i.devApprovalMode !== undefined && i.devApprovalMode !== 'supervised',
     )
     return {
       ...result,

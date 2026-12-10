@@ -206,6 +206,12 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   - [ ] **NORTE.2.2 — Vista previa automática.** OrchestOS levanta el servidor de desarrollo del proyecto y el
     Browser lo carga solo; hoy no existe (los gates de VIS arrancaban Vite desde el script). GO de Carlos 2026-12-10.
   - [ ] **NORTE.2.3 — En Dev el agente edita, no propone tarea.** Salvo que se le pida una tarea. GO de Carlos 2026-12-10.
+    Hecho (código): turno de Dev (`mode: 'code'`, con proyecto, no `/cut`) con `approvalMode` `auto-edit`/`full` →
+    Codex `workspace-write` (también en hilos ya creados, por turno) y Claude `Edit,Write` (+`Bash` en `full`) con
+    `acceptEdits`; `supervised` y Chat siguen en solo lectura. Prompt: edita directo, `create_task` solo si se pide.
+    Tests: 4 nuevos (rojo antes), 85/85; `tsc` 0; `docs/done/evidence/NORTE.2.3/gates.json`. Falta: gate en vivo
+    (ensayo 2 de NORTE.2.1). Spec: `docs/specs/NORTE.2.3.md`.
+    Ejecutado por: gpt-6.1-sol (criterio) · revisó el cerebro (claude-opus-5-5)
   - [x] **NORTE.2.4 — Proyecto vacío nace con git.** Banner "not a git repository" en un proyecto vacío y visible
     aun con `.git` creado (lee el estado una vez). Choca con `src/projects/ensure.ts:5` ("registrar nunca implica
     inicializar"). GO de Carlos 2026-12-10.

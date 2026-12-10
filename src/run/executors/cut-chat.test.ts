@@ -2,6 +2,42 @@ import { expect, test } from 'bun:test'
 import { buildCodexArgs, buildCodexChatArgs } from './codex'
 import { buildClaudeChatArgs, CLAUDE_CHAT_BOUNDARY_FLAGS } from './external'
 
+test('NORTE.2.3: Dev Claude tools follow each message approval mode', () => {
+  for (const mode of ['auto-edit', 'full', 'supervised', undefined] as const) {
+    const args = buildClaudeChatArgs(
+      'system',
+      'sonnet',
+      'medium',
+      '/settings',
+      '/project',
+      undefined,
+      'session',
+      undefined,
+      false,
+      false,
+      [],
+      mode,
+    )
+    expect(args[args.indexOf('--tools') + 1]).toBe(
+      mode === 'full'
+        ? 'Read,Glob,Grep,Edit,Write,Bash'
+        : mode === 'auto-edit'
+          ? 'Read,Glob,Grep,Edit,Write'
+          : 'Read,Glob,Grep',
+    )
+    for (const flag of CLAUDE_CHAT_BOUNDARY_FLAGS) expect(args).toContain(flag)
+    expect(args[args.indexOf('--settings') + 1]).toBe('/settings')
+    expect(args).toContain('--resume')
+  }
+})
+
+test('NORTE.2.3: Dev Codex exec allows writes only for writable turns', () => {
+  for (const canEdit of [false, true]) {
+    const args = buildCodexChatArgs('prompt', undefined, undefined, [], undefined, false, canEdit)
+    expect(args[args.indexOf('--sandbox') + 1]).toBe(canEdit ? 'workspace-write' : 'read-only')
+  }
+})
+
 test('Claude cut permits only the specified git commands and NEXT.md edits', () => {
   const args = (cut?: boolean) =>
     buildClaudeChatArgs(

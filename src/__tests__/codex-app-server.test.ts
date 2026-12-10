@@ -358,6 +358,55 @@ describe('Codex app-server', () => {
     }
   })
 
+  test('NORTE.2.3: existing read-only thread gains and loses write access per turn', async () => {
+    const calls: any[] = []
+    const server = new CodexAppServer({
+      binary: 'fake',
+      env: {},
+      store: store().api,
+      spawnProcess: () =>
+        fakeProcess((request, stdout) => {
+          calls.push(request)
+          if (request.method === 'initialize') reply(stdout, request, {})
+          if (request.method === 'thread/start') reply(stdout, request, { thread: { id: 'dev' } })
+          if (request.method !== 'turn/start') return
+          reply(stdout, request, { turn: { id: 'turn' } })
+          queueMicrotask(() =>
+            stdout.write(
+              `${JSON.stringify({ method: 'turn/completed', params: { threadId: 'dev', turn: { id: 'turn', status: 'completed' } } })}\n`,
+            ),
+          )
+        }),
+    })
+    const turn = {
+      sessionId: 's',
+      cwd: '/project',
+      timeoutMs: 1000,
+      systemPrompt: 'system',
+      message: 'hello',
+    }
+    try {
+      for (const canEdit of [false, true, false]) await server.turn({ ...turn, canEdit })
+      expect(calls.filter((call) => call.method === 'thread/start')).toHaveLength(1)
+      expect(calls.find((call) => call.method === 'thread/start').params.sandbox).toBe('read-only')
+      expect(
+        calls
+          .filter((call) => call.method === 'turn/start')
+          .map((call) => call.params.sandboxPolicy),
+      ).toEqual([
+        { type: 'readOnly', networkAccess: false },
+        { type: 'workspaceWrite', writableRoots: ['/project'], networkAccess: false },
+        { type: 'readOnly', networkAccess: false },
+      ])
+      await server.turn({ ...turn, sessionId: 'new-dev', canEdit: true })
+      expect(calls.filter((call) => call.method === 'thread/start').at(-1).params.sandbox).toBe(
+        'workspace-write',
+      )
+    } finally {
+      await server.kill()
+    }
+  })
+
   test.each([
     { content: [{ type: 'text', text: 'preview-shot:x.png' }] },
     {

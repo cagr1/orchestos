@@ -46,7 +46,7 @@ test('Dev cut persists the command, expands only the CLI prompt and appends repo
         adapter.validateModel = () => null
         adapter.runTurn = async input => {
           inputs.push(input)
-          if (input.message !== '/cut') assert.equal(capturedBase, true, 'capture HEAD before starting the CLI')
+          if (input.cut) assert.equal(capturedBase, true, 'capture HEAD before starting the CLI')
           if (fail) throw new Error('fixture failure')
           return { text: '## Handoff\nnext steps', resultLabel: 'fixture', inputTokens: 1, outputTokens: 1, readAudit: uninstrumentedReadAudit() }
         }
@@ -61,6 +61,7 @@ test('Dev cut persists the command, expands only the CLI prompt and appends repo
         assert.equal(response.status, 200, JSON.stringify(await response.json()))
         assert.equal(inputs.at(-1).message, cutPrompt({ hasNextMd: false }))
         assert.equal(inputs.at(-1).cut, true)
+        assert.equal(inputs.at(-1).devApprovalMode, undefined)
         assert.ok(inputs.at(-1).system.includes('Do not create tasks in this turn'))
         assert.ok(inputs.at(-1).system.includes('git commit and git push'))
         assert.ok(!inputs.at(-1).system.includes('create_task'))
@@ -98,6 +99,24 @@ test('Dev cut persists the command, expands only the CLI prompt and appends repo
       assert.equal(inputs.at(-1).cut, false)
       assert.equal(checks.length, checkCount)
       assert.equal(listChatMessages(general.id).some(row => row.cutReport), false)
+      // NORTE.2.3: permissions come from each message, including on an existing session.
+      for (const cli of ['codex', 'claude']) {
+        const dev = createChatSession({ projectId: 'fixture', agent: cli, mode: 'code' })
+        const chat = createChatSession({ projectId: 'fixture', agent: cli, mode: 'chat' })
+        const generalDev = createChatSession({ projectId: null, agent: cli, mode: 'code' })
+        for (const session of [dev, chat, generalDev]) {
+          for (const approvalMode of [undefined, 'full', 'supervised', 'auto-edit']) {
+            const response = await handleApiChat(new Request('http://localhost/api/chat?project=' + (session.project_id ?? 'none'), {
+              method: 'POST', body: JSON.stringify({ sessionId: session.id, message: 'Edit the landing', agent: cli, model: 'fixture', approvalMode }),
+            }))
+            assert.equal(response.status, 200, JSON.stringify(await response.json()))
+            const input = inputs.at(-1)
+            assert.equal(input.devApprovalMode, session === dev ? approvalMode ?? 'auto-edit' : undefined)
+            assert.equal(input.system.includes('Edit project files directly'), session === dev && approvalMode !== 'supervised')
+            assert.equal(input.mcpOffer?.tools.includes('create_task') ?? false, session === dev)
+          }
+        }
+      }
       db.close()
       console.log('CMD.3 handler assertions passed')
     `,

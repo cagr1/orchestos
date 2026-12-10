@@ -1061,6 +1061,8 @@ async function handleApiChat(
     Boolean(session?.project_id && hasProjectContext) &&
     session?.mode === 'code'
   const baseHead = isCut ? cutBaseHead(root) : null
+  const devApprovalMode =
+    hasProjectContext && session?.mode === 'code' && !isCut ? approvalMode : undefined
   let cutReply = ''
   let documentsBefore = new Map<string, string>()
   let documents: ChatDocument[] | undefined
@@ -1086,6 +1088,10 @@ async function handleApiChat(
       }
     : undefined
   const chatAgent = body.agent ?? session?.agent ?? orchestratorAssignment?.agent
+  const canEdit =
+    (chatAgent === 'claude' || chatAgent === 'codex') &&
+    devApprovalMode !== undefined &&
+    devApprovalMode !== 'supervised'
   // WIN.13: a local chat's message may arrive without a model (New chat sends none): keep the session's last Ollama
   // model, else use the first installed one (the orchestrator role cannot be `local`, so there is no configured
   // local model to prefer). Resolved before the assignment and the "orchestrator unassigned" guard; `body` stays
@@ -1790,6 +1796,7 @@ async function handleApiChat(
     const lessons = listApplicable(hasProjectContext ? project.id : null)
     let systemPrompt = buildChatSystemPrompt({
       cut: isCut,
+      canEdit,
       hasProject: hasProjectContext,
       documentDirectory:
         generalSession && (chatAgent === 'claude' || chatAgent === 'codex') ? root : undefined,
@@ -2089,6 +2096,7 @@ async function handleApiChat(
             hasProjectContext,
             generalChat: generalSession,
             cut: isCut,
+            devApprovalMode,
             readDirs,
             sessionId: session?.id,
             historyLength: rawHistory.length,

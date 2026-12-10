@@ -422,3 +422,27 @@ test('run_in_terminal removes the no-command instruction when offered', () => {
     expect(prompt).toContain('preview_*')
   }
 })
+
+test('NORTE.2.3: writable Dev edits directly while read-only Dev keeps task guidance', () => {
+  for (const agent of ['claude', 'codex']) {
+    const input = {
+      agent,
+      autoTaskInstruction: 'Create a task for file changes.',
+      offeredTools: ['create_task', 'run_in_terminal', 'preview_screenshot'],
+      userCodes: false,
+      rejectedTasks: [{ id: 'old', description: 'Create landing' }],
+    }
+    const writable = buildChatSystemPrompt({ ...input, canEdit: true })
+    expect(writable).toContain('Edit project files directly')
+    expect(writable).toContain('start or restart')
+    expect(writable).toContain('preview_*')
+    expect(writable).toContain('only when the user explicitly asks for a task')
+    expect(writable).toContain('does not apply to direct edits')
+    expect(writable).not.toContain('File changes go through create_task')
+    expect(writable).not.toContain('Create a task for file changes.')
+    expect(writable).not.toContain('call create_task again right away')
+    const readonly = buildChatSystemPrompt(input)
+    expect(readonly).toContain('File changes go through create_task')
+    expect(readonly).toContain('only requests to change files in the project go through')
+  }
+})

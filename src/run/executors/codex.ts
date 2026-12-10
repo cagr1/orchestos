@@ -429,13 +429,14 @@ export function buildCodexChatArgs(
   imagePaths: string[] = [],
   mcpOffer?: McpOffer,
   cut = false,
+  canEdit = false,
 ): string[] {
   const args = [
     'exec',
     '-',
     '--json',
     '--sandbox',
-    cut ? 'workspace-write' : 'read-only',
+    cut || canEdit ? 'workspace-write' : 'read-only',
     '--color',
     'never',
     '--ignore-user-config',
@@ -500,6 +501,7 @@ async function runCodexChatExec(
   mcpOffer?: McpOffer,
   signal?: AbortSignal,
   cut = false,
+  canEdit = false,
 ): Promise<CodexChatResult> {
   if (!findCodexBinary()) {
     throw new ExecutorCodexError(codexUnavailableMessage(process.env.PATH))
@@ -521,7 +523,7 @@ async function runCodexChatExec(
   try {
     ;({ stdout, timedOut } = await runCodex(
       cwd,
-      buildCodexChatArgs(prompt, codexModel, cliEffort, imagePaths, mcpOffer, cut),
+      buildCodexChatArgs(prompt, codexModel, cliEffort, imagePaths, mcpOffer, cut, canEdit),
       timeoutMs,
       onStep,
       buildCodexChatEnv(configHome.path),
@@ -591,6 +593,7 @@ export async function runCodexChat(
   mcpOffer?: McpOffer,
   signal?: AbortSignal,
   cut = false,
+  canEdit = false,
 ): Promise<CodexChatResult> {
   signal?.throwIfAborted()
   if (!sessionId)
@@ -607,6 +610,7 @@ export async function runCodexChat(
       mcpOffer,
       signal,
       cut,
+      canEdit,
     )
   const binary = findCodexBinary()
   if (!binary) throw new ExecutorCodexError(codexUnavailableMessage(process.env.PATH))
@@ -620,6 +624,7 @@ export async function runCodexChat(
   try {
     const result = await server.turn({
       generalChat: isGeneralSession,
+      canEdit: !isGeneralSession && !cut && canEdit,
       cut,
       sessionId,
       cwd,
@@ -691,6 +696,8 @@ export async function runCodexChat(
         imagePaths,
         mcpOffer,
         signal,
+        false,
+        !isGeneralSession && !cut && canEdit,
       )
     }
     throw error

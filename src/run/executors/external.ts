@@ -578,7 +578,10 @@ export function buildClaudeChatArgs(
   generalChat = false,
   cut = false,
   readDirs: string[] = [],
+  devApprovalMode?: 'full' | 'auto-edit' | 'supervised',
 ): string[] {
+  const writableDev =
+    !cut && !generalChat && devApprovalMode !== undefined && devApprovalMode !== 'supervised'
   const args = [
     '-p',
     '--output-format',
@@ -593,7 +596,11 @@ export function buildClaudeChatArgs(
       ? 'Read,Glob,Grep,Edit,Write,Bash'
       : generalChat
         ? CLAUDE_GENERAL_CHAT_TOOLS
-        : CLAUDE_CHAT_TOOLS,
+        : writableDev
+          ? devApprovalMode === 'full'
+            ? 'Read,Glob,Grep,Edit,Write,Bash'
+            : 'Read,Glob,Grep,Edit,Write'
+          : CLAUDE_CHAT_TOOLS,
     '--settings',
     settingsPath,
     '--add-dir',
@@ -602,6 +609,10 @@ export function buildClaudeChatArgs(
   // `-p` denies tools that need a prompt: acceptEdits covers Write/Edit, not web tools (probed 2.1.325).
   if (generalChat)
     args.push('--permission-mode', 'acceptEdits', '--allowedTools', 'WebSearch,WebFetch')
+  if (writableDev) {
+    args.push('--permission-mode', 'acceptEdits')
+    if (devApprovalMode === 'full') args.push('--allowedTools', 'Bash')
+  }
   if (cut)
     args.push(
       '--allowedTools',
@@ -666,6 +677,7 @@ export async function runClaudeChat(
   generalChat = false,
   cut = false,
   readDirs: string[] = [],
+  devApprovalMode?: 'full' | 'auto-edit' | 'supervised',
 ): Promise<ClaudeChatResult> {
   const found = findClaudeBinary()
   if (!found) {
@@ -716,6 +728,7 @@ export async function runClaudeChat(
         generalChat,
         cut,
         readDirs,
+        devApprovalMode,
       ),
       userMessage,
       timeoutMs,
