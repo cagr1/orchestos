@@ -69,6 +69,24 @@ async function capture(phase, name) {
   }
 }
 
+// Al fallar una fase: requests del navegador que no terminaron y si la página aún alcanza al servidor.
+const inflight = new Map()
+async function diagnose() {
+  const now = Date.now()
+  const pending = [...inflight.values()].map((r) => ({ ...r, openMs: now - r.at }))
+  const health = await page
+    .evaluate(async () => {
+      const t = Date.now()
+      const r = await Promise.race([
+        fetch('/api/health').then((x) => x.status),
+        new Promise((res) => setTimeout(() => res('hang'), 10000)),
+      ])
+      return { r, ms: Date.now() - t }
+    })
+    .catch((error) => ({ r: String(error) }))
+  return { pending, health }
+}
+
 async function phase(name, limit, run) {
   const entry = { ms: 0, ok: false, error: null, screenshots: [] }
   result.phases[name] = entry
@@ -84,6 +102,7 @@ async function phase(name, limit, run) {
     entry.ok = true
   } catch (error) {
     entry.error = String(error)
+    entry.diagnosis = await diagnose()
   } finally {
     entry.ms = Date.now() - (name === 'B' && entry.enterAt ? entry.enterAt : start)
     await capture(entry, name)
@@ -222,6 +241,11 @@ try {
   if (!sessionId) throw new Error('Sesión sin ID')
   browser = await chromium.launch({ headless: true })
   page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  page.on('request', (req) =>
+    inflight.set(req, { method: req.method(), url: req.url().replace(base, ''), at: Date.now() }),
+  )
+  for (const done of ['requestfinished', 'requestfailed'])
+    page.on(done, (req) => inflight.delete(req))
   page.setDefaultTimeout(10_000)
   await page.goto(`${base}/#t=${token}`, { waitUntil: 'domcontentloaded' })
   await page.evaluate(

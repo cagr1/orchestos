@@ -255,14 +255,17 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     ensayo 4.
   Ensayo 4 (12-10, `docs/done/evidence/NORTE.2.1/ensayo-4.json`): A pasa en 2 min 31 s (envío en cola y
   `run_in_terminal` funcionan); B y C fallan:
-  - [ ] **NORTE.2.11 — Una terminal nueva le quita la pestaña al chat.** (fase C) Cada proceso nuevo abre su pestaña
+  - [x] **NORTE.2.11 — Una terminal nueva le quita la pestaña al chat.** (fase C) Cada proceso nuevo abre su pestaña
     y la activa (`App.tsx:~770`, `setDevTabs`); el composer queda oculto y el usuario pierde el hilo. Lo obvio de un
-    ADE: la pestaña nueva se abre sin robar el foco si la abrió el agente o el Browser.
-  - [ ] **NORTE.2.12 — Dos servidores del mismo proyecto.** El Browser arranca el script `dev` solo
+    ADE: la pestaña nueva se abre sin robar el foco si la abrió el agente o el Browser. Hecho: `run_in_terminal`
+    marca `origin: 'agent'`; solo lo del usuario activa su pestaña. Test en `dev-processes.test.ts`. Gate: ensayo 5.
+  - [x] **NORTE.2.12 — Dos servidores del mismo proyecto.** El Browser arranca el script `dev` solo
     (`DevPreviewPanel.tsx:~410`, NORTE.2.2) y el agente también por `run_in_terminal` → 4 terminales y
     `vite:command-lock`. Además, el 5173 de otro proyecto del usuario (La Cosecha) respondió primero: el preview
     mostró otra web. Arreglo: un solo dueño del servidor por proyecto (si hay uno vivo, se reutiliza) y el preview
-    no se conforma con un puerto que sirve otro proyecto.
+    no se conforma con un puerto que sirve otro proyecto. Hecho: lo que arranca el agente reemplaza al servidor del
+    Browser; `run_in_terminal` espera hasta 15 s y responde la URL real impresa (o la salida si el comando murió),
+    no "5173". Test `NORTE.2.12`. Gate: ensayo 5.
   - [ ] **NORTE.2.13 — En B nada salió: subida y "Loading models…" colgadas.** (fase B) Con el turno A en curso, el
     feedback quedó en Pending con `element-1.png` subiendo y el composer en "Loading models…" más de 6 min; el
     servidor respondía bien (`/api/chat/cli-models` 0,4 s). Sospecha: fetch del navegador colgados (pool de

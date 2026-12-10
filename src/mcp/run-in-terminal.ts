@@ -3,7 +3,7 @@ import { loadOrCreateDashboardToken } from '../dashboard/auth-token.ts'
 
 export const RUN_IN_TERMINAL_TOOL = 'run_in_terminal'
 export const RUN_IN_TERMINAL_RESPONSE =
-  'Started in a Dev terminal. Call preview_navigate with the app URL (e.g. http://localhost:5173); it waits up to 60 s for the server.'
+  'Started in a Dev terminal; no URL printed yet. Call preview_navigate with the URL the server prints; it waits up to 60 s for the server.'
 export const RUN_IN_TERMINAL_DEFINITION = {
   name: RUN_IN_TERMINAL_TOOL,
   description:
@@ -31,7 +31,7 @@ export async function runInTerminal(input: unknown, port?: number, project?: str
         'x-orchestos-token': dashboardToken,
         'x-orchestos-project-id': project,
       },
-      body: JSON.stringify(args.data),
+      body: JSON.stringify({ ...args.data, origin: 'agent' }),
     })
     return { text: await response.text(), isError: !response.ok }
   } catch (error) {

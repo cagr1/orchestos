@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,8 +8,10 @@ import { RUN_IN_TERMINAL_RESPONSE } from '../mcp/run-in-terminal.ts'
 import { handleMcpMessage } from '../mcp/server.ts'
 import { loadOrCreateDashboardToken } from './auth-token.ts'
 import {
+  describeDevStart,
   devCommand,
   devProcessInfo,
+  devStartWait,
   getDevProcess,
   listDevProcesses,
   projectDevCommand,
@@ -21,6 +23,9 @@ import {
 import { startServer } from './server.ts'
 
 const roots: string[] = []
+beforeEach(() => {
+  devStartWait.ms = 0
+})
 const servers: { stop(force?: boolean): void }[] = []
 afterEach(async () => {
   for (const server of servers.splice(0)) server.stop(true)
@@ -210,6 +215,8 @@ test('API tool uses the same registry, suppresses duplicates and limits alive pr
     'Already running',
   )
   expect(listDevProcesses('uso63-process')).toHaveLength(1)
+  // NORTE.2.11: lo que lanza el agente no le quita la pestaña al chat.
+  expect(listDevProcesses('uso63-process')[0]?.origin).toBe('agent')
   startDevProcess('uso63-process', root, { command: 'sleep 31' })
   startDevProcess('uso63-process', root, { command: 'sleep 32' })
   expect(await tool.execute('run_in_terminal', { command: 'sleep 33' })).toContain('At most 3')
@@ -296,3 +303,28 @@ test('authenticated MCP starts in project root; reconnect replays output; Stop/R
     }
   })
 }, 10000)
+
+test('NORTE.2.12 the agent learns the real URL, replaces the Browser server and sees why a command died', async () => {
+  const root = fixture()
+  devStartWait.ms = 5000
+  startDevProcess('uso63-process', root, { command: 'sleep 30' }, 'preview')
+  const started = startDevProcess(
+    'uso63-process',
+    root,
+    { command: 'echo "Local: http://localhost:5174/"; sleep 30' },
+    'agent',
+  )
+  expect(await describeDevStart(started)).toContain('serving http://localhost:5174/')
+  await Bun.sleep(300)
+  const alive = listDevProcesses('uso63-process').filter((entry) => entry.code === null)
+  expect(alive.map((entry) => entry.origin)).toEqual(['agent'])
+  const died = startDevProcess(
+    'uso63-process',
+    root,
+    { command: 'echo port taken; exit 3' },
+    'agent',
+  )
+  const text = await describeDevStart(died)
+  expect(text).toContain('exited with code 3')
+  expect(text).toContain('port taken')
+})

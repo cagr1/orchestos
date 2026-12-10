@@ -1,4 +1,4 @@
-import { startDevProcess } from '../dashboard/dev-processes.ts'
+import { describeDevStart, startDevProcess } from '../dashboard/dev-processes.ts'
 import { PREVIEW_TOOLS, type PreviewSession, previewToolDefinitions } from './preview.ts'
 import { parseTerminalCommand, RUN_IN_TERMINAL_DEFINITION } from './run-in-terminal.ts'
 /**
@@ -379,7 +379,7 @@ export function runInTerminalApiTool(
       const args = parseTerminalCommand(input)
       if (!args.ok) return `[Error: ${args.error}]`
       try {
-        return startDevProcess(project, root, args.data).text
+        return await describeDevStart(startDevProcess(project, root, args.data, 'agent'))
       } catch (error) {
         return `[Error: ${error instanceof Error ? error.message : String(error)}]`
       }

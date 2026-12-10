@@ -14,6 +14,7 @@ import { killAllTrees } from '../run/process-tree.ts'
 import { startStorageRetention } from '../storage/retention.ts'
 import { guardRequest, loadOrCreateDashboardToken, withPageToken } from './auth-token.ts'
 import {
+  describeDevStart,
   devProcessInfo,
   getDevProcess,
   listDevProcesses,
@@ -560,7 +561,7 @@ export async function route(
             z
               .object({
                 command: z.string().max(500).trim().min(1),
-                origin: z.literal('preview').optional(),
+                origin: z.enum(['preview', 'agent']).optional(),
               })
               .strict(),
             req,
@@ -572,7 +573,9 @@ export async function route(
             { command: parsed.data.command },
             parsed.data.origin,
           )
-          return new Response(result.text)
+          return new Response(
+            parsed.data.origin === 'agent' ? await describeDevStart(result) : result.text,
+          )
         }
       } else if (method === 'POST') {
         const entry = getDevProcess(scope.id, url.pathname.split('/')[3] ?? '')

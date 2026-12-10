@@ -7,13 +7,15 @@ import { parseTerminalCommand, RUN_IN_TERMINAL_RESPONSE } from '../mcp/run-in-te
 import { packageManagerFor } from '../run/checks.ts'
 import { createTerminalSession, resolveShellCommand } from './terminal.ts'
 
+/** Quién lanzó el proceso: sin origen, el usuario; el agente y el Browser no le quitan la pestaña al chat. */
+export type DevProcessOrigin = 'preview' | 'agent'
 type Event = Uint8Array | { type: 'exit'; code: number }
 type Managed = {
   id: string
   project: string
   root: string
   command: string
-  origin?: 'preview'
+  origin?: DevProcessOrigin
   code: number | null
   url?: string
   session?: ReturnType<typeof createTerminalSession>
@@ -57,7 +59,12 @@ function launch(entry: Managed) {
   )
   const duplicate = running.find((other) => other.command === entry.command)
   if (duplicate) return { entry: duplicate, text: 'Already running in a Dev terminal.' }
-  if (running.length >= 3) throw new Error('At most 3 Dev processes may run per project.')
+  // Un solo dueño del servidor: lo que arranca el agente reemplaza al que arrancó el Browser por su cuenta.
+  const replaced =
+    entry.origin === 'agent' ? running.filter((other) => other.origin === 'preview') : []
+  for (const other of replaced) void stopDevProcess(other)
+  if (running.length - replaced.length >= 3)
+    throw new Error('At most 3 Dev processes may run per project.')
   entry.code = null
   entry.url = undefined
   entry.buffer = Buffer.alloc(0)
@@ -85,6 +92,26 @@ function launch(entry: Managed) {
   processes.set(entry.id, entry)
   return { entry, text: RUN_IN_TERMINAL_RESPONSE }
 }
+/** Espera del arranque antes de responder al agente; los tests la bajan a 0. */
+export const devStartWait = { ms: 15_000 }
+
+/** Lo que ve el agente: la URL real que imprimió el servidor (o su salida si murió), no un puerto supuesto. */
+export async function describeDevStart(result: { entry: Managed; text: string }): Promise<string> {
+  if (result.text !== RUN_IN_TERMINAL_RESPONSE) return result.text
+  const { entry } = result
+  const deadline = Date.now() + devStartWait.ms
+  while (!entry.url && entry.code === null && Date.now() < deadline) await Bun.sleep(200)
+  if (entry.url)
+    return `Started in a Dev terminal, serving ${entry.url} — call preview_navigate with that URL.`
+  if (entry.code !== null) {
+    const output = entry.buffer
+      .toString()
+      .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
+      .slice(-1500)
+    return `The command exited with code ${entry.code}. Last output:\n${output}`
+  }
+  return RUN_IN_TERMINAL_RESPONSE
+}
 export function projectDevCommand(root: string): string | null {
   try {
     const parsed = parseJson(
@@ -105,7 +132,12 @@ export function projectDevCommand(root: string): string | null {
   }
 }
 
-export function startDevProcess(project: string, root: string, input: unknown, origin?: 'preview') {
+export function startDevProcess(
+  project: string,
+  root: string,
+  input: unknown,
+  origin?: DevProcessOrigin,
+) {
   const args = parseTerminalCommand(input)
   if (!args.ok) throw new Error(args.error)
   return launch({
