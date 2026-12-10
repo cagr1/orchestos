@@ -1,0 +1,49 @@
+{
+  "phases": {
+    "A": {
+      "ms": 186581,
+      "ok": true,
+      "error": null,
+      "screenshots": ["A.png"],
+      "enterAt": 1796918549071,
+      "enterFailed": false,
+      "proposedTaskInsteadOfEdit": false,
+      "previewMs": 186573,
+      "withinTarget": true,
+      "browserUrl": "http://127.0.0.1:64887/",
+      "gitExists": true
+    },
+    "B": {
+      "ms": 29291,
+      "ok": false,
+      "error": "Error: El botón tampoco envió POST /api/chat",
+      "screenshots": ["B-composer.png", "B.png"],
+      "enterAt": 1796918735920,
+      "enterFailed": true
+    },
+    "C": {
+      "ms": 405629,
+      "ok": false,
+      "error": "Error: Tarea paused; QA fail",
+      "screenshots": ["C.png"],
+      "enterAt": 1796918765283,
+      "enterFailed": false,
+      "taskId": "chat-41e509d1-d1fe-4257-9995-45f587a3dd3d",
+      "gitBeforeTask": true,
+      "uso59Failed": false,
+      "launchControl": "auto",
+      "status": "paused",
+      "retryCount": 3,
+      "qaVerdict": "fail",
+      "launch": {
+        "id": "fd7bc728-be1e-449b-b1cc-627ecc3af021",
+        "startedAt": "2026-12-10T16:06:55.892Z",
+        "settled": {
+          "outcome": "interrupted",
+          "reason": "check failed: /Users/carlosgallardo/.bun/bin/bun run /Users/carlosgallardo/Projects/projects/orchestos/scripts/verify-web.ts --root /private/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/norte2-UlfqXd/cafe-alto/.orchestos/worktrees/chat-41e509d1-d1fe-4257-9995-45f587a3dd3d-1796918862012 --out /var/folders/wv/rp… exit 1 (expected 0) --- stdout (tail) --- verify-web: FAIL — ./ served at 390 and 1280 px ERROR 390px console: Unexpected token '<' ERROR 390px blank page ERROR 1280px console: Unexpected token '<' ERROR 1280px blank page OK 390px: 0 images, 0 links, 1 screens OK 1280px: 0 images, 0 links, 1 screens shots: /var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/norte2-UlfqXd/home/.orchestos/verify/da41fbe2491a260e/chat-41e509d1-d1fe-4257-9995-45f587a3dd3d/3/390-01.png /var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/norte2-UlfqXd/home/.orchestos/verify/da41fbe2491a260e/chat-41e509d1-d1fe-4257-9995-45f587a3dd3d/3/1280-01.png (2)"
+        }
+      }
+    }
+  },
+  "totalMs": 625221
+}
