@@ -1,0 +1,54 @@
+{
+  "phases": {
+    "A": {
+      "ms": 134438,
+      "ok": true,
+      "error": null,
+      "screenshots": ["A.png"],
+      "enterAt": 1796940255503,
+      "queued": true,
+      "enterFailed": false,
+      "proposedTaskInsteadOfEdit": false,
+      "previewMs": 134425,
+      "withinTarget": true,
+      "browserUrl": "http://127.0.0.1:62752/",
+      "gitExists": true
+    },
+    "B": {
+      "ms": 43529,
+      "ok": true,
+      "error": null,
+      "screenshots": ["B-composer.png", "B.png"],
+      "enterAt": 1796940390250,
+      "queued": true,
+      "enterFailed": false,
+      "changeMs": 43529,
+      "withinTarget": true
+    },
+    "C": {
+      "ms": 223460,
+      "ok": true,
+      "error": null,
+      "screenshots": ["C.png"],
+      "enterAt": 1796940433924,
+      "queued": true,
+      "enterFailed": false,
+      "taskId": "chat-ac6cc1fe-66e2-45f4-8885-f74b83271fb9",
+      "gitBeforeTask": true,
+      "uso59Failed": false,
+      "launchControl": "auto",
+      "status": "done",
+      "retryCount": 0,
+      "qaVerdict": "pass",
+      "launch": {
+        "id": "72dba80f-50bd-43da-b96f-5380208bf5a3",
+        "startedAt": "2026-12-10T22:07:35.979Z",
+        "settled": {
+          "outcome": "completed",
+          "reason": null
+        }
+      }
+    }
+  },
+  "totalMs": 406235
+}

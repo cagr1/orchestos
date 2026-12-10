@@ -10,18 +10,16 @@ Codo a codo (Carlos, 12-08): ver la web en vivo, señalar con el puntero, mandar
 web desde cero, primera versión rápida, vuelta señalar→cambio < 2 min. Antes de llamar a Carlos, el ensayo
 automático (`node scripts/live/norte2-ensayo.mjs <out>`, agentes Codex; A ≤ 15 min, B ≤ 3, C ≤ 10, A falla → corta;
 `--smoke` sin cupo) tiene que pasar A, B y C. Principio: OrchestOS es capa leve; sin topes de reloj al agente.
-12-10 (sesión 2): 2.7 `44d783c2`; 2.9 `ffc9cf8c`; 2.8 `af5dcc9d` (Sol); 2.10 `18bc0cd4`+`dc2492f6`; 2.11/2.12
+12-10 (sesión 3): 2.13 `513c2b13`; 2.6 partido `ebb809da`; ensayo 6 pasa. 12-10 (sesión 2): 2.7 `44d783c2`; 2.9 `ffc9cf8c`; 2.8 `af5dcc9d` (Sol); 2.10 `18bc0cd4`+`dc2492f6`; 2.11/2.12
 `1430c6c2`; ensayo falla rápido `548cb615`; ensayos 4–5 `42d65180`, `47a67270`; USO.89 anotado `788b0ac2`.
 
 ## Orden — todo en `/effort medium`
-1. **NORTE.2.13 — PRIORIDAD ÚNICA (Carlos, 12-10).** El agente cumple (ensayo 5: web en ~3 min, `preview_*` la ve)
-   pero la fase no concluye: el panel Browser nunca muestra el servidor. Su `POST /api/dev-processes` (auto-arranque,
-   `DevPreviewPanel.tsx:~437`) quedó 786 s sin respuesta y el bucle del panel espera ahí. Reproducir solo ese POST
-   (mismo comando que el agente, `npm install && npm run dev`, a la vez) y ver dónde se queda; que el panel tome el
-   servidor vivo del agente sin esperar su propio POST. Detalle y evidencia: PLAN NORTE.2.13, `ensayo-5.json`.
-   El ensayo ya registra `diagnosis` (requests sin terminar + `/api/health`) al fallar una fase.
-2. **NORTE.2.6** sin topes de reloj — spec listo `docs/specs/NORTE.2.6.md` → `delegate criterio` con el árbol limpio.
-3. Ensayo 6 completo; si A+B+C pasan → NORTE.2 en vivo con Carlos. Después: agentes en paralelo (`IDEAS.md` #56).
+1. **NORTE.2 en vivo con Carlos.** Ensayo 6 pasó A (2 min 14 s), B (44 s) y C (3 min 43 s, QA pass):
+   `docs/done/evidence/NORTE.2.1/ensayo-6.json`. 2.13 cerrado `513c2b13` (el panel adopta el servidor del agente).
+2. **NORTE.2.6** (2.6a: quitar topes, aviso 90 s, detener a 5 min) — spec `docs/specs/NORTE.2.6.md`. Ejecutor paró
+   5 veces por casos no cubiertos: la plantilla de `delegate` (`~/.agent-method/bin/delegate:120`, "para y
+   repórtalo") prevalece sobre la regla de ambigüedad del spec. Decisión de Carlos pendiente (abajo). Luego 2.6b.
+3. Anotado: el agente deja 4 terminales de dev abiertas (install/dev repetidos). Después: paralelo (`IDEAS.md` #56).
 
 Trampas: no editar `src/` mientras corre un ejecutor delegado o un ensayo (usan el árbol: Sol abortó 2.8 la 1.ª vez).
 Esperas en background por archivo o PID, nunca `pgrep -f "<patrón>"` (se encuentra a sí mismo y no termina).
@@ -33,6 +31,8 @@ vencen los 5 s bajo carga: repetir la cobertura antes de tratarlo como regresió
 IDs anidados (NORTE.2.x): usa el padre. `delegate` en primer plano muere al tope de 10 min del Bash: en background.
 
 ## Decisiones pendientes de Carlos
+- NORTE.2.6: (1, recomendado) plantilla de `delegate`: caso no cubierto → elegir lo más simple, anotar y seguir;
+  parar solo si rompe "No tocar" o borra datos; (2) lo implementa el cerebro; (3) seguir completando el spec.
 - Rama `fix/cli-standalone-update` (`1d29a2bd`, CLI.4) sin integrar. ¿Se trae a master?
 - Caché del motor API (`src/providers/anthropic.ts` sin `cache_control`). Recomendación: ítem solo si se usa el motor API.
 - Edit en Dev retrocede solo la conversación; ¿también restaurar los archivos de los turnos descartados?
