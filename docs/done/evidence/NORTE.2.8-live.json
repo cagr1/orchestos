@@ -1,0 +1,42 @@
+{
+  "item": "NORTE.2.8",
+  "executor": "Codex",
+  "baseCommit": "ffc9cf8c",
+  "verification": "Real temporary git repositories; no dashboard/browser gate executed",
+  "gates": [
+    { "command": "node ~/.agent-method/hooks/writer-lock.js check", "exitCode": 0 },
+    { "command": "bun run agent:preflight -- --item NORTE.2 --agent codex", "exitCode": 0 },
+    { "command": "bunx tsc --noEmit", "exitCode": 0 },
+    {
+      "command": "bun test src/__tests__/sandbox-setup.test.ts -t NORTE.2.8 (before implementation)",
+      "exitCode": 1,
+      "pass": 1,
+      "fail": 5,
+      "note": "Clean-tree regression control passes before and after; five snapshot behavior cases fail before implementation"
+    },
+    {
+      "command": "bun test src/__tests__/sandbox-setup.test.ts src/__tests__/sandbox-policy.test.ts src/__tests__/sandbox-node-modules.test.ts src/__tests__/sandbox-commit-env.test.ts src/__tests__/worktree-contract.test.ts src/__tests__/run-revert.test.ts",
+      "exitCode": 0,
+      "pass": 99,
+      "fail": 0
+    },
+    {
+      "command": "bunx biome check src/run/sandbox.ts src/run/sandbox-policy.ts src/run/harness.ts src/__tests__/sandbox-setup.test.ts src/__tests__/sandbox-policy.test.ts",
+      "exitCode": 0
+    },
+    { "command": "bun run lint", "exitCode": 0, "warnings": 264 },
+    {
+      "command": "bun run test:coverage",
+      "outsideSandbox": true,
+      "exitCode": 0,
+      "pass": 3576,
+      "fail": 0,
+      "functionsPercent": 79.23,
+      "linesPercent": 68.51
+    }
+  ],
+  "rawGateOutput": "/tmp/NORTE.2.8-gates.txt",
+  "previousChangesPreserved": ["orchestos.config.yaml"],
+  "committed": false,
+  "planModified": false
+}

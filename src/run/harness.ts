@@ -265,8 +265,8 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       return { policy: p, worktree: wt }
     })
     for (const w of policy.warnings) log.info(w)
-    // El worktree nace de HEAD: lo sin commitear queda fuera y el run lo recuerda para la tarjeta.
-    const excludedFiles = createdWorktree ? listDirtyFiles(projectRoot) : []
+    const excludedFiles =
+      createdWorktree && !createdWorktree.snapshot ? listDirtyFiles(projectRoot) : []
 
     if (createdWorktree) {
       worktree = createdWorktree

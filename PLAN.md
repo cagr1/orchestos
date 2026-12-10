@@ -231,14 +231,17 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     ensayo acepta Queued/Pending como envío. Test `NORTE.2.7` en `AgentComposer.test.ts`. Gate en vivo: subida
     retenida, 0 POST durante la subida, POST con `fileIds` al terminar; si la subida falla, 0 POST y borrador
     intacto (hallazgo de `qa`), `docs/done/evidence/NORTE.2.7-live.json`.
-  - [ ] **NORTE.2.8 — La tarea no parte de lo hecho en Dev.** (ensayo 3, fase C) El worktree sale de HEAD
+  - [x] **NORTE.2.8 — La tarea no parte de lo hecho en Dev.** (ensayo 3, fase C) El worktree sale de HEAD
     (`sandbox.ts:213`); lo editado en Dev sin commitear queda fuera (`harness.ts:268`) → "no changes" ×2 y paused.
     La regla "árbol sucio = pending + Commit & Run" solo se aplica en modo manual (`chat.ts:1581`). Decidido (Carlos,
     12-10, opción a): la tarea parte de lo que se ve en Dev — foto del estado actual (incluidos archivos sin commitear,
     p. ej. `git stash create` + no rastreados) como base del worktree, sin commitear en la rama del usuario. Reemplaza
     la regla de NEXT "Árbol sucio = pending + Commit & Run".
     Al aceptar (Carlos, 12-10): si partió de una foto, sus cambios se aplican sin commit sobre el árbol del usuario;
-    de HEAD limpio, como hoy. Spec: `docs/specs/NORTE.2.8.md`.
+    de HEAD limpio, como hoy. Hecho: foto con índice temporal (`commit-tree`, sin tocar índice ni rama
+    del usuario) como fork point; al aceptar, `git apply --3way` del diff foto→tarea; conflicto conserva rama y
+    worktree. 5 tests en `sandbox-setup.test.ts` (rojos antes). Sin commit no hay "Undo" en la tarjeta. Gate en vivo:
+    fase C del ensayo 4. Evidencia: `docs/done/evidence/NORTE.2.8-live.json`.
   - [x] **NORTE.2.9 — verify-web sirve un Vite sin script `build` como estático** (`src/verify/web.ts:49,54`) → JSX
     crudo, página vacía. Hecho: sin script `build` y con `vite`, compila con `node_modules/.bin/vite build --outDir
     dist` (el `--outDir` fija dónde busca `outputDir()`, hallazgo de `qa`). Test `NORTE.2.9` en `web.test.ts`. Gate en

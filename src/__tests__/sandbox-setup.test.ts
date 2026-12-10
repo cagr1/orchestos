@@ -11,6 +11,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { worktreeForkPoint } from '../run/executors/worktree-diff.ts'
 import {
   createWorktree,
   git,
@@ -19,6 +20,7 @@ import {
   openWorktree,
   resolveSetupShell,
   type SetupShellProbe,
+  type Worktree,
 } from '../run/sandbox.ts'
 
 function fixture(withSpaces = false) {
@@ -42,6 +44,139 @@ function fixture(withSpaces = false) {
   expect(commit.exitCode, commit.stderr).toBe(0)
   return root
 }
+
+describe('NORTE.2.8 working tree snapshot', () => {
+  function snapshotFixture() {
+    const root = fixture()
+    git(['config', 'user.name', 'fixture'], root)
+    git(['config', 'user.email', 'fixture@example.invalid'], root)
+    return root
+  }
+
+  it('copies staged, unstaged and untracked content without changing the user index or HEAD', () => {
+    const root = snapshotFixture()
+    let worktree: Worktree | undefined
+    try {
+      writeFileSync(join(root, 'README.md'), 'staged\n')
+      git(['add', 'README.md'], root)
+      writeFileSync(join(root, 'README.md'), 'Dev\n')
+      writeFileSync(join(root, 'new.txt'), 'untracked\n')
+      mkdirSync(join(root, '.orchestos'), { recursive: true })
+      writeFileSync(join(root, '.orchestos', 'runtime.txt'), 'private\n')
+      const head = git(['rev-parse', 'HEAD'], root).stdout
+      const index = readFileSync(join(root, '.git', 'index'))
+      const status = git(['status', '--porcelain', '-z'], root).stdout
+      worktree = createWorktree('snapshot', 'main', root)
+      expect(readFileSync(join(worktree.path, 'README.md'), 'utf8')).toBe('Dev\n')
+      expect(readFileSync(join(worktree.path, 'new.txt'), 'utf8')).toBe('untracked\n')
+      expect(existsSync(join(worktree.path, '.orchestos', 'runtime.txt'))).toBe(false)
+      expect(git(['rev-parse', 'HEAD'], root).stdout).toBe(head)
+      expect(readFileSync(join(root, '.git', 'index'))).toEqual(index)
+      expect(git(['status', '--porcelain', '-z'], root).stdout).toBe(status)
+      expect(worktree.snapshot).toBe(true)
+      expect(openWorktree(root, worktree.path, worktree.branch)?.snapshot).toBe(true)
+      expect(git(['diff', worktreeForkPoint(worktree.path)!, 'HEAD'], worktree.path).stdout).toBe(
+        '',
+      )
+    } finally {
+      worktree?.cleanup()
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  for (const strategy of ['commit', 'squash'] as const) {
+    it(`applies ${strategy} task changes without committing or disturbing Dev changes`, () => {
+      const root = snapshotFixture()
+      let worktree: Worktree | undefined
+      try {
+        writeFileSync(join(root, 'README.md'), 'Dev\n')
+        writeFileSync(join(root, 'new.txt'), 'untracked\n')
+        const head = git(['rev-parse', 'HEAD'], root).stdout
+        const index = readFileSync(join(root, '.git', 'index'))
+        worktree = createWorktree('snapshot-apply', 'main', root)
+        writeFileSync(join(worktree.path, 'task.txt'), 'task\n')
+        writeFileSync(join(worktree.path, 'README.md'), 'undeclared\n')
+        expect(mergeWorktreeBack(worktree, strategy, 'task', ['task.txt'])).toBeNull()
+        expect(worktree.mergedBaseSha).toBeUndefined()
+        expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe('Dev\n')
+        expect(readFileSync(join(root, 'new.txt'), 'utf8')).toBe('untracked\n')
+        expect(readFileSync(join(root, 'task.txt'), 'utf8')).toBe('task\n')
+        expect(git(['rev-parse', 'HEAD'], root).stdout).toBe(head)
+        expect(readFileSync(join(root, '.git', 'index'))).toEqual(index)
+        expect(
+          existsSync(join(root, '.orchestos', 'attempts', worktree.branch, 'excluded.patch')),
+        ).toBe(true)
+      } finally {
+        if (worktree && existsSync(worktree.path)) worktree.cleanup()
+        rmSync(root, { recursive: true, force: true })
+      }
+    })
+  }
+
+  it('preserves both edits and the task worktree on a conflict after the snapshot', () => {
+    const root = snapshotFixture()
+    let worktree: Worktree | undefined
+    try {
+      writeFileSync(join(root, 'README.md'), 'Dev\n')
+      worktree = createWorktree('snapshot-conflict', 'main', root)
+      writeFileSync(join(worktree.path, 'README.md'), 'task\n')
+      writeFileSync(join(root, 'README.md'), 'user later\n')
+      const head = git(['rev-parse', 'HEAD'], root).stdout
+      expect(() => mergeWorktreeBack(worktree!, 'commit', 'task', ['README.md'])).toThrow(
+        MergeConflictError,
+      )
+      const content = readFileSync(join(root, 'README.md'), 'utf8')
+      expect(content).toContain('<<<<<<<')
+      expect(content).toContain('user later')
+      expect(content).toContain('task')
+      expect(existsSync(worktree.path)).toBe(true)
+      expect(openWorktree(root, worktree.path, worktree.branch)?.snapshot).toBe(true)
+      expect(git(['rev-parse', 'HEAD'], root).stdout).toBe(head)
+    } finally {
+      worktree?.cleanup()
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('applies onto an advanced user branch without moving it again', () => {
+    const root = snapshotFixture()
+    let worktree: Worktree | undefined
+    try {
+      writeFileSync(join(root, 'README.md'), 'Dev\n')
+      worktree = createWorktree('snapshot-advanced', 'main', root)
+      writeFileSync(join(worktree.path, 'README.md'), 'task\n')
+      writeFileSync(join(root, 'later.txt'), 'later\n')
+      git(['add', 'later.txt'], root)
+      expect(git(['commit', '-m', 'user advanced'], root).exitCode).toBe(0)
+      const head = git(['rev-parse', 'HEAD'], root).stdout
+      expect(mergeWorktreeBack(worktree, 'commit', 'task', ['README.md'])).toBeNull()
+      expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe('task\n')
+      expect(readFileSync(join(root, 'later.txt'), 'utf8')).toBe('later\n')
+      expect(git(['rev-parse', 'HEAD'], root).stdout).toBe(head)
+    } finally {
+      if (worktree && existsSync(worktree.path)) worktree.cleanup()
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('keeps fast-forward merging for a clean tree', () => {
+    const root = snapshotFixture()
+    let worktree: Worktree | undefined
+    try {
+      const head = git(['rev-parse', 'HEAD'], root).stdout
+      worktree = createWorktree('snapshot-clean', 'main', root)
+      expect(worktree.snapshot ?? false).toBe(false)
+      writeFileSync(join(worktree.path, 'README.md'), 'task\n')
+      const merged = mergeWorktreeBack(worktree, 'commit', 'task', ['README.md'])
+      expect(merged).toBe(git(['rev-parse', 'HEAD'], root).stdout)
+      expect(merged).not.toBe(head)
+      expect(git(['status', '--porcelain'], root).stdout).toBe('')
+    } finally {
+      if (worktree && existsSync(worktree.path)) worktree.cleanup()
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})
 
 describe('worktree setup script', () => {
   it('runs in the worktree with both root variables and tolerates unavailable symlinks on Windows', () => {

@@ -1,4 +1,14 @@
-import { cpSync, existsSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, win32 } from 'node:path'
 import { recordAttempt } from './attempts.ts'
 import { isBuildArtifact } from './effective-outputs.ts'
@@ -11,7 +21,12 @@ import {
 import { ignoreSelf } from './git-exclude.ts'
 import { withGitLock } from './git-lock.ts'
 import { normalizeRelPath, resolveProjectPath } from './path-policy.ts'
-import { derivedFilesFor, discardDerivedFiles, resolveSandboxBase } from './sandbox-policy.ts'
+import {
+  derivedFilesFor,
+  discardDerivedFiles,
+  listDirtyFiles,
+  resolveSandboxBase,
+} from './sandbox-policy.ts'
 
 export interface Worktree {
   path: string
@@ -22,6 +37,7 @@ export interface Worktree {
   setupArtifacts: string[]
   /** HEAD of the base branch immediately before the successful merge. */
   mergedBaseSha?: string
+  snapshot?: boolean
   cleanup: () => void
 }
 
@@ -169,6 +185,9 @@ export function openWorktree(
     baseBranch: base,
     projectRoot,
     setupArtifacts: worktreeSetupArtifacts(path),
+    snapshot:
+      git(['config', '--bool', `branch.${branch}.orchestosSnapshot`], projectRoot).stdout ===
+      'true',
     cleanup: () => {
       const removed = git(['worktree', 'remove', '--force', '--', path], projectRoot)
       if (removed.exitCode !== 0) throw new Error(`Failed to remove worktree: ${removed.stderr}`)
@@ -176,6 +195,23 @@ export function openWorktree(
       if (deleted.exitCode !== 0)
         throw new Error(`Failed to delete worktree branch: ${deleted.stderr}`)
     },
+  }
+}
+
+function withWorkingTreeIndex<T>(projectRoot: string, action: (env: NodeJS.ProcessEnv) => T): T {
+  const temporary = mkdtempSync(join(tmpdir(), 'orchestos-snapshot-'))
+  const env = { ...commitEnv(process.env), GIT_INDEX_FILE: join(temporary, 'index') }
+  try {
+    for (const args of [
+      ['read-tree', 'HEAD'],
+      ['add', '-A', '--', '.', ':(exclude).orchestos'],
+    ]) {
+      const result = git(args, projectRoot, env)
+      if (result.exitCode !== 0) throw new Error(`Cannot snapshot working tree: ${result.stderr}`)
+    }
+    return action(env)
+  } finally {
+    rmSync(temporary, { recursive: true, force: true })
   }
 }
 
@@ -207,15 +243,28 @@ export function createWorktree(
     )
   }
 
-  // create branch from baseBranch
+  const currentBranch = git(['symbolic-ref', '--quiet', '--short', 'HEAD'], projectRoot)
+  const snapshot = currentBranch.stdout === baseBranch && listDirtyFiles(projectRoot).length > 0
+  const forkSha = snapshot
+    ? withWorkingTreeIndex(projectRoot, (env) => {
+        const tree = git(['write-tree'], projectRoot, env)
+        if (tree.exitCode !== 0) throw new Error(`Cannot write snapshot tree: ${tree.stderr}`)
+        return git(
+          ['commit-tree', tree.stdout, '-p', 'HEAD', '-m', 'orchestos: snapshot of working tree'],
+          projectRoot,
+          env,
+        )
+      })
+    : branchCheck
+  if (forkSha.exitCode !== 0) throw new Error(`Cannot create snapshot: ${forkSha.stderr}`)
+
   ignoreSelf(join(projectRoot, '.orchestos', 'worktrees'))
 
-  const branchResult = git(['branch', '--', branch, baseBranch], projectRoot)
+  const branchResult = git(['branch', '--', branch, forkSha.stdout], projectRoot)
   if (branchResult.exitCode !== 0) {
     throw new Error(`Failed to create branch "${branch}": ${branchResult.stderr}`)
   }
 
-  const forkSha = git(['rev-parse', baseBranch], projectRoot)
   const forkConfig =
     forkSha.exitCode === 0
       ? git(['config', `branch.${branch}.orchestosForkPoint`, forkSha.stdout], projectRoot)
@@ -223,6 +272,13 @@ export function createWorktree(
   if (forkConfig.exitCode !== 0) {
     git(['branch', '-D', '--', branch], projectRoot)
     throw new Error(`Failed to persist worktree fork point: ${forkConfig.stderr}`)
+  }
+  if (snapshot) {
+    const config = git(['config', `branch.${branch}.orchestosSnapshot`, 'true'], projectRoot)
+    if (config.exitCode !== 0) {
+      git(['branch', '-D', '--', branch], projectRoot)
+      throw new Error(`Failed to persist snapshot metadata: ${config.stderr}`)
+    }
   }
 
   // create worktree
@@ -329,7 +385,7 @@ ${setupScript}`,
     }
   }
 
-  return { path: worktreeDir, branch, baseBranch, projectRoot, setupArtifacts, cleanup }
+  return { path: worktreeDir, branch, baseBranch, projectRoot, setupArtifacts, snapshot, cleanup }
 }
 
 // Mes 22/E.5 — toda esta función toca `worktree.projectRoot` (checkout, merge,
@@ -446,6 +502,40 @@ function mergeWorktreeBackLocked(
   const clean = git(['clean', '-fdq', '--', '.', ':!node_modules'], worktree.path)
   if (clean.exitCode !== 0)
     throw new Error(`git clean excluded changes failed in worktree: ${clean.stderr}`)
+
+  if (worktree.snapshot) {
+    const patch = Bun.spawnSync(['git', 'diff', '--binary', forkPoint, worktree.branch], {
+      cwd: worktree.path,
+    })
+    if (patch.exitCode !== 0) throw new Error(`Cannot read task patch: ${patch.stderr}`)
+    if (patch.stdout.length) {
+      withWorkingTreeIndex(worktree.projectRoot, (env) => {
+        // --3way implies --index: a temporary index matches today's files while preserving user staging.
+        const apply = Bun.spawnSync(['git', 'apply', '--3way'], {
+          cwd: worktree.projectRoot,
+          env,
+          stdin: patch.stdout,
+        })
+        if (apply.exitCode !== 0) {
+          const conflicts = Bun.spawnSync(['git', 'diff', '--name-only', '--diff-filter=U', '-z'], {
+            cwd: worktree.projectRoot,
+            env,
+          })
+          const files = conflicts.stdout.toString().split('\0').filter(Boolean)
+          if (conflicts.exitCode === 0 && files.length)
+            throw new MergeConflictError(
+              files,
+              worktree.baseBranch,
+              `La tarea choca con cambios posteriores a la foto en: ${files.join(', ')}. Los marcadores de conflicto están en el árbol del usuario; la rama y el worktree de la tarea se conservan. Resuelve los archivos conservando ambos cambios.`,
+            )
+          throw new Error(`Cannot apply task snapshot; worktree preserved: ${apply.stderr}`)
+        }
+      })
+    }
+    delete worktree.mergedBaseSha
+    worktree.cleanup()
+    return null
+  }
 
   // Mes 22/E.9 — descarte defensivo de los archivos derivados declarados, como resolveSandboxMode()
   // ya descarta al empezar la corrida (sandbox-policy.ts). Entre ese momento y

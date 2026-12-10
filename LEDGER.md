@@ -781,3 +781,10 @@ los fallos sin veredicto del juez no alteran la confianza y los ids vacíos no g
 **Por qué**: añade verificación web después de los checks existentes, incluso los declarados;
 los errores vuelven por el mismo camino de reintento con el trabajo conservado.
 **Fuente**: `docs/specs/VER.1.1.md`.
+
+## 2026-12-10 — Codex (ejecutor NORTE.2.8)
+
+**Regla tocada**: `src/run/harness.ts`, archivos excluidos de la tarea.
+**Clasificación**: RESPETÓ.
+**Por qué**: una tarea que parte de la foto del árbol incluye los cambios de Dev; su tarjeta no los registra como excluidos.
+**Fuente**: `docs/specs/NORTE.2.8.md`.

@@ -195,7 +195,7 @@ describe('resolveSandboxMode — runs-summary.json (E.1/E.9)', () => {
       const result = resolveSandboxMode(dir)
       expect(result.mode).toBe('worktree')
       const warning = result.warnings.join('\n')
-      expect(warning).toContain('1 uncommitted file not included')
+      expect(warning).toContain('1 uncommitted file included in the working tree snapshot')
       expect(warning).toContain('tasks.yaml')
       expect(warning).not.toContain('runs-summary.json')
     } finally {
@@ -321,7 +321,9 @@ describe('listDirtyFiles / DirtyTreeError (ERP.4.13)', () => {
       for (let i = 0; i < 12; i++) writeFileSync(join(dir, `sucio-${i}.txt`), 'x')
       const result = resolveSandboxMode(dir)
       expect(result.mode).toBe('worktree')
-      expect(result.warnings.join('\n')).toContain('12 uncommitted files not included')
+      expect(result.warnings.join('\n')).toContain(
+        '12 uncommitted files included in the working tree snapshot',
+      )
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

@@ -107,14 +107,16 @@ export function resolveSandboxMode(
   // rechaza sobrescribir un cambio local sin commitear. Best-effort.
   const derivedFiles = derivedFilesFor(projectRoot)
   discardDerivedFiles(projectRoot, derivedFiles)
-  // El worktree nace de HEAD: lo sin commitear no entra ni bloquea; se avisa cuántos archivos quedan fuera.
+  const resolved = resolveSandboxBase(projectRoot, warnings)
+  const current = git(['symbolic-ref', '--quiet', '--short', 'HEAD'], projectRoot)
+  const snapshot = resolved.mode === 'worktree' && current.stdout === resolved.branch
   const dirtyFiles = listDirtyFilesWithDerived(projectRoot, false, derivedFiles)
   if (dirtyFiles.length > 0)
     warnings.push(
-      `${dirtyFiles.length} uncommitted file${dirtyFiles.length === 1 ? '' : 's'} not included in the isolated copy: ${dirtyFiles.slice(0, 10).join(', ')}${dirtyFiles.length > 10 ? ', …' : ''}`,
+      `${dirtyFiles.length} uncommitted file${dirtyFiles.length === 1 ? '' : 's'} ${snapshot ? 'included in the working tree snapshot' : 'not included in the isolated copy'}: ${dirtyFiles.slice(0, 10).join(', ')}${dirtyFiles.length > 10 ? ', …' : ''}`,
     )
 
-  return resolveSandboxBase(projectRoot, warnings)
+  return resolved
 }
 
 /** Resolve the same base for new worktrees and legacy preserved attempts. */
