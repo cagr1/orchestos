@@ -584,6 +584,11 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `method/detail/historia.md` del vault), `CLAUDE.md` 4.112 → 3.345 (historia en `docs/done/claude-md-historia.md`),
   `MEMORY.md` 7.871 → 6.477 (6 memorias a `archive/`: repetían reglas escritas o estaban viejas, p. ej. "nunca
   `--no-verify`").
+- [ ] **USO.89 — Un CLI roto se muestra como `ENOEXEC` crudo.** (Carlos, 12-10, Design Feedback) `~/.local/bin/claude`
+  apunta a un `claude.exe` que es un script de una línea sin shebang ("claude native binary not installed": el
+  postinstall de npm no corrió) → `posix_spawn` da `ENOEXEC` y la UI lo muestra tal cual. La sonda de proveedores
+  debe ejecutar el binario y, si no arranca, mostrar "Claude CLI no instalado correctamente" con la acción para
+  repararlo (reinstalar), para cualquier CLI.
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).

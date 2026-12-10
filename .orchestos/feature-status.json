@@ -292,6 +292,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.89",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Un CLI roto se muestra como `ENOEXEC` crudo",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.82",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
