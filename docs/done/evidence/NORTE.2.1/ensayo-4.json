@@ -1,0 +1,34 @@
+{
+  "phases": {
+    "A": {
+      "ms": 151459,
+      "ok": true,
+      "error": null,
+      "screenshots": ["A.png"],
+      "enterAt": 1796925044339,
+      "queued": true,
+      "enterFailed": false,
+      "proposedTaskInsteadOfEdit": false,
+      "previewMs": 151449,
+      "withinTarget": true,
+      "browserUrl": "http://127.0.0.1:55999/",
+      "gitExists": true
+    },
+    "B": {
+      "ms": 359822,
+      "ok": false,
+      "error": "Error: Timeout: Preview título cambiado",
+      "screenshots": ["B-composer.png", "B.png"],
+      "enterAt": 1796925196000,
+      "queued": true,
+      "enterFailed": false
+    },
+    "C": {
+      "ms": 3460374,
+      "ok": false,
+      "error": "TimeoutError: locator.fill: Timeout 1499998ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[data-composer-region] textarea:visible').last()\u001b[22m\n",
+      "screenshots": ["C.png"]
+    }
+  },
+  "totalMs": 3975517
+}
