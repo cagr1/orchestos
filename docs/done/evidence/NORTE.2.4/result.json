@@ -1,0 +1,9 @@
+{
+  "phases": {},
+  "totalMs": 4495,
+  "smoke": {
+    "ok": true,
+    "error": null,
+    "screenshots": ["smoke.png"]
+  }
+}

@@ -204,11 +204,15 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     pasan (git solo, tarea done + QA pass en ~2 min); el banner "not a git repository" siguió visible con `.git` ya
     creado. Enter envió siempre (USO.82 no aparece). Script corregido: la tarea arranca sola, sin botón Run.
   - [ ] **NORTE.2.2 — Vista previa automática.** OrchestOS levanta el servidor de desarrollo del proyecto y el
-    Browser lo carga solo; hoy no existe (los gates de VIS arrancaban Vite desde el script). Pendiente de GO.
-  - [ ] **NORTE.2.3 — En Dev el agente edita, no propone tarea.** Salvo que se le pida una tarea. Pendiente de GO.
-  - [ ] **NORTE.2.4 — Proyecto vacío nace con git.** Banner "not a git repository" en un proyecto vacío y visible
+    Browser lo carga solo; hoy no existe (los gates de VIS arrancaban Vite desde el script). GO de Carlos 2026-12-10.
+  - [ ] **NORTE.2.3 — En Dev el agente edita, no propone tarea.** Salvo que se le pida una tarea. GO de Carlos 2026-12-10.
+  - [x] **NORTE.2.4 — Proyecto vacío nace con git.** Banner "not a git repository" en un proyecto vacío y visible
     aun con `.git` creado (lee el estado una vez). Choca con `src/projects/ensure.ts:5` ("registrar nunca implica
-    inicializar"). Pendiente de GO.
+    inicializar"). GO de Carlos 2026-12-10.
+    Hecho: `ensureProject` llama `ensureGitForEmptyProject` al registrar (solo carpetas con archivos de OrchestOS;
+    sin identidad git no falla y queda el botón). Test `NORTE.2.4` en `projects-choose.test.ts` (rojo sin el arreglo).
+    Gate en vivo: smoke del ensayo sin banner, `docs/done/evidence/NORTE.2.4/live.log`.
+    Sin delegación: fix chico del cerebro. Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): sin defectos
 
 Orden de trabajo (Carlos, 2026-12-04). NORTE.1 da la cifra que ordena lo demás (intervenciones humanas por
 corrida); cada fallo que muestre se abre aquí con su evidencia. USO.59 y USO.60 tienen el código hecho y se cierran

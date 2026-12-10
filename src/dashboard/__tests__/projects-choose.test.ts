@@ -3,12 +3,15 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-async function runIsolated(body: string): Promise<Record<string, unknown>> {
+async function runIsolated(
+  body: string,
+  extraEnv: Record<string, string> = {},
+): Promise<Record<string, unknown>> {
   const home = mkdtempSync(join(tmpdir(), 'orchestos-project-choose-'))
   try {
     const proc = Bun.spawn(['bun', '-e', body], {
       cwd: process.cwd(),
-      env: { ...process.env, ORCHESTOS_HOME: home },
+      env: { ...process.env, ORCHESTOS_HOME: home, ...extraEnv },
       stdout: 'pipe',
       stderr: 'pipe',
     })
@@ -56,6 +59,29 @@ describe('UI.9.4 — native dashboard project picker', () => {
     expect(result.second).toMatchObject({ status: 200, body: { id: first.body.id } })
     expect(result.rows).toMatchObject({ status: 200, body: [first.body] })
     expect(result.filesUnchanged).toBe(true)
+  })
+
+  it('NORTE.2.4: an empty folder gets git when registered', async () => {
+    const result = await runIsolated(
+      `
+      const { existsSync, mkdirSync } = await import('node:fs')
+      const { join } = await import('node:path')
+      const { runMigrations } = await import('./src/db/migrate.ts')
+      const { handleApiProjectChoose } = await import('./src/dashboard/handlers/projects.ts')
+      runMigrations()
+      const root = join(process.env.ORCHESTOS_HOME, 'empty-project')
+      mkdirSync(root, { recursive: true })
+      const response = await handleApiProjectChoose(async () => root, () => 'darwin')
+      process.stdout.write(JSON.stringify({ status: response.status, git: existsSync(join(root, '.git')) }))
+    `,
+      {
+        GIT_AUTHOR_NAME: 't',
+        GIT_AUTHOR_EMAIL: 't@t',
+        GIT_COMMITTER_NAME: 't',
+        GIT_COMMITTER_EMAIL: 't@t',
+      },
+    )
+    expect(result).toEqual({ status: 200, git: true })
   })
 
   it('leaves the database unchanged when selection is cancelled, fails, or is unavailable', async () => {
