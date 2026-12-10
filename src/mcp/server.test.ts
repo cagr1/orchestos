@@ -409,12 +409,13 @@ describe('AT.20 ronda 2', () => {
   test('codex exec: el servidor va por -c solo si se ofrece la herramienta', () => {
     const offer = { tools: ['create_task'], root: '/proj' }
     const mcp = codexExecMcpArgs(offer)
-    expect(mcp.filter((a) => a === '-c')).toHaveLength(3)
+    expect(mcp.filter((a) => a === '-c')).toHaveLength(4)
     expect(mcp[1]).toBe(`mcp_servers.orchestos.command=${JSON.stringify(process.execPath)}`)
     expect(mcp[3]).toBe(
       `mcp_servers.orchestos.args=${JSON.stringify([SERVER, '--tools', 'create_task', '--root', '/proj'])}`,
     )
     expect(mcp[5]).toBe('mcp_servers.orchestos.default_tools_approval_mode="approve"')
+    expect(mcp[7]).toStartWith('mcp_servers.orchestos.env={')
     expect(buildCodexChatArgs('p', undefined, undefined, [], offer).join(' ')).toContain(
       'mcp_servers.orchestos.command',
     )

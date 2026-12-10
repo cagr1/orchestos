@@ -172,15 +172,15 @@ export function codexExecMcpArgs(offer: McpOffer): string[] {
   const prefix = `mcp_servers.${MCP_SERVER_NAME}`
   return [
     '-c',
-    `${prefix}.env={${Object.entries(env)
-      .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
-      .join(',')}}`,
-    '-c',
     `${prefix}.command=${JSON.stringify(command)}`,
     '-c',
     `${prefix}.args=${JSON.stringify(args)}`,
     '-c',
     `${prefix}.default_tools_approval_mode="approve"`,
+    '-c',
+    `${prefix}.env={${Object.entries(env)
+      .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
+      .join(',')}}`,
   ]
 }
 
