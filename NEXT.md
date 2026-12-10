@@ -14,12 +14,15 @@ automático (`node scripts/live/norte2-ensayo.mjs <out>`, agentes Codex; A ≤ 1
 `1430c6c2`; ensayo falla rápido `548cb615`; ensayos 4–5 `42d65180`, `47a67270`; USO.89 anotado `788b0ac2`.
 
 ## Orden — todo en `/effort medium`
-1. **NORTE.2 en vivo con Carlos.** Ensayo 6 pasó A (2 min 14 s), B (44 s) y C (3 min 43 s, QA pass):
-   `docs/done/evidence/NORTE.2.1/ensayo-6.json`. 2.13 cerrado `513c2b13` (el panel adopta el servidor del agente).
-2. **NORTE.2.6** (2.6a: quitar topes, aviso 90 s, detener a 5 min) — spec `docs/specs/NORTE.2.6.md`. Ejecutor paró
-   5 veces por casos no cubiertos: la plantilla de `delegate` (`~/.agent-method/bin/delegate:120`, "para y
-   repórtalo") prevalece sobre la regla de ambigüedad del spec. Decisión de Carlos pendiente (abajo). Luego 2.6b.
-3. Anotado: el agente deja 4 terminales de dev abiertas (install/dev repetidos). Después: paralelo (`IDEAS.md` #56).
+1. **NORTE.2.14 — EN CURSO (GO Carlos 12-10).** Plan y referentes en PLAN NORTE.2.14 (INS-2026-038). Hecho, sin
+   commitear: un solo servidor por proyecto (`dev-processes.ts`: otro comando lo reemplaza en la misma pestaña,
+   arranques en serie); Browser sin auto-arranque con botón Start + comando (`DevPreviewPanel.tsx`; Start también en
+   la línea de estado si hay URL vieja); pestaña reutilizada (`OpenCodeTerminal.tsx` evento `start`, `App.tsx`
+   re-etiqueta). Tests NORTE.2.14 rojos con el código anterior, 20/20 verdes; `typecheck` ok.
+   Falta: descripción de `run_in_terminal` (solo servidor, `src/mcp/run-in-terminal.ts`), `test:coverage`, `qa`,
+   gate en vivo (Browser abre sin arrancar; Start; agente reemplaza en la misma pestaña), commit.
+2. **NORTE.2 en vivo con Carlos** tras 2.14 (ensayo 6 pasó A/B/C); antes reiniciar su 4242 (Bun no recarga).
+3. **NORTE.2.6** (2.6a) — spec `docs/specs/NORTE.2.6.md`; bloqueado por la decisión de abajo. Luego 2.6b.
 
 Trampas: no editar `src/` mientras corre un ejecutor delegado o un ensayo (usan el árbol: Sol abortó 2.8 la 1.ª vez).
 Esperas en background por archivo o PID, nunca `pgrep -f "<patrón>"` (se encuentra a sí mismo y no termina).
