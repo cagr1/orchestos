@@ -195,6 +195,9 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   Sin delegación: fixes de una a cinco líneas, hechos por el cerebro con captura.
 - [ ] **NORTE.2 — Una web desde cero, codo a codo.** Sesión real con Carlos, proyecto nuevo (no copia): primera
   versión en < 15 min; cada vuelta señalar → cambio visible en < 2 min. Se mide en vivo; NORTE.1 queda retirado.
+  - [ ] **NORTE.2.1 — Ensayo automático antes de hacerlo con Carlos.** (Carlos, 2026-12-10: "no probarlo a medias")
+    Script que recorre proyecto vacío → primera versión → señalar → cambio → primera tarea, con agentes Codex, y
+    deja tiempos y fallos. Spec: `docs/specs/NORTE.2.1.md`.
 
 Orden de trabajo (Carlos, 2026-12-04). NORTE.1 da la cifra que ordena lo demás (intervenciones humanas por
 corrida); cada fallo que muestre se abre aquí con su evidencia. USO.59 y USO.60 tienen el código hecho y se cierran
@@ -524,6 +527,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   sesiones de proyectos quitados (`removed_at`) y el cliente pedía sus mensajes → 410. Arreglo: la consulta excluye
   proyectos quitados (`src/db/chat-sessions.ts`); restaurar el proyecto las devuelve. Test `USO.81` en
   `chat-sessions.test.ts` (rojo sin el arreglo). En vivo: perfil limpio sin petición a la sesión. El fallo h no se reprodujo.
+  Sin delegación: fix chico del cerebro (un archivo + test).
   Ejecutado por: claude-opus-5-5 (fix chico) · revisión qa (gpt-6.1-sol): sin defectos · Gate en vivo: docs/done/evidence/USO.81/live.log
 - [x] **USO.84 — "I write code" decide si se ven el diff, el editor y la terminal.** (Carlos, 2026-12-04: "si yo pongo
   sí, se ve todo; si pongo no, no se muestra"; quien programa quiere ver el diff, como en otros ADE) El ajuste ya existe
