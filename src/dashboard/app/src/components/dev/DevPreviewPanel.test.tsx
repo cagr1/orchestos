@@ -26,6 +26,8 @@ type Process = { command: string; code: number | null; url?: string }
 type Scenario = {
   entries?: Process[]
   command?: string | null
+  /** NORTE.2.2: answers of successive command reads (the project gains a dev script mid-session). */
+  commands?: (string | null)[]
   next?: Process[]
   saved?: string
   manual?: string
@@ -79,6 +81,7 @@ function preview(options: Scenario): {
         throw new Error('Missing project scope');
       if (url.pathname === '/api/dev-processes/command') {
         commandRead = true;
+        if (options.commands) return Response.json({ command: options.commands.shift() ?? null });
         return Response.json({ command: options.command ?? null });
       }
       if (url.pathname === '/api/dev-processes') {
@@ -128,7 +131,7 @@ function preview(options: Scenario): {
     try {
       render();
       for (const effect of effects) cleanups.push(effect());
-      const deadline = Date.now() + 2000;
+      const deadline = Date.now() + 5000;
       while (true) {
         await new Promise((resolve) => setTimeout(resolve, 5));
         if (dirty) render();
@@ -154,6 +157,16 @@ function preview(options: Scenario): {
   expect(result.exitCode).toBe(0)
   return JSON.parse(result.stdout.toString())
 }
+
+test('NORTE.2.2: Preview starts the dev server once the empty project gains a dev script', () => {
+  const result = preview({
+    commands: [null, 'npm run dev'],
+    next: [{ command: 'npm run dev', code: null, url: 'http://localhost:5173/' }],
+    waitFor: 'http://localhost:5173/',
+  })
+  expect(result.posts).toEqual([{ command: 'npm run dev', origin: 'preview' }])
+  expect(result.url).toBe('http://localhost:5173/')
+})
 
 test('Preview reuses a live process URL without POST and saves it for the agent', () => {
   const result = preview({

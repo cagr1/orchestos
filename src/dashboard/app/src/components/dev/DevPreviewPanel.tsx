@@ -407,19 +407,26 @@ export function DevPreviewPanel({
         setInput(next)
         localStorage.setItem(previewUrlKey(projectId), next)
       }
-      const entries = await list()
-      if (!current()) return
-      const live = entries.find((entry) => entry.code === null && entry.url)
-      if (live?.url) {
-        choose(live.url)
-        return
+      // NORTE.2.2: un proyecto vacío aún no tiene servidor ni comando; el agente los crea durante la sesión.
+      let command: string | null = null
+      while (current()) {
+        const live = (await list()).find((entry) => entry.code === null && entry.url)
+        if (!current()) return
+        if (live?.url) {
+          choose(live.url)
+          return
+        }
+        const response = await fetch(
+          `/api/dev-processes/command?project=${encodeURIComponent(projectId)}`,
+          { signal: controller.signal },
+        )
+        if (!response.ok) return
+        ;({ command } = (await response.json()) as { command: string | null })
+        if (command) break
+        await new Promise((resolve) => {
+          pollTimer = setTimeout(resolve, 1500)
+        })
       }
-      const response = await fetch(
-        `/api/dev-processes/command?project=${encodeURIComponent(projectId)}`,
-        { signal: controller.signal },
-      )
-      if (!response.ok) return
-      const { command } = (await response.json()) as { command: string | null }
       if (!current() || !command) return
       setStatus({ text: `Starting ${command}…` })
       deadlineTimer = setTimeout(() => {
