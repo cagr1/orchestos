@@ -268,7 +268,8 @@ try {
     result.smoke = { ok: true, error: null, screenshots: [] }
     await capture(result.smoke, 'smoke')
   } else {
-    await phase('A', 20 * 60_000, async (entry, deadline, remaining) => {
+    // Carlos (12-10): una web que no está en 15 min es un problema; el ensayo falla rápido, no espera 1 h.
+    await phase('A', 15 * 60_000, async (entry, deadline, remaining) => {
       try {
         await send(
           entry,
@@ -295,7 +296,7 @@ try {
       }
     })
     if (result.phases.A.ok) {
-      await phase('B', 6 * 60_000, async (entry, deadline, remaining) => {
+      await phase('B', 3 * 60_000, async (entry, deadline, remaining) => {
         await page
           .getByRole('button', { name: 'Select element', exact: true })
           .click({ timeout: remaining() })
@@ -325,72 +326,73 @@ try {
     } else {
       result.phases.B = { ms: 0, ok: false, error: 'Requiere A ok', skipped: true, screenshots: [] }
     }
-    await phase('C', 25 * 60_000, async (entry, deadline, remaining) => {
-      const before = await api('/api/tasks')
-      const previous = new Set((before.tasks ?? []).map((task) => task.id))
-      await send(
-        entry,
-        remaining,
-        'Crea una tarea para agregar una sección de testimonios con 3 testimonios.',
-      )
-      const card = await until(
-        async () => {
-          for (const item of await page.locator('[data-task-id]').all()) {
-            if (!previous.has(await item.getAttribute('data-task-id'))) return item
-          }
-          return false
-        },
-        deadline,
-        'tarjeta de tarea',
-      )
-      entry.taskId = await card.getAttribute('data-task-id')
-      const initialize = page.getByRole('button', { name: 'Initialize git', exact: true })
-      entry.gitBeforeTask = existsSync(path.join(root, '.git'))
-      entry.uso59Failed = !entry.gitBeforeTask && (await initialize.isVisible())
-      if (entry.uso59Failed) {
-        await capture(entry, 'C-initialize-git')
-        await initialize.click({ timeout: remaining() })
-        await initialize.waitFor({ state: 'hidden', timeout: remaining() })
-      }
-      const control = await until(
-        async () => {
-          for (const name of ['Approve & Run', 'Commit & Run', 'Run']) {
-            const button = card.getByRole('button', { name, exact: true })
-            if (await button.isVisible()) return button
-          }
-          // La tarea puede arrancar sola al crearse: entonces no hay control que pulsar.
-          const response = await api('/api/tasks')
-          const row = response.tasks?.find((task) => task.id === entry.taskId)
-          return row && !['pending', 'proposed'].includes(row.status) ? 'auto' : false
-        },
-        deadline,
-        'control de lanzamiento',
-      )
-      entry.launchControl = control === 'auto' ? 'auto' : await control.innerText()
-      if (control !== 'auto') await control.click({ timeout: remaining() })
-      const task = await until(
-        async () => {
-          const response = await api('/api/tasks')
-          if (response.error) throw new Error(response.error)
-          const task = response.tasks?.find((row) => row.id === entry.taskId)
-          if (!task) return false
-          entry.status = task.status
-          entry.retryCount = task.retryCount
-          entry.qaVerdict = task.qaVerdict
-          entry.launch = task.launch
-          return ['done', 'failed_permanent', 'paused'].includes(task.status) &&
-            task.launch?.settled
-            ? task
-            : false
-        },
-        deadline,
-        'tarea terminal',
-      )
-      if (task.status !== 'done' || task.qaVerdict !== 'pass') {
-        throw new Error(`Tarea ${task.status}; QA ${task.qaVerdict ?? 'missing'}`)
-      }
-      if (entry.uso59Failed) throw new Error('USO.59: fue necesario Initialize git')
-    })
+    if (result.phases.A.ok)
+      await phase('C', 10 * 60_000, async (entry, deadline, remaining) => {
+        const before = await api('/api/tasks')
+        const previous = new Set((before.tasks ?? []).map((task) => task.id))
+        await send(
+          entry,
+          remaining,
+          'Crea una tarea para agregar una sección de testimonios con 3 testimonios.',
+        )
+        const card = await until(
+          async () => {
+            for (const item of await page.locator('[data-task-id]').all()) {
+              if (!previous.has(await item.getAttribute('data-task-id'))) return item
+            }
+            return false
+          },
+          deadline,
+          'tarjeta de tarea',
+        )
+        entry.taskId = await card.getAttribute('data-task-id')
+        const initialize = page.getByRole('button', { name: 'Initialize git', exact: true })
+        entry.gitBeforeTask = existsSync(path.join(root, '.git'))
+        entry.uso59Failed = !entry.gitBeforeTask && (await initialize.isVisible())
+        if (entry.uso59Failed) {
+          await capture(entry, 'C-initialize-git')
+          await initialize.click({ timeout: remaining() })
+          await initialize.waitFor({ state: 'hidden', timeout: remaining() })
+        }
+        const control = await until(
+          async () => {
+            for (const name of ['Approve & Run', 'Commit & Run', 'Run']) {
+              const button = card.getByRole('button', { name, exact: true })
+              if (await button.isVisible()) return button
+            }
+            // La tarea puede arrancar sola al crearse: entonces no hay control que pulsar.
+            const response = await api('/api/tasks')
+            const row = response.tasks?.find((task) => task.id === entry.taskId)
+            return row && !['pending', 'proposed'].includes(row.status) ? 'auto' : false
+          },
+          deadline,
+          'control de lanzamiento',
+        )
+        entry.launchControl = control === 'auto' ? 'auto' : await control.innerText()
+        if (control !== 'auto') await control.click({ timeout: remaining() })
+        const task = await until(
+          async () => {
+            const response = await api('/api/tasks')
+            if (response.error) throw new Error(response.error)
+            const task = response.tasks?.find((row) => row.id === entry.taskId)
+            if (!task) return false
+            entry.status = task.status
+            entry.retryCount = task.retryCount
+            entry.qaVerdict = task.qaVerdict
+            entry.launch = task.launch
+            return ['done', 'failed_permanent', 'paused'].includes(task.status) &&
+              task.launch?.settled
+              ? task
+              : false
+          },
+          deadline,
+          'tarea terminal',
+        )
+        if (task.status !== 'done' || task.qaVerdict !== 'pass') {
+          throw new Error(`Tarea ${task.status}; QA ${task.qaVerdict ?? 'missing'}`)
+        }
+        if (entry.uso59Failed) throw new Error('USO.59: fue necesario Initialize git')
+      })
   }
 } catch (error) {
   result.error = String(error)

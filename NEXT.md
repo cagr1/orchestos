@@ -8,7 +8,7 @@ Arranque: `bun run agent:preflight -- --item <ID> --agent claude`. Lista viva: `
 ## Rumbo
 Codo a codo (Carlos, 12-08): ver la web en vivo, señalar con el puntero, mandarlo al chat y ver el cambio. NORTE.2:
 web desde cero, primera versión rápida, vuelta señalar→cambio < 2 min. Antes de llamar a Carlos, el ensayo
-automático (`node scripts/live/norte2-ensayo.mjs <out>`, agentes Codex, ~10 min; `--smoke` sin cupo) tiene que pasar
+automático (`node scripts/live/norte2-ensayo.mjs <out>`, agentes Codex; A ≤ 15 min, B ≤ 3, C ≤ 10, A falla → corta; `--smoke` sin cupo) tiene que pasar
 A, B y C. Principio (12-10): OrchestOS es capa leve; nada que juegue contra el agente (sin topes de reloj).
 12-10: USO.81 `bf8edbc5`; NORTE.2.1 ensayo `d740bdf9`; 2.4 git al registrar `984c9b7b`; 2.3 Dev edita
 `c2243d8b`; 2.2 preview reintenta `a9c037b9`; 2.5 turno sin corte a 2 min `7547703e`; plan 2.6–2.10 `e5d15ac1`,
