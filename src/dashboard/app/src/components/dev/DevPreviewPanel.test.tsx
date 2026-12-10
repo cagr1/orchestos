@@ -64,6 +64,7 @@ function preview(options: Scenario): {
         return slots[index];
       },
       useEffect(effect) { if (initial) effects.push(effect); },
+      useCallback(callback) { return callback; },
     }));
     const storage = new Map();
     globalThis.localStorage = {

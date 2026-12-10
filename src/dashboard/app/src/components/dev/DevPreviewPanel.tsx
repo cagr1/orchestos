@@ -10,7 +10,7 @@ import {
   RotateCw,
   X,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getPreviewUrl, savePreviewUrl } from '@/api/projects'
 import { ProviderLogo } from '@/components/common/ProviderLogos'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -22,6 +22,8 @@ import {
   normalizePreviewUrl,
   previewLocation,
   previewOptionsKey,
+  previewPickAllowed,
+  previewRetarget,
   previewUrlKey,
   previewViewports,
   readPreviewOptions,
@@ -76,6 +78,8 @@ export function DevPreviewPanel({
   const optionsToggle = useRef<HTMLButtonElement>(null)
   const viewport = previewViewports.find((preset) => preset.name === options.viewport)
   const currentAddress = useRef(url ?? '')
+  // Redirect chains are short; a page bouncing the panel around is not followed past this.
+  const retargetHops = useRef(0)
   useEffect(() => {
     setOptions(readPreviewOptions(projectId))
     setOptionsOpen(false)
@@ -110,7 +114,25 @@ export function DevPreviewPanel({
   const [revision, setRevision] = useState(0)
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null)
   const [proxy, setProxy] = useState<{ target: string; url: string } | null>(null)
+  const [unreachable, setUnreachable] = useState<string | null>(null)
+  const redirected = useRef<string | null>(null)
+  const editVersion = useRef(0)
+  const manualProject = useRef<string | null>(null)
+  const navigate = useCallback(
+    (next: string) => {
+      setUrl(next)
+      setInput(next)
+      currentAddress.current = next
+      manualProject.current = projectId
+      setStatus(null)
+      editVersion.current++
+      localStorage.setItem(previewUrlKey(projectId), next)
+      void savePreviewUrl(projectId, next).catch(() => {})
+    },
+    [projectId],
+  )
   const [selecting, setSelecting] = useState(false)
+  const selectingRef = useRef(false)
   const [selections, setSelections] = useState<(SelectedElement & { id: string })[]>([])
   const [targetsOpen, setTargetsOpen] = useState(false)
   const targetPicker = useRef<HTMLDivElement>(null)
@@ -235,6 +257,7 @@ export function DevPreviewPanel({
       )
   }, [selections, proxyUrl])
   const pickerMode = (on: boolean) => {
+    selectingRef.current = on
     setSelecting(on)
     if (proxyUrl)
       iframe.current?.contentWindow?.postMessage(
@@ -243,8 +266,15 @@ export function DevPreviewPanel({
       )
   }
   useEffect(() => {
+    selectingRef.current = false
     setSelecting(false)
+    // The proxy for a redirect target was opened by the request that discovered it.
+    if (url && redirected.current === url) {
+      redirected.current = null
+      return
+    }
     setProxy(null)
+    setUnreachable(null)
     if (!url) return
     const controller = new AbortController()
     void fetch(
@@ -253,17 +283,26 @@ export function DevPreviewPanel({
     )
       .then(async (response) => {
         if (!response.ok) throw new Error('Preview proxy unavailable')
-        const result = (await response.json()) as { url: string }
+        const result = (await response.json()) as { url: string; target?: string }
         if (!controller.signal.aborted) {
-          const target = new URL(url)
+          const address = result.target ?? url
+          const target = new URL(address)
           const proxied = new URL(result.url)
           proxied.pathname = target.pathname
           proxied.search = target.search
           proxied.hash = target.hash
-          setProxy({ target: url, url: proxied.href })
+          if (address !== url) {
+            redirected.current = address
+            setUrl(address)
+            setInput(address)
+            localStorage.setItem(previewUrlKey(projectId), address)
+          }
+          setProxy({ target: address, url: proxied.href })
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!controller.signal.aborted && !localPreviewUrl(url)) setUnreachable(url)
+      })
     return () => controller.abort()
   }, [url, projectId])
   useEffect(() => {
@@ -271,6 +310,18 @@ export function DevPreviewPanel({
     const origin = new URL(proxyUrl).origin
     const receive = (event: MessageEvent) => {
       if (event.origin !== origin || event.source !== iframe.current?.contentWindow) return
+      const retarget = previewRetarget(
+        event,
+        proxyUrl,
+        currentAddress.current,
+        iframe.current?.contentWindow ?? null,
+      )
+      if (retarget) {
+        if (retargetHops.current >= 5) return
+        retargetHops.current++
+        navigate(retarget)
+        return
+      }
       const location = previewLocation(event, proxyUrl, url, iframe.current?.contentWindow ?? null)
       if (location) {
         currentAddress.current = location
@@ -284,8 +335,11 @@ export function DevPreviewPanel({
         )
         return
       }
-      if (event.data?.type === 'orchestos:picker-off') setSelecting(false)
-      if (event.data?.type !== 'orchestos:pick') return
+      if (event.data?.type === 'orchestos:picker-off') {
+        selectingRef.current = false
+        setSelecting(false)
+      }
+      if (!previewPickAllowed(event, selectingRef.current)) return
       const element = event.data.element as ElementPayload
       if (
         !element ||
@@ -304,6 +358,7 @@ export function DevPreviewPanel({
         const real = new URL(url)
         pickedUrl.protocol = real.protocol
         pickedUrl.host = real.host
+        pickedUrl.port = real.port
         setSelections((items) => [
           ...items,
           { id: element.id, element: { ...element, url: pickedUrl.href }, feedback: '' },
@@ -314,9 +369,7 @@ export function DevPreviewPanel({
     }
     window.addEventListener('message', receive)
     return () => window.removeEventListener('message', receive)
-  }, [proxyUrl, url])
-  const editVersion = useRef(0)
-  const manualProject = useRef<string | null>(null)
+  }, [proxyUrl, url, navigate])
   useEffect(() => {
     if (!active || manualProject.current === projectId) return
     const saved = normalizePreviewUrl(localStorage.getItem(previewUrlKey(projectId)) ?? '')
@@ -493,20 +546,24 @@ export function DevPreviewPanel({
               const next = normalizePreviewUrl(input)
               setInvalid(!next)
               if (!next) return
-              setUrl(next)
-              setInput(next)
-              manualProject.current = projectId
-              setStatus(null)
-              editVersion.current++
-              localStorage.setItem(previewUrlKey(projectId), next)
-              void savePreviewUrl(projectId, next).catch(() => {})
+              retargetHops.current = 0
+              navigate(next)
             }}
           />
           {status && (
             <p className={status.error ? 'text-app-error' : 'text-app-muted'}>{status.text}</p>
           )}
-          {url && !localPreviewUrl(url) && (
-            <p className="text-app-muted">The agent can only open localhost URLs</p>
+          {url && unreachable === url && (
+            <p className="text-app-muted">
+              {new URL(url).host} can't load here ·{' '}
+              <button
+                type="button"
+                className="text-app-accent hover:underline"
+                onClick={() => window.open(currentAddress.current, '_blank', 'noopener')}
+              >
+                Open in browser
+              </button>
+            </p>
           )}
           {invalid && (
             <p role="alert" className="text-app-error">
@@ -652,6 +709,7 @@ export function DevPreviewPanel({
               iframe.current = frame
               if (!frame) return
               const loaded = () => {
+                selectingRef.current = false
                 setSelecting(false)
                 for (const afterLoad of afterLoads.current) afterLoad()
                 if (proxyUrl) {
@@ -670,7 +728,13 @@ export function DevPreviewPanel({
             }}
             key={revision}
             title="Preview"
-            src={proxyUrl ?? url}
+            // Without top-navigation a frame-busting script cannot take over the dashboard.
+            sandbox={
+              localPreviewUrl(url)
+                ? undefined
+                : 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads'
+            }
+            src={proxyUrl ?? (localPreviewUrl(url) ? url : undefined)}
             className="shrink-0 mx-auto border-0 bg-white"
             style={
               viewport && 'width' in viewport

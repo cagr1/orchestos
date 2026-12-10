@@ -22,14 +22,32 @@ type SocketData = {
   closed?: boolean
 }
 
-export async function startPreviewProxy(target: string): Promise<{ url: string; stop(): void }> {
-  const validated = localPreviewUrl(target)
-  if (!validated) throw new Error('Preview target must be a local HTTP URL')
-  const origin = new URL(validated).origin
+function httpPreviewUrl(input: string): string | null {
+  try {
+    const url = new URL(input.trim())
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null
+  } catch {
+    return null
+  }
+}
+
+function previewTarget(target: string, external: boolean): string {
+  const validated = external ? httpPreviewUrl(target) : localPreviewUrl(target)
+  if (!validated) throw new Error(`Preview target must be ${external ? 'an' : 'a local'} HTTP URL`)
+  return validated
+}
+
+export async function startPreviewProxy(
+  target: string,
+  { external = false }: { external?: boolean } = {},
+): Promise<{ url: string; stop(): void }> {
+  const origin = new URL(previewTarget(target, external)).origin
   const sockets = new Set<ServerWebSocket<SocketData>>()
   const server = Bun.serve<SocketData>({
     hostname: '127.0.0.1',
     port: 0,
+    // HTML is buffered to inject the picker; a slow upstream (GitHub: >10 s) outlives Bun's 10 s default.
+    idleTimeout: 120,
     async fetch(req, server) {
       const incoming = new URL(req.url)
       const destination = new URL(origin)
@@ -57,7 +75,21 @@ export async function startPreviewProxy(target: string): Promise<{ url: string; 
         })
       const headers = new Headers(req.headers)
       headers.delete('host')
-      headers.set('accept-encoding', 'identity')
+      // Uncompressed pages are much slower from big sites (GitHub: ~10 s vs ~1.5 s); fetch decodes on its own.
+      if (external) headers.set('accept-encoding', 'gzip, deflate, br')
+      else headers.set('accept-encoding', 'identity')
+      if (external) {
+        headers.delete('cookie')
+        if (headers.has('origin')) headers.set('origin', origin)
+        const referer = headers.get('referer')
+        if (referer)
+          try {
+            const from = new URL(referer)
+            headers.set('referer', new URL(from.pathname + from.search, origin).href)
+          } catch {
+            headers.delete('referer')
+          }
+      }
       try {
         const response = await fetch(destination, {
           method: req.method,
@@ -66,6 +98,11 @@ export async function startPreviewProxy(target: string): Promise<{ url: string; 
           redirect: 'manual',
         })
         const resultHeaders = new Headers(response.headers)
+        if (external) {
+          // The body below is already decoded by fetch.
+          resultHeaders.delete('content-encoding')
+          resultHeaders.delete('content-length')
+        }
         resultHeaders.delete('x-frame-options')
         const policy = resultHeaders.get('content-security-policy')
         if (policy)
@@ -78,9 +115,38 @@ export async function startPreviewProxy(target: string): Promise<{ url: string; 
               .filter(Boolean)
               .join('; '),
           )
+        if (external) {
+          // The injected picker and same-origin requests over plain http break the upstream policy.
+          resultHeaders.delete('content-security-policy')
+          resultHeaders.delete('content-security-policy-report-only')
+          resultHeaders.delete('strict-transport-security')
+          resultHeaders.delete('set-cookie')
+          const location = response.headers.get('location')
+          if (location && response.status >= 300 && response.status < 400)
+            try {
+              const next = new URL(location, destination)
+              if (next.origin === origin)
+                resultHeaders.set(
+                  'location',
+                  new URL(next.pathname + next.search + next.hash, incoming.origin).href,
+                )
+              else {
+                const message = JSON.stringify({
+                  type: 'orchestos:retarget',
+                  href: next.href,
+                }).replace(/</g, '\\u003c')
+                return new Response(
+                  `<!doctype html><script>parent.postMessage(${message}, '*')</script>`,
+                  { headers: { 'content-type': 'text/html; charset=utf-8' } },
+                )
+              }
+            } catch {
+              /* An unparsable Location goes through untouched. */
+            }
+        }
         if (response.headers.get('content-type')?.includes('text/html') && req.method !== 'HEAD') {
           const html = await response.text()
-          const script = '<script src="/__orchestos/picker.js"></script>'
+          const script = `${external ? `<script>window.__orchestosUpstream=${JSON.stringify(origin)};</script>` : ''}<script src="/__orchestos/picker.js"></script>`
           const injected = /<\/head\s*>/i.test(html)
             ? html.replace(/<\/head\s*>/i, `${script}$&`)
             : script + html
@@ -136,20 +202,23 @@ export async function startPreviewProxy(target: string): Promise<{ url: string; 
 
 const proxies = new Map<
   string,
-  { target: string; proxy: Awaited<ReturnType<typeof startPreviewProxy>> }
+  { target: string; external: boolean; proxy: Awaited<ReturnType<typeof startPreviewProxy>> }
 >()
 // Serialize replacements so simultaneous requests cannot orphan a listening proxy.
 let pending = Promise.resolve()
-export function projectPreviewProxy(projectId: string, target: string): Promise<string> {
+export function projectPreviewProxy(
+  projectId: string,
+  target: string,
+  { external = false }: { external?: boolean } = {},
+): Promise<string> {
   const next = pending.then(async () => {
-    const normalized = localPreviewUrl(target)
-    if (!normalized) throw new Error('Preview target must be a local HTTP URL')
+    const normalized = previewTarget(target, external)
     const current = proxies.get(projectId)
-    if (current?.target === normalized) return current.proxy.url
+    if (current?.target === normalized && current.external === external) return current.proxy.url
     current?.proxy.stop()
     proxies.delete(projectId)
-    const proxy = await startPreviewProxy(normalized)
-    proxies.set(projectId, { target: normalized, proxy })
+    const proxy = await startPreviewProxy(normalized, { external })
+    proxies.set(projectId, { target: normalized, external, proxy })
     return proxy.url
   })
   pending = next.then(

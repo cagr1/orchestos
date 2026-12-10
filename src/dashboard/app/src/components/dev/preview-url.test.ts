@@ -3,6 +3,8 @@ import {
   normalizePreviewUrl,
   previewLocation,
   previewOptionsKey,
+  previewPickAllowed,
+  previewRetarget,
   previewUrlKey,
   previewZoomSteps,
   readPreviewOptions,
@@ -12,6 +14,10 @@ import {
 describe('preview URLs', () => {
   test('normalizes bare hosts and preserves http and https URLs', () => {
     expect(normalizePreviewUrl('localhost:3000')).toBe('http://localhost:3000/')
+    expect(normalizePreviewUrl('google.com')).toBe('https://google.com/')
+    expect(normalizePreviewUrl('127.0.0.1')).toBe('http://127.0.0.1/')
+    expect(normalizePreviewUrl('[::1]:3000')).toBe('http://[::1]:3000/')
+    expect(normalizePreviewUrl('app.localhost:3000')).toBe('http://app.localhost:3000/')
     expect(normalizePreviewUrl('  localhost:3000  ')).toBe('http://localhost:3000/')
     expect(normalizePreviewUrl('https://x.dev')).toBe('https://x.dev/')
     expect(normalizePreviewUrl('http://localhost:3000/path?q=1')).toBe(
@@ -83,6 +89,9 @@ test('location updates translate proxy URLs and require the iframe origin and so
   expect(previewLocation(valid, proxy, real, source)).toBe(
     'https://localhost:5173/about.html?q=1#section',
   )
+  expect(previewLocation(valid, proxy, 'https://github.com/start', source)).toBe(
+    'https://github.com/about.html?q=1#section',
+  )
   for (const event of [
     { ...valid, origin: 'http://foreign.test' },
     { ...valid, source: {} },
@@ -93,4 +102,71 @@ test('location updates translate proxy URLs and require the iframe origin and so
   ])
     expect(previewLocation(event as MessageEvent, proxy, real, source)).toBeNull()
   expect(previewLocation(valid, proxy, real, null)).toBeNull()
+})
+
+test('picks require an active selector', () => {
+  const event = { data: { type: 'orchestos:pick' } } as MessageEvent
+  expect(previewPickAllowed(event, false)).toBe(false)
+  expect(previewPickAllowed(event, true)).toBe(true)
+  expect(previewPickAllowed({ data: { type: 'orchestos:location' } } as MessageEvent, true)).toBe(
+    false,
+  )
+})
+
+test('retargets require the proxy iframe, an HTTP URL and a different address', () => {
+  const source = {} as Window
+  const proxy = 'http://127.0.0.1:4567/'
+  const current = 'http://www.google.com/'
+  const href = 'https://www.google.com/?gws_rd=ssl'
+  const valid = {
+    source,
+    origin: new URL(proxy).origin,
+    data: { type: 'orchestos:retarget', href },
+  } as unknown as MessageEvent
+  expect(previewRetarget(valid, proxy, current, source)).toBe(href)
+  expect(previewRetarget(valid, proxy, href, source)).toBeNull()
+  expect(previewRetarget(valid, proxy, current, null)).toBeNull()
+  for (const event of [
+    { ...valid, origin: 'https://foreign.test' },
+    { ...valid, source: {} },
+    { ...valid, data: { type: 'orchestos:pick', href } },
+    ...['javascript:alert(1)', 'file:///tmp/a', '/relative', 'bad url', 123].map((href) => ({
+      ...valid,
+      data: { type: 'orchestos:retarget', href },
+    })),
+  ])
+    expect(previewRetarget(event as MessageEvent, proxy, current, source)).toBeNull()
+})
+
+test('VIS.5.1 retarget never leads to this machine or a private network', () => {
+  const proxy = 'http://127.0.0.1:45678/'
+  const source = {} as Window
+  for (const href of [
+    'http://localhost:3000/',
+    'http://127.0.0.1:4242/api',
+    'http://10.0.0.5/',
+    'http://172.20.1.1/',
+    'http://192.168.1.10:8080/',
+    'http://169.254.169.254/latest/meta-data',
+    'http://[::1]/',
+    'http://0.0.0.0/',
+    'http://dev.localhost/',
+  ]) {
+    const event = {
+      source,
+      origin: 'http://127.0.0.1:45678',
+      data: { type: 'orchestos:retarget', href },
+    }
+    expect(
+      previewRetarget(event as unknown as MessageEvent, proxy, 'https://example.com/', source),
+    ).toBeNull()
+  }
+  const ok = {
+    source,
+    origin: 'http://127.0.0.1:45678',
+    data: { type: 'orchestos:retarget', href: 'https://www.google.com/' },
+  }
+  expect(previewRetarget(ok as unknown as MessageEvent, proxy, 'https://google.com/', source)).toBe(
+    'https://www.google.com/',
+  )
 })

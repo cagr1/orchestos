@@ -1,10 +1,14 @@
+import { localPreviewUrl } from '../../../../../preview/local-url'
+
 export function normalizePreviewUrl(input: string): string | null {
   const value = input.trim()
   if (!value) return null
   const hasScheme = /^[a-z][a-z\d+.-]*:/i.test(value)
   const hostWithPort = /^[^\s/:?#]+:\d+(?:[/?#]|$)/.test(value)
   try {
-    const url = new URL(hasScheme && !hostWithPort ? value : `http://${value}`)
+    const explicit = hasScheme && !hostWithPort
+    const url = new URL(explicit ? value : `http://${value}`)
+    if (!explicit && !localPreviewUrl(url.href)) url.protocol = 'https:'
     return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null
   } catch {
     return null
@@ -13,6 +17,10 @@ export function normalizePreviewUrl(input: string): string | null {
 
 export function previewUrlKey(projectId: string): string {
   return `orchestos-preview-url:${projectId}`
+}
+
+export function previewPickAllowed(event: MessageEvent, selecting: boolean): boolean {
+  return selecting && event.data?.type === 'orchestos:pick'
 }
 
 export const previewZoomSteps = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200] as const
@@ -72,7 +80,49 @@ export function previewLocation(
     const real = new URL(realUrl)
     location.protocol = real.protocol
     location.host = real.host
+    location.port = real.port
     return location.href
+  } catch {
+    return null
+  }
+}
+
+// A retarget arrives without a user gesture: it may not reach this machine or its network.
+function privateHost(url: URL): boolean {
+  if (localPreviewUrl(url.href)) return true
+  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase()
+  if (host === '0.0.0.0' || host === '::' || host === '::1') return true
+  if (/^(fc|fd|fe80:)/.test(host) && host.includes(':')) return true
+  const ip = host.split('.').map(Number)
+  if (ip.length !== 4 || ip.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false
+  const [a, b] = ip as [number, number, number, number]
+  return (
+    a === 10 ||
+    a === 127 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 169 && b === 254)
+  )
+}
+
+export function previewRetarget(
+  event: MessageEvent,
+  proxyUrl: string,
+  currentUrl: string,
+  source: Window | null,
+): string | null {
+  try {
+    if (
+      !source ||
+      event.source !== source ||
+      event.origin !== new URL(proxyUrl).origin ||
+      event.data?.type !== 'orchestos:retarget' ||
+      typeof event.data.href !== 'string'
+    )
+      return null
+    const next = new URL(event.data.href)
+    if ((next.protocol !== 'http:' && next.protocol !== 'https:') || privateHost(next)) return null
+    return next.href === currentUrl ? null : next.href
   } catch {
     return null
   }

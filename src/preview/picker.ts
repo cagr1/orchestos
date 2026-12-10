@@ -195,6 +195,24 @@ export async function captureSelectors(
   )
 }
 
+/** Where a click on an absolute link of the proxied upstream should go inside the proxy, if anywhere. */
+export function upstreamLinkTarget(
+  link: { href: string; target: string } | null,
+  upstream: unknown,
+  proxyOrigin: string,
+  selecting: boolean,
+): string | null {
+  if (selecting || !link || typeof upstream !== 'string' || link.target === '_blank') return null
+  try {
+    const url = new URL(link.href)
+    return url.origin === upstream
+      ? new URL(url.pathname + url.search + url.hash, proxyOrigin).href
+      : null
+  } catch {
+    return null
+  }
+}
+
 if (typeof window !== 'undefined' && window.parent !== window) {
   const reportLocation = () =>
     window.parent.postMessage({ type: 'orchestos:location', href: location.href }, '*')
@@ -330,6 +348,20 @@ if (typeof window !== 'undefined' && window.parent !== window) {
   window.addEventListener(
     'click',
     (event) => {
+      if (!on && event.target instanceof Element) {
+        const link = event.target.closest('a[href]') as HTMLAnchorElement | null
+        const next = upstreamLinkTarget(
+          link,
+          (window as { __orchestosUpstream?: unknown }).__orchestosUpstream,
+          location.origin,
+          on,
+        )
+        if (next) {
+          event.preventDefault()
+          location.assign(next)
+        }
+        return
+      }
       if (!on || !(event.target instanceof Element)) return
       event.preventDefault()
       event.stopPropagation()

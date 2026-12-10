@@ -10,9 +10,34 @@ import { errorResponse, jsonResponse } from '../http.ts'
 export async function handleApiPreviewProxy(req: Request, projectId: string): Promise<Response> {
   const project = getProjectById(projectId)
   if (!project || project.removed_at) return errorResponse('Project not found', 404)
-  const target = localPreviewUrl(new URL(req.url).searchParams.get('target') ?? '')
-  if (!target) return errorResponse('target must be a local HTTP URL', 400)
-  return jsonResponse({ url: await projectPreviewProxy(projectId, target) })
+  const raw = new URL(req.url).searchParams.get('target') ?? ''
+  const target = localPreviewUrl(raw)
+  if (target) return jsonResponse({ url: await projectPreviewProxy(projectId, target) })
+  let external: URL
+  try {
+    external = new URL(raw.trim())
+  } catch {
+    return errorResponse('target must be an HTTP URL', 400)
+  }
+  if (external.protocol !== 'http:' && external.protocol !== 'https:')
+    return errorResponse('target must be an HTTP URL', 400)
+  let final: string
+  try {
+    // The proxy serves one upstream origin, so a cross-origin redirect (google.com → www) is resolved first.
+    const response = await fetch(external, {
+      redirect: 'follow',
+      method: 'GET',
+      signal: AbortSignal.timeout(10_000),
+    })
+    await response.body?.cancel()
+    final = response.url || external.href
+  } catch {
+    return errorResponse('unreachable', 502)
+  }
+  return jsonResponse({
+    url: await projectPreviewProxy(projectId, final, { external: true }),
+    target: final,
+  })
 }
 
 export async function handleApiPreviewUrl(req: Request, projectId: string): Promise<Response> {

@@ -1,0 +1,50 @@
+{
+  "created": null,
+  "local": "http://localhost:5173/",
+  "github": {
+    "target": "https://github.com",
+    "address": "https://github.com/",
+    "src": "http://127.0.0.1:59410/",
+    "sandbox": "allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads",
+    "header": "",
+    "frameText": "Skip to content Join GitHub Copilot Day, live on December 15. New product announcements, practical d"
+  },
+  "google": {
+    "target": "google.com",
+    "address": "https://www.google.com/",
+    "src": "http://127.0.0.1:59448/",
+    "sandbox": "allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads",
+    "header": "",
+    "frameText": "GmailImágenes Acceder Ecuador Sobre Google Publicidad Negocios Cómo funciona la Búsqueda Privacidad "
+  },
+  "example": {
+    "target": "https://example.com",
+    "address": "https://example.com/",
+    "src": "http://127.0.0.1:59494/",
+    "sandbox": "allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads",
+    "header": "",
+    "frameText": "This domain is for use in documentation examples without needing permission. This is not a service; "
+  },
+  "invalid": {
+    "target": "https://no-existe.invalid",
+    "address": "https://no-existe.invalid/",
+    "src": null,
+    "sandbox": "allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads",
+    "header": "no-existe.invalid can't load here · Open in browser",
+    "frameText": ""
+  },
+  "local-about": {
+    "target": "http://localhost:5173/about.html",
+    "address": "http://localhost:5173/about.html",
+    "src": "http://127.0.0.1:59533/about.html",
+    "sandbox": null,
+    "header": "",
+    "frameText": "About page"
+  },
+  "linkHref": "/login?return_to=https%3A%2F%2Fgithub.com%2Ffeatures",
+  "afterLink": {
+    "address": "https://github.com/login?return_to=https%3A%2F%2Fgithub.com%2Ffeatures",
+    "frame": "Skip to content Sign in to GitHub Username or email address Password Forgot pass"
+  },
+  "picked": "<h1> Sign in to GitHub Add to chat"
+}

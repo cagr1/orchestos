@@ -1,0 +1,40 @@
+{
+  "created": null,
+  "local": "http://localhost:5173/",
+  "try0": {
+    "secs": 4.017,
+    "src": "http://127.0.0.1:59235/",
+    "info": {
+      "rs": "loading",
+      "len": 2899,
+      "title": "GitHub · Change is constant. GitHub keep"
+    }
+  },
+  "try1": {
+    "secs": 1.002,
+    "src": "http://127.0.0.1:59248/",
+    "info": {
+      "rs": "complete",
+      "len": 917,
+      "title": "Example Domain"
+    }
+  },
+  "try2": {
+    "secs": 1.007,
+    "src": "http://127.0.0.1:59251/",
+    "info": {
+      "rs": "loading",
+      "len": 2899,
+      "title": "GitHub · Change is constant. GitHub keep"
+    }
+  },
+  "try3": {
+    "secs": 1.003,
+    "src": "http://127.0.0.1:59260/",
+    "info": {
+      "rs": "complete",
+      "len": 917,
+      "title": "Example Domain"
+    }
+  }
+}

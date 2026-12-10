@@ -164,14 +164,20 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     Gate en vivo: Playwright, HOME temporal + Vite: zoom 1.5 persiste tras recargar, Mobile M → iframe 375 px,
     About → dirección `/about.html`, Copy URL = dirección real; `docs/done/evidence/VIS.4.6/result.json`.
     `test:coverage` 3512/0. Ejecutado por: gpt-6.1-sol (criterio) + Opus 5.5 (icono); revisó Opus.
-- [ ] **VIS.5 — El Browser abre sitios externos (Carlos, 12-10).** GitHub, Google y la mayoría prohíben el iframe
+- [x] **VIS.5 — El Browser abre sitios externos (Carlos, 12-10).** GitHub, Google y la mayoría prohíben el iframe
   (`X-Frame-Options`/`frame-ancestors`): panel en blanco sin aviso (reproducido 12-10; example.com y localhost sí).
   Decisión de Carlos: pasar las direcciones externas por el proxy local (quita la prohibición; el selector funciona
   en referencias) y, si aun así no carga, un aviso de una línea con Open in browser. El navegador del agente (MCP)
   sigue solo local. Spec: docs/specs/VIS.5.md
-  - [ ] **VIS.5.1 — Correcciones de VIS.5.** QA de Codex: cookies entre sitios (P1), puerto del proxy en la
+  - [x] **VIS.5.1 — Correcciones de VIS.5.** QA de Codex: cookies entre sitios (P1), puerto del proxy en la
     dirección y selecciones falsificadas (P2); en vivo: Google redirige fuera del proxy; `https` por defecto.
-    Spec: docs/specs/VIS.5.1.md
+    Cerrado 2026-12-10. Cerebro, tras QA de Sonnet y en vivo: el retarget sin gesto no lleva a `localhost` ni a red
+    privada y corta a los 5 saltos; GitHub cargaba en 7–12 s (o en blanco) porque el proxy pedía `identity`: en
+    externo pide compresión (1–4 s) y `idleTimeout` 120 s. En vivo (Playwright, HOME temporal): GitHub, Google →
+    `https://www.google.com/`, example.com y localhost con contenido; enlace interno de GitHub con dirección sin
+    puerto; selector sobre GitHub; host inexistente → aviso + Open in browser (`docs/done/evidence/VIS.5/`).
+    Ejecutado por: sonnet (criterio-alt, VIS.5) + gpt-6.1-sol (criterio, VIS.5.1) + claude-opus-5-5 · qa:
+    gpt-6.1-sol (3 defectos) + sonnet (retarget a red local), corregidos. `test:coverage` 3557/0
 - [x] **USO.89 — Señalamientos de Carlos sobre el dashboard (12-08).** (a) Browser y terminal de la barra de estado
   → arriba a la derecha, sobre el inspector (estándar de ADE); (b) sin la línea inferior de la fila de pestañas de
   Dev; (c) el proyecto activo se marca en la barra lateral (hecho 12-08, captura `docs/done/evidence/VIS.2.1/split.png`). Después de VIS.2.1 (mismos archivos). Hecho 12-08: a y b en `ShellHeader.tsx` (Browser/Terminal antes del

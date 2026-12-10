@@ -6,6 +6,7 @@ import {
   type PickElement,
   pickWithScreenshot,
   uniqueSelector,
+  upstreamLinkTarget,
   validPreviewZoom,
 } from './picker'
 
@@ -159,4 +160,20 @@ test('preview zoom accepts only finite numeric factors between 0.25 and 3', () =
   for (const factor of [0.25, 0.5, 1, 1.5, 2, 3]) expect(validPreviewZoom(factor)).toBe(true)
   for (const factor of [0.24, 3.01, -1, 0, NaN, Infinity, '1', null, undefined, {}])
     expect(validPreviewZoom(factor)).toBe(false)
+})
+
+test('absolute upstream links stay inside the proxy unless selecting or opening a new tab', () => {
+  const upstream = 'https://github.com'
+  const proxy = 'http://127.0.0.1:4000'
+  const link = (href: string, target = '') => ({ href, target })
+  expect(upstreamLinkTarget(link('https://github.com/a/b?c=1#d'), upstream, proxy, false)).toBe(
+    'http://127.0.0.1:4000/a/b?c=1#d',
+  )
+  expect(upstreamLinkTarget(link('https://github.com/a'), upstream, proxy, true)).toBeNull()
+  expect(
+    upstreamLinkTarget(link('https://github.com/a', '_blank'), upstream, proxy, false),
+  ).toBeNull()
+  expect(upstreamLinkTarget(link('https://docs.github.com/a'), upstream, proxy, false)).toBeNull()
+  expect(upstreamLinkTarget(link('https://github.com/a'), undefined, proxy, false)).toBeNull()
+  expect(upstreamLinkTarget(null, upstream, proxy, false)).toBeNull()
 })

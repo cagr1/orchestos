@@ -94,3 +94,151 @@ test('proxy relays websocket messages with vite-hmr subprotocol', async () => {
   expect(socket.protocol).toBe('vite-hmr')
   expect(received).toBe('HMR')
 })
+
+test('external proxy strips policies and cookies and retargets cross-origin redirects', async () => {
+  const seen: { origin: string | null; referer: string | null; cookie: string | null }[] = []
+  const target = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch(req) {
+      const url = new URL(req.url)
+      seen.push({
+        origin: req.headers.get('origin'),
+        referer: req.headers.get('referer'),
+        cookie: req.headers.get('cookie'),
+      })
+      if (url.pathname === '/same')
+        return new Response(null, { status: 302, headers: { location: `${url.origin}/next?a=1` } })
+      if (url.pathname === '/other')
+        return new Response(null, { status: 302, headers: { location: 'https://example.com/x' } })
+      const headers = new Headers({
+        'content-type': 'text/html',
+        'x-frame-options': 'DENY',
+        'content-security-policy': "script-src 'self'; upgrade-insecure-requests",
+        'content-security-policy-report-only': "default-src 'none'",
+        'strict-transport-security': 'max-age=31536000',
+      })
+      headers.append('set-cookie', 'sid=1; Domain=example.com; Path=/; Secure; SameSite=None')
+      headers.append('set-cookie', 'pref=2; Path=/; HttpOnly')
+      return new Response('<head></head><h1>Hello</h1>', { headers })
+    },
+  })
+  stops.push(() => target.stop(true))
+  const upstream = target.url.origin
+  const proxy = await startPreviewProxy(target.url.href, { external: true })
+  stops.push(proxy.stop)
+  const response = await fetch(new URL('/', proxy.url), {
+    headers: { origin: proxy.url, referer: `${proxy.url}/from?q=1`, cookie: 'other-site=secret' },
+  })
+  expect(seen.at(-1)).toEqual({ origin: upstream, referer: `${upstream}/from?q=1`, cookie: null })
+  for (const name of [
+    'x-frame-options',
+    'content-security-policy',
+    'content-security-policy-report-only',
+    'strict-transport-security',
+  ])
+    expect(response.headers.get(name)).toBeNull()
+  expect(response.headers.getSetCookie()).toEqual([])
+  const html = await response.text()
+  expect(html).toContain(
+    `<script>window.__orchestosUpstream=${JSON.stringify(upstream)};</script><script src="/__orchestos/picker.js"></script>`,
+  )
+  const same = await fetch(new URL('/same', proxy.url), { redirect: 'manual' })
+  expect(same.headers.get('location')).toBe(`${proxy.url}/next?a=1`)
+  const other = await fetch(new URL('/other', proxy.url), { redirect: 'manual' })
+  expect(other.status).toBe(200)
+  expect(other.headers.get('content-type')).toContain('text/html')
+  expect(other.headers.get('location')).toBeNull()
+  const retarget = await other.text()
+  expect(retarget).toContain('orchestos:retarget')
+  expect(retarget).toContain('https://example.com/x')
+})
+
+test('local proxy still forwards request and response cookies', async () => {
+  const target = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch(req) {
+      return new Response(req.headers.get('cookie'), {
+        headers: { 'set-cookie': 'local=1; Path=/; HttpOnly' },
+      })
+    },
+  })
+  stops.push(() => target.stop(true))
+  const proxy = await startPreviewProxy(target.url.href)
+  stops.push(proxy.stop)
+  const response = await fetch(proxy.url, { headers: { cookie: 'local=secret' } })
+  expect(await response.text()).toBe('local=secret')
+  expect(response.headers.getSetCookie()).toEqual(['local=1; Path=/; HttpOnly'])
+})
+
+test('external proxy discards upstream Set-Cookie', async () => {
+  const target = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch() {
+      return new Response('ok', { headers: { 'set-cookie': 'sid=1; Domain=example.com; Secure' } })
+    },
+  })
+  stops.push(() => target.stop(true))
+  const proxy = await startPreviewProxy(target.url.href, { external: true })
+  stops.push(proxy.stop)
+  expect((await fetch(proxy.url)).headers.getSetCookie()).toEqual([])
+})
+
+test('external cross-origin redirects return a retarget HTML page', async () => {
+  const target = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch() {
+      return new Response(null, { status: 302, headers: { location: '//example.com/next?q=1' } })
+    },
+  })
+  stops.push(() => target.stop(true))
+  const proxy = await startPreviewProxy(target.url.href, { external: true })
+  stops.push(proxy.stop)
+  const response = await fetch(proxy.url, { redirect: 'manual' })
+  expect(response.status).toBe(200)
+  expect(response.headers.get('content-type')).toContain('text/html')
+  const html = await response.text()
+  expect(html).toContain('orchestos:retarget')
+  expect(html).toContain('http://example.com/next?q=1')
+  const messages: unknown[] = []
+  const script = html.match(/<script>([\s\S]*)<\/script>/)?.[1]
+  if (!script) throw new Error('Missing retarget script')
+  new Script(script).runInNewContext({
+    parent: { postMessage: (...args: unknown[]) => messages.push(args) },
+  })
+  expect(messages).toEqual([
+    [{ type: 'orchestos:retarget', href: 'http://example.com/next?q=1' }, '*'],
+  ])
+})
+
+test('external proxy rejects non-HTTP targets', async () => {
+  for (const target of ['file:///etc/passwd', 'javascript:alert(1)', 'data:text/html,x'])
+    await expect(startPreviewProxy(target, { external: true })).rejects.toThrow()
+})
+
+test('VIS.5.1 external proxy asks for compression and serves the decoded body', async () => {
+  let encoding: string | null = null
+  const upstream = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch(req) {
+      encoding = req.headers.get('accept-encoding')
+      return new Response(Bun.gzipSync(new TextEncoder().encode('body { color: red }')), {
+        headers: { 'content-type': 'text/css', 'content-encoding': 'gzip' },
+      })
+    },
+  })
+  const proxy = await startPreviewProxy(`http://0.0.0.0:${upstream.port}/`, { external: true })
+  try {
+    const response = await fetch(`${proxy.url}/site.css`)
+    expect(encoding).not.toBe('identity')
+    expect(response.headers.get('content-encoding')).toBeNull()
+    expect(await response.text()).toBe('body { color: red }')
+  } finally {
+    proxy.stop()
+    upstream.stop(true)
+  }
+})
