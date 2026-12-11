@@ -6,36 +6,37 @@ líneas ni lleva "Trampas": una trampa que se repite se vuelve check o se quita 
 Arranque: `bun run agent:preflight -- --item <ID> --agent claude`. Lista viva: `bun run next`.
 
 ## Rumbo
-Codo a codo (Carlos, 12-08): ver la web en vivo, señalar con el puntero, mandarlo al chat y ver el cambio. NORTE.2:
-web desde cero, primera versión rápida, vuelta señalar→cambio < 2 min. Antes de llamar a Carlos, el ensayo
-automático (`node scripts/live/norte2-ensayo.mjs <out>`, agentes Codex; A ≤ 15 min, B ≤ 3, C ≤ 10, A falla → corta;
-`--smoke` sin cupo) tiene que pasar A, B y C. Principio: OrchestOS es capa leve; sin topes de reloj al agente.
-12-10 (sesión 3): 2.13 `513c2b13`; 2.6 partido `ebb809da`; ensayo 6 pasa `8c9c9da4`; 2.14 `a90dfd8b`; USO.74.2 GO `75dc218d`. 12-10 (sesión 2): 2.7 `44d783c2`; 2.9 `ffc9cf8c`; 2.8 `af5dcc9d` (Sol); 2.10 `18bc0cd4`+`dc2492f6`; 2.11/2.12
-`1430c6c2`; ensayo falla rápido `548cb615`; ensayos 4–5 `42d65180`, `47a67270`; USO.89 anotado `788b0ac2`.
+Codo a codo (Carlos, 12-08): ver la web en vivo, señalar, mandarlo al chat y ver el cambio (NORTE.2). Ensayo
+automático antes de llamar a Carlos: `node scripts/live/norte2-ensayo.mjs <out>` (A ≤ 15 min, B ≤ 3, C ≤ 10).
+12-11: USO.90 cerrado (90.1 `315b4f1b`, 90.2+90.4 `11bec780`, 90.3 `764596e6`: tests sin restos, Storage con Test
+projects / Missing folders, 1,68 GB limpiados); USO.91.1 `16d08700` (`test:fast` 70 s); USO.92 update de Codex
+bajo Orca `10380da6`; preflight acepta sub-ítems `1e30f14f`; iconos `1e42b7aa`, `271a8727`, `cfd235ca`; USO.94 GO `ca9894c7`.
 
 ## Orden — todo en `/effort medium`
-1. **NORTE.2 en vivo con Carlos** (ensayo 6 pasó A/B/C; 2.14 cerrado). Antes: `bun run build:app` y reiniciar su 4242
-   por PID (Bun no recarga). Observar: Start en el Browser, una sola pestaña de servidor, vuelta señalar→cambio.
-2. **NORTE.2.6** (2.6a) — spec `docs/specs/NORTE.2.6.md`; espera el GO de la plantilla de `delegate` (abajo). Luego 2.6b.
-3. **USO.74.2** (editar mensaje: revertir archivos o conservar, como T3) — falta spec (puntos 1–5 en PLAN).
+1. **USO.94** — editor y diff como VS Code (archivo completo con `@codemirror/merge`, `@codemirror/language-data`,
+   paleta Dark/Light Modern, brackets de colores). Primero spec `docs/specs/USO.94.md`; cierre con capturas lado a
+   lado con VS Code.
+2. **USO.93** — micro-interacciones: grabar Orca y Claude Desktop con agente trabajando; primer lote estado del
+   agente (sidebar + pestaña) y entrada de bloques en el hilo.
+3. **NORTE.2 en vivo con Carlos**; luego NORTE.2.6 (spec listo, espera GO de la plantilla de `delegate`) y USO.74.2.
+4. Abiertos menores: USO.91.2 (`test:changed`), USO.91.3 (16 archivos = 60 % del tiempo), USO.92 (guardar salida
+   del update, cuenta de Orca en Codex), medir todo lo de USO.90/91 en Windows.
 
-Trampas: no editar `src/` mientras corre un ejecutor delegado o un ensayo (usan el árbol: Sol abortó 2.8 la 1.ª vez).
-Esperas en background por archivo o PID, nunca `pgrep -f "<patrón>"` (se encuentra a sí mismo y no termina).
-`pkill -f "cli.ts dashboard --port"` mata también el 4242 de Carlos: matar por PID. `grep`/`find` del shell de Claude
-Code son funciones: usar `/usr/bin/grep` si fallan. Tras push de código: `test:coverage` siempre (2.10 dejó CI rojo).
-Subagentes o agentes de prueba Claude suben su cupo → arneses y delegación con Codex. PNG de
-`docs/done/evidence/` en `.gitignore`: evidencia en `.json`/`.log`. `worktree-contract` y `task-report` a veces
-vencen los 5 s bajo carga: repetir la cobertura antes de tratarlo como regresión. Preflight del ejecutor no acepta
-IDs anidados (NORTE.2.x): usa el padre. `delegate` en primer plano muere al tope de 10 min del Bash: en background.
-Playwright no emite `requestfinished` si la página no lee el cuerpo: "pendiente" ≠ colgado (2.13). Servidor de
-prueba sin `content-type: text/html` → página en blanco en el Browser (arnés, no producto).
+Trampas: la suite local es `bun run test:fast` (paralelo, ~70 s); `test:coverage` (serie, ~6 min) solo al cerrar
+cambios de marco y en CI. Specs de ejecutor: tests de los archivos que tocan, nunca la suite completa para iterar.
+Bun 1.3.14 con `--parallel` no ejecuta lo que sigue a un `await import()` de nivel superior (usar `require`/estático).
+`.orchestos/handoff.md` es una foto: tras commitear, `bun run agent:handoff` antes de delegar (un ejecutor paró por
+cambios ya commiteados). No editar `src/` mientras corre un ejecutor delegado o un ensayo. Matar el 4242 por PID; si
+el dashboard se arranca dentro de Orca hereda su `CODEX_HOME`. `delegate` siempre en background. PNG de
+`docs/done/evidence/` en `.gitignore`.
 
 ## Decisiones pendientes de Carlos
 - GO a la plantilla de `delegate` (`~/.agent-method/bin/delegate:120`, método de todos los proyectos): caso no
   cubierto → si es reversible y no es decisión de producto, elegir lo más simple, seguir y anotarlo en "Supuestos";
   si es producto/permiso/destructivo, hacer el resto y devolver esa parte con opciones y recomendación.
   Evidencia: INS-2026-039 (Copilot `--no-ask-user`, guía de Anthropic, Devin; T3/Orca sin política publicada).
-- Rama `fix/cli-standalone-update` (`1d29a2bd`, CLI.4, Codex 12-09, Update de Codex desde Orca): recomendado traerla.
+- Rama `fix/cli-standalone-update` (`1d29a2bd`, CLI.4): USO.92 (`10380da6`) ya resuelve el update de Codex bajo
+  Orca en master; recomendado borrarla tras comparar (borrar rama remota = confirmación de Carlos).
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.1 lo toca)
 - USO.88 (cierre tras `result` con hijo en segundo plano): la corrida 9 murió por cupo antes de probarlo.
