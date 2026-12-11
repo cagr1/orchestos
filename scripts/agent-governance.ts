@@ -34,7 +34,7 @@ export function runCommand(args: string[], cwd: string): CommandResult {
 
 export function findOpenPlanItem(plan: string, itemId: string): string | null {
   const escaped = itemId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const match = plan.match(new RegExp(`^- \\[ \\] \\*\\*${escaped}(?:\\s|—)`, 'm'))
+  const match = plan.match(new RegExp(`^ *- \\[ \\] \\*\\*${escaped}(?:\\s|—)`, 'm'))
   return match?.[0] ?? null
 }
 

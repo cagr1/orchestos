@@ -14,6 +14,13 @@ describe('agent governance', () => {
     expect(findOpenPlanItem(plan, 'GOV')).toBeNull()
   })
 
+  test('acepta un sub-ítem abierto indentado', () => {
+    const plan =
+      '- [ ] **GOV.3 — Padre**\n  - [ ] **GOV.3.1 — Hijo**\n  - [x] **GOV.3.2 — Hecho**\n'
+    expect(findOpenPlanItem(plan, 'GOV.3.1')).not.toBeNull()
+    expect(findOpenPlanItem(plan, 'GOV.3.2')).toBeNull()
+  })
+
   test('detecta superficies de dashboard y configuracion', () => {
     expect(requiresLiveGate(['src/dashboard/app/src/App.tsx'])).toBe(true)
     expect(requiresLiveGate(['src/dashboard/handlers/config.ts'])).toBe(true)
