@@ -10,16 +10,13 @@ Codo a codo (Carlos, 12-08): ver la web en vivo, señalar, mandarlo al chat y ve
 automático antes de llamar a Carlos: `node scripts/live/norte2-ensayo.mjs <out>` (A ≤ 15 min, B ≤ 3, C ≤ 10).
 12-11: USO.90 cerrado (90.1 `315b4f1b`, 90.2+90.4 `11bec780`, 90.3 `764596e6`: tests sin restos, Storage con Test
 projects / Missing folders, 1,68 GB limpiados); USO.91.1 `16d08700` (`test:fast` 70 s); USO.92 update de Codex
-bajo Orca `10380da6`; preflight acepta sub-ítems `1e30f14f`; iconos `1e42b7aa`, `271a8727`, `cfd235ca`; USO.94 GO `ca9894c7`.
+bajo Orca `10380da6`; preflight acepta sub-ítems `1e30f14f`; iconos `1e42b7aa`, `271a8727`, `cfd235ca`; USO.94 cerrado `b3c3535d` (CI storage `26533dde`).
 
 ## Orden — todo en `/effort medium`
-1. **USO.94** — editor y diff como VS Code (archivo completo con `@codemirror/merge`, `@codemirror/language-data`,
-   paleta Dark/Light Modern, brackets de colores). Primero spec `docs/specs/USO.94.md`; cierre con capturas lado a
-   lado con VS Code.
-2. **USO.93** — micro-interacciones: grabar Orca y Claude Desktop con agente trabajando; primer lote estado del
+1. **USO.93** — micro-interacciones: grabar Orca y Claude Desktop con agente trabajando; primer lote estado del
    agente (sidebar + pestaña) y entrada de bloques en el hilo.
-3. **NORTE.2 en vivo con Carlos**; luego NORTE.2.6 (spec listo, espera GO de la plantilla de `delegate`) y USO.74.2.
-4. Abiertos menores: USO.91.2 (`test:changed`), USO.91.3 (16 archivos = 60 % del tiempo), USO.92 (guardar salida
+2. **NORTE.2 en vivo con Carlos**; luego NORTE.2.6 (spec listo, espera GO de la plantilla de `delegate`) y USO.74.2.
+3. Abiertos menores: USO.94 nits (selector CSS en `<style>`, resaltado por carácter); USO.91.2 (`test:changed`), USO.91.3 (16 archivos = 60 % del tiempo), USO.92 (guardar salida
    del update, cuenta de Orca en Codex), medir todo lo de USO.90/91 en Windows.
 
 Trampas: la suite local es `bun run test:fast` (paralelo, ~70 s); `test:coverage` (serie, ~6 min) solo al cerrar
