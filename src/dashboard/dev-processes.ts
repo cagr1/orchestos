@@ -9,7 +9,7 @@ import { createTerminalSession, resolveShellCommand } from './terminal.ts'
 
 /** Quién lanzó el proceso: sin origen, el usuario; el agente y el Browser no le quitan la pestaña al chat. */
 export type DevProcessOrigin = 'preview' | 'agent'
-type Event = Uint8Array | { type: 'exit'; code: number }
+type Event = Uint8Array | { type: 'exit'; code: number } | { type: 'start'; command: string }
 type Managed = {
   id: string
   project: string
@@ -19,6 +19,8 @@ type Managed = {
   code: number | null
   url?: string
   session?: ReturnType<typeof createTerminalSession>
+  /** Cada arranque descarta la salida y el exit del proceso anterior de la misma pestaña. */
+  generation?: number
   buffer: Buffer
   subscribers: Set<(event: Event) => void>
 }
@@ -54,53 +56,62 @@ export function devCommand(
     : [...shell, '/d', '/s', '/c', command]
 }
 function launch(entry: Managed) {
-  const running = [...processes.values()].filter(
-    (other) => other.project === entry.project && other.code === null && other.session,
-  )
-  const duplicate = running.find((other) => other.command === entry.command)
-  if (duplicate) return { entry: duplicate, text: 'Already running in a Dev terminal.' }
-  // Un solo dueño del servidor: lo que arranca el agente reemplaza al que arrancó el Browser por su cuenta.
-  const replaced =
-    entry.origin === 'agent' ? running.filter((other) => other.origin === 'preview') : []
-  for (const other of replaced) void stopDevProcess(other)
-  if (running.length - replaced.length >= 3)
-    throw new Error('At most 3 Dev processes may run per project.')
+  const generation = (entry.generation ?? 0) + 1
+  entry.generation = generation
   entry.code = null
   entry.url = undefined
   entry.buffer = Buffer.alloc(0)
-  entry.session = createTerminalSession({
-    cwd: entry.root,
-    cols: 100,
-    rows: 30,
-    command: devCommand(entry.command),
-    onData(data) {
-      if (!entry.url) {
-        const text = data.toString().replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
-        const match = text.match(
-          /https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):(\d{2,5})\/?/,
-        )
-        if (match) entry.url = `http://localhost:${match[1]}/`
-      }
-      entry.buffer = Buffer.concat([entry.buffer, data]).subarray(-256 * 1024)
-      for (const notify of entry.subscribers) notify(data)
-    },
-    onExit(code) {
-      entry.code = code
-      for (const notify of entry.subscribers) notify({ type: 'exit', code })
-    },
-  })
-  processes.set(entry.id, entry)
-  return { entry, text: RUN_IN_TERMINAL_RESPONSE }
+  for (const notify of entry.subscribers) notify({ type: 'start', command: entry.command })
+  entry.session = undefined
+  try {
+    entry.session = createTerminalSession({
+      cwd: entry.root,
+      cols: 100,
+      rows: 30,
+      command: devCommand(entry.command),
+      onData(data) {
+        if (entry.generation !== generation) return
+        if (!entry.url) {
+          const text = data.toString().replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
+          const match = text.match(
+            /https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):(\d{2,5})\/?/,
+          )
+          if (match) entry.url = `http://localhost:${match[1]}/`
+        }
+        entry.buffer = Buffer.concat([entry.buffer, data]).subarray(-256 * 1024)
+        for (const notify of entry.subscribers) notify(data)
+      },
+      onExit(code) {
+        if (entry.generation !== generation) return
+        entry.code = code
+        for (const notify of entry.subscribers) notify({ type: 'exit', code })
+      },
+    })
+  } catch (error) {
+    entry.code = 1
+    for (const notify of entry.subscribers) notify({ type: 'exit', code: 1 })
+    throw error
+  } finally {
+    processes.set(entry.id, entry)
+  }
+  return { entry, text: RUN_IN_TERMINAL_RESPONSE, generation }
 }
 /** Espera del arranque antes de responder al agente; los tests la bajan a 0. */
 export const devStartWait = { ms: 15_000 }
 
 /** Lo que ve el agente: la URL real que imprimió el servidor (o su salida si murió), no un puerto supuesto. */
-export async function describeDevStart(result: { entry: Managed; text: string }): Promise<string> {
+export async function describeDevStart(result: {
+  entry: Managed
+  text: string
+  generation?: number
+}): Promise<string> {
   if (result.text !== RUN_IN_TERMINAL_RESPONSE) return result.text
   const { entry } = result
+  const replaced = () => result.generation !== undefined && entry.generation !== result.generation
   const deadline = Date.now() + devStartWait.ms
-  while (!entry.url && entry.code === null && Date.now() < deadline) await Bun.sleep(200)
+  while (!replaced() && !entry.url && entry.code === null && Date.now() < deadline)
+    await Bun.sleep(200)
+  if (replaced()) return `Replaced by \`${entry.command}\` in the same Dev terminal.`
   if (entry.url)
     return `Started in a Dev terminal, serving ${entry.url} — call preview_navigate with that URL.`
   if (entry.code !== null) {
@@ -132,6 +143,10 @@ export function projectDevCommand(root: string): string | null {
   }
 }
 
+/**
+ * Un solo servidor por proyecto, como el menú "Dev servers" de Claude Code Desktop (INS-2026-038): el Browser y el
+ * agente arrancan el mismo; otro comando lo reemplaza en la misma pestaña en vez de abrir otra (NORTE.2.14).
+ */
 export function startDevProcess(
   project: string,
   root: string,
@@ -139,17 +154,43 @@ export function startDevProcess(
   origin?: DevProcessOrigin,
 ) {
   const args = parseTerminalCommand(input)
-  if (!args.ok) throw new Error(args.error)
-  return launch({
-    id: randomUUID(),
+  if (!args.ok) return Promise.reject(new Error(args.error))
+  // Browser y agente pueden pedirlo a la vez: en serie, o el segundo arranque dejaría huérfano al primero.
+  const run = (starting.get(project) ?? Promise.resolve()).then(() =>
+    startServer(project, root, args.data.command, origin),
+  )
+  starting.set(
     project,
-    root,
-    command: args.data.command,
-    origin,
-    code: null,
-    buffer: Buffer.alloc(0),
-    subscribers: new Set(),
-  })
+    run.catch(() => {}),
+  )
+  return run
+}
+const starting = new Map<string, Promise<unknown>>()
+async function startServer(
+  project: string,
+  root: string,
+  command: string,
+  origin?: DevProcessOrigin,
+) {
+  const current = [...processes.values()].find((entry) => entry.project === project)
+  if (!current)
+    return launch({
+      id: randomUUID(),
+      project,
+      root,
+      command,
+      origin,
+      code: null,
+      buffer: Buffer.alloc(0),
+      subscribers: new Set(),
+    })
+  if (current.code === null && current.command === command)
+    return { entry: current, text: 'Already running in a Dev terminal.' }
+  const previous = current.session
+  current.generation = (current.generation ?? 0) + 1
+  await previous?.close()
+  Object.assign(current, { root, command, origin })
+  return launch(current)
 }
 function portIsFree(port: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -164,6 +205,8 @@ function portIsFree(port: number): Promise<boolean> {
   })
 }
 export async function stopDevProcess(entry: Managed, probe = portIsFree) {
+  // Un reemplazo en curso termina antes de parar: si no, su proceso nuevo sobreviviría al Stop.
+  await starting.get(entry.project)
   const { port } = devProcessInfo(entry)
   await entry.session?.close()
   if (port === undefined) return { portFree: true }
@@ -188,6 +231,7 @@ export function subscribeDevProcess(entry: Managed, notify: (event: Event) => vo
   }
 }
 export async function stopDevProcesses() {
+  await Promise.all([...starting.values()])
   await Promise.all([...processes.values()].map((entry) => stopDevProcess(entry)))
   processes.clear()
 }

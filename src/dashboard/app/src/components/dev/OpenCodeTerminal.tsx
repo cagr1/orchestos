@@ -126,6 +126,14 @@ export function OpenCodeTerminal({
               setMessage(payload.message)
               setState('error')
             }
+            // NORTE.2.14: el servidor se reemplazó en esta misma pestaña.
+            if (payload.type === 'start' && isProcess) {
+              terminal.clear()
+              setHasOutput(false)
+              setExitCode(null)
+              stateRef.current = 'connected'
+              setState('connected')
+            }
             if (payload.type === 'exit') {
               if (isProcess) setExitCode(payload.code)
               if (payload.binaryChanged === true) reopen()

@@ -230,7 +230,7 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     5 paradas del ejecutor sin editar (criterio ×4, criterio-alt ×1), cada una por un caso no cubierto: la plantilla
     de `delegate` ("si debes decidir algo que el spec no cubre, para") prevalece sobre la regla de ambigüedad del
     spec. No bloquea NORTE.2 (2.5 da 30 min al turno que edita). Pendiente de Carlos: cómo seguir.
-  - [ ] **NORTE.2.14 — Un solo servidor por proyecto; el Browser no lo arranca solo.** (Carlos, 12-10: "al abrir el
+  - [x] **NORTE.2.14 — Un solo servidor por proyecto; el Browser no lo arranca solo.** (Carlos, 12-10: "al abrir el
     browser levanta el servidor; lo normal es un botón"; en el ensayo 6 quedaron 4 pestañas de terminal.) Referentes
     (INS-2026-038; investigación `delegate investigar` + docs leídas 12-10): Claude Code Desktop define el servidor
     como configuración con nombre (`.claude/launch.json`), lo inicia el agente o el usuario desde un menú "Dev
@@ -245,6 +245,15 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
        comandos de una vez (install, build, test) el agente ya los corre con su propio shell, plegados en el hilo.
     Fuera: varios servidores (frontend + API), `autoPort`, archivo de configuración propio. Se miden en vivo con
     Carlos antes de sumarlos.
+    Hecho (GO Carlos 12-10): `dev-processes.ts` un proceso por proyecto, reemplazo en la misma entrada (generation,
+    arranques en serie, Stop espera el reemplazo, fallo de arranque no deja `code: null`); `describeDevStart` avisa
+    "Replaced by"; `DevPreviewPanel.tsx` sin POST al abrir, Start (centro o línea de estado), sigue al servidor
+    nuevo; `OpenCodeTerminal.tsx` evento `start`; `App.tsx` re-etiqueta; `run_in_terminal` solo servidor en modo
+    edición (`chat-context.ts`; el chat de solo lectura de Claude no cambia). Tests NORTE.2.14 rojos sin el arreglo.
+    qa (gpt-6.1-sol): 7 defectos, corregidos con test cada uno de los de backend y el de seguimiento del Browser.
+    Gate en vivo: `docs/done/evidence/NORTE.2.14/live.json` (sin auto-arranque, Start, reemplazo en la misma
+    pestaña, Browser en el servidor nuevo; capturas miradas). Sin delegación (plantilla de `delegate` en decisión).
+    Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): 7 defectos, corregidos
   - [ ] **NORTE.2.6b — Reintento único tras 5 min de inactividad.** Después de 2.6a. Spec base con contratos
     verificados y 5 huecos por cerrar antes de delegar: `docs/specs/NORTE.2.6b.md`.
   - [x] **NORTE.2.7 — Enter con un adjunto subiendo se pierde (causa de USO.82).** (ensayo 3, fase B)

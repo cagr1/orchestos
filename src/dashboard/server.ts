@@ -567,7 +567,7 @@ export async function route(
             req,
           )
           if (!parsed.ok) return badRequest(parsed.error)
-          const result = startDevProcess(
+          const result = await startDevProcess(
             scope.id,
             scope.root,
             { command: parsed.data.command },

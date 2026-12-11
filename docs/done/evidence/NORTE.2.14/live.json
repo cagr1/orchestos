@@ -1,0 +1,23 @@
+{
+  "gate": {
+    "checks": {
+      "noAutoStart": true,
+      "startVisible": true,
+      "offerText": "npm install && npm run dev",
+      "oneProcessAfterStart": true,
+      "sameIdAfterReplace": true,
+      "noNewTab": true
+    },
+    "agentResponse": "Started in a Dev terminal, serving http://localhost:49796/ — call preview_navigate with that URL.",
+    "tabs": {
+      "tabsBefore": 1,
+      "tabsAfter": 1
+    }
+  },
+  "ok": true,
+  "date": "2026-12-10",
+  "screens_seen": [
+    "gate-1-start: Start + comando, sin proceso",
+    "gate-2-replaced: una pestaña node server.mjs dos, Browser en Cafe Alto dos"
+  ]
+}

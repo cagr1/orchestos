@@ -7,7 +7,7 @@ export const RUN_IN_TERMINAL_RESPONSE =
 export const RUN_IN_TERMINAL_DEFINITION = {
   name: RUN_IN_TERMINAL_TOOL,
   description:
-    'Start a server or long-running command in a persistent Dev terminal in the project root.',
+    'Start or replace the project dev server (one per project) in its Dev terminal, in the project root. For one-off commands (install, build, test) use your own shell when you have one.',
   inputSchema: {
     type: 'object' as const,
     properties: { command: { type: 'string', minLength: 1, maxLength: 500 } },

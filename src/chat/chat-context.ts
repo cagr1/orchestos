@@ -267,7 +267,7 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     : input.documentDirectory
       ? `You can search and read the web, and create or edit documents inside your chat folder: ${input.documentDirectory}. Deliver documents by writing files there; they will be attached to your response. Do not read or modify projects or write outside this folder. ${input.agent === 'claude' ? claudeNoShell.trim() : 'Command network access remains disabled.'}`
       : canEdit
-        ? 'Edit project files directly to fulfill the user request. Use run_in_terminal to start or restart the development server or run commands when needed, and preview_* to inspect the app. Never ask the user to run commands that run_in_terminal can run. Use create_task only when the user explicitly asks for a task.'
+        ? 'Edit project files directly to fulfill the user request. Use run_in_terminal only for the development server: there is one per project, and calling it again replaces it in the same terminal. Run one-off commands (install, build, test) with your own shell. Use preview_* to inspect the app. Never ask the user to run commands you can run. Use create_task only when the user explicitly asks for a task.'
         : input.offeredTools?.includes('run_in_terminal')
           ? `You can read project files. Use run_in_terminal to start servers or long-running commands in a persistent Dev terminal, and preview_* to inspect the app. Never ask the user to run commands that run_in_terminal can run. File changes go through create_task.${input.agent === 'claude' ? ' This chat has no shell of its own; use run_in_terminal for commands.' : input.agent === 'codex' ? ' You can run read-only shell commands.' : ''}`
           : input.agent === 'claude'

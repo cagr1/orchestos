@@ -19,6 +19,7 @@ import {
   startDevProcess,
   stopDevProcess,
   stopDevProcesses,
+  subscribeDevProcess,
 } from './dev-processes.ts'
 import { startServer } from './server.ts'
 
@@ -146,7 +147,7 @@ test('shell command uses the platform login-command form', () => {
 })
 test('detects the first local URL in ANSI Vite output and clears it on Restart', async () => {
   const root = fixture()
-  const { entry } = startDevProcess('uso63-process', root, {
+  const { entry } = await startDevProcess('uso63-process', root, {
     command: `printf '\\033[32m  Local: http://localhost:5173/\\033[0m\\nhttps://127.0.0.1:3000/\\n'; sleep 30`,
   })
   await until(() => entry.url !== undefined)
@@ -158,7 +159,7 @@ test('detects the first local URL in ANSI Vite output and clears it on Restart',
   expect(devProcessInfo(entry).port).toBeUndefined()
 })
 test('ignores output without a local URL', async () => {
-  const { entry } = startDevProcess('uso63-process', fixture(), {
+  const { entry } = await startDevProcess('uso63-process', fixture(), {
     command: 'printf "Ready on port 5173 https://example.com:3000/\\n"',
   })
   await until(() => entry.code !== null)
@@ -166,7 +167,7 @@ test('ignores output without a local URL', async () => {
   expect(await stopDevProcess(entry)).toEqual({ portFree: true })
 })
 test('Stop polls the injected port probe until free and reports a busy port after 3 seconds', async () => {
-  const { entry } = startDevProcess('uso63-process', fixture(), { command: 'sleep 30' })
+  const { entry } = await startDevProcess('uso63-process', fixture(), { command: 'sleep 30' })
   entry.url = 'http://localhost:5173/'
   const ports: number[] = []
   expect(
@@ -205,7 +206,7 @@ test('MCP schema, validation and offer identity include dashboard routing withou
   expect(mcpOfferKey(offer)).not.toBe(mcpOfferKey({ ...offer, dashboardPort: 4322 }))
   expect(mcpOfferKey(offer)).not.toBe(mcpOfferKey({ ...offer, project: 'other' }))
 })
-test('API tool uses the same registry, suppresses duplicates and limits alive processes per project', async () => {
+test('API tool uses the same registry and suppresses duplicates', async () => {
   const root = fixture()
   const tool = runInTerminalApiTool('uso63-process', root)
   expect(await tool.execute('run_in_terminal', { command: 'sleep 30' })).toBe(
@@ -217,11 +218,27 @@ test('API tool uses the same registry, suppresses duplicates and limits alive pr
   expect(listDevProcesses('uso63-process')).toHaveLength(1)
   // NORTE.2.11: lo que lanza el agente no le quita la pestaña al chat.
   expect(listDevProcesses('uso63-process')[0]?.origin).toBe('agent')
-  startDevProcess('uso63-process', root, { command: 'sleep 31' })
-  startDevProcess('uso63-process', root, { command: 'sleep 32' })
-  expect(await tool.execute('run_in_terminal', { command: 'sleep 33' })).toContain('At most 3')
 })
-
+test('NORTE.2.14 one server per project: another command replaces it in the same tab, also when requested at once', async () => {
+  const root = fixture()
+  const first = await startDevProcess('uso63-process', root, { command: 'sleep 30' }, 'preview')
+  const events: unknown[] = []
+  subscribeDevProcess(first.entry, (event) => {
+    if (!(event instanceof Uint8Array)) events.push(event)
+  })
+  const [a, b] = await Promise.all([
+    startDevProcess('uso63-process', root, { command: 'sleep 31' }, 'agent'),
+    startDevProcess('uso63-process', root, { command: 'sleep 32' }, 'agent'),
+  ])
+  expect(a.entry.id).toBe(first.entry.id)
+  expect(b.entry.id).toBe(first.entry.id)
+  const list = listDevProcesses('uso63-process')
+  expect(list).toHaveLength(1)
+  expect(list[0]).toMatchObject({ command: 'sleep 32', origin: 'agent', code: null })
+  // El proceso reemplazado no deja un exit tardío que marque como muerto al nuevo.
+  expect(events).toContainEqual({ type: 'start', command: 'sleep 32' })
+  expect(events.some((event) => (event as { type: string }).type === 'exit')).toBe(false)
+})
 test('authenticated MCP starts in project root; reconnect replays output; Stop/Restart and shutdown kill processes', async () => {
   const root = fixture()
   const { server } = startServer(0)
@@ -307,8 +324,8 @@ test('authenticated MCP starts in project root; reconnect replays output; Stop/R
 test('NORTE.2.12 the agent learns the real URL, replaces the Browser server and sees why a command died', async () => {
   const root = fixture()
   devStartWait.ms = 5000
-  startDevProcess('uso63-process', root, { command: 'sleep 30' }, 'preview')
-  const started = startDevProcess(
+  await startDevProcess('uso63-process', root, { command: 'sleep 30' }, 'preview')
+  const started = await startDevProcess(
     'uso63-process',
     root,
     { command: 'echo "Local: http://localhost:5174/"; sleep 30' },
@@ -318,7 +335,7 @@ test('NORTE.2.12 the agent learns the real URL, replaces the Browser server and 
   await Bun.sleep(300)
   const alive = listDevProcesses('uso63-process').filter((entry) => entry.code === null)
   expect(alive.map((entry) => entry.origin)).toEqual(['agent'])
-  const died = startDevProcess(
+  const died = await startDevProcess(
     'uso63-process',
     root,
     { command: 'echo port taken; exit 3' },
@@ -327,4 +344,39 @@ test('NORTE.2.12 the agent learns the real URL, replaces the Browser server and 
   const text = await describeDevStart(died)
   expect(text).toContain('exited with code 3')
   expect(text).toContain('port taken')
+})
+test('NORTE.2.14 qa: Stop during a replacement stops the new process; a failed start leaves no live claim', async () => {
+  const root = fixture()
+  const { entry } = await startDevProcess('uso63-process', root, { command: 'sleep 10' })
+  const replacing = startDevProcess('uso63-process', root, { command: 'sleep 11' })
+  await Promise.resolve()
+  await stopDevProcess(entry, async () => true)
+  await replacing
+  await until(() => entry.code !== null)
+  expect(listDevProcesses('uso63-process')[0]).toMatchObject({ command: 'sleep 11' })
+  expect(entry.code).not.toBeNull()
+  const file = join(root, 'package.json')
+  writeFileSync(file, '{}')
+  await expect(startDevProcess('uso63-process', file, { command: 'sleep 12' })).rejects.toThrow()
+  expect(listDevProcesses('uso63-process')[0]?.code).not.toBeNull()
+  // Ya no dice "Already running": intenta arrancar de verdad y falla igual.
+  expect(() => restartDevProcess(entry)).toThrow('ENOTDIR')
+})
+test('NORTE.2.14 qa: an agent call replaced before its URL is told so, not given the newer URL', async () => {
+  const root = fixture()
+  devStartWait.ms = 5000
+  const first = await startDevProcess(
+    'uso63-process',
+    root,
+    { command: 'sleep 2; echo "Local: http://localhost:5173/"; sleep 10' },
+    'agent',
+  )
+  const pending = describeDevStart(first)
+  await startDevProcess(
+    'uso63-process',
+    root,
+    { command: 'echo "Local: http://localhost:5174/"; sleep 10' },
+    'agent',
+  )
+  expect(await pending).toContain('Replaced by')
 })

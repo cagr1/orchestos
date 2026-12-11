@@ -113,6 +113,8 @@ export function DevPreviewPanel({
   const [invalid, setInvalid] = useState(false)
   const [revision, setRevision] = useState(0)
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null)
+  const [offer, setOffer] = useState<string | null>(null)
+  const startRef = useRef<((command: string) => Promise<void>) | null>(null)
   const [proxy, setProxy] = useState<{ target: string; url: string } | null>(null)
   const [unreachable, setUnreachable] = useState<string | null>(null)
   const redirected = useRef<string | null>(null)
@@ -125,6 +127,7 @@ export function DevPreviewPanel({
       currentAddress.current = next
       manualProject.current = projectId
       setStatus(null)
+      setOffer(null)
       editVersion.current++
       localStorage.setItem(previewUrlKey(projectId), next)
       void savePreviewUrl(projectId, next).catch(() => {})
@@ -377,6 +380,7 @@ export function DevPreviewPanel({
     setInput(saved ?? '')
     setInvalid(false)
     setStatus(null)
+    setOffer(null)
     const controller = new AbortController()
     const version = editVersion.current
     let pollTimer: ReturnType<typeof setTimeout> | undefined
@@ -387,6 +391,7 @@ export function DevPreviewPanel({
       setUrl(next)
       setInput(next)
       setStatus(null)
+      setOffer(null)
       localStorage.setItem(previewUrlKey(projectId), next)
       void savePreviewUrl(projectId, next).catch(() => {})
       clearTimeout(deadlineTimer)
@@ -407,56 +412,65 @@ export function DevPreviewPanel({
         setInput(next)
         localStorage.setItem(previewUrlKey(projectId), next)
       }
-      // NORTE.2.2: un proyecto vacío aún no tiene servidor ni comando; el agente los crea durante la sesión.
-      let command: string | null = null
-      while (current()) {
-        const live = (await list()).find((entry) => entry.code === null && entry.url)
-        if (!current()) return
-        if (live?.url) {
-          choose(live.url)
-          return
-        }
-        const response = await fetch(
-          `/api/dev-processes/command?project=${encodeURIComponent(projectId)}`,
-          { signal: controller.signal },
-        )
-        if (!response.ok) return
-        ;({ command } = (await response.json()) as { command: string | null })
-        if (command) break
-        await new Promise((resolve) => {
-          pollTimer = setTimeout(resolve, 1500)
-        })
-      }
-      if (!current() || !command) return
-      setStatus({ text: `Starting ${command}…` })
-      deadlineTimer = setTimeout(() => {
-        if (current()) setStatus({ text: `No URL from ${command}` })
-      }, 90_000)
-      const started = await fetch(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ command, origin: 'preview' }),
-        signal: controller.signal,
-      })
-      if (!started.ok) throw new Error('Dev process could not start')
-      // NORTE.2.13: el agente puede reemplazar el servidor del panel con otro comando; el panel sigue
-      // mirando y toma el servidor vivo, sea de quien sea.
+      // NORTE.2.14: abrir el Browser no arranca nada (ningún referente lo hace, INS-2026-038). Muestra el servidor
+      // vivo, sea de quien sea; si no hay, ofrece Start con el comando detectado. Un proyecto vacío gana su
+      // comando durante la sesión (NORTE.2.2), y el agente puede arrancar o reemplazar el servidor (NORTE.2.13).
+      let started: string | null = null
+      let posted = false
       let exited: number | null = null
-      const poll = async () => {
+      let shown: string | null = null
+      startRef.current = async (command: string) => {
+        if (!current()) return
+        started = command
+        posted = false
+        exited = null
+        setOffer(null)
+        setStatus({ text: `Starting ${command}…` })
+        clearTimeout(deadlineTimer)
+        deadlineTimer = setTimeout(() => {
+          if (current()) setStatus({ text: `No URL from ${command}` })
+        }, 90_000)
+        const response = await fetch(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ command, origin: 'preview' }),
+          signal: controller.signal,
+        })
+        if (!response.ok) {
+          started = null
+          throw new Error('Dev process could not start')
+        }
+        posted = true
+      }
+      while (current()) {
         const processes = await list()
         if (!current()) return
         const live = processes.findLast((entry) => entry.code === null && entry.url)
-        if (live?.url) return choose(live.url)
-        const own = processes.findLast((entry) => entry.command === command)
-        const running = processes.some((entry) => entry.code === null)
-        if (own?.code != null && !running && exited !== own.code) {
-          exited = own.code
-          clearTimeout(deadlineTimer)
-          setStatus({ text: `Dev server exited (${own.code})`, error: true })
+        // Sigue mirando tras mostrarlo: si el agente reemplaza el servidor, el Browser pasa al nuevo.
+        if (live?.url && live.url !== shown) {
+          shown = live.url
+          choose(live.url)
         }
-        pollTimer = setTimeout(() => void poll().catch(failed), 1000)
+        const server = processes.at(-1)
+        if (!live && posted && server?.code != null && exited !== server.code) {
+          exited = server.code
+          clearTimeout(deadlineTimer)
+          setStatus({ text: `Dev server exited (${server.code})`, error: true })
+        }
+        if (!started && !live) {
+          const response = await fetch(
+            `/api/dev-processes/command?project=${encodeURIComponent(projectId)}`,
+            { signal: controller.signal },
+          )
+          if (!response.ok) return
+          const { command } = (await response.json()) as { command: string | null }
+          if (!current()) return
+          setOffer(server?.code === null ? null : command)
+        }
+        await new Promise((resolve) => {
+          pollTimer = setTimeout(resolve, 1000)
+        })
       }
-      await poll()
     })().catch(failed)
     function failed() {
       if (!current()) return
@@ -465,6 +479,7 @@ export function DevPreviewPanel({
     }
     return () => {
       controller.abort()
+      startRef.current = null
       clearTimeout(pollTimer)
       clearTimeout(deadlineTimer)
     }
@@ -562,6 +577,18 @@ export function DevPreviewPanel({
           />
           {status && (
             <p className={status.error ? 'text-app-error' : 'text-app-muted'}>{status.text}</p>
+          )}
+          {url && offer && !status && (
+            <p className="text-app-muted">
+              <button
+                type="button"
+                className="text-app-accent hover:underline"
+                onClick={() => void startRef.current?.(offer).catch(() => setStatus(null))}
+              >
+                Start
+              </button>{' '}
+              · <code>{offer}</code>
+            </p>
           )}
           {url && unreachable === url && (
             <p className="text-app-muted">
@@ -755,7 +782,20 @@ export function DevPreviewPanel({
         </div>
       ) : (
         <div className="flex flex-1 items-center justify-center p-6 text-sm text-app-muted">
-          {!status && 'Run your dev server in the terminal and enter its URL above'}
+          {offer && !status ? (
+            <div className="flex flex-col items-center gap-2">
+              <button
+                type="button"
+                className="px-3 py-1 rounded-control text-xs font-medium bg-app-accent text-white hover:opacity-90 transition-opacity shadow-2xs"
+                onClick={() => void startRef.current?.(offer).catch(() => setStatus(null))}
+              >
+                Start
+              </button>
+              <code className="text-xs">{offer}</code>
+            </div>
+          ) : (
+            !status && 'Run your dev server in the terminal and enter its URL above'
+          )}
         </div>
       )}
       {selections.length > 0 && (

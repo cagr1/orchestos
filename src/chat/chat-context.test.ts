@@ -434,7 +434,7 @@ test('NORTE.2.3: writable Dev edits directly while read-only Dev keeps task guid
     }
     const writable = buildChatSystemPrompt({ ...input, canEdit: true })
     expect(writable).toContain('Edit project files directly')
-    expect(writable).toContain('start or restart')
+    expect(writable).toContain('only for the development server')
     expect(writable).toContain('preview_*')
     expect(writable).toContain('only when the user explicitly asks for a task')
     expect(writable).toContain('does not apply to direct edits')

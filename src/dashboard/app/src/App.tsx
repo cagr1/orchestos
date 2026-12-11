@@ -101,6 +101,7 @@ import { previewUrlKey } from './components/dev/preview-url'
 import {
   closeSessionTab,
   convertNewTab,
+  type DevTab,
   emptySessionTabs,
   openNewTab,
   openSessionTab,
@@ -786,6 +787,20 @@ export default function App() {
         )
         restored = true
         for (const entry of entries) seen.add(entry.id)
+        // NORTE.2.14: el servidor reemplazado conserva su pestaña; su etiqueta sigue al comando nuevo.
+        const relabel = (tabs: DevTab[]) =>
+          tabs.map((tab) => {
+            const entry = tab.type === 'process' && entries.find((item) => item.id === tab.id)
+            return entry && entry.command !== tab.command ? { ...tab, command: entry.command } : tab
+          })
+        setDevTabs((current) => {
+          const state = current[currentProjectId]
+          if (!state) return current
+          const tabs = relabel(state.tabs)
+          return tabs.every((tab, index) => tab === state.tabs[index])
+            ? current
+            : { ...current, [currentProjectId]: { ...state, tabs } }
+        })
         if (!fresh.length) return
         setDevTabs((current) => {
           const state = current[currentProjectId] ?? emptySessionTabs()

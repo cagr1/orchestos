@@ -379,7 +379,7 @@ export function runInTerminalApiTool(
       const args = parseTerminalCommand(input)
       if (!args.ok) return `[Error: ${args.error}]`
       try {
-        return await describeDevStart(startDevProcess(project, root, args.data, 'agent'))
+        return await describeDevStart(await startDevProcess(project, root, args.data, 'agent'))
       } catch (error) {
         return `[Error: ${error instanceof Error ? error.message : String(error)}]`
       }

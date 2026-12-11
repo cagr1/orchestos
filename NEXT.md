@@ -14,13 +14,7 @@ automático (`node scripts/live/norte2-ensayo.mjs <out>`, agentes Codex; A ≤ 1
 `1430c6c2`; ensayo falla rápido `548cb615`; ensayos 4–5 `42d65180`, `47a67270`; USO.89 anotado `788b0ac2`.
 
 ## Orden — todo en `/effort medium`
-1. **NORTE.2.14 — EN CURSO (GO Carlos 12-10).** Plan y referentes en PLAN NORTE.2.14 (INS-2026-038). Hecho, sin
-   commitear: un solo servidor por proyecto (`dev-processes.ts`: otro comando lo reemplaza en la misma pestaña,
-   arranques en serie); Browser sin auto-arranque con botón Start + comando (`DevPreviewPanel.tsx`; Start también en
-   la línea de estado si hay URL vieja); pestaña reutilizada (`OpenCodeTerminal.tsx` evento `start`, `App.tsx`
-   re-etiqueta). Tests NORTE.2.14 rojos con el código anterior, 20/20 verdes; `typecheck` ok.
-   Falta: descripción de `run_in_terminal` (solo servidor, `src/mcp/run-in-terminal.ts`), `test:coverage`, `qa`,
-   gate en vivo (Browser abre sin arrancar; Start; agente reemplaza en la misma pestaña), commit.
+1. **NORTE.2.14 cerrado** (un servidor por proyecto, Start en el Browser; evidencia `docs/done/evidence/NORTE.2.14/`).
 2. **NORTE.2 en vivo con Carlos** tras 2.14 (ensayo 6 pasó A/B/C); antes reiniciar su 4242 (Bun no recarga).
 3. **NORTE.2.6** (2.6a) — spec `docs/specs/NORTE.2.6.md`; bloqueado por la decisión de abajo. Luego 2.6b.
 

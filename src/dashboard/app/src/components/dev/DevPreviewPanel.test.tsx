@@ -29,10 +29,14 @@ type Scenario = {
   /** NORTE.2.2: answers of successive command reads (the project gains a dev script mid-session). */
   commands?: (string | null)[]
   next?: Process[]
+  /** List answer from the fourth GET on, without any POST (the agent replaced the server). */
+  later?: Process[]
   /** Successive list answers after the POST; the last one repeats. */
   sequence?: Process[][]
   saved?: string
   manual?: string
+  /** Press the Browser's Start button once it appears (NORTE.2.14: opening the Browser starts nothing). */
+  start?: boolean
   waitFor: string
 }
 
@@ -76,7 +80,7 @@ function preview(options: Scenario): {
       setItem: (key, value) => storage.set(key, value),
     };
     const posts = [], saved = [];
-    let started = false, commandRead = false;
+    let started = false, commandRead = false, lists = 0;
     globalThis.fetch = async (path, init = {}) => {
       const url = new URL(path, 'http://localhost');
       if (url.pathname.startsWith('/api/dev-processes') && url.searchParams.get('project') !== 'vis1')
@@ -93,6 +97,7 @@ function preview(options: Scenario): {
           return new Response('Started');
         }
         if (started && options.sequence) return Response.json(options.sequence.length > 1 ? options.sequence.shift() : options.sequence[0]);
+        if (options.later && ++lists > 3) return Response.json(options.later);
         return Response.json((started ? options.next : options.entries) ?? []);
       }
       if (init.method === 'PUT') {
@@ -103,6 +108,7 @@ function preview(options: Scenario): {
     };
     const { DevPreviewPanel } = await import(${JSON.stringify(`${import.meta.dir}/DevPreviewPanel.tsx`)});
     let nodes = [];
+    let clicked = false;
     function render() {
       cursor = 0;
       dirty = false;
@@ -138,6 +144,12 @@ function preview(options: Scenario): {
       while (true) {
         await new Promise((resolve) => setTimeout(resolve, 5));
         if (dirty) render();
+        const start = options.start && !clicked && nodes.find((node) => node.type === 'button' && text(node) === 'Start');
+        if (start) {
+          clicked = true;
+          start.props.onClick();
+          continue;
+        }
         const state = snapshot();
         if (state.url === options.waitFor || state.text.includes(options.waitFor)) {
           if (options.command !== undefined || commandRead || state.url) break;
@@ -163,6 +175,7 @@ function preview(options: Scenario): {
 
 test('NORTE.2.2: Preview starts the dev server once the empty project gains a dev script', () => {
   const result = preview({
+    start: true,
     commands: [null, 'npm run dev'],
     next: [{ command: 'npm run dev', code: null, url: 'http://localhost:5173/' }],
     waitFor: 'http://localhost:5173/',
@@ -183,6 +196,7 @@ test('Preview reuses a live process URL without POST and saves it for the agent'
 
 test('Preview starts with preview origin and replaces a stale saved URL', () => {
   const result = preview({
+    start: true,
     command: 'npm install && npm run dev',
     saved: 'http://localhost:9999/',
     next: [{ command: 'npm install && npm run dev', code: null, url: 'http://localhost:5173/' }],
@@ -195,6 +209,7 @@ test('Preview starts with preview origin and replaces a stale saved URL', () => 
 
 test('Preview reports a process exit before a URL', () => {
   const result = preview({
+    start: true,
     command: 'npm run dev',
     next: [{ command: 'npm run dev', code: 1 }],
     waitFor: 'Dev server exited (1)',
@@ -206,6 +221,7 @@ test('Preview reports a process exit before a URL', () => {
 
 test('NORTE.2.13: Preview adopts the agent server after the agent replaced its own', () => {
   const result = preview({
+    start: true,
     command: 'npm install && npm run dev',
     sequence: [
       [{ command: 'npm install && npm run dev', origin: 'preview', code: 143 }],
@@ -219,6 +235,27 @@ test('NORTE.2.13: Preview adopts the agent server after the agent replaced its o
   expect(result.url).toBe('http://localhost:5173/')
 })
 
+test('NORTE.2.14: opening the Browser offers Start with the detected command and starts nothing', () => {
+  const result = preview({
+    command: 'npm install && npm run dev',
+    waitFor: 'npm install && npm run dev',
+  })
+  expect(result.posts).toEqual([])
+  expect(result.text).not.toContain('Starting')
+  expect(result.text).not.toContain('Run your dev server')
+})
+
+test('NORTE.2.14 qa: the Browser follows the agent when it replaces a server already shown', () => {
+  const result = preview({
+    entries: [{ command: 'npm run dev', code: null, url: 'http://localhost:5173/' }],
+    later: [
+      { command: 'node server.mjs', origin: 'agent', code: null, url: 'http://localhost:5174/' },
+    ],
+    waitFor: 'http://localhost:5174/',
+  })
+  expect(result.url).toBe('http://localhost:5174/')
+})
+
 test('Preview without a command retains its empty text', () => {
   const result = preview({ waitFor: 'Run your dev server in the terminal and enter its URL above' })
   expect(result.text).toContain('Run your dev server in the terminal and enter its URL above')
@@ -227,6 +264,7 @@ test('Preview without a command retains its empty text', () => {
 
 test('a manually entered URL wins while a dev process is starting', () => {
   const result = preview({
+    start: true,
     command: 'npm run dev',
     waitFor: 'Starting npm run dev…',
     manual: 'http://localhost:4000/',
