@@ -10,13 +10,14 @@ Codo a codo (Carlos, 12-08): ver la web en vivo, señalar con el puntero, mandar
 web desde cero, primera versión rápida, vuelta señalar→cambio < 2 min. Antes de llamar a Carlos, el ensayo
 automático (`node scripts/live/norte2-ensayo.mjs <out>`, agentes Codex; A ≤ 15 min, B ≤ 3, C ≤ 10, A falla → corta;
 `--smoke` sin cupo) tiene que pasar A, B y C. Principio: OrchestOS es capa leve; sin topes de reloj al agente.
-12-10 (sesión 3): 2.13 `513c2b13`; 2.6 partido `ebb809da`; ensayo 6 pasa. 12-10 (sesión 2): 2.7 `44d783c2`; 2.9 `ffc9cf8c`; 2.8 `af5dcc9d` (Sol); 2.10 `18bc0cd4`+`dc2492f6`; 2.11/2.12
+12-10 (sesión 3): 2.13 `513c2b13`; 2.6 partido `ebb809da`; ensayo 6 pasa `8c9c9da4`; 2.14 `a90dfd8b`; USO.74.2 GO `75dc218d`. 12-10 (sesión 2): 2.7 `44d783c2`; 2.9 `ffc9cf8c`; 2.8 `af5dcc9d` (Sol); 2.10 `18bc0cd4`+`dc2492f6`; 2.11/2.12
 `1430c6c2`; ensayo falla rápido `548cb615`; ensayos 4–5 `42d65180`, `47a67270`; USO.89 anotado `788b0ac2`.
 
 ## Orden — todo en `/effort medium`
-1. **NORTE.2.14 cerrado** (un servidor por proyecto, Start en el Browser; evidencia `docs/done/evidence/NORTE.2.14/`).
-2. **NORTE.2 en vivo con Carlos** tras 2.14 (ensayo 6 pasó A/B/C); antes reiniciar su 4242 (Bun no recarga).
-3. **NORTE.2.6** (2.6a) — spec `docs/specs/NORTE.2.6.md`; bloqueado por la decisión de abajo. Luego 2.6b.
+1. **NORTE.2 en vivo con Carlos** (ensayo 6 pasó A/B/C; 2.14 cerrado). Antes: `bun run build:app` y reiniciar su 4242
+   por PID (Bun no recarga). Observar: Start en el Browser, una sola pestaña de servidor, vuelta señalar→cambio.
+2. **NORTE.2.6** (2.6a) — spec `docs/specs/NORTE.2.6.md`; espera el GO de la plantilla de `delegate` (abajo). Luego 2.6b.
+3. **USO.74.2** (editar mensaje: revertir archivos o conservar, como T3) — falta spec (puntos 1–5 en PLAN).
 
 Trampas: no editar `src/` mientras corre un ejecutor delegado o un ensayo (usan el árbol: Sol abortó 2.8 la 1.ª vez).
 Esperas en background por archivo o PID, nunca `pgrep -f "<patrón>"` (se encuentra a sí mismo y no termina).
@@ -26,13 +27,15 @@ Subagentes o agentes de prueba Claude suben su cupo → arneses y delegación co
 `docs/done/evidence/` en `.gitignore`: evidencia en `.json`/`.log`. `worktree-contract` y `task-report` a veces
 vencen los 5 s bajo carga: repetir la cobertura antes de tratarlo como regresión. Preflight del ejecutor no acepta
 IDs anidados (NORTE.2.x): usa el padre. `delegate` en primer plano muere al tope de 10 min del Bash: en background.
+Playwright no emite `requestfinished` si la página no lee el cuerpo: "pendiente" ≠ colgado (2.13). Servidor de
+prueba sin `content-type: text/html` → página en blanco en el Browser (arnés, no producto).
 
 ## Decisiones pendientes de Carlos
-- NORTE.2.6 (plantilla de `delegate` ante casos no cubiertos): Carlos (12-10) pide decidir con evidencia de
-  T3/Orca → investigación en curso; luego propuesta. Edit en Dev: decidido (USO.74.2, como T3).
-- Rama `fix/cli-standalone-update` (`1d29a2bd`, CLI.4, Codex 12-09): ¿se trae a master? (explicado 12-10)
-- Cerradas 12-10: roster criterio/qa/analizar → gpt-6.2-sol (criterio-alt queda en 6.1, vault `0707833`); caché
-  del motor API: ítem solo si se usa el motor API; `orchestos.config.yaml` sin commitear, queda así.
+- GO a la plantilla de `delegate` (`~/.agent-method/bin/delegate:120`, método de todos los proyectos): caso no
+  cubierto → si es reversible y no es decisión de producto, elegir lo más simple, seguir y anotarlo en "Supuestos";
+  si es producto/permiso/destructivo, hacer el resto y devolver esa parte con opciones y recomendación.
+  Evidencia: INS-2026-039 (Copilot `--no-ask-user`, guía de Anthropic, Devin; T3/Orca sin política publicada).
+- Rama `fix/cli-standalone-update` (`1d29a2bd`, CLI.4, Codex 12-09, Update de Codex desde Orca): recomendado traerla.
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.1 lo toca)
 - USO.88 (cierre tras `result` con hijo en segundo plano): la corrida 9 murió por cupo antes de probarlo.
