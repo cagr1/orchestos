@@ -229,7 +229,7 @@ export function DevDiffPanel({
       data-diff-view={view}
       data-dev-diff-panel
       aria-label="Diff viewer"
-      className="flex flex-col flex-1 min-w-0 overflow-hidden bg-app-bg"
+      className="flex flex-col flex-1 min-w-0 overflow-hidden bg-app-surface"
     >
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-app px-3 py-2 text-xs">
         {path ? (

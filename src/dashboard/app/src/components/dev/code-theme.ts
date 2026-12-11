@@ -211,16 +211,16 @@ export function codePalette(mode: ThemeMode): Extension {
 }
 
 export const editorChrome = EditorView.theme({
-  '&': { height: '100%', color: 'var(--app-text)', backgroundColor: 'var(--app-bg)' },
+  '&': { height: '100%', color: 'var(--app-text)', backgroundColor: 'var(--app-surface)' },
   '.cm-scroller': { fontFamily: 'inherit', overflow: 'auto' },
   '.cm-content': { caretColor: 'var(--app-accent)', padding: '12px 0' },
   '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--app-accent)' },
   '.cm-gutters': {
     color: 'var(--app-text-muted)',
-    backgroundColor: 'var(--app-bg)',
-    borderColor: 'var(--app-border)',
+    backgroundColor: 'var(--app-surface)',
+    border: 'none',
   },
-  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--app-surface)' },
+  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--app-surface-elevated)' },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {
     backgroundColor: 'var(--app-border)',
   },

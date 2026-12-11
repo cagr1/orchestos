@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Tooltip } from '@/components/ui/tooltip'
 import { getExplorerFile, saveExplorerFile } from '../../api/explorer'
 import { useEditorSettings } from '../../lib/editor-settings'
 import { ThreadMarkdown } from '../thread/ThreadMarkdown'
@@ -19,10 +18,12 @@ type Conflict = { content: string; mtimeMs: number }
 
 export function DevFilePanel({
   projectId,
+  projectPath,
   path,
   onClose,
 }: {
   projectId: string
+  projectPath?: string
   path: string
   onClose: (path: string) => void
 }) {
@@ -156,7 +157,7 @@ export function DevFilePanel({
     <section
       data-dev-file-panel
       aria-label="File viewer"
-      className="flex flex-col flex-1 min-w-0 overflow-hidden bg-app-bg"
+      className="flex flex-col flex-1 min-w-0 overflow-hidden bg-app-surface"
     >
       {isMarkdown && !unavailable && (
         <div className="flex justify-end gap-1 p-1 border-b border-app">
@@ -231,25 +232,13 @@ export function DevFilePanel({
           />
         )}
       </div>
-      {path ? (
-        <Tooltip content={path}>
-          <footer
-            data-file-dirty={dirty ? '' : undefined}
-            className="shrink-0 border-t border-app px-3 py-1 text-xs text-app-muted font-mono truncate"
-          >
-            {path}
-            {dirty && <span className="ml-3">Unsaved</span>}
-          </footer>
-        </Tooltip>
-      ) : (
-        <footer
-          data-file-dirty={dirty ? '' : undefined}
-          className="shrink-0 border-t border-app px-3 py-1 text-xs text-app-muted font-mono truncate"
-        >
-          {path}
-          {dirty && <span className="ml-3">Unsaved</span>}
-        </footer>
-      )}
+      <footer
+        data-file-dirty={dirty ? '' : undefined}
+        className="shrink-0 border-t border-app px-3 py-1 text-xs text-app-muted font-mono truncate"
+      >
+        {projectPath ? `${projectPath.replace(/\/$/, '')}/${path}` : path}
+        {dirty && <span className="ml-3">Unsaved</span>}
+      </footer>
     </section>
   )
 }

@@ -108,6 +108,22 @@ export default async function editorLanguages({ page, api, step, shot, cleanup }
             .size,
       )
       await step(`${theme} ${name} has syntax colors`, colors >= 4, `${colors} colors`)
+      if (name === 'app.ts') {
+        const bg = (selector) =>
+          page
+            .locator(selector)
+            .first()
+            .evaluate((el) => getComputedStyle(el).backgroundColor)
+        const editorBg = await bg('[data-file-editor] .cm-editor')
+        const asideBg = await bg('aside, [data-orca-right-inspector]')
+        await step(
+          `${theme} editor background differs from aside`,
+          editorBg !== asideBg,
+          `${editorBg} vs ${asideBg}`,
+        )
+        const footer = (await page.locator('[data-dev-file-panel] footer').innerText()).trim()
+        await step(`${theme} footer shows the full path`, footer === `${root}/app.ts`, footer)
+      }
       await shot(`${theme}-${name.replace('.', '-')}`)
     }
     await page.getByRole('button', { name: 'Diff', exact: true }).click()
@@ -120,6 +136,5 @@ export default async function editorLanguages({ page, api, step, shot, cleanup }
     await shot(`${theme}-diff-split`)
     await page.getByRole('button', { name: 'Unified', exact: true }).click()
   }
-  await capture('orchestos')
-  await capture('light')
+  for (const theme of ['orchestos', 'graphite', 'carbon', 'light']) await capture(theme)
 }

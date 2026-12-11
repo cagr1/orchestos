@@ -2431,6 +2431,7 @@ export default function App() {
                       <DevFilePanel
                         key={activeProjectId}
                         projectId={activeProjectId}
+                        projectPath={projects.find((p) => p.id === activeProjectId)?.path}
                         path={activeDevTab.path}
                         onClose={(path) => closeDevTab(activeProjectId, `file:${path}`)}
                       />
