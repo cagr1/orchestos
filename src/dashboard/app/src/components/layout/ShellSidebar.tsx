@@ -272,6 +272,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                       >
                         <ProjectIcon
                           name={proj.icon}
+                          open={isExpanded}
                           className={`w-4 h-4 flex-shrink-0 ${proj.id === activeProjectId ? 'text-app' : 'text-app-muted'}`}
                         />
                         {proj.name ? (
