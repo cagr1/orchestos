@@ -1,4 +1,4 @@
-import { ArrowUpCircle, RefreshCw } from 'lucide-react'
+import { Download, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type CliUpdateEntry, getCliUpdates, updateProvider } from '../../api/settings'
 import { ProviderLogo } from '../common/ProviderLogos'
@@ -142,7 +142,7 @@ export function CliUpdatesEntry({
         }}
         className="flex items-center gap-1.5 py-0.5 px-1 rounded-control transition-colors hover:bg-app-surface/60 text-app-muted hover:text-app"
       >
-        <ArrowUpCircle size={14} />
+        <Download size={14} />
         {updates.length}
       </button>
       {open && (
