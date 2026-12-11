@@ -300,6 +300,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.90",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Proyectos muertos de tests: no crearlos y mostrarlos en Storage (macOS y Windows)",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.82",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
