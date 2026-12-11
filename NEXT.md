@@ -34,13 +34,11 @@ vencen los 5 s bajo carga: repetir la cobertura antes de tratarlo como regresió
 IDs anidados (NORTE.2.x): usa el padre. `delegate` en primer plano muere al tope de 10 min del Bash: en background.
 
 ## Decisiones pendientes de Carlos
-- NORTE.2.6: (1, recomendado) plantilla de `delegate`: caso no cubierto → elegir lo más simple, anotar y seguir;
-  parar solo si rompe "No tocar" o borra datos; (2) lo implementa el cerebro; (3) seguir completando el spec.
-- Rama `fix/cli-standalone-update` (`1d29a2bd`, CLI.4) sin integrar. ¿Se trae a master?
-- Caché del motor API (`src/providers/anthropic.ts` sin `cache_control`). Recomendación: ítem solo si se usa el motor API.
-- Edit en Dev retrocede solo la conversación; ¿también restaurar los archivos de los turnos descartados?
-- `roster.conf`: criterio/qa/analizar de gpt-6.1-sol a gpt-6.2-sol (sin decidir desde el 11-23).
-- `orchestos.config.yaml` sin commitear (auxiliary → gpt-6.2-sol): no afecta NORTE.2; queda así (Carlos, 12-10).
+- NORTE.2.6 (plantilla de `delegate` ante casos no cubiertos): Carlos (12-10) pide decidir con evidencia de
+  T3/Orca → investigación en curso; luego propuesta. Edit en Dev: decidido (USO.74.2, como T3).
+- Rama `fix/cli-standalone-update` (`1d29a2bd`, CLI.4, Codex 12-09): ¿se trae a master? (explicado 12-10)
+- Cerradas 12-10: roster criterio/qa/analizar → gpt-6.2-sol (criterio-alt queda en 6.1, vault `0707833`); caché
+  del motor API: ítem solo si se usa el motor API; `orchestos.config.yaml` sin commitear, queda así.
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.1 lo toca)
 - USO.88 (cierre tras `result` con hijo en segundo plano): la corrida 9 murió por cupo antes de probarlo.
