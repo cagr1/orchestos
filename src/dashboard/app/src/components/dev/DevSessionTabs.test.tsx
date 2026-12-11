@@ -22,6 +22,7 @@ function tabs(
     onPin: () => {},
     agentStatuses: {
       runningSessionIds: new Set(),
+      delegatingSessionIds: new Set(),
       failedSessionIds: new Set(),
       unseenSessionIds: new Set(),
     },
@@ -56,6 +57,7 @@ test('a working session keeps its provider logo', () => {
       state: openSessionTab(emptySessionTabs(), id),
       agentStatuses: {
         runningSessionIds: new Set([id]),
+        delegatingSessionIds: new Set(),
         failedSessionIds: new Set(),
         unseenSessionIds: new Set(),
       },

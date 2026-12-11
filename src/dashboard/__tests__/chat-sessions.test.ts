@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { createTestExecutable } from '../../__tests__/helpers/test-executable.ts'
 import { resolveChatCost } from '../handlers/chat.ts'
+import { isSubagentTool } from '../handlers/chat-turn-registry.ts'
 
 // CC.1-D1 — este archivo prueba el WIRING (agente → transporte correcto),
 // nunca el binario real (eso ya lo cubre el gate en vivo de CC.5). Sin esto,
@@ -152,6 +153,70 @@ async function runIsolated(
 }
 
 describe('CC.2 — chat sessions backend', () => {
+  it('recognizes the Claude subagent tool names', () => {
+    expect(['Agent', 'Task', 'Bash', 'agent', 'spawn_agent'].map(isSubagentTool)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+    ])
+  })
+
+  it('reports delegation only while a Claude turn has unresolved subagent calls', async () => {
+    const result = await runIsolated(`
+      const { runMigrations } = await import('./src/db/migrate.ts')
+      const { db } = await import('./src/db/sqlite.ts')
+      const { createChatSession } = await import('./src/db/chat-sessions.ts')
+      const { beginTurn, interruptChatTurn } = await import('./src/db/chat-turns.ts')
+      const { handleApiChatSessionsList } = await import('./src/dashboard/handlers/chat-sessions.ts')
+      const { registerChatTurn, trackChatTurnSubagent } = await import('./src/dashboard/handlers/chat-turn-registry.ts')
+      const { claudeEventToStep } = await import('./src/run/executors/step-event.ts')
+      runMigrations()
+      const start = (agent) => {
+        const session = createChatSession({ projectId: null, agent, title: agent })
+        const { turn } = beginTurn({ sessionId: session.id, projectId: null, requestKey: agent, inputFingerprint: agent, owner: 'test' })
+        registerChatTurn(session.id, turn.id, agent)
+        return { session, turn }
+      }
+      const claude = start('claude')
+      const codex = start('codex')
+      const emit = ({ session, turn }, event) => {
+        for (const step of claudeEventToStep(event)) trackChatTurnSubagent(session.id, turn.id, step)
+      }
+      const toolUse = (id, name) => ({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name }] } })
+      const toolResult = (id, is_error = false) => ({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, is_error }] } })
+      const snapshot = async () => {
+        const url = new URL('http://localhost/api/chat/sessions?project=none')
+        const rows = await handleApiChatSessionsList(new Request(url)).json()
+        return [claude, codex].map(({ session }) => rows.find(row => row.id === session.id).delegating)
+      }
+      emit(claude, toolUse('read', 'Read'))
+      emit(codex, toolUse('codex-agent', 'Agent'))
+      const before = await snapshot()
+      emit(claude, toolUse('a', 'Agent'))
+      emit(claude, toolUse('b', 'Task'))
+      emit(claude, toolResult('read'))
+      const pending = await snapshot()
+      emit(claude, toolResult('a'))
+      const partiallyResolved = await snapshot()
+      emit(claude, toolResult('b', true))
+      const resolved = await snapshot()
+      emit(claude, toolUse('c', 'Agent'))
+      interruptChatTurn(claude.turn.id)
+      const inactive = await snapshot()
+      process.stdout.write(JSON.stringify({ before, pending, partiallyResolved, resolved, inactive }))
+      db.close()
+    `)
+    expect(result).toEqual({
+      before: [false, false],
+      pending: [true, false],
+      partiallyResolved: [true, false],
+      resolved: [false, false],
+      inactive: [false, false],
+    })
+  })
+
   it('displays only exact own-agent title prefixes without modifying stored titles', async () => {
     const result = await runIsolated(`
       const { runMigrations } = await import('./src/db/migrate.ts')

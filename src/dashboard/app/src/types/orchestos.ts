@@ -377,6 +377,7 @@ export interface ChatThread {
   /** `false` si solo se leyeron los mensajes, sin línea de tiempo ni tareas: se completa al abrirlo (USO.8). */
   detailsLoaded?: boolean
   running?: boolean
+  delegating?: boolean
   projectId?: string | null
 }
 

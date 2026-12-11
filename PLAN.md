@@ -761,8 +761,12 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   punto 6 px = listo sin ver (acento) / aprobación (ámbar, pulso 4 s) / falló (rojo); se limpia al abrir; sin ver
   persiste en `localStorage`. Gates: tsc, lint, 5 tests, `ui:gate dev-session-tabs` 50/50,
   `dev-tab-close-running` 10/10, `notifications` 10/10, `appearance` 23/23. Ejecutado por: gpt-6.2-sol (criterio).
-  Falta: (1b) "delegando" — Carlos 12-11: Orca muestra un icono de actividad (pulso, lucide `activity`) cuando el
-  agente llama a otro agente; hacer algo parecido sin copiarlo; (2) entrada de bloques en el hilo.
+  Lote 1b hecho 12-11: "delegando" (Carlos: Orca usa lucide `activity`; aquí el anillo se parte en dos arcos).
+  Servidor: `delegating` en la lista de sesiones, del turno en memoria (`chat-turn-registry.ts`, `Agent`/`Task`
+  pendientes). Solo Claude: en `~/.codex/sessions` no hay ninguna llamada real a `spawn_agent` → Codex `false`
+  hasta tener captura. Gates: tsc, lint, 60 tests, `ui:gate dev-session-tabs` 50/50, `dev-tab-close-running`
+  10/10, `notifications` 10/10. Ejecutado por: gpt-6.2-sol (criterio; 2 paradas por spec incompleto).
+  Falta: Carlos elige el icono final en vivo; (2) entrada de bloques en el hilo.
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).

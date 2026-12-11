@@ -370,6 +370,7 @@ export default function App() {
   const [attentionSessionsProject, setAttentionSessionsProject] = useState<string | null>()
   const [attentionTasksProject, setAttentionTasksProject] = useState<string>()
   const [runningSessionIds, setRunningSessionIds] = useState<Set<string>>(() => new Set())
+  const [delegatingSessionIds, setDelegatingSessionIds] = useState<Set<string>>(() => new Set())
   const previousRunningSessionIds = useRef(runningSessionIds)
   const [unseenSessionIds, setUnseenSessionIds] = useState<ReadonlySet<string>>(() => {
     try {
@@ -399,6 +400,24 @@ export default function App() {
   const failedSessionIds = useRef(new Set<string>())
   const [seenFailureIds, setSeenFailureIds] = useState(() => new Set<string>())
   const locallyRunningSessionIds = useRef<Set<string>>(new Set())
+  const syncSessionActivity = useCallback((sessions: ChatThread[]) => {
+    setRunningSessionIds((current) => {
+      const next = new Set(current)
+      for (const session of sessions) {
+        if (session.running) next.add(session.id)
+        else if (!locallyRunningSessionIds.current.has(session.id)) next.delete(session.id)
+      }
+      return next
+    })
+    setDelegatingSessionIds((current) => {
+      const next = new Set(current)
+      for (const session of sessions) {
+        if (session.delegating) next.add(session.id)
+        else next.delete(session.id)
+      }
+      return next
+    })
+  }, [])
   // Sube en cada envío local; settleChatTurn descarta lecturas que empezaron antes.
   const localSendGeneration = useRef<Map<string, number>>(new Map())
   const handleDevTimelinePending = useCallback((sessionId: string, pending: boolean) => {
@@ -599,14 +618,7 @@ export default function App() {
       .then(async (loaded) => {
         if (disposed) return
         const initial = loaded.map((thread) => ({ ...thread, messagesLoaded: false }))
-        setRunningSessionIds((current) => {
-          const next = new Set(current)
-          for (const thread of loaded) {
-            if (thread.running) next.add(thread.id)
-            else if (!locallyRunningSessionIds.current.has(thread.id)) next.delete(thread.id)
-          }
-          return next
-        })
+        syncSessionActivity(loaded)
         setThreads((current) => mergeLoadedThreads(current, initial, visibleProjectId))
         setAttentionSessionsProject(visibleProjectId)
         setActiveThreadId((current) =>
@@ -650,7 +662,7 @@ export default function App() {
     return () => {
       disposed = true
     }
-  }, [activeProjectId, projects, mode, loadThreadMessagesLight])
+  }, [activeProjectId, projects, mode, loadThreadMessagesLight, syncSessionActivity])
 
   useEffect(() => {
     let disposed = false
@@ -1341,14 +1353,7 @@ export default function App() {
             : thread
         }),
       )
-      setRunningSessionIds((current) => {
-        const next = new Set(current)
-        for (const session of sessions) {
-          if (session.running) next.add(session.id)
-          else if (!locallyRunningSessionIds.current.has(session.id)) next.delete(session.id)
-        }
-        return next
-      })
+      syncSessionActivity(sessions)
     },
     onOpen: (thread) => {
       if (
@@ -1841,6 +1846,12 @@ export default function App() {
       })
       .finally(() => {
         locallyRunningSessionIds.current.delete(threadId)
+        setDelegatingSessionIds((current) => {
+          if (!current.has(threadId)) return current
+          const next = new Set(current)
+          next.delete(threadId)
+          return next
+        })
         setRunningSessionIds((current) => {
           const next = new Set(current)
           next.delete(threadId)
@@ -2215,6 +2226,7 @@ export default function App() {
   const sidebarProjects = projectsWithApprovals(projects, currentProject?.id, tasks)
   const agentStatuses = {
     runningSessionIds,
+    delegatingSessionIds,
     failedSessionIds: new Set(
       [...failedSessionIds.current].filter((id) => !seenFailureIds.has(id)),
     ),

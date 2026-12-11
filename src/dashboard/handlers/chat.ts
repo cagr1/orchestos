@@ -156,7 +156,12 @@ import {
 import { readEnv } from '../settings-store.ts'
 import { checkSsrSafe } from '../ssrf.ts'
 import type { ChatFileType, ChatUploadResponse } from '../types.ts'
-import { registerChatTurn, unregisterChatTurn, waitForChatWork } from './chat-turn-registry.ts'
+import {
+  registerChatTurn,
+  trackChatTurnSubagent,
+  unregisterChatTurn,
+  waitForChatWork,
+} from './chat-turn-registry.ts'
 import { buildNaturalDraft, dropIgnoredOutputs } from './project.ts'
 import { createTaskRecord, launchTask, spawnTaskRun } from './tasks.ts'
 
@@ -1335,6 +1340,7 @@ async function handleApiChat(
       collectLessonProposal(lessonProposalFromStep(step))
       collectSessionMessage(messageSessionProposalFromStep(step))
       if (!activeTurnId || !session) return
+      trackChatTurnSubagent(session.id, activeTurnId, step)
       const related = step.toolUseId ? activeToolMeta.get(step.toolUseId) : undefined
       if (step.type === 'tool_use' && step.toolUseId && step.label !== 'tool_result') {
         activeToolMeta.set(step.toolUseId, { tool: step.label, target: step.target })

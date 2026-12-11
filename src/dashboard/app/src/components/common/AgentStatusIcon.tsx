@@ -2,10 +2,11 @@ import { motion, useReducedMotion } from 'motion/react'
 import { Tooltip } from '@/components/ui/tooltip'
 import { ProviderLogo } from './ProviderLogos'
 
-export type AgentIndicator = 'approval' | 'failed' | 'working' | 'done' | 'idle'
+export type AgentIndicator = 'approval' | 'failed' | 'delegating' | 'working' | 'done' | 'idle'
 
 export type AgentStatusSets = {
   runningSessionIds: ReadonlySet<string>
+  delegatingSessionIds: ReadonlySet<string>
   failedSessionIds: ReadonlySet<string>
   unseenSessionIds: ReadonlySet<string>
 }
@@ -17,7 +18,8 @@ export function agentIndicator(
 ): AgentIndicator {
   if (status === 'waiting_approval') return 'approval'
   if (sessions.failedSessionIds.has(id)) return 'failed'
-  if (sessions.runningSessionIds.has(id)) return 'working'
+  if (sessions.runningSessionIds.has(id))
+    return sessions.delegatingSessionIds.has(id) ? 'delegating' : 'working'
   if (sessions.unseenSessionIds.has(id)) return 'done'
   return 'idle'
 }
@@ -40,6 +42,7 @@ export function updateUnseenSessions(
 const labels = {
   approval: { label: 'Needs approval', tooltip: 'Approval' },
   failed: { label: 'Failed', tooltip: 'Failed' },
+  delegating: { label: 'Delegating', tooltip: 'Delegating' },
   working: { label: 'Working', tooltip: 'Working' },
   done: { label: 'Done', tooltip: 'Done' },
 }
@@ -61,10 +64,10 @@ export function AgentStatusIcon({
     <Tooltip content={status.tooltip}>
       <span className="relative inline-flex shrink-0" role="img" aria-label={status.label}>
         {logo}
-        {indicator === 'working' && (
+        {(indicator === 'working' || indicator === 'delegating') && (
           <motion.span
             aria-hidden="true"
-            className="pointer-events-none absolute -inset-0.5 rounded-full border border-app-accent/70 border-t-transparent"
+            className={`pointer-events-none absolute -inset-0.5 rounded-full border border-app-accent/70 border-t-transparent ${indicator === 'delegating' ? 'border-b-transparent' : ''}`}
             animate={{ rotate: reduced ? 0 : 360 }}
             transition={
               reduced ? { type: false } : { duration: 1.2, ease: 'linear', repeat: Infinity }

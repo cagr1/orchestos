@@ -31,6 +31,7 @@ export interface ChatSessionRow {
   updatedAt: string
   archivedAt?: string | null
   running?: boolean
+  delegating?: boolean
   readBoundaryWarning?: string
   lastModel?: string | null
   lastEffort?: string | null
@@ -398,6 +399,7 @@ export function mapSessionToThread(
     messages: messages.map(mapMessage),
     projectId: session.projectId,
     running: session.running,
+    delegating: session.delegating,
   }
 }
 

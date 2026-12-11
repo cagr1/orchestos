@@ -27,6 +27,7 @@ import {
 } from '../../db/chat-sessions.ts'
 import { listChatTurnSteps } from '../../db/chat-turn-steps.ts'
 import {
+  getActiveTurn,
   getLastPersistentTaskId,
   getLastTurn,
   getTurn,
@@ -62,7 +63,7 @@ import {
 } from '../project-context.ts'
 import type { ChatMessageRow, ChatSessionRow } from '../types.ts'
 
-import { stopActiveChatTurn, stopChatTurn } from './chat-turn-registry.ts'
+import { isChatTurnDelegating, stopActiveChatTurn, stopChatTurn } from './chat-turn-registry.ts'
 
 const MODES = new Set<ChatSessionMode>(['chat', 'code'])
 const TITLE_MAX_LENGTH = 160
@@ -83,6 +84,7 @@ function toSessionRow(row: ChatSessionRecord): ChatSessionRow {
   const lastEffort = lastModelLabel?.match(/\(effort: ([^)]+)\)/i)?.[1] ?? null
   const lastModel =
     lastModelLabel?.replace(/\s+via\s+.+$/i, '').replace(/\s*\(effort: [^)]+\)/i, '') ?? null
+  const activeTurn = getActiveTurn(row.id)
   return {
     id: row.id,
     projectId: row.project_id,
@@ -92,7 +94,8 @@ function toSessionRow(row: ChatSessionRecord): ChatSessionRow {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     archivedAt: row.archived_at,
-    running: hasActiveTurn(row.id),
+    running: activeTurn !== null,
+    delegating: activeTurn !== null && isChatTurnDelegating(row.id, activeTurn.id),
     hasPersistentWork: sessionHasPersistentWork(row.id),
     lastPersistentTaskId: getLastPersistentTaskId(row.id),
     lastModel,

@@ -86,6 +86,7 @@ export interface ChatSessionRow {
   updatedAt: string
   archivedAt: string | null
   running?: boolean
+  delegating: boolean
   hasPersistentWork: boolean
   lastPersistentTaskId: string | null
   lastModel: string | null

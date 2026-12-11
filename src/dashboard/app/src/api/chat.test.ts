@@ -165,11 +165,13 @@ describe('chat API mapping', () => {
       {
         id: 'session-1',
         projectId: null,
-        agent: 'api',
+        agent: 'claude',
         mode: 'chat',
         title: 'Real chat',
         createdAt: '2026-09-21T12:00:00.000Z',
         updatedAt: '2026-09-21T12:01:00.000Z',
+        running: true,
+        delegating: true,
       },
       [
         {
@@ -185,7 +187,13 @@ describe('chat API mapping', () => {
         },
       ],
     )
-    expect(thread).toMatchObject({ id: 'session-1', title: 'Real chat', agent: 'api' })
+    expect(thread).toMatchObject({
+      id: 'session-1',
+      title: 'Real chat',
+      agent: 'claude',
+      running: true,
+      delegating: true,
+    })
     expect(thread.messages[0]).toMatchObject({
       id: '1',
       content: 'Persisted answer',

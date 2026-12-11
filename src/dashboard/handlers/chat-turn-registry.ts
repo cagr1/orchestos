@@ -1,11 +1,13 @@
 import { getChatSession } from '../../db/chat-sessions.ts'
 import { interruptChatTurn } from '../../db/chat-turns.ts'
+import type { ExecutorStepEvent } from '../../run/executors/step-event.ts'
 
 interface ActiveChatTurn {
   turnId: string
   agent?: string
   controller: AbortController
   stopping: boolean
+  pendingSubagentIds: Set<string>
 }
 
 const activeTurns = new Map<string, ActiveChatTurn>()
@@ -21,8 +23,37 @@ export function interruptActiveChatTurns(): void {
 export function registerChatTurn(sessionId: string, turnId: string, agent?: string): AbortSignal {
   if (activeTurns.has(sessionId)) throw new Error('Chat session already registered')
   const controller = new AbortController()
-  activeTurns.set(sessionId, { turnId, agent, controller, stopping: false })
+  activeTurns.set(sessionId, {
+    turnId,
+    agent,
+    controller,
+    stopping: false,
+    pendingSubagentIds: new Set(),
+  })
   return controller.signal
+}
+
+export function isSubagentTool(name: string): boolean {
+  return name === 'Agent' || name === 'Task'
+}
+
+export function trackChatTurnSubagent(
+  sessionId: string,
+  turnId: string,
+  step: Pick<ExecutorStepEvent, 'type' | 'toolUseId' | 'label'>,
+): void {
+  if (step.type !== 'tool_use' || !step.toolUseId) return
+  const turn = activeTurns.get(sessionId)
+  if (turn?.turnId !== turnId || turn.agent !== 'claude') return
+  if (step.label === 'tool_result') turn.pendingSubagentIds.delete(step.toolUseId)
+  else if (isSubagentTool(step.label)) turn.pendingSubagentIds.add(step.toolUseId)
+}
+
+export function isChatTurnDelegating(sessionId: string, turnId: string): boolean {
+  const turn = activeTurns.get(sessionId)
+  return (
+    turn?.turnId === turnId && !turn.controller.signal.aborted && turn.pendingSubagentIds.size > 0
+  )
 }
 
 export function stopChatTurn(sessionId: string, turnId: string): boolean {

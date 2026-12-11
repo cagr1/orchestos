@@ -1,15 +1,18 @@
 import { expect, test } from 'bun:test'
 import { agentIndicator, updateUnseenSessions } from './AgentStatusIcon'
 
-test('approval, failure and work take precedence over unseen completion', () => {
+test('approval, failure, delegation and work take precedence over unseen completion', () => {
   const runningSessionIds = new Set(['session'])
+  const delegatingSessionIds = new Set(['session'])
   const failedSessionIds = new Set(['session'])
   const unseenSessionIds = new Set(['session'])
-  const sessions = { runningSessionIds, failedSessionIds, unseenSessionIds }
+  const sessions = { runningSessionIds, delegatingSessionIds, failedSessionIds, unseenSessionIds }
 
   expect(agentIndicator('session', 'waiting_approval', sessions)).toBe('approval')
   expect(agentIndicator('session', 'active', sessions)).toBe('failed')
   failedSessionIds.clear()
+  expect(agentIndicator('session', 'active', sessions)).toBe('delegating')
+  delegatingSessionIds.clear()
   expect(agentIndicator('session', 'active', sessions)).toBe('working')
   runningSessionIds.clear()
   expect(agentIndicator('session', 'active', sessions)).toBe('done')
