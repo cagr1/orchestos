@@ -1,12 +1,12 @@
-import { GitCompare, Globe, Loader2, Plus, SquareTerminal, X } from 'lucide-react'
+import { GitCompare, Globe, Plus, SquareTerminal, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Tooltip } from '@/components/ui/tooltip'
 import { getConfig } from '../../api/settings'
 import type { AgentItem } from '../../types/orchestos'
 import { AgentLauncher } from '../common/AgentLauncher'
+import { AgentStatusIcon, type AgentStatusSets, agentIndicator } from '../common/AgentStatusIcon'
 import type { LaunchOption } from '../common/agent-launcher'
-import { ProviderLogo } from '../common/ProviderLogos'
 import { FileIcon } from '../ui/file-icon'
 import type { OpenPathRequest } from './file-tabs'
 import { devSessionAction } from './new-session-agent'
@@ -25,7 +25,7 @@ export function DevSessionTabs({
   browserOpen,
   onCloseBrowser,
   onPin,
-  runningSessionIds,
+  agentStatuses,
   dirtyFileTabs,
 }: {
   agents: AgentItem[]
@@ -40,7 +40,7 @@ export function DevSessionTabs({
   onCloseBrowser: () => void
   onOpenSettings: () => void
   onPin: (request: OpenPathRequest) => void
-  runningSessionIds: Set<string>
+  agentStatuses: AgentStatusSets
   dirtyFileTabs: Set<string>
 }) {
   const [agent, setAgent] = useState('')
@@ -153,99 +153,74 @@ export function DevSessionTabs({
                   : tab.type === 'new'
                     ? 'New session'
                     : (session?.name ?? 'Session')
+          const indicator =
+            tab.type === 'session' ? agentIndicator(tab.id, session?.status, agentStatuses) : 'idle'
+          const tooltip = tab.type === 'file' || tab.type === 'diff' ? tab.path : title
+          const label = (
+            <span
+              className={`min-w-0 flex-1 truncate ${indicator === 'done' ? 'font-medium' : ''}`}
+            >
+              {title}
+            </span>
+          )
+          const button = (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={state.activeId === tab.id}
+              data-session-tab={tab.type === 'session' ? tab.id : undefined}
+              data-dirty={tab.type === 'file' && dirtyFileTabs.has(tab.id) ? '' : undefined}
+              data-file-tab={tab.type === 'file' ? tab.path : undefined}
+              data-diff-tab={tab.type === 'diff' ? tab.path : undefined}
+              data-process-tab={tab.type === 'process' ? tab.id : undefined}
+              data-terminal-tab={tab.type === 'terminal' ? tab.id : undefined}
+              data-new-session-tab={tab.type === 'new' ? tab.id : undefined}
+              onClick={() => onSelect(tab.id)}
+              onDoubleClick={() => {
+                if (tab.type === 'file' || tab.type === 'diff')
+                  onPin({ kind: tab.type, path: tab.path, pin: true })
+              }}
+              className={`flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 pr-8 text-left text-xs whitespace-nowrap ${(tab.type === 'file' || tab.type === 'diff') && !tab.pinned ? 'italic' : ''}`}
+            >
+              {tab.type === 'terminal' || tab.type === 'process' ? (
+                <SquareTerminal size={14} />
+              ) : tab.type === 'diff' ? (
+                <GitCompare size={14} className="text-app-accent" />
+              ) : tab.type === 'file' ? (
+                <FileIcon
+                  name={tab.path.split('/').pop() ?? tab.path}
+                  kind="file"
+                  className="w-3.5 h-3.5 shrink-0"
+                />
+              ) : (
+                <AgentStatusIcon
+                  id={session?.agent || (tab.type === 'new' ? tab.agent : '') || agent}
+                  indicator={indicator}
+                  size={14}
+                />
+              )}
+              {tooltip && indicator !== 'idle' ? (
+                <Tooltip content={tooltip}>{label}</Tooltip>
+              ) : (
+                label
+              )}
+            </button>
+          )
           return (
             <div
               key={tab.id}
               className={`group relative flex w-56 min-w-32 shrink items-center rounded-lg ${headerSlot ? 'h-8' : ''} ${state.activeId === tab.id ? (headerSlot ? 'bg-app-elevated text-app shadow-xs' : 'bg-app-surface text-app') : `text-app-muted hover:text-app ${headerSlot ? 'hover:bg-app-elevated/60' : 'hover:bg-app-hover'}`}`}
             >
-              {(tab.type === 'file' || tab.type === 'diff' ? tab.path : title) ? (
-                <Tooltip content={tab.type === 'file' || tab.type === 'diff' ? tab.path : title}>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={state.activeId === tab.id}
-                    data-session-tab={tab.type === 'session' ? tab.id : undefined}
-                    data-dirty={tab.type === 'file' && dirtyFileTabs.has(tab.id) ? '' : undefined}
-                    data-file-tab={tab.type === 'file' ? tab.path : undefined}
-                    data-diff-tab={tab.type === 'diff' ? tab.path : undefined}
-                    data-process-tab={tab.type === 'process' ? tab.id : undefined}
-                    data-terminal-tab={tab.type === 'terminal' ? tab.id : undefined}
-                    data-new-session-tab={tab.type === 'new' ? tab.id : undefined}
-                    onClick={() => onSelect(tab.id)}
-                    onDoubleClick={() => {
-                      if (tab.type === 'file' || tab.type === 'diff')
-                        onPin({ kind: tab.type, path: tab.path, pin: true })
-                    }}
-                    className={`flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 pr-8 text-left text-xs whitespace-nowrap ${(tab.type === 'file' || tab.type === 'diff') && !tab.pinned ? 'italic' : ''}`}
-                  >
-                    {tab.type === 'terminal' || tab.type === 'process' ? (
-                      <SquareTerminal size={14} />
-                    ) : tab.type === 'diff' ? (
-                      <GitCompare size={14} className="text-app-accent" />
-                    ) : tab.type === 'file' ? (
-                      <FileIcon
-                        name={tab.path.split('/').pop() ?? tab.path}
-                        kind="file"
-                        className="w-3.5 h-3.5 shrink-0"
-                      />
-                    ) : tab.type === 'session' && runningSessionIds.has(tab.id) ? (
-                      <Tooltip content="Running">
-                        <span role="img" aria-label="Running" className="shrink-0">
-                          <Loader2 size={14} className="animate-spin text-app-accent" />
-                        </span>
-                      </Tooltip>
-                    ) : (
-                      <ProviderLogo
-                        id={session?.agent || (tab.type === 'new' ? tab.agent : '') || agent}
-                        size={14}
-                      />
-                    )}
-                    <span className="min-w-0 flex-1 truncate">{title}</span>
-                  </button>
-                </Tooltip>
+              {tooltip && indicator === 'idle' ? (
+                <Tooltip content={tooltip}>{button}</Tooltip>
               ) : (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={state.activeId === tab.id}
-                  data-session-tab={tab.type === 'session' ? tab.id : undefined}
-                  data-dirty={tab.type === 'file' && dirtyFileTabs.has(tab.id) ? '' : undefined}
-                  data-file-tab={tab.type === 'file' ? tab.path : undefined}
-                  data-diff-tab={tab.type === 'diff' ? tab.path : undefined}
-                  data-process-tab={tab.type === 'process' ? tab.id : undefined}
-                  data-terminal-tab={tab.type === 'terminal' ? tab.id : undefined}
-                  data-new-session-tab={tab.type === 'new' ? tab.id : undefined}
-                  onClick={() => onSelect(tab.id)}
-                  onDoubleClick={() => {
-                    if (tab.type === 'file' || tab.type === 'diff')
-                      onPin({ kind: tab.type, path: tab.path, pin: true })
-                  }}
-                  className={`flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 pr-8 text-left text-xs whitespace-nowrap ${(tab.type === 'file' || tab.type === 'diff') && !tab.pinned ? 'italic' : ''}`}
-                >
-                  {tab.type === 'terminal' || tab.type === 'process' ? (
-                    <SquareTerminal size={14} />
-                  ) : tab.type === 'diff' ? (
-                    <GitCompare size={14} className="text-app-accent" />
-                  ) : tab.type === 'file' ? (
-                    <FileIcon
-                      name={tab.path.split('/').pop() ?? tab.path}
-                      kind="file"
-                      className="w-3.5 h-3.5 shrink-0"
-                    />
-                  ) : tab.type === 'session' && runningSessionIds.has(tab.id) ? (
-                    <Tooltip content="Running">
-                      <span role="img" aria-label="Running" className="shrink-0">
-                        <Loader2 size={14} className="animate-spin text-app-accent" />
-                      </span>
-                    </Tooltip>
-                  ) : (
-                    <ProviderLogo
-                      id={session?.agent || (tab.type === 'new' ? tab.agent : '') || agent}
-                      size={14}
-                    />
-                  )}
-                  <span className="min-w-0 flex-1 truncate">{title}</span>
-                </button>
+                button
+              )}
+              {indicator === 'done' && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-app-accent/70"
+                />
               )}
               {tab.type === 'file' && dirtyFileTabs.has(tab.id) && (
                 <span

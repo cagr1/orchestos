@@ -187,7 +187,7 @@ export default async function devTabCloseRunning({
     }, 180_000)
     await step(
       `${session.title}: real turn is pending with a visible tab spinner`,
-      (await visible(tab(session).getByRole('img', { name: 'Running', exact: true }))) &&
+      (await visible(tab(session).getByRole('img', { name: 'Working', exact: true }))) &&
         turns(databasePath, session.id).at(-1)?.status === 'pending',
       JSON.stringify(turns(databasePath, session.id)),
     )

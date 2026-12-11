@@ -751,6 +751,18 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   composer (Send→Stop, mensaje que viaja), feedback de acciones (copiar, guardar, update de CLI), paneles con
   ancho animado, skeletons. Reglas: 2–3 duraciones y una curva comunes, solo `opacity`/`transform`,
   `prefers-reduced-motion` en todo, sin CSS nuevo (Tailwind + `motion`); cada pieza se cierra con grabación.
+  Referencia vista por Carlos (12-11): en Orca, al terminar el agente la pestaña se tiñe de amarillo translúcido
+  (aviso "listo, mira esto") y aparece un icono pequeño a la izquierda del logo del agente. Bundles de Orca: entrada
+  de tarjeta 240 ms `cubic-bezier(.2,0,0,1)`, salida 180 ms `cubic-bezier(.4,0,1,1)`, bloques del chat fade 300 ms
+  `ease-out`, todo anulado con reduced-motion. Hoy en OrchestOS "listo" no avisa: la pestaña solo tiene spinner
+  mientras corre (`DevSessionTabs.tsx:191`) y la sidebar un check gris, sin estado de fallo (`ShellSidebar.tsx:402`).
+  Lote 1a hecho 12-11 (GO de Carlos: mismo mensaje que Orca sin copiarlo): estado en el
+  icono del agente (`AgentStatusIcon.tsx`) en pestaña, hilos y agentes de la sidebar: anillo que gira = trabajando,
+  punto 6 px = listo sin ver (acento) / aprobación (ámbar, pulso 4 s) / falló (rojo); se limpia al abrir; sin ver
+  persiste en `localStorage`. Gates: tsc, lint, 5 tests, `ui:gate dev-session-tabs` 50/50,
+  `dev-tab-close-running` 10/10, `notifications` 10/10, `appearance` 23/23. Ejecutado por: gpt-6.2-sol (criterio).
+  Falta: (1b) "delegando" — Carlos 12-11: Orca muestra un icono de actividad (pulso, lucide `activity`) cuando el
+  agente llama a otro agente; hacer algo parecido sin copiarlo; (2) entrada de bloques en el hilo.
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).

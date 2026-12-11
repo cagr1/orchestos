@@ -2,9 +2,13 @@ import { expect, test } from 'bun:test'
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { DevSessionTabs } from './DevSessionTabs'
-import { emptySessionTabs, openNewTab } from './session-tabs'
+import { emptySessionTabs, openNewTab, openSessionTab } from './session-tabs'
 
-function tabs(browserOpen: boolean, onCloseBrowser = () => {}) {
+function tabs(
+  browserOpen: boolean,
+  onCloseBrowser = () => {},
+  overrides?: Partial<Parameters<typeof DevSessionTabs>[0]>,
+) {
   const props: Parameters<typeof DevSessionTabs>[0] = {
     agents: [],
     state: openNewTab(emptySessionTabs(), 'draft', 'codex'),
@@ -16,8 +20,13 @@ function tabs(browserOpen: boolean, onCloseBrowser = () => {}) {
     onNew: () => {},
     onOpenSettings: () => {},
     onPin: () => {},
-    runningSessionIds: new Set(),
+    agentStatuses: {
+      runningSessionIds: new Set(),
+      failedSessionIds: new Set(),
+      unseenSessionIds: new Set(),
+    },
     dirtyFileTabs: new Set(),
+    ...overrides,
   }
   let tree: ReactNode
   function Capture() {
@@ -27,6 +36,35 @@ function tabs(browserOpen: boolean, onCloseBrowser = () => {}) {
   renderToStaticMarkup(createElement(Capture))
   return tree
 }
+
+test('a working session keeps its provider logo', () => {
+  const id = 'working-session'
+  const markup = renderToStaticMarkup(
+    tabs(false, undefined, {
+      agents: [
+        {
+          id,
+          name: 'Agent',
+          agent: 'codex',
+          model: '',
+          duration: '',
+          status: 'active',
+          shellCommandsCount: 0,
+          filesCount: 0,
+        },
+      ],
+      state: openSessionTab(emptySessionTabs(), id),
+      agentStatuses: {
+        runningSessionIds: new Set([id]),
+        failedSessionIds: new Set(),
+        unseenSessionIds: new Set(),
+      },
+    }),
+  )
+  expect(markup).toContain('aria-label="Working"')
+  expect(markup).toContain('chatgpt.svg')
+  expect(markup).not.toContain('lucide-loader')
+})
 
 test('Browser tab appears only while open, after session tabs and before New tab', () => {
   const open = renderToStaticMarkup(tabs(true))

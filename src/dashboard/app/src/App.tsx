@@ -69,6 +69,7 @@ import {
 } from './api/tasks'
 import { mergeOptimisticAttachments } from './components/chat/mergeAttachments'
 import { OrchestChatView } from './components/chat/OrchestChatView'
+import { updateUnseenSessions } from './components/common/AgentStatusIcon'
 import { CloneProjectDialog } from './components/common/CloneProjectDialog'
 import { CommandPalette } from './components/common/CommandPalette'
 import { ConfirmDialog } from './components/common/ConfirmDialog'
@@ -369,6 +370,16 @@ export default function App() {
   const [attentionSessionsProject, setAttentionSessionsProject] = useState<string | null>()
   const [attentionTasksProject, setAttentionTasksProject] = useState<string>()
   const [runningSessionIds, setRunningSessionIds] = useState<Set<string>>(() => new Set())
+  const previousRunningSessionIds = useRef(runningSessionIds)
+  const [unseenSessionIds, setUnseenSessionIds] = useState<ReadonlySet<string>>(() => {
+    try {
+      const stored: unknown = JSON.parse(localStorage.getItem('orchestos-unseen-sessions') ?? '[]')
+      if (Array.isArray(stored)) return new Set(stored.filter((id) => typeof id === 'string'))
+    } catch {
+      /* Storage may be disabled. */
+    }
+    return new Set()
+  })
   const closeDevTab = (projectId: string, id: string) => {
     if (id.startsWith('file:') && isDirty(projectId, id.slice(5))) {
       setDiscardTab({ projectId, path: id.slice(5) })
@@ -386,6 +397,7 @@ export default function App() {
     updateDevTabs(projectId, (tabs) => closeSessionTab(tabs, id))
   }
   const failedSessionIds = useRef(new Set<string>())
+  const [seenFailureIds, setSeenFailureIds] = useState(() => new Set<string>())
   const locallyRunningSessionIds = useRef<Set<string>>(new Set())
   // Sube en cada envío local; settleChatTurn descarta lecturas que empezaron antes.
   const localSendGeneration = useRef<Map<string, number>>(new Map())
@@ -847,6 +859,27 @@ export default function App() {
       t.id === (mode === 'dev' ? activeAgentId : activeThreadId) &&
       (mode !== 'chat' || !t.projectId),
   )
+  const visibleSessionId =
+    mode === 'dev' ? activeAgentId : mode === 'chat' ? (activeThread?.id ?? null) : null
+  useEffect(() => {
+    const previous = previousRunningSessionIds.current
+    previousRunningSessionIds.current = runningSessionIds
+    setUnseenSessionIds((unseen) =>
+      updateUnseenSessions(unseen, previous, runningSessionIds, visibleSessionId),
+    )
+  }, [runningSessionIds, visibleSessionId])
+  useEffect(() => {
+    try {
+      localStorage.setItem('orchestos-unseen-sessions', JSON.stringify([...unseenSessionIds]))
+    } catch {
+      /* Storage may be disabled. */
+    }
+  }, [unseenSessionIds])
+  useEffect(() => {
+    if (visibleSessionId && failedSessionIds.current.has(visibleSessionId)) {
+      setSeenFailureIds((seen) => new Set(seen).add(visibleSessionId))
+    }
+  }, [visibleSessionId])
   const hasRunningTasks = tasks.some((task) => task.status === 'running')
   const activeThreadTasks =
     threadTasks?.projectId === activeThread?.projectId ? (threadTasks?.tasks ?? []) : []
@@ -1722,6 +1755,12 @@ export default function App() {
       ),
     )
     failedSessionIds.current.delete(threadId)
+    setSeenFailureIds((seen) => {
+      if (!seen.has(threadId)) return seen
+      const next = new Set(seen)
+      next.delete(threadId)
+      return next
+    })
     locallyRunningSessionIds.current.add(threadId)
     localSendGeneration.current.set(threadId, (localSendGeneration.current.get(threadId) ?? 0) + 1)
     setRunningSessionIds((current) => new Set(current).add(threadId))
@@ -2173,6 +2212,15 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   })
 
+  const sidebarProjects = projectsWithApprovals(projects, currentProject?.id, tasks)
+  const agentStatuses = {
+    runningSessionIds,
+    failedSessionIds: new Set(
+      [...failedSessionIds.current].filter((id) => !seenFailureIds.has(id)),
+    ),
+    unseenSessionIds,
+  }
+
   return (
     <div
       data-theme={theme}
@@ -2295,29 +2343,12 @@ export default function App() {
                 { projectId: currentProject?.id, tasks },
                 { projectId: activeThread?.projectId, tasks: activeThreadTasks },
               ])}
+              agentStatuses={agentStatuses}
               activeThreadId={activeThreadId}
               onSelectThread={setActiveThreadId}
               onNewChat={handleNewChat}
               onDeleteChat={handleDeleteChat}
-              projects={projectsWithApprovals(
-                projects.map((project) => ({
-                  ...project,
-                  agents: project.agents.map((agent) =>
-                    project.id === currentProject?.id
-                      ? {
-                          ...agent,
-                          status: runningSessionIds.has(agent.id)
-                            ? 'active'
-                            : agent.status === 'active'
-                              ? 'completed'
-                              : agent.status,
-                        }
-                      : agent,
-                  ),
-                })),
-                currentProject?.id,
-                tasks,
-              )}
+              projects={sidebarProjects}
               activeProjectId={activeProjectId}
               onSelectProject={handleSelectProject}
               onNewProject={(action) => {
@@ -2399,9 +2430,12 @@ export default function App() {
                       onCloseBrowser={() => {
                         if (devBrowserOpen) handleOpenPreview()
                       }}
-                      agents={currentProject?.agents ?? []}
+                      agents={
+                        sidebarProjects.find((project) => project.id === currentProject?.id)
+                          ?.agents ?? []
+                      }
                       state={activeDevTabs}
-                      runningSessionIds={runningSessionIds}
+                      agentStatuses={agentStatuses}
                       dirtyFileTabs={dirtyFileTabs}
                       projectId={activeProjectId}
                       onSelect={selectDevTab}

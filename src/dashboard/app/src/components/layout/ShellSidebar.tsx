@@ -1,11 +1,8 @@
 import {
-  Check,
   ChevronDown,
   ChevronRight,
-  CircleAlert,
   Code2,
   Ellipsis,
-  Loader2,
   MessageSquare,
   Plus,
   Search,
@@ -18,9 +15,9 @@ import { useEffect, useState } from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
 import type { AppMode, ChatThread, ProjectItem } from '../../types/orchestos'
 import { AgentLauncher } from '../common/AgentLauncher'
+import { AgentStatusIcon, type AgentStatusSets, agentIndicator } from '../common/AgentStatusIcon'
 import { type ProjectAddAction, ProjectAddButton } from '../common/ProjectAddButton'
 import { ProjectIcon } from '../common/ProjectIcon'
-import { ProviderLogo } from '../common/ProviderLogos'
 import { ResizableAside } from '../common/ResizableAside'
 import { DeleteProjectModal } from './DeleteProjectModal'
 import { NewAgentSelectorModal } from './NewAgentSelectorModal'
@@ -30,6 +27,7 @@ interface ShellSidebarProps {
   mode: AppMode
   onChangeMode: (mode: AppMode) => void
   threads: ChatThread[]
+  agentStatuses: AgentStatusSets
   activeThreadId: string
   onSelectThread: (id: string) => void
   onNewChat: (
@@ -59,6 +57,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
   mode,
   onChangeMode,
   threads,
+  agentStatuses,
   activeThreadId,
   onSelectThread,
   onNewChat,
@@ -177,6 +176,12 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
             ) : (
               filteredThreads.map((thread) => {
                 const isActive = thread.id === activeThreadId
+                const indicator = agentIndicator(thread.id, thread.status, agentStatuses)
+                const title = (
+                  <span className={indicator === 'done' ? 'truncate font-semibold' : 'truncate'}>
+                    {thread.title}
+                  </span>
+                )
                 return (
                   // biome-ignore lint/a11y/useSemanticElements: La fila contiene el botón de borrar; un button crearía botones anidados.
                   <div
@@ -198,21 +203,16 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0 pr-2">
-                      <ProviderLogo id={thread.agent} className="w-4 h-4 flex-shrink-0" />
+                      <AgentStatusIcon id={thread.agent} indicator={indicator} />
                       {thread.title ? (
                         <Tooltip content={thread.title} side="right">
-                          <span className="truncate">{thread.title}</span>
+                          {title}
                         </Tooltip>
                       ) : (
-                        <span className="truncate">{thread.title}</span>
+                        title
                       )}
                     </div>
 
-                    {thread.status === 'waiting_approval' && (
-                      <Tooltip content="Waiting for your approval" side="right">
-                        <span className="text-xs text-app-warning">Approval</span>
-                      </Tooltip>
-                    )}
                     {onDeleteChat && (
                       <Tooltip content="Delete chat" side="right">
                         <button
@@ -401,96 +401,68 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                     <div className="ml-3 pl-3 py-0.5 space-y-0.5">
                       {proj.agents.map((ag) => {
                         const isAgentActive = activeAgentId === ag.id
-                        const isWorking = ag.status === 'active'
+                        const indicator = agentIndicator(ag.id, ag.status, agentStatuses)
+                        const name = (
+                          <span
+                            className={indicator === 'done' ? 'truncate font-semibold' : 'truncate'}
+                          >
+                            {ag.name}
+                          </span>
+                        )
 
                         return (
-                          <Tooltip key={ag.id} content={ag.name} side="right">
-                            <div
-                              className={`group relative flex h-7 items-center justify-between gap-2 px-2 rounded-control text-[12.5px] font-medium cursor-pointer transition-colors ${
-                                isAgentActive
-                                  ? 'bg-app-surface text-app'
-                                  : 'text-app-muted hover:text-app hover:bg-app-surface'
-                              }`}
+                          <div
+                            key={ag.id}
+                            className={`group relative flex h-7 items-center justify-between gap-2 px-2 rounded-control text-[12.5px] font-medium cursor-pointer transition-colors ${
+                              isAgentActive
+                                ? 'bg-app-surface text-app'
+                                : 'text-app-muted hover:text-app hover:bg-app-surface'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              data-thread-id={ag.id}
+                              onClick={() => {
+                                if (onSelectAgent) {
+                                  onSelectAgent(ag.id, proj.id)
+                                }
+                              }}
+                              className="flex items-center gap-2 min-w-0 flex-1 text-left"
                             >
+                              <AgentStatusIcon id={ag.model || 'claude'} indicator={indicator} />
                               {ag.name ? (
-                                <button
-                                  type="button"
-                                  data-thread-id={ag.id}
-                                  onClick={() => {
-                                    if (onSelectAgent) {
-                                      onSelectAgent(ag.id, proj.id)
-                                    }
-                                  }}
-                                  className="flex items-center gap-2 min-w-0 flex-1 text-left"
-                                >
-                                  <ProviderLogo
-                                    id={ag.model || 'claude'}
-                                    className="w-4 h-4 flex-shrink-0"
-                                  />
-
-                                  <span className="truncate">{ag.name}</span>
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  data-thread-id={ag.id}
-                                  onClick={() => {
-                                    if (onSelectAgent) {
-                                      onSelectAgent(ag.id, proj.id)
-                                    }
-                                  }}
-                                  className="flex items-center gap-2 min-w-0 flex-1 text-left"
-                                >
-                                  <ProviderLogo
-                                    id={ag.model || 'claude'}
-                                    className="w-4 h-4 flex-shrink-0"
-                                  />
-
-                                  <span className="truncate">{ag.name}</span>
-                                </button>
-                              )}
-
-                              {/* Relative time & Close button */}
-                              <div className="flex items-center gap-1 ml-1 flex-shrink-0">
-                                {ag.status === 'waiting_approval' ? (
-                                  <CircleAlert
-                                    className="w-3 h-3 text-app-warning"
-                                    aria-label="Waiting for your approval"
-                                  />
-                                ) : isWorking ? (
-                                  <Loader2
-                                    className="w-3 h-3 text-app-muted animate-spin"
-                                    aria-label="Working"
-                                  />
-                                ) : ag.status === 'completed' ? (
-                                  <Check
-                                    className="w-3 h-3 text-app-muted"
-                                    aria-label="Completed"
-                                  />
-                                ) : null}
-                                <span className="text-[11px] tabular-nums text-app-muted group-hover:hidden">
-                                  {ag.duration}
-                                </span>
-
-                                {/* Close agent button on hover (moves to history) */}
-                                <Tooltip content="Close agent (archive to History)" side="right">
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation()
-                                      if (onCloseAgent) {
-                                        onCloseAgent(ag.id, proj.id)
-                                      }
-                                    }}
-                                    className="hidden group-hover:flex p-0.5 text-app-muted hover:text-app rounded-control"
-                                    aria-label="Close agent"
-                                  >
-                                    <X className="w-3 h-3" />
-                                  </button>
+                                <Tooltip content={ag.name} side="right">
+                                  {name}
                                 </Tooltip>
-                              </div>
+                              ) : (
+                                name
+                              )}
+                            </button>
+
+                            {/* Relative time & Close button */}
+                            <div className="flex items-center gap-1 ml-1 flex-shrink-0">
+                              <span className="text-[11px] tabular-nums text-app-muted group-hover:hidden">
+                                {ag.duration}
+                              </span>
+
+                              {/* Close agent button on hover (moves to history) */}
+                              <Tooltip content="Close agent (archive to History)" side="right">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    if (onCloseAgent) {
+                                      onCloseAgent(ag.id, proj.id)
+                                    }
+                                  }}
+                                  className="hidden group-hover:flex p-0.5 text-app-muted hover:text-app rounded-control"
+                                  aria-label="Close agent"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </Tooltip>
                             </div>
-                          </Tooltip>
+                          </div>
                         )
                       })}
                     </div>

@@ -164,7 +164,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   await step(
     'running session tab shows the accent spinner',
     await tab(0)
-      .locator('[aria-label="Running"]')
+      .locator('[aria-label="Working"]')
       .waitFor({ timeout: 10_000 })
       .then(
         () => true,
@@ -173,10 +173,10 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
     'Alpha spinner is visible while its session is running',
   )
   fixtureRunning = false
-  await tab(0).locator('[aria-label="Running"]').waitFor({ state: 'detached' })
+  await tab(0).locator('[aria-label="Working"]').waitFor({ state: 'detached' })
   await step(
     'finished session timeline clears its tab spinner',
-    (await tab(0).locator('[aria-label="Running"]').count()) === 0,
+    (await tab(0).locator('[aria-label="Working"]').count()) === 0,
     'Alpha spinner clears when its active timeline reports pending false',
   )
   await page.getByRole('button', { name: basename(root), exact: true }).click()
