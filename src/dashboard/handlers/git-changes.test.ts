@@ -51,10 +51,26 @@ describe('git changes', () => {
       { path: 'modified.txt', status: 'M', additions: 2, deletions: 1 },
       { path: 'new file.txt', status: 'U', additions: 2, deletions: 0 },
     ])
-    expect((await diff('modified.txt').json()).patch).toContain('+after')
-    expect((await diff('new file.txt').json()).patch).toContain('+two')
-    expect((await diff('deleted.txt').json()).patch).toContain('-gone')
-    expect((await diff('added.txt').json()).patch).toContain('+added')
+    expect(await diff('modified.txt').json()).toMatchObject({
+      patch: expect.stringContaining('+after'),
+      original: 'before\n',
+      modified: 'after\nextra\n',
+    })
+    expect(await diff('new file.txt').json()).toMatchObject({
+      patch: expect.stringContaining('+two'),
+      original: '',
+      modified: 'one\ntwo',
+    })
+    expect(await diff('deleted.txt').json()).toMatchObject({
+      patch: expect.stringContaining('-gone'),
+      original: 'gone\n',
+      modified: '',
+    })
+    expect(await diff('added.txt').json()).toMatchObject({
+      patch: expect.stringContaining('+added'),
+      original: '',
+      modified: 'added\n',
+    })
   })
 
   test('no HEAD lists staged and untracked files', async () => {
@@ -65,7 +81,27 @@ describe('git changes', () => {
       { path: 'staged.txt', status: 'A', additions: 1, deletions: 0 },
       { path: 'untracked.txt', status: 'U', additions: 1, deletions: 0 },
     ])
-    expect((await diff('staged.txt').json()).patch).toContain('+staged')
+    write('staged.txt', 'working\n')
+    expect(await diff('staged.txt').json()).toMatchObject({
+      patch: expect.stringContaining('+staged'),
+      original: 'staged\n',
+      modified: 'working\n',
+    })
+    expect(await diff('untracked.txt').json()).toMatchObject({
+      original: '',
+      modified: 'new\n',
+    })
+  })
+
+  test('no HEAD reads stage zero for the literal colon-prefixed path', async () => {
+    write('demo.txt', 'other file\n')
+    write('0:demo.txt', 'staged literal path\n')
+    git('add', '--', 'demo.txt', './0:demo.txt')
+    write('0:demo.txt', 'working literal path\n')
+    expect(await diff('0:demo.txt').json()).toMatchObject({
+      original: 'staged literal path\n',
+      modified: 'working literal path\n',
+    })
   })
 
   test('rename uses destination and parses NUL numstat', async () => {
@@ -92,6 +128,31 @@ describe('git changes', () => {
       expect(file.additions).toBe(0)
       expect(file.deletions).toBe(0)
     }
+    for (const path of ['binary', 'new-binary', 'large']) {
+      expect(await diff(path).json()).toMatchObject({ original: null, modified: null })
+    }
+    expect((await diff('binary').json()).patch).toContain('Binary files')
+  })
+
+  test('falls back when only the original side exceeds the full diff limit', async () => {
+    write('large.txt', 'a'.repeat(1_000_001))
+    commit()
+    write('large.txt', 'small\n')
+    expect(await diff('large.txt').json()).toMatchObject({
+      patch: expect.stringContaining('… diff truncated'),
+      original: null,
+      modified: null,
+    })
+  })
+
+  test('does not read working tree paths outside the git diff domain', async () => {
+    write('.gitignore', 'ignored.txt\n')
+    write('ignored.txt', 'ignored fixture\n')
+    expect(await diff('ignored.txt').json()).toMatchObject({
+      patch: '',
+      original: '',
+      modified: '',
+    })
   })
 
   test('rejects missing and outside paths', () => {

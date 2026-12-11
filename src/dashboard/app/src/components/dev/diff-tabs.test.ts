@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { numberedDiffLines, splitDiffRows } from './DevDiffPanel'
+import { fullFileDiffContent, numberedDiffLines, splitDiffRows } from './DevDiffPanel'
 import { type OpenPathRequest, openFileTab, openPathTab } from './file-tabs'
 import { DiffFileButton } from './OrcaRightInspector'
 import { emptySessionTabs, persistedDevTabs, restoreSessionTabs } from './session-tabs'
@@ -31,6 +31,19 @@ test('diff and file of the same path coexist; only the preview is replaced', () 
   expect(persistedDevTabs(preview)).toEqual(file)
   const deleted = openPathTab(emptySessionTabs(), { kind: 'diff', path: 'gone.ts', pin: true })
   expect(restoreSessionTabs(persistedDevTabs(deleted), [], undefined, [])).toEqual(deleted)
+})
+
+test('end-of-line-only changes use the patch unless whitespace is ignored', () => {
+  const before = 'first\r\nsecond\r\n'
+  const after = 'first\nsecond\n'
+  const lineEndings = { original: before, modified: after }
+  const contentChange = { original: before, modified: 'changed\nsecond\n' }
+  const identical = { original: after, modified: after }
+  expect(fullFileDiffContent(lineEndings, false)).toBeNull()
+  expect(fullFileDiffContent(lineEndings, true)).toEqual(lineEndings)
+  expect(fullFileDiffContent(contentChange, false)).toEqual(contentChange)
+  expect(fullFileDiffContent(identical, false)).toEqual(identical)
+  expect(fullFileDiffContent({ original: null, modified: after }, false)).toBeNull()
 })
 
 test('diff line numbers follow both sides and reset at each hunk', () => {

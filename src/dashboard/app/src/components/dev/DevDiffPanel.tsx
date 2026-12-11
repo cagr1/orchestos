@@ -1,8 +1,13 @@
+import { MergeView, unifiedMergeView } from '@codemirror/merge'
+import { EditorState, type Extension } from '@codemirror/state'
+import { EditorView, lineNumbers } from '@codemirror/view'
 import { Columns2, Rows3, Space } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
 import { getGitChanges, getGitDiff } from '../../api/git'
 import { useDiffSettings } from '../../lib/diff-settings'
+import { codePalette, editorChrome, languageFor, useThemeMode } from './code-theme'
+import { diffIgnoringWhitespace } from './diff-whitespace'
 import { parseDiffPatch } from './OrcaRightInspector'
 
 export function numberedDiffLines(patch: string) {
@@ -63,6 +68,118 @@ function diffLineClass(text: string) {
         : ''
 }
 
+const collapseUnchanged = { margin: 3, minSize: 4 }
+const addedLine = '&.cm-merge-b .cm-changedLine'
+const removedLine = '&.cm-merge-a .cm-changedLine, & .cm-deletedChunk'
+
+function diffTheme(mode: ReturnType<typeof useThemeMode>) {
+  const addedOpacity = mode === 'dark' ? 0.2 : 0.25
+  const removedOpacity = mode === 'dark' ? 0.2 : 0.15
+  const colorblind = 'html[data-diff-palette="colorblind"] '
+  const lines = (selectors: string) =>
+    selectors
+      .split(', ')
+      .map((selector) => colorblind + selector)
+      .join(', ')
+  return EditorView.theme(
+    {
+      [addedLine]: { backgroundColor: `rgba(155,185,85,${addedOpacity})` },
+      [removedLine]: { backgroundColor: `rgba(255,0,0,${removedOpacity})` },
+      [lines(addedLine)]: { backgroundColor: `rgba(0,122,255,${addedOpacity})` },
+      [lines(removedLine)]: { backgroundColor: `rgba(255,128,0,${removedOpacity})` },
+      '.cm-changedText, .cm-deletedChunk .cm-deletedText': { background: 'none !important' },
+      '.cm-deletedChunk': { paddingLeft: '4px' },
+      '.cm-line, .cm-deletedLine': { lineHeight: '1.5rem' },
+    },
+    { dark: mode === 'dark' },
+  )
+}
+
+function FullFileDiff({
+  path,
+  original,
+  modified,
+  view,
+  ignoreWhitespace,
+}: {
+  path: string
+  original: string
+  modified: string
+  view: 'split' | 'unified'
+  ignoreWhitespace: boolean
+}) {
+  const host = useRef<HTMLDivElement>(null)
+  const mode = useThemeMode()
+  useEffect(() => {
+    const parent = host.current
+    if (!parent) return
+    let cancelled = false
+    let editor: EditorView | MergeView | undefined
+    void languageFor(path)
+      .catch(() => [])
+      .then((language) => {
+        if (cancelled) return
+        const extensions: Extension = [
+          EditorState.readOnly.of(true),
+          EditorView.editable.of(false),
+          lineNumbers(),
+          editorChrome,
+          codePalette(mode),
+          diffTheme(mode),
+          language,
+        ]
+        const diffConfig = ignoreWhitespace ? { override: diffIgnoringWhitespace } : undefined
+        editor =
+          view === 'split'
+            ? new MergeView({
+                parent,
+                a: { doc: original, extensions },
+                b: { doc: modified, extensions },
+                collapseUnchanged,
+                gutter: false,
+                diffConfig,
+              })
+            : new EditorView({
+                parent,
+                doc: modified,
+                extensions: [
+                  extensions,
+                  unifiedMergeView({
+                    original,
+                    mergeControls: false,
+                    highlightChanges: true,
+                    syntaxHighlightDeletions: true,
+                    collapseUnchanged,
+                    gutter: false,
+                    diffConfig,
+                  }),
+                ],
+              })
+      })
+    return () => {
+      cancelled = true
+      editor?.destroy()
+    }
+  }, [path, original, modified, view, ignoreWhitespace, mode])
+  return <div ref={host} className="h-full min-h-0" />
+}
+
+export function fullFileDiffContent(
+  diff: { original: string | null; modified: string | null },
+  ignoreWhitespace: boolean,
+) {
+  const { original, modified } = diff
+  if (original == null || modified == null) return null
+  if (
+    !ignoreWhitespace &&
+    original !== modified &&
+    original.replace(/\r\n?/g, '\n') === modified.replace(/\r\n?/g, '\n')
+  ) {
+    return null
+  }
+  return { original, modified }
+}
+
 export function DevDiffPanel({
   projectId,
   path,
@@ -79,7 +196,11 @@ export function DevDiffPanel({
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(settings.ignoreWhitespace)
   useEffect(() => setView(settings.view), [settings.view])
   useEffect(() => setIgnoreWhitespace(settings.ignoreWhitespace), [settings.ignoreWhitespace])
-  const [result, setResult] = useState<{ patch: string; deleted: boolean } | null>(null)
+  const [diff, setDiff] = useState<
+    (Awaited<ReturnType<typeof getGitDiff>> & { deleted: boolean }) | null
+  >(null)
+  const result = diff?.path === path ? diff : null
+  const fullFile = result && fullFileDiffContent(result, ignoreWhitespace)
   const [error, setError] = useState(false)
   // biome-ignore lint/correctness/useExhaustiveDependencies: revision invalida el diff cuando el inspector detecta cambios en disco.
   useEffect(() => {
@@ -88,10 +209,10 @@ export function DevDiffPanel({
       getGitDiff(path, projectId, ignoreWhitespace),
       getGitChanges(projectId, ignoreWhitespace),
     ])
-      .then(([diff, changes]) => {
+      .then(([response, changes]) => {
         if (cancelled) return
-        setResult({
-          patch: diff.patch,
+        setDiff({
+          ...response,
           deleted: changes.files.some((file) => file.path === path && file.status === 'D'),
         })
         setError(false)
@@ -180,6 +301,14 @@ export function DevDiffPanel({
           </p>
         ) : !result ? (
           <p className="p-3">Loading…</p>
+        ) : fullFile ? (
+          <FullFileDiff
+            path={path}
+            original={fullFile.original}
+            modified={fullFile.modified}
+            view={view}
+            ignoreWhitespace={ignoreWhitespace}
+          />
         ) : view === 'split' ? (
           <pre data-diff-split className="w-max min-w-full py-2">
             {splitDiffRows(result.patch).map((row, index) =>

@@ -1,0 +1,585 @@
+[
+  {
+    "flujo": "diff-view",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "default diff stays unified and Changes stays flat",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "unified expands unchanged file contents",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "split pairs deletion left and addition right with correct numbers",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "panel controls do not persist defaults",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Expand folders disabled for List",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "mounted panel reflects defaults changed in Settings",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "local whitespace toggle clears line highlights",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "whitespace default empties patch and yields visible plus/minus zero",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "disabling whitespace filter restores highlights",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "tree compacts nested folders and starts collapsed",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "folder click reveals changes",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "split honors colorblind palette",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "tree and collapsed defaults survive reload",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "new diff opens Split after reload",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "local List toggle restores flat list without changing default",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "side by side search reaches Diff view",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "espacios search reaches Ignore whitespace",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "árbol search reaches Changes layout",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "carpetas search reaches Expand folders",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "dashboard loads without pageerrors",
+        "ok": true,
+        "detalle": "none"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/diff-view/split-default.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/diff-view/split-colorblind-tree.png"
+    ]
+  },
+  {
+    "flujo": "appearance",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "git-ignored file is visible and dimmed by default",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "zoom in prevents native browser zoom",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "zoom out uses the previous supported step",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "US Command/Control plus alias increases scale",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "zoom reset returns to 100 percent",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "interface scale survives reload",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Appearance selector reflects persisted scale",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "zoom search reaches its appearance control",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "gitignore search reaches its appearance control",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "ignored toggle updates mounted explorer across tabs without refetch",
+        "ok": true,
+        "detalle": "explorer requests: 0"
+      },
+      {
+        "nombre": "reenabling ignored files restores the cached nodes",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "hidden git-ignored preference survives reload",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "default diff additions stay green",
+        "ok": true,
+        "detalle": "{\"added\":\"rgba(155, 185, 85, 0.2)\",\"removed\":\"rgba(255, 0, 0, 0.2)\",\"text\":\"rgb(204, 204, 204)\"}"
+      },
+      {
+        "nombre": "colorblind diff uses blue additions and orange deletions",
+        "ok": true,
+        "detalle": "{\"added\":\"rgba(0, 122, 255, 0.2)\",\"removed\":\"rgba(255, 128, 0, 0.2)\",\"text\":\"rgb(204, 204, 204)\"}"
+      },
+      {
+        "nombre": "diff palette persists on html after reload",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "switching back restores default diff colors",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "workspace fits viewport at scale 1.25",
+        "ok": true,
+        "detalle": "{\"x\":0,\"y\":0,\"width\":1440,\"height\":1000}"
+      },
+      {
+        "nombre": "composer picker stays inside viewport at 1.25",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "command palette centers inside viewport at 1.25",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "workspace fits viewport at scale 0.8",
+        "ok": true,
+        "detalle": "{\"x\":0,\"y\":0,\"width\":1440,\"height\":1000}"
+      },
+      {
+        "nombre": "composer picker stays inside viewport at 0.8",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "command palette centers inside viewport at 0.8",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "dashboard loads without pageerrors",
+        "ok": true,
+        "detalle": "none"
+      }
+    ],
+    "notes": [
+      {
+        "nombre": "ignored live update",
+        "detalle": "opening shared-storage browser popup"
+      },
+      {
+        "nombre": "ignored live update",
+        "detalle": "popup loaded"
+      },
+      {
+        "nombre": "ignored live update",
+        "detalle": "appearance controls ready"
+      },
+      {
+        "nombre": "diff palette",
+        "detalle": "diff fixture visible"
+      }
+    ],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/appearance/colorblind-diff.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/appearance/appearance-1.25.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/appearance/picker-1.25.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/appearance/palette-1.25.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/appearance/appearance-0.8.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/appearance/picker-0.8.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/appearance/palette-0.8.png"
+    ]
+  },
+  {
+    "flujo": "dev-session-tabs",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "reload starts in Chat",
+        "ok": true,
+        "detalle": "Dev tabs absent after reload"
+      },
+      {
+        "nombre": "entering Dev restores last session without saved tabs",
+        "ok": true,
+        "detalle": "remembered Alpha active, no New session"
+      },
+      {
+        "nombre": "running session tab shows the accent spinner",
+        "ok": true,
+        "detalle": "Alpha spinner is visible while its session is running"
+      },
+      {
+        "nombre": "finished session timeline clears its tab spinner",
+        "ok": true,
+        "detalle": "Alpha spinner clears when its active timeline reports pending false"
+      },
+      {
+        "nombre": "sidebar opens ordered sessions and existing tabs do not duplicate",
+        "ok": true,
+        "detalle": "Alpha, Beta"
+      },
+      {
+        "nombre": "Dev response shares Chat markdown and highlights code",
+        "ok": true,
+        "detalle": "heading, two list items and highlighted TypeScript tokens"
+      },
+      {
+        "nombre": "explorer uses Material icons for exact filenames and folders",
+        "ok": true,
+        "detalle": "package.json: nodejs.svg; src: folder-src.svg; both SVGs loaded"
+      },
+      {
+        "nombre": "expanded folder uses its open Material icon",
+        "ok": true,
+        "detalle": "src: folder-src-open.svg"
+      },
+      {
+        "nombre": "file tab shares the explorer icon",
+        "ok": true,
+        "detalle": "package.json tab: nodejs.svg"
+      },
+      {
+        "nombre": "Files dims and italicizes git ignored entries but keeps tracked files unmarked",
+        "ok": true,
+        "detalle": "ignored.txt visible at opacity 0.5 and italic; tracked README.md normal"
+      },
+      {
+        "nombre": "file opens italic preview in the shared row and occupies full center",
+        "ok": true,
+        "detalle": "session remains a tab; file only content at full width"
+      },
+      {
+        "nombre": "session tab restores full center chat",
+        "ok": true,
+        "detalle": "file viewer absent, composer visible"
+      },
+      {
+        "nombre": "Dev composer shows its task approval mode",
+        "ok": true,
+        "detalle": "selector visible"
+      },
+      {
+        "nombre": "changing Dev approval mode updates the composer button",
+        "ok": true,
+        "detalle": "Supervised"
+      },
+      {
+        "nombre": "opening another file replaces only preview with numbered colored source",
+        "ok": true,
+        "detalle": "two sessions plus context.json preview; code colored"
+      },
+      {
+        "nombre": "tree double click pins file",
+        "ok": true,
+        "detalle": "fixed code tab"
+      },
+      {
+        "nombre": "Markdown Source keeps numbered literal source",
+        "ok": true,
+        "detalle": "literal Markdown source"
+      },
+      {
+        "nombre": "reload starts in Chat",
+        "ok": true,
+        "detalle": "Dev tabs absent after reload"
+      },
+      {
+        "nombre": "reload restores mixed tab order and active fixed file",
+        "ok": true,
+        "detalle": "Alpha, Beta, context.json, README.md active"
+      },
+      {
+        "nombre": "closing active file selects its left neighbour",
+        "ok": true,
+        "detalle": "context.json active"
+      },
+      {
+        "nombre": "closing session selects right neighbour without deleting session",
+        "ok": true,
+        "detalle": "Beta active; Alpha remains in API"
+      },
+      {
+        "nombre": "plus opens usable agents including OpenCode with last used agent preselected",
+        "ok": true,
+        "detalle": "Claude\nCodex\nOpenCode\nLocal (Ollama)\nNot installed\nOpenRouter\nNot installed\nTerminal\nBrowser\nAgent settings…"
+      },
+      {
+        "nombre": "Escape closes menu without creating a tab",
+        "ok": true,
+        "detalle": "tab count unchanged"
+      },
+      {
+        "nombre": "Enter creates with last used Claude and its unassigned CLI default",
+        "ok": true,
+        "detalle": "What should we work on in orchestos-dev-tabs-roo72R?\nCLI default\nSupervised"
+      },
+      {
+        "nombre": "New session exposes the task approval mode selector",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "arrow keys move the preselected agent",
+        "ok": true,
+        "detalle": "Codex selected"
+      },
+      {
+        "nombre": "plus appends centered New session using configured orchestrator model and effort",
+        "ok": true,
+        "detalle": "What should we work on in orchestos-dev-tabs-roo72R?\nGPT-6-Luna\nmedium\nSupervised"
+      },
+      {
+        "nombre": "chosen Codex becomes first and preselected",
+        "ok": true,
+        "detalle": "Codex\nClaude\nOpenCode\nLocal (Ollama)\nNot installed\nOpenRouter\nNot installed\nTerminal\nBrowser\nAgent settings…"
+      },
+      {
+        "nombre": "click outside closes without creating",
+        "ok": true,
+        "detalle": "three tabs remain"
+      },
+      {
+        "nombre": "reload starts in Chat",
+        "ok": true,
+        "detalle": "Dev tabs absent after reload"
+      },
+      {
+        "nombre": "reload restores active New session alongside sessions and fixed files",
+        "ok": true,
+        "detalle": "Beta, context.json, New session"
+      },
+      {
+        "nombre": "reload starts in Chat",
+        "ok": true,
+        "detalle": "Dev tabs absent after reload"
+      },
+      {
+        "nombre": "restoration removes dead session ids",
+        "ok": true,
+        "detalle": "dead id removed"
+      },
+      {
+        "nombre": "reload starts in Chat",
+        "ok": true,
+        "detalle": "Dev tabs absent after reload"
+      },
+      {
+        "nombre": "plus stays visible with eight open tabs",
+        "ok": true,
+        "detalle": "{\"x\":1108,\"y\":6,\"width\":32,\"height\":32}"
+      },
+      {
+        "nombre": "visible plus opens the new session menu",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "newly created active tab scrolls into view",
+        "ok": true,
+        "detalle": "{\"x\":976,\"y\":8.296875,\"width\":128,\"height\":27.390625}"
+      },
+      {
+        "nombre": "session polling leaves manually scrolled tabs in place",
+        "ok": true,
+        "detalle": "scrollLeft 0 → 0"
+      },
+      {
+        "nombre": "OpenCode creates a session directly and mounts a live terminal",
+        "ok": true,
+        "detalle": "{\"id\":\"18924355-ac91-4ce3-9000-813c85d63acb\",\"projectId\":\"f925f4204152b3d3\",\"agent\":\"opencode\",\"mode\":\"code\",\"title\":\"OpenCode\",\"createdAt\":\"2026-12-11T16:54:21.781Z\",\"updatedAt\":\"2026-12-11T16:54:21.781Z\",\"archivedAt\":null,\"running\":false,\"hasPersistentWork\":false,\"lastPersistentTaskId\":null,\"lastModel\":null,\"lastEffort\":null,\"readBoundaryWarning\":\"No hay un contrato verificado de frontera de lectura para este CLI.\"}"
+      },
+      {
+        "nombre": "OpenCode counts as last used agent",
+        "ok": true,
+        "detalle": "OpenCode\nClaude\nCodex\nLocal (Ollama)\nNot installed\nOpenRouter\nNot installed\nTerminal\nBrowser\nAgent settings…"
+      },
+      {
+        "nombre": "Diff click opens an italic selected patch at full center with colored numbered lines",
+        "ok": true,
+        "detalle": "README.md (diff)\nOpen file\n1\n2\n# Dev session tabs\n# Updated diff heading\n\n"
+      },
+      {
+        "nombre": "another diff replaces the preview",
+        "ok": true,
+        "detalle": "notes.txt preview replaces README.md"
+      },
+      {
+        "nombre": "Diff double click pins the patch",
+        "ok": true,
+        "detalle": "fixed README.md diff"
+      },
+      {
+        "nombre": "Open file opens a distinct fixed normal file tab",
+        "ok": true,
+        "detalle": "file:README.md and diff:README.md coexist"
+      },
+      {
+        "nombre": "reactivating diff reloads changed working tree",
+        "ok": true,
+        "detalle": "README.md (diff)\nOpen file\n1\n2\n# Dev session tabs\n# Refreshed working tree\n\n"
+      },
+      {
+        "nombre": "reload starts in Chat",
+        "ok": true,
+        "detalle": "Dev tabs absent after reload"
+      },
+      {
+        "nombre": "reload restores active fixed diff beside the normal file",
+        "ok": true,
+        "detalle": "fixed diff restored"
+      },
+      {
+        "nombre": "deleted file diff disables Open file",
+        "ok": true,
+        "detalle": "deleted notes.txt"
+      },
+      {
+        "nombre": "patch failure is visible inside the center tab",
+        "ok": true,
+        "detalle": "same error as inspector"
+      },
+      {
+        "nombre": "0 console errors",
+        "ok": true,
+        "detalle": "none"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/dev-session-tabs/session-tabs.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/dev-session-tabs/file-icons-tree.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/dev-session-tabs/file-markdown-preview.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/dev-session-tabs/file-highlighted-code.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/dev-session-tabs/file-markdown-source.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/dev-session-tabs/new-session-agent-menu.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/dev-session-tabs/new-session.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/dev-session-tabs/eight-session-tabs-plus-visible.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/dev-session-tabs/opencode-terminal-starting.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/dev-session-tabs/opencode-terminal-tab.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/dev-session-tabs/diff-center-preview.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/dev-session-tabs/diff-center-pinned.png"
+    ]
+  },
+  {
+    "flujo": "editor-languages",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "orchestos app.ts has syntax colors",
+        "ok": true,
+        "detalle": "12 colors"
+      },
+      {
+        "nombre": "orchestos index.html has syntax colors",
+        "ok": true,
+        "detalle": "7 colors"
+      },
+      {
+        "nombre": "orchestos main.py has syntax colors",
+        "ok": true,
+        "detalle": "11 colors"
+      },
+      {
+        "nombre": "light app.ts has syntax colors",
+        "ok": true,
+        "detalle": "12 colors"
+      },
+      {
+        "nombre": "light index.html has syntax colors",
+        "ok": true,
+        "detalle": "7 colors"
+      },
+      {
+        "nombre": "light main.py has syntax colors",
+        "ok": true,
+        "detalle": "11 colors"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/editor-languages/orchestos-app-ts.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/editor-languages/orchestos-index-html.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/editor-languages/orchestos-main-py.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/editor-languages/orchestos-diff-unified.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/editor-languages/orchestos-diff-split.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/editor-languages/light-app-ts.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/editor-languages/light-index-html.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/editor-languages/light-main-py.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/editor-languages/light-diff-unified.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-97964/editor-languages/light-diff-split.png"
+    ]
+  }
+]

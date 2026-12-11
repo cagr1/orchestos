@@ -51,7 +51,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   process.env.BUN_OPTIONS = `${previousOptions ?? ''} --preload=${preload}`.trim()
   await restartDashboard()
   writeFileSync(join(root, 'README.md'), '# Dev session tabs\n')
-  writeFileSync(join(root, 'notes.txt'), 'Preview only\n')
+  writeFileSync(join(root, 'notes.txt'), 'Preview only EXTRA\nPreview only\n')
   writeFileSync(join(root, 'package.json'), '{}\n')
   mkdirSync(join(root, 'src'))
   writeFileSync(join(root, 'src', 'index.ts'), 'export {}\n')
@@ -598,20 +598,19 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   await page.getByRole('button', { name: 'Close tab OpenCode', exact: true }).click()
   // UI.48: git patches share the center tab row with files and sessions.
   writeFileSync(join(root, 'README.md'), '# Updated diff heading\n')
-  writeFileSync(join(root, 'notes.txt'), 'Updated preview\n')
+  writeFileSync(join(root, 'notes.txt'), 'Updated preview EXTRA\nUpdated preview\n')
   await page.getByRole('button', { name: 'Diff', exact: true }).click()
   const diffFile = (path) => page.locator(`[data-diff-file="${path}"]`)
   const diffTab = (path) => tabs.locator(`[data-diff-tab="${path}"]`)
   const diffPanel = page.locator('[data-dev-diff-panel]')
+  const addedLine = (text) =>
+    diffPanel.locator('.cm-merge-b .cm-changedLine').filter({ hasText: text })
+  const removedLine = (text) => diffPanel.locator('.cm-deletedLine').filter({ hasText: text })
   await diffFile('README.md').click()
-  await diffPanel
-    .locator('[data-diff-added]')
-    .filter({ hasText: '+# Updated diff heading' })
-    .waitFor()
-  await diffPanel
-    .locator('[data-diff-removed]')
-    .filter({ hasText: '-# Dev session tabs' })
-    .waitFor()
+  const heading = addedLine(/^# Updated diff heading$/)
+  await heading.waitFor()
+  await removedLine(/^# Dev session tabs$/).waitFor()
+  const lineOne = diffPanel.locator('.cm-lineNumbers').getByText('1', { exact: true })
   await step(
     'Diff click opens an italic selected patch at full center with colored numbered lines',
     (await diffTab('README.md').evaluate((el) => getComputedStyle(el).fontStyle === 'italic')) &&
@@ -623,26 +622,23 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
             el.getBoundingClientRect().width - el.parentElement.getBoundingClientRect().width,
           ) < 2,
       )) &&
-      (await diffPanel
-        .locator('[data-diff-added]')
-        .first()
-        .evaluate(
-          (el) =>
-            getComputedStyle(el).color !== getComputedStyle(el.parentElement).color &&
-            el.children[1].textContent === '1',
-        )),
+      (await heading.evaluate(
+        (el) => getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)',
+      )) &&
+      Math.abs((await heading.boundingBox()).y - (await lineOne.boundingBox()).y) < 2,
     await diffPanel.innerText(),
   )
   await shot('diff-center-preview')
   await diffFile('notes.txt').click()
-  await diffPanel.getByText('+Updated preview', { exact: true }).waitFor()
+  await addedLine(/^Updated preview EXTRA$/).waitFor()
+  await addedLine(/^Updated preview$/).waitFor()
   await step(
     'another diff replaces the preview',
     (await diffTab('README.md').count()) === 0,
     'notes.txt preview replaces README.md',
   )
   await diffFile('README.md').dblclick()
-  await diffPanel.getByText('+# Updated diff heading', { exact: true }).waitFor()
+  await addedLine(/^# Updated diff heading$/).waitFor()
   await step(
     'Diff double click pins the patch',
     await diffTab('README.md').evaluate((el) => getComputedStyle(el).fontStyle !== 'italic'),
@@ -660,7 +656,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   writeFileSync(join(root, 'README.md'), '# Refreshed working tree\n')
   await page.getByRole('button', { name: 'Refresh git changes', exact: true }).click()
   await diffTab('README.md').click()
-  await diffPanel.getByText('+# Refreshed working tree', { exact: true }).waitFor()
+  await addedLine(/^# Refreshed working tree$/).waitFor()
   await step(
     'reactivating diff reloads changed working tree',
     (await diffFile('README.md').getAttribute('aria-pressed')) === 'true',
@@ -669,7 +665,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   await shot('diff-center-pinned')
   await reloadChat()
   await enterDev()
-  await diffPanel.getByText('+# Refreshed working tree', { exact: true }).waitFor()
+  await addedLine(/^# Refreshed working tree$/).waitFor()
   await step(
     'reload restores active fixed diff beside the normal file',
     (await diffTab('README.md').getAttribute('aria-selected')) === 'true' &&
@@ -681,7 +677,8 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   await page.getByRole('button', { name: 'Diff', exact: true }).click()
   await page.getByRole('button', { name: 'Refresh git changes', exact: true }).click()
   await diffFile('notes.txt').click()
-  await diffPanel.getByText('-Preview only', { exact: true }).waitFor()
+  await removedLine(/^Preview only EXTRA$/).waitFor()
+  await removedLine(/^Preview only$/).waitFor()
   await step(
     'deleted file diff disables Open file',
     await diffPanel.getByRole('button', { name: 'Open file', exact: true }).isDisabled(),

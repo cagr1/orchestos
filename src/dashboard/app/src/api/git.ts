@@ -19,7 +19,7 @@ export function getGitChanges(projectId: string, ignoreWhitespace = false) {
 }
 
 export function getGitDiff(path: string, projectId: string, ignoreWhitespace = false) {
-  return request<{ path: string; patch: string }>(
+  return request<{ path: string; patch: string; original: string | null; modified: string | null }>(
     `/api/git/diff?path=${encodeURIComponent(path)}${ignoreWhitespace ? '&ignoreWhitespace=1' : ''}`,
     projectId,
   )

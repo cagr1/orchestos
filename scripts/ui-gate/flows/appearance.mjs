@@ -200,13 +200,17 @@ export default async function appearance({
   await step('hidden git-ignored preference survives reload', (await ignored.count()) === 0)
   await page.getByRole('button', { name: 'Diff', exact: true }).click()
   await page.locator('[data-diff-file="README.md"]').click()
-  const added = page.locator('[data-dev-diff-panel] [data-diff-added]').first()
-  const removed = page.locator('[data-dev-diff-panel] [data-diff-removed]').first()
+  const added = page
+    .locator('[data-dev-diff-panel] .cm-merge-b .cm-changedLine')
+    .filter({ hasText: /^# After appearance$/ })
+  const removed = page
+    .locator('[data-dev-diff-panel] .cm-deletedChunk')
+    .filter({ has: page.locator('.cm-deletedLine').filter({ hasText: /^# Before appearance$/ }) })
   await added.waitFor()
   const colors = async () => ({
-    added: await added.evaluate((el) => getComputedStyle(el).color),
-    removed: await removed.evaluate((el) => getComputedStyle(el).color),
-    bg: await added.evaluate((el) => getComputedStyle(el).backgroundColor),
+    added: await added.evaluate((el) => getComputedStyle(el).backgroundColor),
+    removed: await removed.evaluate((el) => getComputedStyle(el).backgroundColor),
+    text: await added.evaluate((el) => getComputedStyle(el).color),
   })
   note('diff palette', 'diff fixture visible')
   const defaults = await colors()
@@ -239,7 +243,8 @@ export default async function appearance({
       blue[2] > blue[0] &&
       orange[0] > orange[1] &&
       orange[1] > orange[2] &&
-      accessible.bg !== defaults.bg,
+      accessible.added !== defaults.added &&
+      accessible.text === defaults.text,
     JSON.stringify(accessible),
   )
   await shot('colorblind-diff')

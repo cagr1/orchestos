@@ -1,15 +1,5 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
-import { css } from '@codemirror/lang-css'
-import { javascript } from '@codemirror/lang-javascript'
-import { json } from '@codemirror/lang-json'
-import { markdown } from '@codemirror/lang-markdown'
-import { yaml } from '@codemirror/lang-yaml'
-import {
-  bracketMatching,
-  HighlightStyle,
-  indentOnInput,
-  syntaxHighlighting,
-} from '@codemirror/language'
+import { bracketMatching, indentOnInput } from '@codemirror/language'
 import { search, searchKeymap } from '@codemirror/search'
 import { Compartment, EditorState } from '@codemirror/state'
 import {
@@ -19,76 +9,9 @@ import {
   keymap,
   lineNumbers,
 } from '@codemirror/view'
-import { tags } from '@lezer/highlight'
 import { useEffect, useRef } from 'react'
 import { useEditorSettings } from '@/lib/editor-settings'
-
-function language(path: string) {
-  switch (path.split('.').pop()?.toLowerCase()) {
-    case 'ts':
-      return javascript({ typescript: true })
-    case 'tsx':
-      return javascript({ typescript: true, jsx: true })
-    case 'js':
-    case 'mjs':
-      return javascript()
-    case 'json':
-      return json()
-    case 'css':
-      return css()
-    case 'md':
-    case 'markdown':
-      return markdown()
-    case 'yaml':
-    case 'yml':
-      return yaml()
-    default:
-      return []
-  }
-}
-
-const theme = EditorView.theme({
-  '&': { height: '100%', color: 'var(--app-text)', backgroundColor: 'var(--app-bg)' },
-  '.cm-scroller': { fontFamily: 'inherit', overflow: 'auto' },
-  '.cm-content': { caretColor: 'var(--app-accent)', padding: '12px 0' },
-  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--app-accent)' },
-  '.cm-gutters': {
-    color: 'var(--app-text-muted)',
-    backgroundColor: 'var(--app-bg)',
-    borderColor: 'var(--app-border)',
-  },
-  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: 'var(--app-surface)' },
-  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {
-    backgroundColor: 'var(--app-border)',
-  },
-  '.cm-panels, .cm-tooltip': {
-    color: 'var(--app-text)',
-    backgroundColor: 'var(--app-bg)',
-    borderColor: 'var(--app-border)',
-  },
-  '.cm-searchMatch, .cm-matchingBracket': { outline: '1px solid var(--app-accent)' },
-})
-
-const highlighting = HighlightStyle.define([
-  {
-    tag: [
-      tags.keyword,
-      tags.name,
-      tags.propertyName,
-      tags.function(tags.variableName),
-      tags.heading,
-      tags.standard(tags.variableName),
-    ],
-    color: 'var(--app-accent)',
-  },
-  { tag: [tags.string, tags.regexp], color: 'var(--app-success)' },
-  {
-    tag: [tags.number, tags.bool, tags.null, tags.typeName],
-    color: 'var(--app-warning)',
-  },
-  { tag: tags.comment, color: 'var(--app-text-muted)', fontStyle: 'italic' },
-  { tag: tags.meta, color: 'var(--app-text-muted)' },
-])
+import { codePalette, editorChrome, languageFor, useThemeMode } from './code-theme'
 
 export function CodeEditor({
   path,
@@ -108,6 +31,9 @@ export function CodeEditor({
   const initial = useRef(value)
   initial.current = value
   const external = useRef(false)
+  const mode = useThemeMode()
+  const language = useRef(new Compartment())
+  const palette = useRef(new Compartment())
   const settings = useEditorSettings()
   const settingsRef = useRef(settings)
   settingsRef.current = settings
@@ -128,8 +54,9 @@ export function CodeEditor({
           bracketMatching(),
           indentOnInput(),
           search(),
-          language(path),
-          theme,
+          language.current.of([]),
+          palette.current.of([]),
+          editorChrome,
           wrapCompartment.current.of(initialSettings.wordWrap ? EditorView.lineWrapping : []),
           fontCompartment.current.of(
             EditorView.theme({
@@ -140,7 +67,6 @@ export function CodeEditor({
               '.cm-content': { fontSize: `${initialSettings.fontSize}px` },
             }),
           ),
-          syntaxHighlighting(highlighting),
           EditorView.contentAttributes.of({ 'aria-label': path }),
           keymap.of([
             {
@@ -164,11 +90,22 @@ export function CodeEditor({
       }),
     })
     view.current = editor
+    void languageFor(path).then(
+      (extension) => {
+        if (view.current === editor)
+          editor.dispatch({ effects: language.current.reconfigure(extension) })
+      },
+      () => {},
+    )
     return () => {
       editor.destroy()
       view.current = null
     }
   }, [path])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: path replaces the view and its compartments.
+  useEffect(() => {
+    view.current?.dispatch({ effects: palette.current.reconfigure(codePalette(mode)) })
+  }, [mode, path])
   useEffect(() => {
     const editor = view.current
     if (!editor) return

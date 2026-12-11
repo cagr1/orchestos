@@ -725,7 +725,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   vivo: dashboard reiniciado con el `CODEX_HOME` de Orca; Carlos actualizó desde el navegador → `codex-cli 0.177.1` en
   `~/.codex/packages/standalone/current`, `/api/cli-updates` sin update de Codex. Ejecutado por: Opus 5.5.
   Pendiente: guardar la salida del update y revisar la cuenta de Orca en chats/tareas.
-- [ ] **USO.94 — Editor y diff como VS Code: archivo completo, todos los lenguajes, colores de VS Code.** (Carlos,
+- [x] **USO.94 — Editor y diff como VS Code: archivo completo, todos los lenguajes, colores de VS Code.** (Carlos,
   12-11, GO; va antes de USO.93) Hoy: `DevDiffPanel.tsx` pinta el `git diff` crudo (solo bloques de cambios, texto
   en rojo/verde, sin sintaxis); `CodeEditor.tsx:26` conoce 7 lenguajes (HTML y el resto, sin resaltado);
   `CodeEditor.tsx:72` colorea todo con 4 colores de la app. Hacer: (1) diff con `@codemirror/merge`
@@ -735,6 +735,13 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   keyword, función, tipo, variable, propiedad, string, número, etiqueta/atributo HTML; (4) bracket pair colorization
   con los 3 colores de VS Code. Sin CSS nuevo (tema dentro de CodeMirror). Cierre: capturas lado a lado con VS Code
   (`.ts`, `.html`, `.py` y un diff) en el dashboard real; spec en `docs/specs/USO.94.md` antes de delegar.
+  Cerrado 12-11: `code-theme.ts` (language-data a demanda, paleta Dark/Light Modern, brackets por profundidad,
+  claves JSON), diff de archivo completo con `@codemirror/merge` (unified/split, plegado, fondo por línea, paleta
+  colorblind, ignore whitespace propio), `/api/git/diff` devuelve `original`/`modified` (binario o > 1 MB → patch).
+  Bundle con `splitting`: `main.js` 1,9 → 1,08 MB. QA cruzado: 5 hallazgos corregidos con test. Evidencia:
+  `ui:gate diff-view appearance dev-session-tabs editor-languages` 99/99 (`docs/done/evidence/USO.94/`, capturas
+  lado a lado con VS Code `vscode-*.png`). Pendiente menor: selector CSS dentro de `<style>` y resaltado por
+  carácter del cambio (VS Code los tiene).
 - [ ] **USO.93 — Micro-interacciones: el estado del agente se ve en todas partes.** (Carlos, 12-11, después de
   USO.90; referentes Orca y Claude Desktop) Hoy: solo un spinner en la pestaña de Dev (`DevSessionTabs.tsx:194`),
   `shimmer` al pensar y 95 `transition-colors`; "reducir movimiento" solo en 3 componentes. Primero: grabar Orca y

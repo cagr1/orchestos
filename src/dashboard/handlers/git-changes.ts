@@ -1,7 +1,9 @@
-import { readFileSync, statSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { lstatSync, readFileSync, statSync } from 'node:fs'
+import { relative, resolve, sep } from 'node:path'
 import { realPathWithin } from '../../run/path-policy.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
+
+const MAX_DIFF_FILE_BYTES = 1_000_000
 
 function git(root: string, args: string[]) {
   return Bun.spawnSync(['git', ...args], {
@@ -15,7 +17,7 @@ function git(root: string, args: string[]) {
 function untrackedLines(root: string, path: string): number {
   try {
     const target = resolve(root, path)
-    if (!realPathWithin(root, target) || statSync(target).size > 1_000_000) return 0
+    if (!realPathWithin(root, target) || statSync(target).size > MAX_DIFF_FILE_BYTES) return 0
     const data = readFileSync(target)
     if (data.includes(0) || !data.length) return 0
     const text = data.toString('utf8')
@@ -85,15 +87,47 @@ export function handleApiGitChanges(root: string, url?: URL): Response {
   return jsonResponse({ branch, files })
 }
 
+function diffText(data: Buffer): string | null {
+  return data.length > MAX_DIFF_FILE_BYTES || data.includes(0) ? null : data.toString('utf8')
+}
+
+function gitDiffText(root: string, object: string): string | null | undefined {
+  const size = git(root, ['cat-file', '-s', object])
+  if (size.exitCode !== 0) return undefined
+  if (Number(size.stdout.toString()) > MAX_DIFF_FILE_BYTES) return null
+  const result = git(root, ['show', object])
+  return result.exitCode === 0 ? diffText(result.stdout) : null
+}
+
+function workingDiffText(target: string): string | null {
+  try {
+    const stat = lstatSync(target)
+    if (!stat.isFile() || stat.size > MAX_DIFF_FILE_BYTES) return null
+    return diffText(readFileSync(target))
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    return code === 'ENOENT' || code === 'ENOTDIR' ? '' : null
+  }
+}
+
 export function handleApiGitDiff(url: URL, root: string): Response {
   const path = url.searchParams.get('path')
   if (!path) return errorResponse('Missing path', 400)
   const target = resolve(root, path)
   if (!realPathWithin(root, target)) return errorResponse('Invalid path', 403)
-  const untracked = git(root, ['ls-files', '--others', '--exclude-standard', '-z', '--', path])
+  const gitPath = relative(root, target).split(sep).join('/')
+  const untracked = git(root, [
+    '--literal-pathspecs',
+    'ls-files',
+    '--others',
+    '--exclude-standard',
+    '-z',
+    '--',
+    gitPath,
+  ])
     .stdout.toString()
     .split('\0')
-    .includes(path)
+    .includes(gitPath)
   const hasHead = git(root, ['rev-parse', '--verify', 'HEAD']).exitCode === 0
   const whitespace = url.searchParams.get('ignoreWhitespace') === '1' ? ['-w'] : []
   const result = git(
@@ -106,5 +140,15 @@ export function handleApiGitDiff(url: URL, root: string): Response {
     result.stdout.length > 200_000
       ? `${result.stdout.subarray(0, 200_000).toString('utf8')}\n… diff truncated`
       : result.stdout.toString()
-  return jsonResponse({ path, patch })
+  const original = untracked
+    ? undefined
+    : gitDiffText(root, `${hasHead ? 'HEAD:' : ':0:'}${gitPath}`)
+  const inDiff =
+    original !== undefined ||
+    untracked ||
+    git(root, ['--literal-pathspecs', 'ls-files', '--error-unmatch', '--', gitPath]).exitCode === 0
+  const modified = inDiff ? workingDiffText(target) : ''
+  return original === null || modified === null
+    ? jsonResponse({ path, patch, original: null, modified: null })
+    : jsonResponse({ path, patch, original: original ?? '', modified })
 }

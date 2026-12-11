@@ -18,6 +18,7 @@ async function build(): Promise<boolean> {
     outdir: OUTDIR,
     target: 'browser',
     minify: true,
+    splitting: true,
     sourcemap: 'linked',
     publicPath: '/app/dist/',
     loader: { '.woff': 'file', '.woff2': 'file', '.png': 'file' },

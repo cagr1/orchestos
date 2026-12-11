@@ -9,8 +9,9 @@ export default async function diffView({ page, base, api, step, shot, cleanup, c
   mkdirSync(join(root, 'src/dashboard/app'), { recursive: true })
   const content = 'src/dashboard/app/content.txt'
   const spaces = 'src/dashboard/app/spaces.txt'
+  const context = Array.from({ length: 12 }, (_, index) => `context ${index + 1}\n`).join('')
   writeFileSync(join(root, '.gitignore'), '.orchestos/\n')
-  writeFileSync(join(root, content), 'before\ncontext\n')
+  writeFileSync(join(root, content), `before\n${context}`)
   writeFileSync(join(root, spaces), 'hello world\n')
   run('git', ['init', '-q'], root)
   run('git', ['add', '.'], root)
@@ -19,7 +20,7 @@ export default async function diffView({ page, base, api, step, shot, cleanup, c
     ['-c', 'user.name=Gate', '-c', 'user.email=gate@example.test', 'commit', '-qm', 'fixture'],
     root,
   )
-  writeFileSync(join(root, content), 'after\ncontext\n')
+  writeFileSync(join(root, content), `after\n${context}`)
   writeFileSync(join(root, spaces), 'hello   world   \n')
   run('bun', ['run', join(process.cwd(), 'src/cli.ts'), 'init', root], process.cwd())
   writeGateRoles(root)
@@ -57,9 +58,11 @@ export default async function diffView({ page, base, api, step, shot, cleanup, c
   }
   const file = (path) => page.locator(`[data-diff-file="${path}"]`)
   const panel = page.locator('[data-dev-diff-panel]')
-  const added = panel.locator('[data-diff-added]').first()
-  const removed = panel.locator('[data-diff-removed]').first()
-  const split = panel.locator('[data-diff-split]')
+  const added = panel.locator('.cm-merge-b .cm-changedLine').first()
+  const removed = panel.locator('.cm-merge-a .cm-changedLine').first()
+  const split = panel.locator('.cm-mergeView')
+  const firstLineNumber = (side) =>
+    split.locator(`.cm-merge-${side} .cm-lineNumbers`).getByText('1', { exact: true })
   const folder = page.locator('[data-changes-folder="src/dashboard/app"]')
   await page.reload({ waitUntil: 'domcontentloaded' })
   await openDev()
@@ -67,17 +70,33 @@ export default async function diffView({ page, base, api, step, shot, cleanup, c
   await added.waitFor()
   await step(
     'default diff stays unified and Changes stays flat',
-    (await panel.getAttribute('data-diff-view')) === 'unified' && (await folder.count()) === 0,
+    (await panel.getAttribute('data-diff-view')) === 'unified' &&
+      (await folder.count()) === 0 &&
+      (await added.innerText()) === 'after' &&
+      (await panel.locator('.cm-deletedLine').innerText()) === 'before',
   )
+  const collapsed = panel.locator('.cm-collapsedLines')
+  await collapsed.waitFor()
+  await collapsed.click()
+  const expanded = panel.getByText('context 12', { exact: true })
+  await expanded.waitFor()
+  await step('unified expands unchanged file contents', await expanded.isVisible())
   await panel.getByRole('button', { name: 'Split', exact: true }).click()
   await split.waitFor()
-  const replacement = panel
-    .locator('[data-diff-split-row]')
-    .filter({ has: page.locator('[data-diff-removed]') })
+  const [beforeBox, afterBox, beforeNumberBox, afterNumberBox] = await Promise.all([
+    removed.boundingBox(),
+    added.boundingBox(),
+    firstLineNumber('a').boundingBox(),
+    firstLineNumber('b').boundingBox(),
+  ])
   await step(
     'split pairs deletion left and addition right with correct numbers',
-    (await replacement.locator('[data-diff-side="left"]').innerText()) === '1\n-before' &&
-      (await replacement.locator('[data-diff-side="right"]').innerText()) === '1\n+after',
+    (await removed.innerText()) === 'before' &&
+      (await added.innerText()) === 'after' &&
+      beforeBox.x < afterBox.x &&
+      Math.abs(beforeBox.y - afterBox.y) < 2 &&
+      Math.abs(beforeNumberBox.y - beforeBox.y) < 2 &&
+      Math.abs(afterNumberBox.y - afterBox.y) < 2,
   )
   await step(
     'panel controls do not persist defaults',
@@ -97,10 +116,11 @@ export default async function diffView({ page, base, api, step, shot, cleanup, c
   }
   const [other] = await Promise.all([
     page.waitForEvent('popup'),
-    page.evaluate((url) => window.open(url, '_blank'), base),
+    page.evaluate(() => window.open('about:blank', '_blank')),
   ])
   try {
-    await other.waitForLoadState('domcontentloaded')
+    other.setDefaultTimeout(15_000)
+    await other.goto(base, { waitUntil: 'domcontentloaded' })
     await settings(other)
     await step(
       'Expand folders disabled for List',
@@ -117,15 +137,15 @@ export default async function diffView({ page, base, api, step, shot, cleanup, c
     await other.getByRole('radio', { name: 'Split', exact: true }).click()
     await split.waitFor()
     await file(spaces).click()
-    await added.filter({ hasText: '+hello' }).waitFor()
+    await added.filter({ hasText: /^hello {3}world {3}$/ }).waitFor()
     await panel.getByRole('button', { name: 'Ignore whitespace', exact: true }).click()
     await added.waitFor({ state: 'detached' })
     await step(
-      'local whitespace toggle refetches an empty patch',
+      'local whitespace toggle clears line highlights',
       (await panel.getAttribute('data-diff-view')) === 'split',
     )
     await panel.getByRole('button', { name: 'Ignore whitespace', exact: true }).click()
-    await added.filter({ hasText: '+hello' }).waitFor()
+    await added.filter({ hasText: /^hello {3}world {3}$/ }).waitFor()
     await other.getByRole('switch', { name: 'Ignore whitespace', exact: true }).check()
     await added.waitFor({ state: 'detached' })
     await page.waitForFunction(
@@ -143,8 +163,8 @@ export default async function diffView({ page, base, api, step, shot, cleanup, c
         (await file(spaces).innerText()).includes('−0'),
     )
     await other.getByRole('switch', { name: 'Ignore whitespace', exact: true }).uncheck()
-    await added.filter({ hasText: '+hello' }).waitFor()
-    await step('disabling whitespace filter restores patch', (await removed.count()) === 1)
+    await added.filter({ hasText: /^hello {3}world {3}$/ }).waitFor()
+    await step('disabling whitespace filter restores highlights', (await removed.count()) === 1)
     await other.getByRole('radio', { name: 'Tree', exact: true }).click()
     await other.getByRole('switch', { name: 'Expand folders', exact: true }).uncheck()
     await folder.waitFor()
@@ -163,15 +183,18 @@ export default async function diffView({ page, base, api, step, shot, cleanup, c
       (await folder.getAttribute('aria-expanded')) === 'true',
     )
     await file(content).click()
-    await added.filter({ hasText: '+after' }).waitFor()
+    await added.filter({ hasText: /^after$/ }).waitFor()
     await split.waitFor()
+    const background = (locator) =>
+      locator.evaluate((element) => getComputedStyle(element).backgroundColor)
+    const defaultBackground = await background(added)
     await settings(other, 'Appearance')
     await other.getByRole('radio', { name: 'Color-blind friendly', exact: true }).click()
     await page.waitForFunction(() => document.documentElement.dataset.diffPalette === 'colorblind')
     const channels = async (locator) =>
       locator.evaluate((element) => {
         const ctx = document.createElement('canvas').getContext('2d')
-        ctx.fillStyle = getComputedStyle(element).color
+        ctx.fillStyle = getComputedStyle(element).backgroundColor
         ctx.fillRect(0, 0, 1, 1)
         return Array.from(ctx.getImageData(0, 0, 1, 1).data)
       })
@@ -179,7 +202,11 @@ export default async function diffView({ page, base, api, step, shot, cleanup, c
     const orange = await channels(removed)
     await step(
       'split honors colorblind palette',
-      blue[2] > blue[1] && blue[2] > blue[0] && orange[0] > orange[1] && orange[1] > orange[2],
+      blue[2] > blue[1] &&
+        blue[2] > blue[0] &&
+        orange[0] > orange[1] &&
+        orange[1] > orange[2] &&
+        (await background(added)) !== defaultBackground,
     )
     await shot('split-colorblind-tree')
   } finally {
