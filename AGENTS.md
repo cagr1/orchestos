@@ -99,7 +99,7 @@ o se cambie se mide con esta regla:
 - **Los tests sirven al producto** (PROC.2, Carlos, 2026-12-05). CI (`tsc` + lint + `test:coverage`) es la puerta;
   la verificación de fondo es NORTE.1 (prompt → web → capturas). Un test que se rompe por un cambio de comportamiento
   intencional y no protegía nada se borra o se reescribe, no se parchea. Tras push de código, el cerebro corre
-  `test:coverage` en segundo plano y mira `gh run list --workflow CI` antes del siguiente ítem (USO.86.1: un push con
+  `test:fast` en segundo plano y mira `gh run list --workflow CI` antes del siguiente ítem (USO.86.1: un push con
   solo los tests del archivo dejó CI rojo 40 min). Mutación, ui-gates nocturnos y review nocturno, fuera hasta NORTE.1
   3/3. Antes (2026-09 a 12-04): mutación nocturna, nocturnas de ui-gates y trinquete de cobertura.
 - **Cada prueba corre una vez** (Carlos, 2026-11-08: "pasamos más tiempo en pruebas que en código… no quiero que
@@ -107,8 +107,10 @@ o se cambie se mide con esta regla:
   flujo nuevo **1 vez** + los flujos que cubren los archivos tocados. Al cerrar un cambio de comportamiento, grep de
   los tests y flujos que lo asumen (CI.86; USO.86.1). Un flujo que falla una vez y pasa al repetir no se repite tres
   veces: se abre ítem con su evidencia. Antes: el cerebro corría cada flujo nuevo 3 veces y el pre-push 17 flujos.
-- Verificar con el comando de CI (`bun run test:coverage`), nunca `bun test` a secas. Flaky bajo carga
-  (`chat-sessions`, `context-adapters`): repetir en frío antes de culpar al diff.
+- Suite completa local: `bun run test:fast` (paralelo, ~70 s; USO.91.1). `bun run test:coverage` (serie, ~6 min,
+  umbrales y check de restos) solo al cerrar un cambio de marco; CI lo corre en cada push. Nunca `bun test` a secas
+  sin `--parallel`. Flaky bajo carga (`chat-sessions`, `context-adapters`): repetir en frío antes de culpar al diff.
+  Antes (hasta 12-11): toda verificación completa era `test:coverage`.
 - Gate en vivo con home temporal: `bun run gate:evidence -- --label <gate-id> -- <comando>`. Migra la DB durable antes
   de exportar: una migración sin commitear llega a `~/.orchestos/db.sqlite`.
 - Capturas de gates (Carlos, 2026-11-05): se miran en el `runDir` (`$TMPDIR/ui-gate-<pid>/`) y, ya verificadas, se

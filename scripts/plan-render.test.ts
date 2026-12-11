@@ -1,6 +1,6 @@
 import { Database } from 'bun:sqlite'
 import { expect, test } from 'bun:test'
-import { renderPlan } from './plan-render.ts'
+import { renderPlan } from '../src/db/plan-doc.ts'
 import { parsePlanDocumentSegments } from './plan-status.ts'
 
 test('parsePlanDocumentSegments conserva byte a byte la prosa y los bloques de ítem', () => {

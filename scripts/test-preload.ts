@@ -46,10 +46,6 @@
  *
  * Mismo patrón de fondo que `reference-ci-host-environment-drift`: el test no
  * afirmaba sobre su propio estado sino sobre el del host.
- *
- * El import de `runMigrations` es DINÁMICO a propósito: un `import` estático se
- * hoistea por encima de la asignación de env, `sqlite.ts` congelaría el home
- * real y el aislamiento no serviría de nada.
  */
 import { afterAll } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -63,5 +59,7 @@ if (!process.env.ORCHESTOS_HOME) {
   afterAll(() => rmSync(home, { recursive: true, force: true }))
 }
 
-const { runMigrations } = await import('../src/db/migrate.ts')
+// Load after setting ORCHESTOS_HOME. Bun 1.3.14's parallel runner skips the
+// continuation of a preload's top-level await.
+const { runMigrations } = require('../src/db/migrate.ts') as typeof import('../src/db/migrate.ts')
 runMigrations()
