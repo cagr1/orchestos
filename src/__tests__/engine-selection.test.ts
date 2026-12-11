@@ -8,6 +8,8 @@ import { db } from '../db/sqlite.ts'
 import { _resetCatalog } from '../router/model-catalog.ts'
 import { type Task, validateTask } from '../tasks/schema.ts'
 
+const tempDirs: string[] = []
+
 // G.3 — engine resolution end-to-end through runTask(): task.engine wins over
 // orcheConfig.executorEngine, default is 'single-shot' (zero behavior change
 // for every existing task that doesn't opt in), and requesting 'agentic' with
@@ -20,6 +22,7 @@ import { type Task, validateTask } from '../tasks/schema.ts'
 // (con `.orchestos/` interpuesto), no a ${ORCHESTOS_HOME}/cache/models.json.
 function seedCatalog(): string {
   const home = mkdtempSync(join(tmpdir(), 'orchestos-test-cat-'))
+  tempDirs.push(home)
   mkdirSync(join(home, '.orchestos', 'cache'), { recursive: true })
   writeFileSync(
     join(home, '.orchestos', 'cache', 'models.json'),
@@ -72,6 +75,7 @@ afterAll(() => {
   db.run("DELETE FROM runs WHERE task_id = 'g3-selection-test'")
   if (_prevOrchHome === undefined) delete process.env.ORCHESTOS_HOME
   else process.env.ORCHESTOS_HOME = _prevOrchHome
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
 const originalFetch = globalThis.fetch
@@ -84,7 +88,9 @@ afterEach(() => {
 })
 
 function tmpDir(): string {
-  return mkdtempSync(join(tmpdir(), 'orchestos-g3-selection-'))
+  const dir = mkdtempSync(join(tmpdir(), 'orchestos-g3-selection-'))
+  tempDirs.push(dir)
+  return dir
 }
 
 function toolCallResponse(calls: Array<{ name: string; args: unknown }>) {

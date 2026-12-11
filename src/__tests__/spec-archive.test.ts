@@ -2,13 +2,18 @@
  * S29.4 — Tests for spec archive and updated listSpecs.
  */
 
-import { beforeEach, describe, expect, it } from 'bun:test'
-import { existsSync, mkdirSync } from 'node:fs'
+import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { archiveSpec } from '../spec/archive.ts'
 import type { Spec } from '../spec/store.ts'
 import { listSpecs, saveSpec, specPath } from '../spec/store.ts'
+
+const tempDirs: string[] = []
+afterAll(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
 
 function tmpRoot(): string {
   const dir = join(
@@ -16,6 +21,7 @@ function tmpRoot(): string {
     `orchestos-test-archive-${Date.now()}-${Math.random().toString(36).slice(2)}`,
   )
   mkdirSync(dir, { recursive: true })
+  tempDirs.push(dir)
   return dir
 }
 

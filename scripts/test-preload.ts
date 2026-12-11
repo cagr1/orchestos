@@ -51,6 +51,7 @@
  * hoistea por encima de la asignación de env, `sqlite.ts` congelaría el home
  * real y el aislamiento no serviría de nada.
  */
+import { afterAll } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -58,13 +59,8 @@ import { join } from 'node:path'
 if (!process.env.ORCHESTOS_HOME) {
   const home = mkdtempSync(join(tmpdir(), `orchestos-test-home-${process.pid}-`))
   process.env.ORCHESTOS_HOME = home
-  process.on('exit', () => {
-    try {
-      rmSync(home, { recursive: true, force: true })
-    } catch {
-      /* el SO limpia tmp igual; no romper la corrida por esto */
-    }
-  })
+  // bun test does not fire process 'exit' listeners from a preload; afterAll in a preload is global.
+  afterAll(() => rmSync(home, { recursive: true, force: true }))
 }
 
 const { runMigrations } = await import('../src/db/migrate.ts')

@@ -3,12 +3,29 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import test from 'node:test'
+import test, { afterEach } from 'node:test'
 import { LOCK_NAME } from './writer-lock.mjs'
 
 const hook = path.resolve(import.meta.dirname, 'writer-lock.mjs')
+const tempDirs: string[] = []
+const tempWorktrees: string[] = []
+afterEach(() => {
+  for (const worktree of tempWorktrees.splice(0)) {
+    const repoDir = tempDirs.find((dir) => worktree === `${dir}-wt`)
+    if (repoDir) {
+      spawnSync('git', ['-C', repoDir, 'worktree', 'remove', '--force', worktree], {
+        stdio: 'ignore',
+      })
+    }
+    fs.rmSync(worktree, { recursive: true, force: true })
+  }
+  for (const dir of tempDirs.splice(0)) {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
 function repo() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'writer-lock-'))
+  tempDirs.push(dir)
   spawnSync('git', ['init', dir], { stdio: 'ignore' })
   return dir
 }
@@ -241,6 +258,7 @@ test('SessionEnd solo libera sesión propietaria', () => {
 })
 test('fallos de entrada y directorio ajeno fallan abiertos', () => {
   const noRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'no-repo-'))
+  tempDirs.push(noRepo)
   for (const input of ['', 'bad json']) {
     const result = spawnSync('node', [hook], { input, encoding: 'utf8' })
     assert.equal(result.status, 0)
@@ -306,6 +324,7 @@ test('worktree tiene candado independiente', () => {
     { stdio: 'ignore' },
   )
   spawnSync('git', ['-C', dir, 'worktree', 'add', '-b', 'test-wt', wt], { stdio: 'ignore' })
+  tempWorktrees.push(wt)
   runHook(dir, 'A', 'Edit', { file_path: path.join(dir, 'a') })
   assert.equal(runHook(wt, 'B', 'Edit', { file_path: path.join(wt, 'b') }).stdout, '')
   assert.equal(lock(wt).session, 'B')

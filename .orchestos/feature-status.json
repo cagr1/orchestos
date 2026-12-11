@@ -308,6 +308,22 @@
       "closedDate": null
     },
     {
+      "id": "USO.91",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "La suite tarda 6 min; objetivo: segundos al trabajar y ~1 min completa",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.92",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "El update de Codex falla si el dashboard corre dentro de Orca",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.82",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

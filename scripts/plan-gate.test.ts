@@ -27,6 +27,7 @@ function scenarioScript(setup: string): string {
     const { checkProvenance } = await import('./scripts/plan-gate.ts')
 
     const root = mkdtempSync(join(tmpdir(), 'orchestos-plan-gate-'))
+    try {
     const gitEnv = { ...process.env, GIT_AUTHOR_NAME: 'fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid', GIT_COMMITTER_NAME: 'fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid' }
     const git = (args) => execFileSync('git', args, { cwd: root, stdio: 'pipe', env: gitEnv })
     const write = (path, content) => { mkdirSync(join(root, path, '..'), { recursive: true }); writeFileSync(join(root, path), content, 'utf8') }
@@ -50,6 +51,10 @@ function scenarioScript(setup: string): string {
       threw = error instanceof Error ? error.message : String(error)
     }
     console.log(JSON.stringify({ threw }))
+    } finally {
+      process.chdir(tmpdir())
+      rmSync(root, { recursive: true, force: true })
+    }
   `
 }
 

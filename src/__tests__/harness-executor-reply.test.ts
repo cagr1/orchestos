@@ -62,6 +62,7 @@ afterAll(() => {
   if (_prevApiKey === undefined) delete process.env.OPENROUTER_API_KEY
   else process.env.OPENROUTER_API_KEY = _prevApiKey
   for (const r of repos.splice(0)) rmSync(r, { recursive: true, force: true })
+  rmSync(_testOrchHome, { recursive: true, force: true })
 })
 
 function makeGitRepo(): string {

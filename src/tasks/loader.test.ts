@@ -1,7 +1,18 @@
-import { expect, it } from 'bun:test'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { afterEach, expect, it } from 'bun:test'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
+const tempDirs: string[] = []
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+function tempRoot(): string {
+  const root = mkdtempSync(join(tmpdir(), 'orchestos-loader-test-'))
+  tempDirs.push(root)
+  return root
+}
+
 import {
   hashFile,
   loadTasks,
@@ -31,7 +42,7 @@ function fixture(root: string) {
 }
 
 it('rejects an invalid task file before writing tasks.yaml', () => {
-  const root = mkdtempSync(join(tmpdir(), 'orchestos-loader-test-'))
+  const root = tempRoot()
   const path = taskFilePath(root)
   const original = 'version: 1\nproject: fixture\ntasks: []\n'
   writeFileSync(path, original)
@@ -59,7 +70,7 @@ it('rejects an invalid task file before writing tasks.yaml', () => {
 })
 
 it('saveTasks preserves the optimistic conflict error inside its lock', () => {
-  const root = mkdtempSync(join(tmpdir(), 'orchestos-loader-test-'))
+  const root = tempRoot()
   fixture(root)
   const staleHash = hashFile(taskFilePath(root))
   updateTaskStatus(root, 'one', { retry_reason: 'newer' })
@@ -69,7 +80,7 @@ it('saveTasks preserves the optimistic conflict error inside its lock', () => {
 })
 
 it('mutateTasks does not write when its callback throws and updateTaskStatus never recreates missing tasks', () => {
-  const root = mkdtempSync(join(tmpdir(), 'orchestos-loader-test-'))
+  const root = tempRoot()
   fixture(root)
   const before = readFileSync(taskFilePath(root), 'utf8')
   expect(() =>

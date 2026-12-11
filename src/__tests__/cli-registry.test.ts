@@ -25,10 +25,18 @@ import {
 } from '../run/executors/cli-registry.ts'
 
 const originalWhich = Bun.which
+const tempDirs: string[] = []
 
 afterEach(() => {
   Bun.which = originalWhich
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
+
+function tempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix))
+  tempDirs.push(dir)
+  return dir
+}
 
 describe('detectInstalledClis()', () => {
   it('devuelve una entrada por cada CLI del registro, en el mismo orden', () => {
@@ -70,7 +78,7 @@ describe('detectInstalledClis()', () => {
   })
 
   it('provisiona un home runtime dentro del proyecto, con instrucciones mínimas y settings propios', () => {
-    const project = mkdtempSync(join(tmpdir(), 'orchestos-cli-home-'))
+    const project = tempDir('orchestos-cli-home-')
     const home = provisionCliConfigHome(project, 'claude')
 
     expect(home.path).toBe(join(project, '.orchestos', 'agent-home', 'claude'))
@@ -87,7 +95,7 @@ describe('detectInstalledClis()', () => {
   })
 
   it('USO.83: un git init posterior no versiona el agent-home', () => {
-    const project = mkdtempSync(join(tmpdir(), 'orchestos-cli-home-nogit-'))
+    const project = tempDir('orchestos-cli-home-nogit-')
     writeFileSync(join(project, 'index.html'), '<h1>hola</h1>')
     provisionCliConfigHome(project, 'claude')
     const git = (...args: string[]) =>
@@ -99,8 +107,8 @@ describe('detectInstalledClis()', () => {
   })
 
   it('enlaza auth.json de Codex sin copiarlo y la provisión es idempotente', () => {
-    const project = mkdtempSync(join(tmpdir(), 'orchestos-codex-project-'))
-    const userHome = mkdtempSync(join(tmpdir(), 'orchestos-codex-user-'))
+    const project = tempDir('orchestos-codex-project-')
+    const userHome = tempDir('orchestos-codex-user-')
     const authSource = join(userHome, '.codex', 'auth.json')
     mkdirSync(join(userHome, '.codex'), { recursive: true })
     writeFileSync(authSource, '{"secret":"test"}')
@@ -113,7 +121,7 @@ describe('detectInstalledClis()', () => {
     expect(second.path).toBe(first.path)
     expect(lstatSync(authTarget).isSymbolicLink()).toBe(true)
 
-    const regularProject = mkdtempSync(join(tmpdir(), 'orchestos-codex-regular-'))
+    const regularProject = tempDir('orchestos-codex-regular-')
     const regularAuthTarget = join(regularProject, '.orchestos', 'agent-home', 'codex', 'auth.json')
     mkdirSync(join(regularProject, '.orchestos', 'agent-home', 'codex'), { recursive: true })
     writeFileSync(regularAuthTarget, '{"local":"keep-me"}')
@@ -121,7 +129,7 @@ describe('detectInstalledClis()', () => {
     expect(lstatSync(regularAuthTarget).isSymbolicLink()).toBe(false)
     expect(readFileSync(regularAuthTarget, 'utf8')).toBe('{"local":"keep-me"}')
 
-    const missingProject = mkdtempSync(join(tmpdir(), 'orchestos-codex-missing-'))
+    const missingProject = tempDir('orchestos-codex-missing-')
     const missing = provisionCliConfigHome(missingProject, 'codex', join(tmpdir(), 'no-auth-home'))
     expect(existsSync(join(missing.path, 'auth.json'))).toBe(false)
   })

@@ -85,6 +85,7 @@ beforeAll(async () => {
 afterAll(() => {
   if (_prevOrchHome === undefined) delete process.env.ORCHESTOS_HOME
   else process.env.ORCHESTOS_HOME = _prevOrchHome
+  rmSync(_testOrchHome, { recursive: true, force: true })
 })
 
 beforeEach(() => {

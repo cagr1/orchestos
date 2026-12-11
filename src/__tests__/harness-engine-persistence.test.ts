@@ -18,6 +18,8 @@ import { db } from '../db/sqlite.ts'
 import { _resetCatalog } from '../router/model-catalog.ts'
 import type { Task } from '../tasks/schema.ts'
 
+const tempDirs: string[] = []
+
 // Seedea el catálogo de modelos en un ORCHESTOS_HOME temporal para que
 // ensureCatalogLoaded() lo lea de disco y NO consuma un handler del mock fetch.
 // OJO: model-catalog.ts:cacheFilePath() resuelve a ${ORCHESTOS_HOME}/.orchestos/cache/models.json
@@ -46,6 +48,7 @@ function seedCatalog(): string {
 
 const _testOrchHome = seedCatalog()
 const _prevOrchHome = process.env.ORCHESTOS_HOME
+tempDirs.push(_testOrchHome)
 const originalFetch = globalThis.fetch
 const originalKey = process.env.OPENROUTER_API_KEY
 
@@ -76,10 +79,13 @@ afterAll(() => {
   db.run("DELETE FROM runs WHERE task_id = 'g4-persist-test'")
   if (_prevOrchHome === undefined) delete process.env.ORCHESTOS_HOME
   else process.env.ORCHESTOS_HOME = _prevOrchHome
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
 function tmpDir(): string {
-  return mkdtempSync(join(tmpdir(), 'orchestos-g4-persist-'))
+  const dir = mkdtempSync(join(tmpdir(), 'orchestos-g4-persist-'))
+  tempDirs.push(dir)
+  return dir
 }
 
 function openRouterResponse(content: string, promptTokens = 5, completionTokens = 3) {

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -65,6 +65,17 @@ export const THRESHOLDS = {
   lines: 0.57,
 } as const
 
+// Runtime caches written by Bun, Node, OpenCode and macOS xcrun — not by the tests.
+const TEMP_ALLOWLIST = new Set(['node-compile-cache', 'opencode', 'xcrun_db'])
+// Bun's native-module extraction files, e.g. .bun-501-295fc1275a70d982.dylib
+const BUN_NATIVE_CACHE = /^\.bun-\d+-[0-9a-f]+\.(?:dylib|node|so|dll)$/
+
+export function leftoverTempEntries(dir: string): string[] {
+  return readdirSync(dir)
+    .filter((entry) => !TEMP_ALLOWLIST.has(entry) && !BUN_NATIVE_CACHE.test(entry))
+    .sort()
+}
+
 export function evaluateCoverage(summary: CoverageSummary): { ok: boolean; reasons: string[] } {
   if (summary.linesFound === 0 || summary.functionsFound === 0) {
     return { ok: false, reasons: ['coverage gate failed: LCOV vacío — no se midió nada'] }
@@ -80,18 +91,33 @@ export function evaluateCoverage(summary: CoverageSummary): { ok: boolean; reaso
 
 function runCoverageGate(): void {
   const coverageDir = mkdtempSync(join(tmpdir(), 'orchestos-coverage-'))
+  const testTempDir = mkdtempSync(join(tmpdir(), 'orchestos-testrun-'))
 
   try {
-    const result = Bun.spawnSync([
-      'bun',
-      'test',
-      '--coverage',
-      '--coverage-reporter=lcov',
-      '--coverage-dir',
-      coverageDir,
-    ])
+    const result = Bun.spawnSync(
+      ['bun', 'test', '--coverage', '--coverage-reporter=lcov', '--coverage-dir', coverageDir],
+      {
+        env: {
+          ...process.env,
+          TMPDIR: testTempDir,
+          TEMP: testTempDir,
+          TMP: testTempDir,
+        },
+      },
+    )
     process.stdout.write(result.stdout)
     process.stderr.write(result.stderr)
+    const leftovers = leftoverTempEntries(testTempDir)
+    if (leftovers.length > 0) {
+      console.error(`temp leak: ${leftovers.length} entries left by tests`)
+      const groups = new Map<string, string[]>()
+      for (const entry of leftovers.slice(0, 20)) {
+        const prefix = entry.replace(/-[^-]+$/, '-*')
+        groups.set(prefix, [...(groups.get(prefix) ?? []), entry])
+      }
+      for (const [prefix, entries] of groups) console.error(`  ${prefix}: ${entries.join(', ')}`)
+      process.exitCode = 1
+    }
     if (result.exitCode !== 0) {
       process.exitCode = result.exitCode
       return
@@ -114,6 +140,7 @@ function runCoverageGate(): void {
     }
   } finally {
     rmSync(coverageDir, { recursive: true, force: true })
+    rmSync(testTempDir, { recursive: true, force: true })
   }
 }
 

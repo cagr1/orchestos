@@ -655,6 +655,48 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   postinstall de npm no corrió) → `posix_spawn` da `ENOEXEC` y la UI lo muestra tal cual. La sonda de proveedores
   debe ejecutar el binario y, si no arranca, mostrar "Claude CLI no instalado correctamente" con la acción para
   repararlo (reinstalar), para cualquier CLI.
+- [ ] **USO.90 — Proyectos muertos de tests: no crearlos y mostrarlos en Storage (macOS y Windows).** (Carlos,
+  12-11, GO) Medido 12-11: `$TMPDIR` con 16 775 entradas (2,5 GB, 7 473 con más de 7 días); los mayores son
+  `writer-lock-*` (5 753, `scripts/writer-lock.test.ts:11`) y `orchestos-plan-gate-*` (3 729,
+  `scripts/plan-gate.test.ts:29`). T3/Paseo los ofrecen como proyectos porque leen el historial de los CLI:
+  1 070 carpetas `~/.claude/projects/-private-var-folders-*` (124 MB) y 124 sesiones de Codex con `cwd` en
+  `/var/folders`. Todo con `os.tmpdir()` y `path` (en Windows `%TEMP%`, rutas sin distinguir mayúsculas,
+  `rmSync` con reintentos; lo bloqueado se reporta "en uso").
+  - [x] **USO.90.1 — Los tests no dejan restos.** Arreglar cada test que deja carpetas (medido con la suite en un
+    `TMPDIR` vacío) y un check en `test:coverage`: corre la suite con `TMPDIR`/`TEMP`/`TMP` propio y falla si queda
+    algo. Probado en rojo y verde; corre también en `windows-smoke`.
+    Hecho 12-11: 10 tests limpian sus temporales; el preload de tests borraba su home con `process.on('exit')`,
+    que Bun no dispara → `afterAll` global; `test:coverage` corre la suite con `TMPDIR`/`TEMP`/`TMP` propio y falla
+    si queda algo (excepto cachés de Bun `.bun-<uid>-<hash>.*`, `node-compile-cache`, `opencode`, `xcrun_db`).
+    Rojo: test sonda `leak-*` → `temp leak: … leak-0VT6oT`, exit 1. Verde: `test:coverage` 3584/0, sin restos,
+    351 s; lint ok. Windows: `plan-gate.test.ts` sale del directorio antes de borrarlo; `windows-smoke` corre
+    `bun test` sin el check (pendiente correrlo allá con `test:coverage`).
+    Ejecutado por: mecanico (tests y check); Opus 5.5 (preload, allowlist, chdir); revisó qa (4 hallazgos, 3
+    corregidos; el 4.º, fallo de gpg en un fixture, descartado por borde).
+  - [ ] **USO.90.2 — Storage: "Proyectos huérfanos".** Sesiones de Claude/Codex cuyo `cwd` (leído del `.jsonl`, no
+    del nombre de la carpeta) ya no existe o cae dentro de `os.tmpdir()`, y restos de OrchestOS en `os.tmpdir()`;
+    preseleccionados. Gate en vivo: dashboard real, captura.
+  - [ ] **USO.90.3 — Los gates en vivo borran sus sesiones.** Al terminar, `gate:evidence` y `scripts/norte/run.mjs`
+    borran las sesiones de CLI con `cwd` dentro de su temporal (mismo escáner que USO.90.2). HOME temporal
+    descartado: Claude y Codex perderían la sesión iniciada.
+  - [ ] **USO.90.4 — Limpieza única de lo existente** con el botón de USO.90.2; solo restos de OrchestOS.
+- [ ] **USO.91 — La suite tarda 6 min; objetivo: segundos al trabajar y ~1 min completa.** (Carlos, 12-11: "los tests
+  se llevan la mayor parte del tiempo, no el producto") Medido 12-11 (`bun test --reporter=junit`, serial): 367
+  archivos suman 329 s; 16 archivos son el 60 % (`aud21-task-execution` 34 s, `worktree-contract` 26 s,
+  `harness-worktree-resume` 17 s, `aud22-processes` 14 s, `chat-r5-reliability` 13 s…: git real, procesos y
+  esperas). `test:coverage` completo: 352 s. Referentes (investigación 12-11, Beck/Fowler/Google/Shopify): el
+  ciclo de trabajo en segundos, la suite de commit bajo 10 min, lo lento (git, procesos) separado de lo unitario,
+  paralelizar y podar tests redundantes. Bun 1.3.14 trae `--changed`, `--parallel`, `--shard`.
+  - [ ] **USO.91.1 — `--parallel`.** Probado 12-11: 62 s, pero 292 fallos `no such table` (la DB de tests del
+    preload no sobrevive al aislamiento por archivo). Diagnosticar y arreglar el preload; medir en macOS y Windows.
+  - [ ] **USO.91.2 — Flujo diario con `--changed`** (`bun run test:changed`) y la suite completa en pre-push/CI.
+  - [ ] **USO.91.3 — Los 16 archivos lentos:** por archivo, ¿qué esperan (sleep, timeouts, git real)? Bajar
+    esperas, mover a una capa "lenta" o borrar lo que repite otro test (con evidencia).
+- [ ] **USO.92 — El update de Codex falla si el dashboard corre dentro de Orca.** Orca exporta `CODEX_HOME` de su
+  cuenta (`…/orca/codex-accounts/…/home`); `provider-update.ts:84` lo hereda y `codex update` no reconoce su
+  instalación standalone en `~/.codex/packages/standalone` ("Could not detect the Codex installation method").
+  Arreglo: la detección standalone devuelve `CODEX_HOME=<home>/.codex` para el update. Además: guardar la salida
+  del último update (hoy se pierde al recargar) y revisar que chats/tareas de Codex no usen la cuenta de Orca.
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).
