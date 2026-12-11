@@ -115,7 +115,8 @@ export const ProviderLogo: React.FC<ProviderLogoProps> = ({
 
   if (
     asset &&
-    (asset === chatgptAsset ||
+    (!brandColor ||
+      asset === chatgptAsset ||
       asset === copilotAsset ||
       asset === grokAsset ||
       norm.includes('opencode') ||

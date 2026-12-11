@@ -1,14 +1,18 @@
 import {
   AlertCircle,
   ArrowUp,
+  Brain,
   Check,
   ChevronDown,
+  Hand,
   Loader2,
   Paperclip,
+  PenLine,
   RotateCw,
   Square,
   Terminal,
   X,
+  Zap,
 } from 'lucide-react'
 import type React from 'react'
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -115,14 +119,35 @@ export function cliDisplayName(id: string, label?: string): string {
   return CLIS.find((cli) => cli.id === id)?.name ?? label ?? id
 }
 
-export const APPROVAL_MODES: { value: ApprovalMode; label: string; description: string }[] = [
-  { value: 'supervised', label: 'Supervised', description: 'Asks before every edit and command' },
+// Alias de Claude (opus, sonnet…) y modelos sin marca conocida caen al logo del CLI que los sirve.
+export function modelLogoId(model: { id: string; vendor?: string }, cliId: string): string {
+  if (model.vendor) return model.vendor
+  const id = model.id.toLowerCase()
+  if (/\b(opus|sonnet|haiku|fable)\b/.test(id)) return 'claude'
+  return /claude|anthropic|gpt|openai|codex|deepseek|gemini|kimi|grok|glm|qwen|ollama/.test(id)
+    ? id
+    : cliId
+}
+
+export const APPROVAL_MODES: {
+  value: ApprovalMode
+  label: string
+  description: string
+  icon: typeof Hand
+}[] = [
+  {
+    value: 'supervised',
+    label: 'Supervised',
+    description: 'Asks before every edit and command',
+    icon: Hand,
+  },
   {
     value: 'auto-edit',
     label: 'Auto-edit',
     description: 'Edits and runs commands; asks before publishing',
+    icon: PenLine,
   },
-  { value: 'full', label: 'Full access', description: 'Runs without asking' },
+  { value: 'full', label: 'Full access', description: 'Runs without asking', icon: Zap },
 ]
 export function readApprovalMode(storage?: Pick<Storage, 'getItem'>): ApprovalMode {
   try {
@@ -1260,7 +1285,14 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                                   : 'text-app-muted hover:text-app hover:bg-app-elevated/40'
                               }`}
                             >
-                              <span className="truncate">{m.name}</span>
+                              <span className="flex min-w-0 items-center gap-2">
+                                <ProviderLogo
+                                  id={modelLogoId(m, currentCliConfig.id)}
+                                  brandColor={false}
+                                  className="w-3.5 h-3.5 shrink-0"
+                                />
+                                <span className="truncate">{m.name}</span>
+                              </span>
                               <span className="flex items-center gap-2 flex-shrink-0">
                                 {m.vendor && (
                                   <span className="text-[10px] text-app-muted">{m.vendor}</span>
@@ -1288,7 +1320,14 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                                 : 'text-app-muted hover:text-app hover:bg-app-elevated/40'
                             }`}
                           >
-                            <span className="truncate">{m.name}</span>
+                            <span className="flex min-w-0 items-center gap-2">
+                              <ProviderLogo
+                                id={modelLogoId(m, currentCliConfig.id)}
+                                brandColor={false}
+                                className="w-3.5 h-3.5 shrink-0"
+                              />
+                              <span className="truncate">{m.name}</span>
+                            </span>
                             <span className="flex items-center gap-2 flex-shrink-0">
                               {m.vendor && (
                                 <span className="text-[10px] text-app-muted">{m.vendor}</span>
@@ -1589,6 +1628,18 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                   disabled={!modelsReady}
                   className="flex max-w-full items-center gap-1 whitespace-nowrap px-1.5 py-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated/40 text-[11px] font-mono transition-colors disabled:cursor-not-allowed"
                 >
+                  <ProviderLogo
+                    id={modelLogoId(
+                      currentCliConfig.models.find(
+                        (model) => model.id === effectiveSelectedModel,
+                      ) ?? {
+                        id: effectiveSelectedModel ?? '',
+                      },
+                      currentCliConfig.id,
+                    )}
+                    brandColor={false}
+                    className="w-3 h-3 shrink-0"
+                  />
                   <span className="truncate">
                     {isLoadingModels ? 'Loading models…' : shortModelLabel}
                   </span>
@@ -1623,6 +1674,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                   }}
                   className="flex items-center gap-1 whitespace-nowrap px-1.5 py-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated/40 text-[11px] font-mono transition-colors"
                 >
+                  <Brain className="w-3 h-3 shrink-0" aria-hidden="true" />
                   {effortSteps.includes(selectedEffort) ? selectedEffort : 'auto'}
                   <ChevronDown className="w-3 h-3 shrink-0 text-app-muted" />
                 </button>
@@ -1677,9 +1729,16 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                   }}
                   className="flex max-w-full items-center gap-1 whitespace-nowrap px-1.5 py-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated/40 text-[11px] font-mono transition-colors"
                 >
-                  <span className="truncate">
-                    {APPROVAL_MODES.find((option) => option.value === approvalMode)?.label}
-                  </span>
+                  {(() => {
+                    const mode = APPROVAL_MODES.find((option) => option.value === approvalMode)
+                    const Icon = mode?.icon
+                    return (
+                      <>
+                        {Icon && <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />}
+                        <span className="truncate">{mode?.label}</span>
+                      </>
+                    )
+                  })()}
                   <ChevronDown className="w-3 h-3 shrink-0 text-app-muted" />
                 </button>
                 {showApprovalMenu && (
@@ -1701,9 +1760,12 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                         }}
                         className="w-full flex items-center justify-between px-2 py-1.5 rounded-control text-left text-app-muted hover:text-app hover:bg-app-elevated/40"
                       >
-                        <span>
-                          <span className="block text-app">{option.label}</span>
-                          <span className="block">{option.description}</span>
+                        <span className="flex items-start gap-2">
+                          <option.icon className="mt-0.5 w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>
+                            <span className="block text-app">{option.label}</span>
+                            <span className="block">{option.description}</span>
+                          </span>
                         </span>
                         {approvalMode === option.value && (
                           <Check className="w-3.5 h-3.5 text-app-accent" />
