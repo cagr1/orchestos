@@ -167,7 +167,7 @@ export default async function chatContext({
   await step(
     'Codex chat context includes tools, partial cost, QA, model, and zoned time',
     !!codexReply &&
-      /read-only shell commands/i.test(codexPrompt) &&
+      /Edit project files directly.*with your own shell/i.test(codexPrompt) &&
       /n\/a/i.test(codexPrompt) &&
       /partial/i.test(codexPrompt) &&
       /criterion 2 missing: README line absent/i.test(codexPrompt) &&
@@ -209,8 +209,7 @@ export default async function chatContext({
   await step(
     'Claude chat context includes its tools and the previous Codex run',
     !!claudeReply &&
-      /Read\s*,?\s*Glob\s*,?\s*Grep/i.test(claudePrompt) &&
-      /cannot edit/i.test(claudePrompt) &&
+      /Edit project files directly/i.test(claudePrompt) &&
       /codex · gpt-6-luna/i.test(claudePrompt) &&
       !claudePrompt.includes(codexRun.id) &&
       /criterion 2 missing: README line absent/i.test(claudePrompt) &&
