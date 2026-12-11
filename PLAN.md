@@ -742,6 +742,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `ui:gate diff-view appearance dev-session-tabs editor-languages` 99/99 (`docs/done/evidence/USO.94/`, capturas
   lado a lado con VS Code `vscode-*.png`). Pendiente menor: selector CSS dentro de `<style>` y resaltado por
   carácter del cambio (VS Code los tiene).
+  Gate en vivo: Playwright en dashboard real con home temporal, `docs/done/evidence/USO.94/ui-gate-result.json`.
 - [ ] **USO.93 — Micro-interacciones: el estado del agente se ve en todas partes.** (Carlos, 12-11, después de
   USO.90; referentes Orca y Claude Desktop) Hoy: solo un spinner en la pestaña de Dev (`DevSessionTabs.tsx:194`),
   `shimmer` al pensar y 95 `transition-colors`; "reducir movimiento" solo en 3 componentes. Primero: grabar Orca y
