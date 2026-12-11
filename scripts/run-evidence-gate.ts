@@ -11,6 +11,7 @@ import { Database } from 'bun:sqlite'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { removeSessionsUnder } from '../src/storage/transcripts.ts'
 
 export interface ExportResult {
   discovered: number
@@ -169,7 +170,15 @@ export function runEvidenceGate(options: GateOptions): number {
     console.error(error instanceof Error ? error.message : String(error))
     return 1
   } finally {
-    if (safeToDelete) rmSync(tempHome, { recursive: true, force: true })
+    if (safeToDelete) {
+      try {
+        removeSessionsUnder(tempHome)
+      } catch (error) {
+        console.error('[gate:evidence] session cleanup failed')
+        console.error(error instanceof Error ? error.message : String(error))
+      }
+      rmSync(tempHome, { recursive: true, force: true })
+    }
   }
 }
 

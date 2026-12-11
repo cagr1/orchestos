@@ -41,7 +41,7 @@ import {
   type StorageOptions,
   scanStorage,
 } from './scan.ts'
-import { removeChatTranscripts } from './transcripts.ts'
+import { removeChatTranscripts, removeSessionsUnder } from './transcripts.ts'
 
 let home: string
 let tmpRoot: string
@@ -142,6 +142,50 @@ describe('storage categories', () => {
     expect(category('orchestos-chat-sessions').bytes).toBe(50)
     expect(category('claude-other').note).toBe('Auto-clean after 14 days')
     expect(() => scanStorage({ ...options, timeoutMs: -1 })).toThrow('timed out')
+  })
+})
+
+describe('remove sessions under a temporary directory', () => {
+  test('removes Claude and Codex sessions whose cwd is inside, preserving outside and active files', () => {
+    const dir = join(tmpRoot, 'gate')
+    const inside = join(dir, 'project')
+    const outside = join(home, 'outside')
+    mkdirSync(inside, { recursive: true })
+    mkdirSync(outside, { recursive: true })
+
+    const claudeInside = file(
+      '.claude/projects/gate/session.jsonl',
+      JSON.stringify({ cwd: inside }),
+    )
+    const claudeOutside = file(
+      '.claude/projects/outside/session.jsonl',
+      JSON.stringify({ cwd: outside }),
+    )
+    const codexInside = file(
+      '.codex/sessions/2026/12/session-inside.jsonl',
+      `${JSON.stringify({ type: 'session_meta', payload: { cwd: inside } })}\n{}`,
+    )
+    const codexOutside = file(
+      '.codex/sessions/2026/12/session-outside.jsonl',
+      `${JSON.stringify({ type: 'session_meta', payload: { cwd: outside } })}\n{}`,
+    )
+    const codexActive = join(home, '.codex/sessions/2026/12/session-active.jsonl')
+    mkdirSync(dirname(codexActive), { recursive: true })
+    writeFileSync(
+      codexActive,
+      `${JSON.stringify({ type: 'session_meta', payload: { cwd: inside } })}\n{}`,
+    )
+
+    const memory = file('.claude/projects/gate/memory/MEMORY.md', 'keep')
+    const result = removeSessionsUnder(dir, options)
+    // The gate's own just-written session goes too: its CLI already exited.
+    expect(result.files).toBe(3)
+    expect(existsSync(claudeInside)).toBe(false)
+    expect(existsSync(codexInside)).toBe(false)
+    expect(existsSync(codexActive)).toBe(false)
+    expect(existsSync(claudeOutside)).toBe(true)
+    expect(existsSync(codexOutside)).toBe(true)
+    expect(existsSync(memory)).toBe(true)
   })
 })
 

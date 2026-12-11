@@ -19,6 +19,7 @@ import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
+import { removeSessionsUnder } from '../../src/storage/transcripts.ts'
 import { knownTurnIds, run } from '../ui-gate/lib.mjs'
 
 const terminal = new Set(['done', 'failed_permanent', 'paused'])
@@ -655,6 +656,11 @@ async function main() {
     } else Object.assign(result, verdictFor(result))
     // Un fallo conserva el proyecto (tasks.yaml, worktrees) para diagnosticarlo.
     if (temp && ['pass', 'dry-run'].includes(result.verdict)) {
+      try {
+        removeSessionsUnder(temp)
+      } catch (error) {
+        process.stderr.write(`[NORTE] session cleanup failed: ${error.message}\n`)
+      }
       await rm(temp, { recursive: true, force: true }).catch((error) => {
         result.temp_dir = temp
         result.reasons.push(`Cleanup: ${error.message}`)

@@ -655,7 +655,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   postinstall de npm no corrió) → `posix_spawn` da `ENOEXEC` y la UI lo muestra tal cual. La sonda de proveedores
   debe ejecutar el binario y, si no arranca, mostrar "Claude CLI no instalado correctamente" con la acción para
   repararlo (reinstalar), para cualquier CLI.
-- [ ] **USO.90 — Proyectos muertos de tests: no crearlos y mostrarlos en Storage (macOS y Windows).** (Carlos,
+- [x] **USO.90 — Proyectos muertos de tests: no crearlos y mostrarlos en Storage (macOS y Windows).** (Carlos,
   12-11, GO) Medido 12-11: `$TMPDIR` con 16 775 entradas (2,5 GB, 7 473 con más de 7 días); los mayores son
   `writer-lock-*` (5 753, `scripts/writer-lock.test.ts:11`) y `orchestos-plan-gate-*` (3 729,
   `scripts/plan-gate.test.ts:29`). T3/Paseo los ofrecen como proyectos porque leen el historial de los CLI:
@@ -685,9 +685,15 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
     carpeta de Claude, que no ocurre porque la carpeta sale del cwd; carrera de rename con rmdir de carpeta vacía).
     Gate en vivo: navegador (Playwright), Settings → Storage antes y después; capturas locales `docs/done/evidence/USO.90/`.
     Ejecutado por: criterio (escáner) + Opus 5.5 (separación test/missing, carpetas vacías, fixes de qa).
-  - [ ] **USO.90.3 — Los gates en vivo borran sus sesiones.** Al terminar, `gate:evidence` y `scripts/norte/run.mjs`
+  - [x] **USO.90.3 — Los gates en vivo borran sus sesiones.** Al terminar, `gate:evidence` y `scripts/norte/run.mjs`
     borran las sesiones de CLI con `cwd` dentro de su temporal (mismo escáner que USO.90.2). HOME temporal
     descartado: Claude y Codex perderían la sesión iniciada.
+    Hecho 12-11: `removeSessionsUnder(dir)` (`src/storage/transcripts.ts`) borra las sesiones de Claude/Codex con
+    `cwd` dentro del temporal del gate, incluidas las recién escritas (sus CLI ya terminaron); la memoria y los
+    nombres protegidos se conservan. Lo llaman `gate:evidence` y `scripts/norte/run.mjs` antes de borrar su temporal
+    (best effort). Tests 53/0; `test:fast` 3593/0; lint ok. Sin corrida en vivo de un gate con CLI real (cuesta un
+    turno de agente): queda para la próxima corrida de NORTE, que lo deja visible en Storage → Test projects.
+    Ejecutado por: mecanico + Opus 5.5 (sesiones recientes del propio gate).
   - [x] **USO.90.4 — Limpieza única de lo existente** con el botón de USO.90.2; solo restos de OrchestOS.
     Hecho 12-11 vía `POST /api/storage/clean` (`claude-orphans`, `codex-orphans`, `temp-orchestos`): 1,68 GB y 165 135
     archivos; `$TMPDIR` 16 168 → 2 588 entradas; `~/.claude/projects` 962 → 45 carpetas; `memory/*.md` 315 → 315.

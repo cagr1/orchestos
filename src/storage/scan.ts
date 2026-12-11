@@ -225,7 +225,7 @@ function readSessionHeader(path: string, firstLine: boolean, deadline: number) {
   }
 }
 
-function readSessionCwd(path: string, codex: boolean, deadline: number) {
+export function readSessionCwd(path: string, codex: boolean, deadline: number) {
   try {
     const header = readSessionHeader(path, codex, deadline)
     if (codex) {
@@ -242,7 +242,7 @@ function readSessionCwd(path: string, codex: boolean, deadline: number) {
   }
 }
 
-function claudeProjectCwd(project: string, root: string, deadline: number) {
+export function claudeProjectCwd(project: string, root: string, deadline: number) {
   for (const name of readdirSync(project)) {
     if (Date.now() > deadline) throw new Error('Storage scan timed out')
     if (!name.endsWith('.jsonl')) continue
