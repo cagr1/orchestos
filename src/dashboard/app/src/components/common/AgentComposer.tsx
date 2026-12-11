@@ -1483,7 +1483,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                   ? 'Loading models…'
                   : `Message ${currentCliConfig.name}…${projectId ? ' / for commands, @ for files' : ''}`
             }
-            className="flex-1 bg-transparent border-none text-xs text-app placeholder:text-app-muted resize-none focus:outline-hidden leading-relaxed font-sans"
+            className="flex-1 bg-transparent border-none text-sm text-app placeholder:text-app-muted resize-none focus:outline-hidden leading-relaxed font-sans"
           />
         </div>
 
