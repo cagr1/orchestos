@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -8,6 +9,7 @@ import {
   realpathSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
@@ -29,18 +31,26 @@ import {
   setClaudeChatSession,
   setCodexChatThread,
 } from '../db/chat-sessions.ts'
-import { cleanStorage } from './clean.ts'
+import { cleanStorage, removeStorageFiles } from './clean.ts'
 import { readRetention, runRetention, startStorageRetention, writeRetention } from './retention.ts'
-import { DAY, type StorageOptions, scanStorage } from './scan.ts'
+import {
+  DAY,
+  isOrphanCwd,
+  orphanKind,
+  protectedStoragePath,
+  type StorageOptions,
+  scanStorage,
+} from './scan.ts'
 import { removeChatTranscripts } from './transcripts.ts'
 
 let home: string
+let tmpRoot: string
 let options: StorageOptions
 const now = Date.now()
-function file(path: string, bytes = 20, age = 40) {
+function file(path: string, bytes: number | string = 20, age = 40) {
   const full = join(home, path)
   mkdirSync(dirname(full), { recursive: true })
-  writeFileSync(full, 'x'.repeat(bytes))
+  writeFileSync(full, typeof bytes === 'number' ? 'x'.repeat(bytes) : bytes)
   utimesSync(full, new Date(now - age * DAY), new Date(now - age * DAY))
   return full
 }
@@ -58,7 +68,9 @@ function category(id: string) {
 }
 beforeEach(() => {
   home = realpathSync(mkdtempSync(join(tmpdir(), 'uso64-test-')))
-  options = { home, orchestosHome: join(home, '.orchestos'), now }
+  tmpRoot = join(home, 'temp')
+  mkdirSync(tmpRoot)
+  options = { home, orchestosHome: join(home, '.orchestos'), tmpRoot, now }
 })
 afterEach(() => rmSync(home, { recursive: true, force: true }))
 
@@ -87,6 +99,7 @@ describe('storage categories', () => {
       'claude',
       'opencode',
       'orchestos',
+      'temp',
     ])
     expect(snapshot.totalBytes).toBe(paths.length * 20)
     expect(snapshot.reclaimableBytes).toBe(8 * 20)
@@ -132,7 +145,153 @@ describe('storage categories', () => {
   })
 })
 
+describe('orphaned projects and temporary leftovers', () => {
+  test('Claude identifies projects by cwd, reuses it for nested files, and protects active JSONL', () => {
+    const temporary = join(tmpRoot, 'project')
+    mkdirSync(temporary)
+    const missing = file(
+      '.claude/projects/ambiguous-name/old.jsonl',
+      JSON.stringify({ cwd: join(home, 'missing') }),
+      1,
+    )
+    const nested = file('.claude/projects/ambiguous-name/old/subagents/agent.jsonl', 20, 1)
+    const active = file('.claude/projects/ambiguous-name/live.jsonl', 20, 0)
+    const temp = file('.claude/projects/temp/old.jsonl', JSON.stringify({ cwd: temporary }), 1)
+    const existing = file('.claude/projects/existing/old.jsonl', JSON.stringify({ cwd: home }))
+    const { candidates } = scanStorage(options)
+    // A temp cwd is a test leftover (preselected); a missing folder elsewhere is real history (not preselected).
+    expect(category('claude-orphans')).toMatchObject({ files: 1, preselected: true })
+    expect(category('claude-missing')).toMatchObject({ files: 2, preselected: false })
+    const paths = (id: string) =>
+      candidates
+        .filter((row) => row.category === id)
+        .map((row) => row.path)
+        .sort()
+    expect(paths('claude-orphans')).toEqual([temp])
+    expect(paths('claude-missing')).toEqual([missing, nested].sort())
+    expect(candidates.find((row) => row.path === existing)?.category).toBe('claude-sessions')
+    mkdirSync(join(home, '.claude/projects/temp/memory'))
+    const real = file('.claude/projects/existing/memory/MEMORY.md', 'keep')
+    expect(cleanStorage(['claude-orphans'], options).files).toBe(2)
+    expect(existsSync(join(home, '.claude/projects/temp'))).toBe(false)
+    expect(existsSync(real)).toBe(true)
+    // A folder left with only empty dirs (no session to read a cwd from) is offered too.
+    mkdirSync(join(home, '.claude/projects/husk/memory'), { recursive: true })
+    expect(cleanStorage(['claude-orphans'], options).files).toBe(1)
+    expect(existsSync(join(home, '.claude/projects/husk'))).toBe(false)
+    expect(existsSync(real)).toBe(true)
+    expect(existsSync(missing)).toBe(true)
+    expect(cleanStorage(['claude-missing'], options).files).toBe(2)
+    expect(existsSync(active)).toBe(true)
+    expect(existsSync(existing)).toBe(true)
+  })
+
+  test('Codex uses session_meta on the first line and protects active JSONL', () => {
+    const meta = JSON.stringify({ type: 'session_meta', payload: { cwd: join(home, 'missing') } })
+    const orphan = file('.codex/sessions/2026/orphan.jsonl', `${meta}\n{broken`, 1)
+    const live = file('.codex/sessions/2026/live.jsonl', meta, 0)
+    const later = file('.codex/sessions/2026/later.jsonl', `{}\n${meta}`)
+    const { candidates } = scanStorage(options)
+    expect(category('codex-missing')).toMatchObject({ files: 1, preselected: false })
+    expect(candidates.find((row) => row.path === orphan)?.category).toBe('codex-missing')
+    expect(candidates.find((row) => row.path === later)?.category).toBe('codex-sessions')
+    expect(cleanStorage(['codex-missing'], options).files).toBe(1)
+    expect(existsSync(live)).toBe(true)
+    expect(existsSync(later)).toBe(true)
+  })
+
+  test('protected names match regardless of case and a missing cwd under a linked temp root is a test project', () => {
+    expect(protectedStoragePath('/r/p/Memory/MEMORY.md', '/r', 0, DAY)).toBe(true)
+    expect(protectedStoragePath('/r/p/live.JSONL', '/r', DAY, DAY)).toBe(true)
+    const linked = join(home, 'linked-tmp')
+    symlinkSync(tmpRoot, linked)
+    expect(orphanKind(join(linked, 'gone'), [linked])).toBe('test')
+    expect(orphanKind(join(home, 'gone'), [linked])).toBe('missing')
+  })
+
+  test('Windows path comparison handles case and checks the directory boundary', () => {
+    expect(
+      isOrphanCwd(
+        'C:\\Users\\A\\AppData\\Local\\Temp\\x',
+        'c:\\users\\a\\appdata\\local\\temp',
+        'win32',
+      ),
+    ).toBe(true)
+    const child = join(tmpRoot, 'project')
+    const sibling = join(home, 'temp-other')
+    mkdirSync(child)
+    mkdirSync(sibling)
+    expect(isOrphanCwd(child, tmpRoot.toUpperCase(), 'win32')).toBe(true)
+    expect(isOrphanCwd(sibling, tmpRoot, 'win32')).toBe(false)
+  })
+
+  test('Temp counts only old prefixed entries and cleans empty directories', () => {
+    const old = file('temp/orchestos-x')
+    const recent = file('temp/orchestos-y', 20, 0)
+    const unrelated = file('temp/com.apple.z/orchestos-child')
+    const empty = join(tmpRoot, 'orchestos-z')
+    const leaf = join(empty, 'child')
+    mkdirSync(leaf, { recursive: true })
+    const oldTime = new Date(now - 2 * DAY)
+    utimesSync(empty, oldTime, oldTime)
+    const topLevelEmpty = join(tmpRoot, 'writer-lock-empty')
+    mkdirSync(topLevelEmpty)
+    utimesSync(topLevelEmpty, oldTime, oldTime)
+    expect(category('temp-orchestos')).toMatchObject({ bytes: 20, files: 3, preselected: true })
+    expect(scanStorage(options).candidates.filter((row) => row.kind === 'dir')).toEqual([
+      expect.objectContaining({ path: leaf, bytes: 0 }),
+      expect.objectContaining({ path: topLevelEmpty, bytes: 0 }),
+    ])
+    expect(cleanStorage(['temp-orchestos'], options)).toEqual({
+      freedBytes: 20,
+      files: 3,
+      skipped: 0,
+    })
+    for (const path of [old, empty, topLevelEmpty]) expect(existsSync(path)).toBe(false)
+    for (const path of [recent, unrelated]) expect(existsSync(path)).toBe(true)
+  })
+})
+
 describe('cleanup protections', () => {
+  test('retries read-only files, skips busy files, and continues cleaning', () => {
+    const readOnly = file('.codex/cache/a-readonly')
+    const busy = file('.codex/cache/b-busy')
+    const normal = file('.codex/cache/c-normal')
+    chmodSync(readOnly, 0o444)
+    let retried = false
+    const chmods: [string, number][] = []
+    const { candidates } = scanStorage(options)
+    const result = removeStorageFiles(candidates, now, {
+      chmodSync(path, mode) {
+        chmods.push([String(path), Number(mode)])
+        chmodSync(path, mode)
+        retried = true
+      },
+      unlinkSync(path) {
+        if (path === readOnly && !retried) throw Object.assign(new Error(), { code: 'EPERM' })
+        if (path === busy) throw Object.assign(new Error(), { code: 'EBUSY' })
+        unlinkSync(path)
+      },
+    })
+    expect(chmods).toEqual([[readOnly, 0o666]])
+    expect(result).toEqual({ freedBytes: 40, files: 2, skipped: 1 })
+    expect(existsSync(readOnly)).toBe(false)
+    expect(existsSync(busy)).toBe(true)
+    expect(existsSync(normal)).toBe(false)
+  })
+
+  test('an empty directory candidate survives if it gains a file before cleanup', () => {
+    const dir = join(tmpRoot, 'orchestos-empty')
+    mkdirSync(dir)
+    const oldTime = new Date(now - 2 * DAY)
+    utimesSync(dir, oldTime, oldTime)
+    const { candidates } = scanStorage(options)
+    expect(candidates).toHaveLength(1)
+    const opened = file('temp/orchestos-empty/new', 20, 0)
+    expect(removeStorageFiles(candidates, now).files).toBe(0)
+    expect(existsSync(opened)).toBe(true)
+  })
+
   test('protected files, live sessions, current release and worktree survive all selections', () => {
     const protectedFiles = [
       '.codex/cache/auth.json',
@@ -155,7 +314,7 @@ describe('cleanup protections', () => {
     const roots = ['.codex', '.claude', '.orchestos'].map((root) => join(home, root))
     const candidates = scanStorage(options).candidates
     const result = cleanStorage([...new Set(candidates.map((row) => row.category))], options)
-    expect(result).toEqual({ freedBytes: 60, files: 3 })
+    expect(result).toEqual({ freedBytes: 60, files: 3, skipped: 0 })
     for (const path of protectedFiles) expect(existsSync(path)).toBe(true)
     for (const path of [oldVersion, cache, nightly]) expect(existsSync(path)).toBe(false)
     expect(existsSync(dirname(cache))).toBe(false)
@@ -226,7 +385,7 @@ describe('API and retention', () => {
       (await handleApiStorage(new URL('http://localhost/api/storage'), options).json())
         .retentionDays,
     ).toBe(30)
-    expect(runRetention(options)).toEqual({ freedBytes: 60, files: 3 })
+    expect(runRetention(options)).toEqual({ freedBytes: 60, files: 3, skipped: 0 })
     for (const path of [old, claude, orchestos]) expect(existsSync(path)).toBe(false)
     expect(existsSync(cache)).toBe(true)
     expect(
@@ -236,7 +395,7 @@ describe('API and retention', () => {
           options,
         )
       ).json(),
-    ).toEqual({ freedBytes: 20, files: 1 })
+    ).toEqual({ freedBytes: 20, files: 1, skipped: 0 })
     writeRetention(0, options)
     expect(readRetention(options)).toBe(0)
   })

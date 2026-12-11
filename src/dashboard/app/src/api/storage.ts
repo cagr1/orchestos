@@ -23,7 +23,7 @@ export function getStorage(olderThanDays: number, signal?: AbortSignal) {
   return request<StorageResponse>(`/api/storage?olderThanDays=${olderThanDays}`, { signal })
 }
 export function cleanStorage(categories: string[], olderThanDays: number) {
-  return request<{ freedBytes: number; files: number }>('/api/storage/clean', {
+  return request<{ freedBytes: number; files: number; skipped: number }>('/api/storage/clean', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ categories, olderThanDays }),

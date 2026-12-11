@@ -324,6 +324,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.93",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Micro-interacciones: el estado del agente se ve en todas partes",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.82",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

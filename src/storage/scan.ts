@@ -1,14 +1,46 @@
-import { lstatSync, readdirSync, readFileSync, readlinkSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { basename, dirname, join, parse, relative, resolve, sep } from 'node:path'
+import {
+  closeSync,
+  existsSync,
+  lstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  readSync,
+  realpathSync,
+} from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  parse,
+  relative,
+  resolve,
+  sep,
+  win32,
+} from 'node:path'
 import { parseJson, z } from '../boundary/index.ts'
 import { orchestosDir } from '../config/orchestos-home.ts'
 
 export const DAY = 86_400_000
 export const SESSION_AGES = [7, 30, 90] as const
+export const ORCHESTOS_TEMP_PREFIXES = [
+  'orchestos-',
+  'writer-lock-',
+  'no-repo-',
+  'vis3-',
+  'met11-live-',
+  'met13-',
+  'uso72',
+  'ui-gate',
+  'uso64-test-',
+]
 export interface StorageOptions {
   home?: string
   orchestosHome?: string
+  tmpRoot?: string
   now?: number
   olderThanDays?: number
   timeoutMs?: number
@@ -41,6 +73,7 @@ export interface StorageFile {
   ino: number
   dev: number
   category: string
+  kind?: 'file' | 'dir'
 }
 export function storageRoots(options: StorageOptions = {}) {
   return {
@@ -71,8 +104,9 @@ export function safeStat(path: string, root: string) {
 }
 
 export function protectedStoragePath(path: string, root: string, mtimeMs: number, now: number) {
-  const parts = relative(root, path).split(sep)
-  const name = basename(path)
+  // Lower-cased: Windows file names are case-insensitive, so `Memory/` or `.JSONL` must match too.
+  const parts = relative(root, path).toLowerCase().split(sep)
+  const name = basename(path).toLowerCase()
   return (
     parts.includes('memory') ||
     parts.some((part, i) => part === 'nightly' && parts[i + 1] === 'worktree') ||
@@ -84,17 +118,30 @@ export function protectedStoragePath(path: string, root: string, mtimeMs: number
   )
 }
 
+function hasAnyFile(dir: string, root: string): boolean {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name)
+    const stat = safeStat(path, root)
+    if (!stat) continue
+    if (!stat.isDirectory() || hasAnyFile(path, root)) return true
+  }
+  return false
+}
+
 export function walkStorage(
   root: string,
   deadline: number,
   visit: (path: string, stat: NonNullable<ReturnType<typeof safeStat>>) => void,
+  visitEmptyDir?: (path: string, stat: NonNullable<ReturnType<typeof safeStat>>) => void,
 ) {
   const walk = (path: string) => {
     if (Date.now() > deadline) throw new Error('Storage scan timed out')
     const stat = safeStat(path, root)
     if (!stat) return
     if (stat.isDirectory()) {
-      for (const name of readdirSync(path)) walk(join(path, name))
+      const names = readdirSync(path)
+      if (names.length === 0 && path !== root) visitEmptyDir?.(path, stat)
+      for (const name of names) walk(join(path, name))
     } else visit(path, stat)
   }
   // A linked root is never traversed or offered for deletion.
@@ -102,15 +149,124 @@ export function walkStorage(
   if (stat?.isDirectory() && !stat.isSymbolicLink()) walk(root)
 }
 
+function walkTempEntry(
+  path: string,
+  stat: NonNullable<ReturnType<typeof safeStat>>,
+  deadline: number,
+  visit: (path: string, stat: NonNullable<ReturnType<typeof safeStat>>, kind?: 'dir') => void,
+) {
+  const names = readdirSync(path)
+  if (names.length === 0) visit(path, stat, 'dir')
+  for (const name of names) {
+    if (Date.now() > deadline) throw new Error('Storage scan timed out')
+    const child = join(path, name)
+    let info: ReturnType<typeof lstatSync>
+    try {
+      info = lstatSync(child)
+    } catch (error) {
+      if (!['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error
+      continue
+    }
+    if (info.isDirectory()) walkTempEntry(child, info, deadline, visit)
+    else visit(child, info)
+  }
+}
+
+// Session folders whose project lives in a temp dir are test leftovers; a missing folder outside
+// temp is a moved or deleted project whose history the user may still want.
+export function orphanKind(
+  cwd: string,
+  tmpRoots: string[],
+  platform = process.platform,
+): 'test' | 'missing' | null {
+  const windows = platform === 'win32'
+  const path = existsSync(cwd) ? realpathSync(cwd) : cwd
+  const under = (base: string) => {
+    const rel = windows
+      ? win32.relative(base.toLowerCase(), path.toLowerCase())
+      : relative(base, path)
+    return windows
+      ? rel !== '..' && !rel.startsWith('..\\') && !win32.isAbsolute(rel)
+      : rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
+  }
+  // A missing cwd keeps its literal path (/tmp/x) while the root resolves (/private/tmp): check both.
+  const inside = (root: string) => under(root) || (existsSync(root) && under(realpathSync(root)))
+  if (tmpRoots.some(inside)) return 'test'
+  return existsSync(cwd) ? null : 'missing'
+}
+
+export function isOrphanCwd(cwd: string, tmpRoot: string, platform = process.platform) {
+  return orphanKind(cwd, [tmpRoot], platform) !== null
+}
+
+const cwdSchema = z.string().min(1)
+const codexMetaSchema = z.object({
+  type: z.literal('session_meta'),
+  payload: z.object({ cwd: cwdSchema }),
+})
+
+function readSessionHeader(path: string, firstLine: boolean, deadline: number) {
+  const chunks: Buffer[] = []
+  const buffer = Buffer.allocUnsafe(64 * 1024)
+  const fd = openSync(path, 'r')
+  try {
+    do {
+      if (Date.now() > deadline) throw new Error('Storage scan timed out')
+      const size = readSync(fd, buffer, 0, buffer.length, null)
+      if (!size) break
+      const chunk = buffer.subarray(0, size)
+      const newline = firstLine ? chunk.indexOf(10) : -1
+      chunks.push(Buffer.from(newline === -1 ? chunk : chunk.subarray(0, newline)))
+      if (newline !== -1) break
+    } while (firstLine)
+    return Buffer.concat(chunks).toString('utf8')
+  } finally {
+    closeSync(fd)
+  }
+}
+
+function readSessionCwd(path: string, codex: boolean, deadline: number) {
+  try {
+    const header = readSessionHeader(path, codex, deadline)
+    if (codex) {
+      const parsed = parseJson(codexMetaSchema, header)
+      return parsed.ok ? parsed.data.payload.cwd : undefined
+    }
+    const match = header.match(/"cwd"\s*:\s*("(?:[^"\\]|\\.)*")/)
+    if (match?.[1]) {
+      const parsed = parseJson(cwdSchema, match[1])
+      return parsed.ok ? parsed.data : undefined
+    }
+  } catch (error) {
+    if (!(error as NodeJS.ErrnoException).code) throw error
+  }
+}
+
+function claudeProjectCwd(project: string, root: string, deadline: number) {
+  for (const name of readdirSync(project)) {
+    if (Date.now() > deadline) throw new Error('Storage scan timed out')
+    if (!name.endsWith('.jsonl')) continue
+    const path = join(project, name)
+    if (!safeStat(path, root)?.isFile()) continue
+    const cwd = readSessionCwd(path, false, deadline)
+    if (cwd) return cwd
+  }
+}
+
 export const CLEANABLE_CATEGORIES = new Set([
   'codex-old-versions',
   'codex-cache',
   'codex-sessions',
+  'codex-orphans',
+  'codex-missing',
   'codex-images',
   'claude-sessions',
+  'claude-orphans',
+  'claude-missing',
   'orchestos-nightly',
   'orchestos-chat-cache',
   'orchestos-chat-sessions',
+  'temp-orchestos',
 ])
 
 export function scanStorage(options: StorageOptions = {}): {
@@ -118,10 +274,15 @@ export function scanStorage(options: StorageOptions = {}): {
   candidates: StorageFile[]
 } {
   const { home, orchestos } = storageRoots(options)
+  const tmpRoot = options.tmpRoot ? resolve(options.tmpRoot) : realpathSync(tmpdir())
+  const tmpRoots = [
+    tmpRoot,
+    ...(options.tmpRoot || process.platform === 'win32' ? [] : ['/tmp', '/private/tmp']),
+  ]
   const now = options.now ?? Date.now()
   const age = options.olderThanDays ?? 30
   if (!SESSION_AGES.includes(age as 7 | 30 | 90)) throw new Error('Invalid session age')
-  const deadline = Date.now() + (options.timeoutMs ?? 5000)
+  const storageDeadline = Date.now() + (options.timeoutMs ?? 5000)
   const candidates: StorageFile[] = []
   const tools: StorageTool[] = []
   const old = (mtime: number) => now - mtime > age * DAY
@@ -134,6 +295,8 @@ export function scanStorage(options: StorageOptions = {}): {
         ['codex-old-versions', 'Old versions', true],
         ['codex-cache', 'Cache', true],
         ['codex-sessions', 'Sessions', false],
+        ['codex-orphans', 'Test projects', true],
+        ['codex-missing', 'Missing folders', false],
         ['codex-images', 'Images', false],
         ['codex-other', 'Other', false],
       ],
@@ -144,6 +307,8 @@ export function scanStorage(options: StorageOptions = {}): {
       [join(home, '.claude')],
       [
         ['claude-sessions', 'Sessions', false],
+        ['claude-orphans', 'Test projects', true],
+        ['claude-missing', 'Missing folders', false],
         ['claude-other', 'Other', false],
       ],
     ],
@@ -164,9 +329,11 @@ export function scanStorage(options: StorageOptions = {}): {
         ['orchestos-other', 'Other', false],
       ],
     ],
+    ['temp', 'Temp', [tmpRoot], [['temp-orchestos', 'OrchestOS leftovers', true]]],
   ]
   for (const [id, label, roots, defs] of definitions) {
     if (!roots.some((root) => safeStat(root, root)?.isDirectory())) continue
+    const deadline = id === 'temp' ? Date.now() + (options.timeoutMs ?? 15_000) : storageDeadline
     const categories: StorageCategory[] = defs.map(([id, label, preselected]) => ({
       id,
       label,
@@ -196,6 +363,7 @@ export function scanStorage(options: StorageOptions = {}): {
     for (const root of roots) {
       // Resolve current lexically from readlink; never follow it during traversal.
       const currentTargets: string[] = []
+      const claudeOrphans = new Map<string, 'test' | 'missing' | null>()
       if (id === 'codex') {
         const packages = join(root, 'packages')
         if (safeStat(packages, root)?.isDirectory()) {
@@ -208,22 +376,43 @@ export function scanStorage(options: StorageOptions = {}): {
           }
         }
       }
-      walkStorage(root, deadline, (path, stat) => {
+      const visit = (
+        path: string,
+        stat: NonNullable<ReturnType<typeof safeStat>>,
+        kind?: 'dir',
+      ) => {
         const rel = relative(root, path).split(sep).join('/')
         let category = `${id}-other`
         if (id === 'opencode') category = 'opencode'
         if (id === 'codex') {
           if (/^packages\/[^/]+\/releases\/[^/]+(?:\/|$)/.test(rel)) category = 'codex-old-versions'
           else if (rel.startsWith('cache/')) category = 'codex-cache'
-          else if (rel.startsWith('sessions/') && old(stat.mtimeMs)) category = 'codex-sessions'
-          else if (rel.startsWith('generated_images/')) category = 'codex-images'
+          else if (rel.startsWith('sessions/')) {
+            const cwd =
+              rel.endsWith('.jsonl') && stat.isFile()
+                ? readSessionCwd(path, true, deadline)
+                : undefined
+            const orphan = cwd ? orphanKind(cwd, tmpRoots) : null
+            if (orphan) category = orphan === 'test' ? 'codex-orphans' : 'codex-missing'
+            else if (old(stat.mtimeMs)) category = 'codex-sessions'
+          } else if (rel.startsWith('generated_images/')) category = 'codex-images'
         }
-        if (
-          id === 'claude' &&
-          /^projects\/[^/]+\/(?:[^/]+\.jsonl|[^/]+\/.+)$/.test(rel) &&
-          old(stat.mtimeMs)
-        )
-          category = 'claude-sessions'
+        const claudeProject = id === 'claude' && rel.match(/^projects\/([^/]+)\/./)?.[1]
+        if (claudeProject) {
+          const project = join(root, 'projects', claudeProject)
+          if (!claudeOrphans.has(project)) {
+            const cwd = claudeProjectCwd(project, root, deadline)
+            // A project folder holding no file at all (only empty dirs) has nothing to lose.
+            claudeOrphans.set(
+              project,
+              cwd ? orphanKind(cwd, tmpRoots) : hasAnyFile(project, root) ? null : 'test',
+            )
+          }
+          const orphan = claudeOrphans.get(project)
+          if (orphan) category = orphan === 'test' ? 'claude-orphans' : 'claude-missing'
+          else if (/^projects\/[^/]+\/(?:[^/]+\.jsonl|[^/]+\/.+)$/.test(rel) && old(stat.mtimeMs))
+            category = 'claude-sessions'
+        }
         if (id === 'orchestos') {
           const nightly = rel.match(/^nightly\/(\d{4}-\d{2}-\d{2})\//)
           if (nightly && now - Date.parse(`${nightly[1]}T00:00:00Z`) > 7 * DAY)
@@ -236,26 +425,50 @@ export function scanStorage(options: StorageOptions = {}): {
           )
             category = 'orchestos-chat-sessions'
         }
+        // Only test-project folders offer empty dirs; an empty `memory` dir has nothing to protect.
+        if (kind === 'dir' && id === 'claude' && category !== 'claude-orphans') return
         const protectedPath =
-          protectedStoragePath(path, root, stat.mtimeMs, now) ||
+          (kind !== 'dir' && protectedStoragePath(path, root, stat.mtimeMs, now)) ||
           currentTargets.some((target) => path === target || path.startsWith(`${target}${sep}`)) ||
           /\/current$/.test(path)
-        if (protectedPath && CLEANABLE_CATEGORIES.has(category)) category = `${id}-other`
+        if (id === 'temp') {
+          if (protectedPath) return
+          category = 'temp-orchestos'
+        } else if (protectedPath && CLEANABLE_CATEGORIES.has(category)) category = `${id}-other`
         const row = categories.find((row) => row.id === category)
         if (!row) throw new Error('Unknown storage category')
-        row.bytes += stat.size
+        const bytes = kind === 'dir' ? 0 : stat.size
+        row.bytes += bytes
         row.files++
         if (row.reclaimable)
           candidates.push({
             path,
             root,
-            bytes: stat.size,
+            bytes,
             mtimeMs: stat.mtimeMs,
             ino: stat.ino,
             dev: stat.dev,
             category,
+            ...(kind ? { kind } : {}),
           })
-      })
+      }
+      if (id === 'temp') {
+        for (const name of readdirSync(root)) {
+          if (Date.now() > deadline) throw new Error('Storage scan timed out')
+          if (!ORCHESTOS_TEMP_PREFIXES.some((prefix) => name.startsWith(prefix))) continue
+          const path = join(root, name)
+          const stat = safeStat(path, root)
+          if (!stat || now - stat.mtimeMs <= DAY) continue
+          if (stat.isDirectory()) walkTempEntry(path, stat, deadline, visit)
+          else visit(path, stat)
+        }
+      } else
+        walkStorage(
+          root,
+          deadline,
+          visit,
+          id === 'claude' ? (path, stat) => visit(path, stat, 'dir') : undefined,
+        )
     }
     tools.push({
       id,

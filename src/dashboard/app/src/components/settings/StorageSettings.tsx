@@ -41,7 +41,7 @@ export function StorageSettings() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState<StorageCategory[] | null>(null)
-  const [freed, setFreed] = useState<number | null>(null)
+  const [cleanup, setCleanup] = useState<Awaited<ReturnType<typeof cleanStorage>> | null>(null)
   const [revision, setRevision] = useState(0)
   const dialogRef = useRef<HTMLDivElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
@@ -95,15 +95,14 @@ export function StorageSettings() {
   }, [confirm, busy])
   const rows =
     data?.tools.flatMap((tool) =>
-      tool.categories.filter((row) => row.reclaimable && selected?.has(row.id)),
+      tool.categories.filter((row) => row.reclaimable && row.files > 0 && selected?.has(row.id)),
     ) ?? []
   const selectedBytes = rows.reduce((sum, row) => sum + row.bytes, 0)
-  const status =
-    freed !== null
-      ? `Freed ${formatStorageBytes(freed)}`
-      : data
-        ? `${formatStorageBytes(data.totalBytes)} · ${formatStorageBytes(data.reclaimableBytes)} reclaimable`
-        : undefined
+  const status = cleanup
+    ? `Freed ${formatStorageBytes(cleanup.freedBytes)}${cleanup.skipped > 0 ? ` · ${cleanup.skipped} in use` : ''}`
+    : data
+      ? `${formatStorageBytes(data.totalBytes)} · ${formatStorageBytes(data.reclaimableBytes)} reclaimable`
+      : undefined
   const remove = async () => {
     if (!confirm) return
     setBusy(true)
@@ -113,7 +112,7 @@ export function StorageSettings() {
         confirm.map((row) => row.id),
         Number(age),
       )
-      setFreed(result.freedBytes)
+      setCleanup(result)
       setConfirm(null)
       setRevision((value) => value + 1)
     } catch (error) {
@@ -134,8 +133,8 @@ export function StorageSettings() {
         <SettingsPrimaryAction>
           <Button
             ref={freeRef}
-            disabled={loading || busy || selectedBytes === 0}
-            onClick={() => setConfirm(rows.filter((row) => row.bytes > 0))}
+            disabled={loading || busy || rows.length === 0}
+            onClick={() => setConfirm(rows)}
           >
             Free up {formatStorageBytes(selectedBytes)}
           </Button>
@@ -175,7 +174,7 @@ export function StorageSettings() {
                     key={tool.id}
                     style={{
                       width: `${data.totalBytes ? (tool.bytes / data.totalBytes) * 100 : 0}%`,
-                      background: colors[index],
+                      background: colors[index % colors.length],
                     }}
                   />
                 ))}
@@ -183,7 +182,7 @@ export function StorageSettings() {
               <div className="flex flex-wrap items-center gap-4 text-xs text-app-muted tabular-nums">
                 {data.tools.map((tool, index) => (
                   <span key={tool.id} className="inline-flex items-center gap-1">
-                    <span aria-hidden="true" style={{ color: colors[index] }}>
+                    <span aria-hidden="true" style={{ color: colors[index % colors.length] }}>
                       ●
                     </span>
                     {tool.label} {formatStorageBytes(tool.bytes)}
@@ -233,7 +232,7 @@ export function StorageSettings() {
                   ariaLabel="Older than"
                   onChange={(value) => {
                     if (!busy) {
-                      setFreed(null)
+                      setCleanup(null)
                       setAge(value)
                     }
                   }}

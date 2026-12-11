@@ -673,13 +673,24 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
     `bun test` sin el check (pendiente correrlo allá con `test:coverage`).
     Ejecutado por: mecanico (tests y check); Opus 5.5 (preload, allowlist, chdir); revisó qa (4 hallazgos, 3
     corregidos; el 4.º, fallo de gpg en un fixture, descartado por borde).
-  - [ ] **USO.90.2 — Storage: "Proyectos huérfanos".** Sesiones de Claude/Codex cuyo `cwd` (leído del `.jsonl`, no
+  - [x] **USO.90.2 — Storage: "Proyectos huérfanos".** Sesiones de Claude/Codex cuyo `cwd` (leído del `.jsonl`, no
     del nombre de la carpeta) ya no existe o cae dentro de `os.tmpdir()`, y restos de OrchestOS en `os.tmpdir()`;
     preseleccionados. Gate en vivo: dashboard real, captura.
+    Hecho 12-11: Claude y Codex separan "Test projects" (`cwd` en `os.tmpdir()`, `/tmp` o `/private/tmp`;
+    preseleccionado) de "Missing folders" (`cwd` inexistente fuera de temp: historial real de proyectos movidos,
+    p. ej. `~/Documents/projects/orchestos`; no preseleccionado). Temp: "OrchestOS leftovers" por prefijo, más de 1 día,
+    carpetas vacías incluidas. Borrado: chmod + reintento, `EBUSY` → "N in use"; nombres protegidos sin distinguir
+    mayúsculas (Windows). Tests `src/storage` 16/0; `test:fast` 3591/0; lint ok. qa: 5 hallazgos, 3 corregidos
+    (mayúsculas, `/tmp` enlazado, padre que no se puede borrar aborta el lote); 2 descartados (cwd mixto en una
+    carpeta de Claude, que no ocurre porque la carpeta sale del cwd; carrera de rename con rmdir de carpeta vacía).
+    Gate en vivo: navegador (Playwright), Settings → Storage antes y después; capturas locales `docs/done/evidence/USO.90/`.
+    Ejecutado por: criterio (escáner) + Opus 5.5 (separación test/missing, carpetas vacías, fixes de qa).
   - [ ] **USO.90.3 — Los gates en vivo borran sus sesiones.** Al terminar, `gate:evidence` y `scripts/norte/run.mjs`
     borran las sesiones de CLI con `cwd` dentro de su temporal (mismo escáner que USO.90.2). HOME temporal
     descartado: Claude y Codex perderían la sesión iniciada.
-  - [ ] **USO.90.4 — Limpieza única de lo existente** con el botón de USO.90.2; solo restos de OrchestOS.
+  - [x] **USO.90.4 — Limpieza única de lo existente** con el botón de USO.90.2; solo restos de OrchestOS.
+    Hecho 12-11 vía `POST /api/storage/clean` (`claude-orphans`, `codex-orphans`, `temp-orchestos`): 1,68 GB y 165 135
+    archivos; `$TMPDIR` 16 168 → 2 588 entradas; `~/.claude/projects` 962 → 45 carpetas; `memory/*.md` 315 → 315.
 - [ ] **USO.91 — La suite tarda 6 min; objetivo: segundos al trabajar y ~1 min completa.** (Carlos, 12-11: "los tests
   se llevan la mayor parte del tiempo, no el producto") Medido 12-11 (`bun test --reporter=junit`, serial): 367
   archivos suman 329 s; 16 archivos son el 60 % (`aud21-task-execution` 34 s, `worktree-contract` 26 s,
@@ -708,6 +719,14 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   vivo: dashboard reiniciado con el `CODEX_HOME` de Orca; Carlos actualizó desde el navegador → `codex-cli 0.177.1` en
   `~/.codex/packages/standalone/current`, `/api/cli-updates` sin update de Codex. Ejecutado por: Opus 5.5.
   Pendiente: guardar la salida del update y revisar la cuenta de Orca en chats/tareas.
+- [ ] **USO.93 — Micro-interacciones: el estado del agente se ve en todas partes.** (Carlos, 12-11, después de
+  USO.90; referentes Orca y Claude Desktop) Hoy: solo un spinner en la pestaña de Dev (`DevSessionTabs.tsx:194`),
+  `shimmer` al pensar y 95 `transition-colors`; "reducir movimiento" solo en 3 componentes. Primero: grabar Orca y
+  Claude Desktop con un agente trabajando, lado a lado con OrchestOS. Primer lote: (1) estado del agente en
+  sidebar y pestaña (trabajando / espera aprobación / listo / falló), (2) entrada de bloques en el hilo. Después:
+  composer (Send→Stop, mensaje que viaja), feedback de acciones (copiar, guardar, update de CLI), paneles con
+  ancho animado, skeletons. Reglas: 2–3 duraciones y una curva comunes, solo `opacity`/`transform`,
+  `prefers-reduced-motion` en todo, sin CSS nuevo (Tailwind + `motion`); cada pieza se cierra con grabación.
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).
