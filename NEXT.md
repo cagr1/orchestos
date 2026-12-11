@@ -10,7 +10,10 @@ Codo a codo (Carlos, 12-08): ver la web en vivo, señalar, mandarlo al chat y ve
 automático antes de llamar a Carlos: `node scripts/live/norte2-ensayo.mjs <out>` (A ≤ 15 min, B ≤ 3, C ≤ 10).
 12-11: USO.90 cerrado (90.1 `315b4f1b`, 90.2+90.4 `11bec780`, 90.3 `764596e6`: tests sin restos, Storage con Test
 projects / Missing folders, 1,68 GB limpiados); USO.91.1 `16d08700` (`test:fast` 70 s); USO.92 update de Codex
-bajo Orca `10380da6`; preflight acepta sub-ítems `1e30f14f`; iconos `1e42b7aa`, `271a8727`, `cfd235ca`; USO.94 cerrado `b3c3535d` (CI storage `26533dde`).
+bajo Orca `10380da6`; preflight `1e30f14f`; iconos `1e42b7aa`, `271a8727`, `cfd235ca`. Tarde 12-11: USO.94 editor y diff
+como VS Code `b3c3535d` (gate nuevo `editor-languages`, capturas en `docs/done/evidence/USO.94/`); feedback de
+Carlos en vivo: editor con fondo propio en 4 temas + pie con ruta completa `dc8366e4`, input de Chat/Dev a 14 px
+`bb541178`; CI rojo por orden de readdir `26533dde`; gate `chat-context` alineado a NORTE.2.3 `efc5ef09`.
 
 ## Orden — todo en `/effort medium`
 1. **USO.93** — micro-interacciones: grabar Orca y Claude Desktop con agente trabajando; primer lote estado del
@@ -25,7 +28,8 @@ Bun 1.3.14 con `--parallel` no ejecuta lo que sigue a un `await import()` de niv
 `.orchestos/handoff.md` es una foto: tras commitear, `bun run agent:handoff` antes de delegar (un ejecutor paró por
 cambios ya commiteados). No editar `src/` mientras corre un ejecutor delegado o un ensayo. Matar el 4242 por PID; si
 el dashboard se arranca dentro de Orca hereda su `CODEX_HOME`. `delegate` siempre en background. PNG de
-`docs/done/evidence/` en `.gitignore`.
+`docs/done/evidence/` en `.gitignore`. Spec para `criterio`: dar el principio y "caso no cubierto → lo más
+simple y anotarlo"; uno rígido (selectores exactos) lo hizo parar dos veces. `qa` exige spec en archivo, no texto.
 
 ## Decisiones pendientes de Carlos
 - GO a la plantilla de `delegate` (`~/.agent-method/bin/delegate:120`, método de todos los proyectos): caso no
