@@ -282,7 +282,9 @@ describe('orphaned projects and temporary leftovers', () => {
     mkdirSync(topLevelEmpty)
     utimesSync(topLevelEmpty, oldTime, oldTime)
     expect(category('temp-orchestos')).toMatchObject({ bytes: 20, files: 3, preselected: true })
-    expect(scanStorage(options).candidates.filter((row) => row.kind === 'dir')).toEqual([
+    const dirs = scanStorage(options).candidates.filter((row) => row.kind === 'dir')
+    // readdir order differs between macOS and Linux.
+    expect(dirs.sort((a, b) => a.path.localeCompare(b.path))).toEqual([
       expect.objectContaining({ path: leaf, bytes: 0 }),
       expect.objectContaining({ path: topLevelEmpty, bytes: 0 }),
     ])
