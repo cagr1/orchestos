@@ -32,6 +32,7 @@ function fixture() {
         command: ['/actual/bin/codex', 'update'],
         latest: null,
         realPath: '/actual/bin/codex',
+        env: { CODEX_HOME: '/home/me/.codex' },
       }),
       inUse: () => null,
       refreshUpdates: async () => {
@@ -72,6 +73,7 @@ test('uses the health binary, shared PATH and timeout, truncates output and inva
     spawn: async (command, options) => {
       expect(command).toEqual(['/actual/bin/codex', 'update'])
       expect(options.env.PATH).toBe('/cli/search/path')
+      expect(options.env.CODEX_HOME).toBe('/home/me/.codex')
       expect(options.timeout).toBe(300_000)
       return { ok: true, exitCode: 0, output: `prefix${'x'.repeat(4_000)}` }
     },

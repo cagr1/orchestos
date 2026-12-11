@@ -697,6 +697,11 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   instalación standalone en `~/.codex/packages/standalone` ("Could not detect the Codex installation method").
   Arreglo: la detección standalone devuelve `CODEX_HOME=<home>/.codex` para el update. Además: guardar la salida
   del último update (hoy se pierde al recargar) y revisar que chats/tareas de Codex no usen la cuenta de Orca.
+  Hecho 12-11 (update): la detección standalone devuelve `env.CODEX_HOME=<home>/.codex` y `provider-update.ts` lo
+  aplica sobre el entorno heredado. Rojo/verde: sin la línea, `provider-update.test.ts` 14/1; con ella 19/0. Gate en
+  vivo: dashboard reiniciado con el `CODEX_HOME` de Orca; Carlos actualizó desde el navegador → `codex-cli 0.177.1` en
+  `~/.codex/packages/standalone/current`, `/api/cli-updates` sin update de Codex. Ejecutado por: Opus 5.5.
+  Pendiente: guardar la salida del update y revisar la cuenta de Orca en chats/tareas.
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).

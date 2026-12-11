@@ -24,7 +24,11 @@ test('verified Mac installs keep their own update paths', () => {
   })
   expect(
     detect('codex', '/home/me/.codex/packages/standalone/releases/0.171.0/bin/codex'),
-  ).toMatchObject({ method: 'standalone', command: ['/shim/codex', 'update'] })
+  ).toMatchObject({
+    method: 'standalone',
+    command: ['/shim/codex', 'update'],
+    env: { CODEX_HOME: '/home/me/.codex' },
+  })
   expect(detect('opencode', '/home/me/.opencode/bin/opencode')).toMatchObject({
     method: 'curl',
     command: ['/shim/opencode', 'upgrade', '--method', 'curl'],

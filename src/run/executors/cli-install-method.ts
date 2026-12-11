@@ -9,6 +9,9 @@ export interface CliInstall {
   latest: CliLatestSource | null
   realPath: string
   managerDir?: string
+  // Overrides for the update process: a host like Orca exports its own CODEX_HOME, and
+  // `codex update` only recognises a standalone install under the CODEX_HOME it runs with.
+  env?: Record<string, string>
 }
 export interface CliInstallProbe {
   realpath(path: string): string
@@ -85,6 +88,7 @@ export function detectCliInstall(
     } else if (cliId === 'codex' && realPath.startsWith(`${home}/.codex/packages/standalone/`)) {
       result.method = 'standalone'
       result.command = [binaryPath, 'update']
+      result.env = { CODEX_HOME: `${home}/.codex` }
     } else if (cliId === 'opencode' && realPath.startsWith(`${home}/.opencode/bin/`)) {
       result.method = 'curl'
       result.command = [binaryPath, 'upgrade', '--method', 'curl']

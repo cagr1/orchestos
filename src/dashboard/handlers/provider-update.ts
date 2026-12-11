@@ -82,6 +82,7 @@ export function createProviderUpdater(
         result = await (dependencies.spawn ?? spawnCliUpdate)(install.command, {
           env: {
             ...process.env,
+            ...install.env,
             PATH: [
               install.managerDir,
               (dependencies.searchPath ?? (() => cliSearchPath(systemCliDiscoveryProbe)))(),
