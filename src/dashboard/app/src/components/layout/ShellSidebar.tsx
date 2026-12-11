@@ -15,9 +15,15 @@ import { useEffect, useState } from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
 import type { AppMode, ChatThread, ProjectItem } from '../../types/orchestos'
 import { AgentLauncher } from '../common/AgentLauncher'
-import { AgentStatusIcon, type AgentStatusSets, agentIndicator } from '../common/AgentStatusIcon'
+import {
+  AgentStatusIcon,
+  type AgentStatusSets,
+  agentIndicator,
+  projectIndicators,
+} from '../common/AgentStatusIcon'
 import { type ProjectAddAction, ProjectAddButton } from '../common/ProjectAddButton'
 import { ProjectIcon } from '../common/ProjectIcon'
+import { ProviderLogo } from '../common/ProviderLogos'
 import { ResizableAside } from '../common/ResizableAside'
 import { DeleteProjectModal } from './DeleteProjectModal'
 import { NewAgentSelectorModal } from './NewAgentSelectorModal'
@@ -28,6 +34,7 @@ interface ShellSidebarProps {
   onChangeMode: (mode: AppMode) => void
   threads: ChatThread[]
   agentStatuses: AgentStatusSets
+  sessionProjectIds: ReadonlyMap<string, string>
   activeThreadId: string
   onSelectThread: (id: string) => void
   onNewChat: (
@@ -58,6 +65,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
   onChangeMode,
   threads,
   agentStatuses,
+  sessionProjectIds,
   activeThreadId,
   onSelectThread,
   onNewChat,
@@ -103,6 +111,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
   const filteredThreads = threads.filter(
     (t) => !t.projectId && t.title.toLowerCase().includes(chatSearch.toLowerCase()),
   )
+  const indicators = projectIndicators(projects, sessionProjectIds, agentStatuses)
 
   return (
     <ResizableAside
@@ -203,7 +212,10 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0 pr-2">
-                      <AgentStatusIcon id={thread.agent} indicator={indicator} />
+                      <AgentStatusIcon
+                        icon={<ProviderLogo id={thread.agent} />}
+                        indicator={indicator}
+                      />
                       {thread.title ? (
                         <Tooltip content={thread.title} side="right">
                           {title}
@@ -270,10 +282,15 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                         }}
                         className="flex items-center gap-2 min-w-0 flex-1 text-left"
                       >
-                        <ProjectIcon
-                          name={proj.icon}
-                          open={isExpanded}
-                          className={`w-4 h-4 flex-shrink-0 ${proj.id === activeProjectId ? 'text-app' : 'text-app-muted'}`}
+                        <AgentStatusIcon
+                          indicator={indicators.get(proj.id) ?? 'idle'}
+                          icon={
+                            <ProjectIcon
+                              name={proj.icon}
+                              open={isExpanded}
+                              className={`w-4 h-4 flex-shrink-0 ${proj.id === activeProjectId ? 'text-app' : 'text-app-muted'}`}
+                            />
+                          }
                         />
                         {proj.name ? (
                           <Tooltip content={proj.name} side="right">
@@ -429,7 +446,10 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                               }}
                               className="flex items-center gap-2 min-w-0 flex-1 text-left"
                             >
-                              <AgentStatusIcon id={ag.model || 'claude'} indicator={indicator} />
+                              <AgentStatusIcon
+                                icon={<ProviderLogo id={ag.model || 'claude'} />}
+                                indicator={indicator}
+                              />
                               {ag.name ? (
                                 <Tooltip content={ag.name} side="right">
                                   {name}

@@ -36,6 +36,7 @@ import {
   handleApiChatUpload,
 } from './handlers/chat.ts'
 import {
+  handleApiChatActivity,
   handleApiChatDocument,
   handleApiChatSessionArchive,
   handleApiChatSessionCliCommand,
@@ -672,6 +673,9 @@ export async function route(
   }
   if (method === 'GET' && url.pathname === '/api/chat/sessions') {
     return handleApiChatSessionsList(req)
+  }
+  if (method === 'GET' && url.pathname === '/api/chat/activity') {
+    return handleApiChatActivity()
   }
   if (
     url.pathname.match(/^\/api\/chat\/session-messages\/[^/]+\/(approve|discard)$/) &&

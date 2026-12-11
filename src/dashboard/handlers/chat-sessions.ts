@@ -37,6 +37,7 @@ import {
   turnSettled,
 } from '../../db/chat-turns.ts'
 import { insertConsoleCommand, listConsoleCommands } from '../../db/console-commands.ts'
+import { getProjectById } from '../../db/projects.ts'
 import { getRunSteps } from '../../db/run-steps.ts'
 import { getLatestMeasuredContextWindow, getRun } from '../../db/runs.ts'
 import {
@@ -63,7 +64,12 @@ import {
 } from '../project-context.ts'
 import type { ChatMessageRow, ChatSessionRow } from '../types.ts'
 
-import { isChatTurnDelegating, stopActiveChatTurn, stopChatTurn } from './chat-turn-registry.ts'
+import {
+  activeChatTurnActivity,
+  isChatTurnDelegating,
+  stopActiveChatTurn,
+  stopChatTurn,
+} from './chat-turn-registry.ts'
 
 const MODES = new Set<ChatSessionMode>(['chat', 'code'])
 const TITLE_MAX_LENGTH = 160
@@ -331,6 +337,17 @@ export function handleApiChatSessionsList(req: Request): Response {
     projectId = null
   }
   return jsonResponse(listChatSessions(projectId, archive).map(toSessionRow))
+}
+
+export function handleApiChatActivity(): Response {
+  return jsonResponse(
+    activeChatTurnActivity().flatMap((activity) => {
+      const session = getChatSession(activity.id)
+      if (!session?.project_id || session.archived_at) return []
+      const project = getProjectById(session.project_id)
+      return project && !project.removed_at ? [{ ...activity, projectId: project.id }] : []
+    }),
+  )
 }
 
 export async function handleApiChatSessionsCreate(

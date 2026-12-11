@@ -91,3 +91,11 @@ export function waitForChatWork<T>(work: Promise<T>, signal?: AbortSignal): Prom
 export function activeChatTurnAgents(): Array<string | undefined> {
   return Array.from(activeTurns.values(), (turn) => turn.agent)
 }
+
+export function activeChatTurnActivity() {
+  return Array.from(activeTurns, ([id, turn]) => ({
+    id,
+    running: true,
+    delegating: isChatTurnDelegating(id, turn.turnId),
+  }))
+}

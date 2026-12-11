@@ -766,7 +766,13 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   pendientes). Solo Claude: en `~/.codex/sessions` no hay ninguna llamada real a `spawn_agent` → Codex `false`
   hasta tener captura. Gates: tsc, lint, 60 tests, `ui:gate dev-session-tabs` 50/50, `dev-tab-close-running`
   10/10, `notifications` 10/10. Ejecutado por: gpt-6.2-sol (criterio; 2 paradas por spec incompleto).
-  Falta: Carlos elige el icono final en vivo; (2) entrada de bloques en el hilo.
+  Lote 1c hecho 12-11 (Carlos: "si estoy en otro tab y termina, ¿me entero?"): `GET /api/chat/activity` (turnos
+  activos de todos los proyectos, en memoria) y la fila del proyecto muestra el estado agregado aunque esté plegada.
+  Aprobación de otros proyectos fuera (la calcula la UI con `tasks.yaml`). Gate: `dev-session-tabs` 53/53 con
+  capturas de "listo sin ver" (`docs/done/evidence/USO.93-1c-live.json`), `dev-tab-close-running` 10/10,
+  `notifications` 10/10, 62 tests. Ejecutado por: gpt-6.2-sol (criterio; 1 parada por spec).
+  Visto en captura: la señal de "listo sin ver" es muy discreta (punto de 6 px, línea de 2 px); Carlos decide si
+  sube. Falta: icono final en vivo; (2) entrada de bloques en el hilo.
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).

@@ -37,6 +37,13 @@ export interface ChatSessionRow {
   lastEffort?: string | null
 }
 
+export interface ChatActivityRow {
+  id: string
+  projectId: string
+  running: boolean
+  delegating: boolean
+}
+
 export interface ChatMessageRow {
   sessionMessage?: {
     id: string
@@ -417,6 +424,10 @@ export async function listSessions(project: string | null = 'none'): Promise<Cha
   return Array.from(new Map(sessions.map((session) => [session.id, session])).values()).map(
     (session) => mapSessionToThread(session),
   )
+}
+
+export function listChatActivity(): Promise<ChatActivityRow[]> {
+  return request('/api/chat/activity')
 }
 
 /** The Chat sidebar shows the visible project together with general chats. */

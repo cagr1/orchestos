@@ -1,8 +1,9 @@
 import { motion, useReducedMotion } from 'motion/react'
+import type { ReactNode } from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
-import { ProviderLogo } from './ProviderLogos'
 
-export type AgentIndicator = 'approval' | 'failed' | 'delegating' | 'working' | 'done' | 'idle'
+const indicatorPriority = ['approval', 'failed', 'delegating', 'working', 'done', 'idle'] as const
+export type AgentIndicator = (typeof indicatorPriority)[number]
 
 export type AgentStatusSets = {
   runningSessionIds: ReadonlySet<string>
@@ -22,6 +23,25 @@ export function agentIndicator(
     return sessions.delegatingSessionIds.has(id) ? 'delegating' : 'working'
   if (sessions.unseenSessionIds.has(id)) return 'done'
   return 'idle'
+}
+
+export function projectIndicators(
+  projects: readonly { id: string; agents: readonly { id: string; status: string }[] }[],
+  sessionProjectIds: ReadonlyMap<string, string>,
+  sessions: AgentStatusSets,
+): ReadonlyMap<string, AgentIndicator> {
+  const indicators = new Map<string, AgentIndicator>()
+  const add = (projectId: string, indicator: AgentIndicator) => {
+    const current = indicators.get(projectId) ?? 'idle'
+    if (indicatorPriority.indexOf(indicator) < indicatorPriority.indexOf(current))
+      indicators.set(projectId, indicator)
+  }
+  for (const [id, projectId] of sessionProjectIds)
+    add(projectId, agentIndicator(id, undefined, sessions))
+  for (const project of projects)
+    for (const agent of project.agents)
+      add(project.id, agentIndicator(agent.id, agent.status, sessions))
+  return indicators
 }
 
 export function updateUnseenSessions(
@@ -48,22 +68,19 @@ const labels = {
 }
 
 export function AgentStatusIcon({
-  id,
+  icon,
   indicator,
-  size = 16,
 }: {
-  id: string
+  icon: ReactNode
   indicator: AgentIndicator
-  size?: number
 }) {
   const reduced = useReducedMotion()
-  const logo = <ProviderLogo id={id} size={size} />
-  if (indicator === 'idle') return <span className="relative inline-flex shrink-0">{logo}</span>
+  if (indicator === 'idle') return <span className="relative inline-flex shrink-0">{icon}</span>
   const status = labels[indicator]
   return (
     <Tooltip content={status.tooltip}>
       <span className="relative inline-flex shrink-0" role="img" aria-label={status.label}>
-        {logo}
+        {icon}
         {(indicator === 'working' || indicator === 'delegating') && (
           <motion.span
             aria-hidden="true"

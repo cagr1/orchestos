@@ -163,6 +163,44 @@ describe('CC.2 — chat sessions backend', () => {
     ])
   })
 
+  it('reports active sessions in other registered projects and omits removed projects', async () => {
+    const result = await runIsolated(`
+      const { runMigrations } = await import('./src/db/migrate.ts')
+      const { db } = await import('./src/db/sqlite.ts')
+      const { deleteProject, getProject, upsertProject } = await import('./src/db/projects.ts')
+      const { createChatSession } = await import('./src/db/chat-sessions.ts')
+      const { handleApiChatActivity, handleApiChatSessionsList } = await import('./src/dashboard/handlers/chat-sessions.ts')
+      const { registerChatTurn, trackChatTurnSubagent, unregisterChatTurn } = await import('./src/dashboard/handlers/chat-turn-registry.ts')
+      runMigrations()
+      const createProject = (name) => {
+        const path = process.env.ORCHESTOS_HOME + '/' + name
+        upsertProject(path, {}, '')
+        return getProject(path).id
+      }
+      const visible = createProject('visible')
+      const other = createProject('other')
+      const removed = createProject('removed')
+      const active = createChatSession({ projectId: other, agent: 'claude', title: 'Active' })
+      const excluded = createChatSession({ projectId: removed, agent: 'claude', title: 'Removed' })
+      createChatSession({ projectId: other, agent: 'claude', title: 'Idle' })
+      registerChatTurn(active.id, 'active-turn', 'claude')
+      registerChatTurn(excluded.id, 'removed-turn', 'claude')
+      trackChatTurnSubagent(active.id, 'active-turn', { type: 'tool_use', toolUseId: 'subagent', label: 'Agent' })
+      deleteProject(removed)
+      const scoped = await handleApiChatSessionsList(new Request('http://localhost/api/chat/sessions?project=' + visible)).json()
+      const activity = await handleApiChatActivity().json()
+      unregisterChatTurn(active.id, 'active-turn')
+      const finished = await handleApiChatActivity().json()
+      process.stdout.write(JSON.stringify({ scoped, activity, finished, id: active.id, projectId: other }))
+      db.close()
+    `)
+    expect(result.scoped).toEqual([])
+    expect(result.activity).toEqual([
+      { id: result.id, projectId: result.projectId, running: true, delegating: true },
+    ])
+    expect(result.finished).toEqual([])
+  })
+
   it('reports delegation only while a Claude turn has unresolved subagent calls', async () => {
     const result = await runIsolated(`
       const { runMigrations } = await import('./src/db/migrate.ts')

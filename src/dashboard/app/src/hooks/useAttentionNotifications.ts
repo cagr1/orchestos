@@ -8,6 +8,7 @@ import { useNotificationSettings } from '../lib/notification-settings'
 import type { ChatThread, TaskItem } from '../types/orchestos'
 
 type TaskSource = { projectId: string | null | undefined; tasks: TaskItem[] }
+export const SESSION_POLL_INTERVAL_MS = 5_000
 type Input = {
   ready: boolean
   threads: ChatThread[]
@@ -66,7 +67,7 @@ export function useAttentionNotifications(input: Input) {
         polling = false
       }
     }
-    const timer = window.setInterval(() => void poll(), 5_000)
+    const timer = window.setInterval(() => void poll(), SESSION_POLL_INTERVAL_MS)
     return () => {
       disposed = true
       window.clearInterval(timer)

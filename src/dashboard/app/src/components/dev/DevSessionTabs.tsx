@@ -7,6 +7,7 @@ import type { AgentItem } from '../../types/orchestos'
 import { AgentLauncher } from '../common/AgentLauncher'
 import { AgentStatusIcon, type AgentStatusSets, agentIndicator } from '../common/AgentStatusIcon'
 import type { LaunchOption } from '../common/agent-launcher'
+import { ProviderLogo } from '../common/ProviderLogos'
 import { FileIcon } from '../ui/file-icon'
 import type { OpenPathRequest } from './file-tabs'
 import { devSessionAction } from './new-session-agent'
@@ -194,9 +195,13 @@ export function DevSessionTabs({
                 />
               ) : (
                 <AgentStatusIcon
-                  id={session?.agent || (tab.type === 'new' ? tab.agent : '') || agent}
                   indicator={indicator}
-                  size={14}
+                  icon={
+                    <ProviderLogo
+                      id={session?.agent || (tab.type === 'new' ? tab.agent : '') || agent}
+                      size={14}
+                    />
+                  }
                 />
               )}
               {tooltip && indicator !== 'idle' ? (

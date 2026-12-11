@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { TaskClass } from '../../../router/classify'
 import {
   archiveSession,
   attachTurnDetails,
+  type ChatActivityRow,
   type ChatMessageRow,
   commitAndRunProjectTask,
   createSession,
@@ -14,6 +15,7 @@ import {
   getSessionMessages,
   getTimeline,
   listArchivedSessions,
+  listChatActivity,
   listSessions,
   mapMessage,
   newChatProjectId,
@@ -124,7 +126,10 @@ import {
 } from './components/settings/OrchestSettingsView'
 import { projectsWithApprovals, threadsWithApprovals } from './components/thread/taskCards'
 import { Banner, BannerDescription, BannerTitle } from './components/ui/banner'
-import { useAttentionNotifications } from './hooks/useAttentionNotifications'
+import {
+  SESSION_POLL_INTERVAL_MS,
+  useAttentionNotifications,
+} from './hooks/useAttentionNotifications'
 import { stopActiveChatTurn } from './hooks/useStopChatTurn'
 import { useUserProfile } from './hooks/useUserProfile'
 import {
@@ -193,6 +198,8 @@ export default function App() {
   const [projects, setProjects] = useState<ProjectItem[]>([])
   const [deletingProjectIds, setDeletingProjectIds] = useState<Set<string>>(() => new Set())
   const [activeProjectId, setActiveProjectId] = useState<string>('')
+  const currentProject = projects.find((project) => project.id === activeProjectId) || projects[0]
+  const currentProjectId = currentProject?.id
   const [diffRevision, setDiffRevision] = useState(0)
   const [devBrowsers, setDevBrowsers] = useState(readDevBrowserState)
   const devBrowserOpen = devBrowsers[activeProjectId] ?? false
@@ -369,8 +376,26 @@ export default function App() {
   const [threads, setThreads] = useState<ChatThread[]>([])
   const [attentionSessionsProject, setAttentionSessionsProject] = useState<string | null>()
   const [attentionTasksProject, setAttentionTasksProject] = useState<string>()
-  const [runningSessionIds, setRunningSessionIds] = useState<Set<string>>(() => new Set())
-  const [delegatingSessionIds, setDelegatingSessionIds] = useState<Set<string>>(() => new Set())
+  const [scopedRunningIds, setRunningSessionIds] = useState<Set<string>>(() => new Set())
+  const [scopedDelegatingIds, setDelegatingSessionIds] = useState<Set<string>>(() => new Set())
+  const [projectActivity, setProjectActivity] = useState<ChatActivityRow[]>([])
+  const sessionProjectIds = useRef(new Map<string, string>())
+  const locallyRunningSessionIds = useRef(new Set<string>())
+  const { runningSessionIds, delegatingSessionIds } = useMemo(() => {
+    const inScope = (id: string) => {
+      const projectId = sessionProjectIds.current.get(id)
+      return (
+        !projectId || projectId === currentProjectId || locallyRunningSessionIds.current.has(id)
+      )
+    }
+    const runningSessionIds = new Set([...scopedRunningIds].filter(inScope))
+    const delegatingSessionIds = new Set([...scopedDelegatingIds].filter(inScope))
+    for (const session of projectActivity) {
+      if (session.running) runningSessionIds.add(session.id)
+      if (session.delegating) delegatingSessionIds.add(session.id)
+    }
+    return { runningSessionIds, delegatingSessionIds }
+  }, [currentProjectId, projectActivity, scopedDelegatingIds, scopedRunningIds])
   const previousRunningSessionIds = useRef(runningSessionIds)
   const [unseenSessionIds, setUnseenSessionIds] = useState<ReadonlySet<string>>(() => {
     try {
@@ -399,8 +424,9 @@ export default function App() {
   }
   const failedSessionIds = useRef(new Set<string>())
   const [seenFailureIds, setSeenFailureIds] = useState(() => new Set<string>())
-  const locallyRunningSessionIds = useRef<Set<string>>(new Set())
   const syncSessionActivity = useCallback((sessions: ChatThread[]) => {
+    for (const session of sessions)
+      if (session.projectId) sessionProjectIds.current.set(session.id, session.projectId)
     setRunningSessionIds((current) => {
       const next = new Set(current)
       for (const session of sessions) {
@@ -417,6 +443,30 @@ export default function App() {
       }
       return next
     })
+  }, [])
+  useEffect(() => {
+    let disposed = false
+    let polling = false
+    const poll = async () => {
+      if (polling) return
+      polling = true
+      try {
+        const activity = await listChatActivity()
+        if (disposed) return
+        for (const session of activity) sessionProjectIds.current.set(session.id, session.projectId)
+        setProjectActivity(activity)
+      } catch {
+        // A failed read is not a completion transition.
+      } finally {
+        polling = false
+      }
+    }
+    void poll()
+    const timer = window.setInterval(() => void poll(), SESSION_POLL_INTERVAL_MS)
+    return () => {
+      disposed = true
+      window.clearInterval(timer)
+    }
   }, [])
   // Sube en cada envío local; settleChatTurn descarta lecturas que empezaron antes.
   const localSendGeneration = useRef<Map<string, number>>(new Map())
@@ -765,9 +815,6 @@ export default function App() {
       })
   }, [activeNeedsDetails, loadThreadMessages, detailsRetry])
 
-  const currentProject = projects.find((p) => p.id === activeProjectId) || projects[0]
-
-  const currentProjectId = currentProject?.id
   const currentProjectIdRef = useRef(currentProjectId)
   currentProjectIdRef.current = currentProjectId
 
@@ -1406,6 +1453,7 @@ export default function App() {
     confirmThen('archive', async () => {
       try {
         await archiveSession(agentId, projectId ?? projectForSession(agentId))
+        sessionProjectIds.current.delete(agentId)
         setDevTabs((current) =>
           Object.fromEntries(
             Object.entries(current).map(([projectId, tabs]) => [
@@ -1767,6 +1815,7 @@ export default function App() {
       return next
     })
     locallyRunningSessionIds.current.add(threadId)
+    if (thread?.projectId) sessionProjectIds.current.set(threadId, thread.projectId)
     localSendGeneration.current.set(threadId, (localSendGeneration.current.get(threadId) ?? 0) + 1)
     setRunningSessionIds((current) => new Set(current).add(threadId))
     return sendMessage({
@@ -2356,6 +2405,7 @@ export default function App() {
                 { projectId: activeThread?.projectId, tasks: activeThreadTasks },
               ])}
               agentStatuses={agentStatuses}
+              sessionProjectIds={sessionProjectIds.current}
               activeThreadId={activeThreadId}
               onSelectThread={setActiveThreadId}
               onNewChat={handleNewChat}

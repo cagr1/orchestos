@@ -10,11 +10,14 @@ export default async function devSessionTabs({
   shot,
   cleanup,
   visible,
+  hidden,
   consoleErrors,
   expectHttpError,
   restartDashboard,
 }) {
   const root = mkdtempSync(join(tmpdir(), 'orchestos-dev-tabs-'))
+  const backgroundRoot = mkdtempSync(join(tmpdir(), 'orchestos-dev-tabs-background-'))
+  const activeSessionPath = join(backgroundRoot, 'active-background-session')
   const opencode = join(root, 'opencode')
   writeFileSync(
     opencode,
@@ -33,6 +36,8 @@ while IFS= read -r line; do echo "$line"; done
   writeFileSync(
     preload,
     `
+import { existsSync, readFileSync } from 'node:fs'
+import { registerChatTurn, unregisterChatTurn } from ${JSON.stringify(resolve('src/dashboard/handlers/chat-turn-registry.ts'))}
 import { systemCliDiscoveryProbe } from ${JSON.stringify(resolve('src/run/executors/cli-discovery.ts'))}
 import { systemCliHealthProbe } from ${JSON.stringify(resolve('src/run/executors/cli-health.ts'))}
 process.env.PATH = ${JSON.stringify(root)} + ':' + process.env.PATH
@@ -40,8 +45,19 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   const original = probe.which
   probe.which = (binary, path) => binary === 'opencode' ? ${JSON.stringify(opencode)} : original(binary, path)
 }
+let activeSession = ''
+const turnId = 'background-tab-fixture'
+setInterval(() => {
+  const path = ${JSON.stringify(activeSessionPath)}
+  const next = existsSync(path) ? readFileSync(path, 'utf8') : ''
+  if (next === activeSession) return
+  if (activeSession) unregisterChatTurn(activeSession, turnId)
+  activeSession = next
+  if (activeSession) registerChatTurn(activeSession, turnId)
+}, 100).unref()
 `,
   )
+  writeFileSync(activeSessionPath, '')
   const previousOptions = process.env.BUN_OPTIONS
   cleanup(async () => {
     if (previousOptions === undefined) delete process.env.BUN_OPTIONS
@@ -74,8 +90,14 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   )
   run('bun', ['run', join(process.cwd(), 'src/cli.ts'), 'init', root], process.cwd())
   writeGateRoles(root)
+  run('git', ['init', '-q'], backgroundRoot)
+  run('bun', ['run', join(process.cwd(), 'src/cli.ts'), 'init', backgroundRoot], process.cwd())
   const project = (await api('/api/projects')).data.find((item) => item.path === root)
+  const backgroundProject = (await api('/api/projects')).data.find(
+    (item) => item.path === backgroundRoot,
+  )
   if (!project) throw new Error('fixture project missing')
+  if (!backgroundProject) throw new Error('background fixture project missing')
   cleanup(async () => {
     const purged = await api(`/api/projects/${encodeURIComponent(project.id)}/purge`, {
       method: 'POST',
@@ -84,6 +106,16 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
     const remaining = await api(`/api/chat/sessions?project=${encodeURIComponent(project.id)}`)
     if (remaining.data.length) throw new Error('fixture sessions remain after purge')
     rmSync(root, { recursive: true, force: true })
+  })
+  cleanup(async () => {
+    const path = `/api/projects/${encodeURIComponent(backgroundProject.id)}`
+    const purged = await api(`${path}/purge`, { method: 'POST' })
+    if (!purged.ok) throw new Error(`background purge failed: ${JSON.stringify(purged)}`)
+    const remaining = await api(
+      `/api/chat/sessions?project=${encodeURIComponent(backgroundProject.id)}`,
+    )
+    if (remaining.data.length) throw new Error('background fixture sessions remain after purge')
+    rmSync(backgroundRoot, { recursive: true, force: true })
   })
   const sessions = []
   for (const title of ['Dev tab Alpha', 'Dev tab Beta', 'Dev tab Gamma']) {
@@ -172,16 +204,62 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
       ),
     'Alpha spinner is visible while its session is running',
   )
+  const projectButton = (path) =>
+    page.getByRole('button', { name: new RegExp(`${basename(path)}$`) })
+  await projectButton(root).click()
+  await sidebar(1).click()
   fixtureRunning = false
   await tab(0).locator('[aria-label="Working"]').waitFor({ state: 'detached' })
   await step(
     'finished session timeline clears its tab spinner',
     (await tab(0).locator('[aria-label="Working"]').count()) === 0,
-    'Alpha spinner clears when its active timeline reports pending false',
+    'Alpha spinner clears while Beta is active',
   )
-  await page.getByRole('button', { name: basename(root), exact: true }).click()
-  await sidebar(1).click()
+  const done = '[aria-label="Done"]'
+  await tab(0).locator(done).waitFor()
+  await sidebar(0).locator(done).waitFor()
+  await projectButton(root).locator(done).waitFor()
+  await step(
+    'unseen completion appears in the inactive tab, agent and project row',
+    (await tab(1).getAttribute('aria-selected')) === 'true' &&
+      (await tab(0).locator(done).isVisible()) &&
+      (await sidebar(0).locator(done).isVisible()) &&
+      (await projectButton(root).locator(done).isVisible()),
+    'Alpha is Done while Beta is selected',
+  )
+  await shot('done-unseen')
   await tab(0).click()
+  await step(
+    'opening the completed session clears its indicators',
+    (await hidden(tab(0).locator(done))) &&
+      (await hidden(sidebar(0).locator(done))) &&
+      (await hidden(projectButton(root).locator(done))),
+    'Done clears from the tab and both sidebar rows',
+  )
+  const backgroundSession = await api('/api/chat/sessions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-orchestos-project-id': backgroundProject.id },
+    body: JSON.stringify({
+      agent: 'claude',
+      projectId: backgroundProject.id,
+      title: 'Background tab',
+    }),
+  })
+  if (!backgroundSession.ok || !backgroundSession.data.id)
+    throw new Error(`create background session: ${JSON.stringify(backgroundSession)}`)
+  writeFileSync(activeSessionPath, backgroundSession.data.id)
+  const backgroundButton = projectButton(backgroundRoot)
+  await backgroundButton.locator('[aria-label="Working"]').waitFor()
+  writeFileSync(activeSessionPath, '')
+  await backgroundButton.locator(done).waitFor()
+  await step(
+    'another project shows working then unseen completion while folded',
+    (await tab(0).getAttribute('aria-selected')) === 'true' &&
+      (await backgroundButton.locator(done).isVisible()) &&
+      (await page.locator(`[data-thread-id="${backgroundSession.data.id}"]`).count()) === 0,
+    'background project is Done while Alpha remains selected',
+  )
+  await shot('done-unseen-background-project')
   await step(
     'sidebar opens ordered sessions and existing tabs do not duplicate',
     (await tabs.getByRole('tab').count()) === 2 &&

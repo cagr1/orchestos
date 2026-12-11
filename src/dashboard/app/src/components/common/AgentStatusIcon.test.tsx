@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { agentIndicator, updateUnseenSessions } from './AgentStatusIcon'
+import { agentIndicator, projectIndicators, updateUnseenSessions } from './AgentStatusIcon'
 
 test('approval, failure, delegation and work take precedence over unseen completion', () => {
   const runningSessionIds = new Set(['session'])
@@ -27,4 +27,33 @@ test('a session that stops running is unseen until it is opened', () => {
   expect([...unseen]).toEqual(['background'])
   expect(updateUnseenSessions(unseen, stillRunning, stillRunning, 'visible')).toBe(unseen)
   expect([...updateUnseenSessions(unseen, stillRunning, stillRunning, 'background')]).toEqual([])
+})
+
+test('project indicators use the highest priority across loaded and background sessions', () => {
+  const projects = [{ id: 'visible', agents: [{ id: 'approval', status: 'waiting_approval' }] }]
+  const projectIds = new Map([
+    ['failure', 'visible'],
+    ['delegating', 'background'],
+    ['working', 'background'],
+    ['done', 'background'],
+    ['other', 'other-project'],
+  ])
+  const sessions = {
+    runningSessionIds: new Set(['delegating', 'working']),
+    delegatingSessionIds: new Set(['delegating']),
+    failedSessionIds: new Set(['failure']),
+    unseenSessionIds: new Set(['done', 'other']),
+  }
+  const indicators = () => projectIndicators(projects, projectIds, sessions)
+  expect(indicators().get('visible')).toBe('approval')
+  projects[0].agents[0].status = 'active'
+  expect(indicators().get('visible')).toBe('failed')
+  expect(indicators().get('background')).toBe('delegating')
+  sessions.runningSessionIds.delete('delegating')
+  expect(indicators().get('background')).toBe('working')
+  sessions.runningSessionIds.clear()
+  expect(indicators().get('background')).toBe('done')
+  expect(indicators().get('other-project')).toBe('done')
+  sessions.unseenSessionIds.delete('done')
+  expect(indicators().has('background')).toBe(false)
 })
