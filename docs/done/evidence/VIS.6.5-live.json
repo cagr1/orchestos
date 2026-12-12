@@ -1,0 +1,57 @@
+[
+  {
+    "run": 51700,
+    "flujo": "dev-tab-close-running",
+    "pass": false,
+    "steps": [
+      { "nombre": "Idle: X closes without a dialog", "ok": true },
+      { "nombre": "Keep working: real turn is pending with a visible tab spinner", "ok": true },
+      { "nombre": "Working: X opens all three choices", "ok": true },
+      { "nombre": "Cancel: tab and turn remain", "ok": true },
+      {
+        "nombre": "Keep running: tab closes, sidebar Working and pending DB turn remain",
+        "ok": true
+      },
+      { "nombre": "Keep running: explicit API cleanup cancels the turn", "ok": true },
+      { "nombre": "Stop working: real turn is pending with a visible tab spinner", "ok": true },
+      {
+        "nombre": "Stop and close: tab closes and DB turn is cancelled within 15 s",
+        "ok": false,
+        "detalle": "elapsed=671 ms; turns=[{\"id\":\"d2c766e8-e351-456a-9c1f-c82a54dbfe76\",\"status\":\"cancelled\"}]"
+      },
+      { "nombre": "Stop and close: sidebar no longer shows Working", "ok": true },
+      {
+        "nombre": "Settings: Closing a working agent's tab offers Ask / Stop it / Keep running",
+        "ok": true
+      }
+    ],
+    "errores": []
+  },
+  {
+    "run": 57960,
+    "flujo": "dev-tab-close-running",
+    "pass": true,
+    "steps": [
+      { "nombre": "Idle: X closes without a dialog", "ok": true },
+      { "nombre": "Keep working: real turn is pending with a visible tab spinner", "ok": true },
+      { "nombre": "Working: X opens all three choices", "ok": true },
+      { "nombre": "Cancel: tab and turn remain", "ok": true },
+      {
+        "nombre": "Keep running: tab closes, sidebar Working and pending DB turn remain",
+        "ok": true
+      },
+      { "nombre": "Keep running: explicit API cleanup cancels the turn", "ok": true },
+      { "nombre": "Stop working: real turn is pending with a visible tab spinner", "ok": true },
+      { "nombre": "Stop and close: DB turn is cancelled within 15 s", "ok": true },
+      { "nombre": "Stop and close: request confirms stop", "ok": true },
+      { "nombre": "Stop and close: dialog closes", "ok": true },
+      { "nombre": "Stop and close: tab closes", "ok": true },
+      { "nombre": "Stop and close: sidebar no longer shows Working", "ok": true },
+      {
+        "nombre": "Settings: Closing a working agent's tab offers Ask / Stop it / Keep running",
+        "ok": true
+      }
+    ],
+    "errores": []
+  }
+]

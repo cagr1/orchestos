@@ -206,6 +206,10 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   Texto visible: Browser, Recent sites, Server, On launch, Follow server, Keep page, History y Clear… identifican
   el destino buscable, el alcance y las preferencias que un icono solo no distingue.
 - [ ] **VIS.6.4 — Disposición y edición continua.** VIS.6 §4 y prueba integrada del lote.
+- [x] **VIS.6.5 — Diagnosticar el cierre de la pestaña en curso.** Hecho: separar las cuatro señales del
+  gate tras cancelación en 671 ms con pestaña visible. 13/13 en frío. Causa intermitente sin aislar.
+  Gate en vivo: Playwright `docs/done/evidence/VIS.6.5-live.json` (rojo y verde). QA Opus 5.5.
+  Ejecutado por: GPT-6 · Spec: docs/specs/VIS.6.5.md
 - [ ] **NORTE.2 — Una web desde cero, codo a codo.** Sesión real con Carlos, proyecto nuevo (no copia): primera
   versión en < 15 min; cada vuelta señalar → cambio visible en < 2 min. Se mide en vivo; NORTE.1 queda retirado.
   - [ ] **NORTE.2.1 — Ensayo automático antes de hacerlo con Carlos.** (Carlos, 2026-12-10: "no probarlo a medias")

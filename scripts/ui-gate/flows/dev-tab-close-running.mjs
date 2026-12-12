@@ -244,14 +244,16 @@ export default async function devTabCloseRunning({
   const elapsed = Date.now() - stoppedAt
   const stopResponse = await stopStarted.response
   await step(
-    'Stop and close: tab closes and DB turn is cancelled within 15 s',
-    elapsed <= 15_000 &&
-      (await hidden(tab(stop))) &&
-      (await hidden(dialog)) &&
-      stopResponse.ok &&
-      stopResponse.body?.stopped === true,
+    'Stop and close: DB turn is cancelled within 15 s',
+    elapsed <= 15_000 && turns(databasePath, stop.id).at(-1)?.status === 'cancelled',
     `elapsed=${elapsed} ms; turns=${JSON.stringify(turns(databasePath, stop.id))}`,
   )
+  await step(
+    'Stop and close: request confirms stop',
+    stopResponse.ok && stopResponse.body?.stopped === true,
+  )
+  await step('Stop and close: dialog closes', await hidden(dialog))
+  await step('Stop and close: tab closes', await hidden(tab(stop)))
   await step('Stop and close: sidebar no longer shows Working', await hidden(working(stop)))
   await shot('stopped-and-closed')
 

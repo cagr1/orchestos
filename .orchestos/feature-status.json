@@ -156,6 +156,14 @@
       "closedDate": null
     },
     {
+      "id": "VIS.6.5",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Diagnosticar el cierre de la pestaña en curso",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "NORTE.2",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
