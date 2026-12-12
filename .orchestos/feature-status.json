@@ -108,6 +108,14 @@
       "closedDate": null
     },
     {
+      "id": "VIS.6",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Browser y Settings, edición visual de punta a punta",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "NORTE.2",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

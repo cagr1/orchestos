@@ -193,6 +193,9 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   sin líneas bajo la cabecera ni junto al sidebar. `ui:gate` shell-look 75/75, dev-session-tabs 50/50, dev-terminal 18/18.
   Alertas (borrar proyecto, confirmar, descartar, Settings) con borde neutro; rojo solo el título y el botón.
   Sin delegación: fixes de una a cinco líneas, hechos por el cerebro con captura.
+- [ ] **VIS.6 — Browser y Settings, edición visual de punta a punta.** Carlos, 12-12, GO al spec y guía visual
+  `docs/specs/VIS.6.md`. Mantener Split inicial, arranque explícito desde el pie, recientes y Settings → Browser.
+  Implementación por lotes del spec, sin cambiar el contrato de NORTE.2.14. Validar con grabación a 1280 y 1440.
 - [ ] **NORTE.2 — Una web desde cero, codo a codo.** Sesión real con Carlos, proyecto nuevo (no copia): primera
   versión en < 15 min; cada vuelta señalar → cambio visible en < 2 min. Se mide en vivo; NORTE.1 queda retirado.
   - [ ] **NORTE.2.1 — Ensayo automático antes de hacerlo con Carlos.** (Carlos, 2026-12-10: "no probarlo a medias")

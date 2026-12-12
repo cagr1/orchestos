@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OrchestOS · VIS.6 · Maqueta interactiva</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090d16;color:#edf3ff;font:14px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;--edge:#212b3b;--muted:#9bacbf;--blue:#54caff}
+button,input,textarea,select{color:inherit;font:inherit;border:none;background:transparent;border-radius:7px;padding:7px 10px}button,select{cursor:pointer}button:hover,button[aria-pressed=true],select{background:#1d293e;color:white}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--blue)}button{transition:background .12s cubic-bezier(.2,0,0,1)}button:disabled{opacity:.5;cursor:wait}
+header,nav,footer,.row,.bar,.line{display:flex;align-items:center;gap:6px}header{height:48px;padding:0 16px}small,nav,footer,.muted,.bar{font-size:12px;color:var(--muted)}b,.blue{color:var(--blue)}.push{margin-left:auto}main{display:grid;height:calc(100dvh - 76px);grid-template-columns:208px minmax(340px,38%) 1fr;min-height:540px}aside{display:flex;flex-direction:column;gap:8px;padding:18px 12px;color:var(--muted);font-size:13px}aside button{text-align:left}aside small{margin:16px 8px 4px}aside span{padding:7px 10px}
+section,article{background:#0e1421;position:relative;min-width:0;display:flex;flex-direction:column;border-left:1px solid var(--edge)}section{padding:20px}.bar{padding:6px 10px;border-bottom:1px solid var(--edge)}input{background:#080c15;border:1px solid var(--edge);flex:1;min-width:0}footer{height:38px;padding:3px 9px;border-top:1px solid var(--edge)}footer button,.bar button{font-size:16px;min-width:30px;padding:4px 6px}
+#canvas{flex:1;position:relative;display:grid;place-items:center;overflow:hidden}.menu{width:min(320px,82%);display:grid;gap:5px}.menu button{text-align:left;padding:11px}.menu small{padding:6px 10px}.menu button:before{content:'↗';color:var(--muted);margin-right:12px}#popup{position:absolute;bottom:46px;right:10px;background:#131c2c;border:1px solid var(--edge);border-radius:12px;padding:10px;box-shadow:0 10px 30px #0004;z-index:3}
+#site{width:100%;height:100%;background:#f2ebdc;color:#29382c;padding:6%;position:absolute;inset:0;overflow:auto}#site strong{letter-spacing:.18em;font-size:11px}#site h1{font:500 clamp(44px,5vw,85px)/1 Georgia;margin:12vh 0 28px;letter-spacing:-.05em}#site button{color:white;background:#344833;padding:14px 22px;border-radius:28px}#site button.mark{outline:2px solid #0086ff;outline-offset:4px}#site button.changed{background:#ae492c}
+#composer{margin-top:auto;background:#101827;border:1px solid #33425a;border-radius:15px;padding:10px;box-shadow:0 6px 22px #0002}textarea{resize:none;width:100%;height:62px}#send,#run{background:var(--blue);color:#071322;font-weight:600}#note{padding:4px 9px;font-size:12px;color:var(--blue)}
+body[data-mode=Browser] #workspace{grid-template-columns:52px 1fr}body[data-mode=Browser] #workspace aside>*:not(:last-child){display:none}body[data-mode=Browser] #workspace aside{padding:6px}body[data-mode=Browser] #workspace aside button{font-size:0}body[data-mode=Browser] #workspace aside button:before{content:'⚙';font-size:16px}
+body[data-mode=Browser] #workspace section{display:none}body[data-mode=Browser] #composer{position:absolute;bottom:54px;left:50%;transform:translateX(-50%);width:min(620px,92%);z-index:2}body[data-mode=Chat] #workspace{grid-template-columns:208px 1fr}body[data-mode=Chat] article{display:none}body[data-mode=Chat] #composer{width:min(740px,100%);align-self:center}
+#prefs{grid-template-columns:256px 1fr}#prefs section{padding:32px}#prefs h2{font-size:20px}#prefs .line{padding:10px 16px;min-height:52px;border-bottom:1px solid var(--edge)}.group{border:1px solid var(--edge);border-radius:12px;overflow:hidden;margin-bottom:22px}.group .line:last-child{border:0}#prefs button[role=switch]{width:36px;padding:2px;background:#455166;border-radius:14px}#prefs button[role=switch]:after{content:'';display:block;background:white;width:16px;height:16px;border-radius:50%}#prefs button[aria-checked=true]{background:#277aff}#prefs button[aria-checked=true]:after{margin-left:auto}
+nav{padding:0 14px;height:28px;border-top:1px solid var(--edge)}[hidden]{display:none!important}@media(prefers-reduced-motion:reduce){*{transition:none!important}}@media(max-width:850px){main,body[data-mode=Chat] main,body[data-mode=Browser] main,#prefs{grid-template-columns:1fr}aside,body[data-mode=Split] #workspace section,header small{display:none}#prefs aside{display:flex;padding:0;height:42px}#prefs aside>*:not(button:first-child){display:none}#prefs{grid-template-rows:42px 1fr}header{padding:0 5px;gap:1px}header button{font-size:12px;padding:6px}#prefs section{padding:14px}}
+#modes button:hover:not([aria-pressed=true]){background:transparent;color:var(--blue)}
+#modes button[aria-pressed=true]{box-shadow:inset 0 -2px var(--blue)}
+#prefs .group{margin-top:8px}#prefs #clear:disabled{cursor:default}
+@media(max-width:850px){body[data-mode=Split] #workspace section{display:flex;padding:8px;order:2}body[data-mode=Split] #thread>:not(#composer){display:none}body[data-mode=Split] #workspace{grid-template-rows:1fr auto}#site h1{margin:12px 0;font-size:36px}#hint{max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+</style>
+<header><strong>Orchest<b>OS</b></strong><small>　/　cafe-alto</small>
+<div class="push row" id="modes"><button>Chat</button><button>Split</button><button>Browser</button></div>
+<button id="gear" title="Browser settings" aria-label="Browser settings">⚙</button></header>
+<main id="workspace">
+<aside><small>Projects</small><span>▾　cafe-alto</span><span>　◉　Portada</span><button style="margin-top:auto" id="settings">⚙　Settings</button></aside>
+<section id="thread"><strong>Portada</strong><p class="muted">Codex</p><div id="reply" aria-live="polite">La portada está lista para revisar.</div>
+<div id="composer"><div id="note" hidden>↖　Reservar mesa</div><textarea aria-label="Mensaje" placeholder="Message Codex…"></textarea><div class="row"><small>Codex　⌄</small><button class="push" id="send" title="Send" aria-label="Send">↑</button></div></div></section>
+<article id="preview"><div class="bar"><span>←　→　↻　</span><input readonly aria-label="Address" placeholder="Search or enter URL"><button id="pick" title="Select element" aria-label="Select element">⌖</button></div>
+<div id="canvas"><div class="menu" id="empty"></div><div id="site" hidden><strong>CAFÉ ALTO　 /　 QUITO</strong><h1>Un café<br>sin prisa.</h1><button id="target">Reservar mesa</button></div></div>
+<div id="popup" class="menu" hidden></div>
+<footer><button id="run" aria-label="Start server" title="Start server · npm run dev">▶</button><span id="status" aria-live="polite">npm run dev</span><button class="push" id="history" title="Recent sites" aria-label="Recent sites">◷</button></footer></article>
+</main>
+<main id="prefs" hidden><aside><button id="back">←　Back to app</button><small>App</small><span>General</span><span>Appearance</span><span>Keybindings</span><span>Terminal</span><span>Editor</span><span>Chat</span><span style="color:white;background:#151f32;border-radius:7px">◎　Browser</span><span>Notifications</span></aside>
+<section><h2>Browser</h2><div class="group"><div class="line">Recent sites<button class="push" role="switch" aria-label="Recent sites" aria-checked="true" id="remember"></button></div>
+</div>
+<small>cafe-alto</small><div class="group"><div class="line">Server<code class="push">npm run dev</code></div><div class="line">On launch<select class="push" aria-label="On launch" id="follow"><option>Follow server</option><option>Keep page</option></select></div><div class="line">History<button class="push blue" id="clear">Clear…</button></div></div></section></main>
+<nav>VIS.6　·　Simulación local <span class="push" id="hint" aria-live="polite">Pulsa ▶ para ver la portada</span></nav>
+<script>
+const $=id=>document.getElementById(id), show=(id,visible)=>$(id).hidden=!visible
+let running=false, sites=['cafe-alto.example','menu.example'], mode='Split'
+function layout(next){
+  mode=document.body.dataset.mode=next
+  for(const b of $('modes').children)b.setAttribute('aria-pressed',b.textContent===next)
+  $(next==='Browser'?'preview':'thread').append($('composer'))
+  show('composer',next!=='Browser'||!$('note').hidden||!!document.querySelector('textarea').value)
+}
+for(const b of $('modes').children)b.onclick=()=>layout(b.textContent)
+function preferences(open){show('prefs',open);show('workspace',!open);show('modes',!open);show('gear',!open);show('popup',false);$('hint').textContent=open?'Los cambios solo duran esta demostración':'▶ Servidor　·　⌖ Seleccionar　·　◷ Recientes'}
+$('gear').onclick=$('settings').onclick=()=>preferences(true)
+$('back').onclick=()=>preferences(false)
+function recent(){
+  $('clear').disabled=!sites.length
+  for(const id of ['empty','popup']){
+    const head=document.createElement('small')
+    head.textContent=sites.length?'Recent sites':'No recent sites'
+    $(id).replaceChildren(head)
+    for(const domain of sites){
+      const b=document.createElement('button')
+      b.textContent=domain
+      b.onclick=()=>openSite(domain)
+      $(id).append(b)
+    }
+  }
+}
+function openSite(domain){
+  document.querySelector('.bar input').value=domain
+  show('popup',false);show('empty',!domain&&$('remember').ariaChecked==='true');show('site',!!domain)
+  $('site').querySelector('h1').innerHTML=domain==='menu.example'?'Carta<br>del día.':'Un café<br>sin prisa.'
+  if(domain&&$('remember').ariaChecked==='true'){sites=[domain,...sites.filter(s=>s!==domain)];recent()}
+  show('history',!!domain&&$('remember').ariaChecked==='true')
+  $('hint').textContent=domain?'Señala «Reservar mesa» para editarlo':'Pulsa ▶ para ver la portada'
+}
+$('history').onclick=()=>show('popup',$('popup').hidden)
+$('remember').onclick=()=>{$('remember').ariaChecked=String($('remember').ariaChecked!=='true');show('history',!$('site').hidden&&$('remember').ariaChecked==='true');show('empty',$('site').hidden&&$('remember').ariaChecked==='true')}
+$('clear').onclick=()=>{if(confirm('¿Vaciar los recientes de cafe-alto?')){sites=[];recent()}}
+$('run').onclick=()=>{
+  const btn=$('run')
+  btn.disabled=true;$('status').textContent=running?'Stopping…':'Starting…'
+  setTimeout(()=>{
+    running=!running;btn.disabled=false;btn.textContent=running?'■':'▶'
+    btn.title=btn.ariaLabel=running?'Stop server':'Start server'
+    $('status').textContent=running?'dev · Running':'npm run dev'
+    if(running&&($('site').hidden||!$('follow').selectedIndex))openSite('localhost:5173')
+    else if(!running&&document.querySelector('.bar input').value==='localhost:5173')openSite('')
+  },450)
+}
+$('target').onclick=$('pick').onclick=()=>{
+  if($('site').hidden)return
+  $('target').classList.add('mark');show('note',true);show('composer',true)
+  document.querySelector('textarea').focus();$('hint').textContent='Prueba «Cambia el botón a terracota» y pulsa ↑'
+}
+$('send').onclick=()=>{
+  const t=document.querySelector('textarea')
+  if(!t.value.trim())return
+  if(!$('note').hidden){$('target').className='changed';$('reply').textContent='Apliqué el tono terracota al botón.';$('hint').textContent='Cambio simulado · El botón ahora es terracota'}
+  else $('reply').textContent='Mensaje de prueba recibido.'
+  t.value='';show('note',false);layout(mode)
+}
+document.onkeydown=e=>{if(e.key==='Escape'){show('popup',false);if(!$('prefs').hidden)preferences(false)}}
+recent();openSite('');layout(mode)
+</script>
+</html>
