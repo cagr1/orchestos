@@ -18,6 +18,9 @@ Carlos en vivo: editor con fondo propio en 4 temas + pie con ruta completa `dc83
 ## Orden — todo en `/effort medium`
 0. **VIS.6**: 6.1 `34be01f6`, 6.2 cerrado (pie de servidor). Sigue 6.3 (recientes + Settings → Browser) → 6.4
    (worktree `/private/tmp/vis6-run.qka9Na/four`, arranque parcial). QA: Sol 6.2 medium (Carlos, 12-12).
+   6.3 a medias en el árbol (sin commitear; copia en `.git/vis6-pausa/vis63-parcial.patch` + `browser-settings.ts`):
+   proxy/picker con señal `ok`, almacén y parte del panel. Faltan Settings → Browser, tests y `vis6-recents.mjs`.
+   Codex sin cupo hasta 13:45 (12-12): re-delegar `docs/specs/VIS.6.3.md` a criterio-alt "continúa desde el diff".
 1. **USO.93** — micro-interacciones: grabar Orca y Claude Desktop con agente trabajando; primer lote estado del
    agente (sidebar + pestaña) y entrada de bloques en el hilo.
 2. **NORTE.2 en vivo con Carlos**; luego NORTE.2.6 (spec listo, espera GO de la plantilla de `delegate`) y USO.74.2.
