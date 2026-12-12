@@ -199,7 +199,10 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
 - [x] **VIS.6.0 — Recuperar CI de la maqueta HTML.** Hecho: run 48983065776 rojo, lint local verde
   sin subir presupuesto (264 avisos), recorrido Playwright a 1280/1440 y QA Opus 5.5 sin defectos.
   Ejecutado por: GPT-6 · Spec: docs/specs/VIS.6.0.md
-- [ ] **VIS.6.1 — Foco del Browser y señales inequívocas.** GO de Carlos al lote VIS.6, QA con Opus 5.5.
+- [x] **VIS.6.1 — Foco del Browser y señales inequívocas.** GO de Carlos al lote VIS.6, QA con Opus 5.5.
+  Hecho: Foco y señales, pestañas 65/65 y avisos 10/10. Sin reproducir la superposición de updates.
+  Gate en vivo: Playwright `docs/done/evidence/VIS.6.1-live.json`. QA Opus 5.5.
+  Ejecutado por: gpt-6.2-sol · Spec: docs/specs/VIS.6.1.md
 - [ ] **VIS.6.2 — Un solo control de servidor en el pie del Browser.** VIS.6 §2, conservar NORTE.2.14.
   Texto visible: comando, estado o motivo del error en una línea para identificar qué se ejecuta.
 - [ ] **VIS.6.3 — Sitios recientes y Settings → Browser.** VIS.6 §3.

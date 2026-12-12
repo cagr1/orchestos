@@ -9,6 +9,7 @@ import { AgentStatusIcon, type AgentStatusSets, agentIndicator } from '../common
 import type { LaunchOption } from '../common/agent-launcher'
 import { ProviderLogo } from '../common/ProviderLogos'
 import { FileIcon } from '../ui/file-icon'
+import { devWorkTabId } from './dev-browser'
 import type { OpenPathRequest } from './file-tabs'
 import { devSessionAction } from './new-session-agent'
 import type { SessionTabs } from './session-tabs'
@@ -24,6 +25,8 @@ export function DevSessionTabs({
   onOpenTerminal,
   onOpenBrowser,
   browserOpen,
+  browserSelected,
+  onFocusBrowser,
   onCloseBrowser,
   onPin,
   agentStatuses,
@@ -38,6 +41,8 @@ export function DevSessionTabs({
   onOpenTerminal?: () => void
   onOpenBrowser?: () => void
   browserOpen: boolean
+  browserSelected: boolean
+  onFocusBrowser: () => void
   onCloseBrowser: () => void
   onOpenSettings: () => void
   onPin: (request: OpenPathRequest) => void
@@ -99,14 +104,21 @@ export function DevSessionTabs({
       children.disconnect()
     }
   }, [measure])
-  // biome-ignore lint/correctness/useExhaustiveDependencies: la pestaña seleccionada debe entrar en el viewport al cambiar activeId.
+  const selectedTabId = browserSelected
+    ? 'dev-browser-tab'
+    : state.activeId && devWorkTabId(state.activeId)
   useEffect(() => {
-    tablistRef.current
-      ?.querySelector<HTMLElement>('[aria-selected="true"]')
-      ?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
-  }, [state.activeId])
+    if (selectedTabId)
+      document
+        .getElementById(selectedTabId)
+        ?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+  }, [selectedTabId])
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
   useEffect(() => setHeaderSlot(document.getElementById('shell-header-tabs')), [])
+  const selectedStyle = headerSlot
+    ? 'bg-app-elevated text-app shadow-xs'
+    : 'bg-app-surface text-app'
+  const inactiveStyle = `text-app-muted hover:text-app ${headerSlot ? 'hover:bg-app-elevated/60' : 'hover:bg-app-hover'}`
   const fade = `linear-gradient(to right, ${hidden.left ? 'transparent' : '#000'}, #000 24px, #000 calc(100% - 24px), ${hidden.right ? 'transparent' : '#000'})`
   const choose = (option: LaunchOption) => {
     setAnchor(null)
@@ -142,6 +154,10 @@ export function DevSessionTabs({
         className={`flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center`}
       >
         {state.tabs.map((tab) => {
+          const active = state.activeId === tab.id
+          const selected = active && !browserSelected
+          const recipient =
+            browserSelected && active && (tab.type === 'new' || tab.type === 'session')
           const session =
             tab.type === 'session' ? agents.find((agent) => agent.id === tab.id) : null
           const title =
@@ -168,7 +184,9 @@ export function DevSessionTabs({
             <button
               type="button"
               role="tab"
-              aria-selected={state.activeId === tab.id}
+              id={devWorkTabId(tab.id)}
+              aria-controls="dev-work-panel"
+              aria-selected={selected}
               data-session-tab={tab.type === 'session' ? tab.id : undefined}
               data-dirty={tab.type === 'file' && dirtyFileTabs.has(tab.id) ? '' : undefined}
               data-file-tab={tab.type === 'file' ? tab.path : undefined}
@@ -214,7 +232,7 @@ export function DevSessionTabs({
           return (
             <div
               key={tab.id}
-              className={`group relative flex w-56 min-w-32 shrink items-center rounded-lg ${headerSlot ? 'h-8' : ''} ${state.activeId === tab.id ? (headerSlot ? 'bg-app-elevated text-app shadow-xs' : 'bg-app-surface text-app') : `text-app-muted hover:text-app ${headerSlot ? 'hover:bg-app-elevated/60' : 'hover:bg-app-hover'}`}`}
+              className={`group relative flex w-56 min-w-32 shrink items-center rounded-lg ${headerSlot ? 'h-8' : ''} ${selected ? selectedStyle : inactiveStyle} ${recipient ? 'ring-1 ring-inset ring-app-border' : ''}`}
             >
               {tooltip && indicator === 'idle' ? (
                 <Tooltip content={tooltip}>{button}</Tooltip>
@@ -254,19 +272,20 @@ export function DevSessionTabs({
         })}
         {browserOpen && (
           <div
-            className={`group relative flex w-56 min-w-32 shrink items-center rounded-lg ${headerSlot ? 'h-8 bg-app-elevated text-app shadow-xs' : 'bg-app-surface text-app'}`}
+            className={`group relative flex w-56 min-w-32 shrink items-center rounded-lg ${headerSlot ? 'h-8' : ''} ${browserSelected ? selectedStyle : inactiveStyle}`}
           >
-            <Tooltip content="Browser">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={true}
-                className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 pr-8 text-left text-xs whitespace-nowrap"
-              >
-                <Globe size={14} />
-                <span className="min-w-0 flex-1 truncate">Browser</span>
-              </button>
-            </Tooltip>
+            <button
+              type="button"
+              role="tab"
+              id="dev-browser-tab"
+              aria-controls="dev-browser-panel"
+              aria-selected={browserSelected}
+              onClick={onFocusBrowser}
+              className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 pr-8 text-left text-xs whitespace-nowrap"
+            >
+              <Globe size={14} />
+              <span className="min-w-0 flex-1 truncate">Browser</span>
+            </button>
             <button
               type="button"
               aria-label="Close tab Browser"

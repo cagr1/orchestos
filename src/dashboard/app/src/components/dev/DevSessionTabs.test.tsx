@@ -14,6 +14,8 @@ function tabs(
     state: openNewTab(emptySessionTabs(), 'draft', 'codex'),
     projectId: 'project',
     browserOpen,
+    browserSelected: false,
+    onFocusBrowser: () => {},
     onCloseBrowser,
     onSelect: () => {},
     onClose: () => {},
@@ -79,14 +81,20 @@ test('Browser tab appears only while open, after session tabs and before New tab
   expect(closed).toContain('New session')
 })
 
-test('closing Browser calls its callback and its active tab has no selection handler', () => {
+test('Browser focus and close use separate actions and only Browser is selected', () => {
   let closes = 0
-  const tree = tabs(true, () => {
-    closes++
-  })
+  let focuses = 0
+  const tree = tabs(
+    true,
+    () => {
+      closes++
+    },
+    { browserSelected: true, onFocusBrowser: () => focuses++ },
+  )
   const buttons: ReactElement<{
     children?: ReactNode
     'aria-label'?: string
+    'aria-controls'?: string
     'aria-selected'?: boolean
     onClick?: () => void
   }>[] = []
@@ -98,9 +106,12 @@ test('closing Browser calls its callback and its active tab has no selection han
     })
   }
   visit(tree)
-  const browser = buttons.filter((button) => button.props['aria-selected'] === true).at(-1)
-  expect(browser).toBeDefined()
-  expect(browser?.props.onClick).toBeUndefined()
+  const selected = buttons.filter((button) => button.props['aria-selected'] === true)
+  expect(selected).toHaveLength(1)
+  expect(selected[0].props['aria-controls']).toBe('dev-browser-panel')
+  selected[0].props.onClick?.()
+  expect(focuses).toBe(1)
+  expect(closes).toBe(0)
   const close = buttons.find((button) => button.props['aria-label'] === 'Close tab Browser')
   expect(close).toBeDefined()
   close?.props.onClick?.()

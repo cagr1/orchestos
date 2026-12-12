@@ -1,6 +1,17 @@
 import { expect, test } from 'bun:test'
-import { browserInspectorTransition, readDevBrowserState } from './dev-browser'
+import {
+  browserInspectorTransition,
+  isBrowserTabSelected,
+  readDevBrowserState,
+} from './dev-browser'
 import { readSessionTabs, SESSION_TABS_KEY } from './session-tabs'
+
+test('Browser selection follows the focused panel or falls back to the only visible tab', () => {
+  expect(isBrowserTabSelected(false, true, 'session')).toBe(false)
+  expect(isBrowserTabSelected(true, false, 'session')).toBe(false)
+  expect(isBrowserTabSelected(true, true, 'session')).toBe(true)
+  expect(isBrowserTabSelected(true, false, null)).toBe(true)
+})
 
 test('legacy preview tabs restore an open browser beside the surviving session', () => {
   const values = new Map([

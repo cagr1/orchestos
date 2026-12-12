@@ -2,6 +2,12 @@ import { SESSION_TABS_KEY } from './session-tabs'
 
 export const devBrowserKey = (projectId: string) => `orchestos-dev-browser-${projectId}`
 
+export const devWorkTabId = (id: string) => `dev-work-tab-${encodeURIComponent(id)}`
+
+export function isBrowserTabSelected(open: boolean, focused: boolean, workTabId: string | null) {
+  return open && (focused || workTabId === null)
+}
+
 export function readDevBrowserState(
   storage: Pick<Storage, 'length' | 'key' | 'getItem'> = localStorage,
 ): Record<string, boolean> {

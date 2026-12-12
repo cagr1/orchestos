@@ -1,3 +1,4 @@
+import { Circle, Diamond, X } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -94,15 +95,28 @@ export function AgentStatusIcon({
         {indicator === 'approval' && (
           <motion.span
             aria-hidden="true"
-            className="pointer-events-none absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full bg-app-warning/70"
+            className="pointer-events-none absolute -right-0.5 -bottom-0.5 text-app-warning"
             animate={{ opacity: reduced ? 1 : [1, 0.45, 1, 0.45, 1, 0.45, 1] }}
             transition={reduced ? { type: false } : { duration: 4, ease: 'easeInOut' }}
+          >
+            <Diamond size={10} fill="currentColor" strokeWidth={0} />
+          </motion.span>
+        )}
+        {indicator === 'done' && (
+          <Circle
+            aria-hidden="true"
+            size={8}
+            fill="currentColor"
+            strokeWidth={0}
+            className="pointer-events-none absolute -right-0.5 -bottom-0.5 text-app-accent"
           />
         )}
-        {(indicator === 'done' || indicator === 'failed') && (
-          <span
+        {indicator === 'failed' && (
+          <X
             aria-hidden="true"
-            className={`pointer-events-none absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full ${indicator === 'done' ? 'bg-app-accent/70' : 'bg-app-error/70'}`}
+            size={10}
+            strokeWidth={3}
+            className="pointer-events-none absolute -right-0.5 -bottom-0.5 text-app-error"
           />
         )}
       </span>

@@ -1,5 +1,24 @@
 import { expect, test } from 'bun:test'
-import { agentIndicator, projectIndicators, updateUnseenSessions } from './AgentStatusIcon'
+import { renderToStaticMarkup } from 'react-dom/server'
+import {
+  AgentStatusIcon,
+  agentIndicator,
+  projectIndicators,
+  updateUnseenSessions,
+} from './AgentStatusIcon'
+
+test.each([
+  ['done', 'Done', 'circle'],
+  ['approval', 'Needs approval', 'diamond'],
+  ['failed', 'Failed', 'x'],
+] as const)(
+  '%s retains its accessible name and renders a distinct glyph',
+  (indicator, label, glyph) => {
+    const html = renderToStaticMarkup(<AgentStatusIcon indicator={indicator} icon={<span />} />)
+    expect(html).toContain(`aria-label="${label}"`)
+    expect(html).toContain(`lucide-${glyph}`)
+  },
+)
 
 test('approval, failure, delegation and work take precedence over unseen completion', () => {
   const runningSessionIds = new Set(['session'])

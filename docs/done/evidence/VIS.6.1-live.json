@@ -1,0 +1,153 @@
+[
+  {
+    "run": 75867,
+    "flujo": "dev-session-tabs",
+    "pass": true,
+    "steps": [
+      { "nombre": "reload starts in Chat", "ok": true },
+      { "nombre": "entering Dev restores last session without saved tabs", "ok": true },
+      { "nombre": "running session tab shows the accent spinner", "ok": true },
+      { "nombre": "finished session timeline clears its tab spinner", "ok": true },
+      {
+        "nombre": "unseen completion appears in the inactive tab, agent and project row",
+        "ok": true
+      },
+      { "nombre": "opening the completed session clears its indicators", "ok": true },
+      { "nombre": "another project shows working then unseen completion while folded", "ok": true },
+      { "nombre": "sidebar opens ordered sessions and existing tabs do not duplicate", "ok": true },
+      { "nombre": "Dev response shares Chat markdown and highlights code", "ok": true },
+      { "nombre": "explorer uses Material icons for exact filenames and folders", "ok": true },
+      { "nombre": "expanded folder uses its open Material icon", "ok": true },
+      { "nombre": "file tab shares the explorer icon", "ok": true },
+      {
+        "nombre": "Files dims and italicizes git ignored entries but keeps tracked files unmarked",
+        "ok": true
+      },
+      {
+        "nombre": "file opens italic preview in the shared row and occupies full center",
+        "ok": true
+      },
+      { "nombre": "session tab restores full center chat", "ok": true },
+      { "nombre": "Dev composer shows its task approval mode", "ok": true },
+      { "nombre": "changing Dev approval mode updates the composer button", "ok": true },
+      {
+        "nombre": "Before Browser via click, Dev session is the only selection and has composer focus",
+        "ok": true
+      },
+      {
+        "nombre": "Browser via click focuses the address without changing the recipient or reloading",
+        "ok": true
+      },
+      {
+        "nombre": "Before Browser via Enter, Dev session is the only selection and has composer focus",
+        "ok": true
+      },
+      {
+        "nombre": "Browser via Enter focuses the address without changing the recipient or reloading",
+        "ok": true
+      },
+      {
+        "nombre": "Before Browser via Space, Dev session is the only selection and has composer focus",
+        "ok": true
+      },
+      {
+        "nombre": "Browser via Space focuses the address without changing the recipient or reloading",
+        "ok": true
+      },
+      { "nombre": "choosing a file from Browser moves focus into the work panel", "ok": true },
+      {
+        "nombre": "choosing Beta from Browser returns focus to its composer and makes it the sole selection",
+        "ok": true
+      },
+      {
+        "nombre": "closing Browser restores Beta composer focus and removes the Browser tab",
+        "ok": true
+      },
+      {
+        "nombre": "opening another file replaces only preview with numbered colored source",
+        "ok": true
+      },
+      { "nombre": "tree double click pins file", "ok": true },
+      { "nombre": "Markdown Source keeps numbered literal source", "ok": true },
+      { "nombre": "reload starts in Chat", "ok": true },
+      { "nombre": "reload restores mixed tab order and active fixed file", "ok": true },
+      { "nombre": "closing active file selects its left neighbour", "ok": true },
+      { "nombre": "closing session selects right neighbour without deleting session", "ok": true },
+      {
+        "nombre": "plus opens usable agents including OpenCode with last used agent preselected",
+        "ok": true
+      },
+      { "nombre": "Escape closes menu without creating a tab", "ok": true },
+      {
+        "nombre": "Enter creates with last used Claude and its unassigned CLI default",
+        "ok": true
+      },
+      { "nombre": "New session exposes the task approval mode selector", "ok": true },
+      { "nombre": "arrow keys move the preselected agent", "ok": true },
+      {
+        "nombre": "plus appends centered New session using configured orchestrator model and effort",
+        "ok": true
+      },
+      { "nombre": "chosen Codex becomes first and preselected", "ok": true },
+      { "nombre": "click outside closes without creating", "ok": true },
+      { "nombre": "reload starts in Chat", "ok": true },
+      {
+        "nombre": "reload restores active New session alongside sessions and fixed files",
+        "ok": true
+      },
+      { "nombre": "reload starts in Chat", "ok": true },
+      { "nombre": "restoration removes dead session ids", "ok": true },
+      { "nombre": "reload starts in Chat", "ok": true },
+      { "nombre": "plus stays visible with eight open tabs", "ok": true },
+      { "nombre": "visible plus opens the new session menu", "ok": true },
+      { "nombre": "newly created active tab scrolls into view", "ok": true },
+      { "nombre": "session polling leaves manually scrolled tabs in place", "ok": true },
+      { "nombre": "OpenCode creates a session directly and mounts a live terminal", "ok": true },
+      { "nombre": "OpenCode counts as last used agent", "ok": true },
+      { "nombre": "Beta keeps composer focus while the OpenCode terminal is hidden", "ok": true },
+      { "nombre": "choosing OpenCode from Browser focuses its terminal input", "ok": true },
+      {
+        "nombre": "closing Browser restores OpenCode terminal focus and removes the Browser tab",
+        "ok": true
+      },
+      {
+        "nombre": "Diff click opens an italic selected patch at full center with colored numbered lines",
+        "ok": true
+      },
+      { "nombre": "another diff replaces the preview", "ok": true },
+      { "nombre": "Diff double click pins the patch", "ok": true },
+      { "nombre": "Open file opens a distinct fixed normal file tab", "ok": true },
+      { "nombre": "reactivating diff reloads changed working tree", "ok": true },
+      { "nombre": "reload starts in Chat", "ok": true },
+      { "nombre": "reload restores active fixed diff beside the normal file", "ok": true },
+      { "nombre": "deleted file diff disables Open file", "ok": true },
+      { "nombre": "patch failure is visible inside the center tab", "ok": true },
+      { "nombre": "0 console errors", "ok": true }
+    ],
+    "errores": []
+  },
+  {
+    "run": 51700,
+    "flujo": "notifications",
+    "pass": true,
+    "steps": [
+      { "nombre": "Notifications exposes three switches and permission", "ok": true },
+      {
+        "nombre": "permission request and Test exercise browser notification and audio",
+        "ok": true
+      },
+      {
+        "nombre": "real background chat emits exactly one notification and tone with the thread title",
+        "ok": true
+      },
+      { "nombre": "focused chat emits neither notification nor sound", "ok": true },
+      { "nombre": "disabled completion type suppresses both channels", "ok": true },
+      { "nombre": "pending approval emits once with two tones", "ok": true },
+      { "nombre": "notification click opens its original Chat thread", "ok": true },
+      { "nombre": "agent has an open Dev tab before notification", "ok": true },
+      { "nombre": "Dev notification is clicked from Chat mode", "ok": true },
+      { "nombre": "notification click opens its original Dev tab in Dev mode", "ok": true }
+    ],
+    "errores": []
+  }
+]

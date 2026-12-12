@@ -557,6 +557,7 @@ export function DevPreviewPanel({
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <input
             ref={addressInput}
+            data-dev-browser-address
             type="text"
             placeholder="http://localhost:3000"
             value={input}

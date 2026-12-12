@@ -85,6 +85,8 @@ import { DiscardChangesModal } from './components/dev/DiscardChangesModal'
 import {
   browserInspectorTransition,
   devBrowserKey,
+  devWorkTabId,
+  isBrowserTabSelected,
   readDevBrowserState,
 } from './components/dev/dev-browser'
 import {
@@ -203,6 +205,9 @@ export default function App() {
   const [diffRevision, setDiffRevision] = useState(0)
   const [devBrowsers, setDevBrowsers] = useState(readDevBrowserState)
   const devBrowserOpen = devBrowsers[activeProjectId] ?? false
+  const [focusedBrowserProject, setFocusedBrowserProject] = useState<string | null>(null)
+  const devWorkPanel = useRef<HTMLDivElement>(null)
+  const devBrowserPanel = useRef<HTMLDivElement>(null)
   const inspectorMemory = useRef<ReturnType<typeof browserInspectorTransition>['memory'] | null>(
     null,
   )
@@ -212,6 +217,19 @@ export default function App() {
   const measureBrowserWorkspace = useCallback((node: HTMLDivElement | null) => {
     if (node) setBrowserInitialWidth(Math.max(360, Math.min(1400, node.clientWidth / 2 || 560)))
   }, [])
+  useEffect(() => {
+    if (mode !== 'dev') return
+    const workspace = devWorkPanel.current?.closest('[data-dev-browser-workspace]')
+    if (!workspace) return
+    const trackPanelFocus = (event: Event) => {
+      if (event.target instanceof Node)
+        setFocusedBrowserProject(
+          devBrowserPanel.current?.contains(event.target) ? activeProjectId : null,
+        )
+    }
+    workspace.addEventListener('focusin', trackPanelFocus)
+    return () => workspace.removeEventListener('focusin', trackPanelFocus)
+  }, [activeProjectId, mode])
   useEffect(() => {
     const next = browserInspectorTransition(
       inspectorMemory.current,
@@ -248,6 +266,11 @@ export default function App() {
   }, [])
   const activeDevTabs = visibleSessionTabs(devTabs[activeProjectId] ?? emptySessionTabs(), codes)
   const activeDevTab = activeDevTabs.tabs.find((tab) => tab.id === activeDevTabs.activeId)
+  const browserSelected = isBrowserTabSelected(
+    devBrowserOpen,
+    focusedBrowserProject === activeProjectId,
+    activeDevTabs.activeId,
+  )
   const activeAgentId = activeDevTab?.type === 'session' ? activeDevTab.id : null
   const handleOpenFile = (path: string, { pin }: { pin: boolean }) =>
     showCodeTools && updateDevTabs(activeProjectId, (tabs) => openFileTab(tabs, path, pin))
@@ -908,9 +931,28 @@ export default function App() {
   const handleOpenTerminal = () => {
     if (showCodeTools && currentProject) updateDevTabs(currentProject.id, openTerminalTab)
   }
+  const focusDevEditor = () => {
+    const panel = devWorkPanel.current
+    const editor =
+      panel?.querySelector<HTMLTextAreaElement>('[data-composer-region] textarea') ??
+      panel?.querySelector<HTMLTextAreaElement>('.xterm-helper-textarea:not([hidden] *)')
+    editor?.focus()
+    return !!editor
+  }
+  const focusDevBrowser = () => {
+    devBrowserPanel.current?.querySelector<HTMLInputElement>('[data-dev-browser-address]')?.focus()
+  }
   const handleOpenPreview = () => {
-    if (currentProject)
-      setDevBrowsers((opened) => ({ ...opened, [currentProject.id]: !devBrowserOpen }))
+    if (!currentProject) return
+    if (!devBrowserOpen)
+      flushSync(() => setDevBrowsers((opened) => ({ ...opened, [currentProject.id]: true })))
+    focusDevBrowser()
+  }
+  const handleClosePreview = () => {
+    if (!currentProject) return
+    setDevBrowsers((opened) => ({ ...opened, [currentProject.id]: false }))
+    setFocusedBrowserProject(null)
+    if (!focusDevEditor()) devWorkPanel.current?.focus()
   }
 
   const activeThread = threads.find(
@@ -2386,7 +2428,9 @@ export default function App() {
           inspectorOpen={
             mode === 'dev' && showCodeTools && isRightInspectorOpen && !!currentProject
           }
-          onTogglePreview={mode === 'dev' ? handleOpenPreview : undefined}
+          onTogglePreview={
+            mode === 'dev' ? (devBrowserOpen ? handleClosePreview : handleOpenPreview) : undefined
+          }
           previewOpen={devBrowserOpen}
           onToggleTerminal={mode === 'dev' && showCodeTools ? handleOpenTerminal : undefined}
           terminalOpen={activeDevTab?.type === 'terminal'}
@@ -2483,15 +2527,24 @@ export default function App() {
                   className="flex-1 min-w-0 flex overflow-hidden"
                   ref={measureBrowserWorkspace}
                 >
-                  <div className="flex-1 min-w-[360px] flex flex-col overflow-hidden">
+                  <div
+                    ref={devWorkPanel}
+                    id="dev-work-panel"
+                    {...(activeDevTab && {
+                      role: 'tabpanel',
+                      'aria-labelledby': devWorkTabId(activeDevTab.id),
+                    })}
+                    tabIndex={-1}
+                    className="flex-1 min-w-[360px] flex flex-col overflow-hidden"
+                  >
                     <DevSessionTabs
                       onOpenSettings={() => handleOpenSettings('providers')}
                       onOpenTerminal={showCodeTools ? handleOpenTerminal : undefined}
                       onOpenBrowser={handleOpenPreview}
                       browserOpen={devBrowserOpen}
-                      onCloseBrowser={() => {
-                        if (devBrowserOpen) handleOpenPreview()
-                      }}
+                      browserSelected={browserSelected}
+                      onFocusBrowser={focusDevBrowser}
+                      onCloseBrowser={handleClosePreview}
                       agents={
                         sidebarProjects.find((project) => project.id === currentProject?.id)
                           ?.agents ?? []
@@ -2500,7 +2553,11 @@ export default function App() {
                       agentStatuses={agentStatuses}
                       dirtyFileTabs={dirtyFileTabs}
                       projectId={activeProjectId}
-                      onSelect={selectDevTab}
+                      onSelect={(id) => {
+                        setFocusedBrowserProject(null)
+                        flushSync(() => selectDevTab(id))
+                        if (!focusDevEditor()) devWorkPanel.current?.focus()
+                      }}
                       onPin={(request) =>
                         updateDevTabs(activeProjectId, (tabs) => openPathTab(tabs, request))
                       }
@@ -2630,7 +2687,15 @@ export default function App() {
                       })}
                   </div>
                   {currentProject && browserInitialWidth !== null && (
-                    <div hidden={!devBrowserOpen} className="shrink-0 h-full" data-dev-preview="">
+                    <div
+                      ref={devBrowserPanel}
+                      id="dev-browser-panel"
+                      role="tabpanel"
+                      aria-labelledby="dev-browser-tab"
+                      hidden={!devBrowserOpen}
+                      className="shrink-0 h-full"
+                      data-dev-preview=""
+                    >
                       <ResizableAside
                         key={currentProject.id}
                         side="right"
@@ -2661,13 +2726,7 @@ export default function App() {
                             writeComposerDraft(targetId, draft ? `${draft}\n\n${block}` : block)
                             queueComposerFiles(targetId, images)
                             if (targetId !== activeDevTabs.activeId) selectDevTab(targetId)
-                            requestAnimationFrame(() =>
-                              document
-                                .querySelector<HTMLTextAreaElement>(
-                                  '[data-composer-region] textarea',
-                                )
-                                ?.focus(),
-                            )
+                            requestAnimationFrame(focusDevEditor)
                           }}
                         />
                       </ResizableAside>

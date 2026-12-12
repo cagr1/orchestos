@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { run, writeGateRoles } from '../lib.mjs'
@@ -357,6 +358,98 @@ setInterval(() => {
     (await permissionMode.innerText()).includes('Supervised'),
     await permissionMode.innerText(),
   )
+
+  const previewServer = createServer((_request, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/html' })
+    response.end('<!doctype html><h1>Dev tab preview fixture</h1>')
+  })
+  await new Promise((resolve, reject) => {
+    previewServer.once('error', reject).listen(0, '127.0.0.1', resolve)
+  })
+  cleanup(
+    () =>
+      new Promise((resolve, reject) => {
+        previewServer.close((error) => (error ? reject(error) : resolve()))
+      }),
+  )
+  const browser = tabs.getByRole('tab', { name: 'Browser', exact: true })
+  const selectedTabs = tabs.getByRole('tab', { selected: true })
+  const address = page.getByPlaceholder('http://localhost:3000')
+  const composer = page.locator('[data-composer-region] textarea')
+  const focused = (locator) => locator.evaluate((element) => document.activeElement === element)
+  const controlsPanel = (locator) =>
+    locator.evaluate((element) => {
+      const panel = document.getElementById(element.getAttribute('aria-controls'))
+      return (
+        panel?.getAttribute('role') === 'tabpanel' &&
+        panel.getAttribute('aria-labelledby') === element.id &&
+        !panel.hidden
+      )
+    })
+  const recipient = () =>
+    page.evaluate(
+      (projectId) => JSON.parse(localStorage.getItem('orchestos-dev-tabs'))[projectId].activeId,
+      project.id,
+    )
+  await page.locator('[data-preview-toggle]').click()
+  await address.fill(`http://127.0.0.1:${previewServer.address().port}/`)
+  await address.press('Enter')
+  await page.locator('button[aria-label="Select element"]:enabled').waitFor()
+  const previewHeading = page.frameLocator('iframe[title="Preview"]').getByRole('heading', {
+    name: 'Dev tab preview fixture',
+  })
+  await previewHeading.evaluate((heading) => {
+    heading.dataset.focusFixture = 'loaded'
+  })
+  for (const key of [null, 'Enter', 'Space']) {
+    await tab(0).click()
+    await step(
+      `Before Browser via ${key ?? 'click'}, Dev session is the only selection and has composer focus`,
+      (await focused(composer)) &&
+        (await selectedTabs.count()) === 1 &&
+        (await tab(0).getAttribute('aria-selected')) === 'true' &&
+        (await controlsPanel(tab(0))),
+    )
+    if (key) await browser.press(key)
+    else await browser.click()
+    await step(
+      `Browser via ${key ?? 'click'} focuses the address without changing the recipient or reloading`,
+      (await focused(address)) &&
+        (await selectedTabs.count()) === 1 &&
+        (await browser.getAttribute('aria-selected')) === 'true' &&
+        (await controlsPanel(browser)) &&
+        (await recipient()) === sessions[0].id &&
+        (await previewHeading.getAttribute('data-focus-fixture')) === 'loaded',
+    )
+  }
+  await fileTab('README.md').click()
+  await step(
+    'choosing a file from Browser moves focus into the work panel',
+    (await focused(page.locator('#dev-work-panel'))) &&
+      (await fileTab('README.md').getAttribute('aria-selected')) === 'true' &&
+      (await selectedTabs.count()) === 1,
+  )
+  await browser.click()
+  await tab(1).press('Enter')
+  await step(
+    'choosing Beta from Browser returns focus to its composer and makes it the sole selection',
+    (await focused(composer)) &&
+      (await selectedTabs.count()) === 1 &&
+      (await tab(1).getAttribute('aria-selected')) === 'true' &&
+      (await controlsPanel(tab(1))) &&
+      (await recipient()) === sessions[1].id,
+  )
+  await browser.click()
+  await shot('browser-address-focused')
+  await tabs.getByRole('button', { name: 'Close tab Browser', exact: true }).click()
+  await step(
+    'closing Browser restores Beta composer focus and removes the Browser tab',
+    (await focused(composer)) &&
+      (await selectedTabs.count()) === 1 &&
+      (await tab(1).getAttribute('aria-selected')) === 'true' &&
+      (await browser.count()) === 0,
+  )
+  await tab(0).click()
   await treeFile('context.json').click()
   await panel
     .locator('.cm-content span')
@@ -672,6 +765,24 @@ setInterval(() => {
     await agentMenu.innerText(),
   )
   await page.keyboard.press('Escape')
+  await tab(1).click()
+  await step(
+    'Beta keeps composer focus while the OpenCode terminal is hidden',
+    await focused(composer),
+  )
+  await page.locator('[data-preview-toggle]').click()
+  await terminalTab.press('Enter')
+  const terminalInput = terminal.locator('.xterm-helper-textarea')
+  await step(
+    'choosing OpenCode from Browser focuses its terminal input',
+    await focused(terminalInput),
+  )
+  await browser.click()
+  await tabs.getByRole('button', { name: 'Close tab Browser', exact: true }).click()
+  await step(
+    'closing Browser restores OpenCode terminal focus and removes the Browser tab',
+    (await focused(terminalInput)) && (await browser.count()) === 0,
+  )
   await terminalTab.hover()
   await page.getByRole('button', { name: 'Close tab OpenCode', exact: true }).click()
   // UI.48: git patches share the center tab row with files and sessions.
