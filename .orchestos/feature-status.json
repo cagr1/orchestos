@@ -116,6 +116,46 @@
       "closedDate": null
     },
     {
+      "id": "VIS.6.0",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Recuperar CI de la maqueta HTML",
+      "status": "done",
+      "closedDate": null
+    },
+    {
+      "id": "VIS.6.1",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Foco del Browser y señales inequívocas",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "VIS.6.2",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Un solo control de servidor en el pie del Browser",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "VIS.6.3",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Sitios recientes y Settings → Browser",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "VIS.6.4",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Disposición y edición continua",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "NORTE.2",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
