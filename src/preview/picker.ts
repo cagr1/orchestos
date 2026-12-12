@@ -213,9 +213,19 @@ export function upstreamLinkTarget(
   }
 }
 
+export function previewLocationMessage(href: string, status: unknown) {
+  return { type: 'orchestos:location', href, ok: typeof status === 'number' && status < 400 }
+}
+
 if (typeof window !== 'undefined' && window.parent !== window) {
   const reportLocation = () =>
-    window.parent.postMessage({ type: 'orchestos:location', href: location.href }, '*')
+    window.parent.postMessage(
+      previewLocationMessage(
+        location.href,
+        (window as { __orchestosStatus?: unknown }).__orchestosStatus,
+      ),
+      '*',
+    )
   for (const method of ['pushState', 'replaceState'] as const) {
     const original = history[method]
     history[method] = function (...args: Parameters<History[typeof method]>) {

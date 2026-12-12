@@ -208,9 +208,14 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   Hecho: ▶/■ con comando visible, Stop neutro también tras reemplazo, error real en rojo con log, foco a la
   terminal al abrir log. typecheck, lint, 24 tests, ui:gate vis6-server 12/12, dev-session-tabs 65/65,
   dev-tab-close-running 13/13 (`docs/done/evidence/VIS.6.2-live.json`). QA Sol 6.2 medium: 3 hallazgos corregidos.
-- [ ] **VIS.6.3 — Sitios recientes y Settings → Browser.** VIS.6 §3.
+- [x] **VIS.6.3 — Sitios recientes y Settings → Browser.** VIS.6 §3.
   Texto visible: Browser, Recent sites, Server, On launch, Follow server, Keep page, History y Clear… identifican
   el destino buscable, el alcance y las preferencias que un icono solo no distingue.
+  Hecho: proxy inyecta el estado HTTP y el picker reporta `ok`; solo orígenes cargados con éxito (máx. 5) en
+  localStorage; ◷ y lienzo vacío con teclado; Settings → Browser (Recent sites, Server, On launch, History/Clear…).
+  typecheck, lint, 52 tests, ui:gate vis6-recents 16/16, vis6-server 12/12, dev-session-tabs 65/65,
+  settings-pages 32/32 (`docs/done/evidence/VIS.6.3-live.json`). Ejecutado por: GPT-6.1 Sol (inicio) + Opus 5.5
+  (criterio, Codex sin cupo); QA Opus 5.5: 3 hallazgos corregidos; el gate rojo era del flujo (no esperaba al proxy).
 - [ ] **VIS.6.4 — Disposición y edición continua.** VIS.6 §4 y prueba integrada del lote.
 - [x] **VIS.6.5 — Diagnosticar el cierre de la pestaña en curso.** Hecho: separar las cuatro señales del
   gate tras cancelación en 671 ms con pestaña visible. 13/13 en frío. Causa intermitente sin aislar.
@@ -796,6 +801,16 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `notifications` 10/10, 62 tests. Ejecutado por: gpt-6.2-sol (criterio; 1 parada por spec).
   Visto en captura: la señal de "listo sin ver" es muy discreta (punto de 6 px, línea de 2 px); Carlos decide si
   sube. Falta: icono final en vivo; (2) entrada de bloques en el hilo.
+- [ ] **USO.95 — El prompt del chat dice las herramientas que el agente tiene de verdad.** (Carlos, 12-12, crítica
+  de un agente corrido desde OrchestOS.) Auto-edit da a Claude `Read,Glob,Grep,Edit,Write` sin Bash
+  (`external.ts:600-602`), pero el prompt le dice "run one-off commands with your own shell; never ask the user"
+  (`chat-context.ts:270`). Las herramientas cambian por modo y vista (`chat.ts:1097`) sin que el prompt lo diga.
+  `create_task` "solo si lo pide" se repite en `:270`, `:300` y `:316`. Hecho = texto derivado de las herramientas
+  ofrecidas, sin repetición, con test que cruza cada modo × agente contra su lista de herramientas.
+- [ ] **USO.96 — "Qué cambió desde tu último turno" en vez de repetir todo el estado.** (misma crítica.) Hoy cada
+  turno reinyecta el bloque completo de tareas (`chat-context.ts:157`) y nada avisa de commits u horas pasadas.
+  Propuesta: al retomar sesión, un bloque corto de diferencias (commits desde el último turno, tareas que cambiaron,
+  tiempo transcurrido) y el estado completo solo en el primer turno. Plan corto y GO de Carlos antes de tocarlo.
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).

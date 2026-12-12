@@ -2534,10 +2534,10 @@ export default function App() {
                 )}
 
               {/* VIEW 2: DEV WORKSPACE */}
-              {mode === 'dev' && (
+              {(mode === 'dev' || (mode === 'settings' && previousMode === 'dev')) && (
                 <div
                   data-dev-browser-workspace
-                  className="flex-1 min-w-0 flex overflow-hidden"
+                  className={mode === 'settings' ? 'hidden' : 'flex-1 min-w-0 flex overflow-hidden'}
                   ref={measureBrowserWorkspace}
                 >
                   <div
@@ -2610,7 +2610,7 @@ export default function App() {
                       <OrchestDevWorkspace
                         codes={codes}
                         language={language}
-                        mode={mode}
+                        mode={mode === 'settings' ? 'dev' : mode}
                         key={activeDevTab?.id ?? activeProjectId}
                         activeProject={currentProject}
                         activeAgent={activeAgent}
@@ -2719,6 +2719,7 @@ export default function App() {
                         <DevPreviewPanel
                           key={`${currentProject.id}:${previewRevision}`}
                           projectId={currentProject.id}
+                          onOpenSettings={() => handleOpenSettings('browser')}
                           onOpenTerminal={() => {
                             setFocusedBrowserProject(null)
                             flushSync(handleOpenTerminal)
@@ -2759,7 +2760,17 @@ export default function App() {
                 <OrchestSettingsView
                   key={`${settingsSection}:${settingsProjectTab}`}
                   settingsSearchSignal={settingsSearchSignal}
-                  onBackToApp={() => setMode(previousMode || 'dev')}
+                  onBackToApp={() => {
+                    setMode(previousMode || 'dev')
+                    if (previousMode === 'dev' && settingsSection === 'browser')
+                      requestAnimationFrame(() =>
+                        document
+                          .querySelector<HTMLButtonElement>(
+                            '[data-dev-preview] [aria-label="Browser options"]',
+                          )
+                          ?.focus(),
+                      )
+                  }}
                   projects={projects}
                   onProjectUpdated={(updated) =>
                     setProjects((rows) =>

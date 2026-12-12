@@ -146,7 +146,7 @@ export async function startPreviewProxy(
         }
         if (response.headers.get('content-type')?.includes('text/html') && req.method !== 'HEAD') {
           const html = await response.text()
-          const script = `${external ? `<script>window.__orchestosUpstream=${JSON.stringify(origin)};</script>` : ''}<script src="/__orchestos/picker.js"></script>`
+          const script = `<script>window.__orchestosStatus=${response.status};${external ? `window.__orchestosUpstream=${JSON.stringify(origin)};` : ''}</script><script src="/__orchestos/picker.js"></script>`
           const injected = /<\/head\s*>/i.test(html)
             ? html.replace(/<\/head\s*>/i, `${script}$&`)
             : script + html

@@ -144,7 +144,7 @@
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "Sitios recientes y Settings → Browser",
-      "status": "open",
+      "status": "done",
       "closedDate": null
     },
     {
@@ -392,6 +392,22 @@
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "Micro-interacciones: el estado del agente se ve en todas partes",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.95",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "El prompt del chat dice las herramientas que el agente tiene de verdad",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.96",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "\"Qué cambió desde tu último turno\" en vez de repetir todo el estado",
       "status": "open",
       "closedDate": null
     },

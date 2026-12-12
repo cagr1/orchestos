@@ -48,6 +48,7 @@ import {
   writeAppearanceSettings,
 } from '@/lib/appearance-settings'
 import { deliverAttention } from '@/lib/attention-delivery'
+import { clearRecentSites, useBrowserSettings, writeBrowserSettings } from '@/lib/browser-settings'
 import { isMacPlatform, useChatSettings, writeChatSettings } from '@/lib/chat-settings'
 import { useDiffSettings, writeDiffSettings } from '@/lib/diff-settings'
 import { useEditorSettings, writeEditorSettings } from '@/lib/editor-settings'
@@ -292,6 +293,28 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     section: 'notifications',
     label: { en: label!, es: label! },
     keywords: ['notifications', 'sound', 'approval', 'permission'],
+  })),
+  ...(
+    [
+      ['browser-recent-sites', 'Recent sites', 'Sitios recientes'],
+      ['browser-server', 'Server', 'Servidor'],
+      ['browser-on-launch', 'On launch', 'Al iniciar'],
+      ['browser-history', 'History', 'Historial'],
+    ] as const
+  ).map(([id, en, es]) => ({
+    id,
+    section: 'browser',
+    label: { en, es },
+    keywords: [
+      'browser',
+      'navegador',
+      'server',
+      'servidor',
+      'recent',
+      'recientes',
+      'history',
+      'historial',
+    ],
   })),
   {
     id: 'chat-send-key',
@@ -888,6 +911,22 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
   )
   const chatSettings = useChatSettings()
+  const browserSettings = useBrowserSettings()
+  const browserProject = projects.find((project) => project.id === activeProjectId)
+  const projectBrowser = useBrowserSettings(browserProject?.id ?? '')
+  const [browserCommand, setBrowserCommand] = useState<string | null>(null)
+  const [confirmClearHistory, setConfirmClearHistory] = useState(false)
+  useEffect(() => {
+    if (activeSection !== 'browser' || !browserProject) return
+    const controller = new AbortController()
+    fetch(`/api/dev-processes/command?project=${encodeURIComponent(browserProject.id)}`, {
+      signal: controller.signal,
+    })
+      .then((response) => (response.ok ? response.json() : { command: null }))
+      .then((result: { command: string | null }) => setBrowserCommand(result.command ?? null))
+      .catch(() => {})
+    return () => controller.abort()
+  }, [activeSection, browserProject])
   const profile = useUserProfile()
   const [activeProjectTab, setActiveProjectTab] = useState<ProjectSubTab>(initialProjectTab)
   const [selectedProjectId, setSelectedProjectId] = useState<string>(
@@ -1958,6 +1997,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   { id: 'terminal', label: 'Terminal', icon: Terminal },
                   { id: 'editor', label: 'Editor', icon: FileCode },
                   { id: 'chat', label: 'Chat', icon: MessageSquare },
+                  { id: 'browser', label: 'Browser', icon: Globe },
                   { id: 'notifications', label: 'Notifications', icon: Bell },
                 ],
               },
@@ -2394,6 +2434,87 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 </Button>
               </SettingsRow>
             </SettingsGroup>
+          </SettingsPage>
+        )}
+
+        {activeSection === 'browser' && (
+          <SettingsPage title="Browser">
+            <SettingsGroup>
+              <SettingsRow data-settings-anchor="browser-recent-sites" label="Recent sites">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-label="Recent sites"
+                  aria-checked={browserSettings.recentSites}
+                  checked={browserSettings.recentSites}
+                  onChange={(event) =>
+                    writeBrowserSettings('', { recentSites: event.target.checked })
+                  }
+                  className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-app-elevated transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-app-muted after:transition-transform checked:bg-blue-500 checked:after:translate-x-4 checked:after:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50"
+                />
+              </SettingsRow>
+            </SettingsGroup>
+            {browserProject && (
+              <SettingsGroup title={browserProject.name}>
+                <SettingsRow data-settings-anchor="browser-server" label="Server">
+                  <code className="max-w-80 truncate font-mono text-xs text-app-muted">
+                    {browserCommand ?? '—'}
+                  </code>
+                </SettingsRow>
+                <SettingsRow data-settings-anchor="browser-on-launch" label="On launch">
+                  <SettingsSegmented
+                    value={projectBrowser.onLaunch}
+                    onChange={(onLaunch) => writeBrowserSettings(browserProject.id, { onLaunch })}
+                    ariaLabel="On launch"
+                    options={[
+                      { value: 'follow', label: 'Follow server' },
+                      { value: 'keep', label: 'Keep page' },
+                    ]}
+                  />
+                </SettingsRow>
+                <SettingsRow
+                  data-settings-anchor="browser-history"
+                  label="History"
+                  description={
+                    confirmClearHistory
+                      ? `Clear recent sites for ${browserProject.name}?`
+                      : undefined
+                  }
+                >
+                  {confirmClearHistory ? (
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        autoFocus
+                        onClick={() => setConfirmClearHistory(false)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        onClick={() => {
+                          clearRecentSites(browserProject.id)
+                          setConfirmClearHistory(false)
+                        }}
+                      >
+                        Clear
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={projectBrowser.sites.length === 0}
+                      onClick={() => setConfirmClearHistory(true)}
+                    >
+                      Clear…
+                    </Button>
+                  )}
+                </SettingsRow>
+              </SettingsGroup>
+            )}
           </SettingsPage>
         )}
 

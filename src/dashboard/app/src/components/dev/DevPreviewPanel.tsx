@@ -5,21 +5,35 @@ import {
   ChevronDown,
   Copy,
   ExternalLink,
+  History,
   LoaderCircle,
   MoreHorizontal,
   MousePointerClick,
   Play,
   RotateCw,
+  Server,
   Square,
   Terminal,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import { getPreviewUrl, savePreviewUrl } from '@/api/projects'
 import { ProviderLogo } from '@/components/common/ProviderLogos'
 import type { DevServer } from '@/components/layout/DevServersEntry'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
+import {
+  readBrowserSettings,
+  recordRecentSite,
+  useBrowserSettings,
+  writeBrowserSettings,
+} from '@/lib/browser-settings'
 import { localPreviewUrl } from '../../../../../preview/local-url'
 import type { ElementPayload } from '../../../../../preview/picker'
 import { type AddToChatTarget, addToChatTarget } from './add-to-chat-target'
@@ -35,6 +49,14 @@ import {
   readPreviewOptions,
   stepPreviewZoom,
 } from './preview-url'
+
+const originOf = (address: string) => {
+  try {
+    return new URL(address).origin
+  } catch {
+    return null
+  }
+}
 
 export function previewShot(
   event: MessageEvent,
@@ -68,6 +90,7 @@ export function DevPreviewPanel({
   onAddToChat,
   onOpenTerminal,
   onServerLogs,
+  onOpenSettings,
 }: {
   projectId: string
   active?: boolean
@@ -76,7 +99,30 @@ export function DevPreviewPanel({
   onAddToChat?: (block: string, images: File[], targetId: string) => void
   onOpenTerminal?: () => void
   onServerLogs?: (server: DevServer) => void
+  onOpenSettings?: () => void
 }) {
+  const browserSettings = useBrowserSettings()
+  const projectBrowser = useBrowserSettings(projectId)
+  const [recentsOpen, setRecentsOpen] = useState(false)
+  const recentsToggle = useRef<HTMLButtonElement>(null)
+  const recentsMenu = useRef<HTMLDivElement>(null)
+  const closeRecents = () => {
+    setRecentsOpen(false)
+    recentsToggle.current?.focus()
+  }
+  useEffect(() => {
+    if (!recentsOpen) return
+    recentsMenu.current?.querySelector<HTMLButtonElement>('[data-recent-site]')?.focus()
+    const outside = (event: PointerEvent) => {
+      if (
+        !recentsMenu.current?.contains(event.target as Node) &&
+        !recentsToggle.current?.contains(event.target as Node)
+      )
+        setRecentsOpen(false)
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [recentsOpen])
   const [url, setUrl] = useState(() =>
     normalizePreviewUrl(localStorage.getItem(previewUrlKey(projectId)) ?? ''),
   )
@@ -338,6 +384,7 @@ export function DevPreviewPanel({
       }
       const location = previewLocation(event, proxyUrl, url, iframe.current?.contentWindow ?? null)
       if (location) {
+        recordRecentSite(projectId, location, event.data.ok, [origin])
         currentAddress.current = location
         if (document.activeElement !== addressInput.current) setInput(location)
         return
@@ -383,7 +430,7 @@ export function DevPreviewPanel({
     }
     window.addEventListener('message', receive)
     return () => window.removeEventListener('message', receive)
-  }, [proxyUrl, url, navigate])
+  }, [proxyUrl, url, navigate, projectId])
   const followVersion = useRef(0)
   const lastLive = useRef<(DevServer & { pid?: number }) | null>(null)
   const waiting = useRef<{ id: string; pid?: number; since: number } | null>(null)
@@ -428,7 +475,11 @@ export function DevPreviewPanel({
           lastLive.current = next
           if (previous?.url !== address || previous.pid !== next.pid || waiting.current) {
             setServerError(null)
-            if (editVersion.current === followVersion.current) {
+            if (
+              !currentAddress.current ||
+              (readBrowserSettings(projectId).onLaunch === 'follow' &&
+                editVersion.current === followVersion.current)
+            ) {
               if (previous && currentAddress.current === address) setRevision((value) => value + 1)
               setUrl(address)
               setInput(address)
@@ -591,6 +642,58 @@ export function DevPreviewPanel({
     pickerMode(false)
   }
 
+  const recentKeys = (event: ReactKeyboardEvent<HTMLDivElement>, popup: boolean) => {
+    if (event.key === 'Escape' && popup) {
+      event.preventDefault()
+      closeRecents()
+      return
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    event.preventDefault()
+    const buttons = [
+      ...event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-recent-site]'),
+    ]
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    buttons[
+      (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length
+    ]?.focus()
+  }
+  const recentRows = (popup: boolean) =>
+    projectBrowser.sites.map((site) => (
+      <div key={site} className="flex items-center gap-2 rounded-control hover:bg-app-elevated">
+        <button
+          type="button"
+          role={popup ? 'menuitem' : undefined}
+          data-recent-site
+          className="flex-1 truncate px-2 py-2 text-left text-xs text-app focus-visible:outline-app-accent"
+          onClick={() => {
+            navigate(`${site}/`)
+            if (popup) closeRecents()
+          }}
+        >
+          {new URL(site).host}
+        </button>
+        <Button
+          type="button"
+          size="icon-compact"
+          variant="ghost"
+          aria-label={`Remove ${new URL(site).host}`}
+          onClick={() => {
+            const sites = projectBrowser.sites.filter((entry) => entry !== site)
+            writeBrowserSettings(projectId, { sites })
+            // The last row takes ◷ with it: focus lands on the address, which always exists.
+            if (popup && sites.length > 0) recentsToggle.current?.focus()
+            else {
+              setRecentsOpen(false)
+              addressInput.current?.focus()
+            }
+          }}
+        >
+          <X aria-hidden />
+        </Button>
+      </div>
+    ))
+
   return (
     <section className="relative flex flex-1 min-h-0 min-w-0 flex-col">
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-app px-3 py-2 text-xs">
@@ -716,6 +819,17 @@ export function DevPreviewPanel({
               role="menu"
               className="absolute right-0 top-full mt-1.5 min-w-48 rounded-control bg-app-surface border border-app shadow-2xl p-1 z-50 text-xs"
             >
+              <button
+                type="button"
+                role="menuitem"
+                className="w-full rounded-control px-2 py-1 text-left hover:bg-app-elevated"
+                onClick={() => {
+                  setOptionsOpen(false)
+                  onOpenSettings?.()
+                }}
+              >
+                Browser settings
+              </button>
               <div className="flex w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated">
                 <span className="mr-auto">Zoom</span>
                 <button
@@ -857,9 +971,22 @@ export function DevPreviewPanel({
           />
         </div>
       ) : (
-        <div className="flex-1 min-h-0" />
+        <div className="flex flex-1 min-h-0 items-center justify-center">
+          {browserSettings.recentSites && projectBrowser.sites.length > 0 && (
+            // biome-ignore lint/a11y/noNoninteractiveElementInteractions: toolbar vertical; las flechas recorren sus sitios como en el menú ◷.
+            <div
+              role="toolbar"
+              aria-orientation="vertical"
+              aria-label="Recent sites"
+              className="w-full max-w-sm p-3"
+              onKeyDown={(event) => recentKeys(event, false)}
+            >
+              {recentRows(false)}
+            </div>
+          )}
+        </div>
       )}
-      <footer className="flex h-9 shrink-0 items-center gap-1.5 border-t border-app px-2 text-xs">
+      <footer className="relative flex h-9 shrink-0 items-center gap-1.5 border-t border-app px-2 text-xs">
         <Tooltip content={action}>
           <Button
             type="button"
@@ -907,6 +1034,51 @@ export function DevPreviewPanel({
               )}
             </Tooltip>
           </span>
+        )}
+        {running &&
+          server.url &&
+          projectBrowser.onLaunch === 'keep' &&
+          originOf(currentAddress.current) !== originOf(server.url) && (
+            <Tooltip content="Open server">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-compact"
+                aria-label="Open server"
+                onClick={() => navigate(server.url as string)}
+              >
+                <Server aria-hidden />
+              </Button>
+            </Tooltip>
+          )}
+        {url && browserSettings.recentSites && projectBrowser.sites.length > 0 && (
+          <div className="relative ml-auto">
+            <Tooltip content="Recent sites">
+              <Button
+                ref={recentsToggle}
+                type="button"
+                size="icon-compact"
+                variant="ghost"
+                aria-label="Recent sites"
+                aria-haspopup="menu"
+                aria-expanded={recentsOpen}
+                onClick={() => setRecentsOpen((open) => !open)}
+              >
+                <History aria-hidden />
+              </Button>
+            </Tooltip>
+            {recentsOpen && (
+              <div
+                ref={recentsMenu}
+                role="menu"
+                aria-label="Recent sites"
+                className="absolute bottom-full right-0 mb-2 min-w-64 rounded-control border border-app bg-app-surface p-1 shadow-2xl z-50"
+                onKeyDown={(event) => recentKeys(event, true)}
+              >
+                {recentRows(true)}
+              </div>
+            )}
+          </div>
         )}
       </footer>
       {selections.length > 0 && (

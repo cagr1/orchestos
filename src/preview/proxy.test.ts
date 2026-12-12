@@ -141,7 +141,7 @@ test('external proxy strips policies and cookies and retargets cross-origin redi
   expect(response.headers.getSetCookie()).toEqual([])
   const html = await response.text()
   expect(html).toContain(
-    `<script>window.__orchestosUpstream=${JSON.stringify(upstream)};</script><script src="/__orchestos/picker.js"></script>`,
+    `<script>window.__orchestosStatus=200;window.__orchestosUpstream=${JSON.stringify(upstream)};</script><script src="/__orchestos/picker.js"></script>`,
   )
   const same = await fetch(new URL('/same', proxy.url), { redirect: 'manual' })
   expect(same.headers.get('location')).toBe(`${proxy.url}/next?a=1`)
@@ -240,5 +240,26 @@ test('VIS.5.1 external proxy asks for compression and serves the decoded body', 
   } finally {
     proxy.stop()
     upstream.stop(true)
+  }
+})
+
+test('VIS.6.3 proxy tells the picker the document status so only successful pages count', async () => {
+  const target = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch(req) {
+      const status = Number(new URL(req.url).pathname.slice(1)) || 200
+      return new Response('<head></head><p>page</p>', {
+        status,
+        headers: { 'content-type': 'text/html' },
+      })
+    },
+  })
+  stops.push(() => target.stop(true))
+  const proxy = await startPreviewProxy(target.url.href)
+  stops.push(proxy.stop)
+  for (const status of [200, 404, 500]) {
+    const html = await (await fetch(new URL(`/${status}`, proxy.url))).text()
+    expect(html).toContain(`<script>window.__orchestosStatus=${status};</script>`)
   }
 })

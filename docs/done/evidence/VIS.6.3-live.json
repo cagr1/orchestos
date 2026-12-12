@@ -1,0 +1,96 @@
+[
+  {
+    "flujo": "vis6-recents",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "Visita dos sitios locales y una página con error",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "◷ lista solo orígenes visitados con éxito, último primero",
+        "ok": true,
+        "detalle": "[\"127.0.0.1:58875\",\"127.0.0.1:58874\"]"
+      },
+      {
+        "nombre": "Flechas recorren la lista y Escape devuelve el foco a ◷",
+        "ok": true,
+        "detalle": "{\"firstFocused\":\"127.0.0.1:58875\",\"second\":\"127.0.0.1:58874\",\"wrapped\":\"127.0.0.1:58875\"}"
+      },
+      {
+        "nombre": "Enter abre la raíz del sitio elegido y cierra el menú",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "El lienzo vacío muestra la lista sin ◷",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Quitar una fila la retira de la lista",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "⋯ abre directamente Settings → Browser",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "La sección muestra el proyecto una vez y sus filas",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Back to app recupera proyecto, disposición, dirección y foco",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Recent sites apagado oculta ◷ y no registra visitas",
+        "ok": true,
+        "detalle": "[\"127.0.0.1:58874\"]"
+      },
+      {
+        "nombre": "Clear… pide confirmación con el proyecto y vacía sus recientes",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Sin recientes no hay ◷ y la página sigue abierta",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Buscar \"browser\" encuentra Settings → Browser",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Buscar \"recientes\" encuentra Settings → Browser",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Keep page tras recarga conserva la página y ofrece el servidor nuevo",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "El pie abre el servidor del proyecto",
+        "ok": true,
+        "detalle": "ok"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-83774/vis6-recents/recents-menu.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-83774/vis6-recents/recents-empty.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-83774/vis6-recents/settings-browser.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-83774/vis6-recents/keep-page.png"
+    ]
+  }
+]

@@ -48,6 +48,12 @@ type Scenario = {
   stop?: boolean
   stoppedEntry?: Process
   rejectStart?: boolean
+  /** Seeded localStorage, as left by an earlier page load. */
+  storage?: Record<string, string>
+  /** Controls pressed by name once the panel settles, re-rendering after each. */
+  clicks?: string[]
+  /** localStorage written after the clicks, as another tab or a later visit would. */
+  restore?: Record<string, string>
   waitFor: string
 }
 
@@ -60,6 +66,7 @@ function preview(options: Scenario): {
   posts: unknown[]
   saved: string[]
   controls: { name: string; disabled: boolean }[]
+  focused?: string
 } {
   // Isolate hook doubles so other component tests retain real React.
   const result = Bun.spawnSync([
@@ -88,8 +95,9 @@ function preview(options: Scenario): {
       },
       useEffect(effect) { if (initial) effects.push(effect); },
       useCallback(callback) { return callback; },
+      useSyncExternalStore(subscribe, getSnapshot) { return getSnapshot(); },
     }));
-    const storage = new Map();
+    const storage = new Map(Object.entries(options.storage ?? {}));
     globalThis.localStorage = {
       getItem: (key) => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value),
@@ -131,6 +139,17 @@ function preview(options: Scenario): {
     const { DevPreviewPanel } = await import(${JSON.stringify(`${import.meta.dir}/DevPreviewPanel.tsx`)});
     let nodes = [];
     let clicked = false;
+    let focused;
+    // Object refs get a focusable stand-in so focus moves can be asserted without a DOM.
+    function attachRefs() {
+      for (const node of nodes) {
+        const ref = node.props.ref;
+        if (!ref || typeof ref !== 'object' || (ref.current !== null && !ref.current?.standIn)) continue;
+        const name = node.props['data-dev-browser-address'] ? 'address' : node.props['aria-label'];
+        ref.current = { standIn: true, focus() { focused = name; }, contains: () => false,
+          querySelector: () => null, querySelectorAll: () => [] };
+      }
+    }
     function render() {
       cursor = 0;
       dirty = false;
@@ -165,7 +184,7 @@ function preview(options: Scenario): {
         controls: nodes.filter((node) => node.props['aria-label']).map((node) => ({
           name: node.props['aria-label'], disabled: !!node.props.disabled,
         })),
-        posts, saved,
+        posts, saved, focused,
       };
     }
     try {
@@ -200,6 +219,17 @@ function preview(options: Scenario): {
           await new Promise((resolve) => setTimeout(resolve, 5));
           if (dirty) render();
         }
+      }
+      for (const name of options.clicks ?? []) {
+        attachRefs();
+        const target = control(name);
+        if (!target) throw new Error('No control: ' + name);
+        target.props.onClick();
+        render();
+      }
+      if (options.restore) {
+        for (const [key, value] of Object.entries(options.restore)) storage.set(key, value);
+        render();
       }
       console.log(JSON.stringify(snapshot()));
     } finally {
@@ -412,4 +442,98 @@ test('a rejected Start shows the reason and allows retry', () => {
   expect(result.text).toContain('Permission denied · npm run dev')
   expect(result.statusClass).toContain('text-app-error')
   expect(result.controls).toContainEqual({ name: 'Start server', disabled: false })
+})
+
+const recents = (sites: string[], app: object = {}) => ({
+  'orchestos-browser:': JSON.stringify(app),
+  'orchestos-browser:vis1': JSON.stringify({ sites }),
+})
+
+test('VIS.6.3: the empty canvas lists recent sites with a remove action per row', () => {
+  const result = preview({
+    storage: recents(['http://shop.test', 'http://blog.test']),
+    waitFor: 'Remove shop.test',
+  })
+  expect(result.controls).toContainEqual({ name: 'Remove blog.test', disabled: false })
+  // Only the canvas list carries the name; the footer toggle waits for an open page.
+  expect(result.controls.filter(({ name }) => name === 'Recent sites')).toHaveLength(1)
+  expect(result.posts).toEqual([])
+})
+
+test('VIS.6.3: Recent sites off hides the list and the footer toggle', () => {
+  const result = preview({
+    storage: recents(['http://shop.test'], { recentSites: false }),
+    waitFor: 'Open terminal',
+  })
+  expect(result.controls.some(({ name }) => name.startsWith('Remove '))).toBe(false)
+  expect(result.controls.some(({ name }) => name === 'Recent sites')).toBe(false)
+  const open = preview({
+    storage: recents(['http://shop.test'], { recentSites: false }),
+    entries: [{ command: 'npm run dev', code: null, url: 'http://localhost:5173/' }],
+    waitFor: 'http://localhost:5173/',
+  })
+  expect(open.url).toBe('http://localhost:5173/')
+  expect(open.controls.some(({ name }) => name === 'Recent sites')).toBe(false)
+})
+
+test('VIS.6.3: removing the last recent from ◷ closes the menu and focuses the address', () => {
+  const result = preview({
+    storage: recents(['http://shop.test']),
+    entries: [{ command: 'npm run dev', code: null, url: 'http://localhost:5173/' }],
+    waitFor: 'Recent sites',
+    clicks: ['Recent sites', 'Remove shop.test'],
+    // A site recorded later brings ◷ back closed, not with a stale menu open.
+    restore: recents(['http://blog.test']),
+  })
+  expect(result.focused).toBe('address')
+  expect(result.controls.filter(({ name }) => name === 'Recent sites')).toHaveLength(1)
+})
+
+test('VIS.6.3: with a page open the recents move under the footer toggle', () => {
+  const result = preview({
+    storage: recents(['http://shop.test']),
+    entries: [{ command: 'npm run dev', code: null, url: 'http://localhost:5173/' }],
+    waitFor: 'Recent sites',
+  })
+  expect(result.url).toBe('http://localhost:5173/')
+  expect(result.controls.some(({ name }) => name === 'Remove shop.test')).toBe(false)
+})
+
+test('VIS.6.3: Keep page holds the open page when another server appears and offers it', () => {
+  const result = preview({
+    storage: { 'orchestos-browser:vis1': JSON.stringify({ onLaunch: 'keep' }) },
+    entries: [{ command: 'npm run dev', code: null, url: 'http://localhost:5173/' }],
+    later: [
+      { command: 'node server.mjs', origin: 'agent', code: null, url: 'http://localhost:5174/' },
+    ],
+    waitFor: 'Open server',
+  })
+  expect(result.url).toBe('http://localhost:5173/')
+  expect(result.posts).toEqual([])
+})
+
+test('VIS.6.3: Open server stays hidden inside the server origin and in Follow server', () => {
+  const server = [{ command: 'npm run dev', code: null, url: 'http://localhost:5173/' }]
+  const inside = preview({
+    storage: { 'orchestos-browser:vis1': JSON.stringify({ onLaunch: 'keep' }) },
+    entries: server,
+    waitFor: 'http://localhost:5173/',
+    manual: 'http://localhost:5173/about',
+  })
+  expect(inside.url).toBe('http://localhost:5173/about')
+  expect(inside.controls.some(({ name }) => name === 'Open server')).toBe(false)
+  const follow = preview({
+    entries: server,
+    waitFor: 'http://localhost:5173/',
+    manual: 'http://localhost:4000/',
+  })
+  expect(follow.url).toBe('http://localhost:4000/')
+  expect(follow.controls.some(({ name }) => name === 'Open server')).toBe(false)
+  const away = preview({
+    storage: { 'orchestos-browser:vis1': JSON.stringify({ onLaunch: 'keep' }) },
+    entries: server,
+    waitFor: 'http://localhost:5173/',
+    manual: 'http://localhost:4000/',
+  })
+  expect(away.controls).toContainEqual({ name: 'Open server', disabled: false })
 })

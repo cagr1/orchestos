@@ -5,6 +5,7 @@ import {
   elementPayload,
   type PickElement,
   pickWithScreenshot,
+  previewLocationMessage,
   uniqueSelector,
   upstreamLinkTarget,
   validPreviewZoom,
@@ -176,4 +177,11 @@ test('absolute upstream links stay inside the proxy unless selecting or opening 
   expect(upstreamLinkTarget(link('https://docs.github.com/a'), upstream, proxy, false)).toBeNull()
   expect(upstreamLinkTarget(link('https://github.com/a'), undefined, proxy, false)).toBeNull()
   expect(upstreamLinkTarget(null, upstream, proxy, false)).toBeNull()
+})
+
+test('VIS.6.3 location messages are ok only for a document served below 400', () => {
+  const href = 'http://shop.test/a'
+  expect(previewLocationMessage(href, 200)).toEqual({ type: 'orchestos:location', href, ok: true })
+  for (const status of [404, 500, undefined, '200', null])
+    expect(previewLocationMessage(href, status).ok).toBe(false)
 })
