@@ -16,10 +16,13 @@ Carlos en vivo: editor con fondo propio en 4 temas + pie con ruta completa `dc83
 `bb541178`; CI rojo por orden de readdir `26533dde`; gate `chat-context` alineado a NORTE.2.3 `efc5ef09`.
 
 ## Orden — todo en `/effort medium`
-0. **VIS.6**: 6.1 `34be01f6`, 6.2 cerrado (pie de servidor). Sigue 6.3 (recientes + Settings → Browser) → 6.4
-   (worktree `/private/tmp/vis6-run.qka9Na/four`, arranque parcial). QA: Sol 6.2 medium (Carlos, 12-12).
-   6.3 cerrado. Codex sin cupo (12-12): roster temporal `.git/roster-claude.conf` (Opus QA/delicado, Sonnet
-   mecánico; Carlos). USO.95 cerrado; USO.96 (diff desde el último turno) espera plan + GO.
+0. **VIS.6.4** — disposición y edición continua (VIS.6 §4 + prueba integrada a 1280/1440 con agente real). Arranque
+   parcial en worktree `/private/tmp/vis6-run.qka9Na/four` (ResizableAside, dev-browser; spec y notas en
+   `.git/vis6-pausa/`). Worktree `two` ya integrado: se puede borrar. Cerrados 12-12: 6.2 `8188e181`, 6.3 `027ace16`,
+   USO.95 prompt ↔ herramientas `2fa252f5`; CI verde.
+   Roster: Codex sin cupo 12-12 → `DELEGATE_ROSTER=.git/roster-claude.conf` (Opus QA y delicado, Sonnet mecánico,
+   Haiku leer; Carlos). Con Codex de vuelta, QA = Sol 6.2 medium (Carlos). Ver "Clear…" de Settings → Browser en vivo
+   (en captura se ve relleno, quizá foco).
 1. **USO.93** — micro-interacciones: grabar Orca y Claude Desktop con agente trabajando; primer lote estado del
    agente (sidebar + pestaña) y entrada de bloques en el hilo.
 2. **NORTE.2 en vivo con Carlos**; luego NORTE.2.6 (spec listo, espera GO de la plantilla de `delegate`) y USO.74.2.
@@ -36,6 +39,7 @@ el dashboard se arranca dentro de Orca hereda su `CODEX_HOME`. `delegate` siempr
 simple y anotarlo"; uno rígido (selectores exactos) lo hizo parar dos veces. `qa` exige spec en archivo, no texto.
 
 ## Decisiones pendientes de Carlos
+- USO.96 (PLAN): "qué cambió desde tu último turno" en vez de repetir el estado; necesita plan corto + GO.
 - GO a la plantilla de `delegate` (`~/.agent-method/bin/delegate:120`, método de todos los proyectos): caso no
   cubierto → si es reversible y no es decisión de producto, elegir lo más simple, seguir y anotarlo en "Supuestos";
   si es producto/permiso/destructivo, hacer el resto y devolver esa parte con opciones y recomendación.
