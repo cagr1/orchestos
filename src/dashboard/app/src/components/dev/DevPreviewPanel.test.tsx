@@ -22,7 +22,15 @@ test('preview screenshots require the iframe origin, source, PNG prefix and size
     expect(previewShot(event as MessageEvent, origin, source)).toBeNull()
 })
 
-type Process = { command: string; origin?: string; code: number | null; url?: string }
+type Process = {
+  id?: string
+  pid?: number
+  command: string
+  origin?: string
+  code: number | null
+  url?: string
+  port?: number
+}
 type Scenario = {
   entries?: Process[]
   command?: string | null
@@ -37,14 +45,21 @@ type Scenario = {
   manual?: string
   /** Press the Browser's Start button once it appears (NORTE.2.14: opening the Browser starts nothing). */
   start?: boolean
+  stop?: boolean
+  stoppedEntry?: Process
+  rejectStart?: boolean
   waitFor: string
 }
 
 function preview(options: Scenario): {
   url?: string
   text: string
+  statusClass: string
+  separatorClass: string
+  lists: number
   posts: unknown[]
   saved: string[]
+  controls: { name: string; disabled: boolean }[]
 } {
   // Isolate hook doubles so other component tests retain real React.
   const result = Bun.spawnSync([
@@ -80,25 +95,32 @@ function preview(options: Scenario): {
       setItem: (key, value) => storage.set(key, value),
     };
     const posts = [], saved = [];
-    let started = false, commandRead = false, lists = 0;
+    let started = false, stopped = false, lists = 0;
     globalThis.fetch = async (path, init = {}) => {
       const url = new URL(path, 'http://localhost');
       if (url.pathname.startsWith('/api/dev-processes') && url.searchParams.get('project') !== 'vis1')
         throw new Error('Missing project scope');
       if (url.pathname === '/api/dev-processes/command') {
-        commandRead = true;
         if (options.commands) return Response.json({ command: options.commands.shift() ?? null });
         return Response.json({ command: options.command ?? null });
       }
       if (url.pathname === '/api/dev-processes') {
         if (init.method === 'POST') {
           posts.push(JSON.parse(init.body));
+          if (options.rejectStart) return Response.json({ error: 'Permission denied' }, { status: 400 });
           started = true;
           return new Response('Started');
         }
+        lists++;
+        if (stopped) return Response.json([options.stoppedEntry ?? { id: 'fixture', command: 'npm run dev', code: 143 }]);
         if (started && options.sequence) return Response.json(options.sequence.length > 1 ? options.sequence.shift() : options.sequence[0]);
-        if (options.later && ++lists > 3) return Response.json(options.later);
+        if (options.later && lists > 3) return Response.json(options.later);
         return Response.json((started ? options.next : options.entries) ?? []);
+      }
+      if (url.pathname === '/api/dev-processes/fixture/stop' && init.method === 'POST') {
+        posts.push(url.pathname);
+        stopped = true;
+        return Response.json({ portFree: true });
       }
       if (init.method === 'PUT') {
         saved.push(JSON.parse(init.body).url);
@@ -113,7 +135,7 @@ function preview(options: Scenario): {
       cursor = 0;
       dirty = false;
       nodes = [];
-      const tree = DevPreviewPanel({ projectId: 'vis1', targets: [], activeTargetId: null });
+      const tree = DevPreviewPanel({ projectId: 'vis1', targets: [], activeTargetId: null, onServerLogs() {} });
       function visit(node) {
         React.Children.forEach(node, (child) => {
           if (React.isValidElement(child)) {
@@ -130,10 +152,19 @@ function preview(options: Scenario): {
       if (Array.isArray(node)) return node.map(text).join('');
       return React.isValidElement(node) ? text(node.props.children) : '';
     }
+    function control(name) {
+      return nodes.find((node) => node.props['aria-label'] === name);
+    }
     function snapshot() {
       return {
         url: nodes.find((node) => node.type === 'iframe')?.props.src,
-        text: nodes.filter((node) => node.type === 'p' || node.type === 'div').map(text).join(' '),
+        text: text(nodes.find((node) => node.type === 'footer')),
+        statusClass: nodes.find((node) => node.props.id === 'dev-preview-server-status')?.props.className ?? '',
+        separatorClass: nodes.find((node) => node.type === 'span' && text(node).endsWith(' · '))?.props.className ?? '',
+        lists,
+        controls: nodes.filter((node) => node.props['aria-label']).map((node) => ({
+          name: node.props['aria-label'], disabled: !!node.props.disabled,
+        })),
         posts, saved,
       };
     }
@@ -144,23 +175,31 @@ function preview(options: Scenario): {
       while (true) {
         await new Promise((resolve) => setTimeout(resolve, 5));
         if (dirty) render();
-        const start = options.start && !clicked && nodes.find((node) => node.type === 'button' && text(node) === 'Start');
-        if (start) {
+        const action = !clicked && (options.start ? control('Start server') : options.stop && control('Stop server'));
+        if (action && !action.props.disabled) {
           clicked = true;
-          start.props.onClick();
+          action.props.onClick();
+          action.props.onClick();
           continue;
         }
         const state = snapshot();
-        if (state.url === options.waitFor || state.text.includes(options.waitFor)) {
-          if (options.command !== undefined || commandRead || state.url) break;
-        }
+        if (state.url === options.waitFor || state.text.includes(options.waitFor) || control(options.waitFor)) break;
         if (Date.now() >= deadline) throw new Error('Preview did not settle: ' + JSON.stringify(state));
       }
       if (options.manual) {
+        const beforeManual = lists;
         nodes.find((node) => node.type === 'input').props.onChange({ target: { value: options.manual } });
         render();
         nodes.find((node) => node.type === 'input').props.onKeyDown({ key: 'Enter' });
         render();
+        if (options.later) {
+          while (lists <= Math.max(3, beforeManual)) {
+            await new Promise((resolve) => setTimeout(resolve, 5));
+            if (Date.now() >= deadline) throw new Error('No poll after manual navigation');
+          }
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          if (dirty) render();
+        }
       }
       console.log(JSON.stringify(snapshot()));
     } finally {
@@ -214,8 +253,13 @@ test('Preview reports a process exit before a URL', () => {
     next: [{ command: 'npm run dev', code: 1 }],
     waitFor: 'Dev server exited (1)',
   })
-  expect(result.text).toContain('Dev server exited (1)')
-  expect(result.text).not.toContain('Run your dev server')
+  expect(result.text).toContain('Dev server exited (1) · npm run dev')
+  expect(result.statusClass).toContain('text-app-error')
+  expect(result.controls).toContainEqual({ name: 'Start server', disabled: false })
+  expect(result.controls).toContainEqual({
+    name: 'Open server terminal: Dev server exited (1) · npm run dev',
+    disabled: false,
+  })
   expect(result.url).toBeUndefined()
 })
 
@@ -242,7 +286,6 @@ test('NORTE.2.14: opening the Browser offers Start with the detected command and
   })
   expect(result.posts).toEqual([])
   expect(result.text).not.toContain('Starting')
-  expect(result.text).not.toContain('Run your dev server')
 })
 
 test('NORTE.2.14 qa: the Browser follows the agent when it replaces a server already shown', () => {
@@ -256,9 +299,9 @@ test('NORTE.2.14 qa: the Browser follows the agent when it replaces a server alr
   expect(result.url).toBe('http://localhost:5174/')
 })
 
-test('Preview without a command retains its empty text', () => {
-  const result = preview({ waitFor: 'Run your dev server in the terminal and enter its URL above' })
-  expect(result.text).toContain('Run your dev server in the terminal and enter its URL above')
+test('Preview without a command offers the project terminal', () => {
+  const result = preview({ waitFor: 'Open terminal' })
+  expect(result.controls).toContainEqual({ name: 'Open terminal', disabled: false })
   expect(result.posts).toEqual([])
 })
 
@@ -266,9 +309,107 @@ test('a manually entered URL wins while a dev process is starting', () => {
   const result = preview({
     start: true,
     command: 'npm run dev',
-    waitFor: 'Starting npm run dev…',
+    waitFor: 'Starting',
     manual: 'http://localhost:4000/',
+    later: [{ command: 'npm run dev', code: null, url: 'http://localhost:5173/' }],
   })
   expect(result.url).toBe('http://localhost:4000/')
-  expect(result.text).not.toContain('Starting')
+  expect(result.text).toContain('Running')
+  expect(result.lists).toBeGreaterThan(3)
+})
+
+test('a live server without a URL reports Starting and offers Stop for that process only', () => {
+  const result = preview({
+    command: 'npm run dev',
+    entries: [{ command: 'npm run dev', code: null }],
+    waitFor: 'Starting',
+  })
+  expect(result.controls).toContainEqual({ name: 'Stop server', disabled: false })
+  expect(result.text).toContain('Starting · npm run dev')
+  expect(result.statusClass).not.toContain('text-app-error')
+  expect(result.controls).toContainEqual({
+    name: 'Open server terminal: Starting · npm run dev',
+    disabled: false,
+  })
+  expect(result.controls.some(({ name }) => name === 'Start server')).toBe(false)
+  expect(result.posts).toEqual([])
+})
+
+test('an external URL offers Start without a managed process', () => {
+  const result = preview({
+    command: 'npm run dev',
+    saved: 'https://example.test/',
+    waitFor: 'Start server',
+  })
+  expect(result.controls).toContainEqual({ name: 'Start server', disabled: false })
+  expect(result.controls.some(({ name }) => name === 'Stop server')).toBe(false)
+  expect(result.posts).toEqual([])
+})
+
+test('the footer identifies the running port while the Browser points at another site', () => {
+  const result = preview({
+    entries: [{ command: 'npm run dev', code: null, url: 'http://localhost:5173/', port: 5173 }],
+    waitFor: 'http://localhost:5173/',
+    manual: 'https://example.test/',
+  })
+  expect(result.text).toContain('Running · :5173')
+  expect(result.controls).toContainEqual({ name: 'Stop server', disabled: false })
+  expect(result.posts).toEqual([])
+})
+
+test('Stop targets the managed process and preserves the page URL', () => {
+  const entry = { id: 'fixture', command: 'npm run dev', code: null, url: 'http://localhost:5173/' }
+  const result = preview({
+    command: 'npm install && npm run dev',
+    entries: [entry],
+    stop: true,
+    waitFor: 'Stopped · npm install && npm run dev',
+  })
+  expect(result.posts).toEqual(['/api/dev-processes/fixture/stop'])
+  expect(result.url).toBe(entry.url)
+  expect(result.text).toContain('Stopped · npm install && npm run dev')
+  expect(result.statusClass).not.toContain('text-app-error')
+  expect(result.controls).toContainEqual({
+    name: 'Open server terminal: Stopped · npm install && npm run dev',
+    disabled: false,
+  })
+  expect(result.controls).toContainEqual({ name: 'Start server', disabled: false })
+})
+
+test('Stop remains neutral when the agent replaced the displayed PID before Stop', () => {
+  const result = preview({
+    command: 'npm run dev',
+    entries: [{ id: 'fixture', pid: 100, command: 'npm run dev', code: null }],
+    stoppedEntry: { id: 'fixture', pid: 200, command: 'npm run dev', code: 143 },
+    stop: true,
+    waitFor: 'Start server',
+  })
+  expect(result.posts).toEqual(['/api/dev-processes/fixture/stop'])
+  expect(result.text).toContain('Stopped · npm run dev')
+  expect(result.statusClass).not.toContain('text-app-error')
+})
+
+test('the footer preserves separator spacing without repeating its accessible description', () => {
+  const result = preview({
+    entries: [{ command: 'bun server.ts', code: null, url: 'http://localhost:5173/' }],
+    waitFor: 'Running',
+  })
+  expect(result.separatorClass.split(' ')).toContain('whitespace-pre')
+  expect(result.controls).toContainEqual({
+    name: 'Open server terminal: Running · bun server.ts',
+    disabled: false,
+  })
+})
+
+test('a rejected Start shows the reason and allows retry', () => {
+  const result = preview({
+    start: true,
+    rejectStart: true,
+    command: 'npm run dev',
+    waitFor: 'Permission denied',
+  })
+  expect(result.posts).toHaveLength(1)
+  expect(result.text).toContain('Permission denied · npm run dev')
+  expect(result.statusClass).toContain('text-app-error')
+  expect(result.controls).toContainEqual({ name: 'Start server', disabled: false })
 })

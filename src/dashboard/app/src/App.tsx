@@ -942,6 +942,19 @@ export default function App() {
   const focusDevBrowser = () => {
     devBrowserPanel.current?.querySelector<HTMLInputElement>('[data-dev-browser-address]')?.focus()
   }
+  const handleServerLogs = (server: DevServer) => {
+    if (!showCodeTools || !currentProjectId) return
+    setFocusedBrowserProject(null)
+    flushSync(() =>
+      updateDevTabs(currentProjectId, (state) => ({
+        tabs: state.tabs.some((tab) => tab.id === server.id)
+          ? state.tabs
+          : [...state.tabs, { type: 'process', id: server.id, command: server.command }],
+        activeId: server.id,
+      })),
+    )
+    if (!focusDevEditor()) devWorkPanel.current?.focus()
+  }
   const handleOpenPreview = () => {
     if (!currentProject) return
     if (!devBrowserOpen)
@@ -2706,6 +2719,12 @@ export default function App() {
                         <DevPreviewPanel
                           key={`${currentProject.id}:${previewRevision}`}
                           projectId={currentProject.id}
+                          onOpenTerminal={() => {
+                            setFocusedBrowserProject(null)
+                            flushSync(handleOpenTerminal)
+                            if (!focusDevEditor()) devWorkPanel.current?.focus()
+                          }}
+                          onServerLogs={handleServerLogs}
                           active={devBrowserOpen}
                           targets={activeDevTabs.tabs.flatMap((tab) => {
                             if (tab.type !== 'session') return []
@@ -2842,17 +2861,7 @@ export default function App() {
                       })
                       .catch(() => {})
                   },
-                  onLogs: (server) =>
-                    showCodeTools &&
-                    updateDevTabs(currentProjectId, (state) => ({
-                      tabs: state.tabs.some((tab) => tab.id === server.id)
-                        ? state.tabs
-                        : [
-                            ...state.tabs,
-                            { type: 'process', id: server.id, command: server.command },
-                          ],
-                      activeId: server.id,
-                    })),
+                  onLogs: handleServerLogs,
                 }
               : undefined
           }

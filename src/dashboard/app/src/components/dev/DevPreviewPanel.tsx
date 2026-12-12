@@ -5,14 +5,20 @@ import {
   ChevronDown,
   Copy,
   ExternalLink,
+  LoaderCircle,
   MoreHorizontal,
   MousePointerClick,
+  Play,
   RotateCw,
+  Square,
+  Terminal,
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getPreviewUrl, savePreviewUrl } from '@/api/projects'
 import { ProviderLogo } from '@/components/common/ProviderLogos'
+import type { DevServer } from '@/components/layout/DevServersEntry'
+import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { localPreviewUrl } from '../../../../../preview/local-url'
 import type { ElementPayload } from '../../../../../preview/picker'
@@ -60,12 +66,16 @@ export function DevPreviewPanel({
   targets,
   activeTargetId,
   onAddToChat,
+  onOpenTerminal,
+  onServerLogs,
 }: {
   projectId: string
   active?: boolean
   targets: AddToChatTarget[]
   activeTargetId: string | null
   onAddToChat?: (block: string, images: File[], targetId: string) => void
+  onOpenTerminal?: () => void
+  onServerLogs?: (server: DevServer) => void
 }) {
   const [url, setUrl] = useState(() =>
     normalizePreviewUrl(localStorage.getItem(previewUrlKey(projectId)) ?? ''),
@@ -112,22 +122,23 @@ export function DevPreviewPanel({
   }, [optionsOpen])
   const [invalid, setInvalid] = useState(false)
   const [revision, setRevision] = useState(0)
-  const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null)
-  const [offer, setOffer] = useState<string | null>(null)
-  const startRef = useRef<((command: string) => Promise<void>) | null>(null)
+  const [server, setServer] = useState<(DevServer & { pid?: number }) | null>(null)
+  const [command, setCommand] = useState<string | null>(null)
+  const [pending, setPending] = useState<'start' | 'stop' | null>(null)
+  const [serverError, setServerError] = useState<string | null>(null)
+  const [urlTimedOut, setUrlTimedOut] = useState(false)
+  const request = useRef({ pending: false, inFlight: false, version: 0 })
+  const stoppedServer = useRef<(DevServer & { pid?: number }) | null>(null)
+  const processesPath = `/api/dev-processes?project=${encodeURIComponent(projectId)}`
   const [proxy, setProxy] = useState<{ target: string; url: string } | null>(null)
   const [unreachable, setUnreachable] = useState<string | null>(null)
   const redirected = useRef<string | null>(null)
   const editVersion = useRef(0)
-  const manualProject = useRef<string | null>(null)
   const navigate = useCallback(
     (next: string) => {
       setUrl(next)
       setInput(next)
       currentAddress.current = next
-      manualProject.current = projectId
-      setStatus(null)
-      setOffer(null)
       editVersion.current++
       localStorage.setItem(previewUrlKey(projectId), next)
       void savePreviewUrl(projectId, next).catch(() => {})
@@ -373,117 +384,196 @@ export function DevPreviewPanel({
     window.addEventListener('message', receive)
     return () => window.removeEventListener('message', receive)
   }, [proxyUrl, url, navigate])
+  const followVersion = useRef(0)
+  const lastLive = useRef<(DevServer & { pid?: number }) | null>(null)
+  const waiting = useRef<{ id: string; pid?: number; since: number } | null>(null)
   useEffect(() => {
-    if (!active || manualProject.current === projectId) return
-    const saved = normalizePreviewUrl(localStorage.getItem(previewUrlKey(projectId)) ?? '')
-    setUrl(saved)
-    setInput(saved ?? '')
-    setInvalid(false)
-    setStatus(null)
-    setOffer(null)
     const controller = new AbortController()
-    const version = editVersion.current
-    let pollTimer: ReturnType<typeof setTimeout> | undefined
-    let deadlineTimer: ReturnType<typeof setTimeout> | undefined
-    const current = () => !controller.signal.aborted && editVersion.current === version
-    const choose = (next: string) => {
-      if (!current()) return
-      setUrl(next)
-      setInput(next)
-      setStatus(null)
-      setOffer(null)
-      localStorage.setItem(previewUrlKey(projectId), next)
-      void savePreviewUrl(projectId, next).catch(() => {})
-      clearTimeout(deadlineTimer)
-    }
-    const path = `/api/dev-processes?project=${encodeURIComponent(projectId)}`
-    type Process = { command: string; code: number | null; url?: string }
-    const list = async (): Promise<Process[]> => {
-      const response = await fetch(path, { signal: controller.signal })
-      if (!response.ok) throw new Error('Dev processes unavailable')
-      return response.json()
-    }
-    void (async () => {
-      const stored = await getPreviewUrl(projectId, controller.signal).catch(() => null)
-      if (!current()) return
-      const next = typeof stored === 'string' ? normalizePreviewUrl(stored) : null
-      if (next) {
+    void getPreviewUrl(projectId, controller.signal)
+      .then((stored) => {
+        if (controller.signal.aborted || editVersion.current || lastLive.current) return
+        const next = typeof stored === 'string' ? normalizePreviewUrl(stored) : null
+        if (!next) return
         setUrl(next)
         setInput(next)
         localStorage.setItem(previewUrlKey(projectId), next)
-      }
-      // NORTE.2.14: abrir el Browser no arranca nada (ningún referente lo hace, INS-2026-038). Muestra el servidor
-      // vivo, sea de quien sea; si no hay, ofrece Start con el comando detectado. Un proyecto vacío gana su
-      // comando durante la sesión (NORTE.2.2), y el agente puede arrancar o reemplazar el servidor (NORTE.2.13).
-      let started: string | null = null
-      let posted = false
-      let exited: number | null = null
-      let shown: string | null = null
-      startRef.current = async (command: string) => {
-        if (!current()) return
-        started = command
-        posted = false
-        exited = null
-        setOffer(null)
-        setStatus({ text: `Starting ${command}…` })
-        clearTimeout(deadlineTimer)
-        deadlineTimer = setTimeout(() => {
-          if (current()) setStatus({ text: `No URL from ${command}` })
-        }, 90_000)
-        const response = await fetch(path, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ command, origin: 'preview' }),
-          signal: controller.signal,
-        })
-        if (!response.ok) {
-          started = null
-          throw new Error('Dev process could not start')
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [projectId])
+
+  useEffect(() => {
+    if (!active) return
+    const controller = new AbortController()
+    const { signal } = controller
+    let timer: ReturnType<typeof setTimeout>
+    const poll = async () => {
+      const version = request.current.version
+      try {
+        const response = await fetch(processesPath, { signal })
+        if (!response.ok) return
+        const entries = (await response.json()) as (DevServer & { pid?: number })[]
+        if (signal.aborted || version !== request.current.version || request.current.inFlight)
+          return
+
+        const next = entries.at(-1) ?? null
+        if (next?.code === null) stoppedServer.current = null
+        setServer(next)
+        request.current.pending = false
+        setPending(null)
+
+        if (next?.code === null && next.url) {
+          const previous = lastLive.current
+          const address = next.url
+          lastLive.current = next
+          if (previous?.url !== address || previous.pid !== next.pid || waiting.current) {
+            setServerError(null)
+            if (editVersion.current === followVersion.current) {
+              if (previous && currentAddress.current === address) setRevision((value) => value + 1)
+              setUrl(address)
+              setInput(address)
+              setInvalid(false)
+              localStorage.setItem(previewUrlKey(projectId), address)
+              void savePreviewUrl(projectId, address).catch(() => {})
+            }
+          }
         }
-        posted = true
-      }
-      while (current()) {
-        const processes = await list()
-        if (!current()) return
-        const live = processes.findLast((entry) => entry.code === null && entry.url)
-        // Sigue mirando tras mostrarlo: si el agente reemplaza el servidor, el Browser pasa al nuevo.
-        if (live?.url && live.url !== shown) {
-          shown = live.url
-          choose(live.url)
+        if (next?.code === null && !next.url) {
+          if (waiting.current?.id !== next.id || waiting.current?.pid !== next.pid)
+            waiting.current = { id: next.id, pid: next.pid, since: Date.now() }
+        } else {
+          waiting.current = null
         }
-        const server = processes.at(-1)
-        if (!live && posted && server?.code != null && exited !== server.code) {
-          exited = server.code
-          clearTimeout(deadlineTimer)
-          setStatus({ text: `Dev server exited (${server.code})`, error: true })
-        }
-        if (!started && !live) {
-          const response = await fetch(
+        setUrlTimedOut(!!waiting.current && Date.now() - waiting.current.since >= 90_000)
+
+        if (next?.code !== null) {
+          const detected = await fetch(
             `/api/dev-processes/command?project=${encodeURIComponent(projectId)}`,
-            { signal: controller.signal },
+            {
+              signal,
+            },
           )
-          if (!response.ok) return
-          const { command } = (await response.json()) as { command: string | null }
-          if (!current()) return
-          setOffer(server?.code === null ? null : command)
+          if (!detected.ok) return
+          const result = (await detected.json()) as { command: string | null }
+          if (!signal.aborted) setCommand(result.command)
+        } else {
+          setCommand(null)
         }
-        await new Promise((resolve) => {
-          pollTimer = setTimeout(resolve, 1000)
-        })
+      } catch {
+        // The next poll can recover from a failed read.
+      } finally {
+        if (!signal.aborted) timer = setTimeout(poll, 1000)
       }
-    })().catch(failed)
-    function failed() {
-      if (!current()) return
-      clearTimeout(deadlineTimer)
-      setStatus(null)
     }
+    void poll()
     return () => {
       controller.abort()
-      startRef.current = null
-      clearTimeout(pollTimer)
-      clearTimeout(deadlineTimer)
+      clearTimeout(timer)
     }
-  }, [projectId, active])
+  }, [active, processesPath, projectId])
+
+  const running = server?.code === null
+  const actOnServer = async (action: 'start' | 'stop') => {
+    const state = request.current
+    if (state.pending || (action === 'start' && (running || !command))) return
+    if (action === 'stop' && !running) return
+    state.pending = true
+    state.inFlight = true
+    state.version++
+    setPending(action)
+    setServerError(null)
+    if (action === 'start') {
+      followVersion.current = editVersion.current
+      stoppedServer.current = null
+    }
+    const endpoint =
+      action === 'stop'
+        ? `/api/dev-processes/${encodeURIComponent(server?.id ?? '')}/stop?project=${encodeURIComponent(projectId)}`
+        : processesPath
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        ...(endpoint === processesPath && {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ command, origin: 'preview' }),
+        }),
+      })
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as { error?: string } | null
+        throw new Error(body?.error || `HTTP ${response.status}`)
+      }
+      if (action === 'stop') {
+        const { portFree } = (await response.json()) as { portFree: boolean }
+        if (!portFree) setServerError('Port still busy')
+        else stoppedServer.current = server
+      }
+    } catch (error) {
+      setServerError(error instanceof Error ? error.message : String(error))
+      setPending(null)
+      state.pending = false
+    } finally {
+      state.version++
+      state.inFlight = false
+    }
+  }
+
+  const starting = pending === 'start' || (running && !server.url && !urlTimedOut)
+  const address = running && server.port ? normalizePreviewUrl(input) : null
+  const port =
+    running && server.port && (!address || Number(new URL(address).port) !== server.port)
+      ? server.port
+      : undefined
+  const expectedStop = !!stoppedServer.current && stoppedServer.current.id === server?.id
+  const exitError = server?.code != null && server.code !== 0 && !expectedStop
+  const status =
+    serverError ??
+    (pending === 'stop'
+      ? 'Stopping'
+      : starting
+        ? 'Starting'
+        : running
+          ? urlTimedOut
+            ? 'No URL from server'
+            : port
+              ? `Running · :${port}`
+              : 'Running'
+          : server
+            ? exitError
+              ? `Dev server exited (${server.code})`
+              : 'Stopped'
+            : null)
+  const serverCommand = (running ? server.command : command) ?? ''
+  const install = serverCommand.match(/^\S+ install && /)?.[0]
+  const serverDescription = [status, serverCommand].filter(Boolean).join(' · ')
+  const serverLabel = (
+    <>
+      {status && (
+        <span className="shrink-0 whitespace-pre">
+          {status}
+          {serverCommand && ' · '}
+        </span>
+      )}
+      {serverCommand && (
+        <code className="flex min-w-0 whitespace-pre">
+          {install && <span className="shrink-0">{install}</span>}
+          <span className="truncate">{serverCommand.slice(install?.length ?? 0)}</span>
+        </code>
+      )}
+    </>
+  )
+  const action = running
+    ? 'Stop server'
+    : starting || serverCommand
+      ? 'Start server'
+      : 'Open terminal'
+  const ActionIcon =
+    pending || (starting && !running)
+      ? LoaderCircle
+      : running
+        ? Square
+        : serverCommand
+          ? Play
+          : Terminal
 
   const addToChat = (chosen?: string) => {
     const destination = addToChatTarget(targets, activeTargetId, chosen)
@@ -576,21 +666,6 @@ export function DevPreviewPanel({
               navigate(next)
             }}
           />
-          {status && (
-            <p className={status.error ? 'text-app-error' : 'text-app-muted'}>{status.text}</p>
-          )}
-          {url && offer && !status && (
-            <p className="text-app-muted">
-              <button
-                type="button"
-                className="text-app-accent hover:underline"
-                onClick={() => void startRef.current?.(offer).catch(() => setStatus(null))}
-              >
-                Start
-              </button>{' '}
-              · <code>{offer}</code>
-            </p>
-          )}
           {url && unreachable === url && (
             <p className="text-app-muted">
               {new URL(url).host} can't load here ·{' '}
@@ -782,25 +857,60 @@ export function DevPreviewPanel({
           />
         </div>
       ) : (
-        <div className="flex flex-1 items-center justify-center p-6 text-sm text-app-muted">
-          {offer && !status ? (
-            <div className="flex flex-col items-center gap-2">
-              <button
-                type="button"
-                className="px-3 py-1 rounded-control text-xs font-medium bg-app-accent text-white hover:opacity-90 transition-opacity shadow-2xs"
-                onClick={() => void startRef.current?.(offer).catch(() => setStatus(null))}
-              >
-                Start
-              </button>
-              <code className="text-xs">{offer}</code>
-            </div>
-          ) : (
-            !status && 'Run your dev server in the terminal and enter its URL above'
-          )}
-        </div>
+        <div className="flex-1 min-h-0" />
       )}
+      <footer className="flex h-9 shrink-0 items-center gap-1.5 border-t border-app px-2 text-xs">
+        <Tooltip content={action}>
+          <Button
+            type="button"
+            aria-label={action}
+            aria-describedby={serverCommand ? 'dev-preview-server-status' : undefined}
+            size="icon-compact"
+            variant="ghost"
+            className={`shrink-0 ${action === 'Start server' ? 'text-app-accent' : ''}`}
+            disabled={pending !== null}
+            onClick={() => {
+              if (action === 'Open terminal') onOpenTerminal?.()
+              else void actOnServer(running ? 'stop' : 'start')
+            }}
+          >
+            <ActionIcon
+              aria-hidden
+              className={ActionIcon === LoaderCircle ? 'motion-safe:animate-spin' : undefined}
+            />
+          </Button>
+        </Tooltip>
+        {(status || serverCommand) && (
+          <span
+            id="dev-preview-server-status"
+            className={`flex min-w-0 items-center whitespace-nowrap ${
+              serverError || urlTimedOut || exitError ? 'text-app-error' : 'text-app-muted'
+            }`}
+          >
+            <Tooltip content={serverDescription}>
+              {server && onServerLogs ? (
+                <button
+                  type="button"
+                  aria-label={`Open server terminal: ${serverDescription}`}
+                  className="flex h-7 min-w-0 items-center rounded-control text-left hover:underline focus-visible:outline-app-accent"
+                  onClick={() => onServerLogs(server)}
+                >
+                  {serverLabel}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="flex min-w-0 items-center text-left focus-visible:outline-app-accent"
+                >
+                  {serverLabel}
+                </button>
+              )}
+            </Tooltip>
+          </span>
+        )}
+      </footer>
       {selections.length > 0 && (
-        <div className="absolute bottom-3 right-3 left-3 max-w-[420px] ml-auto text-xs">
+        <div className="absolute bottom-12 right-3 left-3 max-w-[420px] ml-auto text-xs">
           {targetsOpen && targets.length > 1 && (
             <div
               ref={targetPicker}

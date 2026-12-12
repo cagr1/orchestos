@@ -1,0 +1,75 @@
+[
+  {
+    "flujo": "vis6-server",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "El proyecto vacío abre su terminal sin arrancar un servidor",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "La terminal ya montada recupera el foco desde el pie",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Detecta el comando sin recargar y avisa de la instalación",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "La detección retira el prefijo de instalación",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "El arranque muestra progreso",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "El doble clic emite un POST y carga la web real",
+        "ok": true,
+        "detalle": "[{\"command\":\"bun run dev\",\"origin\":\"preview\"}]"
+      },
+      {
+        "nombre": "El reemplazo por agente conserva la entrada y actualiza la web",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "El estado abre el log del servidor gestionado",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "El log ya montado recupera el foco desde el pie",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Cerrar Browser conserva el mismo proceso",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "El segundo proyecto tiene su propio proceso",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Stop termina solo el proceso del proyecto activo",
+        "ok": true,
+        "detalle": "ok"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-37350/vis6-server/ready-install.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-37350/vis6-server/running.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-37350/vis6-server/stopped.png"
+    ]
+  }
+]

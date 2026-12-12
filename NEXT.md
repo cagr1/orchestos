@@ -16,6 +16,8 @@ Carlos en vivo: editor con fondo propio en 4 temas + pie con ruta completa `dc83
 `bb541178`; CI rojo por orden de readdir `26533dde`; gate `chat-context` alineado a NORTE.2.3 `efc5ef09`.
 
 ## Orden — todo en `/effort medium`
+0. **VIS.6**: 6.1 `34be01f6`, 6.2 cerrado (pie de servidor). Sigue 6.3 (recientes + Settings → Browser) → 6.4
+   (worktree `/private/tmp/vis6-run.qka9Na/four`, arranque parcial). QA: Sol 6.2 medium (Carlos, 12-12).
 1. **USO.93** — micro-interacciones: grabar Orca y Claude Desktop con agente trabajando; primer lote estado del
    agente (sidebar + pestaña) y entrada de bloques en el hilo.
 2. **NORTE.2 en vivo con Carlos**; luego NORTE.2.6 (spec listo, espera GO de la plantilla de `delegate`) y USO.74.2.

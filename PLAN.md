@@ -203,8 +203,11 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   Hecho: Foco y señales, pestañas 65/65 y avisos 10/10. Sin reproducir la superposición de updates.
   Gate en vivo: Playwright `docs/done/evidence/VIS.6.1-live.json`. QA Opus 5.5.
   Ejecutado por: gpt-6.2-sol · Spec: docs/specs/VIS.6.1.md
-- [ ] **VIS.6.2 — Un solo control de servidor en el pie del Browser.** VIS.6 §2, conservar NORTE.2.14.
+- [x] **VIS.6.2 — Un solo control de servidor en el pie del Browser.** VIS.6 §2, conservar NORTE.2.14.
   Texto visible: comando, estado o motivo del error en una línea para identificar qué se ejecuta.
+  Hecho: ▶/■ con comando visible, Stop neutro también tras reemplazo, error real en rojo con log, foco a la
+  terminal al abrir log. typecheck, lint, 24 tests, ui:gate vis6-server 12/12, dev-session-tabs 65/65,
+  dev-tab-close-running 13/13 (`docs/done/evidence/VIS.6.2-live.json`). QA Sol 6.2 medium: 3 hallazgos corregidos.
 - [ ] **VIS.6.3 — Sitios recientes y Settings → Browser.** VIS.6 §3.
   Texto visible: Browser, Recent sites, Server, On launch, Follow server, Keep page, History y Clear… identifican
   el destino buscable, el alcance y las preferencias que un icono solo no distingue.
