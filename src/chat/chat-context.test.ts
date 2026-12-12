@@ -432,9 +432,9 @@ test('NORTE.2.3: writable Dev edits directly while read-only Dev keeps task guid
       userCodes: false,
       rejectedTasks: [{ id: 'old', description: 'Create landing' }],
     }
-    const writable = buildChatSystemPrompt({ ...input, canEdit: true })
+    const writable = buildChatSystemPrompt({ ...input, canEdit: true, ownShell: true })
     expect(writable).toContain('Edit project files directly')
-    expect(writable).toContain('only for the development server')
+    expect(writable).toContain('with your own shell')
     expect(writable).toContain('preview_*')
     expect(writable).toContain('only when the user explicitly asks for a task')
     expect(writable).toContain('does not apply to direct edits')
@@ -445,4 +445,25 @@ test('NORTE.2.3: writable Dev edits directly while read-only Dev keeps task guid
     expect(readonly).toContain('File changes go through create_task')
     expect(readonly).toContain('only requests to change files in the project go through')
   }
+})
+
+test('USO.95: the edit-mode prompt promises a shell only when the turn offers one', () => {
+  const input = {
+    agent: 'claude' as const,
+    autoTaskInstruction: '',
+    canEdit: true,
+    offeredTools: ['create_task', 'run_readonly', 'run_in_terminal', 'preview_screenshot'],
+    userCodes: false,
+  }
+  const noShell = buildChatSystemPrompt({ ...input, ownShell: false })
+  expect(noShell).not.toContain('your own shell')
+  expect(noShell).not.toContain('project tests are not available')
+  expect(noShell).toContain('You have no shell of your own in this mode')
+  expect(noShell).toContain('Never ask the user to run commands you can run')
+  const withShell = buildChatSystemPrompt({ ...input, ownShell: true })
+  expect(withShell).toContain('with your own shell')
+  expect(withShell).toContain('run installs and the development server with run_in_terminal')
+  expect(withShell).not.toContain('project tests are not available')
+  for (const prompt of [noShell, withShell])
+    expect(prompt.match(/only when the user explicitly asks for a task/g)).toHaveLength(1)
 })

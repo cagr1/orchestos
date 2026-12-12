@@ -19,7 +19,7 @@ Carlos en vivo: editor con fondo propio en 4 temas + pie con ruta completa `dc83
 0. **VIS.6**: 6.1 `34be01f6`, 6.2 cerrado (pie de servidor). Sigue 6.3 (recientes + Settings → Browser) → 6.4
    (worktree `/private/tmp/vis6-run.qka9Na/four`, arranque parcial). QA: Sol 6.2 medium (Carlos, 12-12).
    6.3 cerrado. Codex sin cupo (12-12): roster temporal `.git/roster-claude.conf` (Opus QA/delicado, Sonnet
-   mecánico; Carlos). Luego USO.95 (prompt coherente con herramientas, fix chico).
+   mecánico; Carlos). USO.95 cerrado; USO.96 (diff desde el último turno) espera plan + GO.
 1. **USO.93** — micro-interacciones: grabar Orca y Claude Desktop con agente trabajando; primer lote estado del
    agente (sidebar + pestaña) y entrada de bloques en el hilo.
 2. **NORTE.2 en vivo con Carlos**; luego NORTE.2.6 (spec listo, espera GO de la plantilla de `delegate`) y USO.74.2.

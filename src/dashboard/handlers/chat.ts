@@ -1804,6 +1804,7 @@ async function handleApiChat(
     let systemPrompt = buildChatSystemPrompt({
       cut: isCut,
       canEdit,
+      ownShell: canEdit && (chatAgent === 'codex' || devApprovalMode === 'full'),
       hasProject: hasProjectContext,
       documentDirectory:
         generalSession && (chatAgent === 'claude' || chatAgent === 'codex') ? root : undefined,

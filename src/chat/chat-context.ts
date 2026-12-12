@@ -7,6 +7,8 @@ import { loadInstalledSkill } from '../skills/catalog.ts'
 interface ChatPromptInput {
   cut?: boolean
   canEdit?: boolean
+  /** El agente tiene shell propio en este turno (Codex al editar; Claude solo en Full access). */
+  ownShell?: boolean
   /** false = sesión sin proyecto; undefined se trata como true */
   hasProject?: boolean
   documentDirectory?: string
@@ -267,7 +269,7 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     : input.documentDirectory
       ? `You can search and read the web, and create or edit documents inside your chat folder: ${input.documentDirectory}. Deliver documents by writing files there; they will be attached to your response. Do not read or modify projects or write outside this folder. ${input.agent === 'claude' ? claudeNoShell.trim() : 'Command network access remains disabled.'}`
       : canEdit
-        ? 'Edit project files directly to fulfill the user request. Use run_in_terminal only for the development server: there is one per project, and calling it again replaces it in the same terminal. Run one-off commands (install, build, test) with your own shell. Use preview_* to inspect the app. Never ask the user to run commands you can run. Use create_task only when the user explicitly asks for a task.'
+        ? `Edit project files directly to fulfill the user request. ${input.ownShell ? 'Run build and test commands with your own shell; it has no network, so run installs and the development server with run_in_terminal (one terminal per project; each call replaces the previous command).' : 'You have no shell of your own in this mode. Use run_in_terminal for the development server and for one-off commands (install, build, test); there is one terminal per project and each call replaces the previous command.'} Never ask the user to run commands you can run. Use preview_* to inspect the app.`
         : input.offeredTools?.includes('run_in_terminal')
           ? `You can read project files. Use run_in_terminal to start servers or long-running commands in a persistent Dev terminal, and preview_* to inspect the app. Never ask the user to run commands that run_in_terminal can run. File changes go through create_task.${input.agent === 'claude' ? ' This chat has no shell of its own; use run_in_terminal for commands.' : input.agent === 'codex' ? ' You can run read-only shell commands.' : ''}`
           : input.agent === 'claude'
@@ -289,7 +291,7 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     : '["git","grep","-n","pattern"]'
   const verifyText =
     !input.cut && input.offeredTools?.includes(RUN_READONLY_TOOL)
-      ? ` To verify facts instead of guessing, call the \`${readonlyName}\` tool with argv (no shell): git log/show/diff/status/blame/ls-files/grep/rev-parse/branch --list, ${programs.filter((program) => program !== 'git').join(', ')}. Use it, not your own shell, for ${programs.join(', ')}; project tests are not available. Each flag and its value are separate argv items, e.g. ${readonlyExample}.${cliAgent ? ' Read file contents with your own file reading, not with run_readonly.' : ''}`
+      ? ` To verify facts instead of guessing, call the \`${readonlyName}\` tool with argv (no shell): git log/show/diff/status/blame/ls-files/grep/rev-parse/branch --list, ${programs.filter((program) => program !== 'git').join(', ')}. ${canEdit ? '' : `Use it, not your own shell, for ${programs.join(', ')}; project tests are not available. `}Each flag and its value are separate argv items, e.g. ${readonlyExample}.${cliAgent ? ' Read file contents with your own file reading, not with run_readonly.' : ''}`
       : ''
   const previewText = input.offeredTools?.includes('preview_screenshot')
     ? ` Use preview_* (including ${cliAgent ? 'mcp__orchestos__preview_screenshot' : 'preview_screenshot'}) to check the app you are building in the browser (screenshot, console errors) before saying a UI change works.`

@@ -801,12 +801,17 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `notifications` 10/10, 62 tests. Ejecutado por: gpt-6.2-sol (criterio; 1 parada por spec).
   Visto en captura: la señal de "listo sin ver" es muy discreta (punto de 6 px, línea de 2 px); Carlos decide si
   sube. Falta: icono final en vivo; (2) entrada de bloques en el hilo.
-- [ ] **USO.95 — El prompt del chat dice las herramientas que el agente tiene de verdad.** (Carlos, 12-12, crítica
+- [x] **USO.95 — El prompt del chat dice las herramientas que el agente tiene de verdad.** (Carlos, 12-12, crítica
   de un agente corrido desde OrchestOS.) Auto-edit da a Claude `Read,Glob,Grep,Edit,Write` sin Bash
   (`external.ts:600-602`), pero el prompt le dice "run one-off commands with your own shell; never ask the user"
   (`chat-context.ts:270`). Las herramientas cambian por modo y vista (`chat.ts:1097`) sin que el prompt lo diga.
   `create_task` "solo si lo pide" se repite en `:270`, `:300` y `:316`. Hecho = texto derivado de las herramientas
   ofrecidas, sin repetición, con test que cruza cada modo × agente contra su lista de herramientas.
+  Hecho: `ownShell` (Codex al editar; Claude solo en Full access, `chat.ts`) decide el texto; sin shell → comandos
+  por run_in_terminal; con shell → build/test propios e installs por run_in_terminal (el sandbox de Codex no tiene red,
+  `codex-app-server.ts:924`); `run_readonly` ya no dice "not your own shell / tests not available" al editar;
+  create_task una sola vez. 25 tests de `chat-context`, typecheck, lint. QA Opus 5.5: 3 hallazgos corregidos.
+  Sin delegación: fix chico del cerebro.
 - [ ] **USO.96 — "Qué cambió desde tu último turno" en vez de repetir todo el estado.** (misma crítica.) Hoy cada
   turno reinyecta el bloque completo de tareas (`chat-context.ts:157`) y nada avisa de commits u horas pasadas.
   Propuesta: al retomar sesión, un bloque corto de diferencias (commits desde el último turno, tareas que cambiaron,
