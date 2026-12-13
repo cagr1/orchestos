@@ -969,7 +969,8 @@ export class CodexAppServer {
         throw error
       }
       state.turnId = turnStart?.turn?.id ?? state.turnId
-      this.options.store.set(input.sessionId, threadId, hash)
+      // El hash nuevo se guarda al terminar el turno: si falla, el reintento vuelve a mandar el delta.
+      this.options.store.set(input.sessionId, threadId, changed ? (stored.contextHash ?? '') : hash)
       let nativeLogTimer: ReturnType<typeof setInterval> | undefined
       let nativeRetry: { status: string; attempt: number; max: number; seconds: number } | undefined
       const seenAttempts = new Set<number>()
@@ -1069,6 +1070,7 @@ export class CodexAppServer {
         if (timer) clearTimeout(timer)
         if (nativeLogTimer) clearInterval(nativeLogTimer)
       }
+      if (!input.signal?.aborted) this.options.store.set(input.sessionId, threadId, hash)
       if (!input.signal?.aborted)
         this.options.context?.set(input.sessionId, {
           system: input.systemPrompt,

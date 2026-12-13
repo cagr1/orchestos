@@ -288,6 +288,9 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `server.ts` migra al arrancar directo (sin eso el chat fallaba con "no such column"). Tests de adaptador rojos con
   el código anterior; `tsc` 0; 293/0 en chat, executors, migraciones. En vivo: `docs/done/evidence/USO.96-live.md`
   (turno 2 = 308 bytes con el commit nuevo, frente a 7095 del system).
+  QA cruzada (Codex, 12-13): 6 defectos con reproducción, corregidos con test rojo→verde: Codex marcaba el contexto
+  como entregado antes de terminar el turno; HEAD que retrocede no se avisaba; líneas del lote (`Owner:`, `Now:`)
+  abrían secciones o se perdían (el lote va indentado); CRLF y cercas largas en `NEXT.md`.
   Ejecutado por: Opus 5.5 (criterio, roster Claude: Codex sin cupo); verificó Opus 5.5 · Spec: borrado
 - [ ] **USO.97 — Verificar sin tumbar el servidor de desarrollo.** (asistente de OrchestOS, 12-13) Sin shell propia,
   el único camino para `bun run check` es `run_in_terminal`, que reemplaza el comando de la única terminal del

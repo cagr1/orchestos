@@ -55,7 +55,15 @@ export function gitState(
 ): { head: string | null; commits: string[] } {
   const head = probe.head(cwd)
   if (!head || !previousHead || head === previousHead) return { head, commits: [] }
-  return { head, commits: probe.commitsSince(cwd, previousHead) }
+  const commits = probe.commitsSince(cwd, previousHead)
+  if (commits.length) return { head, commits }
+  // Sin commits nuevos y otro HEAD: reset, rebase o checkout; el modelo debe saber que la historia cambió.
+  return {
+    head,
+    commits: [
+      `HEAD moved from ${previousHead.slice(0, 8)} to ${head.slice(0, 8)} (reset, rebase or checkout)`,
+    ],
+  }
 }
 
 // Un encabezado empieza tras una línea en blanco (o tras un contenedor `Project state:`): `## …` o palabras con
@@ -109,7 +117,7 @@ export function contextDelta(
   if (!prev) return next.system
   const out = [`Last turn: ${elapsed(prev.at, next.at)}`]
   if (next.commits.length) {
-    out.push('New commits:')
+    out.push('Git since last turn:')
     for (const commit of next.commits.slice(0, MAX_COMMITS)) out.push(`  ${commit}`)
     if (next.commits.length > MAX_COMMITS) out.push(`  +${next.commits.length - MAX_COMMITS} more`)
   }

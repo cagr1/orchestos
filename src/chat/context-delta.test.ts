@@ -75,7 +75,7 @@ describe('contextDelta', () => {
       { system: full, head: 'old', at },
       { system: full, head: 'new', at: later, commits },
     )
-    expect(delta).toContain('New commits:\n  c0 msg 0')
+    expect(delta).toContain('Git since last turn:\n  c0 msg 0')
     expect(delta).toContain('  c9 msg 9\n  +3 more')
     expect(delta).not.toContain('c10 msg')
   })
@@ -118,6 +118,38 @@ test('a change inside the NEXT.md batch resends the whole batch with its heading
     { system: after, head: null, at: '2026-12-13T12:00:00Z', commits: [] },
   )
   expect(delta).toContain('## Batch in progress (NEXT.md)')
-  expect(delta).toContain('### Status\nshipped')
+  expect(delta).toContain('  ## Status\n  shipped')
   expect(delta).toContain('1. B')
+})
+
+test('a HEAD that moves back or is rewritten is reported', () => {
+  const probe: GitProbe = { head: () => 'aaaaaaaa1111', commitsSince: () => [] }
+  expect(gitState(probe, '/p', 'bbbbbbbb2222').commits).toEqual([
+    'HEAD moved from bbbbbbbb to aaaaaaaa (reset, rebase or checkout)',
+  ])
+})
+
+test('lines of the NEXT.md batch never start their own section nor vanish as `Now:`', async () => {
+  const { buildChatSystemPrompt } = await import('./chat-context.ts')
+  const base = { autoTaskInstruction: 'no tasks', now: new Date('2026-12-13T12:00:00Z') }
+  for (const [a, b] of [
+    ['Owner: Ana', 'Owner: Luz'],
+    ['Now: Ana', 'Now: Luz'],
+  ] as const) {
+    const delta = contextDelta(
+      {
+        system: buildChatSystemPrompt({ ...base, nextBatch: `## Next\n\n${a}` }),
+        head: null,
+        at: '2026-12-13T11:00:00Z',
+      },
+      {
+        system: buildChatSystemPrompt({ ...base, nextBatch: `## Next\n\n${b}` }),
+        head: null,
+        at: '2026-12-13T12:00:00Z',
+        commits: [],
+      },
+    )
+    expect(delta).toContain('## Batch in progress (NEXT.md)')
+    expect(delta).toContain(b)
+  }
 })

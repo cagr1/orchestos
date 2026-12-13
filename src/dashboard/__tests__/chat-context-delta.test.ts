@@ -54,7 +54,7 @@ test(
       expect(result.calls[0]).toBe('question')
       const update = result.calls[1] as string
       expect(update).toStartWith('<orchestos-context-update>\nLast turn: under 1 min ago\n')
-      expect(update).toContain('New commits:\n  h2 fix: tasks')
+      expect(update).toContain('Git since last turn:\n  h2 fix: tasks')
       expect(update).toContain('Tasks (1 total):\n  - T1 [done]: a')
       expect(update).not.toContain('Important: read files.')
       expect(update).not.toContain('Memory (')

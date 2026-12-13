@@ -402,10 +402,50 @@ describe('Codex app-server', () => {
       await server.turn({ ...turn, systemPrompt: system('done') })
       const text = calls.filter((call) => call.method === 'turn/start')[1].params.input[0].text
       expect(text).toStartWith('<orchestos-context-update>\nLast turn: under 1 min ago\n')
-      expect(text).toContain('New commits:\n  h2 fix: tasks')
+      expect(text).toContain('Git since last turn:\n  h2 fix: tasks')
       expect(text).toContain('Tasks (1 total):\n  - T1 [done]: a')
       expect(text).not.toContain('Important: read files.')
       expect(saved.get('s')).toMatchObject({ system: system('done'), head: 'h2' })
+    } finally {
+      server.kill()
+    }
+  })
+
+  test('USO.96: a failed turn does not mark its context as delivered', async () => {
+    const calls: any[] = []
+    const saved = new Map<string, { system: string; head: string | null; at: string }>()
+    let status = 'completed'
+    const server = new CodexAppServer({
+      binary: 'fake',
+      env: {},
+      store: store().api,
+      context: { get: (id) => saved.get(id) ?? null, set: (id, state) => saved.set(id, state) },
+      git: { head: () => 'h1', commitsSince: () => [] },
+      spawnProcess: () =>
+        fakeProcess((request, stdout) => {
+          calls.push(request)
+          if (request.method === 'initialize') reply(stdout, request, {})
+          if (request.method === 'thread/start') reply(stdout, request, { thread: { id: 'th' } })
+          if (request.method !== 'turn/start') return
+          reply(stdout, request, { turn: { id: 'turn' } })
+          queueMicrotask(() =>
+            stdout.write(
+              `${JSON.stringify({ method: 'turn/completed', params: { threadId: 'th', turn: { id: 'turn', status, error: status === 'failed' ? { message: 'boom' } : undefined } } })}\n`,
+            ),
+          )
+        }),
+    })
+    const system = (task: string) =>
+      ['Assistant.', '', 'Tasks (1 total):', `  - T1 [${task}]: a`].join('\n')
+    const turn = { sessionId: 's', cwd: '/project', timeoutMs: 1000, message: 'hello' }
+    try {
+      await server.turn({ ...turn, systemPrompt: system('pending') })
+      status = 'failed'
+      await server.turn({ ...turn, systemPrompt: system('done') }).catch(() => {})
+      status = 'completed'
+      await server.turn({ ...turn, systemPrompt: system('done') })
+      const retry = calls.filter((call) => call.method === 'turn/start')[2].params.input[0].text
+      expect(retry).toContain('T1 [done]')
     } finally {
       server.kill()
     }

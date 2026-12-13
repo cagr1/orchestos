@@ -25,3 +25,11 @@ test('a NEXT.md without known headings goes in whole, and every batch is capped'
   expect(long.length).toBeLessThan(MAX_BATCH_CHARS + 40)
   expect(long).toEndWith('… (NEXT.md continues)')
 })
+
+test('CRLF files and longer code fences keep only the batch', () => {
+  expect(chatBatch('## Next\r\n- Run tests\r\n\r\n## Environment\r\n- Local setup\r\n')).toBe(
+    '## Next\n- Run tests',
+  )
+  const fenced = '## Next\n````md\n```\n## Environment\n````\n\n## Pending decisions\n- Decide X'
+  expect(chatBatch(fenced)).toContain('- Decide X')
+})

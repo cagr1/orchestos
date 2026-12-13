@@ -248,8 +248,8 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     lines.push(
       '\n## Batch in progress (NEXT.md)',
       'Left by the last wrap-up. Continue from it, in this order, unless the user asks for something else.',
-      // `###`: el lote es una sola sección para `contextDelta`; si cambia una parte, se reenvía con su encabezado.
-      input.nextBatch.replace(/^## /gm, '### '),
+      // Indentado: para `contextDelta` y el hash el lote es una sola sección, sin encabezados ni líneas `Now:` propias.
+      input.nextBatch.replace(/^/gm, '  '),
     )
   if (input.memory?.length) {
     lines.push(`\nMemory (${input.memory.length} entries):`)
