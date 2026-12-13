@@ -342,7 +342,7 @@ export function TaskCard({
           className={cn(
             'font-medium',
             TEXT[card.state],
-            card.state === 'running' && 'shimmer-text',
+            card.state === 'running' && 'shimmer-text motion-reduce:animate-none!',
           )}
         >
           {interrupted ? 'Interrupted' : LABEL[card.state]}

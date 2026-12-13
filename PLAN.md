@@ -834,7 +834,12 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Lote 3b hecho 13-12 (feedback de copiar): `IconSwap` (`components/ui/icon-swap.tsx`) cruza iconos en la misma
   celda de grid; lo usan Send/Stop y los 6 botones Copy→Check de Chat y Dev. Gates `chat-stop` 26/26 y
   `chat-answer-actions` 8/8 (paso nuevo en Chat y Dev). QA Opus 5.5: sin defectos. Copy URL del Preview cierra su
-  menú al copiar: sin check a propósito. Pendiente del lote: guardar, update de CLI.
+  menú al copiar: sin check a propósito. Pendiente del lote: guardar, update de CLI. El popover de updates de CLI repite "Update failed" (texto y `<summary>`) y
+  no tiene gate: probarlo en vivo exige actualizar CLIs reales.
+  Lote 3c hecho 13-12 (reduced-motion en todo): skeleton `pulse` y punto `ping` → `motion-safe:`; el shimmer de
+  "Thinking…" lleva `motion-reduce:animate-none!` en sus 5 usos (`!`: `.shimmer-text` va sin capa y gana a la
+  utilidad; medido en Chromium). Spinners se quedan (progreso). Test `lib/reduced-motion.test.ts` (rojo verificado con
+  `hover:`, `.ts` y shimmer sin freno). QA Opus 5.5: 2 escapes del test, corregidos. El lint impide crecer el CSS.
 - [x] **USO.95 — El prompt del chat dice las herramientas que el agente tiene de verdad.** (Carlos, 12-12, crítica
   de un agente corrido desde OrchestOS.) Auto-edit da a Claude `Read,Glob,Grep,Edit,Write` sin Bash
   (`external.ts:600-602`), pero el prompt le dice "run one-off commands with your own shell; never ask the user"

@@ -430,7 +430,7 @@ function ThinkingStep({
                 className={cn(
                   sizeClasses.type.body,
                   "text-foreground",
-                  isActive && "shimmer-text"
+                  isActive && "shimmer-text motion-reduce:animate-none!"
                 )}
                 style={{ fontVariationSettings: fontWeights.semibold }}
               >

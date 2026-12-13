@@ -52,7 +52,11 @@ function Reasoning({
   return (
     <ThinkingSteps open={open} onOpenChange={setOpen} className="-mx-3 w-full">
       <ThinkingStepsHeader>
-        <span className={active ? 'shimmer-text text-app-accent' : 'text-app-muted'}>
+        <span
+          className={
+            active ? 'shimmer-text motion-reduce:animate-none! text-app-accent' : 'text-app-muted'
+          }
+        >
           {active
             ? 'Thinking…'
             : durationMs > 0
@@ -165,7 +169,7 @@ function LiveStep({ step, elapsed }: { step?: TimelineStep; elapsed: string }) {
   const running = step?.type === 'tool_use' && step.ok === null
   return (
     <div className="flex min-w-0 items-center gap-2 py-1.5 text-sm text-app-muted">
-      <span className="shimmer-text min-w-0 truncate text-app-accent">
+      <span className="shimmer-text motion-reduce:animate-none! min-w-0 truncate text-app-accent">
         {running ? (
           <>
             {verb} <code>{target}</code>…

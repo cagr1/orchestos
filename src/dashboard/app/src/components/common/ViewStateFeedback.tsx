@@ -45,7 +45,7 @@ interface SkeletonViewProps {
 
 export const SkeletonView: React.FC<SkeletonViewProps> = ({ rows = 4, type = 'list' }) => {
   return (
-    <div className="p-4 space-y-3 animate-pulse">
+    <div className="p-4 space-y-3 motion-safe:animate-pulse">
       <div className="h-5 w-48 bg-app-elevated rounded-control mb-4" />
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="p-3 rounded-card bg-app-surface border border-app space-y-2">

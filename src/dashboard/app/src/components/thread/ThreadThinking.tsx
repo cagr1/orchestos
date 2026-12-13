@@ -44,7 +44,7 @@ export function ThreadThinking({
   ))
   const title = (
     <>
-      <span className={cn(active && 'shimmer-text')}>{label}</span>
+      <span className={cn(active && 'shimmer-text motion-reduce:animate-none!')}>{label}</span>
       {elapsed && <span className="ml-2 tabular-nums text-muted-foreground"> {elapsed}</span>}
     </>
   )
