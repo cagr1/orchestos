@@ -225,8 +225,8 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   settings-pages 32/32 (`docs/done/evidence/VIS.6.3-live.json`). Ejecutado por: GPT-6.1 Sol (inicio) + Opus 5.5
   (criterio, Codex sin cupo); QA Opus 5.5: 3 hallazgos corregidos; el gate rojo era del flujo (no esperaba al proxy).
 - [x] **VIS.6.4 — Disposición y edición continua.** VIS.6 §4 y prueba integrada del lote.
-  Texto visible: Chat, Split, Browser (disposición), Review approval y Remove selection: nombran la vista, el acceso a
-  la aprobación con el lateral plegado y la acción sobre la selección, que un icono solo no distingue.
+  Texto visible: Chat, Split, Browser (disposición), Review approval, Remove selection, Reselect y Retry: nombran la
+  vista, la aprobación con el lateral plegado y qué pasa con la selección o el envío fallido; un icono solo no lo distingue.
   Hecho: Chat/Split/Browser por proyecto (Split inicial, lateral de 52 px), un iframe y un composer; señalar abre el
   composer flotante (arriba si tapa la selección), Escape lo pliega; borrador, adjuntos y reintento por hilo sin
   duplicar; aprobación visible plegado. Agente real (Café Alto): Browser 1227/1387 px útiles a 1280/1440 (≥90 %),
