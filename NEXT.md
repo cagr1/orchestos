@@ -47,7 +47,6 @@ simple y anotarlo"; uno rígido (selectores exactos) lo hizo parar dos veces. `q
 - USO.72/73/74, USO.70.5 y LRN.3: cerrados por Sonnet sin agente real; Opus (12-03) los vio "no del todo bien".
 - SEC.2: Codex, modo Manual, Linux, Windows; OpenCode y CLI propios sin sandbox de archivos.
 - USO.70.3: Codex, OpenCode, motor API; contexto, rondas, 3 intentos y error del juez (cupo de Claude: visto en NORTE 6).
-- USO.89 en Windows (`EACCES`/`.cmd`).
 - `requireSpec` del YAML no llega a la config (`src/config/load.ts`): el gate de spec no se activa por config.
 
 ## Decisiones vigentes
