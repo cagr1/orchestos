@@ -181,6 +181,12 @@ describe('chat system context', () => {
     expect(allShown).toContain('Tasks (2 total — 2 pending, 0 running, 0 done, 0 failed):')
     expect(allShown).not.toContain('showing 2 of 2')
   })
+  it('carries the NEXT.md batch only when there is one', () => {
+    const prompt = buildChatSystemPrompt({ ...base, nextBatch: '## Next\n1. Ship the checkout' })
+    expect(prompt).toContain('## Batch in progress (NEXT.md)')
+    expect(prompt).toContain('1. Ship the checkout')
+    expect(buildChatSystemPrompt(base)).not.toContain('Batch in progress')
+  })
   it('uses the updated project docs and response guidance wording', () => {
     const prompt = buildChatSystemPrompt({ ...base, projectFiles: ['README.md'] })
     expect(prompt).toContain('Project docs (read them with your tools when relevant): README.md')

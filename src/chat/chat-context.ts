@@ -40,6 +40,8 @@ interface ChatPromptInput {
   lessons?: Array<{ id: string; trigger: string; action: string }>
   specs?: Array<{ id: string; status: string }>
   projectFiles?: string[]
+  /** Lote en curso de `NEXT.md` (ya extraído y acotado); se trabaja en ese orden. */
+  nextBatch?: string | null
   projectProfile?: StackProfile
   agent?: string
   modelLabel?: string
@@ -230,6 +232,12 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     lines.push(
       `\nProject docs (read them with your tools when relevant): ${input.projectFiles.join(', ')}`,
     )
+  if (input.nextBatch)
+    lines.push(
+      '\n## Batch in progress (NEXT.md)',
+      'Left by the last wrap-up. Continue from it, in this order, unless the user asks for something else.',
+      input.nextBatch,
+    )
   if (input.memory?.length) {
     lines.push(`\nMemory (${input.memory.length} entries):`)
     for (const m of input.memory)
@@ -326,6 +334,7 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     input.rejectedTasks?.length ||
     input.runs?.length ||
     input.projectFiles?.length ||
+    input.nextBatch ||
     input.memory?.length ||
     input.specs?.length
   )

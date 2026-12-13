@@ -1,8 +1,9 @@
 import { Database } from 'bun:sqlite'
 import { afterEach, expect, test } from 'bun:test'
 import { resolve } from 'node:path'
+import { batchFromNext } from '../src/chat/next-batch.ts'
 import { readyItems, setDeps, upsertPlanItem } from '../src/db/plan-items.ts'
-import { batchFromNext, MAX_NEXT_ITEMS, nextOutput, renderNext } from './next.ts'
+import { MAX_NEXT_ITEMS, nextOutput, renderNext } from './next.ts'
 
 const databases: Database[] = []
 

@@ -65,6 +65,7 @@ test('Dev cut persists the command, expands only the CLI prompt and appends repo
         assert.ok(inputs.at(-1).system.includes('Do not create tasks in this turn'))
         assert.ok(inputs.at(-1).system.includes('git commit and git push'))
         assert.ok(!inputs.at(-1).system.includes('create_task'))
+        assert.ok(!inputs.at(-1).system.includes('Batch in progress'))
         const messages = listChatMessages(session.id)
         assert.equal(messages[0].content, '/cut')
         assert.equal(messages.at(-1).cutReport.handoff, 'next steps')
@@ -83,10 +84,13 @@ test('Dev cut persists the command, expands only the CLI prompt and appends repo
         await handleApiChat(post(session, 'success'))
         assert.equal(checks.length, checkCount, 'replays must not check or release locks twice')
       }
-      writeFileSync(join(root, 'NEXT.md'), '# Next')
+      writeFileSync(join(root, 'NEXT.md'), '# Next\n\nIntro.\n\n## Next\n1. Ship the checkout\n\n## Environment\n- port 4242\n')
       const nextSession = createChatSession({ projectId: 'fixture', agent: 'codex', mode: 'code' })
       await handleApiChat(post(nextSession, 'next'))
       assert.equal(inputs.at(-1).message, cutPrompt({ hasNextMd: true }))
+      assert.ok(inputs.at(-1).system.includes('## Batch in progress (NEXT.md)'))
+      assert.ok(inputs.at(-1).system.includes('1. Ship the checkout'))
+      assert.ok(!inputs.at(-1).system.includes('port 4242'))
       fail = true
       const failed = createChatSession({ projectId: 'fixture', agent: 'codex', mode: 'code' })
       await handleApiChat(post(failed, 'failure'))

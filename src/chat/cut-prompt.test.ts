@@ -5,6 +5,8 @@ test('cut rewrites the existing NEXT.md and follows the project rules in order',
   const prompt = cutPrompt({ hasNextMd: true })
   expect(prompt).toContain('AGENTS.md, CLAUDE.md and plan')
   expect(prompt).toContain('rewrite NEXT.md as one present, not a log')
+  for (const heading of ['## Status', '## Next', '## Pending decisions'])
+    expect(prompt).toContain(heading)
   expect(prompt).toContain('with SHAs')
   expect(prompt).toContain('Otherwise leave it open')
   expect(prompt.indexOf('1. Item')).toBeLessThan(prompt.indexOf('2. Handoff'))

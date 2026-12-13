@@ -1,29 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { batchFromNext } from '../src/chat/next-batch.ts'
 import type { PlanItem } from '../src/db/plan-items.ts'
 import { configureWorktreePlanHome } from './plan-worktree-home.ts'
 
 export const MAX_NEXT_ITEMS = 12
-
-/** Secciones de `NEXT.md` que fijan el lote en curso; el resto (trampas, entorno) se lee a pedido. */
-export const BATCH_SECTIONS = ['Rumbo', 'Orden', 'Decisiones pendientes'] as const
-
-/** Extrae de `NEXT.md` las secciones cuyo título empieza por un nombre de `BATCH_SECTIONS`. */
-export function batchFromNext(markdown: string): string | null {
-  const sections: string[][] = []
-  let current: string[] | null = null
-  let inFence = false
-  for (const line of markdown.split('\n')) {
-    if (/^(```|~~~)/.test(line)) inFence = !inFence
-    const title = inFence ? null : line.match(/^## (.*)$/)?.[1]
-    if (title !== undefined && title !== null) {
-      current = BATCH_SECTIONS.some((name) => title.startsWith(name)) ? [line] : null
-      if (current) sections.push(current)
-    } else current?.push(line)
-  }
-  const text = sections.map((lines) => lines.join('\n').trim()).join('\n\n')
-  return text || null
-}
 
 /** Lo que imprime `bun run next`: el lote de `<root>/NEXT.md` (si existe) y los ítems dados. */
 export function nextOutput(items: PlanItem[], root: string): string {

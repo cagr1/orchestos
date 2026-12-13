@@ -12,6 +12,7 @@ import {
   chatDirectory,
   snapshotChatDocuments,
 } from '../../chat/documents.ts'
+import { chatBatch } from '../../chat/next-batch.ts'
 import { modelHistoryFromMessages } from '../../chat/task-diagnosis-context.ts'
 import { chatTurnTimeoutMs } from '../../chat/turn-timeout.ts'
 import { loadOrcheConfig, primeCliHealth, taskCreationBlocker } from '../../config/load.ts'
@@ -641,6 +642,16 @@ export async function executeSearchMemory(
     )
   } catch (e: any) {
     return `[Error searching memory: ${e.message}]`
+  }
+}
+
+/** Lote de `NEXT.md` para el contexto, con el mismo límite de rutas que `readProjectTextFile`. */
+function projectNextBatch(root: string): string | null {
+  try {
+    const path = resolveProjectPath(root, 'NEXT.md', 'read')
+    return existsSync(path) ? chatBatch(readFileSync(path, 'utf-8')) : null
+  } catch {
+    return null
   }
 }
 
@@ -1793,6 +1804,7 @@ async function handleApiChat(
           existsSync(join(root, file)),
         )
       : []
+    const nextBatch = hasProjectContext ? projectNextBatch(root) : null
     const rejectedTasks =
       hasProjectContext && session
         ? rejectedSessionTasks(
@@ -1825,6 +1837,7 @@ async function handleApiChat(
       })),
       specs: specRows,
       projectFiles,
+      nextBatch,
       projectProfile: projectContext?.profile,
       agent: chatAgent,
       modelLabel,

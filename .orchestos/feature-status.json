@@ -52,6 +52,22 @@
       "closedDate": null
     },
     {
+      "id": "USO.98",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "El chat arranca con el lote de `NEXT.md` en contexto",
+      "status": "done",
+      "closedDate": null
+    },
+    {
+      "id": "USO.99",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "La tarea arranca con progreso: commits recientes y memoria de sus dependencias",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.82",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

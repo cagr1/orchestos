@@ -279,12 +279,31 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Confirmado 12-13 por el asistente trabajando desde dentro: el snapshot muestra demos viejas y tareas atascadas
   (`chat-4a0d…` pendiente, `chat-b9b3…` fallida) y ningún commit reciente. El plan debe decidir también qué tareas
   viejas salen del bloque (atascadas, de demos), no solo el diff.
+  Análisis 12-13: el disparo es `chat-adapters.ts:160` (reinyecta `i.system` entero en `<orchestos-context-update>`
+  cuando cambia el hash; la línea `Now:` ya se excluye en `codex-app-server.ts:81`). Las entradas `task/*` del bloque
+  Memory repiten tareas y runs: también salen.
 - [ ] **USO.97 — Verificar sin tumbar el servidor de desarrollo.** (asistente de OrchestOS, 12-13) Sin shell propia,
   el único camino para `bun run check` es `run_in_terminal`, que reemplaza el comando de la única terminal del
   proyecto (`src/mcp/run-in-terminal.ts:10`): mata el dev server y el Preview, y la salida no vuelve al asistente.
   Propuesta: herramienta aparte para comandos puntuales (build/test/lint) en la raíz del proyecto, con salida
   devuelta y tope de tiempo, que no toca la terminal del dev server. Decisión de Carlos: es ejecución con escritura
   en modo Auto-edit, donde hoy Claude no tiene Bash a propósito (`external.ts:600`).
+- [x] **USO.98 — El chat arranca con el lote de `NEXT.md` en contexto.** (análisis de continuidad, 2026-12-13, contra
+  *Effective harnesses for long-running agents* de Anthropic) `/cut` reescribe `NEXT.md` (`src/chat/cut-prompt.ts`),
+  pero el chat solo lo ofrece como "Continue. Start from NEXT.md." (`CutReportCard.tsx:6`) y su contexto ni lo nombra
+  (`handlers/chat.ts:1791`): retomar depende de que el modelo decida leerlo. Mismo fallo que PROC.5 en el repo.
+  Arreglo: el contexto del chat con proyecto lleva las secciones de lote de `NEXT.md` (estado, orden, decisiones
+  pendientes; con tope), extraídas con el mismo parser que `bun run next`; `/cut` escribe esos encabezados.
+  Hecho 2026-12-13: `src/chat/next-batch.ts` (parser común con `bun run next`, tope 4000) → bloque `## Batch in
+  progress (NEXT.md)` en `buildChatSystemPrompt`; `projectNextBatch` con `resolveProjectPath` (symlink fuera → sin
+  lote); `/cut` pide `## Status`/`## Next`/`## Pending decisions`, alineados por test con `BATCH_SECTIONS`. Test del
+  handler rojo sin el lote, verde con él; `tsc` 0; `src/chat/` + `next.test` + `chat-cut.test` verdes. En vivo:
+  `docs/done/evidence/USO.98-live.md` (dashboard real 4343, chat Claude nuevo, el bloque llega al contexto).
+  Ejecutado por: Opus 5.5 (fix chico); revisó Opus 5.5 (qa, roster Claude: Codex sin cupo; no es revisión cruzada)
+- [ ] **USO.99 — La tarea arranca con progreso: commits recientes y memoria de sus dependencias.** (mismo análisis)
+  `buildPrompt` (`src/run/prompt.ts:17-25`) no recibe memoria, `git log` ni `NEXT.md`; la memoria `task/<id>` que
+  guarda `recordTaskMemory` (`src/db/task-memory.ts:49`) nunca llega a un ejecutor. Propuesta: bloque de ~10 líneas
+  con tope de tokens (últimos commits sobre el área de la tarea, memoria de sus dependencias). Plan corto antes.
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).
