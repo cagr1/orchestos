@@ -1,0 +1,24 @@
+{
+  "item": "USO.89",
+  "date": "2026-12-13",
+  "setup": "dashboard aislado: ORCHESTOS_HOME temporal, puerto 4343, PATH con /tmp/enoexec-probe/claude (script de una línea sin shebang, chmod 755) primero",
+  "spawn": "Bun.spawn → ENOEXEC: unknown error, posix_spawn '/tmp/enoexec-probe/claude'",
+  "api_providers": {
+    "claude": {
+      "path": "/tmp/enoexec-probe/claude",
+      "broken": true,
+      "functional": false,
+      "version": null
+    },
+    "codex": {
+      "path": "~/.local/bin/codex",
+      "broken": null,
+      "functional": true,
+      "version": "0.177.1"
+    }
+  },
+  "settings_row": "Claude Code | Reinstall | Not installed correctly | Show in picker",
+  "screenshot": "docs/done/evidence/USO.89/settings-broken.png (local, PNG ignorado por git)",
+  "reinstall_api": "POST /api/providers/claude/update → 409 \"OrchestOS can't tell how Claude Code was installed (/private/tmp/enoexec-probe/claude). Update it the way you installed it.\"",
+  "suite": "test:fast 3662/3662"
+}

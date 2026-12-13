@@ -707,7 +707,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `codex-app-server` traducen el error a "<cli> is not installed correctly… Reinstall it in Settings → Providers";
   `spawnTree` queda neutro (un script del proyecto sin permiso conserva su error). En vivo: dashboard aislado con un
   `claude` sin shebang primero en PATH → `/api/providers` broken y fila capturada
-  (`docs/done/evidence/USO.89/settings-broken.png`, local). Tests con spawn real; `test:fast` 3662/3662. QA Opus
+  (`docs/done/evidence/USO.89-live.json`). Tests con spawn real; `test:fast` 3662/3662. QA Opus
   5.5: 3 hallazgos (traducción global, catálogo y app-server crudos) corregidos. Sin probar: Windows.
 - [x] **USO.90 — Proyectos muertos de tests: no crearlos y mostrarlos en Storage (macOS y Windows).** (Carlos,
   12-11, GO) Medido 12-11: `$TMPDIR` con 16 775 entradas (2,5 GB, 7 473 con más de 7 días); los mayores son
