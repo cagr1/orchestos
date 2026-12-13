@@ -1,10 +1,21 @@
+import type { ReactNode } from 'react'
 import type { ApprovalMode, ChatAttachment } from '../types/orchestos'
+
+export type ComposerMessageContext = {
+  selectionId: string
+  preview: ReactNode
+  prepare: () => Promise<{ content: string; file?: File }>
+  onQueued: () => void
+  onResult: (accepted: boolean, emptyDraft: boolean) => void
+  onCancel: () => void
+}
 
 export type QueuedMessage = {
   failed?: boolean
   id: string
   content: string
   skillPrompt?: string
+  context?: ComposerMessageContext
   attachments: ChatAttachment[]
   cli: string
   model: string
@@ -27,8 +38,49 @@ export function writeChatQueue(threadId: string, messages: QueuedMessage[]) {
   else queues.delete(threadId)
   for (const listener of listeners) listener()
 }
+export function nextQueuedChatMessage(messages: QueuedMessage[]) {
+  return messages.find((message) => !message.failed || !message.context)
+}
+
+export function takeQueuedChatMessage(threadId: string, id: string) {
+  const messages = readChatQueue(threadId)
+  const message = messages.find((item) => item.id === id)
+  if (message)
+    writeChatQueue(
+      threadId,
+      messages.filter((item) => item.id !== id),
+    )
+  return message
+}
+
+export function cancelQueuedChatMessage(threadId: string, id: string) {
+  takeQueuedChatMessage(threadId, id)?.context?.onCancel()
+}
+
+export function retryQueuedChatMessage(threadId: string, id: string) {
+  writeChatQueue(
+    threadId,
+    readChatQueue(threadId).map((item) =>
+      item.id === id && item.failed && item.context ? { ...item, failed: false } : item,
+    ),
+  )
+}
+
+export function settleQueuedChatMessage(
+  threadId: string,
+  message: QueuedMessage,
+  accepted: boolean,
+  emptyDraft: boolean,
+) {
+  const deleted = chatQueueDeleted(threadId)
+  const queued = readChatQueue(threadId)
+  message.context?.onResult(accepted && !deleted, emptyDraft && !queued.length)
+  if (!accepted && !deleted) writeChatQueue(threadId, [{ ...message, failed: true }, ...queued])
+}
+
 export function discardChatQueue(threadId: string) {
   deleted.add(threadId)
+  for (const item of readChatQueue(threadId)) item.context?.onResult(false, false)
   writeChatQueue(threadId, [])
 }
 

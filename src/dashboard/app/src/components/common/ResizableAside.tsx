@@ -12,6 +12,7 @@ export function ResizableAside({
   storageId,
   limits,
   widthVar,
+  expanded = false,
 }: {
   side: 'left' | 'right'
   className: string
@@ -20,6 +21,7 @@ export function ResizableAside({
   limits?: { min: number; max: number; initial: number }
   /** Publishes the width as a CSS variable so the header can line up with this aside. */
   widthVar?: string
+  expanded?: boolean
 }) {
   const { min, max, initial } = limits ?? defaultLimits[side]
   // v2: until 2026-11-19 every first load saved the default, so a new `initial` never reached anyone.
@@ -52,6 +54,7 @@ export function ResizableAside({
     const workspace = aside.current?.closest('[data-dev-browser-workspace], [data-shell-workspace]')
     if (!workspace) return
     const measure = () => {
+      if (!workspace.clientWidth) return
       const others = [...workspace.querySelectorAll<HTMLElement>('[data-resizable-aside]')]
         .filter((element) => element !== aside.current && !element.contains(aside.current))
         .reduce((width, element) => width + element.getBoundingClientRect().width, 0)
@@ -102,9 +105,10 @@ export function ResizableAside({
       data-ff
       data-resizable-aside={side}
       className={`relative ${className}`}
-      style={{ width: renderedWidth }}
+      style={{ width: expanded ? '100%' : renderedWidth }}
     >
       <div
+        hidden={expanded}
         className={`absolute top-0 bottom-0 w-1.5 z-30 cursor-col-resize touch-none outline-none group ${side === 'left' ? '-right-[3px]' : '-left-[3px]'}`}
       >
         <hr

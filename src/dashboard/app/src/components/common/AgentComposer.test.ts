@@ -13,6 +13,7 @@ import {
   fileReferenceToken,
   LOCAL_UNAVAILABLE,
   localCliConfig,
+  overAttachmentLimit,
   pendingUploadFailed,
   persistApprovalMode,
   readApprovalMode,
@@ -614,4 +615,12 @@ test('NORTE.2.7 a failed upload cancels the pending send; an older failed chip d
   ]
   expect(pendingUploadFailed(['new'], attachments)).toBe(false)
   expect(pendingUploadFailed(['new'], [attachments[0], { id: 'new', status: 'error' }])).toBe(true)
+})
+
+test('VIS.6.4: the attachment limit counts the Browser selection and clears once something is removed', () => {
+  const five = Array.from({ length: 5 }, () => ({ status: 'ready' }))
+  expect(overAttachmentLimit(five, true)).toBe(true)
+  expect(overAttachmentLimit(five.slice(1), true)).toBe(false)
+  expect(overAttachmentLimit(five, false)).toBe(false)
+  expect(overAttachmentLimit([...five.slice(1), { status: 'error' }], true)).toBe(false)
 })

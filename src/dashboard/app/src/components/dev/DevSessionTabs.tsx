@@ -1,4 +1,13 @@
-import { GitCompare, Globe, Plus, SquareTerminal, X } from 'lucide-react'
+import {
+  GitCompare,
+  Globe,
+  Maximize2,
+  MessageSquare,
+  PanelsLeftRight,
+  Plus,
+  SquareTerminal,
+  X,
+} from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -9,10 +18,16 @@ import { AgentStatusIcon, type AgentStatusSets, agentIndicator } from '../common
 import type { LaunchOption } from '../common/agent-launcher'
 import { ProviderLogo } from '../common/ProviderLogos'
 import { FileIcon } from '../ui/file-icon'
-import { devWorkTabId } from './dev-browser'
+import { type DevLayout, devWorkTabId } from './dev-browser'
 import type { OpenPathRequest } from './file-tabs'
 import { devSessionAction } from './new-session-agent'
 import type { SessionTabs } from './session-tabs'
+
+const layouts = [
+  { id: 'chat', name: 'Chat layout', Icon: MessageSquare },
+  { id: 'split', name: 'Split layout', Icon: PanelsLeftRight },
+  { id: 'browser', name: 'Browser layout', Icon: Maximize2 },
+] as const
 
 export function DevSessionTabs({
   agents,
@@ -31,6 +46,9 @@ export function DevSessionTabs({
   onPin,
   agentStatuses,
   dirtyFileTabs,
+  layout,
+  onLayoutChange,
+  visible = true,
 }: {
   agents: AgentItem[]
   state: SessionTabs
@@ -48,6 +66,9 @@ export function DevSessionTabs({
   onPin: (request: OpenPathRequest) => void
   agentStatuses: AgentStatusSets
   dirtyFileTabs: Set<string>
+  layout: DevLayout
+  onLayoutChange: (layout: DevLayout) => void
+  visible?: boolean
 }) {
   const [agent, setAgent] = useState('')
   useEffect(() => {
@@ -135,9 +156,10 @@ export function DevSessionTabs({
   const strip = (
     <div
       data-dev-session-tabs
+      hidden={!visible}
       className={
         headerSlot
-          ? 'flex h-full min-w-0 items-center gap-1 pl-2'
+          ? 'flex h-full min-w-0 flex-1 items-center gap-1 pl-2'
           : 'flex h-10 min-w-0 shrink-0 items-center gap-1 bg-app-bg px-2 py-1'
       }
     >
@@ -311,6 +333,21 @@ export function DevSessionTabs({
       >
         <Plus size={16} />
       </button>
+      <fieldset className="ml-auto flex shrink-0 items-center gap-1" aria-label="Dev layout">
+        {layouts.map(({ id, name, Icon }) => (
+          <Tooltip key={id} content={name}>
+            <button
+              type="button"
+              aria-label={name}
+              aria-pressed={layout === id}
+              onClick={() => onLayoutChange(id)}
+              className="grid size-7 place-items-center rounded-control text-app-muted hover:bg-app-hover hover:text-app aria-pressed:bg-app-elevated aria-pressed:text-app"
+            >
+              <Icon aria-hidden size={15} />
+            </button>
+          </Tooltip>
+        ))}
+      </fieldset>
       {anchor && (
         <AgentLauncher
           anchor={anchor}

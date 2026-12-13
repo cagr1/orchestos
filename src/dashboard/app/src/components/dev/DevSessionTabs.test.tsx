@@ -29,6 +29,8 @@ function tabs(
       unseenSessionIds: new Set(),
     },
     dirtyFileTabs: new Set(),
+    layout: browserOpen ? 'split' : 'chat',
+    onLayoutChange: () => {},
     ...overrides,
   }
   let tree: ReactNode
@@ -77,8 +79,13 @@ test('Browser tab appears only while open, after session tabs and before New tab
   expect(open.indexOf('New session')).toBeLessThan(open.indexOf('>Browser<'))
   expect(open.indexOf('>Browser<')).toBeLessThan(open.indexOf('aria-label="New tab"'))
   const closed = renderToStaticMarkup(tabs(false))
-  expect(closed).not.toContain('Browser')
+  expect(closed).not.toContain('id="dev-browser-tab"')
   expect(closed).toContain('New session')
+  expect(closed).toContain('aria-label="Chat layout" aria-pressed="true"')
+  expect(closed).toContain('aria-label="Split layout" aria-pressed="false"')
+  expect(closed).toContain('aria-label="Browser layout" aria-pressed="false"')
+  expect(closed).toContain('lucide-maximize-2')
+  expect(open).toContain('aria-label="Split layout" aria-pressed="true"')
 })
 
 test('Browser focus and close use separate actions and only Browser is selected', () => {

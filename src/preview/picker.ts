@@ -248,6 +248,15 @@ if (typeof window !== 'undefined' && window.parent !== window) {
   label.style.cssText = `position:absolute;left:-1.5px;bottom:100%;margin-bottom:2px;background:${blue};color:white;font:500 11px/16px system-ui,sans-serif;padding:0 5px;border-radius:3px;white-space:nowrap;pointer-events:none`
   box.append(label)
   const marks = new Map<string, { el: Element; mark: HTMLDivElement }>()
+  const observeMarks = new MutationObserver(() => {
+    for (const [id, { el, mark }] of marks) {
+      if (el.isConnected) continue
+      marks.delete(id)
+      mark.remove()
+      window.parent.postMessage({ type: 'orchestos:pick-missing', id }, '*')
+    }
+    if (!marks.size) observeMarks.disconnect()
+  })
   const place = (target: HTMLElement, el: Element) => {
     const rect = el.getBoundingClientRect()
     Object.assign(target.style, {
@@ -262,6 +271,8 @@ if (typeof window !== 'undefined' && window.parent !== window) {
     for (const { el, mark } of marks.values()) place(mark, el)
   }
   const markPicked = (id: string, el: Element) => {
+    if (!marks.size)
+      observeMarks.observe(document.documentElement, { childList: true, subtree: true })
     const mark = document.createElement('div')
     mark.style.cssText = `position:fixed;pointer-events:none;border:2px solid ${blue};background:rgba(13,153,255,0.14);z-index:2147483646;box-sizing:border-box`
     place(mark, el)
@@ -329,6 +340,11 @@ if (typeof window !== 'undefined' && window.parent !== window) {
           mark.remove()
           marks.delete(id)
         }
+      if (!marks.size) observeMarks.disconnect()
+      return
+    }
+    if (event.data?.type === 'orchestos:picker-reveal' && typeof event.data.id === 'string') {
+      marks.get(event.data.id)?.el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       return
     }
     // The page is cross-origin to the dashboard: only it can move through its own history.

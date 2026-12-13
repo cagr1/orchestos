@@ -1,6 +1,6 @@
 import { BookmarkPlus, Check, ChevronDown, ChevronRight, Copy, Terminal, X } from 'lucide-react'
 import type React from 'react'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { InboundSessionMessage } from '@/api/chat'
 import { ChatMessage } from '@/components/ui/chat-message'
 import { FileThumbnail } from '@/components/ui/file-thumbnail'
@@ -16,6 +16,7 @@ import type { PendingApproval } from '../../api/runs'
 import { type ConfigResponse, getConfig } from '../../api/settings'
 import { useStickToBottom } from '../../hooks/useStickToBottom'
 import { useStopChatTurn } from '../../hooks/useStopChatTurn'
+import type { ComposerMessageContext } from '../../lib/chat-queue'
 import { writeComposerDraft } from '../../lib/composer-drafts'
 import type {
   AgentItem,
@@ -43,6 +44,7 @@ import { buildTaskCards, interleaveReportCards } from '../thread/taskCards'
 import { formatElapsed, parseDbTime } from '../thread/thinking'
 import { assistantCopyTarget } from './copy-target'
 import { feedbackAfterTask, feedbackAfterTurn, type PreviewAfterShot } from './design-feedback'
+import type { BrowserComposerPlacement } from './dev-browser'
 import { resolveNewSessionAgent } from './new-session-agent'
 
 interface OrchestDevWorkspaceProps {
@@ -60,6 +62,11 @@ interface OrchestDevWorkspaceProps {
   onCommitRunTask?: (taskId: string, files: string[]) => void | Promise<void>
   onViewEvidence?: (runId: string) => void | Promise<void>
   activeAgent?: AgentItem | null
+  obscured?: boolean
+  browserComposer?: 'hidden' | BrowserComposerPlacement
+  onCollapseComposer?: () => void
+  messageContext?: ComposerMessageContext
+  browserSelection?: React.ReactNode
   newSessionAgent?: string
   onCloseAgent?: (agentId: string) => void
   onRunCommand?: (cmd: string) => void
@@ -77,6 +84,14 @@ interface OrchestDevWorkspaceProps {
   sessionStatus?: ApiSessionStatus
   onContinueSession?: (message: string) => void
   onSlashCommand?: (command: string, argument?: string) => void
+}
+
+const readingPositions = new Map<string, number>()
+const browserComposerPosition = {
+  hidden: '',
+  top: 'top-14',
+  reserved: 'top-4',
+  bottom: 'bottom-12',
 }
 
 export type SessionStatus = 'working' | 'waiting for approval' | 'done' | 'failed'
@@ -219,6 +234,11 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
   onCommitRunTask,
   onViewEvidence,
   activeAgent,
+  obscured = false,
+  browserComposer,
+  onCollapseComposer,
+  messageContext,
+  browserSelection,
   newSessionAgent,
   onRunCommand,
   onSelectAgent,
@@ -278,10 +298,10 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
 
   const timelineContainerRef = useRef<HTMLDivElement>(null)
   const timelineContentRef = useRef<HTMLDivElement>(null)
-  const { stickToBottom } = useStickToBottom(timelineContainerRef, timelineContentRef)
-  // Abrir otro agente siempre lo muestra desde el final de su línea de tiempo.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: solo al cambiar de agente.
-  useEffect(() => stickToBottom(), [activeAgent?.id, stickToBottom])
+  const { stickToBottom, restoreScrollTop } = useStickToBottom(
+    timelineContainerRef,
+    timelineContentRef,
+  )
   const [taskActionErrors, setTaskActionErrors] = useState<Record<string, string>>({})
   const [busyTaskActions, setBusyTaskActions] = useState<Record<string, boolean>>({})
   const taskCards = buildTaskCards(messages, busyTaskActions)
@@ -299,6 +319,14 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
       .finally(() => setBusyTaskActions((previous) => ({ ...previous, [key]: false })))
   }
   const [timeline, setTimeline] = useState<TimelineResponse | null>(null)
+  const readingSession = activeAgent?.id
+  const timelineVisible = !browserComposer && !obscured && !!readingSession && !!timeline
+  useLayoutEffect(() => {
+    if (!timelineVisible || !readingSession) return
+    const saved = readingPositions.get(readingSession)
+    if (saved === undefined) stickToBottom()
+    else restoreScrollTop(saved)
+  }, [timelineVisible, readingSession, stickToBottom, restoreScrollTop])
   const [sendError, setSendError] = useState<{ message: string; sentAt: number } | null>(null)
   const [pendingUserMessage, setPendingUserMessage] = useState<{
     content: string
@@ -1065,13 +1093,25 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
   return (
     <main
       data-dev-new-session={!activeAgent ? '' : undefined}
-      className={`flex-1 flex flex-col text-app overflow-hidden ${activeAgent ? 'h-full relative' : 'items-center justify-center p-8'}`}
+      className={
+        browserComposer
+          ? 'contents'
+          : `flex-1 flex flex-col text-app overflow-hidden ${activeAgent ? 'h-full relative' : 'items-center justify-center p-8'}`
+      }
     >
       {/* 1. TIMELINE (Centered, same max width as Chat) */}
       <div
         ref={timelineContainerRef}
+        data-dev-timeline
+        onScroll={(event) => {
+          if (!timelineVisible || !activeAgent) return
+          const { scrollHeight, clientHeight, scrollTop } = event.currentTarget
+          if (!clientHeight) return
+          if (scrollHeight - clientHeight - scrollTop <= 80) readingPositions.delete(activeAgent.id)
+          else readingPositions.set(activeAgent.id, scrollTop)
+        }}
         className={
-          activeAgent
+          activeAgent && !browserComposer
             ? 'flex-1 overflow-y-auto p-4 md:p-6 space-y-4 [mask-image:linear-gradient(to_bottom,transparent,#000_32px)]'
             : 'hidden'
         }
@@ -1155,11 +1195,25 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
 
       {/* 2. COMPOSER (Chat and Dev share it) */}
       {/* Keep the composer mounted while a selected session hydrates: uploads belong to its draft. */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/noNoninteractiveElementInteractions: Escape returns focus from the floating composer. */}
       <div
         ref={composerRegionRef}
         data-composer-region
         data-permission-mode={permissions?.mode}
-        className={activeAgent ? 'p-3 flex-shrink-0' : 'w-full max-w-3xl lg:max-w-4xl space-y-4'}
+        hidden={browserComposer === 'hidden'}
+        className={
+          browserComposer
+            ? `absolute left-[68px] right-4 z-40 ml-auto w-auto max-w-[620px] rounded-card border border-app bg-app-surface p-3 shadow-2xl motion-safe:animate-in motion-safe:fade-in duration-200 ${browserComposerPosition[browserComposer]}`
+            : activeAgent
+              ? 'p-3 flex-shrink-0'
+              : 'w-full max-w-3xl lg:max-w-4xl space-y-4'
+        }
+        onKeyDown={(event) => {
+          if (browserComposer && event.key === 'Escape' && !event.defaultPrevented) {
+            event.preventDefault()
+            onCollapseComposer?.()
+          }
+        }}
       >
         {!activeAgent && (
           <h1 className="text-lg font-bold text-app text-center">
@@ -1167,6 +1221,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
           </h1>
         )}
         <div className="max-w-3xl lg:max-w-4xl mx-auto">
+          {browserSelection}
           <ProjectGitNotice key={activeProject.id} projectId={activeProject.id} />
           {sendError &&
             !timeline?.turns.some(
@@ -1203,6 +1258,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
             useCliDefaultModel={!activeAgent && !!newSessionAgent && !orchestrator?.model}
             orchestratorLoading={!activeAgent && orchestrator === undefined}
             onSlashCommand={onSlashCommand}
+            messageContext={messageContext}
           />
         </div>
       </div>

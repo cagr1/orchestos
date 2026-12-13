@@ -31,12 +31,18 @@ import {
 import { findExplorerFiles } from '../../api/explorer'
 import { getLocalProvider } from '../../api/settings'
 import {
+  type ComposerMessageContext,
+  cancelQueuedChatMessage,
   chatQueueDeleted,
   chatQueueSending,
   lockChatQueue,
+  nextQueuedChatMessage,
   type QueuedMessage,
   readChatQueue,
+  retryQueuedChatMessage,
+  settleQueuedChatMessage,
   subscribeChatQueue,
+  takeQueuedChatMessage,
   unlockChatQueue,
   writeChatQueue,
 } from '../../lib/chat-queue'
@@ -363,6 +369,15 @@ export interface AgentComposerProps {
   onSlashCommand?: (command: string, argument?: string) => void
   onSelectionChange?: (cli: CliId, model: string) => void
   className?: string
+  messageContext?: ComposerMessageContext
+}
+
+const devDraftAttachments = new Map<string, ChatAttachment[]>()
+const attachmentListeners = new Set<() => void>()
+const emptyAttachments: ChatAttachment[] = []
+const subscribeDraftAttachments = (listener: () => void) => {
+  attachmentListeners.add(listener)
+  return () => attachmentListeners.delete(listener)
 }
 
 export const AgentComposer: React.FC<AgentComposerProps> = ({
@@ -385,6 +400,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
   onSlashCommand,
   onSelectionChange,
   className = '',
+  messageContext,
 }) => {
   const chatSettings = useChatSettings()
   const queueThread = contextSessionId ?? `new:${projectId ?? 'workspace'}`
@@ -398,7 +414,10 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
   const [availableClis, setAvailableClis] = useState<CliConfig[]>([])
   const [isLoadingModels, setIsLoadingModels] = useState(true)
   // IDs de los adjuntos que se subían cuando se pidió el envío; null = nada pendiente.
-  const [sendPending, setSendPending] = useState<string[] | null>(null)
+  const [sendPending, setSendPending] = useState<{
+    uploads: string[]
+    selectionId?: string
+  } | null>(null)
   const [activeCli, setActiveCli] = useState<CliId>(lockedCli ?? defaultCli)
   const fallbackCli = CLIS.find((cli) => cli.id === (lockedCli ?? defaultCli)) ?? CLIS[0]
   const initialModel = defaultModel ?? ''
@@ -564,17 +583,40 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
     return () => document.removeEventListener('mousedown', close)
   }, [showEffortMenu])
   const [activeModelIndex, setActiveModelIndex] = useState(0)
-  const [attachments, setAttachments] = useState<ChatAttachment[]>([])
+  const persistentAttachments = mode === 'dev' && !!contextSessionId
+  const [localAttachments, setLocalAttachments] = useState<ChatAttachment[]>([])
+  const storedAttachments = useSyncExternalStore(
+    subscribeDraftAttachments,
+    () => devDraftAttachments.get(queueThread) ?? emptyAttachments,
+  )
+  const attachments = persistentAttachments ? storedAttachments : localAttachments
+  const setAttachments = (
+    update: ChatAttachment[] | ((previous: ChatAttachment[]) => ChatAttachment[]),
+  ) => {
+    if (!persistentAttachments) {
+      setLocalAttachments(update)
+      return
+    }
+    const next =
+      typeof update === 'function'
+        ? update(devDraftAttachments.get(queueThread) ?? emptyAttachments)
+        : update
+    if (next.length) devDraftAttachments.set(queueThread, next)
+    else devDraftAttachments.delete(queueThread)
+    for (const listener of attachmentListeners) listener()
+  }
   const [attachError, setAttachError] = useState<string | null>(null)
+  const [limitBlocked, setLimitBlocked] = useState(false)
   const [dragging, setDragging] = useState(false)
   const uploadControllers = useRef(new Map<string, AbortController>())
   useEffect(() => {
+    if (persistentAttachments) return
     const controllers = uploadControllers.current
     return () => {
       for (const controller of controllers.values()) controller.abort()
       controllers.clear()
     }
-  }, [])
+  }, [persistentAttachments])
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const composerRef = useRef<HTMLDivElement>(null)
@@ -783,13 +825,31 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
   }
 
   const hasSendableAttachments = attachments.some((att) => att.status !== 'error')
+  const sendContext = isShellMode ? undefined : messageContext
+  // Derivado, no guardado: el aviso se va solo al quitar un archivo o la selección.
+  const limitError =
+    limitBlocked && overAttachmentLimit(attachments, !!sendContext)
+      ? `Up to ${MAX_CHAT_ATTACHMENTS} attachments per message`
+      : null
+  const shownAttachError = attachError ?? limitError
+  useEffect(() => {
+    if (limitBlocked && !limitError) setLimitBlocked(false)
+  }, [limitBlocked, limitError])
+  const hasDraft = !!inputText.trim() || hasSendableAttachments || !!sendContext
 
   const handleSend = async () => {
-    if (orchestratorLoading || (!inputText.trim() && !hasSendableAttachments)) return
+    if (orchestratorLoading || !hasDraft) return
+    if (overAttachmentLimit(attachments, !!sendContext)) {
+      setLimitBlocked(true)
+      return
+    }
     // Un Enter durante la subida de un adjunto o la carga de modelos no se descarta: se recuerda y
     // sale al quedar listo (a la cola si el turno sigue).
     if (sendMustWait(attachments, isShellMode, isLoadingModels)) {
-      setSendPending(attachments.filter((att) => att.status === 'uploading').map((att) => att.id))
+      setSendPending({
+        uploads: attachments.filter((att) => att.status === 'uploading').map((att) => att.id),
+        selectionId: sendContext?.selectionId,
+      })
       return
     }
     if (!isShellMode && currentCliConfig.models.length === 0) return
@@ -866,10 +926,12 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
     setShowSlashMenu(false)
     setIsShellMode(false)
 
+    sendContext?.onQueued()
     const message: QueuedMessage = {
       id: crypto.randomUUID(),
       content: skillPrompt === undefined ? content : inputText,
       ...(skillPrompt === undefined ? {} : { skillPrompt }),
+      context: sendContext,
       attachments: previousAttachments,
       cli: activeCli,
       model: effectiveSelectedModel,
@@ -889,32 +951,52 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
   const transmit = async (message: QueuedMessage, thread: string) => {
     lockChatQueue(thread)
     setSending(true)
-    const accepted = await sendComposerDraft(() =>
-      onSendMessage(
-        message.skillPrompt ?? message.content,
-        message.attachments.length ? message.attachments : undefined,
+    const accepted = await sendComposerDraft(async () => {
+      let content = message.skillPrompt ?? message.content
+      const attachments = [...message.attachments]
+      if (message.context) {
+        try {
+          const prepared = await message.context.prepare()
+          if (prepared.file) {
+            if (attachments.length >= MAX_CHAT_ATTACHMENTS)
+              throw new Error(`Up to ${MAX_CHAT_ATTACHMENTS} attachments per message`)
+            const { fileId } = await uploadChatFile(prepared.file)
+            attachments.push({ ...attachmentFromFile(prepared.file), status: 'ready', fileId })
+          }
+          content = content ? `${content}\n\n${prepared.content}` : prepared.content
+        } catch (error) {
+          setAttachError(error instanceof Error ? error.message : String(error))
+          return false
+        }
+      }
+      return onSendMessage(
+        content,
+        attachments.length ? attachments : undefined,
         message.cli,
         message.model,
         message.effort,
         message.isShellCmd,
         message.approvalMode,
-      ),
+      )
+    })
+    settleQueuedChatMessage(
+      thread,
+      message,
+      accepted,
+      !readComposerDraft(thread) && !devDraftAttachments.get(thread)?.length,
     )
-    if (!accepted && !chatQueueDeleted(thread)) {
-      writeChatQueue(thread, [{ ...message, failed: true }, ...readChatQueue(thread)])
-    }
     unlockChatQueue(thread)
     setSending(false)
   }
 
   useEffect(() => {
-    const first = queuedMessages[0]
+    const first = nextQueuedChatMessage(queuedMessages)
     if (!first || chatQueueDeleted(queueThread)) return
     if (first.failed) {
       setInputText((current) => (current ? `${first.content}\n${current}` : first.content))
       setAttachments((current) => [...first.attachments, ...current])
       setIsShellMode(first.isShellCmd)
-      writeChatQueue(queueThread, readChatQueue(queueThread).slice(1))
+      takeQueuedChatMessage(queueThread, first.id)
       return
     }
     if (busy || sending || chatQueueSending(queueThread) || orchestratorLoading || isLoadingModels)
@@ -923,7 +1005,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
     if (currentQueueThread.current !== queueThread) return
     // Sin `cli` toma la selección del composer: esperar a que se resincronice con el hilo nuevo.
     if (!first.cli && activeCli !== (lockedCli ?? defaultCli)) return
-    writeChatQueue(queueThread, readChatQueue(queueThread).slice(1))
+    if (!takeQueuedChatMessage(queueThread, first.id)) return
     // Un mensaje encolado sin CLI ni modelo (el primero de New chat, USO.19) sale con la selección
     // de este composer, como si se hubiera escrito aquí.
     void transmit(
@@ -975,7 +1057,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
 
   const addFiles = (files: File[]) => {
     if (files.length === 0) return
-    const room = Math.max(0, MAX_CHAT_ATTACHMENTS - attachments.length)
+    const room = Math.max(0, MAX_CHAT_ATTACHMENTS - attachments.length - Number(!!messageContext))
     const accepted = files.slice(0, room)
     setAttachError(
       files.length > accepted.length
@@ -1041,10 +1123,15 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
   useEffect(() => setSendPending(null), [queueThread])
 
   useEffect(() => {
-    if (!sendPending || sendMustWait(attachments, isShellMode, isLoadingModels)) return
+    if (!sendPending) return
+    if (sendPending.selectionId !== sendContext?.selectionId) {
+      setSendPending(null)
+      return
+    }
+    if (sendMustWait(attachments, isShellMode, isLoadingModels)) return
     setSendPending(null)
     // Si falló la subida que se esperaba, no se manda el texto sin su archivo: queda el error a la vista.
-    if (pendingUploadFailed(sendPending, attachments)) return
+    if (pendingUploadFailed(sendPending.uploads, attachments)) return
     void handleSend()
   })
 
@@ -1119,20 +1206,30 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
           data-queued-message
           className="flex items-center gap-2 mb-2 px-3 py-2 rounded-control bg-app-surface border border-app text-xs text-app-muted"
         >
-          <span>Queued</span>
-          <span className="min-w-0 flex-1 truncate">
-            {message.content || message.attachments.map((attachment) => attachment.name).join(', ')}
-          </span>
+          <span>{message.failed ? 'Failed' : 'Queued'}</span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate">
+              {message.content ||
+                message.attachments.map((attachment) => attachment.name).join(', ')}
+            </div>
+            {message.failed && message.context && (
+              <div className="flex items-center gap-2">{message.context.preview}</div>
+            )}
+          </div>
+          {message.failed && message.context && (
+            <button
+              type="button"
+              className="p-1 rounded-control hover:bg-app-elevated hover:text-app"
+              onClick={() => retryQueuedChatMessage(queueThread, message.id)}
+            >
+              Retry
+            </button>
+          )}
           <button
             type="button"
             aria-label="Remove queued message"
             className="p-1 rounded-control hover:bg-app-elevated hover:text-app"
-            onClick={() =>
-              writeChatQueue(
-                queueThread,
-                readChatQueue(queueThread).filter((item) => item.id !== message.id),
-              )
-            }
+            onClick={() => cancelQueuedChatMessage(queueThread, message.id)}
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -1473,9 +1570,9 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
             )}
           </div>
         )}
-        {attachError && (
+        {shownAttachError && (
           <div className="pb-2 text-[11px] text-app-error" role="alert">
-            {attachError}
+            {shownAttachError}
           </div>
         )}
 
@@ -1792,12 +1889,8 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
               onStop={onStop}
               stopping={stopping}
               onSend={handleSend}
-              hasDraft={!!inputText.trim() || hasSendableAttachments}
-              sendDisabled={
-                (!inputText.trim() && !hasSendableAttachments) ||
-                (!isShellMode && !modelsReady) ||
-                orchestratorLoading
-              }
+              hasDraft={hasDraft}
+              sendDisabled={!hasDraft || (!isShellMode && !modelsReady) || orchestratorLoading}
             />
           </div>
         </div>
@@ -1866,5 +1959,16 @@ export function ComposerSubmitButton({
         )}
       </button>
     </Tooltip>
+  )
+}
+
+/** Una selección del Browser ocupa un adjunto más: con cinco archivos listos ya no cabe. */
+export function overAttachmentLimit(
+  attachments: ReadonlyArray<{ status?: string }>,
+  hasContext: boolean,
+): boolean {
+  return (
+    hasContext &&
+    attachments.filter((item) => item.status !== 'error').length >= MAX_CHAT_ATTACHMENTS
   )
 }

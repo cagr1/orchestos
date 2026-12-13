@@ -1,6 +1,17 @@
 import { expect, test } from 'bun:test'
-import { queueDevSessionMessage, readChatQueue, discardChatQueue } from './chat-queue'
 import { mapSessionToAgent } from '../api/projects'
+import {
+  cancelQueuedChatMessage,
+  discardChatQueue,
+  nextQueuedChatMessage,
+  type QueuedMessage,
+  queueDevSessionMessage,
+  readChatQueue,
+  retryQueuedChatMessage,
+  settleQueuedChatMessage,
+  takeQueuedChatMessage,
+  writeChatQueue,
+} from './chat-queue'
 
 test('Dev continuation queues the source model with the routing effort (USO.44)', () => {
   const source = mapSessionToAgent(
@@ -30,5 +41,72 @@ test('Dev continuation queues the source model with the routing effort (USO.44)'
     expect(readChatQueue('source')).toEqual([])
   } finally {
     discardChatQueue('new')
+  }
+})
+
+function visualMessage(id: string, onCancel = () => {}): QueuedMessage {
+  return {
+    id,
+    content: `Edit ${id}`,
+    attachments: [],
+    cli: 'codex',
+    model: 'gpt',
+    isShellCmd: false,
+    context: {
+      preview: id,
+      selectionId: id,
+      prepare: async () => ({ content: id, file: new File([id], `${id}.png`) }),
+      onQueued: () => {},
+      onResult: () => {},
+      onCancel,
+    },
+  }
+}
+
+test('a failed visual send keeps its text and capture together in its source thread', async () => {
+  const source = 'visual-source'
+  const other = 'visual-other'
+  const x = visualMessage('x')
+  const y = visualMessage('y')
+  try {
+    writeChatQueue(source, [y])
+    settleQueuedChatMessage(source, x, false, false)
+
+    expect(readChatQueue(other)).toEqual([])
+    expect(nextQueuedChatMessage(readChatQueue(source))).toBe(y)
+    retryQueuedChatMessage(other, x.id)
+    expect(nextQueuedChatMessage(readChatQueue(source))).toBe(y)
+
+    retryQueuedChatMessage(source, x.id)
+    const retry = nextQueuedChatMessage(readChatQueue(source))
+    expect(retry?.content).toBe('Edit x')
+    expect(retry?.context).toBe(x.context)
+    const prepared = await retry?.context?.prepare()
+    expect(await prepared?.file?.text()).toBe('x')
+    expect(takeQueuedChatMessage(source, x.id)).toEqual(retry)
+    expect(readChatQueue(source)).toEqual([y])
+  } finally {
+    discardChatQueue(source)
+    discardChatQueue(other)
+  }
+})
+
+test('cancel removes exactly one queued visual send from its owning thread', () => {
+  const source = 'visual-cancel'
+  const other = 'visual-unrelated'
+  const cancelled: string[] = []
+  const x = visualMessage('x', () => cancelled.push('x'))
+  const y = visualMessage('y', () => cancelled.push('y'))
+  try {
+    writeChatQueue(source, [x, y])
+    cancelQueuedChatMessage(other, x.id)
+    expect(cancelled).toEqual([])
+    cancelQueuedChatMessage(source, x.id)
+    cancelQueuedChatMessage(source, x.id)
+    expect(readChatQueue(source)).toEqual([y])
+    expect(cancelled).toEqual(['x'])
+  } finally {
+    discardChatQueue(source)
+    discardChatQueue(other)
   }
 })

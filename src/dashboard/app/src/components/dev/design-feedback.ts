@@ -2,6 +2,18 @@ import type { ElementPayload } from '../../../../../preview/picker'
 
 export type SelectedElement = { element: ElementPayload; feedback: string; dataUrl?: string }
 
+export type BrowserPick = {
+  element: ElementPayload
+  capture: Promise<string | undefined>
+}
+
+export function selectionImage(dataUrl: string, index: number): File {
+  const bytes = Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), (char) =>
+    char.charCodeAt(0),
+  )
+  return new File([bytes], `element-${index + 1}.png`, { type: 'image/png' })
+}
+
 export type PreviewAfterShot = { selector: string; dataUrl: string | null }
 
 export function feedbackSelectors(content: string): string[] {

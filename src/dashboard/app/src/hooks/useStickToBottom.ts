@@ -13,6 +13,15 @@ export function useStickToBottom(
       container.scrollTop = container.scrollHeight
     }
   }, [containerRef])
+  const restoreScrollTop = useCallback(
+    (top: number) => {
+      const container = containerRef.current
+      if (!container) return
+      stuck.current = false
+      container.scrollTop = top
+    },
+    [containerRef],
+  )
 
   useEffect(() => {
     const container = containerRef.current
@@ -62,6 +71,7 @@ export function useStickToBottom(
     }
     const onScroll = () => {
       const distance = container.scrollHeight - container.scrollTop - container.clientHeight
+      if (!container.clientHeight) return
       if (distance <= 80) stuck.current = true
       else if (pointerDown && container.scrollTop < lastTop) detach()
       lastTop = container.scrollTop
@@ -96,5 +106,5 @@ export function useStickToBottom(
     }
   }, [containerRef, contentRef])
 
-  return { stickToBottom }
+  return { stickToBottom, restoreScrollTop }
 }

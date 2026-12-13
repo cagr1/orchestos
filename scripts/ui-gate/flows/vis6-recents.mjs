@@ -146,6 +146,10 @@ export default async function vis6Recents({ page, api, step, visible, hidden, cl
       (await focusedLabel()) === 'Recent sites',
   )
 
+  await page.waitForFunction(
+    ({ key, shop }) => JSON.parse(localStorage.getItem(key) ?? '{}').sites?.[0] === shop,
+    { key: `orchestos-browser:${project.id}`, shop },
+  )
   const put = await api(`/api/projects/${encodeURIComponent(project.id)}/preview-url`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -183,13 +187,22 @@ export default async function vis6Recents({ page, api, step, visible, hidden, cl
   await shot('settings-browser')
   await page.getByRole('switch', { name: 'Recent sites' }).click()
   await back()
+  const returned = {
+    shop: await visible(frame.getByRole('heading', { name: 'vis6-shop' })),
+    address: (await address.inputValue()) === `${shop}/`,
+    widthBefore,
+    widthAfter: (await panel.boundingBox())?.width,
+    project: (await page.getByRole('button', { name: basename(root), exact: true }).count()) > 0,
+    focus: await focusedLabel(),
+  }
   await step(
     'Back to app recupera proyecto, disposición, dirección y foco',
-    (await visible(frame.getByRole('heading', { name: 'vis6-shop' }))) &&
-      (await address.inputValue()) === `${shop}/` &&
-      (await panel.boundingBox())?.width === widthBefore &&
-      (await page.getByRole('button', { name: basename(root), exact: true }).count()) > 0 &&
-      (await focusedLabel()) === 'Browser options',
+    returned.shop &&
+      returned.address &&
+      returned.widthBefore === returned.widthAfter &&
+      returned.project &&
+      returned.focus === 'Browser options',
+    returned,
   )
   const offHidden = (await toggle.count()) === 0
   await go(blog, 'vis6-blog')

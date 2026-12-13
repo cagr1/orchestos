@@ -1,0 +1,143 @@
+{
+  "item": "VIS.6.4",
+  "agent_runs": {
+    "b1280": {
+      "phases": {},
+      "totalMs": 43379,
+      "width": 1227,
+      "focused": true,
+      "visibleBefore": true,
+      "kpi": {
+        "clicks": 6,
+        "focus": 10
+      },
+      "enterAt": 1797176978564,
+      "enterFailed": false,
+      "duration": 30914,
+      "visibleAfter": true,
+      "posts": 1
+    },
+    "b1440": {
+      "phases": {},
+      "totalMs": 21684,
+      "width": 1387,
+      "focused": true,
+      "visibleBefore": true,
+      "kpi": {
+        "clicks": 6,
+        "focus": 10
+      },
+      "enterAt": 1797176904701,
+      "enterFailed": false,
+      "duration": 9352,
+      "visibleAfter": true,
+      "posts": 1
+    },
+    "s1280": {
+      "phases": {},
+      "totalMs": 20745,
+      "width": 511,
+      "visibleBefore": true,
+      "kpi": {
+        "clicks": 2,
+        "focus": 4
+      },
+      "enterAt": 1797177020681,
+      "enterFailed": false,
+      "duration": 9430,
+      "visibleAfter": true,
+      "posts": 1
+    },
+    "s1440": {
+      "phases": {},
+      "totalMs": 22316,
+      "width": 591,
+      "visibleBefore": true,
+      "kpi": {
+        "clicks": 2,
+        "focus": 4
+      },
+      "enterAt": 1797176871214,
+      "enterFailed": false,
+      "duration": 10436,
+      "visibleAfter": true,
+      "posts": 1
+    },
+    "review": {
+      "phases": {},
+      "totalMs": 25027,
+      "width": 1227,
+      "focused": true,
+      "visibleBefore": true,
+      "kpi": {
+        "clicks": 6,
+        "focus": 10
+      },
+      "enterAt": 1797176951187,
+      "enterFailed": false,
+      "indicator": true,
+      "approvalVisible": true
+    },
+    "retry-green": {
+      "phases": {},
+      "totalMs": 43936,
+      "width": 1227,
+      "focused": true,
+      "visibleBefore": true,
+      "kpi": {
+        "clicks": 6,
+        "focus": 10
+      },
+      "beta": "Solo Beta",
+      "leak": false,
+      "alpha": true,
+      "selection": true,
+      "newDraft": "Nuevo borrador",
+      "newSelection": "<h1> De altura, sin prisa.\nReselect",
+      "posts": 1
+    },
+    "held": {
+      "phases": {},
+      "totalMs": 27488,
+      "width": 1227,
+      "focused": true,
+      "visibleBefore": true,
+      "kpi": {
+        "clicks": 6,
+        "focus": 10
+      },
+      "enterAt": 1797176657560,
+      "enterFailed": false,
+      "indicator": false,
+      "approvalVisible": true
+    },
+    "limit": {
+      "phases": {},
+      "totalMs": 19790,
+      "width": 1227,
+      "focused": true,
+      "visibleBefore": true,
+      "kpi": {
+        "clicks": 6,
+        "focus": 10
+      },
+      "pendingSafe": true,
+      "error": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('iframe[title=\"Preview\"]').contentFrame().locator('button')\u001b[22m\n\u001b[2m    - locator resolved to <button>Reservar mesa ↗</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div class=\"flex items-center justify-between pt-2 mt-1 text-xs\">…</div> from <div tabindex=\"-1\" role=\"tabpanel\" id=\"dev-work-panel\" class=\"w-[52px] shrink-0 flex flex-col\" aria-labelledby=\"dev-work-tab-8d371adf-afff-4b2d-96b8-16655984259a\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is visible, enabled and stable\u001b[22m\n\u001b[2m      - scrolling into view if needed\u001b[22m\n\u001b[2m      - done scrolling\u001b[22m\n\u001b[2m      - <div class=\"flex items-center justify-between pt-2 mt-1 text-xs\">…</div> from <div tabindex=\"-1\" role=\"tabpanel\" id=\"dev-work-panel\" class=\"w-[52px] shrink-0 flex flex-col\" aria-labelledby=\"dev-work-tab-8d371adf-afff-4b2d-96b8-16655984259a\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    19 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is visible, enabled and stable\u001b[22m\n\u001b[2m       - scrolling into view if needed\u001b[22m\n\u001b[2m       - done scrolling\u001b[22m\n\u001b[2m       - <div class=\"flex items-center justify-between pt-2 mt-1 text-xs\">…</div> from <div tabindex=\"-1\" role=\"tabpanel\" id=\"dev-work-panel\" class=\"w-[52px] shrink-0 flex flex-col\" aria-labelledby=\"dev-work-tab-8d371adf-afff-4b2d-96b8-16655984259a\">…</div> subtree intercepts pointer events\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n"
+    }
+  },
+  "ui_gates_13_12": {
+    "vis6-layout": "11/11",
+    "vis6-recents": "16/16",
+    "vis6-server": "12/12",
+    "dev-session-tabs": "65/65",
+    "dev-terminal": "18/18",
+    "settings-pages": "32/32",
+    "chat-attachments": "14/14",
+    "chat-stop": "24/24",
+    "notifications": "10/10",
+    "chat-settings": "19/19 x5, 1 fallo intermitente de 6 (base limpia 2/2)",
+    "dev-tab-close-running": "13/13 x2 (base 13/13 x2)",
+    "shell-look": "FAIL previo, igual en base limpia 5c7705a1"
+  },
+  "qa": "Opus 5.5 (otro proveedor): 1 hallazgo (aviso de límite residual) corregido con test"
+}

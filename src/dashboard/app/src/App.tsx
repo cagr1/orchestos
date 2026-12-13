@@ -1,6 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { MessageSquare, PanelLeftOpen, X } from 'lucide-react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { flushSync } from 'react-dom'
-import { TooltipProvider } from '@/components/ui/tooltip'
+import { Tooltip, TooltipProvider } from '@/components/ui/tooltip'
 import type { TaskClass } from '../../../router/classify'
 import {
   archiveSession,
@@ -71,22 +80,38 @@ import {
 } from './api/tasks'
 import { mergeOptimisticAttachments } from './components/chat/mergeAttachments'
 import { OrchestChatView } from './components/chat/OrchestChatView'
-import { updateUnseenSessions } from './components/common/AgentStatusIcon'
+import {
+  AgentStatusIcon,
+  agentIndicator,
+  updateUnseenSessions,
+} from './components/common/AgentStatusIcon'
 import { CloneProjectDialog } from './components/common/CloneProjectDialog'
 import { CommandPalette } from './components/common/CommandPalette'
 import { ConfirmDialog } from './components/common/ConfirmDialog'
 import type { ProjectAddAction } from './components/common/ProjectAddButton'
 import { ResizableAside } from './components/common/ResizableAside'
+import { addToChatTarget } from './components/dev/add-to-chat-target'
+import { BrowserSelectionPreview } from './components/dev/BrowserSelectionPreview'
 import { DevDiffPanel } from './components/dev/DevDiffPanel'
 import { DevFilePanel } from './components/dev/DevFilePanel'
 import { DevPreviewPanel } from './components/dev/DevPreviewPanel'
 import { DevSessionTabs } from './components/dev/DevSessionTabs'
 import { DiscardChangesModal } from './components/dev/DiscardChangesModal'
 import {
+  type BrowserPick,
+  designFeedbackBlock,
+  selectionImage,
+} from './components/dev/design-feedback'
+import {
+  type BrowserComposerPlacement,
+  browserComposerPlacement,
   browserInspectorTransition,
+  type DevLayout,
   devBrowserKey,
+  devBrowserLayoutKey,
   devWorkTabId,
   isBrowserTabSelected,
+  readDevBrowserLayouts,
   readDevBrowserState,
 } from './components/dev/dev-browser'
 import {
@@ -141,7 +166,12 @@ import {
   useAppearanceSettings,
   writeAppearanceSettings,
 } from './lib/appearance-settings'
-import { discardChatQueue, queueDevSessionMessage, writeChatQueue } from './lib/chat-queue'
+import {
+  type ComposerMessageContext,
+  discardChatQueue,
+  queueDevSessionMessage,
+  writeChatQueue,
+} from './lib/chat-queue'
 import { readChatSettings, writeChatSettings } from './lib/chat-settings'
 import {
   moveComposerDraft,
@@ -205,6 +235,22 @@ export default function App() {
   const [diffRevision, setDiffRevision] = useState(0)
   const [devBrowsers, setDevBrowsers] = useState(readDevBrowserState)
   const devBrowserOpen = devBrowsers[activeProjectId] ?? false
+  const [devBrowserLayouts, setDevBrowserLayouts] = useState(readDevBrowserLayouts)
+  const devLayout = devBrowserOpen ? (devBrowserLayouts[activeProjectId] ?? 'split') : 'chat'
+  const browserOnly = devLayout === 'browser'
+  const [browserNavOpen, setBrowserNavOpen] = useState(false)
+  const navOpen =
+    mode !== 'settings' && (mode === 'dev' && browserOnly ? browserNavOpen : isLeftSidebarOpen)
+  const devMounted = mode === 'dev' || (mode === 'settings' && previousMode === 'dev')
+  const [previewTargets, setPreviewTargets] = useState<Record<string, string>>({})
+  const [browserPicks, setBrowserPicks] = useState<
+    Record<string, BrowserPick & { missing?: boolean; queued?: boolean; threadId?: string }>
+  >({})
+  const [browserEditors, setBrowserEditors] = useState<Record<string, boolean>>({})
+  const browserEditorOpen = browserOnly && !!browserEditors[activeProjectId]
+  const [composerPlacement, setComposerPlacement] = useState<BrowserComposerPlacement>('bottom')
+  const [composerSpace, setComposerSpace] = useState(0)
+  const settingsReturnFocus = useRef<HTMLElement | null>(null)
   const [focusedBrowserProject, setFocusedBrowserProject] = useState<string | null>(null)
   const devWorkPanel = useRef<HTMLDivElement>(null)
   const devBrowserPanel = useRef<HTMLDivElement>(null)
@@ -243,13 +289,20 @@ export default function App() {
   useEffect(() => {
     try {
       for (const [id, open] of Object.entries(devBrowsers)) {
-        if (open) localStorage.setItem(devBrowserKey(id), '1')
-        else localStorage.removeItem(devBrowserKey(id))
+        localStorage.setItem(devBrowserKey(id), open ? '1' : '0')
       }
     } catch {
       /* Storage may be disabled. */
     }
   }, [devBrowsers])
+  useEffect(() => {
+    try {
+      for (const [id, layout] of Object.entries(devBrowserLayouts))
+        localStorage.setItem(devBrowserLayoutKey(id), layout)
+    } catch {
+      /* Storage may be disabled. */
+    }
+  }, [devBrowserLayouts])
   const [devTabs, setDevTabs] = useState(readSessionTabs)
   useSyncExternalStore(subscribe, getSnapshot)
   const dirtyFileTabs = new Set([...dirtyPaths(activeProjectId)].map((path) => `file:${path}`))
@@ -272,6 +325,9 @@ export default function App() {
     activeDevTabs.activeId,
   )
   const activeAgentId = activeDevTab?.type === 'session' ? activeDevTab.id : null
+  const projectPick = browserPicks[activeProjectId]
+  const browserPick =
+    projectPick?.threadId && projectPick.threadId !== activeAgentId ? undefined : projectPick
   const handleOpenFile = (path: string, { pin }: { pin: boolean }) =>
     showCodeTools && updateDevTabs(activeProjectId, (tabs) => openFileTab(tabs, path, pin))
   const updateDevTabs = (
@@ -929,12 +985,15 @@ export default function App() {
   }, [mode, currentProjectId])
 
   const handleOpenTerminal = () => {
-    if (showCodeTools && currentProject) updateDevTabs(currentProject.id, openTerminalTab)
+    if (!showCodeTools || !currentProject) return
+    if (browserOnly)
+      setDevBrowserLayouts((layouts) => ({ ...layouts, [currentProject.id]: 'split' }))
+    updateDevTabs(currentProject.id, openTerminalTab)
   }
   const focusDevEditor = () => {
     const panel = devWorkPanel.current
     const editor =
-      panel?.querySelector<HTMLTextAreaElement>('[data-composer-region] textarea') ??
+      panel?.querySelector<HTMLTextAreaElement>('[data-composer-region]:not([hidden]) textarea') ??
       panel?.querySelector<HTMLTextAreaElement>('.xterm-helper-textarea:not([hidden] *)')
     editor?.focus()
     return !!editor
@@ -945,14 +1004,16 @@ export default function App() {
   const handleServerLogs = (server: DevServer) => {
     if (!showCodeTools || !currentProjectId) return
     setFocusedBrowserProject(null)
-    flushSync(() =>
+    flushSync(() => {
+      if (browserOnly)
+        setDevBrowserLayouts((layouts) => ({ ...layouts, [currentProjectId]: 'split' }))
       updateDevTabs(currentProjectId, (state) => ({
         tabs: state.tabs.some((tab) => tab.id === server.id)
           ? state.tabs
           : [...state.tabs, { type: 'process', id: server.id, command: server.command }],
         activeId: server.id,
-      })),
-    )
+      }))
+    })
     if (!focusDevEditor()) devWorkPanel.current?.focus()
   }
   const handleOpenPreview = () => {
@@ -963,15 +1024,31 @@ export default function App() {
   }
   const handleClosePreview = () => {
     if (!currentProject) return
-    setDevBrowsers((opened) => ({ ...opened, [currentProject.id]: false }))
-    setFocusedBrowserProject(null)
+    flushSync(() => {
+      setDevBrowsers((opened) => ({ ...opened, [currentProject.id]: false }))
+      setFocusedBrowserProject(null)
+    })
     if (!focusDevEditor()) devWorkPanel.current?.focus()
+  }
+  const handleDevLayoutChangeWithoutFocus = (layout: Exclude<DevLayout, 'chat'>) => {
+    if (!currentProject) return
+    setDevBrowserLayouts((layouts) => ({ ...layouts, [currentProject.id]: layout }))
+    setDevBrowsers((opened) => ({ ...opened, [currentProject.id]: true }))
+  }
+  const handleDevLayoutChange = (layout: DevLayout) => {
+    if (!currentProject) return
+    if (layout === 'chat') {
+      handleClosePreview()
+      return
+    }
+    flushSync(() => handleDevLayoutChangeWithoutFocus(layout))
+    if (layout === 'browser') focusDevBrowser()
+    else if (!focusDevEditor()) devWorkPanel.current?.focus()
   }
 
   const activeThread = threads.find(
     (t) =>
-      t.id === (mode === 'dev' ? activeAgentId : activeThreadId) &&
-      (mode !== 'chat' || !t.projectId),
+      t.id === (devMounted ? activeAgentId : activeThreadId) && (mode !== 'chat' || !t.projectId),
   )
   const visibleSessionId =
     mode === 'dev' ? activeAgentId : mode === 'chat' ? (activeThread?.id ?? null) : null
@@ -1389,8 +1466,10 @@ export default function App() {
   }
 
   const handleOpenSettings = (section?: SettingsSection, tab: ProjectSubTab = 'general') => {
+    if (mode === 'dev' && document.activeElement instanceof HTMLElement)
+      settingsReturnFocus.current = document.activeElement
     setSettingsSearchSignal(0)
-    setPreviousMode(mode === 'settings' ? 'dev' : mode)
+    if (mode !== 'settings') setPreviousMode(mode)
     setSettingsSection(section || (currentProject ? `project_${currentProject.id}` : 'general'))
     setSettingsProjectTab(tab)
     setMode('settings')
@@ -1405,6 +1484,15 @@ export default function App() {
   const handleSelectAgent = async (agentId: string, projectId: string) => {
     setActiveProjectId(projectId)
     updateDevTabs(projectId, (tabs) => openSessionTab(tabs, agentId))
+    const sessionAgent = projects
+      .find(({ id }) => id === projectId)
+      ?.agents.find(({ id }) => id === agentId)
+    if (sessionAgent?.agent === 'opencode' && devBrowserLayouts[projectId] === 'browser') {
+      if (devBrowsers[projectId])
+        setDevBrowserLayouts((layouts) => ({ ...layouts, [projectId]: 'split' }))
+    } else if (sessionAgent) {
+      setPreviewTargets((targets) => ({ ...targets, [projectId]: agentId }))
+    }
     localStorage.setItem(
       'orchestos-last-dev',
       JSON.stringify({ kind: 'session', projectId, sessionId: agentId }),
@@ -2220,6 +2308,127 @@ export default function App() {
     else updateDevTabs(activeProjectId, (tabs) => ({ ...tabs, activeId: id }))
   }
 
+  const browserTargets = activeDevTabs.tabs.flatMap((tab) => {
+    const session = currentProject?.agents.find((agent) => agent.id === tab.id)
+    return tab.type === 'session' && session && session.agent !== 'opencode'
+      ? [{ id: tab.id, name: session.name, agent: session.agent }]
+      : []
+  })
+  const targetId = addToChatTarget(
+    browserTargets,
+    browserTargets.some(({ id }) => id === activeAgentId)
+      ? activeAgentId
+      : (previewTargets[activeProjectId] ?? null),
+  )
+  const setBrowserEditorOpen = (open: boolean) =>
+    setBrowserEditors((editors) => ({ ...editors, [activeProjectId]: open }))
+  const openBrowserEditor = () => {
+    if (!targetId) return
+    flushSync(() => {
+      setBrowserEditorOpen(true)
+      if (targetId !== activeDevTabs.activeId) selectDevTab(targetId)
+    })
+    if (!focusDevEditor()) devWorkPanel.current?.focus()
+  }
+  const updateBrowserPick = (
+    matches: (pick: NonNullable<typeof browserPick>) => boolean,
+    update: (pick: NonNullable<typeof browserPick>) => NonNullable<typeof browserPick> | undefined,
+  ) =>
+    setBrowserPicks((picks) => {
+      const pick = picks[activeProjectId]
+      if (!pick || !matches(pick)) return picks
+      const next = { ...picks }
+      const updated = update(pick)
+      if (updated) next[activeProjectId] = updated
+      else delete next[activeProjectId]
+      return next
+    })
+  const stagedPick = activeAgentId && activeAgentId === targetId ? browserPick : undefined
+  const visibleBrowserComposer = useRef({ projectId: activeProjectId, activeAgentId, stagedPick })
+  visibleBrowserComposer.current = {
+    projectId: activeProjectId,
+    activeAgentId,
+    stagedPick: mode === 'dev' && browserEditorOpen ? stagedPick : undefined,
+  }
+  const messageContext: ComposerMessageContext | undefined =
+    activeAgentId && stagedPick && !stagedPick.queued
+      ? {
+          preview: <BrowserSelectionPreview pick={stagedPick} />,
+          selectionId: stagedPick.element.id,
+          prepare: async () => {
+            const dataUrl = await stagedPick.capture
+            return {
+              content: designFeedbackBlock([
+                { element: stagedPick.element, feedback: '', dataUrl },
+              ]),
+              file: dataUrl ? selectionImage(dataUrl, 0) : undefined,
+            }
+          },
+          onQueued: () =>
+            updateBrowserPick(
+              (pick) => pick.capture === stagedPick.capture,
+              (pick) => ({ ...pick, queued: true, threadId: activeAgentId }),
+            ),
+          onCancel: () =>
+            updateBrowserPick(
+              (pick) => pick.capture === stagedPick.capture,
+              (pick) => ({ ...pick, queued: false }),
+            ),
+          onResult: (accepted, emptyDraft) => {
+            const visible = visibleBrowserComposer.current
+            if (
+              accepted &&
+              emptyDraft &&
+              visible.projectId === activeProjectId &&
+              visible.activeAgentId === activeAgentId &&
+              visible.stagedPick?.capture === stagedPick.capture
+            ) {
+              setBrowserEditorOpen(false)
+            }
+            updateBrowserPick(
+              (pick) => pick.capture === stagedPick.capture,
+              () => undefined,
+            )
+          },
+        }
+      : undefined
+
+  const selectedRect = browserPick?.element.rect
+  const composerSessionId = browserEditorOpen ? activeAgentId : null
+  useLayoutEffect(() => {
+    const panel = devBrowserPanel.current
+    const composer = devWorkPanel.current?.querySelector<HTMLElement>('[data-composer-region]')
+    const frame = panel?.querySelector('iframe')
+    if (mode !== 'dev' || !composerSessionId || !panel || !composer || !frame) {
+      setComposerPlacement('bottom')
+      setComposerSpace(0)
+      return
+    }
+    const measure = () => {
+      const height = composer.offsetHeight
+      const offset = frame.offsetHeight + (Number.parseFloat(panel.style.paddingTop) || 0)
+      if (!height || !offset) return
+      const side = browserComposerPlacement(selectedRect, offset, height)
+      setComposerPlacement(side)
+      setComposerSpace(side === 'reserved' ? height + 32 : 0)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(composer)
+    observer.observe(panel)
+    return () => observer.disconnect()
+  }, [mode, composerSessionId, selectedRect])
+  const stagedPickId = stagedPick?.element.id
+  useEffect(() => {
+    if (!composerSpace || !stagedPickId) return
+    const frame = devBrowserPanel.current?.querySelector('iframe')
+    if (!frame?.src) return
+    frame.contentWindow?.postMessage(
+      { type: 'orchestos:picker-reveal', id: stagedPickId },
+      new URL(frame.src).origin,
+    )
+  }, [composerSpace, stagedPickId])
+
   const executeCommand = (id: CommandId): boolean => {
     const binding = KEYBINDINGS.find((binding) => binding.id === id)!
     if (binding.when === 'Dev' && (mode !== 'dev' || !currentProject)) return false
@@ -2428,7 +2637,12 @@ export default function App() {
         <ShellHeader
           onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
           onToggleLeftSidebar={
-            mode !== 'settings' ? () => setIsLeftSidebarOpen(!isLeftSidebarOpen) : undefined
+            mode !== 'settings'
+              ? () =>
+                  mode === 'dev' && browserOnly
+                    ? setBrowserNavOpen((open) => !open)
+                    : setIsLeftSidebarOpen((open) => !open)
+              : undefined
           }
           onToggleRightInspector={
             mode === 'dev' && showCodeTools
@@ -2436,7 +2650,7 @@ export default function App() {
               : undefined
           }
           isRightInspectorOpen={isRightInspectorOpen}
-          navOpen={mode !== 'settings' && isLeftSidebarOpen}
+          navOpen={navOpen}
           panelSurface={mode !== 'settings'}
           inspectorOpen={
             mode === 'dev' && showCodeTools && isRightInspectorOpen && !!currentProject
@@ -2452,7 +2666,7 @@ export default function App() {
         {/* Main App Workspace Layout */}
         <div data-shell-workspace className="flex-1 flex overflow-hidden">
           {/* Left Sidebar: ONLY shown in Chat and Dev modes (Hidden in Settings for full-screen mode, Requirement 7) */}
-          <div className={mode !== 'settings' && isLeftSidebarOpen ? 'flex shrink-0' : 'hidden'}>
+          <div className={navOpen ? 'flex shrink-0' : 'hidden'}>
             <ShellSidebar
               newChatSignal={newChatSignal}
               mode={mode}
@@ -2534,10 +2748,12 @@ export default function App() {
                 )}
 
               {/* VIEW 2: DEV WORKSPACE */}
-              {(mode === 'dev' || (mode === 'settings' && previousMode === 'dev')) && (
+              {devMounted && (
                 <div
                   data-dev-browser-workspace
-                  className={mode === 'settings' ? 'hidden' : 'flex-1 min-w-0 flex overflow-hidden'}
+                  className={
+                    mode === 'settings' ? 'hidden' : 'relative flex-1 min-w-0 flex overflow-hidden'
+                  }
                   ref={measureBrowserWorkspace}
                 >
                   <div
@@ -2548,9 +2764,16 @@ export default function App() {
                       'aria-labelledby': devWorkTabId(activeDevTab.id),
                     })}
                     tabIndex={-1}
-                    className="flex-1 min-w-[360px] flex flex-col overflow-hidden"
+                    className={
+                      browserOnly
+                        ? 'w-[52px] shrink-0 flex flex-col'
+                        : 'flex-1 min-w-[360px] flex flex-col overflow-hidden'
+                    }
                   >
                     <DevSessionTabs
+                      visible={mode === 'dev'}
+                      layout={devLayout}
+                      onLayoutChange={handleDevLayoutChange}
                       onOpenSettings={() => handleOpenSettings('providers')}
                       onOpenTerminal={showCodeTools ? handleOpenTerminal : undefined}
                       onOpenBrowser={handleOpenPreview}
@@ -2568,7 +2791,14 @@ export default function App() {
                       projectId={activeProjectId}
                       onSelect={(id) => {
                         setFocusedBrowserProject(null)
-                        flushSync(() => selectDevTab(id))
+                        flushSync(() => {
+                          if (browserOnly) {
+                            if (browserTargets.some((target) => target.id === id))
+                              setBrowserEditorOpen(true)
+                            else handleDevLayoutChangeWithoutFocus('split')
+                          }
+                          selectDevTab(id)
+                        })
                         if (!focusDevEditor()) devWorkPanel.current?.focus()
                       }}
                       onPin={(request) =>
@@ -2576,6 +2806,7 @@ export default function App() {
                       }
                       onClose={(id) => closeDevTab(activeProjectId, id)}
                       onNew={(action) => {
+                        if (browserOnly) handleDevLayoutChangeWithoutFocus('split')
                         if (action.kind === 'create-session') {
                           handleCreateAgentInProject(activeProjectId, action.agent, '', 'OpenCode')
                         } else {
@@ -2585,28 +2816,87 @@ export default function App() {
                         }
                       }}
                     />
-                    {activeDevTab?.type === 'diff' ? (
-                      <DevDiffPanel
-                        key={`${activeProjectId}:${activeDevTab.path}`}
-                        projectId={activeProjectId}
-                        path={activeDevTab.path}
-                        revision={diffRevision}
-                        onOpenFile={handleOpenFile}
-                      />
-                    ) : activeDevTab?.type === 'file' ? (
-                      <DevFilePanel
-                        key={activeProjectId}
-                        projectId={activeProjectId}
-                        projectPath={projects.find((p) => p.id === activeProjectId)?.path}
-                        path={activeDevTab.path}
-                        onClose={(path) => closeDevTab(activeProjectId, `file:${path}`)}
-                      />
-                    ) : activeDevTab &&
-                      activeDevTab.type !== 'terminal' &&
-                      activeDevTab.type !== 'process' &&
-                      activeAgent?.agent !== 'opencode' &&
-                      currentProject &&
-                      !deletingProjectIds.has(currentProject.id) ? (
+                    {browserOnly && (
+                      <div className="flex flex-col items-center gap-2 pt-3">
+                        <Tooltip content="Open composer">
+                          <button
+                            type="button"
+                            data-dev-composer-toggle
+                            aria-label="Open composer"
+                            aria-expanded={browserEditorOpen && !!targetId}
+                            disabled={!targetId}
+                            onClick={openBrowserEditor}
+                            className="grid size-8 place-items-center rounded-control hover:bg-app-hover disabled:opacity-50"
+                          >
+                            <MessageSquare aria-hidden size={16} />
+                          </button>
+                        </Tooltip>
+                        {activeAgent &&
+                          (() => {
+                            const session = sidebarProjects
+                              .find(({ id }) => id === activeProjectId)
+                              ?.agents.find(({ id }) => id === activeAgent.id)
+                            const held = activeThread?.messages.some(
+                              (message) => message.taskHeld && message.proposedTask,
+                            )
+                            const indicator = agentIndicator(
+                              activeAgent.id,
+                              held ? 'waiting_approval' : session?.status,
+                              agentStatuses,
+                            )
+                            const label =
+                              indicator === 'approval' ? 'Review approval' : 'Open session'
+                            return (
+                              <Tooltip content={label}>
+                                <button
+                                  type="button"
+                                  aria-label={label}
+                                  onClick={() => handleDevLayoutChange('split')}
+                                  className="grid size-8 place-items-center rounded-control hover:bg-app-hover"
+                                >
+                                  <AgentStatusIcon
+                                    indicator={indicator}
+                                    icon={<PanelLeftOpen aria-hidden size={16} />}
+                                  />
+                                </button>
+                              </Tooltip>
+                            )
+                          })()}
+                      </div>
+                    )}
+                    <div
+                      hidden={
+                        browserOnly ||
+                        (activeDevTab?.type !== 'diff' && activeDevTab?.type !== 'file')
+                      }
+                      className="flex min-h-0 flex-1 flex-col overflow-hidden"
+                    >
+                      {activeDevTab?.type === 'diff' ? (
+                        <DevDiffPanel
+                          key={`${activeProjectId}:${activeDevTab.path}`}
+                          projectId={activeProjectId}
+                          path={activeDevTab.path}
+                          revision={diffRevision}
+                          onOpenFile={handleOpenFile}
+                        />
+                      ) : activeDevTab?.type === 'file' ? (
+                        <DevFilePanel
+                          key={activeProjectId}
+                          projectId={activeProjectId}
+                          projectPath={projects.find((p) => p.id === activeProjectId)?.path}
+                          path={activeDevTab.path}
+                          onClose={(path) => closeDevTab(activeProjectId, `file:${path}`)}
+                        />
+                      ) : null}
+                    </div>
+                    {activeDevTab &&
+                    activeDevTab.type !== 'diff' &&
+                    activeDevTab.type !== 'file' &&
+                    activeDevTab.type !== 'terminal' &&
+                    activeDevTab.type !== 'process' &&
+                    activeAgent?.agent !== 'opencode' &&
+                    currentProject &&
+                    !deletingProjectIds.has(currentProject.id) ? (
                       <OrchestDevWorkspace
                         codes={codes}
                         language={language}
@@ -2614,6 +2904,59 @@ export default function App() {
                         key={activeDevTab?.id ?? activeProjectId}
                         activeProject={currentProject}
                         activeAgent={activeAgent}
+                        obscured={mode === 'settings'}
+                        browserComposer={
+                          browserOnly
+                            ? browserEditorOpen && activeAgent
+                              ? composerPlacement
+                              : 'hidden'
+                            : undefined
+                        }
+                        onCollapseComposer={() => {
+                          setBrowserEditorOpen(false)
+                          devWorkPanel.current
+                            ?.querySelector<HTMLButtonElement>('[data-dev-composer-toggle]')
+                            ?.focus()
+                        }}
+                        messageContext={messageContext}
+                        browserSelection={
+                          stagedPick && (
+                            <div className="flex items-center gap-2 text-xs" data-browser-selection>
+                              <BrowserSelectionPreview pick={stagedPick} />
+                              {stagedPick.missing && (
+                                <button
+                                  type="button"
+                                  className="shrink-0 underline"
+                                  onClick={() => {
+                                    if (!browserOnly) handleDevLayoutChange('browser')
+                                    const picker =
+                                      devBrowserPanel.current?.querySelector<HTMLButtonElement>(
+                                        '[aria-label="Select element"]',
+                                      )
+                                    picker?.focus()
+                                    picker?.click()
+                                  }}
+                                >
+                                  Reselect
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                aria-label="Remove selection"
+                                className="ml-auto shrink-0 p-1 hover:bg-app-hover rounded-control"
+                                disabled={stagedPick.queued}
+                                onClick={() =>
+                                  updateBrowserPick(
+                                    (pick) => pick.capture === stagedPick.capture,
+                                    () => undefined,
+                                  )
+                                }
+                              >
+                                <X aria-hidden size={14} />
+                              </button>
+                            </div>
+                          )
+                        }
                         messages={activeThread?.messages ?? []}
                         tasks={activeThreadTasks}
                         approvals={
@@ -2674,7 +3017,7 @@ export default function App() {
                         return (
                           <div
                             key={tab.id}
-                            hidden={tab.id !== activeDevTabs.activeId}
+                            hidden={browserOnly || tab.id !== activeDevTabs.activeId}
                             data-dev-terminal={isShell ? '' : undefined}
                             className="flex-1 min-h-0 min-w-0 overflow-hidden"
                           >
@@ -2706,12 +3049,16 @@ export default function App() {
                       role="tabpanel"
                       aria-labelledby="dev-browser-tab"
                       hidden={!devBrowserOpen}
-                      className="shrink-0 h-full"
+                      className={browserOnly ? 'flex-1 min-w-0 h-full' : 'shrink-0 h-full'}
+                      style={
+                        browserOnly && composerSpace ? { paddingTop: composerSpace } : undefined
+                      }
                       data-dev-preview=""
                     >
                       <ResizableAside
                         key={currentProject.id}
                         side="right"
+                        expanded={browserOnly}
                         storageId="orchestos-dev-browser-width"
                         limits={{ min: 360, max: 1400, initial: browserInitialWidth }}
                         className="h-full flex flex-col overflow-hidden border-l border-app-border"
@@ -2727,20 +3074,27 @@ export default function App() {
                           }}
                           onServerLogs={handleServerLogs}
                           active={devBrowserOpen}
-                          targets={activeDevTabs.tabs.flatMap((tab) => {
-                            if (tab.type !== 'session') return []
-                            const session = currentProject.agents.find(
-                              (agent) => agent.id === tab.id,
+                          targets={browserTargets}
+                          activeTargetId={targetId}
+                          browserPickId={browserPick?.element.id}
+                          onBrowserPick={
+                            browserOnly
+                              ? (pick) => {
+                                  setBrowserPicks((picks) => ({
+                                    ...picks,
+                                    [activeProjectId]: pick,
+                                  }))
+                                  if (targetId) openBrowserEditor()
+                                  else setBrowserEditorOpen(true)
+                                }
+                              : undefined
+                          }
+                          onBrowserPickMissing={(id) =>
+                            updateBrowserPick(
+                              (pick) => pick.element.id === id,
+                              (pick) => ({ ...pick, missing: true }),
                             )
-                            return [
-                              {
-                                id: tab.id,
-                                name: session?.name ?? 'Session',
-                                agent: session?.agent ?? '',
-                              },
-                            ]
-                          })}
-                          activeTargetId={activeDevTabs.activeId}
+                          }
                           onAddToChat={(block, images, targetId) => {
                             const draft = readComposerDraft(targetId)
                             writeComposerDraft(targetId, draft ? `${draft}\n\n${block}` : block)
@@ -2761,15 +3115,16 @@ export default function App() {
                   key={`${settingsSection}:${settingsProjectTab}`}
                   settingsSearchSignal={settingsSearchSignal}
                   onBackToApp={() => {
-                    setMode(previousMode || 'dev')
-                    if (previousMode === 'dev' && settingsSection === 'browser')
-                      requestAnimationFrame(() =>
-                        document
-                          .querySelector<HTMLButtonElement>(
-                            '[data-dev-preview] [aria-label="Browser options"]',
-                          )
-                          ?.focus(),
-                      )
+                    flushSync(() => setMode(previousMode || 'dev'))
+                    if (previousMode === 'dev') {
+                      const previous = settingsReturnFocus.current
+                      if (settingsSection === 'browser') {
+                        devBrowserPanel.current
+                          ?.querySelector<HTMLButtonElement>('[aria-label="Browser options"]')
+                          ?.focus()
+                      } else if (previous?.isConnected) previous.focus()
+                      else if (!focusDevEditor()) devWorkPanel.current?.focus()
+                    }
                   }}
                   projects={projects}
                   onProjectUpdated={(updated) =>

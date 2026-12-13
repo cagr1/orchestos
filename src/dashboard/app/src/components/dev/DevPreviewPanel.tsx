@@ -37,7 +37,13 @@ import {
 import { localPreviewUrl } from '../../../../../preview/local-url'
 import type { ElementPayload } from '../../../../../preview/picker'
 import { type AddToChatTarget, addToChatTarget } from './add-to-chat-target'
-import { designFeedbackBlock, type PreviewAfterShot, type SelectedElement } from './design-feedback'
+import {
+  type BrowserPick,
+  designFeedbackBlock,
+  type PreviewAfterShot,
+  type SelectedElement,
+  selectionImage,
+} from './design-feedback'
 import {
   normalizePreviewUrl,
   previewLocation,
@@ -91,6 +97,9 @@ export function DevPreviewPanel({
   onOpenTerminal,
   onServerLogs,
   onOpenSettings,
+  browserPickId,
+  onBrowserPick,
+  onBrowserPickMissing,
 }: {
   projectId: string
   active?: boolean
@@ -100,6 +109,9 @@ export function DevPreviewPanel({
   onOpenTerminal?: () => void
   onServerLogs?: (server: DevServer) => void
   onOpenSettings?: () => void
+  browserPickId?: string
+  onBrowserPick?: (pick: BrowserPick) => void
+  onBrowserPickMissing?: (id: string) => void
 }) {
   const browserSettings = useBrowserSettings()
   const projectBrowser = useBrowserSettings(projectId)
@@ -194,6 +206,9 @@ export function DevPreviewPanel({
   const [selecting, setSelecting] = useState(false)
   const selectingRef = useRef(false)
   const [selections, setSelections] = useState<(SelectedElement & { id: string })[]>([])
+  const captures = useRef(new Map<string, (dataUrl?: string) => void>())
+  const pickCallbacks = useRef({ onBrowserPick, onBrowserPickMissing })
+  pickCallbacks.current = { onBrowserPick, onBrowserPickMissing }
   const [targetsOpen, setTargetsOpen] = useState(false)
   const targetPicker = useRef<HTMLDivElement>(null)
   const targetToggle = useRef<HTMLButtonElement>(null)
@@ -312,19 +327,25 @@ export function DevPreviewPanel({
   useEffect(() => {
     if (proxyUrl)
       iframe.current?.contentWindow?.postMessage(
-        { type: 'orchestos:picker-selected', ids: selections.map(({ id }) => id) },
+        {
+          type: 'orchestos:picker-selected',
+          ids: [...selections.map(({ id }) => id), ...(browserPickId ? [browserPickId] : [])],
+        },
         new URL(proxyUrl).origin,
       )
-  }, [selections, proxyUrl])
-  const pickerMode = (on: boolean) => {
-    selectingRef.current = on
-    setSelecting(on)
-    if (proxyUrl)
-      iframe.current?.contentWindow?.postMessage(
-        { type: 'orchestos:picker', on },
-        new URL(proxyUrl).origin,
-      )
-  }
+  }, [selections, proxyUrl, browserPickId])
+  const pickerMode = useCallback(
+    (on: boolean) => {
+      selectingRef.current = on
+      setSelecting(on)
+      if (proxyUrl)
+        iframe.current?.contentWindow?.postMessage(
+          { type: 'orchestos:picker', on },
+          new URL(proxyUrl).origin,
+        )
+    },
+    [proxyUrl],
+  )
   useEffect(() => {
     selectingRef.current = false
     setSelecting(false)
@@ -391,9 +412,14 @@ export function DevPreviewPanel({
       }
       const shot = previewShot(event, origin, iframe.current?.contentWindow ?? null)
       if (shot) {
+        captures.current.get(shot.id)?.(shot.dataUrl)
         setSelections((items) =>
           items.map((item) => (item.id === shot.id ? { ...item, dataUrl: shot.dataUrl } : item)),
         )
+        return
+      }
+      if (event.data?.type === 'orchestos:pick-missing' && typeof event.data.id === 'string') {
+        pickCallbacks.current.onBrowserPickMissing?.(event.data.id)
         return
       }
       if (event.data?.type === 'orchestos:picker-off') {
@@ -420,17 +446,30 @@ export function DevPreviewPanel({
         pickedUrl.protocol = real.protocol
         pickedUrl.host = real.host
         pickedUrl.port = real.port
-        setSelections((items) => [
-          ...items,
-          { id: element.id, element: { ...element, url: pickedUrl.href }, feedback: '' },
-        ])
+        const picked = { ...element, url: pickedUrl.href }
+        const receivePick = pickCallbacks.current.onBrowserPick
+        if (receivePick) {
+          const capture = new Promise<string | undefined>((resolve) => {
+            const finish = (dataUrl?: string) => {
+              window.clearTimeout(timer)
+              captures.current.delete(element.id)
+              resolve(dataUrl)
+            }
+            const timer = window.setTimeout(finish, 4200)
+            captures.current.set(element.id, finish)
+          })
+          pickerMode(false)
+          receivePick({ element: picked, capture })
+        } else {
+          setSelections((items) => [...items, { id: element.id, element: picked, feedback: '' }])
+        }
       } catch {
         /* Ignore malformed URLs sent by the preview. */
       }
     }
     window.addEventListener('message', receive)
     return () => window.removeEventListener('message', receive)
-  }, [proxyUrl, url, navigate, projectId])
+  }, [proxyUrl, url, navigate, projectId, pickerMode])
   const followVersion = useRef(0)
   const lastLive = useRef<(DevServer & { pid?: number }) | null>(null)
   const waiting = useRef<{ id: string; pid?: number; since: number } | null>(null)
@@ -629,13 +668,9 @@ export function DevPreviewPanel({
   const addToChat = (chosen?: string) => {
     const destination = addToChatTarget(targets, activeTargetId, chosen)
     if (!destination || !onAddToChat) return
-    const images = selections.flatMap(({ dataUrl }, index) => {
-      if (!dataUrl) return []
-      const bytes = Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), (char) =>
-        char.charCodeAt(0),
-      )
-      return [new File([bytes], `element-${index + 1}.png`, { type: 'image/png' })]
-    })
+    const images = selections.flatMap(({ dataUrl }, index) =>
+      dataUrl ? [selectionImage(dataUrl, index)] : [],
+    )
     onAddToChat(designFeedbackBlock(selections), images, destination)
     setTargetsOpen(false)
     setSelections([])
@@ -938,6 +973,7 @@ export function DevPreviewPanel({
               const loaded = () => {
                 selectingRef.current = false
                 setSelecting(false)
+                if (browserPickId) pickCallbacks.current.onBrowserPickMissing?.(browserPickId)
                 for (const afterLoad of afterLoads.current) afterLoad()
                 if (proxyUrl) {
                   frame.contentWindow?.postMessage(

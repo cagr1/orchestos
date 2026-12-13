@@ -201,7 +201,7 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   sin líneas bajo la cabecera ni junto al sidebar. `ui:gate` shell-look 75/75, dev-session-tabs 50/50, dev-terminal 18/18.
   Alertas (borrar proyecto, confirmar, descartar, Settings) con borde neutro; rojo solo el título y el botón.
   Sin delegación: fixes de una a cinco líneas, hechos por el cerebro con captura.
-- [ ] **VIS.6 — Browser y Settings, edición visual de punta a punta.** Carlos, 12-12, GO al spec y guía visual
+- [x] **VIS.6 — Browser y Settings, edición visual de punta a punta.** Carlos, 12-12, GO al spec y guía visual
   `docs/specs/VIS.6.md`. Mantener Split inicial, arranque explícito desde el pie, recientes y Settings → Browser.
   Implementación por lotes del spec, sin cambiar el contrato de NORTE.2.14. Validar con grabación a 1280 y 1440.
 - [x] **VIS.6.0 — Recuperar CI de la maqueta HTML.** Hecho: run 48983065776 rojo, lint local verde
@@ -224,7 +224,17 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   typecheck, lint, 52 tests, ui:gate vis6-recents 16/16, vis6-server 12/12, dev-session-tabs 65/65,
   settings-pages 32/32 (`docs/done/evidence/VIS.6.3-live.json`). Ejecutado por: GPT-6.1 Sol (inicio) + Opus 5.5
   (criterio, Codex sin cupo); QA Opus 5.5: 3 hallazgos corregidos; el gate rojo era del flujo (no esperaba al proxy).
-- [ ] **VIS.6.4 — Disposición y edición continua.** VIS.6 §4 y prueba integrada del lote.
+- [x] **VIS.6.4 — Disposición y edición continua.** VIS.6 §4 y prueba integrada del lote.
+  Texto visible: Chat, Split, Browser (disposición), Review approval y Remove selection: nombran la vista, el acceso a
+  la aprobación con el lateral plegado y la acción sobre la selección, que un icono solo no distingue.
+  Hecho: Chat/Split/Browser por proyecto (Split inicial, lateral de 52 px), un iframe y un composer; señalar abre el
+  composer flotante (arriba si tapa la selección), Escape lo pliega; borrador, adjuntos y reintento por hilo sin
+  duplicar; aprobación visible plegado. Agente real (Café Alto): Browser 1227/1387 px útiles a 1280/1440 (≥90 %),
+  cambio visible en 30,9/9,4 s; Split 9,4/10,4 s; un POST por envío. ui:gate vis6-layout 11/11, vis6-recents 16/16,
+  vis6-server 12/12, dev-session-tabs 65/65, dev-terminal 18/18, settings-pages 32/32, chat-attachments 14/14,
+  chat-stop 24/24, notifications 10/10; chat-settings 1 fallo intermitente de 6 (cola de hilo nuevo; base 2/2);
+  shell-look rojo previo (igual en base limpia). `docs/done/evidence/VIS.6.4-live.json`. Ejecutado por: GPT-6.2 Sol
+  (criterio) + fixes del cerebro; QA Opus 5.5 (otro proveedor): aviso de límite residual, corregido con test.
 - [x] **VIS.6.5 — Diagnosticar el cierre de la pestaña en curso.** Hecho: separar las cuatro señales del
   gate tras cancelación en 671 ms con pestaña visible. 13/13 en frío. Causa intermitente sin aislar.
   Gate en vivo: Playwright `docs/done/evidence/VIS.6.5-live.json` (rojo y verde). QA Opus 5.5.

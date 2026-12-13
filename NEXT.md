@@ -16,13 +16,9 @@ Carlos en vivo: editor con fondo propio en 4 temas + pie con ruta completa `dc83
 `bb541178`; CI rojo por orden de readdir `26533dde`; gate `chat-context` alineado a NORTE.2.3 `efc5ef09`.
 
 ## Orden — todo en `/effort medium`
-0. **VIS.6.4** — disposición y edición continua (VIS.6 §4 + prueba integrada a 1280/1440 con agente real). Arranque
-   parcial en worktree `/private/tmp/vis6-run.qka9Na/four` (ResizableAside, dev-browser; spec y notas en
-   `.git/vis6-pausa/`). Worktree `two` ya integrado: se puede borrar. Cerrados 12-12: 6.2 `8188e181`, 6.3 `027ace16`,
-   USO.95 prompt ↔ herramientas `2fa252f5`; CI verde.
-   Roster: Codex sin cupo 12-12 → `DELEGATE_ROSTER=.git/roster-claude.conf` (Opus QA y delicado, Sonnet mecánico,
-   Haiku leer; Carlos). Con Codex de vuelta, QA = Sol 6.2 medium (Carlos). Ver "Clear…" de Settings → Browser en vivo
-   (en captura se ve relleno, quizá foco).
+0. **VIS.6 cerrado 13-12** (6.4 en este commit; BRAND.2 `c1e10958`). Abiertos que deja: `shell-look` rojo previo
+   (popover de contexto "1.1M" con ventana 1M, igual en base limpia; antecedente USO.27) y `chat-settings`
+   intermitente en "new thread drains" (1/6). Respaldo y grabaciones en `.git/vis64-handoff/` (local, no publicar).
 1. **USO.93** — micro-interacciones: grabar Orca y Claude Desktop con agente trabajando; primer lote estado del
    agente (sidebar + pestaña) y entrada de bloques en el hilo.
 2. **NORTE.2 en vivo con Carlos**; luego NORTE.2.6 (spec listo, espera GO de la plantilla de `delegate`) y USO.74.2.
