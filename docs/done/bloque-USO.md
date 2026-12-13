@@ -849,3 +849,191 @@ Movidos desde `PLAN.md` el 2026-11-13.
   Revisión qa (gpt-6.1-sol): 1 hallazgo P2 (entrevista del perfil nombraba `create_task` sin ofrecerlo), corregido;
   segunda revisión sin defectos.
   Ejecutado por: mecanico (código, tests, flujo temporal, r2) + claude-opus-5-5 (fixes chicos) · Spec: docs/specs/USO.39.md
+
+Movidos desde `PLAN.md` el 2026-12-13.
+
+- [x] **USO.89 — Señalamientos de Carlos sobre el dashboard (12-08).** (a) Browser y terminal de la barra de estado
+  → arriba a la derecha, sobre el inspector (estándar de ADE); (b) sin la línea inferior de la fila de pestañas de
+  Dev; (c) el proyecto activo se marca en la barra lateral (hecho 12-08, captura `docs/done/evidence/VIS.2.1/split.png`). Después de VIS.2.1 (mismos archivos). Hecho 12-08: a y b en `ShellHeader.tsx` (Browser/Terminal antes del
+  inspector) y `DevSessionTabs.tsx`; captura `docs/done/evidence/USO.89/dev-browser.png`. También: el aviso de versión
+  nueva es una notificación arriba a la derecha (`fe6ba769`). Graphite y Carbon usan el acento que promete
+  Settings (gris, blanco), no azul: foco y notificaciones lo siguen (`--info`/`--focus-ring` = `--app-accent`).
+  Modelo y esfuerzo en selectores separados en el composer (Chat y Dev; esfuerzo = pastilla con menú, como
+  Auto-edit); flows `ui:gate` ajustados. Captura `docs/done/evidence/UI-effort-pill/`.
+  Editar un mensaje: sin diálogo; editor dentro del mensaje, y solo al enviar se descarta lo posterior (como los
+  ADE); sale por el Send del composer con su modelo y esfuerzo. `ui:gate chat-rewind` 6/6. Dev igual (no tenía
+  Edit): retrocede solo la conversación, los archivos quedan; `ui:gate dev-rewind` 3/3 con turno real de Haiku.
+  Pestañas de Dev en la barra superior, a la altura del logo; la activa se funde con el panel (como un navegador);
+  sin líneas bajo la cabecera ni junto al sidebar. `ui:gate` shell-look 75/75, dev-session-tabs 50/50, dev-terminal 18/18.
+  Alertas (borrar proyecto, confirmar, descartar, Settings) con borde neutro; rojo solo el título y el botón.
+  Sin delegación: fixes de una a cinco líneas, hechos por el cerebro con captura.
+- [x] **USO.83 — OrchestOS escribe sus archivos internos en el repo del usuario.** (prueba La Cosecha, 2026-12-04,
+  fallo c) En `la-cosecha-orchestos` quedaron versionados `.orchestos/agent-home/claude/CLAUDE.md` y `settings.json`
+  (commit `04e635b`). Causa: el agent-home se crea al abrir el chat, antes de que el proyecto sea repo; la exclusión
+  vive en `.git/info/exclude` (`git-exclude.ts`) y no se puede escribir sin `.git`, así que el `git init && git add -A`
+  posterior lo versionó. Arreglo: `ignoreSelf` deja un `.gitignore` con `*` dentro de `.orchestos/agent-home/`
+  (`cli-registry.ts`) y `.orchestos/worktrees/` (`sandbox.ts`): quedan fuera aunque git llegue después. Test nuevo en
+  `cli-registry.test.ts` (rojo sin el arreglo, verde con él); 4 asserts de "worktrees vacío" ajustados a
+  `['.gitignore']`. `bun run test:coverage` 3462/0; `tsc` 0. Los commits `chore(tasks)` de `tasks.yaml` en la historia
+  del usuario pasan a USO.83.1.
+  Ejecutado por: claude-opus-5-5 (fix chico) + gpt-6-luna (mecanico, 4 asserts) · revisión qa (gpt-6.1-sol): sin defectos · Spec: docs/specs/USO.83.md
+- [x] **USO.83.1 — Las tareas de OrchestOS salen del repo y de la historia del usuario.** (Carlos, 2026-12-04: "hagamos
+  lo correcto") Hoy cada cambio de estado de una tarea escribe `tasks.yaml` en la raíz del proyecto del usuario y lo
+  commitea (`chore(tasks): add …`, `… pending`; `commitTasksYaml` en `src/dashboard/handlers/tasks.ts:444,481,804,839`
+  y `src/run/commit-tasks-yaml.ts:50`); en La Cosecha, 2 commits y un archivo de 177 líneas que el usuario no pidió.
+  Lo correcto: el estado de las tareas vive en `.orchestos/` (excluido) o en la DB, y el árbol limpio no depende de
+  commitearlo. Toca 22 archivos que leen `tasks.yaml`: plan corto (dónde vive, cómo lo ve el worktree, migración de
+  proyectos existentes) y GO antes de código.
+  Hecho 2026-12-05 (GO de Carlos): tareas en `.orchestos/tasks.yaml` (info/exclude), `tasksPath()` única ruta y
+  resuelve el repo principal desde un worktree (memoizado por raíz); sin `commitTasksYaml`/`commitFinalTaskState`; el
+  `tasks.yaml` de la raíz se copia una vez y no se toca. Flujo ui-gate `tasks.mjs` al día. `test:coverage` 3409/0.
+  En vivo (`docs/done/evidence/USO.83.1-live.log`): legado copiado, crear y borrar sin commits, árbol limpio. Lanzar y
+  cerrar con agente real: sin probar en vivo (NORTE.1 lo cubre).
+  Ejecutado por: gpt-6.2-sol (criterio) y gpt-6-luna (mecanico, ui-gate); verificó Opus 5.5 · Spec: docs/specs/USO.83.1.md
+- [x] **USO.88 — Un servidor en segundo plano deja la tarea colgada hasta el timeout.** (NORTE.1 corrida 8) El
+  agente dejó `vite preview` en un Bash de segundo plano; `claude -p` emite `result` pero no sale mientras ese hijo
+  viva (probado: `result` a los 3 s, salida a los 50 s con un `sleep 45`; luego hace un 2.º turno). OrchestOS
+  esperó 20 min sin salida → `timedOut` → `paused`, y descartó una web terminada. Arreglo: tras `result`, 60 s sin
+  salida nueva → se cierra el árbol y la respuesta vale (`startRunTimers().settle`, `external.ts`); salida nueva
+  (2.º turno) lo cancela. Codex/OpenCode: sin verificar si un hijo en segundo plano los retiene igual.
+  Hecho 2026-12-07: tests nuevos de `run-timers` 2 rojos sin el arreglo, verdes con él; `test:coverage` 3427/0;
+  `tsc` 0. qa (Codex) halló que un 2.º turno pegado al `result` en el mismo chunk no cancelaba el settle → `touch`
+  por línea; su repro, verde. En vivo: **sin probar** (la corrida 9 murió por cupo antes del `result`).
+  Ejecutado por: Opus 5.5; revisó gpt (qa)
+- [x] **USO.87 — En Auto-edit, cada comando del agente espera aprobación.** (NORTE.1 corrida 2) `decideApproval`
+  (`src/run/approvals.ts:39-53`) aprueba solo ediciones y comandos `readOnly`; cualquier otro comando dentro del
+  proyecto (`npm install`, build, tests) pide aprobación y el agente queda inmóvil hasta que alguien la da. Choca con
+  la esencia (`AGENTS.md:11`: "corre build/tests e itera"); el mapa USO.70 fila 25 dejó la aprobación con "pausa
+  visible", sin decidir qué pide el modo por defecto. GO de Carlos (2026-12-05) a la recomendación: Auto-edit aprueba también los
+  comandos dentro del worktree de la tarea (el trabajo se mergea tras QA y es reversible); fuera del proyecto,
+  `git push`/publicar y rutas protegidas siguen pidiendo aprobación. Spec listo: `docs/specs/USO.87.md`.
+  Hecho 2026-12-05: `isIrreversibleCommand` (push, publish, `gh pr merge`/release/repo delete, deploy `--prod`) y
+  Auto-edit aprueba el resto de comandos dentro del proyecto; texto del modo "Edits and runs commands; asks before
+  publishing". `tsc` 0; `test:coverage` 3426/0. Gate en vivo: NORTE.1 corrida 3.
+  Ejecutado por: gpt-6-luna (mecanico); qa (gpt-6.1-sol): sin defectos; verificó Opus 5.5 · Spec: docs/specs/USO.87.md
+- [x] **USO.85 — Un tope de 20 min de reloj corta a un agente que sigue trabajando.** (NORTE.1, línea base 1) El
+  ejecutor de Claude (`src/run/executors/external.ts:87`, igual Codex `codex.ts:68`) mata el proceso a los 20 min
+  aunque emita salida; la tarea queda `paused` y el trabajo, en el worktree. Una web completa no cabe. GO de Carlos
+  (2026-12-05): `external.timeoutMs` (20 min) cuenta minutos sin salida; techo fijo de 2 h de reloj
+  (`docs/specs/USO.85.md`).
+  Hecho 2026-12-05: `src/run/executors/run-timers.ts` (cada chunk de stdout reinicia el tope; `MAX_RUN_MS` 2 h) en
+  Claude, Codex y OpenCode; mensaje "no output for …" o "… total". Tests 77/0; `test:coverage` 3425/0. En vivo: próxima
+  `bun run norte`. Ejecutado por: mecanico; revisó qa (Codex: sin defectos); verificó Opus 5.5
+- [x] **USO.86 — La tarea creada desde el chat queda `pending` y pide "Approve & Run".** (NORTE.1, línea base 1; ya
+  visto el 12-04) Diagnosticar si el agente no llamó `run_task` o si la política de aprobación la retuvo
+  (`chat.ts:1555-1572`, `tasks.ts:624-687`) y arreglar la causa: con Auto-edit, pedir el run basta.
+  Hecho 2026-12-05: causa = la tarea tenía `AGENTS.md` (ya existente) en `output` y `chat.ts` retenía toda tarea que
+  tocara un archivo existente (decisión del 2026-09-04, superada por "libertad con verificación" del 12-01: el run va
+  en worktree y se mergea tras QA). Ahora solo retiene `permissionMode: manual`, en la creación y en `run_task`; el
+  prompt del chat ya no anuncia esa espera (hallazgo de qa). Tests 40/0, rojo sin el fix. En vivo: próxima `bun run norte`.
+  Ejecutado por: mecanico (3 rondas, 1 por spec incompleto); revisó qa (Codex); verificó Opus 5.5
+- [x] **USO.86.1 — CI rojo tras USO.86.** (CI `47548387601`) 5 tests de `chat-r5-reliability.test.ts` contaban con la
+  retención por archivo existente; ahora lanzan un run real y su stdout rompe el JSON. Fixture a `permissionMode: manual`.
+  Hecho 2026-12-05: `test:coverage` local 3425/0 (antes 3420/5, mismos 5 que CI). Causa del hueco: USO.86 se subió
+  corriendo solo los tests de los archivos tocados. Ejecutado por: mecanico; verificó Opus 5.5
+- [x] **USO.89 — Un CLI roto se muestra como `ENOEXEC` crudo.** (Carlos, 12-10, Design Feedback) `~/.local/bin/claude`
+  apunta a un `claude.exe` que es un script de una línea sin shebang ("claude native binary not installed": el
+  postinstall de npm no corrió) → `posix_spawn` da `ENOEXEC` y la UI lo muestra tal cual. La sonda de proveedores
+  debe ejecutar el binario y, si no arranca, mostrar "Claude CLI no instalado correctamente" con la acción para
+  repararlo (reinstalar), para cualquier CLI.
+  Hecho 13-12: la sonda `--version` distingue "no arranca" (`ENOEXEC`/`EACCES` al lanzar) de un fallo cualquiera y
+  marca `broken`; Settings → Providers muestra "Not installed correctly" + "Reinstall" (mismo endpoint de update:
+  npm reinstala y corre el postinstall). `spawnCli` (ejecutores Claude/Codex/OpenCode), el catálogo de modelos y
+  `codex-app-server` traducen el error a "<cli> is not installed correctly… Reinstall it in Settings → Providers";
+  `spawnTree` queda neutro (un script del proyecto sin permiso conserva su error). En vivo: dashboard aislado con un
+  `claude` sin shebang primero en PATH → `/api/providers` broken y fila capturada
+  (`docs/done/evidence/USO.89-live.json`). Tests con spawn real; `test:fast` 3662/3662. QA Opus
+  5.5: 3 hallazgos (traducción global, catálogo y app-server crudos) corregidos. Sin probar: Windows.
+- [x] **USO.90 — Proyectos muertos de tests: no crearlos y mostrarlos en Storage (macOS y Windows).** (Carlos,
+  12-11, GO) Medido 12-11: `$TMPDIR` con 16 775 entradas (2,5 GB, 7 473 con más de 7 días); los mayores son
+  `writer-lock-*` (5 753, `scripts/writer-lock.test.ts:11`) y `orchestos-plan-gate-*` (3 729,
+  `scripts/plan-gate.test.ts:29`). T3/Paseo los ofrecen como proyectos porque leen el historial de los CLI:
+  1 070 carpetas `~/.claude/projects/-private-var-folders-*` (124 MB) y 124 sesiones de Codex con `cwd` en
+  `/var/folders`. Todo con `os.tmpdir()` y `path` (en Windows `%TEMP%`, rutas sin distinguir mayúsculas,
+  `rmSync` con reintentos; lo bloqueado se reporta "en uso").
+  - [x] **USO.90.1 — Los tests no dejan restos.** Arreglar cada test que deja carpetas (medido con la suite en un
+    `TMPDIR` vacío) y un check en `test:coverage`: corre la suite con `TMPDIR`/`TEMP`/`TMP` propio y falla si queda
+    algo. Probado en rojo y verde; corre también en `windows-smoke`.
+    Hecho 12-11: 10 tests limpian sus temporales; el preload de tests borraba su home con `process.on('exit')`,
+    que Bun no dispara → `afterAll` global; `test:coverage` corre la suite con `TMPDIR`/`TEMP`/`TMP` propio y falla
+    si queda algo (excepto cachés de Bun `.bun-<uid>-<hash>.*`, `node-compile-cache`, `opencode`, `xcrun_db`).
+    Rojo: test sonda `leak-*` → `temp leak: … leak-0VT6oT`, exit 1. Verde: `test:coverage` 3584/0, sin restos,
+    351 s; lint ok. Windows: `plan-gate.test.ts` sale del directorio antes de borrarlo; `windows-smoke` corre
+    `bun test` sin el check (pendiente correrlo allá con `test:coverage`).
+    Ejecutado por: mecanico (tests y check); Opus 5.5 (preload, allowlist, chdir); revisó qa (4 hallazgos, 3
+    corregidos; el 4.º, fallo de gpg en un fixture, descartado por borde).
+  - [x] **USO.90.2 — Storage: "Proyectos huérfanos".** Sesiones de Claude/Codex cuyo `cwd` (leído del `.jsonl`, no
+    del nombre de la carpeta) ya no existe o cae dentro de `os.tmpdir()`, y restos de OrchestOS en `os.tmpdir()`;
+    preseleccionados. Gate en vivo: dashboard real, captura.
+    Hecho 12-11: Claude y Codex separan "Test projects" (`cwd` en `os.tmpdir()`, `/tmp` o `/private/tmp`;
+    preseleccionado) de "Missing folders" (`cwd` inexistente fuera de temp: historial real de proyectos movidos,
+    p. ej. `~/Documents/projects/orchestos`; no preseleccionado). Temp: "OrchestOS leftovers" por prefijo, más de 1 día,
+    carpetas vacías incluidas. Borrado: chmod + reintento, `EBUSY` → "N in use"; nombres protegidos sin distinguir
+    mayúsculas (Windows). Tests `src/storage` 16/0; `test:fast` 3591/0; lint ok. qa: 5 hallazgos, 3 corregidos
+    (mayúsculas, `/tmp` enlazado, padre que no se puede borrar aborta el lote); 2 descartados (cwd mixto en una
+    carpeta de Claude, que no ocurre porque la carpeta sale del cwd; carrera de rename con rmdir de carpeta vacía).
+    Gate en vivo: navegador (Playwright), Settings → Storage antes y después; capturas locales `docs/done/evidence/USO.90/`.
+    Ejecutado por: criterio (escáner) + Opus 5.5 (separación test/missing, carpetas vacías, fixes de qa).
+  - [x] **USO.90.3 — Los gates en vivo borran sus sesiones.** Al terminar, `gate:evidence` y `scripts/norte/run.mjs`
+    borran las sesiones de CLI con `cwd` dentro de su temporal (mismo escáner que USO.90.2). HOME temporal
+    descartado: Claude y Codex perderían la sesión iniciada.
+    Hecho 12-11: `removeSessionsUnder(dir)` (`src/storage/transcripts.ts`) borra las sesiones de Claude/Codex con
+    `cwd` dentro del temporal del gate, incluidas las recién escritas (sus CLI ya terminaron); la memoria y los
+    nombres protegidos se conservan. Lo llaman `gate:evidence` y `scripts/norte/run.mjs` antes de borrar su temporal
+    (best effort). Tests 53/0; `test:fast` 3593/0; lint ok. Sin corrida en vivo de un gate con CLI real (cuesta un
+    turno de agente): queda para la próxima corrida de NORTE, que lo deja visible en Storage → Test projects.
+    Ejecutado por: mecanico + Opus 5.5 (sesiones recientes del propio gate).
+  - [x] **USO.90.4 — Limpieza única de lo existente** con el botón de USO.90.2; solo restos de OrchestOS.
+    Hecho 12-11 vía `POST /api/storage/clean` (`claude-orphans`, `codex-orphans`, `temp-orchestos`): 1,68 GB y 165 135
+    archivos; `$TMPDIR` 16 168 → 2 588 entradas; `~/.claude/projects` 962 → 45 carpetas; `memory/*.md` 315 → 315.
+- [x] **USO.94 — Editor y diff como VS Code: archivo completo, todos los lenguajes, colores de VS Code.** (Carlos,
+  12-11, GO; va antes de USO.93) Hoy: `DevDiffPanel.tsx` pinta el `git diff` crudo (solo bloques de cambios, texto
+  en rojo/verde, sin sintaxis); `CodeEditor.tsx:26` conoce 7 lenguajes (HTML y el resto, sin resaltado);
+  `CodeEditor.tsx:72` colorea todo con 4 colores de la app. Hacer: (1) diff con `@codemirror/merge`
+  (`unifiedMergeView`; lado a lado → `MergeView`): archivo completo con sintaxis, fondo verde/rojo tenue por línea,
+  sin cambiar el color de las letras, zonas sin cambios plegadas y expandibles; (2) `@codemirror/language-data`:
+  ~100 lenguajes a demanda por extensión; (3) paleta de tokens de VS Code Dark Modern (Light Modern en tema claro):
+  keyword, función, tipo, variable, propiedad, string, número, etiqueta/atributo HTML; (4) bracket pair colorization
+  con los 3 colores de VS Code. Sin CSS nuevo (tema dentro de CodeMirror). Cierre: capturas lado a lado con VS Code
+  (`.ts`, `.html`, `.py` y un diff) en el dashboard real; spec en `docs/specs/USO.94.md` antes de delegar.
+  Cerrado 12-11: `code-theme.ts` (language-data a demanda, paleta Dark/Light Modern, brackets por profundidad,
+  claves JSON), diff de archivo completo con `@codemirror/merge` (unified/split, plegado, fondo por línea, paleta
+  colorblind, ignore whitespace propio), `/api/git/diff` devuelve `original`/`modified` (binario o > 1 MB → patch).
+  Bundle con `splitting`: `main.js` 1,9 → 1,08 MB. QA cruzado: 5 hallazgos corregidos con test. Evidencia:
+  `ui:gate diff-view appearance dev-session-tabs editor-languages` 99/99 (`docs/done/evidence/USO.94/`, capturas
+  lado a lado con VS Code `vscode-*.png`). Pendiente menor: selector CSS dentro de `<style>` y resaltado por
+  carácter del cambio (VS Code los tiene).
+  Gate en vivo: Playwright en dashboard real con home temporal, `docs/done/evidence/USO.94/ui-gate-result.json`.
+- [x] **USO.95 — El prompt del chat dice las herramientas que el agente tiene de verdad.** (Carlos, 12-12, crítica
+  de un agente corrido desde OrchestOS.) Auto-edit da a Claude `Read,Glob,Grep,Edit,Write` sin Bash
+  (`external.ts:600-602`), pero el prompt le dice "run one-off commands with your own shell; never ask the user"
+  (`chat-context.ts:270`). Las herramientas cambian por modo y vista (`chat.ts:1097`) sin que el prompt lo diga.
+  `create_task` "solo si lo pide" se repite en `:270`, `:300` y `:316`. Hecho = texto derivado de las herramientas
+  ofrecidas, sin repetición, con test que cruza cada modo × agente contra su lista de herramientas.
+  Hecho: `ownShell` (Codex al editar; Claude solo en Full access, `chat.ts`) decide el texto; sin shell → comandos
+  por run_in_terminal; con shell → build/test propios e installs por run_in_terminal (el sandbox de Codex no tiene red,
+  `codex-app-server.ts:924`); `run_readonly` ya no dice "not your own shell / tests not available" al editar;
+  create_task una sola vez. 25 tests de `chat-context`, typecheck, lint. QA Opus 5.5: 3 hallazgos corregidos.
+  Sin delegación: fix chico del cerebro.
+  12-13: quedaba la nota "for task executors… not this chat" en la línea `Commands:` del perfil
+  (`chat-context.ts:97`), contraria a la instrucción de correr tests; retirada.
+- [x] **USO.81 — Dev abre la sesión de un proyecto borrado.** (La Cosecha, fallo a) En un navegador nuevo, Dev abre la
+  sesión `85b8440f` de Demo Agro (proyecto borrado): `GET …/messages` 410. Debe abrir la del proyecto actual o
+  ninguna. El prompt largo de la prueba cayó además en la sesión "hola" activa (fallo h): ver si es el mismo origen.
+  Causa (12-10): el historial global (`GET /api/chat/sessions?archived=1` → `listChatSessions(undefined)`) traía
+  sesiones de proyectos quitados (`removed_at`) y el cliente pedía sus mensajes → 410. Arreglo: la consulta excluye
+  proyectos quitados (`src/db/chat-sessions.ts`); restaurar el proyecto las devuelve. Test `USO.81` en
+  `chat-sessions.test.ts` (rojo sin el arreglo). En vivo: perfil limpio sin petición a la sesión. El fallo h no se reprodujo.
+  Sin delegación: fix chico del cerebro (un archivo + test).
+  Ejecutado por: claude-opus-5-5 (fix chico) · revisión qa (gpt-6.1-sol): sin defectos · Gate en vivo: docs/done/evidence/USO.81/live.log
+- [x] **USO.84 — "I write code" decide si se ven el diff, el editor y la terminal.** (Carlos, 2026-12-04: "si yo pongo
+  sí, se ve todo; si pongo no, no se muestra"; quien programa quiere ver el diff, como en otros ADE) El ajuste ya existe
+  (Settings › General, `OrchestSettingsView.tsx:2057-2066`, `PUT /api/profile`) pero hoy solo entra al contexto del
+  chat (`chat.ts:1746`). Con "sí": todo visible, como hoy. Con "no": chat, preview, capturas y criterios con evidencia;
+  diff, editor y terminal ocultos, sin borrar nada. Auditoría de Settings del 2026-12-04 (`leer`, solo código): 88
+  controles, todos guardan y se leen; sin maquetas; sin confirmar el consumidor de API keys y URL de Ollama.
+  Hecho 2026-12-05: con "no" se ocultan inspector Files/Diff/History, pestañas de diff y archivo, Go to File,
+  terminal (barra, atajo, pestañas) y "View diff" del hilo; sesiones y Preview siguen; `null` = todo visible.
+  `test:coverage` 3410/0. Gate en vivo: Playwright sobre el dashboard real, ambos valores
+  (`docs/done/evidence/USO.84-live.log`).
+  Ejecutado por: gpt-6.2-sol (criterio); verificó Opus 5.5 · Spec: docs/specs/USO.84.md

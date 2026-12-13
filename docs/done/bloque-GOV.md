@@ -103,3 +103,11 @@
   esta sesión: el aviso de 80 turnos saltó solo, `Agent Explore` fue negado y el hook real negó el 3.er Edit y se
   reinició tras `delegate criterio`. Tests 59/59; la contraprueba contra HEAD falla 6.
   Ejecutado por: gpt-6.1-sol (criterio) · Spec: docs/specs/GOV.4.md
+
+Movidos desde `PLAN.md` el 2026-12-13.
+
+- [x] **GOV.4.1 — El aviso de /cut sale solo por contexto, no por turnos.** (Carlos, 2026-12-05: "deberías avisarme
+  con un 25 % de contexto, no antes") El hook avisó a 80 turnos con 16 % de contexto. Quitar `warnOnTurns` de
+  `.claude/hooks/context-budget.js` y sus tests; queda el aviso por tokens (250 K = 25 % de 1M).
+  Hecho 2026-12-05: −138 líneas; `context-budget.test.ts` 1/0.
+  Ejecutado por: gpt-6-luna (mecanico); verificó Opus 5.5 · Spec: docs/specs/GOV.4.1.md

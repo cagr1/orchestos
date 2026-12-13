@@ -1,0 +1,42 @@
+# Cerrados de VER
+
+Movidos desde `PLAN.md` el 2026-12-13.
+
+- [x] **VER.1 — La verificación mira la web: compilar, servir y capturar.** (Cerrado 2026-12-09: VER.1.1 y VER.1.2. Sin delegación: padre, lo cierran sus hijos.) (La Cosecha, fallos i–k; problema 1 de la
+  revisión crítica) Hoy el revisor solo lee el texto de los archivos (`src/run/qa.ts:155-167`) y su prompt deja pasar
+  un criterio de comportamiento en vivo marcado como no verificado (`qa.ts:163`): así pasó una web sin ninguna imagen
+  (run `77bd64bb`, "podrían no cargar"). Hacer, sin pedírselo al agente: si el proyecto es web, OrchestOS compila,
+  sirve en un puerto libre y abre Playwright (ya es dependencia; `src/mcp/preview.ts:58` ya lanza Chromium); captura
+  390 y 1280 px y cuenta imágenes rotas, errores de consola y enlaces internos rotos. Eso entra al juez como evidencia
+  y a la tarjeta como capturas. Un criterio visual o de comportamiento sin esa evidencia no pasa. Un fallo vuelve al
+  agente con la captura y el motivo, en su sesión. Spec con evidencia y GO, escrito con `/effort high` (Carlos,
+  2026-12-04: solo los specs de VER.1 y VER.2 van en high; todo lo demás en medium).
+  Rumbo 2026-12-05 (`docs/specs/VER-rumbo.md` §2, patrones 2 y 8): la misma verificación es también herramienta del
+  ejecutor mientras trabaja (`verify`: build, servir, navegador; salida corta con `ERROR` y motivo), como Spotify y
+  OpenAI; el harness la vuelve a correr él mismo después. Tope de 2 rondas; después, la tarjeta muestra el fallo.
+  Corrida 4 de NORTE (2026-12-05): sin esa herramienta, el ejecutor gastó 63 de 128 llamadas y la mayor parte de 90
+  min en armarse su propia verificación (Playwright, secuencias por ancho, `ffmpeg`). Una captura de página completa
+  sin recorrido deja en blanco imágenes diferidas y secciones animadas por scroll (GSAP con pin): `verify` recorre la
+  página y captura por pantalla, no solo `fullPage`.
+  Ya existe la pieza (2026-12-06): `src/mcp/preview.ts` da `preview_navigate`, `preview_screenshot`,
+  `preview_console` y `preview_click`, pero solo se ofrecen al chat (`src/mcp/adapters.ts:7`, `server.ts:326`); el
+  transcript del ejecutor de la corrida 4 no las nombra. VER.1 empieza por ofrecérselas al ejecutor. Mismo patrón en
+  Gentle Shell (`gentle-browser`/`browser`: el agente navega, lee con refs y captura "so the agent checks its own work").
+  Specs 2026-12-07 (`/effort xhigh`; GO de Carlos el mismo día): VER.1.1 y VER.1.2.
+- [x] **VER.1.1 — El harness verifica la web: compilar, servir, recorrer y capturar.** `src/verify/web.ts` +
+  `scripts/verify-web.ts` como un check más (`harness.ts:1076-1093`): 390 y 1280 px, recorrido por pantallas;
+  imágenes rotas, consola, ≥ 400, enlaces y anclas rotos, desborde; el fallo vuelve al agente por el camino de check.
+  Cerrado 2026-12-09. Fuera del spec: solo es web un `build` con señal web (index.html, dist/ ya generado o
+  dependencia web; si no, una librería `tsc` fallaba cada tarea); el tope de 12 capturas no corta el recorrido (la
+  corrida 5 daba 4 imágenes lazy falsas a 390 px). En vivo con Chromium: `docs/done/evidence/VER.1.1-live.log`
+  (fixture: las 4 clases, exit 1; corrida 5: PASS, bandas con contenido). `test:coverage` 3539/0.
+  Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 (señal web, recorrido, test de traversal) · qa: 1
+  defecto (webpack sin index.html), corregido
+- [x] **VER.1.2 — El ejecutor tiene el navegador y `verify_web` mientras trabaja.** `preview_*` + `verify_web` por MCP
+  a Claude y Codex en tareas web; una línea en su prompt. Cerrado 2026-12-09. Fuera del spec: la línea va solo en
+  los motores con oferta (no en `prompt.ts`, que comparten OpenCode y la API), también al reanudar; la oferta se
+  hace también si `output` declara archivos web (web desde cero sin `index.html`). En vivo, tarea real: Claude y
+  Codex llaman `mcp__orchestos__verify_web` y corrigen; web desde cero también
+  (`docs/done/evidence/VER.1.2-live.log`). `test:coverage` 3547/0 (un timeout aislado de `task-report.test.ts`
+  en una corrida: pasa 3/3 solo y en la siguiente completa).
+  Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 · qa: gpt-6.1-sol (resume sin la línea, corregido) + sonnet (sin defectos; `verify_web` compila sin `approve_action`, igual que el check de build del harness tras la tarea)
