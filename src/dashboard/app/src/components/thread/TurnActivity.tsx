@@ -1,11 +1,13 @@
 import { FilePen, FileText, Globe, Search, Terminal, Wrench, X } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
+import { motion } from 'motion/react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import {
   ThinkingSteps,
   ThinkingStepsContent,
   ThinkingStepsHeader,
 } from '@/components/ui/thinking-steps'
 import { Tooltip } from '@/components/ui/tooltip'
+import { blockEnter } from '@/lib/springs'
 import type { TimelineStep } from '../../api/chat'
 import {
   buildTurnActivity,
@@ -179,6 +181,13 @@ function LiveStep({ step, elapsed }: { step?: TimelineStep; elapsed: string }) {
   )
 }
 
+const FRESH_TURN_MS = 3000
+
+export function isFreshTurn(steps: TimelineStep[], now: number): boolean {
+  const first = Math.min(...steps.map((step) => Date.parse(step.createdAt)).filter(Number.isFinite))
+  return Number.isFinite(first) && now - first < FRESH_TURN_MS
+}
+
 export function TurnActivity({ steps, live, children, projectId }: TurnActivityProps) {
   const segments = buildTurnActivity(steps, { pending: Boolean(live) })
   const lastStep = [...steps]
@@ -186,6 +195,13 @@ export function TurnActivity({ steps, live, children, projectId }: TurnActivityP
     .filter((step) => step.type !== 'notice' && step.type !== 'step_finish')
     .at(-1)
   const activeReasoning = Boolean(live && lastStep?.type === 'reasoning')
+  // Lo que ya estaba al montar (historial, o un turno retomado) no entra animado: solo lo que llega en vivo.
+  // El primer bloque monta junto con el componente, así que un turno recién empezado entra entero.
+  const mountedSeqs = useRef(
+    new Set(live && isFreshTurn(steps, Date.now()) ? [] : segments.map((segment) => segment.seq)),
+  )
+  const reducedMotion =
+    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   return (
     <div
       className="space-y-1 select-text"
@@ -196,9 +212,16 @@ export function TurnActivity({ steps, live, children, projectId }: TurnActivityP
     >
       {segments.map((segment, index) => {
         const active = Boolean(live && index === segments.length - 1)
+        // La clave es el primer paso del bloque: un texto que se inserta antes no remonta lo que ya se ve.
+        const enters = Boolean(live && !mountedSeqs.current.has(segment.seq))
         return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: segments only append while a turn grows, preserving disclosure state.
-          <div key={`${index}-${segment.kind}`}>
+          <motion.div
+            key={segment.seq}
+            initial={enters && !reducedMotion ? { opacity: 0 } : false}
+            animate={{ opacity: 1 }}
+            transition={blockEnter}
+            data-block-enter={enters ? 'animate' : 'static'}
+          >
             {segment.kind === 'reasoning' && (
               <Reasoning {...segment} active={active && activeReasoning} elapsed={live?.elapsed} />
             )}
@@ -240,7 +263,7 @@ export function TurnActivity({ steps, live, children, projectId }: TurnActivityP
                   : null
                 return shot && <PreviewShot key={step.seq} projectId={projectId} name={shot} />
               })}
-          </div>
+          </motion.div>
         )
       })}
       {children}

@@ -740,7 +740,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                       </ChatMessage>
                     )
                   })}
-                <AnimatePresence initial={false}>
+                <AnimatePresence>
                   {working && (
                     <motion.div
                       key="thinking"
@@ -753,6 +753,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                         (step) => step.type !== 'notice' && step.type !== 'step_finish',
                       ) ? (
                         <TurnActivity
+                          key={sessionId}
                           projectId={thread?.projectId}
                           steps={liveTurn.steps}
                           live={{ elapsed: formatElapsed(nowMs - workStartedAt) }}

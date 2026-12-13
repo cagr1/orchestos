@@ -33,6 +33,10 @@ export const spring = {
   },
 } as const;
 
+// Blocks that grow a live turn (reasoning, text, tool groups) only fade in:
+// they push content below them, so a transform would make the thread jump.
+export const blockEnter = { duration: 0.3, ease: "easeOut" as const };
+
 // Fallback delay (ms) for deferred-unmount timers that guard an exit tween:
 // popups keep their portal mounted until onAnimationComplete fires, but a
 // throttled/background tab can stall the animation, so a timer force-unmounts

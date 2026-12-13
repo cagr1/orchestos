@@ -14,9 +14,9 @@ export interface ToolSummary {
   running: number
 }
 export type ActivitySegment =
-  | { kind: 'reasoning'; text: string; durationMs: number }
-  | { kind: 'tools'; items: TimelineStep[]; summary: ToolSummary }
-  | { kind: 'text'; text: string }
+  | { kind: 'reasoning'; seq: number; text: string; durationMs: number }
+  | { kind: 'tools'; seq: number; items: TimelineStep[]; summary: ToolSummary }
+  | { kind: 'text'; seq: number; text: string }
 
 export function toolCategory(tool: string | null): ToolCategory {
   const name = (tool ?? '').toLowerCase()
@@ -94,7 +94,7 @@ export function buildTurnActivity(
         previous.text = [previous.text, text].filter(Boolean).join('\n\n')
         previous.durationMs += step.durationMs ?? 0
       } else {
-        segments.push({ kind: 'reasoning', text, durationMs: step.durationMs ?? 0 })
+        segments.push({ kind: 'reasoning', seq: step.seq, text, durationMs: step.durationMs ?? 0 })
       }
     } else if (step.type === 'tool_use') {
       const segment =
@@ -102,6 +102,7 @@ export function buildTurnActivity(
           ? previous
           : {
               kind: 'tools' as const,
+              seq: step.seq,
               items: [],
               summary: {
                 commands: 0,
@@ -125,7 +126,7 @@ export function buildTurnActivity(
         segment.summary.failed++
       if (opts.pending && step.ok === null) segment.summary.running++
     } else if (step.type === 'text' && index < lastTool) {
-      segments.push({ kind: 'text', text: step.detail ?? '' })
+      segments.push({ kind: 'text', seq: step.seq, text: step.detail ?? '' })
     }
     // Avisos y fin de paso no parten un grupo de herramientas.
     if (step.type !== 'notice' && step.type !== 'step_finish') previousType = step.type

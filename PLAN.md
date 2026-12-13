@@ -818,7 +818,16 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   capturas de "listo sin ver" (`docs/done/evidence/USO.93-1c-live.json`), `dev-tab-close-running` 10/10,
   `notifications` 10/10, 62 tests. Ejecutado por: gpt-6.2-sol (criterio; 1 parada por spec).
   Visto en captura: la señal de "listo sin ver" es muy discreta (punto de 6 px, línea de 2 px); Carlos decide si
-  sube. Falta: icono final en vivo; (2) entrada de bloques en el hilo.
+  sube. Falta: icono final en vivo.
+  Lote 2 hecho 13-12 (entrada de bloques): cada bloque que crece el turno en vivo (razonamiento, texto, grupo de
+  herramientas) entra con fundido 300 ms ease-out (`blockEnter`, `springs.ts`); lo ya presente al abrir un turno
+  retomado no anima; reduced-motion → opacidad 1. Causa hallada: `<AnimatePresence initial={false}>` del turno en
+  vivo dejaba `initial:false` memorizado en el contexto de Motion y anulaba toda entrada debajo (también la burbuja).
+  Gate nuevo `ui:gate turn-blocks` 2/2 (Claude haiku, real); `chat-streaming` 26/27 (rojo previo: anillo de
+  contexto con ventanas de 1M, mismo origen que `shell-look`). QA Opus 5.5: 2 defectos corregidos (bloques con
+  clave por `seq` del primer paso, no por índice; bloque en vivo remontado por sesión); efecto declarado: al abrir un
+  chat que ya trabaja, el bloque en vivo entra con fundido de 150 ms. tsc, lint, `test:fast` 3655/3655.
+  Ejecutado por: claude-opus-5-5 (fix chico del cerebro).
 - [x] **USO.95 — El prompt del chat dice las herramientas que el agente tiene de verdad.** (Carlos, 12-12, crítica
   de un agente corrido desde OrchestOS.) Auto-edit da a Claude `Read,Glob,Grep,Edit,Write` sin Bash
   (`external.ts:600-602`), pero el prompt le dice "run one-off commands with your own shell; never ask the user"

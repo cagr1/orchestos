@@ -151,8 +151,13 @@ describe('turn activity', () => {
     const segments = buildTurnActivity(steps, { pending: false })
     expect(steps[0]?.seq).toBe(7)
     expect(segments.map((segment) => segment.kind)).toEqual(['reasoning', 'tools', 'text', 'tools'])
-    expect(segments[0]).toEqual({ kind: 'reasoning', text: 'First\n\nSecond', durationMs: 3000 })
-    expect(segments[2]).toEqual({ kind: 'text', text: 'Checking now' })
+    expect(segments[0]).toEqual({
+      kind: 'reasoning',
+      seq: 1,
+      text: 'First\n\nSecond',
+      durationMs: 3000,
+    })
+    expect(segments[2]).toEqual({ kind: 'text', seq: 5, text: 'Checking now' })
     expect(segments[1]?.kind === 'tools' && segments[1].items.map((item) => item.seq)).toEqual([
       3, 4,
     ])
@@ -297,4 +302,26 @@ test('Preview tool labels and safe screenshot markers', () => {
     'preview-shot:x.png.html',
   ])
     expect(previewShotName(output)).toBeNull()
+})
+
+test('a block keeps its key when an earlier text block appears', () => {
+  const at = '2026-12-13T10:00:00Z'
+  const base = {
+    tool: null,
+    target: null,
+    added: null,
+    removed: null,
+    exitCode: null,
+    ok: null,
+    output: null,
+    durationMs: null,
+    createdAt: at,
+  }
+  const text = { ...base, seq: 1, type: 'text' as const, detail: 'Miro el repo' }
+  const reasoning = { ...base, seq: 2, type: 'reasoning' as const, detail: 'Pienso' }
+  const tool = { ...base, seq: 3, type: 'tool_use' as const, tool: 'Glob', detail: null }
+  const before = buildTurnActivity([text, reasoning], { pending: true })
+  const after = buildTurnActivity([text, reasoning, tool], { pending: true })
+  expect(before.map((segment) => segment.seq)).toEqual([2])
+  expect(after.map((segment) => segment.seq)).toEqual([1, 2, 3])
 })
