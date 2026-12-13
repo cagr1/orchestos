@@ -189,6 +189,16 @@ export default async function chatStop({ page, api, step, shot, visible, cleanup
     )
     await page.getByRole('button', { name: 'Remove queued message', exact: true }).click()
     await composer.fill('')
+    // USO.93 — la flecha se convierte en cuadrado sin dejar el icono saliente montado.
+    const submitIcons = await page
+      .getByRole('button', { name: 'Stop response', exact: true })
+      .locator('[data-submit-icon]')
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-submit-icon')))
+    await step(
+      `${view}: submit icon swaps to stop`,
+      submitIcons.length === 1 && submitIcons[0] === 'stop',
+      `icons=${JSON.stringify(submitIcons)}`,
+    )
 
     // Observe transient Stopping in the browser even if the CLI aborts between two polls.
     await page.evaluate(() => {

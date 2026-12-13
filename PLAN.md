@@ -828,6 +828,9 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   clave por `seq` del primer paso, no por índice; bloque en vivo remontado por sesión); efecto declarado: al abrir un
   chat que ya trabaja, el bloque en vivo entra con fundido de 150 ms. tsc, lint, `test:fast` 3655/3655.
   Ejecutado por: claude-opus-5-5 (fix chico del cerebro).
+  Lote 3a hecho 13-12 (composer Send→Stop): la flecha y el cuadrado se cruzan (opacidad + escala, `spring.fast`);
+  reduced-motion → instantáneo; tooltip "Detener" → "Stop" (UI en inglés). Gate `chat-stop` 26/26 con paso nuevo
+  (un solo icono en Stop). `test:fast` 3655/3655. QA Opus 5.5: sin defectos. Falta del composer: mensaje que viaja.
 - [x] **USO.95 — El prompt del chat dice las herramientas que el agente tiene de verdad.** (Carlos, 12-12, crítica
   de un agente corrido desde OrchestOS.) Auto-edit da a Claude `Read,Glob,Grep,Edit,Write` sin Bash
   (`external.ts:600-602`), pero el prompt le dice "run one-off commands with your own shell; never ask the user"
