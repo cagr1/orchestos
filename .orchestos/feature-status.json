@@ -420,6 +420,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.97",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Verificar sin tumbar el servidor de desarrollo",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.82",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

@@ -839,10 +839,21 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `codex-app-server.ts:924`); `run_readonly` ya no dice "not your own shell / tests not available" al editar;
   create_task una sola vez. 25 tests de `chat-context`, typecheck, lint. QA Opus 5.5: 3 hallazgos corregidos.
   Sin delegación: fix chico del cerebro.
+  12-13: quedaba la nota "for task executors… not this chat" en la línea `Commands:` del perfil
+  (`chat-context.ts:97`), contraria a la instrucción de correr tests; retirada.
 - [ ] **USO.96 — "Qué cambió desde tu último turno" en vez de repetir todo el estado.** (misma crítica.) Hoy cada
   turno reinyecta el bloque completo de tareas (`chat-context.ts:157`) y nada avisa de commits u horas pasadas.
   Propuesta: al retomar sesión, un bloque corto de diferencias (commits desde el último turno, tareas que cambiaron,
   tiempo transcurrido) y el estado completo solo en el primer turno. Plan corto y GO de Carlos antes de tocarlo.
+  Confirmado 12-13 por el asistente trabajando desde dentro: el snapshot muestra demos viejas y tareas atascadas
+  (`chat-4a0d…` pendiente, `chat-b9b3…` fallida) y ningún commit reciente. El plan debe decidir también qué tareas
+  viejas salen del bloque (atascadas, de demos), no solo el diff.
+- [ ] **USO.97 — Verificar sin tumbar el servidor de desarrollo.** (asistente de OrchestOS, 12-13) Sin shell propia,
+  el único camino para `bun run check` es `run_in_terminal`, que reemplaza el comando de la única terminal del
+  proyecto (`src/mcp/run-in-terminal.ts:10`): mata el dev server y el Preview, y la salida no vuelve al asistente.
+  Propuesta: herramienta aparte para comandos puntuales (build/test/lint) en la raíz del proyecto, con salida
+  devuelta y tope de tiempo, que no toca la terminal del dev server. Decisión de Carlos: es ejecución con escritura
+  en modo Auto-edit, donde hoy Claude no tiene Bash a propósito (`external.ts:600`).
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).
