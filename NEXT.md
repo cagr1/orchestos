@@ -16,7 +16,9 @@ Carlos en vivo: editor con fondo propio en 4 temas + pie con ruta completa `dc83
 `bb541178`; CI rojo por orden de readdir `26533dde`; gate `chat-context` alineado a NORTE.2.3 `efc5ef09`.
 
 ## Orden — todo en `/effort medium`
-0. **VIS.6 cerrado 13-12** (6.4 en este commit; BRAND.2 `c1e10958`). Abiertos que deja: `shell-look` rojo previo
+0. **VIS.6 cerrado 13-12** (6.2 `8188e181`, 6.3 `027ace16`, 6.4 `6d6c2ce9`, cierre `1bcf807e`; BRAND.2 `c1e10958`;
+   USO.95 `2fa252f5`). Roster temporal Claude (`DELEGATE_ROSTER=.git/roster-claude.conf`: Opus qa/delicado,
+   Sonnet mecánico) por pedido de Carlos mientras Codex no tenga cupo. Abiertos que deja: `shell-look` rojo previo
    (popover de contexto "1.1M" con ventana 1M, igual en base limpia; antecedente USO.27) y `chat-settings`
    intermitente en "new thread drains" (1/6). Respaldo y grabaciones en `.git/vis64-handoff/` (local, no publicar).
 1. **USO.93** — micro-interacciones: grabar Orca y Claude Desktop con agente trabajando; primer lote estado del
