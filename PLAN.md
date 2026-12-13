@@ -696,11 +696,19 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `method/detail/historia.md` del vault), `CLAUDE.md` 4.112 → 3.345 (historia en `docs/done/claude-md-historia.md`),
   `MEMORY.md` 7.871 → 6.477 (6 memorias a `archive/`: repetían reglas escritas o estaban viejas, p. ej. "nunca
   `--no-verify`").
-- [ ] **USO.89 — Un CLI roto se muestra como `ENOEXEC` crudo.** (Carlos, 12-10, Design Feedback) `~/.local/bin/claude`
+- [x] **USO.89 — Un CLI roto se muestra como `ENOEXEC` crudo.** (Carlos, 12-10, Design Feedback) `~/.local/bin/claude`
   apunta a un `claude.exe` que es un script de una línea sin shebang ("claude native binary not installed": el
   postinstall de npm no corrió) → `posix_spawn` da `ENOEXEC` y la UI lo muestra tal cual. La sonda de proveedores
   debe ejecutar el binario y, si no arranca, mostrar "Claude CLI no instalado correctamente" con la acción para
   repararlo (reinstalar), para cualquier CLI.
+  Hecho 13-12: la sonda `--version` distingue "no arranca" (`ENOEXEC`/`EACCES` al lanzar) de un fallo cualquiera y
+  marca `broken`; Settings → Providers muestra "Not installed correctly" + "Reinstall" (mismo endpoint de update:
+  npm reinstala y corre el postinstall). `spawnCli` (ejecutores Claude/Codex/OpenCode), el catálogo de modelos y
+  `codex-app-server` traducen el error a "<cli> is not installed correctly… Reinstall it in Settings → Providers";
+  `spawnTree` queda neutro (un script del proyecto sin permiso conserva su error). En vivo: dashboard aislado con un
+  `claude` sin shebang primero en PATH → `/api/providers` broken y fila capturada
+  (`docs/done/evidence/USO.89/settings-broken.png`, local). Tests con spawn real; `test:fast` 3662/3662. QA Opus
+  5.5: 3 hallazgos (traducción global, catálogo y app-server crudos) corregidos. Sin probar: Windows.
 - [x] **USO.90 — Proyectos muertos de tests: no crearlos y mostrarlos en Storage (macOS y Windows).** (Carlos,
   12-11, GO) Medido 12-11: `$TMPDIR` con 16 775 entradas (2,5 GB, 7 473 con más de 7 días); los mayores son
   `writer-lock-*` (5 753, `scripts/writer-lock.test.ts:11`) y `orchestos-plan-gate-*` (3 729,

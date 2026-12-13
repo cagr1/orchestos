@@ -1,6 +1,6 @@
 import { safeTimeoutMs } from '../../boundary/config-limits.ts'
 import { parseJson, z } from '../../boundary/index.ts'
-import { spawnTree, terminateTree } from '../process-tree.ts'
+import { spawnCli, terminateTree } from '../process-tree.ts'
 import { whichCli } from './cli-discovery.ts'
 import { CliFailure, claudeFailureKind, cliFailureNotice } from './cli-failure.ts'
 import { correctionPrompt } from './retry-prompt.ts'
@@ -397,7 +397,7 @@ async function runClaudeCode(
   signal?.throwIfAborted()
   const env = cliChildEnv('claude')
   if (approvalTimeout) env.MCP_TOOL_TIMEOUT = String(30 * 60 * 1000)
-  const proc = spawnTree([binary, ...args], {
+  const proc = spawnCli([binary, ...args], {
     cwd,
     env,
     stdin: 'pipe',

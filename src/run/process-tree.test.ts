@@ -2,7 +2,14 @@ import { afterEach, expect, test } from 'bun:test'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { killTree, spawnTree, terminateTree, treeSpawnOptions } from './process-tree.ts'
+import {
+  brokenBinaryError,
+  killTree,
+  spawnCli,
+  spawnTree,
+  terminateTree,
+  treeSpawnOptions,
+} from './process-tree.ts'
 
 const roots: string[] = []
 afterEach(() => {
@@ -126,4 +133,38 @@ test('a group macOS refuses to signal (EPERM) falls back to the process instead 
     process.kill = original
   }
   expect(signals).toEqual(['SIGKILL'])
+})
+
+test.skipIf(process.platform === 'win32')(
+  'a binary that cannot be executed reports a reinstall message instead of ENOEXEC',
+  () => {
+    const dir = root()
+    const binary = join(dir, 'claude')
+    writeFileSync(binary, 'echo "claude native binary not installed"\n', { mode: 0o755 })
+    let thrown: unknown
+    try {
+      spawnCli([binary, '--version'], { stdout: 'pipe' })
+    } catch (error) {
+      thrown = error
+    }
+    expect(thrown).toMatchObject({ code: 'ENOEXEC', broken: true })
+    expect((thrown as Error).message).toBe(
+      `claude is not installed correctly (${binary} cannot be executed). Reinstall it in Settings → Providers.`,
+    )
+  },
+)
+
+test.skipIf(process.platform === 'win32')(
+  'a project script without exec permission keeps its own error outside agent CLIs',
+  () => {
+    const dir = root()
+    const script = join(dir, 'test.sh')
+    writeFileSync(script, '#!/bin/sh\necho ok\n', { mode: 0o644 })
+    expect(() => spawnTree([script], { stdout: 'pipe' })).toThrow(/EACCES/)
+  },
+)
+
+test('other spawn errors pass through untouched', () => {
+  const original = Object.assign(new Error('nope'), { code: 'ENOENT' })
+  expect(brokenBinaryError('/x/claude', original)).toBe(original)
 })

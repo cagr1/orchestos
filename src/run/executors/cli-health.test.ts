@@ -234,3 +234,25 @@ test('probes CLIs, versions and auth concurrently; one failure cannot reject the
   expect(states).toHaveLength(3)
   expect(states.every((cli) => cli.version === null && cli.auth === 'unknown')).toBe(true)
 })
+
+test('a CLI on PATH that cannot start is broken, not signed out', async () => {
+  const f = fixture('claude')
+  f.probe.command = async () => {
+    throw Object.assign(new Error('claude is not installed correctly'), { broken: true })
+  }
+  f.probe.authCommand = async () => {
+    throw new Error('ENOEXEC')
+  }
+  const [health] = await f.read()
+  expect(health).toMatchObject({ installed: true, broken: true, functional: false, version: null })
+  expect(health?.authDetail).toBeUndefined()
+})
+
+test('a version probe that fails for another reason does not mark the CLI broken', async () => {
+  const f = fixture('codex')
+  f.probe.command = async () => {
+    throw new Error('timed out')
+  }
+  const [health] = await f.read()
+  expect(health?.broken).toBeUndefined()
+})

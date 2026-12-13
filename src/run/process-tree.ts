@@ -18,6 +18,19 @@ export function treeSpawnOptions(platform: NodeJS.Platform = process.platform): 
   return platform === 'win32' ? { detached: false, windowsHide: true } : { detached: true }
 }
 
+/** Messages for a CLI that exists but cannot start (e.g. a half-installed npm package without its native binary). */
+export function brokenBinaryError(binary: string, error: unknown): unknown {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code
+  if (code !== 'ENOEXEC' && code !== 'EACCES') return error
+  const name = binary.split(/[\\/]/).at(-1) || binary
+  return Object.assign(
+    new Error(
+      `${name} is not installed correctly (${binary} cannot be executed). Reinstall it in Settings → Providers.`,
+    ),
+    { code, broken: true },
+  )
+}
+
 export function spawnTree<
   const In extends SpawnOptions.Writable = 'ignore',
   const Out extends SpawnOptions.Readable = 'pipe',
@@ -27,6 +40,19 @@ export function spawnTree<
   trees.add(proc)
   void proc.exited.then(() => trees.delete(proc))
   return proc
+}
+
+/** `spawnTree` for an agent CLI: a binary that exists but cannot start becomes a reinstall message. */
+export function spawnCli<
+  const In extends SpawnOptions.Writable = 'ignore',
+  const Out extends SpawnOptions.Readable = 'pipe',
+  const Err extends SpawnOptions.Readable = 'inherit',
+>(argv: string[], opts: SpawnOptions.SpawnOptions<In, Out, Err>): Subprocess<In, Out, Err> {
+  try {
+    return spawnTree(argv, opts)
+  } catch (error) {
+    throw brokenBinaryError(argv[0] ?? '', error)
+  }
 }
 
 export function killTree(proc: TreeProcess, signal: NodeJS.Signals): void {

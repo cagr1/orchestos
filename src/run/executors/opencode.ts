@@ -1,5 +1,5 @@
 import { check, parseJson, z } from '../../boundary/index.ts'
-import { spawnTree, terminateTree } from '../process-tree.ts'
+import { spawnCli, terminateTree } from '../process-tree.ts'
 import { whichCli } from './cli-discovery.ts'
 /**
  * src/run/executors/opencode.ts — G.5
@@ -175,7 +175,7 @@ async function runOpencode(
   timeoutMs: number,
   onStep?: (event: ExecutorStepEvent) => void,
 ): Promise<{ stdout: string; timedOut: boolean }> {
-  const proc = spawnTree([OPENCODE_BINARY, ...args], {
+  const proc = spawnCli([OPENCODE_BINARY, ...args], {
     cwd,
     env: cliChildEnv('opencode'),
     stdout: 'pipe',

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { brokenBinaryError } from '../process-tree.ts'
 import { type CliDiscoveryProbe, cliSearchPath, systemCliDiscoveryProbe } from './cli-discovery.ts'
 import { allClis, type CliDefinition } from './cli-registry.ts'
 
@@ -14,6 +15,8 @@ export interface CliHealth {
   authDetail?: string
   checkedAt: number
   functional: boolean
+  /** The binary is on PATH but cannot start (ENOEXEC/EACCES): reinstall, not sign in. */
+  broken?: boolean
 }
 
 export interface CliHealthProbe extends CliDiscoveryProbe {
@@ -31,12 +34,17 @@ export interface CliHealthProbe extends CliDiscoveryProbe {
 }
 
 async function command(binary: string, args: string[]) {
-  const proc = Bun.spawn([binary, ...args], {
-    env: { ...process.env, PATH: cliSearchPath(systemCliDiscoveryProbe) },
-    stdout: 'pipe',
-    stderr: 'pipe',
-    timeout: 5_000,
-  })
+  let proc: Bun.Subprocess<'ignore', 'pipe', 'pipe'>
+  try {
+    proc = Bun.spawn([binary, ...args], {
+      env: { ...process.env, PATH: cliSearchPath(systemCliDiscoveryProbe) },
+      stdout: 'pipe',
+      stderr: 'pipe',
+      timeout: 5_000,
+    })
+  } catch (error) {
+    throw brokenBinaryError(binary, error)
+  }
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
@@ -61,7 +69,8 @@ export const systemCliHealthProbe: CliHealthProbe = {
     try {
       const result = await command(binary, args)
       return result.exitCode === 0 ? result.stdout : null
-    } catch {
+    } catch (error) {
+      if ((error as { broken?: boolean }).broken) throw error
       return null
     }
   },
@@ -156,10 +165,25 @@ export function createCliHealthReader(
               checkedAt,
               functional: false,
             }
+          let broken = false
           const [output, auth] = await Promise.all([
-            probe.command(path, ['--version']).catch(() => null),
+            probe.command(path, ['--version']).catch((error: unknown) => {
+              broken = Boolean((error as { broken?: boolean })?.broken)
+              return null
+            }),
             authFor(cli, path, probe),
           ])
+          if (broken)
+            return {
+              id: cli.id,
+              installed: true,
+              path,
+              version: null,
+              auth: 'unknown',
+              checkedAt,
+              functional: false,
+              broken: true,
+            }
           const line = output?.split(/\r?\n/, 1)[0]?.trim()
           const version = line?.match(/\d+\.\d+(\.\d+)?([-+.][\w.]+)?/)?.[0] || line || null
           return {

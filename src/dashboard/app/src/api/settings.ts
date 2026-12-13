@@ -288,6 +288,8 @@ export interface ProviderSnapshot {
   latestVersion: string | null
   updateAvailable: boolean
   functional: boolean
+  /** On PATH but cannot start: offer Reinstall instead of the session state. */
+  broken?: boolean
   authDetail?: string
   checkedAt: number
   id: string

@@ -5,6 +5,7 @@ import { cliChatAdapterFor } from '../run/executors/chat-adapters.ts'
 import { whichCli } from '../run/executors/cli-discovery.ts'
 import { detectInstalledClis } from '../run/executors/cli-registry.ts'
 import { cliChildEnv } from '../run/path-policy.ts'
+import { brokenBinaryError } from '../run/process-tree.ts'
 
 export interface CliModelOption {
   id: string
@@ -40,11 +41,16 @@ export const defaultRunner: CommandRunner = async (
   timeoutMs = CLI_CATALOG_TIMEOUT_MS,
 ) => {
   const binary = whichCli(command) ?? command
-  const child = Bun.spawn([binary, ...args], {
-    env: cliChildEnv(command),
-    stdout: 'pipe',
-    stderr: 'ignore',
-  })
+  let child: Bun.Subprocess<'ignore', 'pipe', 'ignore'>
+  try {
+    child = Bun.spawn([binary, ...args], {
+      env: cliChildEnv(command),
+      stdout: 'pipe',
+      stderr: 'ignore',
+    })
+  } catch (error) {
+    throw brokenBinaryError(binary, error)
+  }
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const result = await Promise.race([

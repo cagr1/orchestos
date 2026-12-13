@@ -9,7 +9,7 @@ import { mcpResultText } from '../../boundary/mcp-result.ts'
 import { redactSensitive } from '../../security/secrets.ts'
 import type { ApprovalAdapter } from '../approvals.ts'
 import { decideApproval } from '../approvals.ts'
-import { terminateTree, treeSpawnOptions } from '../process-tree.ts'
+import { brokenBinaryError, terminateTree, treeSpawnOptions } from '../process-tree.ts'
 import { CliFailure, type CliNotice, classifyCliFailure, cliFailureNotice } from './cli-failure.ts'
 import { CODEX_LEAN_ARGS } from './codex.ts'
 import { codexApprovalRequest } from './codex-approval.ts'
@@ -161,7 +161,15 @@ export class CodexAppServer {
     this.reader.on('line', (line) => this.receive(line))
     this.child.on('error', (error) => {
       if (this.child !== thatChild) return
-      this.failAll(new CodexAppServerError(`app-server spawn failed: ${error.message}`, true))
+      const broken = brokenBinaryError(this.options.binary, error)
+      this.failAll(
+        new CodexAppServerError(
+          broken === error
+            ? `app-server spawn failed: ${error.message}`
+            : (broken as Error).message,
+          true,
+        ),
+      )
     })
     this.child.on('exit', (code, signal) => {
       if (this.child !== thatChild) return

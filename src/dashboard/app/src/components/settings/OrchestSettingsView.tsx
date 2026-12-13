@@ -2842,11 +2842,13 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                               <span className="font-mono text-xs font-normal text-app-muted">
                                 {cli.version}
                               </span>
-                              {cli.updateAvailable && (
+                              {(cli.updateAvailable || cli.broken) && (
                                 <>
-                                  <span className="font-mono text-xs font-normal text-app-muted">
-                                    → {cli.latestVersion}
-                                  </span>
+                                  {!cli.broken && (
+                                    <span className="font-mono text-xs font-normal text-app-muted">
+                                      → {cli.latestVersion}
+                                    </span>
+                                  )}
                                   <Button
                                     variant="secondary"
                                     size="sm"
@@ -2861,34 +2863,50 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                     disabled={updatingProvider !== null}
                                     onClick={() => void updateProviderCli(cli.id)}
                                   >
-                                    Update
+                                    {cli.broken
+                                      ? language === 'es'
+                                        ? 'Reinstalar'
+                                        : 'Reinstall'
+                                      : 'Update'}
                                   </Button>
                                 </>
                               )}
                             </span>
                           }
                           description={
-                            <span className="inline-flex items-center gap-1.5">
+                            cli.broken ? (
                               <span
-                                aria-hidden
-                                className={`size-1.5 rounded-full ${cli.auth.status === 'ok' ? 'bg-emerald-500' : 'bg-app-muted'}`}
-                              />
-                              {cli.auth.status === 'missing'
-                                ? language === 'es'
-                                  ? 'Sin sesión'
-                                  : 'Signed out'
-                                : cli.auth.account
-                                  ? cli.auth.account.replace(/^(.).*(@.*)$/, '$1•••$2')
-                                  : cli.auth.status === 'ok'
-                                    ? language === 'es'
-                                      ? 'Sesión activa'
-                                      : 'Signed in'
-                                    : language === 'es'
-                                      ? 'Sesión desconocida'
-                                      : 'Session unknown'}
-                              {cli.auth.plan && ` · ${cli.auth.plan}`} · {cli.models.length}{' '}
-                              {language === 'es' ? 'modelos' : 'models'}
-                            </span>
+                                className="inline-flex items-center gap-1.5"
+                                data-provider-broken
+                              >
+                                <span aria-hidden className="size-1.5 rounded-full bg-app-error" />
+                                {language === 'es'
+                                  ? 'Instalación dañada'
+                                  : 'Not installed correctly'}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5">
+                                <span
+                                  aria-hidden
+                                  className={`size-1.5 rounded-full ${cli.auth.status === 'ok' ? 'bg-emerald-500' : 'bg-app-muted'}`}
+                                />
+                                {cli.auth.status === 'missing'
+                                  ? language === 'es'
+                                    ? 'Sin sesión'
+                                    : 'Signed out'
+                                  : cli.auth.account
+                                    ? cli.auth.account.replace(/^(.).*(@.*)$/, '$1•••$2')
+                                    : cli.auth.status === 'ok'
+                                      ? language === 'es'
+                                        ? 'Sesión activa'
+                                        : 'Signed in'
+                                      : language === 'es'
+                                        ? 'Sesión desconocida'
+                                        : 'Session unknown'}
+                                {cli.auth.plan && ` · ${cli.auth.plan}`} · {cli.models.length}{' '}
+                                {language === 'es' ? 'modelos' : 'models'}
+                              </span>
+                            )
                           }
                         >
                           <div className="flex items-center gap-4">

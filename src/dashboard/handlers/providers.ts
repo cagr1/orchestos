@@ -41,6 +41,7 @@ export interface ProviderSnapshot {
   taskEngine: boolean
   session: 'chat' | 'terminal' | null
   functional: boolean
+  broken?: boolean
   authDetail?: string
   checkedAt: number
 }
@@ -187,6 +188,7 @@ export function createProviderReader(
               updateAvailable: hasUpdate(state.version, versions[index] ?? null),
               auth: { ...readIdentity(cli.id, probe), status: state.auth },
               functional: state.functional,
+              ...(state.broken ? { broken: true } : {}),
               authDetail: state.authDetail,
               checkedAt: state.checkedAt,
               models: own
@@ -261,6 +263,7 @@ export function createProviderReader(
         updateAvailable: hasUpdate(state.version, cli.latestVersion),
         auth: { ...cli.auth, status: state.auth },
         functional: state.functional,
+        ...(state.broken ? { broken: true } : {}),
         authDetail: state.authDetail,
         checkedAt: state.checkedAt,
         ...(executor?.agent === cli.id && executor.model ? { defaultModel: executor.model } : {}),

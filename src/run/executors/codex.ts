@@ -1,6 +1,6 @@
 import { check, parseJson, z } from '../../boundary/index.ts'
 import { dashboardProjectFromId } from '../../dashboard/project-context.ts'
-import { spawnTree, terminateTree } from '../process-tree.ts'
+import { spawnCli, terminateTree } from '../process-tree.ts'
 import { whichCli } from './cli-discovery.ts'
 import { correctionPrompt } from './retry-prompt.ts'
 import { taskScopeLines } from './task-prompt.ts'
@@ -228,7 +228,7 @@ async function runCodex(
 ): Promise<{ stdout: string; timedOut: boolean }> {
   const binary = findCodexBinary()
   if (!binary) throw new ExecutorCodexError(codexUnavailableMessage(env.PATH))
-  const proc = spawnTree([binary, ...args], {
+  const proc = spawnCli([binary, ...args], {
     cwd,
     env,
     stdin: input === undefined ? 'ignore' : new Blob([input]),
