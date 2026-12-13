@@ -251,6 +251,21 @@ function chatAgentTaskFields(
   return {}
 }
 
+/** Memoria del contexto del chat; las entradas `task/*` repiten tareas y runs (USO.96). */
+export function chatMemoryRows(projectId: string | null): MemoryEntry[] {
+  return projectId
+    ? db
+        .query<MemoryEntry, string>(
+          "SELECT topic_key, scope, content FROM memory_entries WHERE project_id = ? AND topic_key NOT LIKE 'task/%' ORDER BY updated_at DESC LIMIT 20",
+        )
+        .all(projectId)
+    : db
+        .query<MemoryEntry, []>(
+          "SELECT topic_key, scope, content FROM memory_entries WHERE topic_key NOT LIKE 'task/%' ORDER BY updated_at DESC LIMIT 20",
+        )
+        .all()
+}
+
 export function buildChatTranscript(history: { role: string; content: string }[]): string {
   const messages = history.filter(
     (message): message is { role: 'user' | 'assistant'; content: string } =>
@@ -1693,21 +1708,20 @@ async function handleApiChat(
       const reason = row?.qa_reason || task.retry_reason
       if (reason) qaReasons[task.id] = reason
     }
+    const taskLastActivity: Record<string, string> = {}
+    if (hasProjectContext)
+      try {
+        for (const row of db
+          .query<{ task_id: string; at: string }, [string | null]>(
+            'SELECT task_id, MAX(created_at) AS at FROM runs WHERE project_id IS ? AND task_id IS NOT NULL GROUP BY task_id',
+          )
+          .all(project.id ?? null))
+          taskLastActivity[row.task_id] = row.at
+      } catch {}
     const memoryRows: MemoryEntry[] = []
     if (hasProjectContext)
       try {
-        const memRows = project.id
-          ? db
-              .query<MemoryEntry, string>(
-                'SELECT topic_key, scope, content FROM memory_entries WHERE project_id = ? ORDER BY updated_at DESC LIMIT 20',
-              )
-              .all(project.id)
-          : db
-              .query<MemoryEntry, []>(
-                'SELECT topic_key, scope, content FROM memory_entries ORDER BY updated_at DESC LIMIT 20',
-              )
-              .all()
-        memoryRows.push(...memRows)
+        memoryRows.push(...chatMemoryRows(project.id ?? null))
       } catch {}
 
     let specRows: { id: string; status: string }[] = []
@@ -1827,6 +1841,7 @@ async function handleApiChat(
       taskCounts,
       runs: recentRuns,
       qaReasons,
+      taskLastActivity,
       memory: memoryRows,
       lessons,
       sessions: siblings.map((row) => ({

@@ -358,6 +358,59 @@ describe('Codex app-server', () => {
     }
   })
 
+  test('USO.96: a resumed turn resends only the changed sections and new commits', async () => {
+    const calls: any[] = []
+    const saved = new Map<string, { system: string; head: string | null; at: string }>()
+    let head = 'h1'
+    const server = new CodexAppServer({
+      binary: 'fake',
+      env: {},
+      store: store().api,
+      context: { get: (id) => saved.get(id) ?? null, set: (id, state) => saved.set(id, state) },
+      git: {
+        head: () => head,
+        commitsSince: (cwd, from) => (cwd === '/project' && from === 'h1' ? ['h2 fix: tasks'] : []),
+      },
+      spawnProcess: () =>
+        fakeProcess((request, stdout) => {
+          calls.push(request)
+          if (request.method === 'initialize') reply(stdout, request, {})
+          if (request.method === 'thread/start') reply(stdout, request, { thread: { id: 'th' } })
+          if (request.method !== 'turn/start') return
+          reply(stdout, request, { turn: { id: 'turn' } })
+          queueMicrotask(() =>
+            stdout.write(
+              `${JSON.stringify({ method: 'turn/completed', params: { threadId: 'th', turn: { id: 'turn', status: 'completed' } } })}\n`,
+            ),
+          )
+        }),
+    })
+    const system = (status: string) =>
+      [
+        'Assistant.',
+        '',
+        'Important: read files.',
+        '',
+        'Project state:',
+        'Tasks (1 total):',
+        `  - T1 [${status}]: a`,
+      ].join('\n')
+    const turn = { sessionId: 's', cwd: '/project', timeoutMs: 1000, message: 'hello' }
+    try {
+      await server.turn({ ...turn, systemPrompt: system('pending') })
+      head = 'h2'
+      await server.turn({ ...turn, systemPrompt: system('done') })
+      const text = calls.filter((call) => call.method === 'turn/start')[1].params.input[0].text
+      expect(text).toStartWith('<orchestos-context-update>\nLast turn: under 1 min ago\n')
+      expect(text).toContain('New commits:\n  h2 fix: tasks')
+      expect(text).toContain('Tasks (1 total):\n  - T1 [done]: a')
+      expect(text).not.toContain('Important: read files.')
+      expect(saved.get('s')).toMatchObject({ system: system('done'), head: 'h2' })
+    } finally {
+      server.kill()
+    }
+  })
+
   test('NORTE.2.3: existing read-only thread gains and loses write access per turn', async () => {
     const calls: any[] = []
     const server = new CodexAppServer({

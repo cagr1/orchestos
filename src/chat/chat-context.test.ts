@@ -107,12 +107,36 @@ describe('chat system context', () => {
       expect(prompt).not.toContain('search_memory')
     }
   })
+  it('USO.96: failed tasks idle for 3 days go to a counter; recent failed and open ones stay', () => {
+    const prompt = buildChatSystemPrompt({
+      ...base,
+      tasks: [
+        { id: 'T-old', status: 'failed', description: 'old failure' },
+        { id: 'T-norun', status: 'failed_permanent', description: 'never ran' },
+        { id: 'T-recent', status: 'failed', description: 'recent failure' },
+        { id: 'T-pending', status: 'pending', description: 'to do' },
+        { id: 'T-blocked', status: 'blocked', description: 'waiting' },
+      ],
+      taskLastActivity: {
+        'T-old': '2026-09-23T12:00:00Z',
+        'T-recent': '2026-09-26T12:00:00Z',
+        'T-pending': '2026-09-01T12:00:00Z',
+      },
+    })
+    expect(prompt).toContain('T-recent [failed]')
+    expect(prompt).toContain('T-pending [pending]')
+    expect(prompt).toContain('T-blocked [blocked]')
+    expect(prompt).not.toContain('T-old')
+    expect(prompt).not.toContain('T-norun')
+    expect(prompt).toContain('  +2 older (failed/stuck) — use list_tasks')
+  })
   it('prints missing prices, partial totals, one-line tasks, and QA reason', () => {
     const prompt = buildChatSystemPrompt({
       ...base,
       agent: 'codex',
       tasks: [{ id: 'T-1', status: 'failed', description: 'Long '.repeat(50), qa_verdict: 'fail' }],
       qaReasons: { 'T-1': 'Expected output was absent' },
+      taskLastActivity: { 'T-1': '2026-09-27T10:00:00Z' },
       runs: [
         {
           id: 'R1',

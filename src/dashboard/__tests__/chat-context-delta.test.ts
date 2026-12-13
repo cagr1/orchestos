@@ -1,0 +1,110 @@
+import { expect, test } from 'bun:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+// The isolated child may have a cold Bun transpilation cache in CI.
+const ISOLATED_TIMEOUT_MS = 30_000
+
+test(
+  'USO.96: a resumed Claude turn resends only what changed, with the new commits',
+  async () => {
+    const home = mkdtempSync(join(tmpdir(), 'chat-context-delta-'))
+    try {
+      const child = Bun.spawn(
+        [
+          process.execPath,
+          '-e',
+          `
+        const { runMigrations } = await import('./src/db/migrate.ts')
+        runMigrations()
+        const sessions = await import('./src/db/chat-sessions.ts')
+        const { db } = await import('./src/db/sqlite.ts')
+        const { cliChatAdapterFor } = await import('./src/run/executors/chat-adapters.ts')
+        const session = sessions.createChatSession({ agent: 'claude' })
+        const adapter = cliChatAdapterFor('claude')
+        const system = (status) => ['Assistant.', '', 'Important: read files.', '', 'Project state:', 'Tasks (1 total):', '  - T1 [' + status + ']: a', '', 'Memory (1 entries):', '  - [project] stack: bun'].join('\\n')
+        let head = 'h1'
+        const calls = []
+        const base = { cwd: '/project', message: 'question', timeout: 1000, model: 'fake', hasProjectContext: true, sessionId: session.id, transcript: '', imagePaths: [], onStep() {}, onText() {}, deps: {
+          git: { head: () => head, commitsSince: (cwd, from) => from === 'h1' && cwd === '/project' ? ['h2 fix: tasks'] : [] },
+          claude: async (...args) => {
+            calls.push(args[2])
+            return { text: 'answer', sessionId: 'native', inputTokens: 0, outputTokens: 0, model: 'fake' }
+          },
+        } }
+        const first = await adapter.runTurn({ ...base, system: system('pending'), historyLength: 0 })
+        first.afterSuccess()
+        head = 'h2'
+        const second = await adapter.runTurn({ ...base, system: system('done'), historyLength: 2 })
+        second.afterSuccess()
+        console.log(JSON.stringify({ calls, saved: sessions.getChatContextState(session.id) }))
+        db.close()
+      `,
+        ],
+        { env: { ...process.env, ORCHESTOS_HOME: home }, stdout: 'pipe', stderr: 'pipe' },
+      )
+      const [code, out, err] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ])
+      expect(code, err).toBe(0)
+      const result = JSON.parse(out)
+      expect(result.calls[0]).toBe('question')
+      const update = result.calls[1] as string
+      expect(update).toStartWith('<orchestos-context-update>\nLast turn: under 1 min ago\n')
+      expect(update).toContain('New commits:\n  h2 fix: tasks')
+      expect(update).toContain('Tasks (1 total):\n  - T1 [done]: a')
+      expect(update).not.toContain('Important: read files.')
+      expect(update).not.toContain('Memory (')
+      expect(update).toEndWith('</orchestos-context-update>\n\nquestion')
+      expect(result.saved).toMatchObject({ head: 'h2' })
+      expect(result.saved.system).toContain('T1 [done]')
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  },
+  ISOLATED_TIMEOUT_MS,
+)
+
+test(
+  'USO.96: chat memory leaves out task/* entries',
+  async () => {
+    const home = mkdtempSync(join(tmpdir(), 'chat-memory-'))
+    try {
+      const child = Bun.spawn(
+        [
+          process.execPath,
+          '-e',
+          `
+        const { runMigrations } = await import('./src/db/migrate.ts')
+        runMigrations()
+        const { db } = await import('./src/db/sqlite.ts')
+        const { upsertMemory } = await import('./src/db/memory.ts')
+        const { chatMemoryRows } = await import('./src/dashboard/handlers/chat.ts')
+        db.run('INSERT INTO projects (id,path,stack_profile,agents_md,last_updated) VALUES (?,?,?,?,?)', ['p', '/p', '{}', '', 'now'])
+        upsertMemory('p', 'task/T-1', 'run failed', 'project')
+        upsertMemory('p', 'stack', 'bun', 'project')
+        console.log(JSON.stringify({ project: chatMemoryRows('p').map((r) => r.topic_key), all: chatMemoryRows(null).map((r) => r.topic_key) }))
+        db.close()
+      `,
+        ],
+        { env: { ...process.env, ORCHESTOS_HOME: home }, stdout: 'pipe', stderr: 'pipe' },
+      )
+      const [code, out, err] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ])
+      expect(code, err).toBe(0)
+      expect(JSON.parse(out.trim().split('\n').at(-1)!)).toEqual({
+        project: ['stack'],
+        all: ['stack'],
+      })
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  },
+  ISOLATED_TIMEOUT_MS,
+)

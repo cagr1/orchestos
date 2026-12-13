@@ -6,6 +6,12 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { check, parseJson, z } from '../../boundary/index.ts'
 import { mcpResultText } from '../../boundary/mcp-result.ts'
+import {
+  type ContextSnapshot,
+  contextDelta,
+  type GitProbe,
+  gitState,
+} from '../../chat/context-delta.ts'
 import { redactSensitive } from '../../security/secrets.ts'
 import type { ApprovalAdapter } from '../approvals.ts'
 import { decideApproval } from '../approvals.ts'
@@ -71,6 +77,12 @@ interface CodexAppServerOptions {
   store: CodexAppServerThreadStore
   spawnProcess?: (binary: string, env: Record<string, string>) => Child
   gitDir?: (cwd: string) => string
+  /** USO.96 — último contexto enviado por sesión; sin él, el reenvío es el system completo. */
+  context?: {
+    get(sessionId: string): ContextSnapshot | null
+    set(sessionId: string, state: ContextSnapshot): void
+  }
+  git?: GitProbe
 }
 
 /** Override de config que se pasa al hilo (AT.20/AT.21: servidor MCP con `create_task` y/o `run_readonly`). */
@@ -832,9 +844,18 @@ export class CodexAppServer {
           }
         }
       }
-      const changed = !threadRecreated && !!stored.threadId && stored.contextHash !== hash
+      const turnAt = new Date().toISOString()
+      const previousContext = this.options.context?.get(input.sessionId) ?? null
+      const git =
+        this.options.git && !input.generalChat
+          ? gitState(this.options.git, input.cwd, previousContext?.head)
+          : { head: null, commits: [] }
+      const changed =
+        !threadRecreated &&
+        !!stored.threadId &&
+        (stored.contextHash !== hash || git.commits.length > 0)
       const dateIgnoredSystemPrompt = changed
-        ? `<orchestos-context-update>\n${input.systemPrompt}\n</orchestos-context-update>\n\n`
+        ? `<orchestos-context-update>\n${contextDelta(previousContext, { system: input.systemPrompt, head: git.head, at: turnAt, commits: git.commits })}\n</orchestos-context-update>\n\n`
         : ''
       const includeTranscript = !stored.threadId || threadRecreated
       const message = `${dateIgnoredSystemPrompt}${includeTranscript ? (input.transcript ?? '') : ''}${input.message}`
@@ -1048,6 +1069,12 @@ export class CodexAppServer {
         if (timer) clearTimeout(timer)
         if (nativeLogTimer) clearInterval(nativeLogTimer)
       }
+      if (!input.signal?.aborted)
+        this.options.context?.set(input.sessionId, {
+          system: input.systemPrompt,
+          head: git.head,
+          at: turnAt,
+        })
       return {
         threadId,
         text: state.text,
@@ -1191,10 +1218,11 @@ export function getCodexAppServer(
   binary: string,
   env: Record<string, string>,
   store: CodexAppServerThreadStore,
+  session: Pick<CodexAppServerOptions, 'context' | 'git'> = {},
 ): CodexAppServer {
   let server = servers.get(configHome)
   if (!server) {
-    server = new CodexAppServer({ binary, env, store })
+    server = new CodexAppServer({ binary, env, store, ...session })
     servers.set(configHome, server)
   }
   return server

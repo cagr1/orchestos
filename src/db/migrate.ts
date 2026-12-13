@@ -1498,6 +1498,35 @@ export const FUTURE_MIGRATIONS: readonly SchemaMigrationStep[] = [
       if (remaining.length > 0) throw new Error('Migration 47 did not drop unused tables')
     },
   },
+  {
+    // USO.96: último contexto enviado por sesión, para mandar solo lo que cambió al retomar.
+    version: 48,
+    name: 'chat-session-last-context',
+    precondition: () => {},
+    apply: (database) => {
+      const columns = database
+        .query<{ name: string }, []>('PRAGMA table_info(chat_sessions)')
+        .all()
+        .map((row) => row.name)
+      if (columns.length === 0) return
+      for (const name of ['last_context_system', 'last_context_head', 'last_context_at'])
+        if (!columns.includes(name))
+          database.exec(`ALTER TABLE chat_sessions ADD COLUMN ${name} TEXT NULL`)
+    },
+    postcondition: (database) => {
+      const columns = database
+        .query<{ name: string }, []>('PRAGMA table_info(chat_sessions)')
+        .all()
+        .map((row) => row.name)
+      if (
+        columns.length > 0 &&
+        ['last_context_system', 'last_context_head', 'last_context_at'].some(
+          (name) => !columns.includes(name),
+        )
+      )
+        throw new Error('Migration 48 did not add chat_sessions.last_context_* columns')
+    },
+  },
 ]
 
 function appliedVersions(database: Database): Set<number> {

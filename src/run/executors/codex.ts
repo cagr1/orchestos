@@ -42,8 +42,15 @@ import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { codexAdapter } from '../../../scripts/context-adapters.ts'
+import { systemGitProbe } from '../../chat/context-delta.ts'
 import { orchestosDir } from '../../config/orchestos-home.ts'
-import { getChatSession, getCodexChatThread, setCodexChatThread } from '../../db/chat-sessions.ts'
+import {
+  getChatContextState,
+  getChatSession,
+  getCodexChatThread,
+  setChatContextState,
+  setCodexChatThread,
+} from '../../db/chat-sessions.ts'
 import {
   codexExecMcpArgs,
   codexMcpThreadConfig,
@@ -476,10 +483,13 @@ function codexChatAppServer(binary: string, projectRoot: string, isGeneralSessio
     homedir(),
     isGeneralSession ? generalChatConfigHome() : undefined,
   )
-  return getCodexAppServer(configHome.path, binary, buildCodexChatEnv(configHome.path), {
-    get: getCodexChatThread,
-    set: setCodexChatThread,
-  })
+  return getCodexAppServer(
+    configHome.path,
+    binary,
+    buildCodexChatEnv(configHome.path),
+    { get: getCodexChatThread, set: setCodexChatThread },
+    { context: { get: getChatContextState, set: setChatContextState }, git: systemGitProbe },
+  )
 }
 
 export async function listCodexChatSkills(cwd: string) {

@@ -1117,6 +1117,9 @@ export function startServer(
 }
 
 if (import.meta.main) {
+  // Arrancado directo (sin `orchestos dashboard`) también migra: si no, un turno de chat falla por columna inexistente.
+  const { runMigrations } = await import('../db/migrate.ts')
+  runMigrations()
   const port = parseInt(process.env.PORT ?? String(DEFAULT_PORT), 10)
   const { packageRoot } = resolveDashboardPaths(new URL('../cli.ts', import.meta.url).href)
   ensureFreshUiBundle(packageRoot)

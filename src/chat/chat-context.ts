@@ -35,6 +35,8 @@ interface ChatPromptInput {
     created_at?: string | null
   }>
   qaReasons?: Record<string, string | null>
+  /** USO.96 — ISO del último run de cada tarea; una `failed*` sin actividad en 3 días pasa al contador. */
+  taskLastActivity?: Record<string, string>
   memory?: Array<{ scope: string; topic_key: string; content: string }>
   sessions?: Array<{ id: string; title: string; agent: string; updatedAt: string }>
   lessons?: Array<{ id: string; trigger: string; action: string }>
@@ -146,6 +148,8 @@ function zoneOffset(date: Date, timeZone: string): string {
   return `UTC${minutes < 0 ? '-' : '+'}${String(Math.floor(Math.abs(minutes) / 60)).padStart(2, '0')}:${String(Math.abs(minutes) % 60).padStart(2, '0')}`
 }
 
+const STALE_FAILED_MS = 3 * 24 * 60 * 60 * 1000
+
 export function buildChatSystemPrompt(input: ChatPromptInput): string {
   const now = input.now ?? new Date()
   const tz = input.timeZone ?? 'UTC'
@@ -155,8 +159,15 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
   const lines: string[] = []
   const toolLines: string[] = []
   if (input.tasks) {
+    const staleBefore = now.getTime() - STALE_FAILED_MS
+    const isOld = (t: { id: string; status: string }) => {
+      if (t.status !== 'failed' && t.status !== 'failed_permanent') return false
+      const at = Date.parse(input.taskLastActivity?.[t.id] ?? '')
+      return !Number.isFinite(at) || at < staleBefore
+    }
+    const older = input.tasks.filter(isOld).length
     const tasks = input.tasks
-      .filter((t) => t.status !== 'done')
+      .filter((t) => t.status !== 'done' && !isOld(t))
       .concat(input.tasks.filter((t) => t.status === 'done').slice(-5))
     const counts = input.taskCounts ?? {}
     const shown =
@@ -190,6 +201,7 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
         `  - ${t.id} [${t.status}]${qa}${retries}: ${clipped}${outputs}${duplicateLabel}${reason}`,
       )
     }
+    if (older) lines.push(`  +${older} older (failed/stuck) — use list_tasks`)
     if (input.tasks.length > 0) lines.push('Read tasks.yaml for full task descriptions.')
   }
   if (input.rejectedTasks?.length) {
@@ -236,7 +248,8 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     lines.push(
       '\n## Batch in progress (NEXT.md)',
       'Left by the last wrap-up. Continue from it, in this order, unless the user asks for something else.',
-      input.nextBatch,
+      // `###`: el lote es una sola sección para `contextDelta`; si cambia una parte, se reenvía con su encabezado.
+      input.nextBatch.replace(/^## /gm, '### '),
     )
   if (input.memory?.length) {
     lines.push(`\nMemory (${input.memory.length} entries):`)

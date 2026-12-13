@@ -1,9 +1,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { decideClaudeResume } from '../../chat/claude-resume.ts'
+import { contextDelta, type GitProbe, gitState, systemGitProbe } from '../../chat/context-delta.ts'
 import {
   clearClaudeChatSession,
+  getChatContextState,
   getClaudeChatSession,
+  setChatContextState,
   setClaudeChatSession,
 } from '../../db/chat-sessions.ts'
 import type { McpOffer } from '../../mcp/adapters.ts'
@@ -19,6 +22,7 @@ export interface CliRoleDeps {
   claude?: typeof runClaudeChat
   codex?: typeof runCodexChat
   opencode?: typeof runOpencodeChat
+  git?: GitProbe
 }
 
 export interface CliRoleInput {
@@ -156,9 +160,16 @@ registerCliChatAdapter('claude', {
         contextHash,
       })
       const imageNote = i.imagePaths.map((p) => `\nAttached image: ${p}`).join('')
-      const contextUpdate = resumeDecision.contextUpdate
-        ? `<orchestos-context-update>\n${i.system}\n</orchestos-context-update>\n\n`
-        : ''
+      const turnAt = new Date().toISOString()
+      const previousContext = i.sessionId ? getChatContextState(i.sessionId) : null
+      const git =
+        i.hasProjectContext && !i.generalChat
+          ? gitState(i.deps?.git ?? systemGitProbe, i.projectRoot ?? i.cwd, previousContext?.head)
+          : { head: null, commits: [] }
+      const contextUpdate =
+        resumeDecision.resume && (resumeDecision.contextUpdate || git.commits.length)
+          ? `<orchestos-context-update>\n${contextDelta(previousContext, { system: i.system, head: git.head, at: turnAt, commits: git.commits })}\n</orchestos-context-update>\n\n`
+          : ''
       const input = resumeDecision.resume
         ? `${contextUpdate}${i.message}${imageNote}`
         : `${i.transcript}${i.message}${imageNote}`
@@ -207,8 +218,10 @@ registerCliChatAdapter('claude', {
             i.sessionId &&
             (i.hasProjectContext || i.generalChat) &&
             result.sessionId
-          )
+          ) {
             setClaudeChatSession(i.sessionId, result.sessionId, contextHash, i.historyLength + 2)
+            setChatContextState(i.sessionId, { system: i.system, head: git.head, at: turnAt })
+          }
         },
       }
     } finally {
