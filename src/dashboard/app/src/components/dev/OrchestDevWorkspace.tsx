@@ -4,6 +4,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { InboundSessionMessage } from '@/api/chat'
 import { ChatMessage } from '@/components/ui/chat-message'
 import { FileThumbnail } from '@/components/ui/file-thumbnail'
+import { IconSwap } from '@/components/ui/icon-swap'
 import { Tooltip } from '@/components/ui/tooltip'
 import type { ChatMessageRow, TimelineStep, TimelineTurn } from '../../api/chat'
 import {
@@ -748,11 +749,11 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                         className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
                         aria-label="Copy"
                       >
-                        {copiedMessageId === exchangeUserMessage.id.toString() ? (
-                          <Check className="w-3 h-3" />
-                        ) : (
-                          <Copy className="w-3 h-3" />
-                        )}
+                        <IconSwap
+                          active={copiedMessageId === exchangeUserMessage.id.toString()}
+                          on={<Check className="w-3 h-3" />}
+                          off={<Copy className="w-3 h-3" />}
+                        />
                       </button>
                     </Tooltip>
                     {activeAgent && (
@@ -882,11 +883,11 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                           className="absolute top-2 right-2 p-1 rounded-control text-app-muted hover:text-app bg-app-surface/40 hover:bg-app-surface transition-colors"
                           aria-label="Copy output"
                         >
-                          {copiedFail ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
-                          )}
+                          <IconSwap
+                            active={copiedFail}
+                            on={<Check className="w-3.5 h-3.5 text-emerald-400" />}
+                            off={<Copy className="w-3.5 h-3.5" />}
+                          />
                         </button>
                       </Tooltip>
                       <pre className="text-rose-300 leading-relaxed overflow-x-auto max-h-48 whitespace-pre">
@@ -941,11 +942,11 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                           className="absolute top-2 right-2 p-1 rounded-control text-app-muted hover:text-app bg-app-surface/40 hover:bg-app-surface transition-colors"
                           aria-label="Copy output"
                         >
-                          {copiedPass ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
-                          )}
+                          <IconSwap
+                            active={copiedPass}
+                            on={<Check className="w-3.5 h-3.5 text-emerald-400" />}
+                            off={<Copy className="w-3.5 h-3.5" />}
+                          />
                         </button>
                       </Tooltip>
                       <pre className="text-emerald-300 leading-relaxed overflow-x-auto max-h-48 whitespace-pre">
@@ -1032,11 +1033,11 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                       className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors"
                       aria-label="Copy"
                     >
-                      {assistantCopy && copiedMessageId === assistantCopy.id ? (
-                        <Check className="w-3 h-3" />
-                      ) : (
-                        <Copy className="w-3 h-3" />
-                      )}
+                      <IconSwap
+                        active={assistantCopy && copiedMessageId === assistantCopy.id}
+                        on={<Check className="w-3 h-3" />}
+                        off={<Copy className="w-3 h-3" />}
+                      />
                     </button>
                   </Tooltip>
                   {activeAgent?.projectId && exchange.assistantMessage && (

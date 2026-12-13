@@ -14,11 +14,10 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
 import type React from 'react'
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { IconSwap } from '@/components/ui/icon-swap'
 import { Tooltip } from '@/components/ui/tooltip'
-import { spring } from '@/lib/springs'
 import {
   type CliCommand,
   type CliModelOption,
@@ -1941,43 +1940,24 @@ export function ComposerSubmitButton({
   sendDisabled: boolean
 }) {
   const canStop = busy && !!onStop
-  const reducedMotion =
-    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  const swap = reducedMotion
-    ? { initial: false as const, transition: { duration: 0 } }
-    : {
-        initial: { opacity: 0, scale: 0.6 },
-        exit: { opacity: 0, scale: 0.6, transition: spring.fast.exit },
-        transition: spring.fast,
-      }
   return (
     <Tooltip content={canStop ? (stopping ? 'Stopping…' : 'Stop') : 'Send message (Enter)'}>
       <button
         type="button"
         onClick={canStop ? onStop : onSend}
         disabled={canStop ? stopping : busy || sendDisabled}
-        className={`relative p-1.5 rounded-control flex items-center justify-center transition-all ${
+        className={`p-1.5 rounded-control flex items-center justify-center transition-all ${
           canStop || hasDraft
             ? 'bg-app-accent text-white hover:opacity-90 shadow-2xs'
             : 'text-app-muted/40 cursor-not-allowed'
         }`}
         aria-label={canStop ? (stopping ? 'Stopping response' : 'Stop response') : 'Send message'}
       >
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span
-            key={canStop ? 'stop' : 'send'}
-            className="flex"
-            data-submit-icon={canStop ? 'stop' : 'send'}
-            animate={{ opacity: 1, scale: 1 }}
-            {...swap}
-          >
-            {canStop ? (
-              <Square className="w-3.5 h-3.5 fill-current" />
-            ) : (
-              <ArrowUp className="w-3.5 h-3.5 stroke-[2.5]" />
-            )}
-          </motion.span>
-        </AnimatePresence>
+        <IconSwap
+          active={canStop}
+          on={<Square className="w-3.5 h-3.5 fill-current" />}
+          off={<ArrowUp className="w-3.5 h-3.5 stroke-[2.5]" />}
+        />
       </button>
     </Tooltip>
   )

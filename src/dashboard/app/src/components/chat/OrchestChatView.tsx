@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ChatMessage } from '@/components/ui/chat-message'
 import { FileThumbnail } from '@/components/ui/file-thumbnail'
+import { IconSwap } from '@/components/ui/icon-swap'
 import { Tooltip } from '@/components/ui/tooltip'
 import type { CliNotice } from '../../../../../run/executors/cli-failure'
 import {
@@ -458,11 +459,11 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                                   className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
                                   aria-label="Copy"
                                 >
-                                  {copiedMessageId === msg.id ? (
-                                    <Check className="w-3 h-3" />
-                                  ) : (
-                                    <Copy className="w-3 h-3" />
-                                  )}
+                                  <IconSwap
+                                    active={copiedMessageId === msg.id}
+                                    on={<Check className="w-3 h-3" />}
+                                    off={<Copy className="w-3 h-3" />}
+                                  />
                                 </button>
                               </Tooltip>
                               {projectExists && (
@@ -580,11 +581,11 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                                   className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
                                   aria-label="Copy"
                                 >
-                                  {copiedMessageId === msg.id ? (
-                                    <Check className="w-3 h-3" />
-                                  ) : (
-                                    <Copy className="w-3 h-3" />
-                                  )}
+                                  <IconSwap
+                                    active={copiedMessageId === msg.id}
+                                    on={<Check className="w-3 h-3" />}
+                                    off={<Copy className="w-3 h-3" />}
+                                  />
                                 </button>
                               </Tooltip>
                             )}

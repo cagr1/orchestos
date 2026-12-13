@@ -92,6 +92,17 @@ async function checkAnswer(page, step, shot, view, root) {
     copied === CONTENT,
     `copied ${copied.length}/${CONTENT.length} chars; head ${JSON.stringify(copied.slice(0, 40))}`,
   )
+  // USO.93 — Copy confirma con un check que entra en lugar del icono, sin dejar los dos montados.
+  const copyIcons = await message
+    .getByRole('button', { name: 'Copy', exact: true })
+    .last()
+    .locator('[data-icon-swap]')
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-icon-swap')))
+  await step(
+    `USO.93 ${view}: Copy swaps to a check`,
+    copyIcons.length === 1 && copyIcons[0] === 'on',
+    `icons=${JSON.stringify(copyIcons)}`,
+  )
 
   // USO.46 — arrastrar sobre el informe (título → lista) lo selecciona sin abrir ni plegar nada.
   const heading = root.getByText('Informe de cierre', { exact: true }).first()

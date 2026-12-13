@@ -831,6 +831,10 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Lote 3a hecho 13-12 (composer Send→Stop): la flecha y el cuadrado se cruzan (opacidad + escala, `spring.fast`);
   reduced-motion → instantáneo; tooltip "Detener" → "Stop" (UI en inglés). Gate `chat-stop` 26/26 con paso nuevo
   (un solo icono en Stop). `test:fast` 3655/3655. QA Opus 5.5: sin defectos. Falta del composer: mensaje que viaja.
+  Lote 3b hecho 13-12 (feedback de copiar): `IconSwap` (`components/ui/icon-swap.tsx`) cruza iconos en la misma
+  celda de grid; lo usan Send/Stop y los 6 botones Copy→Check de Chat y Dev. Gates `chat-stop` 26/26 y
+  `chat-answer-actions` 8/8 (paso nuevo en Chat y Dev). QA Opus 5.5: sin defectos. Copy URL del Preview cierra su
+  menú al copiar: sin check a propósito. Pendiente del lote: guardar, update de CLI.
 - [x] **USO.95 — El prompt del chat dice las herramientas que el agente tiene de verdad.** (Carlos, 12-12, crítica
   de un agente corrido desde OrchestOS.) Auto-edit da a Claude `Read,Glob,Grep,Edit,Write` sin Bash
   (`external.ts:600-602`), pero el prompt le dice "run one-off commands with your own shell; never ask the user"
