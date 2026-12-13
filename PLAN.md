@@ -272,7 +272,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   "Thinking…" lleva `motion-reduce:animate-none!` en sus 5 usos (`!`: `.shimmer-text` va sin capa y gana a la
   utilidad; medido en Chromium). Spinners se quedan (progreso). Test `lib/reduced-motion.test.ts` (rojo verificado con
   `hover:`, `.ts` y shimmer sin freno). QA Opus 5.5: 2 escapes del test, corregidos. El lint impide crecer el CSS.
-- [ ] **USO.96 — "Qué cambió desde tu último turno" en vez de repetir todo el estado.** (misma crítica.) Hoy cada
+- [x] **USO.96 — "Qué cambió desde tu último turno" en vez de repetir todo el estado.** (misma crítica.) Hoy cada
   turno reinyecta el bloque completo de tareas (`chat-context.ts:157`) y nada avisa de commits u horas pasadas.
   Propuesta: al retomar sesión, un bloque corto de diferencias (commits desde el último turno, tareas que cambiaron,
   tiempo transcurrido) y el estado completo solo en el primer turno. Plan corto y GO de Carlos antes de tocarlo.
@@ -282,6 +282,13 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Análisis 12-13: el disparo es `chat-adapters.ts:160` (reinyecta `i.system` entero en `<orchestos-context-update>`
   cuando cambia el hash; la línea `Now:` ya se excluye en `codex-app-server.ts:81`). Las entradas `task/*` del bloque
   Memory repiten tareas y runs: también salen.
+  Hecho 2026-12-13 (GO de Carlos: sección entera; `failed` > 3 días a contador): `src/chat/context-delta.ts`
+  (`contextDelta`, sonda `GitProbe`) en Claude (`chat-adapters.ts`) y Codex (`codex-app-server.ts`); migración 48
+  `last_context_*`; poda por último run; Memory sin `task/*`; lote de `NEXT.md` con `###` para que viaje entero;
+  `server.ts` migra al arrancar directo (sin eso el chat fallaba con "no such column"). Tests de adaptador rojos con
+  el código anterior; `tsc` 0; 293/0 en chat, executors, migraciones. En vivo: `docs/done/evidence/USO.96-live.md`
+  (turno 2 = 308 bytes con el commit nuevo, frente a 7095 del system).
+  Ejecutado por: Opus 5.5 (criterio, roster Claude: Codex sin cupo); verificó Opus 5.5 · Spec: borrado
 - [ ] **USO.97 — Verificar sin tumbar el servidor de desarrollo.** (asistente de OrchestOS, 12-13) Sin shell propia,
   el único camino para `bun run check` es `run_in_terminal`, que reemplaza el comando de la única terminal del
   proyecto (`src/mcp/run-in-terminal.ts:10`): mata el dev server y el Preview, y la salida no vuelve al asistente.
