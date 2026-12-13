@@ -903,6 +903,11 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   dice "Solo claude-opus-5-5": usar la etiqueta del composer ("Opus 5.5"). "Use Codex" de la tarjeta de tarea repite
   lo que ofrece "Team" mientras Solo/Team está visible (cada dato una vez). Decidido por Carlos (2026-12-07): en Chat
   sin proyecto la tarjeta no sale (no hay dónde guardar la elección).
+  Hecho en código 13-12: "Solo" usa la etiqueta corta del catálogo (`short`, la del composer; real en 4242:
+  `claude-opus-5-5 → Opus 5.5`) y la tarjeta espera al catálogo para no destellar el id; con la tarjeta visible la
+  `TaskCard` de esa tarea no ofrece "Use <otro>" (`offerReviewer`); al cambiar de CLI la elección se recalcula.
+  Tests de etiqueta y oferta única; `test:fast` 3664/3664; QA Opus 5.5 sin defectos. Falta: verla en vivo (exige una
+  tarea terminada con revisión y sin elección guardada; ningún gate llega).
 - [ ] **USO.59 — Un proyecto nuevo y vacío no puede crear su primera tarea.** (Carlos, 2026-11-29, Demo Agro) La
   carpeta solo tenía `.orchestos/` y `orchestos.config.yaml`; la tarea falló primero por routing y luego por "not a git
   repository", y Carlos tuvo que pulsar "Initialize git". Arreglo: si el proyecto no es repo y la carpeta solo tiene

@@ -128,6 +128,26 @@ test('done card shows excluded uncommitted files and who reviewed', () => {
   ).toContain('Reviewed by Claude Code · same provider')
 })
 
+test('the other reviewer is offered once: not while the Solo/Team card offers it', () => {
+  const data: TaskCardData = {
+    ...base,
+    state: 'done',
+    reports: [
+      {
+        outcome: 'done',
+        content: 'x',
+        summary: 'ok',
+        dirtyFiles: [],
+        review: { sameModel: true, alternative: { id: 'codex', label: 'Codex' } },
+      },
+    ] as never,
+  }
+  const render = (offerReviewer?: boolean) =>
+    renderToStaticMarkup(createElement(TaskCard, { card: data, offerReviewer }))
+  expect(render()).toContain('Use Codex')
+  expect(render(false)).not.toContain('Use Codex')
+})
+
 test('without a model in the status line, the receipt names who ran', () => {
   const message: ChatMessage = {
     id: 'receipt',

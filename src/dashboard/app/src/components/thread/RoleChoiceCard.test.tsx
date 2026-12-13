@@ -2,7 +2,12 @@ import { expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ProviderSnapshot } from '@/api/settings'
-import { RoleChoiceCardContent, roleChoiceBody, roleChoiceFor } from './RoleChoiceCard'
+import {
+  chatModelLabel,
+  RoleChoiceCardContent,
+  roleChoiceBody,
+  roleChoiceFor,
+} from './RoleChoiceCard'
 
 const provider = (id: string, over: Partial<ProviderSnapshot> = {}): ProviderSnapshot => ({
   id,
@@ -70,4 +75,16 @@ test('Solo saves only the choice; Team also assigns the Reviewer to the other CL
     roleChoice: 'team',
     roleAssignments: { reviewer: { agent: 'codex', model: '' } },
   })
+})
+
+test('Solo names the model with the composer label', () => {
+  const catalogs = [
+    {
+      id: 'claude',
+      efforts: [],
+      models: [{ id: 'claude-opus-5-5', name: 'Claude Opus 5.5', short: 'Opus 5.5' }],
+    },
+  ]
+  expect(chatModelLabel(catalogs, 'claude', 'claude-opus-5-5')).toBe('Opus 5.5')
+  expect(chatModelLabel(catalogs, 'codex', 'gpt-6-luna')).toBe('gpt-6-luna')
 })

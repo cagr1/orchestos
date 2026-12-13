@@ -291,6 +291,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
   const [copiedFail, setCopiedFail] = useState(false)
   const [copiedPass, setCopiedPass] = useState(false)
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null)
+  const [roleChoiceShown, setRoleChoiceShown] = useState(false)
   const [rememberMessage, setRememberMessage] = useState<{
     id: string
     content: string
@@ -1150,6 +1151,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                 <Fragment key={card.taskId}>
                   <TaskCard
                     codes={codes}
+                    offerReviewer={!(roleChoiceShown && tasks[0]?.id === card.taskId)}
                     card={{
                       ...card,
                       resume: task?.resume,
@@ -1186,6 +1188,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                       projectId={activeProject.id}
                       chatCli={activeAgent.agent}
                       chatModel={activeAgent.model ?? ''}
+                      onShownChange={setRoleChoiceShown}
                     />
                   )}
                 </Fragment>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { type CliModelCatalog, getCliModels } from '@/api/chat'
 import { getConfig, getProviders, type ProviderSnapshot, saveConfig } from '@/api/settings'
 import { Button } from '@/components/ui/button'
 
@@ -26,6 +27,14 @@ export function roleChoiceFor(
     chat: { id: chat.id, label: chat.label },
     other: { id: other.id, label: other.label },
   }
+}
+
+/** The composer's short label for the chat model ("Opus 5.5"), or the raw id when the catalog does not list it. */
+export function chatModelLabel(catalogs: CliModelCatalog[], cli: string, model: string): string {
+  return (
+    catalogs.find((catalog) => catalog.id === cli)?.models.find((option) => option.id === model)
+      ?.short ?? model
+  )
 }
 
 /** Solo no asigna ningún rol; Team asigna el Revisor al otro CLI. */
@@ -80,19 +89,33 @@ export function RoleChoiceCard({
   projectId,
   chatCli,
   chatModel,
+  onShownChange,
 }: {
   projectId: string
   chatCli: string
   chatModel: string
+  onShownChange?: (shown: boolean) => void
 }) {
   const [choice, setChoice] = useState<RoleChoice | null>(null)
+  const [modelLabel, setModelLabel] = useState(chatModel)
   const [error, setError] = useState('')
   useEffect(() => {
+    onShownChange?.(choice !== null)
+  }, [choice, onShownChange])
+  useEffect(() => () => onShownChange?.(false), [onShownChange])
+  useEffect(() => {
     let active = true
-    void Promise.all([getProviders(false, projectId), getConfig(projectId)])
-      .then(([{ providers }, config]) => {
-        if (active)
-          setChoice(roleChoiceFor(providers, chatCli, config.roleChoice, config.roleAssignments))
+    // Without this the card would keep offering roles computed for the previous chat CLI.
+    setChoice(null)
+    void Promise.all([
+      getProviders(false, projectId),
+      getConfig(projectId),
+      chatModel ? getCliModels().catch(() => []) : Promise.resolve([]),
+    ])
+      .then(([{ providers }, config, catalogs]) => {
+        if (!active) return
+        setModelLabel(chatModelLabel(catalogs, chatCli, chatModel))
+        setChoice(roleChoiceFor(providers, chatCli, config.roleChoice, config.roleAssignments))
       })
       .catch(() => {
         if (active) setChoice(null)
@@ -100,7 +123,7 @@ export function RoleChoiceCard({
     return () => {
       active = false
     }
-  }, [projectId, chatCli])
+  }, [projectId, chatCli, chatModel])
   if (!choice) return null
   // Solo no asigna nada: el Revisor sigue al agente que ejecutó la tarea.
   const save = async (body: Record<string, unknown>) => {
@@ -115,7 +138,7 @@ export function RoleChoiceCard({
   return (
     <RoleChoiceCardContent
       choice={choice}
-      chatModel={chatModel}
+      chatModel={modelLabel}
       error={error}
       onSolo={() => void save(roleChoiceBody('solo', choice))}
       onTeam={() => void save(roleChoiceBody('team', choice))}

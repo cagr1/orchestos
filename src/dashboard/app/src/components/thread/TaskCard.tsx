@@ -147,6 +147,8 @@ interface TaskCardProps {
   onRetry?: () => void
   onCommit?: (files: string[]) => void
   projectId?: string | null
+  /** False while the Solo/Team card already offers the other reviewer (each choice once). */
+  offerReviewer?: boolean
 }
 
 export function TaskCard({
@@ -163,6 +165,7 @@ export function TaskCard({
   onViewEvidence,
   onCommit,
   projectId,
+  offerReviewer = true,
 }: TaskCardProps) {
   const [stopping, setStopping] = useState(false)
   const [stopError, setStopError] = useState('')
@@ -441,7 +444,7 @@ export function TaskCard({
                 ? 'Reviewed by the same model'
                 : `Reviewed by ${last.review.reviewer ?? 'another agent'}${last.review.sameProvider ? ' · same provider' : ''}`}
             </span>
-            {last.review.alternative && (
+            {offerReviewer && last.review.alternative && (
               <Button
                 variant="ghost"
                 size="compact"
