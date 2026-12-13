@@ -4,6 +4,14 @@
   "note": "Derivado, no editar a mano — bun run plan:status regenera.",
   "items": [
     {
+      "id": "BRAND.2",
+      "sprint": "Rumbo",
+      "block": null,
+      "title": "Instalar Ensamble en la cabecera y el favicon",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "PROV.2",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

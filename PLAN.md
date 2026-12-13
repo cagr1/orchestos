@@ -13,6 +13,14 @@ Ideas pendientes → ver [IDEAS.md](IDEAS.md).
 
 ## Rumbo
 
+- [x] **BRAND.2 — Instalar Ensamble en la cabecera y el favicon.** GO de Carlos. Respetar los temas y mantener transparente el favicon.
+  Hecho: geometría exacta de Ensamble en `assets/brand/orchestos.svg`, `BrandMark.tsx` (currentColor, hereda el tema)
+  y favicon (`index.html`: solo el símbolo, sin fondo, #0f172a / #f4f4f5 según prefers-color-scheme). Build, typecheck
+  y lint; Chromium: cabecera en 4 temas y favicon transparente a 16/32 px (`docs/done/evidence/BRAND.2-live.json`).
+  `ui:gate shell-look` FALLA (popover de contexto "15K / 1.1M" con ventana 1M, gpt-6-luna) igual en copia limpia de
+  `5c7705a1` sin la marca: fallo previo, ajeno a BRAND.2, sin corregir.
+  Ejecutado por: GPT (Codex, worktree `codex/ensamble`) · Spec: docs/specs/BRAND.2.md
+
 **Codo a codo (Carlos, 2026-12-08, GO):** una web buena no sale de un one-shot sin intervención (da lo genérico,
 AI slop); sale de verla en vivo, señalar con el puntero la parte a cambiar, mandarla al chat y ver el cambio. Lo
 hacen Orca (Design Mode), Claude desktop (Preview + selección), Cursor, Lovable y Bolt (`docs/specs/VIS-referencias.md`).

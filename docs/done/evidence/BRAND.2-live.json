@@ -1,0 +1,78 @@
+{
+  "gate": "bun run gate:evidence -- --label brand.2 -- node /private/tmp/ens-live.cjs",
+  "browser": "Chromium 153.0.8010.12",
+  "results": [
+    {
+      "theme": "orchestos",
+      "scheme": "dark",
+      "fill": "rgb(244, 244, 245)",
+      "text": "rgb(244, 244, 245)",
+      "samples": [
+        {
+          "n": 16,
+          "red": 244,
+          "coverage": 41
+        },
+        {
+          "n": 32,
+          "red": 244,
+          "coverage": 42
+        }
+      ]
+    },
+    {
+      "theme": "carbon",
+      "scheme": "dark",
+      "fill": "rgb(250, 250, 250)",
+      "text": "rgb(250, 250, 250)",
+      "samples": [
+        {
+          "n": 16,
+          "red": 244,
+          "coverage": 41
+        },
+        {
+          "n": 32,
+          "red": 244,
+          "coverage": 42
+        }
+      ]
+    },
+    {
+      "theme": "graphite",
+      "scheme": "dark",
+      "fill": "rgb(243, 244, 246)",
+      "text": "rgb(243, 244, 246)",
+      "samples": [
+        {
+          "n": 16,
+          "red": 244,
+          "coverage": 41
+        },
+        {
+          "n": 32,
+          "red": 244,
+          "coverage": 42
+        }
+      ]
+    },
+    {
+      "theme": "light",
+      "scheme": "light",
+      "fill": "rgb(15, 23, 42)",
+      "text": "rgb(15, 23, 42)",
+      "samples": [
+        {
+          "n": 16,
+          "red": 14,
+          "coverage": 41
+        },
+        {
+          "n": 32,
+          "red": 15,
+          "coverage": 42
+        }
+      ]
+    }
+  ]
+}
