@@ -1,7 +1,8 @@
 import { Database } from 'bun:sqlite'
 import { afterEach, expect, test } from 'bun:test'
+import { resolve } from 'node:path'
 import { readyItems, setDeps, upsertPlanItem } from '../src/db/plan-items.ts'
-import { MAX_NEXT_ITEMS, renderNext } from './next.ts'
+import { batchFromNext, MAX_NEXT_ITEMS, nextOutput, renderNext } from './next.ts'
 
 const databases: Database[] = []
 
@@ -48,7 +49,9 @@ test('muestra solo ítems abiertos cuyas dependencias ya están cerradas', () =>
   setDeps('ready', ['done'], database)
   setDeps('blocked', ['ready'], database)
 
-  expect(renderNext(readyItems(database))).toBe('Ítems listos para tomar: 1\nready — Título ready')
+  expect(renderNext(readyItems(database))).toBe(
+    'Ítems listos para tomar (PLAN.md): 1\nready — Título ready',
+  )
 })
 
 test('acota el contexto a doce ítems y declara los restantes', () => {
@@ -59,11 +62,51 @@ test('acota el contexto a doce ítems y declara los restantes', () => {
 
   const lines = renderNext(readyItems(database)).split('\n')
   expect(lines).toHaveLength(MAX_NEXT_ITEMS + 2)
-  expect(lines[0]).toBe(`Ítems listos para tomar: ${MAX_NEXT_ITEMS + 2}`)
+  expect(lines[0]).toBe(`Ítems listos para tomar (PLAN.md): ${MAX_NEXT_ITEMS + 2}`)
   expect(lines.at(-1)).toBe('… 2 más.')
   expect(lines.join('\n')).not.toContain('S.13 —')
 })
 
 test('explica cuando no hay trabajo listo', () => {
   expect(renderNext([])).toBe('No hay ítems abiertos con todas sus dependencias cerradas.')
+})
+
+const NEXT_FIXTURE = `# NEXT — Lote
+
+Intro que no se inyecta.
+
+## Rumbo
+Rumbo del lote.
+
+## Orden — todo en medium
+1. **X.1** — primero.
+
+Trampas: no se inyectan.
+
+## Decisiones pendientes de Carlos
+- X.2: GO pendiente.
+
+## Entorno
+- Dashboard 4242.
+`
+
+test('el arranque trae el lote de NEXT.md antes que la lista de PLAN.md', () => {
+  const output = renderNext([], batchFromNext(NEXT_FIXTURE))
+  expect(output).toContain('## Rumbo\nRumbo del lote.')
+  expect(output).toContain('1. **X.1** — primero.')
+  expect(output).toContain('- X.2: GO pendiente.')
+  expect(output).not.toContain('Dashboard 4242')
+  expect(output).not.toContain('Intro que no se inyecta')
+  expect(output.indexOf('X.1')).toBeLessThan(output.indexOf('No hay ítems abiertos'))
+})
+
+test('un ## dentro de un bloque de código no corta la sección', () => {
+  const batch = batchFromNext('## Orden — medio\n~~~sh\n## Ejemplo\necho demo\n~~~\n1. X')
+  expect(batch).toContain('1. X')
+})
+
+test('bun run next del repo trae el lote del NEXT.md real', () => {
+  const output = nextOutput([], resolve(import.meta.dir, '..'))
+  expect(output).toMatch(/^## Rumbo/m)
+  expect(output).toMatch(/^## Orden/m)
 })

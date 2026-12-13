@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Hook `SessionStart`: inyecta una consulta compacta de los ítems listos.
+ * Hook `SessionStart`: inyecta `bun run next` (lote de NEXT.md + ítems listos de PLAN.md).
  *
  * El hook debe costar poco contexto y nunca impedir un arranque. `bun run next`
  * consulta `plan_items` y acota su salida; si Bun, la DB o el comando fallan,
@@ -33,7 +33,7 @@ function main() {
       hookSpecificOutput: {
         hookEventName: 'SessionStart',
         additionalContext:
-          'Estado compacto del plan, obtenido con `bun run next`. PLAN.md y los commits siguen siendo la fuente durable.\n\n' +
+          'Arranque (`bun run next`): lote de NEXT.md y luego los ítems listos de PLAN.md. Se trabaja el lote en su orden.\n\n' +
           context,
       },
     }),

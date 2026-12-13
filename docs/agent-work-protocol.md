@@ -14,7 +14,7 @@ mocks o la afirmación de otro agente.
 
 ## Orden obligatorio
 
-1. Leer `AGENTS.md`, `CLAUDE.md`, este protocolo y la sección activa de `PLAN.md`; si existe
+1. Leer `AGENTS.md`, `CLAUDE.md`, este protocolo y `bun run next` (lote de `NEXT.md` + ítems listos de `PLAN.md`); si existe
    `.orchestos/handoff.md`, leerlo primero (apunta a un ítem a medias y cambios sin commitear).
 2. `bun run agent:preflight -- --item <ID> --agent <nombre>` antes de editar.
 3. `git status` y `git log`: los cambios existentes son de otra sesión hasta demostrar lo contrario;

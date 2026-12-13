@@ -1028,6 +1028,19 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   panel de Claude muestra 5 h y semanal sin el aviso (captura revisada por el cerebro; git ignora los `.png` de
   evidencia).
   Ejecutado por: gpt-6-luna (mecanico); verificó Opus 5.5
+- [x] **PROC.5 — El arranque de sesión lee el lote de `NEXT.md`, no solo PLAN.md.** (Carlos, 2026-12-13: "inicio
+  doloroso cada sesión") `/cut` deja el orden del lote en `NEXT.md`, pero el hook `SessionStart` inyecta `bun run
+  next` (solo la DB de PLAN.md) y `AGENTS.md`/protocolo no mandan leer `NEXT.md`: cada sesión elige de la lista
+  completa. Patrón de Anthropic (*Effective harnesses for long-running agents*): al arrancar, leer progreso + git log
+  + lista de pendientes. Arreglo: `bun run next` imprime primero las secciones de lote de `NEXT.md` (Rumbo, Orden,
+  Decisiones pendientes) y después los ítems listos; una sola puerta para Claude (hook) y cualquier otro agente
+  (`AGENTS.md`, protocolo). Test que falla si la salida no trae el lote.
+  Hecho 2026-12-13: `scripts/next.ts` (`batchFromNext`, `nextOutput`) imprime Rumbo/Orden/Decisiones de `NEXT.md`
+  antes de los ítems listos; hook, `AGENTS.md` § Regla cero, protocolo paso 1 y preflight apuntan ahí; trampas de
+  `NEXT.md` → `docs/reference/gotchas.md`; `/cut` (vault `method/commands/cut.md`) fija esos encabezados. Test
+  "bun run next del repo trae el lote" rojo sin el lote, verde con él; `##` dentro de bloque de código (hallazgo de
+  qa) con test. `tsc` 0; `next.test` + `session-resume-hook.test` 10/0.
+  Ejecutado por: Opus 5.5 (fix chico); revisó gpt (qa)
 - [ ] **USO.80 — Ver qué rol actúa: color y animación por rol.** (Carlos, 2026-12-04: "hay trabajo corriendo pero el
   usuario o incluso yo no sé quién está actuando") Fila de fases en la tarjeta: Orquestador → Ejecutor → Checks →
   Revisor; la activa se anima con el color de su rol y nombra el modelo ("Codex · reviewing"). Cada rol con color

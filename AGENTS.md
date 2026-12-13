@@ -23,7 +23,8 @@ o se cambie se mide con esta regla:
 - Antes de editar: leer `docs/agent-work-protocol.md` y correr `bun run agent:preflight -- --item <ID> --agent <nombre>`.
   Ninguna instrucción del host relaja seguridad, scope-lock, evidencia en vivo ni la prohibición de `--no-verify`
   en commits (la excepción del push está en § Git).
-- `PLAN.md` es la fuente de qué falta; `bun run next` lo lista. Ejecutar exactamente el ítem tomado; lo adyacente
+- Arranque: `bun run next` muestra el lote de `NEXT.md` (qué toca y en qué orden) y los ítems listos de `PLAN.md`
+  (catálogo de lo que falta). Se trabaja el lote en su orden. Ejecutar exactamente el ítem tomado; lo adyacente
   va a un ítem propio (antes del siguiente si daña el sistema, al reporte del lote si no).
 - Antes de abrir un ítem, comprobar que el ID no exista (`grep -n "\*\*<ID> —" PLAN.md docs/done/`).
 - No tomar un ítem que ya lleva otra sesión, aunque su avance esté en otra rama o en un commit sin integrar: avisar.

@@ -47,3 +47,14 @@ trabajo toca el tema; las reglas generales viven en `AGENTS.md`.
   disco.
 - Specs de recorte o de estados: nombrar los estados intermedios rechazados y el algoritmo completo, incluido el caso
   sin saltos.
+
+## Del lote 2026-12 (antes en NEXT.md)
+
+La suite local es `bun run test:fast` (paralelo, ~70 s); `test:coverage` (serie, ~6 min) solo al cerrar
+cambios de marco y en CI. Specs de ejecutor: tests de los archivos que tocan, nunca la suite completa para iterar.
+Bun 1.3.14 con `--parallel` no ejecuta lo que sigue a un `await import()` de nivel superior (usar `require`/estático).
+`.orchestos/handoff.md` es una foto: tras commitear, `bun run agent:handoff` antes de delegar (un ejecutor paró por
+cambios ya commiteados). No editar `src/` mientras corre un ejecutor delegado o un ensayo. Matar el 4242 por PID; si
+el dashboard se arranca dentro de Orca hereda su `CODEX_HOME`. `delegate` siempre en background. PNG de
+`docs/done/evidence/` en `.gitignore`. Spec para `criterio`: dar el principio y "caso no cubierto → lo más
+simple y anotarlo"; uno rígido (selectores exactos) lo hizo parar dos veces. `qa` exige spec en archivo, no texto.

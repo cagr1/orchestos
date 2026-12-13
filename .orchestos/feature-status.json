@@ -580,6 +580,14 @@
       "closedDate": null
     },
     {
+      "id": "PROC.5",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "El arranque de sesión lee el lote de `NEXT.md`, no solo PLAN.md",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "USO.80",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
