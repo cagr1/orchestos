@@ -10,17 +10,17 @@ automático antes de llamar a Carlos: `node scripts/live/norte2-ensayo.mjs <out>
 13-12 (Opus): arranque con el lote de NEXT.md (PROC.5 `28912160`); PLAN.md solo lo abierto (`4f27d6d7`); chat con el
 lote en contexto (USO.98 `9485f121`); al retomar, solo lo que cambió (USO.96 `d7819aef`, QA Codex `3f48884b`); una
 sesión, un worktree (PROC.6 `facb0b72`, vault `136b8e7`); CI verde tras `740412e3` y `ddba4b08`.
+14-12 (Opus): verificar build/test/lint en sandbox sin tumbar Preview (USO.97 `52f239a1`, QA Codex 3 rondas);
+Files con la fuente del chat (`eb56d84e`); cambios sin commit entre turnos (USO.96.1 `b086624d`, en vivo Claude y Codex).
 
 ## Orden — todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. ~~USO.97~~ — cerrado 14-12 (QA Codex 3 rondas, gate en vivo verde).
-2. ~~USO.96.1~~ — cerrado 14-12 (en vivo Claude y Codex).
-3. **USO.98.1** — presentar el lote al agente con la siguiente acción inequívoca.
-4. **USO.74.2** y pendientes previos del lote. NORTE.2.6 sigue condicionado al GO de la plantilla de `delegate`.
-5. Abiertos menores: USO.94 nits; USO.91.2 (`test:changed`), USO.91.3 (16 archivos = 60 % del tiempo), USO.92
+1. **USO.98.1** — presentar el lote al agente con la siguiente acción inequívoca.
+2. **USO.74.2** y pendientes previos del lote. NORTE.2.6 sigue condicionado al GO de la plantilla de `delegate`.
+3. Abiertos menores: USO.94 nits; USO.91.2 (`test:changed`), USO.91.3 (16 archivos = 60 % del tiempo), USO.92
    (guardar salida del update, cuenta de Orca en Codex), medir USO.90/91 en Windows.
-6. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
+4. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
    detectar y corregir los últimos fallos con el flujo completo.
 
 ## Decisiones pendientes de Carlos
@@ -29,6 +29,8 @@ sesión, un worktree (PROC.6 `facb0b72`, vault `136b8e7`); CI verde tras `740412
 - GO a la plantilla de `delegate` (`~/.agent-method/bin/delegate:120`): caso no cubierto → si es reversible y no es
   producto, lo más simple y anotarlo en "Supuestos"; si es producto/permiso/destructivo, devolver esa parte con
   opciones y recomendación. Evidencia: INS-2026-039.
+- USO.97: límite aceptado (PID reutilizado entre comprobar y `SIGKILL`; cerrarlo exige API privada de macOS).
+  Recomendado dejarlo así.
 - Rama `fix/cli-standalone-update` (`1d29a2bd`, CLI.4): USO.92 ya lo resuelve en master; recomendado borrarla.
 - Vault `MemoriesMD`: commits `8282200` y `136b8e7` sin subir (hay cambios tuyos sin commitear).
 
