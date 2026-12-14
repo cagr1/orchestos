@@ -1037,3 +1037,8 @@ Movidos desde `PLAN.md` el 2026-12-13.
   `test:coverage` 3410/0. Gate en vivo: Playwright sobre el dashboard real, ambos valores
   (`docs/done/evidence/USO.84-live.log`).
   Ejecutado por: gpt-6.2-sol (criterio); verificó Opus 5.5 · Spec: docs/specs/USO.84.md
+
+- [x] **USO.93.4 — Resultado de actualización de CLI.** El error se abre una vez y desaparece al reintentar.
+  El éxito sustituye la acción y la versión solo aparece si se conoce. QA Opus 5.5 sin defectos, typecheck, lint y 4 tests.
+  Gate en vivo: Playwright con npm aislado, Codex 0.175.0 → 0.177.4. docs/done/evidence/USO.93.4-live.json
+  Ejecutado por: claude-sonnet-5-5 y gpt-6-luna · Spec: docs/specs/USO.93.md

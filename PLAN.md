@@ -236,6 +236,12 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Gate en vivo: Playwright turn-blocks 4/4 (x final de −12 a 0 tras corrección), chat-stop 26/26. `docs/done/evidence/USO.93.3-live.json`
   Ejecutado por: Claude Sonnet · Spec: docs/specs/USO.93.3.md
 
+- [x] **USO.93.4 — Mostrar una sola vez el resultado de actualizar un CLI y permitir reintentar.**
+  Hecho: error desplegable sin duplicar, al reintentar se limpia y el éxito sustituye al botón. QA Opus 5.5.
+  Texto visible: «Updated» confirma la acción cuando la versión tarda en llegar y el check solo sería ambiguo.
+  Gate en vivo: navegador Playwright con npm aislado, fallo y reintento. docs/done/evidence/USO.93.4-live.json
+  Ejecutado por: claude-sonnet-5-5 y gpt-6-luna · Spec: docs/specs/USO.93.md
+
 - [ ] **USO.93 — Micro-interacciones: el estado del agente se ve en todas partes.** (Carlos, 12-11, después de
   USO.90; referentes Orca y Claude Desktop) Hoy: solo un spinner en la pestaña de Dev (`DevSessionTabs.tsx:194`),
   `shimmer` al pensar y 95 `transition-colors`; "reducir movimiento" solo en 3 componentes. Primero: grabar Orca y
@@ -281,8 +287,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Lote 3b hecho 13-12 (feedback de copiar): `IconSwap` (`components/ui/icon-swap.tsx`) cruza iconos en la misma
   celda de grid; lo usan Send/Stop y los 6 botones Copy→Check de Chat y Dev. Gates `chat-stop` 26/26 y
   `chat-answer-actions` 8/8 (paso nuevo en Chat y Dev). QA Opus 5.5: sin defectos. Copy URL del Preview cierra su
-  menú al copiar: sin check a propósito. Pendiente del lote: guardar, update de CLI. El popover de updates de CLI repite "Update failed" (texto y `<summary>`) y
-  no tiene gate: probarlo en vivo exige actualizar CLIs reales.
+  menú al copiar: sin check a propósito. Update de CLI en USO.93.4.
   Lote 3c hecho 13-12 (reduced-motion en todo): skeleton `pulse` y punto `ping` → `motion-safe:`; el shimmer de
   "Thinking…" lleva `motion-reduce:animate-none!` en sus 5 usos (`!`: `.shimmer-text` va sin capa y gana a la
   utilidad; medido en Chromium). Spinners se quedan (progreso). Test `lib/reduced-motion.test.ts` (rojo verificado con

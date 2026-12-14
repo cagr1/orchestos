@@ -52,6 +52,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.93.4",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Mostrar una sola vez el resultado de actualizar un CLI y permitir reintentar",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "USO.93",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

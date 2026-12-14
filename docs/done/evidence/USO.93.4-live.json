@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-14",
+  "gate": "gate:evidence USO.93-cli • Playwright Chromium 1200x800",
+  "fixture": "Dashboard temporal con npm prefix aislado, Codex 0.175.0",
+  "checks": [
+    "Con movimiento reducido desde la carga, opacidad inicial 1 y cierre exterior",
+    "Registro local inaccesible: ECONNREFUSED y un solo Update failed en summary",
+    "Reintento con registro normal: desaparece el error, Updated to 0.177.4 sin botón de fila ni flecha",
+    "Escape cierra, codex --version devuelve codex-cli 0.177.4"
+  ],
+  "limit": "Cambiar la preferencia de movimiento con la app abierta requirió recargar. La segunda instalación sí devolvió versión."
+}

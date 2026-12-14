@@ -1,5 +1,7 @@
-import { Download, RefreshCw } from 'lucide-react'
+import { Check, Download, RefreshCw } from 'lucide-react'
+import { motion, useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { spring } from '@/lib/springs'
 import { type CliUpdateEntry, getCliUpdates, updateProvider } from '../../api/settings'
 import { ProviderLogo } from '../common/ProviderLogos'
 import { Button } from '../ui/button'
@@ -24,6 +26,7 @@ export function CliUpdatesEntry({
   const requestSeq = useRef(0)
   const lock = useRef(false)
   const popoverGeneration = useRef(0)
+  const reduceMotion = useReducedMotion()
   const fetchStatus = useCallback(async function fetchStatus(attempt = 0) {
     const seq = ++requestSeq.current
     clearTimeout(timer.current)
@@ -91,11 +94,15 @@ export function CliUpdatesEntry({
     if (!alive.current) return
     const generation = popoverGeneration.current
     setRunning(cli.id)
+    setResults(({ [cli.id]: _stale, ...rest }) => rest)
     let result: Result
     try {
       const response = await updateProvider(cli.id)
       result = response.ok
-        ? { ok: true, text: `Updated to ${response.version ?? '—'}` }
+        ? {
+            ok: true,
+            text: response.version ? `Updated to ${response.version}` : 'Updated',
+          }
         : { ok: false, text: 'Update failed', detail: response.output }
     } catch (error) {
       result = {
@@ -125,6 +132,11 @@ export function CliUpdatesEntry({
     ...retained,
     ...updates.filter((cli) => !retained.some((row) => row.id === cli.id)),
   ].map((row) => clis.find((cli) => cli.id === row.id) ?? row)
+  const enter = {
+    initial: reduceMotion ? false : { opacity: 0, y: 4 },
+    animate: { opacity: 1, y: 0 },
+    transition: reduceMotion ? { duration: 0 } : spring.fast,
+  }
   return (
     <div ref={root} className="relative ml-auto">
       <button
@@ -146,44 +158,58 @@ export function CliUpdatesEntry({
         {updates.length}
       </button>
       {open && (
-        <div className="absolute right-0 bottom-full mb-1.5 w-80 p-3 rounded-control bg-app-surface border border-app shadow-2xl z-50 text-app font-sans space-y-3">
+        <motion.div
+          {...enter}
+          className="absolute right-0 bottom-full mb-1.5 w-80 max-w-[calc(100vw-1rem)] max-h-[calc(100vh-4rem)] overflow-y-auto p-3 rounded-control bg-app-surface border border-app shadow-2xl z-50 text-app font-sans space-y-3"
+        >
           {rows.map((cli) => (
             <div key={cli.id} data-cli-update-row={cli.id} className="space-y-1">
               <div className="flex items-center gap-2">
                 <ProviderLogo id={cli.id} size={16} />
                 <span className="font-semibold text-xs">{cli.label}</span>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className={`ml-auto ${running === cli.id ? '[&_svg]:animate-spin' : ''}`}
-                  leadingIcon={running === cli.id ? RefreshCw : undefined}
-                  disabled={!cli.canUpdate || running !== null || results[cli.id]?.ok}
-                  onClick={() => {
-                    void run([cli])
-                  }}
-                >
-                  Update
-                </Button>
+                {!results[cli.id]?.ok && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className={`ml-auto ${running === cli.id ? '[&_svg]:animate-spin' : ''}`}
+                    leadingIcon={running === cli.id ? RefreshCw : undefined}
+                    disabled={!cli.canUpdate || running !== null}
+                    onClick={() => {
+                      void run([cli])
+                    }}
+                  >
+                    Update
+                  </Button>
+                )}
               </div>
-              <div className="font-mono text-[11px]">
-                {cli.version ?? '—'} → {cli.latestVersion ?? '—'}
-              </div>
+              {!results[cli.id]?.ok && (
+                <div className="font-mono text-[11px]">
+                  {cli.version ?? '—'} → {cli.latestVersion ?? '—'}
+                </div>
+              )}
               {!cli.canUpdate && <p className="text-app-muted text-[11px]">{cli.reason}</p>}
               {results[cli.id] && (
-                <div
+                <motion.div
+                  {...enter}
                   data-cli-update-result={results[cli.id]?.ok ? 'ok' : 'error'}
                   className="text-[11px]"
                 >
-                  {results[cli.id]?.text}
-                  {!results[cli.id]?.ok && (
+                  {results[cli.id]?.ok ? (
+                    <span className="flex items-center gap-1">
+                      <Check size={12} aria-hidden="true" />
+                      {results[cli.id]?.text}
+                    </span>
+                  ) : results[cli.id]?.detail ? (
                     <details>
-                      <summary>Update failed</summary>
-                      <pre className="whitespace-pre-wrap break-words">
+                      <summary>{results[cli.id]?.text}</summary>
+                      <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words">
                         {results[cli.id]?.detail?.slice(-4000)}
                       </pre>
                     </details>
+                  ) : (
+                    results[cli.id]?.text
                   )}
-                </div>
+                </motion.div>
               )}
             </div>
           ))}
@@ -201,7 +227,7 @@ export function CliUpdatesEntry({
               Update all
             </Button>
           </div>
-        </div>
+        </motion.div>
       )}
     </div>
   )
