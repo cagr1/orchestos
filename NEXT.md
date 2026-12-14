@@ -12,16 +12,18 @@ lote en contexto (USO.98 `9485f121`); al retomar, solo lo que cambió (USO.96 `d
 sesión, un worktree (PROC.6 `facb0b72`, vault `136b8e7`); CI verde tras `740412e3` y `ddba4b08`.
 14-12 (Opus): verificar build/test/lint en sandbox sin tumbar Preview (USO.97 `52f239a1`, QA Codex 3 rondas);
 Files con la fuente del chat (`eb56d84e`); cambios sin commit entre turnos (USO.96.1 `b086624d`, en vivo Claude y Codex);
-lote con "Next action" inequívoca (USO.98.1, en vivo Claude y Codex, QA Codex 2 rondas).
+lote con "Next action" inequívoca (USO.98.1 `bd028056`); cuenta de Codex = `~/.codex` también en Settings (USO.92
+`07384b92`); `bun run test:changed` ~8 s (USO.91.2).
 
 ## Orden — todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **USO.74.2** y pendientes previos del lote. NORTE.2.6 sigue condicionado al GO de la plantilla de `delegate`.
-2. Abiertos menores: USO.94 nits; USO.91.2 (`test:changed`), USO.91.3 (16 archivos = 60 % del tiempo), USO.92
-   (guardar salida del update, cuenta de Orca en Codex), medir USO.90/91 en Windows.
-3. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
+1. Abiertos menores: USO.94 nits; USO.91.3 (16 archivos = 60 % del tiempo), USO.92 (guardar salida del update),
+   medir USO.90/91 en Windows.
+2. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
    detectar y corregir los últimos fallos con el flujo completo.
+3. **USO.74.2** (rewind con archivos): tras NORTE.2 en vivo (`PLAN.md`); falta su spec. NORTE.2.6 sigue condicionado
+   al GO de la plantilla de `delegate`.
 
 ## Decisiones pendientes de Carlos
 - Activar `git -C <repo principal> config agent.worktreeOnly true` cuando Codex suelte el árbol principal.

@@ -111,7 +111,8 @@ o se cambie se mide con esta regla:
   flujo nuevo **1 vez** + los flujos que cubren los archivos tocados. Al cerrar un cambio de comportamiento, grep de
   los tests y flujos que lo asumen (CI.86; USO.86.1). Un flujo que falla una vez y pasa al repetir no se repite tres
   veces: se abre ítem con su evidencia. Antes: el cerebro corría cada flujo nuevo 3 veces y el pre-push 17 flujos.
-- Suite completa local: `bun run test:fast` (paralelo, ~70 s; USO.91.1). `bun run test:coverage` (serie, ~6 min,
+- Al trabajar: `bun run test:changed` (solo los tests que importan lo no commiteado, ~8 s; USO.91.2). Suite
+  completa local: `bun run test:fast` (paralelo, ~50-70 s; USO.91.1). `bun run test:coverage` (serie, ~6 min,
   umbrales y check de restos) solo al cerrar un cambio de marco; CI lo corre en cada push. Nunca `bun test` a secas
   sin `--parallel`. Flaky bajo carga (`chat-sessions`, `context-adapters`): repetir en frío antes de culpar al diff.
   Antes (hasta 12-11): toda verificación completa era `test:coverage`.

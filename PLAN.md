@@ -208,7 +208,11 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
     69 s (serie: 361 s). `test:coverage` en serie sigue verde 3584/0 (coverage con `--parallel` no consolida LCOV en
     1.3.14: queda en serie, en CI). Regla en `AGENTS.md` § Gates y tests. Windows: pendiente medir allá.
     Ejecutado por: criterio (diagnóstico y preload); Opus 5.5 (plan-render, script, regla).
-  - [ ] **USO.91.2 — Flujo diario con `--changed`** (`bun run test:changed`) y la suite completa en pre-push/CI.
+  - [x] **USO.91.2 — Flujo diario con `--changed`** (`bun run test:changed`) y la suite completa en pre-push/CI.
+    Hecho 12-14: `test:changed` = `bun test --changed --parallel --timeout 20000` (grafo de imports de lo no
+    commiteado). Medido: una línea en `src/chat/next-batch.ts` → 39 archivos, 405 tests, 7,7 s; árbol limpio → 0
+    tests, exit 0; `--changed=HEAD~2` → 44 archivos, 8,6 s (suite: 3725 tests, 46 s). Regla en `AGENTS.md` § Gates y
+    tests; pre-push y CI sin cambios (suite completa). Ejecutado por: Opus 5.5; Sin delegación: una línea de script.
   - [ ] **USO.91.3 — Los 16 archivos lentos:** por archivo, ¿qué esperan (sleep, timeouts, git real)? Bajar
     esperas, mover a una capa "lenta" o borrar lo que repite otro test (con evidencia).
 - [ ] **USO.92 — El update de Codex falla si el dashboard corre dentro de Orca.** Orca exporta `CODEX_HOME` de su
