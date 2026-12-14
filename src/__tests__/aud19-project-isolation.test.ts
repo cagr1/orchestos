@@ -254,8 +254,10 @@ test('AUD.19 chat QA reasons only come from the session project', () =>
   const {handleApiChat} = await import('./src/dashboard/handlers/chat.ts')
   writeFileSync(taskFilePath(rootA), tasks.replace('retry_count: 1', 'retry_count: 1\\n    qa_verdict: fail'))
   const a = run('aud19-a'), b = run('aud19-b')
-  db.run('UPDATE runs SET qa_reason = ?, created_at = ? WHERE id = ?', ['reason-A', '2026-11-10T00:00:00Z', a])
-  db.run('UPDATE runs SET qa_reason = ?, created_at = ? WHERE id = ?', ['PRIVATE-REASON-B', '2026-11-11T00:00:00Z', b])
+  // Recientes: una tarea failed sin actividad en 3 días sale del bloque de tareas (USO.96).
+  const ago = (hours) => new Date(Date.now() - hours * 3600_000).toISOString()
+  db.run('UPDATE runs SET qa_reason = ?, created_at = ? WHERE id = ?', ['reason-A', ago(2), a])
+  db.run('UPDATE runs SET qa_reason = ?, created_at = ? WHERE id = ?', ['PRIVATE-REASON-B', ago(1), b])
   const session = createChatSession({agent:'api', mode:'chat', projectId:'aud19-a'})
   let sent = ''
   globalThis.fetch = async (_url, init) => { sent += String(init?.body ?? ''); return new Response(JSON.stringify({choices:[{message:{content:'ok'}}],usage:{prompt_tokens:1,completion_tokens:1}})) }
