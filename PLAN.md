@@ -236,7 +236,8 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   prueba instalado "por npm" con un `npm` que falla de verdad, recarga y captura
   (`scripts/live/uso92-update-salida.mjs`, `docs/done/evidence/USO.92/`). QA Codex 3 rondas: 8 hallazgos arreglados
   con test; 1 descartado (misma versión re-anunciada tras retirarse: el fallo sigue siendo cierto).
-  Ejecutado por: Opus 5.5 (fix chico); revisó Codex (qa)
+  Gate en vivo: Playwright en dashboard real, `docs/done/evidence/USO.92/result.json` + captura `after-reload.png`.
+  Ejecutado por: Opus 5.5 (fix chico); revisó Codex (qa). Sin delegación: archivo ya en contexto, diff chico.
 - [x] **USO.93.1 — Distinguir la pestaña seleccionada de la que terminó sin leer.**
   Hecho: subrayado en selección (incluido Browser), tinte y punto en listo sin ver. Typecheck, lint y 4 tests.
   Gate en vivo: Playwright dev-session-tabs 65/65, dev-tab-close-running 13/13 tras fallo intermitente en USO.93.2. docs/done/evidence/USO.93.1-live.json
@@ -341,7 +342,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   idéntico. Instrucción del bloque: hacer la acción sin preguntar; las decisiones quedan del usuario. Test del handler
   rojo sin el cambio, verde con él; `tsc` 0. En vivo Claude y Codex: `docs/done/evidence/USO.98.1-live.md`
   (`scripts/live/uso98.1-lote.mjs`). QA Codex 2 rondas: 8 hallazgos con test arreglados (cercas, sublistas, paso 0, párrafo/`###` que cierran un paso); 2 descartados: la salida de `bun run next` cambia solo con cercas sangradas o cierres con texto (ahora CommonMark), y una cerca sin cerrar dentro de un paso no se cierra con él.
-  Ejecutado por: Opus 5.5 (fix chico); revisó Codex (qa)
+  Ejecutado por: Opus 5.5 (fix chico); revisó Codex (qa). Sin delegación: fix chico con el archivo en contexto.
 - [x] **USO.98 — El chat arranca con el lote de `NEXT.md` en contexto.** (análisis de continuidad, 2026-12-13, contra
   *Effective harnesses for long-running agents* de Anthropic) `/cut` reescribe `NEXT.md` (`src/chat/cut-prompt.ts`),
   pero el chat solo lo ofrece como "Continue. Start from NEXT.md." (`CutReportCard.tsx:6`) y su contexto ni lo nombra
