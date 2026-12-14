@@ -1,0 +1,39 @@
+{
+  "agent": "claude",
+  "model": "claude-sonnet-5-5",
+  "steps": {
+    "fail": {
+      "status": 200,
+      "reply": "`` `bun run test` exited with code 1 ``",
+      "toolInTimeline": true
+    },
+    "fix": {
+      "status": 200,
+      "reply": "`` `bun run test` exited with code 0 ``",
+      "toolInTimeline": true
+    },
+    "noTurn": {
+      "status": 403,
+      "text": "{\"error\":\"Verification denied: no active Dev turn with permission to run code\"}"
+    },
+    "otherProject": {
+      "status": 404,
+      "text": "{\"error\":\"Project not found\"}"
+    },
+    "command": {
+      "status": 400,
+      "text": "{\"error\":\"(root): Unrecognized key: \\\"command\\\"\"}"
+    }
+  },
+  "before": {
+    "url": "http://localhost:58586/",
+    "pid": "8899",
+    "dashboard": 8643
+  },
+  "after": {
+    "url": "http://localhost:58586/",
+    "pid": "8899",
+    "dashboard": 8643
+  },
+  "ok": true
+}

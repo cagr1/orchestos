@@ -280,7 +280,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Hecho: Stop conserva el hilo en Dev y bloquea otro envío hasta que termina la cancelación. QA Opus 5.5.
   Gate en vivo: Playwright dev-tab-close-running 18/18, chat-settings 19/19, aud25-ui 14/14. `docs/done/evidence/USO.100-live.json`
   Ejecutado por: claude-sonnet-5-5 · Spec: docs/specs/USO.100.md
-- [ ] **USO.97 — Verificar sin tumbar el servidor de desarrollo.** GO de Carlos, 14-12, solo comandos del perfil.
+- [x] **USO.97 — Verificar sin tumbar el servidor de desarrollo.** GO de Carlos, 14-12, solo comandos del perfil.
   En Dev con permiso de ejecución, ofrecer build, test y lint definidos por el proyecto. Devolver código de salida
   y salida acotada al agente. Mantener la terminal y el Preview activos. No ampliar permisos de Chat.
   Probar éxito, fallo y corrección en el mismo hilo, cancelación y timeout sin afectar al servidor.
@@ -291,6 +291,13 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Si no hay perfil, permiso o aislamiento, informar la causa. No ejecutar comandos arbitrarios ni heredar secretos.
   Gate en vivo con el mismo PID y URL de Preview antes y después. Probar también perfil ausente, orden manipulada
   y proyecto distinto. Revisar la frontera con otro proveedor antes de integrar.
+  Hecho: herramienta `verify_project` (build/test/lint del perfil) en copia aislada con `sandbox-exec`, sin red ni
+  secretos; procesos con grupo propio rastreados por sandbox. Autorización revalidada durante la ejecución.
+  QA de seguridad Codex en 3 rondas (8 medios corregidos, sin altos). Límite aceptado: entre `contains` y `SIGKILL`
+  un PID reutilizado (macOS asigna PID crecientes; la vía por identidad es API privada).
+  Gate en vivo: `scripts/live/uso97-verificar.mjs` con Claude Sonnet, fallo → corrección en el mismo hilo, PID y URL
+  de Preview estables, 403/404/400. `docs/done/evidence/USO.97-live.json`
+  Ejecutado por: claude-sonnet-5-5 (r1, r2) · claude-opus-5-5 (arreglos de QA y gate)
 - [ ] **USO.96.1 — Cambios de Git sin commit entre turnos.** Extiende USO.96 sin reabrirlo. GO 14-12.
   Registrar el estado del árbol al preparar el turno. Tras el primero enviar solo las diferencias, incluidos
   cambios posteriores en un archivo ya modificado. Sin contenido de archivos ni estados repetidos.

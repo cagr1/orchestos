@@ -5,6 +5,7 @@ import {
   RUN_IN_TERMINAL_TOOL,
   runInTerminal,
 } from './run-in-terminal.ts'
+import { VERIFY_PROJECT_DEFINITION, VERIFY_PROJECT_TOOL, verifyProject } from './verify-project.ts'
 
 /**
  * src/mcp/server.ts — AT.20
@@ -230,6 +231,7 @@ export interface McpServerOptions {
   root: string
   dashboardPort?: number
   project?: string
+  session?: string
   previewDir?: string
   previewSession?: PreviewSession
   verifyWeb?: typeof verifyWeb
@@ -272,6 +274,7 @@ export async function handleMcpMessage(
       return result({
         tools: [
           ...(options.tools.includes(RUN_IN_TERMINAL_TOOL) ? [RUN_IN_TERMINAL_DEFINITION] : []),
+          ...(options.tools.includes(VERIFY_PROJECT_TOOL) ? [VERIFY_PROJECT_DEFINITION] : []),
           ...(options.tools.includes(APPROVE_ACTION_TOOL)
             ? [
                 {
@@ -440,6 +443,15 @@ export async function handleMcpMessage(
         const out = getTaskStatus(message.params?.arguments, options.root)
         return text(out.text, out.isError)
       }
+      if (name === VERIFY_PROJECT_TOOL) {
+        const out = await verifyProject(
+          message.params?.arguments,
+          options.dashboardPort,
+          options.project,
+          options.session,
+        )
+        return text(out.text, out.isError)
+      }
       if (name === RUN_IN_TERMINAL_TOOL) {
         const out = await runInTerminal(
           message.params?.arguments,
@@ -535,6 +547,7 @@ export function parseServerArgs(argv: string[]): McpServerOptions {
     previewDir: value('--preview-dir'),
     dashboardPort: value('--dashboard-port') ? Number(value('--dashboard-port')) : undefined,
     project: value('--project'),
+    session: value('--session'),
     approvalRun: value('--approval-run'),
     approvalMode:
       mode === 'full' || mode === 'auto-edit' || mode === 'supervised' ? mode : undefined,

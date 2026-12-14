@@ -24,7 +24,7 @@ const PLACEHOLDER_WORDS = [
 const DETECTORS: Array<{ kind: SecretKind; pattern: RegExp }> = [
   {
     kind: 'private-key',
-    pattern: /-----BEGIN [A-Z0-9\s]+PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9\s]+PRIVATE KEY-----/g,
+    pattern: /-----BEGIN [A-Z0-9\s]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9\s]*PRIVATE KEY-----/g,
   },
   {
     kind: 'provider-key',

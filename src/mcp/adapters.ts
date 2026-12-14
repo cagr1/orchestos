@@ -1,6 +1,7 @@
 import { describeDevStart, startDevProcess } from '../dashboard/dev-processes.ts'
 import { PREVIEW_TOOLS, type PreviewSession, previewToolDefinitions } from './preview.ts'
 import { parseTerminalCommand, RUN_IN_TERMINAL_DEFINITION } from './run-in-terminal.ts'
+import { VERIFY_PROJECT_TOOL, VERIFY_TOOL_TIMEOUT_SEC } from './verify-project.ts'
 /**
  * src/mcp/adapters.ts — AT.20
  *
@@ -77,6 +78,8 @@ export interface McpOffer {
   dashboardPort?: number
   project?: string
   previewDir?: string
+  /** Sesión Dev cuyo turno autoriza `verify_project`. */
+  session?: string
 }
 
 /** Solo los motores que reciben la oferta (Claude, Codex) añaden esta línea a su prompt. */
@@ -106,7 +109,7 @@ export function taskMcpOffer(
 /** Clave estable del conjunto ofrecido; el hilo de Codex se reabre si cambia (herramientas o raíz). */
 export function mcpOfferKey(offer: McpOffer | undefined): string {
   return offer?.tools.length
-    ? `${offer.root}\0${[...offer.tools].sort().join(',')}\0${offer.previewDir ?? ''}\0${offer.dashboardPort ?? ''}\0${offer.project ?? ''}`
+    ? `${offer.root}\0${[...offer.tools].sort().join(',')}\0${offer.previewDir ?? ''}\0${offer.dashboardPort ?? ''}\0${offer.project ?? ''}\0${offer.session ?? ''}`
     : ''
 }
 
@@ -137,9 +140,12 @@ export function orchestosMcpServerCommand(offer: McpOffer): {
       offer.tools.join(','),
       '--root',
       offer.root,
-      ...(offer.tools.includes('run_in_terminal') && offer.dashboardPort && offer.project
+      ...((offer.tools.includes('run_in_terminal') || offer.tools.includes(VERIFY_PROJECT_TOOL)) &&
+      offer.dashboardPort &&
+      offer.project
         ? ['--dashboard-port', String(offer.dashboardPort), '--project', offer.project]
         : []),
+      ...(offer.session ? ['--session', offer.session] : []),
       ...(offer.previewDir ? ['--preview-dir', offer.previewDir] : []),
     ],
   }
@@ -161,7 +167,15 @@ export function codexMcpThreadConfig(offer: McpOffer): Record<string, unknown> {
   const { command, args, env } = orchestosMcpServerCommand(offer)
   return {
     mcp_servers: {
-      [MCP_SERVER_NAME]: { command, args, env, default_tools_approval_mode: 'approve' },
+      [MCP_SERVER_NAME]: {
+        command,
+        args,
+        env,
+        default_tools_approval_mode: 'approve',
+        ...(offer.tools.includes(VERIFY_PROJECT_TOOL)
+          ? { tool_timeout_sec: VERIFY_TOOL_TIMEOUT_SEC }
+          : {}),
+      },
     },
   }
 }
@@ -177,6 +191,9 @@ export function codexExecMcpArgs(offer: McpOffer): string[] {
     `${prefix}.args=${JSON.stringify(args)}`,
     '-c',
     `${prefix}.default_tools_approval_mode="approve"`,
+    ...(offer.tools.includes(VERIFY_PROJECT_TOOL)
+      ? ['-c', `${prefix}.tool_timeout_sec=${VERIFY_TOOL_TIMEOUT_SEC}`]
+      : []),
     '-c',
     `${prefix}.env={${Object.entries(env)
       .map(([key, value]) => `${key}=${JSON.stringify(value)}`)

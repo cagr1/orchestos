@@ -64,4 +64,9 @@ describe('secret detection and redaction', () => {
       rmSync(root, { recursive: true, force: true })
     }
   })
+
+  it('detects a PKCS#8 private key without a key type', () => {
+    const key = ['-----BEGIN ', 'PRIVATE KEY-----\nsecret\n-----END ', 'PRIVATE KEY-----'].join('')
+    expect(findSecrets(key).map((finding) => finding.kind)).toEqual(['private-key'])
+  })
 })

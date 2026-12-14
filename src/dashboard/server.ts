@@ -193,6 +193,7 @@ import {
   handleApiTasksStop,
 } from './handlers/tasks.ts'
 import { handleApiUsage } from './handlers/usage.ts'
+import { handleApiVerification } from './handlers/verification.ts'
 import { errorResponse, isSameOrigin, jsonResponse, serveStatic, withApiNoStore } from './http.ts'
 import { ownsRow, requestScope } from './ownership.ts'
 import {
@@ -242,6 +243,11 @@ export async function route(
 
   const sessionRoute = url.pathname.match(/^\/api\/chat\/sessions\/([^/]+)/)
   let sessionId = sessionRoute?.[1] ? decodeURIComponent(sessionRoute[1]) : null
+  if (method === 'POST' && url.pathname === '/api/verification') {
+    return withDashboardProject(req, (project) => handleApiVerification(req, project), {
+      requireProject: true,
+    })
+  }
   if ((url.pathname === '/api/chat' || url.pathname === '/api/chat/upload') && method === 'POST') {
     try {
       const body = (await req.clone().json()) as { sessionId?: unknown }
@@ -941,7 +947,9 @@ export function startServer(
       // A Dev turn that edits can run for minutes without sending bytes (NORTE.2.5).
       if (
         req.method === 'POST' &&
-        (/^\/api\/providers\/[^/]+\/update$/.test(url.pathname) || url.pathname === '/api/chat')
+        (/^\/api\/providers\/[^/]+\/update$/.test(url.pathname) ||
+          url.pathname === '/api/chat' ||
+          url.pathname === '/api/verification')
       )
         server.timeout(req, 0)
       if (url.pathname !== '/api/terminal')

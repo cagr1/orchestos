@@ -85,6 +85,7 @@ import {
   type SessionMessageProposal,
 } from '../../mcp/server.ts'
 import { LIST_TASKS_TOOL, TASK_STATUS_TOOLS } from '../../mcp/task-status.ts'
+import { VERIFY_PROJECT_TOOL } from '../../mcp/verify-project.ts'
 import { previewDir } from '../../preview/paths.ts'
 import {
   createToolRouter,
@@ -165,6 +166,7 @@ import {
 } from './chat-turn-registry.ts'
 import { buildNaturalDraft, dropIgnoredOutputs } from './project.ts'
 import { createTaskRecord, launchTask, spawnTaskRun } from './tasks.ts'
+import { grantVerification, offersVerification } from './verification.ts'
 
 const VALID_EFFORTS = ['low', 'medium', 'high'] as const
 type ReasoningEffort = (typeof VALID_EFFORTS)[number]
@@ -1217,6 +1219,7 @@ async function handleApiChat(
     turnJsonResponse({ error: redactSensitive(error) }, status)
   let signal: AbortSignal | undefined
   let leaseTimer: ReturnType<typeof setInterval> | undefined
+  let revokeVerification: (() => void) | undefined
   if (session) {
     const requestKey =
       typeof body.requestKey === 'string' && body.requestKey.trim()
@@ -1776,6 +1779,13 @@ async function handleApiChat(
             .slice(0, 8)
         : []
     const previewOffered = !!(project.id && readonlyOffered)
+    const verifyOffered = offersVerification({
+      sessionMode: session?.mode,
+      canEdit,
+      cliAdapter: !!cliAdapter,
+      previewOffered,
+      turnId: activeTurnId,
+    })
     const offeredTools = [
       // El bucle de herramientas API solo corre con proyecto: un chat general por API usa el
       // cliente de su proveedor y no recibe herramientas (qa USO.10).
@@ -1785,6 +1795,7 @@ async function handleApiChat(
       ...(readonlyOffered ? [RUN_READONLY_TOOL] : []),
       ...(readonlyOffered ? TASK_STATUS_TOOLS : []),
       ...(previewOffered ? [...PREVIEW_TOOLS, RUN_IN_TERMINAL_TOOL] : []),
+      ...(verifyOffered ? [VERIFY_PROJECT_TOOL] : []),
       ...(readonlyOffered && project.id ? [PROPOSE_LESSON_TOOL] : []),
       ...(readonlyOffered && project.id && session && siblings.length
         ? [MESSAGE_SESSION_TOOL]
@@ -1800,10 +1811,19 @@ async function handleApiChat(
                   previewDir: previewDir(project.id),
                   dashboardPort: Number(new URL(req.url).port),
                   project: project.id,
+                  ...(verifyOffered && session ? { session: session.id } : {}),
                 }
               : {}),
           }
         : undefined
+    if (verifyOffered && project.id && session && activeTurnId && signal)
+      revokeVerification = grantVerification({
+        sessionId: session.id,
+        projectId: project.id,
+        root,
+        turnId: activeTurnId,
+        signal,
+      })
     const autoTaskInstruction = buildAutoTaskInstruction({
       hasProjectContext,
       mode: session?.mode,
@@ -2503,6 +2523,7 @@ async function handleApiChat(
     }
     if (isolatedCwd) rmSync(isolatedCwd, { recursive: true, force: true })
     clearInterval(leaseTimer)
+    revokeVerification?.()
     if (session && activeTurnId) unregisterChatTurn(session.id, activeTurnId)
   }
 }
