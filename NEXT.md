@@ -15,28 +15,28 @@ Files con la fuente del chat (`eb56d84e`); cambios sin commit entre turnos (USO.
 lote con "Next action" inequívoca (USO.98.1 `bd028056`); cuenta de Codex = `~/.codex` también en Settings (USO.92
 `07384b92`) y su último fallo de update visible tras recargar; `bun run test:changed` ~8 s (USO.91.2); −50 s
 de esperas en tests (USO.91.3); CSS y diff por carácter como VS Code (USO.94.1); CI
-rojo por VIS.7 arreglado (`db5f0fb6`).
+rojo por VIS.7 arreglado (`db5f0fb6`). Astra (UI): actividad en Dev, VIS.7/7.1 (`d335900e`, `0e8873da`), detalle en
+`docs/done/bloque-VIS.md`; propuestas siguientes en `docs/reference/actividad-dev.md`.
+Limpieza 14-12: worktrees cerrados (vis7, metodo-worktrees, files-inter, vis6-run con parche en
+`~/.orchestos/backups/vis6-run-2026-12-14/`); `agent.worktreeOnly` activo; vault subido.
 
 ## Orden — todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. Abiertos menores: medir USO.90/91 en Windows (máquina de Carlos). USO.91.4 (capa lenta): recomendado no
-   hacerlo; `test:changed` ya corre solo lo afectado (~8-17 s) y `test:fast` tarda 50-85 s.
+1. **VIS.7.3** — scroll al fondo intermitente en chat-streaming: registrar la distancia al fondo al crecer y tras
+   pintar (`scripts/ui-gate/flows/chat-streaming.mjs:266-341`) para separar carrera de fallo real; umbral 2 px fijo.
+   Medir USO.90/91 en Windows (máquina de Carlos).
 2. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
    detectar y corregir los últimos fallos con el flujo completo.
 3. **USO.74.2** (rewind con archivos): tras NORTE.2 en vivo (`PLAN.md`); falta su spec. NORTE.2.6 sigue condicionado
    al GO de la plantilla de `delegate`.
 
 ## Decisiones pendientes de Carlos
-- Activar `git -C <repo principal> config agent.worktreeOnly true` cuando Codex suelte el árbol principal.
-- USO.99 (plan en `docs/specs/USO.99.md`): la tarea arranca con memoria de sus dependencias + commits; recomendado GO.
-- GO a la plantilla de `delegate` (`~/.agent-method/bin/delegate:120`): caso no cubierto → si es reversible y no es
-  producto, lo más simple y anotarlo en "Supuestos"; si es producto/permiso/destructivo, devolver esa parte con
-  opciones y recomendación. Evidencia: INS-2026-039.
-- USO.97: límite aceptado (PID reutilizado entre comprobar y `SIGKILL`; cerrarlo exige API privada de macOS).
-  Recomendado dejarlo así.
-- Rama `fix/cli-standalone-update` (`1d29a2bd`, CLI.4): USO.92 ya lo resuelve en master; recomendado borrarla.
-- Vault `MemoriesMD`: commits `8282200` y `136b8e7` sin subir (hay cambios tuyos sin commitear).
+- USO.99 (`docs/specs/USO.99.md`): la tarea arranca con memoria de sus dependencias + commits; recomendado GO.
+- GO a la plantilla de `delegate` (`~/.agent-method/bin/delegate:120`): caso no cubierto → reversible y no producto,
+  lo más simple y anotarlo en "Supuestos"; producto/permiso/destructivo, devolver con opciones. INS-2026-039.
+- Orden de las iteraciones de UI de Astra (`docs/reference/actividad-dev.md`): recomendado 1 Intervenir (cola
+  visible) → 3 Contexto → 2 Revisar (exige checkpoints, ligado a USO.74.2) → 4 Modelos.
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.1 lo toca)
 - USO.88 (cierre tras `result` con hijo en segundo plano): la corrida 9 murió por cupo antes de probarlo.

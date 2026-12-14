@@ -234,8 +234,9 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
     `runAllTasks` en `src/cli.ts`; los casos cortos siguen por el CLI). Total −50 s en serie; `test:fast` 3730/0.
     Pendiente (USO.91.4): capa lenta para los B (`worktree-contract`, `harness-worktree-resume`, `sandbox-setup`:
     65 s) fuera del ciclo rápido y dentro de CI. Ejecutado por: criterio (Codex); revisó el diff Opus 5.5.
-  - [ ] **USO.91.4 — Capa lenta para los tests con git/procesos reales.** Los 10 archivos "B" de USO.91.3 corren en
-    `test:coverage`/CI, no en `test:changed`/`test:fast` diario. Decidir mecanismo (carpeta o sufijo) con evidencia.
+  - [x] **USO.91.4 — Capa lenta para los tests con git/procesos reales.** Descartado 12-14 (Carlos delegó la
+    decisión): `test:changed` ya corre solo lo afectado (8-17 s) y `test:fast` 50-85 s; una capa aparte añade un
+    mecanismo más sin ahorro en el ciclo diario. Se reabre si `test:fast` pasa de 2 min.
 - [x] **USO.94.1 — Nits del editor como VS Code: CSS y diff por carácter.** (pendiente menor de USO.94)
   Hecho 12-14: CSS, también dentro de `<style>`, con la paleta CSS de VS Code (selectores `#D7BA7D`/`#800000`,
   propiedades, valores, at-rules) vía clases `cm-css-*` con ámbito CSS (`code-theme.ts`); en archivos `.css` también
