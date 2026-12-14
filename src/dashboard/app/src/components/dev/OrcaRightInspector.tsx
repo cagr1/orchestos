@@ -637,7 +637,7 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Find files"
-                className="w-full pl-8 pr-14 py-1 text-xs bg-app-surface border border-app rounded-control focus:border-app-accent focus:outline-hidden text-app placeholder:text-app-muted font-mono"
+                className="w-full pl-8 pr-14 py-1 text-xs bg-app-surface border border-app rounded-control focus:border-app-accent focus:outline-hidden text-app placeholder:text-app-muted"
               />
               <div className="absolute right-1.5 flex items-center gap-0.5">
                 <Tooltip content="Search file names (Aa)">
@@ -673,7 +673,7 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
           </div>
 
           {/* Tree View */}
-          <div className="flex-1 overflow-y-auto p-1 font-mono text-xs">
+          <div className="flex-1 overflow-y-auto p-1 text-xs">
             {contentError || treeError ? (
               <div role="alert" className="p-2 text-xs text-rose-400">
                 {contentError || treeError}
