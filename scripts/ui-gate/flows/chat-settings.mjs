@@ -313,10 +313,14 @@ export default async function chatSettings({ page, api, step, shot, visible, hid
   await projectRow.hover()
   const expand = page.getByRole('button', { name: 'Expand agents', exact: true })
   if (await expand.isVisible()) await expand.click()
-  const close = page.getByRole('button', { name: 'Close agent', exact: true }).last()
+  const actions = page.getByRole('button', { name: 'Agent actions', exact: true }).last()
+  const openArchive = async () => {
+    await actions.click()
+    await page.getByRole('menuitem', { name: 'Archive', exact: true }).click()
+  }
   await page.locator('[data-thread-id]').last().locator('..').hover()
   await shot('close-agent-hover')
-  await close.click()
+  await openArchive()
   const archive = page.getByRole('dialog', { name: 'Archive this agent?', exact: true })
   await step(
     'Close agent asks before archiving',
@@ -328,7 +332,7 @@ export default async function chatSettings({ page, api, step, shot, visible, hid
   await archive.press('Escape')
   await step('Escape cancels archive', await hidden(archive))
   await page.locator('[data-thread-id]').last().locator('..').hover()
-  await close.click()
+  await openArchive()
   const archived = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' &&

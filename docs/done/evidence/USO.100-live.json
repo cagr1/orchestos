@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-14",
+  "browser": "Playwright Chromium",
+  "USO.100": {
+    "chat-settings": "19/19",
+    "aud25-ui": "14/14",
+    "dev-tab-close-running": "timeout on project selector after reload"
+  },
+  "USO.100-r2": {
+    "dev-tab-close-running": "18/18",
+    "checked": [
+      "background Stop",
+      "DB cancelled",
+      "other sessions unchanged",
+      "reopened without History"
+    ],
+    "qa": "Opus 5.5 sin defectos"
+  }
+}

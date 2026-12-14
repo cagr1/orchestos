@@ -1,4 +1,5 @@
 import {
+  Archive,
   ChevronDown,
   ChevronRight,
   Code2,
@@ -7,8 +8,8 @@ import {
   Plus,
   Search,
   Settings,
+  Square,
   Trash2,
-  X,
 } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useState } from 'react'
@@ -56,6 +57,7 @@ interface ShellSidebarProps {
   activeAgentId?: string | null
   onSelectAgent?: (agentId: string, projectId: string) => void
   onCloseAgent?: (agentId: string, projectId: string) => void
+  onStopAgent?: (agentId: string, projectId: string) => Promise<boolean>
   onCreateAgentInProject?: (projectId: string, cliId: string, model: string, title: string) => void
 }
 
@@ -81,6 +83,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
   activeAgentId,
   onSelectAgent,
   onCloseAgent,
+  onStopAgent,
   onCreateAgentInProject,
 }) => {
   const [chatSearch, setChatSearch] = useState('')
@@ -99,6 +102,8 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
   const [projectToDelete, setProjectToDelete] = useState<ProjectItem | null>(null)
   const [activeMenuProjectId, setActiveMenuProjectId] = useState<string | null>(null)
   const [isNewChatAgentModalOpen, setIsNewChatAgentModalOpen] = useState(false)
+  const [activeMenuAgentId, setActiveMenuAgentId] = useState<string | null>(null)
+  const [stoppingAgentIds, setStoppingAgentIds] = useState<ReadonlySet<string>>(() => new Set())
 
   useEffect(() => {
     if (newChatSignal > 0) setIsNewChatAgentModalOpen(true)
@@ -107,6 +112,20 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
   const toggleProjectExpand = (id: string) => {
     setExpandedProjects((prev) => ({ ...prev, [id]: !prev[id] }))
   }
+
+  const stopAgent = async (agentId: string, projectId: string) => {
+    setStoppingAgentIds((prev) => new Set(prev).add(agentId))
+    if (await onStopAgent?.(agentId, projectId)) return
+    setStoppingAgentIds((prev) => new Set([...prev].filter((id) => id !== agentId)))
+  }
+
+  // Accepting the request does not end the turn: stay blocked until the session stops running.
+  useEffect(() => {
+    setStoppingAgentIds((prev) => {
+      const next = [...prev].filter((id) => agentStatuses.runningSessionIds.has(id))
+      return next.length === prev.size ? prev : new Set(next)
+    })
+  }, [agentStatuses.runningSessionIds])
 
   const filteredThreads = threads.filter(
     (t) => !t.projectId && t.title.toLowerCase().includes(chatSearch.toLowerCase()),
@@ -419,6 +438,8 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                       {proj.agents.map((ag) => {
                         const isAgentActive = activeAgentId === ag.id
                         const indicator = agentIndicator(ag.id, ag.status, agentStatuses)
+                        const isAgentRunning = agentStatuses.runningSessionIds.has(ag.id)
+                        const isAgentMenuOpen = activeMenuAgentId === ag.id
                         const name = (
                           <span
                             className={indicator === 'done' ? 'truncate font-semibold' : 'truncate'}
@@ -459,29 +480,93 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                               )}
                             </button>
 
-                            {/* Relative time & Close button */}
+                            {/* Stop, then relative time sharing its slot with the actions menu */}
                             <div className="flex items-center gap-1 ml-1 flex-shrink-0">
-                              <span className="text-[11px] tabular-nums text-app-muted group-hover:hidden">
-                                {ag.duration}
-                              </span>
+                              {isAgentRunning && onStopAgent && (
+                                <Tooltip content="Stop" side="right">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      void stopAgent(ag.id, proj.id)
+                                    }}
+                                    disabled={stoppingAgentIds.has(ag.id)}
+                                    className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors disabled:opacity-50"
+                                    aria-label="Stop agent"
+                                  >
+                                    <Square className="w-3 h-3 fill-current" />
+                                  </button>
+                                </Tooltip>
+                              )}
 
-                              {/* Close agent button on hover (moves to history) */}
-                              <Tooltip content="Close agent (archive to History)" side="right">
+                              <div className="grid items-center justify-items-end">
+                                <span
+                                  className={`col-start-1 row-start-1 text-[11px] tabular-nums text-app-muted group-hover:invisible group-focus-within:invisible ${isAgentMenuOpen ? 'invisible' : ''}`}
+                                >
+                                  {ag.duration}
+                                </span>
+                                <div
+                                  className={`col-start-1 row-start-1 group-hover:opacity-100 group-focus-within:opacity-100 ${isAgentMenuOpen ? 'opacity-100' : 'opacity-0'}`}
+                                >
+                                  <Tooltip content="Agent actions" side="right">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        setActiveMenuAgentId(isAgentMenuOpen ? null : ag.id)
+                                      }}
+                                      className="flex p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors"
+                                      aria-label="Agent actions"
+                                      aria-haspopup="menu"
+                                      aria-expanded={isAgentMenuOpen}
+                                      data-agent-actions={ag.id}
+                                    >
+                                      <Ellipsis className="w-3 h-3" />
+                                    </button>
+                                  </Tooltip>
+                                </div>
+                              </div>
+                            </div>
+
+                            {isAgentMenuOpen && (
+                              <>
                                 <button
                                   type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    if (onCloseAgent) {
-                                      onCloseAgent(ag.id, proj.id)
-                                    }
-                                  }}
-                                  className="hidden group-hover:flex p-0.5 text-app-muted hover:text-app rounded-control"
-                                  aria-label="Close agent"
+                                  aria-label="Close menu"
+                                  tabIndex={-1}
+                                  className="fixed inset-0 z-30"
+                                  onClick={() => setActiveMenuAgentId(null)}
+                                />
+                                <div
+                                  role="menu"
+                                  className="absolute right-2 top-7 z-40 w-44 rounded-card bg-app-elevated shadow-xl p-1 text-xs"
                                 >
-                                  <X className="w-3 h-3" />
-                                </button>
-                              </Tooltip>
-                            </div>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    ref={(node) => node?.focus()}
+                                    onKeyDown={(e) => {
+                                      if (e.key !== 'Escape' && e.key !== 'Tab') return
+                                      if (e.key === 'Escape') e.preventDefault()
+                                      document
+                                        .querySelector<HTMLElement>(
+                                          `[data-agent-actions="${ag.id}"]`,
+                                        )
+                                        ?.focus()
+                                      setActiveMenuAgentId(null)
+                                    }}
+                                    onClick={() => {
+                                      setActiveMenuAgentId(null)
+                                      onCloseAgent?.(ag.id, proj.id)
+                                    }}
+                                    className="w-full text-left px-2.5 py-1.5 rounded-control text-app hover:bg-app-surface flex items-center gap-2"
+                                  >
+                                    <Archive className="w-4 h-4 text-app-muted" />
+                                    <span>Archive</span>
+                                  </button>
+                                </div>
+                              </>
+                            )}
                           </div>
                         )
                       })}

@@ -108,7 +108,7 @@ export default async function devTabCloseRunning({
     }
     rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
   })
-  for (const title of ['Close idle', 'Keep working', 'Stop working']) {
+  for (const title of ['Close idle', 'Keep working', 'Stop working', 'Stop from sidebar']) {
     const created = await api('/api/chat/sessions', {
       method: 'POST',
       headers,
@@ -143,7 +143,7 @@ export default async function devTabCloseRunning({
     await page.getByRole('button', { name: `Close tab ${session.title}`, exact: true }).click()
   }
   const dialog = page.getByRole('dialog', { name: 'Stop this agent?', exact: true })
-  const [idle, keep, stop] = sessions
+  const [idle, keep, stop, side] = sessions
   await tab(idle).waitFor()
   await close(idle)
   await step(
@@ -256,6 +256,60 @@ export default async function devTabCloseRunning({
   await step('Stop and close: tab closes', await hidden(tab(stop)))
   await step('Stop and close: sidebar no longer shows Working', await hidden(working(stop)))
   await shot('stopped-and-closed')
+
+  const sideStarted = await start(side)
+  const sideRow = page.locator(`[data-thread-id="${side.id}"]`).locator('..')
+  const stopButton = sideRow.getByRole('button', { name: 'Stop agent', exact: true })
+  await page.locator(`[data-thread-id="${keep.id}"]`).click()
+  await tab(keep).waitFor()
+  const otherTurns = () =>
+    JSON.stringify([idle, keep, stop].map((session) => turns(databasePath, session.id)))
+  const otherBefore = otherTurns()
+  await step(
+    'Sidebar: background turn shows Stop',
+    (await visible(stopButton)) &&
+      (await tab(keep).getAttribute('aria-selected')) === 'true' &&
+      turns(databasePath, side.id).at(-1)?.status === 'pending',
+  )
+  await shot('sidebar-stop')
+  await stopButton.click()
+  await waitFor(() => turns(databasePath, side.id).at(-1)?.status === 'cancelled', 15_000)
+  const sideResponse = await sideStarted.response
+  await step(
+    'Sidebar Stop: DB turn is cancelled and Stop disappears',
+    sideResponse.ok && sideResponse.body?.stopped === true && (await hidden(stopButton)),
+    JSON.stringify(turns(databasePath, side.id)),
+  )
+  await step(
+    'Sidebar Stop: active session, tabs and other sessions are unchanged',
+    (await tab(keep).getAttribute('aria-selected')) === 'true' &&
+      (await visible(tab(side))) &&
+      otherTurns() === otherBefore,
+  )
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Dev', exact: true }).click()
+  // The status icon can add to the toggle's accessible name, so match it by text.
+  const navigation = page
+    .locator('aside')
+    .filter({ has: page.getByRole('button', { name: 'Dev', exact: true }) })
+  await navigation
+    .getByText(String(sessions.length), { exact: true })
+    .waitFor({ state: 'attached' })
+  const sideThread = page.locator(`[data-thread-id="${side.id}"]`)
+  if (!(await sideThread.isVisible()))
+    await navigation
+      .locator('button')
+      .filter({ hasText: basename(root) })
+      .click()
+  await sideThread.click()
+  const listed = await api(`/api/chat/sessions?project=${encodeURIComponent(project.id)}`)
+  await step(
+    'Sidebar Stop: session reopens after reload without History',
+    (await visible(tab(side))) &&
+      (await tab(side).getAttribute('aria-selected')) === 'true' &&
+      listed.data.some((row) => row.id === side.id),
+  )
+  await shot('sidebar-stop-reopened')
 
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page.getByText('Loading live settings…', { exact: true }).waitFor({ state: 'hidden' })

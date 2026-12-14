@@ -1616,6 +1616,17 @@ export default function App() {
       }
     })
 
+  const handleStopAgent = async (agentId: string, projectId: string) => {
+    setProjectError(null)
+    try {
+      await stopActiveChatSession(agentId, projectId)
+      return true
+    } catch (error) {
+      setProjectError(error instanceof Error ? error.message : 'Could not stop the agent.')
+      return false
+    }
+  }
+
   const handleRestoreAgent = async (session: HistorySession) => {
     try {
       await restoreSession(session.id, session.projectId === 'workspace' ? null : session.projectId)
@@ -2703,6 +2714,7 @@ export default function App() {
               activeAgentId={activeAgentId}
               onSelectAgent={handleSelectAgent}
               onCloseAgent={handleCloseAgent}
+              onStopAgent={handleStopAgent}
               onDeleteProject={handleDeleteProject}
               onCreateAgentInProject={handleCreateAgentInProject}
             />

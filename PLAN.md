@@ -272,12 +272,14 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   como entregado antes de terminar el turno; HEAD que retrocede no se avisaba; líneas del lote (`Owner:`, `Now:`)
   abrían secciones o se perdían (el lote va indentado); CRLF y cercas largas en `NEXT.md`.
   Ejecutado por: Opus 5.5 (criterio, roster Claude: Codex sin cupo); verificó Opus 5.5 · Spec: borrado
-- [ ] **USO.100 — Detener, cerrar pestaña y archivar por separado.** GO de Carlos, 14-12.
+- [x] **USO.100 — Detener, cerrar pestaña y archivar por separado.** GO de Carlos, 14-12.
   En Dev, Stop interrumpe únicamente el turno de esa sesión y deja pestaña, historial y cambios disponibles.
   La X de la pestaña conserva Ask / Stop it / Keep running. En la barra lateral se archiva solo desde el menú.
   Texto visible: «Stop» identifica el turno que se interrumpe. «Archive» distingue enviar a History de cerrar una
   pestaña. El menú necesita un nombre accesible. Sin borrar sesiones ni cambiar tareas o procesos independientes.
-  Verificar dos sesiones, volver a escribir después de parar, recargar, archivar y restaurar.
+  Hecho: Stop conserva el hilo en Dev y bloquea otro envío hasta que termina la cancelación. QA Opus 5.5.
+  Gate en vivo: Playwright dev-tab-close-running 18/18, chat-settings 19/19, aud25-ui 14/14. `docs/done/evidence/USO.100-live.json`
+  Ejecutado por: claude-sonnet-5-5 · Spec: docs/specs/USO.100.md
 - [ ] **USO.97 — Verificar sin tumbar el servidor de desarrollo.** GO de Carlos, 14-12, solo comandos del perfil.
   En Dev con permiso de ejecución, ofrecer build, test y lint definidos por el proyecto. Devolver código de salida
   y salida acotada al agente. Mantener la terminal y el Preview activos. No ampliar permisos de Chat.
