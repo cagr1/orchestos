@@ -36,9 +36,12 @@ o se cambie se mide con esta regla:
 - Identidad: nunca `git config user.email|user.name` ni `--local`/`--global` salvo pedido explícito. Correcta:
   `cagr1` / `cagr_14@hotmail.com`.
 - Sin `--no-verify` en commits, sin `push --force`, sin crear ni borrar ramas remotas sin confirmación.
-- Push autorizado: `git push --no-verify origin master` tras cada commit, sin esperar el pre-push; los tests van
-  después (Carlos, 2026-11-13, etapa de pruebas definitivas). Antes: push normal con el pre-push en segundo plano
-  (2026-11-10); antes aún cada 2-3 commits.
+- **Una sesión, un worktree** (Carlos, 2026-12-13; `git config agent.worktreeOnly true`): toda sesión que escribe
+  abre el suyo (`claude -w <nombre>`, `codex --worktree`, `EnterWorktree`) y corre `bun install` antes de testear. El
+  árbol principal no se edita: lo usa el dashboard 4242 y avanza con `git pull --ff-only`.
+- Integrar tras cada commit: `git pull --rebase origin master` (conflicto en `PLAN.md` → resolver y
+  `bun run plan:reconcile`), luego `git push --no-verify origin HEAD:master` sin esperar el pre-push; los tests van
+  después (Carlos, 2026-11-13).
 - Commits por rutas explícitas; antes, `git status --short` para ver los `??` nuevos del ejecutor. Excepción: dos
   ítems sin commitear en el mismo archivo → guardar el parche de cada uno y commitear con `git apply --cached` +
   `git commit` sin rutas.

@@ -34,9 +34,11 @@ export function renderNext(items: PlanItem[], batch: string | null = null): stri
 }
 
 if (import.meta.main) {
-  configureWorktreePlanHome()
+  const worktree = configureWorktreePlanHome()
   const { runMigrations } = await import('../src/db/migrate.ts')
   const { readyItems } = await import('../src/db/plan-items.ts')
   runMigrations()
-  process.stdout.write(`${nextOutput(readyItems(), resolve(import.meta.dir, '..'))}\n`)
+  // La DB del plan de un worktree es propia: se llena desde su PLAN.md, si no el arranque sale vacío.
+  if (worktree) (await import('./plan-import.ts')).importPlan(process.cwd(), true)
+  process.stdout.write(`${nextOutput(readyItems(), process.cwd())}\n`)
 }

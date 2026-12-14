@@ -84,6 +84,14 @@
       "closedDate": null
     },
     {
+      "id": "PROC.6",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Una sesión, un worktree: nadie espera a otra sesión",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "USO.99",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

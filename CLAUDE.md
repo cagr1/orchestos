@@ -18,7 +18,8 @@ Nunca `git config user.email|user.name` (ni `--local`/`--global`) salvo pedido e
 
 ## Reglas generales
 
-- **Push tras cada commit**: `git push --no-verify origin master`, sin pedirlo (Carlos, 2026-11-13: los tests van
+- **Push tras cada commit**, desde el worktree de la sesión: `git pull --rebase origin master` y
+  `git push --no-verify origin HEAD:master`, sin pedirlo (Carlos, 2026-11-13: los tests van
   después, ver `AGENTS.md` § Gates y tests). Fuera de eso, sin `--no-verify`; nunca `--force`; no crear ni borrar
   ramas remotas sin confirmación.
 - **Memoria evolutiva**: toda mejora de proceso, hallazgo o regla se persiste en el mismo turno: `PLAN.md` (cadenas

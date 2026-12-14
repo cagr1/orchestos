@@ -65,6 +65,8 @@ test('ledger CLIs isolate secondary worktrees and rebuild closed SHAs from git',
     const localDb = join(localHome, '.orchestos', 'db.sqlite')
     const sharedDb = join(sharedHome, '.orchestos', 'db.sqlite')
 
+    // A fresh worktree session starts from `next` before any reconcile: it must list the tree's own items.
+    expect(cli(secondary, 'next.ts', [], '/dev/null')).toContain('W.1')
     // An unusable shared home proves that no shared connection opens, even transiently.
     cli(secondary, 'plan-import.ts', ['--reconcile'], '/dev/null')
     expect(existsSync(sharedDb)).toBe(false)

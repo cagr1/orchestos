@@ -325,6 +325,17 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   handler rojo sin el lote, verde con él; `tsc` 0; `src/chat/` + `next.test` + `chat-cut.test` verdes. En vivo:
   `docs/done/evidence/USO.98-live.md` (dashboard real 4343, chat Claude nuevo, el bloque llega al contexto).
   Ejecutado por: Opus 5.5 (fix chico); revisó Opus 5.5 (qa, roster Claude: Codex sin cupo; no es revisión cruzada)
+- [x] **PROC.6 — Una sesión, un worktree: nadie espera a otra sesión.** (Carlos, 2026-12-13: "siempre estamos
+  esperando que el otro agente termine y eso no es orquestar") Con un árbol y un escritor, Claude y Codex se
+  turnaban (el arreglo de CI rojo, delegaciones y búsquedas quedaron bloqueados). Estándar verificado: Claude Code
+  (code.claude.com/docs/en/worktrees), Codex (developers.openai.com/codex/app/worktrees), Cursor
+  (cursor.com/docs/configuration/worktrees): worktree por sesión.
+  Hecho 2026-12-13: método (vault `method/`): `rules.md` § Una sesión, un worktree; `writer-lock.js` niega editar o
+  commitear en el árbol principal de los repos con `agent.worktreeOnly` (salvo `pull/merge --ff-only`), tests 42/0;
+  `/cut` integra con `pull --rebase` + `push HEAD:<principal>`; `host-codex.md`. Repo: `AGENTS.md` § Git y
+  `CLAUDE.md` (push desde el worktree); `bun run next` llena la DB propia del worktree desde su `PLAN.md` (salía
+  vacío), test rojo→verde en `plan-worktree-home.test.ts`. Esta misma sesión pasó a un worktree (`EnterWorktree`).
+  Ejecutado por: Opus 5.5
 - [ ] **USO.99 — La tarea arranca con progreso: commits recientes y memoria de sus dependencias.** (mismo análisis)
   `buildPrompt` (`src/run/prompt.ts:17-25`) no recibe memoria, `git log` ni `NEXT.md`; la memoria `task/<id>` que
   guarda `recordTaskMemory` (`src/db/task-memory.ts:49`) nunca llega a un ejecutor. Propuesta: bloque de ~10 líneas

@@ -247,3 +247,7 @@ trabajar, una vez. Detalle: `docs/specs/CTX-GUARD.md`.
 delegación); por Bash el hook lo niega siempre." Hasta 2026-11-11 el cerebro no escribía nada de código; Carlos sumó
 la excepción el 2026-11-10 (reglas globales) y el 2026-11-11 (aquí). Cambió el 2026-12-07 (PROC.3.1): el hook negó
 un Edit de 1 línea en `.claude/hooks/` y Carlos pidió que avise en vez de bloquear.
+
+**Push tras cada commit (hasta 2026-12-13)**: "`git push --no-verify origin master`, sin pedirlo" desde el árbol
+principal, con un escritor por árbol. Cambió el 2026-12-13 (PROC.6): las sesiones de Claude y Codex se turnaban por
+el candado; ahora cada sesión trabaja en su worktree e integra con `pull --rebase` + `push HEAD:master`.
