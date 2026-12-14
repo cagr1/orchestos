@@ -144,6 +144,7 @@ test('only an unselected done tab gets the accent tint', () => {
   expect(markup(false)).toContain('bg-app-accent/10 text-app hover:bg-app-accent/20')
   expect(markup(true)).not.toContain('bg-app-accent/10')
   const inactive = markup(false)
-  expect(inactive.slice(0, inactive.indexOf('New session'))).not.toContain('h-0.5')
-  expect(markup(true)).toContain('h-0.5')
+  // VIS.7: el seleccionado lleva contorno (antes subrayado `h-0.5`).
+  expect(inactive.slice(0, inactive.indexOf('New session'))).not.toContain('inset-ring-app-accent')
+  expect(markup(true)).toContain('inset-ring-app-accent')
 })
