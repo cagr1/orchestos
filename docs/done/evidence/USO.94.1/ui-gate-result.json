@@ -1,0 +1,348 @@
+[
+  {
+    "flujo": "editor-languages",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "orchestos app.ts has syntax colors",
+        "ok": true,
+        "detalle": "12 colors"
+      },
+      {
+        "nombre": "orchestos editor background differs from aside",
+        "ok": true,
+        "detalle": "rgb(14, 19, 32) vs rgb(8, 12, 20)"
+      },
+      {
+        "nombre": "orchestos footer shows the full path",
+        "ok": true,
+        "detalle": "/private/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-ui-editor-languages-aNBOfw/app.ts"
+      },
+      {
+        "nombre": "orchestos index.html has syntax colors",
+        "ok": true,
+        "detalle": "8 colors"
+      },
+      {
+        "nombre": "orchestos CSS selector in <style> uses the CSS palette",
+        "ok": true,
+        "detalle": "rgb(215, 186, 125)"
+      },
+      {
+        "nombre": "orchestos style.css has syntax colors",
+        "ok": true,
+        "detalle": "4 colors"
+      },
+      {
+        "nombre": "orchestos main.py has syntax colors",
+        "ok": true,
+        "detalle": "11 colors"
+      },
+      {
+        "nombre": "orchestos diff highlights the changed characters",
+        "ok": true,
+        "detalle": "rgba(156, 204, 44, 0.2)"
+      },
+      {
+        "nombre": "orchestos deleted lines keep syntax colors",
+        "ok": true,
+        "detalle": "5 colors"
+      },
+      {
+        "nombre": "orchestos deleted CSS keeps the CSS palette",
+        "ok": true,
+        "detalle": "rgb(215, 186, 125)"
+      },
+      {
+        "nombre": "graphite app.ts has syntax colors",
+        "ok": true,
+        "detalle": "12 colors"
+      },
+      {
+        "nombre": "graphite editor background differs from aside",
+        "ok": true,
+        "detalle": "rgb(22, 25, 32) vs rgb(15, 17, 21)"
+      },
+      {
+        "nombre": "graphite footer shows the full path",
+        "ok": true,
+        "detalle": "/private/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-ui-editor-languages-aNBOfw/app.ts"
+      },
+      {
+        "nombre": "graphite index.html has syntax colors",
+        "ok": true,
+        "detalle": "8 colors"
+      },
+      {
+        "nombre": "graphite CSS selector in <style> uses the CSS palette",
+        "ok": true,
+        "detalle": "rgb(215, 186, 125)"
+      },
+      {
+        "nombre": "graphite style.css has syntax colors",
+        "ok": true,
+        "detalle": "4 colors"
+      },
+      {
+        "nombre": "graphite main.py has syntax colors",
+        "ok": true,
+        "detalle": "11 colors"
+      },
+      {
+        "nombre": "graphite diff highlights the changed characters",
+        "ok": true,
+        "detalle": "rgba(156, 204, 44, 0.2)"
+      },
+      {
+        "nombre": "graphite deleted lines keep syntax colors",
+        "ok": true,
+        "detalle": "5 colors"
+      },
+      {
+        "nombre": "graphite deleted CSS keeps the CSS palette",
+        "ok": true,
+        "detalle": "rgb(215, 186, 125)"
+      },
+      {
+        "nombre": "carbon app.ts has syntax colors",
+        "ok": true,
+        "detalle": "12 colors"
+      },
+      {
+        "nombre": "carbon editor background differs from aside",
+        "ok": true,
+        "detalle": "rgb(18, 18, 21) vs rgb(9, 9, 11)"
+      },
+      {
+        "nombre": "carbon footer shows the full path",
+        "ok": true,
+        "detalle": "/private/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-ui-editor-languages-aNBOfw/app.ts"
+      },
+      {
+        "nombre": "carbon index.html has syntax colors",
+        "ok": true,
+        "detalle": "8 colors"
+      },
+      {
+        "nombre": "carbon CSS selector in <style> uses the CSS palette",
+        "ok": true,
+        "detalle": "rgb(215, 186, 125)"
+      },
+      {
+        "nombre": "carbon style.css has syntax colors",
+        "ok": true,
+        "detalle": "4 colors"
+      },
+      {
+        "nombre": "carbon main.py has syntax colors",
+        "ok": true,
+        "detalle": "11 colors"
+      },
+      {
+        "nombre": "carbon diff highlights the changed characters",
+        "ok": true,
+        "detalle": "rgba(156, 204, 44, 0.2)"
+      },
+      {
+        "nombre": "carbon deleted lines keep syntax colors",
+        "ok": true,
+        "detalle": "5 colors"
+      },
+      {
+        "nombre": "carbon deleted CSS keeps the CSS palette",
+        "ok": true,
+        "detalle": "rgb(215, 186, 125)"
+      },
+      {
+        "nombre": "light app.ts has syntax colors",
+        "ok": true,
+        "detalle": "12 colors"
+      },
+      {
+        "nombre": "light editor background differs from aside",
+        "ok": true,
+        "detalle": "rgb(255, 255, 255) vs rgb(248, 250, 252)"
+      },
+      {
+        "nombre": "light footer shows the full path",
+        "ok": true,
+        "detalle": "/private/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-ui-editor-languages-aNBOfw/app.ts"
+      },
+      {
+        "nombre": "light index.html has syntax colors",
+        "ok": true,
+        "detalle": "8 colors"
+      },
+      {
+        "nombre": "light CSS selector in <style> uses the CSS palette",
+        "ok": true,
+        "detalle": "rgb(128, 0, 0)"
+      },
+      {
+        "nombre": "light style.css has syntax colors",
+        "ok": true,
+        "detalle": "4 colors"
+      },
+      {
+        "nombre": "light main.py has syntax colors",
+        "ok": true,
+        "detalle": "11 colors"
+      },
+      {
+        "nombre": "light diff highlights the changed characters",
+        "ok": true,
+        "detalle": "rgba(156, 204, 44, 0.25)"
+      },
+      {
+        "nombre": "light deleted lines keep syntax colors",
+        "ok": true,
+        "detalle": "5 colors"
+      },
+      {
+        "nombre": "light deleted CSS keeps the CSS palette",
+        "ok": true,
+        "detalle": "rgb(128, 0, 0)"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/orchestos-app-ts.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/orchestos-index-html.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/orchestos-style-css.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/orchestos-main-py.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/orchestos-diff-unified.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/orchestos-diff-split.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/graphite-app-ts.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/graphite-index-html.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/graphite-style-css.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/graphite-main-py.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/graphite-diff-unified.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/graphite-diff-split.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/carbon-app-ts.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/carbon-index-html.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/carbon-style-css.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/carbon-main-py.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/carbon-diff-unified.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/carbon-diff-split.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/light-app-ts.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/light-index-html.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/light-style-css.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/light-main-py.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/light-diff-unified.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/editor-languages/light-diff-split.png"
+    ]
+  },
+  {
+    "flujo": "diff-view",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "default diff stays unified and Changes stays flat",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "unified expands unchanged file contents",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "split pairs deletion left and addition right with correct numbers",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "panel controls do not persist defaults",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Expand folders disabled for List",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "mounted panel reflects defaults changed in Settings",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "local whitespace toggle clears line highlights",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "whitespace default empties patch and yields visible plus/minus zero",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "disabling whitespace filter restores highlights",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "tree compacts nested folders and starts collapsed",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "folder click reveals changes",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "split honors colorblind palette",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "tree and collapsed defaults survive reload",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "new diff opens Split after reload",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "local List toggle restores flat list without changing default",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "side by side search reaches Diff view",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "espacios search reaches Ignore whitespace",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "árbol search reaches Changes layout",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "carpetas search reaches Expand folders",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "dashboard loads without pageerrors",
+        "ok": true,
+        "detalle": "none"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/diff-view/split-default.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-15783/diff-view/split-colorblind-tree.png"
+    ]
+  }
+]

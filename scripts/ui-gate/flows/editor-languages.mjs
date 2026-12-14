@@ -34,6 +34,9 @@ export async function activeUsers(path: string): Promise<User[]> {
   </body>
 </html>
 `,
+  'style.css': `body { color: #abc; }
+html { display: block; }
+`,
   'main.py': `from dataclasses import dataclass
 
 
@@ -70,6 +73,7 @@ export default async function editorLanguages({ page, api, step, shot, cleanup }
       .replace('  name: string\n', '  name: string\n  email?: string\n')
       .replace('user.id > 0', 'user.id >= 0'),
   )
+  writeFileSync(join(root, 'style.css'), 'html { display: block; }\n')
   run('bun', ['run', join(process.cwd(), 'src/cli.ts'), 'init', root], process.cwd())
   writeGateRoles(root)
   const project = (await api('/api/projects')).data.find((item) => item.path === root)
@@ -108,6 +112,19 @@ export default async function editorLanguages({ page, api, step, shot, cleanup }
             .size,
       )
       await step(`${theme} ${name} has syntax colors`, colors >= 4, `${colors} colors`)
+      if (name === 'index.html') {
+        // CSS dentro de <style> con la paleta CSS de VS Code: selector dorado (oscuro) o granate (claro).
+        const selector = await editor
+          .locator('.cm-line span', { hasText: /^body$/ })
+          .first()
+          .evaluate((el) => getComputedStyle(el).color)
+        const expected = theme === 'light' ? 'rgb(128, 0, 0)' : 'rgb(215, 186, 125)'
+        await step(
+          `${theme} CSS selector in <style> uses the CSS palette`,
+          selector === expected,
+          selector,
+        )
+      }
       if (name === 'app.ts') {
         const bg = (selector) =>
           page
@@ -130,6 +147,38 @@ export default async function editorLanguages({ page, api, step, shot, cleanup }
     await page.locator('[data-diff-file="app.ts"]').click()
     await page.locator('[data-dev-diff-panel] .cm-editor').first().waitFor()
     await page.waitForTimeout(600)
+    const changedText = page.locator('[data-dev-diff-panel] .cm-changedText').first()
+    const charBg = (await changedText.count())
+      ? await changedText.evaluate((el) => getComputedStyle(el).backgroundColor)
+      : 'none'
+    await step(
+      `${theme} diff highlights the changed characters`,
+      /^rgba\(\d+, \d+, \d+, 0\.\d+\)$/.test(charBg),
+      charBg,
+    )
+    const deletedColors = await page
+      .locator('[data-dev-diff-panel] .cm-deletedChunk', { hasText: 'return' })
+      .first()
+      .evaluate(
+        (el) =>
+          new Set([...el.querySelectorAll('span')].map((span) => getComputedStyle(span).color))
+            .size,
+      )
+    await step(
+      `${theme} deleted lines keep syntax colors`,
+      deletedColors >= 3,
+      `${deletedColors} colors`,
+    )
+    await page.locator('[data-diff-file="style.css"]').click()
+    const cssDeleted = page
+      .locator('[data-dev-diff-panel] .cm-deletedChunk', { hasText: 'body' })
+      .locator('span', { hasText: /^body$/ })
+      .first()
+    await cssDeleted.waitFor()
+    const cssColor = await cssDeleted.evaluate((el) => getComputedStyle(el).color)
+    const cssExpected = theme === 'light' ? 'rgb(128, 0, 0)' : 'rgb(215, 186, 125)'
+    await step(`${theme} deleted CSS keeps the CSS palette`, cssColor === cssExpected, cssColor)
+    await page.locator('[data-diff-file="app.ts"]').click()
     await shot(`${theme}-diff-unified`)
     await page.getByRole('button', { name: 'Split', exact: true }).click()
     await page.waitForTimeout(600)

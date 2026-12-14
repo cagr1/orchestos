@@ -231,6 +231,16 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
     65 s) fuera del ciclo rápido y dentro de CI. Ejecutado por: criterio (Codex); revisó el diff Opus 5.5.
   - [ ] **USO.91.4 — Capa lenta para los tests con git/procesos reales.** Los 10 archivos "B" de USO.91.3 corren en
     `test:coverage`/CI, no en `test:changed`/`test:fast` diario. Decidir mecanismo (carpeta o sufijo) con evidencia.
+- [x] **USO.94.1 — Nits del editor como VS Code: CSS y diff por carácter.** (pendiente menor de USO.94)
+  Hecho 12-14: CSS, también dentro de `<style>`, con la paleta CSS de VS Code (selectores `#D7BA7D`/`#800000`,
+  propiedades, valores, at-rules) vía clases `cm-css-*` con ámbito CSS (`code-theme.ts`); en archivos `.css` también
+  sin ámbito, para que el diff pinte las líneas borradas. Diff unificado y dividido con resaltado por carácter encima
+  del fondo de línea (`DevDiffPanel.tsx`, paleta normal y daltónica). Límite: dentro de `<style>` de un HTML, las
+  líneas borradas usan la paleta general (`@codemirror/merge` las pinta sin ámbito).
+  Gate en vivo: Playwright `bun run ui:gate editor-languages diff-view` 40/40 y 20/20 en dashboard real, 4 temas;
+  `docs/done/evidence/USO.94.1/ui-gate-result.json` + capturas. Pasos nuevos rojos sin el cambio (selector azul).
+  QA Codex 2 rondas: 2 hallazgos arreglados con paso de gate (sintaxis de líneas borradas; CSS borrado).
+  Ejecutado por: Opus 5.5 (fix chico); revisó Codex (qa). Sin delegación: archivos ya en contexto.
 - [x] **USO.92 — El update de Codex falla si el dashboard corre dentro de Orca.** Orca exporta `CODEX_HOME` de su
   cuenta (`…/orca/codex-accounts/…/home`); `provider-update.ts:84` lo hereda y `codex update` no reconoce su
   instalación standalone en `~/.codex/packages/standalone` ("Could not detect the Codex installation method").

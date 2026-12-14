@@ -87,7 +87,18 @@ function diffTheme(mode: ReturnType<typeof useThemeMode>) {
       [removedLine]: { backgroundColor: `rgba(255,0,0,${removedOpacity})` },
       [lines(addedLine)]: { backgroundColor: `rgba(0,122,255,${addedOpacity})` },
       [lines(removedLine)]: { backgroundColor: `rgba(255,128,0,${removedOpacity})` },
-      '.cm-changedText, .cm-deletedChunk .cm-deletedText': { background: 'none !important' },
+      // Por carácter, sobre el fondo de la línea, como VS Code (`diffEditor.inserted/removedTextBackground`).
+      [`${addedLine.replace('.cm-changedLine', '.cm-changedText')}, & .cm-changedText`]: {
+        background: `rgba(156,204,44,${addedOpacity}) !important`,
+      },
+      [`${removedLine.split(', ')[0]?.replace('.cm-changedLine', '.cm-changedText')}, & .cm-deletedChunk .cm-deletedText`]:
+        { background: `rgba(255,0,0,${removedOpacity}) !important` },
+      [lines(`${addedLine.replace('.cm-changedLine', '.cm-changedText')}, & .cm-changedText`)]: {
+        background: `rgba(0,122,255,${addedOpacity}) !important`,
+      },
+      [lines(
+        `${removedLine.split(', ')[0]?.replace('.cm-changedLine', '.cm-changedText')}, & .cm-deletedChunk .cm-deletedText`,
+      )]: { background: `rgba(255,128,0,${removedOpacity}) !important` },
       '.cm-deletedChunk': { paddingLeft: '4px' },
       '.cm-line, .cm-deletedLine': { lineHeight: '1.5rem' },
     },

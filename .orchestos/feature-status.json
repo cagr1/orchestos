@@ -36,6 +36,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.94.1",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Nits del editor como VS Code: CSS y diff por carácter",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "USO.92",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

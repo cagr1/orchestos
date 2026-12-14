@@ -1,12 +1,15 @@
+import { cssLanguage } from '@codemirror/lang-css'
 import {
   HighlightStyle,
   LanguageDescription,
   LanguageSupport,
   LRLanguage,
   language,
+  languageDataProp,
   syntaxHighlighting,
   syntaxTree,
   syntaxTreeAvailable,
+  type TagStyle,
 } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { type EditorState, type Extension, RangeSetBuilder } from '@codemirror/state'
@@ -17,7 +20,7 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from '@codemirror/view'
-import { getStyleTags, styleTags, Tag, tags } from '@lezer/highlight'
+import { getStyleTags, styleTags, Tag, tagHighlighter, tags } from '@lezer/highlight'
 import { useEffect, useState } from 'react'
 
 type ThemeMode = 'dark' | 'light'
@@ -31,6 +34,8 @@ export async function languageFor(path: string): Promise<Extension> {
     LanguageDescription.matchFilename(languages, filename.toLowerCase())
   if (!description) return []
   const support = await description.load()
+  // En un archivo CSS el resaltador va también sin ámbito: el diff pinta las líneas borradas sin él.
+  if (support.language === cssLanguage) return [support, syntaxHighlighting(cssHighlighter)]
   if (support.language instanceof LRLanguage && support.language.name === 'json') {
     return new LanguageSupport(
       support.language.configure({ props: [jsonPropertyTags] }),
@@ -75,9 +80,9 @@ const palette = {
   },
 }
 
-export function vscodeHighlight(mode: ThemeMode): HighlightStyle {
+function vscodeSpecs(mode: ThemeMode): TagStyle[] {
   const colors = palette[mode]
-  return HighlightStyle.define([
+  return [
     { tag: [tags.variableName, tags.propertyName], color: colors.variable },
     { tag: jsonPropertyName, color: colors.jsonProperty },
     {
@@ -95,7 +100,11 @@ export function vscodeHighlight(mode: ThemeMode): HighlightStyle {
     { tag: tags.attributeName, color: colors.attribute },
     { tag: tags.angleBracket, color: colors.angle },
     { tag: tags.heading, color: colors.keyword, fontWeight: 'bold' },
-  ])
+  ]
+}
+
+export function vscodeHighlight(mode: ThemeMode): HighlightStyle {
+  return HighlightStyle.define(vscodeSpecs(mode))
 }
 
 const bracketPalette = {
@@ -202,10 +211,47 @@ export function bracketColors(mode: ThemeMode): Extension {
   )
 }
 
+/** VS Code pinta CSS con su propia paleta (selectores dorados, propiedades celestes), también dentro de `<style>`. */
+const cssPalette = {
+  dark: { selector: '#D7BA7D', property: '#9CDCFE', value: '#CE9178', atRule: '#C586C0' },
+  light: { selector: '#800000', property: '#E50000', value: '#0451A5', atRule: '#AF00DB' },
+}
+
+/**
+ * Clases propias y el tema de la vista (`.ͼtema .cm-css-*`, más específico que las de la paleta general): en CSS ganan
+ * sin depender del orden de las hojas de estilo. La general queda sin ámbito: el diff pinta los bloques borrados sin él.
+ */
+const cssHighlighter = tagHighlighter([
+  {
+    tag: [tags.tagName, tags.className, tags.constant(tags.className), tags.labelName],
+    class: 'cm-css-selector',
+  },
+  { tag: tags.propertyName, class: 'cm-css-property' },
+  { tag: [tags.atom, tags.color], class: 'cm-css-value' },
+  { tag: tags.definitionKeyword, class: 'cm-css-at-rule' },
+])
+
+function cssHighlight(mode: ThemeMode): Extension {
+  const colors = cssPalette[mode]
+  return [
+    syntaxHighlighting({
+      style: (styleTags) => cssHighlighter.style(styleTags),
+      scope: (type) => type.prop(languageDataProp) === cssLanguage.data,
+    }),
+    EditorView.theme({
+      '.cm-css-selector': { color: colors.selector },
+      '.cm-css-property': { color: colors.property },
+      '.cm-css-value': { color: colors.value },
+      '.cm-css-at-rule': { color: colors.atRule },
+    }),
+  ]
+}
+
 export function codePalette(mode: ThemeMode): Extension {
   return [
     EditorView.theme({ '.cm-content': { color: palette[mode].text } }),
     syntaxHighlighting(vscodeHighlight(mode)),
+    cssHighlight(mode),
     bracketColors(mode),
   ]
 }

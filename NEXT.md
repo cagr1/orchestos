@@ -14,13 +14,12 @@ sesión, un worktree (PROC.6 `facb0b72`, vault `136b8e7`); CI verde tras `740412
 Files con la fuente del chat (`eb56d84e`); cambios sin commit entre turnos (USO.96.1 `b086624d`, en vivo Claude y Codex);
 lote con "Next action" inequívoca (USO.98.1 `bd028056`); cuenta de Codex = `~/.codex` también en Settings (USO.92
 `07384b92`) y su último fallo de update visible tras recargar; `bun run test:changed` ~8 s (USO.91.2); −50 s
-de esperas en tests (USO.91.3).
+de esperas en tests (USO.91.3); CSS y diff por carácter como VS Code (USO.94.1).
 
 ## Orden — todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. Abiertos menores: USO.94 nits (selector CSS en `<style>`, diff por carácter); USO.91.4 (capa lenta); medir
-   USO.90/91 en Windows.
+1. Abiertos menores: USO.91.4 (capa lenta para tests con git/procesos); medir USO.90/91 en Windows.
 2. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
    detectar y corregir los últimos fallos con el flujo completo.
 3. **USO.74.2** (rewind con archivos): tras NORTE.2 en vivo (`PLAN.md`); falta su spec. NORTE.2.6 sigue condicionado
