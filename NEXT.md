@@ -7,29 +7,28 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 ## Rumbo
 Codo a codo (Carlos, 12-08): ver la web en vivo, señalar, mandarlo al chat y ver el cambio (NORTE.2). Ensayo
 automático antes de llamar a Carlos: `node scripts/live/norte2-ensayo.mjs <out>` (A ≤ 15 min, B ≤ 3, C ≤ 10).
-13-12: USO.93 lotes 2 (bloques del turno en vivo `226db73a`), 3a (Send↔Stop `c332dd37`), 3b (`IconSwap`, Copy→check
-`2dfe8c04`), 3c (reduced-motion en todo, test `lib/reduced-motion.test.ts` `73cd043d`); USO.89 cerrado (CLI roto →
-"Not installed correctly" + Reinstall `74db41bd`, evidencia `2366dcfb`); USO.78.1 en código `c618f177`; USO.95 nota
-"not this chat" retirada `c0c49573`; gate nuevo `ui:gate turn-blocks`.
+13-12 (Opus): arranque con el lote de NEXT.md (PROC.5 `28912160`); PLAN.md solo lo abierto (`4f27d6d7`); chat con el
+lote en contexto (USO.98 `9485f121`); al retomar, solo lo que cambió (USO.96 `d7819aef`, QA Codex `3f48884b`); una
+sesión, un worktree (PROC.6 `facb0b72`, vault `136b8e7`); CI verde tras `740412e3` y `ddba4b08`.
 
 ## Orden — todo en `/effort medium`
-0. Roster temporal Claude (`DELEGATE_ROSTER=.git/roster-claude.conf`) mientras Codex no tenga cupo. Rojos previos:
-   `shell-look`/`chat-streaming` (anillo de contexto, ventanas 1M), `chat-turn-details` (esfuerzo de Codex),
-   `chat-settings` intermitente.
-1. **USO.93** — queda: paneles con ancho animado (choca con "solo
-   opacity/transform") y popover de updates de CLI (ver PLAN). USO.78.1: ver Solo/Team en vivo y cerrarlo.
+0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
+   `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
+1. **USO.93** — queda: paneles con ancho animado (choca con "solo opacity/transform") y popover de updates de CLI.
+   USO.78.1: ver Solo/Team en vivo y cerrarlo.
 2. **NORTE.2 en vivo con Carlos**; luego NORTE.2.6 (spec listo, espera GO de la plantilla de `delegate`) y USO.74.2.
-3. Abiertos menores: USO.94 nits (selector CSS en `<style>`, resaltado por carácter); USO.91.2 (`test:changed`), USO.91.3 (16 archivos = 60 % del tiempo), USO.92 (guardar salida
-   del update, cuenta de Orca en Codex), medir todo lo de USO.90/91 en Windows.
+3. Abiertos menores: USO.94 nits; USO.91.2 (`test:changed`), USO.91.3 (16 archivos = 60 % del tiempo), USO.92
+   (guardar salida del update, cuenta de Orca en Codex), medir USO.90/91 en Windows.
 
 ## Decisiones pendientes de Carlos
+- Activar `git -C <repo principal> config agent.worktreeOnly true` cuando Codex suelte el árbol principal.
+- USO.99 (plan en `docs/specs/USO.99.md`): la tarea arranca con memoria de sus dependencias + commits; recomendado GO.
 - USO.97: herramienta para build/test/lint sin tumbar el dev server; recomendado sí, solo comandos del perfil.
-- GO a la plantilla de `delegate` (`~/.agent-method/bin/delegate:120`, método de todos los proyectos): caso no
-  cubierto → si es reversible y no es decisión de producto, elegir lo más simple, seguir y anotarlo en "Supuestos";
-  si es producto/permiso/destructivo, hacer el resto y devolver esa parte con opciones y recomendación.
-  Evidencia: INS-2026-039 (Copilot `--no-ask-user`, guía de Anthropic, Devin; T3/Orca sin política publicada).
-- Rama `fix/cli-standalone-update` (`1d29a2bd`, CLI.4): USO.92 (`10380da6`) ya resuelve el update de Codex bajo
-  Orca en master; recomendado borrarla tras comparar (borrar rama remota = confirmación de Carlos).
+- GO a la plantilla de `delegate` (`~/.agent-method/bin/delegate:120`): caso no cubierto → si es reversible y no es
+  producto, lo más simple y anotarlo en "Supuestos"; si es producto/permiso/destructivo, devolver esa parte con
+  opciones y recomendación. Evidencia: INS-2026-039.
+- Rama `fix/cli-standalone-update` (`1d29a2bd`, CLI.4): USO.92 ya lo resuelve en master; recomendado borrarla.
+- Vault `MemoriesMD`: commits `8282200` y `136b8e7` sin subir (hay cambios tuyos sin commitear).
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.1 lo toca)
 - USO.88 (cierre tras `result` con hijo en segundo plano): la corrida 9 murió por cupo antes de probarlo.
