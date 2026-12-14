@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-14",
+  "gate": "Playwright Chromium, Dev 1280x800",
+  "navigationPx": [256, 256],
+  "inspectorPx": [300, 300],
+  "intermediateOpacityFrames": { "normal": [15, 15], "reduced": [0, 0] },
+  "resizeHandleVisibleOnClose": false,
+  "remainingProjects": 0,
+  "flows": { "shell-look": "75/75", "dev-session-tabs": "65/65" }
+}

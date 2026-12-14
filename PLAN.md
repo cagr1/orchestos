@@ -239,59 +239,19 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
 - [x] **USO.93.4 — Mostrar una sola vez el resultado de actualizar un CLI y permitir reintentar.**
   Hecho: error desplegable sin duplicar, al reintentar se limpia y el éxito sustituye al botón. QA Opus 5.5.
   Texto visible: «Updated» confirma la acción cuando la versión tarda en llegar y el check solo sería ambiguo.
-  Gate en vivo: navegador Playwright con npm aislado, fallo y reintento. docs/done/evidence/USO.93.4-live.json
+  Gate en vivo: navegador Playwright con npm aislado, fallo y reintento. `docs/done/evidence/USO.93.4-live.json`
   Ejecutado por: claude-sonnet-5-5 y gpt-6-luna · Spec: docs/specs/USO.93.md
 
-- [ ] **USO.93 — Micro-interacciones: el estado del agente se ve en todas partes.** (Carlos, 12-11, después de
-  USO.90; referentes Orca y Claude Desktop) Hoy: solo un spinner en la pestaña de Dev (`DevSessionTabs.tsx:194`),
-  `shimmer` al pensar y 95 `transition-colors`; "reducir movimiento" solo en 3 componentes. Primero: grabar Orca y
-  Claude Desktop con un agente trabajando, lado a lado con OrchestOS. Primer lote: (1) estado del agente en
-  sidebar y pestaña (trabajando / espera aprobación / listo / falló), (2) entrada de bloques en el hilo. Después:
-  composer (Send→Stop, mensaje que viaja), feedback de acciones (copiar, guardar, update de CLI), paneles con
-  ancho animado, skeletons. Reglas: 2–3 duraciones y una curva comunes, solo `opacity`/`transform`,
-  `prefers-reduced-motion` en todo, sin CSS nuevo (Tailwind + `motion`); cada pieza se cierra con grabación.
-  Referencia vista por Carlos (12-11): en Orca, al terminar el agente la pestaña se tiñe de amarillo translúcido
-  (aviso "listo, mira esto") y aparece un icono pequeño a la izquierda del logo del agente. Bundles de Orca: entrada
-  de tarjeta 240 ms `cubic-bezier(.2,0,0,1)`, salida 180 ms `cubic-bezier(.4,0,1,1)`, bloques del chat fade 300 ms
-  `ease-out`, todo anulado con reduced-motion. Hoy en OrchestOS "listo" no avisa: la pestaña solo tiene spinner
-  mientras corre (`DevSessionTabs.tsx:191`) y la sidebar un check gris, sin estado de fallo (`ShellSidebar.tsx:402`).
-  Lote 1a hecho 12-11 (GO de Carlos: mismo mensaje que Orca sin copiarlo): estado en el
-  icono del agente (`AgentStatusIcon.tsx`) en pestaña, hilos y agentes de la sidebar: anillo que gira = trabajando,
-  punto 6 px = listo sin ver (acento) / aprobación (ámbar, pulso 4 s) / falló (rojo); se limpia al abrir; sin ver
-  persiste en `localStorage`. Gates: tsc, lint, 5 tests, `ui:gate dev-session-tabs` 50/50,
-  `dev-tab-close-running` 10/10, `notifications` 10/10, `appearance` 23/23. Ejecutado por: gpt-6.2-sol (criterio).
-  Lote 1b hecho 12-11: "delegando" (Carlos: Orca usa lucide `activity`; aquí el anillo se parte en dos arcos).
-  Servidor: `delegating` en la lista de sesiones, del turno en memoria (`chat-turn-registry.ts`, `Agent`/`Task`
-  pendientes). Solo Claude: en `~/.codex/sessions` no hay ninguna llamada real a `spawn_agent` → Codex `false`
-  hasta tener captura. Gates: tsc, lint, 60 tests, `ui:gate dev-session-tabs` 50/50, `dev-tab-close-running`
-  10/10, `notifications` 10/10. Ejecutado por: gpt-6.2-sol (criterio; 2 paradas por spec incompleto).
-  Lote 1c hecho 12-11 (Carlos: "si estoy en otro tab y termina, ¿me entero?"): `GET /api/chat/activity` (turnos
-  activos de todos los proyectos, en memoria) y la fila del proyecto muestra el estado agregado aunque esté plegada.
-  Aprobación de otros proyectos fuera (la calcula la UI con `tasks.yaml`). Gate: `dev-session-tabs` 53/53 con
-  capturas de "listo sin ver" (`docs/done/evidence/USO.93-1c-live.json`), `dev-tab-close-running` 10/10,
-  `notifications` 10/10, 62 tests. Ejecutado por: gpt-6.2-sol (criterio; 1 parada por spec).
-  Visto en captura: la señal de "listo sin ver" es muy discreta (punto de 6 px, línea de 2 px); Carlos decide si
-  sube. Lote 1d (13-12): ver USO.93.1.
-  Lote 2 hecho 13-12 (entrada de bloques): cada bloque que crece el turno en vivo (razonamiento, texto, grupo de
-  herramientas) entra con fundido 300 ms ease-out (`blockEnter`, `springs.ts`); lo ya presente al abrir un turno
-  retomado no anima; reduced-motion → opacidad 1. Causa hallada: `<AnimatePresence initial={false}>` del turno en
-  vivo dejaba `initial:false` memorizado en el contexto de Motion y anulaba toda entrada debajo (también la burbuja).
-  Gate nuevo `ui:gate turn-blocks` 2/2 (Claude haiku, real); `chat-streaming` 26/27 (rojo previo: anillo de
-  contexto con ventanas de 1M, mismo origen que `shell-look`). QA Opus 5.5: 2 defectos corregidos (bloques con
-  clave por `seq` del primer paso, no por índice; bloque en vivo remontado por sesión); efecto declarado: al abrir un
-  chat que ya trabaja, el bloque en vivo entra con fundido de 150 ms. tsc, lint, `test:fast` 3655/3655.
-  Ejecutado por: claude-opus-5-5 (fix chico del cerebro).
-  Lote 3a hecho 13-12 (composer Send→Stop): la flecha y el cuadrado se cruzan (opacidad + escala, `spring.fast`);
-  reduced-motion → instantáneo; tooltip "Detener" → "Stop" (UI en inglés). Gate `chat-stop` 26/26 con paso nuevo
-  (un solo icono en Stop). `test:fast` 3655/3655. QA Opus 5.5: sin defectos. Entrada del mensaje en USO.93.3.
-  Lote 3b hecho 13-12 (feedback de copiar): `IconSwap` (`components/ui/icon-swap.tsx`) cruza iconos en la misma
-  celda de grid; lo usan Send/Stop y los 6 botones Copy→Check de Chat y Dev. Gates `chat-stop` 26/26 y
-  `chat-answer-actions` 8/8 (paso nuevo en Chat y Dev). QA Opus 5.5: sin defectos. Copy URL del Preview cierra su
-  menú al copiar: sin check a propósito. Update de CLI en USO.93.4.
-  Lote 3c hecho 13-12 (reduced-motion en todo): skeleton `pulse` y punto `ping` → `motion-safe:`; el shimmer de
-  "Thinking…" lleva `motion-reduce:animate-none!` en sus 5 usos (`!`: `.shimmer-text` va sin capa y gana a la
-  utilidad; medido en Chromium). Spinners se quedan (progreso). Test `lib/reduced-motion.test.ts` (rojo verificado con
-  `hover:`, `.ts` y shimmer sin freno). QA Opus 5.5: 2 escapes del test, corregidos. El lint impide crecer el CSS.
+- [x] **USO.93.5 — Deslizar la navegación y el inspector sin deformar el contenido.**
+  Hecho: navegación e inspector se desplazan 16 px al alternar por botón o atajo. Conservan ancho, sin escala.
+  Gate en vivo: navegador Playwright, shell-look 75/75 y dev-session-tabs 65/65. `docs/done/evidence/USO.93.5-live.json`
+  Ejecutado por: claude-sonnet-5-5 · Spec: docs/specs/USO.93.5.md
+
+- [x] **USO.93 — Micro-interacciones: el estado del agente se ve en todas partes.**
+  Hecho: estado del agente, bloques, acciones, movimiento reducido, actualizaciones y paneles. Detalle en docs/done/bloque-USO.md.
+  Gate en vivo: navegador Playwright, paneles con y sin movimiento. `docs/done/evidence/USO.93.5-live.json`
+  Ejecutado por: claude-sonnet-5-5 · Spec: docs/specs/USO.93.5.md
+
 - [x] **USO.96 — "Qué cambió desde tu último turno" en vez de repetir todo el estado.** (misma crítica.) Hoy cada
   turno reinyecta el bloque completo de tareas (`chat-context.ts:157`) y nada avisa de commits u horas pasadas.
   Propuesta: al retomar sesión, un bloque corto de diferencias (commits desde el último turno, tareas que cambiaron,

@@ -60,11 +60,19 @@
       "closedDate": null
     },
     {
+      "id": "USO.93.5",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Deslizar la navegación y el inspector sin deformar el contenido",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "USO.93",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "Micro-interacciones: el estado del agente se ve en todas partes",
-      "status": "open",
+      "status": "done",
       "closedDate": null
     },
     {

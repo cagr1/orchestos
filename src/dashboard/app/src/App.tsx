@@ -147,6 +147,7 @@ import type { DevServer } from './components/layout/DevServersEntry'
 import { ShellHeader } from './components/layout/ShellHeader'
 import { ShellSidebar } from './components/layout/ShellSidebar'
 import { ShellStatusBar } from './components/layout/ShellStatusBar'
+import { SlidePane } from './components/layout/SlidePane'
 import {
   OrchestSettingsView,
   type ProjectSubTab,
@@ -226,6 +227,8 @@ export default function App() {
   const [settingsSearchSignal, setSettingsSearchSignal] = useState(0)
   const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState<boolean>(true)
   const [isRightInspectorOpen, setIsRightInspectorOpen] = useState<boolean>(true)
+  const [navToggles, setNavToggles] = useState(0)
+  const [inspectorToggles, setInspectorToggles] = useState(0)
 
   // Projects state
   const [projects, setProjects] = useState<ProjectItem[]>([])
@@ -2470,10 +2473,12 @@ export default function App() {
         break
       case 'toggle-sidebar':
         if (mode === 'settings') return false
+        setNavToggles((count) => count + 1)
         setIsLeftSidebarOpen((open) => !open)
         break
       case 'toggle-right-panel':
         if (!showCodeTools || mode !== 'dev') return false
+        setInspectorToggles((count) => count + 1)
         setIsRightInspectorOpen((open) => !open)
         break
       case 'new-terminal':
@@ -2639,15 +2644,19 @@ export default function App() {
           onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
           onToggleLeftSidebar={
             mode !== 'settings'
-              ? () =>
-                  mode === 'dev' && browserOnly
-                    ? setBrowserNavOpen((open) => !open)
-                    : setIsLeftSidebarOpen((open) => !open)
+              ? () => {
+                  setNavToggles((count) => count + 1)
+                  if (mode === 'dev' && browserOnly) setBrowserNavOpen((open) => !open)
+                  else setIsLeftSidebarOpen((open) => !open)
+                }
               : undefined
           }
           onToggleRightInspector={
             mode === 'dev' && showCodeTools
-              ? () => setIsRightInspectorOpen(!isRightInspectorOpen)
+              ? () => {
+                  setInspectorToggles((count) => count + 1)
+                  setIsRightInspectorOpen(!isRightInspectorOpen)
+                }
               : undefined
           }
           isRightInspectorOpen={isRightInspectorOpen}
@@ -2667,7 +2676,7 @@ export default function App() {
         {/* Main App Workspace Layout */}
         <div data-shell-workspace className="flex-1 flex overflow-hidden">
           {/* Left Sidebar: ONLY shown in Chat and Dev modes (Hidden in Settings for full-screen mode, Requirement 7) */}
-          <div className={navOpen ? 'flex shrink-0' : 'hidden'}>
+          <SlidePane side="left" open={navOpen} toggles={navToggles}>
             <ShellSidebar
               newChatSignal={newChatSignal}
               mode={mode}
@@ -2697,7 +2706,7 @@ export default function App() {
               onDeleteProject={handleDeleteProject}
               onCreateAgentInProject={handleCreateAgentInProject}
             />
-          </div>
+          </SlidePane>
 
           {/* Panel: everything right of the sidebar, a lighter surface under the header */}
           <div
@@ -3192,24 +3201,31 @@ export default function App() {
             </div>
 
             {/* Right Inspector: ONLY available in Dev mode, toggleable via top header button */}
-            {mode === 'dev' && showCodeTools && isRightInspectorOpen && currentProject && (
-              <OrcaRightInspector
-                codes={codes}
-                key={currentProject.id}
-                currentProject={currentProject}
-                projects={projects}
-                activeFilePath={activeDevTab?.type === 'file' ? activeDevTab.path : null}
-                activeDiffPath={activeDevTab?.type === 'diff' ? activeDevTab.path : null}
-                onOpenDiff={(request) =>
-                  updateDevTabs(activeProjectId, (tabs) => openPathTab(tabs, request))
-                }
-                onDiffRefresh={() => setDiffRevision((value) => value + 1)}
-                onOpenFile={handleOpenFile}
-                historySessions={historySessions}
-                onRestoreAgentToSidebar={handleRestoreAgent}
-                onDeleteHistorySession={handleDeleteHistorySession}
-              />
-            )}
+            <SlidePane
+              side="right"
+              open={isRightInspectorOpen}
+              toggles={inspectorToggles}
+              unmountClosed
+            >
+              {mode === 'dev' && showCodeTools && currentProject && (
+                <OrcaRightInspector
+                  codes={codes}
+                  key={currentProject.id}
+                  currentProject={currentProject}
+                  projects={projects}
+                  activeFilePath={activeDevTab?.type === 'file' ? activeDevTab.path : null}
+                  activeDiffPath={activeDevTab?.type === 'diff' ? activeDevTab.path : null}
+                  onOpenDiff={(request) =>
+                    updateDevTabs(activeProjectId, (tabs) => openPathTab(tabs, request))
+                  }
+                  onDiffRefresh={() => setDiffRevision((value) => value + 1)}
+                  onOpenFile={handleOpenFile}
+                  historySessions={historySessions}
+                  onRestoreAgentToSidebar={handleRestoreAgent}
+                  onDeleteHistorySession={handleDeleteHistorySession}
+                />
+              )}
+            </SlidePane>
           </div>
         </div>
         <ShellStatusBar
