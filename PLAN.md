@@ -69,7 +69,7 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
 
 - [ ] **NORTE.2 — Una web desde cero, codo a codo.** Sesión real con Carlos, proyecto nuevo (no copia): primera
   versión en < 15 min; cada vuelta señalar → cambio visible en < 2 min. Se mide en vivo; NORTE.1 queda retirado.
-  - [ ] **NORTE.2.1 — Ensayo automático antes de hacerlo con Carlos.** (Carlos, 2026-12-10: "no probarlo a medias")
+  - [x] **NORTE.2.1 — Ensayo automático antes de hacerlo con Carlos.** (Carlos, 2026-12-10: "no probarlo a medias")
     Script que recorre proyecto vacío → primera versión → señalar → cambio → primera tarea, con agentes Codex, y
     deja tiempos y fallos. Spec: `docs/specs/NORTE.2.1.md`.
     Ensayo 1 (12-10, `docs/done/evidence/NORTE.2.1/ensayo-1.log`): A falla a los 20 min — el agente de Dev propuso
@@ -79,13 +79,13 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     creado. Enter envió siempre (USO.82 no aparece). Script corregido: la tarea arranca sola, sin botón Run.
     Ensayo 3 (12-10, tras 2.2–2.5): **A pasa en 3 min 6 s** (edita directo, Browser carga solo). B falla (2.7);
     C falla (2.8, 2.9). Evidencia: `docs/done/evidence/NORTE.2.1/ensayo-3.json`.
-  - [ ] **NORTE.2.2 — Vista previa automática.** OrchestOS levanta el servidor de desarrollo del proyecto y el
+  - [x] **NORTE.2.2 — Vista previa automática.** OrchestOS levanta el servidor de desarrollo del proyecto y el
     Browser lo carga solo. GO de Carlos 2026-12-10. Corrección (12-10): el arranque ya existía al abrir el Browser
     (`DevPreviewPanel.tsx` → `/api/dev-processes/command`, `dev-processes.ts` `projectDevCommand` con install); fallaba
     porque en un proyecto vacío no hay comando y no reintentaba. Hecho: reintenta cada 1,5 s con el Browser activo
     hasta ver un proceso vivo con URL o un comando. Test `NORTE.2.2` (rojo sin el arreglo), 7/7. Falta: gate en vivo
     (ensayo 2). Sin delegación: fix chico del cerebro. Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): sin defectos
-  - [ ] **NORTE.2.3 — En Dev el agente edita, no propone tarea.** Salvo que se le pida una tarea. GO de Carlos 2026-12-10.
+  - [x] **NORTE.2.3 — En Dev el agente edita, no propone tarea.** Salvo que se le pida una tarea. GO de Carlos 2026-12-10.
     Hecho (código): turno de Dev (`mode: 'code'`, con proyecto, no `/cut`) con `approvalMode` `auto-edit`/`full` →
     Codex `workspace-write` (también en hilos ya creados, por turno) y Claude `Edit,Write` (+`Bash` en `full`) con
     `acceptEdits`; `supervised` y Chat siguen en solo lectura. Prompt: edita directo, `create_task` solo si se pide.
@@ -128,6 +128,10 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     Gate en vivo: `docs/done/evidence/NORTE.2.14/live.json` (sin auto-arranque, Start, reemplazo en la misma
     pestaña, Browser en el servidor nuevo; capturas miradas). Sin delegación (plantilla de `delegate` en decisión).
     Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): 7 defectos, corregidos
+  Ensayo 9 (12-14, tras VIS.7.3 y NORTE.2.15, `docs/done/evidence/NORTE.2.1/ensayo-9.json`): A 3 min 5 s (edita
+  directo, una sola terminal `npm install && npm run dev`), B 37 s, C 2 min 52 s (done, QA pass). Gate en vivo de
+  2.1, 2.2, 2.3 y 2.5: cerrados. Visto y anotado: en B una captura del agente en el chat salió en blanco (la tomó
+  antes de pintar); no bloquea.
   - [x] **NORTE.2.15 — Sin red, el agente no instala y el Browser queda en blanco.** (ensayo 7, 12-14) NORTE.2.14
     mandó la instalación a la shell del agente; la de Codex (`workspace-write`) no tiene red: `npm install` →
     `ENOTCACHED`, el agente improvisó un servidor estático con React por CDN y el Browser quedó en la primera carga
@@ -206,7 +210,7 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     Sin delegación: fix chico del cerebro. Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): sin defectos
   Después de NORTE.2 (Carlos, 12-10): varios agentes en paralelo sin pisarse (`IDEAS.md` #56). Hoy corre una
   tarea a la vez; primero se cierran los pendientes de NORTE.2.
-  - [ ] **NORTE.2.5 — Un turno de Dev que edita no se corta a los 2 min.** (ensayo 2, 12-10: turno de Codex muerto a
+  - [x] **NORTE.2.5 — Un turno de Dev que edita no se corta a los 2 min.** (ensayo 2, 12-10: turno de Codex muerto a
     los 121 s sin escribir nada) El tope de 120 s del chat (`handlers/chat.ts`) era para respuestas de texto. Hecho:
     `chatTurnTimeoutMs` (`src/chat/turn-timeout.ts`) da 30 min con `canEdit` (Stop corta antes), 120 s sin; `POST
     /api/chat` sin `idleTimeout` de 60 s (`server.ts`, qa P1). Test `turn-timeout.test.ts`. Falta: gate en vivo (ensayo 3).

@@ -1,0 +1,81 @@
+{
+  "phases": {
+    "A": {
+      "ms": 185388,
+      "ok": true,
+      "error": null,
+      "screenshots": ["A.png"],
+      "enterAt": 1797286512573,
+      "queued": true,
+      "enterFailed": false,
+      "proposedTaskInsteadOfEdit": false,
+      "previewMs": 185375,
+      "withinTarget": true,
+      "browserUrl": "http://127.0.0.1:62279/",
+      "gitExists": true,
+      "devProcesses": [
+        {
+          "command": "npm install && npm run dev",
+          "origin": "agent",
+          "code": null,
+          "url": "http://localhost:5173/"
+        }
+      ],
+      "terminalTabs": ["npm install && npm run dev"]
+    },
+    "B": {
+      "ms": 36992,
+      "ok": true,
+      "error": null,
+      "screenshots": ["B-composer.png", "B.png"],
+      "enterAt": 1797286698232,
+      "queued": true,
+      "enterFailed": false,
+      "changeMs": 36992,
+      "withinTarget": true,
+      "devProcesses": [
+        {
+          "command": "npm install && npm run dev",
+          "origin": "agent",
+          "code": null,
+          "url": "http://localhost:5173/"
+        }
+      ],
+      "terminalTabs": ["npm install && npm run dev"]
+    },
+    "C": {
+      "ms": 171689,
+      "ok": true,
+      "error": null,
+      "screenshots": ["C.png"],
+      "enterAt": 1797286735354,
+      "queued": true,
+      "enterFailed": false,
+      "taskId": "chat-4c78a270-ad4a-400a-9e90-519c2c5fedd2",
+      "gitBeforeTask": true,
+      "uso59Failed": false,
+      "launchControl": "auto",
+      "status": "done",
+      "retryCount": 0,
+      "qaVerdict": "pass",
+      "launch": {
+        "id": "1ece1a52-6169-4175-a954-a5046e3a150a",
+        "startedAt": "2026-12-14T22:19:21.195Z",
+        "settled": {
+          "outcome": "completed",
+          "reason": null
+        }
+      },
+      "devProcesses": [
+        {
+          "command": "npm install && npm run dev",
+          "origin": "agent",
+          "code": null,
+          "url": "http://localhost:5173/"
+        }
+      ],
+      "terminalTabs": ["npm install && npm run dev"]
+    }
+  },
+  "totalMs": 398605
+}
