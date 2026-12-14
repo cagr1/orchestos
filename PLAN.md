@@ -58,7 +58,14 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
   Gate en vivo: Playwright `docs/done/evidence/VIS.7.1-live.json` recálculo correcto en ambas corridas. Scroll en VIS.7.3.
   Ejecutado por: Codex · Spec: docs/specs/VIS.7.1.md
 
-- [ ] **VIS.7.3 — Desplazamiento al fondo intermitente en chat-streaming.** Una de dos corridas falló al medir el fondo con ocho muestras, tras 27/27. Evidencia en docs/done/evidence/VIS.7.1-live.json. Distinguir desfase de render de pérdida de seguimiento sin relajar los 2 px.
+- [x] **VIS.7.3 — Desplazamiento al fondo intermitente en chat-streaming.** Una de dos corridas falló al medir el fondo con ocho muestras, tras 27/27. Evidencia en docs/done/evidence/VIS.7.1-live.json. Distinguir desfase de render de pérdida de seguimiento sin relajar los 2 px.
+  Causa: carrera del gate, no del producto. Medía entre el commit de React y el ResizeObserver que sigue el fondo
+  (corre antes de pintar). Diagnóstico con doble rAF: una corrida dio 288 px inmediatos y 0 px tras el frame. Final:
+  la distancia "pintada" se lee en el primer callback de un ResizeObserver del gate, creado después del de la app;
+  umbral 2 px intacto; 4 corridas 27/27, todas 0/0 (`docs/done/evidence/VIS.7.3-live.json`). Límite aceptado (qa
+  ronda 2): otro ResizeObserver que cambie el layout en ese mismo paso falsearía la lectura; los de la app solo hacen
+  `setState`, que React aplica en otra tarea. Sin delegación: fix chico del cerebro. Ejecutado por: claude-opus-5-5 ·
+  revisión qa (gpt-6.1-sol): 2 rondas, defecto de la 1 corregido
 
 - [ ] **NORTE.2 — Una web desde cero, codo a codo.** Sesión real con Carlos, proyecto nuevo (no copia): primera
   versión en < 15 min; cada vuelta señalar → cambio visible en < 2 min. Se mide en vivo; NORTE.1 queda retirado.

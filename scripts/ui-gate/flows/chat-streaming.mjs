@@ -267,6 +267,7 @@ export default async function chatStreaming({ page, api, step, shot, visible, cl
   let tookScreenshot = false
   let liveBubbleAtBottom = true
   let liveBubbleMeasurements = 0
+  const bottomDistances = []
   let workingText = null
   const completion = await waitFor(async () => {
     if (workingText === null) {
@@ -284,21 +285,33 @@ export default async function chatStreaming({ page, api, step, shot, visible, cl
       if (previousLength > 0) growthCount++
       previousLength = text.length
       if (timeline.data?.pending) {
-        const atBottom = await page
+        // The app follows growth in a ResizeObserver, which runs in the next rendering step,
+        // before paint. A read between React's commit and that step sees a gap the user never
+        // sees. A later-created observer is notified after the app's in that same step, so its
+        // first callback reads exactly what gets painted; both distances are recorded.
+        const distances = await page
           .locator('div.prose')
           .last()
-          .evaluate((element) => {
+          .evaluate(async (element) => {
             let container = element.parentElement
             while (container && container !== document.body) {
-              const style = getComputedStyle(container)
-              if (/(auto|scroll)/.test(style.overflowY)) {
-                return container.scrollHeight - container.scrollTop - container.clientHeight <= 2
-              }
+              if (/(auto|scroll)/.test(getComputedStyle(container).overflowY)) break
               container = container.parentElement
             }
-            return false
+            if (!container || container === document.body) return null
+            const gap = () => container.scrollHeight - container.scrollTop - container.clientHeight
+            const immediate = gap()
+            const painted = await new Promise((resolve) => {
+              const observer = new ResizeObserver(() => {
+                observer.disconnect()
+                resolve(gap())
+              })
+              observer.observe(element)
+            })
+            return { immediate, painted }
           })
-        liveBubbleAtBottom = liveBubbleAtBottom && atBottom
+        bottomDistances.push(distances)
+        liveBubbleAtBottom = liveBubbleAtBottom && distances !== null && distances.painted <= 2
         liveBubbleMeasurements++
       }
     }
@@ -338,7 +351,7 @@ export default async function chatStreaming({ page, api, step, shot, visible, cl
   await step(
     'live bubble stays at the bottom',
     liveBubbleMeasurements > 0 && liveBubbleAtBottom,
-    `${liveBubbleMeasurements} growth measurements; remained at bottom: ${liveBubbleAtBottom}`,
+    `${liveBubbleMeasurements} growth measurements; remained at bottom: ${liveBubbleAtBottom}; distances (immediate/painted px): ${JSON.stringify(bottomDistances.map((d) => (d ? `${Math.round(d.immediate)}/${Math.round(d.painted)}` : 'no-container')))}`,
   )
   await step('captured screenshot during active turn', tookScreenshot, 'chat-text-visible-mid-turn')
   await step(

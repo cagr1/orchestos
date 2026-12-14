@@ -1,0 +1,46 @@
+{
+  "diagnostico_doble_rAF": [
+    {
+      "run": 1,
+      "pass": true,
+      "bottom": "9 growth measurements; remained at bottom: true; distances (immediate/painted px): [\"0/0\",\"288/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\"]"
+    },
+    {
+      "run": 2,
+      "pass": true,
+      "bottom": "11 growth measurements; remained at bottom: true; distances (immediate/painted px): [\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\"]"
+    },
+    {
+      "run": 3,
+      "pass": true,
+      "bottom": "11 growth measurements; remained at bottom: true; distances (immediate/painted px): [\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\"]"
+    },
+    {
+      "run": 4,
+      "pass": true,
+      "bottom": "9 growth measurements; remained at bottom: true; distances (immediate/painted px): [\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\"]"
+    }
+  ],
+  "final_resize_observer": [
+    {
+      "run": 1,
+      "pass": true,
+      "bottom": "12 growth measurements; remained at bottom: true; distances (immediate/painted px): [\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\"]"
+    },
+    {
+      "run": 2,
+      "pass": true,
+      "bottom": "9 growth measurements; remained at bottom: true; distances (immediate/painted px): [\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\"]"
+    },
+    {
+      "run": 3,
+      "pass": true,
+      "bottom": "9 growth measurements; remained at bottom: true; distances (immediate/painted px): [\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\"]"
+    },
+    {
+      "run": 4,
+      "pass": true,
+      "bottom": "8 growth measurements; remained at bottom: true; distances (immediate/painted px): [\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\",\"0/0\"]"
+    }
+  ]
+}
