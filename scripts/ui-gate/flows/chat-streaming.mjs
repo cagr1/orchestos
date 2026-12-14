@@ -473,9 +473,9 @@ export default async function chatStreaming({ page, api, step, shot, visible, cl
   await modelControl.click()
   const modelCatalogs = (await api('/api/chat/cli-models')).data ?? []
   const models = modelCatalogs.flatMap((catalog) => catalog.models)
-  const options = page
-    .getByRole('dialog', { name: 'Model and effort selector' })
-    .locator('.overflow-y-auto button')
+  const selector = page.getByRole('dialog', { name: 'Model selector', exact: true })
+  await selector.waitFor()
+  const options = selector.locator('.overflow-y-auto button')
   const optionModel = async (option) => {
     const name = (await option.locator('span').first().innerText()).trim()
     return models.find((model) => model.name === name)?.id
@@ -527,6 +527,7 @@ export default async function chatStreaming({ page, api, step, shot, visible, cl
         : `selected ${alternateModel}, expected pct=${alternatePct}; ring did not change within 5 s`,
     )
     await modelControl.click()
+    await selector.waitFor()
     let originalModelOption = null
     for (let index = 0; index < (await options.count()); index++) {
       const option = options.nth(index)

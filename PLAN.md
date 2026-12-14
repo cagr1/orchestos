@@ -50,10 +50,15 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
 
 - [x] **VIS.7 — Actividad en Dev.** Contorno inferior del tab, órbita de carpeta y respuesta en curso. Solo presentación. Verificar en navegador con turno real.
   Hecho 14-12. Radio 10 px, separación 4 px y pulso estático con movimiento reducido. Ver docs/done/bloque-VIS.md.
-  Gate en vivo: Playwright docs/done/evidence/VIS.7-live.json, VIS.7-motion 4/4. Selector del gate aparte en VIS.7.1.
+  Gate en vivo: Playwright `docs/done/evidence/VIS.7-live.json`, VIS.7-motion 4/4. Selector del gate aparte en VIS.7.1.
   Ejecutado por: GPT-6.2 Sol · Spec: docs/specs/VIS.7.md
 
-- [ ] **VIS.7.1 — Corregir el selector de modelo de chat-streaming.** El gate busca el nombre anterior del diálogo y falla en el recálculo. Verificar con Playwright sin relajar la aserción.
+- [x] **VIS.7.1 — Actualizar comprobaciones de pestaña y selector de modelo.** El gate busca el nombre anterior del diálogo y falla en el recálculo. DevSessionTabs.test.tsx:147-148 aún exige la barra retirada. Verificar el nuevo contorno y el recálculo en Playwright.
+  Hecho 14-12. DevSessionTabs 4/4, nombre de diálogo actual y espera en ambas aperturas.
+  Gate en vivo: Playwright `docs/done/evidence/VIS.7.1-live.json` recálculo correcto en ambas corridas. Scroll en VIS.7.3.
+  Ejecutado por: Codex · Spec: docs/specs/VIS.7.1.md
+
+- [ ] **VIS.7.3 — Desplazamiento al fondo intermitente en chat-streaming.** Una de dos corridas falló al medir el fondo con ocho muestras, tras 27/27. Evidencia en docs/done/evidence/VIS.7.1-live.json. Distinguir desfase de render de pérdida de seguimiento sin relajar los 2 px.
 
 - [ ] **NORTE.2 — Una web desde cero, codo a codo.** Sesión real con Carlos, proyecto nuevo (no copia): primera
   versión en < 15 min; cada vuelta señalar → cambio visible en < 2 min. Se mide en vivo; NORTE.1 queda retirado.

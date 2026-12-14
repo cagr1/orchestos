@@ -142,3 +142,12 @@ El 14-12, con un turno real, dos muestras separadas 360 ms confirmaron 10 px de 
 `bun run typecheck`, `bun run lint` y 30 pruebas de pestañas y actividad pasaron.
 `ui:gate` pasó dev-tab-close-running 18/18, turn-blocks 4/4 y dev-session-tabs 65/65.
 chat-streaming 26/27, incluido el fin de la actividad en 253 ms. El selector antiguo del gate se sigue en VIS.7.1.
+
+## VIS.7.1 · Pruebas de selección
+
+[Playwright](evidence/VIS.7.1-live.json) pasó chat-streaming 27/27 con el nombre accesible del diálogo actual.
+El cambio a Haiku 4.5 mostró el 4.1095 % calculado por la API. DevSessionTabs pasó 4/4 al comprobar el contorno
+de la pestaña seleccionada. En la primera suite paralela fallaron además Preview y concurrencia de tareas
+(5376 y 21149 ms). Aisladas pasaron las dos (186 y 14548 ms).
+Al añadir la espera también al reabrir, el recálculo volvió a coincidir (4.1005 %). El scroll falló en esa
+corrida (26/27), registrado en VIS.7.3. El fallo de CI en d335900e exigía la clase retirada de la pestaña.
