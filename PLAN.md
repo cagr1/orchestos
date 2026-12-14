@@ -272,12 +272,39 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   como entregado antes de terminar el turno; HEAD que retrocede no se avisaba; líneas del lote (`Owner:`, `Now:`)
   abrían secciones o se perdían (el lote va indentado); CRLF y cercas largas en `NEXT.md`.
   Ejecutado por: Opus 5.5 (criterio, roster Claude: Codex sin cupo); verificó Opus 5.5 · Spec: borrado
-- [ ] **USO.97 — Verificar sin tumbar el servidor de desarrollo.** (asistente de OrchestOS, 12-13) Sin shell propia,
-  el único camino para `bun run check` es `run_in_terminal`, que reemplaza el comando de la única terminal del
-  proyecto (`src/mcp/run-in-terminal.ts:10`): mata el dev server y el Preview, y la salida no vuelve al asistente.
-  Propuesta: herramienta aparte para comandos puntuales (build/test/lint) en la raíz del proyecto, con salida
-  devuelta y tope de tiempo, que no toca la terminal del dev server. Decisión de Carlos: es ejecución con escritura
-  en modo Auto-edit, donde hoy Claude no tiene Bash a propósito (`external.ts:600`).
+- [ ] **USO.100 — Detener, cerrar pestaña y archivar por separado.** GO de Carlos, 14-12.
+  En Dev, Stop interrumpe únicamente el turno de esa sesión y deja pestaña, historial y cambios disponibles.
+  La X de la pestaña conserva Ask / Stop it / Keep running. En la barra lateral se archiva solo desde el menú.
+  Texto visible: «Stop» identifica el turno que se interrumpe. «Archive» distingue enviar a History de cerrar una
+  pestaña. El menú necesita un nombre accesible. Sin borrar sesiones ni cambiar tareas o procesos independientes.
+  Verificar dos sesiones, volver a escribir después de parar, recargar, archivar y restaurar.
+- [ ] **USO.97 — Verificar sin tumbar el servidor de desarrollo.** GO de Carlos, 14-12, solo comandos del perfil.
+  En Dev con permiso de ejecución, ofrecer build, test y lint definidos por el proyecto. Devolver código de salida
+  y salida acotada al agente. Mantener la terminal y el Preview activos. No ampliar permisos de Chat.
+  Probar éxito, fallo y corrección en el mismo hilo, cancelación y timeout sin afectar al servidor.
+  Revisión de seguridad independiente obligatoria (INS-2026-014).
+  En `src/mcp/server.ts:444` separar la herramienta de `run_in_terminal` (`src/mcp/run-in-terminal.ts:10`).
+  Entrada enumerada, sin argumentos libres. Resolver en servidor contra el perfil del proyecto activo y su
+  política de ejecución. En Auto-edit autorizar solo verificaciones del perfil en el aislamiento del proyecto.
+  Si no hay perfil, permiso o aislamiento, informar la causa. No ejecutar comandos arbitrarios ni heredar secretos.
+  Gate en vivo con el mismo PID y URL de Preview antes y después. Probar también perfil ausente, orden manipulada
+  y proyecto distinto. Revisar la frontera con otro proveedor antes de integrar.
+- [ ] **USO.96.1 — Cambios de Git sin commit entre turnos.** Extiende USO.96 sin reabrirlo. GO 14-12.
+  Registrar el estado del árbol al preparar el turno. Tras el primero enviar solo las diferencias, incluidos
+  cambios posteriores en un archivo ya modificado. Sin contenido de archivos ni estados repetidos.
+  Verificar en Claude y Codex con HEAD fijo y sin perder el delta de commits.
+  Extender GitProbe y contextDelta (`src/chat/context-delta.ts:13,113`), Claude (`chat-adapters.ts:171`)
+  y Codex (`codex-app-server.ts:858`). Respetar el aislamiento por sesión y worktree. Acotar rutas y tamaño,
+  distinguir estado desconocido de limpio y avanzar la referencia solo al entregar el turno. Pruebas con altas,
+  borrados, renombres, staging, árbol limpio, sin Git, cancelación y dos turnos idénticos sin reinyectar el bloque.
+- [ ] **USO.98.1 — Lote legible para el agente.** Extiende USO.98 sin cambiar el Markdown humano. GO 14-12.
+  Separar objetivo, siguiente acción, resto del orden y decisiones. Conservar límites, tareas consultables
+  y el prefijo estable (INS-2026-003). Probar el caso real de «1.» bajo «Orden» y ausencia de repeticiones
+  al retomar.
+  En `src/dashboard/handlers/chat.ts:1821` y `src/chat/chat-context.ts:247` transformar solo el lote del prompt.
+  Mantener el paso 0 como preparación, el primer paso ejecutable como acción y las decisiones aparte. Sin
+  duplicar el objetivo ni inventar una acción cuando falta. Verificar CRLF, cercas, encabezados internos,
+  líneas Now/Owner, truncado explícito y un turno real que identifique la acción correcta sin preguntar.
 - [x] **USO.98 — El chat arranca con el lote de `NEXT.md` en contexto.** (análisis de continuidad, 2026-12-13, contra
   *Effective harnesses for long-running agents* de Anthropic) `/cut` reescribe `NEXT.md` (`src/chat/cut-prompt.ts`),
   pero el chat solo lo ofrece como "Continue. Start from NEXT.md." (`CutReportCard.tsx:6`) y su contexto ni lo nombra

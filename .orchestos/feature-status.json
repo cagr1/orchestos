@@ -84,10 +84,34 @@
       "closedDate": null
     },
     {
+      "id": "USO.100",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Detener, cerrar pestaña y archivar por separado",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.97",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "Verificar sin tumbar el servidor de desarrollo",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.96.1",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Cambios de Git sin commit entre turnos",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.98.1",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Lote legible para el agente",
       "status": "open",
       "closedDate": null
     },

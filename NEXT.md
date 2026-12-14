@@ -14,14 +14,17 @@ sesión, un worktree (PROC.6 `facb0b72`, vault `136b8e7`); CI verde tras `740412
 ## Orden — todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **NORTE.2 en vivo con Carlos**; luego NORTE.2.6 (spec listo, espera GO de la plantilla de `delegate`) y USO.74.2.
-2. Abiertos menores: USO.94 nits; USO.91.2 (`test:changed`), USO.91.3 (16 archivos = 60 % del tiempo), USO.92
+1. **USO.100** — detener desde la barra lateral sin archivar. La X de la pestaña mantiene su preferencia.
+2. **USO.97** — build, test y lint del perfil sin interrumpir Preview. GO 14-12. Revisión de seguridad antes del cierre.
+3. **USO.96.1** — incluir los cambios locales de Git en las diferencias entre turnos.
+4. **USO.98.1** — presentar el lote al agente con la siguiente acción inequívoca.
+5. **NORTE.2 en vivo con Carlos**. Después, NORTE.2.6 (espera GO de la plantilla de `delegate`) y USO.74.2.
+6. Abiertos menores: USO.94 nits; USO.91.2 (`test:changed`), USO.91.3 (16 archivos = 60 % del tiempo), USO.92
    (guardar salida del update, cuenta de Orca en Codex), medir USO.90/91 en Windows.
 
 ## Decisiones pendientes de Carlos
 - Activar `git -C <repo principal> config agent.worktreeOnly true` cuando Codex suelte el árbol principal.
 - USO.99 (plan en `docs/specs/USO.99.md`): la tarea arranca con memoria de sus dependencias + commits; recomendado GO.
-- USO.97: herramienta para build/test/lint sin tumbar el dev server; recomendado sí, solo comandos del perfil.
 - GO a la plantilla de `delegate` (`~/.agent-method/bin/delegate:120`): caso no cubierto → si es reversible y no es
   producto, lo más simple y anotarlo en "Supuestos"; si es producto/permiso/destructivo, devolver esa parte con
   opciones y recomendación. Evidencia: INS-2026-039.
