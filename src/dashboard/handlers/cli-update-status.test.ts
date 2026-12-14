@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { CliHealth } from '../../run/executors/cli-health.ts'
-import { createCliUpdateStatus } from './cli-update-status.ts'
+import { createCliUpdateStatus, redactUpdateOutput } from './cli-update-status.ts'
 
 const url = new URL('http://localhost/api/cli-updates')
 const state: CliHealth = {
@@ -117,4 +117,75 @@ test('refreshNow publishes a fresh health snapshot while an older refresh is pen
   releaseStale([state])
   await settle()
   expect(await read(url).json()).toMatchObject({ clis: [{ id: 'codex', version: '2.0.0' }] })
+})
+
+test('the last failed update stays in the snapshot while the update is pending; success clears it', async () => {
+  let version = '1.0.0'
+  const read = createCliUpdateStatus({
+    health: async () => [{ ...state, version }],
+    detect: () => ({
+      method: 'npm',
+      command: ['npm', 'i', '-g', '@openai/codex'],
+      realPath: '/bin/codex',
+      latest: { kind: 'npm', pkg: '@openai/codex' },
+    }),
+    latest: async () => '2.0.0',
+    now: () => 7,
+  })
+  await read.refreshNow()
+  read.record('codex', false, `${'x'.repeat(5_000)}EACCES`, '1.0.0')
+  const failed = (await read(url).json()).clis[0]
+  expect(failed.lastFailure.at).toBe(7)
+  expect(failed.lastFailure.output).toHaveLength(4_000)
+  expect(failed.lastFailure.output).toEndWith('EACCES')
+  version = '2.0.0'
+  await read.refreshNow()
+  expect((await read(url).json()).clis[0].lastFailure).toBeUndefined()
+  version = '1.0.0'
+  read.record('codex', true, '', '1.0.0')
+  await read.refreshNow()
+  expect((await read(url).json()).clis[0].lastFailure).toBeUndefined()
+})
+
+test('a failure recorded before an outside install does not come back with the next release', async () => {
+  let version = '1.0.0'
+  let latest = '2.0.0'
+  const read = createCliUpdateStatus({
+    health: async () => [{ ...state, version }],
+    detect: () => ({
+      method: 'npm',
+      command: ['npm', 'i', '-g', '@openai/codex'],
+      realPath: '/bin/codex',
+      latest: { kind: 'npm', pkg: '@openai/codex' },
+    }),
+    latest: async () => latest,
+  })
+  await read.refreshNow()
+  read.record(
+    'codex',
+    false,
+    'npm ERR! Authorization: Bearer QA_FAKE_TOKEN\n_authToken=npm_x',
+    '1.0.0',
+  )
+  const output = (await read(url).json()).clis[0].lastFailure.output
+  expect(output).not.toContain('QA_FAKE_TOKEN')
+  expect(output).not.toContain('npm_x')
+  version = '2.0.0'
+  latest = '3.0.0'
+  await read.refreshNow()
+  expect((await read(url).json()).clis[0].lastFailure).toBeUndefined()
+})
+
+test('update output loses credentials in headers, JSON and registry URLs', () => {
+  const out = redactUpdateOutput(
+    [
+      'Authorization: Basic cWE6Zml4dHVyZQ==',
+      '{"authorization":"Basic cWE6Zml4dHVyZQ=="}',
+      JSON.stringify({ authorization: 'Digest username="qa", response="cWE6Zml4dHVyZQ=="' }),
+      'GET https://ci:cWE6Zml4dHVyZQ==@registry.invalid/pkg',
+      'npm ERR! code EACCES',
+    ].join('\n'),
+  )
+  expect(out).toContain('npm ERR! code EACCES')
+  expect(out).not.toContain('cWE6Zml4dHVyZQ==')
 })

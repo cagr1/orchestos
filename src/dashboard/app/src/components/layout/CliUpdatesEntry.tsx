@@ -7,7 +7,8 @@ import { ProviderLogo } from '../common/ProviderLogos'
 import { Button } from '../ui/button'
 import { cliUpdatesLabel, runCliUpdatesSequentially } from './cli-updates-helpers'
 
-type Result = { ok: boolean; text: string; detail?: string }
+/** `from`: versión instalada cuando falló; si el sondeo ve otra, el error ya no aplica. */
+type Result = { ok: boolean; text: string; detail?: string; from?: string | null }
 const POLL_MS = 30 * 60_000
 export function CliUpdatesEntry({
   onVisibilityChange,
@@ -65,6 +66,22 @@ export function CliUpdatesEntry({
     }
   }, [fetchStatus])
   const updates = clis.filter((cli) => cli.updateAvailable)
+  // Un CLI que el sondeo ya ve al día (p. ej. actualizado por fuera) no conserva su error.
+  useEffect(() => {
+    setResults((previous) => {
+      const stale = Object.keys(previous).filter(
+        (id) =>
+          !previous[id]?.ok &&
+          clis.some(
+            (cli) => cli.id === id && (!cli.updateAvailable || cli.version !== previous[id]?.from),
+          ),
+      )
+      if (!stale.length) return previous
+      const next = { ...previous }
+      for (const id of stale) delete next[id]
+      return next
+    })
+  }, [clis])
   const visible = updates.length > 0 || open
   useEffect(() => {
     onVisibilityChange(visible)
@@ -103,12 +120,13 @@ export function CliUpdatesEntry({
             ok: true,
             text: response.version ? `Updated to ${response.version}` : 'Updated',
           }
-        : { ok: false, text: 'Update failed', detail: response.output }
+        : { ok: false, text: 'Update failed', detail: response.output, from: cli.version }
     } catch (error) {
       result = {
         ok: false,
         text: 'Update failed',
         detail: error instanceof Error ? error.message : String(error),
+        from: cli.version,
       }
     }
     if (alive.current) {
@@ -147,7 +165,25 @@ export function CliUpdatesEntry({
         onClick={() => {
           if (open) close()
           else {
-            setResults({})
+            setResults(
+              Object.fromEntries(
+                updates.flatMap((cli) =>
+                  cli.lastFailure
+                    ? [
+                        [
+                          cli.id,
+                          {
+                            ok: false,
+                            text: 'Update failed',
+                            detail: cli.lastFailure.output,
+                            from: cli.lastFailure.from,
+                          },
+                        ],
+                      ]
+                    : [],
+                ),
+              ),
+            )
             setRetained(updates)
             setOpen(true)
           }

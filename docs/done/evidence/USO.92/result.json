@@ -1,0 +1,5 @@
+{
+  "firstText": "Update failed",
+  "afterReload": "Update failed\nnpm ERR! code EACCES (uso92 fixture)",
+  "ok": true
+}

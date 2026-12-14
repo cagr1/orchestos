@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test'
 import type { CliHealth } from '../../run/executors/cli-health.ts'
 import { startServer } from '../server.ts'
-import { cliInUse, createProviderUpdater } from './provider-update.ts'
+import { cliInUse, createProviderUpdater, tailOutput } from './provider-update.ts'
 
 function fixture() {
   const invalidated: string[] = []
+  const recorded: string[] = []
   const health = Object.assign(
     async (): Promise<CliHealth[]> => [
       {
@@ -25,6 +26,7 @@ function fixture() {
   )
   return {
     invalidated,
+    recorded,
     dependencies: {
       health,
       detect: () => ({
@@ -37,6 +39,9 @@ function fixture() {
       inUse: () => null,
       refreshUpdates: async () => {
         invalidated.push('updates')
+      },
+      recordUpdate: (id: string, ok: boolean, output: string, from: string | null) => {
+        recorded.push(`${id}:${ok}:${output}:${from}`)
       },
       invalidateHealth: health.invalidate,
       searchPath: () => '/cli/search/path',
@@ -302,4 +307,23 @@ test('cliInUse treats an unknown chat agent as an active chat turn', () => {
   expect(
     cliInUse('codex', { ...cliInUseDependencies('codex'), chatAgents: () => [undefined] }),
   ).toBe('chat turn')
+})
+
+test('a failed update is recorded with its output so a reload still shows it', async () => {
+  const { dependencies, recorded } = fixture()
+  const update = createProviderUpdater({
+    ...dependencies,
+    spawn: async () => ({ ok: false, exitCode: 1, output: 'Could not detect' }),
+  })
+  await update('codex')
+  expect(recorded).toEqual([expect.stringMatching(/^codex:false:Could not detect:/)])
+})
+
+test('a header cut by the output limit is dropped, not shown without its name', () => {
+  const raw = `Authorization: Basic cWE6Zml4dHVyZQ==\n${'.'.repeat(7_990)}\n`
+  const tail = tailOutput(raw)
+  expect(tail).not.toContain('cWE6Zml4dHVyZQ==')
+  expect(tail).toBe(`${'.'.repeat(7_990)}\n`)
+  expect(tailOutput('short')).toBe('short')
+  expect(tailOutput(`Authorization: Basic ${'A'.repeat(8_010)}`)).toBe('')
 })

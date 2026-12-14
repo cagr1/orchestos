@@ -10,7 +10,7 @@ import { loadTasks } from '../../tasks/loader.ts'
 import { resetCliModelCatalogCache } from '../chat-cli-models.ts'
 import { jsonResponse } from '../http.ts'
 import { activeChatTurnAgents } from './chat-turn-registry.ts'
-import { handleApiCliUpdates } from './cli-update-status.ts'
+import { handleApiCliUpdates, redactUpdateOutput } from './cli-update-status.ts'
 import { readProviders } from './providers.ts'
 import { psRunnerProbe, type RunnerProbe } from './task-run-reconcile.ts'
 
@@ -18,6 +18,20 @@ export interface CliUpdateResult {
   ok: boolean
   exitCode: number | null
   output: string
+}
+
+const MAX_OUTPUT = 8_000
+
+/**
+ * Cola de la salida. Si se recortó, la primera línea puede ser media cabecera (`Basic …` sin `Authorization:`) que la
+ * redacción ya no reconoce: se descarta entera.
+ */
+export function tailOutput(text: string): string {
+  if (text.length <= MAX_OUTPUT) return text
+  const tail = text.slice(-MAX_OUTPUT)
+  // Sin salto de línea toda la cola es esa media línea.
+  const newline = tail.indexOf('\n')
+  return newline < 0 ? '' : tail.slice(newline + 1)
 }
 
 export async function spawnCliUpdate(
@@ -28,11 +42,13 @@ export async function spawnCliUpdate(
   let output = ''
   async function consume(stream: ReadableStream<Uint8Array>) {
     const decoder = new TextDecoder()
+    // Un carácter de más para saber, al final, si hubo recorte.
     for await (const chunk of stream)
-      output = (output + decoder.decode(chunk, { stream: true })).slice(-4_000)
-    output = (output + decoder.decode()).slice(-4_000)
+      output = (output + decoder.decode(chunk, { stream: true })).slice(-(MAX_OUTPUT + 1))
+    output = (output + decoder.decode()).slice(-(MAX_OUTPUT + 1))
   }
   const [exitCode] = await Promise.all([proc.exited, consume(proc.stdout), consume(proc.stderr)])
+  output = tailOutput(output)
   return { ok: exitCode === 0 && !proc.signalCode, exitCode, output }
 }
 
@@ -41,6 +57,7 @@ export function createProviderUpdater(
     detect?: typeof detectCliInstall
     inUse?: (id: string) => string | null
     refreshUpdates?: () => Promise<void>
+    recordUpdate?: (id: string, ok: boolean, output: string, from: string | null) => void
     definitions?: typeof allClis
     health?: typeof readCliHealth
     spawn?: typeof spawnCliUpdate
@@ -95,6 +112,12 @@ export function createProviderUpdater(
       } catch (error) {
         result = { ok: false, exitCode: null, output: String(error) }
       }
+      ;(dependencies.recordUpdate ?? handleApiCliUpdates.record)(
+        id,
+        result.ok,
+        result.output,
+        state.version,
+      )
       ;(dependencies.invalidateHealth ?? invalidateCliHealth)()
       ;(dependencies.invalidateProviders ?? readProviders.invalidate)()
       ;(dependencies.invalidateModels ?? resetCliModelCatalogCache)()
@@ -103,12 +126,16 @@ export function createProviderUpdater(
       await (dependencies.refreshUpdates ?? handleApiCliUpdates.refreshNow)()
       return jsonResponse({
         ...result,
-        output: result.output.slice(-4_000),
+        output: redactUpdateOutput(result.output).slice(-4_000),
         method: install.method,
         version,
       })
     } catch (error) {
-      return jsonResponse({ ok: false, exitCode: null, output: String(error).slice(-4_000) })
+      return jsonResponse({
+        ok: false,
+        exitCode: null,
+        output: redactUpdateOutput(String(error)).slice(-4_000),
+      })
     } finally {
       running = false
     }

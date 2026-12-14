@@ -328,6 +328,7 @@ export interface CliUpdateEntry {
   method: 'npm' | 'bun' | 'brew' | 'curl' | 'standalone' | 'native' | 'unknown'
   canUpdate: boolean
   reason?: string
+  lastFailure?: { output: string; at: number; from: string | null }
 }
 export function getCliUpdates(
   refresh = false,

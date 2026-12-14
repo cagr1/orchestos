@@ -215,7 +215,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
     tests; pre-push y CI sin cambios (suite completa). Ejecutado por: Opus 5.5; Sin delegación: una línea de script.
   - [ ] **USO.91.3 — Los 16 archivos lentos:** por archivo, ¿qué esperan (sleep, timeouts, git real)? Bajar
     esperas, mover a una capa "lenta" o borrar lo que repite otro test (con evidencia).
-- [ ] **USO.92 — El update de Codex falla si el dashboard corre dentro de Orca.** Orca exporta `CODEX_HOME` de su
+- [x] **USO.92 — El update de Codex falla si el dashboard corre dentro de Orca.** Orca exporta `CODEX_HOME` de su
   cuenta (`…/orca/codex-accounts/…/home`); `provider-update.ts:84` lo hereda y `codex update` no reconoce su
   instalación standalone en `~/.codex/packages/standalone` ("Could not detect the Codex installation method").
   Arreglo: la detección standalone devuelve `CODEX_HOME=<home>/.codex` para el update. Además: guardar la salida
@@ -229,7 +229,14 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Orca (`providers.ts:75`). Ahora lee `~/.codex/auth.json`. Rojo/verde: `providers.test.ts` 16/1 → 17/0. En vivo,
   dashboard con el `CODEX_HOME` de Orca: `/api/providers` muestra la cuenta de `~/.codex` (aquí ambas tienen el mismo
   correo: no discrimina; discrimina el test). Ejecutado por: Opus 5.5 (fix chico); Sin delegación: fix de una línea.
-  Pendiente: guardar la salida del update.
+  Hecho 12-14 (salida del update): el servidor guarda el último fallo por CLI (`lastFailure` en `/api/cli-updates`,
+  atado a la versión desde la que falló; un éxito lo borra) y el popover lo muestra al abrirse, también tras
+  recargar. La salida pierde las líneas con credenciales (`redactUpdateOutput`) y un recorte nunca deja media
+  cabecera (`tailOutput`). Tests: `cli-update-status` + `provider-update` 23/0. En vivo: dashboard real, Codex de
+  prueba instalado "por npm" con un `npm` que falla de verdad, recarga y captura
+  (`scripts/live/uso92-update-salida.mjs`, `docs/done/evidence/USO.92/`). QA Codex 3 rondas: 8 hallazgos arreglados
+  con test; 1 descartado (misma versión re-anunciada tras retirarse: el fallo sigue siendo cierto).
+  Ejecutado por: Opus 5.5 (fix chico); revisó Codex (qa)
 - [x] **USO.93.1 — Distinguir la pestaña seleccionada de la que terminó sin leer.**
   Hecho: subrayado en selección (incluido Browser), tinte y punto en listo sin ver. Typecheck, lint y 4 tests.
   Gate en vivo: Playwright dev-session-tabs 65/65, dev-tab-close-running 13/13 tras fallo intermitente en USO.93.2. docs/done/evidence/USO.93.1-live.json
