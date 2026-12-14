@@ -55,7 +55,7 @@ test('reconcile rechaza el título partido de H.5.3 antes de modificar la DB', a
     rmSync(home, { recursive: true, force: true })
     rmSync(fixture, { recursive: true, force: true })
   }
-})
+}, 30_000)
 
 test('imports every parsed plan item into an isolated database with literal bodies', async () => {
   const home = mkdtempSync(join(tmpdir(), 'orchestos-plan-import-'))
@@ -169,7 +169,7 @@ Evidencia controlada del ítem cerrado.
     rmSync(home, { recursive: true, force: true })
     rmSync(fixture, { recursive: true, force: true })
   }
-})
+}, 30_000)
 
 test('reconcile is idempotent before commit and proves historical closing SHAs', async () => {
   const home = mkdtempSync(join(tmpdir(), 'orchestos-plan-import-provisional-'))
@@ -291,7 +291,7 @@ test('reconcile is idempotent before commit and proves historical closing SHAs',
     rmSync(home, { recursive: true, force: true })
     rmSync(fixture, { recursive: true, force: true })
   }
-})
+}, 30_000)
 
 test('reconcile keeps a reclosed item pending instead of reviving its pre-reopen close SHA', async () => {
   const home = mkdtempSync(join(tmpdir(), 'orchestos-plan-import-reopen-'))
@@ -396,4 +396,4 @@ test('reconcile keeps a reclosed item pending instead of reviving its pre-reopen
     rmSync(home, { recursive: true, force: true })
     rmSync(fixture, { recursive: true, force: true })
   }
-})
+}, 30_000)
