@@ -124,3 +124,26 @@ test('Browser focus and close use separate actions and only Browser is selected'
   close?.props.onClick?.()
   expect(closes).toBe(1)
 })
+
+test('only an unselected done tab gets the accent tint', () => {
+  const id = 'done-session'
+  const markup = (selected: boolean) => {
+    const open = openSessionTab(emptySessionTabs(), id)
+    return renderToStaticMarkup(
+      tabs(false, undefined, {
+        state: selected ? open : openNewTab(open, 'draft', 'codex'),
+        agentStatuses: {
+          runningSessionIds: new Set(),
+          delegatingSessionIds: new Set(),
+          failedSessionIds: new Set(),
+          unseenSessionIds: new Set([id]),
+        },
+      }),
+    )
+  }
+  expect(markup(false)).toContain('bg-app-accent/10 text-app hover:bg-app-accent/20')
+  expect(markup(true)).not.toContain('bg-app-accent/10')
+  const inactive = markup(false)
+  expect(inactive.slice(0, inactive.indexOf('New session'))).not.toContain('h-0.5')
+  expect(markup(true)).toContain('h-0.5')
+})

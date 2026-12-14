@@ -221,6 +221,13 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   vivo: dashboard reiniciado con el `CODEX_HOME` de Orca; Carlos actualizó desde el navegador → `codex-cli 0.177.1` en
   `~/.codex/packages/standalone/current`, `/api/cli-updates` sin update de Codex. Ejecutado por: Opus 5.5.
   Pendiente: guardar la salida del update y revisar la cuenta de Orca en chats/tareas.
+- [x] **USO.93.1 — Distinguir la pestaña seleccionada de la que terminó sin leer.**
+  Hecho: subrayado en selección (incluido Browser), tinte y punto en listo sin ver. Typecheck, lint y 4 tests.
+  Gate en vivo: Playwright dev-session-tabs 65/65, dev-tab-close-running 13/13 tras fallo intermitente en USO.93.2. docs/done/evidence/USO.93.1-live.json
+  Ejecutado por: Claude Sonnet · Spec: docs/specs/USO.93-1d.md
+- [ ] **USO.93.2 — Impedir que el refresco de proyectos reabra la última pestaña cerrada.**
+  Stop and close intermitente, cancelado en DB y pestaña visible. Evidencia en docs/done/evidence/USO.93.1-live.json.
+
 - [ ] **USO.93 — Micro-interacciones: el estado del agente se ve en todas partes.** (Carlos, 12-11, después de
   USO.90; referentes Orca y Claude Desktop) Hoy: solo un spinner en la pestaña de Dev (`DevSessionTabs.tsx:194`),
   `shimmer` al pensar y 95 `transition-colors`; "reducir movimiento" solo en 3 componentes. Primero: grabar Orca y
@@ -250,7 +257,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   capturas de "listo sin ver" (`docs/done/evidence/USO.93-1c-live.json`), `dev-tab-close-running` 10/10,
   `notifications` 10/10, 62 tests. Ejecutado por: gpt-6.2-sol (criterio; 1 parada por spec).
   Visto en captura: la señal de "listo sin ver" es muy discreta (punto de 6 px, línea de 2 px); Carlos decide si
-  sube. Falta: icono final en vivo.
+  sube. Lote 1d (13-12): ver USO.93.1.
   Lote 2 hecho 13-12 (entrada de bloques): cada bloque que crece el turno en vivo (razonamiento, texto, grupo de
   herramientas) entra con fundido 300 ms ease-out (`blockEnter`, `springs.ts`); lo ya presente al abrir un turno
   retomado no anima; reduced-motion → opacidad 1. Causa hallada: `<AnimatePresence initial={false}>` del turno en

@@ -28,6 +28,22 @@
       "closedDate": null
     },
     {
+      "id": "USO.93.1",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Distinguir la pestaña seleccionada de la que terminó sin leer",
+      "status": "done",
+      "closedDate": null
+    },
+    {
+      "id": "USO.93.2",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Impedir que el refresco de proyectos reabra la última pestaña cerrada",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.93",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

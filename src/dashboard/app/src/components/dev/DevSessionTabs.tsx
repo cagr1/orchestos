@@ -140,6 +140,12 @@ export function DevSessionTabs({
     ? 'bg-app-elevated text-app shadow-xs'
     : 'bg-app-surface text-app'
   const inactiveStyle = `text-app-muted hover:text-app ${headerSlot ? 'hover:bg-app-elevated/60' : 'hover:bg-app-hover'}`
+  const selectedUnderline = (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-app-accent/70"
+    />
+  )
   const fade = `linear-gradient(to right, ${hidden.left ? 'transparent' : '#000'}, #000 24px, #000 calc(100% - 24px), ${hidden.right ? 'transparent' : '#000'})`
   const choose = (option: LaunchOption) => {
     setAnchor(null)
@@ -254,19 +260,14 @@ export function DevSessionTabs({
           return (
             <div
               key={tab.id}
-              className={`group relative flex w-56 min-w-32 shrink items-center rounded-lg ${headerSlot ? 'h-8' : ''} ${selected ? selectedStyle : inactiveStyle} ${recipient ? 'ring-1 ring-inset ring-app-border' : ''}`}
+              className={`group relative flex w-56 min-w-32 shrink items-center rounded-lg ${headerSlot ? 'h-8' : ''} ${selected ? selectedStyle : indicator === 'done' ? 'bg-app-accent/10 text-app hover:bg-app-accent/20' : inactiveStyle} ${recipient ? 'ring-1 ring-inset ring-app-border' : ''}`}
             >
               {tooltip && indicator === 'idle' ? (
                 <Tooltip content={tooltip}>{button}</Tooltip>
               ) : (
                 button
               )}
-              {indicator === 'done' && (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-app-accent/70"
-                />
-              )}
+              {selected && selectedUnderline}
               {tab.type === 'file' && dirtyFileTabs.has(tab.id) && (
                 <span
                   aria-hidden="true"
@@ -308,6 +309,7 @@ export function DevSessionTabs({
               <Globe size={14} />
               <span className="min-w-0 flex-1 truncate">Browser</span>
             </button>
+            {browserSelected && selectedUnderline}
             <button
               type="button"
               aria-label="Close tab Browser"
