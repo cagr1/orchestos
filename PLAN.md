@@ -312,7 +312,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Gate en vivo: `scripts/live/uso96.1-cambios.mjs` en Claude Sonnet y Codex, HEAD fijo: turno 2 ve `added: draft.md`
   y `modified: notes.txt`, turno 3 `NONE`. `docs/done/evidence/USO.96.1-live.json`
   Ejecutado por: gpt-6.2-sol (criterio) · Spec: docs/specs/USO.96.1.md (borrado)
-- [ ] **USO.98.1 — Lote legible para el agente.** Extiende USO.98 sin cambiar el Markdown humano. GO 14-12.
+- [x] **USO.98.1 — Lote legible para el agente.** Extiende USO.98 sin cambiar el Markdown humano. GO 14-12.
   Separar objetivo, siguiente acción, resto del orden y decisiones. Conservar límites, tareas consultables
   y el prefijo estable (INS-2026-003). Probar el caso real de «1.» bajo «Orden» y ausencia de repeticiones
   al retomar.
@@ -320,6 +320,12 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Mantener el paso 0 como preparación, el primer paso ejecutable como acción y las decisiones aparte. Sin
   duplicar el objetivo ni inventar una acción cuando falta. Verificar CRLF, cercas, encabezados internos,
   líneas Now/Owner, truncado explícito y un turno real que identifique la acción correcta sin preguntar.
+  Hecho 2026-12-14: `chatBatch` (`src/chat/next-batch.ts`) arma Next action / Preparation (paso 0) / Then / Order
+  notes / Goal / Pending decisions; sin pasos ejecutables no hay "Next action"; `batchFromNext` (`bun run next`)
+  idéntico. Instrucción del bloque: hacer la acción sin preguntar; las decisiones quedan del usuario. Test del handler
+  rojo sin el cambio, verde con él; `tsc` 0. En vivo Claude y Codex: `docs/done/evidence/USO.98.1-live.md`
+  (`scripts/live/uso98.1-lote.mjs`). QA Codex 2 rondas: 8 hallazgos con test arreglados (cercas, sublistas, paso 0, párrafo/`###` que cierran un paso); 2 descartados: la salida de `bun run next` cambia solo con cercas sangradas o cierres con texto (ahora CommonMark), y una cerca sin cerrar dentro de un paso no se cierra con él.
+  Ejecutado por: Opus 5.5 (fix chico); revisó Codex (qa)
 - [x] **USO.98 — El chat arranca con el lote de `NEXT.md` en contexto.** (análisis de continuidad, 2026-12-13, contra
   *Effective harnesses for long-running agents* de Anthropic) `/cut` reescribe `NEXT.md` (`src/chat/cut-prompt.ts`),
   pero el chat solo lo ofrece como "Continue. Start from NEXT.md." (`CutReportCard.tsx:6`) y su contexto ni lo nombra

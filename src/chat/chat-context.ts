@@ -247,7 +247,7 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
   if (input.nextBatch)
     lines.push(
       '\n## Batch in progress (NEXT.md)',
-      'Left by the last wrap-up. Continue from it, in this order, unless the user asks for something else.',
+      'Left by the last wrap-up. Unless the user asks for something else, do the Next action without asking which item to take; pending decisions stay with the user.',
       // Indentado: para `contextDelta` y el hash el lote es una sola sección, sin encabezados ni líneas `Now:` propias.
       input.nextBatch.replace(/^/gm, '  '),
     )

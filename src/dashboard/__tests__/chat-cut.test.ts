@@ -89,7 +89,7 @@ test('Dev cut persists the command, expands only the CLI prompt and appends repo
       await handleApiChat(post(nextSession, 'next'))
       assert.equal(inputs.at(-1).message, cutPrompt({ hasNextMd: true }))
       assert.ok(inputs.at(-1).system.includes('## Batch in progress (NEXT.md)'))
-      assert.ok(inputs.at(-1).system.includes('1. Ship the checkout'))
+      assert.ok(inputs.at(-1).system.includes('  Next action:\n    1. Ship the checkout'))
       assert.ok(!inputs.at(-1).system.includes('port 4242'))
       fail = true
       const failed = createChatSession({ projectId: 'fixture', agent: 'codex', mode: 'code' })
