@@ -284,14 +284,22 @@ describe('AUD.21 + AUD.5 task execution with isolated fake CLIs', () => {
 
   it('--all reports the iteration cap and the remaining pending task', async () => {
     tasks(Array.from({ length: 21 }, (_, i) => task(`note-${i}`)))
-    fakeClaude(
-      `echo fixture >> out.txt\necho '{"type":"result","result":"written","total_cost_usd":0.01}'`,
-    )
-    const result = await cli('task', 'run', '--all')
+    const result = await spawn([
+      '--eval',
+      `
+      import { runAllTasks } from ${moduleUrl('cli.ts')};
+      import { updateTaskStatus } from ${moduleUrl('tasks/loader.ts')};
+      const root = process.cwd();
+      await runAllTasks(root, async (id) => {
+        updateTaskStatus(root, id, { status: 'done' });
+        return 'done';
+      });
+    `,
+    ])
     expect(result.code).toBe(1)
     expect(result.stderr).toContain('Iteration limit reached (20) — pending: note-20')
     expect(loadTasks().filter((t: { status: string }) => t.status === 'done')).toHaveLength(20)
-  }, 90000)
+  })
 
   it('--all runs without cargo instead of blocking the task', async () => {
     writeFileSync(join(root, 'Cargo.toml'), '[package]\nname = "fixture"\nversion = "0.1.0"\n')

@@ -471,7 +471,8 @@ describe('Codex app-server', () => {
       spawnProcess: () =>
         fakeProcess((request, stdout) => {
           calls.push(request)
-          if (request.method === 'initialize') reply(stdout, request, {})
+          if (request.method === 'initialize' || request.method === 'turn/interrupt')
+            reply(stdout, request, {})
           if (request.method === 'thread/start') reply(stdout, request, { thread: { id: 'th' } })
           if (request.method !== 'turn/start') return
           reply(stdout, request, { turn: { id: 'turn' } })
@@ -807,8 +808,9 @@ describe('Codex app-server', () => {
     }
   })
 
-  test('Stop finishes and logs after 5s without completion; shared process is not killed', async () => {
+  test('Stop finishes and logs after the grace period without completion; shared process is not killed', async () => {
     const controller = new AbortController()
+    const stopTimeoutMs = 20
     let child: any
     let killed = 0
     let interrupts = 0
@@ -818,6 +820,7 @@ describe('Codex app-server', () => {
       binary: 'fake',
       env: {},
       store: store().api,
+      stopTimeoutMs,
       spawnProcess: () => {
         child = fakeProcess((request, stdout) => {
           if (request.method === 'initialize') reply(stdout, request, {})
@@ -826,7 +829,7 @@ describe('Codex app-server', () => {
           if (request.method === 'turn/start') {
             reply(stdout, request, { turn: { id: 'stop-timeout' } })
             setTimeout(() => {
-              stoppedAt = Date.now()
+              stoppedAt = performance.now()
               controller.abort()
             }, 0)
           }
@@ -853,15 +856,15 @@ describe('Codex app-server', () => {
         signal: controller.signal,
       })
       expect(result.text).toBe('')
-      expect(Date.now() - stoppedAt).toBeGreaterThanOrEqual(4900)
+      expect(performance.now() - stoppedAt).toBeGreaterThanOrEqual(stopTimeoutMs - 5)
       expect(interrupts).toBe(1)
       expect(killed).toBe(0)
-      expect(log.mock.calls[0]?.[0]).toContain('did not finish within 5s')
+      expect(log.mock.calls[0]?.[0]).toContain('did not finish within 0.02s')
     } finally {
       log.mockRestore()
       server.kill()
     }
-  }, 10_000)
+  })
 
   test('abort interrupts only the active turn, retains partial and keeps shared server alive', async () => {
     const calls: any[] = []

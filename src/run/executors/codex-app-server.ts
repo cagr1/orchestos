@@ -78,6 +78,7 @@ interface CodexAppServerOptions {
   env: Record<string, string>
   store: CodexAppServerThreadStore
   spawnProcess?: (binary: string, env: Record<string, string>) => Child
+  stopTimeoutMs?: number
   gitDir?: (cwd: string) => string
   /** USO.96 — último contexto enviado por sesión; sin él, el reenvío es el system completo. */
   context?: {
@@ -911,13 +912,14 @@ export class CodexAppServer {
       }
       const abort = () => {
         if (timer) clearTimeout(timer)
+        const stopTimeoutMs = this.options.stopTimeoutMs ?? 5_000
         stopTimer = setTimeout(() => {
-          console.warn('[codex-app-server] interrupted turn did not finish within 5s', {
-            threadId,
-            turnId: state.turnId,
-          })
+          console.warn(
+            `[codex-app-server] interrupted turn did not finish within ${stopTimeoutMs / 1000}s`,
+            { threadId, turnId: state.turnId },
+          )
           state.finish()
-        }, 5_000)
+        }, stopTimeoutMs)
         interrupt()
       }
       input.signal?.addEventListener('abort', abort, { once: true })

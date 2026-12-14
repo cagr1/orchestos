@@ -69,19 +69,23 @@ test('rejects HTTP failures and malformed versions without throwing', async () =
     expect(await createCliLatestReader(async () => response)('package')).toBeNull()
 })
 
-test('times out after five seconds even if the fetcher ignores abort, then caches failure', async () => {
+test('times out even if the fetcher ignores abort, then caches failure', async () => {
   let signal: AbortSignal | undefined
   let calls = 0
-  const read = createCliLatestReader(async (_url, init) => {
-    signal = init.signal
-    calls++
-    return new Promise(() => {})
-  })
+  const read = createCliLatestReader(
+    async (_url, init) => {
+      signal = init.signal
+      calls++
+      return new Promise(() => {})
+    },
+    Date.now,
+    20,
+  )
   expect(await read('package')).toBeNull()
   expect(signal?.aborted).toBe(true)
   expect(await read('package')).toBeNull()
   expect(calls).toBe(1)
-}, 8_000)
+})
 
 test('GitHub chooses the highest stable semver, sends headers and caches six hours', async () => {
   let now = 0
@@ -147,6 +151,7 @@ test('GitHub times out and caches failures for one hour', async () => {
       }
     },
     () => now,
+    20,
   )
   expect(await read('repo')).toBeNull()
   expect(signal?.aborted).toBe(true)
@@ -155,4 +160,4 @@ test('GitHub times out and caches failures for one hour', async () => {
   expect(calls).toBe(1)
   now++
   expect(await read('repo')).toBe('2.3.2')
-}, 8000)
+})

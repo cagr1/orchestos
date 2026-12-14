@@ -22,7 +22,8 @@ export function compareVersions(a: string, b: string): number {
 
 function createCachedReader(
   lookup: (key: string, signal: AbortSignal) => Promise<string | null>,
-  now: () => number = Date.now,
+  now: () => number,
+  timeoutMs: number,
 ) {
   const cache = new Map<string, { expires: number; value: Promise<string | null> }>()
   return (npmPackage: string, refresh = false): Promise<string | null> => {
@@ -39,7 +40,7 @@ function createCachedReader(
             timer = setTimeout(() => {
               resolve(null)
               controller.abort()
-            }, 5_000)
+            }, timeoutMs)
           }),
         ])
         entry.expires = now() + (version === null ? 60 * 60_000 : 6 * 60 * 60_000)
@@ -56,35 +57,51 @@ function createCachedReader(
   }
 }
 
-export function createCliLatestReader(fetcher: CliLatestFetcher = fetch, now = Date.now) {
-  return createCachedReader(async (pkg, signal) => {
-    const response = await fetcher(`https://registry.npmjs.org/${pkg}/latest`, { signal })
-    if (!response.ok) return null
-    const parsed = parseJson(LatestVersionSchema, await response.text())
-    return parsed.ok ? parsed.data.version : null
-  }, now)
+export function createCliLatestReader(
+  fetcher: CliLatestFetcher = fetch,
+  now = Date.now,
+  timeoutMs = 5_000,
+) {
+  return createCachedReader(
+    async (pkg, signal) => {
+      const response = await fetcher(`https://registry.npmjs.org/${pkg}/latest`, { signal })
+      if (!response.ok) return null
+      const parsed = parseJson(LatestVersionSchema, await response.text())
+      return parsed.ok ? parsed.data.version : null
+    },
+    now,
+    timeoutMs,
+  )
 }
 
 const ReleasesSchema = z.array(
   z.object({ tag_name: z.string(), draft: z.boolean(), prerelease: z.boolean() }),
 )
-export function createGithubLatestReader(fetcher: CliLatestFetcher = fetch, now = Date.now) {
-  return createCachedReader(async (repo, signal) => {
-    const response = await fetcher(`https://api.github.com/repos/${repo}/releases?per_page=30`, {
-      signal,
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'orchestos' },
-    })
-    if (!response.ok) return null
-    const parsed = parseJson(ReleasesSchema, await response.text())
-    if (!parsed.ok) return null
-    const versions = parsed.data
-      .filter(
-        (release) =>
-          !release.draft && !release.prerelease && /^v?\d+\.\d+\.\d+$/.test(release.tag_name),
-      )
-      .map((release) => release.tag_name.replace(/^v/, ''))
-    return versions.sort((a, b) => compareVersions(b, a))[0] ?? null
-  }, now)
+export function createGithubLatestReader(
+  fetcher: CliLatestFetcher = fetch,
+  now = Date.now,
+  timeoutMs = 5_000,
+) {
+  return createCachedReader(
+    async (repo, signal) => {
+      const response = await fetcher(`https://api.github.com/repos/${repo}/releases?per_page=30`, {
+        signal,
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'orchestos' },
+      })
+      if (!response.ok) return null
+      const parsed = parseJson(ReleasesSchema, await response.text())
+      if (!parsed.ok) return null
+      const versions = parsed.data
+        .filter(
+          (release) =>
+            !release.draft && !release.prerelease && /^v?\d+\.\d+\.\d+$/.test(release.tag_name),
+        )
+        .map((release) => release.tag_name.replace(/^v/, ''))
+      return versions.sort((a, b) => compareVersions(b, a))[0] ?? null
+    },
+    now,
+    timeoutMs,
+  )
 }
 export const readCliLatest = createCliLatestReader()
 export const readGithubLatest = createGithubLatestReader()

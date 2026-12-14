@@ -91,6 +91,7 @@ export function previewShot(
 export function DevPreviewPanel({
   projectId,
   active = true,
+  pollIntervalMs = 1_000,
   targets,
   activeTargetId,
   onAddToChat,
@@ -103,6 +104,7 @@ export function DevPreviewPanel({
 }: {
   projectId: string
   active?: boolean
+  pollIntervalMs?: number
   targets: AddToChatTarget[]
   activeTargetId: string | null
   onAddToChat?: (block: string, images: File[], targetId: string) => void
@@ -552,7 +554,7 @@ export function DevPreviewPanel({
       } catch {
         // The next poll can recover from a failed read.
       } finally {
-        if (!signal.aborted) timer = setTimeout(poll, 1000)
+        if (!signal.aborted) timer = setTimeout(poll, pollIntervalMs)
       }
     }
     void poll()
@@ -560,7 +562,7 @@ export function DevPreviewPanel({
       controller.abort()
       clearTimeout(timer)
     }
-  }, [active, processesPath, projectId])
+  }, [active, pollIntervalMs, processesPath, projectId])
 
   const running = server?.code === null
   const actOnServer = async (action: 'start' | 'stop') => {

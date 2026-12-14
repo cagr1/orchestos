@@ -1401,47 +1401,7 @@ task
       }
 
       if (opts?.all) {
-        let iterations = 0
-        const MAX = 20
-        while (iterations < MAX) {
-          iterations++
-          const file = loadTasks(root)
-          const pending = file.tasks.filter((t) => t.status === 'pending')
-          if (pending.length === 0) {
-            const unfinished = file.tasks.filter((t) => t.status !== 'done')
-            if (unfinished.length === 0) {
-              console.log('\n[task] All tasks done ✓')
-            } else {
-              console.error(
-                `\n[task] Unfinished tasks: ${unfinished.map((t) => `${t.id} (${t.status})`).join(', ')}`,
-              )
-              process.exitCode = 1
-            }
-            return
-          }
-
-          // find next executable (no unresolved deps)
-          const next = pending.find((t) =>
-            t.depends_on.every((dep) => file.tasks.find((x) => x.id === dep)?.status === 'done'),
-          )
-          if (!next) {
-            const blocked = pending.map((t) => t.id).join(', ')
-            console.error(`\n[task] No executable tasks — blocked: ${blocked}`)
-            process.exitCode = 1
-            return
-          }
-          const result = await executeTask(next.id)
-          if (result === 'failed' || result === 'blocked') {
-            console.error(`[task] Stopping — task ${result}`)
-            process.exitCode = 1
-            return
-          }
-        }
-        const pending = loadTasks(root).tasks.filter((t) => t.status === 'pending')
-        console.error(
-          `\n[task] Iteration limit reached (${MAX}) — pending: ${pending.map((t) => t.id).join(', ') || 'none'}`,
-        )
-        process.exitCode = 1
+        await runAllTasks(root, executeTask)
         return
       }
 
@@ -2193,6 +2153,52 @@ if (import.meta.main) {
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 import { printGraphSummary } from './run/graph-summary.ts'
+
+export async function runAllTasks(
+  root: string,
+  executeTask: (taskId: string) => Promise<'done' | 'failed' | 'blocked' | 'retry'>,
+): Promise<void> {
+  let iterations = 0
+  const MAX = 20
+  while (iterations < MAX) {
+    iterations++
+    const file = loadTasks(root)
+    const pending = file.tasks.filter((t) => t.status === 'pending')
+    if (pending.length === 0) {
+      const unfinished = file.tasks.filter((t) => t.status !== 'done')
+      if (unfinished.length === 0) {
+        console.log('\n[task] All tasks done ✓')
+      } else {
+        console.error(
+          `\n[task] Unfinished tasks: ${unfinished.map((t) => `${t.id} (${t.status})`).join(', ')}`,
+        )
+        process.exitCode = 1
+      }
+      return
+    }
+
+    const next = pending.find((t) =>
+      t.depends_on.every((dep) => file.tasks.find((x) => x.id === dep)?.status === 'done'),
+    )
+    if (!next) {
+      const blocked = pending.map((t) => t.id).join(', ')
+      console.error(`\n[task] No executable tasks — blocked: ${blocked}`)
+      process.exitCode = 1
+      return
+    }
+    const result = await executeTask(next.id)
+    if (result === 'failed' || result === 'blocked') {
+      console.error(`[task] Stopping — task ${result}`)
+      process.exitCode = 1
+      return
+    }
+  }
+  const pending = loadTasks(root).tasks.filter((t) => t.status === 'pending')
+  console.error(
+    `\n[task] Iteration limit reached (${MAX}) — pending: ${pending.map((t) => t.id).join(', ') || 'none'}`,
+  )
+  process.exitCode = 1
+}
 
 function explainTaskRun(root: string, taskId: string) {
   const file = loadTasks(root)

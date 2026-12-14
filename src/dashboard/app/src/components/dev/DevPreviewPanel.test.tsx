@@ -154,7 +154,7 @@ function preview(options: Scenario): {
       cursor = 0;
       dirty = false;
       nodes = [];
-      const tree = DevPreviewPanel({ projectId: 'vis1', targets: [], activeTargetId: null, onServerLogs() {} });
+      const tree = DevPreviewPanel({ projectId: 'vis1', pollIntervalMs: 25, targets: [], activeTargetId: null, onServerLogs() {} });
       function visit(node) {
         React.Children.forEach(node, (child) => {
           if (React.isValidElement(child)) {

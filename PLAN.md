@@ -213,8 +213,17 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
     commiteado). Medido: una línea en `src/chat/next-batch.ts` → 39 archivos, 405 tests, 7,7 s; árbol limpio → 0
     tests, exit 0; `--changed=HEAD~2` → 44 archivos, 8,6 s (suite: 3725 tests, 46 s). Regla en `AGENTS.md` § Gates y
     tests; pre-push y CI sin cambios (suite completa). Ejecutado por: Opus 5.5; Sin delegación: una línea de script.
-  - [ ] **USO.91.3 — Los 16 archivos lentos:** por archivo, ¿qué esperan (sleep, timeouts, git real)? Bajar
+  - [x] **USO.91.3 — Los 16 archivos lentos:** por archivo, ¿qué esperan (sleep, timeouts, git real)? Bajar
     esperas, mover a una capa "lenta" o borrar lo que repite otro test (con evidencia).
+    Hecho 12-14: diagnóstico (Codex `analizar`, serie 393 s): 16 archivos = 240 s (61 %); 4 esperan relojes
+    (A), 10 usan git/procesos reales (B), ninguno duplica a otro entero (C). Arreglados los A con plazos inyectables
+    (defaults de producción iguales): `cli-updates` 10,1 → 0,16 s, `DevPreviewPanel` 17,0 → 3,3 s,
+    `codex-app-server` 14,2 → 7,4 s, `aud21-task-execution` 35,2 → 15,5 s (bucle `--all` extraído a
+    `runAllTasks` en `src/cli.ts`; los casos cortos siguen por el CLI). Total −50 s en serie; `test:fast` 3730/0.
+    Pendiente (USO.91.4): capa lenta para los B (`worktree-contract`, `harness-worktree-resume`, `sandbox-setup`:
+    65 s) fuera del ciclo rápido y dentro de CI. Ejecutado por: criterio (Codex); revisó el diff Opus 5.5.
+  - [ ] **USO.91.4 — Capa lenta para los tests con git/procesos reales.** Los 10 archivos "B" de USO.91.3 corren en
+    `test:coverage`/CI, no en `test:changed`/`test:fast` diario. Decidir mecanismo (carpeta o sufijo) con evidencia.
 - [x] **USO.92 — El update de Codex falla si el dashboard corre dentro de Orca.** Orca exporta `CODEX_HOME` de su
   cuenta (`…/orca/codex-accounts/…/home`); `provider-update.ts:84` lo hereda y `codex update` no reconoce su
   instalación standalone en `~/.codex/packages/standalone` ("Could not detect the Codex installation method").
