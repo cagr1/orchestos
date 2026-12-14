@@ -138,6 +138,7 @@ import {
   openTerminalTab,
   persistedDevTabs,
   readSessionTabs,
+  refreshSessionTabs,
   restoreSessionTabs,
   SESSION_TABS_KEY,
   visibleSessionTabs,
@@ -368,7 +369,7 @@ export default function App() {
           project.id,
           (() => {
             const live = current[project.id]
-            const restored = restoreSessionTabs(
+            const restored = refreshSessionTabs(
               live,
               project.agents.map((agent) => agent.id),
               (() => {

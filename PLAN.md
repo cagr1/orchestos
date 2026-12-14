@@ -225,8 +225,11 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Hecho: subrayado en selección (incluido Browser), tinte y punto en listo sin ver. Typecheck, lint y 4 tests.
   Gate en vivo: Playwright dev-session-tabs 65/65, dev-tab-close-running 13/13 tras fallo intermitente en USO.93.2. docs/done/evidence/USO.93.1-live.json
   Ejecutado por: Claude Sonnet · Spec: docs/specs/USO.93-1d.md
-- [ ] **USO.93.2 — Impedir que el refresco de proyectos reabra la última pestaña cerrada.**
+- [x] **USO.93.2 — Impedir que el refresco de proyectos reabra la última pestaña cerrada.**
   Stop and close intermitente, cancelado en DB y pestaña visible. Evidencia en docs/done/evidence/USO.93.1-live.json.
+  Hecho: el refresco respeta la lista vacía. Entrar en Dev sigue restaurando la sesión. Test de regresión, typecheck y lint.
+  Gate en vivo: Playwright dev-tab-close-running 13/13, dev-session-tabs 65/65. docs/done/evidence/USO.93.2-live.json
+  Ejecutado por: Claude Sonnet · Spec: docs/specs/USO.93.2.md
 
 - [ ] **USO.93 — Micro-interacciones: el estado del agente se ve en todas partes.** (Carlos, 12-11, después de
   USO.90; referentes Orca y Claude Desktop) Hoy: solo un spinner en la pestaña de Dev (`DevSessionTabs.tsx:194`),

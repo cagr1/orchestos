@@ -8,6 +8,7 @@ import {
   openSessionTab,
   openTerminalTab,
   persistedDevTabs,
+  refreshSessionTabs,
   restoreSessionTabs,
 } from './session-tabs'
 
@@ -92,4 +93,13 @@ test('terminal opens once, reactivates in place, closes and never restores a dea
   expect(restoreSessionTabs(terminal, ['session'])).toEqual(initial)
   expect(persistedDevTabs(openTerminalTab(emptySessionTabs()))).toEqual(emptySessionTabs())
   expect(restoreSessionTabs(openTerminalTab(emptySessionTabs()), []).tabs[0].type).toBe('new')
+})
+
+test('projects refresh keeps a closed last tab closed; explicit entry and first load still open', () => {
+  const closed = closeSessionTab(openSessionTab(emptySessionTabs(), 'a'), 'a')
+  expect(refreshSessionTabs(closed, ['a'], 'a')).toEqual(emptySessionTabs())
+  const open = openSessionTab(emptySessionTabs(), 'a')
+  expect(refreshSessionTabs(open, ['a', 'b'], 'b')).toEqual(open)
+  expect(restoreSessionTabs(closed, ['a'], 'a')).toEqual(open)
+  expect(refreshSessionTabs(undefined, ['a', 'b'], 'b').activeId).toBe('b')
 })

@@ -110,6 +110,14 @@ export function restoreSessionTabs(
   }
   return { tabs, activeId: tabs.find((tab) => tab.id === saved?.activeId)?.id ?? tabs[0].id }
 }
+export function refreshSessionTabs(
+  live: SessionTabs | undefined,
+  available: string[],
+  lastId?: string,
+): SessionTabs {
+  if (live?.tabs.length === 0) return live
+  return restoreSessionTabs(live, available, lastId)
+}
 export function readSessionTabs(): Record<string, SessionTabs> {
   try {
     const value = JSON.parse(localStorage.getItem(SESSION_TABS_KEY) || '{}')
