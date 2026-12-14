@@ -17,9 +17,11 @@ sesión, un worktree (PROC.6 `facb0b72`, vault `136b8e7`); CI verde tras `740412
 1. **USO.97** — build, test y lint del perfil sin interrumpir Preview. GO 14-12. Revisión de seguridad antes del cierre.
 2. **USO.96.1** — incluir los cambios locales de Git en las diferencias entre turnos.
 3. **USO.98.1** — presentar el lote al agente con la siguiente acción inequívoca.
-4. **NORTE.2 en vivo con Carlos**. Después, NORTE.2.6 (espera GO de la plantilla de `delegate`) y USO.74.2.
+4. **USO.74.2** y pendientes previos del lote. NORTE.2.6 sigue condicionado al GO de la plantilla de `delegate`.
 5. Abiertos menores: USO.94 nits; USO.91.2 (`test:changed`), USO.91.3 (16 archivos = 60 % del tiempo), USO.92
    (guardar salida del update, cuenta de Orca en Codex), medir USO.90/91 en Windows.
+6. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
+   detectar y corregir los últimos fallos con el flujo completo.
 
 ## Decisiones pendientes de Carlos
 - Activar `git -C <repo principal> config agent.worktreeOnly true` cuando Codex suelte el árbol principal.
