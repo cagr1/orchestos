@@ -23,7 +23,7 @@ Limpieza 14-12: worktrees cerrados (vis7, metodo-worktrees, files-inter, vis6-ru
 ## Orden — todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **NORTE.2.15** — terminales de dev repetidas (ensayo 6); luego ensayo 7 (cierra 2.1/2.2/2.3/2.5).
+1. Ensayo 9 tras NORTE.2.15 (cierra 2.1/2.2/2.3/2.5).
    Medir USO.90/91 en Windows (máquina de Carlos).
 2. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
    detectar y corregir los últimos fallos con el flujo completo.

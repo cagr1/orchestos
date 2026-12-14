@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { db } from '../db/sqlite.ts'
@@ -20,6 +20,7 @@ import {
   stopDevProcess,
   stopDevProcesses,
   subscribeDevProcess,
+  withDependencies,
 } from './dev-processes.ts'
 import { startServer } from './server.ts'
 
@@ -379,4 +380,66 @@ test('NORTE.2.14 qa: an agent call replaced before its URL is told so, not given
     'agent',
   )
   expect(await pending).toContain('Replaced by')
+})
+test('NORTE.2.15 a project script without node_modules installs first; other commands do not', () => {
+  const root = fixture()
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts: { dev: 'vite' } }))
+  expect(withDependencies(root, 'npm run dev')).toBe('npm install && npm run dev')
+  expect(withDependencies(root, 'npm run dev -- --mode pre-install')).toBe(
+    'npm install && npm run dev -- --mode pre-install',
+  )
+  expect(withDependencies(root, 'npm install && npm run dev')).toBe('npm install && npm run dev')
+  expect(withDependencies(root, 'node server.mjs')).toBe('node server.mjs')
+  expect(withDependencies(root, 'npm --version')).toBe('npm --version')
+  expect(withDependencies(root, 'npm run "dev"')).toBe('npm install && npm run "dev"')
+  expect(withDependencies(root, 'npm run dev -- --label "demo; npm install"')).toBe(
+    'npm install && npm run dev -- --label "demo; npm install"',
+  )
+  mkdirSync(join(root, 'node_modules'))
+  expect(withDependencies(root, 'npm run dev')).toBe('npm run dev')
+})
+test('NORTE.2.15 qa: repeating the script after its install does not restart the server', async () => {
+  const root = fixture()
+  writeFileSync(
+    join(root, 'package.json'),
+    JSON.stringify({ name: 'n215', scripts: { dev: 'sleep 30' } }),
+  )
+  writeFileSync(join(root, 'bun.lock'), '')
+  devStartWait.ms = 5000
+  await startDevProcess('uso63-process', root, { command: 'bun run dev' }, 'agent')
+  const [first] = listDevProcesses('uso63-process')
+  expect(first?.command).toBe('bun install && bun run dev')
+  for (let i = 0; i < 50 && !existsSync(join(root, 'node_modules')); i++) await Bun.sleep(100)
+  const again = await startDevProcess('uso63-process', root, { command: 'bun run dev' }, 'agent')
+  expect(again.text).toBe('Already running in a Dev terminal.')
+  expect(listDevProcesses('uso63-process')[0]?.pid).toBe(first?.pid)
+})
+test('NORTE.2.15 qa: the Browser install-and-run and the agent script are the same server', async () => {
+  const root = fixture()
+  writeFileSync(
+    join(root, 'package.json'),
+    JSON.stringify({ name: 'n215', scripts: { dev: 'sleep 30' } }),
+  )
+  writeFileSync(join(root, 'bun.lock'), '')
+  await startDevProcess('uso63-process', root, { command: 'bun install && bun run dev' }, 'preview')
+  const [first] = listDevProcesses('uso63-process')
+  const again = await startDevProcess('uso63-process', root, { command: 'bun run dev' }, 'agent')
+  expect(again.text).toBe('Already running in a Dev terminal.')
+  for (let i = 0; i < 50 && !existsSync(join(root, 'node_modules')); i++) await Bun.sleep(100)
+  const installed = await startDevProcess(
+    'uso63-process',
+    root,
+    { command: 'bun run dev' },
+    'agent',
+  )
+  expect(installed.text).toBe('Already running in a Dev terminal.')
+  expect(listDevProcesses('uso63-process')[0]?.pid).toBe(first?.pid)
+})
+test('NORTE.2.15 qa: an install lifecycle script does not install twice', () => {
+  const root = fixture()
+  writeFileSync(
+    join(root, 'package.json'),
+    JSON.stringify({ scripts: { install: 'x', dev: 'vite' } }),
+  )
+  expect(withDependencies(root, 'npm install && npm run dev')).toBe('npm install && npm run dev')
 })

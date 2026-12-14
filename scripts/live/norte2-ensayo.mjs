@@ -105,6 +105,16 @@ async function phase(name, limit, run) {
     entry.diagnosis = await diagnose()
   } finally {
     entry.ms = Date.now() - (name === 'B' && entry.enterAt ? entry.enterAt : start)
+    // Terminales repetidas (ensayo 6): lo que el servidor guarda y lo que la barra muestra.
+    entry.devProcesses = await api('/api/dev-processes')
+      .then((list) =>
+        list.map(({ command, origin, code, url }) => ({ command, origin, code, url })),
+      )
+      .catch((error) => String(error))
+    entry.terminalTabs = await page
+      ?.locator('[data-process-tab], [data-terminal-tab]')
+      .allInnerTexts()
+      .catch((error) => String(error))
     await capture(entry, name)
     console.log(JSON.stringify({ phase: name, ...entry }))
   }
@@ -161,12 +171,19 @@ async function send(entry, remaining, message) {
 }
 
 async function previewText(text, exact = false) {
-  return page
-    .frameLocator('iframe[title="Preview"]')
-    .getByText(text, { exact })
-    .first()
-    .isVisible()
-    .catch(() => false)
+  const frame = page.frameLocator('iframe[title="Preview"]')
+  if (!exact)
+    return frame
+      .getByText(text)
+      .first()
+      .isVisible()
+      .catch(() => false)
+  // Un título partido en líneas (`<br>`, `<em>`) no lo halla getByText exacto: se compara su texto visible.
+  const headings = await frame
+    .locator('h1, h2, h3')
+    .allInnerTexts()
+    .catch(() => [])
+  return headings.some((heading) => heading.replace(/\s+/g, ' ').trim() === text)
 }
 
 try {

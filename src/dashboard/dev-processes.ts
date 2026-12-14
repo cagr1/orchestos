@@ -123,24 +123,43 @@ export async function describeDevStart(result: {
   }
   return RUN_IN_TERMINAL_RESPONSE
 }
-export function projectDevCommand(root: string): string | null {
+function projectScripts(root: string): Record<string, unknown> | null {
   try {
     const parsed = parseJson(
       z.object({ scripts: z.record(z.string(), z.unknown()).optional() }),
       readFileSync(join(root, 'package.json'), 'utf-8'),
     )
-    if (!parsed.ok) return null
-    const scripts = parsed.data.scripts
-    const script = ['dev', 'start'].find(
-      (name) => typeof scripts?.[name] === 'string' && scripts[name].trim(),
-    )
-    if (!script) return null
-    const pm = packageManagerFor(root)
-    const command = `${pm} run ${script}`
-    return existsSync(join(root, 'node_modules')) ? command : `${pm} install && ${command}`
+    return parsed.ok ? (parsed.data.scripts ?? {}) : null
   } catch {
     return null
   }
+}
+
+export function projectDevCommand(root: string): string | null {
+  const scripts = projectScripts(root)
+  const script = ['dev', 'start'].find(
+    (name) => typeof scripts?.[name] === 'string' && scripts[name].trim(),
+  )
+  return script ? withDependencies(root, `${packageManagerFor(root)} run ${script}`) : null
+}
+
+/**
+ * Un script del proyecto sin `node_modules` instala antes, en la terminal: la shell del agente puede no tener red
+ * (Codex `workspace-write`) y la terminal sí (NORTE.2.15).
+ */
+export function withDependencies(root: string, command: string): string {
+  if (existsSync(join(root, 'node_modules'))) return command
+  const pm = packageManagerFor(root)
+  const script = command.match(new RegExp(`^${pm}\\s+(?:run\\s+)?["']?([\\w:.-]+)`))?.[1]
+  if (!script || ['install', 'i', 'ci', 'add'].includes(script)) return command
+  return typeof projectScripts(root)?.[script] === 'string'
+    ? `${pm} install && ${command}`
+    : command
+}
+
+/** El comando sin la instalación que le antepone `withDependencies`. */
+function withoutInstall(command: string): string {
+  return command.replace(/^(npm|pnpm|yarn|bun)\s+install\s*&&\s*/, '')
 }
 
 /**
@@ -172,6 +191,7 @@ async function startServer(
   command: string,
   origin?: DevProcessOrigin,
 ) {
+  command = withDependencies(root, command)
   const current = [...processes.values()].find((entry) => entry.project === project)
   if (!current)
     return launch({
@@ -184,7 +204,8 @@ async function startServer(
       buffer: Buffer.alloc(0),
       subscribers: new Set(),
     })
-  if (current.code === null && current.command === command)
+  // `npm install && npm run dev` (Browser, o antes de instalar) y `npm run dev` son el mismo servidor.
+  if (current.code === null && withoutInstall(current.command) === withoutInstall(command))
     return { entry: current, text: 'Already running in a Dev terminal.' }
   const previous = current.session
   current.generation = (current.generation ?? 0) + 1

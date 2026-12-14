@@ -1,0 +1,85 @@
+{
+  "phases": {
+    "A": {
+      "ms": 131351,
+      "ok": true,
+      "error": null,
+      "screenshots": ["A.png"],
+      "enterAt": 1797285570952,
+      "queued": true,
+      "enterFailed": false,
+      "proposedTaskInsteadOfEdit": false,
+      "previewMs": 131334,
+      "withinTarget": true,
+      "browserUrl": "http://127.0.0.1:61398/",
+      "gitExists": true,
+      "devProcesses": [
+        {
+          "command": "npm install && npm run dev",
+          "origin": "agent",
+          "code": null,
+          "url": "http://localhost:5173/"
+        }
+      ],
+      "terminalTabs": ["npm install && npm run dev"]
+    },
+    "B": {
+      "ms": 179778,
+      "ok": false,
+      "error": "Error: Timeout: Preview título cambiado",
+      "screenshots": ["B-composer.png", "B.png"],
+      "enterAt": 1797285702626,
+      "queued": true,
+      "enterFailed": false,
+      "diagnosis": {
+        "pending": [],
+        "health": {
+          "r": 200,
+          "ms": 10
+        }
+      },
+      "devProcesses": [
+        {
+          "command": "npm install && npm run dev",
+          "origin": "agent",
+          "code": null,
+          "url": "http://localhost:5173/"
+        }
+      ],
+      "terminalTabs": ["npm install && npm run dev"]
+    },
+    "C": {
+      "ms": 224605,
+      "ok": true,
+      "error": null,
+      "screenshots": ["C.png"],
+      "enterAt": 1797285882524,
+      "enterFailed": false,
+      "taskId": "chat-02d74da9-6e93-440a-b9bd-e00c0c9248a9",
+      "gitBeforeTask": true,
+      "uso59Failed": false,
+      "launchControl": "auto",
+      "status": "done",
+      "retryCount": 1,
+      "qaVerdict": "pass",
+      "launch": {
+        "id": "2a837de2-6054-4f1a-8535-53419f9b6c9b",
+        "startedAt": "2026-12-14T22:05:00.718Z",
+        "settled": {
+          "outcome": "completed",
+          "reason": null
+        }
+      },
+      "devProcesses": [
+        {
+          "command": "npm install && npm run dev",
+          "origin": "agent",
+          "code": null,
+          "url": "http://localhost:5173/"
+        }
+      ],
+      "terminalTabs": ["npm install && npm run dev"]
+    }
+  },
+  "totalMs": 540394
+}

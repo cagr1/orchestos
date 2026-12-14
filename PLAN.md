@@ -128,6 +128,17 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     Gate en vivo: `docs/done/evidence/NORTE.2.14/live.json` (sin auto-arranque, Start, reemplazo en la misma
     pestaña, Browser en el servidor nuevo; capturas miradas). Sin delegación (plantilla de `delegate` en decisión).
     Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): 7 defectos, corregidos
+  - [x] **NORTE.2.15 — Sin red, el agente no instala y el Browser queda en blanco.** (ensayo 7, 12-14) NORTE.2.14
+    mandó la instalación a la shell del agente; la de Codex (`workspace-write`) no tiene red: `npm install` →
+    `ENOTCACHED`, el agente improvisó un servidor estático con React por CDN y el Browser quedó en la primera carga
+    rota (sin recarga en vivo). Hecho: `withDependencies` (`dev-processes.ts`) antepone `<pm> install &&` en la
+    terminal de Dev (con red) a un script real de `package.json` sin `node_modules`; `npm install && npm run dev` y
+    `npm run dev` son el mismo servidor (no reinicia). Descripción de `run_in_terminal` al día. Tests `NORTE.2.15` (4,
+    rojo sin el arreglo), 17/17. Ensayo 8: A en 2 min 11 s con una sola terminal; B falló por el ensayo (título con
+    `<br>`, comparado ahora por texto visible). Las "4 terminales" del ensayo 6 ya no salen desde 2.14.
+    Evidencia: `docs/done/evidence/NORTE.2.1/ensayo-7.json`, `ensayo-8.json`.
+    Sin delegación: fix chico del cerebro. Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): 3 rondas,
+    6 defectos corregidos
   - [ ] **NORTE.2.6b — Reintento único tras 5 min de inactividad.** Después de 2.6a. Spec base con contratos
     verificados y 5 huecos por cerrar antes de delegar: `docs/specs/NORTE.2.6b.md`.
   - [x] **NORTE.2.7 — Enter con un adjunto subiendo se pierde (causa de USO.82).** (ensayo 3, fase B)
