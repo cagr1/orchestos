@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
+import type { ContextSnapshot, WorktreeEntries } from '../chat/context-delta.ts'
 import type { TimelineTurn } from '../dashboard/app/src/api/chat.ts'
 import { livePhase } from '../dashboard/app/src/components/thread/thinking.ts'
 import {
@@ -360,8 +361,11 @@ describe('Codex app-server', () => {
 
   test('USO.96: a resumed turn resends only the changed sections and new commits', async () => {
     const calls: any[] = []
-    const saved = new Map<string, { system: string; head: string | null; at: string }>()
+    const saved = new Map<string, ContextSnapshot>()
     let head = 'h1'
+    let worktree: WorktreeEntries = {}
+    let stop: AbortController | undefined
+    let thread = 0
     const server = new CodexAppServer({
       binary: 'fake',
       env: {},
@@ -370,19 +374,23 @@ describe('Codex app-server', () => {
       git: {
         head: () => head,
         commitsSince: (cwd, from) => (cwd === '/project' && from === 'h1' ? ['h2 fix: tasks'] : []),
+        worktree: () => worktree,
       },
       spawnProcess: () =>
         fakeProcess((request, stdout) => {
           calls.push(request)
           if (request.method === 'initialize') reply(stdout, request, {})
-          if (request.method === 'thread/start') reply(stdout, request, { thread: { id: 'th' } })
+          if (request.method === 'thread/start')
+            reply(stdout, request, { thread: { id: `th-${++thread}` } })
+          if (request.method === 'turn/interrupt') reply(stdout, request, {})
           if (request.method !== 'turn/start') return
           reply(stdout, request, { turn: { id: 'turn' } })
-          queueMicrotask(() =>
+          queueMicrotask(() => {
+            stop?.abort()
             stdout.write(
-              `${JSON.stringify({ method: 'turn/completed', params: { threadId: 'th', turn: { id: 'turn', status: 'completed' } } })}\n`,
-            ),
-          )
+              `${JSON.stringify({ method: 'turn/completed', params: { threadId: request.params.threadId, turn: { id: 'turn', status: stop ? 'interrupted' : 'completed' } } })}\n`,
+            )
+          })
         }),
     })
     const system = (status: string) =>
@@ -397,15 +405,54 @@ describe('Codex app-server', () => {
       ].join('\n')
     const turn = { sessionId: 's', cwd: '/project', timeoutMs: 1000, message: 'hello' }
     try {
-      await server.turn({ ...turn, systemPrompt: system('pending') })
+      const first = await server.turn({ ...turn, systemPrompt: system('pending') })
+      expect(saved.has('s')).toBe(false)
+      first.commitContext?.()
       head = 'h2'
-      await server.turn({ ...turn, systemPrompt: system('done') })
+      worktree = { 'one.txt': '.M\0\x001:1' }
+      const second = await server.turn({ ...turn, systemPrompt: system('done') })
+      expect(saved.get('s')).toMatchObject({ head: 'h1', worktree: {} })
+      second.commitContext?.()
       const text = calls.filter((call) => call.method === 'turn/start')[1].params.input[0].text
       expect(text).toStartWith('<orchestos-context-update>\nLast turn: under 1 min ago\n')
       expect(text).toContain('Git since last turn:\n  h2 fix: tasks')
+      expect(text).toContain('Uncommitted changes since last turn:\n  modified: one.txt')
       expect(text).toContain('Tasks (1 total):\n  - T1 [done]: a')
       expect(text).not.toContain('Important: read files.')
-      expect(saved.get('s')).toMatchObject({ system: system('done'), head: 'h2' })
+      expect(saved.get('s')).toMatchObject({ system: system('done'), head: 'h2', worktree })
+
+      const beforeStop = saved.get('s')
+      worktree = { 'one.txt': '.M\0\x002:2' }
+      stop = new AbortController()
+      const cancelled = await server.turn({
+        ...turn,
+        systemPrompt: system('done'),
+        signal: stop.signal,
+      })
+      cancelled.commitContext?.()
+      expect(saved.get('s')).toEqual(beforeStop)
+      stop = undefined
+
+      const newThread = {
+        ...turn,
+        systemPrompt: system('done'),
+        threadConfig: { web_search: 'live' } as const,
+      }
+      const retry = await server.turn({ ...newThread, transcript: 'Earlier turns\n' })
+      retry.commitContext?.()
+      const identical = await server.turn(newThread)
+      identical.commitContext?.()
+      const texts = calls
+        .filter((call) => call.method === 'turn/start')
+        .map((call) => call.params.input[0].text)
+      expect(texts[0]).toBe('hello')
+      expect(texts[2]).toContain(
+        'Last turn: under 1 min ago\nUncommitted changes since last turn:\n  changed again: one.txt',
+      )
+      expect(texts[3]).toBe(
+        '<orchestos-context-update>\nUncommitted changes since last turn:\n  changed again: one.txt\n</orchestos-context-update>\n\nEarlier turns\nhello',
+      )
+      expect(texts[4]).toBe('hello')
     } finally {
       server.kill()
     }
@@ -420,7 +467,7 @@ describe('Codex app-server', () => {
       env: {},
       store: store().api,
       context: { get: (id) => saved.get(id) ?? null, set: (id, state) => saved.set(id, state) },
-      git: { head: () => 'h1', commitsSince: () => [] },
+      git: { head: () => 'h1', commitsSince: () => [], worktree: () => ({}) },
       spawnProcess: () =>
         fakeProcess((request, stdout) => {
           calls.push(request)
@@ -439,9 +486,11 @@ describe('Codex app-server', () => {
       ['Assistant.', '', 'Tasks (1 total):', `  - T1 [${task}]: a`].join('\n')
     const turn = { sessionId: 's', cwd: '/project', timeoutMs: 1000, message: 'hello' }
     try {
-      await server.turn({ ...turn, systemPrompt: system('pending') })
+      const first = await server.turn({ ...turn, systemPrompt: system('pending') })
+      first.commitContext?.()
       status = 'failed'
       await server.turn({ ...turn, systemPrompt: system('done') }).catch(() => {})
+      expect(saved.get('s')?.system).toBe(system('pending'))
       status = 'completed'
       await server.turn({ ...turn, systemPrompt: system('done') })
       const retry = calls.filter((call) => call.method === 'turn/start')[2].params.input[0].text

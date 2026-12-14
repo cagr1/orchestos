@@ -1,7 +1,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { decideClaudeResume } from '../../chat/claude-resume.ts'
-import { contextDelta, type GitProbe, gitState, systemGitProbe } from '../../chat/context-delta.ts'
+import {
+  contextDelta,
+  type GitProbe,
+  type GitState,
+  gitDelta,
+  gitState,
+  systemGitProbe,
+} from '../../chat/context-delta.ts'
 import {
   clearClaudeChatSession,
   getChatContextState,
@@ -162,17 +169,22 @@ registerCliChatAdapter('claude', {
       const imageNote = i.imagePaths.map((p) => `\nAttached image: ${p}`).join('')
       const turnAt = new Date().toISOString()
       const previousContext = i.sessionId ? getChatContextState(i.sessionId) : null
-      const git =
+      const git: GitState =
         i.hasProjectContext && !i.generalChat
-          ? gitState(i.deps?.git ?? systemGitProbe, i.projectRoot ?? i.cwd, previousContext?.head)
-          : { head: null, commits: [] }
-      const contextUpdate =
-        resumeDecision.resume && (resumeDecision.contextUpdate || git.commits.length)
-          ? `<orchestos-context-update>\n${contextDelta(previousContext, { system: i.system, head: git.head, at: turnAt, commits: git.commits })}\n</orchestos-context-update>\n\n`
+          ? gitState(i.deps?.git ?? systemGitProbe, i.projectRoot ?? i.cwd, previousContext)
+          : { head: null, commits: [], worktreeChanges: [] }
+      const snapshot = { system: i.system, head: git.head, worktree: git.worktree, at: turnAt }
+      const hasGitChanges = git.commits.length > 0 || git.worktreeChanges.length > 0
+      const formatUpdate = (delta: string) =>
+        `<orchestos-context-update>\n${delta}\n</orchestos-context-update>\n\n`
+      const newSessionUpdate = previousContext && hasGitChanges ? formatUpdate(gitDelta(git)) : ''
+      const resumedUpdate =
+        resumeDecision.resume && (resumeDecision.contextUpdate || hasGitChanges)
+          ? formatUpdate(contextDelta(previousContext, { ...snapshot, ...git }))
           : ''
       const input = resumeDecision.resume
-        ? `${contextUpdate}${i.message}${imageNote}`
-        : `${i.transcript}${i.message}${imageNote}`
+        ? `${resumedUpdate}${i.message}${imageNote}`
+        : `${newSessionUpdate}${i.transcript}${i.message}${imageNote}`
       captureInput(i.sessionId, input)
       const runTurn = (text: string, resume?: string) =>
         (i.deps?.claude ?? runClaudeChat)(
@@ -203,7 +215,7 @@ registerCliChatAdapter('claude', {
           type: 'reasoning',
           label: 'Claude session expired — started a new one (earlier turns were resent)',
         })
-        const retryInput = `${i.transcript}${i.message}${imageNote}`
+        const retryInput = `${newSessionUpdate}${i.transcript}${i.message}${imageNote}`
         captureInput(i.sessionId, retryInput)
         result = await runTurn(retryInput)
       }
@@ -220,7 +232,7 @@ registerCliChatAdapter('claude', {
             result.sessionId
           ) {
             setClaudeChatSession(i.sessionId, result.sessionId, contextHash, i.historyLength + 2)
-            setChatContextState(i.sessionId, { system: i.system, head: git.head, at: turnAt })
+            setChatContextState(i.sessionId, snapshot)
           }
         },
       }
@@ -285,6 +297,9 @@ registerCliChatAdapter('codex', {
       resultLabel: `${result.model} via Codex CLI${i.effort ? ` (effort: ${i.effort})` : ''}`,
       readAudit: uninstrumentedReadAudit(),
       cliSessionId: result.threadId,
+      afterSuccess: () => {
+        if (!i.signal?.aborted) result.commitContext?.()
+      },
     }
   },
   failure: (e, model) => ({

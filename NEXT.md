@@ -15,7 +15,7 @@ sesión, un worktree (PROC.6 `facb0b72`, vault `136b8e7`); CI verde tras `740412
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. ~~USO.97~~ — cerrado 14-12 (QA Codex 3 rondas, gate en vivo verde).
-2. **USO.96.1** — incluir los cambios locales de Git en las diferencias entre turnos.
+2. ~~USO.96.1~~ — cerrado 14-12 (en vivo Claude y Codex).
 3. **USO.98.1** — presentar el lote al agente con la siguiente acción inequívoca.
 4. **USO.74.2** y pendientes previos del lote. NORTE.2.6 sigue condicionado al GO de la plantilla de `delegate`.
 5. Abiertos menores: USO.94 nits; USO.91.2 (`test:changed`), USO.91.3 (16 archivos = 60 % del tiempo), USO.92

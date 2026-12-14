@@ -1,0 +1,24 @@
+{
+  "claude": {
+    "agent": "claude",
+    "model": "claude-sonnet-5-5",
+    "steps": {
+      "first": "ok",
+      "second": "added: draft.md\nmodified: notes.txt",
+      "third": "NONE"
+    },
+    "headFixed": true,
+    "ok": true
+  },
+  "codex": {
+    "agent": "codex",
+    "model": "gpt-6-luna",
+    "steps": {
+      "first": "ok",
+      "second": "added: draft.md\nmodified: notes.txt",
+      "third": "NONE"
+    },
+    "headFixed": true,
+    "ok": true
+  }
+}

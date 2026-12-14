@@ -298,7 +298,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Gate en vivo: `scripts/live/uso97-verificar.mjs` con Claude Sonnet, fallo → corrección en el mismo hilo, PID y URL
   de Preview estables, 403/404/400. `docs/done/evidence/USO.97-live.json`
   Ejecutado por: claude-sonnet-5-5 (r1, r2) · claude-opus-5-5 (arreglos de QA y gate)
-- [ ] **USO.96.1 — Cambios de Git sin commit entre turnos.** Extiende USO.96 sin reabrirlo. GO 14-12.
+- [x] **USO.96.1 — Cambios de Git sin commit entre turnos.** Extiende USO.96 sin reabrirlo. GO 14-12.
   Registrar el estado del árbol al preparar el turno. Tras el primero enviar solo las diferencias, incluidos
   cambios posteriores en un archivo ya modificado. Sin contenido de archivos ni estados repetidos.
   Verificar en Claude y Codex con HEAD fijo y sin perder el delta de commits.
@@ -306,6 +306,12 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   y Codex (`codex-app-server.ts:858`). Respetar el aislamiento por sesión y worktree. Acotar rutas y tamaño,
   distinguir estado desconocido de limpio y avanzar la referencia solo al entregar el turno. Pruebas con altas,
   borrados, renombres, staging, árbol limpio, sin Git, cancelación y dos turnos idénticos sin reinyectar el bloque.
+  Hecho: `git status --porcelain=v2` con huella por ruta (XY + origen + tamaño/mtime, sin contenido), tope 2 000
+  rutas y 20 líneas. La referencia avanza al entregar (Codex vía `afterSuccess`); sesión nativa nueva recibe solo el
+  delta de Git. Diff leído por el cerebro.
+  Gate en vivo: `scripts/live/uso96.1-cambios.mjs` en Claude Sonnet y Codex, HEAD fijo: turno 2 ve `added: draft.md`
+  y `modified: notes.txt`, turno 3 `NONE`. `docs/done/evidence/USO.96.1-live.json`
+  Ejecutado por: gpt-6.2-sol (criterio) · Spec: docs/specs/USO.96.1.md (borrado)
 - [ ] **USO.98.1 — Lote legible para el agente.** Extiende USO.98 sin cambiar el Markdown humano. GO 14-12.
   Separar objetivo, siguiente acción, resto del orden y decisiones. Conservar límites, tareas consultables
   y el prefijo estable (INS-2026-003). Probar el caso real de «1.» bajo «Orden» y ausencia de repeticiones

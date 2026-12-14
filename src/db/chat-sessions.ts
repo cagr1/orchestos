@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { parseJson, z } from '../boundary/index.ts'
+import type { ContextSnapshot, WorktreeEntries } from '../chat/context-delta.ts'
 import type { AgentChoice } from '../config/schema.ts'
 import type { CutReport } from '../dashboard/cut-check.ts'
 import { isRunFailureKind, type RunFailureKind } from './runs.ts'
@@ -389,32 +390,45 @@ export function setClaudeChatSession(
 }
 
 /** USO.96 — último system enviado a la sesión, con su HEAD y hora; null si nunca se guardó. */
-export function getChatContextState(
-  sessionId: string,
-): { system: string; head: string | null; at: string } | null {
+const worktreeSchema = z
+  .custom<WorktreeEntries>(
+    (value) =>
+      value !== null &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      Object.values(value).every((stamp) => typeof stamp === 'string'),
+  )
+  .nullable()
+
+export function getChatContextState(sessionId: string): ContextSnapshot | null {
   const row = db
     .query<
       {
         last_context_system: string | null
         last_context_head: string | null
         last_context_at: string | null
+        last_context_worktree: string | null
       },
       string
     >(
-      'SELECT last_context_system, last_context_head, last_context_at FROM chat_sessions WHERE id = ?',
+      'SELECT last_context_system, last_context_head, last_context_at, last_context_worktree FROM chat_sessions WHERE id = ?',
     )
     .get(sessionId)
   if (!row?.last_context_system || !row.last_context_at) return null
-  return { system: row.last_context_system, head: row.last_context_head, at: row.last_context_at }
+  const snapshot = {
+    system: row.last_context_system,
+    head: row.last_context_head,
+    at: row.last_context_at,
+  }
+  if (row.last_context_worktree === null) return snapshot
+  const parsed = parseJson(worktreeSchema, row.last_context_worktree)
+  return { ...snapshot, worktree: parsed.ok ? parsed.data : null }
 }
 
-export function setChatContextState(
-  sessionId: string,
-  state: { system: string; head: string | null; at: string },
-): void {
+export function setChatContextState(sessionId: string, state: ContextSnapshot): void {
   db.run(
-    'UPDATE chat_sessions SET last_context_system = ?, last_context_head = ?, last_context_at = ? WHERE id = ?',
-    [state.system, state.head, state.at, sessionId],
+    'UPDATE chat_sessions SET last_context_system = ?, last_context_head = ?, last_context_at = ?, last_context_worktree = ? WHERE id = ?',
+    [state.system, state.head, state.at, JSON.stringify(state.worktree) ?? null, sessionId],
   )
 }
 

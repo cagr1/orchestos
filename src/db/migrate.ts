@@ -1527,6 +1527,21 @@ export const FUTURE_MIGRATIONS: readonly SchemaMigrationStep[] = [
         throw new Error('Migration 48 did not add chat_sessions.last_context_* columns')
     },
   },
+  {
+    version: 49,
+    name: 'chat-session-last-context-worktree',
+    precondition: () => {},
+    apply: (database) => {
+      const columns = database.query<{ name: string }, []>('PRAGMA table_info(chat_sessions)').all()
+      if (columns.length > 0 && !columns.some(({ name }) => name === 'last_context_worktree'))
+        database.exec('ALTER TABLE chat_sessions ADD COLUMN last_context_worktree TEXT NULL')
+    },
+    postcondition: (database) => {
+      const columns = database.query<{ name: string }, []>('PRAGMA table_info(chat_sessions)').all()
+      if (columns.length > 0 && !columns.some(({ name }) => name === 'last_context_worktree'))
+        throw new Error('Migration 49 did not add chat_sessions.last_context_worktree')
+    },
+  },
 ]
 
 function appliedVersions(database: Database): Set<number> {

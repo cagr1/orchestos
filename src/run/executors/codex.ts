@@ -380,6 +380,7 @@ export function parseCodexStream(stdout: string): {
 // proyecto real), no un texto en el prompt pidiéndoselo por favor.
 interface CodexChatResult {
   threadId?: string
+  commitContext?: () => void
   text: string
   inputTokens: number
   cacheReadTokens: number
@@ -680,6 +681,7 @@ export async function runCodexChat(
       model: result.model ?? model ?? 'codex (cli default model)',
       contextUsed: result.contextUsed,
       contextWindow: result.contextWindow,
+      commitContext: result.commitContext,
     }
   } catch (error) {
     if (signal?.aborted) throw error

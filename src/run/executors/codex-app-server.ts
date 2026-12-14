@@ -10,6 +10,8 @@ import {
   type ContextSnapshot,
   contextDelta,
   type GitProbe,
+  type GitState,
+  gitDelta,
   gitState,
 } from '../../chat/context-delta.ts'
 import { redactSensitive } from '../../security/secrets.ts'
@@ -757,6 +759,7 @@ export class CodexAppServer {
     contextUsed: number | null
     contextWindow: number | null
     model?: string
+    commitContext?: () => void
   }> {
     const startedAt = Date.now()
     const diagnostics = turnDiagnostics()
@@ -846,19 +849,28 @@ export class CodexAppServer {
       }
       const turnAt = new Date().toISOString()
       const previousContext = this.options.context?.get(input.sessionId) ?? null
-      const git =
+      const git: GitState =
         this.options.git && !input.generalChat
-          ? gitState(this.options.git, input.cwd, previousContext?.head)
-          : { head: null, commits: [] }
-      const changed =
-        !threadRecreated &&
-        !!stored.threadId &&
-        (stored.contextHash !== hash || git.commits.length > 0)
-      const dateIgnoredSystemPrompt = changed
-        ? `<orchestos-context-update>\n${contextDelta(previousContext, { system: input.systemPrompt, head: git.head, at: turnAt, commits: git.commits })}\n</orchestos-context-update>\n\n`
-        : ''
+          ? gitState(this.options.git, input.cwd, previousContext)
+          : { head: null, commits: [], worktreeChanges: [] }
+      const snapshot = {
+        system: input.systemPrompt,
+        head: git.head,
+        worktree: git.worktree,
+        at: turnAt,
+      }
+      const hasGitChanges = git.commits.length > 0 || git.worktreeChanges.length > 0
       const includeTranscript = !stored.threadId || threadRecreated
-      const message = `${dateIgnoredSystemPrompt}${includeTranscript ? (input.transcript ?? '') : ''}${input.message}`
+      const changed = !includeTranscript && (stored.contextHash !== hash || hasGitChanges)
+      const delta = changed
+        ? contextDelta(previousContext, { ...snapshot, ...git })
+        : includeTranscript && previousContext && hasGitChanges
+          ? gitDelta(git)
+          : ''
+      const contextUpdate = delta
+        ? `<orchestos-context-update>\n${delta}\n</orchestos-context-update>\n\n`
+        : ''
+      const message = `${contextUpdate}${includeTranscript ? (input.transcript ?? '') : ''}${input.message}`
       input.signal?.throwIfAborted()
       const state = {
         turnId: null as string | null,
@@ -1071,12 +1083,6 @@ export class CodexAppServer {
         if (nativeLogTimer) clearInterval(nativeLogTimer)
       }
       if (!input.signal?.aborted) this.options.store.set(input.sessionId, threadId, hash)
-      if (!input.signal?.aborted)
-        this.options.context?.set(input.sessionId, {
-          system: input.systemPrompt,
-          head: git.head,
-          at: turnAt,
-        })
       return {
         threadId,
         text: state.text,
@@ -1090,6 +1096,9 @@ export class CodexAppServer {
         contextUsed: state.lastUsage ? Number(state.lastUsage.totalTokens) || null : null,
         contextWindow: state.contextWindow ?? null,
         model: observedModel,
+        commitContext: () => {
+          if (!input.signal?.aborted) this.options.context?.set(input.sessionId, snapshot)
+        },
       }
     } catch (error) {
       this.logTurn('turn-error', threadId, startedAt, error, diagnostics)

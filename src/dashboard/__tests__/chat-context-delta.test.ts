@@ -21,24 +21,54 @@ test(
         const sessions = await import('./src/db/chat-sessions.ts')
         const { db } = await import('./src/db/sqlite.ts')
         const { cliChatAdapterFor } = await import('./src/run/executors/chat-adapters.ts')
+        const { ClaudeSessionNotFoundError } = await import('./src/run/executors/external.ts')
         const session = sessions.createChatSession({ agent: 'claude' })
         const adapter = cliChatAdapterFor('claude')
         const system = (status) => ['Assistant.', '', 'Important: read files.', '', 'Project state:', 'Tasks (1 total):', '  - T1 [' + status + ']: a', '', 'Memory (1 entries):', '  - [project] stack: bun'].join('\\n')
         let head = 'h1'
+        let worktree = {}
+        const modified = (stamp) => ['.M', '', stamp].join(String.fromCharCode(0))
+        let expire = false
+        let cancel
         const calls = []
-        const base = { cwd: '/project', message: 'question', timeout: 1000, model: 'fake', hasProjectContext: true, sessionId: session.id, transcript: '', imagePaths: [], onStep() {}, onText() {}, deps: {
-          git: { head: () => head, commitsSince: (cwd, from) => from === 'h1' && cwd === '/project' ? ['h2 fix: tasks'] : [] },
+        const base = { cwd: '/current', projectRoot: '/project', message: 'question', timeout: 1000, model: 'fake', hasProjectContext: true, sessionId: session.id, transcript: '', imagePaths: [], onStep() {}, onText() {}, deps: {
+          git: { head: (cwd) => cwd === '/project' ? head : null, commitsSince: (cwd, from) => from === 'h1' && cwd === '/project' ? ['h2 fix: tasks'] : [], worktree: () => worktree },
           claude: async (...args) => {
             calls.push(args[2])
+            if (expire) {
+              expire = false
+              throw new ClaudeSessionNotFoundError('expired')
+            }
+            if (cancel) cancel.abort()
             return { text: 'answer', sessionId: 'native', inputTokens: 0, outputTokens: 0, model: 'fake' }
           },
         } }
         const first = await adapter.runTurn({ ...base, system: system('pending'), historyLength: 0 })
         first.afterSuccess()
         head = 'h2'
+        worktree = { 'one.txt': modified('1:1') }
         const second = await adapter.runTurn({ ...base, system: system('done'), historyLength: 2 })
         second.afterSuccess()
-        console.log(JSON.stringify({ calls, saved: sessions.getChatContextState(session.id) }))
+        const saved = sessions.getChatContextState(session.id)
+        worktree = { 'one.txt': modified('2:2') }
+        cancel = new AbortController()
+        const stopped = await adapter.runTurn({ ...base, signal: cancel.signal, system: system('done'), historyLength: 4 })
+        stopped.afterSuccess()
+        const afterStop = sessions.getChatContextState(session.id)
+        cancel = undefined
+        const retry = await adapter.runTurn({ ...base, transcript: 'Earlier turns\\n', system: system('done'), historyLength: 4 })
+        retry.afterSuccess()
+        const identical = await adapter.runTurn({ ...base, system: system('done'), historyLength: 6 })
+        identical.afterSuccess()
+        worktree = { 'one.txt': modified('3:3') }
+        expire = true
+        const expired = await adapter.runTurn({ ...base, system: system('done'), historyLength: 8 })
+        expired.afterSuccess()
+        db.run('UPDATE chat_sessions SET last_context_worktree = ? WHERE id = ?', ['{bad JSON', session.id])
+        const invalid = sessions.getChatContextState(session.id)
+        sessions.setChatContextState(session.id, { ...invalid, worktree: { ['__proto__']: modified('4:4') } })
+        const specialName = Object.keys(sessions.getChatContextState(session.id).worktree)
+        console.log(JSON.stringify({ calls, saved, afterStop, invalid, specialName }))
         db.close()
       `,
         ],
@@ -55,12 +85,26 @@ test(
       const update = result.calls[1] as string
       expect(update).toStartWith('<orchestos-context-update>\nLast turn: under 1 min ago\n')
       expect(update).toContain('Git since last turn:\n  h2 fix: tasks')
+      expect(update).toContain('Uncommitted changes since last turn:\n  modified: one.txt')
       expect(update).toContain('Tasks (1 total):\n  - T1 [done]: a')
       expect(update).not.toContain('Important: read files.')
       expect(update).not.toContain('Memory (')
       expect(update).toEndWith('</orchestos-context-update>\n\nquestion')
       expect(result.saved).toMatchObject({ head: 'h2' })
       expect(result.saved.system).toContain('T1 [done]')
+      expect(result.afterStop).toEqual(result.saved)
+      expect(result.calls[2]).toContain(
+        'Last turn: under 1 min ago\nUncommitted changes since last turn:\n  changed again: one.txt',
+      )
+      expect(result.calls[3]).toBe(
+        '<orchestos-context-update>\nUncommitted changes since last turn:\n  changed again: one.txt\n</orchestos-context-update>\n\nEarlier turns\nquestion',
+      )
+      expect(result.calls[4]).toBe('question')
+      expect(result.calls[6]).toBe(
+        '<orchestos-context-update>\nUncommitted changes since last turn:\n  changed again: one.txt\n</orchestos-context-update>\n\nquestion',
+      )
+      expect(result.invalid.worktree).toBeNull()
+      expect(result.specialName).toEqual(['__proto__'])
     } finally {
       rmSync(home, { recursive: true, force: true })
     }

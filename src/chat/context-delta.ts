@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process'
+import { lstatSync } from 'node:fs'
+import { join } from 'node:path'
 
 /**
  * USO.96 — lo que cambió desde el último turno, en vez de reenviar el system entero al retomar una sesión.
@@ -8,15 +10,69 @@ export interface ContextSnapshot {
   system: string
   head: string | null
   at: string
+  worktree?: WorktreeEntries | null
 }
+
+export type WorktreeEntries = Record<string, string>
 
 export interface GitProbe {
   head(cwd: string): string | null
   /** `git log <from>..HEAD --oneline`, más reciente primero. */
   commitsSince(cwd: string, from: string): string[]
+  worktree(cwd: string): WorktreeEntries | null
 }
 
 const MAX_COMMITS = 10
+const MAX_WORKTREE_ENTRIES = 2_000
+const MAX_WORKTREE_LINES = 20
+const MAX_DISPLAY_PATH = 300
+const TRUNCATED = '\0truncated'
+
+export interface GitState {
+  head: string | null
+  commits: string[]
+  worktree?: WorktreeEntries | null
+  worktreeChanges: string[]
+}
+
+const STATUS_RECORDS = {
+  '1': /^1 ([.MTADRCU]{2})(?: [^ ]+){6} ([\s\S]+)$/,
+  '2': /^2 ([.MTADRCU]{2})(?: [^ ]+){7} ([\s\S]+)$/,
+  u: /^u ([.MTADRCU]{2})(?: [^ ]+){8} ([\s\S]+)$/,
+}
+
+function parseStatus(output: string) {
+  const records = output.split('\0')
+  if (records.pop() !== '') return null
+  const entries = new Map<string, { xy: string; origin?: string }>()
+  for (let index = 0; index < records.length; index++) {
+    const record = records[index]
+    if (!record) return null
+    if (record.startsWith('? ') && record.length > 2) {
+      const path = record.slice(2)
+      if (!entries.has(path)) entries.set(path, { xy: '??' })
+      continue
+    }
+    const type = record[0]
+    if (type !== '1' && type !== '2' && type !== 'u') return null
+    const [, xy, path] = STATUS_RECORDS[type].exec(record) ?? []
+    if (!xy || !path) return null
+    const origin = type === '2' ? records[++index] : undefined
+    if (type === '2' && !origin) return null
+    entries.set(path, { xy, origin })
+  }
+  return entries
+}
+
+function fileStamp(path: string): string {
+  try {
+    const { size, mtimeMs } = lstatSync(path)
+    return `${size}:${mtimeMs}`
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ''
+    throw error
+  }
+}
 
 export const systemGitProbe: GitProbe = {
   head(cwd) {
@@ -45,24 +101,115 @@ export const systemGitProbe: GitProbe = {
       return []
     }
   },
+  worktree(cwd) {
+    try {
+      const options = {
+        cwd,
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+      } as const
+      const root = execFileSync('git', ['rev-parse', '--show-toplevel'], options).replace(
+        /\r?\n$/,
+        '',
+      )
+      const output = execFileSync(
+        'git',
+        ['status', '--porcelain=v2', '-z', '--untracked-files=normal', '--renames'],
+        options,
+      )
+      const entries = parseStatus(output)
+      if (!entries) return null
+      const worktree: WorktreeEntries = Object.create(null)
+      const sorted = [...entries].sort(([left], [right]) => {
+        if (left === right) return 0
+        return left < right ? -1 : 1
+      })
+      for (const [path, entry] of sorted.slice(0, MAX_WORKTREE_ENTRIES)) {
+        worktree[path] = `${entry.xy}\0${entry.origin ?? ''}\0${fileStamp(join(root, path))}`
+      }
+      if (entries.size > MAX_WORKTREE_ENTRIES) worktree[TRUNCATED] = String(entries.size)
+      return worktree
+    } catch {
+      return null
+    }
+  },
 }
 
-/** HEAD actual y commits desde el head guardado; si git falla o no hay head anterior, sin commits. */
-export function gitState(
+function commitsAfter(
   probe: GitProbe,
   cwd: string,
+  head: string,
   previousHead: string | null | undefined,
-): { head: string | null; commits: string[] } {
-  const head = probe.head(cwd)
-  if (!head || !previousHead || head === previousHead) return { head, commits: [] }
+): string[] {
+  if (!previousHead || head === previousHead) return []
   const commits = probe.commitsSince(cwd, previousHead)
-  if (commits.length) return { head, commits }
+  if (commits.length) return commits
   // Sin commits nuevos y otro HEAD: reset, rebase o checkout; el modelo debe saber que la historia cambió.
+  return [
+    `HEAD moved from ${previousHead.slice(0, 8)} to ${head.slice(0, 8)} (reset, rebase or checkout)`,
+  ]
+}
+
+function displayPath(path: string): string {
+  const displayed = JSON.stringify(path).slice(1, -1)
+  return displayed.length > MAX_DISPLAY_PATH
+    ? `${displayed.slice(0, MAX_DISPLAY_PATH - 1)}…`
+    : displayed
+}
+
+function worktreeLine(path: string, current: string, previous: string | undefined): string {
+  const [xy = '', origin] = current.split('\0')
+  const name = displayPath(path)
+  if (previous?.slice(0, 2) === xy) return `changed again: ${name}`
+  if (xy.includes('R') && origin) return `renamed: ${displayPath(origin)} -> ${name}`
+  if (xy === '??' || xy.includes('A')) return `added: ${name}`
+  if (xy.includes('D')) return `deleted: ${name}`
+  if (xy[1] === '.' && xy[0] !== '.') return `staged: ${name}`
+  return `modified: ${name}`
+}
+
+function worktreeDelta(
+  previous: WorktreeEntries | null | undefined,
+  current: WorktreeEntries | null,
+): string[] {
+  if (!previous) return []
+  if (!current) return ['uncommitted changes: unknown (git status failed)']
+  const beforePaths = Object.keys(previous)
+    .filter((path) => path !== TRUNCATED)
+    .sort()
+  const afterPaths = Object.keys(current)
+    .filter((path) => path !== TRUNCATED)
+    .sort()
+  const beforeLimit = Object.hasOwn(previous, TRUNCATED) ? beforePaths.at(-1) : undefined
+  const afterLimit = Object.hasOwn(current, TRUNCATED) ? afterPaths.at(-1) : undefined
+  const paths = new Set([...beforePaths, ...afterPaths])
+  const changes: string[] = []
+  for (const path of [...paths].sort()) {
+    const before = Object.hasOwn(previous, path) ? previous[path] : undefined
+    const after = Object.hasOwn(current, path) ? current[path] : undefined
+    if (after === before) continue
+    // A path beyond a truncated snapshot's cutoff may still have been dirty.
+    if (after === undefined) {
+      if (afterLimit === undefined || path <= afterLimit)
+        changes.push(`now clean: ${displayPath(path)}`)
+    } else if (before !== undefined || beforeLimit === undefined || path <= beforeLimit) {
+      changes.push(worktreeLine(path, after, before))
+    }
+  }
+  if (changes.length <= MAX_WORKTREE_LINES) return changes
+  return [...changes.slice(0, MAX_WORKTREE_LINES), `+${changes.length - MAX_WORKTREE_LINES} more`]
+}
+
+export function gitState(probe: GitProbe, cwd: string, previous: ContextSnapshot | null): GitState {
+  const head = probe.head(cwd)
+  if (!head) return { head, commits: [], worktree: undefined, worktreeChanges: [] }
+  const worktree = probe.worktree(cwd)
   return {
     head,
-    commits: [
-      `HEAD moved from ${previousHead.slice(0, 8)} to ${head.slice(0, 8)} (reset, rebase or checkout)`,
-    ],
+    commits: commitsAfter(probe, cwd, head, previous?.head),
+    worktree,
+    worktreeChanges: worktreeDelta(previous?.worktree, worktree),
   }
 }
 
@@ -110,17 +257,30 @@ function elapsed(fromIso: string, toIso: string): string {
   return `${Math.floor(hours / 24)} d ago`
 }
 
-export function contextDelta(
-  prev: ContextSnapshot | null,
-  next: ContextSnapshot & { commits: string[] },
-): string {
-  if (!prev) return next.system
-  const out = [`Last turn: ${elapsed(prev.at, next.at)}`]
+type GitChanges = Pick<GitState, 'commits' | 'worktreeChanges'>
+
+export function gitDelta(next: GitChanges): string {
+  const out: string[] = []
   if (next.commits.length) {
     out.push('Git since last turn:')
     for (const commit of next.commits.slice(0, MAX_COMMITS)) out.push(`  ${commit}`)
     if (next.commits.length > MAX_COMMITS) out.push(`  +${next.commits.length - MAX_COMMITS} more`)
   }
+  if (next.worktreeChanges.length) {
+    out.push('Uncommitted changes since last turn:')
+    for (const change of next.worktreeChanges) out.push(`  ${change}`)
+  }
+  return out.join('\n')
+}
+
+export function contextDelta(
+  prev: ContextSnapshot | null,
+  next: ContextSnapshot & GitChanges,
+): string {
+  if (!prev) return next.system
+  const out = [`Last turn: ${elapsed(prev.at, next.at)}`]
+  const git = gitDelta(next)
+  if (git) out.push(git)
   const before = splitSections(prev.system)
   const after = splitSections(next.system)
   const changed = [...after].filter(([key, text]) => before.get(key) !== text)
