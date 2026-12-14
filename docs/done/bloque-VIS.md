@@ -133,3 +133,12 @@ Movidos desde `PLAN.md` el 2026-12-13.
   gate tras cancelación en 671 ms con pestaña visible. 13/13 en frío. Causa intermitente sin aislar.
   Gate en vivo: Playwright `docs/done/evidence/VIS.6.5-live.json` (rojo y verde). QA Opus 5.5.
   Ejecutado por: GPT-6 · Spec: docs/specs/VIS.6.5.md
+
+## VIS.7 · Actividad en Dev
+
+[Dirección visual](../reference/actividad-dev.md) y [evidencia de Playwright](evidence/VIS.7-live.json).
+El 14-12, con un turno real, dos muestras separadas 360 ms confirmaron 10 px de radio en pestaña y contorno,
+4 px libres en la carpeta y cinco barras en movimiento. Con movimiento reducido las dos muestras coincidieron.
+`bun run typecheck`, `bun run lint` y 30 pruebas de pestañas y actividad pasaron.
+`ui:gate` pasó dev-tab-close-running 18/18, turn-blocks 4/4 y dev-session-tabs 65/65.
+chat-streaming 26/27, incluido el fin de la actividad en 253 ms. El selector antiguo del gate se sigue en VIS.7.1.

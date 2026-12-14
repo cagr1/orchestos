@@ -4,6 +4,22 @@
   "note": "Derivado, no editar a mano — bun run plan:status regenera.",
   "items": [
     {
+      "id": "VIS.7",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Actividad en Dev",
+      "status": "done",
+      "closedDate": null
+    },
+    {
+      "id": "VIS.7.1",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Corregir el selector de modelo de chat-streaming",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "NORTE.2",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

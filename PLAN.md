@@ -48,6 +48,13 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
 
 ## Norte — de un prompt a una web verificada
 
+- [x] **VIS.7 — Actividad en Dev.** Contorno inferior del tab, órbita de carpeta y respuesta en curso. Solo presentación. Verificar en navegador con turno real.
+  Hecho 14-12. Radio 10 px, separación 4 px y pulso estático con movimiento reducido. Ver docs/done/bloque-VIS.md.
+  Gate en vivo: Playwright docs/done/evidence/VIS.7-live.json, VIS.7-motion 4/4. Selector del gate aparte en VIS.7.1.
+  Ejecutado por: GPT-6.2 Sol · Spec: docs/specs/VIS.7.md
+
+- [ ] **VIS.7.1 — Corregir el selector de modelo de chat-streaming.** El gate busca el nombre anterior del diálogo y falla en el recálculo. Verificar con Playwright sin relajar la aserción.
+
 - [ ] **NORTE.2 — Una web desde cero, codo a codo.** Sesión real con Carlos, proyecto nuevo (no copia): primera
   versión en < 15 min; cada vuelta señalar → cambio visible en < 2 min. Se mide en vivo; NORTE.1 queda retirado.
   - [ ] **NORTE.2.1 — Ensayo automático antes de hacerlo con Carlos.** (Carlos, 2026-12-10: "no probarlo a medias")

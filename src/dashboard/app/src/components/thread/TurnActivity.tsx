@@ -1,5 +1,5 @@
 import { FilePen, FileText, Globe, Search, Terminal, Wrench, X } from 'lucide-react'
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import {
   ThinkingSteps,
@@ -36,6 +36,25 @@ const toolIcons = {
   other: Wrench,
 }
 
+function ActivityPulse() {
+  const reducedMotion = useReducedMotion()
+  return (
+    <span aria-hidden="true" className="inline-flex h-3 shrink-0 items-center gap-px">
+      {[4, 7, 11, 8, 5].map((height, index) => (
+        <motion.span
+          key={height}
+          className="w-0.5 rounded-full bg-app-accent motion-reduce:transform-none! motion-reduce:opacity-100!"
+          style={{ height }}
+          animate={
+            reducedMotion === false ? { scaleY: [0.65, 1, 0.65], opacity: [0.55, 1, 0.55] } : {}
+          }
+          transition={{ duration: 1.1, delay: index * 0.1, ease: 'easeInOut', repeat: Infinity }}
+        />
+      ))}
+    </span>
+  )
+}
+
 function Reasoning({
   text,
   durationMs,
@@ -53,10 +72,9 @@ function Reasoning({
     <ThinkingSteps open={open} onOpenChange={setOpen} className="-mx-3 w-full">
       <ThinkingStepsHeader>
         <span
-          className={
-            active ? 'shimmer-text motion-reduce:animate-none! text-app-accent' : 'text-app-muted'
-          }
+          className={active ? 'inline-flex items-center gap-2 text-app-accent' : 'text-app-muted'}
         >
+          {active && <ActivityPulse />}
           {active
             ? 'Thinking…'
             : durationMs > 0
@@ -169,7 +187,8 @@ function LiveStep({ step, elapsed }: { step?: TimelineStep; elapsed: string }) {
   const running = step?.type === 'tool_use' && step.ok === null
   return (
     <div className="flex min-w-0 items-center gap-2 py-1.5 text-sm text-app-muted">
-      <span className="shimmer-text motion-reduce:animate-none! min-w-0 truncate text-app-accent">
+      <ActivityPulse />
+      <span className="min-w-0 truncate text-app-accent">
         {running ? (
           <>
             {verb} <code>{target}</code>…

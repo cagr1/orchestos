@@ -71,9 +71,11 @@ const labels = {
 export function AgentStatusIcon({
   icon,
   indicator,
+  project = false,
 }: {
   icon: ReactNode
   indicator: AgentIndicator
+  project?: boolean
 }) {
   const reduced = useReducedMotion()
   if (indicator === 'idle') return <span className="relative inline-flex shrink-0">{icon}</span>
@@ -85,7 +87,19 @@ export function AgentStatusIcon({
         {(indicator === 'working' || indicator === 'delegating') && (
           <motion.span
             aria-hidden="true"
-            className={`pointer-events-none absolute -inset-0.5 rounded-full border border-app-accent/70 border-t-transparent ${indicator === 'delegating' ? 'border-b-transparent' : ''}`}
+            className={`pointer-events-none absolute rounded-full ${project ? '-inset-1 text-app-accent motion-reduce:transform-none!' : `-inset-0.5 border border-app-accent/70 border-t-transparent ${indicator === 'delegating' ? 'border-b-transparent' : ''}`}`}
+            style={
+              project
+                ? {
+                    backgroundImage:
+                      indicator === 'delegating'
+                        ? 'repeating-conic-gradient(from 24deg, transparent, currentColor 130deg, transparent 132deg 180deg)'
+                        : 'conic-gradient(from 24deg, transparent, currentColor 310deg, transparent 312deg)',
+                    maskImage:
+                      'radial-gradient(circle closest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px) calc(100% - 0.5px), transparent)',
+                  }
+                : undefined
+            }
             animate={{ rotate: reduced ? 0 : 360 }}
             transition={
               reduced ? { type: false } : { duration: 1.2, ease: 'linear', repeat: Infinity }

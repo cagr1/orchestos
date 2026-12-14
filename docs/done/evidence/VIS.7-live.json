@@ -1,0 +1,663 @@
+[
+  {
+    "flujo": "dev-tab-close-running",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "Idle: X closes without a dialog",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Keep working: real turn is pending with a visible tab spinner",
+        "ok": true,
+        "detalle": "[{\"id\":\"11559d05-5c52-4442-bcc3-09664a86427e\",\"status\":\"pending\"}]"
+      },
+      {
+        "nombre": "Working: X opens all three choices",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Cancel: tab and turn remain",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Keep running: tab closes, sidebar Working and pending DB turn remain",
+        "ok": true,
+        "detalle": "[{\"id\":\"11559d05-5c52-4442-bcc3-09664a86427e\",\"status\":\"pending\"}]"
+      },
+      {
+        "nombre": "Keep running: explicit API cleanup cancels the turn",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Stop working: real turn is pending with a visible tab spinner",
+        "ok": true,
+        "detalle": "[{\"id\":\"8496b8d5-ad70-452f-96c2-6b10dda3fe09\",\"status\":\"pending\"}]"
+      },
+      {
+        "nombre": "Stop and close: DB turn is cancelled within 15 s",
+        "ok": true,
+        "detalle": "elapsed=656 ms; turns=[{\"id\":\"8496b8d5-ad70-452f-96c2-6b10dda3fe09\",\"status\":\"cancelled\"}]"
+      },
+      {
+        "nombre": "Stop and close: request confirms stop",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Stop and close: dialog closes",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Stop and close: tab closes",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Stop and close: sidebar no longer shows Working",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Stop from sidebar: real turn is pending with a visible tab spinner",
+        "ok": true,
+        "detalle": "[{\"id\":\"f0ddcd5e-cd97-46cf-b331-d9c82eb86f93\",\"status\":\"pending\"}]"
+      },
+      {
+        "nombre": "Sidebar: background turn shows Stop",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Sidebar Stop: DB turn is cancelled and Stop disappears",
+        "ok": true,
+        "detalle": "[{\"id\":\"f0ddcd5e-cd97-46cf-b331-d9c82eb86f93\",\"status\":\"cancelled\"}]"
+      },
+      {
+        "nombre": "Sidebar Stop: active session, tabs and other sessions are unchanged",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Sidebar Stop: session reopens after reload without History",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Settings: Closing a working agent's tab offers Ask / Stop it / Keep running",
+        "ok": true,
+        "detalle": "ok"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "idle-closed.png",
+      "working-close-dialog.png",
+      "cancel-keeps-tab.png",
+      "keep-running-sidebar.png",
+      "stop-and-close-dialog.png",
+      "stopped-and-closed.png",
+      "sidebar-stop.png",
+      "sidebar-stop-reopened.png",
+      "settings-close-working-tab.png"
+    ]
+  },
+  {
+    "flujo": "turn-blocks",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "live turn blocks fade in",
+        "ok": true,
+        "detalle": "blocks=[{\"start\":0,\"end\":1}]"
+      },
+      {
+        "nombre": "sent message travels from the composer",
+        "ok": true,
+        "detalle": "sends=[{\"start\":{\"x\":-12,\"y\":28,\"scale\":1,\"opacity\":0},\"end\":{\"x\":0,\"y\":0,\"scale\":1,\"opacity\":1}}]"
+      },
+      {
+        "nombre": "reduced motion: live turn blocks arrive with opacity 1",
+        "ok": true,
+        "detalle": "blocks=[{\"start\":1,\"end\":1}]"
+      },
+      {
+        "nombre": "reduced motion: sent message arrives at rest",
+        "ok": true,
+        "detalle": "sends=[{\"start\":{\"x\":0,\"y\":0,\"scale\":1,\"opacity\":1},\"end\":{\"x\":0,\"y\":0,\"scale\":1,\"opacity\":1}}]"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": []
+  },
+  {
+    "flujo": "dev-session-tabs",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "reload starts in Chat",
+        "ok": true,
+        "detalle": "Dev tabs absent after reload"
+      },
+      {
+        "nombre": "entering Dev restores last session without saved tabs",
+        "ok": true,
+        "detalle": "remembered Alpha active, no New session"
+      },
+      {
+        "nombre": "running session tab shows the accent spinner",
+        "ok": true,
+        "detalle": "Alpha spinner is visible while its session is running"
+      },
+      {
+        "nombre": "finished session timeline clears its tab spinner",
+        "ok": true,
+        "detalle": "Alpha spinner clears while Beta is active"
+      },
+      {
+        "nombre": "unseen completion appears in the inactive tab, agent and project row",
+        "ok": true,
+        "detalle": "Alpha is Done while Beta is selected"
+      },
+      {
+        "nombre": "opening the completed session clears its indicators",
+        "ok": true,
+        "detalle": "Done clears from the tab and both sidebar rows"
+      },
+      {
+        "nombre": "another project shows working then unseen completion while folded",
+        "ok": true,
+        "detalle": "background project is Done while Alpha remains selected"
+      },
+      {
+        "nombre": "sidebar opens ordered sessions and existing tabs do not duplicate",
+        "ok": true,
+        "detalle": "Alpha, Beta"
+      },
+      {
+        "nombre": "Dev response shares Chat markdown and highlights code",
+        "ok": true,
+        "detalle": "heading, two list items and highlighted TypeScript tokens"
+      },
+      {
+        "nombre": "explorer uses Material icons for exact filenames and folders",
+        "ok": true,
+        "detalle": "package.json: nodejs.svg; src: folder-src.svg; both SVGs loaded"
+      },
+      {
+        "nombre": "expanded folder uses its open Material icon",
+        "ok": true,
+        "detalle": "src: folder-src-open.svg"
+      },
+      {
+        "nombre": "file tab shares the explorer icon",
+        "ok": true,
+        "detalle": "package.json tab: nodejs.svg"
+      },
+      {
+        "nombre": "Files dims and italicizes git ignored entries but keeps tracked files unmarked",
+        "ok": true,
+        "detalle": "ignored.txt visible at opacity 0.5 and italic; tracked README.md normal"
+      },
+      {
+        "nombre": "file opens italic preview in the shared row and occupies full center",
+        "ok": true,
+        "detalle": "session remains a tab; file only content at full width"
+      },
+      {
+        "nombre": "session tab restores full center chat",
+        "ok": true,
+        "detalle": "file viewer absent, composer visible"
+      },
+      {
+        "nombre": "Dev composer shows its task approval mode",
+        "ok": true,
+        "detalle": "selector visible"
+      },
+      {
+        "nombre": "changing Dev approval mode updates the composer button",
+        "ok": true,
+        "detalle": "Supervised"
+      },
+      {
+        "nombre": "Before Browser via click, Dev session is the only selection and has composer focus",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Browser via click focuses the address without changing the recipient or reloading",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Before Browser via Enter, Dev session is the only selection and has composer focus",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Browser via Enter focuses the address without changing the recipient or reloading",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Before Browser via Space, Dev session is the only selection and has composer focus",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Browser via Space focuses the address without changing the recipient or reloading",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "choosing a file from Browser moves focus into the work panel",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "choosing Beta from Browser returns focus to its composer and makes it the sole selection",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "closing Browser restores Beta composer focus and removes the Browser tab",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "opening another file replaces only preview with numbered colored source",
+        "ok": true,
+        "detalle": "two sessions plus context.json preview; code colored"
+      },
+      {
+        "nombre": "tree double click pins file",
+        "ok": true,
+        "detalle": "fixed code tab"
+      },
+      {
+        "nombre": "Markdown Source keeps numbered literal source",
+        "ok": true,
+        "detalle": "literal Markdown source"
+      },
+      {
+        "nombre": "reload starts in Chat",
+        "ok": true,
+        "detalle": "Dev tabs absent after reload"
+      },
+      {
+        "nombre": "reload restores mixed tab order and active fixed file",
+        "ok": true,
+        "detalle": "Alpha, Beta, context.json, README.md active"
+      },
+      {
+        "nombre": "closing active file selects its left neighbour",
+        "ok": true,
+        "detalle": "context.json active"
+      },
+      {
+        "nombre": "closing session selects right neighbour without deleting session",
+        "ok": true,
+        "detalle": "Beta active; Alpha remains in API"
+      },
+      {
+        "nombre": "plus opens usable agents including OpenCode with last used agent preselected",
+        "ok": true,
+        "detalle": "Claude\nCodex\nOpenCode\nLocal (Ollama)\nNot installed\nOpenRouter\nNot installed\nTerminal\nBrowser\nAgent settings…"
+      },
+      {
+        "nombre": "Escape closes menu without creating a tab",
+        "ok": true,
+        "detalle": "tab count unchanged"
+      },
+      {
+        "nombre": "Enter creates with last used Claude and its unassigned CLI default",
+        "ok": true,
+        "detalle": "What should we work on in orchestos-dev-tabs-K7b8Vp?\nCLI default\nSupervised"
+      },
+      {
+        "nombre": "New session exposes the task approval mode selector",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "arrow keys move the preselected agent",
+        "ok": true,
+        "detalle": "Codex selected"
+      },
+      {
+        "nombre": "plus appends centered New session using configured orchestrator model and effort",
+        "ok": true,
+        "detalle": "What should we work on in orchestos-dev-tabs-K7b8Vp?\nGPT-6-Luna\nmedium\nSupervised"
+      },
+      {
+        "nombre": "chosen Codex becomes first and preselected",
+        "ok": true,
+        "detalle": "Codex\nClaude\nOpenCode\nLocal (Ollama)\nNot installed\nOpenRouter\nNot installed\nTerminal\nBrowser\nAgent settings…"
+      },
+      {
+        "nombre": "click outside closes without creating",
+        "ok": true,
+        "detalle": "three tabs remain"
+      },
+      {
+        "nombre": "reload starts in Chat",
+        "ok": true,
+        "detalle": "Dev tabs absent after reload"
+      },
+      {
+        "nombre": "reload restores active New session alongside sessions and fixed files",
+        "ok": true,
+        "detalle": "Beta, context.json, New session"
+      },
+      {
+        "nombre": "reload starts in Chat",
+        "ok": true,
+        "detalle": "Dev tabs absent after reload"
+      },
+      {
+        "nombre": "restoration removes dead session ids",
+        "ok": true,
+        "detalle": "dead id removed"
+      },
+      {
+        "nombre": "reload starts in Chat",
+        "ok": true,
+        "detalle": "Dev tabs absent after reload"
+      },
+      {
+        "nombre": "plus stays visible with eight open tabs",
+        "ok": true,
+        "detalle": "{\"x\":1012,\"y\":6,\"width\":32,\"height\":32}"
+      },
+      {
+        "nombre": "visible plus opens the new session menu",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "newly created active tab scrolls into view",
+        "ok": true,
+        "detalle": "{\"x\":880,\"y\":8.296875,\"width\":128,\"height\":27.390625}"
+      },
+      {
+        "nombre": "session polling leaves manually scrolled tabs in place",
+        "ok": true,
+        "detalle": "scrollLeft 0 → 0"
+      },
+      {
+        "nombre": "OpenCode creates a session directly and mounts a live terminal",
+        "ok": true,
+        "detalle": "{\"id\":\"8000c14d-dba8-44fc-bdd4-88b3ea2dfc70\",\"projectId\":\"b83298f964a1a717\",\"agent\":\"opencode\",\"mode\":\"code\",\"title\":\"OpenCode\",\"createdAt\":\"2026-12-14T20:58:10.377Z\",\"updatedAt\":\"2026-12-14T20:58:10.377Z\",\"archivedAt\":null,\"running\":false,\"delegating\":false,\"hasPersistentWork\":false,\"lastPersistentTaskId\":null,\"lastModel\":null,\"lastEffort\":null,\"readBoundaryWarning\":\"No hay un contrato verificado de frontera de lectura para este CLI.\"}"
+      },
+      {
+        "nombre": "OpenCode counts as last used agent",
+        "ok": true,
+        "detalle": "OpenCode\nClaude\nCodex\nLocal (Ollama)\nNot installed\nOpenRouter\nNot installed\nTerminal\nBrowser\nAgent settings…"
+      },
+      {
+        "nombre": "Beta keeps composer focus while the OpenCode terminal is hidden",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "choosing OpenCode from Browser focuses its terminal input",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "closing Browser restores OpenCode terminal focus and removes the Browser tab",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Diff click opens an italic selected patch at full center with colored numbered lines",
+        "ok": true,
+        "detalle": "README.md (diff)\nOpen file\n1\n2\n# Dev session tabs\n# Updated diff heading\n\n"
+      },
+      {
+        "nombre": "another diff replaces the preview",
+        "ok": true,
+        "detalle": "notes.txt preview replaces README.md"
+      },
+      {
+        "nombre": "Diff double click pins the patch",
+        "ok": true,
+        "detalle": "fixed README.md diff"
+      },
+      {
+        "nombre": "Open file opens a distinct fixed normal file tab",
+        "ok": true,
+        "detalle": "file:README.md and diff:README.md coexist"
+      },
+      {
+        "nombre": "reactivating diff reloads changed working tree",
+        "ok": true,
+        "detalle": "README.md (diff)\nOpen file\n1\n2\n# Dev session tabs\n# Refreshed working tree\n\n"
+      },
+      {
+        "nombre": "reload starts in Chat",
+        "ok": true,
+        "detalle": "Dev tabs absent after reload"
+      },
+      {
+        "nombre": "reload restores active fixed diff beside the normal file",
+        "ok": true,
+        "detalle": "fixed diff restored"
+      },
+      {
+        "nombre": "deleted file diff disables Open file",
+        "ok": true,
+        "detalle": "deleted notes.txt"
+      },
+      {
+        "nombre": "patch failure is visible inside the center tab",
+        "ok": true,
+        "detalle": "same error as inspector"
+      },
+      {
+        "nombre": "0 console errors",
+        "ok": true,
+        "detalle": "none"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "done-unseen.png",
+      "done-unseen-background-project.png",
+      "session-tabs.png",
+      "file-icons-tree.png",
+      "file-markdown-preview.png",
+      "browser-address-focused.png",
+      "file-highlighted-code.png",
+      "file-markdown-source.png",
+      "new-session-agent-menu.png",
+      "new-session.png",
+      "eight-session-tabs-plus-visible.png",
+      "opencode-terminal-starting.png",
+      "opencode-terminal-tab.png",
+      "diff-center-preview.png",
+      "diff-center-pinned.png"
+    ]
+  },
+  {
+    "flujo": "chat-streaming",
+    "pass": false,
+    "steps": [
+      {
+        "nombre": "temporary project visible",
+        "ok": true,
+        "detalle": "orchestos-ui-mr-1-d4-hVwOKz"
+      },
+      {
+        "nombre": "Claude option available",
+        "ok": true,
+        "detalle": "Start New Chat with Agent\nFirst message (optional)\nSelect Agent / Engine\nClaude Code\nCodex\nCancel\nStart Chat"
+      },
+      {
+        "nombre": "first assistant text appears before completion",
+        "ok": true,
+        "detalle": "t_first=1618 ms; t_done=5103 ms"
+      },
+      {
+        "nombre": "visible text grows at least twice before completion",
+        "ok": true,
+        "detalle": "10 growth updates (rAF); poll saw 10"
+      },
+      {
+        "nombre": "live bubble stays at the bottom",
+        "ok": true,
+        "detalle": "11 growth measurements; remained at bottom: true"
+      },
+      {
+        "nombre": "captured screenshot during active turn",
+        "ok": true,
+        "detalle": "chat-text-visible-mid-turn"
+      },
+      {
+        "nombre": "working-indicator-names-phase",
+        "ok": true,
+        "detalle": "indicator text: \"Thinking 0 s\""
+      },
+      {
+        "nombre": "working-indicator-gone",
+        "ok": true,
+        "detalle": "indicator removed after 253 ms"
+      },
+      {
+        "nombre": "one assistant bubble matches persisted response",
+        "ok": true,
+        "detalle": "bubbles=1; persisted=1; visible=1 uno 2 dos 3 tres 4 cuatro 5 cinco 6 seis 7 siete 8 ocho 9 nueve 10 diez 11 onc"
+      },
+      {
+        "nombre": "new messages enter with data-entered=animate",
+        "ok": true,
+        "detalle": "animated kinds=user,assistant; events=[{\"id\":1,\"position\":0,\"kind\":\"user\"},{\"id\":2,\"position\":1,\"kind\":\"assistant\"}]"
+      },
+      {
+        "nombre": "no message animates its entrance twice",
+        "ok": true,
+        "detalle": "events=[{\"id\":1,\"position\":0,\"kind\":\"user\"},{\"id\":2,\"position\":1,\"kind\":\"assistant\"}]"
+      },
+      {
+        "nombre": "context ring reflects thread",
+        "ok": true,
+        "detalle": "used=8201, window=1000000, pct=0.8201"
+      },
+      {
+        "nombre": "context ring recalculates on model change",
+        "ok": false,
+        "detalle": "no visible model option has a known window producing a percentage distinct from 0.8201"
+      },
+      {
+        "nombre": "Chat composer empty during sampled turn",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Chat DOM order during sampled turn is previous assistant, user, live assistant",
+        "ok": true,
+        "detalle": "{\"liveCount\":1,\"order\":[\"Escribe los números del 1 al 120 en palabras, uno \",\"1 uno 2 dos 3 tres 4 cuatro 5 cinco 6 seis 7 siete\",\"Escribe los números del 41 al 80 en palabras, uno \",\"41 cuarenta y\"]}"
+      },
+      {
+        "nombre": "Chat turn 2 was sampled while pending",
+        "ok": true,
+        "detalle": "1 long turn(s) sent; pending composer and live DOM order sampled"
+      },
+      {
+        "nombre": "Chat bubbles alternate for every sent turn",
+        "ok": true,
+        "detalle": "[\"Escribe los números del 1 al 120 en palabras, uno \",\"1 uno 2 dos 3 tres 4 cuatro 5 cinco 6 seis 7 siete\",\"Escribe los números del 41 al 80 en palabras, uno \",\"41 cuarenta y uno 42 cuarenta y dos 43 cuarenta y \"]"
+      },
+      {
+        "nombre": "Chat user bubbles contain no agent text or step markup",
+        "ok": true,
+        "detalle": "user bubbles=2"
+      },
+      {
+        "nombre": "Chat exchange order remains correct after reload",
+        "ok": true,
+        "detalle": "messages=4"
+      },
+      {
+        "nombre": "thread-font-inter",
+        "ok": true,
+        "detalle": "font-family=\"Inter Variable\", system-ui, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Noto Sans\", Ubuntu, Cantarell, \"Helvetica Neue\", sans-serif"
+      },
+      {
+        "nombre": "thread-body-14px",
+        "ok": true,
+        "detalle": "font-size=14px"
+      },
+      {
+        "nombre": "thread-assistant-unboxed",
+        "ok": true,
+        "detalle": "ancestors=[{\"backgroundColor\":\"rgba(0, 0, 0, 0)\",\"borderTopWidth\":\"0px\",\"boxShadow\":\"none\"},{\"backgroundColor\":\"rgba(0, 0, 0, 0)\",\"borderTopWidth\":\"0px\",\"boxShadow\":\"none\"},{\"backgroundColor\":\"rgba(0, 0, 0, 0)\",\"borderTopWidth\":\"0px\",\"boxShadow\":\"none\"}]"
+      },
+      {
+        "nombre": "thread-user-bubble-visible",
+        "ok": true,
+        "detalle": "bubble={\"found\":true,\"backgroundColor\":\"oklab(0.249498 -0.00229985 -0.0147313)\",\"opaque\":true,\"userBubbleL\":20.537404286089497,\"backgroundL\":12.733002212579532,\"difference\":7.804402073509966}"
+      },
+      {
+        "nombre": "thread-no-decoration",
+        "ok": true,
+        "detalle": "animate-ping=0, gradients=0, bot-icons=0, user-icons=0"
+      },
+      {
+        "nombre": "after reload every message is static",
+        "ok": true,
+        "detalle": "modes=[\"static\",\"static\",\"static\",\"static\"]"
+      },
+      {
+        "nombre": "reduced motion: response arrives with opacity 1 and no transform within 100 ms",
+        "ok": true,
+        "detalle": "samples=[{\"kind\":\"user\",\"opacity\":\"1\",\"transform\":\"none\"},{\"kind\":\"assistant\",\"opacity\":\"1\",\"transform\":\"none\"}]"
+      },
+      {
+        "nombre": "Dev renders text during generation before completion",
+        "ok": true,
+        "detalle": "t_first=1281 ms; t_done=2189 ms; visible=Uno, dos, tres, cuatro, cinco.\n\n03:58 PM"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": ["chat-text-visible-mid-turn.png", "thread-hierarchy.png"]
+  },
+  {
+    "flujo": "VIS.7-motion",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "Idle: X closes without a dialog",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Keep working: real turn is pending with a visible tab spinner",
+        "ok": true,
+        "detalle": "[{\"id\":\"7b600b91-d1ef-412a-9421-8aaef7e4bbc0\",\"status\":\"pending\"}]"
+      },
+      {
+        "nombre": "no-preference",
+        "ok": true,
+        "detalle": "[{\"radius\":\"10px\",\"tabRadius\":\"10px\",\"mask\":\"163.375% 0%\",\"gap\":4,\"rotation\":\"matrix(0.0366437, -0.999328, 0.999328, 0.0366437, 0, 0)\",\"heights\":[4,7,11,8,5]},{\"radius\":\"10px\",\"tabRadius\":\"10px\",\"mask\":\"-88.75% 0%\",\"gap\":4,\"rotation\":\"matrix(0.891007, 0.45399, -0.45399, 0.891007, 0, 0)\",\"heights\":[3.658864974975586,5.675506591796875,7.846092224121094,5.270263671875,3.25]}]"
+      },
+      {
+        "nombre": "reduce",
+        "ok": true,
+        "detalle": "[{\"radius\":\"10px\",\"tabRadius\":\"10px\",\"mask\":null,\"gap\":4,\"rotation\":\"none\",\"heights\":[4,7,11,8,5]},{\"radius\":\"10px\",\"tabRadius\":\"10px\",\"mask\":null,\"gap\":4,\"rotation\":\"none\",\"heights\":[4,7,11,8,5]}]"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": ["idle-closed.png", "no-preference.png", "reduce.png"]
+  }
+]

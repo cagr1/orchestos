@@ -302,6 +302,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                         className="flex items-center gap-2 min-w-0 flex-1 text-left"
                       >
                         <AgentStatusIcon
+                          project
                           indicator={indicators.get(proj.id) ?? 'idle'}
                           icon={
                             <ProjectIcon

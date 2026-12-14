@@ -8,6 +8,7 @@ import {
   SquareTerminal,
   X,
 } from 'lucide-react'
+import { motion, useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -28,6 +29,30 @@ const layouts = [
   { id: 'split', name: 'Split layout', Icon: PanelsLeftRight },
   { id: 'browser', name: 'Browser layout', Icon: Maximize2 },
 ] as const
+
+function SelectedTabOutline({ active = false }: { active?: boolean }) {
+  const reducedMotion = useReducedMotion()
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 [border-radius:inherit] inset-ring-1 inset-ring-app-accent/70"
+      style={{ maskImage: 'linear-gradient(to top, #000, transparent 50%)' }}
+    >
+      {active && reducedMotion === false && (
+        <motion.span
+          className="absolute inset-0 [border-radius:inherit] inset-ring-1 inset-ring-app-accent motion-reduce:hidden"
+          style={{
+            maskImage: 'linear-gradient(to right, transparent 25%, #000 50%, transparent 75%)',
+            maskSize: '50% 100%',
+            maskRepeat: 'no-repeat',
+          }}
+          animate={{ maskPosition: ['-100% 0%', '200% 0%'] }}
+          transition={{ duration: 2.4, ease: 'linear', repeat: Infinity }}
+        />
+      )}
+    </span>
+  )
+}
 
 export function DevSessionTabs({
   agents,
@@ -140,12 +165,6 @@ export function DevSessionTabs({
     ? 'bg-app-elevated text-app shadow-xs'
     : 'bg-app-surface text-app'
   const inactiveStyle = `text-app-muted hover:text-app ${headerSlot ? 'hover:bg-app-elevated/60' : 'hover:bg-app-hover'}`
-  const selectedUnderline = (
-    <span
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-app-accent/70"
-    />
-  )
   const fade = `linear-gradient(to right, ${hidden.left ? 'transparent' : '#000'}, #000 24px, #000 calc(100% - 24px), ${hidden.right ? 'transparent' : '#000'})`
   const choose = (option: LaunchOption) => {
     setAnchor(null)
@@ -267,7 +286,11 @@ export function DevSessionTabs({
               ) : (
                 button
               )}
-              {selected && selectedUnderline}
+              {selected && (
+                <SelectedTabOutline
+                  active={indicator === 'working' || indicator === 'delegating'}
+                />
+              )}
               {tab.type === 'file' && dirtyFileTabs.has(tab.id) && (
                 <span
                   aria-hidden="true"
@@ -309,7 +332,7 @@ export function DevSessionTabs({
               <Globe size={14} />
               <span className="min-w-0 flex-1 truncate">Browser</span>
             </button>
-            {browserSelected && selectedUnderline}
+            {browserSelected && <SelectedTabOutline />}
             <button
               type="button"
               aria-label="Close tab Browser"
