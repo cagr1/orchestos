@@ -14,10 +14,8 @@ sesión, un worktree (PROC.6 `facb0b72`, vault `136b8e7`); CI verde tras `740412
 ## Orden — todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **USO.93** — queda: paneles con ancho animado (choca con "solo opacity/transform") y popover de updates de CLI.
-   USO.78.1: ver Solo/Team en vivo y cerrarlo.
-2. **NORTE.2 en vivo con Carlos**; luego NORTE.2.6 (spec listo, espera GO de la plantilla de `delegate`) y USO.74.2.
-3. Abiertos menores: USO.94 nits; USO.91.2 (`test:changed`), USO.91.3 (16 archivos = 60 % del tiempo), USO.92
+1. **NORTE.2 en vivo con Carlos**; luego NORTE.2.6 (spec listo, espera GO de la plantilla de `delegate`) y USO.74.2.
+2. Abiertos menores: USO.94 nits; USO.91.2 (`test:changed`), USO.91.3 (16 archivos = 60 % del tiempo), USO.92
    (guardar salida del update, cuenta de Orca en Codex), medir USO.90/91 en Windows.
 
 ## Decisiones pendientes de Carlos

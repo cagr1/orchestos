@@ -1100,4 +1100,8 @@ Movidos desde `PLAN.md` el 2026-12-13.
   `hover:`, `.ts` y shimmer sin freno). QA Opus 5.5: 2 escapes del test, corregidos. El lint impide crecer el CSS.
   Hecho: estado del agente, bloques, acciones, movimiento reducido, actualizaciones y paneles. Detalle en docs/done/bloque-USO.md.
   Gate en vivo: navegador Playwright, paneles con y sin movimiento. `docs/done/evidence/USO.93.5-live.json`
-  Ejecutado por: claude-sonnet-5-5 · Spec: docs/specs/USO.93.5.md
+  Ejecutado por: claude-sonnet-5-5 y gpt-6-luna · Spec: docs/specs/USO.93.md
+
+- [x] **USO.78.1 — Tarjeta Solo/Team: etiqueta del modelo y oferta única.**
+  Hecho: código en `c618f177`. «Solo Opus 5.5» coincide con el composer. «Use Codex» reaparece al guardar Solo.
+  Gate en vivo: navegador Playwright, tarea terminada con revisión, recarga y GET de config. `docs/done/evidence/USO.78.1-live.json`

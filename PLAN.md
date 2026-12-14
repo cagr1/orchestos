@@ -250,7 +250,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
 - [x] **USO.93 — Micro-interacciones: el estado del agente se ve en todas partes.**
   Hecho: estado del agente, bloques, acciones, movimiento reducido, actualizaciones y paneles. Detalle en docs/done/bloque-USO.md.
   Gate en vivo: navegador Playwright, paneles con y sin movimiento. `docs/done/evidence/USO.93.5-live.json`
-  Ejecutado por: claude-sonnet-5-5 · Spec: docs/specs/USO.93.5.md
+  Ejecutado por: claude-sonnet-5-5 y gpt-6-luna · Spec: docs/specs/USO.93.md
 
 - [x] **USO.96 — "Qué cambió desde tu último turno" en vez de repetir todo el estado.** (misma crítica.) Hoy cada
   turno reinyecta el bloque completo de tareas (`chat-context.ts:157`) y nada avisa de commits u horas pasadas.
@@ -310,15 +310,9 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).
   Enter y el botón llaman a `handleSend`; con turno en curso Enter encola en silencio y el botón está deshabilitado
   (`AgentComposer.tsx:856`): candidato si reaparece. Se vuelve a mirar en el ensayo de NORTE.2.
-- [ ] **USO.78.1 — Tarjeta Solo/Team: etiqueta del modelo y dato repetido.** (sale de USO.78, 2026-12-04) El botón
-  dice "Solo claude-opus-5-5": usar la etiqueta del composer ("Opus 5.5"). "Use Codex" de la tarjeta de tarea repite
-  lo que ofrece "Team" mientras Solo/Team está visible (cada dato una vez). Decidido por Carlos (2026-12-07): en Chat
-  sin proyecto la tarjeta no sale (no hay dónde guardar la elección).
-  Hecho en código 13-12: "Solo" usa la etiqueta corta del catálogo (`short`, la del composer; real en 4242:
-  `claude-opus-5-5 → Opus 5.5`) y la tarjeta espera al catálogo para no destellar el id; con la tarjeta visible la
-  `TaskCard` de esa tarea no ofrece "Use <otro>" (`offerReviewer`); al cambiar de CLI la elección se recalcula.
-  Tests de etiqueta y oferta única; `test:fast` 3664/3664; QA Opus 5.5 sin defectos. Falta: verla en vivo (exige una
-  tarea terminada con revisión y sin elección guardada; ningún gate llega).
+- [x] **USO.78.1 — Tarjeta Solo/Team: etiqueta del modelo y oferta única.**
+  Hecho: código en `c618f177`. «Solo Opus 5.5» coincide con el composer. «Use Codex» reaparece al guardar Solo.
+  Gate en vivo: navegador Playwright, tarea terminada con revisión, recarga y GET de config. `docs/done/evidence/USO.78.1-live.json`
 - [ ] **USO.59 — Un proyecto nuevo y vacío no puede crear su primera tarea.** (Carlos, 2026-11-29, Demo Agro) La
   carpeta solo tenía `.orchestos/` y `orchestos.config.yaml`; la tarea falló primero por routing y luego por "not a git
   repository", y Carlos tuvo que pulsar "Initialize git". Arreglo: si el proyecto no es repo y la carpeta solo tiene

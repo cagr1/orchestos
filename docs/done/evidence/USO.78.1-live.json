@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-14",
+  "gate": "gate:evidence USO.78.1, Chromium, Dev",
+  "fixture": "Proyecto temporal, tarea done con informe de revisi\u00f3n sembrado, \u00faltimo mensaje claude-opus-5-5. Cat\u00e1logo y proveedores reales.",
+  "visible": [
+    "Reviewed by the same model",
+    "Solo Opus 5.5",
+    "Team \u2014 Claude Code writes \u00b7 Codex reviews"
+  ],
+  "useCodexBefore": 0,
+  "afterReload": { "roleChoice": "solo", "Use Codex": true, "roleCard": false },
+  "remainingProjects": 0,
+  "limit": "Con un mensaje sint\u00e9tico sin modelo la tarjeta mostr\u00f3 Solo claude."
+}
