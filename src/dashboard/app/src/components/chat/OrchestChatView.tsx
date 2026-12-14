@@ -212,6 +212,14 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
   const entranceOf = (id: string): EntranceMode => decidedEntrance.current.get(id) ?? 'static'
   const motionProps = (mode: EntranceMode) =>
     mode === 'animate' && !prefersReducedMotion() ? {} : { initial: false as const }
+  const sentMotionProps = (mode: EntranceMode) =>
+    mode === 'animate' && !prefersReducedMotion()
+      ? {
+          initial: { opacity: 0, x: -12, y: 28 },
+          animate: { opacity: 1, x: 0, y: 0 },
+          transition: { duration: 0.24, ease: 'easeOut' as const },
+        }
+      : { initial: false as const }
   useEffect(() => {
     if (sessionId) markEntered(sessionId, messages, messagesLoaded)
   }, [sessionId, messages, messagesLoaded])
@@ -446,7 +454,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                           key={msg.id}
                           from="user"
                           time={msg.timestamp}
-                          {...motionProps(entranceOf(msg.id))}
+                          {...sentMotionProps(entranceOf(msg.id))}
                           data-entered={entranceOf(msg.id)}
                           layout={false}
                           className="max-w-2xl select-text"

@@ -16,7 +16,7 @@ automático antes de llamar a Carlos: `node scripts/live/norte2-ensayo.mjs <out>
 0. Roster temporal Claude (`DELEGATE_ROSTER=.git/roster-claude.conf`) mientras Codex no tenga cupo. Rojos previos:
    `shell-look`/`chat-streaming` (anillo de contexto, ventanas 1M), `chat-turn-details` (esfuerzo de Codex),
    `chat-settings` intermitente.
-1. **USO.93** — queda: icono final en vivo, mensaje que viaja, paneles con ancho animado (choca con "solo
+1. **USO.93** — queda: paneles con ancho animado (choca con "solo
    opacity/transform") y popover de updates de CLI (ver PLAN). USO.78.1: ver Solo/Team en vivo y cerrarlo.
 2. **NORTE.2 en vivo con Carlos**; luego NORTE.2.6 (spec listo, espera GO de la plantilla de `delegate`) y USO.74.2.
 3. Abiertos menores: USO.94 nits (selector CSS en `<style>`, resaltado por carácter); USO.91.2 (`test:changed`), USO.91.3 (16 archivos = 60 % del tiempo), USO.92 (guardar salida
@@ -24,7 +24,6 @@ automático antes de llamar a Carlos: `node scripts/live/norte2-ensayo.mjs <out>
 
 ## Decisiones pendientes de Carlos
 - USO.97: herramienta para build/test/lint sin tumbar el dev server; recomendado sí, solo comandos del perfil.
-- USO.96 (PLAN): "qué cambió desde tu último turno" en vez de repetir el estado; necesita plan corto + GO.
 - GO a la plantilla de `delegate` (`~/.agent-method/bin/delegate:120`, método de todos los proyectos): caso no
   cubierto → si es reversible y no es decisión de producto, elegir lo más simple, seguir y anotarlo en "Supuestos";
   si es producto/permiso/destructivo, hacer el resto y devolver esa parte con opciones y recomendación.

@@ -231,6 +231,11 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Gate en vivo: Playwright dev-tab-close-running 13/13, dev-session-tabs 65/65. docs/done/evidence/USO.93.2-live.json
   Ejecutado por: Claude Sonnet · Spec: docs/specs/USO.93.2.md
 
+- [x] **USO.93.3 — Entrada del mensaje enviado en Chat y Dev.**
+  Hecho: desplazamiento breve sin escala (240 ms), instantáneo con movimiento reducido. 12 tests, typecheck y lint.
+  Gate en vivo: Playwright turn-blocks 4/4 (x final de −12 a 0 tras corrección), chat-stop 26/26. `docs/done/evidence/USO.93.3-live.json`
+  Ejecutado por: Claude Sonnet · Spec: docs/specs/USO.93.3.md
+
 - [ ] **USO.93 — Micro-interacciones: el estado del agente se ve en todas partes.** (Carlos, 12-11, después de
   USO.90; referentes Orca y Claude Desktop) Hoy: solo un spinner en la pestaña de Dev (`DevSessionTabs.tsx:194`),
   `shimmer` al pensar y 95 `transition-colors`; "reducir movimiento" solo en 3 componentes. Primero: grabar Orca y
@@ -272,7 +277,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   Ejecutado por: claude-opus-5-5 (fix chico del cerebro).
   Lote 3a hecho 13-12 (composer Send→Stop): la flecha y el cuadrado se cruzan (opacidad + escala, `spring.fast`);
   reduced-motion → instantáneo; tooltip "Detener" → "Stop" (UI en inglés). Gate `chat-stop` 26/26 con paso nuevo
-  (un solo icono en Stop). `test:fast` 3655/3655. QA Opus 5.5: sin defectos. Falta del composer: mensaje que viaja.
+  (un solo icono en Stop). `test:fast` 3655/3655. QA Opus 5.5: sin defectos. Entrada del mensaje en USO.93.3.
   Lote 3b hecho 13-12 (feedback de copiar): `IconSwap` (`components/ui/icon-swap.tsx`) cruza iconos en la misma
   celda de grid; lo usan Send/Stop y los 6 botones Copy→Check de Chat y Dev. Gates `chat-stop` 26/26 y
   `chat-answer-actions` 8/8 (paso nuevo en Chat y Dev). QA Opus 5.5: sin defectos. Copy URL del Preview cierra su

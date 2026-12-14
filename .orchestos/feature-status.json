@@ -44,6 +44,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.93.3",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Entrada del mensaje enviado en Chat y Dev",
+      "status": "done",
+      "closedDate": null
+    },
+    {
       "id": "USO.93",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

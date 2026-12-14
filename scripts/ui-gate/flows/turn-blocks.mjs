@@ -6,10 +6,28 @@ import { completedReply, knownTurnIds, run, writeGateRoles } from '../lib.mjs'
 
 // USO.93 — cada bloque que crece un turno en vivo (razonamiento, texto, grupo de herramientas) entra con
 // fundido; con prefers-reduced-motion llega a opacidad 1 sin transición.
+// La burbuja enviada sube desde el compositor; con reduced-motion aparece ya en reposo.
 async function installBlockObserver(page) {
   await page.evaluate(() => {
     window.__blockObserver?.disconnect()
     const blocks = []
+    const sends = []
+    const pose = (el) => {
+      const style = getComputedStyle(el)
+      const matrix = new DOMMatrix(style.transform === 'none' ? undefined : style.transform)
+      return { x: matrix.m41, y: matrix.m42, scale: matrix.a, opacity: Number(style.opacity) }
+    }
+    const sent = '[data-entered].self-end'
+    const noteSend = (el) => {
+      if (el.getAttribute('data-entered') !== 'animate') return
+      const send = { start: pose(el), end: null }
+      sends.push(send)
+      // La copia del servidor puede reemplazar el nodo optimista: el reposo se mide en el último.
+      setTimeout(() => {
+        const last = [...document.querySelectorAll(sent)].at(-1)
+        if (last) send.end = pose(last)
+      }, 600)
+    }
     const note = (el) => {
       if (el.getAttribute('data-block-enter') !== 'animate') return
       const block = { start: Number(getComputedStyle(el).opacity), end: null }
@@ -22,6 +40,8 @@ async function installBlockObserver(page) {
       for (const record of records) {
         for (const node of record.addedNodes) {
           if (!(node instanceof Element)) continue
+          if (node.matches(sent)) noteSend(node)
+          for (const inner of node.querySelectorAll(sent)) noteSend(inner)
           if (node.hasAttribute('data-block-enter')) note(node)
           for (const inner of node.querySelectorAll('[data-block-enter]')) note(inner)
         }
@@ -30,6 +50,7 @@ async function installBlockObserver(page) {
     observer.observe(document.body, { subtree: true, childList: true })
     window.__blockObserver = observer
     window.__blocks = blocks
+    window.__sends = sends
   })
 }
 
@@ -50,6 +71,7 @@ async function toolTurn(page, api, session, composer, attempt) {
   return {
     usedTool: (turn?.steps ?? []).some((item) => item.type === 'tool_use'),
     blocks: await page.evaluate(() => window.__blocks),
+    sends: await page.evaluate(() => window.__sends),
   }
 }
 
@@ -147,6 +169,24 @@ export default async function turnBlocks({ page, api, step, visible, cleanup }) 
     animated ? `blocks=${JSON.stringify(animated.blocks)}` : 'no tool turn in 3 attempts',
   )
 
+  await step(
+    'sent message travels from the composer',
+    Boolean(animated) &&
+      animated.sends.length === 1 &&
+      animated.sends.every(
+        ({ start, end }) =>
+          start.x < 0 &&
+          start.y > 0 &&
+          start.scale === 1 &&
+          start.opacity < 1 &&
+          end?.x === 0 &&
+          end.y === 0 &&
+          end.scale === 1 &&
+          end.opacity === 1,
+      ),
+    animated ? `sends=${JSON.stringify(animated.sends)}` : 'no tool turn in 3 attempts',
+  )
+
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const reduced = await sampleTurn(page, api, session, composer)
   await page.emulateMedia({ reducedMotion: null })
@@ -156,5 +196,14 @@ export default async function turnBlocks({ page, api, step, visible, cleanup }) 
       reduced.blocks.length > 0 &&
       reduced.blocks.every((block) => block.start === 1),
     reduced ? `blocks=${JSON.stringify(reduced.blocks)}` : 'no tool turn in 3 attempts',
+  )
+  await step(
+    'reduced motion: sent message arrives at rest',
+    Boolean(reduced) &&
+      reduced.sends.length === 1 &&
+      reduced.sends.every(
+        ({ start }) => start.x === 0 && start.y === 0 && start.scale === 1 && start.opacity === 1,
+      ),
+    reduced ? `sends=${JSON.stringify(reduced.sends)}` : 'no tool turn in 3 attempts',
   )
 }
