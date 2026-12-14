@@ -24,6 +24,9 @@ Limpieza 14-12: worktrees cerrados (vis7, metodo-worktrees, files-inter, vis6-ru
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. Ensayo 9 pasa A/B/C (12-14). Siguiente: Carlos trabaja desde OrchestOS; cada fricción → ítem en PLAN.md.
+   NORTE.2.6a delegado a `criterio` el 12-14 con la plantilla nueva de `delegate` (vault `1afb389`), en el worktree
+   `norte2-cierre`, sin commitear: al retomar, leer `/tmp/n26-exec.out`, correr gates propios + `qa` y cerrar.
+   Investigación (nadie tiene un vigilante completo): `docs/done/evidence/NORTE.2.6/investigacion-2026-12-14.md`.
    Medir USO.90/91 en Windows (máquina de Carlos).
 2. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
    detectar y corregir los últimos fallos con el flujo completo.
