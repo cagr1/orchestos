@@ -72,7 +72,8 @@ function readIdentity(id: string, probe: ProviderProbe): Pick<ProviderAuth, 'acc
   const path =
     id === 'claude'
       ? join(probe.home, '.claude.json')
-      : join(probe.env.CODEX_HOME || join(probe.home, '.codex'), 'auth.json')
+      : // La cuenta que usan chats y tareas: su entorno descarta un CODEX_HOME heredado (p. ej. el de Orca).
+        join(probe.home, '.codex', 'auth.json')
   const raw = probe.readFile(path)
   if (raw === null) return {}
   try {

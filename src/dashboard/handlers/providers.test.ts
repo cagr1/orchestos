@@ -160,10 +160,17 @@ it('reads Claude and Codex identities from temporary HOME; response never includ
   expect(JSON.stringify(data)).not.toContain(idToken)
 })
 
-it('honors CODEX_HOME and handles malformed JWTs without inventing account details', async () => {
-  probe.env.CODEX_HOME = join(home, 'custom-codex')
+it('ignores an inherited CODEX_HOME and handles malformed JWTs without inventing account details', async () => {
+  // Orca exporta el CODEX_HOME de su cuenta; chats y tareas usan ~/.codex, y la identidad mostrada también.
+  probe.env.CODEX_HOME = join(home, 'orca-codex')
   mkdirSync(probe.env.CODEX_HOME)
-  writeFileSync(join(probe.env.CODEX_HOME, 'auth.json'), '{"tokens":{"id_token":"opaque-token"}}')
+  const orcaToken = `e30.${Buffer.from(JSON.stringify({ email: 'orca@example.test' })).toString('base64url')}.sig`
+  writeFileSync(
+    join(probe.env.CODEX_HOME, 'auth.json'),
+    JSON.stringify({ tokens: { id_token: orcaToken } }),
+  )
+  mkdirSync(join(home, '.codex'), { recursive: true })
+  writeFileSync(join(home, '.codex', 'auth.json'), '{"tokens":{"id_token":"opaque-token"}}')
   const providers = await reader()('/project')
   expect(providers.find((cli) => cli.id === 'codex')?.auth).toEqual({ status: 'ok' })
   expect(providers.find((cli) => cli.id === 'claude')?.auth).toEqual({ status: 'ok' })

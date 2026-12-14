@@ -220,7 +220,12 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   aplica sobre el entorno heredado. Rojo/verde: sin la línea, `provider-update.test.ts` 14/1; con ella 19/0. Gate en
   vivo: dashboard reiniciado con el `CODEX_HOME` de Orca; Carlos actualizó desde el navegador → `codex-cli 0.177.1` en
   `~/.codex/packages/standalone/current`, `/api/cli-updates` sin update de Codex. Ejecutado por: Opus 5.5.
-  Pendiente: guardar la salida del update y revisar la cuenta de Orca en chats/tareas.
+  Hecho 12-14 (cuenta de Orca): chats, tareas y sondeos de Codex ya usan `~/.codex` (`cli-registry.ts:326` enlaza
+  su `auth.json`; `path-policy.ts:146` descarta un `CODEX_HOME` heredado); solo la identidad de Settings leía el de
+  Orca (`providers.ts:75`). Ahora lee `~/.codex/auth.json`. Rojo/verde: `providers.test.ts` 16/1 → 17/0. En vivo,
+  dashboard con el `CODEX_HOME` de Orca: `/api/providers` muestra la cuenta de `~/.codex` (aquí ambas tienen el mismo
+  correo: no discrimina; discrimina el test). Ejecutado por: Opus 5.5 (fix chico); Sin delegación: fix de una línea.
+  Pendiente: guardar la salida del update.
 - [x] **USO.93.1 — Distinguir la pestaña seleccionada de la que terminó sin leer.**
   Hecho: subrayado en selección (incluido Browser), tinte y punto en listo sin ver. Typecheck, lint y 4 tests.
   Gate en vivo: Playwright dev-session-tabs 65/65, dev-tab-close-running 13/13 tras fallo intermitente en USO.93.2. docs/done/evidence/USO.93.1-live.json
