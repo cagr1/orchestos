@@ -1,4 +1,4 @@
-import { check, parseJson, z } from '../../boundary/index.ts'
+import { parseJson, z } from '../../boundary/index.ts'
 import { spawnCli, terminateTree } from '../process-tree.ts'
 import { whichCli } from './cli-discovery.ts'
 
@@ -37,8 +37,15 @@ import { whichCli } from './cli-discovery.ts'
 import { resolveTaskPolicy } from '../../agent-policy/turn-policy.ts'
 import { getOpencodeCatalog, hasNativeOpencodeModel } from '../../router/opencode-catalog.ts'
 import { cliChildEnv } from '../path-policy.ts'
-import { AgentIdleError, pausedForInactivity, watchAgentIdle } from './agent-idle.ts'
+import { type AgentIdleOptions, watchAgentIdle } from './agent-idle.ts'
+import {
+  AgentRecoveryError,
+  pausedAfterRecovery,
+  recoverAgentTurn,
+  recoveryCostEntry,
+} from './agent-recovery.ts'
 import { runOpencodeServer } from './opencode-server.ts'
+import { measureOpencodeUsage } from './opencode-usage.ts'
 import { startRunTimers } from './run-timers.ts'
 import { type ExecutorStepEvent, opencodeEventToStep } from './step-event.ts'
 import { buildCliTaskPrompt } from './task-prompt.ts'
@@ -112,71 +119,49 @@ async function supportedVariant(
 
 // -- NDJSON parsing --------------------------------------------------------
 
-const opencodeEventSchema = z.object({ part: z.unknown().optional() }).passthrough()
-const opencodePartSchema = z.object({
-  type: z.string(),
-  cost: z.unknown().optional(),
-  tokens: z.unknown().optional(),
+const opencodeEventSchema = z.object({
+  sessionID: z.string().optional().catch(undefined),
+  type: z.string().optional(),
+  error: z.unknown().optional(),
+  part: z
+    .object({
+      type: z.string().optional(),
+      cost: z.number().optional().catch(undefined),
+      tokens: z
+        .object({
+          input: z.number().optional().catch(undefined),
+          output: z.number().optional().catch(undefined),
+          cache: z
+            .object({
+              read: z.number().optional().catch(undefined),
+              write: z.number().optional().catch(undefined),
+            })
+            .optional()
+            .catch(undefined),
+        })
+        .optional()
+        .catch(undefined),
+    })
+    .passthrough()
+    .optional()
+    .catch(undefined),
 })
-const tokensSchema = z.object({ input: z.unknown().optional(), output: z.unknown().optional() })
-function finiteNumber(value: unknown): number {
-  const parsed = check(z.number(), value)
-  return parsed.ok ? parsed.data : 0
-}
-
-function parseOpencodeStream(stdout: string): {
-  usd: number
-  inputTokens: number
-  outputTokens: number
-  steps: number
-} {
-  let usd = 0
-  let inputTokens = 0
-  let outputTokens = 0
-  let steps = 0
-  let sawStepFinish = false
-  for (const line of stdout.split('\n')) {
-    const trimmed = line.trim()
-    if (!trimmed) continue
-    const evt = parseJson(opencodeEventSchema, trimmed)
-    if (!evt.ok) continue
-    const part = check(opencodePartSchema, evt.data.part)
-    if (part.ok && part.data.type === 'step-finish') {
-      sawStepFinish = true
-      steps++
-      usd += finiteNumber(part.data.cost)
-      const tokens = check(tokensSchema, part.data.tokens)
-      if (tokens.ok) {
-        inputTokens += finiteNumber(tokens.data.input)
-        outputTokens += finiteNumber(tokens.data.output)
-      }
-    }
-  }
-  if (!sawStepFinish) {
-    throw new ExecutorOpencodeError(
-      'opencode produced no step-finish event — cost unknown, not reported as $0',
-    )
-  }
-  return { usd, inputTokens, outputTokens, steps }
-}
 
 // -- subprocess -------------------------------------------------------------
 
-/**
- * G.3.1 — lee stdout incremental (chunk por chunk del reader, línea por
- * línea del buffer) en vez de `new Response(proc.stdout).text()` de una
- * sola vez. `parseOpencodeStream()` sigue operando sobre el `stdout`
- * acumulado — sin cambio de comportamiento, solo de cómo se lee mientras
- * el proceso corre. G.3.3 — cada línea completa se traduce con
- * `opencodeEventToStep()` y se emite vía `onStep`, mismo criterio que
- * external.ts.
- */
-async function runOpencode(
+interface OpenCodeRunOptions {
+  timeoutMs?: number
+  onStep?: (event: ExecutorStepEvent) => void
+  idleOptions?: AgentIdleOptions
+  signal?: AbortSignal
+  resetText?: () => void
+}
+
+async function runOpencodeAttempt(
   cwd: string,
   args: string[],
-  timeoutMs: number | undefined,
-  onStep?: (event: ExecutorStepEvent) => void,
-): Promise<{ stdout: string; timedOut: boolean }> {
+  { timeoutMs, onStep, idleOptions, signal }: OpenCodeRunOptions,
+) {
   const proc = spawnCli([OPENCODE_BINARY, ...args], {
     cwd,
     env: cliChildEnv('opencode'),
@@ -184,58 +169,142 @@ async function runOpencode(
     stderr: 'pipe',
   })
 
-  const stderrDone = new Response(proc.stderr).text().catch(() => {})
+  const stderrDone = new Response(proc.stderr).text().catch(() => '')
+  let termination: Promise<number> | undefined
+  const stop = () => {
+    termination ??= terminateTree(proc)
+    return termination
+  }
+  const cancel = () => {
+    void stop()
+  }
+  signal?.addEventListener('abort', cancel, { once: true })
+  if (signal?.aborted) cancel()
   let timedOut = false
   const expire = () => {
     timedOut = true
-    void terminateTree(proc)
+    void stop()
   }
   const roleTimers = timeoutMs === undefined ? undefined : startRunTimers(timeoutMs, expire)
-  const idle = roleTimers ? undefined : watchAgentIdle(expire, onStep)
+  const idle = roleTimers ? undefined : watchAgentIdle(expire, onStep, idleOptions)
 
   const reader = proc.stdout.getReader()
   const decoder = new TextDecoder()
-  let stdout = ''
+  const samples: NonNullable<z.infer<typeof opencodeEventSchema>['part']>[] = []
+  const text: string[] = []
+  let sessionId: string | undefined
+  let reportedError: unknown
+  let openStep = false
   let lineBuffer = ''
+  const readLine = (line: string) => {
+    if (!line.trim()) return
+    const parsed = parseJson(opencodeEventSchema, line)
+    if (!parsed.ok) return
+    const event = parsed.data
+    if (event.sessionID) sessionId ??= event.sessionID
+    if (event.type === 'error') reportedError = event.error
+    if (event.type === 'step_start') openStep = true
+    if (event.part?.type === 'step-finish') {
+      openStep = false
+      samples.push(event.part)
+    }
+    for (const step of opencodeEventToStep(event)) {
+      if (step.type === 'text' && step.detail) text.push(step.detail)
+      try {
+        onStep?.(step)
+      } catch {
+        // Un fallo al mostrar un paso no aborta la corrida.
+      }
+    }
+  }
   try {
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
       roleTimers?.touch()
       idle?.touch()
-      const chunk = decoder.decode(value, { stream: true })
-      stdout += chunk
-      lineBuffer += chunk
+      lineBuffer += decoder.decode(value, { stream: true })
       let nl: number
       while ((nl = lineBuffer.indexOf('\n')) !== -1) {
-        const line = lineBuffer.slice(0, nl).trim()
+        readLine(lineBuffer.slice(0, nl))
         lineBuffer = lineBuffer.slice(nl + 1)
-        if (!line || !onStep) continue
-        try {
-          const evt = JSON.parse(line)
-          for (const step of opencodeEventToStep(evt)) onStep(step)
-        } catch {
-          // línea parcial/corrupta o fallo al mostrar un paso: no aborta la corrida
-        }
       }
     }
-    await proc.exited
-    await stderrDone
-    roleTimers?.clear()
-    idle?.clear()
+    readLine(lineBuffer + decoder.decode())
+    const exitCode = await proc.exited
+    const stderr = await stderrDone
+    const usage = measureOpencodeUsage(samples)
+    if (usage && timedOut && openStep) usage.usagePartial = true
+    return {
+      sessionId,
+      usage,
+      text: text.join('\n\n'),
+      steps: samples.length,
+      idleExpired: timedOut && !!idle,
+      timedOut,
+      exitCode,
+      failureDetail: [reportedError && JSON.stringify(reportedError), stderr]
+        .filter(Boolean)
+        .join('\n'),
+    }
   } catch (error) {
-    roleTimers?.clear()
-    idle?.clear()
-    await terminateTree(proc)
+    await stop()
     throw error
   } finally {
     roleTimers?.clear()
     idle?.clear()
+    signal?.removeEventListener('abort', cancel)
     reader.releaseLock()
+    await termination
   }
+}
 
-  if (timedOut && idle) throw new AgentIdleError()
-  return { stdout, timedOut }
+async function runOpencode(
+  cwd: string,
+  prompt: string,
+  buildArgs: (text: string) => string[],
+  options: OpenCodeRunOptions,
+) {
+  let steps = 0
+  const result = await recoverAgentTurn({
+    initial: { prompt },
+    freshPrompt: () => prompt,
+    signal: options.signal,
+    resetText: options.resetText,
+    async attempt({ prompt: text, sessionId }) {
+      const args = buildArgs(text)
+      if (sessionId) args.push('--session', sessionId)
+      let ran: Awaited<ReturnType<typeof runOpencodeAttempt>>
+      try {
+        ran = await runOpencodeAttempt(cwd, args, options)
+      } catch (error) {
+        throw new ExecutorOpencodeError(`failed to spawn opencode: ${(error as Error).message}`)
+      }
+      const { usage, idleExpired, timedOut, exitCode, failureDetail } = ran
+      steps += ran.steps
+      if (idleExpired) return { kind: 'idle', sessionId: ran.sessionId, usage }
+      if (
+        sessionId &&
+        exitCode !== 0 &&
+        /\bsession\b[^\n]*(?:not found|does not exist|expired)\b/i.test(failureDetail)
+      ) {
+        return { kind: 'expired', error: new ExecutorOpencodeError(failureDetail), usage }
+      }
+      if (!ran.steps) {
+        const message = timedOut
+          ? `opencode timed out after ${options.timeoutMs}ms with no parseable output`
+          : 'opencode produced no step-finish event'
+        return {
+          kind: 'failed',
+          error: new ExecutorOpencodeError(`${message} — cost unknown, not reported as $0`),
+        }
+      }
+      return { kind: 'done', sessionId: ran.sessionId, usage, value: ran.text }
+    },
+  })
+  if (result.kind === 'idle')
+    throw new AgentRecoveryError(result.usage, undefined, result.sessionId)
+  return { text: result.value, steps, sessionId: result.sessionId, usage: result.usage }
 }
 
 // -- chat (CC.1-D1, 2026-08-19) -----------------------------------------------
@@ -252,6 +321,9 @@ interface OpencodeChatResult {
   text: string
   inputTokens: number
   outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  usagePartial?: boolean
   usd: number
   model: string
 }
@@ -270,6 +342,7 @@ export async function runOpencodeChat(
   model?: string,
   requestedVariant?: string,
   onChatStep?: (event: ExecutorStepEvent) => void,
+  recovery?: Pick<OpenCodeRunOptions, 'idleOptions' | 'resetText' | 'signal'>,
 ): Promise<OpencodeChatResult> {
   if (!findOpencodeBinary()) {
     throw new ExecutorOpencodeError(opencodeUnavailableMessage(process.env.PATH))
@@ -282,42 +355,16 @@ export async function runOpencodeChat(
   const message = [systemPrompt, userMessage].filter(Boolean).join('\n\n')
   const variant = await supportedVariant(opencodeModel, requestedVariant)
 
-  let text = ''
-  const onStep = (step: ExecutorStepEvent) => {
-    if (step.type === 'text' && step.detail) text += text ? `\n\n${step.detail}` : step.detail
-    onChatStep?.(step)
-  }
-
-  let stdout: string
-  let timedOut: boolean
-  try {
-    ;({ stdout, timedOut } = await runOpencode(
-      cwd,
-      buildOpencodeChatArgs(message, opencodeModel, variant),
-      timeoutMs,
-      onStep,
-    ))
-  } catch (e: any) {
-    if (e instanceof AgentIdleError) throw e
-    throw new ExecutorOpencodeError(`failed to spawn opencode: ${e.message}`)
-  }
-
-  let parsed: { usd: number; inputTokens: number; outputTokens: number; steps: number }
-  try {
-    parsed = parseOpencodeStream(stdout)
-  } catch (e: any) {
-    throw new ExecutorOpencodeError(
-      timedOut
-        ? `opencode timed out after ${timeoutMs}ms with no parseable output — cost unknown, not reported as $0`
-        : e.message,
-    )
-  }
-
+  const result = await runOpencode(
+    cwd,
+    message,
+    (text) => buildOpencodeChatArgs(text, opencodeModel, variant),
+    { ...recovery, timeoutMs, onStep: onChatStep },
+  )
   return {
-    text,
-    inputTokens: parsed.inputTokens,
-    outputTokens: parsed.outputTokens,
-    usd: parsed.usd,
+    ...result.usage,
+    text: result.text,
+    usd: result.usage.usd ?? 0,
     model: model ?? 'opencode (cli default model)',
   }
 }
@@ -343,56 +390,52 @@ export const opencodeEngine: ExecutorEngine = {
     }
     const variant = await supportedVariant(model, ctx.cliEffort)
 
-    let stdout: string
+    const options = { onStep: opts.onStep, idleOptions: opts.idleOptions, signal: opts.signal }
+    const approvals = opts.approvals?.mode === 'full' ? undefined : opts.approvals
+    let completed: Awaited<ReturnType<typeof runOpencode>>
     try {
-      ;({ stdout } =
-        opts.approvals && opts.approvals.mode !== 'full'
-          ? await runOpencodeServer({
-              binary: OPENCODE_BINARY,
-              cwd: ctx.effectiveRoot,
-              prompt,
-              model,
-              variant,
-              approvals: opts.approvals,
-              onStep: opts.onStep,
-            })
-          : await runOpencode(
-              ctx.effectiveRoot,
-              buildOpencodeArgs(prompt, model, variant),
-              undefined,
-              opts.onStep,
-            ))
-    } catch (e: any) {
-      if (e instanceof AgentIdleError) return pausedForInactivity(ctx.model)
-      throw new ExecutorOpencodeError(`failed to spawn opencode: ${e.message}`)
-    }
-
-    let parsed: ReturnType<typeof parseOpencodeStream>
-    try {
-      parsed = parseOpencodeStream(stdout)
+      completed = approvals
+        ? await runOpencodeServer({
+            ...options,
+            binary: OPENCODE_BINARY,
+            cwd: ctx.effectiveRoot,
+            prompt,
+            model,
+            variant,
+            approvals,
+          })
+        : await runOpencode(
+            ctx.effectiveRoot,
+            prompt,
+            (text) => buildOpencodeArgs(text, model, variant),
+            options,
+          )
     } catch (error) {
-      throw new ExecutorOpencodeError((error as Error).message)
+      if (error instanceof AgentRecoveryError)
+        return pausedAfterRecovery(ctx.model, error.sessionId, error.usage, error.message)
+      throw error
     }
     const files = readWorktreeDiff(ctx.effectiveRoot, ctx.task.output)
+    const { text, steps, sessionId, usage } = completed
 
     const outcome: ExecutorOutcome = {
       files,
-      inputTokens: parsed.inputTokens,
-      outputTokens: parsed.outputTokens,
-      usd: parsed.usd,
-      iterations: parsed.steps,
+      ...usage,
+      usd: usage.usd ?? 0,
+      cliSessionId: sessionId,
+      finalText: text || undefined,
+      iterations: steps,
       costByIteration: [
         {
-          label: `opencode (${parsed.steps} step${parsed.steps === 1 ? '' : 's'})`,
-          model: ctx.model,
-          inputTokens: parsed.inputTokens,
-          outputTokens: parsed.outputTokens,
-          costUsd: parsed.usd,
+          ...recoveryCostEntry(
+            `opencode (${steps} step${steps === 1 ? '' : 's'})`,
+            ctx.model,
+            usage,
+          ),
           binary: OPENCODE_BINARY,
-          args:
-            opts.approvals && opts.approvals.mode !== 'full'
-              ? ['serve', '--port', '0', '--hostname', '127.0.0.1']
-              : buildOpencodeArgsDisplay(model, variant),
+          args: approvals
+            ? ['serve', '--port', '0', '--hostname', '127.0.0.1']
+            : buildOpencodeArgsDisplay(model, variant),
         },
       ],
       log: [`opencode: ${files.length} file(s) changed in worktree`],

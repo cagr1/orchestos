@@ -161,7 +161,7 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     tarjeta. Test `NORTE.2.6c` en `run-steps.test.ts`, rojo 2 de 9 con el código anterior. qa Codex: 2 hallazgos
     corregidos (`aud19` pasaba un `seq` como cursor; `Math.max(...)` con miles de pasos). No reproducido en vivo: la
     carrera dura milisegundos. Ejecutado por: Opus.
-  - [ ] **NORTE.2.6b — Reintento único tras 5 min de inactividad.** Spec con huecos cerrados (analizar Codex 12-15;
+  - [x] **NORTE.2.6b — Reintento único tras 5 min de inactividad.** Spec con huecos cerrados (analizar Codex 12-15;
     reanudación de OpenCode server verificada en vivo): `docs/specs/NORTE.2.6b.md`.
     - [x] **2.6b.1** — Reglas comunes (presupuesto, costos, texto) + Claude external + Codex exec. Helper
       `recoverAgentTurn` (`agent-recovery.ts`): un reintento por inactividad (`--resume` / `exec resume` con
@@ -176,7 +176,10 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
       activos vencidos, se mata el app-server y no se reintenta. Hilo sin `turnId`: hilo nuevo con el prompt
       original. Chat y `taskTurn`. Ejecutado por Codex (criterio); revisado por Opus; gates en el host: tsc, lint,
       `test:changed` 1293/0, suite app-server 3/3 sin fallos. Sin prueba en vivo (5 min de silencio real).
-    - [ ] **2.6b.3** — OpenCode run (`--session`) y server (mismo ID tras reiniciar `serve`).
+    - [x] **2.6b.3** — OpenCode run (`--session`) y server (mismo ID tras reiniciar `serve`). Run: `sessionID` del
+      NDJSON, reintento con `--session`; sesión rechazada → reemplazo. Server: `serve` nuevo con la misma contraseña y
+      `cwd`, exige mensaje nuevo completado; uso deduplicado por mensaje (`opencode-usage.ts`). Ejecutado por Codex
+      (criterio); revisado por Opus; gates en el host: tsc, lint, `test:changed` 1109/0. Sin prueba en vivo.
   - [x] **NORTE.2.7 — Enter con un adjunto subiendo se pierde (causa de USO.82).** (ensayo 3, fase B)
     Enter o Send con subida en curso o modelos cargando deja fila "Pending" (X cancela; se cancela al cambiar de
     hilo) y sale al quedar listo, a la cola si el turno sigue (`sendMustWait`, reemplaza el ref de CI.25). El

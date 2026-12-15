@@ -12,16 +12,23 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { continueTurnPrompt } from '../prompts/run-text.ts'
 import { _resetOpencodeCatalog, registerNativeOpencodeModels } from '../router/opencode-catalog.ts'
 import {
   buildOpencodeChatArgs,
   ExecutorOpencodeError,
   opencodeEngine,
   orchestosModelToOpencodeModel,
+  runOpencodeChat,
 } from '../run/executors/opencode.ts'
 import type { RunContext } from '../run/middleware.ts'
 import { createWorktree, git, type Worktree } from '../run/sandbox.ts'
 import type { Task } from '../tasks/schema.ts'
+import {
+  cliRecoveryProcess,
+  idleTestClock,
+  spawnRecoveryProcesses,
+} from './fixtures/cli-recovery.ts'
 
 const originalWhich = Bun.which
 beforeEach(() => {
@@ -405,31 +412,159 @@ describe('G.5 — opencodeEngine (opencode subprocess)', () => {
     expect(caught!.message).toContain('worktree sandbox mode')
   })
 
-  it('NORTE.2.6: opencode pauses after silence without parseable output', async () => {
-    const root = makeGitRepo()
-    const wt = createWorktree('g45-idle', 'main', root)
-    trackWorktree(wt)
-    const proc = makeMockProc('', { exitDelayMs: 90 })
-    const signals: string[] = []
-    proc.kill = (signal) => {
-      signals.push(signal)
-    }
-    overrideBunSpawn(proc)
-    const previous = process.env.ORCHESTOS_IDLE_RECOVER_MS
-    process.env.ORCHESTOS_IDLE_RECOVER_MS = '20'
-    try {
-      const outcome = await opencodeEngine.run(buildCtx(wt, baseTask()), {
+  it.each(['resume', 'restart', 'pause', 'cancel', 'expired'] as const)(
+    'NORTE.2.6b.3: OpenCode run %s',
+    async (scenario) => {
+      const root = makeGitRepo()
+      const wt = createWorktree('opencode-recovery', 'main', root)
+      trackWorktree(wt)
+      const sessionID = 'ses_original'
+      const first = cliRecoveryProcess(
+        scenario === 'restart'
+          ? ''
+          : ndjson(
+              { type: 'text', sessionID, part: { type: 'text', text: 'previous' } },
+              { ...stepFinish(1, 10, 2), sessionID: 'ses_later' },
+            ),
+        true,
+      )
+      const final = cliRecoveryProcess(
+        ndjson(
+          { type: 'text', part: { type: 'text', text: 'final' } },
+          {
+            type: 'step_finish',
+            part: {
+              type: 'step-finish',
+              cost: 2,
+              tokens: { input: 20, output: 3, cache: { read: 4, write: 5 } },
+            },
+          },
+        ),
+        scenario === 'pause',
+      )
+      const expired = cliRecoveryProcess(
+        ndjson({
+          type: 'error',
+          error: { message: 'Session not found' },
+        }),
+      )
+      expired.proc.exited = Promise.resolve(1)
+      const calls =
+        scenario === 'expired'
+          ? spawnRecoveryProcesses(first, expired, final)
+          : spawnRecoveryProcesses(first, final)
+      const clock = idleTestClock()
+      const controller = new AbortController()
+      const textSteps: string[] = []
+      const run = opencodeEngine.run(buildCtx(wt, baseTask()), {
         maxTokens: 1024,
         maxIterations: 1,
+        idleOptions: clock.idleOptions,
+        signal: controller.signal,
+        onStep: (step) => {
+          if (step.type === 'text' && step.detail) textSteps.push(step.detail)
+        },
       })
-      expect(outcome.pauseReason).toBe('No agent activity for 5 min')
-      expect(outcome.cliSessionId).toBeUndefined()
-      expect(outcome.costByIteration[0]?.source).toBe('unknown')
-      expect(signals).toContain('SIGTERM')
-    } finally {
-      if (previous === undefined) delete process.env.ORCHESTOS_IDLE_RECOVER_MS
-      else process.env.ORCHESTOS_IDLE_RECOVER_MS = previous
-    }
+      await first.ready
+      writeFileSync(join(wt.path, 'out.txt'), 'first attempt\n')
+      if (scenario === 'cancel') {
+        controller.abort(new Error('manual cancellation'))
+        await expect(run).rejects.toThrow('manual cancellation')
+        expect(calls).toHaveLength(1)
+        expect(first.signals).toEqual(['SIGTERM'])
+        return
+      }
+      clock.expire()
+      if (scenario === 'pause') {
+        await final.ready
+        clock.expire()
+      }
+      const outcome = await run
+      expect(first.signals).toEqual(['SIGTERM'])
+      const args = calls[0]!.args
+      if (scenario === 'restart') {
+        expect(calls[1]!.args).toEqual(args)
+      } else {
+        expect(calls[1]!.args).toEqual([
+          'run',
+          continueTurnPrompt(),
+          ...args.slice(2),
+          '--session',
+          sessionID,
+        ])
+      }
+      expect(calls).toHaveLength(scenario === 'expired' ? 3 : 2)
+      if (scenario === 'expired') expect(calls[2]!.args).toEqual(args)
+      expect(outcome).toMatchObject({
+        usd: scenario === 'restart' ? 2 : 3,
+        inputTokens: scenario === 'restart' ? 20 : 30,
+        outputTokens: scenario === 'restart' ? 3 : 5,
+        cacheReadTokens: 4,
+        cacheWriteTokens: 5,
+      })
+      expect(outcome.costByIteration[0]?.label.includes('(partial)')).toBe(
+        scenario === 'restart' || scenario === 'expired',
+      )
+      expect(textSteps).toEqual(scenario === 'restart' ? ['final'] : ['previous', 'final'])
+      if (scenario === 'pause') {
+        expect(outcome.pauseReason).toBe('No agent activity for 5 min (2 attempts)')
+        expect(outcome.cliSessionId).toBe(sessionID)
+        expect(final.signals).toEqual(['SIGTERM'])
+      } else {
+        expect(outcome.finalText).toBe('final')
+        expect(outcome.files).toEqual([{ path: 'out.txt', content: 'first attempt\n' }])
+      }
+    },
+  )
+
+  it('resets live role text at recovery and retains plan mode', async () => {
+    const first = cliRecoveryProcess(
+      ndjson({
+        type: 'text',
+        sessionID: 'ses_plan',
+        part: { type: 'text', text: 'previous' },
+      }),
+      true,
+    )
+    const second = cliRecoveryProcess(
+      ndjson({ type: 'text', part: { type: 'text', text: 'final' } }, stepFinish(1, 2, 3)),
+    )
+    const calls = spawnRecoveryProcesses(first, second)
+    const clock = idleTestClock()
+    const live: string[] = []
+    const run = runOpencodeChat(
+      tmpdir(),
+      '',
+      'original',
+      undefined,
+      undefined,
+      undefined,
+      (step) => {
+        if (step.type === 'text' && step.detail) live.push(step.detail)
+      },
+      {
+        idleOptions: clock.idleOptions,
+        resetText: () => {
+          live.length = 0
+        },
+      },
+    )
+    await first.ready
+    expect(live).toEqual(['previous'])
+    clock.expire()
+    await expect(run).resolves.toMatchObject({ text: 'final', usagePartial: true })
+    expect(live).toEqual(['final'])
+    expect(calls[1]!.args).toEqual([
+      'run',
+      continueTurnPrompt(),
+      '--format',
+      'json',
+      '--standalone',
+      '--agent',
+      'plan',
+      '--session',
+      'ses_plan',
+    ])
   })
 
   it('sin ningun step_finish en el stream: error explícito, nunca usd=0 silencioso', async () => {

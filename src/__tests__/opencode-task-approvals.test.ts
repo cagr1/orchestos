@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { continueTurnPrompt } from '../prompts/run-text.ts'
 import { type ApprovalAdapter, decideApproval } from '../run/approvals.ts'
+import { recoveryUsageFor } from '../run/executors/agent-recovery.ts'
 import {
   type OpencodePermission,
   opencodeApprovalRequest,
@@ -12,6 +14,7 @@ import {
   runOpencodeServer,
 } from '../run/executors/opencode-server.ts'
 import { opencodeEventToStep } from '../run/executors/step-event.ts'
+import { idleTestClock } from './fixtures/cli-recovery.ts'
 
 const cwd = tmpdir()
 function permission(
@@ -48,7 +51,6 @@ function fixture(
   options: {
     permissions?: OpencodePermission[]
     fail?: boolean
-    hang?: boolean
     ignoreTerm?: boolean
     idleFirst?: boolean
     rejectAuth?: boolean
@@ -103,7 +105,6 @@ function fixture(
       if (new Headers(init.headers).get('Authorization') !== authorization || options.rejectAuth)
         return new Response('Unauthorized', { status: 401 })
       if (options.fail) return new Response('error', { status: 500 })
-      if (options.hang) return new Promise(() => {})
       let value: unknown = true
       if (path === '/api/session') value = { id: 'ses_1' }
       if (path.endsWith('/prompt')) value = { id: 'msg_user', type: 'user' }
@@ -453,27 +454,150 @@ it('emits a completed step while busy before the next approval without duplicate
   expect(f.calls.filter((call) => call.path.endsWith('/reply'))).toHaveLength(1)
 })
 
-for (const scenario of ['http error', 'timeout', 'cancel', 'kill escalation'] as const) {
+for (const scenario of ['http error', 'cancel', 'kill escalation'] as const) {
   it(`cleans up server on ${scenario}`, async () => {
     const f = fixture({
       fail: scenario === 'http error' || scenario === 'kill escalation',
-      hang: scenario === 'timeout',
       ignoreTerm: scenario === 'kill escalation',
     })
-    if (scenario === 'timeout') f.input.idleOptions.recoverMs = 20
     const controller = new AbortController()
     const promise = runOpencodeServer({ ...f.input, signal: controller.signal }, f.probe)
     if (scenario === 'cancel') controller.abort()
-    await expect(promise).rejects.toThrow(
-      scenario === 'timeout'
-        ? 'No agent activity for 5 min'
-        : scenario === 'cancel'
-          ? 'cancelled'
-          : 'HTTP 500',
-    )
+    await expect(promise).rejects.toThrow(scenario === 'cancel' ? 'cancelled' : 'HTTP 500')
     expect(f.kills).toEqual(scenario === 'kill escalation' ? ['SIGTERM', 'SIGKILL'] : ['SIGTERM'])
   })
 }
+
+it.each(['resume', 'restart', 'pause', 'cancel', 'rejected ID'] as const)(
+  'NORTE.2.6b.3: OpenCode server %s',
+  async (scenario) => {
+    const attempts = [fixture(), fixture()]
+    const clock = idleTestClock()
+    const controller = new AbortController()
+    const requests: string[] = []
+    const passwords: string[] = []
+    const old = {
+      ...messages[0]!,
+      tokens: { input: 20, output: 3, cache: { read: 7, write: 11 } },
+      content: [{ type: 'text', text: 'old text' }, messages[0]!.content[1]!],
+    }
+    const fresh = {
+      ...old,
+      id: 'msg_fresh',
+      cost: 0.05,
+      tokens: { input: 40, output: 6, cache: { read: 13, write: 17 } },
+      content: [{ type: 'text', text: 'fresh text' }],
+    }
+    let attempt = -1
+    let polls = 0
+    let resets = 0
+    const steps: string[] = []
+    const resumed = scenario !== 'restart'
+    const probe: OpencodeServerProbe = {
+      spawn(binary, directory, env) {
+        attempt++
+        requests.push(`spawn ${attempt}`)
+        if (attempt > 0) expect(attempts[0]!.kills).toEqual(['SIGTERM'])
+        passwords.push(env.OPENCODE_SERVER_PASSWORD!)
+        return attempts[attempt]!.probe.spawn(binary, directory, env)
+      },
+      async fetch(url, init) {
+        const path = new URL(String(url)).pathname
+        const index = attempt
+        requests.push(`${index} ${init?.method} ${path}`)
+        const response = await attempts[index]!.probe.fetch(url, init)
+        expect(response.ok).toBe(true)
+        if (path === '/api/session' && index === 0 && scenario === 'restart') {
+          clock.expire()
+          expect(init?.signal?.aborted).toBe(true)
+          return new Promise<Response>(() => {})
+        }
+        if (path.endsWith('/prompt')) {
+          const text = index === 1 && resumed ? continueTurnPrompt() : 'contract'
+          expect(JSON.parse(String(init?.body))).toEqual({ text })
+        }
+        if (path === '/api/session/ses_1')
+          return scenario === 'rejected ID'
+            ? new Response('missing', { status: 404 })
+            : Response.json({ data: { id: 'ses_1' } })
+        if (path === '/api/session/active') {
+          if (index === 1) polls++
+          const busy = index === 0 || scenario === 'pause'
+          return Response.json({ data: busy ? { ses_1: { type: 'running' } } : {} })
+        }
+        if (path.endsWith('/message')) {
+          const prior = resumed ? [old, old] : []
+          const newMessage = index === 1 && (polls >= 2 || !resumed) ? [fresh] : []
+          return Response.json({ data: [...prior, ...newMessage] })
+        }
+        return response
+      },
+      async waitForPoll() {
+        if (attempt === 0 && scenario === 'cancel') controller.abort()
+        else if (attempt === 0 || (scenario === 'pause' && polls === 2)) clock.expire()
+      },
+    }
+    const run = runOpencodeServer(
+      {
+        ...attempts[0]!.input,
+        idleOptions: clock.idleOptions,
+        signal: controller.signal,
+        resetText: () => {
+          resets++
+        },
+        onStep: (step) => {
+          if (step.type === 'text' || step.type === 'tool_use') steps.push(step.detail ?? step.type)
+        },
+      },
+      probe,
+    )
+    if (scenario === 'cancel') {
+      await expect(run).rejects.toThrow('cancelled')
+      expect(attempt).toBe(0)
+      expect(attempts[0]!.kills).toEqual(['SIGTERM'])
+      expect(resets).toBe(0)
+      return
+    }
+    if (scenario === 'pause' || scenario === 'rejected ID') {
+      const failure = await run.catch((error: Error) => error)
+      expect(failure).toBeInstanceOf(Error)
+      expect((failure as Error).message).toContain(
+        scenario === 'pause'
+          ? 'No agent activity for 5 min (2 attempts)'
+          : 'OpenCode /api/session/ses_1: HTTP 404',
+      )
+      const usage = recoveryUsageFor(failure)
+      expect(usage?.inputTokens).toBe(scenario === 'pause' ? 60 : 20)
+      expect(usage?.usd).toBeCloseTo(scenario === 'pause' ? 0.08 : 0.03)
+    } else {
+      const result = await run
+      expect(result.text).toBe('fresh text')
+      expect(result.stdout).not.toContain('old text')
+      expect(result.usage.inputTokens).toBe(resumed ? 60 : 40)
+      expect(result.usage.outputTokens).toBe(resumed ? 9 : 6)
+      expect(result.usage.cacheReadTokens).toBe(resumed ? 20 : 13)
+      expect(result.usage.cacheWriteTokens).toBe(resumed ? 28 : 17)
+      expect(result.usage.usd).toBeCloseTo(resumed ? 0.08 : 0.05)
+      expect(result.usage.usagePartial).toBe(resumed ? undefined : true)
+    }
+    expect(attempt).toBe(1)
+    expect(attempts[1]!.kills).toEqual(['SIGTERM'])
+    expect(resets).toBe(1)
+    expect(passwords[1]).toBe(passwords[0])
+    expect(requests.includes('1 POST /api/session')).toBe(!resumed)
+    if (scenario === 'rejected ID') {
+      expect(requests).not.toContain('1 POST /api/session/ses_1/prompt')
+      return
+    }
+    if (resumed) {
+      expect(requests.indexOf('1 GET /api/session/ses_1/message')).toBeLessThan(
+        requests.indexOf('1 POST /api/session/ses_1/prompt'),
+      )
+      expect(polls).toBe(2)
+    }
+    expect(steps).toEqual(resumed ? ['old text', 'tool_use', 'fresh text'] : ['fresh text'])
+  },
+)
 
 it('NORTE.2.6: OpenCode server survives a pending approval longer than its idle threshold', async () => {
   const f = fixture({ permissions: [permission()] })
@@ -614,7 +738,18 @@ it.each(['completed', 'error', 'disappeared'])(
   'suspends inactivity for a running bash command until %s',
   async (end) => {
     const f = fixture()
+    const controller = new AbortController()
     const fetch = f.probe.fetch
+    const spawn = f.probe.spawn
+    f.probe.spawn = (...args) => {
+      const proc = spawn(...args)
+      const kill = proc.kill
+      proc.kill = (signal) => {
+        kill(signal)
+        controller.abort()
+      }
+      return proc
+    }
     let now = 0
     const timers = new Map<() => void, number>()
     let polls = 0
@@ -655,6 +790,7 @@ it.each(['completed', 'error', 'disappeared'])(
       runOpencodeServer(
         {
           ...f.input,
+          signal: controller.signal,
           idleOptions: {
             warnMs: 90_000,
             recoverMs: 300_000,
@@ -671,10 +807,11 @@ it.each(['completed', 'error', 'disappeared'])(
               activity.push(step.detail ? JSON.parse(step.detail).openCommands : undefined)
           },
         },
-        f.probe,
+        { ...f.probe, waitForPoll: async () => {} },
       ),
-    ).rejects.toThrow('No agent activity for 5 min')
+    ).rejects.toThrow('cancelled')
     expect(polls).toBe(4)
+    expect(f.kills).toEqual(['SIGTERM'])
     expect(activity).toEqual([1, undefined, 0, undefined])
   },
 )
