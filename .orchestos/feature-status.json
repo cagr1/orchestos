@@ -228,6 +228,30 @@
       "closedDate": null
     },
     {
+      "id": "USO.106",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Browser: levantar el servidor con un clic",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.107",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "El agente opera el navegador para verificar",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.108",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "El aviso \"Actualización disponible\" ya no salta",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.82",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

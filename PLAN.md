@@ -533,6 +533,18 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   mismo comando tras moverle el puerto reinicia el servidor (compara reescrito con original); (6) si la asignación falla
   en un reemplazo, la entrada queda activa con el proceso cerrado, y la búsqueda puede sondear 65536. Cada uno con su
   test en rojo. Informe: QA Codex sobre `3f4b4ff2`.
+- [ ] **USO.106 — Browser: levantar el servidor con un clic.** (Carlos, 12-15: "solo presionar un botón y listo",
+  mejor que Orca y Claude Desktop) Hoy el Browser vacío solo muestra sitios recientes y un ▶ pequeño en el pie. Spec:
+  `docs/specs/USO.106.md`. Depende de USO.105.1 (puertos).
+- [ ] **USO.107 — El agente opera el navegador para verificar.** (Carlos, 12-15) El Preview (Playwright) solo tiene
+  navigate/screenshot/console/click. Agregar `preview_scroll` (rueda real, por píxeles o hasta un elemento: Lenis y
+  GSAP ScrollTrigger solo reaccionan a eventos reales), `preview_hover` (elemento o coordenadas), `preview_type`
+  (campo + Enter opcional) y `preview_resize` (móvil/tablet/escritorio). Plantillas, tests, registro en Claude/Codex/
+  API; gate en vivo: bajar hasta una animación de la réplica y verla activa en la captura. GO de Carlos pendiente.
+- [ ] **USO.108 — El aviso "Actualización disponible" ya no salta.** Compara HEAD del árbol principal
+  (`src/dashboard/handlers/dashboard-build.ts:27`), que desde PROC.6 solo avanza con `git pull`. Propuesta: `git fetch`
+  periódico contra `origin/master`, cuántos commits nuevos y botón Actualizar (`pull --ff-only` + reinicio del
+  dashboard; si no es seguro, dice por qué). GO de Carlos pendiente.
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).
