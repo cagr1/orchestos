@@ -170,7 +170,12 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
       intento, `(partial)` si falta alguno. Tests con proceso falso (`fixtures/cli-recovery.ts`) en tarea y chat.
       Ejecutado por Codex (criterio); revisado por Opus (el prompt quedaba literal en código, movido); gates: tsc,
       lint, `test:changed` 1919/0. Sin prueba en vivo: exige 5 min de silencio real de un CLI.
-    - [ ] **2.6b.2** — Codex app-server (interrupt + `turn/start` en el mismo hilo; proceso mudo para todos).
+    - [x] **2.6b.2** — Codex app-server (interrupt + `turn/start` en el mismo hilo; proceso mudo para todos). Al
+      vencer: el `turnId` pasa a retirado (sus eventos no cuentan), `turn/interrupt` con ventana de 2 s para ACK +
+      terminal; luego un turno nuevo en el mismo hilo vía `recoverAgentTurn`. Sin ACK, o con todos los turnos
+      activos vencidos, se mata el app-server y no se reintenta. Hilo sin `turnId`: hilo nuevo con el prompt
+      original. Chat y `taskTurn`. Ejecutado por Codex (criterio); revisado por Opus; gates en el host: tsc, lint,
+      `test:changed` 1293/0, suite app-server 3/3 sin fallos. Sin prueba en vivo (5 min de silencio real).
     - [ ] **2.6b.3** — OpenCode run (`--session`) y server (mismo ID tras reiniciar `serve`).
   - [x] **NORTE.2.7 — Enter con un adjunto subiendo se pierde (causa de USO.82).** (ensayo 3, fase B)
     Enter o Send con subida en curso o modelos cargando deja fila "Pending" (X cancela; se cancela al cambiar de

@@ -19,7 +19,13 @@ import { redactSensitive } from '../../security/secrets.ts'
 import type { ApprovalAdapter } from '../approvals.ts'
 import { decideApproval } from '../approvals.ts'
 import { brokenBinaryError, terminateTree, treeSpawnOptions } from '../process-tree.ts'
-import { AgentIdleError, type AgentIdleOptions, watchAgentIdle } from './agent-idle.ts'
+import {
+  AGENT_IDLE_REASON,
+  AgentIdleError,
+  type AgentIdleOptions,
+  watchAgentIdle,
+} from './agent-idle.ts'
+import { AgentRecoveryError, type RecoveryUsage, recoverAgentTurn } from './agent-recovery.ts'
 import { CliFailure, type CliNotice, classifyCliFailure, cliFailureNotice } from './cli-failure.ts'
 import { CODEX_LEAN_ARGS } from './codex.ts'
 import { codexApprovalRequest } from './codex-approval.ts'
@@ -68,6 +74,50 @@ function turnDiagnostics(): TurnDiagnostics {
   }
 }
 
+type TurnState = {
+  turnId: string | null
+  idle?: ReturnType<typeof watchAgentIdle>
+  idleExpired: boolean
+  finished: boolean
+  retired: Set<string>
+  text: string
+  messageItemId?: string
+  messageBoundary?: boolean
+  usage?: Record<string, number>
+  /** CX.6.1 — último evento de uso y ventana del modelo. */
+  lastUsage?: any
+  contextWindow?: number | null
+  onDelta?: (delta: string) => void
+  onStep?: (event: ExecutorStepEvent) => void
+  logPhase?: (event: string, details?: Record<string, unknown>) => void
+  firstDelta?: boolean
+  responseStarted?: boolean
+  lastNotice?: CliNotice
+  model?: string
+  diagnostics: TurnDiagnostics
+  finish: (error?: Error) => void
+  onTurnId?: () => void
+}
+
+type TurnOptions = {
+  signal?: AbortSignal
+  idleOptions?: AgentIdleOptions
+  onStep?: TurnState['onStep']
+  priceUsage?: (usage: Omit<RecoveryUsage, 'usd'>, model?: string) => number | null
+}
+
+function measuredUsage(state: TurnState, priceUsage?: TurnOptions['priceUsage'], model?: string) {
+  if (!state.usage) return
+  const cacheReadTokens = state.usage.cachedInputTokens ?? 0
+  const tokens = {
+    inputTokens: Math.max(0, (state.usage.inputTokens ?? 0) - cacheReadTokens),
+    cacheReadTokens,
+    cacheWriteTokens: state.usage.cacheWriteInputTokens ?? 0,
+    outputTokens: state.usage.outputTokens ?? 0,
+  }
+  return { ...tokens, usd: priceUsage?.(tokens, model) ?? null }
+}
+
 class CodexAppServerError extends Error {
   constructor(
     message: string,
@@ -75,6 +125,27 @@ class CodexAppServerError extends Error {
   ) {
     super(message)
   }
+}
+
+class ThreadOpenIdleError extends AgentIdleError {}
+
+function attemptFailure(cause: unknown, sessionId?: string, usage?: RecoveryUsage) {
+  const error = cause instanceof Error ? cause : new Error(String(cause))
+  if (error instanceof ThreadOpenIdleError) return { kind: 'idle' as const, usage }
+  if (error instanceof AgentIdleError)
+    return { kind: 'idle' as const, retryable: false as const, sessionId, usage }
+  return {
+    kind: isExpiredThreadError(error.message) ? ('expired' as const) : ('failed' as const),
+    error,
+    sessionId,
+    usage,
+  }
+}
+
+function schedule(options: AgentIdleOptions | undefined, callback: () => void, ms: number) {
+  if (options?.clock) return options.clock.schedule(callback, ms)
+  const timer = setTimeout(callback, ms)
+  return () => clearTimeout(timer)
 }
 
 export interface CodexAppServerThreadStore {
@@ -121,37 +192,14 @@ export class CodexAppServer {
   private nextId = 1
   private pending = new Map<
     string | number,
-    { resolve(value: any): void; reject(error: Error): void; timer: ReturnType<typeof setTimeout> }
+    { resolve(value: any): void; reject(error: Error): void }
   >()
   private ready: Promise<void> | null = null
   private resumed = new Set<string>()
   /** AT.20 — si el hilo se abrió/reanudó con la herramienta `create_task` (solo en este proceso). */
   /** Clave de las herramientas MCP (conjunto + raíz) con que se abrió cada hilo; '' = ninguna. */
   private toolOffered = new Map<string, string>()
-  private turns = new Map<
-    string,
-    {
-      turnId: string | null
-      idle?: ReturnType<typeof watchAgentIdle>
-      text: string
-      messageItemId?: string
-      messageBoundary?: boolean
-      usage: any
-      /** CX.6.1 — `last` del último evento y ventana del modelo (contexto del propio evento). */
-      lastUsage?: any
-      contextWindow?: number | null
-      onStarted?: () => void
-      onDelta?: (delta: string) => void
-      onStep?: (event: ExecutorStepEvent) => void
-      logPhase?: (event: string, details?: Record<string, unknown>) => void
-      firstDelta?: boolean
-      responseStarted?: boolean
-      lastNotice?: CliNotice
-      model?: string
-      diagnostics: TurnDiagnostics
-      finish: (error?: Error) => void
-    }
-  >()
+  private turns = new Map<string, TurnState>()
   private taskApprovals = new Map<
     string,
     { adapter: ApprovalAdapter; cwd: string; items: Map<string, any> }
@@ -171,6 +219,8 @@ export class CodexAppServer {
 
   private async ensureReady(): Promise<void> {
     if (this.child && this.ready) return this.ready
+    await this.stopping
+    if (this.child && this.ready) return this.ready
     this.resumed.clear()
     const thatChild = this.spawnProcess(this.options.binary, this.options.env)
     this.child = thatChild
@@ -183,7 +233,9 @@ export class CodexAppServer {
         state.diagnostics.stdoutBytes += Buffer.byteLength(chunk)
     })
     this.reader = createInterface({ input: this.child.stdout })
-    this.reader.on('line', (line) => this.receive(line))
+    this.reader.on('line', (line) => {
+      if (this.child === thatChild) this.receive(line)
+    })
     this.child.on('error', (error) => {
       if (this.child !== thatChild) return
       const broken = brokenBinaryError(this.options.binary, error)
@@ -220,7 +272,7 @@ export class CodexAppServer {
     try {
       await this.ready
     } catch (error) {
-      this.kill()
+      if (this.child === thatChild) this.kill()
       throw error
     }
   }
@@ -237,12 +289,20 @@ export class CodexAppServer {
       const supported =
         message.method === 'item/fileChange/requestApproval' ||
         message.method === 'item/commandExecution/requestApproval'
+      const child = this.child
       const reply = (decision: 'accept' | 'decline') => {
-        this.child?.stdin.write(`${JSON.stringify({ id: message.id, result: { decision } })}\n`)
+        if (child && this.child === child)
+          child.stdin.write(`${JSON.stringify({ id: message.id, result: { decision } })}\n`)
       }
       if (!state) return
       const turn = this.turns.get(message.params?.threadId)
-      if (!supported || (turn?.turnId && message.params?.turnId !== turn.turnId)) {
+      if (
+        !supported ||
+        !turn?.turnId ||
+        turn.finished ||
+        turn.idleExpired ||
+        message.params?.turnId !== turn.turnId
+      ) {
         reply('decline')
         return
       }
@@ -312,8 +372,6 @@ export class CodexAppServer {
     if (message.id !== undefined) {
       const pending = this.pending.get(message.id)
       if (!pending) return
-      clearTimeout(pending.timer)
-      this.pending.delete(message.id)
       if (message.error)
         pending.reject(
           new CodexAppServerError(
@@ -328,6 +386,7 @@ export class CodexAppServer {
   }
 
   private isProtocolError(error: { code?: number; message?: string }): boolean {
+    if (isExpiredThreadError(error.message ?? '')) return false
     return (
       error.code === -32601 ||
       error.code === -32602 ||
@@ -338,33 +397,44 @@ export class CodexAppServer {
   private request(
     method: string,
     params: unknown,
-    timeoutMs = 15_000,
-    onResolved?: () => void,
+    timeoutMs: number | null = 15_000,
+    onResolved?: (result: any) => void,
+    signal?: AbortSignal,
   ): Promise<any> {
+    if (signal?.aborted) return Promise.reject(signal.reason)
     if (!this.child)
       return Promise.reject(new CodexAppServerError('app-server is not running', true))
     const id = this.nextId++
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
+      const cleanup = () => {
+        if (timer !== undefined) clearTimeout(timer)
+        signal?.removeEventListener('abort', abort)
         this.pending.delete(id)
-        reject(new CodexAppServerError(`${method} timed out`, method === 'initialize'))
-      }, timeoutMs)
+      }
+      const fail = (error: Error) => {
+        cleanup()
+        reject(error)
+      }
+      const abort = () => fail(signal?.reason)
+      const timer =
+        timeoutMs === null
+          ? undefined
+          : setTimeout(() => {
+              fail(new CodexAppServerError(`${method} timed out`, method === 'initialize'))
+            }, timeoutMs)
+      signal?.addEventListener('abort', abort, { once: true })
       this.pending.set(id, {
         resolve: (value) => {
-          onResolved?.()
+          cleanup()
+          onResolved?.(value)
           resolve(value)
         },
-        reject,
-        timer,
+        reject: fail,
       })
       this.child?.stdin.write(
         `${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`,
         (error) => {
-          if (error) {
-            clearTimeout(timer)
-            this.pending.delete(id)
-            reject(new CodexAppServerError(error.message, true))
-          }
+          if (error) fail(new CodexAppServerError(error.message, true))
         },
       )
     })
@@ -436,6 +506,20 @@ export class CodexAppServer {
         const dropped = observed.diagnostics.dropped
         dropped[reason] = (dropped[reason] ?? 0) + 1
       }
+    }
+    const notificationTurn = params.turnId ?? params.turn?.id
+    if (observed?.idleExpired || observed?.retired.has(notificationTurn)) {
+      if (
+        observed.idleExpired &&
+        method === 'turn/completed' &&
+        notificationTurn === observed.turnId
+      )
+        observed.finish()
+      return
+    }
+    if (observed && notificationTurn && observed.turnId && notificationTurn !== observed.turnId) {
+      drop('turnId-mismatch')
+      return
     }
     // Protocol 0.164.0: only record status/auth enums, never account payloads or credentials.
     if (method === 'thread/status/changed' || method === 'account/updated') {
@@ -534,23 +618,18 @@ export class CodexAppServer {
         }
       }
     }
-    if (observed && (!observed.turnId || !params.turnId || observed.turnId === params.turnId)) {
-      const notificationTurn = params.turnId ?? params.turn?.id
-      if (!observed.turnId || !notificationTurn || notificationTurn === observed.turnId) {
+    if (observed && !observed.finished) {
+      if (method === 'turn/started' && typeof params.turn?.id === 'string') {
+        observed.turnId ??= params.turn.id
+        observed.onTurnId?.()
+      }
+      if (notificationTurn && notificationTurn === observed.turnId) {
         observed.idle?.touch()
         const item = params.item
         if (item?.type === 'commandExecution' && typeof item.id === 'string') {
           if (method === 'item/started') observed.idle?.commandStarted(item.id)
           if (method === 'item/completed') observed.idle?.commandEnded(item.id)
         }
-      }
-      if (
-        method === 'turn/started' &&
-        typeof params.turn?.id === 'string' &&
-        (!observed.turnId || observed.turnId === params.turn.id)
-      ) {
-        observed.turnId = params.turn.id
-        observed.onStarted?.()
       }
       if (method === 'turn/started' && !observed.responseStarted) {
         const notice: CliNotice = {
@@ -564,7 +643,12 @@ export class CodexAppServer {
         observed.responseStarted = true
       }
     }
+    const matching =
+      observed && !observed.finished && notificationTurn && notificationTurn === observed.turnId
+        ? observed
+        : undefined
     if (method === 'item/started' && params.item?.type === 'fileChange') {
+      if (!matching) return
       this.taskApprovals.get(params.threadId)?.items.set(params.item.id, params.item)
       console.error(
         `[codex-approval] ${JSON.stringify({
@@ -577,12 +661,8 @@ export class CodexAppServer {
       )
     }
     if (method === 'item/agentMessage/delta' || method === 'item/reasoning/summaryTextDelta') {
-      const state = this.turns.get(params.threadId)
+      const state = matching
       if (!state) return
-      if (state.turnId && params.turnId !== state.turnId) {
-        drop('turnId-mismatch')
-        return
-      }
       if (typeof params.delta !== 'string') {
         drop('no-delta-string')
         return
@@ -604,12 +684,8 @@ export class CodexAppServer {
       return
     }
     if (method === 'thread/tokenUsage/updated') {
-      const state = this.turns.get(params.threadId)
-      if (state?.turnId && params.turnId !== state.turnId) {
-        drop('turnId-mismatch')
-        return
-      }
-      if (state && (!state.turnId || params.turnId === state.turnId)) {
+      const state = matching
+      if (state) {
         // Un evento por llamada al modelo: el costo del turno es la suma de cada `last`.
         const last = params.tokenUsage?.last
         if (last) {
@@ -630,22 +706,12 @@ export class CodexAppServer {
       return
     }
     if (method === 'item/started' && params.item?.type === 'agentMessage') {
-      const state = this.turns.get(params.threadId)
-      if (state?.turnId && params.turnId !== state.turnId) {
-        drop('turnId-mismatch')
-        return
-      }
-      if (state && (!state.turnId || params.turnId === state.turnId) && state.text)
-        state.messageBoundary = true
+      if (matching?.text) matching.messageBoundary = true
       return
     }
     if (method === 'item/completed') {
-      const state = this.turns.get(params.threadId)
+      const state = matching
       if (!state) return
-      if (state.turnId && params.turnId !== state.turnId) {
-        drop('turnId-mismatch')
-        return
-      }
       const item = params.item
       if (item?.type === 'agentMessage')
         state.onStep?.({ type: 'text', label: 'text', detail: item.text })
@@ -688,12 +754,8 @@ export class CodexAppServer {
       return
     }
     if (method === 'turn/completed') {
-      const state = this.turns.get(params.threadId)
-      if (state?.turnId && state.turnId !== params.turn?.id) {
-        drop('turnId-mismatch')
-        return
-      }
-      if (state && (!state.turnId || state.turnId === params.turn?.id)) {
+      const state = matching
+      if (state) {
         state.logPhase?.('turn-completed')
         if (params.turn?.status === 'failed')
           state.finish(
@@ -715,8 +777,7 @@ export class CodexAppServer {
         }
       }
     } else if (method === 'error') {
-      const state = this.turns.get(params.threadId)
-      if (state?.turnId && params.turnId && state.turnId !== params.turnId) return
+      const state = notificationTurn ? matching : observed?.retired.size ? undefined : observed
       if (state && params.willRetry) {
         const message = params.error?.message ?? 'Codex is retrying the request'
         const notice: CliNotice = {
@@ -741,48 +802,270 @@ export class CodexAppServer {
   }
 
   private failAll(error: Error): void {
-    for (const p of this.pending.values()) {
-      clearTimeout(p.timer)
-      p.reject(error)
-    }
-    this.pending.clear()
+    for (const p of this.pending.values()) p.reject(error)
     for (const state of this.turns.values()) state.finish(error)
   }
 
-  async turn(input: {
-    generalChat?: boolean
-    canEdit?: boolean
-    cut?: boolean
-    policy?: TurnPolicy
-    sessionId: string
-    cwd: string
-    systemPrompt: string
-    message: string
-    /** UI.24.6a — rutas absolutas de imágenes; entran como ítems `localImage` (UserInput del protocolo). */
-    imagePaths?: string[]
-    transcript?: string
-    model?: string
-    effort?: string
-    /** AT.20/AT.21 — `config` de `thread/start`/`thread/resume`; solo si el turno ofrece herramientas MCP. */
-    threadConfig?: ThreadConfig
-    /** Clave de las herramientas ofrecidas (`mcpOfferKey`); ausente = la del propio config. */
-    offerKey?: string
-    idleOptions?: AgentIdleOptions
-    signal?: AbortSignal
-    onDelta?: (delta: string) => void
-    onStep?: (event: ExecutorStepEvent) => void
-  }): Promise<{
-    threadId: string
-    text: string
-    inputTokens: number
-    cacheReadTokens: number
-    cacheWriteTokens: number
-    outputTokens: number
-    contextUsed: number | null
-    contextWindow: number | null
-    model?: string
-    commitContext?: () => void
-  }> {
+  private watchNativeLog(threadId: string, state: TurnState) {
+    const nativeLogStartedAt = Date.now()
+    const seenAttempts = new Set<number>()
+    const pollNativeLog = () => {
+      if (state.responseStarted || this.turns.get(threadId) !== state || state.idleExpired) {
+        clearInterval(nativeLogTimer)
+        return
+      }
+      const home = this.options.env.CODEX_HOME
+      if (!home) return
+      let db: Database | undefined
+      try {
+        db = new Database(join(home, 'logs_2.sqlite'), { readonly: true })
+        const rows = db
+          .query<{ feedback_log_body: string | null }, [string, number]>(
+            "SELECT feedback_log_body FROM logs WHERE thread_id = ? AND ts >= ? AND level IN ('WARN', 'ERROR') ORDER BY ts, id",
+          )
+          .all(threadId, Math.floor(nativeLogStartedAt / 1000))
+        for (const row of rows) {
+          const body = row.feedback_log_body
+          if (typeof body !== 'string') continue
+          const loggedTurn = body.match(/\bturn_id=([^\s]+)/)?.[1]
+          if (loggedTurn && state.turnId && loggedTurn !== state.turnId) continue
+          const retry = body.match(
+            /stream disconnected - retrying sampling request \((\d+)\/(\d+) in (\d+(?:\.\d+)?)s\)/,
+          )
+          const status = body.match(/last status:\s*(\d{3})(?:\s+([A-Za-z][A-Za-z -]{0,79}))?/)
+          if (!retry || !status) continue
+          const attempt = Number(retry[1])
+          const max = Number(retry[2])
+          const seconds = Math.ceil(Number(retry[3]))
+          if (
+            !Number.isSafeInteger(attempt) ||
+            attempt < 1 ||
+            !Number.isSafeInteger(max) ||
+            max < attempt ||
+            !Number.isSafeInteger(seconds) ||
+            seenAttempts.has(attempt)
+          )
+            continue
+          seenAttempts.add(attempt)
+          const statusText = `${status[1]}${status[2] ? ` ${status[2].trim()}` : ''}`
+          const kind = Number(status[1]) >= 500 ? 'overloaded' : classifyCliFailure(statusText)
+          const notice: CliNotice = {
+            kind: 'retrying',
+            message: `Codex got ${statusText} — retry ${attempt}/${max} in ${seconds} s`,
+            detail: cliFailureNotice(statusText, 'Codex', state.model, kind).message,
+          }
+          state.lastNotice = notice
+          state.onStep?.({ type: 'notice', label: notice.message, notice })
+        }
+      } catch {
+        state.diagnostics.nativeLogReadErrors = (state.diagnostics.nativeLogReadErrors ?? 0) + 1
+      } finally {
+        db?.close()
+      }
+    }
+    const nativeLogTimer = setInterval(pollNativeLog, 2_000)
+    return () => clearInterval(nativeLogTimer)
+  }
+
+  private async openThread(
+    method: 'thread/start' | 'thread/resume',
+    params: unknown,
+    input: TurnOptions,
+  ) {
+    const timeout = new AbortController()
+    const idle = watchAgentIdle(
+      () => timeout.abort(new ThreadOpenIdleError()),
+      input.onStep,
+      input.idleOptions,
+    )
+    try {
+      const signal = input.signal ? AbortSignal.any([input.signal, timeout.signal]) : timeout.signal
+      return await this.request(method, params, null, undefined, signal)
+    } finally {
+      idle.clear()
+    }
+  }
+
+  private async runTurnAttempt(
+    threadId: string,
+    params: Record<string, unknown>,
+    state: TurnState,
+    input: TurnOptions,
+    hooks: { onStartReply?: () => void; onDispatched?: () => () => void } = {},
+    pricingModel?: string,
+  ) {
+    if (this.turns.has(threadId)) throw new CodexAppServerError('Codex thread is busy')
+    input.signal?.throwIfAborted()
+    const terminal = Promise.withResolvers<void>()
+    const idleResult = Promise.withResolvers<{ retryable?: false; sessionId?: string }>()
+    const startRequest = new AbortController()
+    const child = this.child
+    state.finish = (error) => {
+      if (state.finished) return
+      state.finished = true
+      state.idle?.clear()
+      error ? terminal.reject(error) : terminal.resolve()
+    }
+    this.turns.set(threadId, state)
+
+    const interrupt = new AbortController()
+    let interruption: Promise<unknown> | undefined
+    const sendInterrupt = () => {
+      if (!state.turnId || interruption) return interruption
+      return (interruption = this.request(
+        'turn/interrupt',
+        { threadId, turnId: state.turnId },
+        null,
+        undefined,
+        interrupt.signal,
+      ))
+    }
+    state.onTurnId = () => {
+      if (input.signal?.aborted) void sendInterrupt()?.catch(() => {})
+    }
+    let cancelStop: (() => void) | undefined
+    const abort = () => {
+      state.idle?.clear()
+      if (state.idleExpired) {
+        interrupt.abort()
+        idleResult.resolve({ retryable: false, sessionId: threadId })
+        return
+      }
+      if (state.finished) return
+      void sendInterrupt()?.catch(() => {})
+      const stopTimeoutMs = this.options.stopTimeoutMs ?? 5_000
+      cancelStop = schedule(
+        input.idleOptions,
+        () => {
+          console.warn(
+            `[codex-app-server] interrupted turn did not finish within ${stopTimeoutMs / 1000}s`,
+            { threadId, turnId: state.turnId },
+          )
+          state.finish()
+        },
+        stopTimeoutMs,
+      )
+    }
+    input.signal?.addEventListener('abort', abort, { once: true })
+    const recover = async () => {
+      if (input.signal?.aborted) return
+      state.idleExpired = true
+      if (!state.turnId) {
+        idleResult.resolve({})
+        return
+      }
+      state.retired.add(state.turnId)
+      let acknowledged = false
+      const deadline = Promise.withResolvers<void>()
+      const cancel = schedule(input.idleOptions, () => deadline.reject(new AgentIdleError()), 2_000)
+      try {
+        await Promise.race([
+          Promise.all([
+            sendInterrupt()?.then(() => {
+              acknowledged = true
+            }),
+            terminal.promise,
+          ]),
+          deadline.promise,
+          idleResult.promise,
+        ])
+        idleResult.resolve({ sessionId: threadId })
+      } catch (error) {
+        if (!input.signal?.aborted && isExpiredThreadError(String(error))) {
+          idleResult.reject(error)
+          return
+        }
+        if (
+          !input.signal?.aborted &&
+          this.child === child &&
+          (!acknowledged ||
+            [...this.turns.values()].every((turn) => turn.finished || turn.idleExpired))
+        )
+          void this.kill(new AgentIdleError())
+        idleResult.resolve({ retryable: false, sessionId: threadId })
+      } finally {
+        cancel()
+      }
+    }
+    state.idle = watchAgentIdle(
+      () => {
+        void recover()
+      },
+      input.onStep,
+      input.idleOptions,
+    )
+    const finish = () =>
+      terminal.promise.then(
+        () => (state.idleExpired ? idleResult.promise : null),
+        (error) => (state.idleExpired ? idleResult.promise : Promise.reject(error)),
+      )
+    let cleanDispatch: (() => void) | undefined
+    try {
+      const completed = finish()
+      const started = this.request(
+        'turn/start',
+        { threadId, ...params },
+        null,
+        (result) => {
+          const id = result?.turn?.id
+          if (typeof id === 'string' && !state.retired.has(id)) state.turnId ??= id
+          hooks.onStartReply?.()
+          state.onTurnId?.()
+        },
+        startRequest.signal,
+      ).then(
+        () => completed,
+        (error) => (state.idleExpired ? idleResult.promise : Promise.reject(error)),
+      )
+      cleanDispatch = hooks.onDispatched?.()
+      const idle = await Promise.race([started, completed, idleResult.promise])
+      const usage = measuredUsage(state, input.priceUsage, pricingModel)
+      if (idle) return { kind: 'idle' as const, ...idle, usage }
+      return { kind: 'done' as const, value: state, sessionId: threadId, usage }
+    } catch (error) {
+      if (!input.signal?.aborted && !(error instanceof AgentIdleError)) {
+        // The server can report a failure before the terminal notification reaches us.
+        void sendInterrupt()?.catch(() => {})
+      }
+      if (input.signal?.aborted)
+        return {
+          kind: 'done' as const,
+          value: state,
+          sessionId: threadId,
+          usage: measuredUsage(state, input.priceUsage, pricingModel),
+        }
+      return attemptFailure(error, threadId, measuredUsage(state, input.priceUsage, pricingModel))
+    } finally {
+      if (this.turns.get(threadId) === state) this.turns.delete(threadId)
+      state.idle?.clear()
+      startRequest.abort()
+      interrupt.abort()
+      input.signal?.removeEventListener('abort', abort)
+      cancelStop?.()
+      cleanDispatch?.()
+    }
+  }
+
+  async turn(
+    input: TurnOptions & {
+      generalChat?: boolean
+      canEdit?: boolean
+      cut?: boolean
+      policy?: TurnPolicy
+      sessionId: string
+      cwd: string
+      systemPrompt: string
+      message: string
+      imagePaths?: string[]
+      transcript?: string
+      model?: string
+      effort?: string
+      threadConfig?: ThreadConfig
+      offerKey?: string
+      onDelta?: TurnState['onDelta']
+      resetText?: () => void
+    },
+  ) {
     const policy =
       input.policy ??
       resolveTurnPolicy({
@@ -796,442 +1079,325 @@ export class CodexAppServer {
       : policy.codexSandbox
     const startedAt = Date.now()
     const diagnostics = turnDiagnostics()
+    const retired = new Set<string>()
+    const stored = this.options.store.get(input.sessionId)
+    const hash = codexContextHash(input.systemPrompt)
+    const offerKey = input.threadConfig ? (input.offerKey ?? 'tools') : ''
     let threadId: string | null = null
+    let observedModel: string | undefined
+    let useStored = true
+    let expired = false
+    type AttemptValue = {
+      threadId: string
+      text: string
+      contextUsed: number | null
+      contextWindow: number | null
+      model?: string
+      commitContext: () => void
+    }
+    let cancelled: (AttemptValue & Partial<RecoveryUsage>) | undefined
     try {
-      await this.ensureReady()
-      const stored = this.options.store.get(input.sessionId)
-      const hash = codexContextHash(input.systemPrompt)
-      const offerKey = input.threadConfig ? (input.offerKey ?? 'tools') : ''
-      threadId = stored.threadId
-      let observedModel: string | undefined
-      let threadRecreated = false
-      if (!threadId) {
-        const result = await this.request('thread/start', {
-          cwd: input.cwd,
-          sandbox: threadSandbox,
-          approvalPolicy: 'never',
-          model: input.model,
-          developerInstructions: input.systemPrompt,
-          ...(input.threadConfig ? { config: input.threadConfig } : {}),
-        })
-        threadId = result?.thread?.id
-        this.logTurn('thread-start', threadId, startedAt)
-        if (typeof threadId !== 'string')
-          throw new CodexAppServerError('thread/start response missing thread.id', true)
-        observedModel = result?.model ?? result?.thread?.model ?? undefined
-        this.options.store.set(input.sessionId, threadId, hash)
-        this.resumed.add(threadId)
-        this.toolOffered.set(threadId, offerKey)
-      } else {
-        const startReplacement = async (stepLabel: string) => {
-          const started = await this.request('thread/start', {
-            cwd: input.cwd,
-            sandbox: threadSandbox,
-            approvalPolicy: 'never',
-            model: input.model,
-            developerInstructions: input.systemPrompt,
-            ...(input.threadConfig ? { config: input.threadConfig } : {}),
-          })
-          const replacementId = started?.thread?.id
-          if (typeof replacementId !== 'string')
-            throw new CodexAppServerError('thread/start response missing thread.id', true)
-          threadId = replacementId
-          this.logTurn('thread-start', threadId, startedAt)
-          threadRecreated = true
-          observedModel = started?.model ?? started?.thread?.model ?? undefined
-          this.options.store.set(input.sessionId, threadId, hash)
-          this.resumed.add(threadId)
-          this.toolOffered.set(threadId, offerKey)
-          input.onStep?.({ type: 'reasoning', label: stepLabel })
-        }
-        // AT.20/AT.21 — medido con codex-cli 0.163.0: un `thread/resume` repetido sobre un hilo ya reanudado en este
-        // proceso NO aplica `config`. Si el turno necesita un conjunto de herramientas (o una raíz) distinto del
-        // del hilo (p. ej. modo `chat` → `code`), se abre un hilo nuevo con la transcripción.
-        const openedWith = this.toolOffered.get(threadId)
-        if (this.resumed.has(threadId) && openedWith !== undefined && openedWith !== offerKey) {
-          await startReplacement(
-            input.transcript
-              ? 'Codex thread restarted to change its tools (earlier turns were resent)'
-              : "Codex thread restarted to change its tools (earlier turns are not in Codex's memory)",
-          )
-        } else if (!this.resumed.has(threadId)) {
+      const result = await recoverAgentTurn({
+        initial: { prompt: input.message },
+        freshPrompt: () => input.message,
+        signal: input.signal,
+        resetText: input.resetText,
+        attempt: async ({ prompt, sessionId }) => {
           try {
-            const resumed = await this.request('thread/resume', {
-              threadId,
+            await this.ensureReady()
+            input.signal?.throwIfAborted()
+            const continuing = sessionId !== undefined
+            const openedWith = stored.threadId ? this.toolOffered.get(stored.threadId) : undefined
+            const changedTools =
+              useStored &&
+              openedWith !== undefined &&
+              openedWith !== offerKey &&
+              !!stored.threadId &&
+              this.resumed.has(stored.threadId)
+            threadId = sessionId ?? (useStored && !changedTools ? stored.threadId : null)
+            useStored = false
+            const freshThread = !threadId
+            const threadConfig = {
               cwd: input.cwd,
-              excludeTurns: true,
               sandbox: threadSandbox,
               approvalPolicy: 'never',
               model: input.model,
               ...(input.threadConfig ? { config: input.threadConfig } : {}),
-            })
-            this.logTurn('thread-resume', threadId, startedAt)
-            observedModel = resumed?.thread?.model ?? undefined
+            }
+            if (!threadId) {
+              const started = await this.openThread(
+                'thread/start',
+                {
+                  ...threadConfig,
+                  developerInstructions: input.systemPrompt,
+                },
+                input,
+              )
+              threadId = started?.thread?.id
+              this.logTurn('thread-start', threadId, startedAt)
+              if (typeof threadId !== 'string')
+                throw new CodexAppServerError('thread/start response missing thread.id', true)
+              observedModel = started?.model ?? started?.thread?.model ?? undefined
+              this.options.store.set(input.sessionId, threadId, hash)
+              if (expired || changedTools) {
+                const label = expired
+                  ? 'Codex thread expired — started a new one'
+                  : 'Codex thread restarted to change its tools'
+                const detail = input.transcript
+                  ? 'earlier turns were resent'
+                  : "earlier turns are not in Codex's memory"
+                input.onStep?.({ type: 'reasoning', label: `${label} (${detail})` })
+              }
+            } else if (!this.resumed.has(threadId)) {
+              const resumed = await this.openThread(
+                'thread/resume',
+                {
+                  ...threadConfig,
+                  threadId,
+                  excludeTurns: true,
+                },
+                input,
+              )
+              this.logTurn('thread-resume', threadId, startedAt)
+              observedModel = resumed?.thread?.model ?? undefined
+            }
             this.resumed.add(threadId)
             this.toolOffered.set(threadId, offerKey)
-          } catch (error) {
-            if (!(error instanceof CodexAppServerError) || !isExpiredThreadError(error.message))
-              throw error
-            await startReplacement(
-              input.transcript
-                ? 'Codex thread expired — started a new one (earlier turns were resent)'
-                : "Codex thread expired — started a new one (earlier turns are not in Codex's memory)",
-            )
-          }
-        }
-      }
-      const turnAt = new Date().toISOString()
-      const previousContext = this.options.context?.get(input.sessionId) ?? null
-      const git: GitState =
-        this.options.git && !input.generalChat
-          ? gitState(this.options.git, input.cwd, previousContext)
-          : { head: null, commits: [], worktreeChanges: [] }
-      const snapshot = {
-        system: input.systemPrompt,
-        head: git.head,
-        worktree: git.worktree,
-        at: turnAt,
-      }
-      const hasGitChanges = git.commits.length > 0 || git.worktreeChanges.length > 0
-      const includeTranscript = !stored.threadId || threadRecreated
-      const changed = !includeTranscript && (stored.contextHash !== hash || hasGitChanges)
-      const delta = changed
-        ? contextDelta(previousContext, { ...snapshot, ...git })
-        : includeTranscript && previousContext && hasGitChanges
-          ? gitDelta(git)
-          : ''
-      const contextUpdate = delta
-        ? `<orchestos-context-update>\n${delta}\n</orchestos-context-update>\n\n`
-        : ''
-      const message = `${contextUpdate}${includeTranscript ? (input.transcript ?? '') : ''}${input.message}`
-      input.signal?.throwIfAborted()
-      const state = {
-        turnId: null as string | null,
-        idle: undefined as ReturnType<typeof watchAgentIdle> | undefined,
-        text: '',
-        usage: null as any,
-        lastUsage: undefined as any,
-        contextWindow: undefined as number | null | undefined,
-        diagnostics,
-        model: input.model,
-        responseStarted: false,
-        lastNotice: undefined as CliNotice | undefined,
-        onStarted: undefined as (() => void) | undefined,
-        onDelta: input.onDelta,
-        onStep: input.onStep,
-        logPhase: (event: string, details?: Record<string, unknown>) =>
-          this.logTurn(event, threadId, startedAt, undefined, diagnostics, details),
-        finish: (_error?: Error) => {},
-      }
-      const completion = new Promise<void>((resolve, reject) => {
-        state.finish = (error) => {
-          state.idle?.clear()
-          this.turns.delete(threadId!)
-          error ? reject(error) : resolve()
-        }
-      })
-      this.turns.set(threadId, state)
-      let stopTimer: ReturnType<typeof setTimeout> | undefined
-      let idleExpired = false
-      let interruptSent = false
-      const interrupt = () => {
-        if (!state.turnId || interruptSent) return
-        interruptSent = true
-        void this.request('turn/interrupt', { threadId, turnId: state.turnId }, 2_000).catch(
-          () => {},
-        )
-      }
-      state.onStarted = () => {
-        if (input.signal?.aborted || idleExpired) interrupt()
-      }
-      const abort = () => {
-        state.idle?.clear()
-        const stopTimeoutMs = this.options.stopTimeoutMs ?? 5_000
-        stopTimer = setTimeout(() => {
-          console.warn(
-            `[codex-app-server] interrupted turn did not finish within ${stopTimeoutMs / 1000}s`,
-            { threadId, turnId: state.turnId },
-          )
-          state.finish()
-        }, stopTimeoutMs)
-        interrupt()
-      }
-      input.signal?.addEventListener('abort', abort, { once: true })
-      if (input.signal?.aborted) abort()
-      if (!input.signal?.aborted) {
-        state.idle = watchAgentIdle(
-          () => {
-            idleExpired = true
-            interrupt()
-            state.finish(new AgentIdleError())
-          },
-          input.onStep,
-          input.idleOptions,
-        )
-      }
-      let turnStart: any
-      const nativeLogStartedAt = Date.now()
-      try {
-        if (process.env.ORCHESTOS_GATE_CAPTURE_DIR) {
-          try {
-            mkdirSync(process.env.ORCHESTOS_GATE_CAPTURE_DIR, { recursive: true })
-            writeFileSync(
-              join(process.env.ORCHESTOS_GATE_CAPTURE_DIR, `chat-cli-input-${input.sessionId}.txt`),
-              message,
-            )
-          } catch {}
-        }
-        const start = this.request(
-          'turn/start',
-          {
-            threadId,
-            input: [
-              { type: 'text', text: message },
-              ...(input.imagePaths ?? []).map((path) => ({ type: 'localImage', path })),
-            ],
-            cwd: input.cwd,
-            model: input.model,
-            effort: input.effort,
-            approvalPolicy: 'never',
-            sandboxPolicy: codexTurnSandbox(
-              policy,
-              input.cut
-                ? [
-                    input.cwd,
-                    this.options.gitDir
-                      ? this.options.gitDir(input.cwd)
-                      : execFileSync('git', ['rev-parse', '--absolute-git-dir'], {
-                          cwd: input.cwd,
-                          env: this.options.env,
-                          encoding: 'utf8',
-                        }).trim(),
-                  ]
-                : [input.cwd],
-            ),
-          },
-          15_000,
-          () => this.logTurn('turn-start', threadId, startedAt),
-        ).then((result) => {
-          state.turnId = result?.turn?.id ?? state.turnId
-          if (input.signal?.aborted || idleExpired) interrupt()
-          return result
-        })
-        // A delayed turn/start reply still supplies the ID needed for interruption.
-        turnStart = await Promise.race([start, completion.then(() => null)])
-      } catch (error) {
-        input.signal?.removeEventListener('abort', abort)
-        if (stopTimer) clearTimeout(stopTimer)
-        state.idle?.clear()
-        this.turns.delete(threadId)
-        throw error
-      }
-      state.turnId = turnStart?.turn?.id ?? state.turnId
-      // El hash nuevo se guarda al terminar el turno: si falla, el reintento vuelve a mandar el delta.
-      this.options.store.set(input.sessionId, threadId, changed ? (stored.contextHash ?? '') : hash)
-      let nativeLogTimer: ReturnType<typeof setInterval> | undefined
-      const seenAttempts = new Set<number>()
-      const pollNativeLog = () => {
-        if (state.responseStarted || !this.turns.has(threadId!)) {
-          if (nativeLogTimer) clearInterval(nativeLogTimer)
-          return
-        }
-        const home = this.options.env.CODEX_HOME
-        if (!home) return
-        let db: Database | undefined
-        try {
-          db = new Database(join(home, 'logs_2.sqlite'), { readonly: true })
-          const rows = db
-            .query<{ feedback_log_body: string | null }, [string, number]>(
-              "SELECT feedback_log_body FROM logs WHERE thread_id = ? AND ts >= ? AND level IN ('WARN', 'ERROR') ORDER BY ts, id",
-            )
-            .all(threadId!, Math.floor(nativeLogStartedAt / 1000))
-          for (const row of rows) {
-            const body = row.feedback_log_body
-            if (typeof body !== 'string') continue
-            const loggedTurn = body.match(/\bturn_id=([^\s]+)/)?.[1]
-            if (loggedTurn && state.turnId && loggedTurn !== state.turnId) continue
-            const retry = body.match(
-              /stream disconnected - retrying sampling request \((\d+)\/(\d+) in (\d+(?:\.\d+)?)s\)/,
-            )
-            const status = body.match(/last status:\s*(\d{3})(?:\s+([A-Za-z][A-Za-z -]{0,79}))?/)
-            if (!retry || !status) continue
-            const attempt = Number(retry[1])
-            const max = Number(retry[2])
-            const seconds = Math.ceil(Number(retry[3]))
-            if (
-              !Number.isSafeInteger(attempt) ||
-              attempt < 1 ||
-              !Number.isSafeInteger(max) ||
-              max < attempt ||
-              !Number.isSafeInteger(seconds) ||
-              seenAttempts.has(attempt)
-            )
-              continue
-            seenAttempts.add(attempt)
-            const statusText = `${status[1]}${status[2] ? ` ${status[2].trim()}` : ''}`
-            const kind = Number(status[1]) >= 500 ? 'overloaded' : classifyCliFailure(statusText)
-            const notice: CliNotice = {
-              kind: 'retrying',
-              message: `Codex got ${statusText} — retry ${attempt}/${max} in ${seconds} s`,
-              detail: cliFailureNotice(statusText, 'Codex', input.model, kind).message,
+            const turnAt = new Date().toISOString()
+            const previousContext = this.options.context?.get(input.sessionId) ?? null
+            const git: GitState =
+              this.options.git && !input.generalChat
+                ? gitState(this.options.git, input.cwd, previousContext)
+                : { head: null, commits: [], worktreeChanges: [] }
+            const snapshot = {
+              system: input.systemPrompt,
+              head: git.head,
+              worktree: git.worktree,
+              at: turnAt,
             }
-            state.lastNotice = notice
-            input.onStep?.({ type: 'notice', label: notice.message, notice })
+            const hasGitChanges = git.commits.length > 0 || git.worktreeChanges.length > 0
+            const includeTranscript = freshThread
+            const changed = !includeTranscript && (stored.contextHash !== hash || hasGitChanges)
+            const delta = changed
+              ? contextDelta(previousContext, { ...snapshot, ...git })
+              : includeTranscript && previousContext && hasGitChanges
+                ? gitDelta(git)
+                : ''
+            const contextUpdate = delta
+              ? `<orchestos-context-update>\n${delta}\n</orchestos-context-update>\n\n`
+              : ''
+            const message = continuing
+              ? prompt
+              : `${contextUpdate}${includeTranscript ? (input.transcript ?? '') : ''}${prompt}`
+
+            const state: TurnState = {
+              turnId: null,
+              idleExpired: false,
+              finished: false,
+              retired,
+              text: '',
+              diagnostics,
+              model: input.model,
+              onDelta: input.onDelta,
+              onStep: input.onStep,
+              logPhase: (event, details) =>
+                this.logTurn(event, threadId, startedAt, undefined, diagnostics, details),
+              finish: () => {},
+            }
+            if (!continuing) {
+              if (process.env.ORCHESTOS_GATE_CAPTURE_DIR) {
+                try {
+                  mkdirSync(process.env.ORCHESTOS_GATE_CAPTURE_DIR, { recursive: true })
+                  writeFileSync(
+                    join(
+                      process.env.ORCHESTOS_GATE_CAPTURE_DIR,
+                      `chat-cli-input-${input.sessionId}.txt`,
+                    ),
+                    message,
+                  )
+                } catch {}
+              }
+            }
+            const activeThread = threadId
+            const attempt = await this.runTurnAttempt(
+              activeThread,
+              {
+                input: [
+                  { type: 'text', text: message },
+                  ...(continuing
+                    ? []
+                    : (input.imagePaths ?? []).map((path) => ({ type: 'localImage', path }))),
+                ],
+                cwd: input.cwd,
+                model: input.model,
+                effort: input.effort,
+                approvalPolicy: 'never',
+                sandboxPolicy: codexTurnSandbox(
+                  policy,
+                  input.cut
+                    ? [
+                        input.cwd,
+                        this.options.gitDir
+                          ? this.options.gitDir(input.cwd)
+                          : execFileSync('git', ['rev-parse', '--absolute-git-dir'], {
+                              cwd: input.cwd,
+                              env: this.options.env,
+                              encoding: 'utf8',
+                            }).trim(),
+                      ]
+                    : [input.cwd],
+                ),
+              },
+              state,
+              input,
+              {
+                onStartReply: () => this.logTurn('turn-start', activeThread, startedAt),
+                onDispatched: () => this.watchNativeLog(activeThread, state),
+              },
+              observedModel,
+            )
+            if (attempt.kind === 'expired') expired = true
+            if (attempt.kind !== 'done') return attempt
+            if (!input.signal?.aborted) this.options.store.set(input.sessionId, activeThread, hash)
+            const value: AttemptValue = {
+              threadId: activeThread,
+              text: state.text,
+              contextUsed: state.lastUsage ? Number(state.lastUsage.totalTokens) || null : null,
+              contextWindow: state.contextWindow ?? null,
+              model: observedModel,
+              commitContext: () => {
+                if (!input.signal?.aborted) this.options.context?.set(input.sessionId, snapshot)
+              },
+            }
+            if (input.signal?.aborted) cancelled = { ...value, ...attempt.usage }
+            return { ...attempt, value }
+          } catch (error) {
+            const failed = attemptFailure(error)
+            if (failed.kind === 'expired') expired = true
+            return failed
           }
-        } catch {
-          diagnostics.nativeLogReadErrors = (diagnostics.nativeLogReadErrors ?? 0) + 1
-        } finally {
-          db?.close()
-        }
-      }
-      nativeLogTimer = setInterval(pollNativeLog, 2_000)
-      try {
-        await completion
-      } catch (error) {
-        if (!input.signal?.aborted) {
-          interrupt()
-          throw error
-        }
-      } finally {
-        input.signal?.removeEventListener('abort', abort)
-        if (stopTimer) clearTimeout(stopTimer)
-        if (nativeLogTimer) clearInterval(nativeLogTimer)
-      }
-      if (!input.signal?.aborted) this.options.store.set(input.sessionId, threadId, hash)
-      return {
-        threadId,
-        text: state.text,
-        inputTokens: Math.max(
-          0,
-          (state.usage?.inputTokens ?? 0) - (state.usage?.cachedInputTokens ?? 0),
-        ),
-        cacheReadTokens: state.usage?.cachedInputTokens ?? 0,
-        cacheWriteTokens: state.usage?.cacheWriteInputTokens ?? 0,
-        outputTokens: state.usage?.outputTokens ?? 0,
-        contextUsed: state.lastUsage ? Number(state.lastUsage.totalTokens) || null : null,
-        contextWindow: state.contextWindow ?? null,
-        model: observedModel,
-        commitContext: () => {
-          if (!input.signal?.aborted) this.options.context?.set(input.sessionId, snapshot)
         },
-      }
+      })
+      if (result.kind === 'idle')
+        throw new AgentRecoveryError(
+          result.usage,
+          result.exhausted ? undefined : AGENT_IDLE_REASON,
+          result.sessionId,
+        )
+      return { ...result.value, ...result.usage }
     } catch (error) {
+      if (input.signal?.aborted && cancelled) {
+        const partial: AttemptValue & Partial<RecoveryUsage> = cancelled
+        return {
+          inputTokens: 0,
+          outputTokens: 0,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          usd: null as number | null,
+          ...partial,
+        }
+      }
       this.logTurn('turn-error', threadId, startedAt, error, diagnostics)
       throw error
     }
   }
 
-  /** Fresh task thread; chat turn() keeps its read-only/never contract unchanged. */
-  async taskTurn(input: {
-    cwd: string
-    prompt: string
-    model: string
-    effort?: string
-    idleOptions?: AgentIdleOptions
-    approvals: ApprovalAdapter
-    onStep?: (event: ExecutorStepEvent) => void
-    threadConfig?: Record<string, unknown>
-  }) {
-    await this.ensureReady()
-    const started = await this.request('thread/start', {
-      cwd: input.cwd,
-      sandbox: 'workspace-write',
-      // CI.32.c (2026-10-22): auto-edit uses Codex's native sandbox approval behavior.
-      approvalPolicy: input.approvals.mode === 'auto-edit' ? 'on-request' : 'untrusted',
-      approvalsReviewer: 'user',
-      model: input.model,
-      ephemeral: true,
-      ...(input.threadConfig ? { config: input.threadConfig } : {}),
-    })
-    const threadId = started?.thread?.id
-    if (typeof threadId !== 'string') throw new CodexAppServerError('Missing task thread.id', true)
-    const state = {
-      turnId: null as string | null,
-      idle: undefined as ReturnType<typeof watchAgentIdle> | undefined,
-      text: '',
-      usage: null as any,
-      lastUsage: undefined as any,
-      contextWindow: undefined as number | null | undefined,
-      diagnostics: turnDiagnostics(),
-      onStep: input.onStep,
-      finish: (_error?: Error) => {},
-      onStarted: () => {},
-    }
-    let settled = false
-    const completion = new Promise<void>((resolve, reject) => {
-      state.finish = (error) => {
-        if (settled) return
-        settled = true
-        state.idle?.clear()
-        this.turns.delete(threadId)
-        error ? reject(error) : resolve()
-      }
-    })
-    // Register a rejection handler before turn/start: the CLI can exit before its response.
-    void completion.catch(() => {})
-    this.turns.set(threadId, state)
-    this.taskApprovals.set(threadId, { adapter: input.approvals, cwd: input.cwd, items: new Map() })
-    let idleExpired = false
-    let interruption: Promise<unknown> | undefined
-    const interrupt = () => {
-      if (!state.turnId || interruption) return
-      interruption = this.request(
-        'turn/interrupt',
-        { threadId, turnId: state.turnId },
-        2_000,
-      ).catch(() => {})
-    }
-    state.onStarted = () => {
-      if (idleExpired) interrupt()
-    }
-    state.idle = watchAgentIdle(
-      () => {
-        idleExpired = true
-        interrupt()
-        state.finish(new AgentIdleError())
+  /** Fresh task thread; recovery keeps the ephemeral thread while the server is alive. */
+  async taskTurn(
+    input: TurnOptions & {
+      cwd: string
+      prompt: string
+      model: string
+      effort?: string
+      approvals: ApprovalAdapter
+      threadConfig?: ThreadConfig
+    },
+  ) {
+    const retired = new Set<string>()
+    const approvalPolicy = input.approvals.mode === 'auto-edit' ? 'on-request' : 'untrusted'
+    const result = await recoverAgentTurn({
+      initial: { prompt: input.prompt },
+      freshPrompt: () => input.prompt,
+      signal: input.signal,
+      attempt: async ({ prompt, sessionId }) => {
+        try {
+          await this.ensureReady()
+          input.signal?.throwIfAborted()
+          let threadId = sessionId
+          if (!threadId) {
+            const started = await this.openThread(
+              'thread/start',
+              {
+                cwd: input.cwd,
+                sandbox: 'workspace-write',
+                approvalPolicy,
+                approvalsReviewer: 'user',
+                model: input.model,
+                ephemeral: true,
+                ...(input.threadConfig ? { config: input.threadConfig } : {}),
+              },
+              input,
+            )
+            threadId = started?.thread?.id
+            if (typeof threadId !== 'string')
+              throw new CodexAppServerError('Missing task thread.id', true)
+          }
+          const state: TurnState = {
+            turnId: null,
+            idleExpired: false,
+            finished: false,
+            retired,
+            text: '',
+            diagnostics: turnDiagnostics(),
+            onStep: input.onStep,
+            finish: () => {},
+          }
+          this.taskApprovals.set(threadId, {
+            adapter: input.approvals,
+            cwd: input.cwd,
+            items: new Map(),
+          })
+          try {
+            return await this.runTurnAttempt(
+              threadId,
+              {
+                input: [{ type: 'text', text: prompt }],
+                cwd: input.cwd,
+                model: input.model,
+                effort: input.effort,
+                approvalPolicy,
+                approvalsReviewer: 'user',
+                sandboxPolicy: {
+                  type: 'workspaceWrite',
+                  writableRoots: [input.cwd],
+                  networkAccess: true,
+                },
+              },
+              state,
+              input,
+            )
+          } finally {
+            this.taskApprovals.delete(threadId)
+          }
+        } catch (error) {
+          return attemptFailure(error)
+        }
       },
-      input.onStep,
-      input.idleOptions,
-    )
-    try {
-      const start = this.request('turn/start', {
-        threadId,
-        input: [{ type: 'text', text: input.prompt }],
-        cwd: input.cwd,
-        model: input.model,
-        effort: input.effort,
-        approvalPolicy: input.approvals.mode === 'auto-edit' ? 'on-request' : 'untrusted',
-        approvalsReviewer: 'user',
-        sandboxPolicy: { type: 'workspaceWrite', writableRoots: [input.cwd], networkAccess: true },
-      }).then((turn) => {
-        state.turnId = turn?.turn?.id ?? state.turnId
-        if (idleExpired) interrupt()
-      })
-      await Promise.race([start, completion])
-      await completion
-      if (!state.usage) throw new CodexAppServerError('Codex task returned no usage; cost unknown')
-      return {
-        threadId,
-        finalText: state.text,
-        inputTokens: Math.max(
-          0,
-          (state.usage.inputTokens ?? 0) - (state.usage.cachedInputTokens ?? 0),
-        ),
-        outputTokens: state.usage.outputTokens ?? 0,
-        cacheReadTokens: state.usage.cachedInputTokens ?? 0,
-        cacheWriteTokens: state.usage.cacheWriteInputTokens ?? 0,
-      }
-    } finally {
-      state.idle?.clear()
-      if (idleExpired) await interruption
-      this.taskApprovals.delete(threadId)
-      this.turns.delete(threadId)
-    }
+    })
+    if (result.kind === 'idle')
+      throw new AgentRecoveryError(
+        result.usage,
+        result.exhausted ? undefined : AGENT_IDLE_REASON,
+        result.sessionId,
+      )
+    if (!result.value.usage && !result.usage.usagePartial)
+      throw new CodexAppServerError('Codex task returned no usage; cost unknown')
+    return { threadId: result.sessionId, finalText: result.value.text, ...result.usage }
   }
 
   /** USO.38: termina el grupo y conserva la espera pendiente entre llamadas al apagado. */
-  kill(): Promise<void> {
-    this.failAll(new CodexAppServerError('app-server stopped', true))
+  kill(error: Error = new CodexAppServerError('app-server stopped', true)): Promise<void> {
+    this.failAll(error)
     this.reader?.close()
     this.reader = null
     if (this.child) {

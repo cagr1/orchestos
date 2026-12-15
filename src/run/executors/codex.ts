@@ -67,12 +67,7 @@ import {
 import { getCatalog } from '../../router/model-catalog.ts'
 import { knownCostWithCache } from '../../router/pricing.ts'
 import { cliChildEnv } from '../path-policy.ts'
-import {
-  AgentIdleError,
-  type AgentIdleOptions,
-  pausedForInactivity,
-  watchAgentIdle,
-} from './agent-idle.ts'
+import { type AgentIdleOptions, watchAgentIdle } from './agent-idle.ts'
 import {
   AgentRecoveryError,
   pausedAfterRecovery,
@@ -788,20 +783,18 @@ export async function runCodexChat(
         ? `general:${cwd}:${mcpOfferKey(mcpOffer)}`
         : mcpOfferKey(mcpOffer),
       signal,
+      idleOptions: recovery?.idleOptions,
+      resetText: recovery?.resetText,
       onDelta: onTextDelta,
       onStep: notifyStep,
+      priceUsage: (usage, observedModel) => {
+        const pricingModel = observedModel ?? model
+        const pricingId = pricingModel ? codexPricingId(pricingModel) : undefined
+        return pricingId && getCatalog()?.has(pricingId)
+          ? priceCodexAppServerUsage(pricingId, usage)
+          : null
+      },
     })
-    const pricingModel = result.model ?? model
-    const pricingId = pricingModel ? codexPricingId(pricingModel) : undefined
-    const usd =
-      pricingId && getCatalog()?.has(pricingId)
-        ? (knownCostWithCache(pricingId, {
-            input: result.inputTokens,
-            output: result.outputTokens,
-            cacheRead: result.cacheReadTokens,
-            cacheWrite: result.cacheWriteTokens,
-          }) ?? 0)
-        : null
     return {
       threadId: result.threadId,
       text: result.text,
@@ -809,7 +802,8 @@ export async function runCodexChat(
       cacheReadTokens: result.cacheReadTokens,
       cacheWriteTokens: result.cacheWriteTokens,
       outputTokens: result.outputTokens,
-      usd,
+      usd: result.usd,
+      usagePartial: result.usagePartial,
       model: result.model ?? model ?? 'codex (cli default model)',
       contextUsed: result.contextUsed,
       contextWindow: result.contextWindow,
@@ -848,6 +842,15 @@ export async function runCodexChat(
     }
     throw error
   }
+}
+
+function priceCodexAppServerUsage(pricingId: string, usage: Omit<RecoveryUsage, 'usd'>) {
+  return knownCostWithCache(pricingId, {
+    input: usage.inputTokens,
+    output: usage.outputTokens,
+    cacheRead: usage.cacheReadTokens,
+    cacheWrite: usage.cacheWriteTokens,
+  })
 }
 
 export async function runCodexChatCommand(sessionId: string, name: string): Promise<void> {
@@ -902,6 +905,7 @@ export const codexEngine: ExecutorEngine = {
     let parsed: ReturnType<typeof parseCodexStream>
     let resumedSessionId: string | undefined
     let execUsage: RecoveryUsage | undefined
+    let appServerUsage: RecoveryUsage | undefined
     const approvalMode = ctx.task.approvalMode ?? 'full'
     if (approvalMode !== 'full') {
       if (!opts.approvals) throw new ExecutorCodexError('Task approval adapter is required')
@@ -911,17 +915,23 @@ export const codexEngine: ExecutorEngine = {
         store: { get: () => ({ threadId: null, contextHash: null }), set: () => {} },
       })
       try {
-        parsed = await server.taskTurn({
+        const result = await server.taskTurn({
           cwd: ctx.effectiveRoot,
           prompt,
           model: codexModel,
           effort: ctx.cliEffort,
           approvals: opts.approvals,
+          signal: opts.signal,
+          idleOptions: opts.idleOptions,
+          priceUsage: (usage) => priceCodexAppServerUsage(pricingId, usage),
           onStep: opts.onStep,
           threadConfig: mcpOffer ? codexMcpThreadConfig(mcpOffer) : undefined,
         })
+        parsed = result
+        appServerUsage = result
       } catch (error) {
-        if (error instanceof AgentIdleError) return pausedForInactivity(ctx.model)
+        if (error instanceof AgentRecoveryError)
+          return pausedAfterRecovery(ctx.model, error.sessionId, error.usage, error.message)
         throw error
       } finally {
         server.kill()
@@ -994,15 +1004,16 @@ export const codexEngine: ExecutorEngine = {
     // F0.8 — costo desconocido explícito, nunca $0 silencioso: codex no
     // expone total_cost_usd (a diferencia de claude/opencode), así que solo
     // se computa si el modelo corrido está en el catálogo real.
-    const usd =
-      execUsage?.usd ??
-      knownCostWithCache(pricingId, {
-        input: parsed.inputTokens,
-        output: parsed.outputTokens,
-        cacheRead: parsed.cacheReadTokens,
-        cacheWrite: parsed.cacheWriteTokens,
-      }) ??
-      0
+    const usd = appServerUsage
+      ? (appServerUsage.usd ?? 0)
+      : (execUsage?.usd ??
+        knownCostWithCache(pricingId, {
+          input: parsed.inputTokens,
+          output: parsed.outputTokens,
+          cacheRead: parsed.cacheReadTokens,
+          cacheWrite: parsed.cacheWriteTokens,
+        }) ??
+        0)
 
     const files = readWorktreeDiff(ctx.effectiveRoot, ctx.task.output)
 
@@ -1018,12 +1029,12 @@ export const codexEngine: ExecutorEngine = {
       iterations: 1, // codex exec no expone conteo de turnos internos en --json
       costByIteration: [
         {
-          label: recoveryCostLabel('codex (exec)', execUsage?.usagePartial),
+          label: recoveryCostLabel('codex (exec)', (appServerUsage ?? execUsage)?.usagePartial),
           model: ctx.model,
           inputTokens: parsed.inputTokens,
           outputTokens: parsed.outputTokens,
           costUsd: usd,
-          source: execUsage?.usd === null ? 'unknown' : undefined,
+          source: (appServerUsage ?? execUsage)?.usd === null ? 'unknown' : undefined,
           binary: CODEX_BINARY,
           args:
             approvalMode === 'full'

@@ -15,8 +15,12 @@ export interface RecoveryUsage {
 }
 
 export class AgentRecoveryError extends AgentIdleError {
-  constructor(readonly usage: RecoveryUsage) {
-    super(AGENT_IDLE_RECOVERY_REASON)
+  constructor(
+    readonly usage: RecoveryUsage,
+    reason = AGENT_IDLE_RECOVERY_REASON,
+    readonly sessionId?: string,
+  ) {
+    super(reason)
   }
 }
 
@@ -48,17 +52,18 @@ export function pausedAfterRecovery(
   model: string,
   sessionId: string | undefined,
   usage: RecoveryUsage,
+  reason = AGENT_IDLE_RECOVERY_REASON,
 ): ExecutorOutcome {
   const usd = usage.usd ?? 0
   return {
     ...usage,
     usd,
     cliSessionId: sessionId,
-    pauseReason: AGENT_IDLE_RECOVERY_REASON,
+    pauseReason: reason,
     files: [],
     iterations: 0,
     costByIteration: [recoveryCostEntry('inactivity', model, usage)],
-    log: [AGENT_IDLE_RECOVERY_REASON],
+    log: [reason],
   }
 }
 
@@ -69,7 +74,7 @@ interface AgentInput {
 
 type AgentAttempt<T> = { sessionId?: string; usage?: RecoveryUsage } & (
   | { kind: 'done'; value: T }
-  | { kind: 'idle' }
+  | { kind: 'idle'; retryable?: false }
   | { kind: 'expired'; error: Error }
   | { kind: 'failed'; error: Error }
 )
@@ -133,7 +138,8 @@ export async function recoverAgentTurn<T>({
       replacedSession = true
       input = { prompt: freshPrompt() }
     } else {
-      if (usedIdleRetry) return { ...result, sessionId, usage }
+      if (usedIdleRetry || result.retryable === false)
+        return { ...result, sessionId, usage, exhausted: usedIdleRetry }
       usedIdleRetry = true
       if (sessionId) input = { prompt: continueTurnPrompt(), sessionId }
     }

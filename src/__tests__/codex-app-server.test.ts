@@ -16,6 +16,7 @@ import {
   replaceLiveText,
 } from '../dashboard/chat-live.ts'
 import { codexMcpThreadConfig, taskProposalFromStep } from '../mcp/adapters.ts'
+import { continueTurnPrompt } from '../prompts/run-text.ts'
 import { AgentIdleError } from '../run/executors/agent-idle.ts'
 import {
   CodexAppServer,
@@ -1660,6 +1661,7 @@ describe('Codex app-server', () => {
 
 for (const scenario of ['retry', 'quota', 'quota-future', 'timeout', 'normal'] as const) {
   test(`CHAT.3 ${scenario}: notices arrive before completion`, async () => {
+    const clock = appServerClock()
     const resetAt = new Date()
     resetAt.setHours(23, 59, 0, 0)
     if (scenario === 'quota-future') resetAt.setDate(resetAt.getDate() + 2)
@@ -1694,11 +1696,11 @@ for (const scenario of ['retry', 'quota', 'quota-future', 'timeout', 'normal'] a
                 },
               })
             if (scenario !== 'timeout')
-              setTimeout(() => {
+              queueMicrotask(() => {
                 if (scenario === 'normal')
                   send('item/agentMessage/delta', { threadId: 't', turnId: 'u', delta: 'ok' })
                 send('turn/completed', { threadId: 't', turn: { id: 'u', status: 'completed' } })
-              }, 5)
+              })
           })
         }),
     })
@@ -1709,12 +1711,15 @@ for (const scenario of ['retry', 'quota', 'quota-future', 'timeout', 'normal'] a
         model: 'gpt-test',
         systemPrompt: '',
         message: 'hello',
-        idleOptions: { recoverMs: 25 },
+        idleOptions: clock.idleOptions,
         onStep: (step) => steps.push(step),
       })
-      if (scenario === 'timeout')
-        await expect(pending).rejects.toThrow('No agent activity for 5 min')
-      else await pending
+      if (scenario === 'timeout') {
+        const rejected = pending.catch((error) => error)
+        await clock.advance(0)
+        await clock.advance(302_000)
+        expect(await rejected).toMatchObject({ message: 'No agent activity for 5 min' })
+      } else await pending
       expect(steps.find((step) => step.notice?.kind === 'no-response')?.notice?.message).toContain(
         'gpt-test',
       )
@@ -1740,6 +1745,7 @@ for (const scenario of ['retry', 'quota', 'quota-future', 'timeout', 'normal'] a
 
 for (const scenario of ['system-error', 'no-auth', 'healthy', 'unknown-enums'] as const) {
   test(`CHAT.3 status diagnostics ${scenario}: safe values and truthful timeout`, async () => {
+    const clock = appServerClock()
     const steps: import('../run/executors/step-event.ts').ExecutorStepEvent[] = []
     const logs: string[] = []
     const logger = spyOn(console, 'error').mockImplementation((line) => logs.push(String(line)))
@@ -1780,17 +1786,20 @@ for (const scenario of ['system-error', 'no-auth', 'healthy', 'unknown-enums'] a
         }),
     })
     try {
-      await expect(
-        server.turn({
+      const result = server
+        .turn({
           sessionId: 's',
           cwd: '/p',
           systemPrompt: '',
           message: 'secret-prompt',
           model: 'gpt-test',
-          idleOptions: { recoverMs: 25 },
+          idleOptions: clock.idleOptions,
           onStep: (step) => steps.push(step),
-        }),
-      ).rejects.toBeInstanceOf(AgentIdleError)
+        })
+        .catch((error) => error)
+      await clock.advance(0)
+      await clock.advance(302_000)
+      expect(await result).toBeInstanceOf(AgentIdleError)
       const notices = steps.flatMap((step) =>
         step.notice && step.notice.kind !== 'no-response' ? [step.notice] : [],
       )
@@ -1822,6 +1831,7 @@ for (const scenario of ['system-error', 'no-auth', 'healthy', 'unknown-enums'] a
 }
 
 test('CHAT.3 CI.11 userMessage items preserve the live waiting phase and no-response timeout', async () => {
+  const clock = appServerClock()
   const steps: import('../run/executors/step-event.ts').ExecutorStepEvent[] = []
   const server = new CodexAppServer({
     binary: 'fake',
@@ -1856,7 +1866,7 @@ test('CHAT.3 CI.11 userMessage items preserve the live waiting phase and no-resp
         model: 'gpt-test',
         systemPrompt: '',
         message: 'hello',
-        idleOptions: { warnMs: 10, recoverMs: 50 },
+        idleOptions: clock.idleOptions,
         onStep: (event) => {
           if (event.type === 'agent_activity' && event.detail) {
             const turn: TimelineTurn = {
@@ -1890,6 +1900,8 @@ test('CHAT.3 CI.11 userMessage items preserve the live waiting phase and no-resp
         },
       })
       .catch((error) => error)
+    await clock.advance(0)
+    await clock.advance(302_000)
     const error = await result
     expect(error).toBeInstanceOf(AgentIdleError)
     expect(error.message).toBe('No agent activity for 5 min')
@@ -1911,15 +1923,20 @@ for (const scenario of [
   'responded',
 ] as const) {
   test(`CHAT.3 native Codex retry log: ${scenario}`, async () => {
+    const clock = appServerClock()
     const home = mkdtempSync(join(tmpdir(), 'chat3-native-log-'))
     const steps: import('../run/executors/step-event.ts').ExecutorStepEvent[] = []
     const logs = spyOn(console, 'error').mockImplementation(() => {})
     const interval = globalThis.setInterval
+    let poll: (() => void) | undefined
     const polling = spyOn(globalThis, 'setInterval').mockImplementation(((
       fn: TimerHandler,
       delay?: number,
       ...args: any[]
-    ) => interval(fn, delay === 2_000 ? 5 : delay, ...args)) as typeof setInterval)
+    ) => {
+      if (delay === 2_000 && typeof fn === 'function') poll = () => fn(...args)
+      return interval(fn, delay, ...args)
+    }) as typeof setInterval)
     let fixture: Database | undefined
     if (scenario !== 'missing') {
       fixture = new Database(join(home, 'logs_2.sqlite'))
@@ -1965,17 +1982,21 @@ for (const scenario of [
         }),
     })
     try {
-      const error = await server
+      const result = server
         .turn({
           sessionId: 's',
           cwd: '/p',
           model: 'gpt-test',
           systemPrompt: '',
           message: 'hello',
-          idleOptions: { recoverMs: 45 },
+          idleOptions: clock.idleOptions,
           onStep: (step) => steps.push(step),
         })
         .catch((error) => error)
+      await clock.advance(0)
+      poll?.()
+      await clock.advance(302_000)
+      const error = await result
       expect(error).toBeInstanceOf(AgentIdleError)
       const retries = steps.flatMap((step) =>
         step.notice?.kind === 'retrying' ? [step.notice] : [],
@@ -2109,93 +2130,425 @@ test('CMD.1 compact maps persisted thread to RPC, resumes after restart and neve
   }
 })
 
-test('NORTE.2.6: silent chat and task interrupt only their turns while an active chat continues', async () => {
+function appServerClock() {
   let now = 0
   const timers = new Map<() => void, number>()
-  const clock = {
-    now: () => now,
-    schedule(callback: () => void, delay: number) {
-      timers.set(callback, now + delay)
-      return () => timers.delete(callback)
+  return {
+    idleOptions: {
+      clock: {
+        now: () => now,
+        schedule(callback: () => void, delay: number) {
+          timers.set(callback, now + delay)
+          return () => timers.delete(callback)
+        },
+      },
+    },
+    async advance(ms: number) {
+      const end = now + ms
+      for (;;) {
+        const next = [...timers].sort((a, b) => a[1] - b[1])[0]
+        if (!next || next[1] > end) break
+        const [callback, at] = next
+        timers.delete(callback)
+        now = at
+        callback()
+        await new Promise(setImmediate)
+      }
+      now = end
+      await new Promise(setImmediate)
     },
   }
-  const advance = (ms: number) => {
-    const end = now + ms
-    for (const [callback, at] of [...timers].sort((a, b) => a[1] - b[1])) {
-      if (at > end || !timers.delete(callback)) continue
-      now = at
-      callback()
-    }
-    now = end
-  }
-  const started = Promise.withResolvers<void>()
-  const turns = new Map<string, { threadId: string; turnId: string }>()
-  const interrupts: string[] = []
-  let send!: (method: string, params: unknown) => void
-  let threadSeq = 0
-  let spawns = 0
+}
+
+function recoveryServer(handle: (request: any, stdout: PassThrough) => void, saved = store()) {
+  const clock = appServerClock()
+  const calls: any[] = []
+  let stdout!: PassThrough
+  let processStops = 0
+  let nextThread = 0
   const server = new CodexAppServer({
     binary: 'fake',
     env: {},
-    store: store().api,
+    store: saved.api,
     spawnProcess: () => {
-      spawns++
-      return fakeProcess((request, stdout) => {
-        send = (method, params) => stdout.write(`${JSON.stringify({ method, params })}\n`)
-        if (request.method === 'initialize') reply(stdout, request, {})
-        if (request.method === 'thread/start')
-          reply(stdout, request, { thread: { id: `thread-${++threadSeq}` } })
-        if (request.method === 'turn/interrupt') {
-          interrupts.push(request.params.turnId)
-          reply(stdout, request, {})
-        }
-        if (request.method !== 'turn/start') return
-        const turnId = request.params.input[0].text
-        turns.set(turnId, { threadId: request.params.threadId, turnId })
-        reply(stdout, request, { turn: { id: turnId } })
-        if (turns.size === 3) started.resolve()
+      const child = fakeProcess((request, output) => {
+        stdout = output
+        calls.push(request)
+        if (request.method === 'initialize') reply(output, request, {})
+        else handle(request, output)
       })
+      child.on('exit', () => {
+        processStops++
+      })
+      return child
     },
   })
-  const idleOptions = { clock }
-  const chat = (name: string) =>
-    server.turn({
-      idleOptions,
-      sessionId: name,
-      cwd: '/p',
-      systemPrompt: '',
-      message: name,
-    })
-  try {
-    const active = chat('active')
-    const silent = chat('silent').catch((error) => error)
-    const task = server
-      .taskTurn({
-        idleOptions,
+  const send = (method: string, params: unknown) => {
+    stdout.write(`${JSON.stringify({ method, params })}\n`)
+  }
+  return {
+    server,
+    calls,
+    ...clock,
+    stops: () => processStops,
+    startThread: (request: any, output: PassThrough) => {
+      reply(output, request, { thread: { id: `thread-${++nextThread}` } })
+    },
+    turns: () => calls.filter((request) => request.method === 'turn/start'),
+    interrupts: () => calls.filter((request) => request.method === 'turn/interrupt'),
+    send,
+    completed(threadId: string, id: string, status = 'completed') {
+      send('turn/completed', { threadId, turn: { id, status } })
+    },
+    usage(threadId: string, turnId: string, count: number) {
+      send('thread/tokenUsage/updated', {
+        threadId,
+        turnId,
+        tokenUsage: {
+          last: {
+            inputTokens: count * 4,
+            cachedInputTokens: count,
+            cacheWriteInputTokens: count * 2,
+            outputTokens: count * 3,
+          },
+        },
+      })
+    },
+    chat(message: string, options: Partial<Parameters<CodexAppServer['turn']>[0]> = {}) {
+      return server.turn({
+        idleOptions: clock.idleOptions,
+        sessionId: message,
         cwd: '/p',
-        prompt: 'task',
+        systemPrompt: '',
+        message,
+        ...options,
+      })
+    },
+    task(prompt: string, options: Partial<Parameters<CodexAppServer['taskTurn']>[0]> = {}) {
+      return server.taskTurn({
+        idleOptions: clock.idleOptions,
+        cwd: '/p',
+        prompt,
         model: 'fake',
         approvals: { runId: 'run', mode: 'supervised', requestApproval: async () => 'reject' },
+        ...options,
       })
-      .catch((error) => error)
-    await started.promise
-    await new Promise(setImmediate)
-    const activeTurn = turns.get('active')!
-    for (let minutes = 1; minutes <= 6; minutes++) {
-      advance(60_000)
-      send('item/agentMessage/delta', { ...activeTurn, delta: 'tick ' })
-      await new Promise(setImmediate)
-    }
-    expect((await silent).message).toBe('No agent activity for 5 min')
-    expect((await task).message).toBe('No agent activity for 5 min')
-    expect(interrupts.sort()).toEqual(['silent', 'task'])
-    send('turn/completed', {
-      threadId: activeTurn.threadId,
-      turn: { id: activeTurn.turnId, status: 'completed' },
+    },
+  }
+}
+
+for (const surface of ['chat', 'task'] as const) {
+  test(`NORTE.2.6b.2 ${surface}: waits for ACK and terminal, ignores retired events and sums usage`, async () => {
+    let acknowledge!: () => void
+    const steps: unknown[] = []
+    let live = ''
+    const fake = recoveryServer((request, stdout) => {
+      const { method, params } = request
+      if (method === 'thread/start') fake.startThread(request, stdout)
+      if (method === 'turn/interrupt') {
+        acknowledge = () => reply(stdout, request, {})
+        if (surface === 'task') acknowledge()
+        else fake.completed(params.threadId, params.turnId, 'interrupted')
+      }
+      if (method !== 'turn/start') return
+      const { threadId } = params
+      if (fake.turns().length === 1) {
+        fake.send('turn/started', { threadId, turn: { id: 'old' } })
+        fake.usage(threadId, 'old', 1)
+        fake.send('item/agentMessage/delta', { threadId, turnId: 'old', delta: 'discard' })
+        fake.send('item/completed', {
+          threadId,
+          turnId: 'old',
+          item: { type: 'fileChange', changes: [{ path: 'keep.ts' }] },
+        })
+        return
+      }
+      fake.send('turn/started', { threadId, turn: { id: 'old' } })
+      fake.completed(threadId, 'old', 'interrupted')
+      fake.usage(threadId, 'old', 100)
+      fake.send('item/agentMessage/delta', { threadId, turnId: 'old', delta: 'late' })
+      reply(stdout, request, { turn: { id: 'new' } })
+      fake.completed(threadId, 'old')
+      fake.usage(threadId, 'new', 2)
+      fake.send('item/agentMessage/delta', { threadId, turnId: 'new', delta: 'kept' })
+      fake.completed(threadId, 'new')
     })
-    expect((await active).text).toBe('tick '.repeat(6))
-    expect(spawns).toBe(1)
+    try {
+      const options = {
+        onStep: (step: unknown) => steps.push(step),
+        priceUsage: (usage: { outputTokens: number }) => usage.outputTokens / 100,
+      }
+      const pending =
+        surface === 'task'
+          ? fake.task('original', options)
+          : fake.chat('original', {
+              ...options,
+              onDelta: (delta) => {
+                live += delta
+              },
+              resetText: () => {
+                live = ''
+              },
+            })
+      await fake.advance(0)
+      await fake.advance(299_999)
+      expect(fake.interrupts()).toHaveLength(0)
+      await fake.advance(1)
+      expect(fake.interrupts().map((request) => request.params)).toEqual([
+        { threadId: 'thread-1', turnId: 'old' },
+      ])
+      expect(fake.turns()).toHaveLength(1)
+      if (surface === 'task') fake.completed('thread-1', 'old', 'interrupted')
+      else acknowledge()
+      const result = await pending
+      expect('text' in result ? result.text : result.finalText).toBe('kept')
+      expect(result).toMatchObject({
+        threadId: 'thread-1',
+        inputTokens: 9,
+        outputTokens: 9,
+        cacheReadTokens: 3,
+        cacheWriteTokens: 6,
+        usd: 0.09,
+      })
+      expect(result.usagePartial).toBeUndefined()
+      if (surface === 'chat') expect(live).toBe('kept')
+      expect(steps).toContainEqual(expect.objectContaining({ type: 'tool_use', target: 'keep.ts' }))
+      expect(fake.turns().map((request) => request.params.input[0].text)).toEqual([
+        'original',
+        continueTurnPrompt(),
+      ])
+      expect(fake.stops()).toBe(0)
+    } finally {
+      await fake.server.kill()
+    }
+  })
+
+  for (const missing of ['thread ID', 'turn ID'] as const) {
+    test(`NORTE.2.6b.2 ${surface}: starts fresh with the original prompt without ${missing}`, async () => {
+      let opening = 0
+      const fake = recoveryServer((request, stdout) => {
+        if (request.method === 'thread/start') {
+          if (++opening > 1 || missing === 'turn ID') fake.startThread(request, stdout)
+        }
+        if (request.method !== 'turn/start' || opening === 1) return
+        const { threadId } = request.params
+        reply(stdout, request, { turn: { id: 'new' } })
+        fake.usage(threadId, 'new', 1)
+        fake.completed(threadId, 'new')
+      })
+      try {
+        const result =
+          surface === 'task'
+            ? fake.task('original')
+            : fake.chat('original', { transcript: 'history ' })
+        await fake.advance(0)
+        await fake.advance(300_000)
+        expect(await result).toMatchObject({ usagePartial: true, outputTokens: 3 })
+        expect(opening).toBe(2)
+        const expected = surface === 'task' ? 'original' : 'history original'
+        expect(fake.turns().map((request) => request.params.input[0].text)).toEqual(
+          missing === 'thread ID' ? [expected] : [expected, expected],
+        )
+        expect(fake.interrupts()).toHaveLength(0)
+      } finally {
+        await fake.server.kill()
+      }
+    })
+  }
+
+  test(`NORTE.2.6b.2 ${surface}: second silence pauses with measured usage and no third attempt`, async () => {
+    const fake = recoveryServer((request, stdout) => {
+      if (request.method === 'thread/start') fake.startThread(request, stdout)
+      if (request.method === 'turn/start') {
+        const id = `turn-${fake.turns().length}`
+        reply(stdout, request, { turn: { id } })
+        if (id === 'turn-1') fake.usage(request.params.threadId, id, 1)
+      }
+      if (request.method === 'turn/interrupt') {
+        reply(stdout, request, {})
+        fake.completed(request.params.threadId, request.params.turnId, 'interrupted')
+      }
+    })
+    try {
+      const pending = (surface === 'task' ? fake.task('original') : fake.chat('original')).catch(
+        (error) => error,
+      )
+      await fake.advance(0)
+      await fake.advance(600_000)
+      expect(await pending).toMatchObject({
+        message: 'No agent activity for 5 min (2 attempts)',
+        sessionId: 'thread-1',
+        usage: { usagePartial: true, outputTokens: 3, cacheReadTokens: 1, cacheWriteTokens: 2 },
+      })
+      expect(fake.turns()).toHaveLength(2)
+      expect(fake.interrupts()).toHaveLength(2)
+      expect(fake.stops()).toBe(0)
+    } finally {
+      await fake.server.kill()
+    }
+  })
+
+  test(`NORTE.2.6b.2 ${surface}: manual cancellation during recovery prevents another start`, async () => {
+    const controller = new AbortController()
+    const fake = recoveryServer((request, stdout) => {
+      if (request.method === 'thread/start') fake.startThread(request, stdout)
+      if (request.method === 'turn/start') reply(stdout, request, { turn: { id: 'old' } })
+      if (request.method === 'turn/interrupt') {
+        controller.abort()
+        reply(stdout, request, {})
+        fake.completed(request.params.threadId, request.params.turnId, 'interrupted')
+      }
+    })
+    try {
+      const pending = (
+        surface === 'task'
+          ? fake.task('original', { signal: controller.signal })
+          : fake.chat('original', { signal: controller.signal })
+      ).catch((error) => error)
+      await fake.advance(0)
+      await fake.advance(302_000)
+      expect(await pending).toBe(controller.signal.reason)
+      expect(fake.turns()).toHaveLength(1)
+      expect(fake.interrupts()).toHaveLength(1)
+      expect(fake.stops()).toBe(0)
+    } finally {
+      await fake.server.kill()
+    }
+  })
+}
+
+for (const neighbor of ['active', 'command', 'silent', 'no ACK'] as const) {
+  test(`NORTE.2.6b.2: interrupt grace with a ${neighbor} neighboring turn`, async () => {
+    const fake = recoveryServer((request, stdout) => {
+      const { method, params } = request
+      if (method === 'thread/start') fake.startThread(request, stdout)
+      if (method === 'turn/start') reply(stdout, request, { turn: { id: params.input[0].text } })
+      if (method === 'turn/interrupt' && !(neighbor === 'no ACK' && params.turnId === 'stalled'))
+        reply(stdout, request, {})
+    })
+    try {
+      const stalled = fake.chat('stalled').catch((error) => error)
+      const other = fake.chat('neighbor').catch((error) => error)
+      await fake.advance(0)
+      const neighborId = fake.turns().find((request) => request.params.input[0].text === 'neighbor')
+        .params.threadId
+      const stalledId = fake.turns().find((request) => request.params.input[0].text === 'stalled')
+        .params.threadId
+      await fake.advance(299_999)
+      fake.send('account/updated', {})
+      fake.send('item/agentMessage/delta', { threadId: stalledId, delta: 'unattributed' })
+      fake.send('item/agentMessage/delta', {
+        threadId: stalledId,
+        turnId: 'foreign',
+        delta: 'foreign',
+      })
+      if (neighbor === 'command')
+        fake.send('item/started', {
+          threadId: neighborId,
+          turnId: 'neighbor',
+          item: { id: 'command', type: 'commandExecution' },
+        })
+      if (neighbor === 'active' || neighbor === 'no ACK')
+        fake.send('item/agentMessage/delta', {
+          threadId: neighborId,
+          turnId: 'neighbor',
+          delta: 'active',
+        })
+      await fake.advance(1)
+      expect(fake.interrupts().map((request) => request.params.turnId)).toContain('stalled')
+      await fake.advance(1_999)
+      expect(fake.stops()).toBe(0)
+      await fake.advance(1)
+      expect(await stalled).toMatchObject({ message: 'No agent activity for 5 min' })
+      if (neighbor === 'silent' || neighbor === 'no ACK') {
+        const error = await other
+        expect(error).toBeInstanceOf(AgentIdleError)
+        expect(error.message).toBe('No agent activity for 5 min')
+        expect(error.protocol).toBeUndefined()
+        expect(fake.stops()).toBe(1)
+      } else {
+        expect(fake.interrupts().map((request) => request.params.turnId)).toEqual(['stalled'])
+        expect(fake.stops()).toBe(0)
+        fake.completed(neighborId, 'neighbor')
+        expect(await other).toMatchObject({ text: neighbor === 'active' ? 'active' : '' })
+      }
+      expect(fake.turns()).toHaveLength(2)
+    } finally {
+      await fake.server.kill()
+    }
+  })
+}
+
+test('NORTE.2.6b.2: a thread expiring during recovery restores the transcript and preserves the idle budget', async () => {
+  const fake = recoveryServer((request, stdout) => {
+    const { method, params } = request
+    if (method === 'thread/start') fake.startThread(request, stdout)
+    if (method === 'turn/start') {
+      const index = fake.turns().length
+      if (index === 2) {
+        stdout.write(
+          `${JSON.stringify({ id: request.id, error: { code: -32602, message: 'thread not found' } })}\n`,
+        )
+      } else {
+        reply(stdout, request, { turn: { id: `turn-${index}` } })
+        fake.usage(params.threadId, `turn-${index}`, 1)
+      }
+    }
+    if (method === 'turn/interrupt') {
+      reply(stdout, request, {})
+      fake.completed(params.threadId, params.turnId, 'interrupted')
+    }
+  })
+  try {
+    const pending = fake
+      .chat('original', { transcript: 'history ', imagePaths: ['/p/image.png'] })
+      .catch((error) => error)
+    await fake.advance(0)
+    await fake.advance(600_000)
+    expect(await pending).toMatchObject({
+      message: 'No agent activity for 5 min (2 attempts)',
+      sessionId: 'thread-2',
+      usage: { outputTokens: 6, usagePartial: true },
+    })
+    expect(fake.turns().map((request) => [request.params.threadId, request.params.input])).toEqual([
+      [
+        'thread-1',
+        [
+          { type: 'text', text: 'history original' },
+          { type: 'localImage', path: '/p/image.png' },
+        ],
+      ],
+      ['thread-1', [{ type: 'text', text: continueTurnPrompt() }]],
+      [
+        'thread-2',
+        [
+          { type: 'text', text: 'history original' },
+          { type: 'localImage', path: '/p/image.png' },
+        ],
+      ],
+    ])
   } finally {
-    server.kill()
+    await fake.server.kill()
+  }
+})
+
+test('NORTE.2.6b.2: a second expired thread fails without opening another or triggering fallback', async () => {
+  const fake = recoveryServer((request, stdout) => {
+    if (request.method === 'thread/start') fake.startThread(request, stdout)
+    if (request.method === 'turn/start')
+      stdout.write(
+        `${JSON.stringify({
+          id: request.id,
+          error: { code: -32602, message: 'thread not found' },
+        })}\n`,
+      )
+  })
+  try {
+    const result = await fake.task('original').catch((error) => error)
+    expect(result).toMatchObject({ message: 'thread not found', protocol: false })
+    expect(fake.turns().map((request) => request.params.threadId)).toEqual(['thread-1', 'thread-2'])
+    expect(fake.calls.filter((request) => request.method === 'thread/start')).toHaveLength(2)
+  } finally {
+    await fake.server.kill()
   }
 })
