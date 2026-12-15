@@ -26,9 +26,8 @@ Browser levanta el servidor con un clic y abre la página sola (USO.106 `ef51dfc
 2. Carlos trabaja desde OrchestOS; cada fricción → ítem en PLAN.md, antes que lo demás.
    **Repetir exosat en OrchestOS** (proyecto nuevo, mismo pedido) y comparar capturas con lo de Claude Code; cada
    diferencia → ítem. Tras actualizar el árbol principal: `bun run build:app` y reiniciar el dashboard.
-   USO.103 (test intermitente de `generic-cli`, inyectar reloj).
-3. NORTE.2.6c (cursor de pasos de la tarjeta al relanzar), luego NORTE.2.6b (reintento tras 5 min; cerrar sus
-   huecos en `docs/specs/NORTE.2.6b.md` antes de delegar). Medir USO.90/91 en Windows (máquina de Carlos).
+3. Medir USO.90/91 en Windows (máquina de Carlos). Hecho 12-15: USO.103 `43e8902e`, NORTE.2.6c `115cbeed`,
+   NORTE.2.6b en 3 partes (`23bdc81a`, `a5012da9`, `b9d95f77`; sin prueba en vivo: exige 5 min de silencio real).
 4. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
    detectar y corregir los últimos fallos con el flujo completo.
 5. **USO.74.2** (rewind con archivos): tras NORTE.2 en vivo (`PLAN.md`); falta su spec.
