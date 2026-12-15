@@ -12,21 +12,29 @@ ve sitios públicos en el Preview y sabe su red real, Claude Dev con WebFetch/We
 PROMPT.1 cerrado — política de turno única y todo el texto para modelos en `src/prompts/` con tests de equivalencia y
 de contrato (1a `d50c1865`, 1b `dcb4a21c`, 1c `b8436186`, 1d `498a5a7e`); cupo que refleja el uso en Orca/Claude
 Code (USO.104). Análisis: `docs/reference/prompts-en-codigo-2026-12-15.md`.
+15-12 tarde (Opus): "Thinking…" y su tiempo en una línea (`f862ee4e`); CI verde, los tests de prompts borran sus
+temporales (`8c4124a5`); cada proyecto en su propio puerto, también entre IPv4 e IPv6 (USO.105 `3f4b4ff2`); el
+Browser levanta el servidor con un clic y abre la página sola (USO.106 `ef51dfcd`, Codex + Opus, gate `uso106-servers`).
 
 ## Orden — todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. Carlos trabaja desde OrchestOS; cada fricción → ítem en PLAN.md, antes que lo demás.
+1. **USO.105.1** (6 defectos de puertos reproducidos por QA Codex: carrera entre proyectos, Restart, regex que
+   reescribe lo que no es puerto, comillas/`--bind`, repetir el comando reinicia, fallo a mitad de reemplazo).
+   Luego, con GO: **USO.107** (el agente hace scroll, hover, escribe y cambia tamaño en el Preview) y **USO.108**
+   (aviso de actualización contra `origin/master` con botón Actualizar).
+2. Carlos trabaja desde OrchestOS; cada fricción → ítem en PLAN.md, antes que lo demás.
    **Repetir exosat en OrchestOS** (proyecto nuevo, mismo pedido) y comparar capturas con lo de Claude Code; cada
    diferencia → ítem. Tras actualizar el árbol principal: `bun run build:app` y reiniciar el dashboard.
    USO.103 (test intermitente de `generic-cli`, inyectar reloj).
-2. NORTE.2.6c (cursor de pasos de la tarjeta al relanzar), luego NORTE.2.6b (reintento tras 5 min; cerrar sus
+3. NORTE.2.6c (cursor de pasos de la tarjeta al relanzar), luego NORTE.2.6b (reintento tras 5 min; cerrar sus
    huecos en `docs/specs/NORTE.2.6b.md` antes de delegar). Medir USO.90/91 en Windows (máquina de Carlos).
-3. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
+4. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
    detectar y corregir los últimos fallos con el flujo completo.
-4. **USO.74.2** (rewind con archivos): tras NORTE.2 en vivo (`PLAN.md`); falta su spec.
+5. **USO.74.2** (rewind con archivos): tras NORTE.2 en vivo (`PLAN.md`); falta su spec.
 
 ## Decisiones pendientes
+- GO a USO.107 (herramientas del navegador del agente; recomendado primero) y USO.108 (aviso de actualización).
 - USO.99 (`docs/specs/USO.99.md`): la tarea arranca con memoria de sus dependencias + commits; recomendado GO.
 - Orden de las iteraciones de UI de Astra (`docs/reference/actividad-dev.md`): recomendado 1 Intervenir (cola
   visible) → 3 Contexto → 2 Revisar (exige checkpoints, ligado a USO.74.2) → 4 Modelos.
