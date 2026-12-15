@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { resolveTurnPolicy, type TurnPolicy } from '../../agent-policy/turn-policy.ts'
 import { check, parseJson, z } from '../../boundary/index.ts'
 import { mcpResultText } from '../../boundary/mcp-result.ts'
 import {
@@ -32,6 +33,13 @@ type JsonRpcMessage = {
   error?: { code?: number; message?: string; data?: unknown }
 }
 type Child = ChildProcessWithoutNullStreams
+
+export function codexTurnSandbox(policy: TurnPolicy, writableRoots: string[]) {
+  return policy.codexSandbox === 'workspace-write'
+    ? { type: 'workspaceWrite', writableRoots, networkAccess: policy.commandNetwork }
+    : { type: 'readOnly', networkAccess: policy.commandNetwork }
+}
+
 const skillsListSchema = z.object({
   data: z.array(
     z.object({
@@ -745,6 +753,7 @@ export class CodexAppServer {
     generalChat?: boolean
     canEdit?: boolean
     cut?: boolean
+    policy?: TurnPolicy
     sessionId: string
     cwd: string
     systemPrompt: string
@@ -774,6 +783,17 @@ export class CodexAppServer {
     model?: string
     commitContext?: () => void
   }> {
+    const policy =
+      input.policy ??
+      resolveTurnPolicy({
+        agent: 'codex',
+        surface: input.cut ? 'cut' : input.generalChat ? 'general' : input.canEdit ? 'dev' : 'chat',
+        devApprovalMode: input.canEdit ? 'auto-edit' : undefined,
+      })
+    // /cut widens the sandbox only for this turn, not for the persistent thread.
+    const threadSandbox = input.cut
+      ? resolveTurnPolicy({ agent: 'codex', surface: 'chat' }).codexSandbox
+      : policy.codexSandbox
     const startedAt = Date.now()
     const diagnostics = turnDiagnostics()
     let threadId: string | null = null
@@ -788,7 +808,7 @@ export class CodexAppServer {
       if (!threadId) {
         const result = await this.request('thread/start', {
           cwd: input.cwd,
-          sandbox: input.generalChat || input.canEdit ? 'workspace-write' : 'read-only',
+          sandbox: threadSandbox,
           approvalPolicy: 'never',
           model: input.model,
           developerInstructions: input.systemPrompt,
@@ -806,7 +826,7 @@ export class CodexAppServer {
         const startReplacement = async (stepLabel: string) => {
           const started = await this.request('thread/start', {
             cwd: input.cwd,
-            sandbox: input.generalChat || input.canEdit ? 'workspace-write' : 'read-only',
+            sandbox: threadSandbox,
             approvalPolicy: 'never',
             model: input.model,
             developerInstructions: input.systemPrompt,
@@ -840,7 +860,7 @@ export class CodexAppServer {
               threadId,
               cwd: input.cwd,
               excludeTurns: true,
-              sandbox: input.generalChat || input.canEdit ? 'workspace-write' : 'read-only',
+              sandbox: threadSandbox,
               approvalPolicy: 'never',
               model: input.model,
               ...(input.threadConfig ? { config: input.threadConfig } : {}),
@@ -973,10 +993,10 @@ export class CodexAppServer {
             model: input.model,
             effort: input.effort,
             approvalPolicy: 'never',
-            sandboxPolicy: input.cut
-              ? {
-                  type: 'workspaceWrite',
-                  writableRoots: [
+            sandboxPolicy: codexTurnSandbox(
+              policy,
+              input.cut
+                ? [
                     input.cwd,
                     this.options.gitDir
                       ? this.options.gitDir(input.cwd)
@@ -985,12 +1005,9 @@ export class CodexAppServer {
                           env: this.options.env,
                           encoding: 'utf8',
                         }).trim(),
-                  ],
-                  networkAccess: true,
-                }
-              : input.generalChat || input.canEdit
-                ? { type: 'workspaceWrite', writableRoots: [input.cwd], networkAccess: false }
-                : { type: 'readOnly', networkAccess: false },
+                  ]
+                : [input.cwd],
+            ),
           },
           15_000,
           () => this.logTurn('turn-start', threadId, startedAt),

@@ -42,6 +42,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { codexAdapter } from '../../../scripts/context-adapters.ts'
+import { resolveTurnPolicy, type TurnPolicy } from '../../agent-policy/turn-policy.ts'
 import { systemGitProbe } from '../../chat/context-delta.ts'
 import { orchestosDir } from '../../config/orchestos-home.ts'
 import {
@@ -446,13 +447,18 @@ export function buildCodexChatArgs(
   mcpOffer?: McpOffer,
   cut = false,
   canEdit = false,
+  policy = resolveTurnPolicy({
+    agent: 'codex',
+    surface: cut ? 'cut' : canEdit ? 'dev' : 'chat',
+    devApprovalMode: canEdit ? 'auto-edit' : undefined,
+  }),
 ): string[] {
   const args = [
     'exec',
     '-',
     '--json',
     '--sandbox',
-    cut || canEdit ? 'workspace-write' : 'read-only',
+    policy.codexSandbox,
     '--color',
     'never',
     '--ignore-user-config',
@@ -461,7 +467,7 @@ export function buildCodexChatArgs(
     'model_reasoning_summary=auto',
     ...CODEX_LEAN_ARGS,
   ]
-  if (cut) args.push('-c', 'sandbox_workspace_write.network_access=true')
+  if (policy.commandNetwork) args.push('-c', 'sandbox_workspace_write.network_access=true')
   if (model) args.push('-m', model)
   if (cliEffort) args.push('-c', `model_reasoning_effort=${cliEffort}`)
   // UI.24.6a — `codex exec -i, --image <FILE>...`; va tras el prompt, un flag por imagen.
@@ -521,6 +527,7 @@ async function runCodexChatExec(
   signal?: AbortSignal,
   cut = false,
   canEdit = false,
+  policy?: TurnPolicy,
 ): Promise<CodexChatResult> {
   if (!findCodexBinary()) {
     throw new ExecutorCodexError(codexUnavailableMessage(process.env.PATH))
@@ -542,7 +549,7 @@ async function runCodexChatExec(
   try {
     ;({ stdout, timedOut } = await runCodex(
       cwd,
-      buildCodexChatArgs(prompt, codexModel, cliEffort, imagePaths, mcpOffer, cut, canEdit),
+      buildCodexChatArgs(prompt, codexModel, cliEffort, imagePaths, mcpOffer, cut, canEdit, policy),
       timeoutMs,
       onStep,
       buildCodexChatEnv(configHome.path),
@@ -613,6 +620,7 @@ export async function runCodexChat(
   signal?: AbortSignal,
   cut = false,
   canEdit = false,
+  policy?: TurnPolicy,
 ): Promise<CodexChatResult> {
   signal?.throwIfAborted()
   if (!sessionId)
@@ -630,6 +638,7 @@ export async function runCodexChat(
       signal,
       cut,
       canEdit,
+      policy,
     )
   const binary = findCodexBinary()
   if (!binary) throw new ExecutorCodexError(codexUnavailableMessage(process.env.PATH))
@@ -638,12 +647,19 @@ export async function runCodexChat(
 
   const chatSession = getChatSession(sessionId)
   const isGeneralSession = chatSession?.project_id === null
+  const turnPolicy =
+    policy ??
+    resolveTurnPolicy({
+      agent: 'codex',
+      surface: cut ? 'cut' : isGeneralSession ? 'general' : canEdit ? 'dev' : 'chat',
+      devApprovalMode: canEdit ? 'auto-edit' : undefined,
+    })
   const server = codexChatAppServer(binary, projectRoot ?? cwd, isGeneralSession)
   const notifyStep = (step: ExecutorStepEvent) => onChatStep?.(step)
   try {
     const result = await server.turn({
       generalChat: isGeneralSession,
-      canEdit: !isGeneralSession && !cut && canEdit,
+      policy: turnPolicy,
       cut,
       sessionId,
       cwd,
@@ -654,11 +670,15 @@ export async function runCodexChat(
       model: orchestosModelToCodexModel(model),
       effort: cliEffort,
       // Native web_search does not require command sandbox network access.
-      threadConfig: isGeneralSession
-        ? { ...(mcpOffer?.tools.length ? codexMcpThreadConfig(mcpOffer) : {}), web_search: 'live' }
-        : mcpOffer?.tools.length
-          ? codexMcpThreadConfig(mcpOffer)
-          : undefined,
+      threadConfig:
+        isGeneralSession && turnPolicy.webTools
+          ? {
+              ...(mcpOffer?.tools.length ? codexMcpThreadConfig(mcpOffer) : {}),
+              web_search: 'live',
+            }
+          : mcpOffer?.tools.length
+            ? codexMcpThreadConfig(mcpOffer)
+            : undefined,
       offerKey: isGeneralSession
         ? `general:${cwd}:${mcpOfferKey(mcpOffer)}`
         : mcpOfferKey(mcpOffer),
@@ -716,7 +736,7 @@ export async function runCodexChat(
         mcpOffer,
         signal,
         false,
-        !isGeneralSession && !cut && canEdit,
+        !isGeneralSession && !cut && turnPolicy.editFiles,
       )
     }
     throw error

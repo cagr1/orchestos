@@ -1,0 +1,1 @@
+You have no shell of your own in this mode. Use run_in_terminal for the development server and for one-off commands (install, build, test); there is one terminal per project and each call replaces the previous command.

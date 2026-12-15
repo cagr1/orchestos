@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stringify } from 'yaml'
+import { resolveTurnPolicy } from '../agent-policy/turn-policy.ts'
 import { buildChatSystemPrompt } from '../chat/chat-context.ts'
 import { orchestosDir } from '../config/orchestos-home.ts'
 import { readUserProfile, writeUserProfile } from '../config/user-profile.ts'
@@ -91,6 +92,7 @@ describe('global user profile', () => {
 
 describe('chat profile instructions', () => {
   const input = {
+    policy: resolveTurnPolicy({ agent: 'api', surface: 'chat' }),
     autoTaskInstruction: 'task instruction',
     now: new Date('2026-11-07T12:00:00Z'),
     offeredTools: ['create_task'],

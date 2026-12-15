@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { resolveTurnPolicy } from '../agent-policy/turn-policy.ts'
 import {
   type ContextSnapshot,
   contextDelta,
@@ -256,7 +257,11 @@ test('systemGitProbe observes a real Git worktree without reading file contents 
 
 test('a change inside the NEXT.md batch resends the whole batch with its heading', async () => {
   const { buildChatSystemPrompt } = await import('./chat-context.ts')
-  const base = { autoTaskInstruction: 'no tasks', now: new Date('2026-12-13T12:00:00Z') }
+  const base = {
+    policy: resolveTurnPolicy({ agent: 'api', surface: 'chat' }),
+    autoTaskInstruction: 'no tasks',
+    now: new Date('2026-12-13T12:00:00Z'),
+  }
   const before = buildChatSystemPrompt({
     ...base,
     nextBatch: '## Status\nshipped\n\n## Next\n1. A',
@@ -284,7 +289,11 @@ test('a HEAD that moves back or is rewritten is reported', () => {
 
 test('lines of the NEXT.md batch never start their own section nor vanish as `Now:`', async () => {
   const { buildChatSystemPrompt } = await import('./chat-context.ts')
-  const base = { autoTaskInstruction: 'no tasks', now: new Date('2026-12-13T12:00:00Z') }
+  const base = {
+    policy: resolveTurnPolicy({ agent: 'api', surface: 'chat' }),
+    autoTaskInstruction: 'no tasks',
+    now: new Date('2026-12-13T12:00:00Z'),
+  }
   for (const [a, b] of [
     ['Owner: Ana', 'Owner: Luz'],
     ['Now: Ana', 'Now: Luz'],

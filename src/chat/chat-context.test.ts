@@ -1,5 +1,24 @@
 import { describe, expect, it, test } from 'bun:test'
-import { buildChatSystemPrompt, chatProjectContext, displayRunModel } from './chat-context.ts'
+import { resolveTurnPolicy } from '../agent-policy/turn-policy.ts'
+import {
+  buildChatSystemPrompt as buildPrompt,
+  chatProjectContext,
+  displayRunModel,
+} from './chat-context.ts'
+
+function buildChatSystemPrompt(
+  input: Omit<Parameters<typeof buildPrompt>[0], 'policy'> & {
+    policy?: Parameters<typeof buildPrompt>[0]['policy']
+  },
+): string {
+  const policy =
+    input.policy ??
+    resolveTurnPolicy({
+      agent: input.agent ?? 'api',
+      surface: input.cut ? 'cut' : input.documentDirectory ? 'general' : 'chat',
+    })
+  return buildPrompt({ ...input, policy })
+}
 
 describe('chat system context', () => {
   const base = {
@@ -462,7 +481,8 @@ test('NORTE.2.3: writable Dev edits directly while read-only Dev keeps task guid
       userCodes: false,
       rejectedTasks: [{ id: 'old', description: 'Create landing' }],
     }
-    const writable = buildChatSystemPrompt({ ...input, canEdit: true, ownShell: true })
+    const policy = resolveTurnPolicy({ agent, surface: 'dev', devApprovalMode: 'full' })
+    const writable = buildChatSystemPrompt({ ...input, policy })
     expect(writable).toContain('Edit project files directly')
     expect(writable).toContain('with your own shell')
     expect(writable).toContain('preview_*')
@@ -481,16 +501,21 @@ test('USO.95: the edit-mode prompt promises a shell only when the turn offers on
   const input = {
     agent: 'claude' as const,
     autoTaskInstruction: '',
-    canEdit: true,
     offeredTools: ['create_task', 'run_readonly', 'run_in_terminal', 'preview_screenshot'],
     userCodes: false,
   }
-  const noShell = buildChatSystemPrompt({ ...input, ownShell: false })
+  const noShell = buildChatSystemPrompt({
+    ...input,
+    policy: resolveTurnPolicy({ agent: 'claude', surface: 'dev', devApprovalMode: 'auto-edit' }),
+  })
   expect(noShell).not.toContain('your own shell')
   expect(noShell).not.toContain('project tests are not available')
   expect(noShell).toContain('You have no shell of your own in this mode')
   expect(noShell).toContain('Never ask the user to run commands you can run')
-  const withShell = buildChatSystemPrompt({ ...input, ownShell: true })
+  const withShell = buildChatSystemPrompt({
+    ...input,
+    policy: resolveTurnPolicy({ agent: 'claude', surface: 'dev', devApprovalMode: 'full' }),
+  })
   expect(withShell).toContain('with your own shell')
   expect(withShell).toContain('it has network access')
   expect(withShell).not.toContain('no network')
@@ -501,10 +526,16 @@ test('USO.95: the edit-mode prompt promises a shell only when the turn offers on
 })
 
 test('USO.102: the shell network sentence matches each engine', () => {
-  const input = { autoTaskInstruction: '', canEdit: true, ownShell: true, userCodes: false }
-  const codex = buildChatSystemPrompt({ ...input, agent: 'codex' })
+  const full = (agent: string) =>
+    buildChatSystemPrompt({
+      autoTaskInstruction: '',
+      userCodes: false,
+      agent,
+      policy: resolveTurnPolicy({ agent, surface: 'dev', devApprovalMode: 'full' }),
+    })
+  const codex = full('codex')
   expect(codex).toContain('it has no network, so run installs')
   expect(codex).not.toContain('WebFetch')
   for (const agent of ['claude', 'codex'])
-    expect(buildChatSystemPrompt({ ...input, agent })).toContain('opens external sites read-only')
+    expect(full(agent)).toContain('opens external sites read-only')
 })

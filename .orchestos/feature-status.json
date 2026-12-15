@@ -196,6 +196,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.103",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "`generic-cli.test.ts` \"legacy custom CLI timeout…\" falla 1 de 3 veces",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.82",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

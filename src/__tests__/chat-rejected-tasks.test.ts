@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { resolveTurnPolicy } from '../agent-policy/turn-policy.ts'
 import { buildChatSystemPrompt, rejectedSessionTasks } from '../chat/chat-context.ts'
 
 const msg = (id: number, task_id: string | null, content = 'x', taskReport?: unknown) => ({
@@ -25,7 +26,10 @@ describe('rejectedSessionTasks', () => {
 })
 
 describe('buildChatSystemPrompt rejectedTasks', () => {
-  const base = { autoTaskInstruction: 'AUTO' }
+  const base = {
+    policy: resolveTurnPolicy({ agent: 'api', surface: 'chat' }),
+    autoTaskInstruction: 'AUTO',
+  }
   it('con rechazadas incluye la sección', () => {
     const p = buildChatSystemPrompt({
       ...base,

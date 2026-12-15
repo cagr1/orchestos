@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
+import { resolveTurnPolicy } from '../../agent-policy/turn-policy.ts'
 import { badRequest, parseJson, readBody, z } from '../../boundary/index.ts'
 import { writeChatImages } from '../../chat/attachment-files.ts'
 import { buildChatSystemPrompt, rejectedSessionTasks } from '../../chat/chat-context.ts'
@@ -1121,10 +1122,18 @@ async function handleApiChat(
       }
     : undefined
   const chatAgent = body.agent ?? session?.agent ?? orchestratorAssignment?.agent
-  const canEdit =
-    (chatAgent === 'claude' || chatAgent === 'codex') &&
-    devApprovalMode !== undefined &&
-    devApprovalMode !== 'supervised'
+  const policy = resolveTurnPolicy({
+    agent: chatAgent ?? '',
+    surface: isCut
+      ? 'cut'
+      : generalSession
+        ? 'general'
+        : devApprovalMode === undefined
+          ? 'chat'
+          : 'dev',
+    devApprovalMode,
+  })
+  const canEdit = hasProjectContext && !isCut && policy.editFiles
   // WIN.13: a local chat's message may arrive without a model (New chat sends none): keep the session's last Ollama
   // model, else use the first installed one (the orchestrator role cannot be `local`, so there is no configured
   // local model to prefer). Resolved before the assignment and the "orchestrator unassigned" guard; `body` stays
@@ -1848,8 +1857,7 @@ async function handleApiChat(
     const lessons = listApplicable(hasProjectContext ? project.id : null)
     let systemPrompt = buildChatSystemPrompt({
       cut: isCut,
-      canEdit,
-      ownShell: canEdit && (chatAgent === 'codex' || devApprovalMode === 'full'),
+      policy,
       hasProject: hasProjectContext,
       documentDirectory:
         generalSession && (chatAgent === 'claude' || chatAgent === 'codex') ? root : undefined,
@@ -2148,6 +2156,7 @@ async function handleApiChat(
             generalChat: generalSession,
             cut: isCut,
             devApprovalMode,
+            policy,
             readDirs,
             sessionId: session?.id,
             historyLength: rawHistory.length,

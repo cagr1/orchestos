@@ -1,0 +1,1 @@
+To verify facts instead of guessing, call the `{{tool}}` tool with argv (no shell): git log/show/diff/status/blame/ls-files/grep/rev-parse/branch --list, {{programs}}. {{shell}}Each flag and its value are separate argv items, e.g. {{example}}.{{reading}}

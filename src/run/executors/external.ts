@@ -27,6 +27,11 @@ import { realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { recordClaudeRateLimitEvent } from '../../../scripts/session-status.ts'
+import {
+  type DevApprovalMode,
+  resolveTurnPolicy,
+  type TurnPolicy,
+} from '../../agent-policy/turn-policy.ts'
 import { orchestosDir } from '../../config/orchestos-home.ts'
 import {
   claudeMcpArgs,
@@ -595,8 +600,14 @@ export const CLAUDE_CLI_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as c
  *  - un hook `PreToolUse` propio: falla ABIERTO si el script no existe.
  */
 export const CLAUDE_CHAT_BOUNDARY_FLAGS = ['--restricted', '--strict-mcp-config'] as const
-export const CLAUDE_CHAT_TOOLS = 'Read,Glob,Grep'
-export const CLAUDE_GENERAL_CHAT_TOOLS = 'Read,Glob,Grep,Write,Edit,WebSearch,WebFetch'
+export const CLAUDE_CHAT_TOOLS = resolveTurnPolicy({
+  agent: 'claude',
+  surface: 'chat',
+}).claudeTools.join(',')
+export const CLAUDE_GENERAL_CHAT_TOOLS = resolveTurnPolicy({
+  agent: 'claude',
+  surface: 'general',
+}).claudeTools.join(',')
 
 export function buildClaudeChatArgs(
   systemPrompt: string,
@@ -610,10 +621,13 @@ export function buildClaudeChatArgs(
   generalChat = false,
   cut = false,
   readDirs: string[] = [],
-  devApprovalMode?: 'full' | 'auto-edit' | 'supervised',
+  devApprovalMode?: DevApprovalMode,
+  policy = resolveTurnPolicy({
+    agent: 'claude',
+    surface: cut ? 'cut' : generalChat ? 'general' : devApprovalMode === undefined ? 'chat' : 'dev',
+    devApprovalMode,
+  }),
 ): string[] {
-  const writableDev =
-    !cut && !generalChat && devApprovalMode !== undefined && devApprovalMode !== 'supervised'
   const args = [
     '-p',
     '--output-format',
@@ -624,41 +638,17 @@ export function buildClaudeChatArgs(
     systemPrompt,
     ...CLAUDE_CHAT_BOUNDARY_FLAGS,
     '--tools',
-    cut
-      ? 'Read,Glob,Grep,Edit,Write,Bash'
-      : generalChat
-        ? CLAUDE_GENERAL_CHAT_TOOLS
-        : writableDev
-          ? devApprovalMode === 'full'
-            ? 'Read,Glob,Grep,Edit,Write,Bash,WebSearch,WebFetch'
-            : 'Read,Glob,Grep,Edit,Write,WebSearch,WebFetch'
-          : CLAUDE_CHAT_TOOLS,
+    policy.claudeTools.join(','),
     '--settings',
     settingsPath,
     '--add-dir',
     projectRoot,
   ]
   // `-p` denies tools that need a prompt: acceptEdits covers Write/Edit, not web tools (probed 2.1.325).
-  if (generalChat)
-    args.push('--permission-mode', 'acceptEdits', '--allowedTools', 'WebSearch,WebFetch')
-  if (writableDev) {
+  if (policy.editFiles && policy.claudeAllowedTools.includes('WebFetch'))
     args.push('--permission-mode', 'acceptEdits')
-    args.push(
-      '--allowedTools',
-      devApprovalMode === 'full' ? 'Bash,WebSearch,WebFetch' : 'WebSearch,WebFetch',
-    )
-  }
-  if (cut)
-    args.push(
-      '--allowedTools',
-      [
-        ...['status', 'diff', 'log', 'rev-parse', 'add', 'commit', 'push'].map(
-          (command) => `Bash(git ${command}:*)`,
-        ),
-        'Edit(NEXT.md)',
-        'Write(NEXT.md)',
-      ].join(','),
-    )
+  if (policy.claudeAllowedTools.length)
+    args.push('--allowedTools', policy.claudeAllowedTools.join(','))
   // UI.24.6a — directorio temporal de imágenes adjuntas del turno: lectura solamente.
   if (attachmentsDir && !generalChat) args.push('--add-dir', attachmentsDir)
   if (!generalChat && !cut) for (const dir of readDirs) args.push('--add-dir', dir)
@@ -712,7 +702,8 @@ export async function runClaudeChat(
   generalChat = false,
   cut = false,
   readDirs: string[] = [],
-  devApprovalMode?: 'full' | 'auto-edit' | 'supervised',
+  devApprovalMode?: DevApprovalMode,
+  policy?: TurnPolicy,
 ): Promise<ClaudeChatResult> {
   const found = findClaudeBinary()
   if (!found) {
@@ -764,6 +755,7 @@ export async function runClaudeChat(
         cut,
         readDirs,
         devApprovalMode,
+        policy,
       ),
       userMessage,
       roleTimeoutMs,

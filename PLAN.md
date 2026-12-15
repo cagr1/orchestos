@@ -476,6 +476,21 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   (shell, red, web, herramientas, raíces) que usan a la vez lanzadores y prompt; (2) textos en `prompts/` versionados
   con variables tipadas y fragmentos compartidos; (3) test de contrato: prompt y lanzamiento del mismo turno coinciden;
   (4) migrar por riesgo: chat → descripciones MCP/API → contratos de tarea y reintentos → juez, generación, resúmenes.
+  - [x] **PROMPT.1a — Política de turno única y prompt de chat desde plantillas.** GO de Carlos (12-15).
+    `resolveTurnPolicy` (`src/agent-policy/turn-policy.ts`) decide shell, red, web, edición, herramientas de Claude y
+    sandbox de Codex; la leen `buildClaudeChatArgs`, `codex-app-server`, `codex.ts`, `chat.ts` y el prompt. El texto
+    vive en 41 plantillas `src/prompts/chat/*.md` (import `type: 'text'`, entra al binario) con `render` que falla si
+    falta una variable. Test de contrato por agente × superficie × modo (`turn-policy.test.ts`), probado en rojo
+    rompiendo la frase de red; 4 prompts idénticos byte a byte antes/después (`chat-prompt-equivalence.test.ts`).
+    `/cut` tiene red (git push): el contrato lo comprueba por operaciones, no por frase. Ejecutado por Codex (criterio);
+    verificado por Opus: typecheck, lint, 441 tests de la suite del spec, 1278/1279 de `test:changed` (el rojo es
+    USO.103, intermitente y ajeno).
+  - [ ] **PROMPT.1b — Descripciones MCP/API desde plantillas y política.** Incluye `create_task` "requiere aprobación"
+    que contradice el camino automático (`mcp/server.ts`, `mcp/adapters.ts`).
+  - [ ] **PROMPT.1c — Contratos de tarea y reintentos.** (`run/prompt.ts`, `task-prompt.ts`, `agentic.ts`, `codex.ts`)
+  - [ ] **PROMPT.1d — Juez, generación y resúmenes.** (`run/qa.ts`, `context-delta.ts`, `dashboard/prompts/`)
+- [ ] **USO.103 — `generic-cli.test.ts` "legacy custom CLI timeout…" falla 1 de 3 veces.** (12-15, aislado: 9/0, 8/1,
+  9/0) Plazos reales en un test de inactividad (NORTE.2.6a); inyectar el reloj como en USO.91.3.
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).

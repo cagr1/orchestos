@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { DevApprovalMode, TurnPolicy } from '../../agent-policy/turn-policy.ts'
 import { decideClaudeResume } from '../../chat/claude-resume.ts'
 import {
   contextDelta,
@@ -53,7 +54,8 @@ export interface CliRoleResult {
 
 export interface CliTurnInput extends Omit<CliRoleInput, 'timeout'> {
   cut?: boolean
-  devApprovalMode?: 'full' | 'auto-edit' | 'supervised'
+  devApprovalMode?: DevApprovalMode
+  policy?: TurnPolicy
   readDirs?: string[]
   generalChat?: boolean
   signal?: AbortSignal
@@ -204,6 +206,7 @@ registerCliChatAdapter('claude', {
           i.cut,
           i.readDirs,
           i.devApprovalMode,
+          i.policy,
         )
       let result: Awaited<ReturnType<typeof runTurn>>
       try {
@@ -291,6 +294,7 @@ registerCliChatAdapter('codex', {
       i.signal,
       i.cut,
       i.devApprovalMode !== undefined && i.devApprovalMode !== 'supervised',
+      i.policy,
     )
     return {
       ...result,
