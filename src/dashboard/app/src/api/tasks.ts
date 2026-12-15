@@ -83,7 +83,7 @@ export async function listTaskSteps(
   projectId: string,
   since: number,
   signal: AbortSignal,
-): Promise<{ seq: number; type: string; detail: string | null }[]> {
+): Promise<{ id: number; seq: number; type: string; detail: string | null }[]> {
   const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/steps?since=${since}`, {
     headers: { 'x-orchestos-project-id': projectId },
     signal,

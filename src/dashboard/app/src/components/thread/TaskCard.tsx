@@ -175,13 +175,13 @@ export function TaskCard({
     setActivity(null)
     if (card.state !== 'running' || !projectId) return
     const controller = new AbortController()
-    let seq = 0
+    let cursor = 0
     let timer: ReturnType<typeof setTimeout>
     const poll = async () => {
       try {
-        const steps = await listTaskSteps(card.taskId, projectId, seq, controller.signal)
+        const steps = await listTaskSteps(card.taskId, projectId, cursor, controller.signal)
         if (controller.signal.aborted) return
-        seq = steps.at(-1)?.seq ?? seq
+        for (const step of steps) cursor = Math.max(cursor, step.id)
         if (steps.some((step) => step.type === 'agent_activity'))
           setActivity(latestAgentActivity(steps))
       } catch {

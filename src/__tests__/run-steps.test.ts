@@ -37,14 +37,24 @@ describe('run-steps', () => {
     expect(getRunSteps(TASK_ID)).toHaveLength(0)
   })
 
-  it('getRunSteps(taskId, sinceSeq) devuelve solo lo nuevo', () => {
+  it('getRunSteps(taskId, sinceId) devuelve solo lo nuevo', () => {
     clearRunSteps(TASK_ID)
     insertRunStep(TASK_ID, { type: 'tool_use', label: 'a' })
     insertRunStep(TASK_ID, { type: 'tool_use', label: 'b' })
     const all = getRunSteps(TASK_ID)
-    const sinceFirst = getRunSteps(TASK_ID, all[0]!.seq)
+    const sinceFirst = getRunSteps(TASK_ID, all[0]!.id)
     expect(sinceFirst).toHaveLength(1)
     expect(sinceFirst[0]!.label).toBe('b')
+  })
+
+  it('NORTE.2.6c: el cursor no pierde los pasos de un relanzamiento', () => {
+    clearRunSteps(TASK_ID)
+    for (const label of ['a', 'b', 'c']) insertRunStep(TASK_ID, { type: 'tool_use', label })
+    const cursor = getRunSteps(TASK_ID).at(-1)!.id
+    clearRunSteps(TASK_ID)
+    insertRunStep(TASK_ID, { type: 'agent_activity', label: 'activity', detail: '{}' })
+    const next = getRunSteps(TASK_ID, cursor)
+    expect(next.map((step) => [step.seq, step.label])).toEqual([[1, 'activity']])
   })
 
   it('persiste notice con mensaje, kind y detalle sin perder redacción', () => {

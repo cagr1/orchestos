@@ -746,7 +746,7 @@ async function handleApiTasksCommitRun(
 
 /**
  * G.3.3 — polling incremental de pasos en vivo (chat → cards de tool-call).
- * `?since=<seq>` devuelve solo lo nuevo desde el último seq visto por el
+ * `?since=<id>` devuelve solo lo nuevo desde el último id visto por el
  * cliente; sin el param, devuelve todo lo que haya (retomar una pestaña).
  */
 async function handleApiTasksSteps(

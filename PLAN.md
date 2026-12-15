@@ -155,10 +155,12 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     Evidencia: `docs/done/evidence/NORTE.2.1/ensayo-7.json`, `ensayo-8.json`.
     Sin delegación: fix chico del cerebro. Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): 3 rondas,
     6 defectos corregidos
-  - [ ] **NORTE.2.6c — La tarjeta de tarea puede perder pasos al relanzar.** (qa ronda 2 de 2.6a) `TaskCard.tsx:~178`
-    guarda `since=<último seq>`; si consulta tras pasar a `running` y antes de que el harness borre los pasos del
-    intento anterior (`run-steps.ts:~44`), los del nuevo intento (desde 1) no llegan, incluido el aviso de inactividad.
-    Ya existía para cualquier paso. Arreglo probable: reiniciar el cursor al cambiar `runId`/`launch.id`.
+  - [x] **NORTE.2.6c — La tarjeta de tarea puede perder pasos al relanzar.** (qa ronda 2 de 2.6a) `TaskCard.tsx`
+    guardaba `since=<último seq>` y `clearRunSteps` reinicia `seq` en 1 al relanzar: los pasos del intento nuevo no
+    llegaban. Hecho: el cursor es `run_steps.id` (AUTOINCREMENT, no se reutiliza) en `getRunSteps`, la API y la
+    tarjeta. Test `NORTE.2.6c` en `run-steps.test.ts`, rojo 2 de 9 con el código anterior. qa Codex: 2 hallazgos
+    corregidos (`aud19` pasaba un `seq` como cursor; `Math.max(...)` con miles de pasos). No reproducido en vivo: la
+    carrera dura milisegundos. Ejecutado por: Opus.
   - [ ] **NORTE.2.6b — Reintento único tras 5 min de inactividad.** Después de 2.6a. Spec base con contratos
     verificados y 5 huecos por cerrar antes de delegar: `docs/specs/NORTE.2.6b.md`.
   - [x] **NORTE.2.7 — Enter con un adjunto subiendo se pierde (causa de USO.82).** (ensayo 3, fase B)

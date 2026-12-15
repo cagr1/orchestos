@@ -71,17 +71,20 @@ export function insertRunStep(
   }
 }
 
-/** Pasos de un task con `seq` > `sinceSeq` — polling incremental del dashboard. */
+/**
+ * Pasos de un task con `id` > `sinceId` — polling incremental del dashboard. El cursor es `id` y no `seq`
+ * porque `clearRunSteps` reinicia `seq` en 1 al relanzar y un cursor por `seq` perdería esos pasos.
+ */
 export function getRunSteps(
   taskId: string,
-  sinceSeq = 0,
+  sinceId = 0,
   projectId: string | null = null,
 ): RunStepRecord[] {
   return db
     .query<RunStepRecord, [string, string | null, number]>(
-      'SELECT * FROM run_steps WHERE task_id = ? AND project_id IS ? AND seq > ? ORDER BY seq ASC',
+      'SELECT * FROM run_steps WHERE task_id = ? AND project_id IS ? AND id > ? ORDER BY seq ASC',
     )
-    .all(taskId, projectId, sinceSeq)
+    .all(taskId, projectId, sinceId)
 }
 
 /** Limpia pasos de una corrida anterior del mismo task_id antes de arrancar una nueva. */
