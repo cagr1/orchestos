@@ -24,8 +24,9 @@ Claude, Codex exec, app-server y OpenCode (NORTE.2.6b `23bdc81a`, `a5012da9`, `b
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. **USO.105.1** (6 defectos de puertos reproducidos por QA Codex: carrera entre proyectos, Restart, regex que
    reescribe lo que no es puerto, comillas/`--bind`, repetir el comando reinicia, fallo a mitad de reemplazo).
-   Luego, con GO: **USO.107** (el agente hace scroll, hover, escribe y cambia tamaño en el Preview) y **USO.108**
-   (aviso de actualización contra `origin/master` con botón Actualizar).
+   Luego **UX.1** con **USO.108** (reparto de espacio en Dev + aviso de versión en la barra de estado) →
+   **UX.2a** (línea de actividad) → **UX.3** (dictado, whisper.cpp local) → UX.2b. Spec: `docs/specs/UX.md`
+   (revisión UX de Carlos 12-15, GO). Con GO aparte: **USO.107** (el agente opera el Preview).
 2. Carlos trabaja desde OrchestOS; cada fricción → ítem en PLAN.md, antes que lo demás.
    **Repetir exosat en OrchestOS** (proyecto nuevo, mismo pedido) y comparar capturas con lo de Claude Code; cada
    diferencia → ítem. Tras actualizar el árbol principal: `bun run build:app` y reiniciar el dashboard.
@@ -35,7 +36,7 @@ Claude, Codex exec, app-server y OpenCode (NORTE.2.6b `23bdc81a`, `a5012da9`, `b
 5. **USO.74.2** (rewind con archivos): tras NORTE.2 en vivo (`PLAN.md`); falta su spec.
 
 ## Decisiones pendientes
-- GO a USO.107 (herramientas del navegador del agente; recomendado primero) y USO.108 (aviso de actualización).
+- GO a USO.107 (herramientas del navegador del agente).
 - USO.99 (`docs/specs/USO.99.md`): la tarea arranca con memoria de sus dependencias + commits; recomendado GO.
 - Orden de las iteraciones de UI de Astra (`docs/reference/actividad-dev.md`): recomendado 1 Intervenir (cola
   visible) → 3 Contexto → 2 Revisar (exige checkpoints, ligado a USO.74.2) → 4 Modelos.

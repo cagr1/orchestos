@@ -302,7 +302,27 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
 - [ ] **USO.108 — El aviso "Actualización disponible" ya no salta.** Compara HEAD del árbol principal
   (`src/dashboard/handlers/dashboard-build.ts:27`), que desde PROC.6 solo avanza con `git pull`. Propuesta: `git fetch`
   periódico contra `origin/master`, cuántos commits nuevos y botón Actualizar (`pull --ff-only` + reinicio del
-  dashboard; si no es seguro, dice por qué). GO de Carlos pendiente.
+  dashboard; si no es seguro, dice por qué). GO de Carlos 12-15, junto con UX.1 (el aviso pasa a la barra de estado).
+- [ ] **UX.1 — Un solo reparto de espacio en Dev.** (revisión UX de Carlos, 12-15, GO; `docs/specs/UX.md` § 01)
+  Inspector y Browser son dos `ResizableAside` con anchos guardados por separado (`OrcaRightInspector.tsx:521`,
+  `App.tsx:3081`, `ResizableAside.tsx:28`): a 1024 se pierde el menú, el aviso de versión tapa la URL y un destino
+  caído muestra el 502 en texto plano del proxy (`src/preview/proxy.ts:159`). Una fuente de anchos en el contenedor,
+  selector de herramientas solo con iconos (Browser, Terminal, Archivos) que conserva el estado de cada una, reparto
+  por breakpoints del spec, aviso de versión en la barra de estado (con USO.108) y superficie "Unavailable" con Retry/
+  Start (USO.106). Gate del spec: 1440/1280/1024/979/780/779, arrastre sobre iframe sin recargarlo, 125 % de zoom.
+- [ ] **UX.2a — La línea de actividad dice qué hace y sobre qué.** (`docs/specs/UX.md` § 02) Hoy "Reading/Editing/
+  Running" sin objetivo y un pulso común (`TurnActivity.tsx:41,181`). Verbo + archivo relativo + tiempo tabular, en
+  Chat y Dev; prioridad error > herramienta pendiente > texto > espera; concurrencia "+N"; "Working" si no hay
+  clase; sin movimiento al terminar; sin repetir animaciones al reconectar. Gate: turno real que lee, edita, ejecuta
+  y responde; etiqueta en pantalla < 250 ms tras el evento; un solo Thinking.
+- [ ] **UX.2b — Iconos animados por acción.** (`docs/specs/UX.md` § 02, dirección de arte) Tras UX.2a. Glifos
+  vectoriales de 1,5 px por acción (leer, buscar, escribir, editar, ejecutar, navegar), distinguibles en captura
+  estática, quietos al terminar, movimiento reducido respetado. Cierra con vídeo.
+- [ ] **UX.3 — Dictado en Chat y Dev.** (`docs/specs/UX.md` § 04; `IDEAS.md` #8) Decisiones de Carlos 12-15:
+  transcripción local con whisper.cpp (sin enviar audio afuera; "Setup" si falta el motor, detrás de un
+  `ToolchainProbe`) y onda con el acento del tema, no colores nuevos. Micrófono junto a enviar; Listening + m:ss +
+  onda por energía real + cancelar/confirmar; inserta texto editable, nunca envía solo; Escape conserva el borrador.
+  Primer paso: muestra real en macOS y Windows antes de fijar modelo. Gate del spec con micrófono físico.
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).
@@ -401,6 +421,8 @@ y lo que quede en `IDEAS.md`.
   VS Code al editar revierte los archivos de ese turno y los siguientes (doc oficial); Claude Code `/rewind` ofrece
   conversación+código, solo conversación o solo código; Zed quitó checkpoints (usa git); nadie revierte terminal ni
   efectos externos. Orden: después de NORTE.2.14 y del NORTE.2 en vivo. Falta el spec (puntos 1–5 de arriba).
+  Con el diff por turno de `docs/specs/UX.md` § 03 (Carlos, 12-15): ambos sobre la misma foto del proyecto al empezar y
+  terminar cada turno, no un contrato por motor.
 - [ ] **USO.79 — El usuario aprende a repartir roles por evidencia, no por texto.** (Carlos, 2026-12-04: "como
   transmito este conocimiento que incluso a devs nos ha costado saber") Tras USO.78. La tarjeta de la tarea muestra
   lo que aportó cada rol: hallazgos del Revisor ("Codex found 2 issues") y costo por rol ("Opus $0.31 · Codex $0.04").

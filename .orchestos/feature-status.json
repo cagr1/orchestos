@@ -60,6 +60,38 @@
       "closedDate": null
     },
     {
+      "id": "UX.1",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Un solo reparto de espacio en Dev",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "UX.2a",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "La línea de actividad dice qué hace y sobre qué",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "UX.2b",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Iconos animados por acción",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "UX.3",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Dictado en Chat y Dev",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.82",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
