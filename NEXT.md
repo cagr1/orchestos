@@ -15,6 +15,9 @@ Code (USO.104). Análisis: `docs/reference/prompts-en-codigo-2026-12-15.md`.
 15-12 tarde (Opus): "Thinking…" y su tiempo en una línea (`f862ee4e`); CI verde, los tests de prompts borran sus
 temporales (`8c4124a5`); cada proyecto en su propio puerto, también entre IPv4 e IPv6 (USO.105 `3f4b4ff2`); el
 Browser levanta el servidor con un clic y abre la página sola (USO.106 `ef51dfcd`, Codex + Opus, gate `uso106-servers`).
+15-12 noche (Opus + Codex): test intermitente de `generic-cli` con reloj inyectado (USO.103 `43e8902e`); la tarjeta
+no pierde pasos al relanzar, cursor por `id` (NORTE.2.6c `115cbeed`); un reintento tras 5 min de inactividad en
+Claude, Codex exec, app-server y OpenCode (NORTE.2.6b `23bdc81a`, `a5012da9`, `b9d95f77`; sin prueba en vivo).
 
 ## Orden — todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
@@ -26,8 +29,7 @@ Browser levanta el servidor con un clic y abre la página sola (USO.106 `ef51dfc
 2. Carlos trabaja desde OrchestOS; cada fricción → ítem en PLAN.md, antes que lo demás.
    **Repetir exosat en OrchestOS** (proyecto nuevo, mismo pedido) y comparar capturas con lo de Claude Code; cada
    diferencia → ítem. Tras actualizar el árbol principal: `bun run build:app` y reiniciar el dashboard.
-3. Medir USO.90/91 en Windows (máquina de Carlos). Hecho 12-15: USO.103 `43e8902e`, NORTE.2.6c `115cbeed`,
-   NORTE.2.6b en 3 partes (`23bdc81a`, `a5012da9`, `b9d95f77`; sin prueba en vivo: exige 5 min de silencio real).
+3. Medir USO.90/91 en Windows (máquina de Carlos).
 4. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
    detectar y corregir los últimos fallos con el flujo completo.
 5. **USO.74.2** (rewind con archivos): tras NORTE.2 en vivo (`PLAN.md`); falta su spec.
