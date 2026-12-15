@@ -192,7 +192,7 @@
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "Textos del agente fuera del código y capacidades de una sola fuente",
-      "status": "open",
+      "status": "done",
       "closedDate": null
     },
     {
@@ -201,6 +201,14 @@
       "block": null,
       "title": "`generic-cli.test.ts` \"legacy custom CLI timeout…\" falla 1 de 3 veces",
       "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.104",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "El cupo no refleja el uso hecho fuera de OrchestOS a tiempo",
+      "status": "done",
       "closedDate": null
     },
     {

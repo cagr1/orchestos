@@ -1,0 +1,6 @@
+USO.104 — prueba en vivo 2026-12-15 contra api.anthropic.com/api/oauth/usage (sesión real):
+1ª lectura true
+actividad hace 22 s
+2ª lectura a los 21 s con actividad false
+3ª lectura inmediata false 22 s
+La 2ª lectura no se adelanta porque la última escritura de transcript (22 s) es anterior a la 1ª lectura: sin uso nuevo, espera el minuto. Con uso nuevo, el test 'activity in any Claude session shortens…' (rojo con 60 s) cubre los 20 s.

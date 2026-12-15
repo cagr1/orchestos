@@ -1,4 +1,5 @@
 import {
+  lastAgentActivity,
   readActiveSessionStatuses,
   readClaudeStatuslineRateLimits,
   refreshClaudeUsageLive,
@@ -20,7 +21,7 @@ export function claudeUsageRefresher(
   env: NodeJS.ProcessEnv = process.env,
 ): (() => ReturnType<typeof refreshClaudeUsageLive>) | undefined {
   if (env.ORCHESTOS_CLAUDE_USAGE_LIVE === '0') return undefined
-  return () => refreshClaudeUsageLive()
+  return () => refreshClaudeUsageLive({ activityAt: lastAgentActivity('claude') })
 }
 
 export function withFreshClaudeQuota(

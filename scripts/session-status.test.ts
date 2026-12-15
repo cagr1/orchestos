@@ -12,7 +12,9 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  CODEX_LIMITS_IDLE_MS,
   discoverSessionTranscripts,
+  lastAgentActivity,
   pickClaudeCredential,
   readActiveSessionStatus,
   readActiveSessionStatuses,
@@ -22,6 +24,7 @@ import {
   refreshClaudeUsageLive,
   rememberCodexLimits,
   resetClaudeUsageThrottleForTests,
+  reuseCodexLimits,
 } from './session-status.ts'
 
 const roots: string[] = []
@@ -85,6 +88,29 @@ describe('Claude live usage', () => {
     })
     expect(sources).toEqual([credential, null])
     expect(pickClaudeCredential(sources, now())).toBe(credential)
+  })
+
+  test('activity in any Claude session shortens the wait between live reads', async () => {
+    const options = setup()
+    let calls = 0
+    let clock = now()
+    const read = (activityAt?: number) =>
+      refreshClaudeUsageLive({
+        ...options,
+        now: () => clock,
+        activityAt,
+        fetchImpl: fakeFetch(async () => {
+          calls++
+          return Response.json(usage)
+        }),
+      })
+    expect(await read()).toBe(true)
+    clock += 25_000
+    expect(await read(clock - 30_000)).toBe(false) // actividad anterior a la última lectura
+    expect(await read(clock - 1_000)).toBe(true) // uso nuevo (Orca, Claude Code…) tras 20 s
+    clock += 25_000
+    expect(await read()).toBe(false) // sin actividad: espera el minuto completo
+    expect(calls).toBe(2)
   })
 
   test('writes normalized usage atomically without the session token', async () => {
@@ -615,5 +641,36 @@ describe('session status', () => {
     process.env.ORCHESTOS_CLAUDE_STATUSLINE_HOME = home
     const result = readClaudeStatuslineRateLimits(home)
     expect(result?.windows[0]).toMatchObject({ usedPct: 39, remainingPct: 61 })
+  })
+})
+
+describe('agent activity', () => {
+  test('the newest transcript of any session dates Claude and Codex activity', () => {
+    const home = temp('orchestos-activity-')
+    const day = new Date('2026-12-15T12:00:00')
+    const claudeDir = join(home, '.claude', 'projects', 'orca-project')
+    const codexDir = join(home, '.codex', 'sessions', '2026', '12', '15')
+    mkdirSync(claudeDir, { recursive: true })
+    mkdirSync(codexDir, { recursive: true })
+    writeFileSync(join(claudeDir, 'a.jsonl'), '{}\n')
+    writeFileSync(join(codexDir, 'rollout.jsonl'), '{}\n')
+    utimesSync(join(claudeDir, 'a.jsonl'), 1_000, 1_000)
+    utimesSync(join(codexDir, 'rollout.jsonl'), 2_000, 2_000)
+    expect(lastAgentActivity('claude', home, day)).toBe(1_000_000)
+    expect(lastAgentActivity('codex', home, day)).toBe(2_000_000)
+    expect(lastAgentActivity('codex', temp('orchestos-empty-'), day)).toBe(0)
+  })
+
+  test('Codex limits are reused without new activity and re-read when it appears', () => {
+    const reader = {}
+    const limits = {
+      windows: [{ id: 'primary', usedPct: 50, windowMinutes: 300, resetsAt: null }],
+      resetCredits: null,
+    }
+    rememberCodexLimits(reader, limits, 10_000)
+    expect(reuseCodexLimits(reader, 5_000, 20_000)).toBe(limits)
+    expect(reuseCodexLimits(reader, 15_000, 20_000)).toBeNull()
+    expect(reuseCodexLimits(reader, 5_000, 10_000 + CODEX_LIMITS_IDLE_MS + 1)).toBeNull()
+    expect(reuseCodexLimits({}, 0, 20_000)).toBeNull()
   })
 })

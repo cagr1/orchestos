@@ -188,6 +188,52 @@ export function resetClaudeUsageThrottleForTests(): void {
   lastClaudeUsageAttempt = undefined
 }
 
+/** Última escritura de cualquier transcript del CLI en esta máquina (Orca, Claude Code, OrchestOS…): el cupo es
+ * de la cuenta, así que el uso fuera de OrchestOS también debe adelantar la lectura. 0 si no hay. */
+export function lastAgentActivity(
+  cli: 'claude' | 'codex',
+  agentHome = homedir(),
+  now = new Date(),
+): number {
+  const dirs =
+    cli === 'claude'
+      ? safeReaddir(join(agentHome, '.claude', 'projects')).map((name) =>
+          join(agentHome, '.claude', 'projects', name),
+        )
+      : [0, 1].map((daysAgo) => {
+          const day = new Date(now.getTime() - daysAgo * 86_400_000)
+          const pad = (value: number) => String(value).padStart(2, '0')
+          return join(
+            agentHome,
+            '.codex',
+            'sessions',
+            String(day.getFullYear()),
+            pad(day.getMonth() + 1),
+            pad(day.getDate()),
+          )
+        })
+  let latest = 0
+  for (const dir of dirs)
+    for (const name of safeReaddir(dir)) {
+      if (!name.endsWith('.jsonl')) continue
+      const mtime = transcriptMtime(join(dir, name))?.getTime() ?? 0
+      if (mtime > latest) latest = mtime
+    }
+  return latest
+}
+
+function safeReaddir(dir: string): string[] {
+  try {
+    return readdirSync(dir)
+  } catch {
+    return []
+  }
+}
+
+/** Sin actividad nueva basta una lectura por minuto; con actividad, cada 20 s. */
+export const CLAUDE_USAGE_IDLE_MS = 60_000
+export const CLAUDE_USAGE_ACTIVE_MS = 20_000
+
 /** Reads Claude Code's existing session without persisting or rotating credentials. */
 export async function refreshClaudeUsageLive(
   options: {
@@ -197,12 +243,17 @@ export async function refreshClaudeUsageLive(
     fetchImpl?: typeof fetch
     now?: () => number
     timeoutMs?: number
+    /** `lastAgentActivity('claude')`: uso de la cuenta desde la última lectura acorta la espera. */
+    activityAt?: number
   } = {},
 ): Promise<boolean> {
   try {
     const now = options.now ?? Date.now
     const attemptedAt = now()
-    if (lastClaudeUsageAttempt !== undefined && attemptedAt - lastClaudeUsageAttempt < 60_000)
+    const active =
+      lastClaudeUsageAttempt !== undefined && (options.activityAt ?? 0) > lastClaudeUsageAttempt
+    const gap = active ? CLAUDE_USAGE_ACTIVE_MS : CLAUDE_USAGE_IDLE_MS
+    if (lastClaudeUsageAttempt !== undefined && attemptedAt - lastClaudeUsageAttempt < gap)
       return false
     lastClaudeUsageAttempt = attemptedAt
     const agentHome = options.agentHome ?? homedir()
@@ -403,6 +454,19 @@ export function rememberCodexLimits(
   }
 }
 
+/** Cada lectura de Codex arranca un app-server: sin uso nuevo desde la última lectura buena y con menos de
+ * 2 min, se reutiliza. */
+export const CODEX_LIMITS_IDLE_MS = 2 * 60_000
+export function reuseCodexLimits(
+  reader: object,
+  activityAt: number,
+  now = Date.now(),
+): CodexLimits | null {
+  const last = lastCodexLimits.get(reader)
+  if (!last || now - last.at > CODEX_LIMITS_IDLE_MS || activityAt > last.at) return null
+  return last.limits
+}
+
 /** No expone paths ni contenido del transcript: solo métricas normalizadas. */
 export async function readActiveSessionStatus(
   options: SessionStatusOptions = {},
@@ -449,12 +513,13 @@ export async function readActiveSessionStatuses(
   const readCodexLimits = options.readCodexRateLimits ?? readCodexRateLimitsLive
   const liveLimits =
     !explicit && codex?.installed
-      ? rememberCodexLimits(
+      ? (reuseCodexLimits(readCodexLimits, lastAgentActivity('codex', options.agentHome)) ??
+        rememberCodexLimits(
           readCodexLimits,
           await readCodexLimits({
             binary: codex.binary,
           }),
-        )
+        ))
       : { windows: [], resetCredits: null }
 
   for (const [id, candidate] of selected) {

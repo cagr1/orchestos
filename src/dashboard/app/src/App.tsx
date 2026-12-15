@@ -1415,7 +1415,8 @@ export default function App() {
   useEffect(() => {
     if (!currentProjectId) return
     void refreshUsage()
-    const timer = window.setInterval(() => void refreshUsage(), 60_000)
+    // El servidor decide cuándo consultar de verdad (actividad del CLI en cualquier programa); aquí solo se pregunta.
+    const timer = window.setInterval(() => void refreshUsage(), 15_000)
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') void refreshUsage()
     }
