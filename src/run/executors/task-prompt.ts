@@ -1,22 +1,59 @@
+import { resolveTaskPolicy, type TaskPolicy } from '../../agent-policy/turn-policy.ts'
+import { render } from '../../prompts/render.ts'
+import cliGit from '../../prompts/task/cli-git.md' with { type: 'text' }
+import cliScope from '../../prompts/task/cli-scope.md' with { type: 'text' }
+import cliVerification from '../../prompts/task/cli-verification.md' with { type: 'text' }
+import expectedOutputs from '../../prompts/task/expected-outputs.md' with { type: 'text' }
+import protectedPaths from '../../prompts/task/protected-paths.md' with { type: 'text' }
 import type { ExecutorEngine } from './types.ts'
 
-export function taskScopeLines(output: readonly string[]): string[] {
-  return [
-    `## SCOPE — Work until the task is finished and verified.`,
-    `Files expected to change: ${output.join(', ')}. These are a guide, not a limit: edit any file the task needs and leave already correct files alone.`,
-    `Run the project's build and tests and fix what fails.`,
-    `Your work is preserved and a human reviews the diff, so you do not need to be conservative.`,
-    `Read-only git commands (status, diff, log, show) are allowed. Never run commit, reset, checkout, rebase, push or other git writes: OrchestOS handles them.`,
-    `Never modify .git/, .orchestos/ or orchestos.config.yaml. At the end, report what you changed, which checks you ran and their results, and what you could not verify.`,
-  ]
+type TaskPromptContext = Pick<
+  Parameters<ExecutorEngine['run']>[0],
+  'effectiveContext' | 'skillInstructions' | 'instinctBlock' | 'task' | 'prompt'
+>
+
+export function taskExpectedOutputs(output: readonly string[]): string {
+  return render(expectedOutputs.trimEnd(), { paths: output.join(', ') })
 }
 
-export function buildCliTaskPrompt(ctx: Parameters<ExecutorEngine['run']>[0]): string {
+export function taskProtectedPaths(capitalize: boolean): string {
+  return render(protectedPaths.trimEnd(), { verb: capitalize ? 'Never modify' : 'never modify' })
+}
+
+export function taskScopeLines(
+  output: readonly string[],
+  policy: TaskPolicy = resolveTaskPolicy({ engine: 'external' }),
+): string[] {
+  if (policy.write !== 'worktree') return []
+  const shell = policy.shell === 'own'
+  const vars = {
+    expectedOutputs: taskExpectedOutputs(output),
+    verification: shell ? cliVerification.trimEnd() : '',
+    git: shell ? cliGit.trimEnd() : '',
+    protectedPaths: taskProtectedPaths(true),
+  }
+  return cliScope
+    .trimEnd()
+    .split('\n')
+    .map((line) => render(line, vars))
+    .filter(Boolean)
+}
+
+export function buildTaskSystemPrompt(
+  ctx: TaskPromptContext,
+  instructions: readonly string[],
+): string {
+  return [ctx.effectiveContext, ctx.skillInstructions, ctx.instinctBlock, ...instructions]
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+export function buildCliTaskPrompt(
+  ctx: TaskPromptContext,
+  policy: TaskPolicy = resolveTaskPolicy({ engine: 'generic' }),
+): string {
   return [
-    ctx.effectiveContext,
-    ctx.skillInstructions,
-    ctx.instinctBlock,
-    ...taskScopeLines(ctx.task.output),
+    buildTaskSystemPrompt(ctx, taskScopeLines(ctx.task.output, policy)),
     ctx.prompt.userContent,
   ]
     .filter(Boolean)

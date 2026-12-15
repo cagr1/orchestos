@@ -492,7 +492,16 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
     automatically." en los demás. Equivalencia: 3 listas de herramientas byte a byte, solo cambia `create_task`
     (`src/mcp/tool-description-equivalence.test.ts`). Ejecutado por Codex (criterio); verificado por Opus: typecheck,
     lint, 444 tests de la suite del spec y 1384 de `test:changed` en verde.
-  - [ ] **PROMPT.1c — Contratos de tarea y reintentos.** (`run/prompt.ts`, `task-prompt.ts`, `agentic.ts`, `codex.ts`)
+  - [x] **PROMPT.1c — Contratos de tarea y reintentos.** `resolveTaskPolicy` da a cada ejecutor sus flags
+    (Claude `--allowedTools` `external.ts:60,295`; sandbox y red de Codex `codex.ts:76`; OpenCode `opencode.ts:48`;
+    genérico `generic-cli.ts:18`) y elige las frases de shell/git del prompt de tarea. Texto en `src/prompts/task/*.md`
+    (44) con fragmentos compartidos: contrato `<<<FILE:…>>>`, guía de skill, alcance, rutas protegidas, salidas; agente
+    API (herramientas, errores, resultados) en `src/prompts/agent-text.ts`. Equivalencia: 10 snapshots byte a byte
+    (Claude, Codex, OpenCode, agente API con y sin checks, reintento con truncado) fijados con `master` antes de migrar
+    (`src/run/task-prompt-equivalence.test.ts`). Contrato en rojo: frase git → 7 fallos; sandbox Codex → 1. Supuesto: el
+    prompt dice shell propio también para OpenCode/genérico (ya lo decía); revisar en un ítem si no es cierto.
+    Ejecutado por Sonnet (subagente, pedido de Carlos: Codex sin cupo); verificado por Opus: typecheck, lint, 1711/1712
+    de `test:changed` (el rojo es USO.103: 1 de 4 aislado, igual que antes del cambio).
   - [ ] **PROMPT.1d — Juez, generación y resúmenes.** (`run/qa.ts`, `context-delta.ts`, `dashboard/prompts/`)
 - [ ] **USO.103 — `generic-cli.test.ts` "legacy custom CLI timeout…" falla 1 de 3 veces.** (12-15, aislado: 9/0, 8/1,
   9/0) Plazos reales en un test de inactividad (NORTE.2.6a); inyectar el reloj como en USO.91.3.

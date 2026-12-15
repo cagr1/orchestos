@@ -1,3 +1,4 @@
+import { resolveTaskPolicy } from '../../agent-policy/turn-policy.ts'
 import type { CustomCliConfig } from '../../config/schema.ts'
 import { cliChildEnv } from '../path-policy.ts'
 import { spawnCli, terminateTree } from '../process-tree.ts'
@@ -14,7 +15,7 @@ export function genericCliEngine(cli: CustomCliConfig): ExecutorEngine {
         throw new Error(
           `${cli.id} engine requires worktree sandbox mode — refusing to run an uncontrolled external process against the real project directory`,
         )
-      const prompt = buildCliTaskPrompt(ctx)
+      const prompt = buildCliTaskPrompt(ctx, resolveTaskPolicy({ engine: 'generic' }))
       const templates = [
         ...cli.args,
         ...(ctx.model && ctx.model !== 'default'

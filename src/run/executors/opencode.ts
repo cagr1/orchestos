@@ -1,6 +1,7 @@
 import { check, parseJson, z } from '../../boundary/index.ts'
 import { spawnCli, terminateTree } from '../process-tree.ts'
 import { whichCli } from './cli-discovery.ts'
+
 /**
  * src/run/executors/opencode.ts — G.5
  *
@@ -33,6 +34,7 @@ import { whichCli } from './cli-discovery.ts'
  *     `--model` en vez de fingir soporte.
  */
 
+import { resolveTaskPolicy } from '../../agent-policy/turn-policy.ts'
 import { getOpencodeCatalog, hasNativeOpencodeModel } from '../../router/opencode-catalog.ts'
 import { cliChildEnv } from '../path-policy.ts'
 import { AgentIdleError, pausedForInactivity, watchAgentIdle } from './agent-idle.ts'
@@ -44,7 +46,7 @@ import type { ExecutorEngine, ExecutorOutcome } from './types.ts'
 import { readWorktreeDiff } from './worktree-diff.ts'
 
 /** UI.8.6 — flag que auto-aprueba toda herramienta en una tarea de opencode; `describePermissions` lo lee de acá. */
-export const OPENCODE_TASK_AUTO_FLAG = '--auto'
+export const OPENCODE_TASK_AUTO_FLAG = resolveTaskPolicy({ engine: 'opencode' }).opencodeAutoFlag
 
 export class ExecutorOpencodeError extends Error {}
 
@@ -334,7 +336,7 @@ export const opencodeEngine: ExecutorEngine = {
       )
     }
 
-    const prompt = buildCliTaskPrompt(ctx)
+    const prompt = buildCliTaskPrompt(ctx, resolveTaskPolicy({ engine: 'opencode' }))
     const model = orchestosModelToOpencodeModel(ctx.model)
     if (ctx.model && !model) {
       throw new ExecutorOpencodeError(`OpenCode no reconoce el modelo solicitado: ${ctx.model}`)

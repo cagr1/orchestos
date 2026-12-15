@@ -18,6 +18,59 @@ const claudeReadTools = ['Read', 'Glob', 'Grep']
 const claudeWebTools = ['WebSearch', 'WebFetch']
 const cutGitCommands = ['status', 'diff', 'log', 'rev-parse', 'add', 'commit', 'push']
 
+/** What a delegated task may do, per engine. Prompts and executor flags both read these fields. */
+export interface TaskPolicy {
+  /** Where edits land: the isolated worktree, an in-memory buffer, or the output contract only. */
+  write: 'worktree' | 'buffer' | 'contract'
+  /** `own`: the engine runs any command; `checks`: only the task's declared checks; `none`: no commands. */
+  shell: 'own' | 'checks' | 'none'
+  commandNetwork: boolean
+  codexSandbox: TurnPolicy['codexSandbox']
+  claudeTools: readonly string[]
+  /** Auto-approved Claude tools; outside full approval only the read tools stay approved. */
+  claudeAllowedTools: readonly string[]
+  /** Empty when the engine has no auto-approve flag. */
+  opencodeAutoFlag: string
+}
+
+const claudeTaskTools = ['Edit', 'MultiEdit', 'Write', ...claudeReadTools, 'Bash']
+
+// `generic` and unknown CLIs get the permissive worktree contract their prompt always described.
+export function resolveTaskPolicy(input: {
+  engine: string
+  approvalMode?: DevApprovalMode
+}): TaskPolicy {
+  const { engine, approvalMode = 'full' } = input
+  const cli: TaskPolicy = {
+    write: 'worktree',
+    shell: 'own',
+    commandNetwork: false,
+    codexSandbox: 'read-only',
+    claudeTools: [],
+    claudeAllowedTools: [],
+    opencodeAutoFlag: '',
+  }
+  switch (engine) {
+    case 'external':
+      return {
+        ...cli,
+        commandNetwork: true,
+        claudeTools: claudeTaskTools,
+        claudeAllowedTools: approvalMode === 'full' ? claudeTaskTools : claudeReadTools,
+      }
+    case 'codex':
+      return { ...cli, commandNetwork: true, codexSandbox: 'workspace-write' }
+    case 'opencode':
+      return { ...cli, opencodeAutoFlag: '--auto' }
+    case 'agentic':
+      return { ...cli, write: 'buffer', shell: 'checks' }
+    case 'single-shot':
+      return { ...cli, write: 'contract', shell: 'none' }
+    default:
+      return cli
+  }
+}
+
 // The create_task launch branch in src/dashboard/handlers/chat.ts:1625 holds tasks in Manual.
 export function taskApprovalFor(
   permissionMode?: ProjectPermissionMode,

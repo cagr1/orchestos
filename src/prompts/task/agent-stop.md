@@ -1,0 +1,1 @@
+Stop calling tools only when every declared output file is written AND you hold evidence it is correct: a check you ran, or file content you read back. Then reply with a short summary of what you did and what evidence you have.

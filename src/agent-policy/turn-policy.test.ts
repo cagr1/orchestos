@@ -2,9 +2,13 @@ import { expect, test } from 'bun:test'
 import { buildChatSystemPrompt } from '../chat/chat-context.ts'
 import { createTaskApiTool } from '../mcp/adapters.ts'
 import { handleMcpMessage } from '../mcp/server.ts'
+import { buildAgenticSystem } from '../run/executors/agentic.ts'
+import { buildCodexArgs } from '../run/executors/codex.ts'
 import { codexTurnSandbox } from '../run/executors/codex-app-server.ts'
-import { buildClaudeChatArgs } from '../run/executors/external.ts'
-import { resolveTurnPolicy } from './turn-policy.ts'
+import { buildClaudeArgs, buildClaudeChatArgs } from '../run/executors/external.ts'
+import { OPENCODE_TASK_AUTO_FLAG } from '../run/executors/opencode.ts'
+import { taskScopeLines } from '../run/executors/task-prompt.ts'
+import { resolveTaskPolicy, resolveTurnPolicy } from './turn-policy.ts'
 
 const surfaces = ['chat', 'dev', 'general', 'cut'] as const
 const modes = [undefined, 'supervised', 'auto-edit', 'full'] as const
@@ -108,3 +112,60 @@ for (const agent of ['claude', 'codex']) {
     }
   }
 }
+
+const flagValue = (args: string[], flag: string) => args[args.indexOf(flag) + 1]
+const scope = (engine: string) =>
+  taskScopeLines(['src/out.ts'], resolveTaskPolicy({ engine })).join('\n')
+const shellPhrases = ['build and tests', 'Read-only git commands']
+
+for (const engine of ['external', 'codex', 'opencode', 'generic']) {
+  test(`${engine} task prompt claims a shell exactly when the policy grants one`, () => {
+    const policy = resolveTaskPolicy({ engine })
+    expect(policy.write).toBe('worktree')
+    expect(policy.shell).toBe('own')
+    for (const phrase of shellPhrases) expect(scope(engine)).toContain(phrase)
+  })
+}
+
+test('task prompt drops shell phrases when the policy has no shell', () => {
+  const lines = taskScopeLines(['src/out.ts'], {
+    ...resolveTaskPolicy({ engine: 'codex' }),
+    shell: 'none',
+  })
+  for (const phrase of shellPhrases) expect(lines.join('\n')).not.toContain(phrase)
+})
+
+test('Claude task args match what the task prompt claims', () => {
+  const policy = resolveTaskPolicy({ engine: 'external' })
+  expect(policy.claudeTools).toContain('Bash')
+  expect(policy.claudeTools).toContain('Write')
+  expect(policy.commandNetwork).toBe(true)
+  const args = buildClaudeArgs('p', undefined, undefined, false, 'settings.json')
+  expect(flagValue(args, '--allowedTools')).toBe(policy.claudeAllowedTools.join(','))
+  expect(flagValue(args, '--tools')).toBe(policy.claudeTools.join(','))
+  const supervised = resolveTaskPolicy({ engine: 'external', approvalMode: 'supervised' })
+  expect(supervised.claudeAllowedTools).toEqual(['Read', 'Glob', 'Grep'])
+})
+
+test('Codex task args match what the task prompt claims', () => {
+  const policy = resolveTaskPolicy({ engine: 'codex' })
+  expect(policy.codexSandbox).toBe('workspace-write')
+  const args = buildCodexArgs('p')
+  expect(flagValue(args, '--sandbox')).toBe(policy.codexSandbox)
+  expect(args.includes('sandbox_workspace_write.network_access=true')).toBe(policy.commandNetwork)
+})
+
+test('OpenCode task flag matches the policy', () => {
+  expect(OPENCODE_TASK_AUTO_FLAG).toBe(resolveTaskPolicy({ engine: 'opencode' }).opencodeAutoFlag)
+  expect(OPENCODE_TASK_AUTO_FLAG).toBe('--auto')
+})
+
+test('API agent and single-shot policies match their prompts', () => {
+  const agentic = resolveTaskPolicy({ engine: 'agentic' })
+  expect([agentic.write, agentic.shell]).toEqual(['buffer', 'checks'])
+  const ctx = { task: { output: ['a.ts'] } } as never
+  expect(buildAgenticSystem(ctx, [{ cmd: 'bun test' }])).toContain('run_check')
+  expect(taskScopeLines(['a.ts'], agentic)).toEqual([])
+  const shot = resolveTaskPolicy({ engine: 'single-shot' })
+  expect([shot.write, shot.shell, shot.commandNetwork]).toEqual(['contract', 'none', false])
+})

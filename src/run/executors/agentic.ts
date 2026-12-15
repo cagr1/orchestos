@@ -20,6 +20,7 @@ import { check, z } from '../../boundary/index.ts'
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { agentText, renderAgentText } from '../../prompts/agent-text.ts'
 import {
   createToolRouter,
   runToolLoop,
@@ -31,50 +32,45 @@ import { runChecks } from '../checks.ts'
 import { isProtectedPath } from '../effective-outputs.ts'
 import { isSafeRelPath, normalizeRelPath, resolveProjectPath } from '../path-policy.ts'
 import { capCheckOutput, capToolOutput } from '../tool-output-cap.ts'
+import { taskExpectedOutputs, taskProtectedPaths } from './task-prompt.ts'
 import type { ExecutorEngine } from './types.ts'
 
 // -- tool definitions -----------------------------------------------------------
 
 const READ_FILE_TOOL: ToolDef = {
   name: 'read_file',
-  description:
-    'Reads the full text content of a file relative to the project root. Use to inspect existing code before editing it.',
+  description: agentText.toolReadFile,
   input_schema: {
     type: 'object',
     required: ['path'],
     properties: {
-      path: { type: 'string', description: 'Path relative to the project root, e.g. "src/foo.ts"' },
+      path: { type: 'string', description: agentText.toolReadFilePath },
     },
   },
 }
 
 const WRITE_FILE_TOOL: ToolDef = {
   name: 'write_file',
-  description:
-    'Writes (replaces) the full content of a file. Edit any file the task needs within the project, except protected paths.',
+  description: agentText.toolWriteFile,
   input_schema: {
     type: 'object',
     required: ['path', 'content'],
     properties: {
-      path: {
-        type: 'string',
-        description: 'Path relative to the project root',
-      },
-      content: { type: 'string', description: 'Full file content — this replaces the entire file' },
+      path: { type: 'string', description: agentText.toolWriteFilePath },
+      content: { type: 'string', description: agentText.toolWriteFileContent },
     },
   },
 }
 
 const LIST_DIR_TOOL: ToolDef = {
   name: 'list_dir',
-  description: 'Lists files and subdirectories inside a directory relative to the project root.',
+  description: agentText.toolListDir,
   input_schema: {
     type: 'object',
     properties: {
       path: {
         type: 'string',
-        description:
-          'Directory path relative to the project root — omit or use "." for the project root',
+        description: agentText.toolListDirPath,
       },
     },
   },
@@ -82,15 +78,34 @@ const LIST_DIR_TOOL: ToolDef = {
 
 const RUN_CHECK_TOOL: ToolDef = {
   name: 'run_check',
-  description:
-    'Runs one of the deterministic checks already declared for this task and reports its exit code and output. Only checks declared in the task are allowed.',
+  description: agentText.toolRunCheck,
   input_schema: {
     type: 'object',
     required: ['cmd'],
     properties: {
-      cmd: { type: 'string', description: 'Exact command string of one of the declared checks' },
+      cmd: { type: 'string', description: agentText.toolRunCheckCmd },
     },
   },
+}
+
+export function buildAgenticSystem(
+  ctx: Parameters<ExecutorEngine['run']>[0],
+  declaredChecks: readonly { cmd: string }[],
+): string {
+  const toolInstructions = renderAgentText('tools', {
+    expectedOutputs: taskExpectedOutputs(ctx.task.output),
+    protectedPaths: taskProtectedPaths(false),
+    checks:
+      declaredChecks.length > 0
+        ? renderAgentText('checksDeclared', { checks: declaredChecks.map((c) => c.cmd).join(', ') })
+        : agentText.checksNone,
+    stop: agentText.stop,
+  })
+
+  const system = [ctx.effectiveContext, ctx.skillInstructions, ctx.instinctBlock, toolInstructions]
+    .filter(Boolean)
+    .join('\n\n')
+  return system
 }
 
 // -- engine -----------------------------------------------------------------------
@@ -108,7 +123,7 @@ export const agenticEngine: ExecutorEngine = {
     const log: string[] = []
 
     function readFile(relPath: string): string {
-      if (!isSafeRelPath(relPath)) return `[Error: path '${relPath}' escapes the project root]`
+      if (!isSafeRelPath(relPath)) return renderAgentText('errorEscapes', { path: relPath })
       const normalized = normalizeRelPath(relPath)
       if (buffer.has(normalized)) return buffer.get(normalized)!
       let full: string
@@ -116,14 +131,14 @@ export const agenticEngine: ExecutorEngine = {
         full =
           normalized === '.' ? effectiveRoot : resolveProjectPath(effectiveRoot, normalized, 'read')
       } catch {
-        return `[Error: path '${relPath}' is outside the project]`
+        return renderAgentText('errorOutside', { path: relPath })
       }
-      if (!existsSync(full)) return `[Error: file not found: ${normalized}]`
+      if (!existsSync(full)) return renderAgentText('errorNotFound', { path: normalized })
       let raw: string
       try {
         raw = readFileSync(full, 'utf-8')
       } catch (e: any) {
-        return `[Error reading ${normalized}: ${e.message}]`
+        return renderAgentText('errorRead', { path: normalized, message: e.message })
       }
       // IDEAS.md #32 / PLAN.md Mes 22 A.3: cap duro antes de meter el contenido
       // a messages[]. Sin esto, un archivo grande infla el prompt hasta que
@@ -132,35 +147,36 @@ export const agenticEngine: ExecutorEngine = {
     }
 
     function writeFile(relPath: string, content: string): string {
-      if (!isSafeRelPath(relPath)) return `[Error: path '${relPath}' escapes the project root]`
+      if (!isSafeRelPath(relPath)) return renderAgentText('errorEscapes', { path: relPath })
       const normalized = normalizeRelPath(relPath)
-      if (isProtectedPath(normalized)) return `[Error: protected path '${normalized}']`
+      if (isProtectedPath(normalized))
+        return renderAgentText('errorProtected', { path: normalized })
       try {
         resolveProjectPath(effectiveRoot, normalized, 'write')
       } catch {
-        return `[Error: path '${relPath}' is outside the project or crosses a symlink]`
+        return renderAgentText('errorSymlink', { path: relPath })
       }
       buffer.set(normalized, content)
       log.push(`write_file: ${normalized} (${content.length} chars)`)
       // El OK es corto, pero cap por defensa en profundidad y consistencia.
       return capToolOutput(
-        `OK: buffered ${normalized} (${content.length} chars) — will be written after all tool calls complete`,
+        renderAgentText('okBuffered', { path: normalized, chars: String(content.length) }),
       )
     }
 
     function listDir(relPath: string): string {
       const p = relPath?.trim() || '.'
-      if (p !== '.' && !isSafeRelPath(p)) return `[Error: path '${p}' escapes the project root]`
+      if (p !== '.' && !isSafeRelPath(p)) return renderAgentText('errorEscapes', { path: p })
       const normalized = p === '.' ? '.' : normalizeRelPath(p)
       let full: string
       try {
         full =
           normalized === '.' ? effectiveRoot : resolveProjectPath(effectiveRoot, normalized, 'read')
       } catch {
-        return `[Error: path '${relPath}' is outside the project]`
+        return renderAgentText('errorOutside', { path: relPath })
       }
       if (!existsSync(full) || !statSync(full).isDirectory()) {
-        return `[Error: not a directory: ${normalized}]`
+        return renderAgentText('errorNotDir', { path: normalized })
       }
       let raw: string
       try {
@@ -169,7 +185,7 @@ export const agenticEngine: ExecutorEngine = {
           entries.map((e) => (e.isDirectory() ? `${e.name}/` : e.name)).join('\n') ||
           '(empty directory)'
       } catch (e: any) {
-        return `[Error listing ${normalized}: ${e.message}]`
+        return renderAgentText('errorList', { path: normalized, message: e.message })
       }
       return capToolOutput(raw)
     }
@@ -177,16 +193,24 @@ export const agenticEngine: ExecutorEngine = {
     async function runCheck(cmd: string): Promise<string> {
       const check = declaredChecks.find((c) => c.cmd === cmd)
       if (!check) {
-        return `[Error: '${cmd}' is not a declared check for this task. Allowed: ${declaredChecks.map((c) => c.cmd).join(', ') || '(none declared)'}]`
+        return renderAgentText('errorCheckUndeclared', {
+          cmd,
+          allowed: declaredChecks.map((c) => c.cmd).join(', ') || '(none declared)',
+        })
       }
       const results = await runChecks([check], effectiveRoot, ctx.opts.logger)
       const r = results[0]
-      if (!r) return `[Error: check produced no result]`
+      if (!r) return agentText.errorCheckNone
       log.push(`run_check: ${cmd} → exit ${r.exitCode}${r.timedOut ? ' (timed out)' : ''}`)
       // A.3: capCheckOutput (cabeza+cola) en vez de head-only — los errores
       // viven al final del stderr y un truncado de cabeza los perdería.
       return capCheckOutput(
-        `exit ${r.exitCode}${r.timedOut ? ' (TIMED OUT)' : ''}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`,
+        renderAgentText('checkResult', {
+          exit: String(r.exitCode),
+          timeout: r.timedOut ? ' (TIMED OUT)' : '',
+          stdout: r.stdout,
+          stderr: r.stderr,
+        }),
       )
     }
 
@@ -197,7 +221,9 @@ export const agenticEngine: ExecutorEngine = {
     ): ToolExecutor {
       return async (_name, input) => {
         const parsed = check(schema, input)
-        return parsed.ok ? run(parsed.data) : `[Error: invalid input for ${name}: ${parsed.error}]`
+        return parsed.ok
+          ? run(parsed.data)
+          : renderAgentText('errorInvalidInput', { name, error: parsed.error })
       }
     }
     const pathSchema = z.string().refine((value) => value.trim().length > 0, 'must not be empty')
@@ -222,33 +248,7 @@ export const agenticEngine: ExecutorEngine = {
       ),
     })
 
-    const toolInstructions = [
-      '## TOOLS',
-      `You have tools to explore and edit this project: read_file, list_dir, run_check, write_file.`,
-      `Files expected to change: ${ctx.task.output.join(', ')}. Edit any other file the task needs; never modify .git/, .orchestos/ or orchestos.config.yaml.`,
-      // Q.2 (Mes 26, 2026-08-06) — antes decía `checks you can run` (opcional) y
-      // `when written and correct, stop` (correcto = autoevaluado). Eso invitaba
-      // exactamente al modo de fallo de `verification-before-completion`
-      // (superpowers, importada en Q.1): afirmar que está listo sin evidencia
-      // fresca. El harness re-corre los checks después y atrapa la mentira, pero
-      // SOLO si hay checks declarados — `defaultChecksFor()` no genera ninguno
-      // para Python/Rust/Go/C#/markdown. Es redacción, no maquinaria nueva: la
-      // disciplina es transversal a toda corrida agéntica, así que vive acá y no
-      // en una skill que tendría que ganar un slot de selección.
-      declaredChecks.length > 0
-        ? `Declared checks for this task: ${declaredChecks.map((c) => c.cmd).join(', ')}. Run them with run_check before you stop — do not judge your work correct by inspection alone.`
-        : `No deterministic checks are declared for this task. Read back what you wrote with read_file before you stop — that is your only available evidence.`,
-      `Stop calling tools only when every declared output file is written AND you hold evidence it is correct: a check you ran, or file content you read back. Then reply with a short summary of what you did and what evidence you have.`,
-    ].join('\n')
-
-    const system = [
-      ctx.effectiveContext,
-      ctx.skillInstructions,
-      ctx.instinctBlock,
-      toolInstructions,
-    ]
-      .filter(Boolean)
-      .join('\n\n')
+    const system = buildAgenticSystem(ctx, declaredChecks)
 
     const loopResult = await runToolLoop(ctx.providerName, ctx.model, {
       system,

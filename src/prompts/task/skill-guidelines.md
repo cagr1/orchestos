@@ -1,0 +1,2 @@
+## SKILL GUIDELINES: {{name}}
+{{sections}}

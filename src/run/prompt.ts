@@ -1,4 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { render } from '../prompts/render.ts'
+import acceptanceCriteria from '../prompts/task/acceptance-criteria.md' with { type: 'text' }
+import defaultContext from '../prompts/task/default-context.md' with { type: 'text' }
+import previousFailureText from '../prompts/task/previous-failure.md' with { type: 'text' }
+import unsafeInput from '../prompts/task/unsafe-input.md' with { type: 'text' }
+import {
+  renderTaskDescription,
+  renderTaskInput,
+  renderTaskOutputContract,
+} from '../prompts/task-text.ts'
 import { classifyTask } from '../router/classify.ts'
 import { buildSkillInstructions } from '../skills/catalog.ts'
 import type { Task } from '../tasks/schema.ts'
@@ -26,25 +36,22 @@ export function buildPrompt(
   const guidelines = skillGuidelines ?? loadSkillGuidelines(task, projectRoot)
 
   const system = [
-    contextText || '# Project context\nNo AGENTS.md found.',
+    contextText || defaultContext.trimEnd(),
     guidelines,
     roadmapInstructions ?? '',
     instinctBlock ?? '',
-    `\n## OUTPUT CONTRACT`,
-    `You may ONLY write to these files: ${task.output.join(', ')}`,
-    `Output each file using EXACTLY this format — nothing else before the first delimiter or after the last:`,
-    ...task.output.map((p) => `<<<FILE:${p}>>>\n(full file content)\n<<<ENDFILE>>>`),
-    `Replace the placeholder with the actual file content. No JSON, no markdown fences, no extra text.`,
+    `\n${renderTaskOutputContract(task.output)}`,
   ]
     .filter(Boolean)
     .join('\n')
 
-  let userContent = `Task: ${task.description}\n`
+  let userContent = `${renderTaskDescription(task.description)}\n`
   const criteria = (task.acceptance_criteria ?? [])
     .map((c) => c.replace(/\s+/g, ' ').trim())
     .filter(Boolean)
   if (criteria.length > 0) {
-    userContent += `\n## ACCEPTANCE CRITERIA\nThe result is reviewed against each of these criteria; satisfy every one:\n${criteria.map((c, i) => `${i + 1}. ${c}`).join('\n')}\n`
+    const numbered = criteria.map((c, i) => `${i + 1}. ${c}`).join('\n')
+    userContent += `\n${render(acceptanceCriteria.trimEnd(), { criteria: numbered })}\n`
   }
   for (const file of task.input) {
     let fullPath: string
@@ -52,11 +59,11 @@ export function buildPrompt(
       fullPath = resolveProjectPath(projectRoot, file, 'read')
     } catch (error) {
       if (!(error instanceof PathPolicyError)) throw error
-      userContent += `\nWarning: skipped unsafe input ${file}\n`
+      userContent += `\n${render(unsafeInput.trimEnd(), { path: file })}\n`
       continue
     }
     if (existsSync(fullPath)) {
-      userContent += `\n### ${file}\n\`\`\`\n${readFileSync(fullPath, 'utf-8')}\n\`\`\`\n`
+      userContent += `\n${renderTaskInput('###', file, readFileSync(fullPath, 'utf-8'))}\n`
     }
   }
 
@@ -66,7 +73,7 @@ export function buildPrompt(
       previousFailure.length <= 2000
         ? previousFailure
         : `${head}\n…\n${previousFailure.slice(-(2000 - head.length - 3))}`
-    userContent += `\n## PREVIOUS ATTEMPT FAILED\nThe last attempt at this task failed for this reason:\n${truncated}\nFix the cause described above. Do not repeat the same mistake.`
+    userContent += `\n${render(previousFailureText.trimEnd(), { reason: truncated })}`
   }
 
   return { system, userContent }

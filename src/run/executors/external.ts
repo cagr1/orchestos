@@ -29,6 +29,7 @@ import { join } from 'node:path'
 import { recordClaudeRateLimitEvent } from '../../../scripts/session-status.ts'
 import {
   type DevApprovalMode,
+  resolveTaskPolicy,
   resolveTurnPolicy,
   type TurnPolicy,
 } from '../../agent-policy/turn-policy.ts'
@@ -57,7 +58,9 @@ import type { ExecutorEngine, ExecutorOutcome } from './types.ts'
 import { readWorktreeDiff } from './worktree-diff.ts'
 
 /** UI.8.6 — herramientas de una tarea en Claude; `describePermissions` lo lee de acá. */
-export const CLAUDE_TASK_ALLOWED_TOOLS = 'Edit,MultiEdit,Write,Read,Glob,Grep,Bash'
+export const CLAUDE_TASK_ALLOWED_TOOLS = resolveTaskPolicy({ engine: 'external' }).claudeTools.join(
+  ',',
+)
 
 export const CLAUDE_TASK_SETTINGS = JSON.stringify({
   sandbox: {
@@ -216,12 +219,12 @@ function resolvedCliModel(parsed: ClaudeCodeJson): string | undefined {
 
 // -- prompt (decisión a: contrato vía prompt explícito, no el único control) ----
 
-function buildSystemPrompt(ctx: Parameters<ExecutorEngine['run']>[0]): string {
+export function buildSystemPrompt(ctx: Parameters<ExecutorEngine['run']>[0]): string {
   return [
     ctx.effectiveContext,
     ctx.skillInstructions,
     ctx.instinctBlock,
-    ...taskScopeLines(ctx.task.output),
+    ...taskScopeLines(ctx.task.output, resolveTaskPolicy({ engine: 'external' })),
   ]
     .filter(Boolean)
     .join('\n\n')
@@ -292,7 +295,10 @@ export function buildClaudeArgs(
     '--append-system-prompt',
     systemPrompt,
     '--allowedTools',
-    approvals && approvals.mode !== 'full' ? CLAUDE_CHAT_TOOLS : CLAUDE_TASK_ALLOWED_TOOLS,
+    resolveTaskPolicy({
+      engine: 'external',
+      approvalMode: approvals?.mode,
+    }).claudeAllowedTools.join(','),
   ]
   const cliModel = orchestosModelToCliModel(model)
   if (cliModel) args.push('--model', cliModel)

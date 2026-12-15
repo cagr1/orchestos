@@ -42,7 +42,11 @@ import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { codexAdapter } from '../../../scripts/context-adapters.ts'
-import { resolveTurnPolicy, type TurnPolicy } from '../../agent-policy/turn-policy.ts'
+import {
+  resolveTaskPolicy,
+  resolveTurnPolicy,
+  type TurnPolicy,
+} from '../../agent-policy/turn-policy.ts'
 import { systemGitProbe } from '../../chat/context-delta.ts'
 import { orchestosDir } from '../../config/orchestos-home.ts'
 import {
@@ -73,7 +77,8 @@ import type { ExecutorEngine, ExecutorOutcome } from './types.ts'
 import { readWorktreeDiff } from './worktree-diff.ts'
 
 /** UI.8.6 — sandbox de una tarea en Codex; `describePermissions` lo lee de acá. */
-export const CODEX_TASK_SANDBOX = 'workspace-write'
+const codexTaskPolicy = resolveTaskPolicy({ engine: 'codex' })
+export const CODEX_TASK_SANDBOX = codexTaskPolicy.codexSandbox
 
 export class ExecutorCodexError extends Error {}
 
@@ -141,12 +146,12 @@ function codexCostUnmeasurableMessage(orchestosModel: string | undefined): strin
   ].join(' ')
 }
 
-function buildCodexPrompt(ctx: Parameters<ExecutorEngine['run']>[0]): string {
+export function buildCodexPrompt(ctx: Parameters<ExecutorEngine['run']>[0]): string {
   return [
     ctx.effectiveContext,
     ctx.skillInstructions,
     ctx.instinctBlock,
-    ...taskScopeLines(ctx.task.output),
+    ...taskScopeLines(ctx.task.output, resolveTaskPolicy({ engine: 'codex' })),
     ctx.prompt.userContent,
   ]
     .filter(Boolean)
@@ -169,8 +174,9 @@ export function buildCodexArgs(
     'never',
     '-c',
     'model_reasoning_summary=auto',
-    '-c',
-    'sandbox_workspace_write.network_access=true',
+    ...(codexTaskPolicy.commandNetwork
+      ? ['-c', 'sandbox_workspace_write.network_access=true']
+      : []),
     ...CODEX_LEAN_ARGS,
   ]
   if (model) args.push('-m', model)
@@ -195,8 +201,9 @@ export function buildCodexResumeArgs(
     'sandbox_mode="workspace-write"',
     '-c',
     'model_reasoning_summary=auto',
-    '-c',
-    'sandbox_workspace_write.network_access=true',
+    ...(codexTaskPolicy.commandNetwork
+      ? ['-c', 'sandbox_workspace_write.network_access=true']
+      : []),
     ...CODEX_LEAN_ARGS,
   ]
   if (model) args.push('-m', model)

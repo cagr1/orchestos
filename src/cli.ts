@@ -32,6 +32,14 @@ import { buildProfile } from './detect/profile.ts'
 import { buildRoadmapProfile, renderProjectProfileMarkdown } from './detect/roadmap-profile.ts'
 import { generateAgentsMd, type StackProfile } from './generators/agents-md.ts'
 import { generateContextJson } from './generators/context-json.ts'
+import cliDefaultContext from './prompts/task/cli-default-context.md' with { type: 'text' }
+import cliInputFiles from './prompts/task/cli-input-files.md' with { type: 'text' }
+import {
+  renderSkillGuidelines,
+  renderTaskDescription,
+  renderTaskInput,
+  renderTaskOutputContract,
+} from './prompts/task-text.ts'
 import { classifyTask } from './router/classify.ts'
 import {
   contextWindowFor,
@@ -625,30 +633,26 @@ program
           // a buildPrompt(), bypasseaba el fallback ya arreglado: por el CLI, el
           // iron_law seguía sin llegar al ejecutor. Ahora usa buildSections().
           const skillDef = loadSkill(resolveEnabledSkillPath(opts.skill, root))
-          skillGuidelines = `\n## SKILL GUIDELINES: ${skillDef.name}\n${buildSections(skillDef).join('\n\n')}\n`
+          skillGuidelines = renderSkillGuidelines(skillDef.name, buildSections(skillDef))
         } catch (e: any) {
           console.warn(`[run] Skill "${opts.skill}" not found — continuing without it`)
         }
       }
 
       const system = [
-        projectContext || '# Project context\nNo AGENTS.md found. Run: orchestos init',
+        projectContext || cliDefaultContext.trimEnd(),
         skillGuidelines,
-        `\n## OUTPUT CONTRACT`,
-        `You may ONLY write to these files: ${allowedPaths.join(', ')}`,
-        `Output each file using EXACTLY this format — nothing else before the first delimiter or after the last:`,
-        ...allowedPaths.map((p) => `<<<FILE:${p}>>>\n(full file content)\n<<<ENDFILE>>>`),
-        `Replace the placeholder with the actual file content. No JSON, no markdown fences, no extra text.`,
+        `\n${renderTaskOutputContract(allowedPaths)}`,
       ].join('\n')
 
       // 3. Build user message
-      let userContent = `Task: ${opts.task}\n`
+      let userContent = `${renderTaskDescription(opts.task)}\n`
       if (inputFiles.length > 0) {
-        userContent += '\n### Input files:\n'
+        userContent += `\n${cliInputFiles.trimEnd()}\n`
         for (const f of inputFiles) {
           const fullPath = join(root, f)
           if (existsSync(fullPath)) {
-            userContent += `\n#### ${f}\n\`\`\`\n${readFileSync(fullPath, 'utf-8')}\n\`\`\`\n`
+            userContent += `\n${renderTaskInput('####', f, readFileSync(fullPath, 'utf-8'))}\n`
           } else {
             console.warn(`[run] Input file not found: ${f}`)
           }

@@ -1,4 +1,5 @@
 import { basename } from 'node:path'
+import { renderSkillGuidelines } from '../prompts/task-text.ts'
 import type { TaskClass } from '../router/classify.ts'
 import type { Task } from '../tasks/schema.ts'
 import type { SkillActivationMode, SkillDef } from './registry.ts'
@@ -211,8 +212,7 @@ export function buildSkillInstructions(
   phase: TaskClass,
   root = process.cwd(),
 ): { text: string; phaseSkills: PhaseSkillEvaluation[] } {
-  const render = (skill: SkillDef) =>
-    `\n## SKILL GUIDELINES: ${skill.name}\n${buildSections(skill).join('\n\n')}\n`
+  const render = (skill: SkillDef) => renderSkillGuidelines(skill.name, buildSections(skill))
   let text = ''
   let primaryId: string | undefined
   if (task.skill) {
