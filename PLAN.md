@@ -161,8 +161,11 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     tarjeta. Test `NORTE.2.6c` en `run-steps.test.ts`, rojo 2 de 9 con el código anterior. qa Codex: 2 hallazgos
     corregidos (`aud19` pasaba un `seq` como cursor; `Math.max(...)` con miles de pasos). No reproducido en vivo: la
     carrera dura milisegundos. Ejecutado por: Opus.
-  - [ ] **NORTE.2.6b — Reintento único tras 5 min de inactividad.** Después de 2.6a. Spec base con contratos
-    verificados y 5 huecos por cerrar antes de delegar: `docs/specs/NORTE.2.6b.md`.
+  - [ ] **NORTE.2.6b — Reintento único tras 5 min de inactividad.** Spec con huecos cerrados (analizar Codex 12-15;
+    reanudación de OpenCode server verificada en vivo): `docs/specs/NORTE.2.6b.md`.
+    - [ ] **2.6b.1** — Reglas comunes (presupuesto, costos, texto) + Claude external + Codex exec.
+    - [ ] **2.6b.2** — Codex app-server (interrupt + `turn/start` en el mismo hilo; proceso mudo para todos).
+    - [ ] **2.6b.3** — OpenCode run (`--session`) y server (mismo ID tras reiniciar `serve`).
   - [x] **NORTE.2.7 — Enter con un adjunto subiendo se pierde (causa de USO.82).** (ensayo 3, fase B)
     Enter o Send con subida en curso o modelos cargando deja fila "Pending" (X cancela; se cancela al cambiar de
     hilo) y sale al quedar listo, a la cola si el turno sigue (`sendMustWait`, reemplaza el ref de CI.25). El
