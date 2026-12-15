@@ -16,6 +16,12 @@ import {
   type RunRecord,
   listRunsByTaskId as realListRunsByTaskId,
 } from '../db/runs.ts'
+import {
+  diagnoseCheckLine,
+  diagnosePromptText,
+  diagnoseRunBlock,
+  diagnoseSystemText,
+} from '../prompts/run-text.ts'
 import { calcCost } from '../router/pricing.ts'
 import { clientFromAssignment, roleClient } from '../router/role-runner.ts'
 import { redactSensitive } from '../security/secrets.ts'
@@ -67,16 +73,11 @@ const FAILURE_SUGGESTIONS = {
   unknown: 'Read the recorded provider error and resolve it before retrying.',
 } satisfies Record<RunFailureKind, string>
 
-const PATTERNS_DESCRIPTION = `
-- deterministic_check: A check (shell command) failed repeatedly. The task output doesn't meet a deterministic condition.
-- qa_specific_criterion: The LLM's output failed a specific acceptance criterion in QA review, not a general issue.
-- parse_error: The LLM response did not contain the expected <<<FILE:...>>>...<<<ENDFILE>>> blocks.
-- rate_limit: The LLM provider returned a rate limit error, 429 status, or token quota exceeded.
-- scope_creep: The task is too large — too many files, too much code, or vague description that causes the LLM to produce partial/broken output.
-- unknown: None of the above patterns clearly match.
-`
-
-function buildDiagnosePrompt(taskId: string, description: string, runs: RunRecord[]): string {
+export function buildDiagnosePrompt(
+  taskId: string,
+  description: string,
+  runs: RunRecord[],
+): string {
   const runsBlock = runs
     .map((r, i) => {
       const checks = parseJson<
@@ -85,51 +86,42 @@ function buildDiagnosePrompt(taskId: string, description: string, runs: RunRecor
       const checksStr =
         checks.length > 0
           ? checks
-              .map(
-                (c) =>
-                  `  - cmd: ${redactSensitive(c.cmd)}  exit: ${c.exitCode}  elapsed: ${c.elapsedMs}ms${c.timedOut ? ' TIMED_OUT' : ''}`,
+              .map((c) =>
+                diagnoseCheckLine({
+                  cmd: redactSensitive(c.cmd),
+                  exitCode: String(c.exitCode),
+                  elapsedMs: String(c.elapsedMs),
+                  timedOut: c.timedOut ? ' TIMED_OUT' : '',
+                }),
               )
               .join('\n')
           : '  (none)'
 
-      return `### Run ${i + 1} (${r.created_at})
-status:     ${redactSensitive(r.status)}
-model:      ${redactSensitive(r.model)}
-provider:   ${redactSensitive(r.provider)}
-tokens:     ${r.input_tokens} in / ${r.output_tokens} out
-cost:       $${r.usd_cost.toFixed(6)}
-elapsed:    ${r.elapsed_ms}ms
-qa_verdict: ${redactSensitive(r.qa_verdict ?? 'N/A')}
-qa_reason:  ${redactSensitive(r.qa_reason ?? 'N/A')}
-result:     ${redactSensitive(r.result ?? 'N/A')}
-files_attempted: ${redactSensitive(r.files_attempted ?? 'N/A')}
-files_blocked:   ${redactSensitive(r.files_blocked ?? 'N/A')}
-checks:
-${checksStr}
-`
+      return diagnoseRunBlock({
+        index: String(i + 1),
+        createdAt: r.created_at,
+        status: redactSensitive(r.status),
+        model: redactSensitive(r.model),
+        provider: redactSensitive(r.provider),
+        inputTokens: String(r.input_tokens),
+        outputTokens: String(r.output_tokens),
+        cost: r.usd_cost.toFixed(6),
+        elapsedMs: String(r.elapsed_ms),
+        qaVerdict: redactSensitive(r.qa_verdict ?? 'N/A'),
+        qaReason: redactSensitive(r.qa_reason ?? 'N/A'),
+        result: redactSensitive(r.result ?? 'N/A'),
+        filesAttempted: redactSensitive(r.files_attempted ?? 'N/A'),
+        filesBlocked: redactSensitive(r.files_blocked ?? 'N/A'),
+        checks: checksStr,
+      })
     })
     .join('\n')
 
-  return `You are a failure diagnosis assistant. Analyze the following task and its last 3 runs to identify WHY the task failed permanently.
-
-TASK ID: ${redactSensitive(taskId)}
-DESCRIPTION: ${redactSensitive(description)}
-
-AVAILABLE PROVIDERS: openrouter, anthropic, openai, codex
-
-FAILURE PATTERNS:
-${PATTERNS_DESCRIPTION}
-
-RUNS (most recent first):
-${runsBlock}
-
-Respond with ONLY a JSON object — no markdown fences, no prose, no explanation:
-{
-  "pattern": "<one of the patterns above>",
-  "confidence": "high|medium|low",
-  "suggestion": "one or two sentences suggesting how to modify the task definition to fix this failure",
-  "details": "one sentence explaining the evidence that led to this conclusion"
-}`
+  return diagnosePromptText({
+    taskId: redactSensitive(taskId),
+    description: redactSensitive(description),
+    runs: runsBlock,
+  })
 }
 
 function parseJson<T>(raw: string | null | undefined, fallback: T): T {
@@ -218,7 +210,7 @@ export async function diagnoseTask(
     : roleClient(loadOrcheConfig(root), 'auxiliary', { cwd: root })
   const resp = await client.provider.chat({
     model: client.model,
-    system: 'You are a diagnostic assistant that outputs only JSON.',
+    system: diagnoseSystemText(),
     messages: [{ role: 'user', content: buildDiagnosePrompt(taskId, task.description, runs) }],
   })
 

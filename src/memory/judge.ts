@@ -8,6 +8,7 @@
  * NOT called inside upsertMemory — the caller determines when to judge.
  */
 
+import { judgePromptText, judgeSystemText } from '../prompts/run-text.ts'
 import type { ProviderClient } from '../providers/index.ts'
 
 export type ConflictRelation =
@@ -22,38 +23,6 @@ export interface ConflictJudgment {
   relation: ConflictRelation
   confidence: 'high' | 'medium' | 'low'
   explanation: string
-}
-
-const RELATIONS_DESCRIPTION = `
-- conflict_with: The two entries contradict each other on the same topic.
-- supersedes: The new entry replaces/obsoletes the existing one.
-- compatible: Both entries can coexist without contradiction.
-- scoped: The entries cover different scopes or aspects of the same topic.
-- related: The entries are topically related but not directly comparable.
-- not_conflict: The entries are unrelated or do not contradict each other.
-`
-
-function buildJudgePrompt(
-  entryA: { topicKey: string; content: string },
-  entryB: { topicKey: string; content: string },
-): string {
-  return `You are a memory conflict judge. Compare these two memory entries from the same project and determine their relationship.
-
-ENTRY A (topic: ${entryA.topicKey}):
-${entryA.content}
-
-ENTRY B (topic: ${entryB.topicKey}):
-${entryB.content}
-
-RELATIONSHIPS:
-${RELATIONS_DESCRIPTION}
-
-Respond with ONLY a JSON object — no markdown fences, no prose, no explanation:
-{
-  "relation": "<one of the relationships above>",
-  "confidence": "high|medium|low",
-  "explanation": "one sentence explaining why"
-}`
 }
 
 const VALID_RELATIONS: ConflictRelation[] = [
@@ -116,8 +85,8 @@ export async function judgeConflict(
 ): Promise<ConflictJudgment> {
   const resp = await client.provider.chat({
     model: client.model,
-    system: 'You are a memory conflict judge that outputs only JSON.',
-    messages: [{ role: 'user', content: buildJudgePrompt(entryA, entryB) }],
+    system: judgeSystemText(),
+    messages: [{ role: 'user', content: judgePromptText(entryA, entryB) }],
   })
 
   return parseJudgment(resp.text)

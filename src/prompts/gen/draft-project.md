@@ -1,0 +1,2 @@
+Contexto del proyecto:
+{{context}}

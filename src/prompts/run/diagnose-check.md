@@ -1,0 +1,1 @@
+  - cmd: {{cmd}}  exit: {{exitCode}}  elapsed: {{elapsedMs}}ms{{timedOut}}

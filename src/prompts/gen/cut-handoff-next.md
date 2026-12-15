@@ -1,0 +1,1 @@
+2. Handoff: rewrite NEXT.md as one present, not a log, under these headings (the next session reads them): ## Status (what closed, with SHAs), ## Next (what comes next, in order), ## Pending decisions (from the user). Traps that repeat become checks, not lines here. Drop lines no longer true.

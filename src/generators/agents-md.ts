@@ -1,6 +1,7 @@
 import type { Conventions } from '../detect/conventions.ts'
 import type { LangStat } from '../detect/languages.ts'
 import type { Manifest } from '../detect/manifest.ts'
+import { renderAgentsMd } from '../prompts/gen-text.ts'
 
 export interface StackProfile {
   manifest: Manifest
@@ -40,23 +41,13 @@ export function generateAgentsMd(profile: StackProfile): string {
       ? '\n- Schema changes go through Drizzle migrations.'
       : ''
 
-  return `# AGENTS.md — ${manifest.name}
-
-## Stack
-- Runtime: ${manifest.runtime}
-- Framework: ${manifest.framework}
-- Languages: ${langLine}
-
-## Conventions
-${conventionBullets.map((b) => `- ${b}`).join('\n')}
-
-## Useful commands
-${cmdLines}
-
-## Notes for AI agents
-- Edit only files explicitly requested.
-- Match existing code style — do not reformat unrelated code.
-- Do not introduce new dependencies without asking.
-- Do not run destructive commands (drop tables, delete files, git reset --hard) without explicit confirmation.${dbNote}
-`
+  return renderAgentsMd({
+    name: manifest.name,
+    runtime: manifest.runtime,
+    framework: manifest.framework,
+    languages: langLine,
+    conventions: conventionBullets.map((b) => `- ${b}`).join('\n'),
+    commands: cmdLines,
+    dbNote,
+  })
 }

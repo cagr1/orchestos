@@ -1,0 +1,1 @@
+- Respond ONLY with a valid JSON object — no markdown fences, no extra text, no explanations

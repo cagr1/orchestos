@@ -2,6 +2,18 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createPatch } from 'diff'
+import {
+  qaCheckLine,
+  qaChecksNone,
+  qaCriteriaBlock,
+  qaDeleted,
+  qaFile,
+  qaGateBlock,
+  qaScopeBlock,
+  qaSystem,
+  qaUntouched,
+  qaUserContent,
+} from '../prompts/run-text.ts'
 import type { ProviderClient } from '../providers/index.ts'
 import type { SkillDef } from '../skills/registry.ts'
 import { buildSections } from '../skills/targets/_shared.ts'
@@ -101,7 +113,6 @@ export function computeFileDiffs(
   })
 }
 
-const SCOPE_HEADER = '## Mechanical scope check (git, not the executor)'
 // Nombre que ninguna ruta relativa de output puede tener (no pisa un archivo real "scope-check").
 export const SCOPE_EVIDENCE_FILE = '<scope-check>'
 
@@ -129,73 +140,36 @@ export async function runQA(opts: {
 }): Promise<QAVerdict> {
   // USO.55: no sumar un "\n" a un archivo que ya termina en salto (QA veía una línea vacía falsa).
   const filesBlock = opts.written
-    .map((f) =>
-      f.binary
-        ? `### ${f.path}\n(binary file, not shown)`
-        : `### ${f.path}\n\`\`\`\n${f.content}${f.content.endsWith('\n') ? '' : '\n'}\`\`\``,
-    )
+    .map((f) => qaFile(f.path, f.content, Boolean(f.binary)))
     .join('\n\n')
-  const scopeBlock = opts.changedPaths
-    ? `${SCOPE_HEADER}\nModified paths: ${opts.changedPaths.join(', ') || '(none)'}\nPaths outside declared outputs: none\n\n`
-    : ''
+  const scopeBlock = opts.changedPaths ? qaScopeBlock(opts.changedPaths.join(', ') || '(none)') : ''
 
   const hasCriteria = opts.acceptance_criteria && opts.acceptance_criteria.length > 0
 
   const gateBlock = (opts.gateSkills ?? [])
     .filter((s) => s.id !== 'qa-structured')
-    .map(
-      (s) =>
-        `\n## GATE: ${s.name}\nThis gate is mandatory — it was NOT chosen by you, it activated because the task matched its trigger conditions. Apply it in addition to everything else below; do not skip it because the rest of the review already looks fine.\n${buildSections(s).join('\n\n')}`,
-    )
+    .map((s) => qaGateBlock(s.name, buildSections(s).join('\n\n')))
     .join('\n')
 
-  const system =
-    (hasCriteria
-      ? [
-          'You are a QA reviewer. You receive a task description, specific acceptance criteria, and the files an LLM wrote.',
-          'Evaluate EACH criterion independently. A single failing criterion makes the whole verdict "fail".',
-          'For criteria in WHEN/THEN format: verify that the implementation handles the WHEN condition and produces the THEN result.',
-          'Respond with ONLY a JSON object — no markdown fences, no prose:',
-          '{ "verdict": "pass" | "fail", "reason": "one short sentence summarizing result", "criteria": [ { "text": "...", "pass": true | false, "unverified": true | false (optional), "evidence": { "file": "path/to/file", "excerpt": "literal excerpt from that file" } } ] }',
-          'The "criteria" array must have one entry per criterion, in the same order as given.',
-          'Copy each criterion into "text" EXACTLY as given, without the numbering. Do not paraphrase, duplicate, replace, or omit criteria.',
-          'For every criterion with pass: true, evidence is REQUIRED: cite a literal excerpt from one of the written files using its relative path.',
-          'A criterion requesting external facts (websites, prices, third-party data, or live behavior) is satisfied if the file addresses it with the fact, or explicitly marks it as unverified and explains why. In the latter case, set unverified: true and pass: true, and cite the literal passage marking the fact as unverified with its reason.',
-          'Never use unverified for anything verifiable in the written files themselves, such as structure, tables, language, or code. Missing content, placeholders, or evidence contradicting a criterion must fail.',
-          'If no written file contains evidence that satisfies a criterion, mark that criterion pass: false.',
-          `If a "${SCOPE_HEADER.slice(3)}" block is present, it is authoritative for which paths changed: for criteria about which files were modified, cite it with file "${SCOPE_EVIDENCE_FILE}" and a literal excerpt of that block.`,
-          'If the checks block says that no mechanical verification ran, be maximally skeptical: a pass can only rely on reading the files.',
-        ].join('\n')
-      : [
-          'You are a QA reviewer. You receive a task description and the files an LLM wrote to fulfill it.',
-          'Your job: decide if the output addresses the task.',
-          'Respond with ONLY a JSON object — no markdown fences, no prose:',
-          '{ "verdict": "pass" | "fail", "reason": "one short sentence" }',
-          'Verdict "fail" if: files are empty, contain placeholders/TODOs, do not address the task, or are obviously broken.',
-          'Verdict "pass" if: files are non-trivial, on-topic, and a reasonable attempt at the task.',
-          'If the checks block says that no mechanical verification ran, be maximally skeptical: a pass can only rely on reading the files.',
-        ].join('\n')) + gateBlock
+  const system = qaSystem(Boolean(hasCriteria), SCOPE_EVIDENCE_FILE) + gateBlock
 
   const criteriaBlock = hasCriteria
-    ? `\n## Acceptance criteria (evaluate each)\n${opts.acceptance_criteria!.map((c, i) => `${i + 1}. ${c}`).join('\n')}\n`
+    ? qaCriteriaBlock(opts.acceptance_criteria!.map((c, i) => `${i + 1}. ${c}`).join('\n'))
     : ''
 
-  const userContent =
-    `## Task description\n${opts.description}\n` +
-    criteriaBlock +
-    `\n## Declared output files\n${opts.output.join(', ')}\n\n` +
-    (opts.untouchedDeclared?.length
-      ? `Declared but unchanged (may already be correct): ${opts.untouchedDeclared.join(', ')}\nJudge by the acceptance criteria, not by whether every declared file was touched.\n\n`
-      : '') +
-    `## Checks executed\n${
+  const userContent = qaUserContent({
+    description: opts.description,
+    criteria: criteriaBlock,
+    output: opts.output.join(', '),
+    untouched: opts.untouchedDeclared?.length ? qaUntouched(opts.untouchedDeclared.join(', ')) : '',
+    checks:
       opts.checksResults.length > 0
-        ? opts.checksResults.map((c) => `- ${c.cmd} — exitCode: ${c.exitCode}`).join('\n')
-        : 'NINGUNA verificación mecánica corrió.'
-    }\n\n` +
-    scopeBlock +
-    (opts.deletedPaths?.length ? `Deleted: ${opts.deletedPaths.join(', ')}\n\n` : '') +
-    `## Files written\n${filesBlock}\n\n` +
-    `Return your JSON verdict now.`
+        ? opts.checksResults.map((c) => qaCheckLine(c.cmd, c.exitCode)).join('\n')
+        : qaChecksNone(),
+    scope: scopeBlock,
+    deleted: opts.deletedPaths?.length ? qaDeleted(opts.deletedPaths.join(', ')) : '',
+    files: filesBlock,
+  })
 
   const resp = await opts.provider.chat({
     model: opts.model,

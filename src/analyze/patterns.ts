@@ -12,6 +12,11 @@
  */
 
 import { loadOrcheConfig } from '../config/load.ts'
+import {
+  renderPatternsFailBlock,
+  renderPatternsSystem,
+  renderPatternsUser,
+} from '../prompts/gen-text.ts'
 import { clientFromAssignment, roleClient } from '../router/role-runner.ts'
 
 // ---------------------------------------------------------------------------
@@ -104,24 +109,17 @@ export function groupRunsByOutcome(runs: RunSummary[]): RunOutcomeGroups {
 // S30.2 — LLM pattern analysis
 // ---------------------------------------------------------------------------
 
-const ANALYZE_SYSTEM = `You are a continuous-learning assistant for an AI task runner.
-Analyze the run history provided and identify recurring patterns that lead to failures or inefficiencies.
-Separate the observed symptom from its cause. For each pattern, suggest a concrete fix.
-Set layer to "product" when the cause is OrchestOS checks, configuration, contract or prompt,
-and "agent" when it is the agent's work. State cause in one sentence citing the supplied run ids;
-never invent run ids.
-Output ONLY a JSON array of PatternSuggestion objects — no prose, no markdown fences:
-[{ "pattern": "short name", "frequency": <int>, "fix_hint": "one concrete action", "confidence": "high|medium|low", "layer": "agent|product", "cause": "cause with run ids" }]
-Return an empty array [] if fewer than 3 runs or no clear patterns exist.`
+export const ANALYZE_SYSTEM = renderPatternsSystem()
 
-function buildAnalyzePrompt(groups: RunOutcomeGroups): string {
-  const failBlock =
+export function buildAnalyzePrompt(groups: RunOutcomeGroups): string {
+  const failBlock = renderPatternsFailBlock(
     groups.failReasons.length > 0
-      ? `QA failure reasons (sample):\n${groups.failReasons
+      ? groups.failReasons
           .slice(0, 5)
           .map((r) => `  - ${r}`)
-          .join('\n')}`
-      : 'QA failure reasons: (none)'
+          .join('\n')
+      : null,
+  )
 
   const modelBlock = Object.entries(groups.topModels)
     .sort((a, b) => b[1] - a[1])
@@ -129,17 +127,18 @@ function buildAnalyzePrompt(groups: RunOutcomeGroups): string {
     .map(([m, n]) => `  ${m}: ${n} runs`)
     .join('\n')
 
-  return `Run history summary (last ${groups.total} runs):
-  run_ids: ${groups.runIds.join(', ')}
-  pass: ${groups.qaPass}  fail: ${groups.qaFail}  blocked: ${groups.blocked}  parse_error: ${groups.parseError}
-  avg_cost: $${groups.avgCostUsd.toFixed(4)}  avg_elapsed: ${Math.round(groups.avgElapsedMs / 1000)}s
-
-${failBlock}
-
-Top models used:
-${modelBlock}
-
-Identify patterns and suggest fixes. Separate symptoms from causes in OrchestOS or agent work. Cite run ids in cause.`
+  return renderPatternsUser({
+    total: String(groups.total),
+    runIds: groups.runIds.join(', '),
+    pass: String(groups.qaPass),
+    fail: String(groups.qaFail),
+    blocked: String(groups.blocked),
+    parseError: String(groups.parseError),
+    avgCost: groups.avgCostUsd.toFixed(4),
+    avgElapsed: String(Math.round(groups.avgElapsedMs / 1000)),
+    failBlock,
+    models: modelBlock,
+  })
 }
 
 export async function analyzeRunPatterns(

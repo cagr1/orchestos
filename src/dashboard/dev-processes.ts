@@ -4,6 +4,12 @@ import { connect } from 'node:net'
 import { join } from 'node:path'
 import { parseJson, z } from '../boundary/index.ts'
 import { parseTerminalCommand, RUN_IN_TERMINAL_RESPONSE } from '../mcp/run-in-terminal.ts'
+import {
+  renderDevAlreadyRunning,
+  renderDevExited,
+  renderDevReplaced,
+  renderDevStarted,
+} from '../prompts/gen-text.ts'
 import { packageManagerFor } from '../run/checks.ts'
 import { createTerminalSession, resolveShellCommand } from './terminal.ts'
 
@@ -111,15 +117,14 @@ export async function describeDevStart(result: {
   const deadline = Date.now() + devStartWait.ms
   while (!replaced() && !entry.url && entry.code === null && Date.now() < deadline)
     await Bun.sleep(200)
-  if (replaced()) return `Replaced by \`${entry.command}\` in the same Dev terminal.`
-  if (entry.url)
-    return `Started in a Dev terminal, serving ${entry.url} — call preview_navigate with that URL.`
+  if (replaced()) return renderDevReplaced(entry.command)
+  if (entry.url) return renderDevStarted(entry.url)
   if (entry.code !== null) {
     const output = entry.buffer
       .toString()
       .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
       .slice(-1500)
-    return `The command exited with code ${entry.code}. Last output:\n${output}`
+    return renderDevExited(entry.code, output)
   }
   return RUN_IN_TERMINAL_RESPONSE
 }
@@ -206,7 +211,7 @@ async function startServer(
     })
   // `npm install && npm run dev` (Browser, o antes de instalar) y `npm run dev` son el mismo servidor.
   if (current.code === null && withoutInstall(current.command) === withoutInstall(command))
-    return { entry: current, text: 'Already running in a Dev terminal.' }
+    return { entry: current, text: renderDevAlreadyRunning() }
   const previous = current.session
   current.generation = (current.generation ?? 0) + 1
   await previous?.close()
@@ -240,7 +245,7 @@ export async function stopDevProcess(entry: Managed, probe = portIsFree) {
   return { portFree: false }
 }
 export function restartDevProcess(entry: Managed) {
-  if (entry.code === null) return { entry, text: 'Already running in a Dev terminal.' }
+  if (entry.code === null) return { entry, text: renderDevAlreadyRunning() }
   return launch(entry)
 }
 export function subscribeDevProcess(entry: Managed, notify: (event: Event) => void) {

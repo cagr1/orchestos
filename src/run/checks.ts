@@ -2,6 +2,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { parseJson, z } from '../boundary/index.ts'
+import { checkStreamHeader, checkText } from '../prompts/run-text.ts'
 import type { Check } from '../tasks/schema.ts'
 import { detectWeb } from '../verify/web.ts'
 import { jsSyntaxCheckForHtmlFile, jsSyntaxCheckForJsFile } from './html-script-check.ts'
@@ -206,14 +207,18 @@ export interface CheckResult {
 export function formatCheckFailure(result: CheckResult, expectedExit: number): string {
   const cmd = result.cmd.length > 300 ? `${result.cmd.slice(0, 300)}…` : result.cmd
   let text = result.timedOut
-    ? `check timed out after ${result.elapsedMs}ms: ${cmd}`
-    : `check failed: ${cmd} exit ${result.exitCode} (expected ${expectedExit})`
+    ? checkText('timed-out', { elapsedMs: String(result.elapsedMs), cmd })
+    : checkText('failed', {
+        cmd,
+        exitCode: String(result.exitCode),
+        expected: String(expectedExit),
+      })
   for (const [name, stream] of [
     ['stderr', result.stderr],
     ['stdout', result.stdout],
   ]) {
     if (!stream) continue
-    const header = `\n--- ${name} (tail) ---\n`
+    const header = checkStreamHeader(String(name))
     const available = 1800 - text.length - header.length
     if (available > 0) text += header + stream.slice(-available)
   }

@@ -9,6 +9,7 @@
 import { realpathSync } from 'node:fs'
 import { getProject } from '../../db/projects.ts'
 import { listApplicable, recordInjected } from '../../instincts/store.ts'
+import { instinctBlockText } from '../../prompts/run-text.ts'
 import type { MiddlewareFn, RunContext } from '../middleware.ts'
 
 export const instinctApply: MiddlewareFn<RunContext> = async (ctx, next) => {
@@ -21,7 +22,7 @@ export const instinctApply: MiddlewareFn<RunContext> = async (ctx, next) => {
   const applicable = listApplicable(projectId)
   ctx.instinctIds = applicable.map((i) => i.id)
   if (applicable.length > 0) {
-    ctx.instinctBlock = `\n## INSTINCTS\n${applicable.map((i) => `- ${i.action}`).join('\n')}`
+    ctx.instinctBlock = instinctBlockText(applicable.map((i) => `- ${i.action}`).join('\n'))
   }
   recordInjected(ctx.instinctIds)
   await next()

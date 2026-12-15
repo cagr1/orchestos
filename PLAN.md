@@ -467,7 +467,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   de redirecciones (`preview.ts`). Ejecutado por Codex (spec) + Opus (fixes y gate).
   Gate en vivo: navegador Playwright real contra exosat (título, 200, captura; click e IP privada rechazados),
   `docs/done/evidence/USO.102/live.log`. Límite: DNS que resuelve a IP privada no se comprueba (sin resolver DNS).
-- [ ] **PROMPT.1 — Textos del agente fuera del código y capacidades de una sola fuente.** (Carlos, 12-15: "no debe
+- [x] **PROMPT.1 — Textos del agente fuera del código y capacidades de una sola fuente.** (Carlos, 12-15: "no debe
   haber texto escrito en el código"; punto de partida para mejorar al 100 %) Análisis Codex:
   `docs/reference/prompts-en-codigo-2026-12-15.md` — 18 sitios de `src/` arman texto para LLM con ternarios y
   concatenación; 5 grupos de instrucciones duplicadas; afirmaciones de capacidad decididas en otro archivo (la de red de
@@ -502,9 +502,22 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
     prompt dice shell propio también para OpenCode/genérico (ya lo decía); revisar en un ítem si no es cierto.
     Ejecutado por Sonnet (subagente, pedido de Carlos: Codex sin cupo); verificado por Opus: typecheck, lint, 1711/1712
     de `test:changed` (el rojo es USO.103: 1 de 4 aislado, igual que antes del cambio).
-  - [ ] **PROMPT.1d — Juez, generación y resúmenes.** (`run/qa.ts`, `context-delta.ts`, `dashboard/prompts/`)
+  - [x] **PROMPT.1d — Juez, ejecución, generación y resúmenes.** Parte i (`src/prompts/run/`, ~85 plantillas en 21
+    archivos: QA, juez de memoria, harness, graph-runner, checks, contract, verify web, diagnose, roadmap, tool-call)
+    y parte ii (`src/prompts/gen/`, 56: `/cut`, context-delta, dev-processes, project/setup/skills, curador,
+    AGENTS.md, patrones, scaffold y targets de skills, borrador de spec). Equivalencia byte a byte:
+    `src/run/run-prompt-equivalence.test.ts` (13) y `src/prompts/gen-prompt-equivalence.test.ts` (35 snapshots), ambos
+    probados en rojo. Quedan en código solo mensajes para el usuario y marcadores de datos. Ejecutado por 2 subagentes
+    Sonnet en paralelo; verificado por Opus: typecheck, lint, 1749 tests de `test:changed` en verde.
 - [ ] **USO.103 — `generic-cli.test.ts` "legacy custom CLI timeout…" falla 1 de 3 veces.** (12-15, aislado: 9/0, 8/1,
   9/0) Plazos reales en un test de inactividad (NORTE.2.6a); inyectar el reloj como en USO.91.3.
+- [x] **USO.104 — El cupo no refleja el uso hecho fuera de OrchestOS a tiempo.** (Carlos, 12-15: "estoy en Orca pero
+  debería reflejar su cuota en OrchestOS") El cupo ya era de la cuenta (API de Anthropic, app-server de Codex); el
+  retraso era de hasta ~2 min (UI cada 60 s + API de Claude 1/min). Hecho: `lastAgentActivity` (`scripts/session-status.ts`)
+  fecha la última escritura de cualquier transcript de Claude (`~/.claude/projects`) o Codex (`~/.codex/sessions`), de
+  cualquier programa; con uso nuevo la API de Claude se consulta cada 20 s (si no, 60 s); Codex reutiliza su lectura
+  si no hubo uso y tiene < 2 min (evita un app-server por sondeo); la UI pregunta cada 15 s. Tests en rojo con 60 s.
+  Gate en vivo: lectura real contra la API, `docs/done/evidence/USO.104/live.log`.
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).

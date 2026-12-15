@@ -51,7 +51,12 @@ import {
   fetchRegistrySkillContent,
 } from '../../skills/fetch.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
-import { CURATOR_SYSTEM, IMPORT_SYSTEM } from '../prompts/curator.ts'
+import {
+  CURATOR_SYSTEM,
+  curatorRetryMessage,
+  IMPORT_SYSTEM,
+  importFixMessage,
+} from '../prompts/curator.ts'
 import { checkSsrSafe } from '../ssrf.ts'
 import type {
   MutationResult,
@@ -506,10 +511,7 @@ async function normalizeImport(
   let lastError = error
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-    const userMessage =
-      attempt === 0
-        ? `Fix this invalid skill definition:\n\n${rawYaml}\n\nValidation error: ${lastError}`
-        : `Previous fix failed. Error: ${lastError}\n\nOriginal content:\n${rawYaml}\n\nPlease return a corrected JSON.`
+    const userMessage = importFixMessage(attempt, rawYaml, lastError)
 
     let raw: string
     try {
@@ -697,10 +699,7 @@ async function handleApiSkillsCurate(req: Request, root = process.cwd()): Promis
   let lastError = ''
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-    const userMessage =
-      attempt === 0
-        ? text
-        : `${text}\n\nPrevious attempt failed validation with this error: ${lastError}\nPlease fix the issue and return a corrected JSON.`
+    const userMessage = curatorRetryMessage(attempt, text, lastError)
 
     let raw: string
     try {

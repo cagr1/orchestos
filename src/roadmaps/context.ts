@@ -5,6 +5,7 @@ import {
   type RoadmapProfile,
   type RoadmapProfileOptions,
 } from '../detect/roadmap-profile.ts'
+import { roadmapGuidanceHeader, roadmapText } from '../prompts/run-text.ts'
 
 const MAX_PROFILE_CHARS = 4_000
 const MAX_DOC_CHARS = 4_000
@@ -40,9 +41,7 @@ function readBounded(
   }
   if (!existsSync(path)) return ''
   const content = readFileSync(path, 'utf-8')
-  return content.length <= max
-    ? content
-    : `${content.slice(0, max)}\n\n[roadmap truncado por presupuesto de contexto]`
+  return content.length <= max ? content : `${content.slice(0, max)}\n\n${roadmapText('truncated')}`
 }
 
 export async function loadRoadmapContext(
@@ -53,16 +52,12 @@ export async function loadRoadmapContext(
   const profile = await buildRoadmapProfile(root, options)
   const selected: string[] = []
   const missing: string[] = []
-  const sections: string[] = [
-    '## ROADMAP GUIDANCE',
-    'Usa estas guías como restricciones y contexto de trabajo.',
-    'Los estados `known`/`detected` no son evidencia de que el proyecto cumpla la práctica.',
-  ]
+  const sections: string[] = [roadmapGuidanceHeader()]
 
   const profilePath = 'docs/roadmaps/project-profile.md'
   const profileText = readBounded(root, profilePath, MAX_PROFILE_CHARS)
   if (profileText) {
-    sections.push(`\n### Perfil efectivo del proyecto\n${profileText}`)
+    sections.push(`\n${roadmapText('profile', { profile: profileText })}`)
   }
 
   const docs = [
@@ -81,10 +76,12 @@ export async function loadRoadmapContext(
       continue
     }
     const label =
-      'language' in item ? `Lenguaje: ${item.language}` : `Disciplina: ${item.discipline}`
-    const section = `\n### ${label} (${item.state})\n${content}`
+      'language' in item
+        ? roadmapText('label-language', { name: item.language })
+        : roadmapText('label-discipline', { name: item.discipline })
+    const section = `\n${roadmapText('doc', { label, state: item.state, content })}`
     if (used + section.length > MAX_TOTAL_CHARS) {
-      missing.push(`${label} — omitido por presupuesto de contexto`)
+      missing.push(roadmapText('omitted', { label }))
       continue
     }
     sections.push(section)
@@ -95,10 +92,10 @@ export async function loadRoadmapContext(
   const missingStates = [
     ...profile.disciplines
       .filter((d) => d.state === 'missing')
-      .map((d) => `disciplina ${d.discipline}`),
+      .map((d) => roadmapText('missing-discipline', { name: d.discipline })),
     ...profile.languageProfiles
       .filter((l) => l.state === 'missing')
-      .map((l) => `lenguaje ${l.language}`),
+      .map((l) => roadmapText('missing-language', { name: l.language })),
   ]
   const toolchain = new Set(profile.toolchain.map((t) => t.name))
   const missingTooling = profile.languageProfiles
@@ -107,19 +104,24 @@ export async function loadRoadmapContext(
         (l.language === 'Rust' && !toolchain.has('cargo')) ||
         (l.language === 'Go' && !toolchain.has('go')),
     )
-    .map((l) => `toolchain ${l.language}`)
+    .map((l) => roadmapText('missing-toolchain', { name: l.language }))
   const missingChecks = [...missingStates, ...missingTooling]
   if (missingChecks.length > 0) {
     sections.push(
-      `\n### Checks de roadmap ausentes\n${missingChecks.map((s) => `- ${s}: missing/blocked; no convertir en pass`).join('\n')}`,
+      `\n${roadmapText('missing-heading', {
+        lines: missingChecks.map((name) => roadmapText('missing-line', { name })).join('\n'),
+      })}`,
     )
   }
   const outputNeedsRust = output.some((p) => p.endsWith('.rs'))
   const outputNeedsGo = output.some((p) => p.endsWith('.go'))
-  if (outputNeedsRust && missingTooling.includes('toolchain Rust'))
-    sections.push('cargo no disponible: checks de Rust quedan missing; no convertir en pass')
-  if (outputNeedsGo && missingTooling.includes('toolchain Go'))
-    sections.push('go no disponible: checks de Go quedan missing; no convertir en pass')
+  if (
+    outputNeedsRust &&
+    missingTooling.includes(roadmapText('missing-toolchain', { name: 'Rust' }))
+  )
+    sections.push(roadmapText('no-cargo'))
+  if (outputNeedsGo && missingTooling.includes(roadmapText('missing-toolchain', { name: 'Go' })))
+    sections.push(roadmapText('no-go'))
   return {
     profile,
     markdown: sections.join('\n'),

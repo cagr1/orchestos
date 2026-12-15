@@ -10,6 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { checkText } from '../prompts/run-text.ts'
 import { normalizeRelPath, resolveProjectPath } from './path-policy.ts'
 
 export interface FileChange {
@@ -99,9 +100,10 @@ export function enforceContract(
 
   if (blocked.length > 0) {
     throw new Error(
-      `CONTRACT VIOLATION — LLM attempted to write files outside declared outputs:\n` +
-        blocked.map((p) => `  ✗ ${p}`).join('\n') +
-        `\nAllowed: ${normalizedAllowed.join(', ')}`,
+      checkText('contract-violation', {
+        blocked: blocked.map((path) => `  ${checkText('contract-blocked', { path })}`).join('\n'),
+        allowed: normalizedAllowed.join(', '),
+      }),
     )
   }
 

@@ -1,0 +1,1 @@
+2. Handoff: do not create NEXT.md; write the handoff as your final reply under a ## Handoff heading: what closed (with SHAs), what comes next and in what order, new traps, decisions pending; drop lines no longer true.

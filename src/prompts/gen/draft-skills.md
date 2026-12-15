@@ -1,0 +1,2 @@
+Skills instaladas disponibles:
+{{skills}}

@@ -1,6 +1,7 @@
 import type { FailurePattern } from '../agents/diagnose.ts'
 import { diagnoseTask } from '../agents/diagnose.ts'
 import type { OrcheConfig } from '../config/schema.ts'
+import { harnessText } from '../prompts/run-text.ts'
 import {
   loadTasks as loadTasksReal,
   updateTaskStatus as updateTaskStatusReal,
@@ -606,7 +607,7 @@ async function executeSingleTask(
       persist(taskId, {
         status: 'pending',
         retry_count: 0,
-        retry_reason: 'rate_limit — requeue once with backoff',
+        retry_reason: harnessText('rate-limit-requeue'),
       })
       console.error(`  ⏳ rate_limit → requeue after ${RATE_LIMIT_REQUEUE_DELAY_MS}ms`)
       await sleep(RATE_LIMIT_REQUEUE_DELAY_MS)

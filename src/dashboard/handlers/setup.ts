@@ -4,6 +4,7 @@ import { badRequest, readBody, z } from '../../boundary/index.ts'
 import { getProject } from '../../db/projects.ts'
 import { DB_PATH, db } from '../../db/sqlite.ts'
 import { listInstincts } from '../../instincts/store.ts'
+import { renderProviderPing } from '../../prompts/gen-text.ts'
 import { listSpecs } from '../../spec/store.ts'
 import { loadTasks, tasksPath } from '../../tasks/loader.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
@@ -327,7 +328,7 @@ const PROVIDER_CONFIGS: Record<
     }),
     body: JSON.stringify({
       model: 'deepseek/deepseek-v4-flash',
-      messages: [{ role: 'user', content: 'ping' }],
+      messages: [{ role: 'user', content: renderProviderPing() }],
       max_tokens: 1,
     }),
   },
@@ -342,7 +343,7 @@ const PROVIDER_CONFIGS: Record<
     body: JSON.stringify({
       model: 'claude-haiku-4-5',
       max_tokens: 1,
-      messages: [{ role: 'user', content: 'ping' }],
+      messages: [{ role: 'user', content: renderProviderPing() }],
     }),
   },
   openai: {
@@ -354,7 +355,7 @@ const PROVIDER_CONFIGS: Record<
     }),
     body: JSON.stringify({
       model: 'gpt-4o-mini',
-      messages: [{ role: 'user', content: 'ping' }],
+      messages: [{ role: 'user', content: renderProviderPing() }],
       max_tokens: 1,
     }),
   },

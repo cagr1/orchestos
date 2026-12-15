@@ -1,6 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import { lstatSync } from 'node:fs'
 import { join } from 'node:path'
+import {
+  renderDeltaChanged,
+  renderDeltaGitChanges,
+  renderDeltaGitCommits,
+  renderDeltaLastTurn,
+  renderDeltaRemoved,
+} from '../prompts/gen-text.ts'
 
 /**
  * USO.96 — lo que cambió desde el último turno, en vez de reenviar el system entero al retomar una sesión.
@@ -262,12 +269,12 @@ type GitChanges = Pick<GitState, 'commits' | 'worktreeChanges'>
 export function gitDelta(next: GitChanges): string {
   const out: string[] = []
   if (next.commits.length) {
-    out.push('Git since last turn:')
+    out.push(renderDeltaGitCommits())
     for (const commit of next.commits.slice(0, MAX_COMMITS)) out.push(`  ${commit}`)
     if (next.commits.length > MAX_COMMITS) out.push(`  +${next.commits.length - MAX_COMMITS} more`)
   }
   if (next.worktreeChanges.length) {
-    out.push('Uncommitted changes since last turn:')
+    out.push(renderDeltaGitChanges())
     for (const change of next.worktreeChanges) out.push(`  ${change}`)
   }
   return out.join('\n')
@@ -278,7 +285,7 @@ export function contextDelta(
   next: ContextSnapshot & GitChanges,
 ): string {
   if (!prev) return next.system
-  const out = [`Last turn: ${elapsed(prev.at, next.at)}`]
+  const out = [renderDeltaLastTurn(elapsed(prev.at, next.at))]
   const git = gitDelta(next)
   if (git) out.push(git)
   const before = splitSections(prev.system)
@@ -286,9 +293,9 @@ export function contextDelta(
   const changed = [...after].filter(([key, text]) => before.get(key) !== text)
   const removed = [...before.keys()].filter((key) => !after.has(key))
   if (changed.length || removed.length) {
-    out.push('', 'Changed sections (everything else is unchanged):')
+    out.push('', renderDeltaChanged())
     for (const [, text] of changed) out.push('', text)
-    if (removed.length) out.push('', ...removed.map((key) => `removed: ${key}`))
+    if (removed.length) out.push('', ...removed.map((key) => renderDeltaRemoved(key)))
   }
   return out.join('\n')
 }

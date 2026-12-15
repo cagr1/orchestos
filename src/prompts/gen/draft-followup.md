@@ -1,0 +1,1 @@
+Si hay turnos previos, la tarea a definir es la que el orquestador acaba de anunciar en su última respuesta: completa con los turnos previos lo que el mensaje actual no repite (archivos, alcance). No inventes archivos que nadie nombró.

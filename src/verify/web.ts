@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, statSync } from 'nod
 import { extname, join, relative, resolve, sep } from 'node:path'
 import type { Browser, Page } from 'playwright'
 import { parseJson, z } from '../boundary/index.ts'
+import { webText } from '../prompts/run-text.ts'
 import { packageManagerFor } from '../run/checks.ts'
 import { spawnTree, terminateTree } from '../run/process-tree.ts'
 
@@ -281,16 +282,30 @@ export function summarize(findings: WebFindings): { exitCode: number; text: stri
     errors.set(line, (errors.get(line) ?? 0) + 1)
   }
   const lines = [
-    `verify-web: ${errors.size ? 'FAIL' : 'PASS'} — ${findings.source} served at 390 and 1280 px`,
+    webText('summary', {
+      status: errors.size ? 'FAIL' : 'PASS',
+      source: findings.source,
+    }),
   ]
   for (const [error, count] of [...errors].slice(0, 40))
-    lines.push(`ERROR ${error}${count > 1 ? ` (×${count})` : ''}`)
+    lines.push(
+      count > 1
+        ? webText('error-repeated', { error, count: String(count) })
+        : webText('error', { error }),
+    )
   for (const viewport of findings.viewports)
     lines.push(
-      `OK ${viewport.width}px: ${viewport.images} images, ${viewport.links} links, ${viewport.screens} screens`,
+      webText('viewport', {
+        width: String(viewport.width),
+        images: String(viewport.images),
+        links: String(viewport.links),
+        screens: String(viewport.screens),
+      }),
     )
   if (findings.shots.length)
-    lines.push(`shots: ${findings.shots.join(' ')} (${findings.shots.length})`)
+    lines.push(
+      webText('shots', { shots: findings.shots.join(' '), count: String(findings.shots.length) }),
+    )
   return { exitCode: errors.size ? 1 : 0, text: lines.join('\n') }
 }
 
@@ -302,12 +317,12 @@ export async function verifyWeb(options: {
 }): Promise<{ exitCode: number; text: string }> {
   const { root, outDir, build } = options
   const project = detectWeb(root)
-  const skipped = (reason: string) => ({ exitCode: 0, text: `verify-web: SKIPPED — ${reason}` })
-  const failed = (reason: string) => ({ exitCode: 1, text: `verify-web: FAIL\nERROR ${reason}` })
-  if (project.kind === 'none') return skipped('not a web project')
+  const skipped = (reason: string) => ({ exitCode: 0, text: webText('skipped', { reason }) })
+  const failed = (reason: string) => ({ exitCode: 1, text: webText('failed', { reason }) })
+  if (project.kind === 'none') return skipped(webText('not-web'))
   if (project.kind === 'build' && build) {
     if (!existsSync(join(root, 'node_modules')))
-      return failed(`dependencies not installed: run ${project.pm} install`)
+      return failed(webText('no-dependencies', { pm: project.pm }))
     try {
       const proc = spawnTree(project.command, {
         cwd: root,
@@ -327,13 +342,23 @@ export async function verifyWeb(options: {
         ])
         if (exit !== 0 || timedOut)
           return failed(
-            `build failed\n${[stdout, stderr].filter(Boolean).join('\n').trim().split('\n').slice(-20).join('\n')}`,
+            webText('build-failed', {
+              detail: [stdout, stderr]
+                .filter(Boolean)
+                .join('\n')
+                .trim()
+                .split('\n')
+                .slice(-20)
+                .join('\n'),
+            }),
           )
       } finally {
         clearTimeout(timer)
       }
     } catch (error) {
-      return failed(`build failed\n${error instanceof Error ? error.message : String(error)}`)
+      return failed(
+        webText('build-failed', { detail: error instanceof Error ? error.message : String(error) }),
+      )
     }
   }
   const dir = project.kind === 'static' ? project.dir : outputDir(root)
@@ -343,8 +368,8 @@ export async function verifyWeb(options: {
       (name) =>
         ['next', 'nuxt', '@sveltejs/kit', 'astro'].includes(name) || name.startsWith('@remix-run/'),
     )
-    if (framework) return skipped(`${framework} renders on a server: not verified yet`)
-    return failed('build produced no index.html in dist/, build/ or out/')
+    if (framework) return skipped(webText('server-rendered', { framework }))
+    return failed(webText('no-index'))
   }
   let browser = options.browser
   let server: ReturnType<typeof serveStatic> | undefined
@@ -356,7 +381,9 @@ export async function verifyWeb(options: {
         chromiumBrowser = await chromium.launch({ headless: true })
       } catch (error) {
         return skipped(
-          `browser unavailable: ${error instanceof Error ? error.message : String(error)}`,
+          webText('browser-unavailable', {
+            message: error instanceof Error ? error.message : String(error),
+          }),
         )
       }
       browser = {
@@ -369,7 +396,8 @@ export async function verifyWeb(options: {
     findings.source = `${relative(root, dir) || '.'}/`
     return summarize(findings)
   } catch (error) {
-    if (error instanceof BrowserUnavailable) return skipped(`browser unavailable: ${error.message}`)
+    if (error instanceof BrowserUnavailable)
+      return skipped(webText('browser-unavailable', { message: error.message }))
     return failed(error instanceof Error ? error.message : String(error))
   } finally {
     try {

@@ -19,6 +19,7 @@ import { insertRun, listRunsByTaskId, type RunFailureKind } from '../db/runs.ts'
 import type { ContextWarning } from '../hooks/context-monitor.ts'
 import { checkContextHealth, type RunState, shouldCheck } from '../hooks/context-monitor.ts'
 import { recordInstinctOutcome } from '../instincts/store.ts'
+import { harnessText, resumeNote, savedAttemptNote } from '../prompts/run-text.ts'
 import { getProvider } from '../providers/index.ts'
 import { supportsToolCalling } from '../providers/tool-call.ts'
 import { autoRoute } from '../router/auto-route.ts'
@@ -60,6 +61,7 @@ import {
   taskEngineById,
   taskEngineForCli,
 } from './executors/task-engines.ts'
+
 import type { ExecutorEngine, ExecutorOutcome } from './executors/types.ts'
 import {
   isHostToolingArtifact,
@@ -201,7 +203,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         retryReason:
           reason +
           (t.saved_attempt && !reason.includes(t.saved_attempt)
-            ? `; rechazado guardado en ${t.saved_attempt}`
+            ? harnessText('saved-note', { path: t.saved_attempt })
             : ''),
       }
     }
@@ -430,7 +432,10 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     if (!worktree && t.saved_attempt && !dryRun) {
       const conflicts = restoreAttempt(projectRoot, t.saved_attempt, t.id, attemptBefore)
       if (conflicts.length) {
-        recoveryWarning = `No se sobrescribieron cambios del usuario: ${conflicts.join(', ')}; intento guardado en ${t.saved_attempt}`
+        recoveryWarning = harnessText('no-overwrite', {
+          conflicts: conflicts.join(', '),
+          path: t.saved_attempt,
+        })
         t.retry_reason = recoveryWarning
         if (tasksExist(projectRoot))
           updateTaskStatus(projectRoot, t.id, { retry_reason: t.retry_reason })
@@ -454,9 +459,9 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     ctx.prompt = {
       system,
       userContent: t.resume
-        ? `${userContent}\nEl worktree ya contiene tu intento anterior.`
+        ? `${userContent}${resumeNote()}`
         : t.saved_attempt
-          ? `${userContent}\nIntento anterior guardado en ${t.saved_attempt}. ${t.retry_reason ?? ''}`
+          ? `${userContent}${savedAttemptNote(t.saved_attempt, t.retry_reason ?? '')}`
           : userContent,
     }
 
@@ -970,7 +975,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       )
       .map(normalizeRelPath)
     if (missing.length > 0 && ctx.task.retry_count === 0) {
-      const reason = `missing declared output(s): ${missing.join(', ')}`
+      const reason = harnessText('missing-outputs', { paths: missing.join(', ') })
       const elapsedMissing = Math.round(performance.now() - t0)
       const runId = insertRun({
         roles_json: rolesJson(),
@@ -1106,7 +1111,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           ctx.task.retry_count + 1 >= MAX_RETRIES,
         )
         const saved =
-          !worktree && t.saved_attempt ? `; rechazado guardado en ${t.saved_attempt}` : ''
+          !worktree && t.saved_attempt ? harnessText('saved-note', { path: t.saved_attempt }) : ''
         const expectedExit =
           effectiveChecks.find((check) => check.cmd === firstFail.cmd)?.expect_exit ?? 0
         const reason = saved
@@ -1231,7 +1236,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           description: [
             ctx.task.description,
             ...(ctx.roadmapMissingChecks?.length
-              ? [`Roadmap checks missing (not pass): ${ctx.roadmapMissingChecks.join(', ')}`]
+              ? [harnessText('roadmap-missing', { checks: ctx.roadmapMissingChecks.join(', ') })]
               : []),
           ].join('\n\n'),
           output: ctx.task.output,
@@ -1258,7 +1263,9 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           ...(qaChangedPaths ? { changedPaths: qaChangedPaths } : {}),
         })
       } catch (e: any) {
-        const reason = `QA no pudo revisar: ${e instanceof Error ? e.message : String(e)}`
+        const reason = harnessText('qa-unavailable', {
+          error: e instanceof Error ? e.message : String(e),
+        })
         const runId = insertRun({
           roles_json: rolesJson(),
           failure_kind: 'unexpected',
@@ -1334,10 +1341,11 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
 
     if (qa.verdict === 'fail') {
       const recovery = preserveAttempt(
-        `Opinión del juez QA (${qa.model}): ${qa.reason}`,
+        harnessText('qa-opinion', { model: String(qa.model), reason: qa.reason }),
         ctx.task.retry_count + 1 >= MAX_RETRIES,
       )
-      const saved = !worktree && t.saved_attempt ? `; rechazado guardado en ${t.saved_attempt}` : ''
+      const saved =
+        !worktree && t.saved_attempt ? harnessText('saved-note', { path: t.saved_attempt }) : ''
       const retryCount = ctx.task.retry_count + 1
       const newStatus = retryCount >= MAX_RETRIES ? 'paused' : 'pending'
       const rejectedDiffs = computeFileDiffs(beforeContent, contractResult.written, after)
@@ -1516,7 +1524,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
   } catch (e: any) {
     const elapsed = Math.round(performance.now() - t0)
     const mergeConflict = e instanceof MergeConflictError
-    const reason = mergeConflict ? e.message : `unexpected: ${e.message}`
+    const reason = mergeConflict ? e.message : harnessText('unexpected', { message: e.message })
     let preserved: { resume?: Task['resume']; saved_attempt?: string; retryReason: string }
     try {
       preserved = preserveAttempt(reason)
@@ -1524,7 +1532,10 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       preserved = {
         resume: t.resume,
         saved_attempt: t.saved_attempt,
-        retryReason: `${reason}; no se pudo guardar el intento: ${saveError}`.replace(/\s+/g, ' '),
+        retryReason: harnessText('not-saved', { reason, error: String(saveError) }).replace(
+          /\s+/g,
+          ' ',
+        ),
       }
     }
     log.error(mergeConflict ? reason : `unexpected error: ${e.message}`)

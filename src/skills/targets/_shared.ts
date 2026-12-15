@@ -1,3 +1,9 @@
+import {
+  renderSkillExample,
+  renderSkillRationalization,
+  renderSkillVerifier,
+  skillHeading,
+} from '../../prompts/gen-text.ts'
 import type { SkillDef } from '../registry.ts'
 
 export const normalizeLanguageTarget = (language: string): string =>
@@ -7,52 +13,50 @@ export function buildSections(skill: SkillDef, detectedLanguage?: string): strin
   const sections: string[] = []
 
   if (skill.iron_law) {
-    sections.push('## Iron law')
+    sections.push(skillHeading.ironLaw())
     sections.push(skill.iron_law)
   }
 
   sections.push(skill.instructions)
 
   if (skill.when_to_use?.length) {
-    sections.push('## When to use')
+    sections.push(skillHeading.whenToUse())
     sections.push(...skill.when_to_use.map((w) => `- ${w}`))
   }
 
   if (skill.inputs_required?.length) {
-    sections.push('## Inputs required')
+    sections.push(skillHeading.inputs())
     sections.push(...skill.inputs_required.map((i) => `- ${i}`))
   }
 
   if (skill.anti_patterns?.length) {
-    sections.push('## Anti-patterns')
+    sections.push(skillHeading.antiPatterns())
     sections.push(...skill.anti_patterns.map((a) => `- ${a}`))
   }
 
   if (skill.common_rationalizations?.length) {
-    sections.push('## Common rationalizations')
+    sections.push(skillHeading.rationalizations())
     sections.push(
-      ...skill.common_rationalizations.map(
-        (r) => `- Excuse: ${r.excuse} → Refutation: ${r.refutation}`,
+      ...skill.common_rationalizations.map((r) =>
+        renderSkillRationalization(r.excuse, r.refutation),
       ),
     )
   }
 
   if (skill.red_flags?.length) {
-    sections.push('## Red flags')
+    sections.push(skillHeading.redFlags())
     sections.push(...skill.red_flags.map((f) => `- ${f}`))
   }
 
   if (skill.verifiers?.length) {
-    sections.push('## Verifiers')
-    sections.push(...skill.verifiers.map((v) => `Run after applying: \`${v}\``))
+    sections.push(skillHeading.verifiers())
+    sections.push(...skill.verifiers.map((v) => renderSkillVerifier(v)))
   }
 
   if (skill.examples?.length) {
-    sections.push('## Examples')
+    sections.push(skillHeading.examples())
     for (const ex of skill.examples) {
-      sections.push(`### ${ex.title}`)
-      sections.push(`**Input:** ${ex.input}`)
-      sections.push(`**Output:** ${ex.output}`)
+      sections.push(renderSkillExample(ex.title, ex.input, ex.output))
     }
   }
 
@@ -62,13 +66,13 @@ export function buildSections(skill: SkillDef, detectedLanguage?: string): strin
       skill.language_targets[normalizeLanguageTarget(detectedLanguage)] ??
       skill.language_targets.default
     if (langTarget) {
-      sections.push('## Language-specific guidance')
+      sections.push(skillHeading.language())
       if (langTarget.verifiers?.length) {
-        sections.push('### Verifiers')
-        sections.push(...langTarget.verifiers.map((v) => `Run after applying: \`${v}\``))
+        sections.push(skillHeading.languageVerifiers())
+        sections.push(...langTarget.verifiers.map((v) => renderSkillVerifier(v)))
       }
       if (langTarget.anti_patterns?.length) {
-        sections.push('### Anti-patterns')
+        sections.push(skillHeading.languageAntiPatterns())
         sections.push(...langTarget.anti_patterns.map((a) => `- ${a}`))
       }
     }
