@@ -539,6 +539,9 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   sitio); ▶ arranca y abre la página sola; corriendo: punto + puerto y ■; salida con error abre el log. Gate en vivo
   `bun run ui:gate uso106-servers` 2/2 (`docs/done/evidence/USO.106/`). Ejecutado por Codex (criterio, detenido a
   mitad por Carlos y terminado por Opus: fila sin el comando repetido, gate y evidencia).
+  Texto visible: "Servers" (título que separa los servidores de los sitios recientes) y "Exited (code)" (un ícono no
+  dice el código de salida).
+  Ejecutado por: Codex (criterio) + Claude Opus 5.5.
 - [ ] **USO.107 — El agente opera el navegador para verificar.** (Carlos, 12-15) El Preview (Playwright) solo tiene
   navigate/screenshot/console/click. Agregar `preview_scroll` (rueda real, por píxeles o hasta un elemento: Lenis y
   GSAP ScrollTrigger solo reaccionan a eventos reales), `preview_hover` (elemento o coordenadas), `preview_type`
