@@ -446,7 +446,9 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   razonamiento vacío sin partir grupos; "Worked for X" al cerrar el turno (`workedMs`, `thread/thinking.ts`) en Chat y
   Dev. En vivo (dashboard del worktree, sesión real de 238 s): de 14 "Thought" queda 1, el que tiene texto;
   "Worked for 3 m 58 s". QA Codex: 4 hallazgos corregidos (ID duplicado, Chat sin pasos, turno
-  interrumpido no cuenta tiempo caído, razonamiento vacío en vivo no reabre el anterior). Tests: `activity.test.ts`, `TurnActivity.test.ts`.
+  interrumpido no cuenta tiempo caído, razonamiento vacío en vivo no reabre el anterior).
+  Gate en vivo: Playwright en el navegador contra el dashboard del worktree con la DB real,
+  `docs/done/evidence/USO.101/live.log`. Texto visible: "Worked for" — una duración no se dice con un ícono. Tests: `activity.test.ts`, `TurnActivity.test.ts`.
 - [ ] **USO.102 — El agente dice que no tiene navegador hasta que Carlos abre el Browser.** (Carlos, 12-15) Primer
   mensaje "clona exosat.com": respondió que su shell no tiene red ni navegador; tras abrir el Browser interno sí lo usó
   (`preview_*`, "fetched N pages"). Diagnosticar si las herramientas del Preview solo existen con el panel abierto o si

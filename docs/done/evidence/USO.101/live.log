@@ -1,0 +1,10 @@
+USO.101 — gate en vivo, 2026-12-15, dashboard del worktree (PORT=4263, DB real), Playwright/Chromium.
+Sesión Dev 5b9b33b6 (proyecto prueba1), 3 turnos completados.
+worked: [ 'Worked for 12 s', 'Worked for 3 m 58 s', 'Worked for 7 s' ]
+Turno de 238 s: 14 pasos reasoning en DB (13 sin texto) → 1 cabecera "Thought" (la que tiene texto).
+Actividad visible del turno largo:
+  Ran 3 commands, fetched 2 pages / Ran 2 commands / Ran 2 commands, edited 5 files /
+  Ran 2 commands, edited 1 file, fetched 3 pages / Fetched 1 page / Thought / Edited 1 file, fetched 2 pages /
+  Fetched 1 page / Ran 1 command, fetched 2 pages / Worked for 3 m 58 s
+Chat: sesión 8d5ee3c3 → "Worked for 6 s", 0 "Thought" vacíos. Captura: dev.png
+DB: 181 de 186 pasos reasoning sin texto (sqlite3 ~/.orchestos/db.sqlite, chat_turn_steps).
