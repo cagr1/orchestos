@@ -188,6 +188,14 @@
       "closedDate": null
     },
     {
+      "id": "PROMPT.1",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "Textos del agente fuera del código y capacidades de una sola fuente",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.82",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

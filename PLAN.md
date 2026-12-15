@@ -467,6 +467,15 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   de redirecciones (`preview.ts`). Ejecutado por Codex (spec) + Opus (fixes y gate).
   Gate en vivo: navegador Playwright real contra exosat (título, 200, captura; click e IP privada rechazados),
   `docs/done/evidence/USO.102/live.log`. Límite: DNS que resuelve a IP privada no se comprueba (sin resolver DNS).
+- [ ] **PROMPT.1 — Textos del agente fuera del código y capacidades de una sola fuente.** (Carlos, 12-15: "no debe
+  haber texto escrito en el código"; punto de partida para mejorar al 100 %) Análisis Codex:
+  `docs/reference/prompts-en-codigo-2026-12-15.md` — 18 sitios de `src/` arman texto para LLM con ternarios y
+  concatenación; 5 grupos de instrucciones duplicadas; afirmaciones de capacidad decididas en otro archivo (la de red de
+  `chat-context.ts` causó USO.102; `create_task` "requiere aprobación" contradice el camino automático, `mcp/server.ts`).
+  480 textos de UI literales en 49 archivos (otro ítem). Plan, espera GO: (1) política efectiva por motor/modo/transporte
+  (shell, red, web, herramientas, raíces) que usan a la vez lanzadores y prompt; (2) textos en `prompts/` versionados
+  con variables tipadas y fragmentos compartidos; (3) test de contrato: prompt y lanzamiento del mismo turno coinciden;
+  (4) migrar por riesgo: chat → descripciones MCP/API → contratos de tarea y reintentos → juez, generación, resúmenes.
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).

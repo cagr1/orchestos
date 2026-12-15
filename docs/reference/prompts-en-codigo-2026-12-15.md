@@ -1,0 +1,48 @@
+las tareas CLI. `src/run/executors/task-prompt.ts:5–10`. |
+| `src/run/executors/cli-registry.ts:84–89,298–318` | Instrucciones del home aislado. ~6 L, —. La lectura sin modificación de rutas nombradas figura como instrucción; el settings de chat queda vacío y las herramientas se fijan en el lanzamiento. `src/run/executors/external.ts:597–599,625–664`. |
+
+### Tareas, revisión y generación
+
+| Archivo y líneas | Texto, tamaño y composición | Capacidad y cotejo |
+|---|---|---|
+| `src/run/prompt.ts:26–72`, `src/cli.ts:628–655` | Dos prompts one-shot, con delimitadores de archivos, entradas y, en el primero, criterios y fallo anterior truncado a ~2.000 caracteres. ~47 y ~28 L, T+C. | La lista de escritura coincide con la validación de ambos caminos. `src/run/harness.ts:739`, `src/cli.ts:758`, `src/run/contract.ts:84–105,117–119`. |
+| `src/run/executors/task-prompt.ts:3–23`, `src/run/executors/external.ts:214–222,904–926`, `src/run/executors/codex.ts:143–152,530`, `src/run/executors/opencode.ts:280,337–359`, `src/run/executors/generic-cli.ts:10–20` | Contrato CLI, contexto, skills, instintos y tarea. ~6 L de copia y ~10 L por ensamblador, C y T al reanudar. | Bash se incluye para tareas Claude y Codex solicita `workspace-writ
+| `src/run/executors/agentic.ts:39–93,110–201,225–251` | Cuatro descripciones de herramienta, guía de ejecución y resultados para el modelo. ~75 L de descripción y prompt más salidas variables, T+C. | Herramientas, rutas protegidas y checks declarados coinciden con el despacho y las validaciones. La escritura es en búfer y el harness aplica el contrato final. `src/run/executors/agentic.ts:100–107,
+| `src/run/executors/retry-prompt.ts:3–5`, `src/run/harness.ts:454–460,898,973,1101–1114,1261,1335–1339,1519–1527`, `src/run/checks.ts:206–220`, `src/run/graph-runner.ts:515–573,609` | Corrección sobre intento existente, estado del worktree, fallos de contrato/check/QA y razones persistidas que pueden volver al prompt. ~30 L de formateo disperso, T+C. La corrección para sesión retomada acota la ra
+| `src/run/qa.ts:85–103,127–205`, `src/run/harness.ts:1230–1258` | Juez por criterio o revisión general, diffs, evidencia literal, checks y gates. ~85 L, T+C. El alcance y los checks llegan como datos de la corrida. La respuesta se valida después. `src/run/qa.ts:224–307`. |
+| `src/agents/diagnose.ts:70–133,219–222`, `src/analyze/patterns.ts:107–143,159–164`, `src/memory/judge.ts:27–57,117–120` | Diagnóstico de fallos, extracción de patrones y juez de memoria. ~65, ~37 y ~31 L respectivamente. Diagnóstico y patrones, C. Juez de memoria, —. |
+| `src/dashboard/handlers/project.ts:122–150,216–237,250–280`, `src/skills/catalog.ts:106–118` | Borrador de tarea JSON, historial y catálogos acotados. ~60 L, T+C. Las rutas son propuestas de salida; el parser del borrador las filtra. `src/dashboard/handlers/project.ts:211–213,282–307`. |
+| `src/spec/draft.ts:19–65,120–173` | Borrador técnico, variante Design, resumen de specs y contrato YAML de funcionalidad. ~90 L, T+C. |
+| `src/dashboard/prompts/curator.ts:1–72`, `src/dashboard/handlers/skills.ts:507–520,698–711` | Curación, importación y dos correcciones tras validación. ~72 L fijas y dos envoltorios de ~5 L, — en los sistemas, T en los reintentos. |
+| `src/skills/catalog.ts:209–239`, `src/skills/targets/_shared.ts:6–77`, `src/skills/targets/claude.ts:6–13`, `src/skills/targets/cursor.ts:6–13`, `src/skills/targets/openai.ts:5–14`, `src/run/middlewares/instinct-apply.ts:24`, `src/skills/scaffold.ts:164–196`, `src/cli.ts:288–307` | Secciones de skills y verificadores, exportadores, instintos y plantillas YAML con instrucciones. ~130 L, T+C en se
+| `src/roadmaps/context.ts:31–123`, `src/run/middlewares/roadmap-context.ts:4–7` | Selección, límites y avisos de cobertura. ~90 L, T+C. La disponibilidad de Cargo/Go se deriva del perfil; los checks reales hacen su propia detección. `src/roadmaps/context.ts:103–122`, `src/run/checks.ts:36–53`. |
+| `src/dashboard/handlers/setup.ts:328–358` | Tres mensajes `ping` de prueba de proveedor, 1 L cada uno, —. |
+
+### Herramientas y respuestas al modelo
+
+| Archivo y líneas | Texto, tamaño y composición | Capacidad y cotejo |
+|---|---|---|
+| `src/mcp/server.ts:38–175,273–360,362–489`, `src/mcp/adapters.ts:219–424` | Descripciones, esquemas, acuses y errores de aprobación, tareas, Dev, lecciones y mensajes. ~40 L de copia y ramificación T+C para oferta/respuestas. | La disponibilidad de MCP se filtra al listar y llamar. La afirmación de aprobación obligatoria de `create_task` API contradice el camino automático. `src/mcp/server.ts:27
+| `src/mcp/readonly.ts:35–72,226–231,564–588,630–650,694–fin`, `src/mcp/task-status.ts:11–38,66–163` | Descripción y respuestas de comandos de lectura y consultas de tareas. ~18 L de definición y salidas variables, T+C. | `run_readonly` coincide en binarios, argv sin shell y ausencia de tests. El estado de tareas se consulta en el proyecto recibido. `src/mcp/readonly.ts:564–588,630–645`, `src/mcp/
+| `src/mcp/preview.ts:14–54,62–77,181–215,224–294`, `src/mcp/run-in-terminal.ts:4–16`, `src/dashboard/dev-processes.ts:103–125,147–221` | Navegación, captura, consola, clic y estados de terminal. ~40 L de copia más resultados, T+C. | Preview aplica controles de URL y espera hasta 60 s. El dashboard implementa una terminal por proyecto y antepone instalación a scripts de proyecto cuando corresponde
+| `src/mcp/verify-project.ts:8–16,25–42`, `src/mcp/adapters.ts:86–105`, `src/mcp/server.ts:350–355,368–397`, `src/verify/web.ts:280–373` | Guías de verificación y resultados. ~15 L de instrucciones y resultados variables, T+C. | `verify_project` exige una concesión de sesión y ejecuta un script del proyecto sobre copia temporal. `verify_web` coincide en 390/1280 y solicita build, pero la ejecución
+| `src/providers/tool-call.ts:398–471,481–491,776–794,812–823`, `src/dashboard/handlers/chat.ts:534–591,616–661,680–738,842–866` | Seis descripciones API de web, memoria y archivos; resultados, corrección de argumentos y cierre sin herramientas. ~60 L de copia más resultados variables, T+C. | `read_file` aplica resolución de rutas y lectura acotada. `fetch_url` admite HTTP(S) con comprobaciones de
+
+## Duplicados
+
+- Contrato de salida exacta `<<<FILE:…>>>`, contenido completo y sin Markdown, más el encabezado de skills. `src/run/prompt.ts:28–37`, `src/cli.ts:628–641`, `src/skills/catalog.ts:209–215`.
+- Alcance de tarea, rutas protegidas, verificación y resumen final en CLI y agente API. La composición del prompt de tarea Codex repite el ensamblador CLI. `src/run/executors/task-prompt.ts:3–23`, `src/run/executors/agentic.ts:225–251`, `src/run/executors/codex.ts:143–152`.
+- `/cut` repite edición de `NEXT.md`, commit por rutas, push y prohibición de crear tareas o cerrar la sesión. El envoltorio de actualización de contexto también se repite entre Claude y Codex. `src/chat/chat-context.ts:285–286,338–339`, `src/chat/cut-prompt.ts:3–10`, `src/run/executors/chat-adapters.ts:178–184`, `src/run/executors/codex-app-server.ts:878–886`.
+- `create_task` para cambios de archivos, verificación mediante `run_readonly`, y llamada a `verify_web` antes de terminar aparecen tanto en instrucciones como en descripciones de herramientas. `src/dashboard/handlers/chat.ts:202`, `src/mcp/server.ts:290–293,350–355`, `src/mcp/adapters.ts:86–90,228–231`, `src/chat/chat-context.ts:302–312`, `src/mcp/readonly.ts:48–66`.
+- Convenciones Prettier/ESLint/EditorConfig/TS en chat y `AGENTS.md`. Reglas JSON, campos y límites de SkillDef en curación e importación. Corrección tras validación en dos handlers. Formato WHEN/THEN y bloque de capacidades en ambos mensajes del borrador de spec. `src/chat/chat-context.ts:101–109`, `src/generators/agents-md.ts:23–32`, `src/dashboard/prompts/curator.ts:5–33,39–72`, `src/dashboard/
+
+**UI literal.** 480 ocurrencias en 49 archivos de `src/dashboard/app/src`, con el criterio AST del gate aplicado al árbol completo: líneas JSX con letras y literales directos de `title`, `placeholder` y `alt`, sin tests. El total que incluya expresiones JSX, constantes y otros atributos queda sin medir. `scripts/check-ui-text.ts:23–50,53–65`.
+
+## Arquitectura propuesta
+
+1. Resolver una política efectiva por motor, modo y transporte antes de renderizar. Incluir shell, red de comandos, web nativa, herramientas y raíces de lectura y escritura. Usar el mismo objeto para argumentos CLI, RPC, registro API y prompt. Resolver de nuevo al cambiar de transporte. `src/dashboard/handlers/chat.ts:1788–1855`, `src/run/executors/external.ts:601–667`, `src/run/executors/codex.ts
+2. Guardar texto versionado en `prompts/`, con variables tipadas y fragmentos compartidos para herramientas, alcance, cierre y reintentos. Conservar la aplicación efectiva de permisos en los lanzadores y validadores. `src/chat/chat-context.ts:283–360`, `src/run/executors/task-prompt.ts:3–23`, `src/mcp/server.ts:273–366`.
+3. Añadir un test de contrato por modo y transporte que capture el prompt y el lanzamiento del mismo turno. Comparar afirmaciones con flags, RPC y herramientas registradas. Incluir `/cut` con fallo de protocolo, documentos con respaldo, Manual/automático y API sin herramientas. Los tests actuales citados comprueban el texto y la política en puntos separados. `src/chat/chat-context.test.ts:480–509`
+4. Migrar primero chat y respaldos de CLI, después descripciones MCP/API y política de tareas, luego contratos de ejecución y reintentos, y al final jueces, generación y resúmenes. `src/run/executors/codex.ts:693–720`, `src/mcp/adapters.ts:229–230`, `src/run/prompt.ts:26–72`, `src/run/qa.ts:127–205`, `src/chat/context-delta.ts:262–293`.
+
+[exited with code 0]
