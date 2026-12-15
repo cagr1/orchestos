@@ -1,5 +1,5 @@
 /**
- * IDEAS.md #32 / PLAN.md Mes 22 Bloque A.1+A.2 — capToolOutput()/capCheckOutput().
+ * docs/done/ideas-2026-07.md #32 / PLAN.md Mes 22 Bloque A.1+A.2 — capToolOutput()/capCheckOutput().
  */
 import { describe, expect, it } from 'bun:test'
 import { capCheckOutput, capToolOutput } from '../run/tool-output-cap.ts'

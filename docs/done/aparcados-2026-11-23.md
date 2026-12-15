@@ -28,7 +28,7 @@ no es parte del revert: actúa por proceso desde el propio shard y sí bajó los
   15 shards rojos (`executors-routing-c`, `executors-engines-b`, `executors-codex-server-c`) por "runner lost
   communication", no por timeout. Hipótesis de `analizar` (Sol), sin confirmar: procesos que sobreviven a un mutante,
   p. ej. el CLI falso con `setInterval` de `generic-cli.test.ts:209`, que solo muere si el kill bajo mutación funciona.
-  Spec: `docs/specs/MUT-2.md` — (A) muestreo de memoria y procesos en el log del job, (B) el fixture mata su propio
+  Spec: `docs/done/specs/MUT-2.md` — (A) muestreo de memoria y procesos en el log del job, (B) el fixture mata su propio
   CLI falso. El aislamiento por grupo de procesos en `mutation-test-shard.ts` espera la evidencia de (A).
   2026-11-19, evidencia de (A) en la nocturna 44293867573: rojos `executors-codex-server` y `-b`, misma causa; su log
   no existe (BlobNotFound), así que el muestreo nunca sirve en el shard que muere. Los 13 verdes sí: procesos planos

@@ -9,7 +9,7 @@
  * las deja ahí para siempre, visibles en la UI de Carlos. Medido el 2026-09-11:
  * una corrida completa genera 262KB de DB.
  *
- * Es un patrón RECURRENTE, no un bug cerrado. Se "resolvió" en IDEAS.md #20
+ * Es un patrón RECURRENTE, no un bug cerrado. Se "resolvió" en docs/done/ideas-2026-07.md #20
  * (2026-07-05, 8 archivos, 1800 filas purgadas) mirando solo la tabla `runs`, y
  * volvió en Mes 18/I.6 sobre `memory_entries` — el síntoma fue que las memory
  * cards del dashboard mostraban "Alpha"/"topic-a"/"Entry A content" y CERO

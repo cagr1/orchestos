@@ -3,7 +3,7 @@
 Movidos desde `PLAN.md` el 2026-12-13.
 
 - [x] **PODA.1 — Quitar el código que no sirve al norte y no tiene uso medido.** (revisión crítica, problema 6) Filas
-  1–12 de `docs/specs/PODA-1-medicion.md`: borrar maqueta y archivos sin importador, `src/evals/`, PDF, OCR y 5 tablas
+  1–12 de `docs/done/specs/PODA-1-medicion.md`: borrar maqueta y archivos sin importador, `src/evals/`, PDF, OCR y 5 tablas
   vacías; congelar `src/analyze/`; `src/mcp/`, instincts, roadmaps y generadores se quedan. GO de Carlos por fila.
   Hecho: PODA.1a y fila 5 (2026-12-05, GO de Carlos): migración 47 quita `files`, `code_edges`, `context_chunks`,
   `orchestration_*` y `eval_trials`; copia de la DB real (1.194 runs) y DB nueva llegan a 47 sin ellas;

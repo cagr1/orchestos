@@ -2,7 +2,7 @@
  * TRINQUETE de aislamiento de DB (2026-09-11).
  *
  * La fuga de fixtures de test a la DB real es un patrón RECURRENTE: se cerró en
- * IDEAS.md #20 (2026-07-05) auditando 8 archivos y purgando 1800 filas, y volvió
+ * docs/done/ideas-2026-07.md #20 (2026-07-05) auditando 8 archivos y purgando 1800 filas, y volvió
  * en Mes 18/I.6 sobre una tabla que esa auditoría no había mirado.
  *
  * Auditar test por test no lo previene, porque cada tabla nueva reabre el

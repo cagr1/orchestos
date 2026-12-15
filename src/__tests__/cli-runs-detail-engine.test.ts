@@ -29,7 +29,7 @@ afterEach(() => {
   // nothing global to reset; the test uses unique task_ids so rows don't collide
 })
 
-// IDEAS.md #20 (2026-07-05): el único test que llama insertRun() de verdad
+// docs/done/ideas-2026-07.md #20 (2026-07-05): el único test que llama insertRun() de verdad
 // (línea ~169) escribe en la ~/.orchestos/db.sqlite real, la misma que lee
 // el dashboard — sin esto deja una fila fantasma 'g4-rd-task' visible ahí.
 afterAll(() => {

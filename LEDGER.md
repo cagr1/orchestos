@@ -801,4 +801,4 @@ los errores vuelven por el mismo camino de reintento con el trabajo conservado.
 **Regla tocada**: `src/run/harness.ts`, persistencia de tareas pausadas.
 **Clasificación**: RESPETÓ.
 **Por qué**: el registro de la pausa o del fallo durante la recuperación conserva el uso que confirmaron los intentos.
-**Fuente**: `docs/specs/NORTE.2.6b.md`, decisión 5.
+**Fuente**: `docs/done/specs/NORTE.2.6b.md`, decisión 5.

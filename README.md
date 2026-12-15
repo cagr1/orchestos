@@ -468,7 +468,7 @@ Supported languages (36): TypeScript, JavaScript, Python, C#, Rust, Go, Java, Ko
 
 ## Limitations
 
-See [LIMITATIONS.md](LIMITATIONS.md) for a full list.
+See [PRODUCT.md § Limitaciones vigentes](PRODUCT.md#limitaciones-vigentes) (Spanish).
 
 The short version: tasks run sequentially, locally, one task at a time. It is not autonomous: you approve tasks that
 touch existing files. It does not replace git. Its only sandbox is a git worktree. With CLI agents a run uses your

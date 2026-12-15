@@ -3,7 +3,7 @@
 Movidos desde `PLAN.md` el 2026-12-13.
 
 - [x] **PROC.1 — El proceso no pesa más que el producto.** (revisión crítica, problema 4) Filas 13–21 de
-  `docs/specs/PODA-1-medicion.md`: mutación fuera del árbol, nocturnas y review nocturno apagados (0 corridas válidas
+  `docs/done/specs/PODA-1-medicion.md`: mutación fuera del árbol, nocturnas y review nocturno apagados (0 corridas válidas
   en 7 noches; 77 de 88 abortadas), DREAMING y `runs-summary.json` fuera, pre-commit con `tsc`, secretos y Biome (el
   resto pasa a aviso o sale), `item:close` simple. Cada trampa que se repita se vuelve check o se quita su causa;
   `NEXT.md` ≤ 60 líneas y sin "Trampas" (hecho el 2026-12-04). Se ejecuta por fila con GO de Carlos; no espera a
@@ -87,3 +87,17 @@ Movidos desde `PLAN.md` el 2026-12-13.
   "bun run next del repo trae el lote" rojo sin el lote, verde con él; `##` dentro de bloque de código (hallazgo de
   qa) con test. `tsc` 0; `next.test` + `session-resume-hook.test` 10/0.
   Ejecutado por: Opus 5.5 (fix chico); revisó gpt (qa)
+
+Movidos desde `PLAN.md` el 2026-12-15.
+
+- [x] **PROC.6 — Una sesión, un worktree: nadie espera a otra sesión.** (Carlos, 2026-12-13: "siempre estamos
+  esperando que el otro agente termine y eso no es orquestar") Con un árbol y un escritor, Claude y Codex se
+  turnaban (el arreglo de CI rojo, delegaciones y búsquedas quedaron bloqueados). Estándar verificado: Claude Code
+  (code.claude.com/docs/en/worktrees), Codex (developers.openai.com/codex/app/worktrees), Cursor
+  (cursor.com/docs/configuration/worktrees): worktree por sesión.
+  Hecho 2026-12-13: método (vault `method/`): `rules.md` § Una sesión, un worktree; `writer-lock.js` niega editar o
+  commitear en el árbol principal de los repos con `agent.worktreeOnly` (salvo `pull/merge --ff-only`), tests 42/0;
+  `/cut` integra con `pull --rebase` + `push HEAD:<principal>`; `host-codex.md`. Repo: `AGENTS.md` § Git y
+  `CLAUDE.md` (push desde el worktree); `bun run next` llena la DB propia del worktree desde su `PLAN.md` (salía
+  vacío), test rojo→verde en `plan-worktree-home.test.ts`. Esta misma sesión pasó a un worktree (`EnterWorktree`).
+  Ejecutado por: Opus 5.5

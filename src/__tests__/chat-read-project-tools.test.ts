@@ -30,18 +30,32 @@ describe('read-project tools', () => {
     expect(result.length).toBeGreaterThan(0)
   })
 
-  it('read_ideas returns the real content of IDEAS.md', async () => {
+  it('read_ideas reads IDEAS.md from the project root by default', async () => {
     const result = await executeReadIdeas('read_ideas', {})
-    expect(result).not.toBe('[IDEAS.md not found in this project]')
-    expect(result.length).toBeGreaterThan(0)
+    expect(result).toContain('# IDEAS.md')
   })
 
-  // A.3 (PLAN.md Mes 22): el cap de contexto se inyecta en readProjectTextFile,
-  // que cubre los 4 readers (read_plan/read_tasks/read_ideas/read_file).
-  // IDEAS.md pesa ~70KB en este repo (>25K default) → marker debe aparecer.
+  it('read_ideas returns the content of IDEAS.md', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'orchestos-ideas-'))
+    try {
+      writeFileSync(join(root, 'IDEAS.md'), '# Ideas\n- una idea\n')
+      const result = await executeReadIdeas('read_ideas', {}, root)
+      expect(result).toContain('- una idea')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  // El cap de contexto vive en readProjectTextFile y cubre los 4 readers.
   it('read_ideas caps the output when the underlying file exceeds 25K chars', async () => {
-    const result = await executeReadIdeas('read_ideas', {})
-    expect(result).toContain('[...truncado:')
+    const root = mkdtempSync(join(tmpdir(), 'orchestos-ideas-'))
+    try {
+      writeFileSync(join(root, 'IDEAS.md'), 'I'.repeat(30_000))
+      const result = await executeReadIdeas('read_ideas', {}, root)
+      expect(result).toContain('[...truncado:')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   // A.3 (PLAN.md Mes 22): executeReadFile debe pasar por el mismo cap que el resto.

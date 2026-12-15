@@ -1,5 +1,5 @@
 /**
- * src/run/tool-output-cap.ts — IDEAS.md #32 / PLAN.md Mes 22 Bloque A.1+A.2
+ * src/run/tool-output-cap.ts — docs/done/ideas-2026-07.md #32 / PLAN.md Mes 22 Bloque A.1+A.2
  *
  * Ningún punto del executor agéntico truncaba outputs de tools antes de que
  * entraran a `messages[]`: read_file devolvía el archivo completo y run_check

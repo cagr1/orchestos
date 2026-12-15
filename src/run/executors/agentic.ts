@@ -140,7 +140,7 @@ export const agenticEngine: ExecutorEngine = {
       } catch (e: any) {
         return renderAgentText('errorRead', { path: normalized, message: e.message })
       }
-      // IDEAS.md #32 / PLAN.md Mes 22 A.3: cap duro antes de meter el contenido
+      // docs/done/ideas-2026-07.md #32 / PLAN.md Mes 22 A.3: cap duro antes de meter el contenido
       // a messages[]. Sin esto, un archivo grande infla el prompt hasta que
       // contextWindow−prompt no da para maxTokens → `pending` automático.
       return capToolOutput(raw)

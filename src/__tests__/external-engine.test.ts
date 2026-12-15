@@ -49,7 +49,7 @@ import {
   spawnRecoveryProcesses,
 } from './fixtures/cli-recovery.ts'
 
-// IDEAS.md #22 — el CI de GitHub Actions no tiene el binario `claude` real
+// docs/done/ideas-2026-07.md #22 — el CI de GitHub Actions no tiene el binario `claude` real
 // instalado (a diferencia de las máquinas de desarrollo), así que el guard
 // `findClaudeBinary()` de external.ts (que llama a `Bun.which` de verdad)
 // tiraba en los 13 tests que no mockeaban `Bun.which` explícitamente — solo

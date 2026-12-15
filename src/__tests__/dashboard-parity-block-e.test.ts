@@ -16,7 +16,7 @@ const insertedConflictIds: string[] = []
 const insertedMemoryIds: string[] = []
 
 afterAll(() => {
-  // IDEAS.md #20 — no dejar filas de test en la DB real.
+  // docs/done/ideas-2026-07.md #20 — no dejar filas de test en la DB real.
   for (const id of insertedConflictIds) resolveConflict(id)
   db.run(
     'DELETE FROM memory_conflicts WHERE id IN (' +

@@ -40,7 +40,7 @@
   fin = `agent_settled`) Evidencia: flujos que esperan una respuesta HTTP y mueren con la espera huérfana
   (`chat-retry-report` 2026-11-25, `read-boundary` 2026-11-27, `project-isolation` en USO.41). Alcance: verificar si
   el chat y las tareas exponen un evento/estado terminal único y si los flujos lo usan; diagnóstico antes de cambiar.
-  2026-11-27: diagnóstico en `docs/specs/RUN.3-diagnostico.md` — no hay contrato terminal uniforme. Se ejecuta en
+  2026-11-27: diagnóstico en `docs/done/specs/RUN.3-diagnostico.md` — no hay contrato terminal uniforme. Se ejecuta en
   RUN.3.1 (chat), RUN.3.2 (lanzamiento de tarea), RUN.3.3 (los tres gates de los incidentes), RUN.3.4 (el resto).
   Hecho (2026-11-28): RUN.3.1–3.4 cerrados; chat y lanzamientos de tarea exponen `settled` y los gates lo esperan.
   Sin delegación: cierre de padre; hijos cerrados

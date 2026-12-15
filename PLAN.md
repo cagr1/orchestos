@@ -29,7 +29,7 @@ no debe ir por ahí.
 OrchestOS ya es ~10× más liviano. **Eso deja de ser una casualidad y pasa a ser un invariante que
 se defiende:** toda propuesta que agregue un runtime residente (swarms, memoria vectorial, índice
 persistente, servidor extra) declara su costo en RAM antes de entrar, y se compara contra estos
-121 MB. Es el mismo criterio con el que `IDEAS.md#64` deja a Serena MCP condicionada a medición
+121 MB. Es el mismo criterio con el que `docs/done/ideas-2026-07.md #64` deja a Serena MCP condicionada a medición
 antes/después en vez de adoptarla por fe.
 
 **"Sin ahogar al cerebro" es la otra mitad y limita lo anterior:** liviano no puede significar
@@ -48,30 +48,11 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
 
 ## Norte — de un prompt a una web verificada
 
-- [x] **VIS.7 — Actividad en Dev.** Contorno inferior del tab, órbita de carpeta y respuesta en curso. Solo presentación. Verificar en navegador con turno real.
-  Hecho 14-12. Radio 10 px, separación 4 px y pulso estático con movimiento reducido. Ver docs/done/bloque-VIS.md.
-  Gate en vivo: Playwright `docs/done/evidence/VIS.7-live.json`, VIS.7-motion 4/4. Selector del gate aparte en VIS.7.1.
-  Ejecutado por: GPT-6.2 Sol · Spec: docs/specs/VIS.7.md
-
-- [x] **VIS.7.1 — Actualizar comprobaciones de pestaña y selector de modelo.** El gate busca el nombre anterior del diálogo y falla en el recálculo. DevSessionTabs.test.tsx:147-148 aún exige la barra retirada. Verificar el nuevo contorno y el recálculo en Playwright.
-  Hecho 14-12. DevSessionTabs 4/4, nombre de diálogo actual y espera en ambas aperturas.
-  Gate en vivo: Playwright `docs/done/evidence/VIS.7.1-live.json` recálculo correcto en ambas corridas. Scroll en VIS.7.3.
-  Ejecutado por: Codex · Spec: docs/specs/VIS.7.1.md
-
-- [x] **VIS.7.3 — Desplazamiento al fondo intermitente en chat-streaming.** Una de dos corridas falló al medir el fondo con ocho muestras, tras 27/27. Evidencia en docs/done/evidence/VIS.7.1-live.json. Distinguir desfase de render de pérdida de seguimiento sin relajar los 2 px.
-  Causa: carrera del gate, no del producto. Medía entre el commit de React y el ResizeObserver que sigue el fondo
-  (corre antes de pintar). Diagnóstico con doble rAF: una corrida dio 288 px inmediatos y 0 px tras el frame. Final:
-  la distancia "pintada" se lee en el primer callback de un ResizeObserver del gate, creado después del de la app;
-  umbral 2 px intacto; 4 corridas 27/27, todas 0/0 (`docs/done/evidence/VIS.7.3-live.json`). Límite aceptado (qa
-  ronda 2): otro ResizeObserver que cambie el layout en ese mismo paso falsearía la lectura; los de la app solo hacen
-  `setState`, que React aplica en otra tarea. Sin delegación: fix chico del cerebro. Ejecutado por: claude-opus-5-5 ·
-  revisión qa (gpt-6.1-sol): 2 rondas, defecto de la 1 corregido
-
 - [ ] **NORTE.2 — Una web desde cero, codo a codo.** Sesión real con Carlos, proyecto nuevo (no copia): primera
   versión en < 15 min; cada vuelta señalar → cambio visible en < 2 min. Se mide en vivo; NORTE.1 queda retirado.
   - [x] **NORTE.2.1 — Ensayo automático antes de hacerlo con Carlos.** (Carlos, 2026-12-10: "no probarlo a medias")
     Script que recorre proyecto vacío → primera versión → señalar → cambio → primera tarea, con agentes Codex, y
-    deja tiempos y fallos. Spec: `docs/specs/NORTE.2.1.md`.
+    deja tiempos y fallos. Spec: `docs/done/specs/NORTE.2.1.md`.
     Ensayo 1 (12-10, `docs/done/evidence/NORTE.2.1/ensayo-1.log`): A falla a los 20 min — el agente de Dev propuso
     una tarea en vez de editar; la tarea hizo la web (done, QA pass con build y verificación web) pero el Browser se
     quedó en `localhost:3000` "Run your dev server…": nadie levanta el servidor. B no corrió. C: USO.59 y USO.60
@@ -90,7 +71,7 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     Codex `workspace-write` (también en hilos ya creados, por turno) y Claude `Edit,Write` (+`Bash` en `full`) con
     `acceptEdits`; `supervised` y Chat siguen en solo lectura. Prompt: edita directo, `create_task` solo si se pide.
     Tests: 4 nuevos (rojo antes), 85/85; `tsc` 0; `docs/done/evidence/NORTE.2.3/gates.json`. Falta: gate en vivo
-    (ensayo 2 de NORTE.2.1). Spec: `docs/specs/NORTE.2.3.md`.
+    (ensayo 2 de NORTE.2.1). Spec: `docs/done/specs/NORTE.2.3.md`.
     Ejecutado por: gpt-6.1-sol (criterio) · revisó el cerebro (claude-opus-5-5)
   - [x] **NORTE.2.6 — Sin tope de reloj; vigilar inactividad.** (Carlos, 12-10: "un límite de tiempo es jugar CONTRA
     el agente") Quitar todo tope total sobre trabajo de agente (chat, tareas, app-server de Codex, CLI genérico,
@@ -162,7 +143,7 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     corregidos (`aud19` pasaba un `seq` como cursor; `Math.max(...)` con miles de pasos). No reproducido en vivo: la
     carrera dura milisegundos. Ejecutado por: Opus.
   - [x] **NORTE.2.6b — Reintento único tras 5 min de inactividad.** Spec con huecos cerrados (analizar Codex 12-15;
-    reanudación de OpenCode server verificada en vivo): `docs/specs/NORTE.2.6b.md`.
+    reanudación de OpenCode server verificada en vivo): `docs/done/specs/NORTE.2.6b.md`.
     - [x] **2.6b.1** — Reglas comunes (presupuesto, costos, texto) + Claude external + Codex exec. Helper
       `recoverAgentTurn` (`agent-recovery.ts`): un reintento por inactividad (`--resume` / `exec resume` con
       `continueTurnPrompt`, plantilla en `src/prompts/run/continue.md`; sin ID, prompt original) y aparte un
@@ -243,7 +224,7 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     A 2 min 14 s, B 44 s, C 3 min 43 s (QA pass); capturas miradas: web en el Browser, cambio señalado aplicado.
     Visto y anotado: el agente deja 4 terminales de dev abiertas (install/dev repetidos) en las pestañas.
     Sin delegación: fix chico del cerebro. Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): sin defectos
-  Después de NORTE.2 (Carlos, 12-10): varios agentes en paralelo sin pisarse (`IDEAS.md` #56). Hoy corre una
+  Después de NORTE.2 (Carlos, 12-10): varios agentes en paralelo sin pisarse (`docs/done/ideas-2026-07.md` #56). Hoy corre una
   tarea a la vez; primero se cierran los pendientes de NORTE.2.
   - [x] **NORTE.2.5 — Un turno de Dev que edita no se corta a los 2 min.** (ensayo 2, 12-10: turno de Codex muerto a
     los 121 s sin escribir nada) El tope de 120 s del chat (`handlers/chat.ts`) era para respuestas de texto. Hecho:
@@ -294,252 +275,10 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   - [x] **USO.91.4 — Capa lenta para los tests con git/procesos reales.** Descartado 12-14 (Carlos delegó la
     decisión): `test:changed` ya corre solo lo afectado (8-17 s) y `test:fast` 50-85 s; una capa aparte añade un
     mecanismo más sin ahorro en el ciclo diario. Se reabre si `test:fast` pasa de 2 min.
-- [x] **USO.94.1 — Nits del editor como VS Code: CSS y diff por carácter.** (pendiente menor de USO.94)
-  Hecho 12-14: CSS, también dentro de `<style>`, con la paleta CSS de VS Code (selectores `#D7BA7D`/`#800000`,
-  propiedades, valores, at-rules) vía clases `cm-css-*` con ámbito CSS (`code-theme.ts`); en archivos `.css` también
-  sin ámbito, para que el diff pinte las líneas borradas. Diff unificado y dividido con resaltado por carácter encima
-  del fondo de línea (`DevDiffPanel.tsx`, paleta normal y daltónica). Límite: dentro de `<style>` de un HTML, las
-  líneas borradas usan la paleta general (`@codemirror/merge` las pinta sin ámbito).
-  Gate en vivo: Playwright `bun run ui:gate editor-languages diff-view` 40/40 y 20/20 en dashboard real, 4 temas;
-  `docs/done/evidence/USO.94.1/ui-gate-result.json` + capturas. Pasos nuevos rojos sin el cambio (selector azul).
-  QA Codex 2 rondas: 2 hallazgos arreglados con paso de gate (sintaxis de líneas borradas; CSS borrado).
-  Ejecutado por: Opus 5.5 (fix chico); revisó Codex (qa). Sin delegación: archivos ya en contexto.
-- [x] **USO.92 — El update de Codex falla si el dashboard corre dentro de Orca.** Orca exporta `CODEX_HOME` de su
-  cuenta (`…/orca/codex-accounts/…/home`); `provider-update.ts:84` lo hereda y `codex update` no reconoce su
-  instalación standalone en `~/.codex/packages/standalone` ("Could not detect the Codex installation method").
-  Arreglo: la detección standalone devuelve `CODEX_HOME=<home>/.codex` para el update. Además: guardar la salida
-  del último update (hoy se pierde al recargar) y revisar que chats/tareas de Codex no usen la cuenta de Orca.
-  Hecho 12-11 (update): la detección standalone devuelve `env.CODEX_HOME=<home>/.codex` y `provider-update.ts` lo
-  aplica sobre el entorno heredado. Rojo/verde: sin la línea, `provider-update.test.ts` 14/1; con ella 19/0. Gate en
-  vivo: dashboard reiniciado con el `CODEX_HOME` de Orca; Carlos actualizó desde el navegador → `codex-cli 0.177.1` en
-  `~/.codex/packages/standalone/current`, `/api/cli-updates` sin update de Codex. Ejecutado por: Opus 5.5.
-  Hecho 12-14 (cuenta de Orca): chats, tareas y sondeos de Codex ya usan `~/.codex` (`cli-registry.ts:326` enlaza
-  su `auth.json`; `path-policy.ts:146` descarta un `CODEX_HOME` heredado); solo la identidad de Settings leía el de
-  Orca (`providers.ts:75`). Ahora lee `~/.codex/auth.json`. Rojo/verde: `providers.test.ts` 16/1 → 17/0. En vivo,
-  dashboard con el `CODEX_HOME` de Orca: `/api/providers` muestra la cuenta de `~/.codex` (aquí ambas tienen el mismo
-  correo: no discrimina; discrimina el test). Ejecutado por: Opus 5.5 (fix chico); Sin delegación: fix de una línea.
-  Hecho 12-14 (salida del update): el servidor guarda el último fallo por CLI (`lastFailure` en `/api/cli-updates`,
-  atado a la versión desde la que falló; un éxito lo borra) y el popover lo muestra al abrirse, también tras
-  recargar. La salida pierde las líneas con credenciales (`redactUpdateOutput`) y un recorte nunca deja media
-  cabecera (`tailOutput`). Tests: `cli-update-status` + `provider-update` 23/0. En vivo: dashboard real, Codex de
-  prueba instalado "por npm" con un `npm` que falla de verdad, recarga y captura
-  (`scripts/live/uso92-update-salida.mjs`, `docs/done/evidence/USO.92/`). QA Codex 3 rondas: 8 hallazgos arreglados
-  con test; 1 descartado (misma versión re-anunciada tras retirarse: el fallo sigue siendo cierto).
-  Gate en vivo: Playwright en dashboard real, `docs/done/evidence/USO.92/result.json` + captura `after-reload.png`.
-  Ejecutado por: Opus 5.5 (fix chico); revisó Codex (qa). Sin delegación: archivo ya en contexto, diff chico.
-- [x] **USO.93.1 — Distinguir la pestaña seleccionada de la que terminó sin leer.**
-  Hecho: subrayado en selección (incluido Browser), tinte y punto en listo sin ver. Typecheck, lint y 4 tests.
-  Gate en vivo: Playwright dev-session-tabs 65/65, dev-tab-close-running 13/13 tras fallo intermitente en USO.93.2. docs/done/evidence/USO.93.1-live.json
-  Ejecutado por: Claude Sonnet · Spec: docs/specs/USO.93-1d.md
-- [x] **USO.93.2 — Impedir que el refresco de proyectos reabra la última pestaña cerrada.**
-  Stop and close intermitente, cancelado en DB y pestaña visible. Evidencia en docs/done/evidence/USO.93.1-live.json.
-  Hecho: el refresco respeta la lista vacía. Entrar en Dev sigue restaurando la sesión. Test de regresión, typecheck y lint.
-  Gate en vivo: Playwright dev-tab-close-running 13/13, dev-session-tabs 65/65. docs/done/evidence/USO.93.2-live.json
-  Ejecutado por: Claude Sonnet · Spec: docs/specs/USO.93.2.md
-
-- [x] **USO.93.3 — Entrada del mensaje enviado en Chat y Dev.**
-  Hecho: desplazamiento breve sin escala (240 ms), instantáneo con movimiento reducido. 12 tests, typecheck y lint.
-  Gate en vivo: Playwright turn-blocks 4/4 (x final de −12 a 0 tras corrección), chat-stop 26/26. `docs/done/evidence/USO.93.3-live.json`
-  Ejecutado por: Claude Sonnet · Spec: docs/specs/USO.93.3.md
-
-- [x] **USO.93.4 — Mostrar una sola vez el resultado de actualizar un CLI y permitir reintentar.**
-  Hecho: error desplegable sin duplicar, al reintentar se limpia y el éxito sustituye al botón. QA Opus 5.5.
-  Texto visible: «Updated» confirma la acción cuando la versión tarda en llegar y el check solo sería ambiguo.
-  Gate en vivo: navegador Playwright con npm aislado, fallo y reintento. `docs/done/evidence/USO.93.4-live.json`
-  Ejecutado por: claude-sonnet-5-5 y gpt-6-luna · Spec: docs/specs/USO.93.md
-
-- [x] **USO.93.5 — Deslizar la navegación y el inspector sin deformar el contenido.**
-  Hecho: navegación e inspector se desplazan 16 px al alternar por botón o atajo. Conservan ancho, sin escala.
-  Gate en vivo: navegador Playwright, shell-look 75/75 y dev-session-tabs 65/65. `docs/done/evidence/USO.93.5-live.json`
-  Ejecutado por: claude-sonnet-5-5 · Spec: docs/specs/USO.93.5.md
-
-- [x] **USO.93 — Micro-interacciones: el estado del agente se ve en todas partes.**
-  Hecho: estado del agente, bloques, acciones, movimiento reducido, actualizaciones y paneles. Detalle en docs/done/bloque-USO.md.
-  Gate en vivo: navegador Playwright, paneles con y sin movimiento. `docs/done/evidence/USO.93.5-live.json`
-  Ejecutado por: claude-sonnet-5-5 y gpt-6-luna · Spec: docs/specs/USO.93.md
-
-- [x] **USO.96 — "Qué cambió desde tu último turno" en vez de repetir todo el estado.** (misma crítica.) Hoy cada
-  turno reinyecta el bloque completo de tareas (`chat-context.ts:157`) y nada avisa de commits u horas pasadas.
-  Propuesta: al retomar sesión, un bloque corto de diferencias (commits desde el último turno, tareas que cambiaron,
-  tiempo transcurrido) y el estado completo solo en el primer turno. Plan corto y GO de Carlos antes de tocarlo.
-  Confirmado 12-13 por el asistente trabajando desde dentro: el snapshot muestra demos viejas y tareas atascadas
-  (`chat-4a0d…` pendiente, `chat-b9b3…` fallida) y ningún commit reciente. El plan debe decidir también qué tareas
-  viejas salen del bloque (atascadas, de demos), no solo el diff.
-  Análisis 12-13: el disparo es `chat-adapters.ts:160` (reinyecta `i.system` entero en `<orchestos-context-update>`
-  cuando cambia el hash; la línea `Now:` ya se excluye en `codex-app-server.ts:81`). Las entradas `task/*` del bloque
-  Memory repiten tareas y runs: también salen.
-  Hecho 2026-12-13 (GO de Carlos: sección entera; `failed` > 3 días a contador): `src/chat/context-delta.ts`
-  (`contextDelta`, sonda `GitProbe`) en Claude (`chat-adapters.ts`) y Codex (`codex-app-server.ts`); migración 48
-  `last_context_*`; poda por último run; Memory sin `task/*`; lote de `NEXT.md` con `###` para que viaje entero;
-  `server.ts` migra al arrancar directo (sin eso el chat fallaba con "no such column"). Tests de adaptador rojos con
-  el código anterior; `tsc` 0; 293/0 en chat, executors, migraciones. En vivo: `docs/done/evidence/USO.96-live.md`
-  (turno 2 = 308 bytes con el commit nuevo, frente a 7095 del system).
-  QA cruzada (Codex, 12-13): 6 defectos con reproducción, corregidos con test rojo→verde: Codex marcaba el contexto
-  como entregado antes de terminar el turno; HEAD que retrocede no se avisaba; líneas del lote (`Owner:`, `Now:`)
-  abrían secciones o se perdían (el lote va indentado); CRLF y cercas largas en `NEXT.md`.
-  Ejecutado por: Opus 5.5 (criterio, roster Claude: Codex sin cupo); verificó Opus 5.5 · Spec: borrado
-- [x] **USO.100 — Detener, cerrar pestaña y archivar por separado.** GO de Carlos, 14-12.
-  En Dev, Stop interrumpe únicamente el turno de esa sesión y deja pestaña, historial y cambios disponibles.
-  La X de la pestaña conserva Ask / Stop it / Keep running. En la barra lateral se archiva solo desde el menú.
-  Texto visible: «Stop» identifica el turno que se interrumpe. «Archive» distingue enviar a History de cerrar una
-  pestaña. El menú necesita un nombre accesible. Sin borrar sesiones ni cambiar tareas o procesos independientes.
-  Hecho: Stop conserva el hilo en Dev y bloquea otro envío hasta que termina la cancelación. QA Opus 5.5.
-  Gate en vivo: Playwright dev-tab-close-running 18/18, chat-settings 19/19, aud25-ui 14/14. `docs/done/evidence/USO.100-live.json`
-  Ejecutado por: claude-sonnet-5-5 · Spec: docs/specs/USO.100.md
-- [x] **USO.97 — Verificar sin tumbar el servidor de desarrollo.** GO de Carlos, 14-12, solo comandos del perfil.
-  En Dev con permiso de ejecución, ofrecer build, test y lint definidos por el proyecto. Devolver código de salida
-  y salida acotada al agente. Mantener la terminal y el Preview activos. No ampliar permisos de Chat.
-  Probar éxito, fallo y corrección en el mismo hilo, cancelación y timeout sin afectar al servidor.
-  Revisión de seguridad independiente obligatoria (INS-2026-014).
-  En `src/mcp/server.ts:444` separar la herramienta de `run_in_terminal` (`src/mcp/run-in-terminal.ts:10`).
-  Entrada enumerada, sin argumentos libres. Resolver en servidor contra el perfil del proyecto activo y su
-  política de ejecución. En Auto-edit autorizar solo verificaciones del perfil en el aislamiento del proyecto.
-  Si no hay perfil, permiso o aislamiento, informar la causa. No ejecutar comandos arbitrarios ni heredar secretos.
-  Gate en vivo con el mismo PID y URL de Preview antes y después. Probar también perfil ausente, orden manipulada
-  y proyecto distinto. Revisar la frontera con otro proveedor antes de integrar.
-  Hecho: herramienta `verify_project` (build/test/lint del perfil) en copia aislada con `sandbox-exec`, sin red ni
-  secretos; procesos con grupo propio rastreados por sandbox. Autorización revalidada durante la ejecución.
-  QA de seguridad Codex en 3 rondas (8 medios corregidos, sin altos). Límite aceptado: entre `contains` y `SIGKILL`
-  un PID reutilizado (macOS asigna PID crecientes; la vía por identidad es API privada).
-  Gate en vivo: `scripts/live/uso97-verificar.mjs` con Claude Sonnet, fallo → corrección en el mismo hilo, PID y URL
-  de Preview estables, 403/404/400. `docs/done/evidence/USO.97-live.json`
-  Ejecutado por: claude-sonnet-5-5 (r1, r2) · claude-opus-5-5 (arreglos de QA y gate)
-- [x] **USO.96.1 — Cambios de Git sin commit entre turnos.** Extiende USO.96 sin reabrirlo. GO 14-12.
-  Registrar el estado del árbol al preparar el turno. Tras el primero enviar solo las diferencias, incluidos
-  cambios posteriores en un archivo ya modificado. Sin contenido de archivos ni estados repetidos.
-  Verificar en Claude y Codex con HEAD fijo y sin perder el delta de commits.
-  Extender GitProbe y contextDelta (`src/chat/context-delta.ts:13,113`), Claude (`chat-adapters.ts:171`)
-  y Codex (`codex-app-server.ts:858`). Respetar el aislamiento por sesión y worktree. Acotar rutas y tamaño,
-  distinguir estado desconocido de limpio y avanzar la referencia solo al entregar el turno. Pruebas con altas,
-  borrados, renombres, staging, árbol limpio, sin Git, cancelación y dos turnos idénticos sin reinyectar el bloque.
-  Hecho: `git status --porcelain=v2` con huella por ruta (XY + origen + tamaño/mtime, sin contenido), tope 2 000
-  rutas y 20 líneas. La referencia avanza al entregar (Codex vía `afterSuccess`); sesión nativa nueva recibe solo el
-  delta de Git. Diff leído por el cerebro.
-  Gate en vivo: `scripts/live/uso96.1-cambios.mjs` en Claude Sonnet y Codex, HEAD fijo: turno 2 ve `added: draft.md`
-  y `modified: notes.txt`, turno 3 `NONE`. `docs/done/evidence/USO.96.1-live.json`
-  Ejecutado por: gpt-6.2-sol (criterio) · Spec: docs/specs/USO.96.1.md (borrado)
-- [x] **USO.98.1 — Lote legible para el agente.** Extiende USO.98 sin cambiar el Markdown humano. GO 14-12.
-  Separar objetivo, siguiente acción, resto del orden y decisiones. Conservar límites, tareas consultables
-  y el prefijo estable (INS-2026-003). Probar el caso real de «1.» bajo «Orden» y ausencia de repeticiones
-  al retomar.
-  En `src/dashboard/handlers/chat.ts:1821` y `src/chat/chat-context.ts:247` transformar solo el lote del prompt.
-  Mantener el paso 0 como preparación, el primer paso ejecutable como acción y las decisiones aparte. Sin
-  duplicar el objetivo ni inventar una acción cuando falta. Verificar CRLF, cercas, encabezados internos,
-  líneas Now/Owner, truncado explícito y un turno real que identifique la acción correcta sin preguntar.
-  Hecho 2026-12-14: `chatBatch` (`src/chat/next-batch.ts`) arma Next action / Preparation (paso 0) / Then / Order
-  notes / Goal / Pending decisions; sin pasos ejecutables no hay "Next action"; `batchFromNext` (`bun run next`)
-  idéntico. Instrucción del bloque: hacer la acción sin preguntar; las decisiones quedan del usuario. Test del handler
-  rojo sin el cambio, verde con él; `tsc` 0. En vivo Claude y Codex: `docs/done/evidence/USO.98.1-live.md`
-  (`scripts/live/uso98.1-lote.mjs`). QA Codex 2 rondas: 8 hallazgos con test arreglados (cercas, sublistas, paso 0, párrafo/`###` que cierran un paso); 2 descartados: la salida de `bun run next` cambia solo con cercas sangradas o cierres con texto (ahora CommonMark), y una cerca sin cerrar dentro de un paso no se cierra con él.
-  Ejecutado por: Opus 5.5 (fix chico); revisó Codex (qa). Sin delegación: fix chico con el archivo en contexto.
-- [x] **USO.98 — El chat arranca con el lote de `NEXT.md` en contexto.** (análisis de continuidad, 2026-12-13, contra
-  *Effective harnesses for long-running agents* de Anthropic) `/cut` reescribe `NEXT.md` (`src/chat/cut-prompt.ts`),
-  pero el chat solo lo ofrece como "Continue. Start from NEXT.md." (`CutReportCard.tsx:6`) y su contexto ni lo nombra
-  (`handlers/chat.ts:1791`): retomar depende de que el modelo decida leerlo. Mismo fallo que PROC.5 en el repo.
-  Arreglo: el contexto del chat con proyecto lleva las secciones de lote de `NEXT.md` (estado, orden, decisiones
-  pendientes; con tope), extraídas con el mismo parser que `bun run next`; `/cut` escribe esos encabezados.
-  Hecho 2026-12-13: `src/chat/next-batch.ts` (parser común con `bun run next`, tope 4000) → bloque `## Batch in
-  progress (NEXT.md)` en `buildChatSystemPrompt`; `projectNextBatch` con `resolveProjectPath` (symlink fuera → sin
-  lote); `/cut` pide `## Status`/`## Next`/`## Pending decisions`, alineados por test con `BATCH_SECTIONS`. Test del
-  handler rojo sin el lote, verde con él; `tsc` 0; `src/chat/` + `next.test` + `chat-cut.test` verdes. En vivo:
-  `docs/done/evidence/USO.98-live.md` (dashboard real 4343, chat Claude nuevo, el bloque llega al contexto).
-  Ejecutado por: Opus 5.5 (fix chico); revisó Opus 5.5 (qa, roster Claude: Codex sin cupo; no es revisión cruzada)
-- [x] **PROC.6 — Una sesión, un worktree: nadie espera a otra sesión.** (Carlos, 2026-12-13: "siempre estamos
-  esperando que el otro agente termine y eso no es orquestar") Con un árbol y un escritor, Claude y Codex se
-  turnaban (el arreglo de CI rojo, delegaciones y búsquedas quedaron bloqueados). Estándar verificado: Claude Code
-  (code.claude.com/docs/en/worktrees), Codex (developers.openai.com/codex/app/worktrees), Cursor
-  (cursor.com/docs/configuration/worktrees): worktree por sesión.
-  Hecho 2026-12-13: método (vault `method/`): `rules.md` § Una sesión, un worktree; `writer-lock.js` niega editar o
-  commitear en el árbol principal de los repos con `agent.worktreeOnly` (salvo `pull/merge --ff-only`), tests 42/0;
-  `/cut` integra con `pull --rebase` + `push HEAD:<principal>`; `host-codex.md`. Repo: `AGENTS.md` § Git y
-  `CLAUDE.md` (push desde el worktree); `bun run next` llena la DB propia del worktree desde su `PLAN.md` (salía
-  vacío), test rojo→verde en `plan-worktree-home.test.ts`. Esta misma sesión pasó a un worktree (`EnterWorktree`).
-  Ejecutado por: Opus 5.5
 - [ ] **USO.99 — La tarea arranca con progreso: commits recientes y memoria de sus dependencias.** (mismo análisis)
   `buildPrompt` (`src/run/prompt.ts:17-25`) no recibe memoria, `git log` ni `NEXT.md`; la memoria `task/<id>` que
   guarda `recordTaskMemory` (`src/db/task-memory.ts:49`) nunca llega a un ejecutor. Propuesta: bloque de ~10 líneas
   con tope de tokens (últimos commits sobre el área de la tarea, memoria de sus dependencias). Plan corto antes.
-- [x] **USO.101 — El hilo repite "Thought" vacío y no dice cuánto trabajó el turno.** (Carlos, 12-15, prueba desde
-  cero) 181 de 186 pasos `reasoning` en la DB no traen texto (el CLI lo cifra): cada uno salía como "Thought" sin nada
-  al desplegar y partía los grupos de herramientas. Hecho: `buildTurnActivity` (`thread/activity.ts`) omite el
-  razonamiento vacío sin partir grupos; "Worked for X" al cerrar el turno (`workedMs`, `thread/thinking.ts`) en Chat y
-  Dev. En vivo (dashboard del worktree, sesión real de 238 s): de 14 "Thought" queda 1, el que tiene texto;
-  "Worked for 3 m 58 s". QA Codex: 4 hallazgos corregidos (ID duplicado, Chat sin pasos, turno
-  interrumpido no cuenta tiempo caído, razonamiento vacío en vivo no reabre el anterior).
-  Gate en vivo: Playwright en el navegador contra el dashboard del worktree con la DB real,
-  `docs/done/evidence/USO.101/live.log`. Texto visible: "Worked for" — una duración no se dice con un ícono. Tests: `activity.test.ts`, `TurnActivity.test.ts`.
-- [x] **USO.102 — El agente dice que no tiene navegador hasta que Carlos abre el Browser.** (Carlos, 12-15) Primer
-  mensaje "clona exosat.com": respondió que su shell no tiene red ni navegador; tras abrir el Browser interno sí lo usó
-  (`preview_*`, "fetched N pages"). Diagnosticar si las herramientas del Preview solo existen con el panel abierto o si
-  el prompt no las anuncia; arreglo: el agente sabe desde el primer turno que puede abrir y leer una URL.
-  Diagnóstico (12-15, DB turnos `00e8ccd9`, `73f66a97`): (1) `chat-context.ts:290` le dice "your own shell has no
-  network" y en el turno 1 solo corrió `ls` y se negó; en el turno 2 su Bash sí bajó `index.html` y `site.css` (200),
-  así que la frase es falsa para Claude. (2) `preview_navigate` rechaza todo lo que no sea localhost
-  (`mcp/preview.ts:16`): nunca vio el original, solo su copia. (3) Reescribió desde cero con marca propia ("Helion",
-  CSS 8 KB contra 372 KB). Claude Code con el mismo modelo y el mismo pedido dio una copia casi literal (Carlos).
-  Arreglo propuesto: la frase de red según el sandbox real del motor; Preview abre una URL externa en solo lectura
-  para referencia (decisión de seguridad, GO de Carlos).
-  Hecho (GO de Carlos, 12-15): Claude en Dev editable tiene WebFetch/WebSearch y el prompt dice la red real de cada
-  motor (`external.ts`, `chat-context.ts`); `preview_navigate` abre sitios públicos (`referenceUrl`,
-  `preview/local-url.ts`): captura y consola sí, click no; IP privadas, `.local`/`.lan`/`.internal` y redirecciones a
-  ellas bloqueadas. Playwright bajo Bun rompe `route.fetch` con Set-Cookie: un documento público sin el recorrido manual
-  de redirecciones (`preview.ts`). Ejecutado por Codex (spec) + Opus (fixes y gate).
-  Gate en vivo: navegador Playwright real contra exosat (título, 200, captura; click e IP privada rechazados),
-  `docs/done/evidence/USO.102/live.log`. Límite: DNS que resuelve a IP privada no se comprueba (sin resolver DNS).
-- [x] **PROMPT.1 — Textos del agente fuera del código y capacidades de una sola fuente.** (Carlos, 12-15: "no debe
-  haber texto escrito en el código"; punto de partida para mejorar al 100 %) Análisis Codex:
-  `docs/reference/prompts-en-codigo-2026-12-15.md` — 18 sitios de `src/` arman texto para LLM con ternarios y
-  concatenación; 5 grupos de instrucciones duplicadas; afirmaciones de capacidad decididas en otro archivo (la de red de
-  `chat-context.ts` causó USO.102; `create_task` "requiere aprobación" contradice el camino automático, `mcp/server.ts`).
-  480 textos de UI literales en 49 archivos (otro ítem). Plan, espera GO: (1) política efectiva por motor/modo/transporte
-  (shell, red, web, herramientas, raíces) que usan a la vez lanzadores y prompt; (2) textos en `prompts/` versionados
-  con variables tipadas y fragmentos compartidos; (3) test de contrato: prompt y lanzamiento del mismo turno coinciden;
-  (4) migrar por riesgo: chat → descripciones MCP/API → contratos de tarea y reintentos → juez, generación, resúmenes.
-  - [x] **PROMPT.1a — Política de turno única y prompt de chat desde plantillas.** GO de Carlos (12-15).
-    `resolveTurnPolicy` (`src/agent-policy/turn-policy.ts`) decide shell, red, web, edición, herramientas de Claude y
-    sandbox de Codex; la leen `buildClaudeChatArgs`, `codex-app-server`, `codex.ts`, `chat.ts` y el prompt. El texto
-    vive en 41 plantillas `src/prompts/chat/*.md` (import `type: 'text'`, entra al binario) con `render` que falla si
-    falta una variable. Test de contrato por agente × superficie × modo (`turn-policy.test.ts`), probado en rojo
-    rompiendo la frase de red; 4 prompts idénticos byte a byte antes/después (`chat-prompt-equivalence.test.ts`).
-    `/cut` tiene red (git push): el contrato lo comprueba por operaciones, no por frase. Ejecutado por Codex (criterio);
-    verificado por Opus: typecheck, lint, 441 tests de la suite del spec, 1278/1279 de `test:changed` (el rojo es
-    USO.103, intermitente y ajeno).
-  - [x] **PROMPT.1b — Descripciones MCP/API desde plantillas y política.** Descripciones, acuses y errores para el
-    modelo en `src/prompts/tools/*.md` y fragmentos compartidos en `src/prompts/shared/`. `TurnPolicy.taskApproval`
-    sale de `taskApprovalFor(permissionMode)`, la misma función con la que `chat.ts` retiene la tarea en Manual:
-    `create_task` dice "The user approves the task before it runs." solo en Manual y "Created tasks start
-    automatically." en los demás. Equivalencia: 3 listas de herramientas byte a byte, solo cambia `create_task`
-    (`src/mcp/tool-description-equivalence.test.ts`). Ejecutado por Codex (criterio); verificado por Opus: typecheck,
-    lint, 444 tests de la suite del spec y 1384 de `test:changed` en verde.
-  - [x] **PROMPT.1c — Contratos de tarea y reintentos.** `resolveTaskPolicy` da a cada ejecutor sus flags
-    (Claude `--allowedTools` `external.ts:60,295`; sandbox y red de Codex `codex.ts:76`; OpenCode `opencode.ts:48`;
-    genérico `generic-cli.ts:18`) y elige las frases de shell/git del prompt de tarea. Texto en `src/prompts/task/*.md`
-    (44) con fragmentos compartidos: contrato `<<<FILE:…>>>`, guía de skill, alcance, rutas protegidas, salidas; agente
-    API (herramientas, errores, resultados) en `src/prompts/agent-text.ts`. Equivalencia: 10 snapshots byte a byte
-    (Claude, Codex, OpenCode, agente API con y sin checks, reintento con truncado) fijados con `master` antes de migrar
-    (`src/run/task-prompt-equivalence.test.ts`). Contrato en rojo: frase git → 7 fallos; sandbox Codex → 1. Supuesto: el
-    prompt dice shell propio también para OpenCode/genérico (ya lo decía); revisar en un ítem si no es cierto.
-    Ejecutado por Sonnet (subagente, pedido de Carlos: Codex sin cupo); verificado por Opus: typecheck, lint, 1711/1712
-    de `test:changed` (el rojo es USO.103: 1 de 4 aislado, igual que antes del cambio).
-  - [x] **PROMPT.1d — Juez, ejecución, generación y resúmenes.** Parte i (`src/prompts/run/`, ~85 plantillas en 21
-    archivos: QA, juez de memoria, harness, graph-runner, checks, contract, verify web, diagnose, roadmap, tool-call)
-    y parte ii (`src/prompts/gen/`, 56: `/cut`, context-delta, dev-processes, project/setup/skills, curador,
-    AGENTS.md, patrones, scaffold y targets de skills, borrador de spec). Equivalencia byte a byte:
-    `src/run/run-prompt-equivalence.test.ts` (13) y `src/prompts/gen-prompt-equivalence.test.ts` (35 snapshots), ambos
-    probados en rojo. Quedan en código solo mensajes para el usuario y marcadores de datos. Ejecutado por 2 subagentes
-    Sonnet en paralelo; verificado por Opus: typecheck, lint, 1749 tests de `test:changed` en verde.
-- [x] **USO.103 — `generic-cli.test.ts` "legacy custom CLI timeout…" falla 1 de 3 veces.** (12-15, aislado: 9/0, 8/1,
-  9/0) Plazos reales en un test de inactividad (NORTE.2.6a): 500 ms contra un script que imprime a los 150 ms; bajo
-  carga el arranque de bun los superaba. Hecho: `genericCliEngine(cli, idleOptions)` y el test usa un reloj manual que
-  dispara la inactividad solo con el script vivo (pid escrito). Rojo 3/3 si el CLI muere al arrancar (hallazgo de qa
-  Codex), verde 14/14 (6 en paralelo). Ejecutado por: Opus.
-- [x] **USO.104 — El cupo no refleja el uso hecho fuera de OrchestOS a tiempo.** (Carlos, 12-15: "estoy en Orca pero
-  debería reflejar su cuota en OrchestOS") El cupo ya era de la cuenta (API de Anthropic, app-server de Codex); el
-  retraso era de hasta ~2 min (UI cada 60 s + API de Claude 1/min). Hecho: `lastAgentActivity` (`scripts/session-status.ts`)
-  fecha la última escritura de cualquier transcript de Claude (`~/.claude/projects`) o Codex (`~/.codex/sessions`), de
-  cualquier programa; con uso nuevo la API de Claude se consulta cada 20 s (si no, 60 s); Codex reutiliza su lectura
-  si no hubo uso y tiene < 2 min (evita un app-server por sondeo); la UI pregunta cada 15 s. Tests en rojo con 60 s.
-  Gate en vivo: lectura real contra la API, `docs/done/evidence/USO.104/live.log`.
 - [x] **USO.105 — Cada proyecto, su propio servidor.** (Carlos, 12-15: "en cada proyecto debería correr su propia
   página pero no lo hace") El puerto lo fijaba el agente (`http-server -p 5173` en prueba3 y Prueba4, sin
   `package.json`) y nada lo comprobaba; un servidor en IPv4 y otro en IPv6 comparten número y `localhost` abría el
@@ -555,15 +294,6 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   mismo comando tras moverle el puerto reinicia el servidor (compara reescrito con original); (6) si la asignación falla
   en un reemplazo, la entrada queda activa con el proceso cerrado, y la búsqueda puede sondear 65536. Cada uno con su
   test en rojo. Informe: QA Codex sobre `3f4b4ff2`.
-- [x] **USO.106 — Browser: levantar el servidor con un clic.** (Carlos, 12-15: "solo presionar un botón y listo",
-  mejor que Orca y Claude Desktop) El Browser vacío lista "Servers" detectados sin configuración
-  (`projectServerCandidates`: `.claude/launch.json`, scripts dev/start/preview, sitio estático, subcarpetas con su
-  sitio); ▶ arranca y abre la página sola; corriendo: punto + puerto y ■; salida con error abre el log. Gate en vivo
-  `bun run ui:gate uso106-servers` 2/2 (`docs/done/evidence/USO.106/`). Ejecutado por Codex (criterio, detenido a
-  mitad por Carlos y terminado por Opus: fila sin el comando repetido, gate y evidencia).
-  Texto visible: "Servers" (título que separa los servidores de los sitios recientes) y "Exited (code)" (un ícono no
-  dice el código de salida).
-  Ejecutado por: Codex (criterio) + Claude Opus 5.5.
 - [ ] **USO.107 — El agente opera el navegador para verificar.** (Carlos, 12-15) El Preview (Playwright) solo tiene
   navigate/screenshot/console/click. Agregar `preview_scroll` (rueda real, por píxeles o hasta un elemento: Lenis y
   GSAP ScrollTrigger solo reaccionan a eventos reales), `preview_hover` (elemento o coordenadas), `preview_type`
@@ -578,9 +308,6 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).
   Enter y el botón llaman a `handleSend`; con turno en curso Enter encola en silencio y el botón está deshabilitado
   (`AgentComposer.tsx:856`): candidato si reaparece. Se vuelve a mirar en el ensayo de NORTE.2.
-- [x] **USO.78.1 — Tarjeta Solo/Team: etiqueta del modelo y oferta única.**
-  Hecho: código en `c618f177`. «Solo Opus 5.5» coincide con el composer. «Use Codex» reaparece al guardar Solo.
-  Gate en vivo: navegador Playwright, tarea terminada con revisión, recarga y GET de config. `docs/done/evidence/USO.78.1-live.json`
 - [ ] **USO.59 — Un proyecto nuevo y vacío no puede crear su primera tarea.** (Carlos, 2026-11-29, Demo Agro) La
   carpeta solo tenía `.orchestos/` y `orchestos.config.yaml`; la tarea falló primero por routing y luego por "not a git
   repository", y Carlos tuvo que pulsar "Initialize git". Arreglo: si el proyecto no es repo y la carpeta solo tiene
@@ -657,8 +384,8 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
 ## Congelados hasta que NORTE.2 pase
 
 Ni se toman ni se descartan (Carlos, 2026-12-04, GO al plan de la revisión crítica). Al descongelar, cada uno se
-revisa contra el norte antes de volver al orden. Fuera del plan, también congelados: Electron (`IDEAS.md` #41), Rust
-e `IDEAS.md` entero.
+revisa contra el norte antes de volver al orden. Fuera del plan, también congelados: Electron (`docs/done/ideas-2026-07.md` #41), Rust
+y lo que quede en `IDEAS.md`.
 
 - [ ] **USO.74.2 — Rewind que también revierte los archivos (opción de T3).** (Carlos, 2026-12-02: "con todo lo que
   implica"; sin abrir hasta cerrar USO.74) T3 ofrece al editar `Revert and keep changes` (default) o `Revert files too`
@@ -823,78 +550,4 @@ AUD.10, AUD.27, AUD.28](docs/done/aparcados-2026-11-12.md)
 
 ## Cerrados — evidencia archivada
 
-→ [cerrados de ACT](docs/done/bloque-ACT.md)
-→ [cerrados de CHK](docs/done/bloque-CHK.md)
-→ [cerrados de CMD](docs/done/bloque-CMD.md)
-→ [cerrados de MSG](docs/done/bloque-MSG.md)
-→ [cerrados de AT](docs/done/bloque-AT.md)
-→ [cerrados de DOC](docs/done/bloque-DOC.md)
-→ [cerrados de H](docs/done/bloque-H.md)
-→ [cerrados de I](docs/done/bloque-I.md)
-→ [cerrados de R](docs/done/bloque-R.md)
-→ [cerrados de S](docs/done/bloque-S.md)
-→ [cerrados de ERP](docs/done/bloque-ERP.md)
-→ [cerrados de CI](docs/done/bloque-CI.md)
-→ [cerrados de CX](docs/done/bloque-CX.md)
-→ [cerrados de MR](docs/done/bloque-MR.md)
-→ [cerrados de GOV](docs/done/bloque-GOV.md)
-→ [cerrados de UI](docs/done/bloque-UI.md)
-→ [cerrados de CTX-GUARD](docs/done/bloque-CTX-GUARD.md)
-→ [cerrados de SEC](docs/done/bloque-SEC.md)
-→ [cerrados de OC](docs/done/bloque-OC.md)
-→ [cerrados de ADE](docs/done/bloque-ADE.md)
-→ [cerrados de AUD](docs/done/bloque-AUD.md)
-→ [cerrados de SES](docs/done/bloque-SES.md)
-→ [cerrados de USO](docs/done/bloque-USO.md)
-→ [cerrados de LRN](docs/done/bloque-LRN.md)
-→ [cerrados de DEV](docs/done/bloque-DEV.md)
-→ [cerrados de ONB](docs/done/bloque-ONB.md)
-→ [cerrados de RUN](docs/done/bloque-RUN.md)
-→ [cerrados de UI / Sprint 30](docs/done/sprint-30.md)
-→ [cerrados de Sprint 1](docs/done/sprint-01.md)
-→ [cerrados de Sprint 2](docs/done/sprint-02.md)
-→ [cerrados de Sprint 3](docs/done/sprint-03.md)
-→ [cerrados de Sprint 4](docs/done/sprint-04.md)
-→ [cerrados de Sprint 5](docs/done/sprint-05.md)
-→ [cerrados de Sprint 6](docs/done/sprint-06.md)
-→ [cerrados de Sprint 7](docs/done/sprint-07.md)
-→ [cerrados de Sprint 8](docs/done/sprint-08.md)
-→ [cerrados de Sprint 9](docs/done/sprint-09.md)
-→ [cerrados de Sprint 10](docs/done/sprint-10.md)
-→ [cerrados de Sprint 11](docs/done/sprint-11.md)
-→ [cerrados de Sprint 12](docs/done/sprint-12.md)
-→ [cerrados de Sprint 13](docs/done/sprint-13.md)
-→ [cerrados de Sprint 14](docs/done/sprint-14.md)
-→ [cerrados de Sprint 15](docs/done/sprint-15.md)
-→ [cerrados de Sprint 16](docs/done/sprint-16.md)
-→ [cerrados de Sprint 17](docs/done/sprint-17.md)
-→ [cerrados de Sprint 18](docs/done/sprint-18.md)
-→ [cerrados de Sprint 19](docs/done/sprint-19.md)
-→ [cerrados de Sprint 20](docs/done/sprint-20.md)
-→ [cerrados de Sprint 21](docs/done/sprint-21.md)
-→ [cerrados de Sprint 22](docs/done/sprint-22.md)
-→ [cerrados de Sprint 23](docs/done/sprint-23.md)
-→ [cerrados de Sprint 24](docs/done/sprint-24.md)
-→ [cerrados de Sprint 25](docs/done/sprint-25.md)
-→ [cerrados de Sprint 26](docs/done/sprint-26.md)
-→ [cerrados de Sprint 27](docs/done/sprint-27.md)
-→ [cerrados de Sprint 28](docs/done/sprint-28.md)
-→ [cerrados de Sprint 29](docs/done/sprint-29.md)
-→ [cerrados de SET](docs/done/bloque-SET.md)
-→ [cerrados de TRUST](docs/done/bloque-TRUST.md)
-→ [cerrados de CHAT](docs/done/bloque-CHAT.md)
-→ [cerrados de SKILLS](docs/done/bloque-SKILLS.md)
-→ [cerrados de CFG](docs/done/bloque-CFG.md)
-→ [cerrados de TCLI](docs/done/bloque-TCLI.md)
-→ [decisiones de Carlos](docs/done/decisiones.md#entregable-rapido) — Fase 2
-→ [decisiones de Carlos](docs/done/decisiones.md#ruta-erp) — Fase 2
-→ [decisiones de Carlos](docs/done/decisiones.md#i-0-el-orden) — Fase 1
-→ [decisiones de Carlos](docs/done/decisiones.md#sprint-30-decision) — Fase 1
-→ [cerrados de BRAND](docs/done/bloque-BRAND.md)
-→ [cerrados de PROV](docs/done/bloque-PROV.md)
-→ [cerrados de COPY](docs/done/bloque-COPY.md)
-→ [cerrados de PROC](docs/done/bloque-PROC.md)
-→ [cerrados de PODA](docs/done/bloque-PODA.md)
-→ [cerrados de NORTE](docs/done/bloque-NORTE.md)
-→ [cerrados de MET](docs/done/bloque-MET.md)
-→ [cerrados de VER](docs/done/bloque-VER.md)
+→ [DONE.md](DONE.md): índice de `docs/done/` por sprint y por bloque.

@@ -66,7 +66,7 @@ afterEach(() => {
   else process.env.OPENROUTER_API_KEY = originalKey
 })
 
-// IDEAS.md #20 (2026-07-05): cada test de este archivo llama runTask() de
+// docs/done/ideas-2026-07.md #20 (2026-07-05): cada test de este archivo llama runTask() de
 // verdad, que persiste en ~/.orchestos/db.sqlite (la misma DB del dashboard).
 //
 // Restaurar ORCHESTOS_HOME acá es igual de crítico: sin esto, cualquier archivo

@@ -19,7 +19,7 @@ Movidos desde `PLAN.md` el 2026-12-13.
   Principio: ningún LLM elige quién ejecuta (hoy ya es así: el harness elige); el código verifica en cada run que
   lo ejecutado coincide con lo configurado y lo dice. Antes de código: plan corto con GO de Carlos (toca orquestador,
   `create_task`, routing, revisor y UI) y decisión de § "Decisiones pendientes" (niveles). Referencias de otros ADE:
-  `docs/specs/MET.1-referencias.md` — lo habitual sin config es heredar el modelo en silencio; tres ideas con fuente:
+  `docs/done/specs/MET.1-referencias.md` — lo habitual sin config es heredar el modelo en silencio; tres ideas con fuente:
   rol sin modelo disponible = no arranca y el respaldo solo si se declara (Factory, Claude Code `fallbackModel`);
   recibo por paso con modelo `solicitado` y `efectivo` visible en la tarjeta (Orca `launch.requested/effective`,
   Cursor); el orquestador elige un nivel, no un modelo (Factory; Orca #19109 pasa `--model` solo si el usuario lo

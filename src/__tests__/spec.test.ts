@@ -6,7 +6,7 @@ import { listSpecs, loadSpec, type Spec, saveSpec } from '../spec/store.ts'
 import { validateSpec } from '../spec/validate.ts'
 import type { TaskExecutor } from '../tasks/schema.ts'
 
-// IDEAS.md #20 (2026-07-05): los 4 `runTask()` de este archivo (spec-gate
+// docs/done/ideas-2026-07.md #20 (2026-07-05): los 4 `runTask()` de este archivo (spec-gate
 // tests) persisten en ~/.orchestos/db.sqlite, la misma DB del dashboard real.
 afterAll(() => {
   db.run(

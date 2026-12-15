@@ -60,7 +60,7 @@ beforeAll(() => {
   _resetCatalog()
 })
 
-// IDEAS.md #20 (2026-07-05): callRunTask() escribe en la misma
+// docs/done/ideas-2026-07.md #20 (2026-07-05): callRunTask() escribe en la misma
 // ~/.orchestos/db.sqlite que usa el dashboard real — sin este cleanup, cada
 // `bun test` local deja filas fantasma (task_id 'g3-selection-test') visibles
 // en "Recent Runs" del dashboard que User usa a diario.
@@ -406,7 +406,7 @@ describe('B.2 — executor engine: external', () => {
     // Eso es la prueba de que el harness efectivamente seleccionó externalEngine
     // (no single-shot ni agentic) — la rama de selección B.2 se ejecutó. El
     // happy path con subprocess real + worktree es B.3.
-    // IDEAS.md #22 — CI no tiene el binario `claude` real; sin este mock,
+    // docs/done/ideas-2026-07.md #22 — CI no tiene el binario `claude` real; sin este mock,
     // externalEngine.run() tira "not found in PATH" ANTES de llegar al guard
     // de worktree que este test realmente quiere ejercitar.
     const originalWhich = Bun.which

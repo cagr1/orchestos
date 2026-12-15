@@ -1,7 +1,7 @@
 # Cerrados de AUD — auditorías del código del 2026-11-10 y 2026-11-11
 
-Informes con la evidencia `archivo:línea` de cada ítem: `docs/auditoria-2026-11-10.md` (AUD.1–AUD.10) y
-`docs/auditoria-2026-11-11.md` (AUD.19–AUD.28: cada ítem es una clase de falla con varios sitios). AUD.11–AUD.18
+Informes con la evidencia `archivo:línea` de cada ítem: `docs/done/auditorias/2026-11-10.md` (AUD.1–AUD.10) y
+`docs/done/auditorias/2026-11-11.md` (AUD.19–AUD.28: cada ítem es una clase de falla con varios sitios). AUD.11–AUD.18
 salieron de la revisión de validadores del 2026-11-11. Todos cerrados desde 2026-11-13. Aparcados sin
 hacer: `docs/done/aparcados-2026-11-12.md` (AUD.8, AUD.9, AUD.10, AUD.27, AUD.28).
 

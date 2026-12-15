@@ -151,3 +151,24 @@ de la pestaña seleccionada. En la primera suite paralela fallaron además Previ
 (5376 y 21149 ms). Aisladas pasaron las dos (186 y 14548 ms).
 Al añadir la espera también al reabrir, el recálculo volvió a coincidir (4.1005 %). El scroll falló en esa
 corrida (26/27), registrado en VIS.7.3. El fallo de CI en d335900e exigía la clase retirada de la pestaña.
+
+Movidos desde `PLAN.md` el 2026-12-15.
+
+- [x] **VIS.7 — Actividad en Dev.** Contorno inferior del tab, órbita de carpeta y respuesta en curso. Solo presentación. Verificar en navegador con turno real.
+  Hecho 14-12. Radio 10 px, separación 4 px y pulso estático con movimiento reducido. Ver docs/done/bloque-VIS.md.
+  Gate en vivo: Playwright `docs/done/evidence/VIS.7-live.json`, VIS.7-motion 4/4. Selector del gate aparte en VIS.7.1.
+  Ejecutado por: GPT-6.2 Sol · Spec: docs/specs/VIS.7.md
+
+- [x] **VIS.7.1 — Actualizar comprobaciones de pestaña y selector de modelo.** El gate busca el nombre anterior del diálogo y falla en el recálculo. DevSessionTabs.test.tsx:147-148 aún exige la barra retirada. Verificar el nuevo contorno y el recálculo en Playwright.
+  Hecho 14-12. DevSessionTabs 4/4, nombre de diálogo actual y espera en ambas aperturas.
+  Gate en vivo: Playwright `docs/done/evidence/VIS.7.1-live.json` recálculo correcto en ambas corridas. Scroll en VIS.7.3.
+  Ejecutado por: Codex · Spec: docs/specs/VIS.7.1.md
+
+- [x] **VIS.7.3 — Desplazamiento al fondo intermitente en chat-streaming.** Una de dos corridas falló al medir el fondo con ocho muestras, tras 27/27. Evidencia en docs/done/evidence/VIS.7.1-live.json. Distinguir desfase de render de pérdida de seguimiento sin relajar los 2 px.
+  Causa: carrera del gate, no del producto. Medía entre el commit de React y el ResizeObserver que sigue el fondo
+  (corre antes de pintar). Diagnóstico con doble rAF: una corrida dio 288 px inmediatos y 0 px tras el frame. Final:
+  la distancia "pintada" se lee en el primer callback de un ResizeObserver del gate, creado después del de la app;
+  umbral 2 px intacto; 4 corridas 27/27, todas 0/0 (`docs/done/evidence/VIS.7.3-live.json`). Límite aceptado (qa
+  ronda 2): otro ResizeObserver que cambie el layout en ese mismo paso falsearía la lectura; los de la app solo hacen
+  `setState`, que React aplica en otra tarea. Sin delegación: fix chico del cerebro. Ejecutado por: claude-opus-5-5 ·
+  revisión qa (gpt-6.1-sol): 2 rondas, defecto de la 1 corregido

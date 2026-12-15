@@ -17,7 +17,7 @@ beforeAll(() => {
   runMigrations()
 })
 
-// IDEAS.md #20 (2026-07-05): insertRun() de este archivo escribe en
+// docs/done/ideas-2026-07.md #20 (2026-07-05): insertRun() de este archivo escribe en
 // ~/.orchestos/db.sqlite real — todas las filas comparten prompt/provider de
 // baseRun(), así que se pueden identificar y borrar sin trackear cada id.
 afterAll(() => {

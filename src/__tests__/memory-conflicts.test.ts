@@ -25,7 +25,7 @@ afterAll(() => {
   // afterAll, a diferencia de memory_conflicts que sí se limpiaba. Eso hacía
   // que el dashboard real de User mostrara memory cards con contenido de
   // 1-2 palabras sin sentido, dando la falsa impresión de un bug de UI
-  // (IDEAS.md #20 — no dejar filas de test en la DB real).
+  // (docs/done/ideas-2026-07.md #20 — no dejar filas de test en la DB real).
   db.run(
     `DELETE FROM memory_conflicts WHERE entry_a_id IN (SELECT id FROM memory_entries WHERE project_id IN (?, ?, ?)) OR entry_b_id IN (SELECT id FROM memory_entries WHERE project_id IN (?, ?, ?))`,
     [TEST_PROJECT, OTHER_PROJECT, EMPTY_PROJECT, TEST_PROJECT, OTHER_PROJECT, EMPTY_PROJECT],

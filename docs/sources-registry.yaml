@@ -57,7 +57,7 @@ sources:
     repo: stablyai/orca
     path: src/shared/agent-kind.ts
     license: MIT
-    local_artifact: "IDEAS.md #39"
+    local_artifact: "docs/done/ideas-2026-07.md #39"
     last_synced_sha: 2d232171663a5a1fe24e2d2d7a95d7c6859155de
     last_synced_date: "2026-08-02"
     note: >
@@ -70,7 +70,7 @@ sources:
     repo: stablyai/orca
     path: src/shared/tui-agent-config.ts
     license: MIT
-    local_artifact: "IDEAS.md #39"
+    local_artifact: "docs/done/ideas-2026-07.md #39"
     last_synced_sha: e58c051d16c179106ccbb8737fc55ccd85a0afc7
     last_synced_date: "2026-08-02"
     note: >

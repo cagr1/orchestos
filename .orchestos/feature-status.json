@@ -4,30 +4,6 @@
   "note": "Derivado, no editar a mano — bun run plan:status regenera.",
   "items": [
     {
-      "id": "VIS.7",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Actividad en Dev",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "VIS.7.1",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Actualizar comprobaciones de pestaña y selector de modelo",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "VIS.7.3",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Desplazamiento al fondo intermitente en chat-streaming",
-      "status": "done",
-      "closedDate": null
-    },
-    {
       "id": "NORTE.2",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
@@ -44,171 +20,11 @@
       "closedDate": null
     },
     {
-      "id": "USO.94.1",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Nits del editor como VS Code: CSS y diff por carácter",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.92",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "El update de Codex falla si el dashboard corre dentro de Orca",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.93.1",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Distinguir la pestaña seleccionada de la que terminó sin leer",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.93.2",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Impedir que el refresco de proyectos reabra la última pestaña cerrada",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.93.3",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Entrada del mensaje enviado en Chat y Dev",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.93.4",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Mostrar una sola vez el resultado de actualizar un CLI y permitir reintentar",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.93.5",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Deslizar la navegación y el inspector sin deformar el contenido",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.93",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Micro-interacciones: el estado del agente se ve en todas partes",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.96",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "\"Qué cambió desde tu último turno\" en vez de repetir todo el estado",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.100",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Detener, cerrar pestaña y archivar por separado",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.97",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Verificar sin tumbar el servidor de desarrollo",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.96.1",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Cambios de Git sin commit entre turnos",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.98.1",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Lote legible para el agente",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.98",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "El chat arranca con el lote de `NEXT.md` en contexto",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "PROC.6",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Una sesión, un worktree: nadie espera a otra sesión",
-      "status": "done",
-      "closedDate": null
-    },
-    {
       "id": "USO.99",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "La tarea arranca con progreso: commits recientes y memoria de sus dependencias",
       "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "USO.101",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "El hilo repite \"Thought\" vacío y no dice cuánto trabajó el turno",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.102",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "El agente dice que no tiene navegador hasta que Carlos abre el Browser",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "PROMPT.1",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Textos del agente fuera del código y capacidades de una sola fuente",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.103",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "`generic-cli.test.ts` \"legacy custom CLI timeout…\" falla 1 de 3 veces",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.104",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "El cupo no refleja el uso hecho fuera de OrchestOS a tiempo",
-      "status": "done",
       "closedDate": null
     },
     {
@@ -225,14 +41,6 @@
       "block": null,
       "title": "Seis defectos de USO.105 (QA Codex, 12-15, reproducidos en memoria)",
       "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "USO.106",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Browser: levantar el servidor con un clic",
-      "status": "done",
       "closedDate": null
     },
     {
@@ -257,14 +65,6 @@
       "block": null,
       "title": "Enter no envía el mensaje en un navegador nuevo",
       "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "USO.78.1",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Tarjeta Solo/Team: etiqueta del modelo y oferta única",
-      "status": "done",
       "closedDate": null
     },
     {

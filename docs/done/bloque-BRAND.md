@@ -12,7 +12,7 @@ Movidos desde `PLAN.md` el 2026-12-13.
 
 **Codo a codo (Carlos, 2026-12-08, GO):** una web buena no sale de un one-shot sin intervención (da lo genérico,
 AI slop); sale de verla en vivo, señalar con el puntero la parte a cambiar, mandarla al chat y ver el cambio. Lo
-hacen Orca (Design Mode), Claude desktop (Preview + selección), Cursor, Lovable y Bolt (`docs/specs/VIS-referencias.md`).
+hacen Orca (Design Mode), Claude desktop (Preview + selección), Cursor, Lovable y Bolt (`docs/done/specs/VIS-referencias.md`).
 Orden: VIS.1 → VIS.2 → VIS.3, luego VER.1.1/1.2. NORTE.1 ("0 intervenciones", copia de La Cosecha) se retira:
 lo reemplaza NORTE.2. El norte de abajo (2026-12-04) sigue en lo que no contradiga esto.
 
@@ -22,7 +22,7 @@ programa bien: ve el chat, el preview, las capturas, los criterios con su eviden
 el diff queda para quien quiera revisarlo. La UI se conserva; Settings se simplifica, no se borra. Hasta que NORTE.1
 pase 3 veces seguidas solo entra lo que ese recorrido toca; lo demás está en § "Congelados", no descartado.
 
-Medido el 2026-12-04 (`docs/specs/PODA-1-medicion.md`): de 1.194 runs, 659 son gates del propio OrchestOS; en
+Medido el 2026-12-04 (`docs/done/specs/PODA-1-medicion.md`): de 1.194 runs, 659 son gates del propio OrchestOS; en
 proyectos reales hubo 15 tareas desde octubre (10 `done`); en La Cosecha QA aprobó una web sin imágenes. Pruebas,
 `scripts/` y docs (≈138k líneas) pesan más que el producto (82k).
 

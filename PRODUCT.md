@@ -1,65 +1,43 @@
-# Product
+# PRODUCT.md — OrchestOS
 
-## Users
+Qué es, para quién y qué no hace hoy. Rumbo y estado: `NEXT.md` § Rumbo y `PLAN.md`. Versión anterior (VISION,
+PRODUCT, LIMITATIONS de 2026-11): `docs/done/producto-2026-11/`.
 
-Dos audiencias sobre el mismo sistema, no dos productos separados:
+## Qué es
 
-- **Usuario de Chat**: entra con una intención en lenguaje natural y espera conversar, delegar,
-  aprobar acciones importantes y recibir resultados sin aprender la arquitectura de agentes.
-- **Operador de Workspace**: trabaja deliberadamente sobre proyectos; necesita ver agentes,
-  sesiones, tareas, runs, evidencia, costos y configuración para gobernar trabajo serio.
+- OrchestOS es un entorno local de desarrollo asistido por agentes. Una persona expresa qué quiere lograr, el equipo de agentes ejecuta e itera, y la persona supervisa el resultado, el diff y la evidencia.
+- Chat recoge la intención, Dev permite trabajar sobre el proyecto y Workspace expone sesiones, tareas, ejecuciones, evidencia y costos. Son distintas vistas del mismo trabajo.
 
-Carlos representa hoy ambos perfiles. El contexto típico combina sesiones de trabajo concentradas
-con agentes CLI en paralelo, pero la superficie Chat debe poder servir a usuarios no técnicos.
+## Para quién
 
-## Product Purpose
+- Personas que saben qué quieren conseguir aunque no programen. Pueden pedirlo en su idioma, seguir el avance y revisar el resultado sin aprender la arquitectura de agentes.
+- Desarrolladores y operadores que delegan trabajo y necesitan inspeccionar cambios, comprobaciones, fallos y costos. Ambos perfiles usan el mismo motor, con el detalle técnico disponible cuando hace falta.
 
-OrchestOS es una aplicación de orquestación de agentes con una progresión de profundidad:
-Chat permite expresar una intención y seguir su resultado; Workspace revela el mismo trabajo
-como proyecto, agentes, sesiones, tareas, runs y evidencia. Éxito = que el usuario común complete
-su trabajo sin aprender términos internos y que el operador pueda explicar qué corrió, qué falló,
-por qué y cuánto costó sin salir del navegador.
+## Norte actual
 
-## Estado actual
+- Igualar a Claude Code en la calidad del resultado ante el mismo pedido. Repetir el caso de referencia en un proyecto nuevo y comparar capturas.
+- Crear una web desde cero con Carlos, verla en el navegador, señalar cambios e iterar hasta verificar el resultado.
 
-El plan activo está en la Fase 2 de `PLAN.md` (producto mínimo para entrega); lo abierto ahora son los ítems de
-fiabilidad de los gates y la auditoría del 2026-11-10. El núcleo de ejecución, contratos, checks, QA, memoria,
-costos y persistencia de Chat ya existe y se verifica con la suite y gates reales. R.6 (cerrado 2026-09-09), R.7
-(2026-10-02) y R.8 (2026-10-15) están cerrados, y UI.8.1–UI.8.3 y UI.8.6 también; UI.8.4 y UI.8.5 se retiraron
-(superados por UI.13/UI.14). Por eso este documento describe la dirección del producto, no un estado de
-disponibilidad comercial completa.
+## Principios
 
-> Antes (hasta 2026-11-10): "El plan activo está en Sprint 30. … Siguen abiertos los huecos de fiabilidad del
-> recorrido completo (R.6–R.8) y la consolidación visual/operativa de Chat | Workspace (UI.8.1–UI.8.6)."
-> Contraste: `docs/done/bloque-R.md`, `docs/done/sprint-30.md`, `docs/done/bloque-UI.md`, `docs/done/retirados.md`.
+- Libertad con verificación. El agente puede editar, ejecutar pruebas y corregir en la misma sesión. Los controles guían, dejan evidencia y conservan el trabajo. Los límites duros se reservan para daños reales.
+- Evidencia por tarea. Los checks aplicables corren antes del revisor. Cuando hay criterios de aceptación, QA exige evidencia literal por criterio. El humano conserva la revisión del diff.
+- Memoria de proyecto y roles configurables. El sistema reutiliza contexto y aprendizajes aprobados, y permite asignar ejecutor y revisor por separado.
+- Orquestación liviana. Reutilizar los CLI, medir la RAM de cada runtime residente propuesto y delegar trabajo sin recortar el contexto ni las herramientas del agente que dirige.
 
-## Brand Personality
+## Limitaciones vigentes
 
-Una aplicación local, moderna y deliberada: tranquila en Chat, densa pero gobernable en Workspace.
-El pulido comunica calidad mediante composición, jerarquía, profundidad sutil y microinteracciones
-intencionales; nunca mediante decoración que compita con el trabajo.
+- **Concurrencia.** Cada ejecución del grafo espera a que termine una tarea antes de lanzar la siguiente. El dashboard mantiene ejecuciones independientes por proyecto. (`src/run/graph-runner.ts:173–196`, `src/dashboard/handlers/run-graph.ts:65–99`)
+- **Aislamiento.** La ruta de tareas usa worktree con una rama base utilizable. Sin repositorio, con `--sandbox=cwd` o con HEAD separado sin base válida, la política devuelve `cwd`. Los ejecutores de tareas de Claude, Codex y OpenCode exigen worktree. El aislamiento adicional depende del motor, como `workspace-write` en Codex. (`src/run/sandbox-policy.ts:86–103`, `src/run/sandbox-policy.ts:123–149`, `src/run/executors/external.ts:951`)
+- **Recuperación.** El intento rechazado puede quedar guardado para reanudar. En `cwd`, el código restaura el contenido capturado si logra guardar el intento. Si el proceso muere, el dashboard pausa la tarea que vigilaba. Deshacer una ejecución anterior exige un commit registrado, un árbol limpio y una reversión sin conflictos. (`src/run/harness.ts:185–211`, `src/run/harness.ts:274–284`, `src/dashboard/handlers/task-run-reconcile.ts:160–169`)
+- **Variabilidad y QA.** Una misma petición puede producir resultados y veredictos distintos. El revisor es un LLM y puede equivocarse aun cuando el sistema valide la evidencia citada. La ruta de tareas puede omitir el juicio si el perfil indica que la persona programa y faltan criterios y gates de revisión aplicables. (`src/run/executors/single-shot.ts:35–49`, `src/run/harness.ts:1198–1227`, `src/run/qa.ts:174–184`)
+- **Contexto.** El preflight de tareas estima tokens por longitud. Si el margen previsto queda por debajo del mínimo, pausa la tarea antes de llamar al modelo. El margen depende de esa estimación. (`src/context/compress.ts:10–12`, `src/run/harness.ts:491–514`)
+- **Costo.** Las llamadas por intento dependen del motor y de si corre QA. El historial registra tokens y costo disponible. El grafo admite un tope acumulado que se comprueba entre tareas e intentos. Una ejecución ya iniciada puede superar ese monto. (`src/run/harness.ts:516–551`, `src/run/harness.ts:1223–1239`, `src/run/harness.ts:1494–1509`)
+- **Aclaración por CLI.** `task run --clarify` pide una sola respuesta abierta. Los verbos amplios y la ausencia de `input[]` activan el aviso de ambigüedad. El comando pregunta también cuando el aviso no se activa. (`src/spec/clarify.ts:17–50`, `src/cli.ts:2276–2291`)
+- **Datos locales.** El dashboard escucha en `127.0.0.1` y protege su API con un token local. El producto es de usuario único, sin cuentas de equipo ni sincronización remota. SQLite usa `~/.orchestos/db.sqlite` por defecto. Las ejecuciones se acumulan salvo borrado explícito. (`src/dashboard/server.ts:931–944`, `src/dashboard/auth-token.ts:41–60`, `src/db/sqlite.ts:6–18`)
 
-## Anti-references
+## Qué no es
 
-No hay un anti-referente nombrado explícitamente más allá de los bans estándar del skill (gradientes decorativos, hero-metric template, cards idénticas, eyebrows en cada sección). El criterio de validación explícito del usuario es empírico, no narrativo: cualquier hallazgo o fix debe verificarse en vivo contra el dashboard real corriendo (Playwright — captura + hover/focus real), no solo leyendo CSS estático. Ya hubo regresiones reales detectadas únicamente así (tooltips rotos por `overflow:hidden`, `<select>` sin estilizar, emojis rotos).
-
-## Design Principles
-
-- **Profundidad progresiva**: Chat → trabajo contextual → Workspace. Ninguna persona debe
-  navegar por conceptos de implementación para completar una tarea sencilla.
-- **Proyecto como contenedor visual**: en Workspace, los agentes, sesiones y evidencia
-  pertenecen a un proyecto; no se presentan como pantallas globales inconexas.
-- **Densidad sin agobio**: información rica sólo en el contexto que la requiere; el detalle
-  aparece en inspector o superficie seleccionada, nunca como pared de métricas.
-- **El pulido sirve a la claridad**: profundidad, motion y detalle son medios para que el estado del sistema se entienda más rápido, no decoración.
-- **Una realidad, dos vistas**: Chat y Workspace representan las mismas conversaciones, proyectos,
-  tareas y runs. Nunca duplican ni migran datos entre productos.
-- **Verificar en vivo, no solo en código**: ningún cambio visual se considera terminado sin verificación real en el navegador (captura + interacción), porque varios bugs reales ya se escaparon de la sola lectura de CSS/HTML.
-- **Sistema existente, no otra reescritura de stack**: el rediseño evoluciona los tokens CSS y
-  las islas React/componentes ya introducidos; no agrega una librería visual o una segunda fuente
-  de estado para perseguir la apariencia.
-- **Dark-only por decisión, no por default**: el tema oscuro es la elección deliberada (no "porque las herramientas se ven cool en dark") — no se pide light mode.
-
-## Accessibility & Inclusion
-
-WCAG AA como estándar (contraste ≥4.5:1 texto body, ≥3:1 texto grande) y soporte de `prefers-reduced-motion` en toda animación nueva. Aunque el primer uso sea local y personal, la superficie Chat se diseña para usuarios no técnicos y debe conservar ese estándar desde el inicio.
+- Un SaaS multiusuario ni un chat genérico. La conversación está al servicio del trabajo verificable sobre proyectos.
+- Un reemplazo de Git ni de CI/CD. Automatiza operaciones Git del flujo de tareas y ejecuta checks declarados o derivados del proyecto. (`src/run/harness.ts:1086–1115`, `src/run/harness.ts:1451–1464`, `src/dashboard/handlers/tasks.ts:698–776`)
+- Una garantía de corrección ni un sustituto de la revisión humana o de una auditoría de seguridad. QA juzga criterios y puede incorporar gates específicos. El producto coordina los agentes que realizan el trabajo. (`src/run/harness.ts:1198–1227`, `src/run/harness.ts:1248–1276`, `src/run/executors/task-engines.ts:38–69`)
