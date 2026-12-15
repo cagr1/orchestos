@@ -49,6 +49,8 @@ import verifyReadFilesText from '../prompts/chat/verify-read-files.md' with { ty
 import verifyReadonlyText from '../prompts/chat/verify-readonly.md' with { type: 'text' }
 import webToolsText from '../prompts/chat/web-tools.md' with { type: 'text' }
 import { render } from '../prompts/render.ts'
+import taskFileChanges from '../prompts/shared/task-file-changes.md' with { type: 'text' }
+import verifyFactsText from '../prompts/shared/verify-facts.md' with { type: 'text' }
 import { loadInstalledSkill } from '../skills/catalog.ts'
 
 interface ChatPromptInput {
@@ -391,6 +393,7 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     !input.cut && input.offeredTools?.includes(RUN_READONLY_TOOL)
       ? ' ' +
         prompt(verifyTemplateText, {
+          verifyFacts: prompt(verifyFactsText),
           tool: cliAgent ? RUN_READONLY_STEP_LABEL : RUN_READONLY_TOOL,
           programs: programs.filter((program) => program !== 'git').join(', '),
           shell: canEdit ? '' : `${prompt(verifyReadonlyText, { programs: programs.join(', ') })} `,
@@ -407,7 +410,11 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     ? prompt(cutResponseText)
     : canEdit
       ? prompt(devResponseText)
-      : prompt(responseText, { suffix: taskTool ? `; ${prompt(taskResponseText)}` : '.' })
+      : prompt(responseText, {
+          suffix: taskTool
+            ? `; ${prompt(taskResponseText, { fileChanges: prompt(taskFileChanges) })}`
+            : '.',
+        })
   const taskStatusGuidance = input.offeredTools?.includes('list_tasks')
     ? prompt(taskStatusText, {
         listTasks: `${toolPrefix}list_tasks`,

@@ -485,8 +485,13 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
     `/cut` tiene red (git push): el contrato lo comprueba por operaciones, no por frase. Ejecutado por Codex (criterio);
     verificado por Opus: typecheck, lint, 441 tests de la suite del spec, 1278/1279 de `test:changed` (el rojo es
     USO.103, intermitente y ajeno).
-  - [ ] **PROMPT.1b — Descripciones MCP/API desde plantillas y política.** Incluye `create_task` "requiere aprobación"
-    que contradice el camino automático (`mcp/server.ts`, `mcp/adapters.ts`).
+  - [x] **PROMPT.1b — Descripciones MCP/API desde plantillas y política.** Descripciones, acuses y errores para el
+    modelo en `src/prompts/tools/*.md` y fragmentos compartidos en `src/prompts/shared/`. `TurnPolicy.taskApproval`
+    sale de `taskApprovalFor(permissionMode)`, la misma función con la que `chat.ts` retiene la tarea en Manual:
+    `create_task` dice "The user approves the task before it runs." solo en Manual y "Created tasks start
+    automatically." en los demás. Equivalencia: 3 listas de herramientas byte a byte, solo cambia `create_task`
+    (`src/mcp/tool-description-equivalence.test.ts`). Ejecutado por Codex (criterio); verificado por Opus: typecheck,
+    lint, 444 tests de la suite del spec y 1384 de `test:changed` en verde.
   - [ ] **PROMPT.1c — Contratos de tarea y reintentos.** (`run/prompt.ts`, `task-prompt.ts`, `agentic.ts`, `codex.ts`)
   - [ ] **PROMPT.1d — Juez, generación y resúmenes.** (`run/qa.ts`, `context-delta.ts`, `dashboard/prompts/`)
 - [ ] **USO.103 — `generic-cli.test.ts` "legacy custom CLI timeout…" falla 1 de 3 veces.** (12-15, aislado: 9/0, 8/1,

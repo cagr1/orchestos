@@ -4,6 +4,11 @@ import type { APIResponse, Browser, Page, Response as PageResponse } from 'playw
 import { check, z } from '../boundary/index.ts'
 import { localPreviewUrl, referenceUrl } from '../preview/local-url.ts'
 import { validPreviewShotName } from '../preview/paths.ts'
+import { toolText } from '../prompts/tool-text.ts'
+import clickText from '../prompts/tools/preview_click.md' with { type: 'text' }
+import consoleText from '../prompts/tools/preview_console.md' with { type: 'text' }
+import navigateText from '../prompts/tools/preview_navigate.md' with { type: 'text' }
+import screenshotText from '../prompts/tools/preview_screenshot.md' with { type: 'text' }
 
 export const PREVIEW_TOOLS = [
   'preview_navigate',
@@ -11,20 +16,20 @@ export const PREVIEW_TOOLS = [
   'preview_console',
   'preview_click',
 ] as const
-export const NO_PREVIEW_URL =
-  'No preview URL: open the Preview tab in Dev and enter your dev server URL'
-const ALLOWED_URLS_ONLY = 'The agent can open localhost URLs and public sites only'
+export const NO_PREVIEW_URL = toolText(navigateText, 'missing URL')
+const ALLOWED_URLS_ONLY = toolText(navigateText, 'disallowed URL')
 
 function allowedPreviewUrl(input: string): string | null {
   return localPreviewUrl(input) ?? referenceUrl(input)
 }
 
-export function previewToolDefinitions() {
+export function previewToolDefinitions(previewExternal = true) {
   return [
     {
       name: 'preview_navigate',
-      description:
-        'Open the local app Preview URL, or a public site read-only to use as a reference.',
+      description: toolText(navigateText, 'description', {
+        external: previewExternal ? toolText(navigateText, 'external') : '',
+      }),
       inputSchema: {
         type: 'object',
         properties: { url: { type: 'string' } },
@@ -33,7 +38,7 @@ export function previewToolDefinitions() {
     },
     {
       name: 'preview_screenshot',
-      description: 'Capture the current Preview page.',
+      description: toolText(screenshotText, 'description'),
       inputSchema: {
         type: 'object',
         properties: { fullPage: { type: 'boolean' } },
@@ -42,12 +47,12 @@ export function previewToolDefinitions() {
     },
     {
       name: 'preview_console',
-      description: 'Read console and network errors since the last Preview navigation.',
+      description: toolText(consoleText, 'description'),
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     },
     {
       name: 'preview_click',
-      description: 'Click a selector or matching text in the local app Preview.',
+      description: toolText(clickText, 'description'),
       inputSchema: {
         type: 'object',
         properties: { selector: { type: 'string' }, text: { type: 'string' } },
@@ -66,7 +71,9 @@ const launchBrowser: PreviewBrowserFactory = async () => {
     browser = await chromium.launch({ headless: true })
   } catch (error) {
     throw new Error(
-      `${error instanceof Error ? error.message : String(error)}\nInstall Chromium with: bunx playwright install chromium`,
+      toolText(navigateText, 'browser missing', {
+        error: error instanceof Error ? error.message : String(error),
+      }),
     )
   }
   try {
@@ -134,7 +141,11 @@ export class PreviewSession {
             await route.continue()
             return
           }
-          this.record(`document fetch: ${error instanceof Error ? error.message : String(error)}`)
+          this.record(
+            toolText(consoleText, 'document fetch', {
+              error: error instanceof Error ? error.message : String(error),
+            }),
+          )
           await route.abort()
           return
         }
@@ -154,7 +165,11 @@ export class PreviewSession {
       if (popup === page) return
       if (!allowedPreviewUrl(popup.url())) this.blocked = true
       void popup.close().catch((error: unknown) => {
-        this.record(`page close: ${error instanceof Error ? error.message : String(error)}`)
+        this.record(
+          toolText(consoleText, 'page close', {
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        )
       })
     })
     page.on('console', (message) => {
@@ -243,7 +258,7 @@ export class PreviewSession {
         const args = check(z.object({}).strict(), input ?? {})
         if (!args.ok) throw new Error(args.error)
         if (this.navigated && this.page) this.assertAllowed(this.page)
-        return text(this.errors.join('\n') || 'No console errors')
+        return text(this.errors.join('\n') || toolText(consoleText, 'no errors'))
       }
       if (name === 'preview_screenshot') {
         const args = check(z.object({ fullPage: z.boolean().optional() }).strict(), input ?? {})
@@ -261,7 +276,7 @@ export class PreviewSession {
         return {
           content: [
             { type: 'image' as const, data: bytes.toString('base64'), mimeType: 'image/png' },
-            { type: 'text' as const, text: `preview-shot:${name}` },
+            { type: 'text' as const, text: toolText(screenshotText, 'response', { name }) },
           ],
           isError: false,
         }
@@ -272,7 +287,7 @@ export class PreviewSession {
           .strict()
           .refine(
             (value) => (value.selector !== undefined) !== (value.text !== undefined),
-            'Provide exactly one of selector or text',
+            toolText(clickText, 'target'),
           ),
         input ?? {},
       )
@@ -280,8 +295,7 @@ export class PreviewSession {
       if (!this.navigated) await this.navigate()
       const page = await this.open()
       this.assertAllowed(page)
-      if (!localPreviewUrl(page.url()))
-        throw new Error('preview_click works only on localhost pages')
+      if (!localPreviewUrl(page.url())) throw new Error(toolText(clickText, 'localhost only'))
       this.blocked = false
       const target =
         args.data.selector !== undefined

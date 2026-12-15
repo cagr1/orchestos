@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test'
 import { buildChatSystemPrompt } from '../chat/chat-context.ts'
+import { createTaskApiTool } from '../mcp/adapters.ts'
+import { handleMcpMessage } from '../mcp/server.ts'
 import { codexTurnSandbox } from '../run/executors/codex-app-server.ts'
 import { buildClaudeChatArgs } from '../run/executors/external.ts'
 import { resolveTurnPolicy } from './turn-policy.ts'
@@ -10,7 +12,7 @@ const modes = [undefined, 'supervised', 'auto-edit', 'full'] as const
 for (const agent of ['claude', 'codex']) {
   for (const surface of surfaces) {
     for (const devApprovalMode of modes) {
-      test(`${agent} ${surface} ${devApprovalMode ?? 'default'}: prompt and launcher policy`, () => {
+      test(`${agent} ${surface} ${devApprovalMode ?? 'default'}: prompt and launcher policy`, async () => {
         const policy = resolveTurnPolicy({ agent, surface, devApprovalMode })
         const cut = surface === 'cut'
         const general = surface === 'general'
@@ -77,6 +79,31 @@ for (const agent of ['claude', 'codex']) {
         expect(prompt.includes('WebFetch')).toBe(claudeTools.includes('WebFetch') && !general)
         if (agent === 'claude' && general) expect(claudeTools).toContain('WebFetch')
         if (agent === 'codex') expect(sandbox.networkAccess).toBe(cut)
+
+        for (const permissionMode of [undefined, 'manual', 'yolo'] as const) {
+          const { taskApproval, previewExternal } = resolveTurnPolicy({
+            agent,
+            surface,
+            devApprovalMode,
+            permissionMode,
+          })
+          expect(taskApproval).toBe(permissionMode === 'manual' ? 'user' : 'auto')
+          const reply = (await handleMcpMessage(
+            { id: 1, method: 'tools/list' },
+            {
+              tools: ['create_task', 'preview_navigate'],
+              root: '/project',
+              previewDir: '/preview',
+              taskApproval,
+              previewExternal,
+            },
+          )) as { result: { tools: { description: string }[] } }
+          const [task, navigate] = reply.result.tools
+          expect(task?.description.includes('approves')).toBe(taskApproval === 'user')
+          expect(navigate?.description.includes('a public site')).toBe(previewExternal)
+          const api = createTaskApiTool(() => {}, undefined, taskApproval)
+          expect(api.tool.description.includes('approves')).toBe(taskApproval === 'user')
+        }
       })
     }
   }

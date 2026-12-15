@@ -1,3 +1,6 @@
+import { render } from '../prompts/render.ts'
+import verifyFactsText from '../prompts/shared/verify-facts.md' with { type: 'text' }
+import readonlyText from '../prompts/tools/run_readonly.md' with { type: 'text' }
 import { killTree, treeSpawnOptions } from '../run/process-tree.ts'
 /**
  * src/mcp/readonly.ts — AT.21
@@ -56,7 +59,10 @@ export function readonlyToolDefinition(probe?: ToolchainProbe) {
     .join(', ')
   const example = programs.includes('rg') ? '["git","log","-1"]' : '["git","grep","-n","pattern"]'
   return {
-    description: `Run a read-only command in the project root to verify facts instead of guessing: ${allowed}. No shell, pipes or redirects; project tests are not allowed.`,
+    description: render(readonlyText.trim(), {
+      verifyFacts: render(verifyFactsText.trim(), {}),
+      allowed,
+    }),
     inputSchema: {
       type: 'object',
       properties: {

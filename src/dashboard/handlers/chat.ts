@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
-import { resolveTurnPolicy } from '../../agent-policy/turn-policy.ts'
+import { resolveTurnPolicy, taskApprovalFor } from '../../agent-policy/turn-policy.ts'
 import { badRequest, parseJson, readBody, z } from '../../boundary/index.ts'
 import { writeChatImages } from '../../chat/attachment-files.ts'
 import { buildChatSystemPrompt, rejectedSessionTasks } from '../../chat/chat-context.ts'
@@ -197,7 +197,7 @@ export function buildAutoTaskInstruction({
   if (!taskToolOffered)
     return 'If the user asks you to build or modify files, say plainly that tasks can only be created from a Claude Code, Codex or tool-calling API chat.'
   const execution =
-    permissionMode === 'manual'
+    taskApprovalFor(permissionMode) === 'user'
       ? 'Created tasks wait until the user clicks Run on the task card (Manual permissions).'
       : 'Created tasks start automatically.'
   return `If files must be created or modified, split the work into tasks that one executor can finish and verify on its own (for a website: one task per page section or concern, plus one for shared setup first), calling \`create_task\` once per task in execution order (at most 8). Tasks from one reply run one at a time, each starting from the merged result of the previous one; if one fails, the next ones wait. Each description must be self-contained and name the files it builds on. A single small change is one task; answer everything else yourself. ${execution} Never claim a waiting task is running. Automatic checks verify declared outputs and run applicable task/project checks. Pass \`acceptance_criteria\` only for results those checks do not cover; an LLM reviewer runs when criteria or review gates apply. ${runToolOffered ? 'To start or retry a pending, failed or paused task, call `run_task` with its id; it only requests the run, so never say it finished. To cancel or delete a task, direct the user to its task card: you have no tool for that and must not claim to have done it.' : 'To retry, cancel or delete a task, direct the user to its task card: you have no tool for those actions and must not claim to have performed them.'} create_task only proposes the task; OrchestOS creates it after your reply. If create_task returns an error, tell the user that exact error and what to do; never say the task was created.${statusToolsOffered ? ' In a later turn, check it with `get_task_status` or `list_tasks` before saying it started, finished or failed.' : ''}`
@@ -1132,6 +1132,7 @@ async function handleApiChat(
           ? 'chat'
           : 'dev',
     devApprovalMode,
+    permissionMode: orcheConfig.permissionMode,
   })
   const canEdit = hasProjectContext && !isCut && policy.editFiles
   // WIN.13: a local chat's message may arrive without a model (New chat sends none): keep the session's last Ollama
@@ -1621,7 +1622,8 @@ async function handleApiChat(
               if (!first) autoTaskSkipped = true
               else {
                 const queued = createdTasks.slice(1).map((task) => task.id)
-                if (cfg.permissionMode === 'manual') autoTask = { ...first, held: true, queued }
+                if (taskApprovalFor(cfg.permissionMode) === 'user')
+                  autoTask = { ...first, held: true, queued }
                 else {
                   if (activeTurnId) requireTurnOwner(activeTurnId, CHAT_TURN_OWNER)
                   const launchId = spawnTaskRun(root, first.id, undefined, undefined, session?.id)
@@ -1814,9 +1816,11 @@ async function handleApiChat(
         ? {
             tools: offeredTools,
             root,
+            ...(taskToolOffered ? { taskApproval: policy.taskApproval } : {}),
             ...(previewOffered && project.id
               ? {
                   previewDir: previewDir(project.id),
+                  previewExternal: policy.previewExternal,
                   dashboardPort: Number(new URL(req.url).port),
                   project: project.id,
                   ...(verifyOffered && session ? { session: session.id } : {}),
@@ -2302,7 +2306,9 @@ async function handleApiChat(
             : null
         const apiPreviewSession =
           previewOffered && project.id ? new PreviewSession(previewDir(project.id)) : null
-        const previewTools = apiPreviewSession ? previewApiTools(apiPreviewSession) : []
+        const previewTools = apiPreviewSession
+          ? previewApiTools(apiPreviewSession, policy.previewExternal)
+          : []
         const readonlyTool = runReadonlyApiTool(root)
         if (taskToolOffered && !chatAgent && !loadOrcheConfig(root).roles.executor)
           await primeCliHealth()
@@ -2316,6 +2322,7 @@ async function handleApiChat(
                   isGitRepo: ensureGitForEmptyProject(root),
                   chatAgent,
                 }),
+              policy.taskApproval,
             )
           : null
         const runTaskTool = offeredTools.includes(RUN_TASK_TOOL)

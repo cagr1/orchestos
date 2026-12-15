@@ -1,4 +1,19 @@
+import type { TurnPolicy } from '../agent-policy/turn-policy.ts'
 import { check, parseJson, z } from '../boundary/index.ts'
+import { render } from '../prompts/render.ts'
+import taskFileChanges from '../prompts/shared/task-file-changes.md' with { type: 'text' }
+import verifyWebBeforeFinish from '../prompts/shared/verify-web-before-finish.md' with {
+  type: 'text',
+}
+import { toolText } from '../prompts/tool-text.ts'
+import approveActionText from '../prompts/tools/approve_action.md' with { type: 'text' }
+import createTaskText from '../prompts/tools/create_task.md' with { type: 'text' }
+import mcpText from '../prompts/tools/mcp.md' with { type: 'text' }
+import messageSessionText from '../prompts/tools/message_session.md' with { type: 'text' }
+import openInDevText from '../prompts/tools/open_in_dev.md' with { type: 'text' }
+import proposeLessonText from '../prompts/tools/propose_lesson.md' with { type: 'text' }
+import runTaskText from '../prompts/tools/run_task.md' with { type: 'text' }
+import verifyWebText from '../prompts/tools/verify_web.md' with { type: 'text' }
 import { ensureGitForEmptyProject } from '../run/auto-git-init.ts'
 import {
   RUN_IN_TERMINAL_DEFINITION,
@@ -46,14 +61,25 @@ export const APPROVE_ACTION_SCHEMA = {
   required: ['tool_name', 'input'],
 } as const
 export const CREATE_TASK_TOOL = 'create_task'
-export const CREATE_TASK_RESPONSE =
-  "Task proposal received. OrchestOS will attempt to create it and either request a run or hold it for the user's approval; you will not see the result in this turn. Do not tell the user it is done."
+export const CREATE_TASK_RESPONSE = toolText(createTaskText, 'response')
+
+export function createTaskDescription(taskApproval: TurnPolicy['taskApproval']): string {
+  return toolText(createTaskText, 'description', {
+    fileChanges: render(taskFileChanges.trim(), {}),
+    approval: toolText(
+      createTaskText,
+      taskApproval === 'user' ? 'user approval' : 'automatic approval',
+    ),
+  })
+}
+
+export function taskNotCreated(reason: string): string {
+  return toolText(createTaskText, 'blocked', { reason })
+}
 
 export const RUN_TASK_TOOL = 'run_task'
-export const RUN_TASK_DESCRIPTION =
-  'Start or restart a task of this project that is pending, failed or paused. OrchestOS launches it after your reply; you will not see the result in this turn.'
-export const RUN_TASK_RESPONSE =
-  'Run requested. OrchestOS starts the task after your reply; do not tell the user it already finished.'
+export const RUN_TASK_DESCRIPTION = toolText(runTaskText, 'description')
+export const RUN_TASK_RESPONSE = toolText(runTaskText, 'response')
 export const RUN_TASK_SCHEMA = {
   type: 'object',
   properties: { task_id: { type: 'string', minLength: 1, maxLength: 100 } },
@@ -67,9 +93,8 @@ export function parseRunTaskArgs(input: unknown): RunTaskProposal {
 }
 
 export const OPEN_IN_DEV_TOOL = 'open_in_dev'
-export const OPEN_IN_DEV_DESCRIPTION =
-  'Offer the user a button to open Dev when they ask to create or modify project files. This tool does not change files or create tasks.'
-export const OPEN_IN_DEV_RESPONSE = 'The response will offer an Open in Dev button.'
+export const OPEN_IN_DEV_DESCRIPTION = toolText(openInDevText, 'description')
+export const OPEN_IN_DEV_RESPONSE = toolText(openInDevText, 'response')
 export const OPEN_IN_DEV_SCHEMA = {
   type: 'object',
   properties: {},
@@ -77,10 +102,8 @@ export const OPEN_IN_DEV_SCHEMA = {
 } as const
 
 export const PROPOSE_LESSON_TOOL = 'propose_lesson'
-export const PROPOSE_LESSON_DESCRIPTION =
-  'Propose a lesson OrchestOS should remember for future chats and tasks in this project. Call it when the user corrects you or a mistake and its fix become clear. The user approves it before it applies.'
-export const PROPOSE_LESSON_RESPONSE =
-  'Lesson proposed. The user reviews it in Instincts before it applies.'
+export const PROPOSE_LESSON_DESCRIPTION = toolText(proposeLessonText, 'description')
+export const PROPOSE_LESSON_RESPONSE = toolText(proposeLessonText, 'response')
 export const PROPOSE_LESSON_SCHEMA = {
   type: 'object',
   properties: {
@@ -111,10 +134,8 @@ export function parseProposeLessonArgs(input: unknown): LessonProposal {
 }
 
 export const MESSAGE_SESSION_TOOL = 'message_session'
-export const MESSAGE_SESSION_DESCRIPTION =
-  'Propose a message for another session of this project (listed under Sessions). The user approves it before it is delivered; it does not start a turn there.'
-export const MESSAGE_SESSION_RESPONSE =
-  'Message proposed. The user approves it before it reaches that session; you will not see a reply in this turn.'
+export const MESSAGE_SESSION_DESCRIPTION = toolText(messageSessionText, 'description')
+export const MESSAGE_SESSION_RESPONSE = toolText(messageSessionText, 'response')
 export const MESSAGE_SESSION_SCHEMA = {
   type: 'object',
   properties: {
@@ -184,24 +205,24 @@ export function parseCreateTaskArgs(
   input: unknown,
 ): { ok: true; args: CreateTaskArgs } | { ok: false; error: string } {
   if (!input || typeof input !== 'object' || Array.isArray(input))
-    return { ok: false, error: 'arguments must be an object' }
+    return { ok: false, error: toolText(createTaskText, 'arguments object') }
   const { title, description, outputs, acceptance_criteria, level } = input as Record<
     string,
     unknown
   >
   if (level !== undefined && level !== 'mechanical' && level !== 'judgment')
-    return { ok: false, error: '`level` must be mechanical or judgment' }
+    return { ok: false, error: toolText(createTaskText, 'level') }
   if (typeof title !== 'string' || !title.trim())
-    return { ok: false, error: '`title` must be a non-empty string' }
+    return { ok: false, error: toolText(createTaskText, 'title') }
   if (typeof description !== 'string' || !description.trim())
-    return { ok: false, error: '`description` must be a non-empty string' }
+    return { ok: false, error: toolText(createTaskText, 'task description') }
   if (!Array.isArray(outputs) || outputs.some((o) => typeof o !== 'string'))
-    return { ok: false, error: '`outputs` must be an array of strings' }
+    return { ok: false, error: toolText(createTaskText, 'outputs type') }
   const clean = outputs.map((o: string) => o.trim()).filter(Boolean)
-  if (clean.length === 0) return { ok: false, error: '`outputs` must name at least one file' }
+  if (clean.length === 0) return { ok: false, error: toolText(createTaskText, 'outputs empty') }
   for (const path of clean) {
     if (path.startsWith('/') || path.split(/[\\/]/).includes('..'))
-      return { ok: false, error: `\`outputs\` path must be relative to the project: ${path}` }
+      return { ok: false, error: toolText(createTaskText, 'outputs path', { path }) }
   }
   let criteria: string[] | undefined
   if (acceptance_criteria !== undefined) {
@@ -209,7 +230,7 @@ export function parseCreateTaskArgs(
       !Array.isArray(acceptance_criteria) ||
       acceptance_criteria.some((c) => typeof c !== 'string' || !c.trim())
     )
-      return { ok: false, error: '`acceptance_criteria` must be an array of non-empty strings' }
+      return { ok: false, error: toolText(createTaskText, 'acceptance criteria') }
     if (acceptance_criteria.length > 0) criteria = acceptance_criteria.map((c: string) => c.trim())
   }
   return {
@@ -237,6 +258,8 @@ export interface McpServerOptions {
   verifyWeb?: typeof verifyWeb
   approvalRun?: string
   approvalMode?: ApprovalMode
+  taskApproval?: TurnPolicy['taskApproval']
+  previewExternal?: boolean
 }
 
 type JsonRpcId = string | number | null
@@ -279,7 +302,7 @@ export async function handleMcpMessage(
             ? [
                 {
                   name: APPROVE_ACTION_TOOL,
-                  description: 'Request approval in OrchestOS.',
+                  description: toolText(approveActionText, 'description'),
                   inputSchema: APPROVE_ACTION_SCHEMA,
                 },
               ]
@@ -288,8 +311,7 @@ export async function handleMcpMessage(
             ? [
                 {
                   name: CREATE_TASK_TOOL,
-                  description:
-                    'Propose a task for OrchestOS to build or modify files in this project. Call it when files must be created or changed; answer everything else directly.',
+                  description: createTaskDescription(options.taskApproval ?? 'auto'),
                   inputSchema: CREATE_TASK_SCHEMA,
                 },
               ]
@@ -345,14 +367,20 @@ export async function handleMcpMessage(
             ? [{ name: GET_TASK_STATUS_TOOL, ...GET_TASK_STATUS_DEFINITION }]
             : []),
           ...(options.previewDir
-            ? previewToolDefinitions().filter((tool) => options.tools.includes(tool.name))
+            ? previewToolDefinitions(options.previewExternal).filter((tool) =>
+                options.tools.includes(tool.name),
+              )
             : []),
           ...(options.previewDir && options.tools.includes('verify_web')
             ? [
                 {
                   name: 'verify_web',
-                  description:
-                    'Build, serve and open this web project at 390 and 1280 px; scrolls the whole page and reports broken images, console errors, broken links and horizontal overflow. Call it before finishing a web task.',
+                  description: toolText(verifyWebText, 'description', {
+                    instruction: render(verifyWebBeforeFinish.trim(), {
+                      call: 'Call it',
+                      completion: 'finishing a web task.',
+                    }),
+                  }),
                   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
                 },
               ]
@@ -364,9 +392,10 @@ export async function handleMcpMessage(
       const text = (value: string, isError: boolean) =>
         result({ content: [{ type: 'text', text: value }], isError })
       if (typeof name !== 'string' || !options.tools.includes(name))
-        return failure(-32602, `Unknown tool: ${name}`)
+        return failure(-32602, toolText(mcpText, 'unknown tool', { name: String(name) }))
       if (name === 'verify_web') {
-        if (!options.previewDir) return failure(-32602, `Unknown tool: ${name}`)
+        if (!options.previewDir)
+          return failure(-32602, toolText(mcpText, 'unknown tool', { name: String(name) }))
         const args = check(z.object({}).strict(), message.params?.arguments ?? {})
         if (!args.ok) return text(args.error, true)
         const outDir = join(
@@ -398,7 +427,8 @@ export async function handleMcpMessage(
         })
       }
       if (PREVIEW_TOOLS.some((tool) => tool === name)) {
-        if (!options.previewDir) return failure(-32602, `Unknown tool: ${name}`)
+        if (!options.previewDir)
+          return failure(-32602, toolText(mcpText, 'unknown tool', { name: String(name) }))
         options.previewSession ??= new PreviewSession(options.previewDir)
         return result(await options.previewSession.call(name, message.params?.arguments))
       }
@@ -413,7 +443,10 @@ export async function handleMcpMessage(
           typeof args.input !== 'object' ||
           Array.isArray(args.input)
         )
-          return text(JSON.stringify({ behavior: 'deny', message: 'Rejected in OrchestOS' }), false)
+          return text(
+            JSON.stringify({ behavior: 'deny', message: toolText(approveActionText, 'rejected') }),
+            false,
+          )
         const [{ approvalAdapterFor }, { claudeApprovalRequest }] = await Promise.all([
           import('../run/approvals.ts'),
           import('../run/executors/claude-approval.ts'),
@@ -426,7 +459,7 @@ export async function handleMcpMessage(
           JSON.stringify(
             decision === 'approve'
               ? { behavior: 'allow', updatedInput: args.input }
-              : { behavior: 'deny', message: 'Rejected in OrchestOS' },
+              : { behavior: 'deny', message: toolText(approveActionText, 'rejected') },
           ),
           false,
         )
@@ -482,12 +515,13 @@ export async function handleMcpMessage(
       const blocker = taskCreationBlocker(loadOrcheConfig(options.root), parsed.args.outputs, {
         isGitRepo: ensureGitForEmptyProject(options.root),
       })
-      return blocker
-        ? text(`Task not created: ${blocker}`, true)
-        : text(CREATE_TASK_RESPONSE, false)
+      return blocker ? text(taskNotCreated(blocker), true) : text(CREATE_TASK_RESPONSE, false)
     }
     default:
-      return failure(-32601, `Method not found: ${message.method}`)
+      return failure(
+        -32601,
+        toolText(mcpText, 'method not found', { method: String(message.method) }),
+      )
   }
 }
 
@@ -541,6 +575,7 @@ export function parseServerArgs(argv: string[]): McpServerOptions {
   }
   const tools = (value('--tools') ?? CREATE_TASK_TOOL).split(',').filter(Boolean)
   const mode = value('--approval-mode')
+  const taskApproval = value('--task-approval')
   return {
     tools,
     root: value('--root') ?? process.cwd(),
@@ -549,6 +584,8 @@ export function parseServerArgs(argv: string[]): McpServerOptions {
     project: value('--project'),
     session: value('--session'),
     approvalRun: value('--approval-run'),
+    taskApproval: taskApproval === 'user' || taskApproval === 'auto' ? taskApproval : undefined,
+    previewExternal: value('--preview-external') === 'false' ? false : undefined,
     approvalMode:
       mode === 'full' || mode === 'auto-edit' || mode === 'supervised' ? mode : undefined,
   }

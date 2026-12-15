@@ -1,5 +1,6 @@
 export type TurnSurface = 'chat' | 'dev' | 'general' | 'cut'
 export type DevApprovalMode = 'supervised' | 'auto-edit' | 'full'
+type ProjectPermissionMode = 'manual' | 'yolo'
 
 export interface TurnPolicy {
   editFiles: boolean
@@ -7,6 +8,7 @@ export interface TurnPolicy {
   commandNetwork: boolean
   webTools: boolean
   previewExternal: boolean
+  taskApproval: 'user' | 'auto'
   claudeTools: string[]
   claudeAllowedTools: string[]
   codexSandbox: 'read-only' | 'workspace-write'
@@ -16,10 +18,18 @@ const claudeReadTools = ['Read', 'Glob', 'Grep']
 const claudeWebTools = ['WebSearch', 'WebFetch']
 const cutGitCommands = ['status', 'diff', 'log', 'rev-parse', 'add', 'commit', 'push']
 
+// The create_task launch branch in src/dashboard/handlers/chat.ts:1625 holds tasks in Manual.
+export function taskApprovalFor(
+  permissionMode?: ProjectPermissionMode,
+): TurnPolicy['taskApproval'] {
+  return permissionMode === 'manual' ? 'user' : 'auto'
+}
+
 export function resolveTurnPolicy(input: {
   agent: string
   surface: TurnSurface
   devApprovalMode?: DevApprovalMode
+  permissionMode?: ProjectPermissionMode
 }): TurnPolicy {
   const { agent, surface, devApprovalMode } = input
   const claude = agent === 'claude'
@@ -58,6 +68,7 @@ export function resolveTurnPolicy(input: {
     commandNetwork: (cut && (claude || codex)) || claudeFull,
     webTools,
     previewExternal: !general,
+    taskApproval: taskApprovalFor(input.permissionMode),
     claudeTools,
     claudeAllowedTools,
     codexSandbox,

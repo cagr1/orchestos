@@ -1,4 +1,13 @@
+import type { TurnPolicy } from '../agent-policy/turn-policy.ts'
 import { describeDevStart, startDevProcess } from '../dashboard/dev-processes.ts'
+import { render } from '../prompts/render.ts'
+import verifyWebBeforeFinish from '../prompts/shared/verify-web-before-finish.md' with {
+  type: 'text',
+}
+import { toolText } from '../prompts/tool-text.ts'
+import mcpText from '../prompts/tools/mcp.md' with { type: 'text' }
+import proposeLessonText from '../prompts/tools/propose_lesson.md' with { type: 'text' }
+import verifyWebText from '../prompts/tools/verify_web.md' with { type: 'text' }
 import { PREVIEW_TOOLS, type PreviewSession, previewToolDefinitions } from './preview.ts'
 import { parseTerminalCommand, RUN_IN_TERMINAL_DEFINITION } from './run-in-terminal.ts'
 import { VERIFY_PROJECT_TOOL, VERIFY_TOOL_TIMEOUT_SEC } from './verify-project.ts'
@@ -30,6 +39,7 @@ import {
   CREATE_TASK_SCHEMA,
   CREATE_TASK_TOOL,
   type CreateTaskArgs,
+  createTaskDescription,
   type LessonProposal,
   MCP_SERVER_NAME,
   MESSAGE_SESSION_DESCRIPTION,
@@ -54,6 +64,7 @@ import {
   RUN_TASK_TOOL,
   type RunTaskProposal,
   type SessionMessageProposal,
+  taskNotCreated,
 } from './server.ts'
 import {
   GET_TASK_STATUS_DEFINITION,
@@ -80,11 +91,17 @@ export interface McpOffer {
   previewDir?: string
   /** Sesión Dev cuyo turno autoriza `verify_project`. */
   session?: string
+  taskApproval?: TurnPolicy['taskApproval']
+  previewExternal?: boolean
 }
 
 /** Solo los motores que reciben la oferta (Claude, Codex) añaden esta línea a su prompt. */
-export const VERIFY_WEB_PROMPT_LINE =
-  'This is a web project: call `verify_web` before you finish and fix every ERROR it reports; OrchestOS runs the same check after you.'
+export const VERIFY_WEB_PROMPT_LINE = toolText(verifyWebText, 'prompt', {
+  instruction: render(verifyWebBeforeFinish.trim(), {
+    call: 'call `verify_web`',
+    completion: 'you finish',
+  }),
+})
 
 export function withVerifyWebLine(text: string, offer: McpOffer | undefined): string {
   return offer?.tools.includes('verify_web') ? `${text}\n\n${VERIFY_WEB_PROMPT_LINE}\n` : text
@@ -109,7 +126,7 @@ export function taskMcpOffer(
 /** Clave estable del conjunto ofrecido; el hilo de Codex se reabre si cambia (herramientas o raíz). */
 export function mcpOfferKey(offer: McpOffer | undefined): string {
   return offer?.tools.length
-    ? `${offer.root}\0${[...offer.tools].sort().join(',')}\0${offer.previewDir ?? ''}\0${offer.dashboardPort ?? ''}\0${offer.project ?? ''}\0${offer.session ?? ''}`
+    ? `${offer.root}\0${[...offer.tools].sort().join(',')}\0${offer.previewDir ?? ''}\0${offer.dashboardPort ?? ''}\0${offer.project ?? ''}\0${offer.session ?? ''}\0${offer.taskApproval ?? ''}\0${offer.previewExternal ?? ''}`
     : ''
 }
 
@@ -147,6 +164,8 @@ export function orchestosMcpServerCommand(offer: McpOffer): {
         : []),
       ...(offer.session ? ['--session', offer.session] : []),
       ...(offer.previewDir ? ['--preview-dir', offer.previewDir] : []),
+      ...(offer.taskApproval ? ['--task-approval', offer.taskApproval] : []),
+      ...(offer.previewExternal === false ? ['--preview-external', 'false'] : []),
     ],
   }
 }
@@ -215,10 +234,15 @@ export function taskProposalFromStep(step: ExecutorStepEvent): TaskProposal | nu
   return parseCreateTaskArgs(input)
 }
 
+function apiError(message: string): string {
+  return toolText(mcpText, 'API error', { message })
+}
+
 /** Chat por API (OpenRouter): `create_task` como herramienta nativa, mismo schema y validación que el servidor MCP. */
 export function createTaskApiTool(
   onProposal: (proposal: TaskProposal) => void,
   blocker?: (args: CreateTaskArgs) => string | null,
+  taskApproval: TurnPolicy['taskApproval'] = 'auto',
 ): {
   tool: ToolDef
   execute: ToolExecutor
@@ -226,20 +250,18 @@ export function createTaskApiTool(
   return {
     tool: {
       name: CREATE_TASK_TOOL,
-      description:
-        'Propose a task that creates or modifies project files. Call it only when files must change; the user approves it before anything runs.',
+      description: createTaskDescription(taskApproval),
       input_schema: CREATE_TASK_SCHEMA as unknown as ToolDef['input_schema'],
     },
     execute: async (_name, input) => {
       const parsed = parseCreateTaskArgs(input)
       const blocked = parsed.ok ? blocker?.(parsed.args) : null
       if (parsed.ok && blocked) {
-        const message = blocked
-        onProposal({ ok: false, error: message })
-        return `[Error: Task not created: ${message}]`
+        onProposal({ ok: false, error: blocked })
+        return apiError(taskNotCreated(blocked))
       }
       onProposal(parsed)
-      return parsed.ok ? CREATE_TASK_RESPONSE : `[Error: ${parsed.error}]`
+      return parsed.ok ? CREATE_TASK_RESPONSE : apiError(parsed.error)
     },
   }
 }
@@ -253,7 +275,7 @@ export function listTasksApiTool(root: string): { tool: ToolDef; execute: ToolEx
     },
     execute: async (_name, input) => {
       const out = listTasks(input, root)
-      return out.isError ? `[Error: ${out.text}]` : out.text
+      return out.isError ? apiError(out.text) : out.text
     },
   }
 }
@@ -267,7 +289,7 @@ export function getTaskStatusApiTool(root: string): { tool: ToolDef; execute: To
     },
     execute: async (_name, input) => {
       const out = getTaskStatus(input, root)
-      return out.isError ? `[Error: ${out.text}]` : out.text
+      return out.isError ? apiError(out.text) : out.text
     },
   }
 }
@@ -283,7 +305,7 @@ export function runReadonlyApiTool(root: string): { tool: ToolDef; execute: Tool
     },
     execute: async (_name, input) => {
       const out = await runReadonly(input, root)
-      return out.isError ? `[Error: ${out.text}]` : out.text
+      return out.isError ? apiError(out.text) : out.text
     },
   }
 }
@@ -293,7 +315,7 @@ export function lessonProposalFromStep(step: ExecutorStepEvent): LessonProposal 
   const parsed = parseJson(z.unknown(), step.detail ?? '')
   return parsed.ok
     ? parseProposeLessonArgs(parsed.data)
-    : { ok: false, error: 'propose_lesson arguments were not valid JSON' }
+    : { ok: false, error: toolText(proposeLessonText, 'invalid JSON') }
 }
 
 export function proposeLessonApiTool(onProposal: (proposal: LessonProposal) => void): {
@@ -309,7 +331,7 @@ export function proposeLessonApiTool(onProposal: (proposal: LessonProposal) => v
     execute: async (_name, input) => {
       const parsed = parseProposeLessonArgs(input)
       onProposal(parsed)
-      return parsed.ok ? PROPOSE_LESSON_RESPONSE : `[Error: ${parsed.error}]`
+      return parsed.ok ? PROPOSE_LESSON_RESPONSE : apiError(parsed.error)
     },
   }
 }
@@ -349,7 +371,7 @@ export function runTaskApiTool(onProposal: (proposal: RunTaskProposal) => void):
     execute: async (_name, input) => {
       const parsed = parseRunTaskArgs(input)
       onProposal(parsed)
-      return parsed.ok ? RUN_TASK_RESPONSE : `[Error: ${parsed.error}]`
+      return parsed.ok ? RUN_TASK_RESPONSE : apiError(parsed.error)
     },
   }
 }
@@ -377,7 +399,7 @@ export function messageSessionApiTool(onProposal: (proposal: SessionMessagePropo
     execute: async (_name, input) => {
       const parsed = parseMessageSessionArgs(input)
       onProposal(parsed)
-      return parsed.ok ? MESSAGE_SESSION_RESPONSE : `[Error: ${parsed.error}]`
+      return parsed.ok ? MESSAGE_SESSION_RESPONSE : apiError(parsed.error)
     },
   }
 }
@@ -394,11 +416,11 @@ export function runInTerminalApiTool(
     },
     execute: async (_name, input) => {
       const args = parseTerminalCommand(input)
-      if (!args.ok) return `[Error: ${args.error}]`
+      if (!args.ok) return apiError(args.error)
       try {
         return await describeDevStart(await startDevProcess(project, root, args.data, 'agent'))
       } catch (error) {
-        return `[Error: ${error instanceof Error ? error.message : String(error)}]`
+        return apiError(error instanceof Error ? error.message : String(error))
       }
     },
   }
@@ -406,8 +428,9 @@ export function runInTerminalApiTool(
 
 export function previewApiTools(
   session: PreviewSession,
+  previewExternal?: boolean,
 ): { tool: ToolDef; execute: ToolExecutor }[] {
-  return previewToolDefinitions().map((definition) => ({
+  return previewToolDefinitions(previewExternal).map((definition) => ({
     tool: {
       name: definition.name,
       description: definition.description,
@@ -419,7 +442,7 @@ export function previewApiTools(
         .filter((part) => part.type === 'text')
         .map((part) => ('text' in part ? part.text : ''))
         .join('\n')
-      return result.isError ? `[Error: ${text}]` : text
+      return result.isError ? apiError(text) : text
     },
   }))
 }

@@ -1,5 +1,7 @@
 import { check, z } from '../boundary/index.ts'
 import { loadOrCreateDashboardToken } from '../dashboard/auth-token.ts'
+import { render } from '../prompts/render.ts'
+import verifyProjectText from '../prompts/tools/verify_project.md' with { type: 'text' }
 import { VERIFICATION_CHECKS, VERIFICATION_TIMEOUT_MS } from '../run/verification.ts'
 
 export const VERIFY_PROJECT_TOOL = 'verify_project'
@@ -7,8 +9,7 @@ export const VERIFY_PROJECT_TOOL = 'verify_project'
 export const VERIFY_TOOL_TIMEOUT_SEC = VERIFICATION_TIMEOUT_MS / 1000 + 60
 export const VERIFY_PROJECT_DEFINITION = {
   name: VERIFY_PROJECT_TOOL,
-  description:
-    "Run the project's own build, test or lint script on an isolated copy of the project (no network, no secrets) and get its exit code and output. The dev server and Preview keep running.",
+  description: render(verifyProjectText.trim(), {}),
   inputSchema: {
     type: 'object' as const,
     properties: { check: { type: 'string', enum: [...VERIFICATION_CHECKS] } },
