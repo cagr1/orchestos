@@ -1,5 +1,6 @@
 import { render } from './render.ts'
 import checks from './run/checks.md' with { type: 'text' }
+import continueTurn from './run/continue.md' with { type: 'text' }
 import diagnoseCheck from './run/diagnose-check.md' with { type: 'text' }
 import diagnosePrompt from './run/diagnose-prompt.md' with { type: 'text' }
 import diagnoseRun from './run/diagnose-run.md' with { type: 'text' }
@@ -25,6 +26,9 @@ import { toolText } from './tool-text.ts'
 type Vars = Record<string, string>
 
 const file = (template: string, vars: Vars = {}): string => render(template.trimEnd(), vars)
+
+// Recuperación tras inactividad (NORTE.2.6b)
+export const continueTurnPrompt = (): string => file(continueTurn)
 
 // QA
 export const qaScopeHeaderText = (): string => file(qaScopeHeader)

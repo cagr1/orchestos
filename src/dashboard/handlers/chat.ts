@@ -111,6 +111,12 @@ import {
 import { knownCost } from '../../router/pricing.ts'
 import { clientFromAssignment } from '../../router/role-runner.ts'
 import { ensureGitForEmptyProject } from '../../run/auto-git-init.ts'
+import {
+  type RecoveryUsage,
+  recoveryCostEntry,
+  recoveryCostLabel,
+  recoveryUsageFor,
+} from '../../run/executors/agent-recovery.ts'
 import { cliChatAdapterFor } from '../../run/executors/chat-adapters.ts'
 import { type CliNotice, cliFailureNotice } from '../../run/executors/cli-failure.ts'
 import { readCliHealth } from '../../run/executors/cli-health.ts'
@@ -768,9 +774,11 @@ function chatCost(
   inputTokens: number,
   outputTokens: number,
   reportedUsd?: number | null,
+  usagePartial?: boolean,
 ): ChatCost {
   if (typeof reportedUsd === 'number' && Number.isFinite(reportedUsd) && reportedUsd >= 0)
     return { usd: reportedUsd, source: 'reported' }
+  if (usagePartial) return { usd: 0, source: 'unknown' }
   const estimated = knownCost(model, inputTokens, outputTokens)
   return estimated === null
     ? { usd: 0, source: 'unknown' }
@@ -795,9 +803,10 @@ function logChatRun(
   cliSessionId?: string,
   contextUsed?: number | null,
   contextWindow?: number | null,
+  usagePartial?: boolean,
 ): void {
   try {
-    const cost = chatCost(model, inputTokens, outputTokens, reportedUsd)
+    const cost = chatCost(model, inputTokens, outputTokens, reportedUsd, usagePartial)
     insertRun({
       project_id: projectId,
       cli_session_id: cliSessionId ?? null,
@@ -830,7 +839,14 @@ function logChatRun(
       context_window_tokens: contextWindow ?? null,
       usd_cost: cost.usd,
       cost_breakdown_json: JSON.stringify([
-        { label: 'chat', model, inputTokens, outputTokens, costUsd: cost.usd, source: cost.source },
+        {
+          label: recoveryCostLabel('chat', usagePartial),
+          model,
+          inputTokens,
+          outputTokens,
+          costUsd: cost.usd,
+          source: cost.source,
+        },
       ]),
       elapsed_ms: elapsedMs,
       result,
@@ -1421,12 +1437,15 @@ async function handleApiChat(
       model?: string
       readAudit?: ReadAudit
       provider?: string
+      usage?: RecoveryUsage
     }): void => {
       if (signal?.aborted) return
       if (activeTurnId && session) clearLiveText(session.id, activeTurnId)
       const provider = params.provider ?? 'openrouter'
       const projectId = session ? session.project_id : project.id
-      const runInput = params.readAudit
+      const { usage } = params
+      const readAudit = params.readAudit ?? (usage ? uninstrumentedReadAudit() : undefined)
+      const runInput = readAudit
         ? {
             project_id: projectId,
             prompt: message.slice(0, 2000),
@@ -1440,15 +1459,24 @@ async function handleApiChat(
             files_authorized: null,
             files_blocked: null,
             files_read: null,
-            read_audit_json: JSON.stringify(params.readAudit),
+            read_audit_json: JSON.stringify(readAudit),
             snapshot_before: null,
             snapshot_after: null,
             qa_verdict: null,
             qa_reason: null,
             status: 'failed' as const,
-            input_tokens: 0,
-            output_tokens: 0,
-            usd_cost: 0,
+            input_tokens: usage?.inputTokens ?? 0,
+            output_tokens: usage?.outputTokens ?? 0,
+            cache_read_tokens: usage?.cacheReadTokens ?? 0,
+            cache_write_tokens: usage?.cacheWriteTokens ?? 0,
+            usd_cost: usage?.usd ?? 0,
+            ...(usage
+              ? {
+                  cost_breakdown_json: JSON.stringify([
+                    recoveryCostEntry('chat', params.model ?? 'unknown', usage),
+                  ]),
+                }
+              : {}),
             elapsed_ms: Date.now() - turnStartedAt,
             result: params.error,
           }
@@ -1466,22 +1494,26 @@ async function handleApiChat(
         } catch {
           /* best-effort — nunca debe romper la respuesta de error ya decidida */
         }
-      } else if (runInput) {
+      } else if (runInput && readAudit) {
         logChatRun(
           message,
           runInput.model,
-          0,
-          0,
+          runInput.input_tokens,
+          runInput.output_tokens,
           projectId,
           params.error,
-          params.readAudit,
+          readAudit,
           provider,
           'failed',
+          usage?.usd,
           undefined,
-          undefined,
-          0,
-          0,
+          runInput.cache_read_tokens,
+          runInput.cache_write_tokens,
           Date.now() - turnStartedAt,
+          undefined,
+          undefined,
+          undefined,
+          usage?.usagePartial,
         )
       }
     }
@@ -1491,6 +1523,7 @@ async function handleApiChat(
       model: string
       provider: string
       readAudit?: ReadAudit
+      usage?: RecoveryUsage
     }): Response => {
       const notice = {
         ...params.notice,
@@ -1984,6 +2017,7 @@ async function handleApiChat(
       provider?: string
       canonicalModel?: string
       reportedUsd?: number | null
+      usagePartial?: boolean
       cliSessionId?: string
       contextUsed?: number | null
       contextWindow?: number | null
@@ -2000,7 +2034,13 @@ async function handleApiChat(
       } = params
       const canonicalModel = params.canonicalModel ?? resultLabel
       if (generalSession) documents = changedChatDocuments(root, documentsBefore)
-      const cost = chatCost(canonicalModel, inputTokens, outputTokens, params.reportedUsd)
+      const cost = chatCost(
+        canonicalModel,
+        inputTokens,
+        outputTokens,
+        params.reportedUsd,
+        params.usagePartial,
+      )
       const readAudit = params.readAudit ?? uninstrumentedReadAudit()
       const projectId = session ? session.project_id : project.id
       const held = Boolean(autoTask && 'held' in autoTask && autoTask.held)
@@ -2037,7 +2077,7 @@ async function handleApiChat(
         usd_cost: cost.usd,
         cost_breakdown_json: JSON.stringify([
           {
-            label: 'chat',
+            label: recoveryCostLabel('chat', params.usagePartial),
             model: canonicalModel,
             inputTokens,
             outputTokens,
@@ -2093,6 +2133,7 @@ async function handleApiChat(
             params.cliSessionId,
             params.contextUsed,
             params.contextWindow,
+            params.usagePartial,
           )
         }
         if (session && activeTurnId && projectId) {
@@ -2170,6 +2211,9 @@ async function handleApiChat(
             mcpOffer,
             signal,
             onStep: persistChatStep,
+            resetText: () => {
+              if (activeTurnId && session) clearLiveText(session.id, activeTurnId)
+            },
             onText: (text) => {
               if (!signal?.aborted && activeTurnId && session)
                 appendLiveText(session.id, activeTurnId, text)
@@ -2188,6 +2232,7 @@ async function handleApiChat(
             provider: chatAgent,
             canonicalModel: result.model,
             reportedUsd: result.usd,
+            usagePartial: result.usagePartial,
             cliSessionId: result.cliSessionId,
             contextUsed: result.contextUsed,
             contextWindow: result.contextWindow,
@@ -2210,6 +2255,7 @@ async function handleApiChat(
           const failure = cliAdapter.failure(e, model)
           return finishModelFailure({
             ...failure.record,
+            usage: recoveryUsageFor(e),
             notice: failure.notice ?? cliFailureNotice(failure.message, cliAdapter.label, model),
             model,
             provider: chatAgent,

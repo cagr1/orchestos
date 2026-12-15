@@ -163,7 +163,13 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     carrera dura milisegundos. Ejecutado por: Opus.
   - [ ] **NORTE.2.6b — Reintento único tras 5 min de inactividad.** Spec con huecos cerrados (analizar Codex 12-15;
     reanudación de OpenCode server verificada en vivo): `docs/specs/NORTE.2.6b.md`.
-    - [ ] **2.6b.1** — Reglas comunes (presupuesto, costos, texto) + Claude external + Codex exec.
+    - [x] **2.6b.1** — Reglas comunes (presupuesto, costos, texto) + Claude external + Codex exec. Helper
+      `recoverAgentTurn` (`agent-recovery.ts`): un reintento por inactividad (`--resume` / `exec resume` con
+      `continueTurnPrompt`, plantilla en `src/prompts/run/continue.md`; sin ID, prompt original) y aparte un
+      reemplazo de sesión expirada; segundo silencio → `No agent activity for 5 min (2 attempts)`; uso sumado por
+      intento, `(partial)` si falta alguno. Tests con proceso falso (`fixtures/cli-recovery.ts`) en tarea y chat.
+      Ejecutado por Codex (criterio); revisado por Opus (el prompt quedaba literal en código, movido); gates: tsc,
+      lint, `test:changed` 1919/0. Sin prueba en vivo: exige 5 min de silencio real de un CLI.
     - [ ] **2.6b.2** — Codex app-server (interrupt + `turn/start` en el mismo hilo; proceso mudo para todos).
     - [ ] **2.6b.3** — OpenCode run (`--session`) y server (mismo ID tras reiniciar `serve`).
   - [x] **NORTE.2.7 — Enter con un adjunto subiendo se pierde (causa de USO.82).** (ensayo 3, fase B)

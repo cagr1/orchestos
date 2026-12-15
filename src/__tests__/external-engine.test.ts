@@ -32,7 +32,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { clientFromAssignment, roleClient } from '../router/role-runner.ts'
+import { clientFromAssignment } from '../router/role-runner.ts'
 import {
   CLAUDE_TASK_ALLOWED_TOOLS,
   CLAUDE_TASK_SETTINGS,
@@ -42,6 +42,12 @@ import {
 import type { RunContext } from '../run/middleware.ts'
 import { createWorktree, git, type Worktree } from '../run/sandbox.ts'
 import type { Task } from '../tasks/schema.ts'
+
+import {
+  cliRecoveryProcess,
+  idleTestClock,
+  spawnRecoveryProcesses,
+} from './fixtures/cli-recovery.ts'
 
 // IDEAS.md #22 — el CI de GitHub Actions no tiene el binario `claude` real
 // instalado (a diferencia de las máquinas de desarrollo), así que el guard
@@ -449,84 +455,127 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
     expect(outcome.files[0]!.content).toBe('init')
   })
 
-  it('NORTE.2.6: external pauses after silence without parseable output', async () => {
-    const root = makeGitRepo()
-    const wt = createWorktree('b3-idle', 'main', root)
-    trackWorktree(wt)
-    const previous = process.env.ORCHESTOS_IDLE_RECOVER_MS
-    process.env.ORCHESTOS_IDLE_RECOVER_MS = '20'
-    try {
-      const proc = makeMockProc('', { exitDelayMs: 90 })
-      const signals: string[] = []
-      proc.kill = (signal) => {
-        signals.push(signal)
-      }
-      overrideBunSpawn(proc)
-      const outcome = await externalEngine.run(buildCtx(wt, baseTask()), {
+  it.each(['resume', 'restart', 'pause', 'cancel'] as const)(
+    'NORTE.2.6b.1: Claude task %s after an idle attempt',
+    async (mode) => {
+      const wt = createWorktree('b3-idle', 'main', makeGitRepo())
+      trackWorktree(wt)
+      const clock = idleTestClock()
+      const controller = new AbortController()
+      const id =
+        mode === 'restart' ? '' : JSON.stringify({ type: 'system', session_id: 'claude-task' })
+      const assistant = JSON.stringify({
+        type: 'assistant',
+        message: {
+          id: 'msg-1',
+          content: [{ type: 'text', text: 'draft' }],
+          usage: {
+            input_tokens: 3,
+            output_tokens: 2,
+            cache_read_input_tokens: 5,
+            cache_creation_input_tokens: 7,
+          },
+        },
+      })
+      const first = cliRecoveryProcess(id ? `${id}\n${assistant}\n${assistant}\n` : '', true)
+      const second =
+        mode === 'pause'
+          ? cliRecoveryProcess(`${assistant.replace('msg-1', 'msg-2')}\n`, true)
+          : cliRecoveryProcess(
+              mockResultLine({
+                session_id: 'claude-task',
+                result: 'finished',
+                total_cost_usd: 0.25,
+                usage: {
+                  input_tokens: 11,
+                  output_tokens: 13,
+                  cache_read_input_tokens: 17,
+                  cache_creation_input_tokens: 19,
+                },
+              }),
+            )
+      const calls = spawnRecoveryProcesses(first, ...(mode === 'cancel' ? [] : [second]))
+      const steps: string[] = []
+      const turn = externalEngine.run(buildCtx(wt, baseTask()), {
         maxTokens: 1024,
         maxIterations: 1,
+        idleOptions: clock.idleOptions,
+        signal: controller.signal,
+        onStep: (step) => {
+          if (step.type === 'text' && step.detail) steps.push(step.detail)
+        },
       })
-      expect(outcome.pauseReason).toBe('No agent activity for 5 min')
-      expect(outcome.cliSessionId).toBeUndefined()
-      expect(outcome.costByIteration[0]?.source).toBe('unknown')
-      expect(signals).toContain('SIGTERM')
-
-      const reviewerProcess = makeMockProc('', { exitDelayMs: 90 })
-      const reviewerBin = join(root, 'reviewer-fixture')
-      writeFileSync(reviewerBin, '#!/bin/sh\nprintf "%s\\n" --restricted\n', { mode: 0o755 })
-      Bun.which = (bin) => (bin === 'claude' ? reviewerBin : originalWhich(bin))
-      const reviewerSignals: string[] = []
-      reviewerProcess.kill = (signal) => {
-        reviewerSignals.push(signal)
+      await first.ready
+      writeFileSync(join(wt.path, 'out.txt'), 'written before timeout')
+      clock.expire()
+      if (mode === 'cancel') {
+        controller.abort()
+        await expect(turn).rejects.toThrow()
+        expect(calls).toHaveLength(1)
+        expect(first.signals).toEqual(['SIGTERM'])
+        return
       }
-      overrideBunSpawn(reviewerProcess)
-      const reviewer = clientFromAssignment(
-        'reviewer',
-        { agent: 'claude', model: 'claude-sonnet-4-6' },
-        { cwd: wt.path, timeoutMs: 30 },
-      )
-      await expect(
-        reviewer.provider.chat({ system: '', messages: [], model: reviewer.model, maxTokens: 10 }),
-      ).rejects.toThrow('time limit: no output for 30ms')
-      expect(reviewerSignals).toContain('SIGTERM')
-    } finally {
-      if (previous === undefined) delete process.env.ORCHESTOS_IDLE_RECOVER_MS
-      else process.env.ORCHESTOS_IDLE_RECOVER_MS = previous
-    }
-  })
+      await second.ready
+      if (mode === 'pause') clock.expire()
+      const outcome = await turn
+      expect(calls).toHaveLength(2)
+      expect(first.signals).toEqual(['SIGTERM'])
+      if (mode === 'restart') {
+        expect(calls[1]?.args).toEqual(calls[0]?.args)
+        expect(second.prompt()).toBe(first.prompt())
+      } else {
+        expect(calls[1]?.args.slice(-2)).toEqual(['--resume', 'claude-task'])
+        expect(second.prompt()).toBe('Continúa donde quedaste.')
+        expect(steps).toContain('draft')
+      }
+      expect(outcome.costByIteration[0]?.label).toContain('(partial)')
+      if (mode === 'pause') {
+        expect(second.signals).toEqual(['SIGTERM'])
+        expect(outcome).toMatchObject({
+          pauseReason: 'No agent activity for 5 min (2 attempts)',
+          cliSessionId: 'claude-task',
+          inputTokens: 6,
+          outputTokens: 4,
+          cacheReadTokens: 10,
+          cacheWriteTokens: 14,
+        })
+      } else {
+        expect(outcome).toMatchObject({
+          finalText: 'finished',
+          usd: 0.25,
+          inputTokens: mode === 'resume' ? 14 : 11,
+          outputTokens: mode === 'resume' ? 15 : 13,
+          cacheReadTokens: mode === 'resume' ? 22 : 17,
+          cacheWriteTokens: mode === 'resume' ? 26 : 19,
+        })
+        expect(outcome.files).toContainEqual(
+          expect.objectContaining({ path: 'out.txt', content: 'written before timeout' }),
+        )
+      }
+    },
+  )
 
-  it('NORTE.2.6a: the one-shot executor role stops silent runs with the task idle watcher', async () => {
+  it('NORTE.2.6: the reviewer retains its configured role timeout', async () => {
     const root = makeGitRepo()
     repos.push(root)
-    const binary = join(root, 'executor-fixture')
-    writeFileSync(binary, '#!/bin/sh\nprintf "%s\\n" --restricted\n', { mode: 0o755 })
-    Bun.which = (bin) => (bin === 'claude' ? binary : originalWhich(bin))
-    const proc = makeMockProc('', { exitDelayMs: 90 })
-    const signals: string[] = []
-    proc.kill = (signal) => {
-      signals.push(signal)
+    const reviewerProcess = makeMockProc('', { exitDelayMs: 90 })
+    const reviewerBin = join(root, 'reviewer-fixture')
+    writeFileSync(reviewerBin, '#!/bin/sh\nprintf "%s\\n" --restricted\n', { mode: 0o755 })
+    Bun.which = (bin) => (bin === 'claude' ? reviewerBin : originalWhich(bin))
+    const reviewerSignals: string[] = []
+    reviewerProcess.kill = (signal) => {
+      reviewerSignals.push(signal)
     }
-    overrideBunSpawn(proc)
-    const previous = process.env.ORCHESTOS_IDLE_RECOVER_MS
-    process.env.ORCHESTOS_IDLE_RECOVER_MS = '20'
-    try {
-      const client = roleClient(
-        {
-          config_version: 1,
-          roles: { executor: { agent: 'claude', model: 'claude-sonnet-4-6' } },
-          models: {},
-        },
-        'executor',
-        { cwd: root },
-      )
-      await expect(
-        client.provider.chat({ system: '', messages: [], model: client.model, maxTokens: 10 }),
-      ).rejects.toThrow('No agent activity for 5 min')
-      expect(signals).toContain('SIGTERM')
-    } finally {
-      if (previous === undefined) delete process.env.ORCHESTOS_IDLE_RECOVER_MS
-      else process.env.ORCHESTOS_IDLE_RECOVER_MS = previous
-    }
+    overrideBunSpawn(reviewerProcess)
+    const reviewer = clientFromAssignment(
+      'reviewer',
+      { agent: 'claude', model: 'claude-sonnet-4-6' },
+      { cwd: root, timeoutMs: 30 },
+    )
+    await expect(
+      reviewer.provider.chat({ system: '', messages: [], model: reviewer.model, maxTokens: 10 }),
+    ).rejects.toThrow('time limit: no output for 30ms')
+    expect(reviewerSignals).toEqual(['SIGTERM'])
   })
 
   it('costo desconocido: stdout NO es JSON parseable (sin timeout) → ExecutorExternalError explicito', async () => {

@@ -68,9 +68,11 @@ export interface CliTurnInput extends Omit<CliRoleInput, 'timeout'> {
   mcpOffer?: McpOffer
   onStep: (step: ExecutorStepEvent) => void
   onText: (text: string) => void
+  resetText?: () => void
 }
 
 export interface CliTurnResult extends CliRoleResult {
+  usagePartial?: boolean
   resultLabel: string
   readAudit: ReadAudit
   responseReadAudit?: ReadAudit
@@ -188,6 +190,15 @@ registerCliChatAdapter('claude', {
         ? `${resumedUpdate}${i.message}${imageNote}`
         : `${newSessionUpdate}${i.transcript}${i.message}${imageNote}`
       captureInput(i.sessionId, input)
+      const freshPrompt = () => {
+        i.onStep({
+          type: 'reasoning',
+          label: 'Claude session expired — started a new one (earlier turns were resent)',
+        })
+        const retryInput = `${newSessionUpdate}${i.transcript}${i.message}${imageNote}`
+        captureInput(i.sessionId, retryInput)
+        return retryInput
+      }
       const runTurn = (text: string, resume?: string) =>
         (i.deps?.claude ?? runClaudeChat)(
           i.cwd,
@@ -207,20 +218,16 @@ registerCliChatAdapter('claude', {
           i.readDirs,
           i.devApprovalMode,
           i.policy,
+          { freshPrompt, resetText: i.resetText },
         )
       let result: Awaited<ReturnType<typeof runTurn>>
       try {
         result = await runTurn(input, resumeDecision.resume ?? undefined)
       } catch (error) {
         if (i.signal?.aborted) throw error
-        if (!(error instanceof ClaudeSessionNotFoundError)) throw error
-        i.onStep({
-          type: 'reasoning',
-          label: 'Claude session expired — started a new one (earlier turns were resent)',
-        })
-        const retryInput = `${newSessionUpdate}${i.transcript}${i.message}${imageNote}`
-        captureInput(i.sessionId, retryInput)
-        result = await runTurn(retryInput)
+        if (!i.deps?.claude || !(error instanceof ClaudeSessionNotFoundError)) throw error
+        i.resetText?.()
+        result = await runTurn(freshPrompt())
       }
       return {
         ...result,
@@ -295,6 +302,7 @@ registerCliChatAdapter('codex', {
       i.cut,
       i.devApprovalMode !== undefined && i.devApprovalMode !== 'supervised',
       i.policy,
+      { resetText: i.resetText },
     )
     return {
       ...result,

@@ -33,6 +33,12 @@ import type { RunContext } from '../run/middleware.ts'
 import { createWorktree, git, type Worktree } from '../run/sandbox.ts'
 import type { Task } from '../tasks/schema.ts'
 
+import {
+  cliRecoveryProcess,
+  idleTestClock,
+  spawnRecoveryProcesses,
+} from './fixtures/cli-recovery.ts'
+
 // Seedea el catálogo en un ORCHESTOS_HOME temporal — mismo gotcha documentado
 // en harness-engine-persistence.test.ts: cacheFilePath() resuelve a
 // ${ORCHESTOS_HOME}/.orchestos/cache/models.json (con `.orchestos/` interpuesto).
@@ -603,30 +609,154 @@ describe('G.4.2b — codexEngine (codex subprocess)', () => {
     expect(caught!.message).toContain('worktree sandbox mode')
   })
 
-  it('NORTE.2.6: codex pauses after silence without parseable output', async () => {
+  it.each(['task', 'chat'] as const)('NORTE.2.6b.1: Codex %s recovery', async (surface) => {
     const root = makeGitRepo()
     const wt = createWorktree('g42b-idle', 'main', root)
     trackWorktree(wt)
-    const proc = installMockSpawn('', { exitDelayMs: 90 })
-    const signals: string[] = []
-    proc.kill = (signal) => {
-      signals.push(signal)
-    }
-    overrideBunSpawn(proc)
-    const previous = process.env.ORCHESTOS_IDLE_RECOVER_MS
-    process.env.ORCHESTOS_IDLE_RECOVER_MS = '20'
-    try {
-      const outcome = await codexEngine.run(buildCtx(wt, baseTask()), {
-        maxTokens: 1024,
-        maxIterations: 1,
-      })
-      expect(outcome.pauseReason).toBe('No agent activity for 5 min')
-      expect(outcome.cliSessionId).toBeUndefined()
-      expect(outcome.costByIteration[0]?.source).toBe('unknown')
-      expect(signals).toContain('SIGTERM')
-    } finally {
-      if (previous === undefined) delete process.env.ORCHESTOS_IDLE_RECOVER_MS
-      else process.env.ORCHESTOS_IDLE_RECOVER_MS = previous
+    const model = 'openai/gpt-5.4'
+    for (const mode of ['resume', 'restart', 'pause', 'cancel', 'expired']) {
+      const clock = idleTestClock()
+      const controller = new AbortController()
+      const thread = { type: 'thread.started', thread_id: 'codex-thread' }
+      const completed = {
+        type: 'turn.completed',
+        usage: {
+          input_tokens: 22,
+          cached_input_tokens: 7,
+          cache_write_input_tokens: 3,
+          output_tokens: 5,
+        },
+      }
+      const draft = { type: 'item.completed', item: { type: 'agent_message', text: 'draft' } }
+      const finished = { type: 'item.completed', item: { type: 'agent_message', text: 'finished' } }
+      const first = cliRecoveryProcess(
+        mode === 'restart'
+          ? ''
+          : jsonl(thread, draft, ...(['resume', 'pause'].includes(mode) ? [completed] : [])),
+        true,
+      )
+      const success = cliRecoveryProcess(jsonl(thread, finished, completed))
+      const second =
+        mode === 'pause'
+          ? cliRecoveryProcess(jsonl(thread), true)
+          : mode === 'expired'
+            ? cliRecoveryProcess(jsonl({ type: 'error', message: 'no rollout found for thread' }))
+            : success
+      const calls = spawnRecoveryProcesses(
+        first,
+        ...(mode === 'cancel' ? [] : [second]),
+        ...(mode === 'expired' ? [success] : []),
+      )
+      let liveText = ''
+      const steps: string[] = []
+      const onStep = (step: import('../run/executors/step-event.ts').ExecutorStepEvent) => {
+        if (step.type === 'text' && step.detail) {
+          steps.push(step.detail)
+          liveText += step.detail
+        }
+      }
+      const turn =
+        surface === 'task'
+          ? codexEngine.run(buildCtx(wt, baseTask()), {
+              maxTokens: 1024,
+              maxIterations: 1,
+              signal: controller.signal,
+              idleOptions: clock.idleOptions,
+              onStep,
+            })
+          : runCodexChat(
+              wt.path,
+              'system',
+              'hello',
+              undefined,
+              model,
+              undefined,
+              onStep,
+              undefined,
+              undefined,
+              undefined,
+              root,
+              [],
+              undefined,
+              controller.signal,
+              false,
+              false,
+              undefined,
+              {
+                idleOptions: clock.idleOptions,
+                resetText: () => {
+                  liveText = ''
+                },
+              },
+            )
+      const settled = turn.catch((error: unknown) => error)
+      await first.ready
+      clock.expire()
+      if (mode === 'cancel') {
+        controller.abort()
+        expect(await settled).toBeInstanceOf(Error)
+        expect(calls).toHaveLength(1)
+        expect(first.signals).toEqual(['SIGTERM'])
+        continue
+      }
+      await second.ready
+      if (mode === 'pause') clock.expire()
+      const value = await settled
+      expect(first.signals).toEqual(['SIGTERM'])
+      expect(calls).toHaveLength(mode === 'expired' ? 3 : 2)
+      if (mode === 'restart') {
+        expect(calls[1]?.args).toEqual(calls[0]?.args)
+        expect(await calls[1]?.input?.text()).toBe(await calls[0]?.input?.text())
+      } else {
+        expect(calls[1]?.args.slice(0, 5)).toEqual([
+          'exec',
+          'resume',
+          'codex-thread',
+          '-',
+          '--json',
+        ])
+        expect(await calls[1]?.input?.text()).toBe('Continúa donde quedaste.')
+        if (surface === 'chat') expect(calls[1]?.args).toContain('sandbox_mode="read-only"')
+        expect(steps).toContain('draft')
+      }
+      if (mode === 'expired') {
+        expect(calls[2]?.args).toEqual(calls[0]?.args)
+        expect(await calls[2]?.input?.text()).toBe(await calls[0]?.input?.text())
+      }
+      const measured = { inputTokens: 15, outputTokens: 5, cacheReadTokens: 7, cacheWriteTokens: 3 }
+      if (mode === 'pause') {
+        const reason = 'No agent activity for 5 min (2 attempts)'
+        expect(second.signals).toEqual(['SIGTERM'])
+        if (surface === 'chat') {
+          expect(value).toMatchObject({
+            notice: { message: reason },
+            usage: { ...measured, usagePartial: true },
+          })
+        } else {
+          expect(value).toMatchObject({
+            ...measured,
+            pauseReason: reason,
+            cliSessionId: 'codex-thread',
+          })
+        }
+      } else if (surface === 'chat') {
+        const totals =
+          mode === 'resume'
+            ? { inputTokens: 30, outputTokens: 10, cacheReadTokens: 14, cacheWriteTokens: 6 }
+            : { ...measured, usagePartial: true }
+        expect(value).toMatchObject({ ...totals, text: 'finished' })
+        expect(liveText).toBe('finished')
+        if (mode === 'resume') expect((value as { usd: number }).usd).toBeCloseTo(0.0002, 10)
+      } else {
+        const totals =
+          mode === 'resume'
+            ? { inputTokens: 30, outputTokens: 10, cacheReadTokens: 14, cacheWriteTokens: 6 }
+            : measured
+        expect(value).toMatchObject({ ...totals, finalText: 'finished' })
+        expect(
+          (value as import('../run/executors/types.ts').ExecutorOutcome).costByIteration[0]?.label,
+        ).toBe(mode === 'resume' ? 'codex (exec)' : 'codex (exec) (partial)')
+      }
     }
   })
 

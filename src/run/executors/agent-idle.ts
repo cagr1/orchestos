@@ -3,10 +3,11 @@ import type { ExecutorStepEvent } from './step-event.ts'
 import type { ExecutorOutcome } from './types.ts'
 
 export const AGENT_IDLE_REASON = 'No agent activity for 5 min'
+export const AGENT_IDLE_RECOVERY_REASON = 'No agent activity for 5 min (2 attempts)'
 
 export class AgentIdleError extends CliFailure {
-  constructor() {
-    super({ kind: 'timeout', message: AGENT_IDLE_REASON })
+  constructor(reason = AGENT_IDLE_REASON) {
+    super({ kind: 'timeout', message: reason })
   }
 }
 

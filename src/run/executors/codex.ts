@@ -1,4 +1,4 @@
-import { check, parseJson, z } from '../../boundary/index.ts'
+import { check, z } from '../../boundary/index.ts'
 import { dashboardProjectFromId } from '../../dashboard/project-context.ts'
 import { spawnCli, terminateTree } from '../process-tree.ts'
 import { whichCli } from './cli-discovery.ts'
@@ -67,7 +67,19 @@ import {
 import { getCatalog } from '../../router/model-catalog.ts'
 import { knownCostWithCache } from '../../router/pricing.ts'
 import { cliChildEnv } from '../path-policy.ts'
-import { AgentIdleError, pausedForInactivity, watchAgentIdle } from './agent-idle.ts'
+import {
+  AgentIdleError,
+  type AgentIdleOptions,
+  pausedForInactivity,
+  watchAgentIdle,
+} from './agent-idle.ts'
+import {
+  AgentRecoveryError,
+  pausedAfterRecovery,
+  type RecoveryUsage,
+  recoverAgentTurn,
+  recoveryCostLabel,
+} from './agent-recovery.ts'
 import { provisionCliConfigHome } from './cli-registry.ts'
 import { CodexAppServer, getCodexAppServer } from './codex-app-server.ts'
 import { startRunTimers } from './run-timers.ts'
@@ -240,7 +252,9 @@ async function runCodex(
   env: Record<string, string> = cliChildEnv('codex'),
   signal?: AbortSignal,
   input?: string,
-): Promise<{ stdout: string; timedOut: boolean }> {
+  idleOptions?: AgentIdleOptions,
+) {
+  signal?.throwIfAborted()
   const binary = findCodexBinary()
   if (!binary) throw new ExecutorCodexError(codexUnavailableMessage(env.PATH))
   const proc = spawnCli([binary, ...args], {
@@ -260,13 +274,15 @@ async function runCodex(
     .catch(() => {})
 
   let timedOut = false
+  let termination: Promise<number> | undefined
+  const terminate = () => (termination ??= terminateTree(proc))
   const expire = () => {
     timedOut = true
-    void terminateTree(proc)
+    void terminate()
   }
   const roleTimers = timeoutMs === undefined ? undefined : startRunTimers(timeoutMs, expire)
-  const idle = roleTimers ? undefined : watchAgentIdle(expire, onStep)
-  const abort = () => void terminateTree(proc)
+  const idle = roleTimers ? undefined : watchAgentIdle(expire, onStep, idleOptions)
+  const abort = () => void terminate()
   signal?.addEventListener('abort', abort, { once: true })
   if (signal?.aborted) abort()
 
@@ -298,16 +314,18 @@ async function runCodex(
         }
       }
     }
+    stdout += decoder.decode()
     const exitCode = await proc.exited
     roleTimers?.clear()
     idle?.clear()
     await stderrDone
+    await termination
     trace.end(exitCode, stderrText, timedOut)
     signal?.throwIfAborted()
   } catch (error) {
     roleTimers?.clear()
     idle?.clear()
-    await terminateTree(proc)
+    await terminate()
     throw error
   } finally {
     roleTimers?.clear()
@@ -316,8 +334,7 @@ async function runCodex(
     reader.releaseLock()
   }
 
-  if (timedOut && idle) throw new AgentIdleError()
-  return { stdout, timedOut }
+  return { stdout, stderrText, timedOut, idleExpired: timedOut && idle !== undefined }
 }
 
 // -- JSONL parsing --------------------------------------------------------------
@@ -337,17 +354,21 @@ function finiteTokenCount(value: unknown): number {
   return parsed.ok ? parsed.data : 0
 }
 
-export function parseCodexStream(stdout: string): {
+interface CodexStreamResult {
   inputTokens: number
   outputTokens: number
   cacheReadTokens: number
   cacheWriteTokens: number
   threadId?: string
   finalText?: string
-} {
+}
+
+function codexStreamSummary(stdout: string) {
   let last: CodexTurnCompleted | undefined
   let threadId: string | undefined
   let finalText: string | undefined
+  let began = false
+  let errorMessage: string | undefined
   for (const line of stdout.split('\n')) {
     const trimmed = line.trim()
     if (!trimmed) continue
@@ -355,7 +376,11 @@ export function parseCodexStream(stdout: string): {
       const evt = JSON.parse(trimmed)
       if (evt?.type === 'thread.started' && typeof evt.thread_id === 'string')
         threadId = evt.thread_id
+      if (evt?.type === 'turn.started') began = true
       if (evt?.type === 'turn.completed') last = evt
+      if (evt?.type === 'error' && typeof evt.message === 'string') errorMessage = evt.message
+      if (evt?.type === 'turn.failed' && typeof evt.error?.message === 'string')
+        errorMessage = evt.error.message
       if (
         evt?.type === 'item.completed' &&
         evt.item?.type === 'agent_message' &&
@@ -364,23 +389,64 @@ export function parseCodexStream(stdout: string): {
         finalText = evt.item.text
     } catch {}
   }
-  if (!last) {
-    throw new ExecutorCodexError(
-      'codex produced no turn.completed event — cost unknown, not reported as $0',
-    )
-  }
   return {
-    inputTokens: Math.max(
-      0,
-      finiteTokenCount(last.usage?.input_tokens) -
-        finiteTokenCount(last.usage?.cached_input_tokens),
-    ),
-    outputTokens: finiteTokenCount(last.usage?.output_tokens),
-    cacheReadTokens: finiteTokenCount(last.usage?.cached_input_tokens),
-    cacheWriteTokens: finiteTokenCount(last.usage?.cache_write_input_tokens),
-    threadId,
-    finalText,
+    completed: !!last,
+    hasUsage: [
+      last?.usage?.input_tokens,
+      last?.usage?.output_tokens,
+      last?.usage?.cached_input_tokens,
+      last?.usage?.cache_write_input_tokens,
+    ].some(Number.isFinite),
+    began,
+    errorMessage,
+    parsed: {
+      inputTokens: Math.max(
+        0,
+        finiteTokenCount(last?.usage?.input_tokens) -
+          finiteTokenCount(last?.usage?.cached_input_tokens),
+      ),
+      outputTokens: finiteTokenCount(last?.usage?.output_tokens),
+      cacheReadTokens: finiteTokenCount(last?.usage?.cached_input_tokens),
+      cacheWriteTokens: finiteTokenCount(last?.usage?.cache_write_input_tokens),
+      threadId,
+      finalText,
+    },
   }
+}
+
+function codexExecSessionExpired(message = ''): boolean {
+  return /thread (?:not found|expired|does not exist)|no (?:such )?rollout|rollout (?:not found|does not exist)|no session found/i.test(
+    message,
+  )
+}
+
+function codexMissingTerminal(): ExecutorCodexError {
+  return new ExecutorCodexError(
+    'codex produced no turn.completed event — cost unknown, not reported as $0',
+  )
+}
+
+export function parseCodexStream(stdout: string): CodexStreamResult {
+  const { completed, parsed } = codexStreamSummary(stdout)
+  if (!completed) throw codexMissingTerminal()
+  return parsed
+}
+
+function codexExecUsage(
+  summary: ReturnType<typeof codexStreamSummary>,
+  pricingId?: string,
+): RecoveryUsage | undefined {
+  if (!summary.hasUsage) return undefined
+  const { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens } = summary.parsed
+  const usd = pricingId
+    ? knownCostWithCache(pricingId, {
+        input: inputTokens,
+        output: outputTokens,
+        cacheRead: cacheReadTokens,
+        cacheWrite: cacheWriteTokens,
+      })
+    : null
+  return { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, usd }
 }
 
 // -- chat (CC.1-D1, 2026-08-19) -----------------------------------------------
@@ -395,6 +461,7 @@ export function parseCodexStream(stdout: string): {
 // frontera real (el binario no puede escribir aunque corra contra el
 // proyecto real), no un texto en el prompt pidiéndoselo por favor.
 interface CodexChatResult {
+  usagePartial?: boolean
   threadId?: string
   commitContext?: () => void
   text: string
@@ -520,6 +587,11 @@ export async function listCodexChatSkills(cwd: string) {
   return codexChatAppServer(binary, cwd).listSkills(cwd)
 }
 
+interface CodexChatRecoveryOptions {
+  idleOptions?: AgentIdleOptions
+  resetText?: () => void
+}
+
 async function runCodexChatExec(
   cwd: string,
   systemPrompt: string,
@@ -535,6 +607,7 @@ async function runCodexChatExec(
   cut = false,
   canEdit = false,
   policy?: TurnPolicy,
+  recovery?: CodexChatRecoveryOptions,
 ): Promise<CodexChatResult> {
   if (!findCodexBinary()) {
     throw new ExecutorCodexError(codexUnavailableMessage(process.env.PATH))
@@ -545,69 +618,92 @@ async function runCodexChatExec(
   // R.8.5.1 — el home es el del proyecto aunque el cwd sea un worktree.
   const configHome = provisionCliConfigHome(projectRoot ?? cwd, 'codex')
 
-  let text = ''
-  const onStep = (step: ExecutorStepEvent) => {
-    if (step.type === 'text' && step.detail) text += text ? `\n\n${step.detail}` : step.detail
-    onChatStep?.(step)
-  }
-
-  let stdout: string
-  let timedOut: boolean
-  try {
-    ;({ stdout, timedOut } = await runCodex(
-      cwd,
-      buildCodexChatArgs(prompt, codexModel, cliEffort, imagePaths, mcpOffer, cut, canEdit, policy),
-      timeoutMs,
-      onStep,
-      buildCodexChatEnv(configHome.path),
-      signal,
-      prompt,
-    ))
-  } catch (e: any) {
-    if (signal?.aborted || e instanceof AgentIdleError) throw e
-    throw new ExecutorCodexError(`failed to spawn codex: ${e.message}`)
-  }
-
-  let parsed: ReturnType<typeof parseCodexStream>
-  try {
-    parsed = parseCodexStream(stdout)
-  } catch (e: any) {
-    throw new ExecutorCodexError(
-      timedOut
-        ? `codex timed out after ${timeoutMs}ms with no parseable output — cost unknown, not reported as $0`
-        : e.message,
-    )
-  }
-
-  // F0.8 — mismo criterio que el engine de tareas: costo desconocido explícito
-  // (no $0 fabricado) cuando el modelo corrido no está en el catálogo real.
-  // El chat también debe conservar la decisión explícita del usuario: nunca
-  // cae silenciosamente al modelo por defecto del binario.
-  if (model && !codexModel) {
-    throw new ExecutorCodexError(codexCostUnmeasurableMessage(model))
-  }
-  const pricingId = model ? codexPricingId(model) : undefined
-  const usd =
-    pricingId && getCatalog()?.has(pricingId)
-      ? (knownCostWithCache(pricingId, {
-          input: parsed.inputTokens,
-          output: parsed.outputTokens,
-          cacheRead: parsed.cacheReadTokens,
-          cacheWrite: parsed.cacheWriteTokens,
-        }) ?? 0)
-      : null
-
+  const args = buildCodexChatArgs(
+    prompt,
+    codexModel,
+    cliEffort,
+    imagePaths,
+    mcpOffer,
+    cut,
+    canEdit,
+    policy,
+  )
+  const env = buildCodexChatEnv(configHome.path)
+  const catalogId = model ? codexPricingId(model) : undefined
+  const pricingId = catalogId && getCatalog()?.has(catalogId) ? catalogId : undefined
+  const result = await recoverAgentTurn({
+    initial: { prompt },
+    freshPrompt: () => prompt,
+    signal,
+    resetText: recovery?.resetText,
+    async attempt({ prompt: input, sessionId }) {
+      let text = ''
+      let ran: Awaited<ReturnType<typeof runCodex>>
+      try {
+        ran = await runCodex(
+          cwd,
+          sessionId ? resumeCodexChatArgs(args, sessionId) : args,
+          timeoutMs,
+          (step) => {
+            if (step.type === 'text' && step.detail)
+              text += text ? `\n\n${step.detail}` : step.detail
+            onChatStep?.(step)
+          },
+          env,
+          signal,
+          input,
+          recovery?.idleOptions,
+        )
+      } catch (e) {
+        signal?.throwIfAborted()
+        throw new ExecutorCodexError(
+          `failed to spawn codex: ${e instanceof Error ? e.message : String(e)}`,
+        )
+      }
+      const summary = codexStreamSummary(ran.stdout)
+      const usage = codexExecUsage(summary, pricingId)
+      if (ran.idleExpired) return { kind: 'idle', sessionId: summary.parsed.threadId, usage }
+      if (!summary.completed) {
+        const error = ran.timedOut
+          ? new ExecutorCodexError(
+              `codex timed out after ${timeoutMs}ms with no parseable output — cost unknown, not reported as $0`,
+            )
+          : codexMissingTerminal()
+        if (
+          sessionId &&
+          (codexExecSessionExpired(summary.errorMessage) || codexExecSessionExpired(ran.stderrText))
+        )
+          return { kind: 'expired', error }
+        throw error
+      }
+      if (model && !codexModel) throw new ExecutorCodexError(codexCostUnmeasurableMessage(model))
+      return { kind: 'done', sessionId: summary.parsed.threadId, usage, value: text }
+    },
+  })
+  if (result.kind === 'idle') throw new AgentRecoveryError(result.usage)
   return {
-    threadId: parsed.threadId,
-    text,
-    inputTokens: parsed.inputTokens,
-    cacheReadTokens: parsed.cacheReadTokens,
-    cacheWriteTokens: parsed.cacheWriteTokens,
-    outputTokens: parsed.outputTokens,
-    usd,
+    threadId: result.sessionId,
+    text: result.value,
+    ...result.usage,
     model: model ?? 'codex (cli default model)',
-    ...(await readCodexRolloutContext(configHome.path, parsed.threadId)),
+    ...(await readCodexRolloutContext(configHome.path, result.sessionId)),
   }
+}
+
+function resumeCodexChatArgs(args: string[], sessionId: string): string[] {
+  const sandbox = args.indexOf('--sandbox')
+  const color = args.indexOf('--color')
+  // Resume takes the sandbox policy through the config override. JSON needs no color flag.
+  return [
+    'exec',
+    'resume',
+    sessionId,
+    ...args.slice(1, sandbox),
+    '-c',
+    `sandbox_mode="${args[sandbox + 1]}"`,
+    ...args.slice(sandbox + 2, color),
+    ...args.slice(color + 2),
+  ]
 }
 
 export async function runCodexChat(
@@ -628,6 +724,7 @@ export async function runCodexChat(
   cut = false,
   canEdit = false,
   policy?: TurnPolicy,
+  recovery?: CodexChatRecoveryOptions,
 ): Promise<CodexChatResult> {
   signal?.throwIfAborted()
   if (!sessionId)
@@ -646,6 +743,7 @@ export async function runCodexChat(
       cut,
       canEdit,
       policy,
+      recovery,
     )
   const binary = findCodexBinary()
   if (!binary) throw new ExecutorCodexError(codexUnavailableMessage(process.env.PATH))
@@ -744,6 +842,8 @@ export async function runCodexChat(
         signal,
         false,
         !isGeneralSession && !cut && turnPolicy.editFiles,
+        undefined,
+        recovery,
       )
     }
     throw error
@@ -801,6 +901,7 @@ export const codexEngine: ExecutorEngine = {
 
     let parsed: ReturnType<typeof parseCodexStream>
     let resumedSessionId: string | undefined
+    let execUsage: RecoveryUsage | undefined
     const approvalMode = ctx.task.approvalMode ?? 'full'
     if (approvalMode !== 'full') {
       if (!opts.approvals) throw new ExecutorCodexError('Task approval adapter is required')
@@ -826,59 +927,82 @@ export const codexEngine: ExecutorEngine = {
         server.kill()
       }
     } else {
-      let sessionId = ctx.task.resume?.session_id
-      resumedSessionId = sessionId
-      let began = false
-      const execute = async () => {
-        const input = sessionId ? withVerifyWebLine(correctionPrompt(ctx.task), mcpOffer) : prompt
-        const result = await runCodex(
-          ctx.effectiveRoot,
-          sessionId
-            ? buildCodexResumeArgs(sessionId, codexModel, ctx.cliEffort, mcpOffer)
-            : buildCodexArgs(input, codexModel, ctx.cliEffort, mcpOffer),
-          undefined,
-          (step) => {
-            if (step.type === 'tool_use' || step.type === 'text' || step.type === 'reasoning')
-              began = true
-            opts.onStep?.(step)
-          },
-          buildCodexChatEnv(configHome.path),
-          undefined,
-          input,
-        )
-        // A started turn can fail before it emits a normalized tool/text step.
-        began ||= result.stdout.split('\n').some((line) => {
-          const parsed = parseJson(z.object({ type: z.string() }).passthrough(), line)
-          return parsed.ok && parsed.data.type === 'turn.started'
-        })
-        return parseCodexStream(result.stdout)
-      }
-      try {
-        parsed = await execute()
-      } catch (e: any) {
-        if (e instanceof AgentIdleError) return pausedForInactivity(ctx.model)
-        if (!sessionId || began) throw new ExecutorCodexError(e.message)
-        sessionId = undefined
-        resumedSessionId = undefined
-        try {
-          parsed = await execute()
-        } catch (error) {
-          if (error instanceof AgentIdleError) return pausedForInactivity(ctx.model)
-          throw error
-        }
-      }
+      const sessionId = ctx.task.resume?.session_id
+      const env = buildCodexChatEnv(configHome.path)
+      const result = await recoverAgentTurn({
+        initial: {
+          sessionId,
+          prompt: sessionId ? withVerifyWebLine(correctionPrompt(ctx.task), mcpOffer) : prompt,
+        },
+        freshPrompt: () => prompt,
+        signal: opts.signal,
+        async attempt({ prompt: input, sessionId }) {
+          let began = false
+          let ran: Awaited<ReturnType<typeof runCodex>>
+          try {
+            ran = await runCodex(
+              ctx.effectiveRoot,
+              sessionId
+                ? buildCodexResumeArgs(sessionId, codexModel, ctx.cliEffort, mcpOffer)
+                : buildCodexArgs(input, codexModel, ctx.cliEffort, mcpOffer),
+              undefined,
+              (step) => {
+                if (step.type === 'tool_use' || step.type === 'text' || step.type === 'reasoning')
+                  began = true
+                opts.onStep?.(step)
+              },
+              env,
+              opts.signal,
+              input,
+              opts.idleOptions,
+            )
+          } catch (e) {
+            opts.signal?.throwIfAborted()
+            const error = new ExecutorCodexError(e instanceof Error ? e.message : String(e))
+            if (sessionId && !began) return { kind: 'expired', error }
+            throw error
+          }
+          const summary = codexStreamSummary(ran.stdout)
+          const usage = codexExecUsage(summary, pricingId)
+          if (ran.idleExpired) return { kind: 'idle', sessionId: summary.parsed.threadId, usage }
+          if (!summary.completed) {
+            const error = codexMissingTerminal()
+            if (
+              sessionId &&
+              ((!began && !summary.began) ||
+                codexExecSessionExpired(summary.errorMessage) ||
+                codexExecSessionExpired(ran.stderrText))
+            )
+              return { kind: 'expired', error }
+            throw error
+          }
+          return {
+            kind: 'done',
+            sessionId: summary.parsed.threadId,
+            usage,
+            value: { ...summary.parsed, resumedSessionId: sessionId },
+          }
+        },
+      })
+      if (result.kind === 'idle')
+        return pausedAfterRecovery(ctx.model, result.sessionId, result.usage)
+      resumedSessionId = result.value.resumedSessionId
+      parsed = { ...result.value, ...result.usage, threadId: result.sessionId }
+      execUsage = result.usage
     }
 
     // F0.8 — costo desconocido explícito, nunca $0 silencioso: codex no
     // expone total_cost_usd (a diferencia de claude/opencode), así que solo
     // se computa si el modelo corrido está en el catálogo real.
     const usd =
+      execUsage?.usd ??
       knownCostWithCache(pricingId, {
         input: parsed.inputTokens,
         output: parsed.outputTokens,
         cacheRead: parsed.cacheReadTokens,
         cacheWrite: parsed.cacheWriteTokens,
-      }) ?? 0
+      }) ??
+      0
 
     const files = readWorktreeDiff(ctx.effectiveRoot, ctx.task.output)
 
@@ -894,11 +1018,12 @@ export const codexEngine: ExecutorEngine = {
       iterations: 1, // codex exec no expone conteo de turnos internos en --json
       costByIteration: [
         {
-          label: 'codex (exec)',
+          label: recoveryCostLabel('codex (exec)', execUsage?.usagePartial),
           model: ctx.model,
           inputTokens: parsed.inputTokens,
           outputTokens: parsed.outputTokens,
           costUsd: usd,
+          source: execUsage?.usd === null ? 'unknown' : undefined,
           binary: CODEX_BINARY,
           args:
             approvalMode === 'full'

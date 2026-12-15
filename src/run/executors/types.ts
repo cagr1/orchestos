@@ -14,6 +14,7 @@ import type { ApprovalAdapter } from '../approvals.ts'
 import type { FileChange } from '../contract.ts'
 import type { RunContext } from '../middleware.ts'
 import type { CostBreakdownEntry } from '../transcript-parser.ts'
+import type { AgentIdleOptions } from './agent-idle.ts'
 import type { ExecutorStepEvent } from './step-event.ts'
 
 export interface ExecutorOutcome {
@@ -46,6 +47,8 @@ export interface ExecutorEngine {
       maxIterations: number
       /** @deprecated Legacy task option. Agent work uses the inactivity watchdog. */
       timeoutMs?: number
+      idleOptions?: AgentIdleOptions
+      signal?: AbortSignal
       /**
        * G.3.3 — invocado en vivo por cada evento NDJSON normalizado que el
        * engine externo (claude/opencode) emite mientras corre. Solo

@@ -1,5 +1,5 @@
 import { safeTimeoutMs } from '../../boundary/config-limits.ts'
-import { parseJson, z } from '../../boundary/index.ts'
+import { check, parseJson, z } from '../../boundary/index.ts'
 import { spawnCli, terminateTree } from '../process-tree.ts'
 import { whichCli } from './cli-discovery.ts'
 import { CliFailure, claudeFailureKind, cliFailureNotice } from './cli-failure.ts'
@@ -43,7 +43,14 @@ import {
 import { type ApprovalAdapter, pendingApprovals } from '../approvals.ts'
 import { cliChildEnv } from '../path-policy.ts'
 import { ClaudeReadAudit, type ReadAudit, successfulReadPaths } from '../read-audit.ts'
-import { AgentIdleError, pausedForInactivity, watchAgentIdle } from './agent-idle.ts'
+import { type AgentIdleOptions, watchAgentIdle } from './agent-idle.ts'
+import {
+  AgentRecoveryError,
+  pausedAfterRecovery,
+  type RecoveryUsage,
+  recoverAgentTurn,
+  recoveryCostLabel,
+} from './agent-recovery.ts'
 import { KNOWN_CLIS, provisionCliConfigHome, supportsRestrictedMode } from './cli-registry.ts'
 import { MAX_RUN_MS, startRunTimers, type TimeoutKind } from './run-timers.ts'
 import { startSpawnTrace } from './spawn-trace.ts'
@@ -155,6 +162,15 @@ interface ClaudeCodeJson {
   modelUsage?: Record<string, { canonicalModel?: string; contextWindow?: number }>
 }
 
+const claudeUsageSchema = z
+  .object({
+    input_tokens: z.number().optional(),
+    output_tokens: z.number().optional(),
+    cache_read_input_tokens: z.number().optional(),
+    cache_creation_input_tokens: z.number().optional(),
+  })
+  .passthrough()
+
 const claudeCodeSchema = z
   .object({
     session_id: z.string().optional(),
@@ -162,15 +178,7 @@ const claudeCodeSchema = z
     is_error: z.boolean().optional(),
     terminal_reason: z.string().optional(),
     errors: z.array(z.string()).optional(),
-    usage: z
-      .object({
-        input_tokens: z.number().optional(),
-        output_tokens: z.number().optional(),
-        cache_read_input_tokens: z.number().optional(),
-        cache_creation_input_tokens: z.number().optional(),
-      })
-      .passthrough()
-      .optional(),
+    usage: claudeUsageSchema.optional(),
     total_cost_usd: z.number().optional(),
     num_turns: z.number().optional(),
     modelUsage: z
@@ -402,15 +410,8 @@ async function runClaudeCode(
   onTextDelta?: (text: string) => void,
   approvalRunId?: string,
   signal?: AbortSignal,
-): Promise<{
-  stdout: string
-  timedOut: boolean
-  timeoutKind?: TimeoutKind
-  resultLine?: string
-  lastAssistant?: LastAssistantUsage
-  readAudit: ReadAudit
-  apiError?: string
-}> {
+  idleOptions?: AgentIdleOptions,
+) {
   signal?.throwIfAborted()
   const env = cliChildEnv('claude')
   if (approvalRunId) env.MCP_TOOL_TIMEOUT = String(30 * 60 * 1000)
@@ -432,8 +433,10 @@ async function runClaudeCode(
   proc.stdin.write(userPrompt)
   proc.stdin.end()
 
+  let termination: Promise<number> | undefined
+  const terminate = () => (termination ??= terminateTree(proc))
   const abort = () => {
-    void terminateTree(proc)
+    void terminate()
   }
   signal?.addEventListener('abort', abort, { once: true })
   if (signal?.aborted) abort()
@@ -442,13 +445,13 @@ async function runClaudeCode(
   const expire = (kind?: TimeoutKind) => {
     timedOut = true
     timeoutKind = kind
-    void terminateTree(proc)
+    void terminate()
   }
   const roleTimers =
     roleTimeoutMs === undefined
       ? undefined
       : startRunTimers(safeTimeoutMs(roleTimeoutMs, DEFAULT_TIMEOUT_MS), expire)
-  const idle = roleTimers ? undefined : watchAgentIdle(() => expire(), onStep)
+  const idle = roleTimers ? undefined : watchAgentIdle(() => expire(), onStep, idleOptions)
   // The Claude permission hook runs in a separate process and shares the approval DB.
   const approvalPoll =
     idle && approvalRunId
@@ -462,7 +465,7 @@ async function runClaudeCode(
   const settleAfterResult = () => {
     const settle = () => {
       settled = true
-      void terminateTree(proc)
+      void terminate()
     }
     if (roleTimers) roleTimers.settle(RESULT_SETTLE_MS, settle)
     else {
@@ -475,11 +478,12 @@ async function runClaudeCode(
 
   const reader = proc.stdout.getReader()
   const decoder = new TextDecoder()
-  let stdout = ''
   let lineBuffer = ''
   let resultLine: string | undefined
   let lastAssistant: LastAssistantUsage | undefined
   let apiError: string | undefined
+  let sessionId: string | undefined
+  const assistantUsage = new Map<string, NonNullable<ClaudeCodeJson['usage']>>()
   const consumeLine = (line: string) => {
     if (!line.trim()) return
     // Por línea, no por chunk: un 2.º turno que llega pegado al `result` debe cancelar el settle.
@@ -487,6 +491,8 @@ async function runClaudeCode(
     audit.line(line)
     try {
       const evt = JSON.parse(line)
+      if (typeof evt?.session_id === 'string' && evt.session_id && evt.parent_tool_use_id == null)
+        sessionId ??= evt.session_id
       if (idle) claudeCommandActivity(evt, idle)
       if (evt?.type === 'rate_limit_event') recordClaudeRateLimitEvent(evt)
       if (evt?.type === 'result') {
@@ -496,6 +502,10 @@ async function runClaudeCode(
       if (evt?.type === 'assistant' && typeof evt.error === 'string') apiError = evt.error
       if (evt?.type === 'assistant' && evt.message?.usage && evt.parent_tool_use_id == null) {
         const u = evt.message.usage
+        if (typeof evt.message.id === 'string') {
+          const confirmed = check(claudeUsageSchema, u)
+          if (confirmed.ok) assistantUsage.set(evt.message.id, confirmed.data)
+        }
         lastAssistant = {
           used:
             (Number(u.input_tokens) || 0) +
@@ -519,7 +529,6 @@ async function runClaudeCode(
       idle?.touch()
       trace.firstByte()
       const chunk = decoder.decode(value, { stream: true })
-      stdout += chunk
       lineBuffer += chunk
       let nl: number
       while ((nl = lineBuffer.indexOf('\n')) !== -1) {
@@ -531,12 +540,13 @@ async function runClaudeCode(
     consumeLine(lineBuffer + decoder.decode())
     const exitCode = await proc.exited
     await stderrDone
+    await termination
     trace.end(exitCode, stderrText, timedOut)
     if (exitCode !== 0 && !settled) audit.issue('process-nonzero-exit')
     if (timedOut) audit.issue('timeout')
   } catch (error) {
     audit.issue('stream-interrupted')
-    await terminateTree(proc)
+    await terminate()
     throw error
   } finally {
     reader.releaseLock()
@@ -547,15 +557,42 @@ async function runClaudeCode(
     signal?.removeEventListener('abort', abort)
   }
   signal?.throwIfAborted()
+  const result = resultLine ? parseJson(claudeCodeSchema, resultLine) : undefined
+  const parsed = result?.ok ? result.data : undefined
+  const usage = claudeUsage(parsed, assistantUsage.values())
   return {
-    stdout,
     timedOut,
     timeoutKind,
     resultLine,
+    parsed,
+    sessionId: parsed?.session_id || sessionId,
+    usage,
     lastAssistant,
     readAudit: audit.finish(),
     apiError,
   }
+}
+
+function claudeUsage(
+  parsed: ClaudeCodeJson | undefined,
+  messages: Iterable<NonNullable<ClaudeCodeJson['usage']>>,
+): RecoveryUsage {
+  // The terminal usage already includes the assistant messages from this process.
+  const usage: RecoveryUsage = {
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    usd: parsed?.total_cost_usd ?? null,
+    usagePartial: !parsed?.usage || parsed.total_cost_usd === undefined || undefined,
+  }
+  for (const entry of parsed?.usage ? [parsed.usage] : messages) {
+    usage.inputTokens += entry.input_tokens ?? 0
+    usage.outputTokens += entry.output_tokens ?? 0
+    usage.cacheReadTokens += entry.cache_read_input_tokens ?? 0
+    usage.cacheWriteTokens += entry.cache_creation_input_tokens ?? 0
+  }
+  return usage
 }
 
 // -- chat (CC.1, Mes 29) ----------------------------------------------------------
@@ -668,6 +705,7 @@ export function buildClaudeChatArgs(
 }
 
 interface ClaudeChatResult {
+  usagePartial?: boolean
   sessionId?: string
   text: string
   inputTokens: number
@@ -710,6 +748,11 @@ export async function runClaudeChat(
   readDirs: string[] = [],
   devApprovalMode?: DevApprovalMode,
   policy?: TurnPolicy,
+  recovery?: {
+    idleOptions?: AgentIdleOptions
+    resetText?: () => void
+    freshPrompt?: () => string
+  },
 ): Promise<ClaudeChatResult> {
   const found = findClaudeBinary()
   if (!found) {
@@ -721,18 +764,18 @@ export async function runClaudeChat(
     throw new ExecutorExternalError('Claude Code no soporta --restricted; chat bloqueado.')
   }
 
-  let text = ''
-  const onStep = (step: ExecutorStepEvent) => {
-    if (step.type === 'text' && step.detail) text += text ? `\n\n${step.detail}` : step.detail
-    onChatStep?.(step)
+  const audits: ReadAudit[] = []
+  const readAudit = (): ReadAudit => {
+    const last = audits.at(-1) ?? new ClaudeReadAudit().finish()
+    return {
+      ...last,
+      operations: audits.flatMap((audit) => audit.operations),
+      issues: [...new Set(audits.flatMap((audit) => audit.issues))],
+      completeness: audits.every((audit) => audit.completeness === 'complete')
+        ? 'complete'
+        : 'incomplete',
+    }
   }
-
-  let apiError: string | undefined
-  let timedOut: boolean
-  let timeoutKind: TimeoutKind | undefined
-  let resultLine: string | undefined
-  let lastAssistant: LastAssistantUsage | undefined
-  const audit = new ClaudeReadAudit()
   const configHome = generalChat
     ? provisionCliConfigHome(
         cwd,
@@ -745,101 +788,110 @@ export async function runClaudeChat(
   if (model && !cliModel) {
     throw new ExecutorExternalError(`Claude Code no reconoce el modelo solicitado: ${model}`)
   }
-  try {
-    ;({ timedOut, timeoutKind, resultLine, lastAssistant, apiError } = await runClaudeCode(
-      cwd,
-      buildClaudeChatArgs(
-        systemPrompt,
-        model,
-        effort,
-        configHome.settingsPath!,
-        cwd,
-        attachmentsDir,
-        resumeSessionId,
-        mcpOffer,
-        generalChat,
-        cut,
-        readDirs,
-        devApprovalMode,
-        policy,
-      ),
-      userMessage,
-      roleTimeoutMs,
-      onStep,
-      binary,
-      audit,
-      onChatTextDelta,
-      undefined,
-      signal,
-    ))
-  } catch (e: any) {
-    const error = new ExecutorExternalError(`failed to run claude code: ${e.message}`)
-    error.readAudit = audit.finish()
-    throw error
-  }
-
-  if (timedOut && roleTimeoutMs === undefined) {
-    throw Object.assign(new AgentIdleError(), { readAudit: audit.finish() })
-  }
-  if (!resultLine && apiError)
-    throw Object.assign(
-      new CliFailure(
-        cliFailureNotice(apiError, 'Claude Code CLI', model, claudeFailureKind(apiError)),
-      ),
-      { readAudit: audit.finish() },
-    )
-  if (!resultLine) {
-    const error = new ExecutorExternalError(
-      timedOut
-        ? timeoutKind === 'max'
-          ? `the agent stopped before finishing (time limit: ${MAX_RUN_MS}ms total)`
-          : `the agent stopped before finishing (time limit: no output for ${roleTimeoutMs}ms)`
-        : 'the agent stopped before finishing',
-    )
-    error.readAudit = audit.finish()
-    throw error
-  }
-  let parsed: ClaudeCodeJson
-  try {
-    const result = parseJson(claudeCodeSchema, resultLine)
-    if (!result.ok) throw new Error(result.error)
-    parsed = result.data
-  } catch {
-    throw new ExecutorExternalError('claude code result event was not valid JSON')
-  }
-  // CI.25 — un `is_error` no es una respuesta vacía: se muestra como error del turno.
-  if (parsed.is_error === true || parsed.terminal_reason === 'api_error' || apiError) {
-    // Texto medido (claude 2026-10-17): errors:["No conversation found with session ID: <id>"].
-    if (resumeSessionId && parsed.errors?.some((e) => e.startsWith('No conversation found'))) {
-      const notFound = new ClaudeSessionNotFoundError(parsed.errors.join('; '))
-      notFound.readAudit = audit.finish()
-      throw notFound
-    }
-    const error = Object.assign(
-      new CliFailure(
-        cliFailureNotice(
-          parsed.result?.trim() ||
-            parsed.errors?.join('; ') ||
-            apiError ||
-            'Claude Code reported an API error',
-          'Claude Code CLI',
-          model,
-          apiError ? claudeFailureKind(apiError, parsed.result) : undefined,
-        ),
-      ),
-      { readAudit: audit.finish() },
-    )
-    throw error
-  }
-
+  const result = await recoverAgentTurn({
+    initial: { prompt: userMessage, sessionId: resumeSessionId },
+    freshPrompt: recovery?.freshPrompt ?? (() => userMessage),
+    signal,
+    resetText: recovery?.resetText,
+    async attempt({ prompt, sessionId }) {
+      let text = ''
+      const audit = new ClaudeReadAudit()
+      let run: Awaited<ReturnType<typeof runClaudeCode>>
+      try {
+        run = await runClaudeCode(
+          cwd,
+          buildClaudeChatArgs(
+            systemPrompt,
+            model,
+            effort,
+            configHome.settingsPath!,
+            cwd,
+            attachmentsDir,
+            sessionId,
+            mcpOffer,
+            generalChat,
+            cut,
+            readDirs,
+            devApprovalMode,
+            policy,
+          ),
+          prompt,
+          roleTimeoutMs,
+          (step) => {
+            if (step.type === 'text' && step.detail)
+              text += text ? `\n\n${step.detail}` : step.detail
+            onChatStep?.(step)
+          },
+          binary,
+          audit,
+          onChatTextDelta,
+          undefined,
+          signal,
+          recovery?.idleOptions,
+        )
+      } catch (e) {
+        signal?.throwIfAborted()
+        audits.push(audit.finish())
+        throw Object.assign(
+          new ExecutorExternalError(
+            `failed to run claude code: ${e instanceof Error ? e.message : String(e)}`,
+          ),
+          {
+            readAudit: readAudit(),
+          },
+        )
+      }
+      audits.push(run.readAudit)
+      const { parsed, apiError, resultLine, timedOut, timeoutKind, usage } = run
+      if (timedOut && roleTimeoutMs === undefined)
+        return { kind: 'idle', sessionId: run.sessionId, usage }
+      if (!resultLine && apiError)
+        throw Object.assign(claudeApiFailure(undefined, apiError, model), {
+          readAudit: readAudit(),
+        })
+      if (!resultLine) {
+        const message = timedOut
+          ? timeoutKind === 'max'
+            ? `the agent stopped before finishing (time limit: ${MAX_RUN_MS}ms total)`
+            : `the agent stopped before finishing (time limit: no output for ${roleTimeoutMs}ms)`
+          : 'the agent stopped before finishing'
+        const error = Object.assign(new ExecutorExternalError(message), { readAudit: readAudit() })
+        return { kind: 'failed', error, usage }
+      }
+      if (!parsed)
+        return {
+          kind: 'failed',
+          error: new ExecutorExternalError('claude code result event was not valid JSON'),
+          usage,
+        }
+      if (parsed.is_error === true || parsed.terminal_reason === 'api_error' || apiError) {
+        if (sessionId && claudeSessionExpired(parsed)) {
+          const error = Object.assign(new ClaudeSessionNotFoundError(parsed.errors?.join('; ')), {
+            readAudit: readAudit(),
+          })
+          return { kind: 'expired', error, usage }
+        }
+        const error = Object.assign(claudeApiFailure(parsed, apiError, model), {
+          readAudit: readAudit(),
+        })
+        return { kind: 'failed', error, usage }
+      }
+      return {
+        kind: 'done',
+        sessionId: run.sessionId,
+        usage,
+        value: { parsed, text, lastAssistant: run.lastAssistant },
+      }
+    },
+  })
+  const audit = readAudit()
+  if (result.kind === 'idle')
+    throw Object.assign(new AgentRecoveryError(result.usage), { readAudit: audit })
+  const { parsed, text, lastAssistant } = result.value
   return {
-    sessionId: parsed.session_id,
+    sessionId: result.sessionId,
     text,
-    inputTokens: parsed.usage?.input_tokens ?? 0,
-    cacheReadTokens: parsed.usage?.cache_read_input_tokens ?? 0,
-    cacheWriteTokens: parsed.usage?.cache_creation_input_tokens ?? 0,
-    outputTokens: parsed.usage?.output_tokens ?? 0,
-    usd: typeof parsed.total_cost_usd === 'number' ? parsed.total_cost_usd : null,
+    ...result.usage,
     // Hallazgo real de User: con un alias (`--model sonnet`) el pedido nunca
     // dice la versión real que corrió. `resolvedCliModel()` lee el nombre
     // canónico que el propio CLI reporta en `modelUsage` (ej. "claude-sonnet-5")
@@ -847,10 +899,32 @@ export async function runClaudeChat(
     // un string inventado.
     model: resolvedCliModel(parsed) ?? model ?? 'claude (cli default model)',
     effort,
-    filesRead: successfulReadPaths(audit.finish()),
-    readAudit: audit.finish(),
+    filesRead: successfulReadPaths(audit),
+    readAudit: audit,
     ...claudeContextMeasure(lastAssistant, parsed.modelUsage),
   }
+}
+
+function claudeSessionExpired(parsed: ClaudeCodeJson): boolean {
+  return parsed.errors?.some((error) => error.startsWith('No conversation found')) ?? false
+}
+
+function claudeApiFailure(
+  parsed: ClaudeCodeJson | undefined,
+  apiError: string | undefined,
+  model?: string,
+) {
+  return new CliFailure(
+    cliFailureNotice(
+      parsed?.result?.trim() ||
+        parsed?.errors?.join('; ') ||
+        apiError ||
+        'Claude Code reported an API error',
+      'Claude Code CLI',
+      model,
+      apiError ? claudeFailureKind(apiError, parsed?.result) : undefined,
+    ),
+  )
 }
 
 // -- engine ------------------------------------------------------------------------
@@ -885,114 +959,105 @@ export const externalEngine: ExecutorEngine = {
       )
     }
     const approvals = approvalMode !== 'full' ? opts.approvals : undefined
-    const resumeSessionId = ctx.task.resume?.session_id
     const mcpOffer = taskMcpOffer(ctx.task, ctx.effectiveRoot)
-    let began = false
-    const fresh = () =>
-      externalEngine.run(
-        {
-          ...ctx,
-          task: {
-            ...ctx.task,
-            resume: ctx.task.resume ? { ...ctx.task.resume, session_id: undefined } : undefined,
-          },
-        },
-        opts,
-      )
-    const systemPrompt = resumeSessionId ? '' : buildSystemPrompt(ctx)
     const configHome = provisionCliConfigHome(ctx.opts.projectRoot, 'claude')
-
-    let timedOut: boolean
-    let apiError: string | undefined
-    let resultLine: string | undefined
-    let lastAssistant: LastAssistantUsage | undefined
-    try {
-      ;({ timedOut, resultLine, lastAssistant, apiError } = await runClaudeCode(
-        ctx.effectiveRoot,
-        buildClaudeArgs(
-          systemPrompt,
-          ctx.model,
-          ctx.cliEffort,
-          false,
-          configHome.settingsPath,
-          approvals,
-          ctx.effectiveRoot,
-          resumeSessionId,
-          mcpOffer,
-        ),
-        withVerifyWebLine(
-          resumeSessionId ? correctionPrompt(ctx.task) : ctx.prompt.userContent,
-          mcpOffer,
-        ),
-        undefined,
-        (step) => {
-          if (step.type === 'tool_use' || step.type === 'text' || step.type === 'reasoning')
-            began = true
-          opts.onStep?.(step)
-        },
-        CLAUDE_BINARY,
-        new ClaudeReadAudit(),
-        undefined,
-        approvals?.runId,
-      ))
-    } catch (e: any) {
-      if (resumeSessionId && !began) return fresh()
-      throw new ExecutorExternalError(`failed to spawn claude code: ${e.message}`)
-    }
-
-    if (timedOut) return pausedForInactivity(ctx.model)
-    let parsed: ClaudeCodeJson
-    if (!resultLine) {
-      if (resumeSessionId && !began && !lastAssistant) return fresh()
-      throw new ExecutorExternalError('the agent stopped before finishing')
-    }
-    try {
-      const result = parseJson(claudeCodeSchema, resultLine)
-      if (!result.ok) throw new Error(result.error)
-      parsed = result.data
-    } catch {
-      throw new ExecutorExternalError(
-        'claude code result event was not valid JSON — cost unknown, not reported as $0',
-      )
-    }
-
-    if (parsed.is_error === true || parsed.terminal_reason === 'api_error' || apiError) {
-      if (
-        resumeSessionId &&
-        (parsed.errors?.some((error) => error.startsWith('No conversation found')) ||
-          (!began && !lastAssistant && !parsed.num_turns))
-      )
-        return fresh()
-      throw new CliFailure(
-        cliFailureNotice(
-          parsed.result?.trim() ||
-            parsed.errors?.join('; ') ||
-            apiError ||
-            'Claude Code reported an API error',
-          'Claude Code CLI',
-          ctx.model,
-          apiError ? claudeFailureKind(apiError) : undefined,
-        ),
-      )
-    }
-
-    if (typeof parsed.total_cost_usd !== 'number') {
-      throw new ExecutorExternalError(
-        'claude code JSON output is missing total_cost_usd — refusing to report cost as $0',
-      )
-    }
-
-    const inputTokens = parsed.usage?.input_tokens ?? 0
-    const cacheReadTokens = parsed.usage?.cache_read_input_tokens ?? 0
-    const cacheWriteTokens = parsed.usage?.cache_creation_input_tokens ?? 0
-    const outputTokens = parsed.usage?.output_tokens ?? 0
+    const freshPrompt = () => withVerifyWebLine(ctx.prompt.userContent, mcpOffer)
+    const resumeSessionId = ctx.task.resume?.session_id
+    const result = await recoverAgentTurn({
+      initial: {
+        sessionId: resumeSessionId,
+        prompt: resumeSessionId
+          ? withVerifyWebLine(correctionPrompt(ctx.task), mcpOffer)
+          : freshPrompt(),
+      },
+      freshPrompt,
+      signal: opts.signal,
+      async attempt({ prompt, sessionId }) {
+        let began = false
+        let run: Awaited<ReturnType<typeof runClaudeCode>>
+        try {
+          run = await runClaudeCode(
+            ctx.effectiveRoot,
+            buildClaudeArgs(
+              sessionId ? '' : buildSystemPrompt(ctx),
+              ctx.model,
+              ctx.cliEffort,
+              false,
+              configHome.settingsPath,
+              approvals,
+              ctx.effectiveRoot,
+              sessionId,
+              mcpOffer,
+            ),
+            prompt,
+            undefined,
+            (step) => {
+              if (step.type === 'tool_use' || step.type === 'text' || step.type === 'reasoning')
+                began = true
+              opts.onStep?.(step)
+            },
+            CLAUDE_BINARY,
+            new ClaudeReadAudit(),
+            undefined,
+            approvals?.runId,
+            opts.signal,
+            opts.idleOptions,
+          )
+        } catch (e) {
+          opts.signal?.throwIfAborted()
+          const error = new ExecutorExternalError(
+            `failed to spawn claude code: ${e instanceof Error ? e.message : String(e)}`,
+          )
+          if (sessionId && !began) return { kind: 'expired', error }
+          throw error
+        }
+        const { timedOut, parsed, resultLine, lastAssistant, apiError, usage } = run
+        if (timedOut) return { kind: 'idle', sessionId: run.sessionId, usage }
+        if (!resultLine) {
+          const error = new ExecutorExternalError('the agent stopped before finishing')
+          if (sessionId && !began && !lastAssistant) return { kind: 'expired', error, usage }
+          return { kind: 'failed', error, usage }
+        }
+        if (!parsed) {
+          const error = new ExecutorExternalError(
+            'claude code result event was not valid JSON — cost unknown, not reported as $0',
+          )
+          return { kind: 'failed', error, usage }
+        }
+        if (parsed.is_error === true || parsed.terminal_reason === 'api_error' || apiError) {
+          const error = claudeApiFailure(parsed, apiError, ctx.model)
+          if (
+            sessionId &&
+            (claudeSessionExpired(parsed) || (!began && !lastAssistant && !parsed.num_turns))
+          )
+            return { kind: 'expired', error, usage }
+          return { kind: 'failed', error, usage }
+        }
+        if (typeof parsed.total_cost_usd !== 'number') {
+          const error = new ExecutorExternalError(
+            'claude code JSON output is missing total_cost_usd — refusing to report cost as $0',
+          )
+          return { kind: 'failed', error, usage }
+        }
+        return {
+          kind: 'done',
+          sessionId: run.sessionId,
+          usage,
+          value: { parsed, lastAssistant, resumeSessionId: sessionId },
+        }
+      },
+    })
+    if (result.kind === 'idle')
+      return pausedAfterRecovery(ctx.model, result.sessionId, result.usage)
+    const { parsed, lastAssistant } = result.value
+    const { inputTokens, cacheReadTokens, cacheWriteTokens, outputTokens } = result.usage
     const iterations = parsed.num_turns ?? 1
-    const usd = parsed.total_cost_usd
+    const usd = result.usage.usd ?? 0
 
     const files = readWorktreeDiff(ctx.effectiveRoot, ctx.task.output)
 
     const outcome: ExecutorOutcome = {
-      cliSessionId: parsed.session_id,
+      cliSessionId: result.sessionId,
       files,
       inputTokens,
       cacheReadTokens,
@@ -1007,7 +1072,10 @@ export const externalEngine: ExecutorEngine = {
       // que agentic.ts: N entradas falsas es peor que 1 entrada real).
       costByIteration: [
         {
-          label: `external (claude-code, ${iterations} turn${iterations === 1 ? '' : 's'})`,
+          label: recoveryCostLabel(
+            `external (claude-code, ${iterations} turn${iterations === 1 ? '' : 's'})`,
+            result.usage.usagePartial,
+          ),
           model: ctx.model,
           inputTokens,
           outputTokens,
@@ -1024,7 +1092,7 @@ export const externalEngine: ExecutorEngine = {
             configHome.settingsPath,
             approvals,
             ctx.effectiveRoot,
-            resumeSessionId,
+            result.value.resumeSessionId,
             mcpOffer,
           ),
         },

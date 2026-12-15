@@ -52,6 +52,7 @@ import {
   snapshotHashes,
 } from './contract.ts'
 import { isBuildArtifact, isProtectedPath, resolveEffectiveOutputs } from './effective-outputs.ts'
+import { recoveryCostEntry, recoveryUsageFor } from './executors/agent-recovery.ts'
 import { agenticEngine } from './executors/agentic.ts'
 import { actionApprovalPolicy } from './executors/cli-registry.ts'
 import { ExecutorParseError, singleShotEngine } from './executors/single-shot.ts'
@@ -626,6 +627,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       }
       const elapsedLLM = Math.round(performance.now() - t0)
       log.error(`LLM call failed: ${e.message}`)
+      const usage = recoveryUsageFor(e)
       const runId = insertRun({
         roles_json: rolesJson(),
         failure_kind: providerFailureKind(e),
@@ -655,9 +657,14 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           ? JSON.stringify(ctx.contextWarnings)
           : null,
         status: 'failed',
-        input_tokens: 0,
-        output_tokens: 0,
-        usd_cost: 0,
+        input_tokens: usage?.inputTokens ?? 0,
+        output_tokens: usage?.outputTokens ?? 0,
+        cache_read_tokens: usage?.cacheReadTokens ?? 0,
+        cache_write_tokens: usage?.cacheWriteTokens ?? 0,
+        usd_cost: usage?.usd ?? 0,
+        cost_breakdown_json: usage
+          ? costBreakdownToJson([recoveryCostEntry('recovery', ctx.model, usage)])
+          : null,
         elapsed_ms: elapsedLLM,
         result: e.message,
       })
@@ -674,7 +681,11 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         ),
         filesWritten: [],
         filesBlocked: [],
-        cost: { inputTokens: 0, outputTokens: 0, usd: 0 },
+        cost: {
+          inputTokens: usage?.inputTokens ?? 0,
+          outputTokens: usage?.outputTokens ?? 0,
+          usd: usage?.usd ?? 0,
+        },
         elapsedMs: elapsedLLM,
         contextWarnings: ctx.contextWarnings,
       }
@@ -862,6 +873,8 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         status: 'failed',
         input_tokens: llmResponse.inputTokens,
         output_tokens: llmResponse.outputTokens,
+        cache_read_tokens: llmResponse.cacheReadTokens,
+        cache_write_tokens: llmResponse.cacheWriteTokens,
         usd_cost: cost,
         elapsed_ms: elapsed,
         result: outcome.pauseReason,

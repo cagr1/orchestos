@@ -11,6 +11,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { realpathSync } from 'node:fs'
+import { recoveryUsageFor } from '../run/executors/agent-recovery.ts'
 import { _resetCliCapabilityCache } from '../run/executors/cli-registry.ts'
 import {
   buildClaudeChatArgs,
@@ -19,6 +20,11 @@ import {
   runClaudeChat,
 } from '../run/executors/external.ts'
 import { claudeEventToReadPaths } from '../run/executors/step-event.ts'
+import {
+  cliRecoveryProcess,
+  idleTestClock,
+  spawnRecoveryProcesses,
+} from './fixtures/cli-recovery.ts'
 
 const originalWhich = Bun.which
 const originalSpawnSync = Bun.spawnSync
@@ -98,6 +104,175 @@ const assistantText = (text: string) => ({
 const resultEvent = (fields: Record<string, unknown>) => ({ type: 'result', ...fields })
 
 describe('runClaudeChat (CC.1)', () => {
+  it.each([
+    'resume',
+    'restart',
+    'pause',
+    'cancel',
+    'expired',
+    'expired-then-idle',
+    'failed',
+  ] as const)('NORTE.2.6b.1: Claude chat %s after an idle attempt', async (mode) => {
+    const clock = idleTestClock()
+    const controller = new AbortController()
+    const first = cliRecoveryProcess(
+      mode === 'restart'
+        ? ''
+        : streamOf(
+            { type: 'system', session_id: 'native-chat' },
+            {
+              ...assistantText('discarded'),
+              message: {
+                ...assistantText('discarded').message,
+                id: 'first',
+                usage: { input_tokens: 2, cache_read_input_tokens: 3, output_tokens: 5 },
+              },
+            },
+          ),
+      true,
+    )
+    const third =
+      mode === 'expired-then-idle'
+        ? cliRecoveryProcess('', true)
+        : cliRecoveryProcess(
+            streamOf(
+              assistantText('finished'),
+              resultEvent({
+                session_id: 'new-chat',
+                total_cost_usd: 0.4,
+                usage: { input_tokens: 7, cache_read_input_tokens: 11, output_tokens: 13 },
+              }),
+            ),
+          )
+    const expired = mode.startsWith('expired')
+    const second =
+      mode === 'pause'
+        ? cliRecoveryProcess('', true)
+        : mode === 'failed'
+          ? cliRecoveryProcess(
+              streamOf(
+                resultEvent({
+                  is_error: true,
+                  result: 'network disconnected',
+                  total_cost_usd: 0.2,
+                  usage: { input_tokens: 7, cache_read_input_tokens: 11, output_tokens: 13 },
+                }),
+              ),
+            )
+          : expired
+            ? cliRecoveryProcess(
+                streamOf(
+                  resultEvent({
+                    is_error: true,
+                    errors: ['No conversation found with session ID: native-chat'],
+                    total_cost_usd: 0.1,
+                    usage: { input_tokens: 17, output_tokens: 19 },
+                  }),
+                ),
+              )
+            : third
+    const calls = spawnRecoveryProcesses(
+      first,
+      ...(mode === 'cancel' ? [] : [second]),
+      ...(expired ? [third] : []),
+    )
+    let liveText = ''
+    const steps: string[] = []
+    const turn = runClaudeChat(
+      '/tmp/p',
+      'system',
+      'original message',
+      undefined,
+      undefined,
+      undefined,
+      (step) => {
+        if (step.type === 'text' && step.detail) {
+          liveText += step.detail
+          steps.push(step.detail)
+        }
+      },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      controller.signal,
+      false,
+      false,
+      [],
+      undefined,
+      undefined,
+      {
+        idleOptions: clock.idleOptions,
+        freshPrompt: () => 'earlier chat\noriginal message',
+        resetText: () => {
+          liveText = ''
+        },
+      },
+    ).catch((error: unknown) => error)
+    await first.ready
+    clock.expire()
+    if (mode === 'cancel') {
+      controller.abort()
+      expect(await turn).toBeInstanceOf(Error)
+      expect(calls).toHaveLength(1)
+      expect(first.signals).toEqual(['SIGTERM'])
+      return
+    }
+    await second.ready
+    if (mode === 'pause') clock.expire()
+    if (mode === 'expired-then-idle') {
+      await third.ready
+      clock.expire()
+    }
+    const value = await turn
+    expect(first.signals).toEqual(['SIGTERM'])
+    expect(calls).toHaveLength(expired ? 3 : 2)
+    if (mode === 'restart') {
+      expect(calls[1]?.args).toEqual(calls[0]?.args)
+      expect(second.prompt()).toBe('original message')
+    } else {
+      expect(calls[1]?.args).toContain('--resume')
+      expect(calls[1]?.args).toContain('native-chat')
+      expect(second.prompt()).toBe('Continúa donde quedaste.')
+      expect(steps).toContain('discarded')
+    }
+    if (expired) {
+      expect(calls[2]?.args).not.toContain('--resume')
+      expect(third.prompt()).toBe('earlier chat\noriginal message')
+    }
+    if (mode === 'pause' || mode === 'expired-then-idle') {
+      expect(value).toMatchObject({
+        notice: { message: 'No agent activity for 5 min (2 attempts)' },
+        usage: {
+          inputTokens: expired ? 19 : 2,
+          outputTokens: expired ? 24 : 5,
+          cacheReadTokens: 3,
+          usd: expired ? 0.1 : null,
+          usagePartial: true,
+        },
+      })
+    } else if (mode === 'failed') {
+      expect(value).toBeInstanceOf(Error)
+      expect(recoveryUsageFor(value)).toMatchObject({
+        inputTokens: 9,
+        outputTokens: 18,
+        cacheReadTokens: 14,
+        usd: 0.2,
+        usagePartial: true,
+      })
+    } else {
+      expect(value).toMatchObject({
+        text: 'finished',
+        usd: expired ? 0.5 : 0.4,
+        inputTokens: expired ? 26 : mode === 'resume' ? 9 : 7,
+        outputTokens: expired ? 37 : mode === 'resume' ? 18 : 13,
+        cacheReadTokens: mode === 'restart' ? 11 : 14,
+        usagePartial: true,
+      })
+      expect(liveText).toBe('finished')
+    }
+  })
+
   for (const ignoresTerm of [false, true])
     it(`Stop sends SIGTERM${ignoresTerm ? ' then SIGKILL after 2s' : ''}`, async () => {
       const signals: string[] = []
