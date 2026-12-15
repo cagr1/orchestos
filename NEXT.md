@@ -5,32 +5,28 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 `docs/reference/gotchas.md` (PROC.1). Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`.
 
 ## Rumbo
-Codo a codo (Carlos, 12-08): ver la web en vivo, señalar, mandarlo al chat y ver el cambio (NORTE.2). Ensayo
-automático antes de llamar a Carlos: `node scripts/live/norte2-ensayo.mjs <out>` (A ≤ 15 min, B ≤ 3, C ≤ 10).
-14/15-12 (Opus): scroll del chat medido tras pintar (VIS.7.3 `6f405733`); el script del proyecto instala en la
-terminal de Dev, que tiene red (NORTE.2.15 `c359bd71`); ensayo 9 pasa A 3:05, B 0:37, C 2:52 y cierra NORTE.2.1/2.2/
-2.3/2.5 (`ea73fcc1`); vigilante de inactividad sin topes de reloj (NORTE.2.6a `7eeb2fd3`, CI `3040d69c`, QA Codex
-3 rondas); plantilla de `delegate`: lo reversible no cubierto se resuelve y se anota en "Supuestos" (vault `1afb389`,
-sin subir: el vault tiene cambios de Carlos sin commitear). Investigación de vigilancia:
-`docs/done/evidence/NORTE.2.6/investigacion-2026-12-14.md`. Astra (UI): propuestas en `docs/reference/actividad-dev.md`.
+**Objetivo (Carlos, 12-15): igualar a Claude Code.** La misma petición ("clona exosat.com") dio en Claude Code una
+copia casi literal y en OrchestOS una aproximación. Causa: el agente recibía capacidades falsas y no podía ver el
+original. 15-12 (Opus + Codex + Sonnet): hilo sin "Thought" vacío y con "Worked for" (USO.101 `45e79f47`); el agente
+ve sitios públicos en el Preview y sabe su red real, Claude Dev con WebFetch/WebSearch (USO.102 `a8d8a764`);
+PROMPT.1 cerrado — política de turno única y todo el texto para modelos en `src/prompts/` con tests de equivalencia y
+de contrato (1a `d50c1865`, 1b `dcb4a21c`, 1c `b8436186`, 1d `498a5a7e`); cupo que refleja el uso en Orca/Claude
+Code (USO.104). Análisis: `docs/reference/prompts-en-codigo-2026-12-15.md`.
 
 ## Orden — todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. Carlos trabaja desde OrchestOS; cada fricción → ítem en PLAN.md, antes que lo demás.
-   **Objetivo (Carlos, 12-15): igualar a Claude Code** — la misma petición ("clona exosat.com") dio en Claude Code una
-   copia casi literal y en OrchestOS una aproximación. USO.101/102 hechos. Sigue **PROMPT.1** (GO a todas las fases):
-   1a política de turno única + prompt de chat desde plantillas (delegado, `docs/specs/PROMPT.1a.md`); 1b descripciones
-   MCP/API (incluye `create_task` "requiere aprobación" que contradice el camino automático); 1c contratos de tarea y
-   reintentos; 1d juez, generación y resúmenes. Tras 1a: repetir exosat en OrchestOS y comparar con Claude Code.
-   Estado 12-15: PROMPT.1 cerrado (1a–1d). Siguiente: repetir exosat en OrchestOS y comparar con Claude Code.
+   **Repetir exosat en OrchestOS** (proyecto nuevo, mismo pedido) y comparar capturas con lo de Claude Code; cada
+   diferencia → ítem. Tras actualizar el árbol principal: `bun run build:app` y reiniciar el dashboard.
+   USO.103 (test intermitente de `generic-cli`, inyectar reloj).
 2. NORTE.2.6c (cursor de pasos de la tarjeta al relanzar), luego NORTE.2.6b (reintento tras 5 min; cerrar sus
    huecos en `docs/specs/NORTE.2.6b.md` antes de delegar). Medir USO.90/91 en Windows (máquina de Carlos).
 3. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
    detectar y corregir los últimos fallos con el flujo completo.
 4. **USO.74.2** (rewind con archivos): tras NORTE.2 en vivo (`PLAN.md`); falta su spec.
 
-## Decisiones pendientes de Carlos
+## Decisiones pendientes
 - USO.99 (`docs/specs/USO.99.md`): la tarea arranca con memoria de sus dependencias + commits; recomendado GO.
 - Orden de las iteraciones de UI de Astra (`docs/reference/actividad-dev.md`): recomendado 1 Intervenir (cola
   visible) → 3 Contexto → 2 Revisar (exige checkpoints, ligado a USO.74.2) → 4 Modelos.
