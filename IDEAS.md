@@ -10,10 +10,13 @@ Code, harness liviano). Detalle de cada una (`#N`): `docs/done/ideas-2026-07.md`
   Code lo tiene; OrchestOS no. (#7, #76)
 - **Dictado en Chat y Dev** — micrófono en el composer, voz a texto. Hoy no existe. (#8)
 - **Lenguaje visual del proyecto** — un `DESIGN.md` (tipografía, espaciado, estados) que el agente usa al crear una web
-  desde cero y que el juez visual compara. El vault elige Impeccable (reglas deterministas + `DESIGN.md`) sobre
-  `frontend-design`, que es la que trae OrchestOS (`MemoriesMD/outputs/2026-07-20-skill-diseno-mas-consistente.md`). (#52)
+  desde cero y que el juez visual compara. Impeccable ya está destilada en `skills/frontend-design.yaml`; falta el
+  `DESIGN.md` por proyecto (referencias: awesome-design-md, official-design-md). (#52)
 - **Servidores huérfanos** — tras un cierre brusco, reconocer al arrancar los servidores que OrchestOS levantó y ofrecer
   cerrarlos por proyecto. Tomar al cerrar USO.105.1. (#74)
+
+- **Comparación visual contra la referencia** — al clonar o imitar un sitio, diff de capturas original vs resultado,
+  como AI Website Cloner Template. Ataca la brecha exosat. (`docs/reference/vault-cruce-2026-12-15.md`)
 
 ## A futuro
 
