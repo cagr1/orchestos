@@ -453,6 +453,13 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   mensaje "clona exosat.com": respondió que su shell no tiene red ni navegador; tras abrir el Browser interno sí lo usó
   (`preview_*`, "fetched N pages"). Diagnosticar si las herramientas del Preview solo existen con el panel abierto o si
   el prompt no las anuncia; arreglo: el agente sabe desde el primer turno que puede abrir y leer una URL.
+  Diagnóstico (12-15, DB turnos `00e8ccd9`, `73f66a97`): (1) `chat-context.ts:290` le dice "your own shell has no
+  network" y en el turno 1 solo corrió `ls` y se negó; en el turno 2 su Bash sí bajó `index.html` y `site.css` (200),
+  así que la frase es falsa para Claude. (2) `preview_navigate` rechaza todo lo que no sea localhost
+  (`mcp/preview.ts:16`): nunca vio el original, solo su copia. (3) Reescribió desde cero con marca propia ("Helion",
+  CSS 8 KB contra 372 KB). Claude Code con el mismo modelo y el mismo pedido dio una copia casi literal (Carlos).
+  Arreglo propuesto: la frase de red según el sandbox real del motor; Preview abre una URL externa en solo lectura
+  para referencia (decisión de seguridad, GO de Carlos).
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).
