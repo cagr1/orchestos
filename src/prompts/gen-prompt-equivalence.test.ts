@@ -1,5 +1,5 @@
-import { expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { afterAll, expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ANALYZE_SYSTEM, buildAnalyzePrompt } from '../analyze/patterns.ts'
@@ -20,6 +20,16 @@ import { compileClaude } from '../skills/targets/claude.ts'
 import { compileCursor } from '../skills/targets/cursor.ts'
 import { compileOpenAI } from '../skills/targets/openai.ts'
 import { buildSpecUserContent, buildSystemPrompt, specContextParts } from '../spec/draft.ts'
+
+const tempDirs: string[] = []
+afterAll(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true })
+})
+function tempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix))
+  tempDirs.push(dir)
+  return dir
+}
 
 const skill = {
   id: 'demo-skill',
@@ -886,7 +896,7 @@ test('spec draft prompts match the original', () => {
     to determine which existing specs (by their ID) are modified or removed.
     Use the *spec IDs* from "Existing specs" for modified/removed entries."
   `)
-  const root = mkdtempSync(join(tmpdir(), 'gen-prompt-'))
+  const root = tempDir('gen-prompt-')
   writeFileSync(join(root, 'AGENTS.md'), 'agents rules')
   mkdirSync(join(root, 'specs'), { recursive: true })
   expect(specContextParts(root)).toMatchInlineSnapshot(`

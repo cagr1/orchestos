@@ -1,5 +1,5 @@
-import { expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { afterAll, expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Task } from '../tasks/schema.ts'
@@ -9,6 +9,16 @@ import { buildSystemPrompt } from './executors/external.ts'
 import { correctionPrompt } from './executors/retry-prompt.ts'
 import { buildCliTaskPrompt } from './executors/task-prompt.ts'
 import { buildPrompt } from './prompt.ts'
+
+const tempDirs: string[] = []
+afterAll(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true })
+})
+function tempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix))
+  tempDirs.push(dir)
+  return dir
+}
 
 const ctx = {
   effectiveContext: '# Context\nProject rules.',
@@ -137,7 +147,7 @@ test('API agent system prompt matches the original', () => {
 })
 
 test('retry prompts match the original', () => {
-  const root = mkdtempSync(join(tmpdir(), 'prompt-eq-'))
+  const root = tempDir('prompt-eq-')
   mkdirSync(join(root, 'src'))
   writeFileSync(join(root, 'src', 'in.ts'), 'export const x = 1\n')
   const task = {

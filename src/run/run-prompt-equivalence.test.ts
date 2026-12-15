@@ -1,5 +1,5 @@
-import { expect, test } from 'bun:test'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { afterAll, expect, test } from 'bun:test'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildDiagnosePrompt } from '../agents/diagnose.ts'
@@ -26,6 +26,16 @@ import { summarize, verifyWeb } from '../verify/web.ts'
 import { formatCheckFailure } from './checks.ts'
 import { enforceContract } from './contract.ts'
 import { runQA } from './qa.ts'
+
+const tempDirs: string[] = []
+afterAll(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true })
+})
+function tempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix))
+  tempDirs.push(dir)
+  return dir
+}
 
 interface Captured {
   system?: string
@@ -237,7 +247,7 @@ test('fallo de check acotado', () => {
 })
 
 test('violación de contrato', () => {
-  const root = mkdtempSync(join(tmpdir(), 'run-eq-'))
+  const root = tempDir('run-eq-')
   let message = ''
   try {
     enforceContract(
@@ -288,14 +298,14 @@ test('resumen y mensajes de verify-web', async () => {
       "text": "verify-web: PASS — ./ served at 390 and 1280 px",
     }
   `)
-  const empty = mkdtempSync(join(tmpdir(), 'run-eq-web-'))
+  const empty = tempDir('run-eq-web-')
   expect(await verifyWeb({ root: empty, outDir: empty, build: true })).toMatchInlineSnapshot(`
     {
       "exitCode": 0,
       "text": "verify-web: SKIPPED — not a web project",
     }
   `)
-  const needsInstall = mkdtempSync(join(tmpdir(), 'run-eq-web-'))
+  const needsInstall = tempDir('run-eq-web-')
   writeFileSync(
     join(needsInstall, 'package.json'),
     '{"scripts":{"build":"x"},"dependencies":{"vite":"1"}}',
@@ -311,7 +321,7 @@ test('resumen y mensajes de verify-web', async () => {
     ,
     }
   `)
-  const ssr = mkdtempSync(join(tmpdir(), 'run-eq-web-'))
+  const ssr = tempDir('run-eq-web-')
   writeFileSync(join(ssr, 'package.json'), '{"scripts":{"build":"x"},"dependencies":{"next":"1"}}')
   expect(await verifyWeb({ root: ssr, outDir: ssr, build: false })).toMatchInlineSnapshot(`
     {
@@ -319,7 +329,7 @@ test('resumen y mensajes de verify-web', async () => {
       "text": "verify-web: SKIPPED — next renders on a server: not verified yet",
     }
   `)
-  const nodist = mkdtempSync(join(tmpdir(), 'run-eq-web-'))
+  const nodist = tempDir('run-eq-web-')
   writeFileSync(
     join(nodist, 'package.json'),
     '{"scripts":{"build":"x"},"dependencies":{"vite":"1"}}',
@@ -419,7 +429,7 @@ test('prompt de diagnóstico', () => {
 })
 
 test('contexto de roadmap', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'run-eq-road-'))
+  const root = tempDir('run-eq-road-')
   const context = await loadRoadmapContext(root, ['a.txt'])
   expect(context.markdown).toMatchInlineSnapshot(`
     "## ROADMAP GUIDANCE
