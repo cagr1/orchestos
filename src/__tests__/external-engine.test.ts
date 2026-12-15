@@ -497,6 +497,7 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
 
   it('NORTE.2.6a: the one-shot executor role stops silent runs with the task idle watcher', async () => {
     const root = makeGitRepo()
+    repos.push(root)
     const binary = join(root, 'executor-fixture')
     writeFileSync(binary, '#!/bin/sh\nprintf "%s\\n" --restricted\n', { mode: 0o755 })
     Bun.which = (bin) => (bin === 'claude' ? binary : originalWhich(bin))
