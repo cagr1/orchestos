@@ -509,8 +509,11 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
     `src/run/run-prompt-equivalence.test.ts` (13) y `src/prompts/gen-prompt-equivalence.test.ts` (35 snapshots), ambos
     probados en rojo. Quedan en código solo mensajes para el usuario y marcadores de datos. Ejecutado por 2 subagentes
     Sonnet en paralelo; verificado por Opus: typecheck, lint, 1749 tests de `test:changed` en verde.
-- [ ] **USO.103 — `generic-cli.test.ts` "legacy custom CLI timeout…" falla 1 de 3 veces.** (12-15, aislado: 9/0, 8/1,
-  9/0) Plazos reales en un test de inactividad (NORTE.2.6a); inyectar el reloj como en USO.91.3.
+- [x] **USO.103 — `generic-cli.test.ts` "legacy custom CLI timeout…" falla 1 de 3 veces.** (12-15, aislado: 9/0, 8/1,
+  9/0) Plazos reales en un test de inactividad (NORTE.2.6a): 500 ms contra un script que imprime a los 150 ms; bajo
+  carga el arranque de bun los superaba. Hecho: `genericCliEngine(cli, idleOptions)` y el test usa un reloj manual que
+  dispara la inactividad solo con el script vivo (pid escrito). Rojo 3/3 si el CLI muere al arrancar (hallazgo de qa
+  Codex), verde 14/14 (6 en paralelo). Ejecutado por: Opus.
 - [x] **USO.104 — El cupo no refleja el uso hecho fuera de OrchestOS a tiempo.** (Carlos, 12-15: "estoy en Orca pero
   debería reflejar su cuota en OrchestOS") El cupo ya era de la cuenta (API de Anthropic, app-server de Codex); el
   retraso era de hasta ~2 min (UI cada 60 s + API de Claude 1/min). Hecho: `lastAgentActivity` (`scripts/session-status.ts`)

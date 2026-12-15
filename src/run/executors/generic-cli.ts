@@ -2,13 +2,16 @@ import { resolveTaskPolicy } from '../../agent-policy/turn-policy.ts'
 import type { CustomCliConfig } from '../../config/schema.ts'
 import { cliChildEnv } from '../path-policy.ts'
 import { spawnCli, terminateTree } from '../process-tree.ts'
-import { pausedForInactivity, watchAgentIdle } from './agent-idle.ts'
+import { type AgentIdleOptions, pausedForInactivity, watchAgentIdle } from './agent-idle.ts'
 import { buildCliTaskPrompt } from './task-prompt.ts'
 import type { ExecutorEngine } from './types.ts'
 import { readWorktreeDiff } from './worktree-diff.ts'
 
 /** A configured executable is trusted global input; arguments never pass through a shell. */
-export function genericCliEngine(cli: CustomCliConfig): ExecutorEngine {
+export function genericCliEngine(
+  cli: CustomCliConfig,
+  idleOptions: AgentIdleOptions = {},
+): ExecutorEngine {
   return {
     async run(ctx, opts) {
       if (!ctx.worktree)
@@ -38,10 +41,14 @@ export function genericCliEngine(cli: CustomCliConfig): ExecutorEngine {
         throw new Error(`failed to spawn ${cli.id}: ${(error as Error).message}`, { cause: error })
       }
       let timedOut = false
-      const idle = watchAgentIdle(() => {
-        timedOut = true
-        void terminateTree(proc)
-      }, opts.onStep)
+      const idle = watchAgentIdle(
+        () => {
+          timedOut = true
+          void terminateTree(proc)
+        },
+        opts.onStep,
+        idleOptions,
+      )
       const stdout = new Response(
         proc.stdout.pipeThrough(
           new TransformStream({

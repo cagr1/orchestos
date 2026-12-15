@@ -241,19 +241,40 @@ it('rejects an uncontrolled cwd, spawn failures, nonzero exits', async () => {
   )
 })
 
+function manualIdleClock() {
+  const pending = new Set<() => void>()
+  return {
+    clock: {
+      now: Date.now,
+      schedule(callback: () => void) {
+        pending.add(callback)
+        return () => pending.delete(callback)
+      },
+    },
+    fire: () => {
+      for (const callback of [...pending]) callback()
+    },
+  }
+}
+
 it('NORTE.2.6: legacy custom CLI timeout is ignored and a silent CLI pauses', async () => {
   const ctx = context()
   cli.command = script(`setTimeout(() => console.log('finished'), 150)`)
-  const previous = process.env.ORCHESTOS_IDLE_RECOVER_MS
-  process.env.ORCHESTOS_IDLE_RECOVER_MS = '500'
-  try {
-    const result = await genericCliEngine({ ...cli, timeoutMs: 30 }).run(ctx, opts)
-    expect(result.finalText).toBe('finished')
-    cli.command = script('setInterval(() => {}, 1000)')
-    const paused = await genericCliEngine(cli).run(ctx, opts)
-    expect(paused.pauseReason).toBe('No agent activity for 5 min')
-  } finally {
-    if (previous === undefined) delete process.env.ORCHESTOS_IDLE_RECOVER_MS
-    else process.env.ORCHESTOS_IDLE_RECOVER_MS = previous
-  }
+  const result = await genericCliEngine(
+    { ...cli, timeoutMs: 30 },
+    { clock: manualIdleClock().clock },
+  ).run(ctx, opts)
+  expect(result.finalText).toBe('finished')
+
+  const pidFile = join(root, '.orchestos/fake-cli.pids')
+  rmSync(pidFile, { force: true })
+  cli.command = script('setInterval(() => {}, 1000)')
+  const idle = manualIdleClock()
+  const run = genericCliEngine(cli, { clock: idle.clock }).run(ctx, opts)
+  while (!existsSync(pidFile)) await Bun.sleep(5)
+  const pid = Number(readFileSync(pidFile, 'utf8').trim())
+  await Bun.sleep(50)
+  expect(() => process.kill(pid, 0)).not.toThrow()
+  idle.fire()
+  expect((await run).pauseReason).toBe('No agent activity for 5 min')
 })
