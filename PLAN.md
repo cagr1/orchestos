@@ -525,6 +525,14 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   proyectos), en `PORT`; un puerto fijo ocupado se reescribe y el agente recibe `dev-port-moved.md`; sitio estático
   sin `package.json` → `npx --yes http-server . -p 5173 -c-1`; el paso del chat guarda el comando como target.
   Tests: `dev-processes.test.ts` (USO.105 ×2), `step-event.test.ts`. Gate en vivo: `docs/done/evidence/USO.105/live.log`.
+- [ ] **USO.105.1 — Seis defectos de USO.105 (QA Codex, 12-15, reproducidos en memoria).** En
+  `src/dashboard/dev-processes.ts`: (1) dos proyectos que arrancan a la vez reciben el mismo puerto (reservas leídas
+  antes de esperar la sonda; serializar la asignación); (2) Restart reusa un puerto que ya tomó otro proyecto;
+  (3) la regex reescribe lo que no es puerto (`mkdir -p 5173 && … -p 8080`): limitarla al segmento del servidor;
+  (4) puerto entre comillas (`--port "5173"`) o tras `--bind` en `python -m http.server` no se reescribe; (5) repetir el
+  mismo comando tras moverle el puerto reinicia el servidor (compara reescrito con original); (6) si la asignación falla
+  en un reemplazo, la entrada queda activa con el proceso cerrado, y la búsqueda puede sondear 65536. Cada uno con su
+  test en rojo. Informe: QA Codex sobre `3f4b4ff2`.
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).
