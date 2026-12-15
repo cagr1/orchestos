@@ -72,7 +72,7 @@ function Reasoning({
   useEffect(() => setOpen(active), [active])
   return (
     <ThinkingSteps open={open} onOpenChange={setOpen} className="-mx-3 w-full">
-      <ThinkingStepsHeader>
+      <ThinkingStepsHeader className="whitespace-nowrap">
         <span
           className={active ? 'inline-flex items-center gap-2 text-app-accent' : 'text-app-muted'}
         >
