@@ -440,6 +440,17 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `buildPrompt` (`src/run/prompt.ts:17-25`) no recibe memoria, `git log` ni `NEXT.md`; la memoria `task/<id>` que
   guarda `recordTaskMemory` (`src/db/task-memory.ts:49`) nunca llega a un ejecutor. Propuesta: bloque de ~10 líneas
   con tope de tokens (últimos commits sobre el área de la tarea, memoria de sus dependencias). Plan corto antes.
+- [x] **USO.101 — El hilo repite "Thought" vacío y no dice cuánto trabajó el turno.** (Carlos, 12-15, prueba desde
+  cero) 181 de 186 pasos `reasoning` en la DB no traen texto (el CLI lo cifra): cada uno salía como "Thought" sin nada
+  al desplegar y partía los grupos de herramientas. Hecho: `buildTurnActivity` (`thread/activity.ts`) omite el
+  razonamiento vacío sin partir grupos; "Worked for X" al cerrar el turno (`workedMs`, `thread/thinking.ts`) en Chat y
+  Dev. En vivo (dashboard del worktree, sesión real de 238 s): de 14 "Thought" queda 1, el que tiene texto;
+  "Worked for 3 m 58 s". QA Codex: 4 hallazgos corregidos (ID duplicado, Chat sin pasos, turno
+  interrumpido no cuenta tiempo caído, razonamiento vacío en vivo no reabre el anterior). Tests: `activity.test.ts`, `TurnActivity.test.ts`.
+- [ ] **USO.102 — El agente dice que no tiene navegador hasta que Carlos abre el Browser.** (Carlos, 12-15) Primer
+  mensaje "clona exosat.com": respondió que su shell no tiene red ni navegador; tras abrir el Browser interno sí lo usó
+  (`preview_*`, "fetched N pages"). Diagnosticar si las herramientas del Preview solo existen con el panel abierto o si
+  el prompt no las anuncia; arreglo: el agente sabe desde el primer turno que puede abrir y leer una URL.
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).

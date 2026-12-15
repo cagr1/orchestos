@@ -49,3 +49,10 @@ export function thoughtMs(turn: TimelineTurn): number | undefined {
   if (Number.isNaN(ms) || ms < 0) return undefined
   return ms
 }
+
+export function workedMs(turn: TimelineTurn): number | undefined {
+  // Interrumpido: `updatedAt` es la hora en que el dashboard lo reconcilió, no la del fin del trabajo.
+  if (turn.status === 'pending' || turn.status === 'interrupted') return undefined
+  const ms = parseDbTime(turn.updatedAt) - parseDbTime(turn.createdAt)
+  return Number.isFinite(ms) && ms >= 0 ? ms : undefined
+}

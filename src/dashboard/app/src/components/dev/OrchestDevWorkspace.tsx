@@ -42,7 +42,7 @@ import { ThreadMarkdown } from '../thread/ThreadMarkdown'
 import { ThreadThinking } from '../thread/ThreadThinking'
 import { TurnActivity } from '../thread/TurnActivity'
 import { buildTaskCards, interleaveReportCards } from '../thread/taskCards'
-import { formatElapsed, parseDbTime } from '../thread/thinking'
+import { formatElapsed, parseDbTime, workedMs } from '../thread/thinking'
 import { assistantCopyTarget } from './copy-target'
 import { feedbackAfterTask, feedbackAfterTurn, type PreviewAfterShot } from './design-feedback'
 import type { BrowserComposerPlacement } from './dev-browser'
@@ -827,6 +827,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
             <TurnActivity
               projectId={activeAgent ? activeAgent.projectId : activeProject.id}
               steps={exchange.steps}
+              workedMs={exchange.turn ? workedMs(exchange.turn) : undefined}
               live={
                 exchange.turn?.status === 'pending' || (exchange.optimistic && isWorking)
                   ? {

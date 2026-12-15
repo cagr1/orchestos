@@ -2,7 +2,7 @@ import type { RunFailureKind } from '../../../../db/runs'
 import type { TaskLaunchSettled } from '../../../../db/task-launches.ts'
 import type { CliNotice } from '../../../../run/executors/cli-failure'
 import type { CutReport } from '../../../cut-check.ts'
-import { thoughtMs } from '../components/thread/thinking'
+import { thoughtMs, workedMs } from '../components/thread/thinking'
 import type {
   ApprovalMode,
   ChatAttachment,
@@ -385,6 +385,7 @@ export function attachTurnDetails(
       ...(reasoning.length ? { reasoning } : {}),
       ...(reasoning.length && thoughtMs(turn) !== undefined ? { thoughtMs: thoughtMs(turn) } : {}),
       ...(toolCalls.length ? { toolCalls } : {}),
+      ...(workedMs(turn) !== undefined ? { workedMs: workedMs(turn) } : {}),
     }
   })
 }

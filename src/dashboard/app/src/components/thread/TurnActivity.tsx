@@ -17,12 +17,14 @@ import {
   toolLabel,
 } from './activity'
 import { ThreadMarkdown } from './ThreadMarkdown'
-import { formatDuration } from './thinking'
+import { formatDuration, formatElapsed } from './thinking'
 
 interface TurnActivityProps {
   projectId?: string | null
   steps: TimelineStep[]
   live?: { elapsed: string; activity?: string }
+  /** Duración del turno terminado. */
+  workedMs?: number
   /** La respuesta que se escribe en vivo: va tras la actividad y antes de la línea de estado. */
   children?: ReactNode
 }
@@ -211,7 +213,7 @@ export function isFreshTurn(steps: TimelineStep[], now: number): boolean {
   return Number.isFinite(first) && now - first < FRESH_TURN_MS
 }
 
-export function TurnActivity({ steps, live, children, projectId }: TurnActivityProps) {
+export function TurnActivity({ steps, live, children, projectId, workedMs }: TurnActivityProps) {
   const segments = buildTurnActivity(steps, { pending: Boolean(live) })
   const lastStep = [...steps]
     .sort((a, b) => a.seq - b.seq)
@@ -220,7 +222,9 @@ export function TurnActivity({ steps, live, children, projectId }: TurnActivityP
         step.type !== 'notice' && step.type !== 'step_finish' && step.type !== 'agent_activity',
     )
     .at(-1)
-  const activeReasoning = Boolean(live && !live.activity && lastStep?.type === 'reasoning')
+  const activeReasoning = Boolean(
+    live && !live.activity && lastStep?.type === 'reasoning' && Boolean(lastStep.detail?.trim()),
+  )
   // Lo que ya estaba al montar (historial, o un turno retomado) no entra animado: solo lo que llega en vivo.
   // El primer bloque monta junto con el componente, así que un turno recién empezado entra entero.
   const mountedSeqs = useRef(
@@ -293,6 +297,11 @@ export function TurnActivity({ steps, live, children, projectId }: TurnActivityP
         )
       })}
       {children}
+      {!live && workedMs !== undefined && workedMs >= 1000 && (
+        <div data-turn-worked="" className="py-1 text-sm tabular-nums text-app-muted">
+          Worked for {formatElapsed(workedMs)}
+        </div>
+      )}
       {live?.activity ? (
         <div className="py-1 text-sm tabular-nums text-app-muted">{live.activity}</div>
       ) : (

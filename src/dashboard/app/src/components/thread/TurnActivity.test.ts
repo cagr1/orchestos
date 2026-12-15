@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { isFreshTurn, TurnActivity } from './TurnActivity'
+import { workedMs } from './thinking'
 
 test('turn activity text can be selected', () => {
   // Text steps render ThreadMarkdown, whose reduced-motion hook reads window.
@@ -57,4 +58,46 @@ test('a resumed live turn shows its blocks still; a fresh one fades them in', ()
   )
   expect(fresh).toContain('data-block-enter="animate"')
   expect(fresh).toContain('opacity:0')
+})
+
+test('a finished turn shows how long it worked; a live or instant one does not', () => {
+  const steps = [step(1, '2026-12-13T10:00:00Z')]
+  const finished = renderToStaticMarkup(createElement(TurnActivity, { steps, workedMs: 192_000 }))
+  expect(finished).toContain('Worked for 3 m 12 s')
+  const live = renderToStaticMarkup(
+    createElement(TurnActivity, { steps, workedMs: 192_000, live: { elapsed: '1 s' } }),
+  )
+  expect(live).not.toContain('Worked for')
+  expect(renderToStaticMarkup(createElement(TurnActivity, { steps, workedMs: 400 }))).not.toContain(
+    'Worked for',
+  )
+})
+
+test('an empty live reasoning keeps earlier reasoning closed and shows the live line', () => {
+  const base = step(1, '2026-12-13T10:00:00Z')
+  const steps = [
+    { ...base, seq: 1, type: 'reasoning' as const, tool: null, detail: 'Texto anterior' },
+    { ...base, seq: 2, type: 'text' as const, tool: null, detail: 'Respuesta parcial' },
+    { ...base, seq: 3, type: 'reasoning' as const, tool: null, detail: null },
+  ]
+  const html = renderToStaticMarkup(
+    createElement(TurnActivity, { steps, live: { elapsed: '2 s' } }),
+  )
+  expect(html).toContain('Thought')
+  expect(html).not.toContain('data-state="open"')
+  expect(html).toContain('Thinking…')
+})
+
+test('worked time comes from finished turns only', () => {
+  const turn = {
+    id: 't',
+    settled: null,
+    error: null,
+    steps: [],
+    createdAt: '2026-12-13T10:00:00Z',
+    updatedAt: '2026-12-13T10:03:12Z',
+  }
+  expect(workedMs({ ...turn, status: 'completed' })).toBe(192_000)
+  expect(workedMs({ ...turn, status: 'pending' })).toBeUndefined()
+  expect(workedMs({ ...turn, status: 'interrupted' })).toBeUndefined()
 })

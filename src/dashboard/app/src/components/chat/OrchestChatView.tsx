@@ -620,9 +620,13 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                           </>
                         }
                       >
-                        {msg.steps && msg.steps.length > 0 && (
+                        {((msg.steps?.length ?? 0) > 0 || msg.workedMs !== undefined) && (
                           <div className="mb-3 whitespace-normal">
-                            <TurnActivity steps={msg.steps} projectId={thread?.projectId} />
+                            <TurnActivity
+                              steps={msg.steps ?? []}
+                              projectId={thread?.projectId}
+                              workedMs={msg.workedMs}
+                            />
                           </div>
                         )}
                         {(msg.notices?.length ?? 0) > 0 && (

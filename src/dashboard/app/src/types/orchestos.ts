@@ -232,6 +232,7 @@ export interface ChatMessage {
   reasoning?: string[]
   notices?: CliNotice[]
   thoughtMs?: number
+  workedMs?: number
   toolCalls?: ToolExecution[]
   attachments?: ChatAttachment[]
   model?: string

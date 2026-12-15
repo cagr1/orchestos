@@ -34,6 +34,21 @@ function step(
 }
 
 describe('turn activity', () => {
+  test('empty reasoning is hidden and does not split a tool group', () => {
+    const segments = buildTurnActivity(
+      [
+        step(1, 'reasoning', { detail: '' }),
+        step(2, 'tool_use'),
+        step(3, 'reasoning', { detail: null }),
+        step(4, 'tool_use'),
+        step(5, 'reasoning', { detail: 'Plan' }),
+      ],
+      { pending: false },
+    )
+    expect(segments.map((segment) => segment.kind)).toEqual(['tools', 'reasoning'])
+    expect(segments[0]?.kind === 'tools' && segments[0].items.length).toBe(2)
+  })
+
   test('copies the full markdown turn when its visible closing follows tool use', () => {
     const report = [
       '# Informe de cierre',
@@ -175,9 +190,9 @@ describe('turn activity', () => {
   test('notice and step_finish produce no segment and do not split groups', () => {
     const segments = buildTurnActivity(
       [
-        step(1, 'reasoning'),
+        step(1, 'reasoning', { detail: 'a' }),
         step(2, 'notice'),
-        step(3, 'reasoning'),
+        step(3, 'reasoning', { detail: 'b' }),
         step(4, 'tool_use'),
         step(5, 'step_finish'),
         step(6, 'tool_use'),

@@ -172,6 +172,22 @@
       "closedDate": null
     },
     {
+      "id": "USO.101",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "El hilo repite \"Thought\" vacío y no dice cuánto trabajó el turno",
+      "status": "done",
+      "closedDate": null
+    },
+    {
+      "id": "USO.102",
+      "sprint": "Norte — de un prompt a una web verificada",
+      "block": null,
+      "title": "El agente dice que no tiene navegador hasta que Carlos abre el Browser",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.82",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,

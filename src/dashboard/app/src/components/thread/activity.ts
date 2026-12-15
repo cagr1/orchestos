@@ -90,6 +90,8 @@ export function buildTurnActivity(
     const previous = segments.at(-1)
     if (step.type === 'reasoning') {
       const text = (step.detail ?? '').replace(/^\*\*(.*?)\*\*$/s, '$1')
+      // Razonamiento sin texto (cifrado por el CLI): no hay nada que desplegar ni parte un grupo de herramientas.
+      if (!text.trim()) continue
       if (previousType === 'reasoning' && previous?.kind === 'reasoning') {
         previous.text = [previous.text, text].filter(Boolean).join('\n\n')
         previous.durationMs += step.durationMs ?? 0
