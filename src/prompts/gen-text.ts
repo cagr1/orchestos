@@ -11,6 +11,7 @@ import deltaLastTurn from './gen/delta-last-turn.md' with { type: 'text' }
 import deltaRemoved from './gen/delta-removed.md' with { type: 'text' }
 import devAlreadyRunning from './gen/dev-already-running.md' with { type: 'text' }
 import devExited from './gen/dev-exited.md' with { type: 'text' }
+import devPortMoved from './gen/dev-port-moved.md' with { type: 'text' }
 import devReplaced from './gen/dev-replaced.md' with { type: 'text' }
 import devStarted from './gen/dev-started.md' with { type: 'text' }
 import draftFollowup from './gen/draft-followup.md' with { type: 'text' }
@@ -82,6 +83,8 @@ export const renderDeltaRemoved = (key: string) => fill(deltaRemoved, { key })
 // Terminal Dev
 export const renderDevReplaced = (command: string) => fill(devReplaced, { command })
 export const renderDevStarted = (url: string) => fill(devStarted, { url })
+export const renderDevPortMoved = (requested: number, port: number) =>
+  fill(devPortMoved, { requested: String(requested), port: String(port) })
 export const renderDevExited = (code: number, output: string) =>
   fill(devExited, { code: String(code), output })
 export const renderDevAlreadyRunning = () => fill(devAlreadyRunning)

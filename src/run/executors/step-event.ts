@@ -108,6 +108,8 @@ interface ClaudeResultEvent {
 
 /** AT.21 — la fila de una llamada `run_readonly` muestra el comando (`git log -1`), no el JSON de argumentos. */
 export function readonlyCommandTarget(label: string, args: unknown): string | undefined {
+  const command = (args as { command?: unknown } | null | undefined)?.command
+  if (label.endsWith('__run_in_terminal')) return typeof command === 'string' ? command : undefined
   if (!label.endsWith('__run_readonly')) return undefined
   const argv = (args as { argv?: unknown } | null | undefined)?.argv
   return Array.isArray(argv) && argv.every((a) => typeof a === 'string')

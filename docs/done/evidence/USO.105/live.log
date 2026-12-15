@@ -1,0 +1,5 @@
+2026-12-15 — dashboard del worktree en :4399, POST /api/dev-processes origin=agent, proyectos reales.
+prueba3  "npx --yes http-server . -p 5173 -c-1" -> Started ... http://localhost:5173/
+Prueba4  mismo comando -> "Port 5173 was already in use by another server, so the command runs on port 5174." + http://localhost:5174/
+cmp curl localhost:5173 = prueba3/index.html ; cmp curl localhost:5174 = Prueba4/index.html (lsof cwd: prueba3, Prueba4)
+IPv6: python3 -m http.server 5180 --bind ::1 ; prueba3 pide -p 5180 -> movido a 5181 ; cmp 5181 = prueba3/index.html

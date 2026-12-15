@@ -7,6 +7,7 @@ import { parseTerminalCommand, RUN_IN_TERMINAL_RESPONSE } from '../mcp/run-in-te
 import {
   renderDevAlreadyRunning,
   renderDevExited,
+  renderDevPortMoved,
   renderDevReplaced,
   renderDevStarted,
 } from '../prompts/gen-text.ts'
@@ -24,6 +25,10 @@ type Managed = {
   origin?: DevProcessOrigin
   code: number | null
   url?: string
+  /** Puerto que OrchestOS reservó para este proyecto: va en `PORT` y reemplaza un puerto fijo ocupado. */
+  port?: number
+  /** Aviso para el agente cuando el puerto pedido estaba ocupado. */
+  portNote?: string
   session?: ReturnType<typeof createTerminalSession>
   /** Cada arranque descarta la salida y el exit del proceso anterior de la misma pestaña. */
   generation?: number
@@ -31,6 +36,7 @@ type Managed = {
   subscribers: Set<(event: Event) => void>
 }
 const processes = new Map<string, Managed>()
+const DEFAULT_DEV_PORT = 5173
 export function devProcessInfo(process: Managed) {
   return {
     id: process.id,
@@ -75,6 +81,7 @@ function launch(entry: Managed) {
       cols: 100,
       rows: 30,
       command: devCommand(entry.command),
+      ...(entry.port ? { env: { PORT: String(entry.port) } } : {}),
       onData(data) {
         if (entry.generation !== generation) return
         if (!entry.url) {
@@ -118,7 +125,8 @@ export async function describeDevStart(result: {
   while (!replaced() && !entry.url && entry.code === null && Date.now() < deadline)
     await Bun.sleep(200)
   if (replaced()) return renderDevReplaced(entry.command)
-  if (entry.url) return renderDevStarted(entry.url)
+  const note = entry.portNote ? `${entry.portNote}\n` : ''
+  if (entry.url) return `${note}${renderDevStarted(entry.url)}`
   if (entry.code !== null) {
     const output = entry.buffer
       .toString()
@@ -145,8 +153,12 @@ export function projectDevCommand(root: string): string | null {
   const script = ['dev', 'start'].find(
     (name) => typeof scripts?.[name] === 'string' && scripts[name].trim(),
   )
-  return script ? withDependencies(root, `${packageManagerFor(root)} run ${script}`) : null
+  if (script) return withDependencies(root, `${packageManagerFor(root)} run ${script}`)
+  // Un sitio estático sin package.json se sirve igual en todos los proyectos, en vez de que el agente improvise.
+  return scripts === null && existsSync(join(root, 'index.html')) ? STATIC_SERVER_COMMAND : null
 }
+
+export const STATIC_SERVER_COMMAND = `npx --yes http-server . -p ${DEFAULT_DEV_PORT} -c-1`
 
 /**
  * Un script del proyecto sin `node_modules` instala antes, en la terminal: la shell del agente puede no tener red
@@ -198,25 +210,73 @@ async function startServer(
 ) {
   command = withDependencies(root, command)
   const current = [...processes.values()].find((entry) => entry.project === project)
-  if (!current)
-    return launch({
-      id: randomUUID(),
-      project,
-      root,
-      command,
-      origin,
-      code: null,
-      buffer: Buffer.alloc(0),
-      subscribers: new Set(),
-    })
   // `npm install && npm run dev` (Browser, o antes de instalar) y `npm run dev` son el mismo servidor.
-  if (current.code === null && withoutInstall(current.command) === withoutInstall(command))
+  if (current?.code === null && withoutInstall(current.command) === withoutInstall(command))
     return { entry: current, text: renderDevAlreadyRunning() }
-  const previous = current.session
-  current.generation = (current.generation ?? 0) + 1
-  await previous?.close()
-  Object.assign(current, { root, command, origin })
-  return launch(current)
+  if (current) {
+    const previous = current.session
+    current.generation = (current.generation ?? 0) + 1
+    await previous?.close()
+  }
+  const assigned = await assignPort(project, command)
+  const fields = { root, command: assigned.command, origin, ...assigned.fields }
+  if (current) return launch(Object.assign(current, fields))
+  return launch({
+    id: randomUUID(),
+    project,
+    code: null,
+    buffer: Buffer.alloc(0),
+    subscribers: new Set(),
+    ...fields,
+  })
+}
+
+/** `--port 3000`, `-p 8080`, `-p8080`, `--listen=3000`, `python3 -m http.server 8000`. */
+const PORT_IN_COMMAND =
+  /((?:^|\s)(?:--port|-p|-l|--listen)(?:=|\s+)?|http\.server\s+)(\d{2,5})(?=$|[\s;&|])/
+
+/** Sonda de puerto: los tests la sustituyen para no depender de lo que escuche la máquina. */
+export const devPortProbe = { inUse: portInUse }
+
+/**
+ * Cada proyecto recibe un puerto que nadie usa: dos servidores pueden ocupar el mismo número si uno escucha en IPv4
+ * y otro en IPv6, y `localhost` abría el del otro proyecto. El puerto fijo del comando se respeta si está libre.
+ */
+async function assignPort(project: string, command: string) {
+  const requested = Number(command.match(PORT_IN_COMMAND)?.[2]) || undefined
+  const reserved = new Set(
+    [...processes.values()]
+      .filter((entry) => entry.project !== project && entry.code === null)
+      .flatMap((entry) => [entry.port, devProcessInfo(entry).port]),
+  )
+  let port = requested ?? DEFAULT_DEV_PORT
+  while (reserved.has(port) || (await devPortProbe.inUse(port))) {
+    port++
+    if (port > (requested ?? DEFAULT_DEV_PORT) + 200)
+      throw new Error('No free port for the dev server')
+  }
+  const moved = requested !== undefined && port !== requested
+  return {
+    command: moved ? command.replace(PORT_IN_COMMAND, `$1${port}`) : command,
+    fields: { port, portNote: moved ? renderDevPortMoved(requested, port) : undefined },
+  }
+}
+
+function connects(host: string, port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect({ host, port })
+    const finish = (open: boolean) => {
+      socket.destroy()
+      resolve(open)
+    }
+    socket.once('connect', () => finish(true))
+    socket.once('error', () => finish(false))
+    socket.setTimeout(150, () => finish(false))
+  })
+}
+async function portInUse(port: number): Promise<boolean> {
+  const [v4, v6] = await Promise.all([connects('127.0.0.1', port), connects('::1', port)])
+  return v4 || v6
 }
 function portIsFree(port: number): Promise<boolean> {
   return new Promise((resolve) => {

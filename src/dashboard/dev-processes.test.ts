@@ -10,12 +10,14 @@ import { loadOrCreateDashboardToken } from './auth-token.ts'
 import {
   describeDevStart,
   devCommand,
+  devPortProbe,
   devProcessInfo,
   devStartWait,
   getDevProcess,
   listDevProcesses,
   projectDevCommand,
   restartDevProcess,
+  STATIC_SERVER_COMMAND,
   startDevProcess,
   stopDevProcess,
   stopDevProcesses,
@@ -25,8 +27,15 @@ import {
 import { startServer } from './server.ts'
 
 const roots: string[] = []
+const realProbe = devPortProbe.inUse
+let busyPorts = new Set<number>()
 beforeEach(() => {
   devStartWait.ms = 0
+  busyPorts = new Set()
+  devPortProbe.inUse = async (port) => busyPorts.has(port)
+})
+afterEach(() => {
+  devPortProbe.inUse = realProbe
 })
 const servers: { stop(force?: boolean): void }[] = []
 afterEach(async () => {
@@ -442,4 +451,39 @@ test('NORTE.2.15 qa: an install lifecycle script does not install twice', () => 
     JSON.stringify({ scripts: { install: 'x', dev: 'vite' } }),
   )
   expect(withDependencies(root, 'npm install && npm run dev')).toBe('npm install && npm run dev')
+})
+
+test('USO.105 each project gets its own free port: PORT env, a taken fixed port is moved and the agent is told', async () => {
+  const serve = (label: string) =>
+    `printf '${label} http://localhost:%s/ %s\\n' "$PORT" -p 5173; sleep 30`
+  const projectRoot = () => {
+    const root = mkdtempSync(join(tmpdir(), 'uso105-'))
+    roots.push(root)
+    return root
+  }
+  const first = await startDevProcess('uso105-a', projectRoot(), { command: serve('a') })
+  await until(() => first.entry.url !== undefined)
+  expect(first.entry.url).toBe('http://localhost:5173/')
+  // Otro proyecto pide el mismo puerto fijo: se le asigna el siguiente libre, también en `PORT`.
+  busyPorts.add(5174)
+  const second = await startDevProcess('uso105-b', projectRoot(), { command: serve('b') })
+  expect(second.entry.command).toContain('-p 5175')
+  await until(() => second.entry.url !== undefined)
+  expect(second.entry.url).toBe('http://localhost:5175/')
+  devStartWait.ms = 1000
+  expect(await describeDevStart(second)).toBe(
+    'Port 5173 was already in use by another server, so the command runs on port 5175.\nStarted in a Dev terminal, serving http://localhost:5175/ — call preview_navigate with that URL.',
+  )
+  // Reemplazar el servidor del mismo proyecto reutiliza su puerto: no se mueve contra sí mismo.
+  const again = await startDevProcess('uso105-a', first.entry.root, { command: `${serve('a2')} ` })
+  expect(again.entry.port).toBe(5173)
+  expect(again.entry.command).toContain('-p 5173')
+})
+test('USO.105 a static site without package.json gets the standard server command', () => {
+  const root = fixture()
+  expect(projectDevCommand(root)).toBeNull()
+  writeFileSync(join(root, 'index.html'), '<h1>hi</h1>')
+  expect(projectDevCommand(root)).toBe(STATIC_SERVER_COMMAND)
+  writeFileSync(join(root, 'package.json'), '{"scripts":{"dev":"vite"}}')
+  expect(projectDevCommand(root)).toContain('run dev')
 })

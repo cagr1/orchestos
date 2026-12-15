@@ -7,6 +7,8 @@ type TerminalOptions = {
   cols: number
   rows: number
   command?: string[]
+  /** Variables extra para el proceso (p. ej. `PORT` del servidor de desarrollo). */
+  env?: Record<string, string>
   fingerprint?: (path: string) => string | null
   onData: (data: Uint8Array) => void
   onExit: (code: number, details: { binaryChanged: boolean }) => void
@@ -84,7 +86,7 @@ export function createTerminalSession(options: TerminalOptions): TerminalSession
   let closing: Promise<void> | null = null
   child = Bun.spawn(withControllingTty(command), {
     cwd: options.cwd,
-    env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' },
+    env: { ...process.env, ...options.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' },
     terminal,
     // POSIX: its own session makes the PTY its controlling terminal, so `resize` reaches it as SIGWINCH (without
     // it OpenCode never redrew at the new width) and `killTree` can kill the whole group.

@@ -37,6 +37,22 @@ describe('claudeEventToTextDelta', () => {
 })
 
 describe('claudeEventToStep', () => {
+  it('USO.105 run_in_terminal keeps the command as its target', () => {
+    const [step] = claudeEventToStep({
+      type: 'assistant',
+      message: {
+        content: [
+          {
+            type: 'tool_use',
+            id: 't1',
+            name: 'mcp__orchestos__run_in_terminal',
+            input: { command: 'npx http-server -p 5173' },
+          },
+        ],
+      },
+    })
+    expect(step?.target).toBe('npx http-server -p 5173')
+  })
   it('assistant con bloque thinking → step reasoning', () => {
     expect(
       claudeEventToStep({
