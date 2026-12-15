@@ -7,28 +7,22 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 ## Rumbo
 Codo a codo (Carlos, 12-08): ver la web en vivo, señalar, mandarlo al chat y ver el cambio (NORTE.2). Ensayo
 automático antes de llamar a Carlos: `node scripts/live/norte2-ensayo.mjs <out>` (A ≤ 15 min, B ≤ 3, C ≤ 10).
-13-12 (Opus): arranque con el lote de NEXT.md (PROC.5 `28912160`); PLAN.md solo lo abierto (`4f27d6d7`); chat con el
-lote en contexto (USO.98 `9485f121`); al retomar, solo lo que cambió (USO.96 `d7819aef`, QA Codex `3f48884b`); una
-sesión, un worktree (PROC.6 `facb0b72`, vault `136b8e7`); CI verde tras `740412e3` y `ddba4b08`.
-14-12 (Opus): verificar build/test/lint en sandbox sin tumbar Preview (USO.97 `52f239a1`, QA Codex 3 rondas);
-Files con la fuente del chat (`eb56d84e`); cambios sin commit entre turnos (USO.96.1 `b086624d`, en vivo Claude y Codex);
-lote con "Next action" inequívoca (USO.98.1 `bd028056`); cuenta de Codex = `~/.codex` también en Settings (USO.92
-`07384b92`) y su último fallo de update visible tras recargar; `bun run test:changed` ~8 s (USO.91.2); −50 s
-de esperas en tests (USO.91.3); CSS y diff por carácter como VS Code (USO.94.1); CI
-rojo por VIS.7 arreglado (`db5f0fb6`). Astra (UI): actividad en Dev, VIS.7/7.1 (`d335900e`, `0e8873da`), detalle en
-`docs/done/bloque-VIS.md`; propuestas siguientes en `docs/reference/actividad-dev.md`.
-Limpieza 14-12: worktrees cerrados (vis7, metodo-worktrees, files-inter, vis6-run con parche en
-`~/.orchestos/backups/vis6-run-2026-12-14/`); `agent.worktreeOnly` activo; vault subido.
+14/15-12 (Opus): scroll del chat medido tras pintar (VIS.7.3 `6f405733`); el script del proyecto instala en la
+terminal de Dev, que tiene red (NORTE.2.15 `c359bd71`); ensayo 9 pasa A 3:05, B 0:37, C 2:52 y cierra NORTE.2.1/2.2/
+2.3/2.5 (`ea73fcc1`); vigilante de inactividad sin topes de reloj (NORTE.2.6a `7eeb2fd3`, CI `3040d69c`, QA Codex
+3 rondas); plantilla de `delegate`: lo reversible no cubierto se resuelve y se anota en "Supuestos" (vault `1afb389`,
+sin subir: el vault tiene cambios de Carlos sin commitear). Investigación de vigilancia:
+`docs/done/evidence/NORTE.2.6/investigacion-2026-12-14.md`. Astra (UI): propuestas en `docs/reference/actividad-dev.md`.
 
 ## Orden — todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. Ensayo 9 pasa A/B/C (12-14). Siguiente: Carlos trabaja desde OrchestOS; cada fricción → ítem en PLAN.md.
-   NORTE.2.6a hecho (12-15); siguen NORTE.2.6c (cursor de pasos al relanzar) y 2.6b (reintento).
-   Medir USO.90/91 en Windows (máquina de Carlos).
-2. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
+1. Carlos trabaja desde OrchestOS; cada fricción → ítem en PLAN.md, antes que lo demás.
+2. NORTE.2.6c (cursor de pasos de la tarjeta al relanzar), luego NORTE.2.6b (reintento tras 5 min; cerrar sus
+   huecos en `docs/specs/NORTE.2.6b.md` antes de delegar). Medir USO.90/91 en Windows (máquina de Carlos).
+3. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
    detectar y corregir los últimos fallos con el flujo completo.
-3. **USO.74.2** (rewind con archivos): tras NORTE.2 en vivo (`PLAN.md`); falta su spec.
+4. **USO.74.2** (rewind con archivos): tras NORTE.2 en vivo (`PLAN.md`); falta su spec.
 
 ## Decisiones pendientes de Carlos
 - USO.99 (`docs/specs/USO.99.md`): la tarea arranca con memoria de sus dependencias + commits; recomendado GO.
