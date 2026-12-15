@@ -630,8 +630,8 @@ export function buildClaudeChatArgs(
         ? CLAUDE_GENERAL_CHAT_TOOLS
         : writableDev
           ? devApprovalMode === 'full'
-            ? 'Read,Glob,Grep,Edit,Write,Bash'
-            : 'Read,Glob,Grep,Edit,Write'
+            ? 'Read,Glob,Grep,Edit,Write,Bash,WebSearch,WebFetch'
+            : 'Read,Glob,Grep,Edit,Write,WebSearch,WebFetch'
           : CLAUDE_CHAT_TOOLS,
     '--settings',
     settingsPath,
@@ -643,7 +643,10 @@ export function buildClaudeChatArgs(
     args.push('--permission-mode', 'acceptEdits', '--allowedTools', 'WebSearch,WebFetch')
   if (writableDev) {
     args.push('--permission-mode', 'acceptEdits')
-    if (devApprovalMode === 'full') args.push('--allowedTools', 'Bash')
+    args.push(
+      '--allowedTools',
+      devApprovalMode === 'full' ? 'Bash,WebSearch,WebFetch' : 'WebSearch,WebFetch',
+    )
   }
   if (cut)
     args.push(

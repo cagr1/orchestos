@@ -492,8 +492,19 @@ test('USO.95: the edit-mode prompt promises a shell only when the turn offers on
   expect(noShell).toContain('Never ask the user to run commands you can run')
   const withShell = buildChatSystemPrompt({ ...input, ownShell: true })
   expect(withShell).toContain('with your own shell')
-  expect(withShell).toContain('run installs and the development server with run_in_terminal')
+  expect(withShell).toContain('it has network access')
+  expect(withShell).not.toContain('no network')
+  expect(withShell).toContain('WebFetch and WebSearch')
   expect(withShell).not.toContain('project tests are not available')
   for (const prompt of [noShell, withShell])
     expect(prompt.match(/only when the user explicitly asks for a task/g)).toHaveLength(1)
+})
+
+test('USO.102: the shell network sentence matches each engine', () => {
+  const input = { autoTaskInstruction: '', canEdit: true, ownShell: true, userCodes: false }
+  const codex = buildChatSystemPrompt({ ...input, agent: 'codex' })
+  expect(codex).toContain('it has no network, so run installs')
+  expect(codex).not.toContain('WebFetch')
+  for (const agent of ['claude', 'codex'])
+    expect(buildChatSystemPrompt({ ...input, agent })).toContain('opens external sites read-only')
 })

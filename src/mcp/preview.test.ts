@@ -114,7 +114,7 @@ class FixturePage extends EventEmitter {
   }
 }
 
-test('Preview browser is lazy, injectable, local-only, bounded and closed on stdin end', async () => {
+test('Preview browser is lazy, injectable, bounded and closed on stdin end', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'preview-mcp-'))
   const page = new FixturePage()
   let launched = 0
@@ -135,8 +135,9 @@ test('Preview browser is lazy, injectable, local-only, bounded and closed on std
       isError: true,
       content: [{ text: NO_PREVIEW_URL }],
     })
-    expect(await session.call('preview_navigate', { url: 'https://example.com' })).toMatchObject({
+    expect(await session.call('preview_navigate', { url: 'http://192.168.0.1' })).toMatchObject({
       isError: true,
+      content: [{ text: 'The agent can open localhost URLs and public sites only' }],
     })
     expect(launched).toBe(0)
     writeFileSync(join(dir, 'url'), 'http://localhost:3000\n')
@@ -193,7 +194,7 @@ test('Preview browser is lazy, injectable, local-only, bounded and closed on std
     expect((await session.call('preview_screenshot', { fullPage: 'yes' })).isError).toBe(true)
     expect((await session.call('preview_click', { text: 'go' })).isError).toBe(false)
     expect(page.clicked).toEqual({ text: 'go', timeout: 5000 })
-    page.destination = 'https://example.com'
+    page.destination = 'http://192.168.0.1'
     expect((await session.call('preview_click', { selector: 'a' })).isError).toBe(true)
     expect(page.url()).toBe('http://localhost:3000/')
     expect((await session.call('preview_screenshot', {})).isError).toBe(true)
@@ -211,10 +212,56 @@ test('Preview browser is lazy, injectable, local-only, bounded and closed on std
   }
 })
 
-for (const destination of ['https://example.com/private', '/next']) {
+test('Preview can navigate to, capture and read the console of a public reference', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'preview-reference-'))
+  const page = new FixturePage()
+  const reference = 'https://example.com/reference'
+  const session = new PreviewSession(dir, async () => ({
+    page: page as unknown as Page,
+    browser: { close: async () => {} },
+  }))
+  try {
+    writeFileSync(join(dir, 'url'), 'http://localhost:3000/\n')
+    expect(await session.call('preview_navigate', { url: reference })).toMatchObject({
+      isError: false,
+      content: [{ text: JSON.stringify({ title: 'Fixture', url: reference, status: 200 }) }],
+    })
+    expect(page.fetched).toEqual([reference])
+    expect(readFileSync(join(dir, 'url'), 'utf8')).toBe('http://localhost:3000/\n')
+    expect(await session.call('preview_screenshot', {})).toMatchObject({
+      isError: false,
+      content: [
+        {
+          type: 'image',
+          data: Buffer.from('png fixture').toString('base64'),
+          mimeType: 'image/png',
+        },
+        { type: 'text', text: expect.stringMatching(/^preview-shot:/) },
+      ],
+    })
+    page.emit('pageerror', new Error('reference error'))
+    expect(await session.call('preview_console', {})).toMatchObject({
+      isError: false,
+      content: [{ text: 'pageerror: reference error' }],
+    })
+    expect(await session.call('preview_click', { selector: 'a' })).toMatchObject({
+      isError: true,
+      content: [{ text: 'preview_click works only on localhost pages' }],
+    })
+    expect(page.clicked).toBeUndefined()
+  } finally {
+    await session.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+for (const [start, destination, blocked] of [
+  ['http://localhost:3000/', '/next', false],
+  ['http://localhost:3000/', 'https://example.com/reference', false],
+  ['https://example.com/', 'http://192.168.0.1/private', true],
+] as const) {
   test(`Preview checks redirect before fulfilling: ${destination}`, async () => {
     const page = new FixturePage()
-    const start = 'http://localhost:3000/'
     page.redirects.set(start, destination)
     const dir = mkdtempSync(join(tmpdir(), 'preview-boundary-'))
     const session = new PreviewSession(dir, async () => ({
@@ -223,25 +270,24 @@ for (const destination of ['https://example.com/private', '/next']) {
     }))
     try {
       const result = await session.call('preview_navigate', { url: start })
-      if (destination.startsWith('https:')) {
+      if (blocked) {
         expect(result).toMatchObject({
           isError: true,
-          content: [{ type: 'text', text: 'The agent can only open localhost URLs' }],
+          content: [
+            { type: 'text', text: 'The agent can open localhost URLs and public sites only' },
+          ],
         })
         expect(page.fetched).toEqual([start])
         expect(page.fulfilled).toEqual([])
         expect(page.url()).toBe('about:blank')
       } else {
         expect(result.isError).toBe(false)
+        const final = new URL(destination, start).href
         // La cadena se comprueba entera antes de entregar la redirección; el fixture vuelve a pasar
         // el destino por la ruta (Chromium real no lo hace).
-        expect(page.fetched).toEqual([
-          start,
-          'http://localhost:3000/next',
-          'http://localhost:3000/next',
-        ])
-        expect(page.fulfilled).toEqual([start, 'http://localhost:3000/next'])
-        expect(page.url()).toBe('http://localhost:3000/next')
+        expect(page.fetched).toEqual([start, final, final])
+        expect(page.fulfilled).toEqual([start, final])
+        expect(page.url()).toBe(final)
         await page.request('https://cdn.example.com/font.woff', 'font')
         expect(page.continued).toEqual(['https://cdn.example.com/font.woff'])
       }
@@ -252,7 +298,11 @@ for (const destination of ['https://example.com/private', '/next']) {
   })
 }
 
-for (const destination of ['https://example.com/', 'http://localhost:3000/popup']) {
+for (const [destination, blocked] of [
+  ['http://192.168.0.1/', true],
+  ['https://example.com/', false],
+  ['http://localhost:3000/popup', false],
+] as const) {
   test(`Preview closes new pages and keeps the original: ${destination}`, async () => {
     const page = new FixturePage()
     const popup = new FixturePage()
@@ -267,16 +317,16 @@ for (const destination of ['https://example.com/', 'http://localhost:3000/popup'
       await session.call('preview_navigate', { url: 'http://localhost:3000/' })
       // A popup's initial document must also encounter the context interceptor.
       popup.fixtureContext = page.fixtureContext
-      if (destination.startsWith('https:')) {
+      if (blocked) {
         await expect(popup.request(destination)).rejects.toThrow('aborted')
         await session.call('preview_navigate', { url: 'http://localhost:3000/' })
       }
       const result = await session.call('preview_click', { selector: 'a' })
       expect(popup.closed).toBe(true)
-      expect(result.isError).toBe(destination.startsWith('https:'))
+      expect(result.isError).toBe(blocked)
       if (result.isError)
         expect(result.content).toEqual([
-          { type: 'text', text: 'The agent can only open localhost URLs' },
+          { type: 'text', text: 'The agent can open localhost URLs and public sites only' },
         ])
       expect(page.url()).toBe('http://localhost:3000/')
       expect(page.closed).toBe(false)
@@ -305,7 +355,7 @@ test('preview_navigate retries connection refused and persists an explicit local
     expect(result.isError).toBe(false)
     expect(attempts).toBe(2)
     expect(readFileSync(join(dir, 'url'), 'utf8')).toBe('http://localhost:5173/\n')
-    const rejected = await session.call('preview_navigate', { url: 'https://example.com' })
+    const rejected = await session.call('preview_navigate', { url: 'http://192.168.0.1' })
     expect(rejected.isError).toBe(true)
     expect(attempts).toBe(2)
   } finally {

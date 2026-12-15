@@ -1,0 +1,5 @@
+USO.102 — gate en vivo 2026-12-15: PreviewSession real (Playwright/Chromium headless) contra https://www.exosat.com. Captura: exosat.png
+preview_navigate {"content":[{"type":"text","text":"{\"title\":\"Exosat | Sovereign Satellite Connectivity for a Connected World\",\"url\":\"https://www.exosat.com/\",\"status\":200}"}],"isError":fals
+preview_screenshot {"content":[{"type":"image","data":"iVBORw0KGgoAAAANSUhEUgAABQAAAAMgCAIAAADz+lisAAAQAElEQVR4nOzd+2/V93348eMLxoCNsY0NAYJN7HAJl4RAWuiaS7dqI1tIQ1S167r9MFVbf6i02y/7NzZ1qqppF6masrVqWrVZl
+preview_click {"content":[{"type":"text","text":"preview_click works only on localhost pages"}],"isError":true}
+preview_navigate {"content":[{"type":"text","text":"The agent can open localhost URLs and public sites only"}],"isError":true}

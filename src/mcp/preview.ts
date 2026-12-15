@@ -2,7 +2,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { APIResponse, Browser, Page, Response as PageResponse } from 'playwright'
 import { check, z } from '../boundary/index.ts'
-import { localPreviewUrl } from '../preview/local-url.ts'
+import { localPreviewUrl, referenceUrl } from '../preview/local-url.ts'
 import { validPreviewShotName } from '../preview/paths.ts'
 
 export const PREVIEW_TOOLS = [
@@ -13,13 +13,18 @@ export const PREVIEW_TOOLS = [
 ] as const
 export const NO_PREVIEW_URL =
   'No preview URL: open the Preview tab in Dev and enter your dev server URL'
-const LOCAL_ONLY = 'The agent can only open localhost URLs'
+const ALLOWED_URLS_ONLY = 'The agent can open localhost URLs and public sites only'
+
+function allowedPreviewUrl(input: string): string | null {
+  return localPreviewUrl(input) ?? referenceUrl(input)
+}
 
 export function previewToolDefinitions() {
   return [
     {
       name: 'preview_navigate',
-      description: 'Open the local app Preview URL.',
+      description:
+        'Open the local app Preview URL, or a public site read-only to use as a reference.',
       inputSchema: {
         type: 'object',
         properties: { url: { type: 'string' } },
@@ -28,7 +33,7 @@ export function previewToolDefinitions() {
     },
     {
       name: 'preview_screenshot',
-      description: 'Capture the local app Preview.',
+      description: 'Capture the current Preview page.',
       inputSchema: {
         type: 'object',
         properties: { fullPage: { type: 'boolean' } },
@@ -105,7 +110,7 @@ export class PreviewSession {
         await route.continue()
         return
       }
-      if (!localPreviewUrl(request.url())) {
+      if (!allowedPreviewUrl(request.url())) {
         this.blocked = true
         await route.abort()
         return
@@ -118,9 +123,18 @@ export class PreviewSession {
         try {
           response = await route.fetch({ url: current, maxRedirects: 0 })
         } catch (error) {
-          if (!/ERR_CONNECTION_REFUSED|ECONNREFUSED|Connection refused/i.test(String(error)))
-            throw error
-          this.connectionRefused = true
+          if (/ERR_CONNECTION_REFUSED|ECONNREFUSED|Connection refused/i.test(String(error))) {
+            this.connectionRefused = true
+            await route.abort()
+            return
+          }
+          // Playwright bajo Bun rompe `route.fetch` cuando la respuesta trae Set-Cookie: un sitio público
+          // de referencia se carga sin el recorrido manual de redirecciones; lo local sigue estricto.
+          if (hop === 0 && !localPreviewUrl(current) && referenceUrl(current)) {
+            await route.continue()
+            return
+          }
+          this.record(`document fetch: ${error instanceof Error ? error.message : String(error)}`)
           await route.abort()
           return
         }
@@ -131,14 +145,14 @@ export class PreviewSession {
           return
         }
         current = new URL(location, current).href
-        if (!localPreviewUrl(current)) break
+        if (!allowedPreviewUrl(current)) break
       }
       this.blocked = true
       await route.abort()
     })
     context.on('page', (popup) => {
       if (popup === page) return
-      if (!localPreviewUrl(popup.url())) this.blocked = true
+      if (!allowedPreviewUrl(popup.url())) this.blocked = true
       void popup.close().catch((error: unknown) => {
         this.record(`page close: ${error instanceof Error ? error.message : String(error)}`)
       })
@@ -160,8 +174,8 @@ export class PreviewSession {
     return page
   }
 
-  private assertLocal(page: Page) {
-    if (this.blocked || !localPreviewUrl(page.url())) throw new Error(LOCAL_ONLY)
+  private assertAllowed(page: Page) {
+    if (this.blocked || !allowedPreviewUrl(page.url())) throw new Error(ALLOWED_URLS_ONLY)
   }
 
   private async navigate(input?: string) {
@@ -174,8 +188,9 @@ export class PreviewSession {
       }
     }
     if (!value?.trim()) throw new Error(NO_PREVIEW_URL)
-    const url = localPreviewUrl(value)
-    if (!url) throw new Error(LOCAL_ONLY)
+    const localUrl = localPreviewUrl(value)
+    const url = localUrl ?? referenceUrl(value)
+    if (!url) throw new Error(ALLOWED_URLS_ONLY)
     const page = await this.open()
     // Un documento abortado deja a Chromium navegando a chrome-error:// un instante después;
     // sin esperarla, la siguiente navegación se interrumpe.
@@ -186,9 +201,9 @@ export class PreviewSession {
     this.errors = []
     this.blocked = false
     this.navigated = false
-    if (input !== undefined) {
+    if (input !== undefined && localUrl) {
       await mkdir(this.dir, { recursive: true })
-      await writeFile(join(this.dir, 'url'), `${url}\n`)
+      await writeFile(join(this.dir, 'url'), `${localUrl}\n`)
     }
     const deadline = Date.now() + 60_000
     let response: PageResponse | null
@@ -208,7 +223,7 @@ export class PreviewSession {
         await Bun.sleep(Math.min(500, deadline - Date.now()))
       }
     }
-    this.assertLocal(page)
+    this.assertAllowed(page)
     this.navigated = true
     return { title: await page.title(), url: page.url(), status: response?.status() ?? null }
   }
@@ -227,6 +242,7 @@ export class PreviewSession {
       if (name === 'preview_console') {
         const args = check(z.object({}).strict(), input ?? {})
         if (!args.ok) throw new Error(args.error)
+        if (this.navigated && this.page) this.assertAllowed(this.page)
         return text(this.errors.join('\n') || 'No console errors')
       }
       if (name === 'preview_screenshot') {
@@ -234,7 +250,7 @@ export class PreviewSession {
         if (!args.ok) throw new Error(args.error)
         if (!this.navigated) await this.navigate()
         const page = await this.open()
-        this.assertLocal(page)
+        this.assertAllowed(page)
         const bytes = await page.screenshot({ type: 'png', fullPage: args.data.fullPage ?? false })
         const shots = join(this.dir, 'shots')
         await mkdir(shots, { recursive: true })
@@ -263,7 +279,9 @@ export class PreviewSession {
       if (!args.ok) throw new Error(args.error)
       if (!this.navigated) await this.navigate()
       const page = await this.open()
-      this.assertLocal(page)
+      this.assertAllowed(page)
+      if (!localPreviewUrl(page.url()))
+        throw new Error('preview_click works only on localhost pages')
       this.blocked = false
       const target =
         args.data.selector !== undefined
@@ -275,11 +293,11 @@ export class PreviewSession {
       } catch (error) {
         if (!(error instanceof Error) || error.name !== 'TimeoutError') throw error
       }
-      this.assertLocal(page)
+      this.assertAllowed(page)
       return text(page.url())
     } catch (error) {
       return text(
-        this.blocked ? LOCAL_ONLY : error instanceof Error ? error.message : String(error),
+        this.blocked ? ALLOWED_URLS_ONLY : error instanceof Error ? error.message : String(error),
         true,
       )
     }

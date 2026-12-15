@@ -668,7 +668,7 @@ test('Preview MCP tools require both opt-in and preview-dir; invalid URLs fail w
     }
     const options = parseServerArgs(['--tools', PREVIEW_TOOLS.join(','), '--preview-dir', dir])
     expect(options.previewDir).toBe(dir)
-    for (const args of [{}, { url: 'https://example.com' }]) {
+    for (const args of [{}, { url: 'http://192.168.0.1' }]) {
       expect(
         await handleMcpMessage(
           { id: 1, method: 'tools/call', params: { name: 'preview_navigate', arguments: args } },

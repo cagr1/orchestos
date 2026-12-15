@@ -449,7 +449,7 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   interrumpido no cuenta tiempo caído, razonamiento vacío en vivo no reabre el anterior).
   Gate en vivo: Playwright en el navegador contra el dashboard del worktree con la DB real,
   `docs/done/evidence/USO.101/live.log`. Texto visible: "Worked for" — una duración no se dice con un ícono. Tests: `activity.test.ts`, `TurnActivity.test.ts`.
-- [ ] **USO.102 — El agente dice que no tiene navegador hasta que Carlos abre el Browser.** (Carlos, 12-15) Primer
+- [x] **USO.102 — El agente dice que no tiene navegador hasta que Carlos abre el Browser.** (Carlos, 12-15) Primer
   mensaje "clona exosat.com": respondió que su shell no tiene red ni navegador; tras abrir el Browser interno sí lo usó
   (`preview_*`, "fetched N pages"). Diagnosticar si las herramientas del Preview solo existen con el panel abierto o si
   el prompt no las anuncia; arreglo: el agente sabe desde el primer turno que puede abrir y leer una URL.
@@ -460,6 +460,13 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   CSS 8 KB contra 372 KB). Claude Code con el mismo modelo y el mismo pedido dio una copia casi literal (Carlos).
   Arreglo propuesto: la frase de red según el sandbox real del motor; Preview abre una URL externa en solo lectura
   para referencia (decisión de seguridad, GO de Carlos).
+  Hecho (GO de Carlos, 12-15): Claude en Dev editable tiene WebFetch/WebSearch y el prompt dice la red real de cada
+  motor (`external.ts`, `chat-context.ts`); `preview_navigate` abre sitios públicos (`referenceUrl`,
+  `preview/local-url.ts`): captura y consola sí, click no; IP privadas, `.local`/`.lan`/`.internal` y redirecciones a
+  ellas bloqueadas. Playwright bajo Bun rompe `route.fetch` con Set-Cookie: un documento público sin el recorrido manual
+  de redirecciones (`preview.ts`). Ejecutado por Codex (spec) + Opus (fixes y gate).
+  Gate en vivo: navegador Playwright real contra exosat (título, 200, captura; click e IP privada rechazados),
+  `docs/done/evidence/USO.102/live.log`. Límite: DNS que resuelve a IP privada no se comprueba (sin resolver DNS).
 - [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
   el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
   2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).

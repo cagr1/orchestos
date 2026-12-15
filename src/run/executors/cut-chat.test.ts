@@ -20,11 +20,16 @@ test('NORTE.2.3: Dev Claude tools follow each message approval mode', () => {
     )
     expect(args[args.indexOf('--tools') + 1]).toBe(
       mode === 'full'
-        ? 'Read,Glob,Grep,Edit,Write,Bash'
+        ? 'Read,Glob,Grep,Edit,Write,Bash,WebSearch,WebFetch'
         : mode === 'auto-edit'
-          ? 'Read,Glob,Grep,Edit,Write'
+          ? 'Read,Glob,Grep,Edit,Write,WebSearch,WebFetch'
           : 'Read,Glob,Grep',
     )
+    // USO.102 — `-p` deniega las herramientas web sin aprobación previa.
+    if (mode === 'full' || mode === 'auto-edit')
+      expect(args[args.indexOf('--allowedTools') + 1]).toBe(
+        mode === 'full' ? 'Bash,WebSearch,WebFetch' : 'WebSearch,WebFetch',
+      )
     for (const flag of CLAUDE_CHAT_BOUNDARY_FLAGS) expect(args).toContain(flag)
     expect(args[args.indexOf('--settings') + 1]).toBe('/settings')
     expect(args).toContain('--resume')
