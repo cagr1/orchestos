@@ -18,6 +18,11 @@ sin subir: el vault tiene cambios de Carlos sin commitear). Investigación de vi
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. Carlos trabaja desde OrchestOS; cada fricción → ítem en PLAN.md, antes que lo demás.
+   **Objetivo (Carlos, 12-15): igualar a Claude Code** — la misma petición ("clona exosat.com") dio en Claude Code una
+   copia casi literal y en OrchestOS una aproximación. USO.101/102 hechos. Sigue **PROMPT.1** (GO a todas las fases):
+   1a política de turno única + prompt de chat desde plantillas (delegado, `docs/specs/PROMPT.1a.md`); 1b descripciones
+   MCP/API (incluye `create_task` "requiere aprobación" que contradice el camino automático); 1c contratos de tarea y
+   reintentos; 1d juez, generación y resúmenes. Tras 1a: repetir exosat en OrchestOS y comparar con Claude Code.
 2. NORTE.2.6c (cursor de pasos de la tarjeta al relanzar), luego NORTE.2.6b (reintento tras 5 min; cerrar sus
    huecos en `docs/specs/NORTE.2.6b.md` antes de delegar). Medir USO.90/91 en Windows (máquina de Carlos).
 3. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
