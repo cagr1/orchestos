@@ -16,7 +16,7 @@ import {
   replaceLiveText,
 } from '../dashboard/chat-live.ts'
 import { codexMcpThreadConfig, taskProposalFromStep } from '../mcp/adapters.ts'
-import { CliFailure } from '../run/executors/cli-failure.ts'
+import { AgentIdleError } from '../run/executors/agent-idle.ts'
 import {
   CodexAppServer,
   type CodexAppServerThreadStore,
@@ -97,7 +97,7 @@ describe('Codex app-server', () => {
         cwd: '/web',
         prompt: 'verify',
         model: 'test',
-        timeoutMs: 1000,
+        idleOptions: { recoverMs: 1000 },
         approvals: { runId: 'ver12', mode: 'auto-edit', requestApproval: async () => 'approve' },
         threadConfig: config,
       })
@@ -135,7 +135,7 @@ describe('Codex app-server', () => {
         cwd: '/project',
         prompt: 'install dependencies',
         model: 'test',
-        timeoutMs: 1000,
+        idleOptions: { recoverMs: 1000 },
         approvals: { runId: 'uso60', mode: 'auto-edit', requestApproval: async () => 'approve' },
       })
       await server.turn({
@@ -143,7 +143,7 @@ describe('Codex app-server', () => {
         cwd: '/project',
         systemPrompt: '',
         message: 'hello',
-        timeoutMs: 1000,
+        idleOptions: { recoverMs: 1000 },
       })
       expect(policies).toEqual([
         { type: 'workspaceWrite', writableRoots: ['/project'], networkAccess: true },
@@ -334,7 +334,7 @@ describe('Codex app-server', () => {
           )
         }),
     })
-    const turn = { sessionId: 's', cwd: '/project', timeoutMs: 1000 }
+    const turn = { sessionId: 's', cwd: '/project', idleOptions: { recoverMs: 1000 } }
     try {
       await server.turn({ ...turn, systemPrompt: 'Create tasks', message: 'hello' })
       await server.turn({ ...turn, systemPrompt: 'Close directly', message: '/cut', cut: true })
@@ -403,7 +403,12 @@ describe('Codex app-server', () => {
         'Tasks (1 total):',
         `  - T1 [${status}]: a`,
       ].join('\n')
-    const turn = { sessionId: 's', cwd: '/project', timeoutMs: 1000, message: 'hello' }
+    const turn = {
+      sessionId: 's',
+      cwd: '/project',
+      idleOptions: { recoverMs: 1000 },
+      message: 'hello',
+    }
     try {
       const first = await server.turn({ ...turn, systemPrompt: system('pending') })
       expect(saved.has('s')).toBe(false)
@@ -485,7 +490,12 @@ describe('Codex app-server', () => {
     })
     const system = (task: string) =>
       ['Assistant.', '', 'Tasks (1 total):', `  - T1 [${task}]: a`].join('\n')
-    const turn = { sessionId: 's', cwd: '/project', timeoutMs: 1000, message: 'hello' }
+    const turn = {
+      sessionId: 's',
+      cwd: '/project',
+      idleOptions: { recoverMs: 1000 },
+      message: 'hello',
+    }
     try {
       const first = await server.turn({ ...turn, systemPrompt: system('pending') })
       first.commitContext?.()
@@ -524,7 +534,7 @@ describe('Codex app-server', () => {
     const turn = {
       sessionId: 's',
       cwd: '/project',
-      timeoutMs: 1000,
+      idleOptions: { recoverMs: 1000 },
       systemPrompt: 'system',
       message: 'hello',
     }
@@ -603,7 +613,7 @@ describe('Codex app-server', () => {
         cwd: '/p',
         systemPrompt: '',
         message: 'capture preview',
-        timeoutMs: 1000,
+        idleOptions: { recoverMs: 1000 },
         onStep: (step) => {
           if (step.type === 'tool_use') steps.push(step)
         },
@@ -676,7 +686,7 @@ describe('Codex app-server', () => {
         cwd: '/p',
         systemPrompt: '',
         message: 'hello',
-        timeoutMs: 1000,
+        idleOptions: { recoverMs: 1000 },
       }
       await server.turn({
         ...base,
@@ -742,7 +752,7 @@ describe('Codex app-server', () => {
         cwd: '/p',
         systemPrompt: '',
         message: 'create the task',
-        timeoutMs: 1000,
+        idleOptions: { recoverMs: 1000 },
         onDelta: (delta) => appendLiveText(sessionId, 'u', delta),
         onStep: (step) => {
           if (step.type === 'text' && step.detail) replaceLiveText(sessionId, 'u', step.detail)
@@ -795,7 +805,7 @@ describe('Codex app-server', () => {
         cwd: '/p',
         systemPrompt: 'rules',
         message: 'question',
-        timeoutMs: 1000,
+        idleOptions: { recoverMs: 1000 },
         signal: controller.signal,
         onStep: (step) => {
           if (step.notice?.kind === 'no-response') controller.abort()
@@ -852,7 +862,7 @@ describe('Codex app-server', () => {
         cwd: '/p',
         systemPrompt: 'rules',
         message: 'question',
-        timeoutMs: 100,
+        idleOptions: { recoverMs: 100 },
         signal: controller.signal,
       })
       expect(result.text).toBe('')
@@ -916,7 +926,7 @@ describe('Codex app-server', () => {
         cwd: '/p',
         systemPrompt: 'rules',
         message: 'question',
-        timeoutMs: 1000,
+        idleOptions: { recoverMs: 1000 },
       }
       const first = await server.turn({
         ...input,
@@ -1026,7 +1036,7 @@ describe('Codex app-server', () => {
         systemPrompt: 'rules',
         message: 'first',
         transcript: 'Conversation so far\nUser: prior\nCurrent message:\n',
-        timeoutMs: 1000,
+        idleOptions: { recoverMs: 1000 },
         onDelta: (x) => deltas.push(x),
       })
       expect(phases().map((phase) => phase.event)).toEqual([
@@ -1060,7 +1070,7 @@ describe('Codex app-server', () => {
         systemPrompt: 'rules',
         message: 'second',
         transcript: 'must not duplicate',
-        timeoutMs: 1000,
+        idleOptions: { recoverMs: 1000 },
       })
       expect(phases().map((phase) => phase.event)).toEqual([
         'turn-start',
@@ -1122,7 +1132,7 @@ describe('Codex app-server', () => {
           cwd: '/p',
           systemPrompt: 'rules',
           message: 'm',
-          timeoutMs: 1000,
+          idleOptions: { recoverMs: 1000 },
         })
       const phases = log.mock.calls
         .filter(([line]) => String(line).startsWith('[codex-turn] '))
@@ -1181,7 +1191,7 @@ describe('Codex app-server', () => {
         cwd: '/p',
         systemPrompt: 'rules',
         message: 'm',
-        timeoutMs: 1000,
+        idleOptions: { recoverMs: 1000 },
         onDelta: (delta) => deltas.push(delta),
       })
       expect(deltas).toEqual(['ok'])
@@ -1227,7 +1237,7 @@ describe('Codex app-server', () => {
           cwd: '/p',
           systemPrompt: 'rules',
           message: 'private message',
-          timeoutMs: 1000,
+          idleOptions: { recoverMs: 1000 },
         }),
       ).rejects.toThrow('PRIVATE_CHAT_123')
       const codexLines = log.mock.calls
@@ -1265,7 +1275,7 @@ describe('Codex app-server', () => {
           cwd: '/p',
           systemPrompt: 'rules',
           message: 'private message',
-          timeoutMs: 1000,
+          idleOptions: { recoverMs: 1000 },
         }),
       ).rejects.toThrow('secret words timed out')
       const codexLines = log.mock.calls
@@ -1318,7 +1328,7 @@ describe('Codex app-server', () => {
         cwd: '/p',
         systemPrompt: 'rules',
         message: 'm',
-        timeoutMs: 1000,
+        idleOptions: { recoverMs: 1000 },
       })
       server.kill()
       return result
@@ -1367,7 +1377,7 @@ describe('Codex app-server', () => {
       systemPrompt: 'rules',
       message: 'm',
       threadConfig,
-      timeoutMs: 1000,
+      idleOptions: { recoverMs: 1000 },
       onStep: (step) => steps.push(step),
     })
     expect(calls.find((x) => x.method === 'thread/start').params.config).toEqual(threadConfig)
@@ -1408,7 +1418,12 @@ describe('Codex app-server', () => {
           }
         }),
     })
-    const base = { sessionId: 's', cwd: '/p', systemPrompt: 'rules', timeoutMs: 1000 }
+    const base = {
+      sessionId: 's',
+      cwd: '/p',
+      systemPrompt: 'rules',
+      idleOptions: { recoverMs: 1000 },
+    }
     await server.turn({ ...base, message: 'one' })
     await server.turn({
       ...base,
@@ -1471,7 +1486,7 @@ describe('Codex app-server', () => {
       cwd: '/p',
       systemPrompt: 'rules',
       message: 'm',
-      timeoutMs: 1000,
+      idleOptions: { recoverMs: 1000 },
       onDelta: (x) => deltas.push(x),
     })
     expect(result.text).toBe('Voy a correr `ls`.\n\nHay 8 entradas. Fin.')
@@ -1506,7 +1521,7 @@ describe('Codex app-server', () => {
       systemPrompt: 'rules',
       message: 'look',
       imagePaths: ['/tmp/a.png', '/tmp/b.jpg'],
-      timeoutMs: 1000,
+      idleOptions: { recoverMs: 1000 },
     })
     expect(calls.find((x) => x.method === 'turn/start').params.input).toEqual([
       { type: 'text', text: 'look' },
@@ -1549,7 +1564,7 @@ describe('Codex app-server', () => {
       cwd: '/p',
       systemPrompt: 'system\nNow: 2026-09-28 10:00',
       message: 'one',
-      timeoutMs: 1000,
+      idleOptions: { recoverMs: 1000 },
     })
     firstServer.kill()
     const server = launch()
@@ -1559,7 +1574,7 @@ describe('Codex app-server', () => {
       systemPrompt: 'system\nNow: 2026-09-28 11:00',
       message: 'two',
       transcript: 'must not duplicate',
-      timeoutMs: 1000,
+      idleOptions: { recoverMs: 1000 },
     })
     expect(requests.filter((x) => x.method === 'thread/resume')[0].params).toMatchObject({
       threadId: 'thread-persisted',
@@ -1573,7 +1588,7 @@ describe('Codex app-server', () => {
       cwd: '/p',
       systemPrompt: 'changed rules\nNow: 2026-09-28 11:01',
       message: 'three',
-      timeoutMs: 1000,
+      idleOptions: { recoverMs: 1000 },
     })
     expect(requests.filter((x) => x.method === 'turn/start')[2].params.input[0].text).toContain(
       '<orchestos-context-update>',
@@ -1616,7 +1631,7 @@ describe('Codex app-server', () => {
       systemPrompt: 'current system prompt',
       message: 'new user message',
       transcript: 'Conversation so far\nUser: earlier\nCurrent message:\n',
-      timeoutMs: 1000,
+      idleOptions: { recoverMs: 1000 },
       onStep: (step) => steps.push(step),
     })
     expect(requests.filter((x) => x.method === 'thread/start')).toHaveLength(1)
@@ -1694,11 +1709,11 @@ for (const scenario of ['retry', 'quota', 'quota-future', 'timeout', 'normal'] a
         model: 'gpt-test',
         systemPrompt: '',
         message: 'hello',
-        timeoutMs: 25,
+        idleOptions: { recoverMs: 25 },
         onStep: (step) => steps.push(step),
       })
       if (scenario === 'timeout')
-        await expect(pending).rejects.toThrow('Codex timed out after 25ms')
+        await expect(pending).rejects.toThrow('No agent activity for 5 min')
       else await pending
       expect(steps.find((step) => step.notice?.kind === 'no-response')?.notice?.message).toContain(
         'gpt-test',
@@ -1716,11 +1731,7 @@ for (const scenario of ['retry', 'quota', 'quota-future', 'timeout', 'normal'] a
         expect(notices[0]?.message).toBe(
           `Codex usage limit reached — resets at ${scenario === 'quota-future' ? `${resetAt.toLocaleDateString('en-US')} ` : ''}23:59`,
         )
-      if (scenario === 'timeout')
-        expect(notices[0]).toMatchObject({
-          kind: 'timeout',
-          message: 'No response from gpt-test in 0.025 s. Codex reported no error.',
-        })
+      if (scenario === 'timeout') expect(notices).toEqual([])
     } finally {
       server.kill()
     }
@@ -1769,34 +1780,24 @@ for (const scenario of ['system-error', 'no-auth', 'healthy', 'unknown-enums'] a
         }),
     })
     try {
-      let failure: CliFailure | undefined
-      try {
-        await server.turn({
+      await expect(
+        server.turn({
           sessionId: 's',
           cwd: '/p',
           systemPrompt: '',
           message: 'secret-prompt',
           model: 'gpt-test',
-          timeoutMs: 25,
+          idleOptions: { recoverMs: 25 },
           onStep: (step) => steps.push(step),
-        })
-      } catch (error) {
-        expect(error).toBeInstanceOf(CliFailure)
-        failure = error as CliFailure
-      }
-      expect(failure).toBeDefined()
+        }),
+      ).rejects.toBeInstanceOf(AgentIdleError)
       const notices = steps.flatMap((step) =>
         step.notice && step.notice.kind !== 'no-response' ? [step.notice] : [],
       )
       if (scenario === 'system-error' || scenario === 'no-auth') {
         expect(notices[0]?.kind).toBe(scenario === 'system-error' ? 'unknown' : 'auth')
-        expect(failure?.notice.message).toBe(notices[0]?.message)
-        expect(failure?.notice.message).not.toContain('Codex reported no error')
       } else {
-        expect(notices).toHaveLength(1)
-        expect(failure?.notice.message).toBe(
-          'No response from gpt-test in 0.025 s. Codex reported no error.',
-        )
+        expect(notices).toEqual([])
       }
       const diagnostics = logs
         .filter((line) => line.includes('[codex-turn]'))
@@ -1822,12 +1823,6 @@ for (const scenario of ['system-error', 'no-auth', 'healthy', 'unknown-enums'] a
 
 test('CHAT.3 CI.11 userMessage items preserve the live waiting phase and no-response timeout', async () => {
   const steps: import('../run/executors/step-event.ts').ExecutorStepEvent[] = []
-  const originalSetTimeout = globalThis.setTimeout
-  const timer = spyOn(globalThis, 'setTimeout').mockImplementation(((
-    handler: TimerHandler,
-    delay?: number,
-    ...args: any[]
-  ) => originalSetTimeout(handler, delay === 120_000 ? 25 : delay, ...args)) as typeof setTimeout)
   const server = new CodexAppServer({
     binary: 'fake',
     env: {},
@@ -1861,9 +1856,9 @@ test('CHAT.3 CI.11 userMessage items preserve the live waiting phase and no-resp
         model: 'gpt-test',
         systemPrompt: '',
         message: 'hello',
-        timeoutMs: 120_000,
+        idleOptions: { warnMs: 10, recoverMs: 50 },
         onStep: (event) => {
-          if (event.notice?.kind === 'timeout') {
+          if (event.type === 'agent_activity' && event.detail) {
             const turn: TimelineTurn = {
               id: 'turn',
               status: 'pending',
@@ -1896,16 +1891,11 @@ test('CHAT.3 CI.11 userMessage items preserve the live waiting phase and no-resp
       })
       .catch((error) => error)
     const error = await result
-    expect(error).toBeInstanceOf(CliFailure)
-    expect(error.notice).toEqual({
-      kind: 'timeout',
-      message: 'No response from gpt-test in 120 s. Codex reported no error.',
-      detail: 'Codex timed out after 120000ms',
-    })
-    expect(steps.map((step) => step.type)).toEqual(['notice', 'notice'])
+    expect(error).toBeInstanceOf(AgentIdleError)
+    expect(error.message).toBe('No agent activity for 5 min')
+    expect(steps.map((step) => step.type)).toEqual(['notice', 'agent_activity', 'agent_activity'])
     expect(steps.some((step) => step.type === 'reasoning')).toBe(false)
   } finally {
-    timer.mockRestore()
     server.kill()
   }
 })
@@ -1982,11 +1972,11 @@ for (const scenario of [
           model: 'gpt-test',
           systemPrompt: '',
           message: 'hello',
-          timeoutMs: 45,
+          idleOptions: { recoverMs: 45 },
           onStep: (step) => steps.push(step),
         })
         .catch((error) => error)
-      expect(error).toBeInstanceOf(CliFailure)
+      expect(error).toBeInstanceOf(AgentIdleError)
       const retries = steps.flatMap((step) =>
         step.notice?.kind === 'retrying' ? [step.notice] : [],
       )
@@ -2000,23 +1990,18 @@ for (const scenario of [
             ? 'Codex request rate limit reached.'
             : 'Codex model provider is overloaded.',
         )
-        expect(error.notice.message).toBe(
-          `No response from gpt-test in 0.045 s — Codex got ${status} and was waiting to retry (2/5 in 70 s).`,
-        )
         expect(JSON.stringify(steps)).not.toContain('SECRET')
         expect(logs.mock.calls.some(([line]) => String(line).includes('nativeLogReadErrors'))).toBe(
           false,
         )
       } else {
         expect(retries).toEqual([])
-        expect(error.notice.kind).toBe('timeout')
-        expect(error.notice.message).not.toContain('429')
         if (scenario === 'missing' || scenario === 'wrong-schema')
           expect(
             logs.mock.calls.some(([line]) => String(line).includes('nativeLogReadErrors')),
           ).toBe(true)
       }
-      expect(steps.filter((step) => step.notice?.kind === 'timeout')).toHaveLength(1)
+      expect(error.message).toBe('No agent activity for 5 min')
       // Polling must stop when the turn ends, including failed reads.
       const count = steps.length
       await Bun.sleep(15)
@@ -2120,6 +2105,97 @@ test('CMD.1 compact maps persisted thread to RPC, resumes after restart and neve
   } finally {
     request.mockRestore()
     ready.mockRestore()
+    server.kill()
+  }
+})
+
+test('NORTE.2.6: silent chat and task interrupt only their turns while an active chat continues', async () => {
+  let now = 0
+  const timers = new Map<() => void, number>()
+  const clock = {
+    now: () => now,
+    schedule(callback: () => void, delay: number) {
+      timers.set(callback, now + delay)
+      return () => timers.delete(callback)
+    },
+  }
+  const advance = (ms: number) => {
+    const end = now + ms
+    for (const [callback, at] of [...timers].sort((a, b) => a[1] - b[1])) {
+      if (at > end || !timers.delete(callback)) continue
+      now = at
+      callback()
+    }
+    now = end
+  }
+  const started = Promise.withResolvers<void>()
+  const turns = new Map<string, { threadId: string; turnId: string }>()
+  const interrupts: string[] = []
+  let send!: (method: string, params: unknown) => void
+  let threadSeq = 0
+  let spawns = 0
+  const server = new CodexAppServer({
+    binary: 'fake',
+    env: {},
+    store: store().api,
+    spawnProcess: () => {
+      spawns++
+      return fakeProcess((request, stdout) => {
+        send = (method, params) => stdout.write(`${JSON.stringify({ method, params })}\n`)
+        if (request.method === 'initialize') reply(stdout, request, {})
+        if (request.method === 'thread/start')
+          reply(stdout, request, { thread: { id: `thread-${++threadSeq}` } })
+        if (request.method === 'turn/interrupt') {
+          interrupts.push(request.params.turnId)
+          reply(stdout, request, {})
+        }
+        if (request.method !== 'turn/start') return
+        const turnId = request.params.input[0].text
+        turns.set(turnId, { threadId: request.params.threadId, turnId })
+        reply(stdout, request, { turn: { id: turnId } })
+        if (turns.size === 3) started.resolve()
+      })
+    },
+  })
+  const idleOptions = { clock }
+  const chat = (name: string) =>
+    server.turn({
+      idleOptions,
+      sessionId: name,
+      cwd: '/p',
+      systemPrompt: '',
+      message: name,
+    })
+  try {
+    const active = chat('active')
+    const silent = chat('silent').catch((error) => error)
+    const task = server
+      .taskTurn({
+        idleOptions,
+        cwd: '/p',
+        prompt: 'task',
+        model: 'fake',
+        approvals: { runId: 'run', mode: 'supervised', requestApproval: async () => 'reject' },
+      })
+      .catch((error) => error)
+    await started.promise
+    await new Promise(setImmediate)
+    const activeTurn = turns.get('active')!
+    for (let minutes = 1; minutes <= 6; minutes++) {
+      advance(60_000)
+      send('item/agentMessage/delta', { ...activeTurn, delta: 'tick ' })
+      await new Promise(setImmediate)
+    }
+    expect((await silent).message).toBe('No agent activity for 5 min')
+    expect((await task).message).toBe('No agent activity for 5 min')
+    expect(interrupts.sort()).toEqual(['silent', 'task'])
+    send('turn/completed', {
+      threadId: activeTurn.threadId,
+      turn: { id: activeTurn.turnId, status: 'completed' },
+    })
+    expect((await active).text).toBe('tick '.repeat(6))
+    expect(spawns).toBe(1)
+  } finally {
     server.kill()
   }
 })

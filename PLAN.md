@@ -92,7 +92,7 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     Tests: 4 nuevos (rojo antes), 85/85; `tsc` 0; `docs/done/evidence/NORTE.2.3/gates.json`. Falta: gate en vivo
     (ensayo 2 de NORTE.2.1). Spec: `docs/specs/NORTE.2.3.md`.
     Ejecutado por: gpt-6.1-sol (criterio) · revisó el cerebro (claude-opus-5-5)
-  - [ ] **NORTE.2.6 — Sin tope de reloj; vigilar inactividad.** (Carlos, 12-10: "un límite de tiempo es jugar CONTRA
+  - [x] **NORTE.2.6 — Sin tope de reloj; vigilar inactividad.** (Carlos, 12-10: "un límite de tiempo es jugar CONTRA
     el agente") Quitar todo tope total sobre trabajo de agente (chat, tareas, app-server de Codex, CLI genérico,
     OpenCode server; inventario en `/tmp/n26-leer.log`, rehacer si se perdió). Inactividad = sin eventos del agente,
     sin contar un comando abierto. Decidido (Carlos, 12-10, "5 min es mucho"): **aviso a los 90 s** sin eventos,
@@ -104,6 +104,18 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     5 paradas del ejecutor sin editar (criterio ×4, criterio-alt ×1), cada una por un caso no cubierto: la plantilla
     de `delegate` ("si debes decidir algo que el spec no cubre, para") prevalece sobre la regla de ambigüedad del
     spec. No bloquea NORTE.2 (2.5 da 30 min al turno que edita). Pendiente de Carlos: cómo seguir.
+    Hecho 12-15 (2.6a): vigilante común `src/run/executors/agent-idle.ts` en chat, tareas (Claude, Codex exec y
+    app-server, OpenCode CLI y server, CLI genérico) y `orchestos run --task`; sin topes totales (fuera
+    `chatTurnTimeoutMs`, el máximo de 2 h y el plazo de 10 min del cliente); aviso `No activity · m:ss` a 90 s,
+    `Command running` con comando abierto, detención a 5 min con `No agent activity for 5 min` (tarea: pausa tipada;
+    app-server: solo `turn/interrupt` del turno). Aprobación pendiente no cuenta. QA conserva su timeout
+    (`external.timeoutMs` sigue en la config). Migración 50 (`agent_activity` en pasos) probada sobre copia de la DB
+    real: 951 pasos conservados, `integrity_check` ok. Gates del cerebro: `tsc` 0, `test:coverage` 3743/0,
+    `test:changed` 1973/0, UI en vivo `chat-timeout` 7/7 con capturas miradas (`docs/done/evidence/NORTE.2.6-live.json`).
+    Investigación previa (nadie tiene vigilante completo): `docs/done/evidence/NORTE.2.6/investigacion-2026-12-14.md`.
+    Límite aceptado: con Claude, `result` cierra el turno a 60 s aunque llegue salida después (comportamiento previo).
+    Ejecutado por: gpt-6.2-sol (criterio, 3 corridas; la 1 cortada por cupo) · cerebro: lanzamiento liquidado en el
+    sondeo del cliente (`launchOutcome`) · revisión qa (gpt-6.1-sol): 3 rondas, 7 defectos corregidos
   - [x] **NORTE.2.14 — Un solo servidor por proyecto; el Browser no lo arranca solo.** (Carlos, 12-10: "al abrir el
     browser levanta el servidor; lo normal es un botón"; en el ensayo 6 quedaron 4 pestañas de terminal.) Referentes
     (INS-2026-038; investigación `delegate investigar` + docs leídas 12-10): Claude Code Desktop define el servidor
@@ -143,6 +155,10 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     Evidencia: `docs/done/evidence/NORTE.2.1/ensayo-7.json`, `ensayo-8.json`.
     Sin delegación: fix chico del cerebro. Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): 3 rondas,
     6 defectos corregidos
+  - [ ] **NORTE.2.6c — La tarjeta de tarea puede perder pasos al relanzar.** (qa ronda 2 de 2.6a) `TaskCard.tsx:~178`
+    guarda `since=<último seq>`; si consulta tras pasar a `running` y antes de que el harness borre los pasos del
+    intento anterior (`run-steps.ts:~44`), los del nuevo intento (desde 1) no llegan, incluido el aviso de inactividad.
+    Ya existía para cualquier paso. Arreglo probable: reiniciar el cursor al cambiar `runId`/`launch.id`.
   - [ ] **NORTE.2.6b — Reintento único tras 5 min de inactividad.** Después de 2.6a. Spec base con contratos
     verificados y 5 huecos por cerrar antes de delegar: `docs/specs/NORTE.2.6b.md`.
   - [x] **NORTE.2.7 — Enter con un adjunto subiendo se pierde (causa de USO.82).** (ensayo 3, fase B)

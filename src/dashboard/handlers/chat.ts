@@ -14,7 +14,6 @@ import {
 } from '../../chat/documents.ts'
 import { chatBatch } from '../../chat/next-batch.ts'
 import { modelHistoryFromMessages } from '../../chat/task-diagnosis-context.ts'
-import { chatTurnTimeoutMs } from '../../chat/turn-timeout.ts'
 import { loadOrcheConfig, primeCliHealth, taskCreationBlocker } from '../../config/load.ts'
 import type { OrcheConfig, RoleAgent } from '../../config/schema.ts'
 import { readUserProfile } from '../../config/user-profile.ts'
@@ -2143,7 +2142,6 @@ async function handleApiChat(
             cwd: isolatedCwd ?? root,
             system: systemPrompt,
             message: combinedText,
-            timeout: chatTurnTimeoutMs(canEdit),
             model,
             effort: cliEffort,
             hasProjectContext,

@@ -1,4 +1,5 @@
 import type { CliNotice } from '../run/executors/cli-failure.ts'
+import type { ExecutorStepEvent } from '../run/executors/step-event.ts'
 import { db } from './sqlite.ts'
 
 interface ChatTurnStepRecord {
@@ -6,7 +7,7 @@ interface ChatTurnStepRecord {
   session_id: string
   turn_id: string
   seq: number
-  type: 'tool_use' | 'text' | 'step_finish' | 'reasoning' | 'notice'
+  type: ExecutorStepEvent['type']
   tool: string | null
   target: string | null
   added: number | null

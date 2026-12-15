@@ -58,6 +58,14 @@ describe('custom CLI Settings', () => {
     expect(readFileSync(globalPath, 'utf8')).toContain(original.trim())
     expect(readFileSync(join(root, 'orchestos.config.yaml'), 'utf8')).toBe(project)
   })
+  it('accepts a legacy timeout on read and drops it when saving the CLI', async () => {
+    mkdirSync(join(home, '.orchestos'))
+    const legacy = { ...cli, timeoutMs: 0 }
+    writeFileSync(globalPath, JSON.stringify({ clis: [legacy] }))
+    expect((await handleApiClisGet().json()).clis).toEqual([{ ...cli, installed: false }])
+    expect((await put([legacy])).status).toBe(200)
+    expect(parse(readFileSync(globalPath, 'utf8')).clis).toEqual([cli])
+  })
   it('persists hidden CLIs independently without changing declarations or project roles', async () => {
     expect((await put([cli])).status).toBe(200)
     const project = '# existing roles\nroles:\n  executor: { agent: codex, model: existing }\n'
@@ -92,7 +100,6 @@ describe('custom CLI Settings', () => {
       [cli, 'clis[1].id choca con "my-cli"'],
       [{ ...cli, id: 'invalid-args', args: 'text' }, 'clis[1].args'],
       [{ ...cli, id: 'invalid-label', label: '' }, 'clis[1].label'],
-      [{ ...cli, id: 'invalid-timeout', timeoutMs: 0 }, 'clis[1].timeoutMs'],
     ] as const) {
       const response = await put([cli, invalid])
       expect(response.status).toBe(400)

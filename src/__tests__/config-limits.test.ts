@@ -115,7 +115,7 @@ describe('AUD.12 config limits', () => {
     }
   }
   for (const timeoutMs of [2 ** 31, -5, 1.5, Number.NaN, 59999, 86400001]) {
-    it(`custom CLI rejects timeout ${timeoutMs}`, () => {
+    it(`custom CLI accepts legacy timeout ${timeoutMs}`, () => {
       expect(
         customCliValidationError({
           id: 'custom',
@@ -124,7 +124,7 @@ describe('AUD.12 config limits', () => {
           args: [],
           timeoutMs,
         }),
-      ).toBe('.timeoutMs debe ser un entero entre 60000 y 86400000')
+      ).toBeNull()
     })
   }
   for (const maxTurns of [0, -1, 2.5, 101, 1e12, Infinity, Number.NaN, 1, 100]) {

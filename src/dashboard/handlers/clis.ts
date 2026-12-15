@@ -74,14 +74,13 @@ export async function handleApiClisSet(req: Request, root = process.cwd()): Prom
   if (body.clis !== undefined && clis.length)
     document.set(
       'clis',
-      clis.map(({ id, label, command, args, modelArgs, models, timeoutMs }) => ({
+      clis.map(({ id, label, command, args, modelArgs, models }) => ({
         id,
         label,
         command,
         args,
         ...(modelArgs === undefined ? {} : { modelArgs }),
         ...(models === undefined ? {} : { models }),
-        ...(timeoutMs === undefined ? {} : { timeoutMs }),
       })),
     )
   else if (body.clis !== undefined) document.delete('clis')

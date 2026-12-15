@@ -1,0 +1,50 @@
+[
+  {
+    "flujo": "chat-timeout",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "an open command replaces the working label",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "the warning starts after at least three seconds",
+        "ok": true,
+        "detalle": "No activity · 0:03"
+      },
+      {
+        "nombre": "the inactivity counter advances",
+        "ok": true,
+        "detalle": "No activity · 0:03 → No activity · 0:04"
+      },
+      {
+        "nombre": "the silent turn settles as failed",
+        "ok": true,
+        "detalle": "{\"turnId\":\"a2961751-2179-44bc-a650-799aae6420d0\",\"settled\":{\"outcome\":\"failed\",\"reason\":\"No agent activity for 5 min\"}}"
+      },
+      {
+        "nombre": "the response exposes the inactivity reason",
+        "ok": true,
+        "detalle": "{\"error\":\"No agent activity for 5 min\",\"notice\":{\"kind\":\"timeout\",\"message\":\"No agent activity for 5 min\"},\"turnId\":\"a2961751-2179-44bc-a650-799aae6420d0\",\"settled\":{\"outcome\":\"failed\",\"reason\":\"No agent activity for 5 min\"}}"
+      },
+      {
+        "nombre": "the warning clears and the failure stays visible",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "reload restores the failure reason",
+        "ok": true,
+        "detalle": "ok"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-27568/chat-timeout/command-running.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-27568/chat-timeout/idle-warning.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-27568/chat-timeout/idle-stopped.png"
+    ]
+  }
+]

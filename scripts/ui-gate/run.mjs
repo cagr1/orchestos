@@ -22,10 +22,11 @@ const dashboardToken = randomBytes(32).toString('hex')
 const tokenHeaders = { 'x-orchestos-token': dashboardToken }
 
 const flows = process.argv.slice(2)
-if (flows.includes('chat-timeout')) {
-  if (flows.length !== 1)
-    throw new Error('chat-timeout corre solo: acorta el timeout de turno para todos')
-  process.env.ORCHESTOS_CHAT_TURN_TIMEOUT_MS = '4000'
+const idleGate = flows.includes('chat-timeout')
+if (idleGate) {
+  if (flows.length !== 1) throw new Error('chat-timeout runs alone with its fake CLI')
+  process.env.ORCHESTOS_IDLE_WARN_MS = '3000'
+  process.env.ORCHESTOS_IDLE_RECOVER_MS = '9500'
 }
 const cleanedRunDirs = cleanOldUiGateDirs(os.tmpdir(), Date.now(), 24 * 60 * 60 * 1000)
 if (cleanedRunDirs > 0) process.stdout.write(`cleaned ${cleanedRunDirs} old ui-gate dirs\n`)
@@ -35,6 +36,7 @@ const databasePath = path.join(home, '.orchestos', 'db.sqlite')
 const captureDir = path.join(runDir, 'gate-captures')
 const statuslineHome = path.join(runDir, 'claude-statusline-home')
 const dashboardLog = path.join(runDir, 'dashboard.log')
+const idleBin = path.join(runDir, 'idle-bin')
 let dashboard
 let dashboardLogFd
 let cleaning = false
@@ -75,6 +77,12 @@ function startDashboard(port) {
       cwd: process.cwd(),
       env: {
         ...process.env,
+        ...(idleGate
+          ? {
+              PATH: `${idleBin}${path.delimiter}${process.env.PATH}`,
+              ORCHESTOS_CLI_SEARCH_PATH: '1',
+            }
+          : {}),
         ORCHESTOS_HOME: home,
         ORCHESTOS_DASHBOARD_TOKEN: dashboardToken,
         ORCHESTOS_GATE_CAPTURE_DIR: captureDir,
@@ -429,6 +437,13 @@ async function main() {
   await fsp.mkdir(home, { recursive: true })
   process.env.ORCHESTOS_HOME = home
   await fsp.mkdir(statuslineHome, { recursive: true })
+  if (idleGate) {
+    await fsp.mkdir(idleBin, { recursive: true })
+    const fixture = path.resolve('scripts/ui-gate/fixtures/idle-codex.mjs')
+    await fsp.writeFile(path.join(idleBin, 'codex'), `#!/bin/sh\nexec node "${fixture}" "$@"\n`, {
+      mode: 0o755,
+    })
+  }
   const port = await freePort()
   dashboardLogFd = fs.openSync(dashboardLog, 'a')
   startDashboard(port)

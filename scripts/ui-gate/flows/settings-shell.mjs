@@ -128,9 +128,13 @@ export default async function settingsShell({ page, api, step, shot, cleanup, ex
   )
   await shot('settings-terminal-font')
   await sidebar.getByRole('button', { name: 'Executor', exact: true }).click()
-  const before = (await api('/api/config', { headers })).data.externalTimeoutMinutes
-  const row = page.locator('[data-settings-anchor="executor-timeout"]')
-  const increase = row.getByRole('button', { name: 'Increase timeout', exact: true })
+  const put = { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' } }
+  await api('/api/config', { ...put, body: '{"apiMode":"agentic"}' })
+  await open()
+  await sidebar.getByRole('button', { name: 'Executor', exact: true }).click()
+  const before = (await api('/api/config', { headers })).data.agenticMaxIterations
+  const row = page.locator('[data-settings-anchor="executor-iterations"]')
+  const increase = row.getByRole('button', { name: 'Increase iterations', exact: true })
   const [saved] = await Promise.all([
     page.waitForResponse(
       (res) => res.url().endsWith('/api/config') && res.request().method() === 'PUT',
@@ -139,24 +143,23 @@ export default async function settingsShell({ page, api, step, shot, cleanup, ex
   ])
   await page.locator('[data-settings-saving]').waitFor({ state: 'hidden' })
   await step(
-    'timeout saves immediately',
-    saved.ok() &&
-      (await api('/api/config', { headers })).data.externalTimeoutMinutes === before + 5,
+    'max iterations saves immediately',
+    saved.ok() && (await api('/api/config', { headers })).data.agenticMaxIterations === before + 1,
   )
   await open()
   await sidebar.getByRole('button', { name: 'Executor', exact: true }).click()
-  await step('timeout survives reload', (await row.innerText()).includes(`${before + 5}`))
+  await step('max iterations survives reload', (await row.innerText()).includes(`${before + 1}`))
   await page.getByRole('textbox', { name: 'Search settings', exact: true }).click()
   const palette = page.getByRole('dialog', { name: /Search settings/ })
-  await palette.getByRole('combobox').fill('timeout')
-  await palette.getByRole('option', { name: 'Timeout', exact: true }).click()
+  await palette.getByRole('combobox').fill('iterations')
+  await palette.getByRole('option', { name: 'Max iterations', exact: true }).click()
   await row.locator('[data-settings-highlight]').waitFor({ state: 'attached' })
   await step(
-    'search highlights the matching Timeout row',
-    (await row.getByText('Timeout', { exact: true }).count()) === 1 &&
+    'search highlights the matching Max iterations row',
+    (await row.getByText('Max iterations', { exact: true }).count()) === 1 &&
       (await row.locator('[data-settings-highlight]').count()) === 1,
   )
-  await shot('settings-timeout-highlight')
+  await shot('settings-iterations-highlight')
   expectHttpError(/\/api\/config$/)
   await page.route('**/api/config', async (route) => {
     if (route.request().method() === 'PUT')
@@ -171,21 +174,19 @@ export default async function settingsShell({ page, api, step, shot, cleanup, ex
   await page.getByText('SET.1 save rejected', { exact: true }).waitFor()
   await page.locator('[data-settings-saving]').waitFor({ state: 'hidden' })
   await step(
-    'save error shows reason and restores timeout',
-    (await row.innerText()).includes(`${before + 5}`) &&
-      (await api('/api/config', { headers })).data.externalTimeoutMinutes === before + 5,
+    'save error shows reason and restores max iterations',
+    (await row.innerText()).includes(`${before + 1}`) &&
+      (await api('/api/config', { headers })).data.agenticMaxIterations === before + 1,
   )
   await page.unroute('**/api/config')
-  // AUD.12 — the timeout is capped at 24 h in the API and in the stepper.
-  const put = { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' } }
   const over = await api('/api/config', { ...put, body: '{"externalTimeoutMinutes":1441}' })
   const atCap = await api('/api/config', { ...put, body: '{"externalTimeoutMinutes":1440}' })
-  await open()
-  await sidebar.getByRole('button', { name: 'Executor', exact: true }).click()
   await step(
-    'timeout above 24 h is rejected and the stepper stops at 1440',
-    over.status === 400 && atCap.ok && (await increase.isDisabled()),
-    `${over.status} ${JSON.stringify(over.data)} · ${await row.innerText()}`,
+    'legacy reviewer timeout is accepted within bounds and absent from Executor settings',
+    over.status === 400 &&
+      atCap.ok &&
+      (await page.getByText('Timeout', { exact: true }).count()) === 0,
+    `${over.status} · ${atCap.status}`,
   )
   // AUD.17 — a key with a line break never reaches .env; a valid key still saves; wrong types are 400.
   const post = { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' } }

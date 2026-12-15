@@ -35,6 +35,7 @@ import { whichCli } from './cli-discovery.ts'
 
 import { getOpencodeCatalog, hasNativeOpencodeModel } from '../../router/opencode-catalog.ts'
 import { cliChildEnv } from '../path-policy.ts'
+import { AgentIdleError, pausedForInactivity, watchAgentIdle } from './agent-idle.ts'
 import { runOpencodeServer } from './opencode-server.ts'
 import { startRunTimers } from './run-timers.ts'
 import { type ExecutorStepEvent, opencodeEventToStep } from './step-event.ts'
@@ -47,7 +48,6 @@ export const OPENCODE_TASK_AUTO_FLAG = '--auto'
 
 export class ExecutorOpencodeError extends Error {}
 
-const DEFAULT_TIMEOUT_MS = 20 * 60 * 1000 // 20min sin salida
 const OPENCODE_BINARY = 'opencode'
 let nativeVariantsCache: { loadedAt: number; models: Map<string, string[]> } | null = null
 
@@ -172,7 +172,7 @@ function parseOpencodeStream(stdout: string): {
 async function runOpencode(
   cwd: string,
   args: string[],
-  timeoutMs: number,
+  timeoutMs: number | undefined,
   onStep?: (event: ExecutorStepEvent) => void,
 ): Promise<{ stdout: string; timedOut: boolean }> {
   const proc = spawnCli([OPENCODE_BINARY, ...args], {
@@ -184,10 +184,12 @@ async function runOpencode(
 
   const stderrDone = new Response(proc.stderr).text().catch(() => {})
   let timedOut = false
-  const timers = startRunTimers(timeoutMs, () => {
+  const expire = () => {
     timedOut = true
     void terminateTree(proc)
-  })
+  }
+  const roleTimers = timeoutMs === undefined ? undefined : startRunTimers(timeoutMs, expire)
+  const idle = roleTimers ? undefined : watchAgentIdle(expire, onStep)
 
   const reader = proc.stdout.getReader()
   const decoder = new TextDecoder()
@@ -197,7 +199,8 @@ async function runOpencode(
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
-      timers.touch()
+      roleTimers?.touch()
+      idle?.touch()
       const chunk = decoder.decode(value, { stream: true })
       stdout += chunk
       lineBuffer += chunk
@@ -216,16 +219,20 @@ async function runOpencode(
     }
     await proc.exited
     await stderrDone
-    timers.clear()
+    roleTimers?.clear()
+    idle?.clear()
   } catch (error) {
-    timers.clear()
+    roleTimers?.clear()
+    idle?.clear()
     await terminateTree(proc)
     throw error
   } finally {
-    timers.clear()
+    roleTimers?.clear()
+    idle?.clear()
     reader.releaseLock()
   }
 
+  if (timedOut && idle) throw new AgentIdleError()
   return { stdout, timedOut }
 }
 
@@ -257,7 +264,7 @@ export async function runOpencodeChat(
   cwd: string,
   systemPrompt: string,
   userMessage: string,
-  timeoutMs: number,
+  timeoutMs: number | undefined,
   model?: string,
   requestedVariant?: string,
   onChatStep?: (event: ExecutorStepEvent) => void,
@@ -289,6 +296,7 @@ export async function runOpencodeChat(
       onStep,
     ))
   } catch (e: any) {
+    if (e instanceof AgentIdleError) throw e
     throw new ExecutorOpencodeError(`failed to spawn opencode: ${e.message}`)
   }
 
@@ -332,12 +340,10 @@ export const opencodeEngine: ExecutorEngine = {
       throw new ExecutorOpencodeError(`OpenCode no reconoce el modelo solicitado: ${ctx.model}`)
     }
     const variant = await supportedVariant(model, ctx.cliEffort)
-    const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS
 
     let stdout: string
-    let timedOut: boolean
     try {
-      ;({ stdout, timedOut } =
+      ;({ stdout } =
         opts.approvals && opts.approvals.mode !== 'full'
           ? await runOpencodeServer({
               binary: OPENCODE_BINARY,
@@ -345,35 +351,29 @@ export const opencodeEngine: ExecutorEngine = {
               prompt,
               model,
               variant,
-              timeoutMs,
               approvals: opts.approvals,
               onStep: opts.onStep,
             })
           : await runOpencode(
               ctx.effectiveRoot,
               buildOpencodeArgs(prompt, model, variant),
-              timeoutMs,
+              undefined,
               opts.onStep,
             ))
     } catch (e: any) {
+      if (e instanceof AgentIdleError) return pausedForInactivity(ctx.model)
       throw new ExecutorOpencodeError(`failed to spawn opencode: ${e.message}`)
     }
 
-    let parsed: { usd: number; inputTokens: number; outputTokens: number; steps: number }
+    let parsed: ReturnType<typeof parseOpencodeStream>
     try {
       parsed = parseOpencodeStream(stdout)
-    } catch (e: any) {
-      throw new ExecutorOpencodeError(
-        timedOut
-          ? `opencode timed out after ${timeoutMs}ms with no parseable output — cost unknown, not reported as $0`
-          : e.message,
-      )
+    } catch (error) {
+      throw new ExecutorOpencodeError((error as Error).message)
     }
-
     const files = readWorktreeDiff(ctx.effectiveRoot, ctx.task.output)
 
     const outcome: ExecutorOutcome = {
-      ...(timedOut ? { pauseReason: 'OpenCode ran out of time' } : {}),
       files,
       inputTokens: parsed.inputTokens,
       outputTokens: parsed.outputTokens,
@@ -393,9 +393,7 @@ export const opencodeEngine: ExecutorEngine = {
               : buildOpencodeArgsDisplay(model, variant),
         },
       ],
-      log: [
-        `opencode: ${files.length} file(s) changed in worktree${timedOut ? ' (killed by timeout, partial output parsed)' : ''}`,
-      ],
+      log: [`opencode: ${files.length} file(s) changed in worktree`],
     }
 
     return outcome

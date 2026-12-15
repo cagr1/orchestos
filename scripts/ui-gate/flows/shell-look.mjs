@@ -242,7 +242,7 @@ export default async function shellLook({
   const highlightedRow = await page.waitForFunction(
     () => {
       const highlight = document.querySelector(
-        '[data-settings-anchor="executor-timeout"] [data-settings-highlight]',
+        '[data-settings-anchor="executor-mode"] [data-settings-highlight]',
       )
       if (!highlight) return false
       const box = highlight.getBoundingClientRect()
@@ -591,14 +591,6 @@ export default async function shellLook({
   const beforeExecutor = (await api('/api/config', { headers: configHeaders })).data
   await page.getByRole('button', { name: 'Executor', exact: true }).click()
   await hidden(page.getByText('Loading live settings…', { exact: true }))
-  const timeoutControl = page.getByRole('group', { name: 'timeout', exact: true })
-  const [savedTimeout] = await Promise.all([
-    page.waitForResponse(
-      (res) => res.url().endsWith('/api/config') && res.request().method() === 'PUT',
-    ),
-    timeoutControl.getByRole('button', { name: 'Increase timeout', exact: true }).click(),
-  ])
-  await page.locator('[data-settings-saving]').waitFor({ state: 'hidden' })
   const [savedMode] = await Promise.all([
     page.waitForResponse(
       (res) => res.url().endsWith('/api/config') && res.request().method() === 'PUT',
@@ -613,10 +605,8 @@ export default async function shellLook({
   await page.locator('[data-settings-saving]').waitFor({ state: 'hidden' })
   const afterExecutor = (await api('/api/config', { headers: configHeaders })).data
   await step(
-    'executor controls save immediately',
-    savedTimeout.ok() &&
-      savedMode.ok() &&
-      afterExecutor.externalTimeoutMinutes === beforeExecutor.externalTimeoutMinutes + 5 &&
+    'executor mode saves immediately',
+    savedMode.ok() &&
       afterExecutor.apiMode !== beforeExecutor.apiMode &&
       (await page.locator('[data-unsaved-bar]').count()) === 0,
     JSON.stringify({ before: beforeExecutor, after: afterExecutor }),

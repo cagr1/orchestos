@@ -30,7 +30,7 @@ export function clientFromAssignment(
           projectRoot: opts.projectRoot ?? opts.cwd,
         })
       const userMessage = input.messages.map((m) => `## ${m.role}\n${m.content}`).join('\n\n')
-      const timeout = opts.timeoutMs ?? 20 * 60_000
+      const timeout = role === 'executor' ? undefined : (opts.timeoutMs ?? 20 * 60_000)
       const adapter = cliChatAdapterFor(a.agent)
       if (!adapter) throw new Error(`chat no soportado: ${a.agent}`)
       const result = await adapter.runRole({

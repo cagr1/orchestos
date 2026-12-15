@@ -30,8 +30,6 @@ import {
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import { TimeoutMsSchema } from '../../boundary/config-limits.ts'
-import { check } from '../../boundary/index.ts'
 import { orchestosDir } from '../../config/orchestos-home.ts'
 import type { CustomCliConfig } from '../../config/schema.ts'
 import { excludeRuntimeArtifacts, ignoreSelf } from '../git-exclude.ts'
@@ -233,7 +231,6 @@ export function configuredClis(directory = orchestosDir()): CustomCliConfig[] {
       command: entry.command,
       args: entry.args,
       ...(entry.modelArgs === undefined ? {} : { modelArgs: entry.modelArgs }),
-      ...(entry.timeoutMs === undefined ? {} : { timeoutMs: entry.timeoutMs }),
       ...(entry.models === undefined ? {} : { models: entry.models }),
     })
   }
@@ -257,8 +254,6 @@ export function customCliValidationError(
   for (const key of ['args', 'modelArgs', 'models'] as const)
     if ((key === 'args' || value[key] !== undefined) && !strings(value[key]))
       return `.${key} debe ser una lista de textos`
-  if (value.timeoutMs !== undefined && !check(TimeoutMsSchema, value.timeoutMs).ok)
-    return '.timeoutMs debe ser un entero entre 60000 y 86400000'
   return null
 }
 

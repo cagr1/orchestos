@@ -200,7 +200,13 @@ test('app-server: kill followed by a new request survives the old CLI exit', asy
     store: { get: () => ({ threadId: null, contextHash: null }), set: () => {} },
   })
   try {
-    const input = { sessionId: 's', cwd: dir, systemPrompt: '', message: 'hello', timeoutMs: 2000 }
+    const input = {
+      sessionId: 's',
+      cwd: dir,
+      systemPrompt: '',
+      message: 'hello',
+      idleOptions: { recoverMs: 2000 },
+    }
     const first = await server.turn(input)
     server.kill()
     const second = await server.turn(input)

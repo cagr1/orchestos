@@ -405,29 +405,31 @@ describe('G.5 — opencodeEngine (opencode subprocess)', () => {
     expect(caught!.message).toContain('worktree sandbox mode')
   })
 
-  it('timeout: proceso muere sin flushear stdout parseable → error menciona "timed out" (no $0 silencioso)', async () => {
-    // Mismo patrón que external-engine.test.ts: el mock no honra kill(), así que un
-    // hang real nunca resolvería `exited`. En vez de eso: el proceso SÍ termina, pero
-    // después del timeout (exitDelayMs > timeoutMs) y sin stdout parseable — es la
-    // condición real que dispara "killed by timeout, partial output parsed" en el engine.
+  it('NORTE.2.6: opencode pauses after silence without parseable output', async () => {
     const root = makeGitRepo()
-    const wt = createWorktree('g5-timeout', 'main', root)
+    const wt = createWorktree('g45-idle', 'main', root)
     trackWorktree(wt)
-
-    const proc = installMockSpawn('not ndjson at all, opencode was killed before flushing', {
-      exitDelayMs: 50,
-    })
-    overrideBunSpawn(proc)
-
-    const ctx = buildCtx(wt, baseTask())
-    let caught: Error | null = null
-    try {
-      await opencodeEngine.run(ctx, { maxTokens: 1024, maxIterations: 1, timeoutMs: 1 })
-    } catch (e: any) {
-      caught = e
+    const proc = makeMockProc('', { exitDelayMs: 90 })
+    const signals: string[] = []
+    proc.kill = (signal) => {
+      signals.push(signal)
     }
-    expect(caught).toBeInstanceOf(ExecutorOpencodeError)
-    expect(caught!.message).toContain('timed out')
+    overrideBunSpawn(proc)
+    const previous = process.env.ORCHESTOS_IDLE_RECOVER_MS
+    process.env.ORCHESTOS_IDLE_RECOVER_MS = '20'
+    try {
+      const outcome = await opencodeEngine.run(buildCtx(wt, baseTask()), {
+        maxTokens: 1024,
+        maxIterations: 1,
+      })
+      expect(outcome.pauseReason).toBe('No agent activity for 5 min')
+      expect(outcome.cliSessionId).toBeUndefined()
+      expect(outcome.costByIteration[0]?.source).toBe('unknown')
+      expect(signals).toContain('SIGTERM')
+    } finally {
+      if (previous === undefined) delete process.env.ORCHESTOS_IDLE_RECOVER_MS
+      else process.env.ORCHESTOS_IDLE_RECOVER_MS = previous
+    }
   })
 
   it('sin ningun step_finish en el stream: error explícito, nunca usd=0 silencioso', async () => {

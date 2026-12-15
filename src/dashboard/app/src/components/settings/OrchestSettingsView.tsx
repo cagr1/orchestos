@@ -670,12 +670,6 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['agent permissions', 'permisos de agentes', 'manual', 'yolo', 'approval'],
   },
   {
-    id: 'executor-timeout',
-    section: 'executor',
-    label: { en: 'Timeout', es: 'Timeout' },
-    keywords: ['executor', 'execution', 'ejecutor', 'timeout', 'tiempo límite'],
-  },
-  {
     id: 'executor-mode',
     section: 'executor',
     label: { en: 'Mode', es: 'Mode' },
@@ -1099,7 +1093,6 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   // Default agent & executor state (Orca Agents pattern)
   const [apiMode, setApiMode] = useState<'single-shot' | 'agentic'>('single-shot')
   const [maxIterations, setMaxIterations] = useState<number>(15)
-  const [timeoutMinutes, setTimeoutMinutes] = useState<number>(20)
 
   const [providers, setProviders] = useState<ProviderSnapshot[]>([])
   const [cliCatalog, setCliCatalog] = useState<CliCatalogEntry[]>([])
@@ -1180,7 +1173,6 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
     taskAgentRules: RoutingRule[]
     apiMode: typeof apiMode
     maxIterations: number
-    timeoutMinutes: number
   }
   const [baseline, setBaseline] = useState<SettingsBaseline | null>(null)
   const [savingChanges, setSavingChanges] = useState(false)
@@ -1433,13 +1425,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
             taskAgentRules: nextRules,
             apiMode: nextConfig.apiMode,
             maxIterations: nextConfig.agenticMaxIterations,
-            timeoutMinutes: nextConfig.externalTimeoutMinutes,
           })
           setRoutingRoles(routed.roleAssignments ?? {})
           setTaskAgentRules(nextRules)
           setApiMode(nextConfig.apiMode)
           setMaxIterations(nextConfig.agenticMaxIterations)
-          setTimeoutMinutes(nextConfig.externalTimeoutMinutes)
           setSettingsError(null)
         },
       )
@@ -1549,17 +1539,15 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         {
           apiMode,
           agenticMaxIterations: maxIterations,
-          externalTimeoutMinutes: timeoutMinutes,
         },
         activeProjectId,
       )
-      setBaseline((current) => current && { ...current, apiMode, maxIterations, timeoutMinutes })
+      setBaseline((current) => current && { ...current, apiMode, maxIterations })
       return true
     } catch (error) {
       if (baseline) {
         setApiMode(baseline.apiMode)
         setMaxIterations(baseline.maxIterations)
-        setTimeoutMinutes(baseline.timeoutMinutes)
       }
       showToast(
         error instanceof Error ? error.message : 'Could not save executor settings',
@@ -1610,9 +1598,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         JSON.stringify([routingRoles, rules]) !==
         JSON.stringify([baseline.routingRoles, baseline.taskAgentRules])
       const executorChanged =
-        apiMode !== baseline.apiMode ||
-        maxIterations !== baseline.maxIterations ||
-        timeoutMinutes !== baseline.timeoutMinutes
+        apiMode !== baseline.apiMode || maxIterations !== baseline.maxIterations
       const clisChanged =
         JSON.stringify(clis.map(cliConfig)) !== JSON.stringify(baseline.customClis.map(cliConfig))
       if (!routingChanged && !executorChanged && !clisChanged) return
@@ -4116,23 +4102,6 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         {activeSection === 'executor' && (
           <SettingsPage title="Executor">
             <SettingsGroup>
-              <SettingsRow
-                data-settings-anchor="executor-timeout"
-                label="Timeout"
-                description="Stop the CLI if it runs longer than this"
-              >
-                <SettingsStepper
-                  ariaLabel="timeout"
-                  value={timeoutMinutes}
-                  min={1}
-                  max={1440}
-                  step={5}
-                  unit="min"
-                  onChange={(nextVal) => {
-                    setTimeoutMinutes(nextVal)
-                  }}
-                />
-              </SettingsRow>
               <SettingsRow
                 data-settings-anchor="executor-mode"
                 label="Mode"

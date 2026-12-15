@@ -24,19 +24,14 @@ Limpieza 14-12: worktrees cerrados (vis7, metodo-worktrees, files-inter, vis6-ru
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. Ensayo 9 pasa A/B/C (12-14). Siguiente: Carlos trabaja desde OrchestOS; cada fricción → ítem en PLAN.md.
-   NORTE.2.6a delegado a `criterio` el 12-14 con la plantilla nueva de `delegate` (vault `1afb389`), en el worktree
-   `norte2-cierre`, sin commitear: al retomar, leer `/tmp/n26-exec.out`, correr gates propios + `qa` y cerrar.
-   Investigación (nadie tiene un vigilante completo): `docs/done/evidence/NORTE.2.6/investigacion-2026-12-14.md`.
+   NORTE.2.6a hecho (12-15); siguen NORTE.2.6c (cursor de pasos al relanzar) y 2.6b (reintento).
    Medir USO.90/91 en Windows (máquina de Carlos).
 2. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
    detectar y corregir los últimos fallos con el flujo completo.
-3. **USO.74.2** (rewind con archivos): tras NORTE.2 en vivo (`PLAN.md`); falta su spec. NORTE.2.6 sigue condicionado
-   al GO de la plantilla de `delegate`.
+3. **USO.74.2** (rewind con archivos): tras NORTE.2 en vivo (`PLAN.md`); falta su spec.
 
 ## Decisiones pendientes de Carlos
 - USO.99 (`docs/specs/USO.99.md`): la tarea arranca con memoria de sus dependencias + commits; recomendado GO.
-- GO a la plantilla de `delegate` (`~/.agent-method/bin/delegate:120`): caso no cubierto → reversible y no producto,
-  lo más simple y anotarlo en "Supuestos"; producto/permiso/destructivo, devolver con opciones. INS-2026-039.
 - Orden de las iteraciones de UI de Astra (`docs/reference/actividad-dev.md`): recomendado 1 Intervenir (cola
   visible) → 3 Contexto → 2 Revisar (exige checkpoints, ligado a USO.74.2) → 4 Modelos.
 

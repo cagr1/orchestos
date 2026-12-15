@@ -227,7 +227,7 @@ it('sends the prompt to stdin and omits modelArgs for default', async () => {
   const result = await genericCliEngine(cli).run(ctx, opts)
   expect(JSON.parse(result.files[0]!.content)).toEqual({ args: [], stdin: buildCliTaskPrompt(ctx) })
 })
-it('rejects an uncontrolled cwd, spawn failures, nonzero exits and timeouts', async () => {
+it('rejects an uncontrolled cwd, spawn failures, nonzero exits', async () => {
   const ctx = context()
   await expect(genericCliEngine(cli).run({ ...ctx, worktree: null }, opts)).rejects.toThrow(
     'requires worktree',
@@ -239,11 +239,21 @@ it('rejects an uncontrolled cwd, spawn failures, nonzero exits and timeouts', as
   await expect(genericCliEngine(cli).run(ctx, opts)).rejects.toThrow(
     'failed (exit 3): before\nfailure-marker',
   )
-  cli.command = script('setInterval(() => {}, 1000)')
-  await expect(genericCliEngine({ ...cli, timeoutMs: 30 }).run(ctx, opts)).rejects.toThrow(
-    'timed out after 30ms',
-  )
-  await expect(genericCliEngine(cli).run(ctx, { ...opts, timeoutMs: 40 })).rejects.toThrow(
-    'timed out after 40ms',
-  )
+})
+
+it('NORTE.2.6: legacy custom CLI timeout is ignored and a silent CLI pauses', async () => {
+  const ctx = context()
+  cli.command = script(`setTimeout(() => console.log('finished'), 150)`)
+  const previous = process.env.ORCHESTOS_IDLE_RECOVER_MS
+  process.env.ORCHESTOS_IDLE_RECOVER_MS = '500'
+  try {
+    const result = await genericCliEngine({ ...cli, timeoutMs: 30 }).run(ctx, opts)
+    expect(result.finalText).toBe('finished')
+    cli.command = script('setInterval(() => {}, 1000)')
+    const paused = await genericCliEngine(cli).run(ctx, opts)
+    expect(paused.pauseReason).toBe('No agent activity for 5 min')
+  } finally {
+    if (previous === undefined) delete process.env.ORCHESTOS_IDLE_RECOVER_MS
+    else process.env.ORCHESTOS_IDLE_RECOVER_MS = previous
+  }
 })

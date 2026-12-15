@@ -2,10 +2,12 @@ import { randomBytes } from 'node:crypto'
 import type { ApprovalAdapter } from '../approvals.ts'
 import { cliChildEnv } from '../path-policy.ts'
 import { spawnTree, terminateTree } from '../process-tree.ts'
+import { AgentIdleError, type AgentIdleOptions, watchAgentIdle } from './agent-idle.ts'
 import { type OpencodePermission, opencodeApprovalRequest } from './opencode-approval.ts'
 import { type ExecutorStepEvent, opencodeEventToStep } from './step-event.ts'
 
 interface Part {
+  id?: string
   type: string
   text?: string
   name?: string
@@ -92,7 +94,7 @@ interface ServerInput {
   prompt: string
   model?: string
   variant?: string
-  timeoutMs: number
+  idleOptions?: AgentIdleOptions
   approvals: ApprovalAdapter
   onStep?: (event: ExecutorStepEvent) => void
   signal?: AbortSignal
@@ -123,9 +125,10 @@ export async function runOpencodeServer(
   const cancel = () => controller.abort(new Error('OpenCode task cancelled'))
   input.signal?.addEventListener('abort', cancel, { once: true })
   if (input.signal?.aborted) cancel()
-  const timer = setTimeout(
-    () => controller.abort(new Error(`OpenCode task timed out after ${input.timeoutMs}ms`)),
-    input.timeoutMs,
+  const idle = watchAgentIdle(
+    () => controller.abort(new AgentIdleError()),
+    input.onStep,
+    input.idleOptions,
   )
   let proc: ServerProcess | undefined
   let stopped = false
@@ -167,6 +170,7 @@ export async function runOpencodeServer(
             /(?:opencode )?server listening on (http:\/\/127\.0\.0\.1:\d+)\r?\n/i,
           )
           if (match) resolveAddress(match[1]!)
+          if (stream === proc?.stdout) idle.touch()
         }
       } finally {
         reader.releaseLock()
@@ -233,11 +237,13 @@ export async function runOpencodeServer(
     }
     const replied = new Set<string>()
     const emitted = new Set<string>()
+    let openCommands = new Set<string>()
+    let lastSnapshot = ''
     while (true) {
       for (const permission of await api<OpencodePermission[]>('/api/permission/request')) {
         if (permission.sessionID !== session.id || replied.has(permission.id)) continue
-        const decision = await bounded(
-          input.approvals.requestApproval(opencodeApprovalRequest(permission, input.cwd)),
+        const decision = await idle.awaitingApproval(() =>
+          bounded(input.approvals.requestApproval(opencodeApprovalRequest(permission, input.cwd))),
         )
         // Never send OpenCode's pattern-wide "always", even for an OrchestOS grant.
         await api(`${path}/permission/${encodeURIComponent(permission.id)}/reply`, {
@@ -246,8 +252,15 @@ export async function runOpencodeServer(
         replied.add(permission.id)
       }
       const active = await api<Record<string, { type: string }>>('/api/session/active')
+      const busy = session.id in active
       // Read after status: an idle transition must not finalize an older snapshot.
       const messages = await readMessages()
+      const runningCommands = new Set<string>()
+      const snapshot = JSON.stringify(messages.filter((message) => message.type === 'assistant'))
+      if (lastSnapshot !== snapshot) {
+        lastSnapshot = snapshot
+        idle.touch()
+      }
       const emit = (
         id: string,
         event: ReturnType<typeof partEvent> | ReturnType<typeof finishEvent>,
@@ -259,6 +272,16 @@ export async function runOpencodeServer(
       for (const message of messages) {
         if (message.type !== 'assistant') continue
         for (const [index, part] of (message.content ?? []).entries()) {
+          if (
+            busy &&
+            part.type === 'tool' &&
+            part.name === 'bash' &&
+            part.state?.status === 'running'
+          ) {
+            const id = `${message.id}:${part.id ?? index}`
+            runningCommands.add(id)
+            idle.commandStarted(id)
+          }
           if (
             part.type === 'tool' &&
             part.state?.status !== 'completed' &&
@@ -275,9 +298,13 @@ export async function runOpencodeServer(
         }
         if (message.time?.completed) emit(`${message.id}:finish`, finishEvent(message))
       }
+      for (const id of openCommands) {
+        if (!runningCommands.has(id)) idle.commandEnded(id)
+      }
+      openCommands = runningCommands
       const last = messages.filter((message) => message.type === 'assistant').at(-1)
       // A fresh session is also idle: require a completed assistant message before accepting idle.
-      if (!(session.id in active) && last?.time?.completed) {
+      if (!busy && last?.time?.completed) {
         if (last.error || last.finish === 'error')
           throw new Error(`OpenCode task failed: ${JSON.stringify(last.error ?? last.finish)}`)
         const stdout = opencodeMessagesToStream(messages)
@@ -286,7 +313,7 @@ export async function runOpencodeServer(
       await bounded(Bun.sleep(100))
     }
   } finally {
-    clearTimeout(timer)
+    idle.clear()
     input.signal?.removeEventListener('abort', cancel)
     if (!controller.signal.aborted) controller.abort(new Error('OpenCode task finished'))
     if (proc && !stopped) {

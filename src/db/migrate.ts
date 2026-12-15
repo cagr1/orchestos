@@ -1542,6 +1542,64 @@ export const FUTURE_MIGRATIONS: readonly SchemaMigrationStep[] = [
         throw new Error('Migration 49 did not add chat_sessions.last_context_worktree')
     },
   },
+  {
+    version: 50,
+    name: 'agent-activity-steps',
+    precondition: () => {},
+    apply: (database) => {
+      database.exec(`
+        CREATE TABLE chat_turn_steps_activity (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+          turn_id TEXT NOT NULL REFERENCES chat_turns(id) ON DELETE CASCADE,
+          seq INTEGER NOT NULL,
+          type TEXT NOT NULL CHECK(type IN ('tool_use', 'text', 'step_finish', 'reasoning', 'notice', 'agent_activity')),
+          tool TEXT, target TEXT, added INTEGER, removed INTEGER, exit_code INTEGER,
+          ok INTEGER CHECK(ok IS NULL OR ok IN (0, 1)), output TEXT, detail TEXT,
+          duration_ms INTEGER, created_at TEXT NOT NULL
+        );
+      `)
+      // An older migration ledger can record chat_turns without the parent table.
+      if (database.query('SELECT 1 FROM chat_turn_steps LIMIT 1').get()) {
+        database.exec(`INSERT INTO chat_turn_steps_activity
+          SELECT id, session_id, turn_id, seq, type, tool, target, added, removed, exit_code,
+                 ok, output, detail, duration_ms, created_at FROM chat_turn_steps`)
+      }
+      database.exec(`
+        DROP TABLE chat_turn_steps;
+        ALTER TABLE chat_turn_steps_activity RENAME TO chat_turn_steps;
+        CREATE INDEX idx_chat_turn_steps_session_seq ON chat_turn_steps(session_id, turn_id, seq, id);
+
+        CREATE TABLE run_steps_activity (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          task_id TEXT NOT NULL,
+          seq INTEGER NOT NULL,
+          type TEXT NOT NULL CHECK(type IN ('tool_use', 'text', 'step_finish', 'notice', 'agent_activity')),
+          label TEXT NOT NULL,
+          detail TEXT,
+          cost_usd REAL,
+          tokens_json TEXT,
+          created_at TEXT NOT NULL,
+          project_id TEXT
+        );
+        INSERT INTO run_steps_activity
+          SELECT id, task_id, seq, type, label, detail, cost_usd, tokens_json, created_at, project_id FROM run_steps;
+        DROP TABLE run_steps;
+        ALTER TABLE run_steps_activity RENAME TO run_steps;
+        CREATE INDEX idx_run_steps_task_id ON run_steps(task_id, seq);
+        CREATE INDEX idx_run_steps_project_task_seq ON run_steps(project_id, task_id, seq);
+      `)
+    },
+    postcondition: (database) => {
+      for (const table of ['chat_turn_steps', 'run_steps']) {
+        const row = database
+          .query<{ sql: string }, [string]>('SELECT sql FROM sqlite_master WHERE name = ?')
+          .get(table)
+        if (!row?.sql.includes("'agent_activity'"))
+          throw new Error(`Migration 50 did not enable activity in ${table}`)
+      }
+    },
+  },
 ]
 
 function appliedVersions(database: Database): Set<number> {

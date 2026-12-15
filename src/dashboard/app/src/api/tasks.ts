@@ -78,6 +78,20 @@ export async function listTasks(
   }
 }
 
+export async function listTaskSteps(
+  taskId: string,
+  projectId: string,
+  since: number,
+  signal: AbortSignal,
+): Promise<{ seq: number; type: string; detail: string | null }[]> {
+  const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/steps?since=${since}`, {
+    headers: { 'x-orchestos-project-id': projectId },
+    signal,
+  })
+  if (!response.ok) throw new Error(`Request failed (${response.status})`)
+  return (await response.json()).steps
+}
+
 /** Espejo de `DIRTY_TREE_REASON_PREFIX` (src/run/sandbox-policy.ts): el front no importa código del run. */
 export const DIRTY_TREE_REASON_PREFIX = 'uncommitted changes: '
 
@@ -196,12 +210,10 @@ export async function runTask(
   if (!response.ok)
     throw new TaskRunError(body?.error || `Request failed (${response.status})`, body?.code)
 
-  const deadline = Date.now() + 10 * 60_000
-  let latest: TaskItem | undefined
-  while (Date.now() <= deadline) {
+  while (true) {
     const result = await listTasks(projectId)
     onTasks(result.tasks)
-    latest = result.tasks.find((task) => task.id === taskId)
+    const latest = result.tasks.find((task) => task.id === taskId)
     if (!latest) throw new Error(`Task ${taskId} disappeared after starting`)
     if (latest.status === 'pending' && latest.retryReason?.startsWith(DIRTY_TREE_REASON_PREFIX)) {
       throw new Error(latest.retryReason)
@@ -224,9 +236,31 @@ export async function runTask(
       }
       return
     }
+    const ended = launchOutcome(latest, body?.launchId)
+    if (ended?.error) throw new Error(ended.error)
+    if (ended) return
     await new Promise((resolve) => setTimeout(resolve, 2_000))
   }
-  throw new Error(latest?.retryReason || `Task ${taskId} remained pending after 10 minutes`)
+}
+
+/**
+ * Sin plazo en el cliente (NORTE.2.6), la espera de este POST termina cuando el servidor cierra su lanzamiento (aunque
+ * la tarea siga `pending`: el runner salió antes de marcarla `running`) o cuando otro lanzamiento lo reemplaza, que
+ * tiene su propia espera. `null` mientras siga abierto.
+ */
+export function launchOutcome(
+  task: {
+    launch?: { id: string; settled: null | { outcome: string; reason: string | null } } | null
+    retryReason?: string | null
+  },
+  launchId: string | undefined,
+): { error: string | null } | null {
+  if (!launchId || !task.launch) return null
+  if (task.launch.id !== launchId) return { error: null }
+  const settled = task.launch.settled
+  if (!settled) return null
+  if (settled.outcome === 'completed') return { error: null }
+  return { error: task.retryReason || settled.reason || `Task run ${settled.outcome}` }
 }
 
 export async function applyTask(taskId: string, projectId: string): Promise<void> {

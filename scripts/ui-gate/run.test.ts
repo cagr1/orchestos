@@ -268,14 +268,14 @@ const configuration = source.slice(
 test('AUD.26 configures chat-timeout before starting dashboard without shell env', () => {
   const process = { argv: ['node', 'runner', 'chat-timeout'], env: {} }
   runInNewContext(configuration, { process })
-  expect(process.env).toEqual({ ORCHESTOS_CHAT_TURN_TIMEOUT_MS: '4000' })
+  expect(process.env).toEqual({ ORCHESTOS_IDLE_WARN_MS: '3000', ORCHESTOS_IDLE_RECOVER_MS: '9500' })
 })
 test('AUD.26 rejects chat-timeout mixed with other flows', () => {
   expect(() =>
     runInNewContext(configuration, {
       process: { argv: ['node', 'runner', 'chat-timeout', 'smoke'], env: {} },
     }),
-  ).toThrow('chat-timeout corre solo: acorta el timeout de turno para todos')
+  ).toThrow('chat-timeout runs alone with its fake CLI')
 })
 test('AUD.26 leaves other flows timeout unchanged', () => {
   const process = { argv: ['node', 'runner', 'smoke'], env: {} }

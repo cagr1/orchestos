@@ -520,7 +520,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       engine = singleShotEngine
     }
     const maxIterations = effectiveConfig.agentic?.maxIterations ?? 15
-    const externalTimeoutMs = orcheConfig?.external?.timeoutMs
 
     let llmResponse: {
       inputTokens: number
@@ -544,7 +543,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         approvals,
         maxTokens,
         maxIterations,
-        timeoutMs: externalTimeoutMs,
         onStep: (event) => {
           try {
             insertRunStep(ctx.task.id, event, runProjectId)

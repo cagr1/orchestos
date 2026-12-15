@@ -10,6 +10,7 @@ import {
   revertRun,
 } from '@/api/runs'
 import { saveConfig } from '@/api/settings'
+import { listTaskSteps } from '@/api/tasks'
 import { Button } from '@/components/ui/button'
 import {
   ThinkingStep,
@@ -22,6 +23,7 @@ import { failureKindLabels } from '@/lib/failureKind'
 import { cn } from '@/lib/utils'
 import type { FileDiffEntry, RunItem } from '@/types/orchestos'
 import { StatusBadge } from '../common/StatusBadge'
+import { type AgentActivity, agentActivityLabel, latestAgentActivity } from './agentActivity'
 import { createApprovalAnswers } from './approvalAnswers'
 import { ThreadMarkdown } from './ThreadMarkdown'
 import {
@@ -167,6 +169,35 @@ export function TaskCard({
   projectId,
   offerReviewer = true,
 }: TaskCardProps) {
+  const [activity, setActivity] = useState<AgentActivity | null>(null)
+  const [now, setNow] = useState(0)
+  useEffect(() => {
+    setActivity(null)
+    if (card.state !== 'running' || !projectId) return
+    const controller = new AbortController()
+    let seq = 0
+    let timer: ReturnType<typeof setTimeout>
+    const poll = async () => {
+      try {
+        const steps = await listTaskSteps(card.taskId, projectId, seq, controller.signal)
+        if (controller.signal.aborted) return
+        seq = steps.at(-1)?.seq ?? seq
+        if (steps.some((step) => step.type === 'agent_activity'))
+          setActivity(latestAgentActivity(steps))
+      } catch {
+        // A later poll can recover from a failed request.
+      }
+      if (controller.signal.aborted) return
+      setNow(Date.now())
+      timer = setTimeout(poll, 1000)
+    }
+    void poll()
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
+  }, [card.state, card.taskId, projectId])
+  const activityLabel = card.state === 'running' ? agentActivityLabel(activity, now) : undefined
   const [stopping, setStopping] = useState(false)
   const [stopError, setStopError] = useState('')
   const busy = actionBusy || stopping
@@ -344,11 +375,13 @@ export function TaskCard({
           data-task-state-label
           className={cn(
             'font-medium',
-            TEXT[card.state],
-            card.state === 'running' && 'shimmer-text motion-reduce:animate-none!',
+            activityLabel ? 'text-app-muted tabular-nums' : TEXT[card.state],
+            !activityLabel &&
+              card.state === 'running' &&
+              'shimmer-text motion-reduce:animate-none!',
           )}
         >
-          {interrupted ? 'Interrupted' : LABEL[card.state]}
+          {activityLabel ?? (interrupted ? 'Interrupted' : LABEL[card.state])}
         </span>
         {attempt && <span className="text-app-muted">{attempt}</span>}
       </div>

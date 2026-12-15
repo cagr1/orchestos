@@ -2,7 +2,7 @@ export const MAX_RUN_MS = 2 * 60 * 60 * 1000
 
 export type TimeoutKind = 'idle' | 'max'
 
-/** Corta si no hay salida en `idleMs` o si el run supera `maxMs`; `onExpire` se llama una sola vez. */
+/** Temporizadores históricos de los roles CLI (incluido el revisor). Corta si no hay salida en `idleMs` o si el run supera `maxMs`; `onExpire` se llama una sola vez. */
 export function startRunTimers(
   idleMs: number,
   onExpire: (kind: TimeoutKind) => void,

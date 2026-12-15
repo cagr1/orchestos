@@ -603,25 +603,31 @@ describe('G.4.2b — codexEngine (codex subprocess)', () => {
     expect(caught!.message).toContain('worktree sandbox mode')
   })
 
-  it('timeout: proceso termina tarde y sin stdout parseable → error menciona "timed out"', async () => {
+  it('NORTE.2.6: codex pauses after silence without parseable output', async () => {
     const root = makeGitRepo()
-    const wt = createWorktree('g42b-timeout', 'main', root)
+    const wt = createWorktree('g42b-idle', 'main', root)
     trackWorktree(wt)
-
-    const proc = installMockSpawn('not jsonl at all, codex was killed before flushing', {
-      exitDelayMs: 50,
-    })
-    overrideBunSpawn(proc)
-
-    const ctx = buildCtx(wt, baseTask())
-    let caught: Error | null = null
-    try {
-      await codexEngine.run(ctx, { maxTokens: 1024, maxIterations: 1, timeoutMs: 1 })
-    } catch (e: any) {
-      caught = e
+    const proc = installMockSpawn('', { exitDelayMs: 90 })
+    const signals: string[] = []
+    proc.kill = (signal) => {
+      signals.push(signal)
     }
-    expect(caught).toBeInstanceOf(ExecutorCodexError)
-    expect(caught!.message).toContain('timed out')
+    overrideBunSpawn(proc)
+    const previous = process.env.ORCHESTOS_IDLE_RECOVER_MS
+    process.env.ORCHESTOS_IDLE_RECOVER_MS = '20'
+    try {
+      const outcome = await codexEngine.run(buildCtx(wt, baseTask()), {
+        maxTokens: 1024,
+        maxIterations: 1,
+      })
+      expect(outcome.pauseReason).toBe('No agent activity for 5 min')
+      expect(outcome.cliSessionId).toBeUndefined()
+      expect(outcome.costByIteration[0]?.source).toBe('unknown')
+      expect(signals).toContain('SIGTERM')
+    } finally {
+      if (previous === undefined) delete process.env.ORCHESTOS_IDLE_RECOVER_MS
+      else process.env.ORCHESTOS_IDLE_RECOVER_MS = previous
+    }
   })
 
   it('sin turn.completed en el stream: error explícito, nunca usd=0 silencioso', async () => {

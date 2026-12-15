@@ -62,11 +62,12 @@ import {
 import { getCatalog } from '../../router/model-catalog.ts'
 import { knownCostWithCache } from '../../router/pricing.ts'
 import { cliChildEnv } from '../path-policy.ts'
+import { AgentIdleError, pausedForInactivity, watchAgentIdle } from './agent-idle.ts'
 import { provisionCliConfigHome } from './cli-registry.ts'
 import { CodexAppServer, getCodexAppServer } from './codex-app-server.ts'
 import { startRunTimers } from './run-timers.ts'
 import { startSpawnTrace } from './spawn-trace.ts'
-import { codexEventToStep, type ExecutorStepEvent } from './step-event.ts'
+import { codexCommandActivity, codexEventToStep, type ExecutorStepEvent } from './step-event.ts'
 import type { ExecutorEngine, ExecutorOutcome } from './types.ts'
 import { readWorktreeDiff } from './worktree-diff.ts'
 
@@ -75,7 +76,6 @@ export const CODEX_TASK_SANDBOX = 'workspace-write'
 
 export class ExecutorCodexError extends Error {}
 
-const DEFAULT_TIMEOUT_MS = 20 * 60 * 1000 // 20min sin salida
 const CODEX_BINARY = 'codex'
 // OrchestOS no usa plugins; evita ~116 MB por proyecto.
 export const CODEX_LEAN_ARGS = [
@@ -227,7 +227,7 @@ export function buildCodexArgsDisplay(model?: string, cliEffort?: string): strin
 async function runCodex(
   cwd: string,
   args: string[],
-  timeoutMs: number,
+  timeoutMs: number | undefined,
   onStep?: (event: ExecutorStepEvent) => void,
   env: Record<string, string> = cliChildEnv('codex'),
   signal?: AbortSignal,
@@ -252,10 +252,12 @@ async function runCodex(
     .catch(() => {})
 
   let timedOut = false
-  const timers = startRunTimers(timeoutMs, () => {
+  const expire = () => {
     timedOut = true
     void terminateTree(proc)
-  })
+  }
+  const roleTimers = timeoutMs === undefined ? undefined : startRunTimers(timeoutMs, expire)
+  const idle = roleTimers ? undefined : watchAgentIdle(expire, onStep)
   const abort = () => void terminateTree(proc)
   signal?.addEventListener('abort', abort, { once: true })
   if (signal?.aborted) abort()
@@ -268,7 +270,8 @@ async function runCodex(
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
-      timers.touch()
+      roleTimers?.touch()
+      idle?.touch()
       trace.firstByte()
       const chunk = decoder.decode(value, { stream: true })
       stdout += chunk
@@ -277,30 +280,35 @@ async function runCodex(
       while ((nl = lineBuffer.indexOf('\n')) !== -1) {
         const line = lineBuffer.slice(0, nl).trim()
         lineBuffer = lineBuffer.slice(nl + 1)
-        if (!line || !onStep) continue
+        if (!line || (!onStep && !idle)) continue
         try {
           const evt = JSON.parse(line)
-          for (const step of codexEventToStep(evt)) onStep(step)
+          if (idle) codexCommandActivity(evt, idle)
+          if (onStep) for (const step of codexEventToStep(evt)) onStep(step)
         } catch {
           // línea parcial/corrupta, log no-JSON o fallo al mostrar un paso: no aborta la corrida
         }
       }
     }
     const exitCode = await proc.exited
-    timers.clear()
+    roleTimers?.clear()
+    idle?.clear()
     await stderrDone
     trace.end(exitCode, stderrText, timedOut)
     signal?.throwIfAborted()
   } catch (error) {
-    timers.clear()
+    roleTimers?.clear()
+    idle?.clear()
     await terminateTree(proc)
     throw error
   } finally {
-    timers.clear()
+    roleTimers?.clear()
+    idle?.clear()
     signal?.removeEventListener('abort', abort)
     reader.releaseLock()
   }
 
+  if (timedOut && idle) throw new AgentIdleError()
   return { stdout, timedOut }
 }
 
@@ -503,7 +511,7 @@ async function runCodexChatExec(
   cwd: string,
   systemPrompt: string,
   userMessage: string,
-  timeoutMs: number,
+  timeoutMs: number | undefined,
   model?: string,
   cliEffort?: string,
   onChatStep?: (event: ExecutorStepEvent) => void,
@@ -542,7 +550,7 @@ async function runCodexChatExec(
       prompt,
     ))
   } catch (e: any) {
-    if (signal?.aborted) throw e
+    if (signal?.aborted || e instanceof AgentIdleError) throw e
     throw new ExecutorCodexError(`failed to spawn codex: ${e.message}`)
   }
 
@@ -592,7 +600,7 @@ export async function runCodexChat(
   cwd: string,
   systemPrompt: string,
   userMessage: string,
-  timeoutMs: number,
+  timeoutMs: number | undefined,
   model?: string,
   cliEffort?: string,
   onChatStep?: (event: ExecutorStepEvent) => void,
@@ -654,7 +662,6 @@ export async function runCodexChat(
       offerKey: isGeneralSession
         ? `general:${cwd}:${mcpOfferKey(mcpOffer)}`
         : mcpOfferKey(mcpOffer),
-      timeoutMs,
       signal,
       onDelta: onTextDelta,
       onStep: notifyStep,
@@ -762,12 +769,10 @@ export const codexEngine: ExecutorEngine = {
       )
     }
 
-    const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS
     // R.8.5.1 — home del proyecto (no del worktree), el mismo que usa el chat.
     const configHome = provisionCliConfigHome(ctx.opts.projectRoot, 'codex')
 
     let parsed: ReturnType<typeof parseCodexStream>
-    let timedOut = false
     let resumedSessionId: string | undefined
     const approvalMode = ctx.task.approvalMode ?? 'full'
     if (approvalMode !== 'full') {
@@ -783,11 +788,13 @@ export const codexEngine: ExecutorEngine = {
           prompt,
           model: codexModel,
           effort: ctx.cliEffort,
-          timeoutMs,
           approvals: opts.approvals,
           onStep: opts.onStep,
           threadConfig: mcpOffer ? codexMcpThreadConfig(mcpOffer) : undefined,
         })
+      } catch (error) {
+        if (error instanceof AgentIdleError) return pausedForInactivity(ctx.model)
+        throw error
       } finally {
         server.kill()
       }
@@ -802,7 +809,7 @@ export const codexEngine: ExecutorEngine = {
           sessionId
             ? buildCodexResumeArgs(sessionId, codexModel, ctx.cliEffort, mcpOffer)
             : buildCodexArgs(input, codexModel, ctx.cliEffort, mcpOffer),
-          timeoutMs,
+          undefined,
           (step) => {
             if (step.type === 'tool_use' || step.type === 'text' || step.type === 'reasoning')
               began = true
@@ -812,7 +819,6 @@ export const codexEngine: ExecutorEngine = {
           undefined,
           input,
         )
-        timedOut = result.timedOut
         // A started turn can fail before it emits a normalized tool/text step.
         began ||= result.stdout.split('\n').some((line) => {
           const parsed = parseJson(z.object({ type: z.string() }).passthrough(), line)
@@ -823,15 +829,16 @@ export const codexEngine: ExecutorEngine = {
       try {
         parsed = await execute()
       } catch (e: any) {
-        if (!sessionId || began || timedOut)
-          throw new ExecutorCodexError(
-            timedOut
-              ? `codex timed out after ${timeoutMs}ms with no parseable output — cost unknown, not reported as $0`
-              : e.message,
-          )
+        if (e instanceof AgentIdleError) return pausedForInactivity(ctx.model)
+        if (!sessionId || began) throw new ExecutorCodexError(e.message)
         sessionId = undefined
         resumedSessionId = undefined
-        parsed = await execute()
+        try {
+          parsed = await execute()
+        } catch (error) {
+          if (error instanceof AgentIdleError) return pausedForInactivity(ctx.model)
+          throw error
+        }
       }
     }
 
@@ -849,7 +856,6 @@ export const codexEngine: ExecutorEngine = {
     const files = readWorktreeDiff(ctx.effectiveRoot, ctx.task.output)
 
     const outcome: ExecutorOutcome = {
-      ...(timedOut ? { pauseReason: 'Codex ran out of time' } : {}),
       cliSessionId: parsed.threadId,
       files,
       inputTokens: parsed.inputTokens,
@@ -875,9 +881,7 @@ export const codexEngine: ExecutorEngine = {
               : ['app-server'],
         },
       ],
-      log: [
-        `codex: ${files.length} file(s) changed in worktree${timedOut ? ' (killed by timeout, partial output parsed)' : ''}`,
-      ],
+      log: [`codex: ${files.length} file(s) changed in worktree`],
     }
 
     return outcome

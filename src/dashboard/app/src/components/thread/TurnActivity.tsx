@@ -22,7 +22,7 @@ import { formatDuration } from './thinking'
 interface TurnActivityProps {
   projectId?: string | null
   steps: TimelineStep[]
-  live?: { elapsed: string }
+  live?: { elapsed: string; activity?: string }
   /** La respuesta que se escribe en vivo: va tras la actividad y antes de la línea de estado. */
   children?: ReactNode
 }
@@ -215,9 +215,12 @@ export function TurnActivity({ steps, live, children, projectId }: TurnActivityP
   const segments = buildTurnActivity(steps, { pending: Boolean(live) })
   const lastStep = [...steps]
     .sort((a, b) => a.seq - b.seq)
-    .filter((step) => step.type !== 'notice' && step.type !== 'step_finish')
+    .filter(
+      (step) =>
+        step.type !== 'notice' && step.type !== 'step_finish' && step.type !== 'agent_activity',
+    )
     .at(-1)
-  const activeReasoning = Boolean(live && lastStep?.type === 'reasoning')
+  const activeReasoning = Boolean(live && !live.activity && lastStep?.type === 'reasoning')
   // Lo que ya estaba al montar (historial, o un turno retomado) no entra animado: solo lo que llega en vivo.
   // El primer bloque monta junto con el componente, así que un turno recién empezado entra entero.
   const mountedSeqs = useRef(
@@ -290,7 +293,11 @@ export function TurnActivity({ steps, live, children, projectId }: TurnActivityP
         )
       })}
       {children}
-      {live && !activeReasoning && <LiveStep step={lastStep} elapsed={live.elapsed} />}
+      {live?.activity ? (
+        <div className="py-1 text-sm tabular-nums text-app-muted">{live.activity}</div>
+      ) : (
+        live && !activeReasoning && <LiveStep step={lastStep} elapsed={live.elapsed} />
+      )}
     </div>
   )
 }

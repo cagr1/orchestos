@@ -10,7 +10,7 @@ import type {
   ChatThread,
   ToolExecution,
 } from '../types/orchestos'
-import { DIRTY_TREE_REASON_PREFIX } from './tasks'
+import { DIRTY_TREE_REASON_PREFIX, launchOutcome } from './tasks'
 
 export interface CliCommand {
   source: 'builtin' | 'custom' | 'skill' | 'plugin'
@@ -175,7 +175,7 @@ export interface ConsoleExecResponse {
 
 export interface TimelineStep {
   seq: number
-  type: 'tool_use' | 'text' | 'step_finish' | 'reasoning' | 'notice'
+  type: 'tool_use' | 'text' | 'step_finish' | 'reasoning' | 'notice' | 'agent_activity'
   notice?: CliNotice
   tool: string | null
   target: string | null
@@ -672,7 +672,7 @@ export async function runProjectTask(
   sessionId?: string,
 ): Promise<void> {
   const taskBeforeRun = await getTaskBeforeRun(taskId, projectId)
-  await request<{ ok: boolean; id: string; launchId: string }>(
+  const { launchId } = await request<{ ok: boolean; id: string; launchId: string }>(
     `/api/tasks/${encodeURIComponent(taskId)}/run`,
     {
       method: 'POST',
@@ -683,7 +683,7 @@ export async function runProjectTask(
       body: JSON.stringify(sessionId ? { sessionId } : {}),
     },
   )
-  await waitForTaskRun(taskBeforeRun, projectId, onStarted)
+  await waitForTaskRun(taskBeforeRun, projectId, onStarted, launchId)
 }
 
 /** ERP.4.13 — commitea los archivos sucios elegidos y lanza la tarea (`POST /api/tasks/:id/commit-run`). */
@@ -695,7 +695,7 @@ export async function commitAndRunProjectTask(
   sessionId?: string,
 ): Promise<void> {
   const taskBeforeRun = await getTaskBeforeRun(taskId, projectId)
-  await request<{ ok: boolean; id: string; launchId: string }>(
+  const { launchId } = await request<{ ok: boolean; id: string; launchId: string }>(
     `/api/tasks/${encodeURIComponent(taskId)}/commit-run`,
     {
       method: 'POST',
@@ -706,7 +706,7 @@ export async function commitAndRunProjectTask(
       body: JSON.stringify(sessionId ? { files, sessionId } : { files }),
     },
   )
-  await waitForTaskRun(taskBeforeRun, projectId, onStarted)
+  await waitForTaskRun(taskBeforeRun, projectId, onStarted, launchId)
 }
 
 async function getTaskBeforeRun(
@@ -722,15 +722,14 @@ async function waitForTaskRun(
   taskBeforeRun: ProjectTaskRow,
   projectId?: string | null,
   onStarted?: () => void,
+  launchId?: string,
 ): Promise<void> {
   const taskId = taskBeforeRun.id
   onStarted?.()
   const startedAt = Date.now()
-  const deadline = startedAt + 10 * 60_000
-  let lastTask: ProjectTaskRow | undefined
-  while (Date.now() < deadline) {
+  while (true) {
     const tasks = await getProjectTasks(projectId)
-    lastTask = tasks.find((task) => task.id === taskId)
+    const lastTask = tasks.find((task) => task.id === taskId)
     if (!lastTask) throw new Error(`Task ${taskId} disappeared after approval`)
     // ERP.4.13: bloqueada por árbol sucio — el run terminó sin empezar; el hilo ofrece "Commit & Run"
     if (lastTask.status === 'pending' && lastTask.retryReason?.startsWith(DIRTY_TREE_REASON_PREFIX))
@@ -755,10 +754,12 @@ async function waitForTaskRun(
       }
       return
     }
+    const ended = launchOutcome(lastTask, launchId)
+    if (ended?.error) throw new Error(ended.error)
+    if (ended) return
     const interval = Date.now() - startedAt < 60_000 ? 250 : 2_000
     await new Promise((resolve) => setTimeout(resolve, interval))
   }
-  throw new Error(lastTask?.retryReason || `Task ${taskId} remained pending after 10 minutes`)
 }
 
 export async function deleteProjectTask(taskId: string, projectId?: string | null): Promise<void> {

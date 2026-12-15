@@ -788,3 +788,10 @@ los errores vuelven por el mismo camino de reintento con el trabajo conservado.
 **Clasificación**: RESPETÓ.
 **Por qué**: una tarea que parte de la foto del árbol incluye los cambios de Dev; su tarjeta no los registra como excluidos.
 **Fuente**: `docs/specs/NORTE.2.8.md`.
+
+## 2026-12-14 America/Guayaquil — Codex
+
+**Regla tocada**: `src/run/harness.ts` · NORTE.2.6.
+**Clasificación**: RESPETÓ.
+**Por qué**: el harness deja de pasar el timeout de configuración al ejecutor. El revisor conserva su configuración mediante `roleClient`.
+**Reversibilidad/evidencia**: el cambio del harness se limita al paso de esa opción.

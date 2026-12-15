@@ -1,7 +1,7 @@
-import { spawn } from 'node:child_process'
-import { safeTimeoutMs } from '../../boundary/config-limits.ts'
 import type { CustomCliConfig } from '../../config/schema.ts'
 import { cliChildEnv } from '../path-policy.ts'
+import { spawnCli, terminateTree } from '../process-tree.ts'
+import { pausedForInactivity, watchAgentIdle } from './agent-idle.ts'
 import { buildCliTaskPrompt } from './task-prompt.ts'
 import type { ExecutorEngine } from './types.ts'
 import { readWorktreeDiff } from './worktree-diff.ts'
@@ -24,48 +24,45 @@ export function genericCliEngine(cli: CustomCliConfig): ExecutorEngine {
       const promptInArgs = templates.some((arg) => arg.includes('{prompt}'))
       const args = templates.map((arg) => arg.replaceAll('{prompt}', prompt))
       const display = templates.map((arg) => arg.replaceAll('{prompt}', '<contract>'))
-      const timeoutMs = safeTimeoutMs(cli.timeoutMs ?? opts.timeoutMs, 20 * 60 * 1000)
-      const stdout = await new Promise<string>((resolve, reject) => {
-        const proc = spawn(cli.command, args, {
+      let proc: ReturnType<typeof spawnCli<'ignore' | Blob, 'pipe', 'pipe'>>
+      try {
+        proc = spawnCli([cli.command, ...args], {
           cwd: ctx.effectiveRoot,
           env: cliChildEnv(cli.id),
-          stdio: ['pipe', 'pipe', 'pipe'],
-          shell: false,
+          stdin: promptInArgs ? 'ignore' : new Blob([prompt]),
+          stdout: 'pipe',
+          stderr: 'pipe',
         })
-        let out = ''
-        let err = ''
-        let timedOut = false
-        const timer = setTimeout(() => {
-          timedOut = true
-          proc.kill('SIGKILL')
-        }, timeoutMs)
-        proc.stdout.on('data', (chunk) => {
-          out += chunk.toString()
-        })
-        proc.stderr.on('data', (chunk) => {
-          err += chunk.toString()
-        })
-        // A process may exit without reading stdin (including when its arguments carry the prompt).
-        proc.stdin.on('error', (error: NodeJS.ErrnoException) => {
-          if (error.code !== 'EPIPE') reject(error)
-        })
-        proc.on('error', (error) => {
-          clearTimeout(timer)
-          reject(new Error(`failed to spawn ${cli.id}: ${error.message}`))
-        })
-        proc.on('close', (code) => {
-          clearTimeout(timer)
-          if (timedOut) reject(new Error(`${cli.id} timed out after ${timeoutMs}ms`))
-          else if (code !== 0)
-            reject(new Error(`${cli.id} failed (exit ${code}): ${(out + err).trim().slice(-600)}`))
-          else resolve(out)
-        })
-        proc.stdin.end(promptInArgs ? undefined : prompt)
-      })
+      } catch (error) {
+        throw new Error(`failed to spawn ${cli.id}: ${(error as Error).message}`, { cause: error })
+      }
+      let timedOut = false
+      const idle = watchAgentIdle(() => {
+        timedOut = true
+        void terminateTree(proc)
+      }, opts.onStep)
+      const stdout = new Response(
+        proc.stdout.pipeThrough(
+          new TransformStream({
+            transform(chunk, controller) {
+              idle.touch()
+              controller.enqueue(chunk)
+            },
+          }),
+        ),
+      ).text()
+      const [out, err, code] = await Promise.all([
+        stdout,
+        new Response(proc.stderr).text(),
+        proc.exited,
+      ]).finally(() => idle.clear())
+      if (timedOut) return pausedForInactivity(ctx.model)
+      if (code !== 0)
+        throw new Error(`${cli.id} failed (exit ${code}): ${(out + err).trim().slice(-600)}`)
       const files = readWorktreeDiff(ctx.effectiveRoot, ctx.task.output)
       return {
         files,
-        finalText: stdout.trim(),
+        finalText: out.trim(),
         iterations: 1,
         // Numeric storage is legacy; source=unknown is the durable measurement mark.
         inputTokens: 0,

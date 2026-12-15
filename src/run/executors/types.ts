@@ -44,13 +44,7 @@ export interface ExecutorEngine {
       approvals?: ApprovalAdapter
       maxTokens: number
       maxIterations: number
-      /**
-       * Wall-clock timeout en ms — solo lo usa el ejecutor externo (B.1,
-       * docs/done/design/external-executor-design.md §4). Campo opcional y aditivo:
-       * single-shot/agentic lo ignoran, cero ripple. Garantía de
-       * terminación, NO un tope de gasto (mismo principio que
-       * maxIterations en agentic.ts).
-       */
+      /** @deprecated Legacy task option. Agent work uses the inactivity watchdog. */
       timeoutMs?: number
       /**
        * G.3.3 — invocado en vivo por cada evento NDJSON normalizado que el

@@ -34,13 +34,19 @@ import {
   taskMcpOffer,
   withVerifyWebLine,
 } from '../../mcp/adapters.ts'
-import type { ApprovalAdapter } from '../approvals.ts'
+import { type ApprovalAdapter, pendingApprovals } from '../approvals.ts'
 import { cliChildEnv } from '../path-policy.ts'
 import { ClaudeReadAudit, type ReadAudit, successfulReadPaths } from '../read-audit.ts'
+import { AgentIdleError, pausedForInactivity, watchAgentIdle } from './agent-idle.ts'
 import { KNOWN_CLIS, provisionCliConfigHome, supportsRestrictedMode } from './cli-registry.ts'
 import { MAX_RUN_MS, startRunTimers, type TimeoutKind } from './run-timers.ts'
 import { startSpawnTrace } from './spawn-trace.ts'
-import { claudeEventToStep, claudeEventToTextDelta, type ExecutorStepEvent } from './step-event.ts'
+import {
+  claudeCommandActivity,
+  claudeEventToStep,
+  claudeEventToTextDelta,
+  type ExecutorStepEvent,
+} from './step-event.ts'
 import { taskScopeLines } from './task-prompt.ts'
 import type { ExecutorEngine, ExecutorOutcome } from './types.ts'
 import { readWorktreeDiff } from './worktree-diff.ts'
@@ -378,12 +384,12 @@ async function runClaudeCode(
   cwd: string,
   args: string[],
   userPrompt: string,
-  timeoutMs: number,
+  roleTimeoutMs: number | undefined,
   onStep?: (event: ExecutorStepEvent) => void,
   binary = CLAUDE_BINARY,
   audit = new ClaudeReadAudit(),
   onTextDelta?: (text: string) => void,
-  approvalTimeout = false,
+  approvalRunId?: string,
   signal?: AbortSignal,
 ): Promise<{
   stdout: string
@@ -396,7 +402,7 @@ async function runClaudeCode(
 }> {
   signal?.throwIfAborted()
   const env = cliChildEnv('claude')
-  if (approvalTimeout) env.MCP_TOOL_TIMEOUT = String(30 * 60 * 1000)
+  if (approvalRunId) env.MCP_TOOL_TIMEOUT = String(30 * 60 * 1000)
   const proc = spawnCli([binary, ...args], {
     cwd,
     env,
@@ -422,18 +428,39 @@ async function runClaudeCode(
   if (signal?.aborted) abort()
   let timedOut = false
   let timeoutKind: TimeoutKind | undefined
-  const timers = startRunTimers(safeTimeoutMs(timeoutMs, DEFAULT_TIMEOUT_MS), (kind) => {
+  const expire = (kind?: TimeoutKind) => {
     timedOut = true
     timeoutKind = kind
     void terminateTree(proc)
-  })
+  }
+  const roleTimers =
+    roleTimeoutMs === undefined
+      ? undefined
+      : startRunTimers(safeTimeoutMs(roleTimeoutMs, DEFAULT_TIMEOUT_MS), expire)
+  const idle = roleTimers ? undefined : watchAgentIdle(() => expire(), onStep)
+  // The Claude permission hook runs in a separate process and shares the approval DB.
+  const approvalPoll =
+    idle && approvalRunId
+      ? setInterval(() => {
+          idle.setApprovalPending(pendingApprovals(approvalRunId).length > 0)
+        }, 250)
+      : undefined
+  let resultTimer: ReturnType<typeof setTimeout> | undefined
 
   let settled = false
-  const settleAfterResult = () =>
-    timers.settle(RESULT_SETTLE_MS, () => {
+  const settleAfterResult = () => {
+    const settle = () => {
       settled = true
       void terminateTree(proc)
-    })
+    }
+    if (roleTimers) roleTimers.settle(RESULT_SETTLE_MS, settle)
+    else {
+      idle?.clear()
+      clearInterval(approvalPoll)
+      clearTimeout(resultTimer)
+      resultTimer = setTimeout(settle, RESULT_SETTLE_MS)
+    }
+  }
 
   const reader = proc.stdout.getReader()
   const decoder = new TextDecoder()
@@ -445,10 +472,11 @@ async function runClaudeCode(
   const consumeLine = (line: string) => {
     if (!line.trim()) return
     // Por línea, no por chunk: un 2.º turno que llega pegado al `result` debe cancelar el settle.
-    timers.touch()
+    roleTimers?.touch()
     audit.line(line)
     try {
       const evt = JSON.parse(line)
+      if (idle) claudeCommandActivity(evt, idle)
       if (evt?.type === 'rate_limit_event') recordClaudeRateLimitEvent(evt)
       if (evt?.type === 'result') {
         resultLine = line
@@ -476,7 +504,8 @@ async function runClaudeCode(
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
-      timers.touch()
+      roleTimers?.touch()
+      idle?.touch()
       trace.firstByte()
       const chunk = decoder.decode(value, { stream: true })
       stdout += chunk
@@ -500,7 +529,10 @@ async function runClaudeCode(
     throw error
   } finally {
     reader.releaseLock()
-    timers.clear()
+    roleTimers?.clear()
+    idle?.clear()
+    clearTimeout(resultTimer)
+    clearInterval(approvalPoll)
     signal?.removeEventListener('abort', abort)
   }
   signal?.throwIfAborted()
@@ -665,7 +697,7 @@ export async function runClaudeChat(
   cwd: string,
   systemPrompt: string,
   userMessage: string,
-  timeoutMs: number,
+  roleTimeoutMs: number | undefined,
   model?: string,
   effort?: string,
   onChatStep?: (event: ExecutorStepEvent) => void,
@@ -731,12 +763,12 @@ export async function runClaudeChat(
         devApprovalMode,
       ),
       userMessage,
-      timeoutMs,
+      roleTimeoutMs,
       onStep,
       binary,
       audit,
       onChatTextDelta,
-      false,
+      undefined,
       signal,
     ))
   } catch (e: any) {
@@ -745,6 +777,9 @@ export async function runClaudeChat(
     throw error
   }
 
+  if (timedOut && roleTimeoutMs === undefined) {
+    throw Object.assign(new AgentIdleError(), { readAudit: audit.finish() })
+  }
   if (!resultLine && apiError)
     throw Object.assign(
       new CliFailure(
@@ -757,7 +792,7 @@ export async function runClaudeChat(
       timedOut
         ? timeoutKind === 'max'
           ? `the agent stopped before finishing (time limit: ${MAX_RUN_MS}ms total)`
-          : `the agent stopped before finishing (time limit: no output for ${timeoutMs}ms)`
+          : `the agent stopped before finishing (time limit: no output for ${roleTimeoutMs}ms)`
         : 'the agent stopped before finishing',
     )
     error.readAudit = audit.finish()
@@ -864,16 +899,14 @@ export const externalEngine: ExecutorEngine = {
         opts,
       )
     const systemPrompt = resumeSessionId ? '' : buildSystemPrompt(ctx)
-    const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS
     const configHome = provisionCliConfigHome(ctx.opts.projectRoot, 'claude')
 
     let timedOut: boolean
-    let timeoutKind: TimeoutKind | undefined
     let apiError: string | undefined
     let resultLine: string | undefined
     let lastAssistant: LastAssistantUsage | undefined
     try {
-      ;({ timedOut, timeoutKind, resultLine, lastAssistant, apiError } = await runClaudeCode(
+      ;({ timedOut, resultLine, lastAssistant, apiError } = await runClaudeCode(
         ctx.effectiveRoot,
         buildClaudeArgs(
           systemPrompt,
@@ -890,7 +923,7 @@ export const externalEngine: ExecutorEngine = {
           resumeSessionId ? correctionPrompt(ctx.task) : ctx.prompt.userContent,
           mcpOffer,
         ),
-        timeoutMs,
+        undefined,
         (step) => {
           if (step.type === 'tool_use' || step.type === 'text' || step.type === 'reasoning')
             began = true
@@ -899,28 +932,18 @@ export const externalEngine: ExecutorEngine = {
         CLAUDE_BINARY,
         new ClaudeReadAudit(),
         undefined,
-        approvalMode !== 'full',
+        approvals?.runId,
       ))
     } catch (e: any) {
       if (resumeSessionId && !began) return fresh()
       throw new ExecutorExternalError(`failed to spawn claude code: ${e.message}`)
     }
 
-    // Decisión b: costo desconocido explícito, nunca $0 silencioso (F0.8).
-    // G.3.1 — se busca el evento `type: "result"` visto durante el stream en
-    // vez de parsear un blob único; si `claude` alcanzó a emitirlo antes de
-    // morir por timeout, se usa igual — si no, se lanza en vez de inventar
-    // un costo.
+    if (timedOut) return pausedForInactivity(ctx.model)
     let parsed: ClaudeCodeJson
     if (!resultLine) {
-      if (resumeSessionId && !timedOut && !began && !lastAssistant) return fresh()
-      throw new ExecutorExternalError(
-        timedOut
-          ? timeoutKind === 'max'
-            ? `the agent stopped before finishing (time limit: ${MAX_RUN_MS}ms total)`
-            : `the agent stopped before finishing (time limit: no output for ${timeoutMs}ms)`
-          : 'the agent stopped before finishing',
-      )
+      if (resumeSessionId && !began && !lastAssistant) return fresh()
+      throw new ExecutorExternalError('the agent stopped before finishing')
     }
     try {
       const result = parseJson(claudeCodeSchema, resultLine)
@@ -968,7 +991,6 @@ export const externalEngine: ExecutorEngine = {
     const files = readWorktreeDiff(ctx.effectiveRoot, ctx.task.output)
 
     const outcome: ExecutorOutcome = {
-      ...(timedOut ? { pauseReason: 'Claude Code ran out of time' } : {}),
       cliSessionId: parsed.session_id,
       files,
       inputTokens,
@@ -1006,9 +1028,7 @@ export const externalEngine: ExecutorEngine = {
           ),
         },
       ],
-      log: [
-        `claude code: ${files.length} file(s) changed in worktree${timedOut ? ' (killed by timeout, partial output parsed)' : ''}`,
-      ],
+      log: [`claude code: ${files.length} file(s) changed in worktree`],
     }
 
     return outcome

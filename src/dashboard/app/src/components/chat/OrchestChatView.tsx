@@ -25,6 +25,7 @@ import { writeComposerDraft } from '../../lib/composer-drafts'
 import type { ChatAttachment, ChatThread, SessionStatus, TaskItem } from '../../types/orchestos'
 import { AgentComposer, type CliId } from '../common/AgentComposer'
 import { answerCopyText, answerText, turnOffersOpenDev } from '../thread/activity'
+import { agentActivityLabel, latestAgentActivity } from '../thread/agentActivity'
 import {
   type EntranceMode,
   enterSession,
@@ -291,6 +292,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
   )
   const [workStartedAt, setWorkStartedAt] = useState(0)
   const [nowMs, setNowMs] = useState(0)
+  const agentActivity = agentActivityLabel(latestAgentActivity(liveTurn?.steps ?? []), Date.now())
   useEffect(() => {
     if (!working) return
     const start = Date.now()
@@ -759,13 +761,19 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                       transition={{ duration: 0.15 }}
                     >
                       {liveTurn?.steps.some(
-                        (step) => step.type !== 'notice' && step.type !== 'step_finish',
+                        (step) =>
+                          step.type !== 'notice' &&
+                          step.type !== 'step_finish' &&
+                          step.type !== 'agent_activity',
                       ) ? (
                         <TurnActivity
                           key={sessionId}
                           projectId={thread?.projectId}
                           steps={liveTurn.steps}
-                          live={{ elapsed: formatElapsed(nowMs - workStartedAt) }}
+                          live={{
+                            elapsed: formatElapsed(nowMs - workStartedAt),
+                            activity: agentActivity,
+                          }}
                         >
                           {liveAnswer && (
                             <ChatMessage
@@ -791,8 +799,10 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                           )}
                           <ThreadThinking
                             active
-                            label={livePhase(liveTurn, Boolean(liveText))}
-                            elapsed={formatElapsed(nowMs - workStartedAt)}
+                            label={agentActivity ?? livePhase(liveTurn, Boolean(liveText))}
+                            elapsed={
+                              agentActivity ? undefined : formatElapsed(nowMs - workStartedAt)
+                            }
                             steps={[]}
                           />
                         </>

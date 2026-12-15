@@ -18,6 +18,7 @@ import { redactSensitive } from '../../security/secrets.ts'
 import type { ApprovalAdapter } from '../approvals.ts'
 import { decideApproval } from '../approvals.ts'
 import { brokenBinaryError, terminateTree, treeSpawnOptions } from '../process-tree.ts'
+import { AgentIdleError, type AgentIdleOptions, watchAgentIdle } from './agent-idle.ts'
 import { CliFailure, type CliNotice, classifyCliFailure, cliFailureNotice } from './cli-failure.ts'
 import { CODEX_LEAN_ARGS } from './codex.ts'
 import { codexApprovalRequest } from './codex-approval.ts'
@@ -123,6 +124,7 @@ export class CodexAppServer {
     string,
     {
       turnId: string | null
+      idle?: ReturnType<typeof watchAgentIdle>
       text: string
       messageItemId?: string
       messageBoundary?: boolean
@@ -270,7 +272,8 @@ export class CodexAppServer {
           availableDecisions: message.params.availableDecisions,
         })}`,
       )
-      void state.adapter.requestApproval(request).then(
+      const decide = () => state.adapter.requestApproval(request)
+      void (turn?.idle ? turn.idle.awaitingApproval(decide) : decide()).then(
         (decision) => {
           const automatic =
             decideApproval(state.adapter.mode, request, new Set()) === 'auto-approve'
@@ -524,6 +527,15 @@ export class CodexAppServer {
       }
     }
     if (observed && (!observed.turnId || !params.turnId || observed.turnId === params.turnId)) {
+      const notificationTurn = params.turnId ?? params.turn?.id
+      if (!observed.turnId || !notificationTurn || notificationTurn === observed.turnId) {
+        observed.idle?.touch()
+        const item = params.item
+        if (item?.type === 'commandExecution' && typeof item.id === 'string') {
+          if (method === 'item/started') observed.idle?.commandStarted(item.id)
+          if (method === 'item/completed') observed.idle?.commandEnded(item.id)
+        }
+      }
       if (
         method === 'turn/started' &&
         typeof params.turn?.id === 'string' &&
@@ -746,7 +758,7 @@ export class CodexAppServer {
     threadConfig?: ThreadConfig
     /** Clave de las herramientas ofrecidas (`mcpOfferKey`); ausente = la del propio config. */
     offerKey?: string
-    timeoutMs: number
+    idleOptions?: AgentIdleOptions
     signal?: AbortSignal
     onDelta?: (delta: string) => void
     onStep?: (event: ExecutorStepEvent) => void
@@ -875,6 +887,7 @@ export class CodexAppServer {
       input.signal?.throwIfAborted()
       const state = {
         turnId: null as string | null,
+        idle: undefined as ReturnType<typeof watchAgentIdle> | undefined,
         text: '',
         usage: null as any,
         lastUsage: undefined as any,
@@ -892,13 +905,14 @@ export class CodexAppServer {
       }
       const completion = new Promise<void>((resolve, reject) => {
         state.finish = (error) => {
+          state.idle?.clear()
           this.turns.delete(threadId!)
           error ? reject(error) : resolve()
         }
       })
       this.turns.set(threadId, state)
-      let timer: ReturnType<typeof setTimeout> | undefined
       let stopTimer: ReturnType<typeof setTimeout> | undefined
+      let idleExpired = false
       let interruptSent = false
       const interrupt = () => {
         if (!state.turnId || interruptSent) return
@@ -908,10 +922,10 @@ export class CodexAppServer {
         )
       }
       state.onStarted = () => {
-        if (input.signal?.aborted) interrupt()
+        if (input.signal?.aborted || idleExpired) interrupt()
       }
       const abort = () => {
-        if (timer) clearTimeout(timer)
+        state.idle?.clear()
         const stopTimeoutMs = this.options.stopTimeoutMs ?? 5_000
         stopTimer = setTimeout(() => {
           console.warn(
@@ -924,6 +938,17 @@ export class CodexAppServer {
       }
       input.signal?.addEventListener('abort', abort, { once: true })
       if (input.signal?.aborted) abort()
+      if (!input.signal?.aborted) {
+        state.idle = watchAgentIdle(
+          () => {
+            idleExpired = true
+            interrupt()
+            state.finish(new AgentIdleError())
+          },
+          input.onStep,
+          input.idleOptions,
+        )
+      }
       let turnStart: any
       const nativeLogStartedAt = Date.now()
       try {
@@ -971,14 +996,15 @@ export class CodexAppServer {
           () => this.logTurn('turn-start', threadId, startedAt),
         ).then((result) => {
           state.turnId = result?.turn?.id ?? state.turnId
-          if (input.signal?.aborted) interrupt()
+          if (input.signal?.aborted || idleExpired) interrupt()
           return result
         })
-        // Keep the request observed: a delayed turn/start reply must still interrupt the turn after our deadline.
+        // A delayed turn/start reply still supplies the ID needed for interruption.
         turnStart = await Promise.race([start, completion.then(() => null)])
       } catch (error) {
         input.signal?.removeEventListener('abort', abort)
         if (stopTimer) clearTimeout(stopTimer)
+        state.idle?.clear()
         this.turns.delete(threadId)
         throw error
       }
@@ -986,7 +1012,6 @@ export class CodexAppServer {
       // El hash nuevo se guarda al terminar el turno: si falla, el reintento vuelve a mandar el delta.
       this.options.store.set(input.sessionId, threadId, changed ? (stored.contextHash ?? '') : hash)
       let nativeLogTimer: ReturnType<typeof setInterval> | undefined
-      let nativeRetry: { status: string; attempt: number; max: number; seconds: number } | undefined
       const seenAttempts = new Set<number>()
       const pollNativeLog = () => {
         if (state.responseStarted || !this.turns.has(threadId!)) {
@@ -1028,7 +1053,6 @@ export class CodexAppServer {
             seenAttempts.add(attempt)
             const statusText = `${status[1]}${status[2] ? ` ${status[2].trim()}` : ''}`
             const kind = Number(status[1]) >= 500 ? 'overloaded' : classifyCliFailure(statusText)
-            nativeRetry = { status: statusText, attempt, max, seconds }
             const notice: CliNotice = {
               kind: 'retrying',
               message: `Codex got ${statusText} — retry ${attempt}/${max} in ${seconds} s`,
@@ -1044,44 +1068,16 @@ export class CodexAppServer {
         }
       }
       nativeLogTimer = setInterval(pollNativeLog, 2_000)
-      const timeout = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          pollNativeLog()
-          const raw = `Codex timed out after ${input.timeoutMs}ms`
-          const notice: CliNotice =
-            state.lastNotice && state.lastNotice.kind !== 'retrying'
-              ? {
-                  ...state.lastNotice,
-                  detail: `${state.lastNotice.detail ?? state.lastNotice.message}\n${raw}`,
-                }
-              : {
-                  kind: 'timeout',
-                  message: state.responseStarted
-                    ? `Codex timed out after ${input.timeoutMs / 1000} s while waiting for ${input.model || 'the model'}.`
-                    : nativeRetry
-                      ? `No response from ${input.model || 'the model'} in ${input.timeoutMs / 1000} s — Codex got ${nativeRetry.status} and was waiting to retry (${nativeRetry.attempt}/${nativeRetry.max} in ${nativeRetry.seconds} s).`
-                      : `No response from ${input.model || 'the model'} in ${input.timeoutMs / 1000} s. ${state.lastNotice ? state.lastNotice.message : 'Codex reported no error.'}`,
-                  detail: raw,
-                }
-          input.onStep?.({ type: 'notice', label: notice.message, notice })
-          reject(new CliFailure(notice))
-        }, input.timeoutMs)
-        if (input.signal?.aborted && timer) clearTimeout(timer)
-      })
       try {
-        await Promise.race([completion, timeout])
+        await completion
       } catch (error) {
-        if (!input.signal?.aborted && state.turnId) {
-          try {
-            await this.request('turn/interrupt', { threadId, turnId: state.turnId }, 2_000)
-          } catch {}
+        if (!input.signal?.aborted) {
+          interrupt()
+          throw error
         }
-        state.finish(error as Error)
-        if (!input.signal?.aborted) throw error
       } finally {
         input.signal?.removeEventListener('abort', abort)
         if (stopTimer) clearTimeout(stopTimer)
-        if (timer) clearTimeout(timer)
         if (nativeLogTimer) clearInterval(nativeLogTimer)
       }
       if (!input.signal?.aborted) this.options.store.set(input.sessionId, threadId, hash)
@@ -1114,7 +1110,7 @@ export class CodexAppServer {
     prompt: string
     model: string
     effort?: string
-    timeoutMs: number
+    idleOptions?: AgentIdleOptions
     approvals: ApprovalAdapter
     onStep?: (event: ExecutorStepEvent) => void
     threadConfig?: Record<string, unknown>
@@ -1134,6 +1130,7 @@ export class CodexAppServer {
     if (typeof threadId !== 'string') throw new CodexAppServerError('Missing task thread.id', true)
     const state = {
       turnId: null as string | null,
+      idle: undefined as ReturnType<typeof watchAgentIdle> | undefined,
       text: '',
       usage: null as any,
       lastUsage: undefined as any,
@@ -1141,12 +1138,14 @@ export class CodexAppServer {
       diagnostics: turnDiagnostics(),
       onStep: input.onStep,
       finish: (_error?: Error) => {},
+      onStarted: () => {},
     }
     let settled = false
     const completion = new Promise<void>((resolve, reject) => {
       state.finish = (error) => {
         if (settled) return
         settled = true
+        state.idle?.clear()
         this.turns.delete(threadId)
         error ? reject(error) : resolve()
       }
@@ -1155,12 +1154,30 @@ export class CodexAppServer {
     void completion.catch(() => {})
     this.turns.set(threadId, state)
     this.taskApprovals.set(threadId, { adapter: input.approvals, cwd: input.cwd, items: new Map() })
-    const timer = setTimeout(() => {
-      state.finish(new CodexAppServerError(`Codex task timed out after ${input.timeoutMs}ms`))
-      this.kill()
-    }, input.timeoutMs)
+    let idleExpired = false
+    let interruption: Promise<unknown> | undefined
+    const interrupt = () => {
+      if (!state.turnId || interruption) return
+      interruption = this.request(
+        'turn/interrupt',
+        { threadId, turnId: state.turnId },
+        2_000,
+      ).catch(() => {})
+    }
+    state.onStarted = () => {
+      if (idleExpired) interrupt()
+    }
+    state.idle = watchAgentIdle(
+      () => {
+        idleExpired = true
+        interrupt()
+        state.finish(new AgentIdleError())
+      },
+      input.onStep,
+      input.idleOptions,
+    )
     try {
-      const turn = await this.request('turn/start', {
+      const start = this.request('turn/start', {
         threadId,
         input: [{ type: 'text', text: input.prompt }],
         cwd: input.cwd,
@@ -1169,8 +1186,11 @@ export class CodexAppServer {
         approvalPolicy: input.approvals.mode === 'auto-edit' ? 'on-request' : 'untrusted',
         approvalsReviewer: 'user',
         sandboxPolicy: { type: 'workspaceWrite', writableRoots: [input.cwd], networkAccess: true },
+      }).then((turn) => {
+        state.turnId = turn?.turn?.id ?? state.turnId
+        if (idleExpired) interrupt()
       })
-      state.turnId = turn?.turn?.id ?? null
+      await Promise.race([start, completion])
       await completion
       if (!state.usage) throw new CodexAppServerError('Codex task returned no usage; cost unknown')
       return {
@@ -1185,10 +1205,10 @@ export class CodexAppServer {
         cacheWriteTokens: state.usage.cacheWriteInputTokens ?? 0,
       }
     } finally {
-      clearTimeout(timer)
+      state.idle?.clear()
+      if (idleExpired) await interruption
       this.taskApprovals.delete(threadId)
       this.turns.delete(threadId)
-      this.kill()
     }
   }
 

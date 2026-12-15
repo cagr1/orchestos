@@ -5,7 +5,7 @@
   "lint/style/noNonNullAssertion": 85,
   "lint/suspicious/noArrayIndexKey": 12,
   "lint/suspicious/noConfusingVoidType": 2,
-  "lint/suspicious/noExplicitAny": 131,
+  "lint/suspicious/noExplicitAny": 130,
   "lint/suspicious/noGlobalIsNan": 2,
   "lint/suspicious/noImplicitAnyLet": 13
 }

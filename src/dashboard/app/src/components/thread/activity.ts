@@ -129,7 +129,8 @@ export function buildTurnActivity(
       segments.push({ kind: 'text', seq: step.seq, text: step.detail ?? '' })
     }
     // Avisos y fin de paso no parten un grupo de herramientas.
-    if (step.type !== 'notice' && step.type !== 'step_finish') previousType = step.type
+    if (step.type !== 'notice' && step.type !== 'step_finish' && step.type !== 'agent_activity')
+      previousType = step.type
   }
   return segments
 }

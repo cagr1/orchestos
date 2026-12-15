@@ -37,7 +37,7 @@ export interface CliRoleInput {
   projectRoot?: string
   system: string
   message: string
-  timeout: number
+  timeout: number | undefined
   model: string
   effort?: string
   deps?: CliRoleDeps
@@ -51,7 +51,7 @@ export interface CliRoleResult {
   usd?: number | null
 }
 
-export interface CliTurnInput extends CliRoleInput {
+export interface CliTurnInput extends Omit<CliRoleInput, 'timeout'> {
   cut?: boolean
   devApprovalMode?: 'full' | 'auto-edit' | 'supervised'
   readDirs?: string[]
@@ -191,7 +191,7 @@ registerCliChatAdapter('claude', {
           i.cwd,
           i.system,
           text,
-          i.timeout,
+          undefined,
           i.model,
           i.effort,
           i.onStep,
@@ -278,7 +278,7 @@ registerCliChatAdapter('codex', {
       i.cwd,
       i.system,
       i.message,
-      i.timeout,
+      undefined,
       i.model,
       i.effort,
       i.onStep,

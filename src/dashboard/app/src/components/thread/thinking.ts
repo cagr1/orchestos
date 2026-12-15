@@ -23,12 +23,17 @@ export function formatDuration(ms: number): string {
 export function livePhase(turn: TimelineTurn | undefined, hasLiveText: boolean): string {
   const steps = turn ? [...turn.steps].sort((a, b) => a.seq - b.seq) : []
   const waiting = steps.find((step) => step.notice?.kind === 'no-response')
-  const responded = steps.some((step) => step.type !== 'notice' && step.seq > (waiting?.seq ?? -1))
+  const responded = steps.some(
+    (step) =>
+      step.type !== 'notice' && step.type !== 'agent_activity' && step.seq > (waiting?.seq ?? -1),
+  )
   const reportedError = steps.some((step) => step.notice && step.notice.kind !== 'no-response')
   if (waiting?.notice && !responded && !reportedError && !hasLiveText) {
     return `${waiting.notice.message} — ${waiting.notice.detail}`
   }
-  const last = steps.filter((step) => step.type !== 'notice').pop()
+  const last = steps
+    .filter((step) => step.type !== 'notice' && step.type !== 'agent_activity')
+    .pop()
   if (last?.type === 'tool_use' && last.ok === null) return `Running ${last.tool ?? 'tool'}`
   return hasLiveText ? 'Writing' : 'Thinking'
 }
@@ -37,7 +42,7 @@ export function thoughtMs(turn: TimelineTurn): number | undefined {
   const steps = [...turn.steps].sort((a, b) => a.seq - b.seq)
   const lastReasoning = steps.filter((step) => step.type === 'reasoning').pop()
   if (!lastReasoning) return undefined
-  const next = steps.find((step) => step.seq > lastReasoning.seq)
+  const next = steps.find((step) => step.type !== 'agent_activity' && step.seq > lastReasoning.seq)
   const start = parseDbTime(turn.createdAt)
   const end = parseDbTime(next ? next.createdAt : turn.updatedAt)
   const ms = end - start

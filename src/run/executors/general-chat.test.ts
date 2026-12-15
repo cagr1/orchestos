@@ -96,7 +96,7 @@ for (const [generalChat, cut] of [
         cwd: '/chat',
         systemPrompt: '',
         message: 'hello',
-        timeoutMs: 1000,
+        idleOptions: { recoverMs: 1000 },
         generalChat,
         cut,
         threadConfig: generalChat ? { web_search: 'live' } : undefined,
@@ -119,7 +119,7 @@ for (const [generalChat, cut] of [
           cwd: '/chat',
           systemPrompt: '',
           message: 'next',
-          timeoutMs: 1000,
+          idleOptions: { recoverMs: 1000 },
         })
         const turns = calls.filter((call) => call.method === 'turn/start')
         expect(turns).toHaveLength(2)

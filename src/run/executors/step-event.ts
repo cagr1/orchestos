@@ -27,7 +27,7 @@ import { claudeFailureKind, cliFailureNotice } from './cli-failure.ts'
  */
 
 export interface ExecutorStepEvent {
-  type: 'tool_use' | 'text' | 'step_finish' | 'reasoning' | 'notice'
+  type: 'tool_use' | 'text' | 'step_finish' | 'reasoning' | 'notice' | 'agent_activity'
   label: string
   notice?: CliNotice
   detail?: string
@@ -321,6 +321,7 @@ export function opencodeEventToStep(raw: unknown): ExecutorStepEvent[] {
 // aborta el run) y se ignora a propósito, no se muestra como fallo.
 
 interface CodexItem {
+  id?: string
   type?: string
   text?: string
   command?: string
@@ -414,4 +415,40 @@ export function codexEventToStep(raw: unknown): ExecutorStepEvent[] {
   }
 
   return []
+}
+
+/** The command lifecycle is independent of which events become display steps. */
+export function claudeCommandActivity(
+  raw: unknown,
+  watcher: {
+    commandStarted(id: string): void
+    commandEnded(id: string): void
+  },
+): void {
+  const evt = raw as ClaudeAssistantEvent & ClaudeToolResultEvent
+  if (evt?.type === 'assistant') {
+    for (const block of evt.message?.content ?? []) {
+      if (block.type === 'tool_use' && block.name === 'Bash' && typeof block.id === 'string')
+        watcher.commandStarted(block.id)
+    }
+  }
+  if (evt?.type === 'user') {
+    for (const block of evt.message?.content ?? []) {
+      if (block.type === 'tool_result' && typeof block.tool_use_id === 'string')
+        watcher.commandEnded(block.tool_use_id)
+    }
+  }
+}
+
+export function codexCommandActivity(
+  raw: unknown,
+  watcher: {
+    commandStarted(id: string): void
+    commandEnded(id: string): void
+  },
+): void {
+  const evt = raw as CodexEvent
+  if (evt?.item?.type !== 'command_execution' || typeof evt.item.id !== 'string') return
+  if (evt.type === 'item.started') watcher.commandStarted(evt.item.id)
+  if (evt.type === 'item.completed') watcher.commandEnded(evt.item.id)
 }

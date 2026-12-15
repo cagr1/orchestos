@@ -19,8 +19,7 @@
  *     fuera de output[]), y que se propaga a harness via outcome.files sin
  *     pérdida. Tambien se ejercita el formato rename de git status porcelain
  *     ("XY old -> new") y el path normalizado.
- *  3. Timeout: subprocess que nunca termina + timeoutMs corto →
- *     ExecutorExternalError mentioning "time limit" (no silent $0).
+ *  3. Inactividad sin salida parseable → pausa tipada.
  *  4. Costo desconocido honesto (decisión b, F0.8): stdout no parseable O
  *     JSON sin total_cost_usd → ExecutorExternalError explícito, jamás
  *     reporta usd=0 cuando el dato falta.
@@ -33,6 +32,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { clientFromAssignment, roleClient } from '../router/role-runner.ts'
 import {
   CLAUDE_TASK_ALLOWED_TOOLS,
   CLAUDE_TASK_SETTINGS,
@@ -449,48 +449,83 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
     expect(outcome.files[0]!.content).toBe('init')
   })
 
-  it('timeout: subprocess que nunca termina → ExecutorExternalError mentions "time limit" (no silent $0)', async () => {
+  it('NORTE.2.6: external pauses after silence without parseable output', async () => {
     const root = makeGitRepo()
-    const wt = createWorktree('b3-timeout', 'main', root)
+    const wt = createWorktree('b3-idle', 'main', root)
     trackWorktree(wt)
-    writeFileSync(join(wt.path, 'out.txt'), 'wont be reported, timed out before flush')
-
-    // stdout nunca emite → `new Response(proc.stdout).text()` bloquea para siempre.
-    // timeoutMs corto dispara el SIGTERM del setTimeout, pero el stream sigue colgado
-    // (mock no honra kill), así que el `await proc.exited` nunca resuelve. Para que
-    // el test termine, necesitamos un escenario más realista: el proc SÍ termina
-    // (resolveExit se llama), pero DESPUÉS del timeout y sin stdout parseable.
-    // Eso es exactamente la condición de "killed by timeout, partial output parsed"
-    // que el engine maneja: lanza con mensaje de timeout porque JSON.parse falla.
-    const proc = makeMockProc('not json at all because claude was killed before flushing', {
-      exitDelayMs: 50,
-    })
-    overrideBunSpawn(proc)
-
-    const ctx = buildCtx(wt, baseTask())
-    // 1ms de timeout — el setTimeout del engine dispara casi instantáneo y marca timedOut=true.
-    // proc.stdin.end() cierra el stdin, el await de exited resuelve a los 50ms, el
-    // clearTimeout del engine ya pasó (timedOut quedó en true), el JSON.parse del
-    // stdout (que tiene 'not json at all...') falla → throw con mensaje timeout.
-    await expect(
-      externalEngine.run(ctx, { maxTokens: 4096, maxIterations: 1, timeoutMs: 1 }),
-    ).rejects.toThrow(ExecutorExternalError)
-
-    // Reset: re-ejecutamos con la asserción específica del mensaje.
-    // (El test anterior verificó el TIPO; este verifica el mensaje exacto, que es la
-    // evidencia clave de la decisión b del diseño: NO se reporta usd=0 silencioso.)
-    const proc2 = makeMockProc('garbage', { exitDelayMs: 30 })
-    overrideBunSpawn(proc2)
-    const ctx2 = buildCtx(wt, baseTask())
-    let caught: Error | null = null
+    const previous = process.env.ORCHESTOS_IDLE_RECOVER_MS
+    process.env.ORCHESTOS_IDLE_RECOVER_MS = '20'
     try {
-      await externalEngine.run(ctx2, { maxTokens: 4096, maxIterations: 1, timeoutMs: 1 })
-    } catch (e: any) {
-      caught = e
+      const proc = makeMockProc('', { exitDelayMs: 90 })
+      const signals: string[] = []
+      proc.kill = (signal) => {
+        signals.push(signal)
+      }
+      overrideBunSpawn(proc)
+      const outcome = await externalEngine.run(buildCtx(wt, baseTask()), {
+        maxTokens: 1024,
+        maxIterations: 1,
+      })
+      expect(outcome.pauseReason).toBe('No agent activity for 5 min')
+      expect(outcome.cliSessionId).toBeUndefined()
+      expect(outcome.costByIteration[0]?.source).toBe('unknown')
+      expect(signals).toContain('SIGTERM')
+
+      const reviewerProcess = makeMockProc('', { exitDelayMs: 90 })
+      const reviewerBin = join(root, 'reviewer-fixture')
+      writeFileSync(reviewerBin, '#!/bin/sh\nprintf "%s\\n" --restricted\n', { mode: 0o755 })
+      Bun.which = (bin) => (bin === 'claude' ? reviewerBin : originalWhich(bin))
+      const reviewerSignals: string[] = []
+      reviewerProcess.kill = (signal) => {
+        reviewerSignals.push(signal)
+      }
+      overrideBunSpawn(reviewerProcess)
+      const reviewer = clientFromAssignment(
+        'reviewer',
+        { agent: 'claude', model: 'claude-sonnet-4-6' },
+        { cwd: wt.path, timeoutMs: 30 },
+      )
+      await expect(
+        reviewer.provider.chat({ system: '', messages: [], model: reviewer.model, maxTokens: 10 }),
+      ).rejects.toThrow('time limit: no output for 30ms')
+      expect(reviewerSignals).toContain('SIGTERM')
+    } finally {
+      if (previous === undefined) delete process.env.ORCHESTOS_IDLE_RECOVER_MS
+      else process.env.ORCHESTOS_IDLE_RECOVER_MS = previous
     }
-    expect(caught).toBeInstanceOf(ExecutorExternalError)
-    expect(caught!.message).toContain('the agent stopped before finishing (time limit:')
-    expect(caught!.message).toContain('1ms')
+  })
+
+  it('NORTE.2.6a: the one-shot executor role stops silent runs with the task idle watcher', async () => {
+    const root = makeGitRepo()
+    const binary = join(root, 'executor-fixture')
+    writeFileSync(binary, '#!/bin/sh\nprintf "%s\\n" --restricted\n', { mode: 0o755 })
+    Bun.which = (bin) => (bin === 'claude' ? binary : originalWhich(bin))
+    const proc = makeMockProc('', { exitDelayMs: 90 })
+    const signals: string[] = []
+    proc.kill = (signal) => {
+      signals.push(signal)
+    }
+    overrideBunSpawn(proc)
+    const previous = process.env.ORCHESTOS_IDLE_RECOVER_MS
+    process.env.ORCHESTOS_IDLE_RECOVER_MS = '20'
+    try {
+      const client = roleClient(
+        {
+          config_version: 1,
+          roles: { executor: { agent: 'claude', model: 'claude-sonnet-4-6' } },
+          models: {},
+        },
+        'executor',
+        { cwd: root },
+      )
+      await expect(
+        client.provider.chat({ system: '', messages: [], model: client.model, maxTokens: 10 }),
+      ).rejects.toThrow('No agent activity for 5 min')
+      expect(signals).toContain('SIGTERM')
+    } finally {
+      if (previous === undefined) delete process.env.ORCHESTOS_IDLE_RECOVER_MS
+      else process.env.ORCHESTOS_IDLE_RECOVER_MS = previous
+    }
   })
 
   it('costo desconocido: stdout NO es JSON parseable (sin timeout) → ExecutorExternalError explicito', async () => {

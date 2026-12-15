@@ -13,6 +13,11 @@ type Snapshot = {
   retryCount: number
   retryReason: string | null
   runId: string | null
+  launch?: {
+    id: string
+    startedAt: string
+    settled: { outcome: string; reason: string | null } | null
+  }
 }
 
 async function poll(launch: () => Promise<void>, snapshots: Snapshot[]) {
@@ -31,9 +36,9 @@ async function poll(launch: () => Promise<void>, snapshots: Snapshot[]) {
   globalThis.fetch = (async (_input, init) => {
     if (init?.method === 'POST') {
       posts++
-      return Response.json({ ok: true })
+      return Response.json({ ok: true, id: 't', launchId: 'L1' })
     }
-    const snapshot = snapshots[Math.min(reads++, snapshots.length - 1)]
+    const snapshot = snapshots[reads++]
     if (!snapshot) throw new Error('Missing test snapshot')
     return Response.json({ exists: true, tasks: [{ id: 't', description: 'Test', ...snapshot }] })
   }) as typeof fetch
@@ -96,10 +101,55 @@ for (const [name, launch] of Object.entries(launchers)) {
     })
   })
 
-  test(`${name}: an unchanged pending task keeps the full ten-minute deadline`, async () => {
-    const result = await poll(launch, [pending])
-    expect(result.error).toBe('Task t remained pending after 10 minutes')
-    expect(result.reads).toBeGreaterThanOrEqual(10)
+  for (const status of ['pending', 'running']) {
+    test(`${name}: waits for ${status} past ten minutes`, async () => {
+      const active = { ...pending, status, runId: status === 'running' ? 'r1' : null }
+      const done = { ...pending, status: 'done', runId: 'r1' }
+      expect(await poll(launch, [pending, ...Array(12).fill(active), done])).toEqual({
+        reads: 14,
+        posts: 1,
+        error: undefined,
+      })
+    })
+  }
+
+  test(`${name}: a launch that settles while the task is still pending ends the wait`, async () => {
+    const withLaunch = (settled: { outcome: string; reason: string | null } | null) => ({
+      ...pending,
+      launch: { id: 'L1', startedAt: '2026-12-15T00:00:00Z', settled },
+    })
+    expect(
+      await poll(launch, [
+        pending,
+        withLaunch(null),
+        withLaunch({ outcome: 'interrupted', reason: 'runner exited' }),
+      ]),
+    ).toEqual({ reads: 3, posts: 1, error: 'runner exited' })
+    const blocked = {
+      ...withLaunch({ outcome: 'blocked', reason: 'completed' }),
+      retryReason: 'completed',
+    }
+    expect(await poll(launch, [pending, blocked])).toEqual({
+      reads: 2,
+      posts: 1,
+      error: 'completed',
+    })
+    const replaced = {
+      ...pending,
+      launch: { id: 'L2', startedAt: '2026-12-15T00:01:00Z', settled: null },
+    }
+    expect(await poll(launch, [pending, replaced])).toEqual({
+      reads: 2,
+      posts: 1,
+      error: undefined,
+    })
+    expect(
+      await poll(launch, [pending, withLaunch({ outcome: 'completed', reason: null })]),
+    ).toEqual({
+      reads: 2,
+      posts: 1,
+      error: undefined,
+    })
   })
 
   test(`${name}: permanent failure surfaces its reason`, async () => {

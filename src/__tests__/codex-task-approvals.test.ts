@@ -10,6 +10,7 @@ import {
   pendingApprovals,
   resolveApproval,
 } from '../run/approvals.ts'
+import type { AgentIdleOptions } from '../run/executors/agent-idle.ts'
 import { CodexAppServer } from '../run/executors/codex-app-server.ts'
 
 const ids: string[] = []
@@ -22,6 +23,7 @@ function fixture(
   requestBeforeStarted = false,
   mode: 'auto-edit' | 'supervised' = 'auto-edit',
   completeImmediately = false,
+  idleOptions: AgentIdleOptions = { recoverMs: 2000 },
 ) {
   const id = randomUUID()
   ids.push(id)
@@ -168,12 +170,46 @@ function fixture(
       cwd: '/tmp',
       prompt: 'edit and mkdir',
       model: 'gpt-6-sol',
-      timeoutMs: 2000,
+      idleOptions,
       approvals: adapter,
     })
     .finally(() => finishApprovalRun(id))
   return { id, run, calls, responses }
 }
+
+test('NORTE.2.6: Codex task survives five minutes waiting for approval', async () => {
+  let now = 0
+  let scheduledTimers = 0
+  const scheduled = new Map<() => void, number>()
+  const f = fixture(false, true, 'supervised', false, {
+    clock: {
+      now: () => now,
+      schedule(callback, delay) {
+        scheduledTimers++
+        scheduled.set(callback, now + delay)
+        return () => scheduled.delete(callback)
+      },
+    },
+  })
+  try {
+    for (let i = 0; i < 100 && !pendingApprovals(f.id).length; i++) await Bun.sleep(5)
+    const [pending] = pendingApprovals(f.id)
+    expect(pending).toBeDefined()
+    expect(scheduledTimers).toBeGreaterThan(0)
+    expect(scheduled.size).toBe(0)
+    now = 360_000
+    for (const [callback, due] of scheduled) {
+      if (due <= now && scheduled.delete(callback)) callback()
+    }
+    expect(resolveApproval(f.id, pending!.approvalId, 'approve')).toBeTruthy()
+    await expect(f.run).resolves.toMatchObject({ inputTokens: 8 })
+    expect(f.calls.some((request) => request.method === 'turn/interrupt')).toBe(false)
+  } finally {
+    finishApprovalRun(f.id)
+    await f.run.catch(() => {})
+  }
+})
+
 test('logs a file approval request that arrives before item/started', async () => {
   const f = fixture(false, true)
   const log = spyOn(console, 'error').mockImplementation(() => {})

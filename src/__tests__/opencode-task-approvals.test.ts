@@ -136,7 +136,7 @@ function fixture(
     prompt: 'contract',
     model: 'openrouter/provider/model',
     variant: 'high',
-    timeoutMs: 3000,
+    idleOptions: { recoverMs: 3000 },
     approvals: {
       runId: 'run_1',
       mode: 'auto-edit',
@@ -453,32 +453,39 @@ it('emits a completed step while busy before the next approval without duplicate
   expect(f.calls.filter((call) => call.path.endsWith('/reply'))).toHaveLength(1)
 })
 
-for (const scenario of [
-  'http error',
-  'timeout',
-  'cancel',
-  'approval timeout',
-  'kill escalation',
-] as const) {
+for (const scenario of ['http error', 'timeout', 'cancel', 'kill escalation'] as const) {
   it(`cleans up server on ${scenario}`, async () => {
     const f = fixture({
       fail: scenario === 'http error' || scenario === 'kill escalation',
       hang: scenario === 'timeout',
-      permissions: scenario === 'approval timeout' ? [permission()] : [],
       ignoreTerm: scenario === 'kill escalation',
     })
-    if (scenario.includes('timeout')) f.input.timeoutMs = 20
-    if (scenario === 'approval timeout')
-      f.input.approvals.requestApproval = () => new Promise(() => {})
+    if (scenario === 'timeout') f.input.idleOptions.recoverMs = 20
     const controller = new AbortController()
     const promise = runOpencodeServer({ ...f.input, signal: controller.signal }, f.probe)
     if (scenario === 'cancel') controller.abort()
     await expect(promise).rejects.toThrow(
-      scenario.includes('timeout') ? 'timed out' : scenario === 'cancel' ? 'cancelled' : 'HTTP 500',
+      scenario === 'timeout'
+        ? 'No agent activity for 5 min'
+        : scenario === 'cancel'
+          ? 'cancelled'
+          : 'HTTP 500',
     )
     expect(f.kills).toEqual(scenario === 'kill escalation' ? ['SIGTERM', 'SIGKILL'] : ['SIGTERM'])
   })
 }
+
+it('NORTE.2.6: OpenCode server survives a pending approval longer than its idle threshold', async () => {
+  const f = fixture({ permissions: [permission()] })
+  f.input.idleOptions.recoverMs = 50
+  f.input.approvals.requestApproval = async () => {
+    await Bun.sleep(100)
+    return 'approve'
+  }
+  const result = await runOpencodeServer(f.input, f.probe)
+  expect(result.stdout).toContain('done')
+  expect(f.calls.some((call) => call.path.endsWith('/reply'))).toBe(true)
+})
 
 it('OpenCode edits warn when the CLI omits or sends an empty diff', () => {
   for (const tool of ['edit', 'write', 'patch']) {
@@ -602,6 +609,75 @@ it('maps multiple file patches and only reuses a single shell resource', () => {
     opencodeApprovalRequest(permission('shell', ['one', 'two']), cwd).commandKey,
   ).toBeUndefined()
 })
+
+it.each(['completed', 'error', 'disappeared'])(
+  'suspends inactivity for a running bash command until %s',
+  async (end) => {
+    const f = fixture()
+    const fetch = f.probe.fetch
+    let now = 0
+    const timers = new Map<() => void, number>()
+    let polls = 0
+    const activity: Array<number | undefined> = []
+    f.probe.fetch = async (url, init) => {
+      const response = await fetch(url, init)
+      const path = new URL(String(url)).pathname
+      if (path === '/api/session/active') {
+        polls++
+        if (polls === 3 || polls === 4) {
+          now += 300_001
+          for (const [callback, deadline] of timers) {
+            if (deadline <= now && timers.delete(callback)) callback()
+          }
+        }
+        // Keep the session busy even after the command has ended.
+        if (polls > 4) throw new Error('The idle watcher never resumed')
+        return Response.json({ data: { ses_1: { type: 'running' } } })
+      }
+      if (!path.endsWith('/message')) return response
+      const part = {
+        type: 'tool',
+        id: 'bash:0',
+        name: 'bash',
+        state: { status: polls < 3 ? 'running' : end },
+      }
+      return Response.json({
+        data: [
+          {
+            id: 'msg_bash',
+            type: 'assistant',
+            content: polls >= 3 && end === 'disappeared' ? [] : [part],
+          },
+        ],
+      })
+    }
+    await expect(
+      runOpencodeServer(
+        {
+          ...f.input,
+          idleOptions: {
+            warnMs: 90_000,
+            recoverMs: 300_000,
+            clock: {
+              now: () => now,
+              schedule(callback, delay) {
+                timers.set(callback, now + delay)
+                return () => timers.delete(callback)
+              },
+            },
+          },
+          onStep(step) {
+            if (step.type === 'agent_activity')
+              activity.push(step.detail ? JSON.parse(step.detail).openCommands : undefined)
+          },
+        },
+        f.probe,
+      ),
+    ).rejects.toThrow('No agent activity for 5 min')
+    expect(polls).toBe(4)
+    expect(activity).toEqual([1, undefined, 0, undefined])
+  },
+)
 
 it('converts failed tool output and completed part timing without duplicate emissions', async () => {
   const f = fixture()
