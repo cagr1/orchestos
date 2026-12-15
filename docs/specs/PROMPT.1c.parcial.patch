@@ -1,0 +1,477 @@
+diff --git a/src/agent-policy/turn-policy.ts b/src/agent-policy/turn-policy.ts
+index 83ef1cbe..69281d71 100644
+--- a/src/agent-policy/turn-policy.ts
++++ b/src/agent-policy/turn-policy.ts
+@@ -18,6 +18,60 @@ const claudeReadTools = ['Read', 'Glob', 'Grep']
+ const claudeWebTools = ['WebSearch', 'WebFetch']
+ const cutGitCommands = ['status', 'diff', 'log', 'rev-parse', 'add', 'commit', 'push']
+ 
++const worktreeTask = {
++  write: 'worktree',
++  shell: 'delegated',
++  commandNetwork: 'inherited',
++  codexSandbox: 'read-only',
++  claudeTools: [],
++  claudeAllowedTools: [],
++  opencodeAutoArgs: [],
++} as const
++
++export interface TaskPolicy {
++  write: 'worktree' | 'buffer' | 'contract'
++  shell: 'own' | 'delegated' | 'declared-checks' | 'none'
++  commandNetwork: boolean | 'inherited'
++  codexSandbox: TurnPolicy['codexSandbox']
++  claudeTools: readonly string[]
++  claudeAllowedTools: readonly string[]
++  opencodeAutoArgs: readonly string[]
++}
++
++export function resolveTaskPolicy(input: {
++  engine: string
++  approvalMode?: DevApprovalMode
++}): TaskPolicy {
++  const { engine, approvalMode = 'full' } = input
++  switch (engine) {
++    case 'external': {
++      const claudeTools = ['Edit', 'MultiEdit', 'Write', ...claudeReadTools, 'Bash']
++      return {
++        ...worktreeTask,
++        shell: 'own',
++        commandNetwork: true,
++        claudeTools,
++        claudeAllowedTools: approvalMode === 'full' ? claudeTools : claudeReadTools,
++      }
++    }
++    case 'codex':
++      return {
++        ...worktreeTask,
++        shell: 'own',
++        commandNetwork: true,
++        codexSandbox: 'workspace-write',
++      }
++    case 'opencode':
++      return { ...worktreeTask, opencodeAutoArgs: approvalMode === 'full' ? ['--auto'] : [] }
++    case 'agentic':
++      return { ...worktreeTask, write: 'buffer', shell: 'declared-checks', commandNetwork: 'inherited' }
++    case 'single-shot':
++      return { ...worktreeTask, write: 'contract', shell: 'none', commandNetwork: false }
++    default:
++      return worktreeTask
++  }
++}
++
+ // The create_task launch branch in src/dashboard/handlers/chat.ts:1625 holds tasks in Manual.
+ export function taskApprovalFor(
+   permissionMode?: ProjectPermissionMode,
+diff --git a/src/cli.ts b/src/cli.ts
+index 24ce13c8..9c252766 100644
+--- a/src/cli.ts
++++ b/src/cli.ts
+@@ -58,6 +58,14 @@ import {
+   type SkillTarget,
+ } from './skills/registry.ts'
+ import { SUPPORTED_LANGUAGES, scaffoldSkillYaml } from './skills/scaffold.ts'
++import cliDefaultContext from './prompts/task/cli-default-context.md' with { type: 'text' }
++import cliInputFiles from './prompts/task/cli-input-files.md' with { type: 'text' }
++import {
++  renderSkillGuidelines,
++  renderTaskDescription,
++  renderTaskInput,
++  renderTaskOutputContract,
++} from './prompts/task-text.ts'
+ import { buildSections } from './skills/targets/_shared.ts'
+ import { scaffoldTasksYaml } from './tasks/init.ts'
+ import { loadTasks, tasksExist, tasksPath, updateTaskStatus } from './tasks/loader.ts'
+@@ -625,30 +633,26 @@ program
+           // a buildPrompt(), bypasseaba el fallback ya arreglado: por el CLI, el
+           // iron_law seguía sin llegar al ejecutor. Ahora usa buildSections().
+           const skillDef = loadSkill(resolveEnabledSkillPath(opts.skill, root))
+-          skillGuidelines = `\n## SKILL GUIDELINES: ${skillDef.name}\n${buildSections(skillDef).join('\n\n')}\n`
++          skillGuidelines = renderSkillGuidelines(skillDef.name, buildSections(skillDef))
+         } catch (e: any) {
+           console.warn(`[run] Skill "${opts.skill}" not found — continuing without it`)
+         }
+       }
+ 
+       const system = [
+-        projectContext || '# Project context\nNo AGENTS.md found. Run: orchestos init',
++        projectContext || cliDefaultContext.trimEnd(),
+         skillGuidelines,
+-        `\n## OUTPUT CONTRACT`,
+-        `You may ONLY write to these files: ${allowedPaths.join(', ')}`,
+-        `Output each file using EXACTLY this format — nothing else before the first delimiter or after the last:`,
+-        ...allowedPaths.map((p) => `<<<FILE:${p}>>>\n(full file content)\n<<<ENDFILE>>>`),
+-        `Replace the placeholder with the actual file content. No JSON, no markdown fences, no extra text.`,
++        `\n${renderTaskOutputContract(allowedPaths)}`,
+       ].join('\n')
+ 
+       // 3. Build user message
+-      let userContent = `Task: ${opts.task}\n`
++      let userContent = `${renderTaskDescription(opts.task)}\n`
+       if (inputFiles.length > 0) {
+-        userContent += '\n### Input files:\n'
++        userContent += `\n${cliInputFiles.trimEnd()}\n`
+         for (const f of inputFiles) {
+           const fullPath = join(root, f)
+           if (existsSync(fullPath)) {
+-            userContent += `\n#### ${f}\n\`\`\`\n${readFileSync(fullPath, 'utf-8')}\n\`\`\`\n`
++            userContent += `\n${renderTaskInput('####', f, readFileSync(fullPath, 'utf-8'))}\n`
+           } else {
+             console.warn(`[run] Input file not found: ${f}`)
+           }
+diff --git a/src/prompts/task-text.ts b/src/prompts/task-text.ts
+new file mode 100644
+index 00000000..7cd28e16
+--- /dev/null
++++ b/src/prompts/task-text.ts
+@@ -0,0 +1,26 @@
++import { render } from './render.ts'
++import inputFile from './task/input-file.md' with { type: 'text' }
++import outputContract from './task/output-contract.md' with { type: 'text' }
++import outputFile from './task/output-file.md' with { type: 'text' }
++import skillGuidelines from './task/skill-guidelines.md' with { type: 'text' }
++import taskDescription from './task/task-description.md' with { type: 'text' }
++
++export function renderTaskOutputContract(paths: readonly string[]): string {
++  const files = paths.map((path) => render(outputFile.trimEnd(), { path }))
++  return render(outputContract.trimEnd(), {
++    paths: paths.join(', '),
++    files: [...files, ''].join('\n'),
++  })
++}
++
++export function renderSkillGuidelines(name: string, sections: readonly string[]): string {
++  return `\n${render(skillGuidelines.trimEnd(), { name, sections: sections.join('\n\n') })}\n`
++}
++
++export function renderTaskDescription(description: string): string {
++  return render(taskDescription.trimEnd(), { description })
++}
++
++export function renderTaskInput(heading: string, path: string, content: string): string {
++  return render(inputFile.trimEnd(), { heading, path, content })
++}
+diff --git a/src/prompts/task/acceptance-criteria.md b/src/prompts/task/acceptance-criteria.md
+new file mode 100644
+index 00000000..426f1f76
+--- /dev/null
++++ b/src/prompts/task/acceptance-criteria.md
+@@ -0,0 +1,3 @@
++## ACCEPTANCE CRITERIA
++The result is reviewed against each of these criteria; satisfy every one:
++{{criteria}}
+diff --git a/src/prompts/task/cli-default-context.md b/src/prompts/task/cli-default-context.md
+new file mode 100644
+index 00000000..fa515f1a
+--- /dev/null
++++ b/src/prompts/task/cli-default-context.md
+@@ -0,0 +1,2 @@
++# Project context
++No AGENTS.md found. Run: orchestos init
+diff --git a/src/prompts/task/cli-git.md b/src/prompts/task/cli-git.md
+new file mode 100644
+index 00000000..6a709bdd
+--- /dev/null
++++ b/src/prompts/task/cli-git.md
+@@ -0,0 +1 @@
++Read-only git commands (status, diff, log, show) are allowed. Never run commit, reset, checkout, rebase, push or other git writes: OrchestOS handles them.
+diff --git a/src/prompts/task/cli-input-files.md b/src/prompts/task/cli-input-files.md
+new file mode 100644
+index 00000000..8f4ae76a
+--- /dev/null
++++ b/src/prompts/task/cli-input-files.md
+@@ -0,0 +1 @@
++### Input files:
+diff --git a/src/prompts/task/cli-scope.md b/src/prompts/task/cli-scope.md
+new file mode 100644
+index 00000000..6d66ec70
+--- /dev/null
++++ b/src/prompts/task/cli-scope.md
+@@ -0,0 +1,6 @@
++## SCOPE — Work until the task is finished and verified.
++{{expectedOutputs}} These are a guide, not a limit: edit any file the task needs and leave already correct files alone.
++{{verification}}
++Your work is preserved and a human reviews the diff, so you do not need to be conservative.
++{{git}}
++{{protectedPaths}} At the end, report what you changed, which checks you ran and their results, and what you could not verify.
+diff --git a/src/prompts/task/cli-verification.md b/src/prompts/task/cli-verification.md
+new file mode 100644
+index 00000000..d047bae0
+--- /dev/null
++++ b/src/prompts/task/cli-verification.md
+@@ -0,0 +1 @@
++Run the project's build and tests and fix what fails.
+diff --git a/src/prompts/task/correction-default-reason.md b/src/prompts/task/correction-default-reason.md
+new file mode 100644
+index 00000000..a246555a
+--- /dev/null
++++ b/src/prompts/task/correction-default-reason.md
+@@ -0,0 +1 @@
++El intento anterior falló.
+diff --git a/src/prompts/task/correction.md b/src/prompts/task/correction.md
+new file mode 100644
+index 00000000..8429eb87
+--- /dev/null
++++ b/src/prompts/task/correction.md
+@@ -0,0 +1,3 @@
++{{reason}}
++
++Corrige esto sobre tu trabajo actual; no rehagas lo que está bien. Al terminar, di qué cambiaste y qué checks corriste.
+diff --git a/src/prompts/task/default-context.md b/src/prompts/task/default-context.md
+new file mode 100644
+index 00000000..b09df166
+--- /dev/null
++++ b/src/prompts/task/default-context.md
+@@ -0,0 +1,2 @@
++# Project context
++No AGENTS.md found.
+diff --git a/src/prompts/task/expected-outputs.md b/src/prompts/task/expected-outputs.md
+new file mode 100644
+index 00000000..5c3d30fb
+--- /dev/null
++++ b/src/prompts/task/expected-outputs.md
+@@ -0,0 +1 @@
++Files expected to change: {{paths}}.
+diff --git a/src/prompts/task/input-file.md b/src/prompts/task/input-file.md
+new file mode 100644
+index 00000000..34a34639
+--- /dev/null
++++ b/src/prompts/task/input-file.md
+@@ -0,0 +1,4 @@
++{{heading}} {{path}}
++```
++{{content}}
++```
+diff --git a/src/prompts/task/output-contract.md b/src/prompts/task/output-contract.md
+new file mode 100644
+index 00000000..8296ed02
+--- /dev/null
++++ b/src/prompts/task/output-contract.md
+@@ -0,0 +1,4 @@
++## OUTPUT CONTRACT
++You may ONLY write to these files: {{paths}}
++Output each file using EXACTLY this format — nothing else before the first delimiter or after the last:
++{{files}}Replace the placeholder with the actual file content. No JSON, no markdown fences, no extra text.
+diff --git a/src/prompts/task/output-file.md b/src/prompts/task/output-file.md
+new file mode 100644
+index 00000000..5affc255
+--- /dev/null
++++ b/src/prompts/task/output-file.md
+@@ -0,0 +1,3 @@
++<<<FILE:{{path}}>>>
++(full file content)
++<<<ENDFILE>>>
+diff --git a/src/prompts/task/previous-failure.md b/src/prompts/task/previous-failure.md
+new file mode 100644
+index 00000000..67b249b2
+--- /dev/null
++++ b/src/prompts/task/previous-failure.md
+@@ -0,0 +1,4 @@
++## PREVIOUS ATTEMPT FAILED
++The last attempt at this task failed for this reason:
++{{reason}}
++Fix the cause described above. Do not repeat the same mistake.
+diff --git a/src/prompts/task/protected-paths.md b/src/prompts/task/protected-paths.md
+new file mode 100644
+index 00000000..e69ffcc6
+--- /dev/null
++++ b/src/prompts/task/protected-paths.md
+@@ -0,0 +1 @@
++{{verb}} .git/, .orchestos/ or orchestos.config.yaml.
+diff --git a/src/prompts/task/skill-guidelines.md b/src/prompts/task/skill-guidelines.md
+new file mode 100644
+index 00000000..d36b1f8f
+--- /dev/null
++++ b/src/prompts/task/skill-guidelines.md
+@@ -0,0 +1,2 @@
++## SKILL GUIDELINES: {{name}}
++{{sections}}
+diff --git a/src/prompts/task/task-description.md b/src/prompts/task/task-description.md
+new file mode 100644
+index 00000000..a2af1c2b
+--- /dev/null
++++ b/src/prompts/task/task-description.md
+@@ -0,0 +1 @@
++Task: {{description}}
+diff --git a/src/prompts/task/unsafe-input.md b/src/prompts/task/unsafe-input.md
+new file mode 100644
+index 00000000..125786eb
+--- /dev/null
++++ b/src/prompts/task/unsafe-input.md
+@@ -0,0 +1 @@
++Warning: skipped unsafe input {{path}}
+diff --git a/src/run/executors/retry-prompt.ts b/src/run/executors/retry-prompt.ts
+index e10f1665..3afea459 100644
+--- a/src/run/executors/retry-prompt.ts
++++ b/src/run/executors/retry-prompt.ts
+@@ -1,6 +1,9 @@
++import { render } from '../../prompts/render.ts'
++import defaultReason from '../../prompts/task/correction-default-reason.md' with { type: 'text' }
++import correction from '../../prompts/task/correction.md' with { type: 'text' }
+ import type { Task } from '../../tasks/schema.ts'
+ 
+ export function correctionPrompt(task: Task): string {
+-  const reason = task.retry_reason ?? 'El intento anterior falló.'
+-  return `${reason.slice(0, 4000)}\n\nCorrige esto sobre tu trabajo actual; no rehagas lo que está bien. Al terminar, di qué cambiaste y qué checks corriste.`
++  const reason = task.retry_reason ?? defaultReason.trimEnd()
++  return render(correction.trimEnd(), { reason: reason.slice(0, 4000) })
+ }
+diff --git a/src/run/executors/task-prompt.ts b/src/run/executors/task-prompt.ts
+index e5a91c27..081f33ba 100644
+--- a/src/run/executors/task-prompt.ts
++++ b/src/run/executors/task-prompt.ts
+@@ -1,24 +1,55 @@
++import type { TaskPolicy } from '../../agent-policy/turn-policy.ts'
++import { render } from '../../prompts/render.ts'
++import cliGit from '../../prompts/task/cli-git.md' with { type: 'text' }
++import cliScope from '../../prompts/task/cli-scope.md' with { type: 'text' }
++import cliVerification from '../../prompts/task/cli-verification.md' with { type: 'text' }
++import expectedOutputs from '../../prompts/task/expected-outputs.md' with { type: 'text' }
++import protectedPaths from '../../prompts/task/protected-paths.md' with { type: 'text' }
+ import type { ExecutorEngine } from './types.ts'
+ 
+-export function taskScopeLines(output: readonly string[]): string[] {
+-  return [
+-    `## SCOPE — Work until the task is finished and verified.`,
+-    `Files expected to change: ${output.join(', ')}. These are a guide, not a limit: edit any file the task needs and leave already correct files alone.`,
+-    `Run the project's build and tests and fix what fails.`,
+-    `Your work is preserved and a human reviews the diff, so you do not need to be conservative.`,
+-    `Read-only git commands (status, diff, log, show) are allowed. Never run commit, reset, checkout, rebase, push or other git writes: OrchestOS handles them.`,
+-    `Never modify .git/, .orchestos/ or orchestos.config.yaml. At the end, report what you changed, which checks you ran and their results, and what you could not verify.`,
+-  ]
++type TaskPromptContext = Pick<
++  Parameters<ExecutorEngine['run']>[0],
++  'effectiveContext' | 'skillInstructions' | 'instinctBlock' | 'task' | 'prompt'
++>
++
++export function taskExpectedOutputs(output: readonly string[]): string {
++  return render(expectedOutputs.trimEnd(), { paths: output.join(', ') })
+ }
+ 
+-export function buildCliTaskPrompt(ctx: Parameters<ExecutorEngine['run']>[0]): string {
++export function taskProtectedPaths(capitalize: boolean): string {
++  return render(protectedPaths.trimEnd(), { verb: capitalize ? 'Never modify' : 'never modify' })
++}
++
++export function taskScopeLines(output: readonly string[], policy: TaskPolicy): string[] {
++  if (policy.write !== 'worktree') return []
++  const shell = policy.shell === 'own' || policy.shell === 'delegated'
++  const vars = {
++    expectedOutputs: taskExpectedOutputs(output),
++    verification: shell ? cliVerification.trimEnd() : '',
++    git: shell ? cliGit.trimEnd() : '',
++    protectedPaths: taskProtectedPaths(true),
++  }
++  return cliScope
++    .trimEnd()
++    .split('\n')
++    .map((line) => render(line, vars))
++    .filter(Boolean)
++}
++
++export function buildTaskSystemPrompt(ctx: TaskPromptContext, instructions: readonly string[]): string {
+   return [
+     ctx.effectiveContext,
+     ctx.skillInstructions,
+     ctx.instinctBlock,
+-    ...taskScopeLines(ctx.task.output),
+-    ctx.prompt.userContent,
++    ...instructions,
+   ]
+     .filter(Boolean)
+     .join('\n\n')
+ }
++
++export function buildCliTaskPrompt(ctx: TaskPromptContext, policy: TaskPolicy): string {
++  return [
++    buildTaskSystemPrompt(ctx, taskScopeLines(ctx.task.output, policy)),
++    ctx.prompt.userContent,
++  ].filter(Boolean).join('\n\n')
++}
+diff --git a/src/run/prompt.ts b/src/run/prompt.ts
+index 83352ed0..484a74a0 100644
+--- a/src/run/prompt.ts
++++ b/src/run/prompt.ts
+@@ -1,4 +1,10 @@
+ import { existsSync, readFileSync } from 'node:fs'
++import { render } from '../prompts/render.ts'
++import acceptanceCriteria from '../prompts/task/acceptance-criteria.md' with { type: 'text' }
++import defaultContext from '../prompts/task/default-context.md' with { type: 'text' }
++import previousFailureText from '../prompts/task/previous-failure.md' with { type: 'text' }
++import unsafeInput from '../prompts/task/unsafe-input.md' with { type: 'text' }
++import { renderTaskDescription, renderTaskInput, renderTaskOutputContract } from '../prompts/task-text.ts'
+ import { classifyTask } from '../router/classify.ts'
+ import { buildSkillInstructions } from '../skills/catalog.ts'
+ import type { Task } from '../tasks/schema.ts'
+@@ -26,25 +32,22 @@ export function buildPrompt(
+   const guidelines = skillGuidelines ?? loadSkillGuidelines(task, projectRoot)
+ 
+   const system = [
+-    contextText || '# Project context\nNo AGENTS.md found.',
++    contextText || defaultContext.trimEnd(),
+     guidelines,
+     roadmapInstructions ?? '',
+     instinctBlock ?? '',
+-    `\n## OUTPUT CONTRACT`,
+-    `You may ONLY write to these files: ${task.output.join(', ')}`,
+-    `Output each file using EXACTLY this format — nothing else before the first delimiter or after the last:`,
+-    ...task.output.map((p) => `<<<FILE:${p}>>>\n(full file content)\n<<<ENDFILE>>>`),
+-    `Replace the placeholder with the actual file content. No JSON, no markdown fences, no extra text.`,
++    `\n${renderTaskOutputContract(task.output)}`,
+   ]
+     .filter(Boolean)
+     .join('\n')
+ 
+-  let userContent = `Task: ${task.description}\n`
++  let userContent = `${renderTaskDescription(task.description)}\n`
+   const criteria = (task.acceptance_criteria ?? [])
+     .map((c) => c.replace(/\s+/g, ' ').trim())
+     .filter(Boolean)
+   if (criteria.length > 0) {
+-    userContent += `\n## ACCEPTANCE CRITERIA\nThe result is reviewed against each of these criteria; satisfy every one:\n${criteria.map((c, i) => `${i + 1}. ${c}`).join('\n')}\n`
++    const numbered = criteria.map((c, i) => `${i + 1}. ${c}`).join('\n')
++    userContent += `\n${render(acceptanceCriteria.trimEnd(), { criteria: numbered })}\n`
+   }
+   for (const file of task.input) {
+     let fullPath: string
+@@ -52,11 +55,11 @@ export function buildPrompt(
+       fullPath = resolveProjectPath(projectRoot, file, 'read')
+     } catch (error) {
+       if (!(error instanceof PathPolicyError)) throw error
+-      userContent += `\nWarning: skipped unsafe input ${file}\n`
++      userContent += `\n${render(unsafeInput.trimEnd(), { path: file })}\n`
+       continue
+     }
+     if (existsSync(fullPath)) {
+-      userContent += `\n### ${file}\n\`\`\`\n${readFileSync(fullPath, 'utf-8')}\n\`\`\`\n`
++      userContent += `\n${renderTaskInput('###', file, readFileSync(fullPath, 'utf-8'))}\n`
+     }
+   }
+ 
+@@ -66,7 +69,7 @@ export function buildPrompt(
+       previousFailure.length <= 2000
+         ? previousFailure
+         : `${head}\n…\n${previousFailure.slice(-(2000 - head.length - 3))}`
+-    userContent += `\n## PREVIOUS ATTEMPT FAILED\nThe last attempt at this task failed for this reason:\n${truncated}\nFix the cause described above. Do not repeat the same mistake.`
++    userContent += `\n${render(previousFailureText.trimEnd(), { reason: truncated })}`
+   }
+ 
+   return { system, userContent }
+diff --git a/src/skills/catalog.ts b/src/skills/catalog.ts
+index 81381413..2a22cbd4 100644
+--- a/src/skills/catalog.ts
++++ b/src/skills/catalog.ts
+@@ -1,3 +1,4 @@
++import { renderSkillGuidelines } from '../prompts/task-text.ts'
+ import { basename } from 'node:path'
+ import type { TaskClass } from '../router/classify.ts'
+ import type { Task } from '../tasks/schema.ts'
+@@ -212,7 +213,7 @@ export function buildSkillInstructions(
+   root = process.cwd(),
+ ): { text: string; phaseSkills: PhaseSkillEvaluation[] } {
+   const render = (skill: SkillDef) =>
+-    `\n## SKILL GUIDELINES: ${skill.name}\n${buildSections(skill).join('\n\n')}\n`
++    renderSkillGuidelines(skill.name, buildSections(skill))
+   let text = ''
+   let primaryId: string | undefined
+   if (task.skill) {

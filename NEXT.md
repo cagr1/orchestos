@@ -23,6 +23,9 @@ sin subir: el vault tiene cambios de Carlos sin commitear). Investigación de vi
    1a política de turno única + prompt de chat desde plantillas (delegado, `docs/specs/PROMPT.1a.md`); 1b descripciones
    MCP/API (incluye `create_task` "requiere aprobación" que contradice el camino automático); 1c contratos de tarea y
    reintentos; 1d juez, generación y resúmenes. Tras 1a: repetir exosat en OrchestOS y comparar con Claude Code.
+   Estado 12-15: 1a (`d50c1865`) y 1b (`dcb4a21c`) hechos. 1c detenido a medias (cupo de Codex al 98 %): spec
+   `docs/specs/PROMPT.1c.md`, avance en `docs/specs/PROMPT.1c.parcial.patch` (`git apply`, sin verificar; luego
+   re-delegar el resto). Después 1d.
 2. NORTE.2.6c (cursor de pasos de la tarjeta al relanzar), luego NORTE.2.6b (reintento tras 5 min; cerrar sus
    huecos en `docs/specs/NORTE.2.6b.md` antes de delegar). Medir USO.90/91 en Windows (máquina de Carlos).
 3. **NORTE.2 en vivo con Carlos**, al final, tras corregir los errores iniciales. Reservar esta sesión para
