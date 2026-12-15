@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { connect } from 'node:net'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { parseJson, z } from '../boundary/index.ts'
 import { parseTerminalCommand, RUN_IN_TERMINAL_RESPONSE } from '../mcp/run-in-terminal.ts'
 import {
@@ -12,6 +12,7 @@ import {
   renderDevStarted,
 } from '../prompts/gen-text.ts'
 import { packageManagerFor } from '../run/checks.ts'
+import type { Candidate } from './dev-server-candidate.ts'
 import { createTerminalSession, resolveShellCommand } from './terminal.ts'
 
 /** Quién lanzó el proceso: sin origen, el usuario; el agente y el Browser no le quitan la pestaña al chat. */
@@ -22,6 +23,7 @@ type Managed = {
   project: string
   root: string
   command: string
+  requestedCommand?: string
   origin?: DevProcessOrigin
   code: number | null
   url?: string
@@ -41,6 +43,7 @@ export function devProcessInfo(process: Managed) {
   return {
     id: process.id,
     command: process.command,
+    requestedCommand: process.requestedCommand,
     origin: process.origin,
     code: process.code,
     pid: process.session?.pid,
@@ -148,14 +151,109 @@ function projectScripts(root: string): Record<string, unknown> | null {
   }
 }
 
-export function projectDevCommand(root: string): string | null {
+const launchFile = z.object({ configurations: z.array(z.unknown()) })
+const launchConfig = z.object({
+  name: z.string().trim().min(1),
+  runtimeExecutable: z.string().trim().min(1),
+  runtimeArgs: z.array(z.string()).default([]),
+})
+
+function singleQuote(value: string): string {
+  return `'${value.replaceAll("'", "'\\''")}'`
+}
+
+function launchCandidates(root: string): Candidate[] {
+  try {
+    const result = parseJson(
+      launchFile,
+      readFileSync(join(root, '.claude', 'launch.json'), 'utf-8'),
+    )
+    if (!result.ok) return []
+    return result.data.configurations.flatMap((entry, index) => {
+      const parsed = launchConfig.safeParse(entry)
+      if (!parsed.success) return []
+      const { name, runtimeExecutable, runtimeArgs } = parsed.data
+      const command = [runtimeExecutable, ...runtimeArgs]
+        .map((arg) =>
+          /^[\w./:@%+,-]+$/.test(arg) || /^--?[\w-]+=[\w./:@%+,-]+$/.test(arg)
+            ? arg
+            : singleQuote(arg),
+        )
+        .join(' ')
+      return [{ id: `launch:${index}`, label: name, command, source: 'launch' }]
+    })
+  } catch {
+    return []
+  }
+}
+
+function scriptCandidates(root: string, names: string[]): Candidate[] {
   const scripts = projectScripts(root)
-  const script = ['dev', 'start'].find(
-    (name) => typeof scripts?.[name] === 'string' && scripts[name].trim(),
+  return names.flatMap((name) =>
+    typeof scripts?.[name] === 'string' && scripts[name].trim()
+      ? [
+          {
+            id: `script:${name}`,
+            label: name,
+            command: withDependencies(root, `${packageManagerFor(root)} run ${name}`),
+            source: 'script',
+          },
+        ]
+      : [],
   )
-  if (script) return withDependencies(root, `${packageManagerFor(root)} run ${script}`)
-  // Un sitio estático sin package.json se sirve igual en todos los proyectos, en vez de que el agente improvise.
-  return scripts === null && existsSync(join(root, 'index.html')) ? STATIC_SERVER_COMMAND : null
+}
+
+export function projectServerCandidates(root: string): Candidate[] {
+  const candidates = new Map<string, Candidate>()
+  const add = (candidate: Candidate) => {
+    if (candidates.size < 8 && !candidates.has(candidate.command))
+      candidates.set(candidate.command, candidate)
+  }
+  for (const candidate of launchCandidates(root)) add(candidate)
+  for (const candidate of scriptCandidates(root, ['dev', 'start', 'preview'])) add(candidate)
+  if (!existsSync(join(root, 'package.json')) && existsSync(join(root, 'index.html')))
+    add({ id: 'static:.', label: basename(root), command: STATIC_SERVER_COMMAND, source: 'static' })
+
+  if (candidates.size < 8) {
+    const folders = projectFolders(root)
+    for (const folder of folders) {
+      if (candidates.size >= 8) break
+      const { name } = folder
+      if (
+        !folder.isDirectory() ||
+        name.startsWith('.') ||
+        ['node_modules', 'dist', 'build'].includes(name)
+      )
+        continue
+      const directory = join(root, name)
+      const script = scriptCandidates(directory, ['dev', 'start'])[0]
+      const command =
+        script?.command ??
+        (existsSync(join(directory, 'index.html')) ? STATIC_SERVER_COMMAND : null)
+      if (command) {
+        const path = name.startsWith('-') ? `./${name}` : name
+        add({
+          id: `sub:${name}`,
+          label: name,
+          command: `cd ${singleQuote(path)} && ${command}`,
+          source: script?.source ?? 'static',
+        })
+      }
+    }
+  }
+  return [...candidates.values()]
+}
+
+function projectFolders(root: string) {
+  try {
+    return readdirSync(root, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))
+  } catch {
+    return []
+  }
+}
+
+export function projectDevCommand(root: string): string | null {
+  return projectServerCandidates(root)[0]?.command ?? null
 }
 
 export const STATIC_SERVER_COMMAND = `npx --yes http-server . -p ${DEFAULT_DEV_PORT} -c-1`
@@ -219,7 +317,13 @@ async function startServer(
     await previous?.close()
   }
   const assigned = await assignPort(project, command)
-  const fields = { root, command: assigned.command, origin, ...assigned.fields }
+  const fields = {
+    root,
+    command: assigned.command,
+    requestedCommand: assigned.command !== command ? command : undefined,
+    origin,
+    ...assigned.fields,
+  }
   if (current) return launch(Object.assign(current, fields))
   return launch({
     id: randomUUID(),

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { db } from '../db/sqlite.ts'
 import { mcpOfferKey, orchestosMcpServerCommand, runInTerminalApiTool } from '../mcp/adapters.ts'
 import { RUN_IN_TERMINAL_RESPONSE } from '../mcp/run-in-terminal.ts'
@@ -16,6 +16,7 @@ import {
   getDevProcess,
   listDevProcesses,
   projectDevCommand,
+  projectServerCandidates,
   restartDevProcess,
   STATIC_SERVER_COMMAND,
   startDevProcess,
@@ -91,6 +92,110 @@ test('project dev command prefers dev, falls back to start and installs missing 
   expect(projectDevCommand(root)).toBeNull()
 })
 
+test('USO.106: launch configurations come first and repeated commands only appear once', () => {
+  const root = fixture()
+  mkdirSync(join(root, '.claude'))
+  mkdirSync(join(root, 'node_modules'))
+  writeFileSync(
+    join(root, 'package.json'),
+    JSON.stringify({ scripts: { dev: 'vite', start: 'vite', preview: 'vite preview' } }),
+  )
+  const launchPath = join(root, '.claude', 'launch.json')
+  writeFileSync(
+    launchPath,
+    JSON.stringify({
+      configurations: [
+        { name: 'Frontend', runtimeExecutable: 'npm', runtimeArgs: ['run', 'dev'], port: 3000 },
+        { name: 'Duplicate', runtimeExecutable: 'npm', runtimeArgs: ['run', 'dev'] },
+        {
+          name: 'Docs',
+          runtimeExecutable: 'node',
+          runtimeArgs: ['serve files.js', '--port', '8080'],
+        },
+        { name: 'Invalid', runtimeExecutable: 'node', runtimeArgs: [8080] },
+      ],
+    }),
+  )
+  expect(projectServerCandidates(root)).toEqual([
+    { id: 'launch:0', label: 'Frontend', command: 'npm run dev', source: 'launch' },
+    {
+      id: 'launch:2',
+      label: 'Docs',
+      command: "node 'serve files.js' --port 8080",
+      source: 'launch',
+    },
+    { id: 'script:start', label: 'start', command: 'npm run start', source: 'script' },
+    { id: 'script:preview', label: 'preview', command: 'npm run preview', source: 'script' },
+  ])
+  expect(projectDevCommand(root)).toBe('npm run dev')
+
+  writeFileSync(launchPath, '{')
+  expect(projectServerCandidates(root).map(({ label }) => label)).toEqual([
+    'dev',
+    'start',
+    'preview',
+  ])
+})
+
+test('USO.106: serves root and one level of subfolders, skipping hidden and generated directories', () => {
+  const root = fixture()
+  writeFileSync(join(root, 'index.html'), '')
+  for (const name of [
+    'replica-propia',
+    "owner's site",
+    'node_modules',
+    '.git',
+    '.hidden',
+    'dist',
+    'build',
+    'nested/leaf',
+  ]) {
+    const directory = join(root, name)
+    mkdirSync(directory, { recursive: true })
+    writeFileSync(join(directory, 'index.html'), '')
+  }
+  mkdirSync(join(root, 'app'))
+  writeFileSync(
+    join(root, 'app', 'package.json'),
+    JSON.stringify({ scripts: { dev: 'vite', start: 'vite' } }),
+  )
+  const candidates = projectServerCandidates(root)
+  expect(candidates.map(({ label }) => label)).toEqual([
+    basename(root),
+    'app',
+    "owner's site",
+    'replica-propia',
+  ])
+  expect(candidates.map(({ command }) => command)).toEqual([
+    STATIC_SERVER_COMMAND,
+    "cd 'app' && npm install && npm run dev",
+    `cd 'owner'\\''s site' && ${STATIC_SERVER_COMMAND}`,
+    `cd 'replica-propia' && ${STATIC_SERVER_COMMAND}`,
+  ])
+  writeFileSync(join(root, 'package.json'), '{}')
+  expect(projectServerCandidates(root)).toEqual(candidates.slice(1))
+})
+
+test('USO.106: returns at most eight distinct candidates in discovery order', () => {
+  const root = fixture()
+  for (let i = 0; i < 10; i++) {
+    const directory = join(root, `site-${i}`)
+    mkdirSync(directory)
+    writeFileSync(join(directory, 'index.html'), '')
+  }
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts: { start: 'vite' } }))
+  expect(projectServerCandidates(root).map(({ label }) => label)).toEqual([
+    'start',
+    'site-0',
+    'site-1',
+    'site-2',
+    'site-3',
+    'site-4',
+    'site-5',
+    'site-6',
+  ])
+})
+
 test('command API requires a project and preview origin survives POST and GET with strict validation', async () => {
   const root = fixture()
   const { server } = startServer(0)
@@ -100,10 +205,16 @@ test('command API requires a project and preview origin survives POST and GET wi
     'x-orchestos-token': loadOrCreateDashboardToken(),
     'x-orchestos-project-id': 'uso63-process',
   }
-  expect(await (await fetch(`${base}/command`, { headers })).json()).toEqual({ command: null })
+  expect(await (await fetch(`${base}/command`, { headers })).json()).toEqual({
+    command: null,
+    candidates: [],
+  })
   writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts: { dev: 'vite' } }))
   expect(await (await fetch(`${base}/command`, { headers })).json()).toEqual({
     command: 'npm install && npm run dev',
+    candidates: [
+      { id: 'script:dev', label: 'dev', command: 'npm install && npm run dev', source: 'script' },
+    ],
   })
   expect(
     (

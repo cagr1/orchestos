@@ -1,0 +1,24 @@
+[
+  {
+    "flujo": "uso106-servers",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "El Browser vacío lista la raíz y la subcarpeta",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Un clic arranca la subcarpeta y abre su página",
+        "ok": true,
+        "detalle": "ok"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-84499/uso106-servers/servers.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-84499/uso106-servers/running.png"
+    ]
+  }
+]

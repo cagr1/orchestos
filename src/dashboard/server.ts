@@ -18,7 +18,7 @@ import {
   devProcessInfo,
   getDevProcess,
   listDevProcesses,
-  projectDevCommand,
+  projectServerCandidates,
   restartDevProcess,
   startDevProcess,
   stopDevProcess,
@@ -557,9 +557,9 @@ export async function route(
       const scope = requestScope(req)
       if (scope.kind === 'none' || !scope.id) return errorResponse('project required', 400)
       if (url.pathname === '/api/dev-processes/command') {
-        return method === 'GET'
-          ? Response.json({ command: projectDevCommand(scope.root) })
-          : errorResponse('Method not allowed', 405)
+        if (method !== 'GET') return errorResponse('Method not allowed', 405)
+        const candidates = projectServerCandidates(scope.root)
+        return Response.json({ command: candidates[0]?.command ?? null, candidates })
       }
       if (url.pathname === '/api/dev-processes') {
         if (method === 'GET') return Response.json(listDevProcesses(scope.id))

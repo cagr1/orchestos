@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import type { Candidate } from '../../../../dev-server-candidate'
 import { previewShot } from './DevPreviewPanel'
 
 test('preview screenshots require the iframe origin, source, PNG prefix and size limit', () => {
@@ -26,6 +27,7 @@ type Process = {
   id?: string
   pid?: number
   command: string
+  requestedCommand?: string
   origin?: string
   code: number | null
   url?: string
@@ -34,6 +36,7 @@ type Process = {
 type Scenario = {
   entries?: Process[]
   command?: string | null
+  candidates?: Candidate[]
   /** NORTE.2.2: answers of successive command reads (the project gains a dev script mid-session). */
   commands?: (string | null)[]
   next?: Process[]
@@ -44,7 +47,7 @@ type Scenario = {
   saved?: string
   manual?: string
   /** Press the Browser's Start button once it appears (NORTE.2.14: opening the Browser starts nothing). */
-  start?: boolean
+  start?: boolean | string
   stop?: boolean
   stoppedEntry?: Process
   rejectStart?: boolean
@@ -61,6 +64,11 @@ function preview(options: Scenario): {
   url?: string
   text: string
   statusClass: string
+  toolbar: string
+  rows: string[]
+  runningDot: boolean
+  rowExit: string
+  logs: string[]
   separatorClass: string
   lists: number
   posts: unknown[]
@@ -102,7 +110,7 @@ function preview(options: Scenario): {
       getItem: (key) => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value),
     };
-    const posts = [], saved = [];
+    const posts = [], saved = [], logs = [];
     let started = false, stopped = false, lists = 0;
     globalThis.fetch = async (path, init = {}) => {
       const url = new URL(path, 'http://localhost');
@@ -110,7 +118,7 @@ function preview(options: Scenario): {
         throw new Error('Missing project scope');
       if (url.pathname === '/api/dev-processes/command') {
         if (options.commands) return Response.json({ command: options.commands.shift() ?? null });
-        return Response.json({ command: options.command ?? null });
+        return Response.json({ command: options.command ?? null, candidates: options.candidates });
       }
       if (url.pathname === '/api/dev-processes') {
         if (init.method === 'POST') {
@@ -154,7 +162,7 @@ function preview(options: Scenario): {
       cursor = 0;
       dirty = false;
       nodes = [];
-      const tree = DevPreviewPanel({ projectId: 'vis1', pollIntervalMs: 25, targets: [], activeTargetId: null, onServerLogs() {} });
+      const tree = DevPreviewPanel({ projectId: 'vis1', pollIntervalMs: 25, targets: [], activeTargetId: null, onServerLogs(server) { logs.push(server.id); } });
       function visit(node) {
         React.Children.forEach(node, (child) => {
           if (React.isValidElement(child)) {
@@ -174,17 +182,24 @@ function preview(options: Scenario): {
     function control(name) {
       return nodes.find((node) => node.props['aria-label'] === name);
     }
+    function serverRows() {
+      return nodes.filter((node) => 'data-server-row' in node.props);
+    }
     function snapshot() {
       return {
         url: nodes.find((node) => node.type === 'iframe')?.props.src,
         text: text(nodes.find((node) => node.type === 'footer')),
         statusClass: nodes.find((node) => node.props.id === 'dev-preview-server-status')?.props.className ?? '',
+        toolbar: text(nodes.find((node) => node.props.role === 'toolbar')),
+        rows: serverRows().map(text),
+        runningDot: nodes.some((node) => node.props.className?.includes('bg-app-success')),
+        rowExit: text(nodes.find((node) => node.props.className === 'shrink-0 text-app-error')),
         separatorClass: nodes.find((node) => node.type === 'span' && text(node).endsWith(' · '))?.props.className ?? '',
         lists,
         controls: nodes.filter((node) => node.props['aria-label']).map((node) => ({
           name: node.props['aria-label'], disabled: !!node.props.disabled,
         })),
-        posts, saved, focused,
+        posts, saved, focused, logs,
       };
     }
     try {
@@ -194,7 +209,7 @@ function preview(options: Scenario): {
       while (true) {
         await new Promise((resolve) => setTimeout(resolve, 5));
         if (dirty) render();
-        const action = !clicked && (options.start ? control('Start server') : options.stop && control('Stop server'));
+        const action = !clicked && (options.start ? control(typeof options.start === 'string' ? options.start : 'Start server') : options.stop && control('Stop server'));
         if (action && !action.props.disabled) {
           clicked = true;
           action.props.onClick();
@@ -222,7 +237,7 @@ function preview(options: Scenario): {
       }
       for (const name of options.clicks ?? []) {
         attachRefs();
-        const target = control(name);
+        const target = control(name) ?? serverRows().find((row) => text(row).startsWith(name));
         if (!target) throw new Error('No control: ' + name);
         target.props.onClick();
         render();
@@ -330,8 +345,103 @@ test('NORTE.2.14 qa: the Browser follows the agent when it replaces a server alr
 })
 
 test('Preview without a command offers the project terminal', () => {
-  const result = preview({ waitFor: 'Open terminal' })
+  const result = preview({ candidates: [], waitFor: 'Open terminal' })
   expect(result.controls).toContainEqual({ name: 'Open terminal', disabled: false })
+  expect(result.toolbar).not.toContain('Servers')
+  expect(result.rows).toEqual([])
+  expect(result.posts).toEqual([])
+})
+
+const serverCandidates: Candidate[] = [
+  { id: 'script:dev', label: 'dev', command: 'npm run dev', source: 'script' },
+  {
+    id: 'sub:replica-propia',
+    label: 'replica-propia',
+    command: "cd 'replica-propia' && npx --yes http-server . -p 5173 -c-1",
+    source: 'static',
+  },
+]
+
+test('USO.106: empty Browser lists servers before recents in one toolbar', () => {
+  const result = preview({
+    candidates: serverCandidates,
+    storage: { 'orchestos-browser:vis1': JSON.stringify({ sites: ['http://shop.test'] }) },
+    waitFor: 'Start replica-propia',
+  })
+  expect(result.rows).toEqual(serverCandidates.map(({ label }) => label))
+  expect(result.toolbar).toBe(`Servers${result.rows.join('')}shop.test`)
+  expect(result.posts).toEqual([])
+})
+
+test('USO.106: Play replaces the current server and opens the selected candidate URL', () => {
+  const command = serverCandidates[1]!.command
+  const result = preview({
+    candidates: serverCandidates,
+    entries: [
+      {
+        id: 'fixture',
+        command: 'npm run dev',
+        code: null,
+        port: 5173,
+        url: 'http://localhost:5173/',
+      },
+    ],
+    start: 'Start replica-propia',
+    next: [{ id: 'fixture', command, code: null, url: 'http://localhost:5174/' }],
+    waitFor: 'http://localhost:5174/',
+  })
+  expect(result.posts).toEqual([{ command, origin: 'preview' }])
+  expect(result.url).toBe('http://localhost:5174/')
+})
+
+test('USO.106: the running candidate shows its actual port and Stop, and its row opens the page', () => {
+  const candidate = serverCandidates[1]!
+  const result = preview({
+    candidates: serverCandidates,
+    entries: [
+      {
+        id: 'fixture',
+        requestedCommand: candidate.command,
+        command: candidate.command.replace('5173', '5174'),
+        code: null,
+        port: 5174,
+        url: 'http://localhost:5174/',
+      },
+    ],
+    waitFor: 'Stop replica-propia',
+  })
+  expect(result.runningDot).toBe(true)
+  expect(result.rows[1]).toBe(`${candidate.label}:5174`)
+  expect(result.controls).toContainEqual({ name: 'Stop replica-propia', disabled: false })
+  expect(result.url).toBeUndefined()
+
+  const opened = preview({
+    candidates: serverCandidates,
+    entries: [
+      {
+        id: 'fixture',
+        command: candidate.command,
+        code: null,
+        port: 5173,
+        url: 'http://localhost:5173/',
+      },
+    ],
+    waitFor: 'Stop replica-propia',
+    clicks: ['replica-propia'],
+  })
+  expect(opened.url).toBe('http://localhost:5173/')
+  expect(opened.posts).toEqual([])
+})
+
+test('USO.106: the exited candidate row opens its log', () => {
+  const result = preview({
+    candidates: serverCandidates,
+    entries: [{ id: 'fixture', command: 'npm run dev', code: 1 }],
+    waitFor: 'Start dev',
+    clicks: ['dev'],
+  })
+  expect(result.rowExit).toBe('Exited (1)')
+  expect(result.logs).toEqual(['fixture'])
   expect(result.posts).toEqual([])
 })
 

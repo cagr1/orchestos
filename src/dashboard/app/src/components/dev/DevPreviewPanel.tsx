@@ -36,6 +36,7 @@ import {
 } from '@/lib/browser-settings'
 import { localPreviewUrl } from '../../../../../preview/local-url'
 import type { ElementPayload } from '../../../../../preview/picker'
+import type { Candidate } from '../../../../dev-server-candidate'
 import { type AddToChatTarget, addToChatTarget } from './add-to-chat-target'
 import {
   type BrowserPick,
@@ -62,6 +63,23 @@ const originOf = (address: string) => {
   } catch {
     return null
   }
+}
+
+type PreviewServer = DevServer & {
+  pid?: number
+  origin?: 'preview' | 'agent'
+  requestedCommand?: string
+}
+
+function serverCandidate(candidates: Candidate[], server: PreviewServer | null) {
+  if (!server) return undefined
+  const command = server.requestedCommand ?? server.command
+  const withoutInstall = (value: string) =>
+    value.replace(/(^| && )(?:npm|pnpm|yarn|bun) install && /, '$1')
+  return (
+    candidates.find((candidate) => candidate.command === command) ??
+    candidates.find((candidate) => withoutInstall(candidate.command) === withoutInstall(command))
+  )
 }
 
 export function previewShot(
@@ -182,13 +200,19 @@ export function DevPreviewPanel({
   }, [optionsOpen])
   const [invalid, setInvalid] = useState(false)
   const [revision, setRevision] = useState(0)
-  const [server, setServer] = useState<(DevServer & { pid?: number }) | null>(null)
+  const [server, setServer] = useState<PreviewServer | null>(null)
   const [command, setCommand] = useState<string | null>(null)
+  const [candidates, setCandidates] = useState<Candidate[]>([])
   const [pending, setPending] = useState<'start' | 'stop' | null>(null)
   const [serverError, setServerError] = useState<string | null>(null)
   const [urlTimedOut, setUrlTimedOut] = useState(false)
-  const request = useRef({ pending: false, inFlight: false, version: 0 })
-  const stoppedServer = useRef<(DevServer & { pid?: number }) | null>(null)
+  const request = useRef({
+    pending: false,
+    inFlight: false,
+    version: 0,
+    command: null as string | null,
+  })
+  const stoppedServer = useRef<PreviewServer | null>(null)
   const processesPath = `/api/dev-processes?project=${encodeURIComponent(projectId)}`
   const [proxy, setProxy] = useState<{ target: string; url: string } | null>(null)
   const [unreachable, setUnreachable] = useState<string | null>(null)
@@ -473,7 +497,7 @@ export function DevPreviewPanel({
     return () => window.removeEventListener('message', receive)
   }, [proxyUrl, url, navigate, projectId, pickerMode])
   const followVersion = useRef(0)
-  const lastLive = useRef<(DevServer & { pid?: number }) | null>(null)
+  const lastLive = useRef<PreviewServer | null>(null)
   const waiting = useRef<{ id: string; pid?: number; since: number } | null>(null)
   useEffect(() => {
     const controller = new AbortController()
@@ -495,16 +519,39 @@ export function DevPreviewPanel({
     const controller = new AbortController()
     const { signal } = controller
     let timer: ReturnType<typeof setTimeout>
+    let detectedCandidates: Candidate[] = []
     const poll = async () => {
       const version = request.current.version
       try {
         const response = await fetch(processesPath, { signal })
         if (!response.ok) return
-        const entries = (await response.json()) as (DevServer & { pid?: number })[]
+        const entries = (await response.json()) as PreviewServer[]
+        const next = entries.at(-1) ?? null
+        const detected =
+          next?.code !== null || !currentAddress.current
+            ? await fetch(`/api/dev-processes/command?project=${encodeURIComponent(projectId)}`, {
+                signal,
+              })
+                .then(async (response) =>
+                  response.ok
+                    ? ((await response.json()) as {
+                        command: string | null
+                        candidates?: Candidate[]
+                      })
+                    : null,
+                )
+                .catch(() => null)
+            : null
         if (signal.aborted || version !== request.current.version || request.current.inFlight)
           return
 
-        const next = entries.at(-1) ?? null
+        if (detected) {
+          detectedCandidates = detected.candidates ?? []
+          setCandidates(detectedCandidates)
+        }
+        if (next?.code === null) setCommand(null)
+        else if (detected) setCommand(detected.command)
+
         if (next?.code === null) stoppedServer.current = null
         setServer(next)
         request.current.pending = false
@@ -513,8 +560,21 @@ export function DevPreviewPanel({
         if (next?.code === null && next.url) {
           const previous = lastLive.current
           const address = next.url
+          const requestedStart = request.current.command !== null
+          const keepChooser =
+            !currentAddress.current &&
+            !requestedStart &&
+            next.origin !== 'agent' &&
+            !!serverCandidate(detectedCandidates, next)
+          request.current.command = null
           lastLive.current = next
-          if (previous?.url !== address || previous.pid !== next.pid || waiting.current) {
+          if (
+            !keepChooser &&
+            (requestedStart ||
+              previous?.url !== address ||
+              previous.pid !== next.pid ||
+              waiting.current)
+          ) {
             setServerError(null)
             if (
               !currentAddress.current ||
@@ -535,22 +595,9 @@ export function DevPreviewPanel({
             waiting.current = { id: next.id, pid: next.pid, since: Date.now() }
         } else {
           waiting.current = null
+          request.current.command = null
         }
         setUrlTimedOut(!!waiting.current && Date.now() - waiting.current.since >= 90_000)
-
-        if (next?.code !== null) {
-          const detected = await fetch(
-            `/api/dev-processes/command?project=${encodeURIComponent(projectId)}`,
-            {
-              signal,
-            },
-          )
-          if (!detected.ok) return
-          const result = (await detected.json()) as { command: string | null }
-          if (!signal.aborted) setCommand(result.command)
-        } else {
-          setCommand(null)
-        }
       } catch {
         // The next poll can recover from a failed read.
       } finally {
@@ -565,9 +612,10 @@ export function DevPreviewPanel({
   }, [active, pollIntervalMs, processesPath, projectId])
 
   const running = server?.code === null
-  const actOnServer = async (action: 'start' | 'stop') => {
+  const actOnServer = async (action: 'start' | 'stop', candidate?: Candidate) => {
     const state = request.current
-    if (state.pending || (action === 'start' && (running || !command))) return
+    const startCommand = candidate?.command ?? command
+    if (state.pending || (action === 'start' && (!startCommand || (!candidate && running)))) return
     if (action === 'stop' && !running) return
     state.pending = true
     state.inFlight = true
@@ -575,6 +623,7 @@ export function DevPreviewPanel({
     setPending(action)
     setServerError(null)
     if (action === 'start') {
+      state.command = startCommand
       followVersion.current = editVersion.current
       stoppedServer.current = null
     }
@@ -587,7 +636,7 @@ export function DevPreviewPanel({
         method: 'POST',
         ...(endpoint === processesPath && {
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ command, origin: 'preview' }),
+          body: JSON.stringify({ command: startCommand, origin: 'preview' }),
         }),
       })
       if (!response.ok) {
@@ -600,6 +649,7 @@ export function DevPreviewPanel({
         else stoppedServer.current = server
       }
     } catch (error) {
+      state.command = null
       setServerError(error instanceof Error ? error.message : String(error))
       setPending(null)
       state.pending = false
@@ -679,7 +729,7 @@ export function DevPreviewPanel({
     pickerMode(false)
   }
 
-  const recentKeys = (event: ReactKeyboardEvent<HTMLDivElement>, popup: boolean) => {
+  const rowKeys = (event: ReactKeyboardEvent<HTMLDivElement>, popup: boolean) => {
     if (event.key === 'Escape' && popup) {
       event.preventDefault()
       closeRecents()
@@ -688,12 +738,14 @@ export function DevPreviewPanel({
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     event.preventDefault()
     const buttons = [
-      ...event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-recent-site]'),
+      ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
+        '[data-server-row], [data-recent-site]',
+      ),
     ]
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
-    buttons[
-      (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length
-    ]?.focus()
+    const step = event.key === 'ArrowDown' ? 1 : -1
+    const from = index < 0 && step < 0 ? 0 : index
+    buttons[(from + step + buttons.length) % buttons.length]?.focus()
   }
   const recentRows = (popup: boolean) =>
     projectBrowser.sites.map((site) => (
@@ -730,6 +782,60 @@ export function DevPreviewPanel({
         </Button>
       </div>
     ))
+
+  const matchedCandidate = serverCandidate(candidates, server)
+  const serverRows = () =>
+    candidates.map((candidate) => {
+      const process = candidate === matchedCandidate ? server : null
+      const live = process?.code === null
+      const exited = !!process && exitError
+      const busy =
+        (pending === 'start' && request.current.command === candidate.command) ||
+        (live && ((!process.url && !urlTimedOut) || pending === 'stop'))
+      const Icon = busy ? LoaderCircle : live ? Square : Play
+      const actionLabel = `${live ? 'Stop' : 'Start'} ${candidate.label}`
+      return (
+        <div
+          key={candidate.id}
+          className="flex items-center gap-2 rounded-control hover:bg-app-elevated"
+        >
+          <button
+            type="button"
+            data-server-row
+            className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left text-xs text-app focus-visible:outline-app-accent"
+            onClick={() => {
+              if (live && process.url) navigate(process.url)
+              else if (exited && process) onServerLogs?.(process)
+              else if (!live) void actOnServer('start', candidate)
+            }}
+          >
+            <span className="min-w-0 flex-1 truncate" title={candidate.command}>
+              {candidate.label}
+            </span>
+            {live && process.port ? (
+              <span className="flex shrink-0 items-center gap-1 text-app-muted">
+                <span aria-hidden className="size-1.5 rounded-full bg-app-success" />:{process.port}
+              </span>
+            ) : exited && process ? (
+              <span className="shrink-0 text-app-error">Exited ({process.code})</span>
+            ) : null}
+          </button>
+          <Button
+            type="button"
+            size="icon-compact"
+            variant="ghost"
+            aria-label={actionLabel}
+            title={actionLabel}
+            disabled={pending !== null}
+            onClick={() => void actOnServer(live ? 'stop' : 'start', candidate)}
+          >
+            <Icon aria-hidden className={busy ? 'motion-safe:animate-spin' : undefined} />
+          </Button>
+        </div>
+      )
+    })
+
+  const showRecents = browserSettings.recentSites && projectBrowser.sites.length > 0
 
   return (
     <section className="relative flex flex-1 min-h-0 min-w-0 flex-col">
@@ -1010,16 +1116,22 @@ export function DevPreviewPanel({
         </div>
       ) : (
         <div className="flex flex-1 min-h-0 items-center justify-center">
-          {browserSettings.recentSites && projectBrowser.sites.length > 0 && (
-            // biome-ignore lint/a11y/noNoninteractiveElementInteractions: toolbar vertical; las flechas recorren sus sitios como en el menú ◷.
+          {(candidates.length > 0 || showRecents) && (
+            // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the vertical toolbar moves focus between rows.
             <div
               role="toolbar"
               aria-orientation="vertical"
-              aria-label="Recent sites"
-              className="w-full max-w-sm p-3"
-              onKeyDown={(event) => recentKeys(event, false)}
+              aria-label={candidates.length > 0 ? 'Servers and sites' : 'Recent sites'}
+              className="max-h-full w-full max-w-sm overflow-y-auto p-3"
+              onKeyDown={(event) => rowKeys(event, false)}
             >
-              {recentRows(false)}
+              {candidates.length > 0 && (
+                <>
+                  <h2 className="px-2 py-1 text-xs text-app-muted">Servers</h2>
+                  {serverRows()}
+                </>
+              )}
+              {showRecents && recentRows(false)}
             </div>
           )}
         </div>
@@ -1111,7 +1223,7 @@ export function DevPreviewPanel({
                 role="menu"
                 aria-label="Recent sites"
                 className="absolute bottom-full right-0 mb-2 min-w-64 rounded-control border border-app bg-app-surface p-1 shadow-2xl z-50"
-                onKeyDown={(event) => recentKeys(event, true)}
+                onKeyDown={(event) => rowKeys(event, true)}
               >
                 {recentRows(true)}
               </div>
