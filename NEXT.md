@@ -21,13 +21,13 @@ Claude, Codex exec, app-server y OpenCode (NORTE.2.6b `23bdc81a`, `a5012da9`, `b
 15-12 cierre (Opus): poda de docs — PLAN sin cerrados, specs y auditorías a `docs/done/`, un `PRODUCT.md`
 (`6ddb6108`); `IDEAS.md` con 8 ideas con criterio (`4ecdfb06`); cruce vault ↔ OrchestOS de skills y herramientas
 (`docs/reference/vault-cruce-2026-12-15.md`, `d0fdbf30`); revisión UX de Carlos → UX.1/2a/2b/3 (`c7ddfb8e`).
+16-12 (Opus + qa Codex): los puertos de Dev ya no chocan ni se reescriben mal — asignación en serie, Restart/Stop
+en la cola del proyecto, puerto leído por palabras del comando (USO.105.1).
 
 ## Orden — todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **USO.105.1** (6 defectos de puertos reproducidos por QA Codex: carrera entre proyectos, Restart, regex que
-   reescribe lo que no es puerto, comillas/`--bind`, repetir el comando reinicia, fallo a mitad de reemplazo).
-   Luego **UX.1** con **USO.108** (reparto de espacio en Dev + aviso de versión en la barra de estado) →
+1. **UX.1** con **USO.108** (reparto de espacio en Dev + aviso de versión en la barra de estado) →
    **UX.2a** (línea de actividad) → **UX.3** (dictado, whisper.cpp local) → UX.2b. Spec: `docs/specs/UX.md`
    (revisión UX de Carlos 12-15, GO). Con GO aparte: **USO.107** (el agente opera el Preview).
 2. Carlos trabaja desde OrchestOS; cada fricción → ítem en PLAN.md, antes que lo demás.

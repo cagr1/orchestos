@@ -290,9 +290,10 @@ export function startDevProcess(
   const args = parseTerminalCommand(input)
   if (!args.ok) return Promise.reject(new Error(args.error))
   // Browser y agente pueden pedirlo a la vez: en serie, o el segundo arranque dejaría huérfano al primero.
-  const run = (starting.get(project) ?? Promise.resolve()).then(() =>
-    startServer(project, root, args.data.command, origin),
-  )
+  return enqueue(project, () => startServer(project, root, args.data.command, origin))
+}
+function enqueue<T>(project: string, work: () => Promise<T>): Promise<T> {
+  const run = (starting.get(project) ?? Promise.resolve()).then(work)
   starting.set(
     project,
     run.catch(() => {}),
@@ -308,36 +309,179 @@ async function startServer(
 ) {
   command = withDependencies(root, command)
   const current = [...processes.values()].find((entry) => entry.project === project)
-  // `npm install && npm run dev` (Browser, o antes de instalar) y `npm run dev` son el mismo servidor.
-  if (current?.code === null && withoutInstall(current.command) === withoutInstall(command))
+  // `npm install && npm run dev` (Browser, o antes de instalar) y `npm run dev` son el mismo servidor; también el
+  // comando tal como se pidió antes de moverle el puerto.
+  const same = (candidate?: string) =>
+    candidate !== undefined && withoutInstall(candidate) === withoutInstall(command)
+  if (current?.code === null && (same(current.command) || same(current.requestedCommand)))
     return { entry: current, text: renderDevAlreadyRunning() }
   if (current) {
     const previous = current.session
     current.generation = (current.generation ?? 0) + 1
     await previous?.close()
   }
-  const assigned = await assignPort(project, command)
-  const fields = {
-    root,
-    command: assigned.command,
-    requestedCommand: assigned.command !== command ? command : undefined,
-    origin,
-    ...assigned.fields,
-  }
-  if (current) return launch(Object.assign(current, fields))
-  return launch({
-    id: randomUUID(),
-    project,
-    code: null,
-    buffer: Buffer.alloc(0),
-    subscribers: new Set(),
-    ...fields,
+  return withPortLock(async () => {
+    let assigned: Awaited<ReturnType<typeof assignPort>>
+    try {
+      assigned = await assignPort(project, command)
+    } catch (error) {
+      // El proceso anterior ya se cerró: la entrada no puede seguir figurando activa.
+      if (current) exited(current, 1)
+      throw error
+    }
+    const fields = {
+      root,
+      command: assigned.command,
+      requestedCommand: assigned.command !== command ? command : undefined,
+      origin,
+      ...assigned.fields,
+    }
+    if (current) return launch(Object.assign(current, fields))
+    return launch({
+      id: randomUUID(),
+      project,
+      code: null,
+      buffer: Buffer.alloc(0),
+      subscribers: new Set(),
+      ...fields,
+    })
   })
 }
+function exited(entry: Managed, code: number) {
+  entry.code = code
+  for (const notify of entry.subscribers) notify({ type: 'exit', code })
+}
+/**
+ * Elegir puerto y registrar la entrada van juntos y en serie entre proyectos: si dos leyeran las reservas antes de
+ * que el otro registre la suya, ambos tomarían el mismo puerto.
+ */
+let portQueue: Promise<unknown> = Promise.resolve()
+function withPortLock<T>(work: () => Promise<T>): Promise<T> {
+  const run = portQueue.then(work)
+  portQueue = run.catch(() => {})
+  return run
+}
 
-/** `--port 3000`, `-p 8080`, `-p8080`, `--listen=3000`, `python3 -m http.server 8000`. */
-const PORT_IN_COMMAND =
-  /((?:^|\s)(?:--port|-p|-l|--listen)(?:=|\s+)?|http\.server\s+)(\d{2,5})(?=$|[\s;&|])/
+type Token = { start: number; end: number; value: string }
+type Segment = Token[] & { background?: boolean }
+
+/** Palabras del comando por segmento (`&&`, `||`, `;`, `&`) sin lo que va tras una tubería; comillas y escapes resueltos. */
+function commandSegments(command: string): Segment[] {
+  const segments: Segment[] = [[]]
+  let token: Token | undefined
+  let quote = ''
+  let piped = false
+  const close = (at: number) => {
+    if (token) segments.at(-1)?.push({ ...token, end: at })
+    token = undefined
+  }
+  for (let i = 0; i < command.length; i++) {
+    const char = command[i] ?? ''
+    if (quote) {
+      if (char === quote) quote = ''
+      else if (char === '\\' && quote === '"') {
+        i++
+        if (token) token.value += command[i] ?? ''
+      } else if (token) token.value += char
+      continue
+    }
+    if (char === '#' && (i === 0 || /[\s;&|]/.test(command[i - 1] ?? ''))) {
+      const newline = command.indexOf('\n', i)
+      i = (newline === -1 ? command.length : newline) - 1
+      continue
+    }
+    // `2>&1`, `&>log`: el `&` de una redirección no separa comandos.
+    const redirect = char === '&' && (command[i - 1] === '>' || command[i + 1] === '>')
+    if (char === '\n' || char === ';' || ((char === '&' || char === '|') && !redirect)) {
+      close(i)
+      const doubled = command[i + 1] === char
+      // `|&` es una tubería que también lleva stderr.
+      if (doubled || (char === '|' && command[i + 1] === '&')) i++
+      // `vite | tee log`: el servidor es la primera etapa; lo que sigue a la tubería no cuenta.
+      if (char === '|' && !doubled) piped = true
+      else {
+        const last = segments.at(-1)
+        if (char === '&' && !doubled && last) last.background = true
+        piped = false
+        segments.push([])
+      }
+      continue
+    }
+    if (/\s/.test(char)) {
+      close(i)
+      continue
+    }
+    if (piped) {
+      if (char === "'" || char === '"') quote = char
+      else if (char === '\\') i++
+      continue
+    }
+    // `\` + salto de línea: la shell lo borra y la palabra sigue.
+    if (char === '\\' && command[i + 1] === '\n') {
+      i++
+      continue
+    }
+    token ??= { start: i, end: i, value: '' }
+    if (char === "'" || char === '"') quote = char
+    else if (char === '\\') token.value += command[++i] ?? ''
+    else token.value += char
+  }
+  close(command.length)
+  // Con una comilla sin cerrar la shell no arranca nada: no hay puerto que leer.
+  return quote ? [] : segments.filter((segment) => segment.length > 0)
+}
+
+const PORT_FLAGS = new Set(['--port', '-p', '-l', '--listen'])
+const HTTP_SERVER_OPTIONS = new Set(['--bind', '-b', '--directory', '-d', '--protocol'])
+const isPort = (value: string) => /^\d{2,5}$/.test(value) && Number(value) <= 65535
+
+/**
+ * El token con el puerto del servidor: `--port 3000`, `-p8080`, `--listen=3000`, `--port "5173"`,
+ * `python3 -m http.server [--bind H] 8000`. Solo el último segmento arranca el servidor: `mkdir -p 5173` no es un
+ * puerto, ni lo que va entre comillas de otro argumento.
+ */
+function portToken(command: string): { token: Token; port: number } | undefined {
+  const segments = commandSegments(command)
+  // El servidor es el último comando o uno lanzado en segundo plano (`vite --port 5173 & wait`).
+  const candidates = [
+    segments.at(-1),
+    ...segments.filter((segment) => segment.background).reverse(),
+  ]
+  for (const tokens of candidates) {
+    const found = tokens && portInSegment(tokens)
+    if (found) return found
+  }
+  return undefined
+}
+function portInSegment(tokens: Token[]): { token: Token; port: number } | undefined {
+  for (let i = 0; i < tokens.length; i++) {
+    const { value } = tokens[i] as Token
+    const next = tokens[i + 1]
+    const inline = value.match(/^(?:--port=|--listen=|-p=?)(\d+)$/)?.[1]
+    if (inline && isPort(inline)) return { token: tokens[i] as Token, port: Number(inline) }
+    if (PORT_FLAGS.has(value) && next && isPort(next.value))
+      return { token: next, port: Number(next.value) }
+    if (value === 'http.server') {
+      for (let j = i + 1; j < tokens.length; j++) {
+        const option = (tokens[j] as Token).value
+        if (HTTP_SERVER_OPTIONS.has(option)) j++
+        else if (isPort(option)) return { token: tokens[j] as Token, port: Number(option) }
+        else if (!option.startsWith('-')) break
+      }
+    }
+  }
+  return undefined
+}
+export function commandPort(command: string): number | undefined {
+  return portToken(command)?.port
+}
+export function withPort(command: string, port: number): string {
+  const found = portToken(command)
+  if (!found) return command
+  // Se escribe la forma sin comillas ni escapes: `5\173` reescrito a ciegas llegaría como otro número.
+  const { start, end, value } = found.token
+  return command.slice(0, start) + value.replace(/\d+$/, String(port)) + command.slice(end)
+}
 
 /** Sonda de puerto: los tests la sustituyen para no depender de lo que escuche la máquina. */
 export const devPortProbe = { inUse: portInUse }
@@ -347,21 +491,21 @@ export const devPortProbe = { inUse: portInUse }
  * y otro en IPv6, y `localhost` abría el del otro proyecto. El puerto fijo del comando se respeta si está libre.
  */
 async function assignPort(project: string, command: string) {
-  const requested = Number(command.match(PORT_IN_COMMAND)?.[2]) || undefined
+  const requested = commandPort(command)
   const reserved = new Set(
     [...processes.values()]
       .filter((entry) => entry.project !== project && entry.code === null)
       .flatMap((entry) => [entry.port, devProcessInfo(entry).port]),
   )
   let port = requested ?? DEFAULT_DEV_PORT
+  const last = Math.min(port + 200, 65535)
   while (reserved.has(port) || (await devPortProbe.inUse(port))) {
+    if (port >= last) throw new Error('No free port for the dev server')
     port++
-    if (port > (requested ?? DEFAULT_DEV_PORT) + 200)
-      throw new Error('No free port for the dev server')
   }
   const moved = requested !== undefined && port !== requested
   return {
-    command: moved ? command.replace(PORT_IN_COMMAND, `$1${port}`) : command,
+    command: moved ? withPort(command, port) : command,
     fields: { port, portNote: moved ? renderDevPortMoved(requested, port) : undefined },
   }
 }
@@ -394,23 +538,37 @@ function portIsFree(port: number): Promise<boolean> {
     socket.setTimeout(100, () => finish(false))
   })
 }
-export async function stopDevProcess(entry: Managed, probe = portIsFree) {
-  // Un reemplazo en curso termina antes de parar: si no, su proceso nuevo sobreviviría al Stop.
-  await starting.get(entry.project)
-  const { port } = devProcessInfo(entry)
-  await entry.session?.close()
-  if (port === undefined) return { portFree: true }
-  const deadline = Date.now() + 3000
-  do {
-    if (await probe(port)) return { portFree: true }
-    if (Date.now() >= deadline) break
-    await Bun.sleep(100)
-  } while (Date.now() < deadline)
-  return { portFree: false }
+export function stopDevProcess(entry: Managed, probe = portIsFree) {
+  // En la cola del proyecto: un reemplazo o Restart en curso termina antes de parar, o su proceso sobreviviría al Stop.
+  return enqueue(entry.project, async () => {
+    const { port } = devProcessInfo(entry)
+    await entry.session?.close()
+    if (port === undefined) return { portFree: true }
+    const deadline = Date.now() + 3000
+    do {
+      if (await probe(port)) return { portFree: true }
+      if (Date.now() >= deadline) break
+      await Bun.sleep(100)
+    } while (Date.now() < deadline)
+    return { portFree: false }
+  })
 }
+/** Restart vuelve a pedir puerto: mientras estuvo parado, otro proyecto pudo tomar el suyo. */
 export function restartDevProcess(entry: Managed) {
-  if (entry.code === null) return { entry, text: renderDevAlreadyRunning() }
-  return launch(entry)
+  // En la cola del proyecto, como los arranques: Stop la espera y un reemplazo en curso no queda huérfano.
+  return enqueue(entry.project, async () => {
+    if (entry.code === null) return { entry, text: renderDevAlreadyRunning() }
+    const requested = entry.requestedCommand ?? entry.command
+    return withPortLock(async () => {
+      const assigned = await assignPort(entry.project, requested)
+      Object.assign(entry, {
+        command: assigned.command,
+        requestedCommand: assigned.command !== requested ? requested : undefined,
+        ...assigned.fields,
+      })
+      return launch(entry)
+    })
+  })
 }
 export function subscribeDevProcess(entry: Managed, notify: (event: Event) => void) {
   entry.subscribers.add(notify)

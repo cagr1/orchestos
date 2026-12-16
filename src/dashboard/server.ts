@@ -591,7 +591,7 @@ export async function route(
           const { portFree } = await stopDevProcess(entry)
           return Response.json({ ...devProcessInfo(entry), portFree })
         }
-        restartDevProcess(entry)
+        await restartDevProcess(entry)
         return Response.json(devProcessInfo(entry))
       }
       return errorResponse('Method not allowed', 405)

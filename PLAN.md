@@ -286,14 +286,17 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   proyectos), en `PORT`; un puerto fijo ocupado se reescribe y el agente recibe `dev-port-moved.md`; sitio estático
   sin `package.json` → `npx --yes http-server . -p 5173 -c-1`; el paso del chat guarda el comando como target.
   Tests: `dev-processes.test.ts` (USO.105 ×2), `step-event.test.ts`. Gate en vivo: `docs/done/evidence/USO.105/live.log`.
-- [ ] **USO.105.1 — Seis defectos de USO.105 (QA Codex, 12-15, reproducidos en memoria).** En
-  `src/dashboard/dev-processes.ts`: (1) dos proyectos que arrancan a la vez reciben el mismo puerto (reservas leídas
-  antes de esperar la sonda; serializar la asignación); (2) Restart reusa un puerto que ya tomó otro proyecto;
-  (3) la regex reescribe lo que no es puerto (`mkdir -p 5173 && … -p 8080`): limitarla al segmento del servidor;
-  (4) puerto entre comillas (`--port "5173"`) o tras `--bind` en `python -m http.server` no se reescribe; (5) repetir el
-  mismo comando tras moverle el puerto reinicia el servidor (compara reescrito con original); (6) si la asignación falla
-  en un reemplazo, la entrada queda activa con el proceso cerrado, y la búsqueda puede sondear 65536. Cada uno con su
-  test en rojo. Informe: QA Codex sobre `3f4b4ff2`.
+- [x] **USO.105.1 — Seis defectos de USO.105 (QA Codex, 12-15, reproducidos en memoria).** En
+  `src/dashboard/dev-processes.ts`: (1) dos proyectos que arrancan a la vez reciben el mismo puerto; (2) Restart reusa
+  un puerto que ya tomó otro proyecto; (3) la regex reescribe lo que no es puerto (`mkdir -p 5173 && … -p 8080`);
+  (4) `--port "5173"` o `--bind` en `python -m http.server`; (5) repetir el comando tras moverle el puerto reinicia;
+  (6) fallo a mitad de reemplazo deja la entrada activa y la búsqueda puede sondear 65536. Hecho (12-16): elegir
+  puerto y registrar la entrada en serie entre proyectos (`withPortLock`); Restart y Stop en la cola del proyecto
+  (`enqueue`) y Restart vuelve a pedir puerto; el puerto se lee por palabras del comando (`commandSegments`/
+  `portToken`: comillas, escapes, comentarios, `2>&1`, `|&`, `&` en segundo plano, solo el comando del servidor) y se
+  reescribe en forma canónica; repetir compara también con el comando pedido; sin puerto libre la entrada queda
+  cerrada; tope 65535. 3 rondas de qa Codex (14 hallazgos, todos con test). 29/29 en el archivo, suite 3898/0.
+  Ejecutado por: Opus.
 - [ ] **USO.107 — El agente opera el navegador para verificar.** (Carlos, 12-15) El Preview (Playwright) solo tiene
   navigate/screenshot/console/click. Agregar `preview_scroll` (rueda real, por píxeles o hasta un elemento: Lenis y
   GSAP ScrollTrigger solo reaccionan a eventos reales), `preview_hover` (elemento o coordenadas), `preview_type`

@@ -8,6 +8,7 @@ import { RUN_IN_TERMINAL_RESPONSE } from '../mcp/run-in-terminal.ts'
 import { handleMcpMessage } from '../mcp/server.ts'
 import { loadOrCreateDashboardToken } from './auth-token.ts'
 import {
+  commandPort,
   describeDevStart,
   devCommand,
   devPortProbe,
@@ -24,6 +25,7 @@ import {
   stopDevProcesses,
   subscribeDevProcess,
   withDependencies,
+  withPort,
 } from './dev-processes.ts'
 import { startServer } from './server.ts'
 
@@ -275,7 +277,7 @@ test('detects the first local URL in ANSI Vite output and clears it on Restart',
   expect(devProcessInfo(entry)).toMatchObject({ url: 'http://localhost:5173/', port: 5173 })
   expect(await stopDevProcess(entry, async () => true)).toEqual({ portFree: true })
   await until(() => entry.code !== null)
-  restartDevProcess(entry)
+  await restartDevProcess(entry)
   expect(entry.url).toBeUndefined()
   expect(devProcessInfo(entry).port).toBeUndefined()
 })
@@ -481,7 +483,7 @@ test('NORTE.2.14 qa: Stop during a replacement stops the new process; a failed s
   await expect(startDevProcess('uso63-process', file, { command: 'sleep 12' })).rejects.toThrow()
   expect(listDevProcesses('uso63-process')[0]?.code).not.toBeNull()
   // Ya no dice "Already running": intenta arrancar de verdad y falla igual.
-  expect(() => restartDevProcess(entry)).toThrow('ENOTDIR')
+  await expect(restartDevProcess(entry)).rejects.toThrow('ENOTDIR')
 })
 test('NORTE.2.14 qa: an agent call replaced before its URL is told so, not given the newer URL', async () => {
   const root = fixture()
@@ -566,7 +568,7 @@ test('NORTE.2.15 qa: an install lifecycle script does not install twice', () => 
 
 test('USO.105 each project gets its own free port: PORT env, a taken fixed port is moved and the agent is told', async () => {
   const serve = (label: string) =>
-    `printf '${label} http://localhost:%s/ %s\\n' "$PORT" -p 5173; sleep 30`
+    `sh -c 'printf "${label} http://localhost:%s/\\n" "$PORT"; sleep 30' srv -p 5173`
   const projectRoot = () => {
     const root = mkdtempSync(join(tmpdir(), 'uso105-'))
     roots.push(root)
@@ -597,4 +599,123 @@ test('USO.105 a static site without package.json gets the standard server comman
   expect(projectDevCommand(root)).toBe(STATIC_SERVER_COMMAND)
   writeFileSync(join(root, 'package.json'), '{"scripts":{"dev":"vite"}}')
   expect(projectDevCommand(root)).toContain('run dev')
+})
+
+const uso1051Root = () => {
+  const root = mkdtempSync(join(tmpdir(), 'uso1051-'))
+  roots.push(root)
+  return root
+}
+test('USO.105.1 (1) two projects starting at once get different ports', async () => {
+  devPortProbe.inUse = async (port) => {
+    await Bun.sleep(20)
+    return busyPorts.has(port)
+  }
+  const [a, b] = await Promise.all([
+    startDevProcess('uso1051-a', uso1051Root(), { command: 'sleep 30' }),
+    startDevProcess('uso1051-b', uso1051Root(), { command: 'sleep 30' }),
+  ])
+  expect(a.entry.port).not.toBe(b.entry.port)
+})
+test('USO.105.1 (2) Restart does not reuse a port another project took meanwhile', async () => {
+  const first = await startDevProcess('uso1051-a', uso1051Root(), { command: 'true' })
+  await until(() => first.entry.code !== null)
+  expect(first.entry.port).toBe(5173)
+  const other = await startDevProcess('uso1051-b', uso1051Root(), { command: 'sleep 30' })
+  expect(other.entry.port).toBe(5173)
+  await restartDevProcess(first.entry)
+  expect(first.entry.port).not.toBe(5173)
+})
+test('USO.105.1 (3)(4) only the server port is read and rewritten, quoted or after --bind', () => {
+  expect(commandPort('mkdir -p 5173 && npm run dev')).toBeUndefined()
+  expect(withPort('mkdir -p 5173 && npx http-server -p 8080', 8081)).toBe(
+    'mkdir -p 5173 && npx http-server -p 8081',
+  )
+  expect(commandPort('vite --port "5173"')).toBe(5173)
+  expect(withPort("vite --port '5173'", 5174)).toBe('vite --port 5174')
+  expect(commandPort('python3 -m http.server --bind 127.0.0.1 8000')).toBe(8000)
+  expect(withPort('python3 -m http.server --bind 127.0.0.1 8000', 8001)).toBe(
+    'python3 -m http.server --bind 127.0.0.1 8001',
+  )
+  expect(commandPort('python3 -m http.server 8000 --bind 127.0.0.1')).toBe(8000)
+  expect(commandPort('vite --port=3000 | tee log')).toBe(3000)
+  expect(commandPort("sh -c 'a && b' srv -p 4000")).toBe(4000)
+  expect(commandPort("vite --port 4000 && echo 'a; b'")).toBeUndefined()
+  expect(withPort('LABEL="x -p 1234 y" vite --port 5173', 5174)).toBe(
+    'LABEL="x -p 1234 y" vite --port 5174',
+  )
+  expect(withPort('vite --port 5173;', 5174)).toBe('vite --port 5174;')
+  expect(commandPort('python3 -m http.server --bind=127.0.0.1 "8000"')).toBe(8000)
+  expect(
+    withPort('python3 -m http.server --directory "/tmp/my site" --bind 127.0.0.1 "8000"', 8001),
+  ).toBe('python3 -m http.server --directory "/tmp/my site" --bind 127.0.0.1 8001')
+  expect(withPort('vite --port="5173"', 5174)).toBe('vite --port=5174')
+  expect(withPort(String.raw`vite --port 5\173`, 5174)).toBe('vite --port 5174')
+  expect(commandPort('vite --port 5173 2>&1 | tee dev.log')).toBe(5173)
+  expect(commandPort('vite --port 5173 |& tee dev.log')).toBe(5173)
+  expect(commandPort('vite --port 5173 &> dev.log')).toBe(5173)
+  expect(commandPort('vite --port 5173 # build; preview')).toBe(5173)
+  expect(commandPort('vite --port "5173')).toBeUndefined()
+  expect(withPort('npx http-server -p=8080', 8081)).toBe('npx http-server -p=8081')
+  expect(commandPort('npm run dev -- --port \\\n 5173')).toBe(5173)
+  expect(commandPort('vite --port 5173 & wait')).toBe(5173)
+  expect(commandPort('true --port 65536')).toBeUndefined()
+  expect(commandPort("vite --port 4000 | grep 'a; b'")).toBe(4000)
+})
+test('USO.105.1 (5) repeating a command whose port was moved does not restart the server', async () => {
+  busyPorts.add(5173)
+  const root = uso1051Root()
+  const command = "sh -c 'sleep 30' srv -p 5173"
+  const first = await startDevProcess('uso1051-a', root, { command })
+  expect(first.entry.port).toBe(5174)
+  const generation = first.entry.generation
+  const again = await startDevProcess('uso1051-a', root, { command })
+  expect(again.entry.generation).toBe(generation)
+})
+test('USO.105.1 (6) a failed port search leaves no live entry and never probes past 65535', async () => {
+  const root = uso1051Root()
+  const { entry } = await startDevProcess('uso1051-a', root, { command: 'sleep 30' })
+  const probed: number[] = []
+  devPortProbe.inUse = async (port) => {
+    probed.push(port)
+    return true
+  }
+  await expect(startDevProcess('uso1051-a', root, { command: 'sleep 31' })).rejects.toThrow(
+    'No free port',
+  )
+  expect(entry.code).not.toBeNull()
+  probed.length = 0
+  await expect(
+    startDevProcess('uso1051-b', uso1051Root(), { command: "sh -c 'sleep 30' srv --port 65535" }),
+  ).rejects.toThrow('No free port')
+  expect(Math.max(...probed)).toBeLessThanOrEqual(65535)
+})
+test('USO.105.1 qa: Restart waits for a replacement in course and Stop waits for Restart', async () => {
+  const root = uso1051Root()
+  const { entry } = await startDevProcess('uso1051-a', root, { command: 'true' })
+  await until(() => entry.code !== null)
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  devPortProbe.inUse = async (port) => {
+    await gate
+    return busyPorts.has(port)
+  }
+  const replacing = startDevProcess('uso1051-a', root, { command: 'sleep 31' })
+  const restarting = restartDevProcess(entry)
+  const stopping = stopDevProcess(entry, async () => true)
+  release()
+  await Promise.all([replacing, restarting])
+  await stopping
+  expect(entry.command).toBe('sleep 31')
+  await until(() => entry.code !== null)
+  expect(listDevProcesses('uso1051-a')).toHaveLength(1)
+})
+test('USO.105.1 qa: Restart right after Stop starts the server again', async () => {
+  const { entry } = await startDevProcess('uso1051-a', uso1051Root(), { command: 'sleep 30' })
+  const generation = entry.generation
+  await Promise.all([stopDevProcess(entry, async () => true), restartDevProcess(entry)])
+  expect(entry.generation).toBe((generation ?? 0) + 1)
+  expect(entry.code).toBeNull()
 })
