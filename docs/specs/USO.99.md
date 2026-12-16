@@ -1,6 +1,6 @@
 # USO.99 — Plan corto: la tarea arranca con progreso
 
-Estado: espera GO de Carlos (toca el prompt de todo ejecutor). Patrón: Anthropic, *Effective harnesses for
+Estado: GO de Carlos 2026-12-16 (toca el prompt de todo ejecutor). Patrón: Anthropic, *Effective harnesses for
 long-running agents* (al arrancar: progreso + git log + pendientes) y *Effective context engineering* (contexto mínimo).
 
 ## Problema (verificado)

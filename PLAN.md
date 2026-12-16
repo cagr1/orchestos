@@ -76,7 +76,7 @@ Etapa cerrada el 12-16: USO.108, USO.70.4 y USO.70 en `docs/done/bloque-USO.md`.
 
 ### 3. Tarea y verificador
 
-- [ ] **USO.99 — La tarea arranca con progreso: commits recientes y memoria de sus dependencias.** (mismo análisis)
+- [ ] **USO.99 — La tarea arranca con progreso: commits recientes y memoria de sus dependencias.** (mismo análisis; GO de Carlos 12-16)
   `buildPrompt` (`src/run/prompt.ts:17-25`) no recibe memoria, `git log` ni `NEXT.md`; la memoria `task/<id>` que
   guarda `recordTaskMemory` (`src/db/task-memory.ts:49`) nunca llega a un ejecutor. Propuesta: bloque de ~10 líneas
   con tope de tokens (últimos commits sobre el área de la tarea, memoria de sus dependencias). Plan corto antes.
@@ -127,7 +127,7 @@ Etapa cerrada el 12-16: USO.108, USO.70.4 y USO.70 en `docs/done/bloque-USO.md`.
   `ToolchainProbe`) y onda con el acento del tema, no colores nuevos. Micrófono junto a enviar; Listening + m:ss +
   onda por energía real + cancelar/confirmar; inserta texto editable, nunca envía solo; Escape conserva el borrador.
   Primer paso: muestra real en macOS y Windows antes de fijar modelo. Gate del spec con micrófono físico.
-- [ ] **USO.107 — El agente opera el navegador para verificar.** (Carlos, 12-15) El Preview (Playwright) solo tiene
+- [ ] **USO.107 — El agente opera el navegador para verificar.** (Carlos, 12-15; GO con USO.66 el 12-16) El Preview (Playwright) solo tiene
   navigate/screenshot/console/click. Agregar `preview_scroll` (rueda real, por píxeles o hasta un elemento: Lenis y
   GSAP ScrollTrigger solo reaccionan a eventos reales), `preview_hover` (elemento o coordenadas), `preview_type`
   (campo + Enter opcional) y `preview_resize` (móvil/tablet/escritorio). Plantillas, tests, registro en Claude/Codex/
@@ -281,9 +281,6 @@ Al descongelar, cada uno se revisa contra el norte antes de tomarse (Carlos, 202
 
 ## Decisiones pendientes de Carlos
 
-- **GO a USO.99** (la tarea arranca con commits recientes y memoria de sus dependencias, `docs/specs/USO.99.md`):
-  recomendado. Sin GO, la etapa 3 empieza en VER.3.
-- **GO a USO.107 + USO.66** (el agente opera el mismo navegador que ve Carlos): necesario antes de la etapa 4.
 - **Modelo de NORTE**: con NORTE.1.5 usa la config del proyecto (Luna ejecuta); queda decidir si alguna corrida mide
   Opus de ejecutor (~7 USD, ~la mitad de una ventana de 5 h).
 - Estados de sesión `ended` con **resume/fork** (§C.3) — PI y Codex los tienen; OrchestOS no (anotado en UI.8;

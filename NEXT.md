@@ -19,13 +19,13 @@ vault (`Videos/orchestos-historia.md`, próximo a grabar; faltan datos de Carlos
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. **Etapa 2 (en curso):** UX.1 cerrado 12-16 (1c `97c3dfd1`, 1a `d5f9c333`, 1b `df0673a5`) → UX.2a → UX.2b +
    USO.80 (spec `docs/specs/UX.md` § 02).
-2. **Etapa 3:** USO.99 (si hay GO) → VER.3 (3.1 + VER.2, 3.2) → VER.5 → VER.4 → VER.6 + LRN.2.
-3. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (con GO).
+2. **Etapa 3:** USO.99 (GO 12-16) → VER.3 (3.1 + VER.2, 3.2) → VER.5 → VER.4 → VER.6 + LRN.2.
+3. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
 4. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
 5. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
 
 ## Decisiones pendientes
-- GO a USO.99 (recomendado) y a USO.107 + USO.66 — `PLAN.md` § Decisiones pendientes.
+- Ninguna abierta del lote: GO a USO.99 y a USO.107 + USO.66 (Carlos, 12-16).
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.2 lo toca)
 - USO.88 (cierre tras `result` con hijo en segundo plano): la corrida 9 murió por cupo antes de probarlo.
