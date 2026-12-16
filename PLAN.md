@@ -41,9 +41,11 @@ Etapa cerrada el 12-16: USO.108, USO.70.4 y USO.70 en `docs/done/bloque-USO.md`.
   Start (USO.106). Gate del spec: 1440/1280/1024/979/780/779, arrastre sobre iframe sin recargarlo, 125 % de zoom.
   - [x] **UX.1c — Destino caído: "Unavailable" con Retry/Start.** Cabecera `x-orchestos-preview-unavailable` en el 502
     del proxy; Start vuelve a la URL pedida. Gate `ux1c-unavailable` 4/4 (`docs/done/evidence/UX.1c/`).
+    Texto visible: "Unavailable", "Retry", "Start" (contrato de `UX.md` § 01; un ícono solo no dice que el destino cayó).
   - [x] **UX.1a — Geometría única.** `layout/dev-geometry.ts` (`computeDevLayout`, una clave `orchestos-dev-widths`
     que migra las tres viejas); separador 8/32 px, Escape, doble clic, ARIA. Gate `ux1a-geometry` 10/10: 1440→779 al
     píxel, arrastre sobre el iframe sin recarga, 125 %; `vis6-layout`, `shell-look` siguen verdes (`docs/done/evidence/UX.1a/`).
+    Texto visible: "Back", "Forward" en el menú ··· bajo 280 px (un menú lleva rótulo; los íconos ya están en la barra).
 - [ ] **UX.2a — La línea de actividad dice qué hace y sobre qué.** (`docs/specs/UX.md` § 02) Hoy "Reading/Editing/
   Running" sin objetivo y un pulso común (`TurnActivity.tsx:41,181`). Verbo + archivo relativo + tiempo tabular, en
   Chat y Dev; prioridad error > herramienta pendiente > texto > espera; concurrencia "+N"; "Working" si no hay
