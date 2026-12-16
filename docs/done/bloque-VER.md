@@ -55,3 +55,15 @@ Movidos desde `PLAN.md` el 2026-12-13.
   `ver31b-browser-health` 2/2 (`docs/done/evidence/VER.3.1b/`). Sin probar en vivo: Install real ni estado Missing.
   Texto visible: Browser, Install, Chrome, Edge, Chromium, Missing, Installing…, Checking…, No browser
   Ejecutado por: claude-sonnet-5-5 (criterio), verificado por Opus.
+
+- [x] **VER.3.1 — Criterios tipados: lo ejecutable lo resuelve código, antes del juez.** Unión `Criterion` (strings
+  legados = `judgment`); `file` → `command` → `http`/`dom` en `verifyWeb` → juez; el primer fallo determinista vuelve
+  al agente sin llamar al juez. Tras VER.1.1. Spec: docs/specs/VER.3.1.md
+  Código integrado 12-16 (Sonnet): unión `Criterion`, `src/run/criteria.ts`, `file`→`command`→`http`/`dom`→juez; tests
+  rojos sin el cambio (8) y verdes 144/144; `test:coverage` 3968/0. Falta: prueba en vivo con tarea web real y decidir
+  qué pasa sin navegador → VER.3.1b.
+  En vivo 12-16 (Claude: Sonnet orquesta y juzga, Haiku ejecuta; Codex sin cupo): tarea pedida por chat con
+  `file`/`dom`/`visual`; `file` (check) y `dom` (browser) resueltos por código, solo `visual` al juez. Fallo sembrado
+  (`#hero` ausente): 3 intentos con `CRITERION 2 FAIL dom`, `qa_model` null. Gate `ver31-live` 11/11
+  (`docs/done/evidence/VER.3.1-live.log`). Nota para VER.3.2: el `visual` juzgado vuelve sin `kind` en `qa_criteria_json`.
+  Ejecutado por: claude-sonnet-5-5 (gate) + Opus (verificación).

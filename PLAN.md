@@ -50,12 +50,7 @@ Cerrados 12-16: USO.99 en `docs/done/bloque-USO.md`; VER.3.1b en `docs/done/bloq
   check determinista falló. La tarjeta muestra por criterio qué lo respalda; lo subjetivo dice "juicio", nunca
   "verificado". Va con o justo después de VER.1. Spec con `/effort high` (mismo motivo que VER.1).
   Specs 2026-12-07 (`/effort xhigh`; GO de Carlos el mismo día): VER.3.1 y VER.3.2.
-- [ ] **VER.3.1 — Criterios tipados: lo ejecutable lo resuelve código, antes del juez.** Unión `Criterion` (strings
-  legados = `judgment`); `file` → `command` → `http`/`dom` en `verifyWeb` → juez; el primer fallo determinista vuelve
-  al agente sin llamar al juez. Tras VER.1.1. Spec: docs/specs/VER.3.1.md
-  Código integrado 12-16 (Sonnet): unión `Criterion`, `src/run/criteria.ts`, `file`→`command`→`http`/`dom`→juez; tests
-  rojos sin el cambio (8) y verdes 144/144; `test:coverage` 3968/0. Falta: prueba en vivo con tarea web real y decidir
-  qué pasa sin navegador → VER.3.1b.
+  VER.3.1 cerrado 12-16 en `docs/done/bloque-VER.md`.
 - [ ] **VER.2 — El contrato verifica comportamiento, no nombres de archivo.** (La Cosecha, fallo l; problema 8) Para
   cumplir los outputs declarados (`src/pages/*.tsx`) el agente creó reexportaciones de 2 líneas y metió todo en un
   `App.tsx` de 15 KB y un `index.css` de 14 KB escritos en pocas líneas. Los outputs declarados pasan a ser guía; la

@@ -21,7 +21,7 @@ mecánico va a Luna; Codex sin cupo → Haiku/Sonnet (vault `method/`, `de047f2`
 1. **`chat-turn-details`** (gate arreglado en `b6031a99`): correr
    `bun run ui:gate chat-turn-details` con cupo de Codex; los pasos de esfuerzo ya pasan, el turno real se cortó por cupo.
 2. **Etapa 2:** USO.80 (color por rol): GO 12-16, spec `docs/specs/USO.80.md` listo para `criterio`.
-3. **Etapa 3:** VER.3.1 en vivo (tarea web real) → VER.3.2 → VER.2 → VER.5 → VER.4 → VER.6 + LRN.2.
+3. **Etapa 3:** VER.3.2 → VER.2 → VER.5 → VER.4 → VER.6 + LRN.2.
 4. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
 5. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
 6. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.

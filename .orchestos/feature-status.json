@@ -20,14 +20,6 @@
       "closedDate": null
     },
     {
-      "id": "VER.3.1",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "3. Tarea y verificador",
-      "title": "Criterios tipados: lo ejecutable lo resuelve código, antes del juez",
-      "status": "open",
-      "closedDate": null
-    },
-    {
       "id": "VER.2",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "3. Tarea y verificador",
