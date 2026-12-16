@@ -838,4 +838,63 @@ describe('CHAT.3 Claude API failure fixtures', () => {
     })
     expect(steps[0]?.notice?.kind).toBe('invalid-model')
   })
+
+  const connectionLost = {
+    type: 'assistant',
+    error: 'server_error',
+    is_api_error_message: true,
+    api_error: 'connection_failed',
+    message: {
+      model: '<synthetic>',
+      content: [{ type: 'text', text: 'API Error: Connection lost mid-response.' }],
+    },
+  }
+
+  it('a connection drop that Claude Code retried and finished is not reported as a failure', async () => {
+    overrideBunSpawn(
+      makeMockProc(
+        streamOf(
+          connectionLost,
+          assistantText('La demo ya está lista.'),
+          resultEvent({ subtype: 'success', is_error: false, total_cost_usd: 0.01, usage: {} }),
+        ),
+      ),
+    )
+    const steps: import('../run/executors/step-event.ts').ExecutorStepEvent[] = []
+    const result = await runClaudeChat('/tmp/p', 'sys', 'msg', 5000, undefined, undefined, (step) =>
+      steps.push(step),
+    )
+    expect(result.text).toContain('La demo ya está lista.')
+    expect(steps.filter((step) => step.notice).map((step) => step.notice?.kind)).toEqual([
+      'retrying',
+    ])
+  })
+
+  it('a connection drop in a subagent does not fail the main turn', async () => {
+    overrideBunSpawn(
+      makeMockProc(
+        streamOf(
+          assistantText('Empiezo.'),
+          { ...connectionLost, parent_tool_use_id: 'toolu_child' },
+          resultEvent({ subtype: 'success', is_error: false, total_cost_usd: 0.01, usage: {} }),
+        ),
+      ),
+    )
+    const result = await runClaudeChat('/tmp/p', 'sys', 'msg', 5000)
+    expect(result.text).toContain('Empiezo.')
+  })
+
+  it('a connection drop as the last assistant event still fails', async () => {
+    overrideBunSpawn(
+      makeMockProc(
+        streamOf(
+          assistantText('Empiezo.'),
+          connectionLost,
+          resultEvent({ subtype: 'success', is_error: false, total_cost_usd: 0.01, usage: {} }),
+        ),
+      ),
+    )
+    const error = await runClaudeChat('/tmp/p', 'sys', 'msg', 5000).catch((error) => error)
+    expect(error).toBeInstanceOf(Error)
+  })
 })

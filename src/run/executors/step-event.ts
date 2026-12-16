@@ -144,12 +144,19 @@ export function claudeEventToStep(raw: unknown): ExecutorStepEvent[] {
     ]
   }
   if (evt.type === 'assistant' && retry.error) {
-    const notice = cliFailureNotice(
-      retry.error,
-      'Claude Code CLI',
-      undefined,
-      claudeFailureKind(retry.error),
-    )
+    const kind = claudeFailureKind(retry.error)
+    // Un corte en mitad del stream lo reintenta Claude Code; si se rinde, el `result` trae el fallo definitivo.
+    if (kind === 'overloaded') {
+      const message = `Claude Code CLI lost the response (${retry.error}); retrying.`
+      return [
+        {
+          type: 'notice',
+          label: message,
+          notice: { kind: 'retrying', message, detail: JSON.stringify(raw) },
+        },
+      ]
+    }
+    const notice = cliFailureNotice(retry.error, 'Claude Code CLI', undefined, kind)
     return [
       { type: 'notice', label: notice.message, notice: { ...notice, detail: JSON.stringify(raw) } },
     ]

@@ -500,7 +500,10 @@ async function runClaudeCode(
         resultLine = line
         settleAfterResult()
       }
-      if (evt?.type === 'assistant' && typeof evt.error === 'string') apiError = evt.error
+      // Solo el hilo principal decide el turno; Claude Code reintenta tras un corte, y si el hilo vuelve a
+      // responder, el error quedó atrás.
+      if (evt?.type === 'assistant' && evt.parent_tool_use_id == null)
+        apiError = typeof evt.error === 'string' ? evt.error : undefined
       if (evt?.type === 'assistant' && evt.message?.usage && evt.parent_tool_use_id == null) {
         const u = evt.message.usage
         if (typeof evt.message.id === 'string') {
