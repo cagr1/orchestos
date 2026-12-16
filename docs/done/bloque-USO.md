@@ -1353,3 +1353,31 @@ Movidos desde `PLAN.md` el 2026-12-15.
   del root, corregido). Tests: `bun run test:coverage` 3296/0. Falta: gate en vivo (relanzar la tarea en Demo Agro).
   Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 (lockfile en harness, symlink) · revisión qa: 1 defecto, corregido
   Poda 12-16 (auditoría `analizar` Codex, commits verificados por Opus): Hecho: `d93a022a`; ensayo real con Codex `done` + QA pass (`docs/done/evidence/NORTE.2.1/ensayo-1.log`).
+
+## USO.91 — hijos cerrados (movidos de PLAN 2026-12-16)
+
+  - [x] **USO.91.1 — `--parallel`.** Probado 12-11: 62 s, pero 292 fallos `no such table` (la DB de tests del
+    preload no sobrevive al aislamiento por archivo). Diagnosticar y arreglar el preload; medir en macOS y Windows.
+    Hecho 12-11: Bun 1.3.14 en `--parallel` no ejecuta lo que sigue a un `await import()` de nivel superior → el
+    preload carga las migraciones con `require` tras fijar `ORCHESTOS_HOME`; `plan-render.test.ts` importa
+    `renderPlan` de `src/db/plan-doc.ts` (mismo bug). `bun run test:fast` (`--parallel --timeout 20000`): 3584/0 en
+    69 s (serie: 361 s). `test:coverage` en serie sigue verde 3584/0 (coverage con `--parallel` no consolida LCOV en
+    1.3.14: queda en serie, en CI). Regla en `AGENTS.md` § Gates y tests. Windows: pendiente medir allá.
+    Ejecutado por: criterio (diagnóstico y preload); Opus 5.5 (plan-render, script, regla).
+  - [x] **USO.91.2 — Flujo diario con `--changed`** (`bun run test:changed`) y la suite completa en pre-push/CI.
+    Hecho 12-14: `test:changed` = `bun test --changed --parallel --timeout 20000` (grafo de imports de lo no
+    commiteado). Medido: una línea en `src/chat/next-batch.ts` → 39 archivos, 405 tests, 7,7 s; árbol limpio → 0
+    tests, exit 0; `--changed=HEAD~2` → 44 archivos, 8,6 s (suite: 3725 tests, 46 s). Regla en `AGENTS.md` § Gates y
+    tests; pre-push y CI sin cambios (suite completa). Ejecutado por: Opus 5.5; Sin delegación: una línea de script.
+  - [x] **USO.91.3 — Los 16 archivos lentos:** por archivo, ¿qué esperan (sleep, timeouts, git real)? Bajar
+    esperas, mover a una capa "lenta" o borrar lo que repite otro test (con evidencia).
+    Hecho 12-14: diagnóstico (Codex `analizar`, serie 393 s): 16 archivos = 240 s (61 %); 4 esperan relojes
+    (A), 10 usan git/procesos reales (B), ninguno duplica a otro entero (C). Arreglados los A con plazos inyectables
+    (defaults de producción iguales): `cli-updates` 10,1 → 0,16 s, `DevPreviewPanel` 17,0 → 3,3 s,
+    `codex-app-server` 14,2 → 7,4 s, `aud21-task-execution` 35,2 → 15,5 s (bucle `--all` extraído a
+    `runAllTasks` en `src/cli.ts`; los casos cortos siguen por el CLI). Total −50 s en serie; `test:fast` 3730/0.
+    Pendiente (USO.91.4): capa lenta para los B (`worktree-contract`, `harness-worktree-resume`, `sandbox-setup`:
+    65 s) fuera del ciclo rápido y dentro de CI. Ejecutado por: criterio (Codex); revisó el diff Opus 5.5.
+  - [x] **USO.91.4 — Capa lenta para los tests con git/procesos reales.** Descartado 12-14 (Carlos delegó la
+    decisión): `test:changed` ya corre solo lo afectado (8-17 s) y `test:fast` 50-85 s; una capa aparte añade un
+    mecanismo más sin ahorro en el ciclo diario. Se reabre si `test:fast` pasa de 2 min.

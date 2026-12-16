@@ -116,3 +116,194 @@ Movidos desde `PLAN.md` el 2026-12-13.
   Ejecutado por: gpt-6-luna (mecanico); verificó Opus 5.5
 - [x] **NORTE.1.2 — `approvalSince` conserva tiempos viejos (qa).** Hecho 2026-12-05: se limpian las entradas sin
   aprobación pendiente; `run.test.ts` 15/0. Ejecutado por: mecanico; verificó Opus 5.5
+
+## NORTE.2 — hijos cerrados (movidos de PLAN 2026-12-16)
+
+  - [x] **NORTE.2.1 — Ensayo automático antes de hacerlo con Carlos.** (Carlos, 2026-12-10: "no probarlo a medias")
+    Script que recorre proyecto vacío → primera versión → señalar → cambio → primera tarea, con agentes Codex, y
+    deja tiempos y fallos. Spec: `docs/done/specs/NORTE.2.1.md`.
+    Ensayo 1 (12-10, `docs/done/evidence/NORTE.2.1/ensayo-1.log`): A falla a los 20 min — el agente de Dev propuso
+    una tarea en vez de editar; la tarea hizo la web (done, QA pass con build y verificación web) pero el Browser se
+    quedó en `localhost:3000` "Run your dev server…": nadie levanta el servidor. B no corrió. C: USO.59 y USO.60
+    pasan (git solo, tarea done + QA pass en ~2 min); el banner "not a git repository" siguió visible con `.git` ya
+    creado. Enter envió siempre (USO.82 no aparece). Script corregido: la tarea arranca sola, sin botón Run.
+    Ensayo 3 (12-10, tras 2.2–2.5): **A pasa en 3 min 6 s** (edita directo, Browser carga solo). B falla (2.7);
+    C falla (2.8, 2.9). Evidencia: `docs/done/evidence/NORTE.2.1/ensayo-3.json`.
+  - [x] **NORTE.2.2 — Vista previa automática.** OrchestOS levanta el servidor de desarrollo del proyecto y el
+    Browser lo carga solo. GO de Carlos 2026-12-10. Corrección (12-10): el arranque ya existía al abrir el Browser
+    (`DevPreviewPanel.tsx` → `/api/dev-processes/command`, `dev-processes.ts` `projectDevCommand` con install); fallaba
+    porque en un proyecto vacío no hay comando y no reintentaba. Hecho: reintenta cada 1,5 s con el Browser activo
+    hasta ver un proceso vivo con URL o un comando. Test `NORTE.2.2` (rojo sin el arreglo), 7/7. Falta: gate en vivo
+    (ensayo 2). Sin delegación: fix chico del cerebro. Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): sin defectos
+  - [x] **NORTE.2.3 — En Dev el agente edita, no propone tarea.** Salvo que se le pida una tarea. GO de Carlos 2026-12-10.
+    Hecho (código): turno de Dev (`mode: 'code'`, con proyecto, no `/cut`) con `approvalMode` `auto-edit`/`full` →
+    Codex `workspace-write` (también en hilos ya creados, por turno) y Claude `Edit,Write` (+`Bash` en `full`) con
+    `acceptEdits`; `supervised` y Chat siguen en solo lectura. Prompt: edita directo, `create_task` solo si se pide.
+    Tests: 4 nuevos (rojo antes), 85/85; `tsc` 0; `docs/done/evidence/NORTE.2.3/gates.json`. Falta: gate en vivo
+    (ensayo 2 de NORTE.2.1). Spec: `docs/done/specs/NORTE.2.3.md`.
+    Ejecutado por: gpt-6.1-sol (criterio) · revisó el cerebro (claude-opus-5-5)
+  - [x] **NORTE.2.6 — Sin tope de reloj; vigilar inactividad.** (Carlos, 12-10: "un límite de tiempo es jugar CONTRA
+    el agente") Quitar todo tope total sobre trabajo de agente (chat, tareas, app-server de Codex, CLI genérico,
+    OpenCode server; inventario en `/tmp/n26-leer.log`, rehacer si se perdió). Inactividad = sin eventos del agente,
+    sin contar un comando abierto. Decidido (Carlos, 12-10, "5 min es mucho"): **aviso a los 90 s** sin eventos,
+    **recuperación a los 5 min** (terminar el proceso y reintentar una vez en la misma sesión con "continúa donde
+    quedaste"; si vuelve a colgarse, detenido con el motivo a la vista). Un comando abierto no cuenta: se muestra
+    "comando en curso".
+    12-10: el ejecutor paró 3 veces por huecos del spec; `analizar` halló 12 más. Se entrega en dos: 2.6a (este,
+    spec `docs/specs/NORTE.2.6.md`) quita topes, avisa a 90 s y **detiene** a 5 min con motivo; el reintento va en 2.6b.
+    5 paradas del ejecutor sin editar (criterio ×4, criterio-alt ×1), cada una por un caso no cubierto: la plantilla
+    de `delegate` ("si debes decidir algo que el spec no cubre, para") prevalece sobre la regla de ambigüedad del
+    spec. No bloquea NORTE.2 (2.5 da 30 min al turno que edita). Pendiente de Carlos: cómo seguir.
+    Hecho 12-15 (2.6a): vigilante común `src/run/executors/agent-idle.ts` en chat, tareas (Claude, Codex exec y
+    app-server, OpenCode CLI y server, CLI genérico) y `orchestos run --task`; sin topes totales (fuera
+    `chatTurnTimeoutMs`, el máximo de 2 h y el plazo de 10 min del cliente); aviso `No activity · m:ss` a 90 s,
+    `Command running` con comando abierto, detención a 5 min con `No agent activity for 5 min` (tarea: pausa tipada;
+    app-server: solo `turn/interrupt` del turno). Aprobación pendiente no cuenta. QA conserva su timeout
+    (`external.timeoutMs` sigue en la config). Migración 50 (`agent_activity` en pasos) probada sobre copia de la DB
+    real: 951 pasos conservados, `integrity_check` ok. Gates del cerebro: `tsc` 0, `test:coverage` 3743/0,
+    `test:changed` 1973/0, UI en vivo `chat-timeout` 7/7 con capturas miradas (`docs/done/evidence/NORTE.2.6-live.json`).
+    Investigación previa (nadie tiene vigilante completo): `docs/done/evidence/NORTE.2.6/investigacion-2026-12-14.md`.
+    Límite aceptado: con Claude, `result` cierra el turno a 60 s aunque llegue salida después (comportamiento previo).
+    Ejecutado por: gpt-6.2-sol (criterio, 3 corridas; la 1 cortada por cupo) · cerebro: lanzamiento liquidado en el
+    sondeo del cliente (`launchOutcome`) · revisión qa (gpt-6.1-sol): 3 rondas, 7 defectos corregidos
+  - [x] **NORTE.2.14 — Un solo servidor por proyecto; el Browser no lo arranca solo.** (Carlos, 12-10: "al abrir el
+    browser levanta el servidor; lo normal es un botón"; en el ensayo 6 quedaron 4 pestañas de terminal.) Referentes
+    (INS-2026-038; investigación `delegate investigar` + docs leídas 12-10): Claude Code Desktop define el servidor
+    como configuración con nombre (`.claude/launch.json`), lo inicia el agente o el usuario desde un menú "Dev
+    servers" del Browser, se adjunta uno vivo por URL y `autoPort` resuelve el puerto; Replit usa botón Run + `.replit`;
+    ningún referente documentado lo arranca por abrir el preview. Orca: sus docs no lo cubren (no verificado).
+    Plan (GO pendiente):
+    1. Browser sin auto-arranque: servidor vivo → se muestra; si no, botón Start con el comando detectado, y
+       Start/Stop en el encabezado (`DevPreviewPanel.tsx`).
+    2. Un solo servidor por proyecto, identificado por nombre (`dev`), no por el texto del comando: agente y botón
+       arrancan el mismo; arrancarlo de nuevo lo reemplaza en la misma pestaña (`dev-processes.ts`).
+    3. `run_in_terminal` del agente pasa a ser solo para el servidor (nombre y descripción de la herramienta); los
+       comandos de una vez (install, build, test) el agente ya los corre con su propio shell, plegados en el hilo.
+    Fuera: varios servidores (frontend + API), `autoPort`, archivo de configuración propio. Se miden en vivo con
+    Carlos antes de sumarlos.
+    Hecho (GO Carlos 12-10): `dev-processes.ts` un proceso por proyecto, reemplazo en la misma entrada (generation,
+    arranques en serie, Stop espera el reemplazo, fallo de arranque no deja `code: null`); `describeDevStart` avisa
+    "Replaced by"; `DevPreviewPanel.tsx` sin POST al abrir, Start (centro o línea de estado), sigue al servidor
+    nuevo; `OpenCodeTerminal.tsx` evento `start`; `App.tsx` re-etiqueta; `run_in_terminal` solo servidor en modo
+    edición (`chat-context.ts`; el chat de solo lectura de Claude no cambia). Tests NORTE.2.14 rojos sin el arreglo.
+    qa (gpt-6.1-sol): 7 defectos, corregidos con test cada uno de los de backend y el de seguimiento del Browser.
+    Gate en vivo: `docs/done/evidence/NORTE.2.14/live.json` (sin auto-arranque, Start, reemplazo en la misma
+    pestaña, Browser en el servidor nuevo; capturas miradas). Sin delegación (plantilla de `delegate` en decisión).
+    Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): 7 defectos, corregidos
+  Ensayo 9 (12-14, tras VIS.7.3 y NORTE.2.15, `docs/done/evidence/NORTE.2.1/ensayo-9.json`): A 3 min 5 s (edita
+  directo, una sola terminal `npm install && npm run dev`), B 37 s, C 2 min 52 s (done, QA pass). Gate en vivo de
+  2.1, 2.2, 2.3 y 2.5: cerrados. Visto y anotado: en B una captura del agente en el chat salió en blanco (la tomó
+  antes de pintar); no bloquea.
+  - [x] **NORTE.2.15 — Sin red, el agente no instala y el Browser queda en blanco.** (ensayo 7, 12-14) NORTE.2.14
+    mandó la instalación a la shell del agente; la de Codex (`workspace-write`) no tiene red: `npm install` →
+    `ENOTCACHED`, el agente improvisó un servidor estático con React por CDN y el Browser quedó en la primera carga
+    rota (sin recarga en vivo). Hecho: `withDependencies` (`dev-processes.ts`) antepone `<pm> install &&` en la
+    terminal de Dev (con red) a un script real de `package.json` sin `node_modules`; `npm install && npm run dev` y
+    `npm run dev` son el mismo servidor (no reinicia). Descripción de `run_in_terminal` al día. Tests `NORTE.2.15` (4,
+    rojo sin el arreglo), 17/17. Ensayo 8: A en 2 min 11 s con una sola terminal; B falló por el ensayo (título con
+    `<br>`, comparado ahora por texto visible). Las "4 terminales" del ensayo 6 ya no salen desde 2.14.
+    Evidencia: `docs/done/evidence/NORTE.2.1/ensayo-7.json`, `ensayo-8.json`.
+    Sin delegación: fix chico del cerebro. Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): 3 rondas,
+    6 defectos corregidos
+  - [x] **NORTE.2.6c — La tarjeta de tarea puede perder pasos al relanzar.** (qa ronda 2 de 2.6a) `TaskCard.tsx`
+    guardaba `since=<último seq>` y `clearRunSteps` reinicia `seq` en 1 al relanzar: los pasos del intento nuevo no
+    llegaban. Hecho: el cursor es `run_steps.id` (AUTOINCREMENT, no se reutiliza) en `getRunSteps`, la API y la
+    tarjeta. Test `NORTE.2.6c` en `run-steps.test.ts`, rojo 2 de 9 con el código anterior. qa Codex: 2 hallazgos
+    corregidos (`aud19` pasaba un `seq` como cursor; `Math.max(...)` con miles de pasos). No reproducido en vivo: la
+    carrera dura milisegundos. Ejecutado por: Opus.
+  - [x] **NORTE.2.6b — Reintento único tras 5 min de inactividad.** Spec con huecos cerrados (analizar Codex 12-15;
+    reanudación de OpenCode server verificada en vivo): `docs/done/specs/NORTE.2.6b.md`.
+    - [x] **2.6b.1** — Reglas comunes (presupuesto, costos, texto) + Claude external + Codex exec. Helper
+      `recoverAgentTurn` (`agent-recovery.ts`): un reintento por inactividad (`--resume` / `exec resume` con
+      `continueTurnPrompt`, plantilla en `src/prompts/run/continue.md`; sin ID, prompt original) y aparte un
+      reemplazo de sesión expirada; segundo silencio → `No agent activity for 5 min (2 attempts)`; uso sumado por
+      intento, `(partial)` si falta alguno. Tests con proceso falso (`fixtures/cli-recovery.ts`) en tarea y chat.
+      Ejecutado por Codex (criterio); revisado por Opus (el prompt quedaba literal en código, movido); gates: tsc,
+      lint, `test:changed` 1919/0. Sin prueba en vivo: exige 5 min de silencio real de un CLI.
+    - [x] **2.6b.2** — Codex app-server (interrupt + `turn/start` en el mismo hilo; proceso mudo para todos). Al
+      vencer: el `turnId` pasa a retirado (sus eventos no cuentan), `turn/interrupt` con ventana de 2 s para ACK +
+      terminal; luego un turno nuevo en el mismo hilo vía `recoverAgentTurn`. Sin ACK, o con todos los turnos
+      activos vencidos, se mata el app-server y no se reintenta. Hilo sin `turnId`: hilo nuevo con el prompt
+      original. Chat y `taskTurn`. Ejecutado por Codex (criterio); revisado por Opus; gates en el host: tsc, lint,
+      `test:changed` 1293/0, suite app-server 3/3 sin fallos. Sin prueba en vivo (5 min de silencio real).
+    - [x] **2.6b.3** — OpenCode run (`--session`) y server (mismo ID tras reiniciar `serve`). Run: `sessionID` del
+      NDJSON, reintento con `--session`; sesión rechazada → reemplazo. Server: `serve` nuevo con la misma contraseña y
+      `cwd`, exige mensaje nuevo completado; uso deduplicado por mensaje (`opencode-usage.ts`). Ejecutado por Codex
+      (criterio); revisado por Opus; gates en el host: tsc, lint, `test:changed` 1109/0. Sin prueba en vivo.
+  - [x] **NORTE.2.7 — Enter con un adjunto subiendo se pierde (causa de USO.82).** (ensayo 3, fase B)
+    Enter o Send con subida en curso o modelos cargando deja fila "Pending" (X cancela; se cancela al cambiar de
+    hilo) y sale al quedar listo, a la cola si el turno sigue (`sendMustWait`, reemplaza el ref de CI.25). El
+    ensayo acepta Queued/Pending como envío. Test `NORTE.2.7` en `AgentComposer.test.ts`. Gate en vivo: subida
+    retenida, 0 POST durante la subida, POST con `fileIds` al terminar; si la subida falla, 0 POST y borrador
+    intacto (hallazgo de `qa`), `docs/done/evidence/NORTE.2.7-live.json`.
+  - [x] **NORTE.2.8 — La tarea no parte de lo hecho en Dev.** (ensayo 3, fase C) El worktree sale de HEAD
+    (`sandbox.ts:213`); lo editado en Dev sin commitear queda fuera (`harness.ts:268`) → "no changes" ×2 y paused.
+    La regla "árbol sucio = pending + Commit & Run" solo se aplica en modo manual (`chat.ts:1581`). Decidido (Carlos,
+    12-10, opción a): la tarea parte de lo que se ve en Dev — foto del estado actual (incluidos archivos sin commitear,
+    p. ej. `git stash create` + no rastreados) como base del worktree, sin commitear en la rama del usuario. Reemplaza
+    la regla de NEXT "Árbol sucio = pending + Commit & Run".
+    Al aceptar (Carlos, 12-10): si partió de una foto, sus cambios se aplican sin commit sobre el árbol del usuario;
+    de HEAD limpio, como hoy. Hecho: foto con índice temporal (`commit-tree`, sin tocar índice ni rama
+    del usuario) como fork point; al aceptar, `git apply --3way` del diff foto→tarea; conflicto conserva rama y
+    worktree. 5 tests en `sandbox-setup.test.ts` (rojos antes). Sin commit no hay "Undo" en la tarjeta. Gate en vivo:
+    fase C del ensayo 4. Evidencia: `docs/done/evidence/NORTE.2.8-live.json`.
+  - [x] **NORTE.2.9 — verify-web sirve un Vite sin script `build` como estático** (`src/verify/web.ts:49,54`) → JSX
+    crudo, página vacía. Hecho: sin script `build` y con `vite`, compila con `node_modules/.bin/vite build --outDir
+    dist` (el `--outDir` fija dónde busca `outputDir()`, hallazgo de `qa`). Test `NORTE.2.9` en `web.test.ts`. Gate en
+    vivo: el Vite del ensayo 3 pasa con la página real, también con `build.outDir` propio,
+    `docs/done/evidence/NORTE.2.9/live.log`. Fuera: con script `build` y `outDir` propio sigue sin encontrarse.
+  - [x] **NORTE.2.10 — Herramientas del agente en Dev:** `run_in_terminal` falló "por falta de token del dashboard"
+    (con token, como el arnés) y `preview_screenshot` devolvió una captura en blanco (ensayo 3, `A.png`).
+    Causa: Codex lanza el servidor MCP con entorno mínimo; sin `ORCHESTOS_HOME`/`ORCHESTOS_DASHBOARD_TOKEN` leía otro
+    token. Hecho: `env` explícito en las tres configuraciones MCP (`adapters.ts`); test `NORTE.2.10`. La captura en
+    blanco era real: la página había caído (`lucide-react` sin `Instagram`); la siguiente salió bien. Gate en vivo:
+    ensayo 4.
+  Ensayo 4 (12-10, `docs/done/evidence/NORTE.2.1/ensayo-4.json`): A pasa en 2 min 31 s (envío en cola y
+  `run_in_terminal` funcionan); B y C fallan:
+  - [x] **NORTE.2.11 — Una terminal nueva le quita la pestaña al chat.** (fase C) Cada proceso nuevo abre su pestaña
+    y la activa (`App.tsx:~770`, `setDevTabs`); el composer queda oculto y el usuario pierde el hilo. Lo obvio de un
+    ADE: la pestaña nueva se abre sin robar el foco si la abrió el agente o el Browser. Hecho: `run_in_terminal`
+    marca `origin: 'agent'`; solo lo del usuario activa su pestaña. Test en `dev-processes.test.ts`. Gate: ensayo 5.
+  - [x] **NORTE.2.12 — Dos servidores del mismo proyecto.** El Browser arranca el script `dev` solo
+    (`DevPreviewPanel.tsx:~410`, NORTE.2.2) y el agente también por `run_in_terminal` → 4 terminales y
+    `vite:command-lock`. Además, el 5173 de otro proyecto del usuario (La Cosecha) respondió primero: el preview
+    mostró otra web. Arreglo: un solo dueño del servidor por proyecto (si hay uno vivo, se reutiliza) y el preview
+    no se conforma con un puerto que sirve otro proyecto. Hecho: lo que arranca el agente reemplaza al servidor del
+    Browser; `run_in_terminal` espera hasta 15 s y responde la URL real impresa (o la salida si el comando murió),
+    no "5173". Test `NORTE.2.12`. Gate: ensayo 5.
+  - [x] **NORTE.2.13 — En B nada salió: subida y "Loading models…" colgadas.** (fase B) Con el turno A en curso, el
+    feedback quedó en Pending con `element-1.png` subiendo y el composer en "Loading models…" más de 6 min; el
+    servidor respondía bien (`/api/chat/cli-models` 0,4 s). Sospecha: fetch del navegador colgados (pool de
+    conexiones u otra causa); diagnosticar con una reproducción acotada antes de tocar código.
+    Ensayo 5 (12-10, `docs/done/evidence/NORTE.2.1/ensayo-5.json`, límites nuevos): A falla a los 15 min aunque el
+    agente terminó en ~3 min — `run_in_terminal` respondió la URL real y su `preview_*` vio la web (2.10/2.12 bien).
+    El panel Browser nunca mostró la página (`browserUrl: null`): su `POST /api/dev-processes` (auto-arranque,
+    `DevPreviewPanel.tsx:~437`) quedó 786 s sin respuesta y el bucle del panel espera ahí; `/api/health` respondía en
+    13 ms. Los GET "pendientes" desde t0 son de la carga anterior a la recarga del ensayo (ruido). Siguiente paso:
+    reproducir solo ese POST (mismo comando que el agente, `npm install && npm run dev`, a la vez) y ver dónde se
+    queda; y que el panel no bloquee su búsqueda de URL esperando ese POST.
+    Causa (12-10, pasos del agente en la DB del ensayo 5): el POST no colgaba — Playwright no emite
+    `requestfinished` si la página no lee el cuerpo. 20:58:54 el panel lanza `npm install && npm run dev`; 20:58:55
+    el agente lanza `npm run dev`, que por 2.11 reemplaza (mata) al del panel; el panel ve su proceso muerto, dice
+    "Dev server exited" y deja de mirar: nunca adopta el 5173 del agente. Hecho: el poll del panel
+    (`DevPreviewPanel.tsx`) sigue cada 1 s y toma el último servidor vivo con URL, sea de quien sea; los 90 s solo
+    avisan. Ensayo: request terminado = con respuesta; `inflight` se limpia tras el reload. Test `NORTE.2.13` en
+    `DevPreviewPanel.test.tsx` (rojo sin el arreglo). Gate en vivo (carrera reproducida, iframe a los 7 s):
+    `docs/done/evidence/NORTE.2.13/race-probe.log`. Ensayo 6 (12-10, `docs/done/evidence/NORTE.2.1/ensayo-6.json`):
+    A 2 min 14 s, B 44 s, C 3 min 43 s (QA pass); capturas miradas: web en el Browser, cambio señalado aplicado.
+    Visto y anotado: el agente deja 4 terminales de dev abiertas (install/dev repetidos) en las pestañas.
+    Sin delegación: fix chico del cerebro. Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): sin defectos
+  Después de NORTE.2 (Carlos, 12-10): varios agentes en paralelo sin pisarse (`docs/done/ideas-2026-07.md` #56). Hoy corre una
+  tarea a la vez; primero se cierran los pendientes de NORTE.2.
+  - [x] **NORTE.2.5 — Un turno de Dev que edita no se corta a los 2 min.** (ensayo 2, 12-10: turno de Codex muerto a
+    los 121 s sin escribir nada) El tope de 120 s del chat (`handlers/chat.ts`) era para respuestas de texto. Hecho:
+    `chatTurnTimeoutMs` (`src/chat/turn-timeout.ts`) da 30 min con `canEdit` (Stop corta antes), 120 s sin; `POST
+    /api/chat` sin `idleTimeout` de 60 s (`server.ts`, qa P1). Test `turn-timeout.test.ts`. Falta: gate en vivo (ensayo 3).
+    Sin delegación: fix chico del cerebro. Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): 2 defectos, corregidos
+  - [x] **NORTE.2.4 — Proyecto vacío nace con git.** Banner "not a git repository" en un proyecto vacío y visible
+    aun con `.git` creado (lee el estado una vez). Choca con `src/projects/ensure.ts:5` ("registrar nunca implica
+    inicializar"). GO de Carlos 2026-12-10.
+    Hecho: `ensureProject` llama `ensureGitForEmptyProject` al registrar (solo carpetas con archivos de OrchestOS;
+    sin identidad git no falla y queda el botón). Test `NORTE.2.4` en `projects-choose.test.ts` (rojo sin el arreglo).
+    Gate en vivo: smoke del ensayo sin banner, `docs/done/evidence/NORTE.2.4/live.log`.
+    Sin delegación: fix chico del cerebro. Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): sin defectos

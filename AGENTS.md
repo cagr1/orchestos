@@ -86,6 +86,10 @@ o se cambie se mide con esta regla:
 
 ## PLAN.md y su DB
 
+- **Alcance cerrado (Carlos, 2026-12-16)**: no se agrega ítem nuevo (UI, seguridad, herramientas, ideas) hasta cerrar
+  `PLAN.md`. Solo entra lo que nace de trabajar un ítem del plan (se corrige dentro de él, se cierra, se poda) y la
+  regresión de algo que ya funcionaba. Lo demás va a `IDEAS.md` sin ID; si Carlos propone algo nuevo, se le recuerda
+  esta regla. Orden de trabajo: `PLAN.md` § Orden.
 - **Cerrar un ítem**: `[x]` + "Hecho:" con evidencia en `PLAN.md` y `git commit -- <rutas>`; el pre-commit reconcilia
   la DB y avisa (no bloquea) si falta procedencia o gate en vivo (PROC.1, 2026-12-05). `bun run item:close` sigue
   disponible como atajo opcional (`--dry-run` muestra sin escribir). Antes (GOV.5.2) era obligatorio.
