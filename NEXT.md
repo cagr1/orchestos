@@ -12,14 +12,15 @@ alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID
 Cerrado 12-16 (sesión Opus, Codex/Sonnet/Haiku ejecutan): USO.80 fila de fases + color por rol (`5f546c09`, qa
 `c517aaf3`); VER.3.1 en vivo 11/11 (`6c40f7fc`); esquina de cabecera sin panel (`606448b1`); CI intermitente del
 reintento nativo de Codex (`5a5c99da`); gate `chat-turn-details` al día 35/35 (`12599379`); OpenCode elegible otra vez
-como ejecutor: catálogo cae a `opencode models` en 2.5.1 (`d69ca4d1`). Antes ese día: UX.1, UX.2a/b, VER.3.1b, USO.99.
+como ejecutor: catálogo cae a `opencode models` en 2.5.1 (`d69ca4d1`); VER.3.2 en vivo 13/13,
+VER.3 cerrado. Antes ese día: UX.1, UX.2a/b, VER.3.1b, USO.99.
 
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. **Prueba con DeepSeek (Carlos, 12-16):** ejecutor `opencode` + `deepseek-v4.1-flash-free` en un proyecto de
    prueba (Prueba4; OpenCode sin sandbox de archivos). Sin elección de esfuerzo: `opencode models` no da variantes.
-2. **Etapa 3:** VER.3.2 (el `visual` juzgado vuelve sin `kind` en `qa_criteria_json`) → VER.2 → VER.5 → VER.4 → VER.6 + LRN.2.
+2. **Etapa 3:** VER.2 → VER.5 → VER.4 → VER.6 + LRN.2.
 3. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
 4. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
 5. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
@@ -32,6 +33,7 @@ como ejecutor: catálogo cae a `opencode models` en 2.5.1 (`d69ca4d1`). Antes es
 - USO.72/73/74, USO.70.5 y LRN.3: cerrados por Sonnet sin agente real; Opus (12-03) los vio "no del todo bien".
 - SEC.2: Codex, modo Manual, Linux, Windows; OpenCode y CLI propios sin sandbox de archivos.
 - USO.70.3: Codex, OpenCode, motor API; contexto, rondas, 3 intentos y error del juez (cupo de Claude: visto en NORTE 6).
+- VER.3.2 con juez Codex leyendo capturas.
 - UX.2a con turno real de agente y vista Dev; VER.3.1b Install real y estado Missing; USO.99 con agente real.
 - Gate `model-routing` desfasado desde MET.1.3 (12-08): espera 4 tarjetas y su navegación a Settings › Model routing
   quedó vieja (cae en la página del proyecto). No es regresión de producto.

@@ -67,3 +67,19 @@ Movidos desde `PLAN.md` el 2026-12-13.
   (`#hero` ausente): 3 intentos con `CRITERION 2 FAIL dom`, `qa_model` null. Gate `ver31-live` 11/11
   (`docs/done/evidence/VER.3.1-live.log`). Nota para VER.3.2: el `visual` juzgado vuelve sin `kind` en `qa_criteria_json`.
   Ejecutado por: claude-sonnet-5-5 (gate) + Opus (verificación).
+
+## VER.3 y VER.3.2 — cerrados 2026-12-16
+
+- **VER.3** (padre): cerrado con VER.3.1 (arriba) y VER.3.2.
+- **VER.3.2 — El juez ve capturas y la tarjeta dice qué respalda cada criterio.** Código (`746469b1`, Codex Sol):
+  capturas del intento al juez con `--add-dir`; un `visual` vale solo si cita una captura dada; sin capturas o con juez
+  API falla con `no screenshots: visual criterion not checked`; cada criterio del juez lleva `kind`/`source`; la tarjeta
+  etiqueta `Checked`/`Browser`/`Screenshot`/`Judgment`; miniaturas por `/api/runs/<id>/screenshots/<nombre>`.
+  Hallado en vivo y corregido: las miniaturas salían rotas (un `<img>` no lleva el token del dashboard → 401); ahora se
+  piden con `fetch` y se muestran como blob, como `PreviewShot`. El revisor Claude no vuelca sus herramientas en
+  `run_steps`: el gate prueba el `Read` de la captura en su transcript.
+  Gate en vivo: `ver32-live` 13/13 con Playwright sobre el dashboard real (Sonnet orquesta y juzga, Haiku ejecuta):
+  el juez abre `390-01.png`/`1280-01.png`, aprueba "la portada muestra la foto del café" con la captura como
+  evidencia, la tarjeta muestra etiquetas y miniaturas, `..` da 404; sembrado (sin `cafe.png`, `index.html` fuera de
+  los outputs) → el `visual` falla con la captura como evidencia (`docs/done/evidence/VER.3.2-live.log`). Sin probar: juez Codex leyendo capturas (Codex sin uso en esta corrida).
+  Ejecutado por: gpt-6.2-sol (código y gate) + Opus (revisión, fixes de miniatura y gate, verificación).

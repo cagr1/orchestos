@@ -34,22 +34,17 @@ Cerrado 12-16: USO.80 en `docs/done/bloque-USO.md`.
 
 Cerrados 12-16: USO.99 en `docs/done/bloque-USO.md`; VER.3.1b en `docs/done/bloque-VER.md`.
 
-- [ ] **VER.3 — Criterios tipados: lo que se puede ejecutar no lo juzga un LLM.** (`VER-rumbo.md` §1 y §2, patrones
-  1 y 3) `create_task` emite cada criterio con su forma de prueba: `file`, `command`, `http`, `dom`, `visual` o
-  `judgment`. Los cuatro primeros los resuelve código del harness, de barato a caro, y el primer fallo vuelve al agente;
-  el juez de `qa.ts` recibe solo `visual` (con las capturas de VER.1) y `judgment`, y no puede aprobar un criterio cuyo
-  check determinista falló. La tarjeta muestra por criterio qué lo respalda; lo subjetivo dice "juicio", nunca
-  "verificado". Va con o justo después de VER.1. Spec con `/effort high` (mismo motivo que VER.1).
-  Specs 2026-12-07 (`/effort xhigh`; GO de Carlos el mismo día): VER.3.1 y VER.3.2.
-  VER.3.1 cerrado 12-16 en `docs/done/bloque-VER.md`.
+- [x] **VER.3 — Criterios tipados: lo que se puede ejecutar no lo juzga un LLM.** Cerrado 12-16 con sus hijos
+  VER.3.1 y VER.3.2 en `docs/done/bloque-VER.md`. Sin delegación: lo cierran sus hijos, sin spec propio.
+- [x] **VER.3.2 — El juez ve capturas y la tarjeta dice qué respalda cada criterio.** Cerrado 12-16.
+  Gate en vivo: `ver32-live` 13/13 con Playwright sobre el dashboard real y agentes Claude
+  (`docs/done/evidence/VER.3.2-live.log`). Detalle en
+  `docs/done/bloque-VER.md`.
 - [ ] **VER.2 — El contrato verifica comportamiento, no nombres de archivo.** (La Cosecha, fallo l; problema 8) Para
   cumplir los outputs declarados (`src/pages/*.tsx`) el agente creó reexportaciones de 2 líneas y metió todo en un
   `App.tsx` de 15 KB y un `index.css` de 14 KB escritos en pocas líneas. Los outputs declarados pasan a ser guía; la
   prueba es VER.1 más los checks. Aviso al agente, en su sesión, ante un archivo declarado que solo reexporta y ante
   líneas desmedidas (estilo minificado). Spec con evidencia y GO, escrito con `/effort high` (ver VER.1).
-- [ ] **VER.3.2 — El juez ve capturas y la tarjeta dice qué respalda cada criterio.** Capturas y `--add-dir` al
-  juez; evidencia de `visual` = una captura dada; etiquetas `Checked`/`Browser`/`Screenshot`/`Judgment` y
-  miniaturas. Tras VER.3.1. Spec: docs/specs/VER.3.2.md
 - [ ] **VER.5 — Medir: recall del verificador y escapes.** (`VER-rumbo.md` §4) (a) NORTE siembra fallos conocidos
   sobre un resultado aprobado (borrar una imagen, romper una ruta, quitar un handler, cambiar un texto pedido) y cuenta
   cuántos caza la verificación: ese recall es la cifra. (b) Un "no funciona / falta X" del usuario tras `done` se
