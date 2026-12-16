@@ -2166,6 +2166,7 @@ if (import.meta.main) {
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 import { printGraphSummary } from './run/graph-summary.ts'
+import { criterionText } from './tasks/schema.ts'
 
 export async function runAllTasks(
   root: string,
@@ -2250,7 +2251,7 @@ function explainTaskRun(root: string, taskId: string) {
 
   console.log(`\n## Acceptance criteria`)
   if (t.acceptance_criteria && t.acceptance_criteria.length > 0) {
-    for (const c of t.acceptance_criteria) console.log(`- ${c}`)
+    for (const c of t.acceptance_criteria) console.log(`- ${criterionText(c)}`)
   } else {
     console.log('(none)')
   }

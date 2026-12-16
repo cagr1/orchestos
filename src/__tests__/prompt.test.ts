@@ -141,6 +141,27 @@ describe('buildPrompt — USO.35 acceptance criteria', () => {
     expect(userContent).toContain('1. A x\n2. B\n')
   })
 
+  it('VER.3.1: lista el texto y, entre paréntesis, la prueba de los ejecutables', () => {
+    const { userContent } = buildPrompt(
+      makeTask({
+        acceptance_criteria: [
+          'legado',
+          { kind: 'command', text: 'pasan los tests', cmd: 'npm test' },
+          { kind: 'dom', text: 'hay contacto', selector: '#contacto' },
+          { kind: 'file', text: 'hay guía', path: 'docs/guia.md', contains: 'Hola' },
+          { kind: 'visual', text: 'se ve bien' },
+        ],
+      }),
+      '# context',
+      '/tmp',
+    )
+    expect(userContent).toContain(
+      '1. legado\n2. pasan los tests (checked: npm test exits 0)\n' +
+        '3. hay contacto (checked on the served page: #contacto visible)\n' +
+        '4. hay guía (checked: docs/guia.md exists and contains "Hola")\n5. se ve bien\n',
+    )
+  })
+
   it('places the block after Task, before inputs and before the previous failure', () => {
     const dir = mkdtempSync(join(tmpdir(), 'uso35-'))
     try {

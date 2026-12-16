@@ -27,7 +27,7 @@ interface RunRow {
     text: string
     pass: boolean
     unverified?: boolean
-    evidence?: { file: string; excerpt: string }
+    evidence?: { file: string; excerpt: string } | { source: 'check' | 'browser'; detail: string }
   }>
   model: string
   provider: string
@@ -70,7 +70,11 @@ export function mapRunRow(row: RunRow): RunItem {
       passed: c.pass,
       rationale:
         (c.unverified ? 'Unverified — ' : '') +
-        (c.evidence ? `${c.evidence.file}: ${c.evidence.excerpt}` : 'no evidence in written files'),
+        (c.evidence
+          ? 'source' in c.evidence
+            ? `${c.evidence.source}: ${c.evidence.detail}`
+            : `${c.evidence.file}: ${c.evidence.excerpt}`
+          : 'no evidence in written files'),
     })),
   ].filter((item): item is NonNullable<typeof item> => item !== null)
   return {

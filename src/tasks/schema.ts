@@ -50,6 +50,99 @@ export interface Check {
   trusted?: boolean
 }
 
+export type Criterion =
+  | string // legado: equivale a { kind: 'judgment', text }
+  | { kind: 'file'; text: string; path: string; contains?: string }
+  | { kind: 'command'; text: string; cmd: string; expect_exit?: number }
+  | { kind: 'http'; text: string; path: string; status?: number; contains?: string }
+  | {
+      kind: 'dom'
+      text: string
+      selector: string
+      path?: string
+      contains?: string
+      width?: 390 | 1280
+    }
+  | { kind: 'visual'; text: string }
+  | { kind: 'judgment'; text: string }
+
+type ObjectCriterion = Exclude<Criterion, string>
+export type CriterionKind = ObjectCriterion['kind']
+export type WebCriterion = Extract<ObjectCriterion, { kind: 'http' | 'dom' }>
+
+/** Lo que lee el usuario; el legado en string es su propio texto. */
+export function criterionText(criterion: Criterion): string {
+  return typeof criterion === 'string' ? criterion : criterion.text
+}
+
+export function criterionKind(criterion: Criterion): CriterionKind {
+  return typeof criterion === 'string' ? 'judgment' : criterion.kind
+}
+
+/** Solo `visual` y `judgment` (y el string legado) los juzga el LLM; el resto lo resuelve código. */
+export function isJudgedCriterion(criterion: Criterion): boolean {
+  const kind = criterionKind(criterion)
+  return kind === 'visual' || kind === 'judgment'
+}
+
+const CRITERION_FIELDS: Record<CriterionKind, { required: string[]; optional: string[] }> = {
+  file: { required: ['path'], optional: ['contains'] },
+  command: { required: ['cmd'], optional: ['expect_exit'] },
+  http: { required: ['path'], optional: ['status', 'contains'] },
+  dom: { required: ['selector'], optional: ['path', 'contains', 'width'] },
+  visual: { required: [], optional: [] },
+  judgment: { required: [], optional: [] },
+}
+
+function hasParentSegment(value: string): boolean {
+  return value.split(/[\\/]/).includes('..')
+}
+
+/** Devuelve el criterio normalizado (strings recortados) o el motivo por el que es inválido. */
+export function parseCriterion(
+  value: unknown,
+): { ok: true; criterion: Criterion } | { ok: false; error: string } {
+  const fail = (error: string) => ({ ok: false as const, error })
+  if (typeof value === 'string')
+    return value.trim() ? { ok: true, criterion: value.trim() } : fail('must be a non-empty string')
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return fail('must be a string or an object with "kind"')
+  const raw = value as Record<string, unknown>
+  const kind = raw.kind
+  if (typeof kind !== 'string' || !Object.hasOwn(CRITERION_FIELDS, kind))
+    return fail(
+      `unknown kind '${String(kind)}' — allowed: ${Object.keys(CRITERION_FIELDS).join(', ')}`,
+    )
+  const spec = CRITERION_FIELDS[kind as CriterionKind]
+  if (typeof raw.text !== 'string' || !raw.text.trim())
+    return fail('"text" must be a non-empty string')
+  const known = ['kind', 'text', ...spec.required, ...spec.optional]
+  const stray = Object.keys(raw).find((field) => !known.includes(field))
+  if (stray) return fail(`"${stray}" is not valid for kind '${kind}'`)
+  const out: Record<string, unknown> = { kind, text: raw.text.trim() }
+  for (const field of [...spec.required, ...spec.optional]) {
+    const item = raw[field]
+    if (item === undefined) {
+      if (spec.required.includes(field)) return fail(`"${field}" is required for kind '${kind}'`)
+      continue
+    }
+    if (field === 'expect_exit' || field === 'status') {
+      if (!Number.isInteger(item)) return fail(`"${field}" must be an integer`)
+    } else if (field === 'width') {
+      if (item !== 390 && item !== 1280) return fail('"width" must be 390 or 1280')
+    } else if (typeof item !== 'string' || !item.trim()) {
+      return fail(`"${field}" must be a non-empty string`)
+    } else if (field === 'path' && hasParentSegment(item)) {
+      return fail('"path" must not contain ".."')
+    } else if (field === 'path' && kind === 'file' && /^([/\\]|[a-zA-Z]:)/.test(item.trim())) {
+      // `http` y `dom` llevan una ruta del sitio (`/about`); solo `file` apunta al disco del proyecto.
+      return fail('"path" must be relative to the project')
+    }
+    out[field] = typeof item === 'string' ? item.trim() : item
+  }
+  return { ok: true, criterion: out as Criterion }
+}
+
 export interface Task {
   id: string // kebab-case, unique within file
   description: string
@@ -72,7 +165,7 @@ export interface Task {
   task_class?: TaskClass
   input: string[] // files the LLM can read (relative to project root)
   output: string[] // files the LLM is allowed to write — REQUIRED, must be non-empty
-  acceptance_criteria?: string[]
+  acceptance_criteria?: Criterion[]
   checks?: Check[]
   depends_on: string[] // task ids that must be done first
   status: TaskStatus
@@ -120,7 +213,7 @@ export function validateTask(t: unknown, index: number): Task {
     task_class: validateTaskClass(task.task_class, err),
     input: validateStringArray(optionalList(task.input), 'input', err) ?? [],
     output,
-    acceptance_criteria: validateStringArray(task.acceptance_criteria, 'acceptance_criteria', err),
+    acceptance_criteria: validateCriteria(task.acceptance_criteria, err),
     checks: validateChecks(task.checks, err),
     depends_on: validateStringArray(optionalList(task.depends_on), 'depends_on', err) ?? [],
     status: validateMember(task.status, TASK_STATUSES, 'status', err) ?? 'pending',
@@ -220,6 +313,16 @@ function validateStringArray(
     }
   }
   return strings as string[]
+}
+
+function validateCriteria(value: unknown, err: (msg: string) => never): Criterion[] | undefined {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value)) err('"acceptance_criteria" must be an array')
+  return (value as unknown[]).map((item, i) => {
+    const parsed = parseCriterion(item)
+    if (!parsed.ok) err(`"acceptance_criteria[${i}]" ${parsed.error}`)
+    return parsed.ok ? parsed.criterion : ''
+  })
 }
 
 /** `null` en YAML (`input:` vacío) equivale a no declarar la lista. */

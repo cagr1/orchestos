@@ -241,7 +241,8 @@ export interface RunRow {
     text: string
     pass: boolean
     unverified?: boolean
-    evidence?: { file: string; excerpt: string }
+    kind?: string
+    evidence?: { file: string; excerpt: string } | { source: 'check' | 'browser'; detail: string }
   }>
   model: string
   provider: string

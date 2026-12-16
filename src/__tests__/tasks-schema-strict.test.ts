@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { validateTask, validateTasksFile } from '../tasks/schema.ts'
+import { type Criterion, validateTask, validateTasksFile } from '../tasks/schema.ts'
 
 const base = { id: 'a', description: 'd', output: ['x.ts'] }
 
@@ -116,5 +116,47 @@ describe('strict task schema validation', () => {
 
   it('rejects a string tasks file root', () => {
     expect(() => validateTasksFile('x')).toThrow('root must be a mapping')
+  })
+})
+
+describe('VER.3.1 — criterios tipados', () => {
+  const ok = (c: unknown) =>
+    validateTask({ ...base, acceptance_criteria: [c] }, 0).acceptance_criteria
+  const bad = (c: unknown, message: string) =>
+    expect(() => validateTask({ ...base, acceptance_criteria: [c] }, 0)).toThrow(message)
+
+  it('acepta el string legado y cada kind válido', () => {
+    expect(ok('funciona')).toEqual(['funciona'])
+    for (const criterion of [
+      { kind: 'file', text: 't', path: 'a/b.txt', contains: 'x' },
+      { kind: 'command', text: 't', cmd: 'bun test', expect_exit: 0 },
+      { kind: 'http', text: 't', path: '/about', status: 200, contains: 'x' },
+      { kind: 'dom', text: 't', selector: '#a', path: '/x', contains: 'y', width: 390 },
+      { kind: 'dom', text: 't', selector: '#a', width: 1280 },
+      { kind: 'visual', text: 't' },
+      { kind: 'judgment', text: 't' },
+    ])
+      expect(ok(criterion)).toEqual([criterion] as Criterion[])
+  })
+
+  it('rechaza kind desconocido, text vacío, campos que faltan o sobran', () => {
+    bad({ kind: 'magic', text: 't' }, "unknown kind 'magic'")
+    bad({ text: 't' }, 'unknown kind')
+    bad({ kind: 'visual', text: '  ' }, '"text" must be a non-empty string')
+    bad({ kind: 'file', text: 't' }, '"path" is required')
+    bad({ kind: 'command', text: 't' }, '"cmd" is required')
+    bad({ kind: 'dom', text: 't' }, '"selector" is required')
+    bad({ kind: 'visual', text: 't', path: 'a' }, '"path" is not valid for kind')
+    bad({ kind: 'command', text: 't', cmd: 'x', expect_exit: 'no' }, 'expect_exit')
+    bad('  ', 'non-empty string')
+    bad(3, 'acceptance_criteria[0]')
+  })
+
+  it('rechaza rutas absolutas o con .. y anchos distintos de 390 o 1280', () => {
+    bad({ kind: 'file', text: 't', path: '../x' }, 'must not contain ".."')
+    bad({ kind: 'file', text: 't', path: 'a/../../x' }, 'must not contain ".."')
+    bad({ kind: 'http', text: 't', path: '/etc/../passwd' }, 'must not contain ".."')
+    bad({ kind: 'file', text: 't', path: '/etc/passwd' }, 'relative')
+    bad({ kind: 'dom', text: 't', selector: '#a', width: 800 }, '"width" must be 390 or 1280')
   })
 })

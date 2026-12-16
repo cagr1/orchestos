@@ -1160,3 +1160,130 @@ describe('USO.70.3 API recovery', () => {
     }
   })
 })
+
+describe('VER.3.1 — los criterios ejecutables los resuelve código antes del juez', () => {
+  const EXEC = () => openRouterResponse('<<<FILE:out.txt>>>\nhello\n<<<ENDFILE>>>')
+
+  it('un file que falla: retry con el motivo, qa fail y el juez no se llama', async () => {
+    process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
+    const calls = installMockFetch([EXEC])
+    const judge = spyOn(qaRunner, 'runQA')
+    const dir = tmpDir()
+    try {
+      const task = baseTask({
+        acceptance_criteria: [
+          { kind: 'file', text: 'out.txt dice hello', path: 'out.txt', contains: 'hello' },
+          { kind: 'file', text: 'existe la guía', path: 'docs/guia.md' },
+          { kind: 'visual', text: 'se ve bien' },
+        ],
+      })
+      const result = await callRunTask(task, dir)
+      expect(result.status).toBe('retry')
+      expect(result.qaVerdict).toBe('fail')
+      expect(result.qaReason).toContain('CRITERION 2 FAIL file "docs/guia.md": file not found')
+      expect(result.qaReason).not.toContain('CRITERION 1')
+      expect(judge).not.toHaveBeenCalled()
+      expect(calls).toHaveLength(1)
+      const { getRun } = await import('../db/runs.ts')
+      const row = getRun(result.runId)!
+      expect(row.failure_kind).toBe('check')
+      expect(JSON.parse(row.qa_criteria_json!)).toEqual([
+        {
+          text: 'out.txt dice hello',
+          kind: 'file',
+          pass: true,
+          evidence: { source: 'check', detail: 'contains "hello"' },
+        },
+        {
+          text: 'existe la guía',
+          kind: 'file',
+          pass: false,
+          evidence: { source: 'check', detail: 'file not found' },
+        },
+      ])
+    } finally {
+      judge.mockRestore()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('solo ejecutables en verde: qa skipped, sin juez y evidencia con source', async () => {
+    process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
+    const calls = installMockFetch([EXEC])
+    const dir = tmpDir()
+    try {
+      const task = baseTask({
+        acceptance_criteria: [
+          { kind: 'file', text: 'out.txt dice hello', path: 'out.txt', contains: 'hello' },
+          { kind: 'command', text: 'el comando sale 0', cmd: 'true' },
+        ],
+      })
+      const result = await callRunTask(task, dir)
+      expect(result.status).toBe('done')
+      expect(result.qaVerdict).toBe('skipped')
+      expect(calls).toHaveLength(1)
+      const { getRun } = await import('../db/runs.ts')
+      const row = getRun(result.runId)!
+      expect(row.qa_verdict).toBe('skipped')
+      expect(row.qa_model).toBeNull()
+      expect(JSON.parse(row.qa_criteria_json!)).toEqual([
+        expect.objectContaining({
+          kind: 'file',
+          pass: true,
+          evidence: expect.objectContaining({ source: 'check' }),
+        }),
+        expect.objectContaining({
+          kind: 'command',
+          pass: true,
+          evidence: { source: 'check', detail: 'exit 0' },
+        }),
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('un command que falla vuelve al agente por el camino de check, sin juez', async () => {
+    process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
+    installMockFetch([EXEC])
+    const judge = spyOn(qaRunner, 'runQA')
+    const dir = tmpDir()
+    try {
+      const task = baseTask({
+        acceptance_criteria: [{ kind: 'command', text: 'sale 3', cmd: 'false', expect_exit: 3 }],
+      })
+      const result = await callRunTask(task, dir)
+      expect(result.status).toBe('retry')
+      expect(result.qaReason).toContain('CRITERION 1 FAIL command "false": exit 1, expected 3')
+      expect(judge).not.toHaveBeenCalled()
+    } finally {
+      judge.mockRestore()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('mezcla: el juez solo recibe visual/judgment', async () => {
+    process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
+    const calls = installMockFetch([EXEC, () => openRouterResponse(qaJson('pass', 'ok'))])
+    const dir = tmpDir()
+    try {
+      const task = baseTask({
+        acceptance_criteria: [
+          { kind: 'file', text: 'solo-ejecutable', path: 'out.txt' },
+          { kind: 'visual', text: QA_CRITERION },
+        ],
+      })
+      const result = await callRunTask(task, dir)
+      expect(result.status).toBe('done')
+      expect(calls).toHaveLength(2)
+      const prompt = calls[1]!.messages.map((m) => m.content).join('\n')
+      expect(prompt).toContain(`1. ${QA_CRITERION}`)
+      expect(prompt).not.toContain('solo-ejecutable')
+      const { getRun } = await import('../db/runs.ts')
+      const stored = JSON.parse(getRun(result.runId)!.qa_criteria_json!) as Array<{ kind?: string }>
+      expect(stored.map((c) => c.kind)).toEqual(['file', undefined])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})

@@ -4,7 +4,9 @@ import type { Browser, Page } from 'playwright'
 import { parseJson, z } from '../boundary/index.ts'
 import { webText } from '../prompts/run-text.ts'
 import { packageManagerFor } from '../run/checks.ts'
+import { criterionLine, criterionTarget } from '../run/criteria.ts'
 import { spawnTree, terminateTree } from '../run/process-tree.ts'
+import type { WebCriterion } from '../tasks/schema.ts'
 
 type WebProject =
   | { kind: 'build'; pm: string; command: string[] }
@@ -309,16 +311,122 @@ export function summarize(findings: WebFindings): { exitCode: number; text: stri
   return { exitCode: errors.size ? 1 : 0, text: lines.join('\n') }
 }
 
+export interface WebCriterionInput {
+  /** Posición (desde 1) en `acceptance_criteria`: el número de la línea `CRITERION n`. */
+  index: number
+  criterion: WebCriterion
+}
+
+async function walkPage(page: Page, height: number): Promise<void> {
+  await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {})
+  for (let step = 0; step < 60; step++) {
+    const end = await page.evaluate(
+      () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1,
+    )
+    if (end) break
+    await page.evaluate((distance) => window.scrollBy(0, distance), height * 0.85)
+    await page.waitForTimeout(350)
+  }
+  await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {})
+}
+
+function firstLine(error: unknown): string {
+  return (error instanceof Error ? error.message : String(error)).split('\n')[0] ?? ''
+}
+
+async function evaluateCriterion(
+  base: string,
+  browser: WebBrowser,
+  criterion: WebCriterion,
+): Promise<string | null> {
+  const width = criterion.kind === 'dom' ? (criterion.width ?? 1280) : 1280
+  const height = width === 390 ? 844 : 800
+  const route = criterion.path ?? '/'
+  const url = new URL(route.startsWith('/') ? route : `/${route}`, base).href
+  const page = await browser.newPage({ width, height })
+  try {
+    if (criterion.kind === 'http') {
+      const response = await page.request.get(url)
+      try {
+        const expected = criterion.status ?? 200
+        if (response.status() !== expected)
+          return `status ${response.status()}, expected ${expected}`
+        if (criterion.contains && !(await response.text()).includes(criterion.contains))
+          return `text not found: "${criterion.contains}"`
+        return null
+      } finally {
+        await response.dispose()
+      }
+    }
+    await page.goto(url, { waitUntil: 'load', timeout: 30_000 })
+    await walkPage(page, height)
+    const target = page.locator(criterion.selector).first()
+    if (!(await target.isVisible())) return `not visible at ${width}px`
+    if (criterion.contains && !((await target.textContent()) ?? '').includes(criterion.contains))
+      return `text not found at ${width}px: "${criterion.contains}"`
+    return null
+  } finally {
+    await page.close()
+  }
+}
+
+/** Una línea `CRITERION n …` por criterio; las que pasan van primero para que el recorte de salida conserve los fallos. */
+export async function evaluateCriteria(
+  base: string,
+  browser: WebBrowser,
+  criteria: WebCriterionInput[],
+): Promise<{ failed: boolean; lines: string[] }> {
+  const pass: string[] = []
+  const fail: string[] = []
+  for (const { index, criterion } of criteria) {
+    let problem: string | null
+    try {
+      problem = await evaluateCriterion(base, browser, criterion)
+    } catch (error) {
+      problem = firstLine(error)
+    }
+    const line = criterionLine(
+      index,
+      problem === null,
+      criterion.kind,
+      criterionTarget(criterion),
+      problem ?? undefined,
+    )
+    ;(problem === null ? pass : fail).push(line)
+  }
+  return { failed: fail.length > 0, lines: [...pass, ...fail] }
+}
+
 export async function verifyWeb(options: {
   root: string
   outDir: string
   build: boolean
   browser?: WebBrowser
+  criteria?: WebCriterionInput[]
 }): Promise<{ exitCode: number; text: string }> {
   const { root, outDir, build } = options
+  const criteria = options.criteria ?? []
   const project = detectWeb(root)
-  const skipped = (reason: string) => ({ exitCode: 0, text: webText('skipped', { reason }) })
-  const failed = (reason: string) => ({ exitCode: 1, text: webText('failed', { reason }) })
+  // Un criterio que no se pudo comprobar falla: no se da por bueno lo que nadie miró.
+  const unchecked = (text: string, reason: string) => {
+    const detail = `${(reason.split('\n')[0] ?? '').trim()}: cannot check`
+    return [
+      text,
+      ...criteria.map(({ index, criterion }) =>
+        criterionLine(index, false, criterion.kind, criterionTarget(criterion), detail),
+      ),
+    ].join('\n')
+  }
+  const skipped = (reason: string) =>
+    criteria.length
+      ? { exitCode: 1, text: unchecked(webText('skipped', { reason }), reason) }
+      : { exitCode: 0, text: webText('skipped', { reason }) }
+  const failed = (reason: string) => ({
+    exitCode: 1,
+    text: criteria.length
+      ? unchecked(webText('failed', { reason }), reason)
+      : webText('failed', { reason }),
+  })
   if (project.kind === 'none') return skipped(webText('not-web'))
   if (project.kind === 'build' && build) {
     if (!existsSync(join(root, 'node_modules')))
@@ -394,7 +502,13 @@ export async function verifyWeb(options: {
     server = serveStatic(dir)
     const findings = await inspect(server.url, outDir, browser)
     findings.source = `${relative(root, dir) || '.'}/`
-    return summarize(findings)
+    const summary = summarize(findings)
+    if (criteria.length === 0) return summary
+    const judged = await evaluateCriteria(server.url, browser, criteria)
+    return {
+      exitCode: summary.exitCode || judged.failed ? 1 : 0,
+      text: [summary.text, ...judged.lines].join('\n'),
+    }
   } catch (error) {
     if (error instanceof BrowserUnavailable)
       return skipped(webText('browser-unavailable', { message: error.message }))

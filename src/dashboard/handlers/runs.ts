@@ -128,7 +128,8 @@ export function runRecordToRow(r: RunRecord): RunRow {
       text: string
       pass: boolean
       unverified?: boolean
-      evidence?: { file: string; excerpt: string }
+      kind?: string
+      evidence?: { file: string; excerpt: string } | { source: 'check' | 'browser'; detail: string }
     }>(r.qa_criteria_json),
     model: r.model,
     provider: r.provider,

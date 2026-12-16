@@ -35,4 +35,4 @@ arguments must be an object
 `outputs` path must be relative to the project: {{path}}
 
 ## acceptance criteria
-`acceptance_criteria` must be an array of non-empty strings
+`acceptance_criteria` is invalid: {{reason}}

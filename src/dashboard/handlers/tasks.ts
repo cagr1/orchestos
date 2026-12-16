@@ -45,7 +45,13 @@ import { DIRTY_TREE_REASON_PREFIX, listDirtyFiles } from '../../run/sandbox-poli
 import { isKnownSkillId } from '../../skills/catalog.ts'
 import { ensureTasksYaml, scaffoldTasksYaml } from '../../tasks/init.ts'
 import { loadTasks, mutateTasks, tasksPath } from '../../tasks/loader.ts'
-import { isTaskClass, type Task } from '../../tasks/schema.ts'
+import {
+  type Criterion,
+  criterionText,
+  isTaskClass,
+  parseCriterion,
+  type Task,
+} from '../../tasks/schema.ts'
 import { errorResponse, jsonResponse, validateTaskId } from '../http.ts'
 import { readEnv } from '../settings-store.ts'
 import type { DiagnoseRow, TaskRow } from '../types.ts'
@@ -235,7 +241,7 @@ function buildTaskRow(
     engine: t.engine ?? null,
     output: t.output,
     dependsOn: t.depends_on,
-    acceptanceCriteria: t.acceptance_criteria ?? [],
+    acceptanceCriteria: (t.acceptance_criteria ?? []).map(criterionText),
     executorModel: t.executor_model ?? null,
   }
 }
@@ -342,7 +348,7 @@ interface CreateTaskParams {
   description: string
   output?: string[]
   depends_on?: string[]
-  acceptance_criteria?: string[]
+  acceptance_criteria?: unknown[]
   executor?: string
   executor_model?: string
   executor_level?: 'mechanical' | 'judgment'
@@ -379,9 +385,14 @@ function createTaskRecord(
       status: 400,
     }
   }
-  const criteria = Array.isArray(params.acceptance_criteria)
-    ? params.acceptance_criteria.map((c) => c.trim()).filter(Boolean)
-    : []
+  const criteria: Criterion[] = []
+  for (const [i, item] of (params.acceptance_criteria ?? []).entries()) {
+    if (typeof item === 'string' && !item.trim()) continue
+    const parsedCriterion = parseCriterion(item)
+    if (!parsedCriterion.ok)
+      return { error: `"acceptance_criteria[${i}]" ${parsedCriterion.error}`, status: 400 }
+    criteria.push(parsedCriterion.criterion)
+  }
   const engineRaw = params.engine?.trim()
   let engine: string | undefined
   if (engineRaw && validTaskEngineIds().includes(engineRaw)) engine = engineRaw
@@ -525,7 +536,9 @@ async function handleApiTasksCreate(req: Request, root: string): Promise<Respons
       id: z.string().optional(),
       description: z.string().default(''),
       output: z.array(z.string()).optional(),
-      acceptance_criteria: z.array(z.string()).optional(),
+      acceptance_criteria: z
+        .array(z.union([z.string(), z.record(z.string(), z.unknown())]))
+        .optional(),
       executor: z.string().optional(),
       executor_model: z.string().optional(),
       engine: z.string().optional(),
@@ -858,7 +871,7 @@ function handleApiTasksExplain(url: URL, root: string): Response {
     inputSource,
     inputFiles: task.input,
     checks: task.checks ?? [],
-    acceptanceCriteria: task.acceptance_criteria ?? [],
+    acceptanceCriteria: (task.acceptance_criteria ?? []).map(criterionText),
   })
 }
 

@@ -11,7 +11,8 @@ import {
 } from '../prompts/task-text.ts'
 import { classifyTask } from '../router/classify.ts'
 import { buildSkillInstructions } from '../skills/catalog.ts'
-import type { Task } from '../tasks/schema.ts'
+import { criterionText, type Task } from '../tasks/schema.ts'
+import { criterionProof } from './criteria.ts'
 import { PathPolicyError, resolveProjectPath } from './path-policy.ts'
 
 export interface BuiltPrompt {
@@ -47,7 +48,11 @@ export function buildPrompt(
 
   let userContent = `${renderTaskDescription(task.description)}\n`
   const criteria = (task.acceptance_criteria ?? [])
-    .map((c) => c.replace(/\s+/g, ' ').trim())
+    .map((c) => {
+      const text = criterionText(c).replace(/\s+/g, ' ').trim()
+      const proof = criterionProof(c)
+      return proof && text ? `${text} (${proof})` : text
+    })
     .filter(Boolean)
   if (criteria.length > 0) {
     const numbered = criteria.map((c, i) => `${i + 1}. ${c}`).join('\n')

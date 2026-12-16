@@ -15,10 +15,8 @@ describe('create_task en el chat', () => {
     expect(instruction).not.toContain('\n')
     expect(instruction).toContain('Automatic checks verify declared outputs')
     expect(instruction).toContain('run applicable task/project checks')
-    expect(instruction).toContain(
-      'Pass `acceptance_criteria` only for results those checks do not cover',
-    )
-    expect(instruction).toContain('an LLM reviewer runs when criteria or review gates apply')
+    expect(instruction).toContain('Pass `acceptance_criteria` with their proof kind')
+    expect(instruction).toContain('an LLM reviewer only judges `visual` and `judgment` ones')
     expect(instruction).toContain(
       'To retry, cancel or delete a task, direct the user to its task card',
     )

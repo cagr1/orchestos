@@ -385,6 +385,31 @@ describe('ERP.5.1 — chat→tarea conserva los criterios de aceptación', () =>
     expect(yaml).toContain('acceptance_criteria:')
     expect(yaml).toContain('- el archivo existe')
   })
+
+  it('VER.3.1: guarda criterios tipados validados y rechaza los inválidos', async () => {
+    const { createTaskRecord } = await import('../handlers/tasks.ts')
+    const created = createTaskRecord(tmpDir, {
+      id: 'typed-criteria',
+      description: 'C',
+      output: ['o.txt'],
+      acceptance_criteria: [
+        'legado',
+        { kind: 'dom', text: 'hay formulario', selector: ' #contacto form ', width: 390 },
+      ],
+    })
+    expect('error' in created).toBe(false)
+    const yaml = readFileSync(taskFilePath(tmpDir), 'utf-8')
+    expect(yaml).toContain('kind: dom')
+    expect(yaml).toContain('selector: "#contacto form"')
+    const invalid = createTaskRecord(tmpDir, {
+      id: 'bad-criteria',
+      description: 'C',
+      output: ['o.txt'],
+      acceptance_criteria: [{ kind: 'file', text: 'x', path: '../fuera' }],
+    })
+    expect(invalid).toMatchObject({ status: 400 })
+    expect(readFileSync(taskFilePath(tmpDir), 'utf-8')).not.toContain('bad-criteria')
+  })
 })
 
 describe('ERP.4.11 — el ejecutor visible sale de la config, no del campo guardado', () => {

@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { parseJson, z } from '../boundary/index.ts'
 import { checkStreamHeader, checkText } from '../prompts/run-text.ts'
-import type { Check } from '../tasks/schema.ts'
+import type { Check, WebCriterion } from '../tasks/schema.ts'
 import { detectWeb } from '../verify/web.ts'
 import { jsSyntaxCheckForHtmlFile, jsSyntaxCheckForJsFile } from './html-script-check.ts'
 import type { RunLogger } from './logger.ts'
@@ -62,12 +62,18 @@ function testAssertionCheckFor(path: string): Check {
   }
 }
 
-export function webVerifyChecksFor(root: string, outDir: string, built: boolean): Check[] {
-  if (detectWeb(root).kind === 'none') return []
+export function webVerifyChecksFor(
+  root: string,
+  outDir: string,
+  built: boolean,
+  criteria: Array<{ index: number; criterion: WebCriterion }> = [],
+): Check[] {
+  // Con criterios web la sonda corre aunque no haya sitio: así falla con motivo en vez de omitirse.
+  if (detectWeb(root).kind === 'none' && criteria.length === 0) return []
   const checker = resolve(import.meta.dir, '../../scripts/verify-web.ts')
   return [
     {
-      cmd: `${commandArgument(process.execPath)} run ${commandArgument(checker)} --root ${commandArgument(root)} --out ${commandArgument(outDir)}${built ? ' --no-build' : ''}`,
+      cmd: `${commandArgument(process.execPath)} run ${commandArgument(checker)} --root ${commandArgument(root)} --out ${commandArgument(outDir)}${built ? ' --no-build' : ''}${criteria.length ? ` --criteria ${commandArgument(`b64:${Buffer.from(JSON.stringify(criteria)).toString('base64')}`)}` : ''}`,
       timeout_ms: 600_000,
       trusted: true,
     },

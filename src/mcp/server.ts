@@ -15,6 +15,7 @@ import proposeLessonText from '../prompts/tools/propose_lesson.md' with { type: 
 import runTaskText from '../prompts/tools/run_task.md' with { type: 'text' }
 import verifyWebText from '../prompts/tools/verify_web.md' with { type: 'text' }
 import { ensureGitForEmptyProject } from '../run/auto-git-init.ts'
+import { type Criterion, parseCriterion } from '../tasks/schema.ts'
 import {
   RUN_IN_TERMINAL_DEFINITION,
   RUN_IN_TERMINAL_TOOL,
@@ -165,7 +166,7 @@ export interface CreateTaskArgs {
   title: string
   description: string
   outputs: string[]
-  acceptance_criteria?: string[]
+  acceptance_criteria?: Criterion[]
   level?: 'mechanical' | 'judgment'
 }
 
@@ -191,9 +192,32 @@ export const CREATE_TASK_SCHEMA = {
     },
     acceptance_criteria: {
       type: 'array',
-      items: { type: 'string' },
+      items: {
+        anyOf: [
+          { type: 'string' },
+          {
+            type: 'object',
+            properties: {
+              kind: {
+                type: 'string',
+                enum: ['file', 'command', 'http', 'dom', 'visual', 'judgment'],
+              },
+              text: { type: 'string', description: 'What the user reads.' },
+              path: { type: 'string', description: 'file/http/dom: relative path or route.' },
+              contains: { type: 'string', description: 'file/http/dom: literal text expected.' },
+              cmd: { type: 'string', description: 'command: command to run in the project.' },
+              expect_exit: { type: 'integer', description: 'command: exit code, default 0.' },
+              status: { type: 'integer', description: 'http: status code, default 200.' },
+              selector: { type: 'string', description: 'dom: CSS selector on the served page.' },
+              width: { type: 'integer', enum: [390, 1280], description: 'dom: viewport width.' },
+            },
+            required: ['kind', 'text'],
+            additionalProperties: false,
+          },
+        ],
+      },
       description:
-        'Only criteria the executor can check from inside the project: files, code, or build/test commands it runs; never screenshots, visual review in a browser, or manual checks. An independent LLM reviewer verifies these criteria when provided. Use them when automated checks do not cover the result.',
+        'Give each criterion its proof: `file` (path and optional text), `command` (exit code), `http` (route of the served site), `dom` (selector on the served page), `visual` (judged on screenshots), `judgment` (only what none of these can show). Plain strings count as `judgment`.',
     },
   },
   required: ['title', 'description', 'outputs'],
@@ -224,14 +248,26 @@ export function parseCreateTaskArgs(
     if (path.startsWith('/') || path.split(/[\\/]/).includes('..'))
       return { ok: false, error: toolText(createTaskText, 'outputs path', { path }) }
   }
-  let criteria: string[] | undefined
+  let criteria: Criterion[] | undefined
   if (acceptance_criteria !== undefined) {
-    if (
-      !Array.isArray(acceptance_criteria) ||
-      acceptance_criteria.some((c) => typeof c !== 'string' || !c.trim())
-    )
-      return { ok: false, error: toolText(createTaskText, 'acceptance criteria') }
-    if (acceptance_criteria.length > 0) criteria = acceptance_criteria.map((c: string) => c.trim())
+    if (!Array.isArray(acceptance_criteria))
+      return {
+        ok: false,
+        error: toolText(createTaskText, 'acceptance criteria', { reason: 'must be an array' }),
+      }
+    const parsed: Criterion[] = []
+    for (const [index, item] of acceptance_criteria.entries()) {
+      const result = parseCriterion(item)
+      if (!result.ok)
+        return {
+          ok: false,
+          error: toolText(createTaskText, 'acceptance criteria', {
+            reason: `[${index}] ${result.error}`,
+          }),
+        }
+      parsed.push(result.criterion)
+    }
+    if (parsed.length > 0) criteria = parsed
   }
   return {
     ok: true,

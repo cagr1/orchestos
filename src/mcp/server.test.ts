@@ -9,6 +9,7 @@ import {
   codexEventToStep,
   readonlyCommandTarget,
 } from '../run/executors/step-event.ts'
+import type { Criterion } from '../tasks/schema.ts'
 import {
   claudeMcpArgs,
   codexExecMcpArgs,
@@ -329,6 +330,44 @@ describe('parseCreateTaskArgs', () => {
     expect(parseCreateTaskArgs(validArgs)).toEqual({ ok: true, args: validArgs })
     for (const bad of ['x', [''], ['  '], [3]])
       expect(parseCreateTaskArgs({ ...validArgs, acceptance_criteria: bad }).ok).toBe(false)
+  })
+
+  test('acceptance_criteria acepta objetos tipados y dice cuál es inválido', () => {
+    const dom = { kind: 'dom', text: 'se ve el formulario', selector: '#contacto form', width: 390 }
+    const visual = { kind: 'visual', text: 'se ve bien' }
+    expect(
+      parseCreateTaskArgs({
+        ...validArgs,
+        acceptance_criteria: [
+          'texto legado',
+          { kind: 'file', text: 'existe', path: ' src/a.ts ', contains: 'x' },
+          dom,
+          visual,
+        ],
+      }),
+    ).toEqual({
+      ok: true,
+      args: {
+        ...validArgs,
+        acceptance_criteria: [
+          'texto legado',
+          { kind: 'file', text: 'existe', path: 'src/a.ts', contains: 'x' },
+          dom,
+          visual,
+        ] as Criterion[],
+      },
+    })
+    for (const bad of [
+      { kind: 'nope', text: 'x' },
+      { kind: 'file', text: 'x' },
+      { kind: 'file', text: 'x', path: '../fuera' },
+      { kind: 'dom', text: 'x', selector: '#a', width: 800 },
+      { kind: 'visual', text: '' },
+    ]) {
+      const result = parseCreateTaskArgs({ ...validArgs, acceptance_criteria: ['ok', bad] })
+      expect(result.ok).toBe(false)
+      if (!result.ok) expect(result.error).toContain('[1]')
+    }
   })
 })
 

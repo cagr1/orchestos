@@ -51,6 +51,17 @@ import {
   normalizeRelPath,
   snapshotHashes,
 } from './contract.ts'
+import {
+  commandChecks,
+  describeFailure,
+  FILE_CRITERIA_CMD,
+  fileFailureResult,
+  judgedCriteria,
+  persistedCriteria,
+  resolveCriteria,
+  resolveFileCriteria,
+  webCriteria,
+} from './criteria.ts'
 import { isBuildArtifact, isProtectedPath, resolveEffectiveOutputs } from './effective-outputs.ts'
 import { recoveryCostEntry, recoveryUsageFor } from './executors/agent-recovery.ts'
 import { agenticEngine } from './executors/agentic.ts'
@@ -1107,29 +1118,47 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       ctx.task.id.replace(/[^\w.-]/g, '_'),
       String(ctx.task.retry_count + 1),
     )
+    // Orden: file → checks (con los `command`) → verify-web (con `http`/`dom`) → juez.
+    const fileResolved = resolveFileCriteria(ctx.task.acceptance_criteria, ctx.effectiveRoot)
+    const fileFailure = fileFailureResult(fileResolved)
     const effectiveChecks = [
       ...baseChecks,
       ...roadmapChecksFor(ctx.task.output, ctx.effectiveRoot).filter(
         (check) => !declaredCommands.has(check.cmd),
       ),
+      ...commandChecks(ctx.task.acceptance_criteria),
       ...webVerifyChecksFor(
         ctx.effectiveRoot,
         outDir,
         baseChecks.some((check) => /\brun build$/.test(check.cmd)),
+        webCriteria(ctx.task.acceptance_criteria),
       ),
     ]
     let checksResults: CheckResult[] = []
-    if (effectiveChecks.length > 0) {
-      checksResults = await runChecks(effectiveChecks, ctx.effectiveRoot, log)
+    let resolvedCriteria = fileResolved
+    if (fileFailure || effectiveChecks.length > 0) {
+      checksResults = fileFailure
+        ? [fileFailure]
+        : await runChecks(effectiveChecks, ctx.effectiveRoot, log)
+      resolvedCriteria = resolveCriteria(ctx.task.acceptance_criteria, fileResolved, checksResults)
       const firstFail = checksResults.find(
         (r) =>
           r.exitCode !== (effectiveChecks.find((c) => c.cmd === r.cmd)?.expect_exit ?? 0) ||
           r.timedOut,
       )
       if (firstFail) {
+        const failureText = (expectedExit: number) => {
+          const own =
+            firstFail.cmd === FILE_CRITERIA_CMD
+              ? firstFail.stdout
+              : formatCheckFailure(firstFail, expectedExit)
+          const commandLines = resolvedCriteria
+            .filter((r) => r.kind === 'command' && !r.pass)
+            .map(describeFailure)
+          return commandLines.length ? `${commandLines.join('\n')}\n${own}` : own
+        }
         const recovery = preserveAttempt(
-          formatCheckFailure(
-            firstFail,
+          failureText(
             effectiveChecks.find((check) => check.cmd === firstFail.cmd)?.expect_exit ?? 0,
           ),
           ctx.task.retry_count + 1 >= MAX_RETRIES,
@@ -1139,8 +1168,8 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         const expectedExit =
           effectiveChecks.find((check) => check.cmd === firstFail.cmd)?.expect_exit ?? 0
         const reason = saved
-          ? `${saved.slice(2)}\n${formatCheckFailure(firstFail, expectedExit)}`
-          : formatCheckFailure(firstFail, expectedExit)
+          ? `${saved.slice(2)}\n${failureText(expectedExit)}`
+          : failureText(expectedExit)
         const elapsedCheck = Math.round(performance.now() - t0)
         const runId = insertRun({
           roles_json: rolesJson(),
@@ -1165,6 +1194,9 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           snapshot_after: JSON.stringify(after),
           qa_verdict: 'fail',
           qa_reason: reason,
+          qa_criteria_json: resolvedCriteria.length
+            ? JSON.stringify(persistedCriteria(resolvedCriteria))
+            : null,
           checks_json: JSON.stringify(checksResults),
           context_source: ctx.contextSource,
           context_tokens: ctx.contextTokens,
@@ -1235,7 +1267,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
 
     const runsReviewer =
       userDoesNotCode ||
-      (ctx.task.acceptance_criteria?.length ?? 0) > 0 ||
+      judgedCriteria(ctx.task.acceptance_criteria).length > 0 ||
       appliedGateSkills.filter((s) => s.id !== 'qa-structured').length > 0
     const qaJudge = runsReviewer ? reviewerClient() : null
     let qa: Omit<Awaited<ReturnType<typeof runQA>>, 'model' | 'verdict'> & {
@@ -1246,7 +1278,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       qa = {
         verdict: 'skipped' as const,
         reason: checksResults.length
-          ? `Sin revisión LLM (la tarea no declara criterios). Checks: ${checksResults.length} en verde: ${checksResults.map((check) => check.cmd).join(', ')}`
+          ? `Sin revisión LLM (${resolvedCriteria.length ? `${resolvedCriteria.length} criterio(s) comprobados por código` : 'la tarea no declara criterios'}). Checks: ${checksResults.length} en verde: ${checksResults.map((check) => check.cmd).join(', ')}`
           : 'Sin revisión LLM y sin checks: nada verificó esta tarea',
         inputTokens: 0,
         outputTokens: 0,
@@ -1282,7 +1314,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
               }),
           ],
           model: qaJudge.model,
-          acceptance_criteria: ctx.task.acceptance_criteria,
+          acceptance_criteria: judgedCriteria(ctx.task.acceptance_criteria),
           checksResults,
           provider: qaJudge.provider,
           gateSkills: appliedGateSkills,
@@ -1366,6 +1398,11 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       outputTokens: llmResponse.outputTokens + qa.outputTokens,
     }
 
+    const allCriteriaJson = () => {
+      const all = [...persistedCriteria(resolvedCriteria), ...(qa.criteria ?? [])]
+      return all.length ? JSON.stringify(all) : null
+    }
+
     if (qa.verdict === 'fail') {
       const recovery = preserveAttempt(
         harnessText('qa-opinion', { model: String(qa.model), reason: qa.reason }),
@@ -1401,7 +1438,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         qa_verdict: 'fail',
         qa_reason: qa.reason,
         qa_model: qa.model,
-        qa_criteria_json: qa.criteria?.length ? JSON.stringify(qa.criteria) : null,
+        qa_criteria_json: allCriteriaJson(),
         skill_gates_json: gatesJson,
         checks_json: checksResults.length ? JSON.stringify(checksResults) : null,
         file_diffs: rejectedDiffs.length ? JSON.stringify(rejectedDiffs) : null,
@@ -1506,7 +1543,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       qa_verdict: qa.verdict,
       qa_reason: qa.reason,
       qa_model: qa.model,
-      qa_criteria_json: qa.criteria?.length ? JSON.stringify(qa.criteria) : null,
+      qa_criteria_json: allCriteriaJson(),
       skill_gates_json: gatesJson,
       checks_json: checksResults.length ? JSON.stringify(checksResults) : null,
       context_source: ctx.contextSource,
