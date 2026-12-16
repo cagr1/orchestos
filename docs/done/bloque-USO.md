@@ -1305,3 +1305,51 @@ Movidos desde `PLAN.md` el 2026-12-15.
   dice el código de salida).
   Ejecutado por: Codex (criterio) + Claude Opus 5.5.
 
+
+- [x] **USO.105 — Cada proyecto, su propio servidor.** (Carlos, 12-15: "en cada proyecto debería correr su propia
+  página pero no lo hace") El puerto lo fijaba el agente (`http-server -p 5173` en prueba3 y Prueba4, sin
+  `package.json`) y nada lo comprobaba; un servidor en IPv4 y otro en IPv6 comparten número y `localhost` abría el
+  ajeno. Hecho (`src/dashboard/dev-processes.ts`): puerto libre por proyecto (sonda IPv4+IPv6, excluye los de otros
+  proyectos), en `PORT`; un puerto fijo ocupado se reescribe y el agente recibe `dev-port-moved.md`; sitio estático
+  sin `package.json` → `npx --yes http-server . -p 5173 -c-1`; el paso del chat guarda el comando como target.
+  Tests: `dev-processes.test.ts` (USO.105 ×2), `step-event.test.ts`. Gate en vivo: `docs/done/evidence/USO.105/live.log`.
+- [x] **USO.105.1 — Seis defectos de USO.105 (QA Codex, 12-15, reproducidos en memoria).** En
+  `src/dashboard/dev-processes.ts`: (1) dos proyectos que arrancan a la vez reciben el mismo puerto; (2) Restart reusa
+  un puerto que ya tomó otro proyecto; (3) la regex reescribe lo que no es puerto (`mkdir -p 5173 && … -p 8080`);
+  (4) `--port "5173"` o `--bind` en `python -m http.server`; (5) repetir el comando tras moverle el puerto reinicia;
+  (6) fallo a mitad de reemplazo deja la entrada activa y la búsqueda puede sondear 65536. Hecho (12-16): elegir
+  puerto y registrar la entrada en serie entre proyectos (`withPortLock`); Restart y Stop en la cola del proyecto
+  (`enqueue`) y Restart vuelve a pedir puerto; el puerto se lee por palabras del comando (`commandSegments`/
+  `portToken`: comillas, escapes, comentarios, `2>&1`, `|&`, `&` en segundo plano, solo el comando del servidor) y se
+  reescribe en forma canónica; repetir compara también con el comando pedido; sin puerto libre la entrada queda
+  cerrada; tope 65535. 3 rondas de qa Codex (14 hallazgos, todos con test). 29/29 en el archivo, suite 3898/0.
+  Ejecutado por: Opus.
+- [x] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
+  el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
+  2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).
+  Enter y el botón llaman a `handleSend`; con turno en curso Enter encola en silencio y el botón está deshabilitado
+  (`AgentComposer.tsx:856`): candidato si reaparece. Se vuelve a mirar en el ensayo de NORTE.2.
+  Poda 12-16 (auditoría `analizar` Codex, commits verificados por Opus): Hecho: causa en NORTE.2.7 (`44d783c2`, Enter con adjunto subiendo); "hola" no se reproduce en perfil limpio (USO.81).
+- [x] **USO.59 — Un proyecto nuevo y vacío no puede crear su primera tarea.** (Carlos, 2026-11-29, Demo Agro) La
+  carpeta solo tenía `.orchestos/` y `orchestos.config.yaml`; la tarea falló primero por routing y luego por "not a git
+  repository", y Carlos tuvo que pulsar "Initialize git". Arreglo: si el proyecto no es repo y la carpeta solo tiene
+  archivos de OrchestOS, se inicializa sola al pedir la tarea; con archivos del usuario sigue el botón.
+  `src/run/auto-git-init.ts` (`ensureGitForEmptyProject`) reemplaza `existsSync(.git)` en `chat.ts` (2 sitios) y
+  `mcp/server.ts`; sin identidad git devuelve false y queda el botón. Tests: `auto-git-init.test.ts` 5/5;
+  `bun test src/mcp src/dashboard/handlers` 241/241; sobre una copia de Demo Agro: commit `Initial commit` con
+  `orchestos.config.yaml`, `.orchestos/` excluido. Falta: gate en vivo (Carlos pide la tarea en Demo Agro).
+  Ejecutado por: gpt-6-luna (mecanico) + claude-opus-5-5 (test MCP) · revisión qa: sin defectos
+  Poda 12-16 (auditoría `analizar` Codex, commits verificados por Opus): Hecho: `92d27af9` (git al pedir la primera tarea) y NORTE.2.4 (al registrar la carpeta vacía).
+- [x] **USO.60 — La primera tarea de Demo Agro no puede pasar QA.** (Carlos, 2026-11-29; GO) 3 intentos de
+  `chat-4931d71d…`, `failed_permanent`: (a) Codex corre tareas sin red (`codex-app-server.ts:1120`
+  `networkAccess: false`; `codex.ts` `buildCodexArgs` igual) → `npm install` bloqueado, build/test nunca corren; (b) el
+  chat pidió capturas que el ejecutor no puede sacar y `public/img` fuera del contrato (outputs solo archivos exactos);
+  (c) tras `output_missing` el juez QA solo ve lo escrito en ese intento (`harness.ts:953`), no los outputs preservados,
+  y reprobó catálogo/pedido/tests que ya estaban.
+  Hecho: tareas de Codex con red (app-server y `codex exec`; el chat sigue sin red); lockfiles no declarados no cuentan
+  como escritura (`isUndeclaredLockfile`, en `readWorktreeDiff` y en la validación de worktree del harness);
+  `create_task` pide outputs archivo por archivo (assets y lockfile incluidos) y criterios comprobables desde el
+  proyecto, sin capturas; el juez QA recibe los outputs preservados, leídos con `resolveProjectPath` (qa: symlink fuera
+  del root, corregido). Tests: `bun run test:coverage` 3296/0. Falta: gate en vivo (relanzar la tarea en Demo Agro).
+  Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 (lockfile en harness, symlink) · revisión qa: 1 defecto, corregido
+  Poda 12-16 (auditoría `analizar` Codex, commits verificados por Opus): Hecho: `d93a022a`; ensayo real con Codex `done` + QA pass (`docs/done/evidence/NORTE.2.1/ensayo-1.log`).

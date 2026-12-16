@@ -240,8 +240,7 @@ diff. Vara: Orca, T3, bb (getbb.app) — capas sobre el CLI donde el agente iter
     Sin delegación: fix chico del cerebro. Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): sin defectos
 
 Orden de trabajo (Carlos, 2026-12-04). NORTE.1 da la cifra que ordena lo demás (intervenciones humanas por
-corrida); cada fallo que muestre se abre aquí con su evidencia. USO.59 y USO.60 tienen el código hecho y se cierran
-con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma solo la fila que NORTE.1 toque.
+corrida); cada fallo que muestre se abre aquí con su evidencia. De USO.70 se toma solo la fila que NORTE.1 toque.
 
 - [ ] **USO.91 — La suite tarda 6 min; objetivo: segundos al trabajar y ~1 min completa.** (Carlos, 12-11: "los tests
   se llevan la mayor parte del tiempo, no el producto") Medido 12-11 (`bun test --reporter=junit`, serial): 367
@@ -279,24 +278,6 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `buildPrompt` (`src/run/prompt.ts:17-25`) no recibe memoria, `git log` ni `NEXT.md`; la memoria `task/<id>` que
   guarda `recordTaskMemory` (`src/db/task-memory.ts:49`) nunca llega a un ejecutor. Propuesta: bloque de ~10 líneas
   con tope de tokens (últimos commits sobre el área de la tarea, memoria de sus dependencias). Plan corto antes.
-- [x] **USO.105 — Cada proyecto, su propio servidor.** (Carlos, 12-15: "en cada proyecto debería correr su propia
-  página pero no lo hace") El puerto lo fijaba el agente (`http-server -p 5173` en prueba3 y Prueba4, sin
-  `package.json`) y nada lo comprobaba; un servidor en IPv4 y otro en IPv6 comparten número y `localhost` abría el
-  ajeno. Hecho (`src/dashboard/dev-processes.ts`): puerto libre por proyecto (sonda IPv4+IPv6, excluye los de otros
-  proyectos), en `PORT`; un puerto fijo ocupado se reescribe y el agente recibe `dev-port-moved.md`; sitio estático
-  sin `package.json` → `npx --yes http-server . -p 5173 -c-1`; el paso del chat guarda el comando como target.
-  Tests: `dev-processes.test.ts` (USO.105 ×2), `step-event.test.ts`. Gate en vivo: `docs/done/evidence/USO.105/live.log`.
-- [x] **USO.105.1 — Seis defectos de USO.105 (QA Codex, 12-15, reproducidos en memoria).** En
-  `src/dashboard/dev-processes.ts`: (1) dos proyectos que arrancan a la vez reciben el mismo puerto; (2) Restart reusa
-  un puerto que ya tomó otro proyecto; (3) la regex reescribe lo que no es puerto (`mkdir -p 5173 && … -p 8080`);
-  (4) `--port "5173"` o `--bind` en `python -m http.server`; (5) repetir el comando tras moverle el puerto reinicia;
-  (6) fallo a mitad de reemplazo deja la entrada activa y la búsqueda puede sondear 65536. Hecho (12-16): elegir
-  puerto y registrar la entrada en serie entre proyectos (`withPortLock`); Restart y Stop en la cola del proyecto
-  (`enqueue`) y Restart vuelve a pedir puerto; el puerto se lee por palabras del comando (`commandSegments`/
-  `portToken`: comillas, escapes, comentarios, `2>&1`, `|&`, `&` en segundo plano, solo el comando del servidor) y se
-  reescribe en forma canónica; repetir compara también con el comando pedido; sin puerto libre la entrada queda
-  cerrada; tope 65535. 3 rondas de qa Codex (14 hallazgos, todos con test). 29/29 en el archivo, suite 3898/0.
-  Ejecutado por: Opus.
 - [ ] **USO.107 — El agente opera el navegador para verificar.** (Carlos, 12-15) El Preview (Playwright) solo tiene
   navigate/screenshot/console/click. Agregar `preview_scroll` (rueda real, por píxeles o hasta un elemento: Lenis y
   GSAP ScrollTrigger solo reaccionan a eventos reales), `preview_hover` (elemento o coordenadas), `preview_type`
@@ -326,32 +307,6 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `ToolchainProbe`) y onda con el acento del tema, no colores nuevos. Micrófono junto a enviar; Listening + m:ss +
   onda por energía real + cancelar/confirmar; inserta texto editable, nunca envía solo; Escape conserva el borrador.
   Primer paso: muestra real en macOS y Windows antes de fijar modelo. Gate del spec con micrófono físico.
-- [ ] **USO.82 — Enter no envía el mensaje en un navegador nuevo.** (La Cosecha, fallo b) Ni "hola" sale con Enter;
-  el botón sí. Sin diagnosticar; puede venir de USO.81. Es el primer contacto de quien no programa.
-  2026-12-10: no se reproduce con perfil limpio en Chat ni en Dev (Enter → `POST /api/chat`; `docs/done/evidence/USO.81/live.log`).
-  Enter y el botón llaman a `handleSend`; con turno en curso Enter encola en silencio y el botón está deshabilitado
-  (`AgentComposer.tsx:856`): candidato si reaparece. Se vuelve a mirar en el ensayo de NORTE.2.
-- [ ] **USO.59 — Un proyecto nuevo y vacío no puede crear su primera tarea.** (Carlos, 2026-11-29, Demo Agro) La
-  carpeta solo tenía `.orchestos/` y `orchestos.config.yaml`; la tarea falló primero por routing y luego por "not a git
-  repository", y Carlos tuvo que pulsar "Initialize git". Arreglo: si el proyecto no es repo y la carpeta solo tiene
-  archivos de OrchestOS, se inicializa sola al pedir la tarea; con archivos del usuario sigue el botón.
-  `src/run/auto-git-init.ts` (`ensureGitForEmptyProject`) reemplaza `existsSync(.git)` en `chat.ts` (2 sitios) y
-  `mcp/server.ts`; sin identidad git devuelve false y queda el botón. Tests: `auto-git-init.test.ts` 5/5;
-  `bun test src/mcp src/dashboard/handlers` 241/241; sobre una copia de Demo Agro: commit `Initial commit` con
-  `orchestos.config.yaml`, `.orchestos/` excluido. Falta: gate en vivo (Carlos pide la tarea en Demo Agro).
-  Ejecutado por: gpt-6-luna (mecanico) + claude-opus-5-5 (test MCP) · revisión qa: sin defectos
-- [ ] **USO.60 — La primera tarea de Demo Agro no puede pasar QA.** (Carlos, 2026-11-29; GO) 3 intentos de
-  `chat-4931d71d…`, `failed_permanent`: (a) Codex corre tareas sin red (`codex-app-server.ts:1120`
-  `networkAccess: false`; `codex.ts` `buildCodexArgs` igual) → `npm install` bloqueado, build/test nunca corren; (b) el
-  chat pidió capturas que el ejecutor no puede sacar y `public/img` fuera del contrato (outputs solo archivos exactos);
-  (c) tras `output_missing` el juez QA solo ve lo escrito en ese intento (`harness.ts:953`), no los outputs preservados,
-  y reprobó catálogo/pedido/tests que ya estaban.
-  Hecho: tareas de Codex con red (app-server y `codex exec`; el chat sigue sin red); lockfiles no declarados no cuentan
-  como escritura (`isUndeclaredLockfile`, en `readWorktreeDiff` y en la validación de worktree del harness);
-  `create_task` pide outputs archivo por archivo (assets y lockfile incluidos) y criterios comprobables desde el
-  proyecto, sin capturas; el juez QA recibe los outputs preservados, leídos con `resolveProjectPath` (qa: symlink fuera
-  del root, corregido). Tests: `bun run test:coverage` 3296/0. Falta: gate en vivo (relanzar la tarea en Demo Agro).
-  Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 (lockfile en harness, symlink) · revisión qa: 1 defecto, corregido
 - [ ] **VER.3 — Criterios tipados: lo que se puede ejecutar no lo juzga un LLM.** (`VER-rumbo.md` §1 y §2, patrones
   1 y 3) `create_task` emite cada criterio con su forma de prueba: `file`, `command`, `http`, `dom`, `visual` o
   `judgment`. Los cuatro primeros los resuelve código del harness, de barato a caro, y el primer fallo vuelve al agente;
@@ -398,7 +353,6 @@ con la primera corrida de NORTE.1, que es su gate en vivo. De USO.70 se toma sol
   `docs/specs/USO.70-mapa.md` (26 filas, `310d53d6`). GO de Carlos (2026-12-01) a A+B+C en ese orden; D va en
   USO.69. Se quedan (filas 11–14, 20, 23, 25, 26): rutas protegidas, symlinks, chat de solo lectura con salida a
   tarea, worktree obligatorio, checks del proyecto, topes de costo, aprobaciones. Va antes de USO.69 y LRN.3.
-  USO.59 y USO.60: código hecho, solo falta su gate en vivo.
 - [ ] **USO.70.4 — Modelo de Codex sin precio avisa, no bloquea.** (sale de USO.70.2, fila 5) `codex.ts:726-731`
   lanza si el modelo no está en el catálogo. Pasar a aviso con costo desconocido exige `usd: number | null` de punta a
   punta (`RunRecord.usd_cost`, `ExecutorOutcome.usd`, CLI, evals, `graph-runner.ts:531`, UI `—`); la primera vuelta
@@ -475,18 +429,6 @@ y lo que quede en `IDEAS.md`.
   (`docs/specs/LRN-1-opinion-fable.md:79`). Agregar un segundo destino: si la firma del fallo es detectable en el diff
   o en un test, la graduación propone un test o regla de lint en el repo del usuario, con aprobación humana igual que
   hoy. Va después de LRN.1 F2 (necesita firmas reales). Spec antes de código. Con la esencia del 2026-12-01: el check graduado guía (su fallo vuelve al agente en sesión), se puede desactivar y lleva su origen; nunca veta trabajo.
-- [ ] **MUT.1 — Shards de mutación pasan de 3 h.** (nocturnas 2026-11-14 y 2026-11-15 rojas) `runtime-boundaries`
-  (2h11 el 11-12), `executors-codex-engines` (2h30), `executors-codex-server-c` (2h35) y `-b` (2h53) crecieron con la
-  suite hasta el `timeout-minutes: 180`; uno además perdió el runner. Hecho: reparto por mutantes ejecutables medidos
-  en los reportes del 11-12: `runtime-boundaries` → `-sandbox` (467) y `-checks` (415); `codex-engines` → `codex.ts`
-  (239) y `-b` `external.ts` (307); `codex-app-server.ts` 346-fin → b 346-492 (182), c 493-645 (203), d 646-882
-  (159), e 883-fin (201). Los cortes en 492 y 882 no los cruza ningún mutante ejecutable (en 882 solo 2
-  `CompileError`). Test nuevo: los rangos cubren el archivo sin huecos ni solapes (verificado que falla con un hueco).
-  Falta: la nocturna del 2026-11-16 en verde con todos los shards bajo ~1h30.
-  2026-11-18: nocturna del 11-17 (run 44075536272) 14/15 verdes; `executors-routing-b` cancelado al llegar a 3 h
-  (antes 2h14–2h29; 793 mutantes, dry run de 49 s). Esa corrida arrancó antes de MUT.2 (`52c93ccb`), sin muestreo.
-  Corte por mutantes ejecutables del reporte del 11-16: `routing-b` = `step-event.ts` (295); `routing-d` nuevo =
-  `chat-adapters.ts` (96) + `task-engines.ts` (77). Test de particiones 11/0.
 
 ### Windows (etapa 3)
 

@@ -28,22 +28,6 @@
       "closedDate": null
     },
     {
-      "id": "USO.105",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Cada proyecto, su propio servidor",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "USO.105.1",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Seis defectos de USO.105 (QA Codex, 12-15, reproducidos en memoria)",
-      "status": "done",
-      "closedDate": null
-    },
-    {
       "id": "USO.107",
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
@@ -88,30 +72,6 @@
       "sprint": "Norte — de un prompt a una web verificada",
       "block": null,
       "title": "Dictado en Chat y Dev",
-      "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "USO.82",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Enter no envía el mensaje en un navegador nuevo",
-      "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "USO.59",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "Un proyecto nuevo y vacío no puede crear su primera tarea",
-      "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "USO.60",
-      "sprint": "Norte — de un prompt a una web verificada",
-      "block": null,
-      "title": "La primera tarea de Demo Agro no puede pasar QA",
       "status": "open",
       "closedDate": null
     },
@@ -256,14 +216,6 @@
       "sprint": "Congelados hasta que NORTE.2 pase",
       "block": null,
       "title": "Una lección probada se gradúa a check, no solo a `AGENTS.md`",
-      "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "MUT.1",
-      "sprint": "Congelados hasta que NORTE.2 pase",
-      "block": null,
-      "title": "Shards de mutación pasan de 3 h",
       "status": "open",
       "closedDate": null
     },
