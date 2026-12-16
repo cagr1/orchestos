@@ -6,7 +6,7 @@
     {
       "id": "UX.1",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "2. Interfaz de Dev — spec `docs/specs/UX.md`, corte en `docs/specs/UX.1.md`",
+      "block": "2. Interfaz de Dev — spec `docs/specs/UX.md`",
       "title": "Un solo reparto de espacio en Dev",
       "status": "done",
       "closedDate": null
@@ -14,7 +14,7 @@
     {
       "id": "UX.2a",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "2. Interfaz de Dev — spec `docs/specs/UX.md`, corte en `docs/specs/UX.1.md`",
+      "block": "2. Interfaz de Dev — spec `docs/specs/UX.md`",
       "title": "La línea de actividad dice qué hace y sobre qué",
       "status": "open",
       "closedDate": null
@@ -22,7 +22,7 @@
     {
       "id": "UX.2b",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "2. Interfaz de Dev — spec `docs/specs/UX.md`, corte en `docs/specs/UX.1.md`",
+      "block": "2. Interfaz de Dev — spec `docs/specs/UX.md`",
       "title": "Iconos animados por acción",
       "status": "open",
       "closedDate": null
@@ -30,7 +30,7 @@
     {
       "id": "USO.80",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "2. Interfaz de Dev — spec `docs/specs/UX.md`, corte en `docs/specs/UX.1.md`",
+      "block": "2. Interfaz de Dev — spec `docs/specs/UX.md`",
       "title": "Ver qué rol actúa: color y animación por rol",
       "status": "open",
       "closedDate": null

@@ -17,8 +17,8 @@ vault (`Videos/orchestos-historia.md`, próximo a grabar; faltan datos de Carlos
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **Etapa 2 (siguiente):** UX.1 en tres partes, spec listo para `delegate criterio` (`docs/specs/UX.1.md`: 1c →
-   1a → 1b; 1a es la división del Browser que pidió Carlos) → UX.2a → UX.2b + USO.80.
+1. **Etapa 2 (en curso):** UX.1 cerrado 12-16 (1c `97c3dfd1`, 1a `d5f9c333`, 1b `df0673a5`) → UX.2a → UX.2b +
+   USO.80 (spec `docs/specs/UX.md` § 02).
 2. **Etapa 3:** USO.99 (si hay GO) → VER.3 (3.1 + VER.2, 3.2) → VER.5 → VER.4 → VER.6 + LRN.2.
 3. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (con GO).
 4. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
