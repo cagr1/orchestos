@@ -595,7 +595,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         routeAgent,
         ctx.model,
         false,
-        route?.level === 'judgment' ? 'judgment' : undefined,
+        route?.level === 'judgment' && !route.levelFallback ? 'judgment' : undefined,
       )
       const policy = actionApprovalPolicy(requestedEngine, t.approvalMode)
       ctx.task = { ...ctx.task, approvalMode: policy.approvalMode }

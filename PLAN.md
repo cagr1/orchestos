@@ -28,16 +28,7 @@ Etapa cerrada el 12-16: USO.108, USO.70.4 y USO.70 en `docs/done/bloque-USO.md`.
 
 Cerrados 12-16: UX.1, UX.2a, UX.2b en `docs/done/bloque-UX.md`.
 
-- [ ] **USO.80 — Ver qué rol actúa: color y animación por rol.** (Carlos, 2026-12-04: "hay trabajo corriendo pero el
-  usuario o incluso yo no sé quién está actuando") Fila de fases en la tarjeta: Orquestador → Ejecutor → Checks →
-  Revisor; la activa se anima con el color de su rol y nombra el modelo ("Codex · reviewing"). Cada rol con color
-  propio elegible en Settings › Model routing (paleta corta, tonos apagados; celeste queda como acento; sin
-  degradados, regla de UI.24: color solo como estado). Vale también en modo Solo (muestra la fase). Es la base visual
-  de USO.79. Spec con evidencia, prototipo y GO.
-  GO de Carlos 12-16 con color por rol configurable: `docs/specs/USO.80.md`, prototipo `docs/specs/USO.80-proto.html`.
-  Hecho 12-16 (`5f546c09`): paso `phase` (migración 52), fila de fases en la tarjeta, paleta `--role-*` y selector en
-  Settings. `test:coverage` 4005/0; gate `uso80-phases` 7/7 en vivo (`docs/done/evidence/USO.80/`). Falta: qa Codex.
-  Texto visible: Executor, Checks, Reviewer, Color — nombres de fase y rótulo del selector (`USO.80.md` § Cambio).
+Cerrado 12-16: USO.80 en `docs/done/bloque-USO.md`.
 
 ### 3. Tarea y verificador
 

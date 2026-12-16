@@ -3661,7 +3661,12 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                     onClick={() => {
                                       setRoutingRoles((current) => ({
                                         ...current,
-                                        [key]: routingAssignment(entry),
+                                        [key]: {
+                                          ...routingAssignment(entry),
+                                          ...(current[key]?.color
+                                            ? { color: current[key]?.color }
+                                            : {}),
+                                        },
                                       }))
                                       setActiveComboboxRole(null)
                                     }}

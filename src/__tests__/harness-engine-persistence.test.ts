@@ -556,6 +556,20 @@ describe('USO.80 — pasos phase del harness', () => {
     }
   })
 
+  it('judgment sin rol executor_judgment no marca nivel: lo corre y lo colorea Executor', async () => {
+    process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
+    installMockFetch([() => openRouterResponse('<<<FILE:out.txt>>>\nhello\n<<<ENDFILE>>>', 5, 3)])
+    const dir = tmpDir()
+    try {
+      await callRunTask(baseTask({ executor_level: 'judgment' } as Partial<Task>), dir)
+      const executor = (await phases('g4-persist-test')).find((p) => p.phase === 'executor')
+      expect(executor).toBeDefined()
+      expect(executor?.level).toBeUndefined()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('cada intento de un reintento vuelve a emitir executor', async () => {
     process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
     const dir = tmpDir()

@@ -63,7 +63,15 @@ export function phaseRowItems(
   return HARNESS_PHASES.map((phase, index) => {
     const skipped = events.some((event) => event.phase === phase && event.skipped)
     if (skipped) return { phase, label: PHASE_LABEL[phase], state: 'skipped' as const }
-    if (index < activeIndex) return { phase, label: PHASE_LABEL[phase], state: 'done' as const }
+    if (index < activeIndex) {
+      // A phase the harness never entered (no checks configured) did not pass: it is struck, not ticked.
+      const ran = events.some((event) => event.phase === phase)
+      return {
+        phase,
+        label: PHASE_LABEL[phase],
+        state: ran ? ('done' as const) : ('skipped' as const),
+      }
+    }
     if (index > activeIndex) return { phase, label: PHASE_LABEL[phase], state: 'future' as const }
     const role = phaseRole(phase, current.level)
     return {

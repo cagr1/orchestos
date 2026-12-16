@@ -76,3 +76,8 @@ test('judgment executor takes the executor_judgment color', () => {
   )
   expect(items?.[0]?.color).toBe('emerald')
 })
+
+test('a phase the harness never entered is struck, not ticked', () => {
+  const items = phaseRowItems(phaseEvents([step('executor'), step('reviewer')]), agentDisplayName)
+  expect(items?.map((item) => item.state)).toEqual(['done', 'skipped', 'active'])
+})

@@ -1421,3 +1421,19 @@ Movidos desde `PLAN.md` el 2026-12-15.
   + `git log -5` sobre sus archivos por `GitProbe`, tope 1500); llega también a los ejecutores CLI. 5 tests nuevos,
   `test:coverage` 3973/0 (`docs/done/evidence/USO.99/`). Prueba en vivo con prompt construido, sin agente real.
   Ejecutado por: claude-sonnet-5-5 (criterio), verificado por Opus.
+
+- [x] **USO.80 — Ver qué rol actúa: color y animación por rol.** (Carlos, 2026-12-04: "hay trabajo corriendo pero el
+  usuario o incluso yo no sé quién está actuando") Fila de fases en la tarjeta: Orquestador → Ejecutor → Checks →
+  Revisor; la activa se anima con el color de su rol y nombra el modelo ("Codex · reviewing"). Cada rol con color
+  propio elegible en Settings › Model routing (paleta corta, tonos apagados; celeste queda como acento; sin
+  degradados, regla de UI.24: color solo como estado). Vale también en modo Solo (muestra la fase). Es la base visual
+  de USO.79. Spec con evidencia, prototipo y GO.
+  GO de Carlos 12-16 con color por rol configurable: `docs/specs/USO.80.md`, prototipo `docs/specs/USO.80-proto.html`.
+  Hecho 12-16 (`5f546c09`): paso `phase` (migración 52), fila de fases en la tarjeta, paleta `--role-*` y selector en
+  Settings. `test:coverage` 4005/0; gate `uso80-phases` 7/7 en vivo (`docs/done/evidence/USO.80/`).
+  Texto visible: Executor, Checks, Reviewer, Color — nombres de fase y rótulo del selector (`USO.80.md` § Cambio).
+  qa Codex (gpt-6.2-sol): 7 hallazgos; corregidos con test rojo→verde: Checks sin correr salía con check (ahora
+  tachado), judgment sin rol `executor_judgment` tomaba su color (ahora el de Executor), cambiar de agente borraba el
+  color (se conserva; verificado leyendo el código, sin test). Sin cambio: reintento limpia pasos por diseño (la
+  tarjeta acumula), carrera cosmética del revisor omitido al terminar, `fieldset` de radios nativo, gate con agente
+  simulado (declarado). `test:coverage` 4008/0; `uso80-phases` 7/7.
