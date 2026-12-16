@@ -76,24 +76,17 @@ export default async function devTerminal({ page, api, step, visible, cleanup, s
   })
   await toggle.click()
   const panel = page.getByRole('region', { name: 'Project terminal', includeHidden: true })
-  const tab = page.getByRole('tab', { name: 'Terminal', exact: true })
+  const tab = page.locator('[data-terminal-tab]')
   await step(
-    'Terminal abre como pestaña activa central',
-    (await visible(panel)) && (await tab.getAttribute('aria-selected')) === 'true',
+    'Terminal abre en la columna derecha',
+    (await visible(panel)) && (await toggle.getAttribute('aria-selected')) === 'true',
   )
   await step(
     'Terminal ocupa todo el espacio bajo las pestañas',
     await panel.evaluate((el) => {
-      const area = el.parentElement.parentElement
+      const area = el.closest('[data-dev-terminal]').getBoundingClientRect()
       const rect = el.getBoundingClientRect()
-      // The tabs live in the header strip (12-08), so the terminal fills the whole center column.
-      const tabs = area.querySelector('[data-dev-session-tabs]')
-      const tabsHeight = tabs ? tabs.getBoundingClientRect().height : 0
-      const center = area.getBoundingClientRect()
-      return (
-        Math.abs(rect.width - center.width) < 2 &&
-        Math.abs(rect.height - (center.height - tabsHeight)) < 2
-      )
+      return Math.abs(rect.width - area.width) < 2 && Math.abs(rect.height - area.height) < 2
     }),
   )
   await page.waitForTimeout(2_000)
@@ -120,8 +113,9 @@ export default async function devTerminal({ page, api, step, visible, cleanup, s
     'Ctrl+` mantiene la misma pestaña activa sin duplicarla',
     (await tab.count()) === 1 &&
       (await tab.getAttribute('data-terminal-tab')) === terminalId &&
-      (await tab.getAttribute('aria-selected')) === 'true',
+      (await toggle.getAttribute('aria-selected')) === 'true',
   )
+  await page.getByRole('tab', { name: 'Files', exact: true }).click()
   await page.locator('[data-explorer-file="README.md"]').click()
   await page.locator('[data-dev-file-panel]').waitFor()
   await step(

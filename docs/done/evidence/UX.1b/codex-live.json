@@ -1,0 +1,90 @@
+[
+  {
+    "flujo": "ux1b-tools",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "Arranca y muestra la página",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Browser solo aparece en el selector y el recurso inicial está montado",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Archivos conserva sus accesos y oculta la URL",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Volver con ratón conserva el nodo, un montaje y cero recargas",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "ArrowRight mueve foco y selección",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "ArrowRight mueve foco y selección",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "ArrowRight mueve foco y selección",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "ArrowLeft mueve foco y selección",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Home mueve foco y selección",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "End mueve foco y selección",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Home mueve foco y selección",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "El teclado conserva el mismo iframe sin nuevos montajes ni cargas",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Archivos conserva la carpeta expandida",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "La misma conexión conserva el proceso de Terminal",
+        "ok": true,
+        "detalle": "{\"connections\":[{\"closed\":false}]}"
+      },
+      {
+        "nombre": "Cerrar restaura Archivos con su carpeta expandida",
+        "ok": true,
+        "detalle": "ok"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-45796/ux1b-tools/browser-1024.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-45796/ux1b-tools/browser-979.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-45796/ux1b-tools/terminal-979.png"
+    ]
+  }
+]

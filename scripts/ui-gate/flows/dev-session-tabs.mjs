@@ -372,7 +372,10 @@ setInterval(() => {
         previewServer.close((error) => (error ? reject(error) : resolve()))
       }),
   )
-  const browser = tabs.getByRole('tab', { name: 'Browser', exact: true })
+  const browser = page
+    .getByRole('tablist', { name: 'Dev tools' })
+    .getByRole('tab', { name: 'Browser', exact: true })
+  const closeRightPanel = page.getByRole('button', { name: 'Close right panel', exact: true })
   const selectedTabs = tabs.getByRole('tab', { selected: true })
   const address = page.getByPlaceholder('http://localhost:3000')
   const composer = page.locator('[data-composer-region] textarea')
@@ -441,13 +444,13 @@ setInterval(() => {
   )
   await browser.click()
   await shot('browser-address-focused')
-  await tabs.getByRole('button', { name: 'Close tab Browser', exact: true }).click()
+  await closeRightPanel.click()
   await step(
-    'closing Browser restores Beta composer focus and removes the Browser tab',
+    'closing Browser restores composer focus and hides the browser',
     (await focused(composer)) &&
       (await selectedTabs.count()) === 1 &&
       (await tab(1).getAttribute('aria-selected')) === 'true' &&
-      (await browser.count()) === 0,
+      (await browser.getAttribute('aria-selected')) === 'false',
   )
   await tab(0).click()
   await treeFile('context.json').click()
@@ -778,10 +781,10 @@ setInterval(() => {
     await focused(terminalInput),
   )
   await browser.click()
-  await tabs.getByRole('button', { name: 'Close tab Browser', exact: true }).click()
+  await closeRightPanel.click()
   await step(
-    'closing Browser restores OpenCode terminal focus and removes the Browser tab',
-    (await focused(terminalInput)) && (await browser.count()) === 0,
+    'closing Browser preserves the selected OpenCode terminal and hides the browser',
+    (await focused(terminalInput)) && (await browser.getAttribute('aria-selected')) === 'false',
   )
   await terminalTab.hover()
   await page.getByRole('button', { name: 'Close tab OpenCode', exact: true }).click()

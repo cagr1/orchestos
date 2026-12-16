@@ -1,4 +1,4 @@
-import { Globe, Search, SquareTerminal } from 'lucide-react'
+import { Search } from 'lucide-react'
 
 import type React from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -38,17 +38,8 @@ interface ShellHeaderProps {
   /** The panel's surface reaches the top: tabs and right controls sit on it, one body with the panel. */
   panelSurface?: boolean
   rightResize?: ResizeControl
-  /** Presentes solo en Dev. */
-  onTogglePreview?: () => void
-  previewOpen?: boolean
-  onToggleTerminal?: () => void
-  terminalOpen?: boolean
+  rightTools?: React.ReactNode
 }
-
-const toggleClass = (pressed: boolean) =>
-  `p-1.5 rounded-control transition-colors ${
-    pressed ? 'bg-app-surface text-app' : 'text-app-muted hover:text-app hover:bg-app-surface'
-  }`
 
 export const ShellHeader: React.FC<ShellHeaderProps> = ({
   onOpenCommandPalette,
@@ -60,41 +51,11 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
   navResize,
   panelSurface = false,
   rightResize,
-  onTogglePreview,
-  previewOpen = false,
-  onToggleTerminal,
-  terminalOpen = false,
+  rightTools,
 }) => {
   const toggles = (
-    <div className="flex items-center gap-1">
-      {onTogglePreview && (
-        <Tooltip content="Browser">
-          <button
-            type="button"
-            data-preview-toggle
-            onClick={onTogglePreview}
-            aria-pressed={previewOpen}
-            aria-label="Browser"
-            className={toggleClass(previewOpen)}
-          >
-            <Globe className="w-3.5 h-3.5" />
-          </button>
-        </Tooltip>
-      )}
-      {onToggleTerminal && (
-        <Tooltip content="Terminal (Ctrl+`)">
-          <button
-            type="button"
-            data-terminal-toggle
-            onClick={onToggleTerminal}
-            aria-pressed={terminalOpen}
-            aria-label="Terminal"
-            className={toggleClass(terminalOpen)}
-          >
-            <SquareTerminal className="w-3.5 h-3.5" />
-          </button>
-        </Tooltip>
-      )}
+    <div className="flex w-full items-center gap-1">
+      {rightTools}
       {onToggleRightInspector && (
         <Tooltip content="Toggle Right Workspace Panel">
           <button
@@ -163,10 +124,9 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
 
       {/* Dev session tabs are portaled here: one strip with the panel below, like a browser. */}
       <div
-        className={`flex h-full min-w-0 flex-1 items-center ${rightResize ? '' : 'pr-3.5'} ${panelSurface ? `bg-app-surface ${navCollapsed ? '' : 'rounded-tl-[10px]'}` : ''}`}
+        className={`flex h-full min-w-0 flex-1 items-center ${panelSurface ? `bg-app-surface ${navCollapsed ? '' : 'rounded-tl-[10px]'}` : ''}`}
       >
         <div id="shell-header-tabs" className="flex h-full min-w-0 flex-1 items-center" />
-        {!rightResize && toggles}
       </div>
       {navResize && (
         <ResizeSeparator
@@ -175,15 +135,13 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
           className="left-[var(--nav-width)] -translate-x-1/2"
         />
       )}
-      {rightResize && (
-        <div
-          className="relative flex h-full shrink-0 items-center justify-end bg-app-bg pr-3.5"
-          style={{ width: 'var(--dev-right-width)' }}
-        >
-          <ResizeSeparator side="right" control={rightResize} />
-          {toggles}
-        </div>
-      )}
+      <div
+        className="relative flex h-full shrink-0 items-center bg-app-bg px-2"
+        style={rightResize ? { width: 'var(--dev-right-width)' } : undefined}
+      >
+        {rightResize && <ResizeSeparator side="right" control={rightResize} />}
+        {toggles}
+      </div>
     </header>
   )
 }

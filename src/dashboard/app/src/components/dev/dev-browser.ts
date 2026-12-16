@@ -3,6 +3,22 @@ import { SESSION_TABS_KEY } from './session-tabs'
 export const devBrowserKey = (projectId: string) => `orchestos-dev-browser-${projectId}`
 export type DevBrowserLayout = 'split' | 'browser'
 export type DevLayout = 'chat' | DevBrowserLayout
+export type DevTool = 'browser' | 'terminal' | 'files'
+export const devToolSelectionsKey = 'orchestos-dev-tool-selections'
+
+export function readDevToolSelections(): Record<string, DevTool> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(devToolSelectionsKey) ?? '{}')
+    return Object.fromEntries(
+      Object.entries(saved ?? {}).filter(
+        ([, tool]) => tool === 'browser' || tool === 'terminal' || tool === 'files',
+      ),
+    ) as Record<string, DevTool>
+  } catch {
+    return {}
+  }
+}
+
 export type BrowserComposerPlacement = 'bottom' | 'top' | 'reserved'
 export const devBrowserLayoutKey = (projectId: string) => `orchestos-dev-layout-${projectId}`
 
@@ -36,10 +52,6 @@ export function readDevBrowserLayouts(
 
 export const devWorkTabId = (id: string) => `dev-work-tab-${encodeURIComponent(id)}`
 
-export function isBrowserTabSelected(open: boolean, focused: boolean, workTabId: string | null) {
-  return open && (focused || workTabId === null)
-}
-
 export function readDevBrowserState(
   storage: Pick<Storage, 'length' | 'key' | 'getItem'> = localStorage,
 ): Record<string, boolean> {
@@ -66,21 +78,4 @@ export function readDevBrowserState(
     /* Storage may be unavailable or contain old malformed data. */
   }
   return opened
-}
-
-type InspectorMemory = { projectId: string; open: boolean; restore: boolean | null }
-
-export function browserInspectorTransition(
-  previous: InspectorMemory | null,
-  projectId: string,
-  open: boolean,
-  inspectorOpen: boolean,
-): { memory: InspectorMemory; inspectorOpen: boolean } {
-  if (previous?.projectId === projectId && previous.open === open)
-    return { memory: previous, inspectorOpen }
-  const restored = previous?.restore ?? inspectorOpen
-  return {
-    memory: { projectId, open, restore: open ? restored : null },
-    inspectorOpen: open ? false : restored,
-  }
 }

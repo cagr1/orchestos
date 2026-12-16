@@ -1,4 +1,4 @@
-import { Globe, Settings, SquareTerminal } from 'lucide-react'
+import { Settings, SquareTerminal } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { getCliModels } from '../../api/chat'
@@ -75,7 +75,6 @@ export function AgentLauncher({
   onClose,
   onOpenSettings,
   onOpenTerminal,
-  onOpenBrowser,
 }: {
   anchor: { left: number; top: number }
   lastAgent?: string
@@ -83,7 +82,6 @@ export function AgentLauncher({
   onClose: () => void
   onOpenSettings: () => void
   onOpenTerminal?: () => void
-  onOpenBrowser?: () => void
 }) {
   const options = useLaunchOptions(true, lastAgent)
   const [query, setQuery] = useState('')
@@ -199,19 +197,6 @@ export function AgentLauncher({
           >
             <SquareTerminal size={14} />
             Terminal
-          </button>
-        )}
-        {onOpenBrowser && (
-          <button
-            type="button"
-            onClick={() => {
-              onOpenBrowser()
-              onClose()
-            }}
-            className="flex w-full items-center gap-2 rounded-control px-2 py-2 text-xs text-app-muted hover:bg-app-hover hover:text-app"
-          >
-            <Globe size={14} />
-            Browser
           </button>
         )}
         <button

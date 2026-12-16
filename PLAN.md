@@ -32,7 +32,7 @@ Etapa cerrada el 12-16: USO.108, USO.70.4 y USO.70 en `docs/done/bloque-USO.md`.
   nuevo cargó (`restart.ts`, `--wait-free-port`). Banner flotante eliminado. qa Codex: 5 hallazgos corregidos con test
   (reemplazo que muere, install al reintentar, turno durante el lanzamiento, timeouts, credenciales en URLs). Gate en
   vivo ×2 con clon atrasado: `docs/done/evidence/USO.108/`. Ejecutado por: Codex (criterio) + Opus.
-- [ ] **UX.1 — Un solo reparto de espacio en Dev.** (revisión UX de Carlos, 12-15, GO; `docs/specs/UX.md` § 01)
+- [x] **UX.1 — Un solo reparto de espacio en Dev.** (revisión UX de Carlos, 12-15, GO; `docs/specs/UX.md` § 01)
   Inspector y Browser son dos `ResizableAside` con anchos guardados por separado (`OrcaRightInspector.tsx:521`,
   `App.tsx:3081`, `ResizableAside.tsx:28`): a 1024 se pierde el menú, el aviso de versión tapa la URL y un destino
   caído muestra el 502 en texto plano del proxy (`src/preview/proxy.ts:159`). Una fuente de anchos en el contenedor,
@@ -46,6 +46,10 @@ Etapa cerrada el 12-16: USO.108, USO.70.4 y USO.70 en `docs/done/bloque-USO.md`.
     que migra las tres viejas); separador 8/32 px, Escape, doble clic, ARIA. Gate `ux1a-geometry` 10/10: 1440→779 al
     píxel, arrastre sobre el iframe sin recarga, 125 %; `vis6-layout`, `shell-look` siguen verdes (`docs/done/evidence/UX.1a/`).
     Texto visible: "Back", "Forward" en el menú ··· bajo 280 px (un menú lleva rótulo; los íconos ya están en la barra).
+  - [x] **UX.1b — Selector solo con iconos.** `dev/DevToolTabs.tsx`: Browser, Terminal, Archivos en la columna derecha,
+    tablist con flechas/Inicio/Fin, selección por proyecto; sin pestaña Browser en el hilo. Cambiar de herramienta no
+    desmonta iframe ni terminal. Gates `ux1b-tools` 15/15 (rojo forzando remontaje) + 10 flujos vecinos verdes
+    (`docs/done/evidence/UX.1b/`). Sin texto visible nuevo (nombres en aria-label y tooltip).
 - [ ] **UX.2a — La línea de actividad dice qué hace y sobre qué.** (`docs/specs/UX.md` § 02) Hoy "Reading/Editing/
   Running" sin objetivo y un pulso común (`TurnActivity.tsx:41,181`). Verbo + archivo relativo + tiempo tabular, en
   Chat y Dev; prioridad error > herramienta pendiente > texto > espera; concurrencia "+N"; "Working" si no hay

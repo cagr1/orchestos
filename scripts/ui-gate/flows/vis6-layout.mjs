@@ -73,7 +73,7 @@ export default async function vis6Layout({ page, api, step, visible, hidden, cle
   await page.getByRole('button', { name: basename(root), exact: true }).click()
 
   const button = (name) => page.getByRole('button', { name, exact: true })
-  const layout = (name) => button(`${name} layout`)
+  const layout = page.locator('[data-dev-layout]')
   const tab = (index) => page.locator(`[data-session-tab="${sessions[index]}"]`)
   const preview = page.locator('[data-dev-preview]')
   const address = preview.locator('[data-dev-browser-address]')
@@ -93,7 +93,7 @@ export default async function vis6Layout({ page, api, step, visible, hidden, cle
   await page.locator('[data-preview-toggle]').click()
   await step(
     'La primera apertura usa Split',
-    (await layout('Split').getAttribute('aria-pressed')) === 'true',
+    (await layout.getAttribute('data-dev-layout')) === 'split',
   )
   await address.fill(addressValue)
   await address.press('Enter')
@@ -108,7 +108,7 @@ export default async function vis6Layout({ page, api, step, visible, hidden, cle
   const width = () => iframe.evaluate((node) => node.clientWidth)
   const splitWidth = await width()
   await shot('split-1280')
-  await layout('Browser').press('Enter')
+  await button('Expand').press('Enter')
   const browserWidth = await width()
   await step('Browser amplía el mismo iframe a 1280', (await samePage()) && browserWidth >= 1152, {
     splitWidth,
@@ -151,12 +151,12 @@ export default async function vis6Layout({ page, api, step, visible, hidden, cle
     'Settings oculta Dev y su selector',
     (await visible(page.getByRole('heading', { name: 'Browser', exact: true }))) &&
       (await hidden(preview)) &&
-      (await hidden(layout('Browser'))),
+      (await hidden(layout)),
   )
   await button('Back to app').click()
   await step(
     'El regreso conserva disposición, página, selección, borrador y foco',
-    (await layout('Browser').getAttribute('aria-pressed')) === 'true' &&
+    (await layout.getAttribute('data-dev-layout')) === 'browser' &&
       (await samePage()) &&
       (await address.inputValue()) === addressValue &&
       (await editor.inputValue()) === 'Alpha draft' &&
@@ -174,7 +174,7 @@ export default async function vis6Layout({ page, api, step, visible, hidden, cle
   await step('Alpha conserva su propio borrador', (await editor.inputValue()) === 'Alpha draft')
   await page.setViewportSize({ width: 1440, height: 900 })
   await shot('browser-selection-1440')
-  await layout('Chat').click()
+  await button('Close right panel').click()
   await step(
     'Chat oculta la web sin desmontarla',
     (await hidden(preview)) &&
@@ -185,11 +185,15 @@ export default async function vis6Layout({ page, api, step, visible, hidden, cle
   await page.locator('[data-preview-toggle]').click()
   await step(
     'El botón Browser recupera la última disposición',
-    (await samePage()) && (await layout('Browser').getAttribute('aria-pressed')) === 'true',
+    (await samePage()) && (await layout.getAttribute('data-dev-layout')) === 'browser',
   )
-  await layout('Split').click()
+  await button('Split layout').click()
   const widerSplit = await width()
   await page.setViewportSize({ width: 1280, height: 800 })
+  await page.waitForFunction(
+    (expected) => document.querySelector('[data-dev-preview] iframe')?.clientWidth === expected,
+    splitWidth,
+  )
   await step(
     'Split se adapta al viewport y recupera el ancho, el iframe y el borrador',
     (await samePage()) &&
@@ -197,6 +201,7 @@ export default async function vis6Layout({ page, api, step, visible, hidden, cle
       (await width()) === splitWidth &&
       (await editor.inputValue()) === 'Alpha draft' &&
       sends === 0,
+    JSON.stringify({ splitWidth, widerSplit, restoredWidth: await width(), sends }),
   )
   await page.setViewportSize({ width: 1440, height: 900 })
   await shot('split-1440')

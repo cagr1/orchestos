@@ -1,22 +1,14 @@
 import { expect, test } from 'bun:test'
-import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from 'react'
+import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { DevSessionTabs } from './DevSessionTabs'
 import { emptySessionTabs, openNewTab, openSessionTab } from './session-tabs'
 
-function tabs(
-  browserOpen: boolean,
-  onCloseBrowser = () => {},
-  overrides?: Partial<Parameters<typeof DevSessionTabs>[0]>,
-) {
+function tabs(overrides?: Partial<Parameters<typeof DevSessionTabs>[0]>) {
   const props: Parameters<typeof DevSessionTabs>[0] = {
     agents: [],
     state: openNewTab(emptySessionTabs(), 'draft', 'codex'),
     projectId: 'project',
-    browserOpen,
-    browserSelected: false,
-    onFocusBrowser: () => {},
-    onCloseBrowser,
     onSelect: () => {},
     onClose: () => {},
     onNew: () => {},
@@ -29,8 +21,6 @@ function tabs(
       unseenSessionIds: new Set(),
     },
     dirtyFileTabs: new Set(),
-    layout: browserOpen ? 'split' : 'chat',
-    onLayoutChange: () => {},
     ...overrides,
   }
   let tree: ReactNode
@@ -45,7 +35,7 @@ function tabs(
 test('a working session keeps its provider logo', () => {
   const id = 'working-session'
   const markup = renderToStaticMarkup(
-    tabs(false, undefined, {
+    tabs({
       agents: [
         {
           id,
@@ -72,57 +62,11 @@ test('a working session keeps its provider logo', () => {
   expect(markup).not.toContain('lucide-loader')
 })
 
-test('Browser tab appears only while open, after session tabs and before New tab', () => {
-  const open = renderToStaticMarkup(tabs(true))
-  expect(open).toContain('Close tab Browser')
-  expect(open).toContain('lucide-globe')
-  expect(open.indexOf('New session')).toBeLessThan(open.indexOf('>Browser<'))
-  expect(open.indexOf('>Browser<')).toBeLessThan(open.indexOf('aria-label="New tab"'))
-  const closed = renderToStaticMarkup(tabs(false))
-  expect(closed).not.toContain('id="dev-browser-tab"')
-  expect(closed).toContain('New session')
-  expect(closed).toContain('aria-label="Chat layout" aria-pressed="true"')
-  expect(closed).toContain('aria-label="Split layout" aria-pressed="false"')
-  expect(closed).toContain('aria-label="Browser layout" aria-pressed="false"')
-  expect(closed).toContain('lucide-maximize-2')
-  expect(open).toContain('aria-label="Split layout" aria-pressed="true"')
-})
-
-test('Browser focus and close use separate actions and only Browser is selected', () => {
-  let closes = 0
-  let focuses = 0
-  const tree = tabs(
-    true,
-    () => {
-      closes++
-    },
-    { browserSelected: true, onFocusBrowser: () => focuses++ },
-  )
-  const buttons: ReactElement<{
-    children?: ReactNode
-    'aria-label'?: string
-    'aria-controls'?: string
-    'aria-selected'?: boolean
-    onClick?: () => void
-  }>[] = []
-  function visit(node: ReactNode) {
-    Children.forEach(node, (child) => {
-      if (!isValidElement<(typeof buttons)[number]['props']>(child)) return
-      if (child.type === 'button') buttons.push(child)
-      visit(child.props.children)
-    })
-  }
-  visit(tree)
-  const selected = buttons.filter((button) => button.props['aria-selected'] === true)
-  expect(selected).toHaveLength(1)
-  expect(selected[0].props['aria-controls']).toBe('dev-browser-panel')
-  selected[0].props.onClick?.()
-  expect(focuses).toBe(1)
-  expect(closes).toBe(0)
-  const close = buttons.find((button) => button.props['aria-label'] === 'Close tab Browser')
-  expect(close).toBeDefined()
-  close?.props.onClick?.()
-  expect(closes).toBe(1)
+test('the thread strip contains session tabs without a Browser entry', () => {
+  const markup = renderToStaticMarkup(tabs())
+  expect(markup).toContain('New session')
+  expect(markup).toContain('aria-selected="true"')
+  expect(markup).not.toContain('Browser')
 })
 
 test('only an unselected done tab gets the accent tint', () => {
@@ -130,7 +74,7 @@ test('only an unselected done tab gets the accent tint', () => {
   const markup = (selected: boolean) => {
     const open = openSessionTab(emptySessionTabs(), id)
     return renderToStaticMarkup(
-      tabs(false, undefined, {
+      tabs({
         state: selected ? open : openNewTab(open, 'draft', 'codex'),
         agentStatuses: {
           runningSessionIds: new Set(),

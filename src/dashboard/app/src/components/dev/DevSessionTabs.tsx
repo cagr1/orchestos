@@ -1,13 +1,4 @@
-import {
-  GitCompare,
-  Globe,
-  Maximize2,
-  MessageSquare,
-  PanelsLeftRight,
-  Plus,
-  SquareTerminal,
-  X,
-} from 'lucide-react'
+import { GitCompare, Plus, SquareTerminal, X } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -19,16 +10,10 @@ import { AgentStatusIcon, type AgentStatusSets, agentIndicator } from '../common
 import type { LaunchOption } from '../common/agent-launcher'
 import { ProviderLogo } from '../common/ProviderLogos'
 import { FileIcon } from '../ui/file-icon'
-import { type DevLayout, devWorkTabId } from './dev-browser'
+import { devWorkTabId } from './dev-browser'
 import type { OpenPathRequest } from './file-tabs'
 import { devSessionAction } from './new-session-agent'
 import type { SessionTabs } from './session-tabs'
-
-const layouts = [
-  { id: 'chat', name: 'Chat layout', Icon: MessageSquare },
-  { id: 'split', name: 'Split layout', Icon: PanelsLeftRight },
-  { id: 'browser', name: 'Browser layout', Icon: Maximize2 },
-] as const
 
 function SelectedTabOutline({ active = false }: { active?: boolean }) {
   const reducedMotion = useReducedMotion()
@@ -63,17 +48,9 @@ export function DevSessionTabs({
   onNew,
   onOpenSettings,
   onOpenTerminal,
-  onOpenBrowser,
-  browserOpen,
-  browserSelected,
-  onFocusBrowser,
-  onCloseBrowser,
   onPin,
   agentStatuses,
   dirtyFileTabs,
-  layout,
-  splitAvailable = true,
-  onLayoutChange,
   visible = true,
 }: {
   agents: AgentItem[]
@@ -83,18 +60,10 @@ export function DevSessionTabs({
   onClose: (id: string) => void
   onNew: (action: ReturnType<typeof devSessionAction>) => void
   onOpenTerminal?: () => void
-  onOpenBrowser?: () => void
-  browserOpen: boolean
-  browserSelected: boolean
-  onFocusBrowser: () => void
-  onCloseBrowser: () => void
   onOpenSettings: () => void
   onPin: (request: OpenPathRequest) => void
   agentStatuses: AgentStatusSets
   dirtyFileTabs: Set<string>
-  layout: DevLayout
-  splitAvailable?: boolean
-  onLayoutChange: (layout: DevLayout) => void
   visible?: boolean
 }) {
   const [agent, setAgent] = useState('')
@@ -152,9 +121,7 @@ export function DevSessionTabs({
       children.disconnect()
     }
   }, [measure])
-  const selectedTabId = browserSelected
-    ? 'dev-browser-tab'
-    : state.activeId && devWorkTabId(state.activeId)
+  const selectedTabId = state.activeId && devWorkTabId(state.activeId)
   useEffect(() => {
     if (selectedTabId)
       document
@@ -203,10 +170,7 @@ export function DevSessionTabs({
         className={`flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center`}
       >
         {state.tabs.map((tab) => {
-          const active = state.activeId === tab.id
-          const selected = active && !browserSelected
-          const recipient =
-            browserSelected && active && (tab.type === 'new' || tab.type === 'session')
+          const selected = state.activeId === tab.id
           const session =
             tab.type === 'session' ? agents.find((agent) => agent.id === tab.id) : null
           const title =
@@ -281,7 +245,7 @@ export function DevSessionTabs({
           return (
             <div
               key={tab.id}
-              className={`group relative flex w-56 min-w-32 shrink items-center rounded-lg ${headerSlot ? 'h-8' : ''} ${selected ? selectedStyle : indicator === 'done' ? 'bg-app-accent/10 text-app hover:bg-app-accent/20' : inactiveStyle} ${recipient ? 'ring-1 ring-inset ring-app-border' : ''}`}
+              className={`group relative flex w-56 min-w-32 shrink items-center rounded-lg ${headerSlot ? 'h-8' : ''} ${selected ? selectedStyle : indicator === 'done' ? 'bg-app-accent/10 text-app hover:bg-app-accent/20' : inactiveStyle}`}
             >
               {tooltip && indicator === 'idle' ? (
                 <Tooltip content={tooltip}>{button}</Tooltip>
@@ -318,33 +282,6 @@ export function DevSessionTabs({
             </div>
           )
         })}
-        {browserOpen && (
-          <div
-            className={`group relative flex w-56 min-w-32 shrink items-center rounded-lg ${headerSlot ? 'h-8' : ''} ${browserSelected ? selectedStyle : inactiveStyle}`}
-          >
-            <button
-              type="button"
-              role="tab"
-              id="dev-browser-tab"
-              aria-controls="dev-browser-panel"
-              aria-selected={browserSelected}
-              onClick={onFocusBrowser}
-              className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 pr-8 text-left text-xs whitespace-nowrap"
-            >
-              <Globe size={14} />
-              <span className="min-w-0 flex-1 truncate">Browser</span>
-            </button>
-            {browserSelected && <SelectedTabOutline />}
-            <button
-              type="button"
-              aria-label="Close tab Browser"
-              onClick={onCloseBrowser}
-              className="absolute right-1 rounded-control p-1 text-app-muted opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-app-hover hover:text-app focus:opacity-100"
-            >
-              <X size={12} />
-            </button>
-          </div>
-        )}
       </div>
       <button
         type="button"
@@ -360,22 +297,6 @@ export function DevSessionTabs({
       >
         <Plus size={16} />
       </button>
-      <fieldset className="ml-auto flex shrink-0 items-center gap-1" aria-label="Dev layout">
-        {layouts.map(({ id, name, Icon }) => (
-          <Tooltip key={id} content={name}>
-            <button
-              type="button"
-              aria-label={name}
-              aria-pressed={layout === id}
-              disabled={id === 'split' && !splitAvailable}
-              onClick={() => onLayoutChange(id)}
-              className="grid size-7 place-items-center rounded-control text-app-muted hover:bg-app-hover hover:text-app aria-pressed:bg-app-elevated aria-pressed:text-app disabled:opacity-50"
-            >
-              <Icon aria-hidden size={15} />
-            </button>
-          </Tooltip>
-        ))}
-      </fieldset>
       {anchor && (
         <AgentLauncher
           anchor={anchor}
@@ -384,7 +305,6 @@ export function DevSessionTabs({
           onClose={() => setAnchor(null)}
           onOpenSettings={onOpenSettings}
           onOpenTerminal={onOpenTerminal}
-          onOpenBrowser={onOpenBrowser}
         />
       )}
     </div>

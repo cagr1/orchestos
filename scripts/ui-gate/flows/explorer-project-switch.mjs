@@ -50,8 +50,9 @@ export default async function explorerProjectSwitch({
   const select = (project) =>
     page.getByRole('button', { name: basename(project.path), exact: true }).click()
   const file = (path) => page.locator(`[data-explorer-file="${path}"]`)
-  const folder = (name) => page.getByRole('button', { name, exact: true })
-  const search = page.getByPlaceholder('Find files', { exact: true })
+  const inspector = page.locator('#dev-tool-panel-files')
+  const folder = (name) => inspector.getByText(name, { exact: true })
+  const search = inspector.getByPlaceholder('Find files', { exact: true })
   await select(a)
   await file('project-a.txt').waitFor()
   await folder('shared').click()
@@ -70,7 +71,7 @@ export default async function explorerProjectSwitch({
   await select(b)
   await file('project-b.txt').waitFor()
   await step(
-    'project switch resets tree, expansion, search and errors',
+    'a new project starts with its own tree, expansion and search',
     (await search.inputValue()) === '' &&
       (await file('project-a.txt').count()) === 0 &&
       (await file('shared/project-b-child.txt').count()) === 0 &&
@@ -79,6 +80,18 @@ export default async function explorerProjectSwitch({
   await folder('shared').click()
   await file('shared/project-b-child.txt').waitFor()
   await shot('project-b-tree')
+
+  await select(a)
+  await step(
+    'returning to a project restores its file search',
+    (await search.inputValue()) === 'project-a',
+  )
+  await search.clear()
+  await step(
+    'returning also restores expanded folders',
+    await file('shared/project-a-child.txt').isVisible(),
+  )
+  await select(b)
 
   rmSync(join(b.path, 'vanishing'), { recursive: true })
   expectHttpError(/\/api\/explorer\/tree\?path=vanishing$/)

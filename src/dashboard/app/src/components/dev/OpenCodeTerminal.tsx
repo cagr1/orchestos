@@ -14,6 +14,7 @@ type Props = {
   /** `shell` abre la shell del usuario; por defecto OpenCode. */
   kind?: 'opencode' | 'shell' | 'process'
   processId?: string
+  focusOnMount?: boolean
   pendingInput?: { id: string; data: string }[]
   onInputConsumed?: (id: string) => void
 }
@@ -25,6 +26,7 @@ export function OpenCodeTerminal({
   projectId,
   kind = 'opencode',
   processId,
+  focusOnMount = true,
   pendingInput,
   onInputConsumed,
 }: Props) {
@@ -66,7 +68,6 @@ export function OpenCodeTerminal({
     setAttempt((value) => value + 1)
   }, [])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt fuerza una nueva conexión al reabrir la terminal.
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
@@ -102,7 +103,7 @@ export function OpenCodeTerminal({
     const viewport = host.querySelector<HTMLElement>('.xterm-viewport')
     if (viewport) viewport.style.backgroundColor = getTerminalTheme().background
     terminalRef.current = terminal
-    if (isShell) terminal.focus()
+    if (isShell && (focusOnMount || attempt > 0) && host.getClientRects().length) terminal.focus()
     const connect = () => {
       if (host.clientWidth > 0 && host.clientHeight > 0) fit.fit()
       const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -205,7 +206,7 @@ export function OpenCodeTerminal({
       terminalRef.current = null
       resizeRef.current = null
     }
-  }, [projectId, processId, attempt, isShell, isProcess, reopen, flushInput])
+  }, [projectId, processId, attempt, isShell, isProcess, focusOnMount, reopen, flushInput])
 
   useEffect(() => {
     if (!pendingInput?.some((input) => !sentInputs.current.has(input.id))) return

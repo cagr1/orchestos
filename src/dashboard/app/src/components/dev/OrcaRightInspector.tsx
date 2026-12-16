@@ -127,6 +127,7 @@ export interface HistorySession {
 
 interface OrcaRightInspectorProps {
   resize?: ResizeControl
+  activeProject?: boolean
   codes?: boolean | null
   currentProject: ProjectItem
   projects: ProjectItem[]
@@ -161,6 +162,7 @@ export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = (props) =>
 
 const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
   resize,
+  activeProject = true,
   currentProject,
   projects,
   historySessions = [],
@@ -285,7 +287,7 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
   // biome-ignore lint/correctness/useExhaustiveDependencies: refresh fuerza la lectura al pulsar Refresh git changes.
   useEffect(() => {
     // Files also reads it: the explorer colors changed files and their folders, like VS Code.
-    if (activeTab !== 'diff' && activeTab !== 'files') return
+    if (!activeProject || (activeTab !== 'diff' && activeTab !== 'files')) return
     let cancelled = false
     const load = async () => {
       try {
@@ -305,7 +307,7 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [activeTab, currentProject.id, refresh, diffSettings.ignoreWhitespace])
+  }, [activeProject, activeTab, currentProject.id, refresh, diffSettings.ignoreWhitespace])
 
   // History Tab specific states
   const [historyScope, setHistoryScope] = useState<'workspace' | 'project' | 'all'>('workspace')
@@ -378,7 +380,7 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
               onDoubleClick={() => {
                 if (!isFolder) onOpenFile(node.path, { pin: true })
               }}
-              data-explorer-file={isFolder ? undefined : node.path}
+              data-explorer-file={activeProject && !isFolder ? node.path : undefined}
               style={{ paddingLeft: `${depth * 14 + 10}px` }}
               className={`w-full flex items-center justify-between py-1 px-2 rounded-control text-xs text-left cursor-pointer transition-colors ${
                 isSelected
@@ -526,9 +528,8 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
       resize={resize}
       className="flex-shrink-0 bg-app-bg flex flex-col h-full text-app select-none z-10"
     >
-      {/* Top Header with Tab Switcher (No redundant X button - only single toggle in ShellHeader) */}
       <div
-        data-inspector-tabs
+        data-inspector-tabs={activeProject ? '' : undefined}
         className="h-10 border-b border-app px-2 flex items-center justify-between flex-shrink-0"
       >
         <div className="flex items-center gap-1 w-full justify-between">
