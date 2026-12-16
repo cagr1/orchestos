@@ -216,6 +216,25 @@ export function readClaudeModelIds(home: string): CliModelOption[] {
   return formatClaudeModelIds([...ids])
 }
 
+function opencodeModelOption(id: string, efforts: string[] = []): CliModelOption {
+  const segments = id.split('/')
+  const name = segments.at(-1) ?? id
+  const provider = segments[0] ?? id
+  const group =
+    provider === 'opencode' ? 'Zen' : provider === 'openrouter' ? 'OpenRouter' : provider
+  const vendor = segments.length === 3 ? segments[1]?.replace(/^~/, '') : undefined
+  return { id, name, short: name, efforts, group, ...(vendor ? { vendor } : {}) }
+}
+
+/** `opencode models`: one `provider/model` per line, without variants. */
+export function parseOpencodeModelLines(raw: string): CliModelOption[] {
+  return raw
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => /^[\w.~-]+\/\S+$/.test(line))
+    .map((id) => opencodeModelOption(id))
+}
+
 export function parseOpencodeModels(raw: string): CliModelOption[] {
   try {
     const parsed = JSON.parse(raw) as { data?: unknown }
@@ -238,13 +257,7 @@ export function parseOpencodeModels(raw: string): CliModelOption[] {
             return typeof effort === 'string' && effort ? [effort] : []
           })
         : []
-      const segments = id.split('/')
-      const name = segments.at(-1) ?? id
-      const provider = model.providerID
-      const group =
-        provider === 'opencode' ? 'Zen' : provider === 'openrouter' ? 'OpenRouter' : provider
-      const vendor = segments.length === 3 ? segments[1]?.replace(/^~/, '') : undefined
-      return [{ id, name, short: name, efforts, group, ...(vendor ? { vendor } : {}) }]
+      return [opencodeModelOption(id, efforts)]
     })
   } catch {
     return []
@@ -256,7 +269,11 @@ export async function readOpencodeModelCatalog(
   binary = 'opencode',
 ): Promise<CliModelOption[]> {
   const result = await runner(binary, ['api', '--standalone', 'model.list'])
-  return result.exitCode === 0 ? parseOpencodeModels(result.stdout) : []
+  const models = result.exitCode === 0 ? parseOpencodeModels(result.stdout) : []
+  if (models.length) return models
+  // OpenCode 2.5.1 answers model.list with an empty list; its `models` command still lists them.
+  const listed = await runner(binary, ['models'])
+  return listed.exitCode === 0 ? parseOpencodeModelLines(listed.stdout) : []
 }
 
 async function readCliCatalog(

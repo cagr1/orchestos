@@ -258,6 +258,28 @@ describe('UI.14 round 5 CLI model catalogs', () => {
     ).toEqual([])
   })
 
+  test('OpenCode 2.5.1: an empty model.list falls back to the models command', async () => {
+    const calls: string[][] = []
+    const runner = async (_command: string, args: string[]) => {
+      calls.push(args)
+      return args[0] === 'models'
+        ? {
+            stdout:
+              'opencode/deepseek-v4.1-flash-free\nopenrouter/~deepseek/deepseek-pro-latest\n\n',
+            exitCode: 0,
+          }
+        : { stdout: '{"location":{"directory":"/p"},"data":[]}', exitCode: 0 }
+    }
+    const models = await readOpencodeModelCatalog(runner, '/opencode')
+    expect(calls).toEqual([['api', '--standalone', 'model.list'], ['models']])
+    expect(models.map((model) => model.id)).toEqual([
+      'opencode/deepseek-v4.1-flash-free',
+      'openrouter/~deepseek/deepseek-pro-latest',
+    ])
+    expect(models[0]).toMatchObject({ group: 'Zen', name: 'deepseek-v4.1-flash-free', efforts: [] })
+    expect(models[1]).toMatchObject({ group: 'OpenRouter', vendor: 'deepseek' })
+  })
+
   test('normalizes and orders Claude versions without date suffixes', () => {
     expect(
       formatClaudeModelIds([
