@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -64,7 +64,11 @@ function retryReasonFromTasksYaml(projectRoot, task) {
 async function taskStatusDetail(projectRoot, task) {
   const status = task?.status ?? 'missing'
   const retryReason =
-    task?.retryReason ?? task?.retry_reason ?? retryReasonFromTasksYaml(projectRoot, task)
+    task?.retryReason ??
+    task?.retry_reason ??
+    (existsSync(join(projectRoot, 'tasks.yaml'))
+      ? retryReasonFromTasksYaml(projectRoot, task)
+      : undefined)
   return retryReason ? `status=${status}; retry_reason=${retryReason}` : `status=${status}`
 }
 
@@ -265,8 +269,78 @@ export default async function chatTurnDetails({
   }
   await shot('tool-and-reasoning')
 
-  const heldPrompt =
+  const directPrompt =
     'Modifica README.md para añadir al final la línea "gate UI.13.4c". La única ruta de salida es README.md.'
+  const beforeDirectTaskIds = new Set((await tasksFor(api, project.id)).map((task) => task.id))
+  await composer.fill(directPrompt)
+  await waitForComposerReady(page)
+  const directReplyIds = await knownTurnIds(api, project.id, session.id)
+  await composer.press('Enter')
+  await completedReply(page, api, project.id, session.id, directReplyIds)
+  const directReadme = readFileSync(join(projectRoot, 'README.md'), 'utf8')
+  await step(
+    'Auto-edit appends direct request to README',
+    directReadme.trimEnd().endsWith('gate UI.13.4c'),
+    directReadme.trimEnd().split('\n').at(-1) ?? 'README is empty',
+  )
+  run('git', ['add', 'README.md'], projectRoot)
+  run(
+    'git',
+    [
+      '-c',
+      'user.name=ui-gate',
+      '-c',
+      'user.email=ui-gate@example.invalid',
+      'commit',
+      '-qm',
+      'direct README edit',
+    ],
+    projectRoot,
+  )
+  const afterDirectTaskIds = new Set((await tasksFor(api, project.id)).map((task) => task.id))
+  await step(
+    'direct edit creates no task',
+    ![...afterDirectTaskIds].some((id) => !beforeDirectTaskIds.has(id)),
+    `${afterDirectTaskIds.size} task(s); no new task IDs`,
+  )
+
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Model routing', exact: true }).click()
+  const manual = page
+    .locator('[data-permission-mode-control]')
+    .getByRole('radio', { name: 'Manual', exact: true })
+  await step('Manual control visible in Settings', await visible(manual), 'control rendered')
+  if (!(await manual.isVisible())) return
+  const [manualSaved] = await Promise.all([
+    page.waitForResponse(
+      (res) => res.url().endsWith('/api/config') && res.request().method() === 'PUT',
+    ),
+    manual.click(),
+  ])
+  await step(
+    'PUT /api/config accepted Manual permissions',
+    manualSaved.ok(),
+    `HTTP ${manualSaved.status()}`,
+  )
+  run('git', ['add', 'orchestos.config.yaml'], projectRoot)
+  run(
+    'git',
+    [
+      '-c',
+      'user.name=ui-gate',
+      '-c',
+      'user.email=ui-gate@example.invalid',
+      'commit',
+      '-qm',
+      'set Manual permissions',
+    ],
+    projectRoot,
+  )
+  await page.getByRole('button', { name: /Back to app/ }).click()
+  await visible(page.locator('[data-composer-region]'), 30_000)
+
+  const heldPrompt =
+    'Crea una tarea para añadir al final de README.md la línea "gate UI.13.4d". La única ruta de salida es README.md.'
   const beforeHeldTaskIds = new Set((await tasksFor(api, project.id)).map((task) => task.id))
   await composer.fill(heldPrompt)
   await waitForComposerReady(page)

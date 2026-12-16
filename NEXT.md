@@ -18,8 +18,7 @@ mecánico va a Luna; Codex sin cupo → Haiku/Sonnet (vault `method/`, `de047f2`
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **`chat-turn-details`**: gate desfasado desde NORTE.2.3/USO.86 (diagnóstico `analizar` 12-16). Spec listo:
-   `delegate mecanico docs/specs/chat-turn-details-gate.md`, luego `bun run ui:gate chat-turn-details` con cupo de Codex.
+1. **`chat-turn-details`**: al día con NORTE.2.3/USO.86, 35/35 en vivo (12-16).
 2. **Etapa 2:** cerrada (USO.80 12-16).
 3. **Etapa 3:** VER.3.2 → VER.2 → VER.5 → VER.4 → VER.6 + LRN.2.
 4. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
