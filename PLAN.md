@@ -60,10 +60,13 @@ Etapa cerrada el 12-16: USO.108, USO.70.4 y USO.70 en `docs/done/bloque-USO.md`.
   Sin probar: turno real con agente (< 250 ms) ni vista Dev en vivo.
   Texto visible: Running, Editing, Reading, Searching, Fetching, Browsing, Writing, Thinking, Working, Paused, Failed
   Texto visible: Worked for — verbos de `UX.md` § 02; el ícono solo no distingue la acción (UX.2b lo complementa).
-- [ ] **UX.2b — Iconos animados por acción.** (`docs/specs/UX.md` § 02, dirección de arte) Tras UX.2a. Glifos
+- [x] **UX.2b — Iconos animados por acción.** (`docs/specs/UX.md` § 02, dirección de arte) Tras UX.2a. Glifos
   vectoriales de 1,5 px por acción (leer, buscar, escribir, editar, ejecutar, navegar), distinguibles en captura
   estática, quietos al terminar, movimiento reducido respetado. Cierra con vídeo.
   Incluye USO.80: misma superficie de actividad (cruce resuelto 12-16).
+  Hecho 12-16: `thread/ActivityGlyph.tsx`, un SVG por verbo con `motion`, quieto con movimiento reducido y al terminar.
+  310 tests, `chat-streaming` 27/27, `chat-timeout` 7/7; siluetas, fotogramas y vídeo en `docs/done/evidence/UX.2b/`.
+  USO.80 sigue abierto aparte (pide spec, prototipo y GO).
 - [ ] **USO.80 — Ver qué rol actúa: color y animación por rol.** (Carlos, 2026-12-04: "hay trabajo corriendo pero el
   usuario o incluso yo no sé quién está actuando") Fila de fases en la tarjeta: Orquestador → Ejecutor → Checks →
   Revisor; la activa se anima con el color de su rol y nombra el modelo ("Codex · reviewing"). Cada rol con color

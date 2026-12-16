@@ -9,6 +9,7 @@ import {
 import { Tooltip } from '@/components/ui/tooltip'
 import { blockEnter } from '@/lib/springs'
 import type { TimelineStep } from '../../api/chat'
+import { ActivityGlyph, type GlyphVerb } from './ActivityGlyph'
 import {
   buildTurnActivity,
   classifyTurnActivity,
@@ -40,29 +41,6 @@ const toolIcons = {
   searches: Search,
   web: Globe,
   other: Wrench,
-}
-
-function ActivityPulse() {
-  const reducedMotion = useReducedMotion()
-  return (
-    <span
-      aria-hidden="true"
-      data-activity-pulse=""
-      className="inline-flex h-3 shrink-0 items-center gap-px"
-    >
-      {[4, 7, 11, 8, 5].map((height, index) => (
-        <motion.span
-          key={height}
-          className="w-0.5 rounded-full bg-app-accent motion-reduce:transform-none! motion-reduce:opacity-100!"
-          style={{ height }}
-          animate={
-            reducedMotion === false ? { scaleY: [0.65, 1, 0.65], opacity: [0.55, 1, 0.55] } : {}
-          }
-          transition={{ duration: 1.1, delay: index * 0.1, ease: 'easeInOut', repeat: Infinity }}
-        />
-      ))}
-    </span>
-  )
 }
 
 function Reasoning({ text, durationMs }: { text: string; durationMs: number }) {
@@ -179,12 +157,15 @@ function LiveStep({
   const path = verb === 'Reading' || verb === 'Editing' ? target : undefined
   const label = path?.split('/').at(-1) ?? target
   const BlockIcon = verb === 'Paused' ? Pause : X
+  const reducedMotion = useReducedMotion()
   return (
     <div
       data-thread-working=""
       className="flex min-w-0 items-center gap-2 py-1.5 text-sm text-app-muted"
     >
-      {state === 'active' && <ActivityPulse />}
+      {state === 'active' && (
+        <ActivityGlyph key={verb} verb={verb as GlyphVerb} animate={reducedMotion === false} />
+      )}
       {state === 'blocked' && (
         <BlockIcon aria-hidden="true" className="size-3.5 shrink-0 text-app-muted" />
       )}

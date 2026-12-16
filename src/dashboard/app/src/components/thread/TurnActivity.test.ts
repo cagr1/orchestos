@@ -55,7 +55,7 @@ test('a finished turn shows its time once and without a pulse', () => {
   const steps = [step(1, '2026-12-13T10:00:00Z')]
   const finished = renderToStaticMarkup(createElement(TurnActivity, { steps, workedMs: 192_000 }))
   expect(finished.match(/Worked for 3 m 12 s/g)).toHaveLength(1)
-  expect(finished).not.toContain('data-activity-pulse')
+  expect(finished).not.toContain('data-glyph')
   const live = renderToStaticMarkup(
     createElement(TurnActivity, { steps, workedMs: 192_000, live: { elapsed: '1 s' } }),
   )
@@ -108,4 +108,13 @@ test('worked time comes from finished turns only', () => {
   expect(workedMs({ ...turn, status: 'completed' })).toBe(192_000)
   expect(workedMs({ ...turn, status: 'pending' })).toBeUndefined()
   expect(workedMs({ ...turn, status: 'interrupted' })).toBeUndefined()
+})
+
+test('el glifo solo aparece mientras el turno está activo', () => {
+  const steps = [step(1, '2026-12-13T10:00:00Z')]
+  const live = renderToStaticMarkup(
+    createElement(TurnActivity, { steps, live: { elapsed: '1 s' } }),
+  )
+  expect(live).toContain('data-glyph')
+  expect(live).not.toContain('data-animated')
 })
