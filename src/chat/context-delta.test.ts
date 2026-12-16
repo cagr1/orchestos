@@ -124,6 +124,7 @@ describe('gitState', () => {
     head: () => head,
     commitsSince: () => commits,
     worktree: () => worktree,
+    recentCommits: () => [],
   })
 
   test('no previous head or git failure → no commits', () => {
@@ -281,6 +282,7 @@ test('a HEAD that moves back or is rewritten is reported', () => {
     head: () => 'aaaaaaaa1111',
     commitsSince: () => [],
     worktree: () => ({}),
+    recentCommits: () => [],
   }
   expect(gitState(probe, '/p', snapshot('bbbbbbbb2222')).commits).toEqual([
     'HEAD moved from bbbbbbbb to aaaaaaaa (reset, rebase or checkout)',

@@ -232,6 +232,7 @@ export function buildSystemPrompt(ctx: Parameters<ExecutorEngine['run']>[0]): st
     ctx.effectiveContext,
     ctx.skillInstructions,
     ctx.instinctBlock,
+    ctx.progressBlock,
     ...taskScopeLines(ctx.task.output, resolveTaskPolicy({ engine: 'external' })),
   ]
     .filter(Boolean)

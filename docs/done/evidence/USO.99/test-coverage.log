@@ -1,0 +1,7 @@
+ 3973 pass
+ 2 skip
+ 0 fail
+ 72 snapshots, 18152 expect() calls
+Ran 3975 tests across 393 files. [217.73s]
+coverage gate: functions 81.64% (required 69.00%)
+coverage gate: lines 70.31% (required 57.00%)

@@ -376,6 +376,7 @@ describe('Codex app-server', () => {
         head: () => head,
         commitsSince: (cwd, from) => (cwd === '/project' && from === 'h1' ? ['h2 fix: tasks'] : []),
         worktree: () => worktree,
+        recentCommits: () => [],
       },
       spawnProcess: () =>
         fakeProcess((request, stdout) => {
@@ -473,7 +474,12 @@ describe('Codex app-server', () => {
       env: {},
       store: store().api,
       context: { get: (id) => saved.get(id) ?? null, set: (id, state) => saved.set(id, state) },
-      git: { head: () => 'h1', commitsSince: () => [], worktree: () => ({}) },
+      git: {
+        head: () => 'h1',
+        commitsSince: () => [],
+        worktree: () => ({}),
+        recentCommits: () => [],
+      },
       spawnProcess: () =>
         fakeProcess((request, stdout) => {
           calls.push(request)

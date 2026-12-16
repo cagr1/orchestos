@@ -33,6 +33,7 @@ export function buildPrompt(
   instinctBlock?: string,
   previousFailure?: string,
   roadmapInstructions?: string,
+  progressBlock?: string,
 ): BuiltPrompt {
   const guidelines = skillGuidelines ?? loadSkillGuidelines(task, projectRoot)
 
@@ -40,6 +41,7 @@ export function buildPrompt(
     contextText || defaultContext.trimEnd(),
     guidelines,
     roadmapInstructions ?? '',
+    progressBlock ?? '',
     instinctBlock ?? '',
     `\n${renderTaskOutputContract(task.output)}`,
   ]

@@ -96,6 +96,9 @@ export interface RunContext {
   /** Checks de roadmap sin verificar; se transmiten al juez QA como missing. */
   roadmapMissingChecks?: string[]
 
+  /** Bloque `## Progress` (memoria de dependencias + commits recientes); vacío sin datos. */
+  progressBlock?: string
+
   // --- context-source ---
   /** Contenido de CONTEXT.md (si existe) o AGENTS.md */
   effectiveContext: string

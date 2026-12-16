@@ -102,7 +102,13 @@ export function buildAgenticSystem(
     stop: agentText.stop,
   })
 
-  const system = [ctx.effectiveContext, ctx.skillInstructions, ctx.instinctBlock, toolInstructions]
+  const system = [
+    ctx.effectiveContext,
+    ctx.skillInstructions,
+    ctx.instinctBlock,
+    ctx.progressBlock,
+    toolInstructions,
+  ]
     .filter(Boolean)
     .join('\n\n')
   return system

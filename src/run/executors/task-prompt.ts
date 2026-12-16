@@ -9,7 +9,7 @@ import type { ExecutorEngine } from './types.ts'
 
 type TaskPromptContext = Pick<
   Parameters<ExecutorEngine['run']>[0],
-  'effectiveContext' | 'skillInstructions' | 'instinctBlock' | 'task' | 'prompt'
+  'effectiveContext' | 'skillInstructions' | 'instinctBlock' | 'progressBlock' | 'task' | 'prompt'
 >
 
 export function taskExpectedOutputs(output: readonly string[]): string {
@@ -43,7 +43,13 @@ export function buildTaskSystemPrompt(
   ctx: TaskPromptContext,
   instructions: readonly string[],
 ): string {
-  return [ctx.effectiveContext, ctx.skillInstructions, ctx.instinctBlock, ...instructions]
+  return [
+    ctx.effectiveContext,
+    ctx.skillInstructions,
+    ctx.instinctBlock,
+    ctx.progressBlock,
+    ...instructions,
+  ]
     .filter(Boolean)
     .join('\n\n')
 }

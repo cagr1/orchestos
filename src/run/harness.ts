@@ -87,7 +87,13 @@ import { providerFailureKind } from './failure-kind.ts'
 import { withGitLock } from './git-lock.ts'
 import type { RunLogger } from './logger.ts'
 import { createChain, createRunContext, type RunContext } from './middleware.ts'
-import { contextInject, instinctApply, roadmapContext, skillRoute } from './middlewares/index.ts'
+import {
+  contextInject,
+  instinctApply,
+  progressContext,
+  roadmapContext,
+  skillRoute,
+} from './middlewares/index.ts'
 import { isSafeRelPath, resolveProjectPath } from './path-policy.ts'
 import { buildPrompt, previousFailureForTask } from './prompt.ts'
 import {
@@ -408,7 +414,12 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     ctx.cliEffort = ctx.task.cli_effort ?? route?.effort
 
     const chain = createChain<RunContext>()
-    chain.use(skillRoute).use(roadmapContext).use(contextInject).use(instinctApply)
+    chain
+      .use(skillRoute)
+      .use(roadmapContext)
+      .use(contextInject)
+      .use(progressContext)
+      .use(instinctApply)
 
     await chain.run(ctx)
 
@@ -467,6 +478,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       ctx.instinctBlock,
       previousFailure,
       ctx.roadmapInstructions,
+      ctx.progressBlock,
     )
     ctx.prompt = {
       system,

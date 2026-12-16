@@ -156,6 +156,7 @@ export function buildCodexPrompt(ctx: Parameters<ExecutorEngine['run']>[0]): str
     ctx.effectiveContext,
     ctx.skillInstructions,
     ctx.instinctBlock,
+    ctx.progressBlock,
     ...taskScopeLines(ctx.task.output, resolveTaskPolicy({ engine: 'codex' })),
     ctx.prompt.userContent,
   ]

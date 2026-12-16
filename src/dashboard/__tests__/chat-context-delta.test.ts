@@ -32,7 +32,7 @@ test(
         let cancel
         const calls = []
         const base = { cwd: '/current', projectRoot: '/project', message: 'question', timeout: 1000, model: 'fake', hasProjectContext: true, sessionId: session.id, transcript: '', imagePaths: [], onStep() {}, onText() {}, deps: {
-          git: { head: (cwd) => cwd === '/project' ? head : null, commitsSince: (cwd, from) => from === 'h1' && cwd === '/project' ? ['h2 fix: tasks'] : [], worktree: () => worktree },
+          git: { head: (cwd) => cwd === '/project' ? head : null, commitsSince: (cwd, from) => from === 'h1' && cwd === '/project' ? ['h2 fix: tasks'] : [], worktree: () => worktree, recentCommits: () => [] },
           claude: async (...args) => {
             calls.push(args[2])
             if (expire) {

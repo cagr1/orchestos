@@ -27,6 +27,8 @@ export interface GitProbe {
   /** `git log <from>..HEAD --oneline`, más reciente primero. */
   commitsSince(cwd: string, from: string): string[]
   worktree(cwd: string): WorktreeEntries | null
+  /** `git log -<limit> --oneline -- <paths>`, más reciente primero. */
+  recentCommits(cwd: string, paths: readonly string[], limit: number): string[]
 }
 
 const MAX_COMMITS = 10
@@ -98,6 +100,20 @@ export const systemGitProbe: GitProbe = {
   commitsSince(cwd, from) {
     try {
       return execFileSync('git', ['log', `${from}..HEAD`, '--oneline'], {
+        cwd,
+        encoding: 'utf8',
+        stdio: 'pipe',
+      })
+        .split('\n')
+        .filter(Boolean)
+    } catch {
+      return []
+    }
+  },
+  recentCommits(cwd, paths, limit) {
+    if (paths.length === 0) return []
+    try {
+      return execFileSync('git', ['log', `-${limit}`, '--oneline', '--', ...paths], {
         cwd,
         encoding: 'utf8',
         stdio: 'pipe',
