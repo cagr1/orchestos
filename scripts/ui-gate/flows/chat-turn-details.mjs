@@ -163,21 +163,25 @@ export default async function chatTurnDetails({
   await step('select gpt-6-luna', await visible(model), 'model option visible')
   if (!(await model.isVisible())) return
   await model.click()
-  await modelControl.click()
-  const medium = page.getByRole('button', { name: /^medium$/i }).first()
+  const effortControl = page.getByRole('button', { name: 'Reasoning effort', exact: true })
+  await step('effort control visible', await visible(effortControl), 'effort control in composer')
+  if (!(await effortControl.isVisible())) return
+  await effortControl.click()
+  const medium = page.getByRole('menuitemradio', { name: /^medium$/i }).first()
   await step('select medium effort', await visible(medium), 'effort option visible')
   if (!(await medium.isVisible())) return
   await medium.click()
 
-  const effortLabel = page.getByText(/^Effort$/i).first()
-  await page.keyboard.press('Escape')
-  if (await effortLabel.isVisible()) {
-    await page.locator('body').click({ position: { x: 8, y: 8 } })
-  }
+  const effortMenu = page.getByRole('menu', { name: 'Effort levels' })
   await step(
-    'model popover closes',
-    !(await effortLabel.isVisible()),
-    'popover closed after Escape/click outside',
+    'effort menu closes',
+    !(await effortMenu.isVisible()),
+    'menu closed after choosing effort',
+  )
+  await step(
+    'effort shows medium',
+    /medium/i.test((await effortControl.textContent()) ?? ''),
+    'control reflects the chosen effort',
   )
 
   const composer = page.locator('textarea:visible').last()
