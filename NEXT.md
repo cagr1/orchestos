@@ -9,19 +9,20 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
 **Objetivo (12-15): igualar a Claude Code** — una copia exacta de una web de Awwwards salió en OrchestOS (12-15, Carlos).
-Últimos cierres: USO.101/102/103/104/105/105.1/106, PROMPT.1, NORTE.2.6b/6c; poda 12-16 (USO.59/60/82 hechos,
-MUT.1 obsoleto) y PLAN reordenado por etapas con 4 cruces fusionados (USO.80→UX.2b, VER.2→VER.3.1,
-LRN.2→VER.6, USO.66→USO.107). Detalle en git y `docs/done/`.
+Cerrado 16-12 (Opus + Codex): USO.105.1 puertos de Dev (`6ac553a9`); poda de PLAN (`22955874`) y orden por
+etapas con alcance cerrado (`604aebeb`); USO.108 aviso de versión con Actualizar (`b978c213`); USO.70.4 + USO.70
+costo desconocido sin bloquear (`c4f2795d`, `eb46e08d`, `59dedede`). Serie de videos "Cómo nació OrchestOS" en el
+vault (`Videos/orchestos-historia.md`, próximo a grabar; faltan datos de Carlos en "Verificar").
 
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **Etapa 1:** cerrada 12-16 (USO.108 `b978c213`, USO.70.4 + USO.70).
-2. **Etapa 2:** UX.1 en tres partes (`docs/specs/UX.1.md`: 1c → 1a → 1b) → UX.2a → UX.2b + USO.80.
-3. **Etapa 3:** USO.99 (si hay GO) → VER.3 (3.1 + VER.2, 3.2) → VER.5 → VER.4 → VER.6 + LRN.2.
-4. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (con GO).
-5. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
-6. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
+1. **Etapa 2 (siguiente):** UX.1 en tres partes, spec listo para `delegate criterio` (`docs/specs/UX.1.md`: 1c →
+   1a → 1b; 1a es la división del Browser que pidió Carlos) → UX.2a → UX.2b + USO.80.
+2. **Etapa 3:** USO.99 (si hay GO) → VER.3 (3.1 + VER.2, 3.2) → VER.5 → VER.4 → VER.6 + LRN.2.
+3. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (con GO).
+4. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
+5. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
 
 ## Decisiones pendientes
 - GO a USO.99 (recomendado) y a USO.107 + USO.66 — `PLAN.md` § Decisiones pendientes.
