@@ -930,8 +930,8 @@ export default async function shellLook({
     await page.keyboard.press(side === 'left' ? 'ArrowRight' : 'ArrowLeft')
     const keyboardWidth = await asideWidth(side)
     await step(
-      `${side} separator keyboard changes 16px`,
-      Math.abs(keyboardWidth - restored - 16) < 1,
+      `${side} separator keyboard changes 8px`,
+      Math.abs(keyboardWidth - restored - 8) < 1,
       `${restored} -> ${keyboardWidth}`,
     )
     await resize(side, side === 'left' ? 1600 : -1600)
@@ -956,7 +956,7 @@ export default async function shellLook({
   const centerWidth = await page
     .locator('[data-dev-session-tabs]')
     .evaluate((el) => el.getBoundingClientRect().width)
-  await step('resizing preserves 360px central thread', centerWidth >= 359, String(centerWidth))
+  await step('resizing preserves 420px central thread', centerWidth >= 419, String(centerWidth))
   for (const side of ['left', 'right'])
     await page
       .locator(`[data-resizable-aside="${side}"] hr[aria-label^="Resize"]:visible`)

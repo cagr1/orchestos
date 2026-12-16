@@ -867,46 +867,35 @@ export function DevPreviewPanel({
     })
 
   const showRecents = browserSettings.recentSites && projectBrowser.sites.length > 0
+  const addressActions = [
+    { label: 'Back', Icon: ArrowLeft, step: -1 },
+    { label: 'Forward', Icon: ArrowRight, step: 1 },
+  ]
+  const moveInHistory = (step: number) => {
+    pickerMode(false)
+    if (proxyUrl)
+      iframe.current?.contentWindow?.postMessage(
+        { type: 'orchestos:nav', step },
+        new URL(proxyUrl).origin,
+      )
+  }
 
   return (
-    <section className="relative flex flex-1 min-h-0 min-w-0 flex-col">
+    <section className="@container relative flex flex-1 min-h-0 min-w-0 flex-col">
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-app px-3 py-2 text-xs">
-        <Tooltip content="Back">
-          <button
-            type="button"
-            aria-label="Back"
-            disabled={!proxyUrl || !!unavailable}
-            onClick={() => {
-              pickerMode(false)
-              if (proxyUrl)
-                iframe.current?.contentWindow?.postMessage(
-                  { type: 'orchestos:nav', step: -1 },
-                  new URL(proxyUrl).origin,
-                )
-            }}
-            className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface disabled:opacity-50"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-          </button>
-        </Tooltip>
-        <Tooltip content="Forward">
-          <button
-            type="button"
-            aria-label="Forward"
-            disabled={!proxyUrl || !!unavailable}
-            onClick={() => {
-              pickerMode(false)
-              if (proxyUrl)
-                iframe.current?.contentWindow?.postMessage(
-                  { type: 'orchestos:nav', step: 1 },
-                  new URL(proxyUrl).origin,
-                )
-            }}
-            className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface disabled:opacity-50"
-          >
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </Tooltip>
+        {addressActions.map(({ label, Icon, step }) => (
+          <Tooltip key={label} content={label}>
+            <button
+              type="button"
+              aria-label={label}
+              disabled={!proxyUrl || !!unavailable}
+              onClick={() => moveInHistory(step)}
+              className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface disabled:opacity-50 @max-[280px]:hidden"
+            >
+              <Icon className="w-3.5 h-3.5" />
+            </button>
+          </Tooltip>
+        ))}
         <Tooltip content="Reload">
           <button
             type="button"
@@ -956,7 +945,7 @@ export function DevPreviewPanel({
             aria-pressed={selecting}
             disabled={!proxyUrl || !!unavailable}
             onClick={() => pickerMode(!selecting)}
-            className={`inline-flex items-center p-1 rounded-control hover:bg-app-surface disabled:opacity-50 ${selecting ? 'text-app-accent' : 'text-app-muted hover:text-app'}`}
+            className={`inline-flex items-center p-1 rounded-control hover:bg-app-surface disabled:opacity-50 @max-[280px]:hidden ${selecting ? 'text-app-accent' : 'text-app-muted hover:text-app'}`}
           >
             <MousePointerClick className="w-3.5 h-3.5" />
           </button>
@@ -981,6 +970,33 @@ export function DevPreviewPanel({
               role="menu"
               className="absolute right-0 top-full mt-1.5 min-w-48 rounded-control bg-app-surface border border-app shadow-2xl p-1 z-50 text-xs"
             >
+              {addressActions.map(({ label, Icon, step }) => (
+                <button
+                  key={label}
+                  type="button"
+                  role="menuitem"
+                  disabled={!proxyUrl || !!unavailable}
+                  className="hidden w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated disabled:opacity-50 @max-[280px]:flex"
+                  onClick={() => {
+                    moveInHistory(step)
+                    setOptionsOpen(false)
+                  }}
+                >
+                  <Icon className="w-3.5 h-3.5" /> {label}
+                </button>
+              ))}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!proxyUrl || !!unavailable}
+                className="hidden w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated disabled:opacity-50 @max-[280px]:flex"
+                onClick={() => {
+                  pickerMode(!selecting)
+                  setOptionsOpen(false)
+                }}
+              >
+                <MousePointerClick className="w-3.5 h-3.5" /> Select element
+              </button>
               <button
                 type="button"
                 role="menuitem"

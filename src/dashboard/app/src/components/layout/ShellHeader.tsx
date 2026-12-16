@@ -2,6 +2,7 @@ import { Globe, Search, SquareTerminal } from 'lucide-react'
 
 import type React from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
+import { type ResizeControl, ResizeSeparator } from '../common/ResizableAside'
 import { BrandMark } from './BrandMark'
 
 // Double-rail panel icon; the right toggle mirrors it so the rails sit on its own side.
@@ -32,9 +33,11 @@ interface ShellHeaderProps {
   isRightInspectorOpen?: boolean
   /** With the sidebar open, the brand block is as wide as it, so the tabs start over the panel. */
   navOpen?: boolean
+  navAligned?: boolean
+  navResize?: ResizeControl
   /** The panel's surface reaches the top: tabs and right controls sit on it, one body with the panel. */
   panelSurface?: boolean
-  inspectorOpen?: boolean
+  rightResize?: ResizeControl
   /** Presentes solo en Dev. */
   onTogglePreview?: () => void
   previewOpen?: boolean
@@ -53,8 +56,10 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
   onToggleRightInspector,
   isRightInspectorOpen = true,
   navOpen = false,
+  navAligned = false,
+  navResize,
   panelSurface = false,
-  inspectorOpen = false,
+  rightResize,
   onTogglePreview,
   previewOpen = false,
   onToggleTerminal,
@@ -109,12 +114,12 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
   return (
     <header
       data-shell-header
-      className="h-11 bg-app-bg flex items-center select-none text-app flex-shrink-0 z-20"
+      className="relative h-11 bg-app-bg flex items-center select-none text-app flex-shrink-0 z-20"
     >
       {/* Left: Brand + Search + Sidebar Toggle */}
       <div
         className={`flex h-full shrink-0 items-center gap-3 pl-3.5 ${navCollapsed && panelSurface ? 'bg-app-surface pr-1' : ''}`}
-        style={navOpen ? { width: 'var(--nav-width)' } : undefined}
+        style={navAligned ? { width: 'var(--nav-width)' } : undefined}
       >
         {/* Collapsed, only the toggle stays: brand and search belong to the open sidebar (⌘K still searches). */}
         {!navCollapsed && (
@@ -147,6 +152,7 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
                 onClick={onToggleLeftSidebar}
                 className="p-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-surface transition-colors"
                 aria-label="Toggle Navigation Sidebar"
+                aria-expanded={navOpen}
               >
                 <PanelToggleIcon side="left" />
               </button>
@@ -157,17 +163,24 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
 
       {/* Dev session tabs are portaled here: one strip with the panel below, like a browser. */}
       <div
-        className={`flex h-full min-w-0 flex-1 items-center ${inspectorOpen ? '' : 'pr-3.5'} ${panelSurface ? `bg-app-surface ${navCollapsed ? '' : 'rounded-tl-[10px]'}` : ''}`}
+        className={`flex h-full min-w-0 flex-1 items-center ${rightResize ? '' : 'pr-3.5'} ${panelSurface ? `bg-app-surface ${navCollapsed ? '' : 'rounded-tl-[10px]'}` : ''}`}
       >
         <div id="shell-header-tabs" className="flex h-full min-w-0 flex-1 items-center" />
-        {!inspectorOpen && toggles}
+        {!rightResize && toggles}
       </div>
-      {/* Over an open inspector the controls take its background and its divider runs to the top. */}
-      {inspectorOpen && (
+      {navResize && (
+        <ResizeSeparator
+          side="left"
+          control={navResize}
+          className="left-[var(--nav-width)] -translate-x-1/2"
+        />
+      )}
+      {rightResize && (
         <div
-          className="flex h-full shrink-0 items-center justify-end border-l border-app bg-app-bg pr-3.5"
-          style={{ width: 'var(--inspector-width)' }}
+          className="relative flex h-full shrink-0 items-center justify-end bg-app-bg pr-3.5"
+          style={{ width: 'var(--dev-right-width)' }}
         >
+          <ResizeSeparator side="right" control={rightResize} />
           {toggles}
         </div>
       )}

@@ -24,7 +24,7 @@ import { useAppearanceSettings } from '../../lib/appearance-settings'
 import { useDiffSettings } from '../../lib/diff-settings'
 import type { FileNode, ProjectItem } from '../../types/orchestos'
 import { ProviderLogo } from '../common/ProviderLogos'
-import { ResizableAside } from '../common/ResizableAside'
+import { ResizableAside, type ResizeControl } from '../common/ResizableAside'
 import { FileIcon } from '../ui/file-icon'
 import type { OpenPathRequest } from './file-tabs'
 import { GIT_TONE_TEXT, gitDecorations } from './git-decorations'
@@ -126,6 +126,7 @@ export interface HistorySession {
 }
 
 interface OrcaRightInspectorProps {
+  resize?: ResizeControl
   codes?: boolean | null
   currentProject: ProjectItem
   projects: ProjectItem[]
@@ -159,6 +160,7 @@ export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = (props) =>
   props.codes === false ? null : <RightInspectorContent {...props} />
 
 const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
+  resize,
   currentProject,
   projects,
   historySessions = [],
@@ -520,8 +522,9 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
   return (
     <ResizableAside
       side="right"
-      widthVar="--inspector-width"
-      className="flex-shrink-0 border-l border-app bg-app-bg flex flex-col h-full text-app select-none z-10"
+      width="var(--dev-right-width)"
+      resize={resize}
+      className="flex-shrink-0 bg-app-bg flex flex-col h-full text-app select-none z-10"
     >
       {/* Top Header with Tab Switcher (No redundant X button - only single toggle in ShellHeader) */}
       <div

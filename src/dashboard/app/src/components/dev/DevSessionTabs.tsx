@@ -72,6 +72,7 @@ export function DevSessionTabs({
   agentStatuses,
   dirtyFileTabs,
   layout,
+  splitAvailable = true,
   onLayoutChange,
   visible = true,
 }: {
@@ -92,6 +93,7 @@ export function DevSessionTabs({
   agentStatuses: AgentStatusSets
   dirtyFileTabs: Set<string>
   layout: DevLayout
+  splitAvailable?: boolean
   onLayoutChange: (layout: DevLayout) => void
   visible?: boolean
 }) {
@@ -365,8 +367,9 @@ export function DevSessionTabs({
               type="button"
               aria-label={name}
               aria-pressed={layout === id}
+              disabled={id === 'split' && !splitAvailable}
               onClick={() => onLayoutChange(id)}
-              className="grid size-7 place-items-center rounded-control text-app-muted hover:bg-app-hover hover:text-app aria-pressed:bg-app-elevated aria-pressed:text-app"
+              className="grid size-7 place-items-center rounded-control text-app-muted hover:bg-app-hover hover:text-app aria-pressed:bg-app-elevated aria-pressed:text-app disabled:opacity-50"
             >
               <Icon aria-hidden size={15} />
             </button>

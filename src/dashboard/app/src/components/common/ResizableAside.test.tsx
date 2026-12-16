@@ -1,70 +1,64 @@
 import { expect, test } from 'bun:test'
 
-function resize(custom: boolean) {
+test('separator uses 8px and 32px, cancels a drag on Escape and resets on double click', () => {
   const result = Bun.spawnSync([
     'bun',
     '-e',
     `
     import { mock } from 'bun:test';
     import * as React from 'react';
-    const slots = [], effects = [];
-    let cursor = 0, initial = true;
+    const ref = { current: null };
     mock.module('react', () => ({
       ...React,
-      useState(value) {
-        const index = cursor++;
-        if (initial) slots[index] = typeof value === 'function' ? value() : value;
-        return [slots[index], next => { slots[index] = typeof next === 'function' ? next(slots[index]) : next }];
-      },
-      useRef(value) {
-        const index = cursor++;
-        if (initial) slots[index] = { current: value };
-        return slots[index];
-      },
-      useEffect(effect) { effects.push(effect) },
+      useState: () => [false, () => {}],
+      useRef: () => ref,
+      useEffect: () => {},
     }));
-    const values = new Map([
-      ['orchestos-dev-browser-width', '720'],
-      ['orchestos-aside-right-width-v2', '400'],
-    ]);
-    globalThis.localStorage = {
-      getItem: key => values.get(key) ?? null,
-      setItem: (key, value) => values.set(key, value),
-      removeItem: key => values.delete(key),
+    const { ResizeSeparator } = await import(${JSON.stringify(`${import.meta.dir}/ResizableAside.tsx`)});
+    let width = 500, draft, resets = 0, captured = false;
+    const control = () => ({
+      value: draft ?? width, min: 360, max: 600, scale: 1,
+      onDrag: next => { draft = next },
+      onCommit: next => { width = next; draft = undefined },
+      onCancel: () => { draft = undefined },
+      onReset: () => { width = 471; resets++ },
+    });
+    const render = () => ResizeSeparator({ side: 'right', control: control() }).props.children[0].props;
+    const target = {
+      focus() {},
+      setPointerCapture() { captured = true },
+      hasPointerCapture() { return captured },
+      releasePointerCapture() { captured = false },
     };
-    const { ResizableAside } = await import(${JSON.stringify(`${import.meta.dir}/ResizableAside.tsx`)});
-    const props = { side: 'right', className: '', children: null,
-      ...(${custom} ? { storageId: 'orchestos-dev-browser-width', limits: { min: 360, max: 1400, initial: 560 } } : {}) };
-    function render() {
-      cursor = 0; effects.length = 0;
-      const tree = ResizableAside(props);
-      initial = false;
-      for (const effect of effects) effect();
-      return tree;
-    }
-    let tree = render();
-    const first = tree.props.style.width;
-    tree.props.children[0].props.children[0].props.onKeyDown({ key: 'ArrowLeft', preventDefault() {} });
-    tree = render();
-    process.stdout.write(JSON.stringify({ first, width: tree.props.style.width, values: Object.fromEntries(values) }));
+    const event = { button: 0, clientX: 400, pointerId: 1, currentTarget: target,
+      preventDefault() {}, stopPropagation() {} };
+    const key = (key, shiftKey = false) => render().onKeyDown({ ...event, key, shiftKey });
+    const aria = () => {
+      const props = render();
+      return [props.role, props['aria-orientation'], props['aria-valuenow'], props['aria-valuemin'], props['aria-valuemax']];
+    };
+    const initial = aria();
+    key('ArrowLeft');
+    const arrow = width;
+    key('ArrowRight', true);
+    const shift = width;
+    render().onPointerDown(event);
+    render().onPointerMove({ ...event, clientX: 350 });
+    const dragging = aria();
+    key('Escape');
+    const cancelled = [aria(), captured];
+    render().onDoubleClick();
+    process.stdout.write(JSON.stringify({ initial, arrow, shift, dragging, cancelled, reset: aria(), resets }));
   `,
   ])
   if (result.exitCode !== 0) throw new Error(result.stderr.toString())
-  return JSON.parse(result.stdout.toString())
-}
-
-test('custom browser limits and storage stay independent from the inspector', () => {
-  const result = resize(true)
-  expect(result.first).toBe(720)
-  expect(result.width).toBe(736)
-  expect(result.values['orchestos-dev-browser-width']).toBe('736')
-  expect(result.values['orchestos-aside-right-width-v2']).toBe('400')
-})
-
-test('existing asides retain their limits and storage key', () => {
-  const result = resize(false)
-  expect(result.first).toBe(400)
-  expect(result.width).toBe(416)
-  expect(result.values['orchestos-aside-right-width-v2']).toBe('416')
-  expect(result.values['orchestos-dev-browser-width']).toBe('720')
+  expect(JSON.parse(result.stdout.toString())).toEqual({
+    initial: ['separator', 'vertical', 500, 360, 600],
+    arrow: 508,
+    shift: 476,
+    dragging: ['separator', 'vertical', 526, 360, 600],
+    cancelled: [['separator', 'vertical', 476, 360, 600], false],
+    reset: ['separator', 'vertical', 471, 360, 600],
+    resets: 1,
+  })
 })

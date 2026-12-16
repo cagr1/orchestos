@@ -188,12 +188,16 @@ export default async function vis6Layout({ page, api, step, visible, hidden, cle
     (await samePage()) && (await layout('Browser').getAttribute('aria-pressed')) === 'true',
   )
   await layout('Split').click()
+  const widerSplit = await width()
+  await page.setViewportSize({ width: 1280, height: 800 })
   await step(
-    'Split recupera su ancho, el iframe y el borrador',
+    'Split se adapta al viewport y recupera el ancho, el iframe y el borrador',
     (await samePage()) &&
+      widerSplit > splitWidth &&
       (await width()) === splitWidth &&
       (await editor.inputValue()) === 'Alpha draft' &&
       sends === 0,
   )
+  await page.setViewportSize({ width: 1440, height: 900 })
   await shot('split-1440')
 }

@@ -1,0 +1,71 @@
+[
+  {
+    "flujo": "ux1a-geometry",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "Arranca y muestra la página",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "1440: nav 256 / hilo 639 / derecha 545",
+        "ok": true,
+        "detalle": "{\"nav\":256,\"thread\":639,\"right\":545,\"overflow\":false}"
+      },
+      {
+        "nombre": "1280: nav 256 / hilo 553 / derecha 471",
+        "ok": true,
+        "detalle": "{\"nav\":256,\"thread\":553,\"right\":471,\"overflow\":false}"
+      },
+      {
+        "nombre": "1024: nav 244 / hilo 420 / derecha 360",
+        "ok": true,
+        "detalle": "{\"nav\":244,\"thread\":420,\"right\":360,\"overflow\":false}"
+      },
+      {
+        "nombre": "979: nav 0 / hilo 529 / derecha 450",
+        "ok": true,
+        "detalle": "{\"nav\":0,\"thread\":529,\"right\":450,\"overflow\":false}"
+      },
+      {
+        "nombre": "780: nav 0 / hilo 420 / derecha 360",
+        "ok": true,
+        "detalle": "{\"nav\":0,\"thread\":420,\"right\":360,\"overflow\":false}"
+      },
+      {
+        "nombre": "779: nav 0 / hilo 0 / derecha 779",
+        "ok": true,
+        "detalle": "{\"nav\":0,\"thread\":0,\"right\":779,\"overflow\":false}"
+      },
+      {
+        "nombre": "1440: nav 256 / hilo 639 / derecha 545",
+        "ok": true,
+        "detalle": "{\"nav\":256,\"thread\":639,\"right\":545,\"overflow\":false}"
+      },
+      {
+        "nombre": "Arrastre que termina sobre el iframe cambia el ancho sin recargarlo",
+        "ok": true,
+        "detalle": "{\"before\":545,\"after\":425}"
+      },
+      {
+        "nombre": "125 %: el arrastre sigue y no recarga",
+        "ok": true,
+        "detalle": "{\"before\":531,\"after\":450}"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-65934/ux1a-geometry/w1440.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-65934/ux1a-geometry/w1280.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-65934/ux1a-geometry/w1024.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-65934/ux1a-geometry/w979.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-65934/ux1a-geometry/w780.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-65934/ux1a-geometry/w779.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-65934/ux1a-geometry/w1440.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-65934/ux1a-geometry/after-drag.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-65934/ux1a-geometry/zoom-125.png"
+    ]
+  }
+]

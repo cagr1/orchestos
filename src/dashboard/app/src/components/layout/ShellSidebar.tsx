@@ -25,11 +25,13 @@ import {
 import { type ProjectAddAction, ProjectAddButton } from '../common/ProjectAddButton'
 import { ProjectIcon } from '../common/ProjectIcon'
 import { ProviderLogo } from '../common/ProviderLogos'
-import { ResizableAside } from '../common/ResizableAside'
+import { ResizableAside, type ResizeControl } from '../common/ResizableAside'
 import { DeleteProjectModal } from './DeleteProjectModal'
 import { NewAgentSelectorModal } from './NewAgentSelectorModal'
 
 interface ShellSidebarProps {
+  width: string
+  resize?: ResizeControl
   newChatSignal: number
   mode: AppMode
   onChangeMode: (mode: AppMode) => void
@@ -62,6 +64,8 @@ interface ShellSidebarProps {
 }
 
 export const ShellSidebar: React.FC<ShellSidebarProps> = ({
+  width,
+  resize,
   newChatSignal,
   mode,
   onChangeMode,
@@ -135,7 +139,8 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
   return (
     <ResizableAside
       side="left"
-      widthVar="--nav-width"
+      width={width}
+      resize={resize}
       className="flex-shrink-0 bg-app-bg flex flex-col justify-between select-none text-app z-10"
     >
       {/* Top Segmented Controls: [ Chat ] vs [ </> Dev ] */}

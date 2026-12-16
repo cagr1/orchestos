@@ -147,6 +147,7 @@ import { ShellHeader } from './components/layout/ShellHeader'
 import { ShellSidebar } from './components/layout/ShellSidebar'
 import { ShellStatusBar } from './components/layout/ShellStatusBar'
 import { SlidePane } from './components/layout/SlidePane'
+import { useDevGeometry } from './components/layout/useDevGeometry'
 import {
   OrchestSettingsView,
   type ProjectSubTab,
@@ -225,8 +226,6 @@ export default function App() {
   const [settingsSearchSignal, setSettingsSearchSignal] = useState(0)
   const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState<boolean>(true)
   const [isRightInspectorOpen, setIsRightInspectorOpen] = useState<boolean>(true)
-  const [navToggles, setNavToggles] = useState(0)
-  const [inspectorToggles, setInspectorToggles] = useState(0)
 
   // Projects state
   const [projects, setProjects] = useState<ProjectItem[]>([])
@@ -239,11 +238,36 @@ export default function App() {
   const devBrowserOpen = devBrowsers[activeProjectId] ?? false
   const [devBrowserLayouts, setDevBrowserLayouts] = useState(readDevBrowserLayouts)
   const devLayout = devBrowserOpen ? (devBrowserLayouts[activeProjectId] ?? 'split') : 'chat'
-  const browserOnly = devLayout === 'browser'
-  const [browserNavOpen, setBrowserNavOpen] = useState(false)
-  const navOpen =
-    mode !== 'settings' && (mode === 'dev' && browserOnly ? browserNavOpen : isLeftSidebarOpen)
   const devMounted = mode === 'dev' || (mode === 'settings' && previousMode === 'dev')
+  const [browserNavOpen, setBrowserNavOpen] = useState(false)
+  const [overlayNavOpen, setOverlayNavOpen] = useState(false)
+  const geometry = useDevGeometry(uiScale, {
+    dev: devMounted,
+    navOpen:
+      mode !== 'settings' &&
+      (mode === 'dev' && devLayout === 'browser' ? browserNavOpen : isLeftSidebarOpen),
+    mode:
+      devMounted && devLayout !== 'chat'
+        ? devLayout
+        : mode === 'dev' && showCodeTools && currentProject && isRightInspectorOpen
+          ? 'inspector'
+          : 'thread',
+  })
+  const compactBrowser = geometry.mode === 'compactBrowser'
+  const browserOnly = geometry.mode === 'browser' || compactBrowser
+  const navOverlay = mode === 'dev' && geometry.autoCollapseNav
+  const navOpen = geometry.nav > 0 || (navOverlay && overlayNavOpen)
+  const inspectorVisible = mode === 'dev' && geometry.mode === 'inspector' && geometry.right > 0
+  const canToggleInspector = mode === 'dev' && showCodeTools && !devBrowserOpen && !geometry.compact
+  useEffect(() => {
+    if (!navOverlay) setOverlayNavOpen(false)
+  }, [navOverlay])
+  const toggleNavigation = () => {
+    if (navOverlay) setOverlayNavOpen((open) => !open)
+    else if (mode === 'dev' && browserOnly) setBrowserNavOpen((open) => !open)
+    else setIsLeftSidebarOpen((open) => !open)
+  }
+  const toggleInspector = () => setIsRightInspectorOpen((open) => !open)
   const [previewTargets, setPreviewTargets] = useState<Record<string, string>>({})
   const [browserPicks, setBrowserPicks] = useState<
     Record<string, BrowserPick & { missing?: boolean; queued?: boolean; threadId?: string }>
@@ -253,6 +277,7 @@ export default function App() {
   const [composerPlacement, setComposerPlacement] = useState<BrowserComposerPlacement>('bottom')
   const [composerSpace, setComposerSpace] = useState(0)
   const settingsReturnFocus = useRef<HTMLElement | null>(null)
+  const browserReturnFocus = useRef<{ projectId: string; element: HTMLElement } | null>(null)
   const [focusedBrowserProject, setFocusedBrowserProject] = useState<string | null>(null)
   const devWorkPanel = useRef<HTMLDivElement>(null)
   const devBrowserPanel = useRef<HTMLDivElement>(null)
@@ -261,10 +286,6 @@ export default function App() {
   )
   const inspectorOpenRef = useRef(isRightInspectorOpen)
   inspectorOpenRef.current = isRightInspectorOpen
-  const [browserInitialWidth, setBrowserInitialWidth] = useState<number | null>(null)
-  const measureBrowserWorkspace = useCallback((node: HTMLDivElement | null) => {
-    if (node) setBrowserInitialWidth(Math.max(360, Math.min(1400, node.clientWidth / 2 || 560)))
-  }, [])
   useEffect(() => {
     if (mode !== 'dev') return
     const workspace = devWorkPanel.current?.closest('[data-dev-browser-workspace]')
@@ -985,8 +1006,7 @@ export default function App() {
 
   const handleOpenTerminal = () => {
     if (!showCodeTools || !currentProject) return
-    if (browserOnly)
-      setDevBrowserLayouts((layouts) => ({ ...layouts, [currentProject.id]: 'split' }))
+    if (browserOnly) handleDevLayoutChangeWithoutFocus('split')
     updateDevTabs(currentProject.id, openTerminalTab)
   }
   const focusDevEditor = () => {
@@ -994,7 +1014,7 @@ export default function App() {
     const editor =
       panel?.querySelector<HTMLTextAreaElement>('[data-composer-region]:not([hidden]) textarea') ??
       panel?.querySelector<HTMLTextAreaElement>('.xterm-helper-textarea:not([hidden] *)')
-    editor?.focus()
+    editor?.focus({ preventScroll: true })
     return !!editor
   }
   const focusDevBrowser = () => {
@@ -1004,8 +1024,7 @@ export default function App() {
     if (!showCodeTools || !currentProjectId) return
     setFocusedBrowserProject(null)
     flushSync(() => {
-      if (browserOnly)
-        setDevBrowserLayouts((layouts) => ({ ...layouts, [currentProjectId]: 'split' }))
+      if (browserOnly) handleDevLayoutChangeWithoutFocus('split')
       updateDevTabs(currentProjectId, (state) => ({
         tabs: state.tabs.some((tab) => tab.id === server.id)
           ? state.tabs
@@ -1017,9 +1036,18 @@ export default function App() {
   }
   const handleOpenPreview = () => {
     if (!currentProject) return
-    if (!devBrowserOpen)
+    if (!devBrowserOpen) {
+      rememberBrowserFocus()
       flushSync(() => setDevBrowsers((opened) => ({ ...opened, [currentProject.id]: true })))
+    }
     focusDevBrowser()
+  }
+  const rememberBrowserFocus = () => {
+    const focused = document.activeElement
+    browserReturnFocus.current =
+      focused instanceof HTMLElement && focused !== document.body
+        ? { projectId: activeProjectId, element: focused }
+        : null
   }
   const handleClosePreview = () => {
     if (!currentProject) return
@@ -1027,12 +1055,23 @@ export default function App() {
       setDevBrowsers((opened) => ({ ...opened, [currentProject.id]: false }))
       setFocusedBrowserProject(null)
     })
-    if (!focusDevEditor()) devWorkPanel.current?.focus()
+    const savedFocus = browserReturnFocus.current
+    browserReturnFocus.current = null
+    const previous = savedFocus?.projectId === activeProjectId ? savedFocus.element : null
+    if (previous?.isConnected && previous.getClientRects().length) {
+      previous.focus({ preventScroll: true })
+    } else if (!focusDevEditor()) {
+      devWorkPanel.current?.focus({ preventScroll: true })
+    }
   }
   const handleDevLayoutChangeWithoutFocus = (layout: Exclude<DevLayout, 'chat'>) => {
     if (!currentProject) return
+    if (!devBrowserOpen) rememberBrowserFocus()
     setDevBrowserLayouts((layouts) => ({ ...layouts, [currentProject.id]: layout }))
-    setDevBrowsers((opened) => ({ ...opened, [currentProject.id]: true }))
+    setDevBrowsers((opened) => ({
+      ...opened,
+      [currentProject.id]: layout !== 'split' || !geometry.compact,
+    }))
   }
   const handleDevLayoutChange = (layout: DevLayout) => {
     if (!currentProject) return
@@ -2462,13 +2501,11 @@ export default function App() {
         break
       case 'toggle-sidebar':
         if (mode === 'settings') return false
-        setNavToggles((count) => count + 1)
-        setIsLeftSidebarOpen((open) => !open)
+        toggleNavigation()
         break
       case 'toggle-right-panel':
-        if (!showCodeTools || mode !== 'dev') return false
-        setInspectorToggles((count) => count + 1)
-        setIsRightInspectorOpen((open) => !open)
+        if (!canToggleInspector) return false
+        toggleInspector()
         break
       case 'new-terminal':
         if (!showCodeTools) return false
@@ -2544,7 +2581,11 @@ export default function App() {
   return (
     <div
       data-theme={theme}
-      style={{ width: `calc(100vw / ${uiScale})`, height: `calc(100vh / ${uiScale})` }}
+      style={{
+        ...geometry.variables,
+        width: `calc(100vw / ${uiScale})`,
+        height: `calc(100vh / ${uiScale})`,
+      }}
       className="h-screen w-screen flex flex-col bg-app-bg text-app font-sans overflow-hidden"
     >
       <TooltipProvider>
@@ -2605,29 +2646,14 @@ export default function App() {
         {/* Top Shell Header */}
         <ShellHeader
           onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
-          onToggleLeftSidebar={
-            mode !== 'settings'
-              ? () => {
-                  setNavToggles((count) => count + 1)
-                  if (mode === 'dev' && browserOnly) setBrowserNavOpen((open) => !open)
-                  else setIsLeftSidebarOpen((open) => !open)
-                }
-              : undefined
-          }
-          onToggleRightInspector={
-            mode === 'dev' && showCodeTools
-              ? () => {
-                  setInspectorToggles((count) => count + 1)
-                  setIsRightInspectorOpen(!isRightInspectorOpen)
-                }
-              : undefined
-          }
+          onToggleLeftSidebar={mode === 'settings' ? undefined : toggleNavigation}
+          onToggleRightInspector={canToggleInspector ? toggleInspector : undefined}
           isRightInspectorOpen={isRightInspectorOpen}
           navOpen={navOpen}
+          navAligned={geometry.nav > 0}
+          navResize={mode === 'dev' ? geometry.navResize : undefined}
           panelSurface={mode !== 'settings'}
-          inspectorOpen={
-            mode === 'dev' && showCodeTools && isRightInspectorOpen && !!currentProject
-          }
+          rightResize={mode === 'dev' ? geometry.rightResize : undefined}
           onTogglePreview={
             mode === 'dev' ? (devBrowserOpen ? handleClosePreview : handleOpenPreview) : undefined
           }
@@ -2637,13 +2663,27 @@ export default function App() {
         />
 
         {/* Main App Workspace Layout */}
-        <div data-shell-workspace className="flex-1 flex overflow-hidden">
+        <div data-shell-workspace className="relative min-h-0 flex-1 flex overflow-hidden">
           {/* Left Sidebar: ONLY shown in Chat and Dev modes (Hidden in Settings for full-screen mode, Requirement 7) */}
-          <SlidePane side="left" open={navOpen} toggles={navToggles}>
+          <SlidePane
+            side="left"
+            open={navOpen}
+            toggles={0}
+            className={
+              navOverlay
+                ? 'absolute inset-y-0 left-0 z-20 w-[var(--nav-overlay-width)] shadow-2xl'
+                : undefined
+            }
+          >
             <ShellSidebar
+              width={navOverlay ? '100%' : 'var(--nav-width)'}
+              resize={geometry.navResize}
               newChatSignal={newChatSignal}
               mode={mode}
-              onChangeMode={handleModeChange}
+              onChangeMode={(next) => {
+                setOverlayNavOpen(false)
+                handleModeChange(next)
+              }}
               threads={threadsWithApprovals(threads, [
                 { projectId: currentProject?.id, tasks },
                 { projectId: activeThread?.projectId, tasks: activeThreadTasks },
@@ -2656,7 +2696,10 @@ export default function App() {
               onDeleteChat={handleDeleteChat}
               projects={sidebarProjects}
               activeProjectId={activeProjectId}
-              onSelectProject={handleSelectProject}
+              onSelectProject={(id) => {
+                setOverlayNavOpen(false)
+                handleSelectProject(id)
+              }}
               onNewProject={(action) => {
                 void handleNewProject(action)
               }}
@@ -2674,10 +2717,10 @@ export default function App() {
 
           {/* Panel: everything right of the sidebar, a lighter surface under the header */}
           <div
-            className={`flex-1 flex overflow-hidden ${mode === 'settings' ? '' : 'bg-app-surface'}`}
+            className={`flex-1 min-w-0 flex overflow-hidden ${mode === 'settings' ? '' : 'bg-app-surface'}`}
           >
             {/* Center Canvas / Views */}
-            <div className="flex-1 min-w-[360px] flex overflow-hidden">
+            <div className="flex-1 min-w-0 flex overflow-hidden">
               {/* VIEW 1: CHAT */}
               {mode === 'chat' &&
                 (!activeThread?.projectId || !deletingProjectIds.has(activeThread.projectId)) && (
@@ -2728,7 +2771,6 @@ export default function App() {
                   className={
                     mode === 'settings' ? 'hidden' : 'relative flex-1 min-w-0 flex overflow-hidden'
                   }
-                  ref={measureBrowserWorkspace}
                 >
                   <div
                     ref={devWorkPanel}
@@ -2738,15 +2780,12 @@ export default function App() {
                       'aria-labelledby': devWorkTabId(activeDevTab.id),
                     })}
                     tabIndex={-1}
-                    className={
-                      browserOnly
-                        ? 'w-[52px] shrink-0 flex flex-col'
-                        : 'flex-1 min-w-[360px] flex flex-col overflow-hidden'
-                    }
+                    className={`w-[var(--thread-width)] shrink-0 flex flex-col ${browserOnly ? '' : 'overflow-hidden'}`}
                   >
                     <DevSessionTabs
                       visible={mode === 'dev'}
-                      layout={devLayout}
+                      layout={compactBrowser ? 'browser' : devLayout}
+                      splitAvailable={!geometry.compact}
                       onLayoutChange={handleDevLayoutChange}
                       onOpenSettings={() => handleOpenSettings('providers')}
                       onOpenTerminal={showCodeTools ? handleOpenTerminal : undefined}
@@ -2766,7 +2805,9 @@ export default function App() {
                       onSelect={(id) => {
                         setFocusedBrowserProject(null)
                         flushSync(() => {
-                          if (browserOnly) {
+                          if (compactBrowser) {
+                            handleDevLayoutChangeWithoutFocus('split')
+                          } else if (browserOnly) {
                             if (browserTargets.some((target) => target.id === id))
                               setBrowserEditorOpen(true)
                             else handleDevLayoutChangeWithoutFocus('split')
@@ -2790,7 +2831,7 @@ export default function App() {
                         }
                       }}
                     />
-                    {browserOnly && (
+                    {browserOnly && !compactBrowser && (
                       <div className="flex flex-col items-center gap-2 pt-3">
                         <Tooltip content="Open composer">
                           <button
@@ -3016,14 +3057,14 @@ export default function App() {
                         )
                       })}
                   </div>
-                  {currentProject && browserInitialWidth !== null && (
+                  {currentProject && (
                     <div
                       ref={devBrowserPanel}
                       id="dev-browser-panel"
                       role="tabpanel"
                       aria-labelledby="dev-browser-tab"
                       hidden={!devBrowserOpen}
-                      className={browserOnly ? 'flex-1 min-w-0 h-full' : 'shrink-0 h-full'}
+                      className="shrink-0 h-full w-[var(--dev-right-width)]"
                       style={
                         browserOnly && composerSpace ? { paddingTop: composerSpace } : undefined
                       }
@@ -3032,10 +3073,9 @@ export default function App() {
                       <ResizableAside
                         key={currentProject.id}
                         side="right"
-                        expanded={browserOnly}
-                        storageId="orchestos-dev-browser-width"
-                        limits={{ min: 360, max: 1400, initial: browserInitialWidth }}
-                        className="h-full flex flex-col overflow-hidden border-l border-app-border"
+                        width="100%"
+                        resize={mode === 'dev' && devBrowserOpen ? geometry.rightResize : undefined}
+                        className="h-full flex flex-col"
                       >
                         <DevPreviewPanel
                           key={`${currentProject.id}:${previewRevision}`}
@@ -3165,14 +3205,10 @@ export default function App() {
             </div>
 
             {/* Right Inspector: ONLY available in Dev mode, toggleable via top header button */}
-            <SlidePane
-              side="right"
-              open={isRightInspectorOpen}
-              toggles={inspectorToggles}
-              unmountClosed
-            >
-              {mode === 'dev' && showCodeTools && currentProject && (
+            <SlidePane side="right" open={inspectorVisible} toggles={0}>
+              {devMounted && showCodeTools && currentProject && (
                 <OrcaRightInspector
+                  resize={inspectorVisible ? geometry.rightResize : undefined}
                   codes={codes}
                   key={currentProject.id}
                   currentProject={currentProject}
@@ -3201,6 +3237,7 @@ export default function App() {
                   entries: devServers.projectId === currentProjectId ? devServers.entries : [],
                   onOpen: (server) => {
                     if (!server.url) return
+                    if (!devBrowserOpen) rememberBrowserFocus()
                     localStorage.setItem(previewUrlKey(currentProjectId), server.url)
                     void savePreviewUrl(currentProjectId, server.url)
                       .then(() => {

@@ -7,6 +7,7 @@ export function SlidePane({
   open,
   toggles,
   unmountClosed = false,
+  className,
   children,
 }: {
   side: 'left' | 'right'
@@ -14,6 +15,7 @@ export function SlidePane({
   /** Bumped in the same event as an explicit toggle; any other change of `open` applies without motion. */
   toggles: number
   unmountClosed?: boolean
+  className?: string
   children: ReactNode
 }) {
   const [state, setState] = useState({ open, toggles, animated: false, exited: !open })
@@ -42,7 +44,9 @@ export function SlidePane({
   const { exit, ...enter } = spring.moderate
   return (
     <motion.div
-      className={closed ? 'hidden' : `flex shrink-0 ${closing ? '[&_hr]:invisible' : ''}`}
+      className={
+        closed ? 'hidden' : `flex shrink-0 ${closing ? '[&_hr]:invisible' : ''} ${className ?? ''}`
+      }
       inert={!open}
       initial={false}
       animate={open ? { x: 0, opacity: 1 } : { x: side === 'left' ? -16 : 16, opacity: 0 }}
