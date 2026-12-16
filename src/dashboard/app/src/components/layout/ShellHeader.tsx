@@ -136,7 +136,7 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
         />
       )}
       <div
-        className="relative flex h-full shrink-0 items-center bg-app-bg px-2"
+        className={`relative flex h-full shrink-0 items-center px-2 ${!rightResize && panelSurface ? 'bg-app-surface' : 'bg-app-bg'}`}
         style={rightResize ? { width: 'var(--dev-right-width)' } : undefined}
       >
         {rightResize && <ResizeSeparator side="right" control={rightResize} />}
