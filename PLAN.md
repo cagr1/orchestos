@@ -35,6 +35,9 @@ Cerrados 12-16: UX.1, UX.2a, UX.2b en `docs/done/bloque-UX.md`.
   degradados, regla de UI.24: color solo como estado). Vale también en modo Solo (muestra la fase). Es la base visual
   de USO.79. Spec con evidencia, prototipo y GO.
   GO de Carlos 12-16 con color por rol configurable: `docs/specs/USO.80.md`, prototipo `docs/specs/USO.80-proto.html`.
+  Hecho 12-16 (`5f546c09`): paso `phase` (migración 52), fila de fases en la tarjeta, paleta `--role-*` y selector en
+  Settings. `test:coverage` 4005/0; gate `uso80-phases` 7/7 en vivo (`docs/done/evidence/USO.80/`). Falta: qa Codex.
+  Texto visible: Executor, Checks, Reviewer, Color — nombres de fase y rótulo del selector (`USO.80.md` § Cambio).
 
 ### 3. Tarea y verificador
 
