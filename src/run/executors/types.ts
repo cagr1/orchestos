@@ -31,6 +31,7 @@ export interface ExecutorOutcome {
   /** Último mensaje de texto del agente (ERP.4.8); solo engines CLI que lo exponen. */
   finalText?: string
   usd: number
+  usdUnknown?: boolean
   /** 1 para single-shot; N para engines multi-turno (agéntico, G.3) */
   iterations: number
   /** Desglose de costo por vuelta — MEDICIÓN, no límite. Reusa CostBreakdownEntry ya existente. */

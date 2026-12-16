@@ -94,6 +94,12 @@ function capturePrintDetail(row: RunRecord): string {
 }
 
 describe('G.4 — `runs --detail` imprime `## Engine` con type + iterations', () => {
+  it('muestra costo desconocido en una ejecución con gasto parcial de QA', () => {
+    const out = capturePrintDetail(makeRow({ usd_cost: 0.0001, usd_unknown: 1 }))
+    expect(out).toContain('— (costo desconocido)')
+    expect(out).not.toContain('$0.000100')
+  })
+
   it('single-shot: imprime "type: single-shot   iterations: 1"', () => {
     const row = makeRow({
       cost_breakdown_json: JSON.stringify([

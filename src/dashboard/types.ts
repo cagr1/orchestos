@@ -249,6 +249,7 @@ export interface RunRow {
   inputTokens: number
   outputTokens: number
   costUsd: number | null
+  knownCostUsd?: number
   costSource: 'reported' | 'estimated' | 'unknown'
   elapsedMs: number
   costBreakdown: CostBreakdownEntry[] // parsed from cost_breakdown_json
@@ -486,6 +487,7 @@ export interface HealthResponse {
   pendingApproval: HealthPendingApproval
   /** Section 4 — sum of run costs over the last 7 days (USD) */
   costLast7d: number
+  costLast7dPartial: boolean
   /** Section 5 — last 3 auto-learned instincts that were approved */
   recentLearnings: HealthRecentLearning[]
   /**

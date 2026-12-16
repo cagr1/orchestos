@@ -100,7 +100,7 @@ function deriveEngineFromBreakdown(breakdown: CostBreakdownEntry[]): {
 
 export function runRecordToRow(r: RunRecord): RunRow {
   const breakdown = parseCostBreakdownJson(r.cost_breakdown_json)
-  const costSource = breakdown[0]?.source ?? 'estimated'
+  const costSource = r.usd_unknown ? 'unknown' : (breakdown[0]?.source ?? 'estimated')
   const { engine, iterations } = deriveEngineFromBreakdown(breakdown)
   return {
     id: r.id,
@@ -137,6 +137,7 @@ export function runRecordToRow(r: RunRecord): RunRow {
     inputTokens: r.input_tokens,
     outputTokens: r.output_tokens,
     costUsd: costSource === 'unknown' ? null : r.usd_cost,
+    ...(costSource === 'unknown' ? { knownCostUsd: r.usd_cost } : {}),
     costSource,
     costBreakdown: breakdown,
     contextWarnings: parseContextWarnings(r.context_warnings_json),

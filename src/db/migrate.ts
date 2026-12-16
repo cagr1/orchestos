@@ -1600,6 +1600,19 @@ export const FUTURE_MIGRATIONS: readonly SchemaMigrationStep[] = [
       }
     },
   },
+  {
+    version: 51,
+    name: 'run-unknown-cost',
+    precondition: () => {},
+    apply: (database) => {
+      database.exec('ALTER TABLE runs ADD COLUMN usd_unknown INTEGER NOT NULL DEFAULT 0')
+    },
+    postcondition: (database) => {
+      const columns = database.query<{ name: string }, []>('PRAGMA table_info(runs)').all()
+      if (!columns.some(({ name }) => name === 'usd_unknown'))
+        throw new Error('Migration 51 did not add runs.usd_unknown')
+    },
+  },
 ]
 
 function appliedVersions(database: Database): Set<number> {

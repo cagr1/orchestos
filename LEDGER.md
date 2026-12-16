@@ -802,3 +802,13 @@ los errores vuelven por el mismo camino de reintento con el trabajo conservado.
 **Clasificación**: RESPETÓ.
 **Por qué**: el registro de la pausa o del fallo durante la recuperación conserva el uso que confirmaron los intentos.
 **Fuente**: `docs/done/specs/NORTE.2.6b.md`, decisión 5.
+
+## 2026-12-16 America/Guayaquil — Codex (ejecutor USO.70.4)
+
+**Regla tocada**: `src/run/harness.ts`, persistencia y reporte de costo.
+**Clasificación**: RESPETÓ.
+**Por qué**: el harness propaga la bandera de costo desconocido de Codex a SQLite y al resultado
+de la tarea. El gasto de QA medido se conserva en el subtotal.
+Si un reintento de Codex falla con uso recuperado sin precio, la fila y el resultado también
+conservan la bandera.
+**Fuente**: `docs/specs/USO.70.4.md`.

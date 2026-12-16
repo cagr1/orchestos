@@ -275,16 +275,19 @@ function handleApiHealth(root: string): Response {
   } catch {}
 
   let costLast7d = 0
+  let costLast7dPartial = false
   try {
     const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
     const row = db
-      .query<{ total: number }, string>(
-        `SELECT COALESCE(SUM(runs.usd_cost), 0) AS total
+      .query<{ total: number; partial: number }, string>(
+        `SELECT COALESCE(SUM(runs.usd_cost), 0) AS total,
+                COALESCE(MAX(runs.usd_unknown), 0) AS partial
          FROM runs
          WHERE runs.created_at >= ?`,
       )
       .get(cutoff)
     costLast7d = row?.total ?? 0
+    costLast7dPartial = !!row?.partial
   } catch {}
 
   const recentLearnings: HealthRecentLearning[] = listInstincts({
@@ -302,6 +305,7 @@ function handleApiHealth(root: string): Response {
     blockedTasks,
     pendingApproval: { unverifiedInstincts, draftSpecs },
     costLast7d,
+    costLast7dPartial,
     recentLearnings,
     attentionCount,
   }

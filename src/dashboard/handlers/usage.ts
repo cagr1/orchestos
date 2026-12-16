@@ -13,6 +13,7 @@ type UsageRow = {
   model: string
   provider: string
   usd: number | null
+  usdUnknown: number
   runs: number | null
   inputTokens: number | null
   outputTokens: number | null
@@ -44,7 +45,8 @@ function addUsage(target: DayUsageRow, row: DayUsageRow): void {
   target.outputTokens += row.outputTokens
   target.cacheReadTokens = (target.cacheReadTokens ?? 0) + (row.cacheReadTokens ?? 0)
   target.cacheWriteTokens = (target.cacheWriteTokens ?? 0) + (row.cacheWriteTokens ?? 0)
-  target.usd = target.usd === null || row.usd === null ? null : target.usd + row.usd
+  if (target.usd !== null && row.usd !== null) target.usd += row.usd
+  else target.usd = row.source === 'orchestos' ? (target.usd ?? row.usd) : null
   target.priced = target.priced && row.priced
 }
 
@@ -63,7 +65,7 @@ export async function handleApiUsage(agentHome?: string): Promise<Response> {
     )
     const rows = db
       .query<UsageRow, []>(
-        `SELECT strftime('%Y-%m-%d', runs.created_at, 'localtime') AS date, strftime('%H', runs.created_at, 'localtime') AS hour, SUM(runs.elapsed_ms) AS activeMs, runs.model, runs.provider, SUM(runs.usd_cost) AS usd, COUNT(*) AS runs, SUM(runs.input_tokens) AS inputTokens, SUM(runs.output_tokens) AS outputTokens, SUM(runs.cache_read_tokens) AS cacheReadTokens, SUM(runs.cache_write_tokens) AS cacheWriteTokens, 'orchestos' AS source
+        `SELECT strftime('%Y-%m-%d', runs.created_at, 'localtime') AS date, strftime('%H', runs.created_at, 'localtime') AS hour, SUM(runs.elapsed_ms) AS activeMs, runs.model, runs.provider, SUM(runs.usd_cost) AS usd, MAX(runs.usd_unknown) AS usdUnknown, COUNT(*) AS runs, SUM(runs.input_tokens) AS inputTokens, SUM(runs.output_tokens) AS outputTokens, SUM(runs.cache_read_tokens) AS cacheReadTokens, SUM(runs.cache_write_tokens) AS cacheWriteTokens, 'orchestos' AS source
        FROM runs
        WHERE runs.created_at >= datetime('now', '-400 days')
          AND runs.provider != 'fixture'
@@ -78,10 +80,10 @@ export async function handleApiUsage(agentHome?: string): Promise<Response> {
       agent: agentOf(row.provider, 'orchestos'),
       turns: row.runs ?? 0,
       activeMs: row.activeMs ?? 0,
-      priced: true,
+      priced: !row.usdUnknown,
       model: row.model,
       provider: row.provider,
-      usd: row.usd ?? 0,
+      usd: row.usdUnknown && !row.usd ? null : (row.usd ?? 0),
       runs: row.runs ?? 0,
       inputTokens: row.inputTokens ?? 0,
       outputTokens: row.outputTokens ?? 0,
@@ -161,10 +163,12 @@ export async function handleApiUsage(agentHome?: string): Promise<Response> {
       byDayModel,
       byHour,
       totalUsd: byDayModel.reduce((total, row) => total + (row.usd ?? 0), 0),
+      totalUsdPartial: byDayModel.some((row) => !row.priced),
       totalRuns: byDayModel.reduce((total, row) => total + row.runs, 0),
       totals: {
         orchestos: {
           usd: orchestosRows.reduce((total, row) => total + (row.usd ?? 0), 0),
+          usdPartial: orchestosRows.some((row) => !row.priced),
           runs: orchestosRows.reduce((total, row) => total + row.runs, 0),
           tokens: orchestosRows.reduce(
             (total, row) =>
@@ -197,6 +201,12 @@ export async function handleApiUsage(agentHome?: string): Promise<Response> {
       },
     })
   } catch {
-    return jsonResponse({ byHour: [], byDayModel: [], totalUsd: 0, totalRuns: 0 })
+    return jsonResponse({
+      byHour: [],
+      byDayModel: [],
+      totalUsd: 0,
+      totalUsdPartial: false,
+      totalRuns: 0,
+    })
   }
 }

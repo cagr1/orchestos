@@ -7,7 +7,7 @@
  * de claude/opencode) — el costo se computa vía calcCost() sobre el catálogo
  * real, así que estos tests seedean un catálogo de disco (mismo patrón que
  * harness-engine-persistence.test.ts) para que `openai/gpt-5.4` resuelva a
- * un precio real en vez de lanzar "not in the pricing catalog".
+ * un precio real. Los modelos sin precio mantienen el costo como desconocido.
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
@@ -541,8 +541,7 @@ describe('G.4.2b — codexEngine (codex subprocess)', () => {
     expect(caught!.message).toMatch(/--engine external|--engine opencode/)
   })
 
-  // Rechaza antes de gastar si falta un precio, sea el id OpenRouter o nativo.
-  it('modelo openai/* fuera del catálogo: falla antes de spawnear (F0.8)', async () => {
+  it('ejecuta un modelo fuera del catálogo y avisa que su costo es desconocido', async () => {
     const root = makeGitRepo()
     const wt = createWorktree('bb6-openai-uncatalogued', 'main', root)
     trackWorktree(wt)
@@ -551,16 +550,19 @@ describe('G.4.2b — codexEngine (codex subprocess)', () => {
     overrideBunSpawn(proc)
 
     const ctx = buildCtx(wt, baseTask(), 'openai/gpt-not-in-catalog')
-    let caught: Error | null = null
-    try {
-      await codexEngine.run(ctx, { maxTokens: 1024, maxIterations: 1, timeoutMs: 5000 })
-    } catch (e: any) {
-      caught = e
-    }
+    const outcome = await codexEngine.run(ctx, {
+      maxTokens: 1024,
+      maxIterations: 1,
+      timeoutMs: 5000,
+    })
 
-    expect(spawnCalls).toHaveLength(0)
-    expect(caught).toBeInstanceOf(ExecutorCodexError)
-    expect(caught!.message).toContain('not in the pricing catalog')
+    expect(spawnCalls).toHaveLength(1)
+    expect(spawnCalls[0]?.cmd).toContain('gpt-not-in-catalog')
+    expect(outcome).toMatchObject({ inputTokens: 10, outputTokens: 1, usd: 0, usdUnknown: true })
+    expect(outcome.log).toContain(
+      'cost unknown: model openai/gpt-not-in-catalog not in pricing catalog',
+    )
+    expect(outcome.costByIteration[0]?.source).toBe('unknown')
   })
 
   it('binario ausente: throw con mensaje accionable ANTES de crear worktree o spawn', async () => {

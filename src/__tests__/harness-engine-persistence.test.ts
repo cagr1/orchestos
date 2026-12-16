@@ -454,3 +454,53 @@ it('USO.70.2 missing toolchain reaches execution and QA as missing, never pass',
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+it('USO.70.4 carries unknown Codex cost through a failed recovery', async () => {
+  const { recoverAgentTurn } = await import('../run/executors/agent-recovery.ts')
+  const { codexEngine } = await import('../run/executors/codex.ts')
+  const { getRun } = await import('../db/runs.ts')
+  const { runTask } = await import('../run/harness.ts')
+  const { RunLogger } = await import('../run/logger.ts')
+  const model = 'openai/gpt-6-luna'
+  const task = baseTask({ engine: 'codex', executor_model: model })
+  const dir = tmpDir()
+  let attempts = 0
+  const engineCall = spyOn(codexEngine, 'run').mockImplementation(async () => {
+    await recoverAgentTurn({
+      initial: { prompt: task.description },
+      freshPrompt: () => task.description,
+      attempt: async () => {
+        if (++attempts === 2) return { kind: 'failed', error: new Error('recovery failed') }
+        return {
+          kind: 'idle',
+          sessionId: 'usage-recovery-fixture',
+          usage: {
+            inputTokens: 7,
+            outputTokens: 3,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+            usd: null,
+          },
+        }
+      },
+    })
+    throw new Error('expected recovery to throw')
+  })
+  try {
+    const result = await runTask({
+      projectRoot: dir,
+      contextText: '',
+      task,
+      logger: new RunLogger(dir, task.id),
+      sandboxMode: 'cwd',
+      orcheConfig: { ...DEFAULT_CONFIG, roles: { executor: { agent: 'codex', model } } },
+    })
+    expect(attempts).toBe(2)
+    expect(result.status).toBe('failed')
+    expect(await rowBreakdownFor(result.runId)).toMatchObject([{ source: 'unknown' }])
+    expect(getRun(result.runId)?.usd_unknown).toBe(1)
+    expect(result.cost).toEqual({ inputTokens: 7, outputTokens: 3, usd: 0, usdUnknown: true })
+  } finally {
+    engineCall.mockRestore()
+  }
+})

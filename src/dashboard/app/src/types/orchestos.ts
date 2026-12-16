@@ -106,6 +106,7 @@ export interface RunItem {
   outputTokens: number
   tokensUsed?: number
   costUsd: number | null
+  knownCostUsd?: number
   elapsedMs: number
   duration?: string
   engine: ExecutionEngine

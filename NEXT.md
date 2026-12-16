@@ -16,8 +16,7 @@ LRN.2→VER.6, USO.66→USO.107). Detalle en git y `docs/done/`.
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **Etapa 1:** USO.70.4 (cierra USO.70) → USO.108 (implementado por Codex en el worktree `uso105-1`, sin commit:
-   falta revisión del cerebro, qa y gate en vivo con clon atrasado).
+1. **Etapa 1:** cerrada 12-16 (USO.108 `b978c213`, USO.70.4 + USO.70).
 2. **Etapa 2:** UX.1 en tres partes (`docs/specs/UX.1.md`: 1c → 1a → 1b) → UX.2a → UX.2b + USO.80.
 3. **Etapa 3:** USO.99 (si hay GO) → VER.3 (3.1 + VER.2, 3.2) → VER.5 → VER.4 → VER.6 + LRN.2.
 4. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (con GO).

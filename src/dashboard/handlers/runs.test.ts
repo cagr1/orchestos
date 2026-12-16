@@ -51,6 +51,7 @@ describe('runRecordToRow', () => {
     try {
       const saved = getRun(id)
       if (!saved) throw new Error('inserted run was not persisted')
+      expect(saved.usd_unknown).toBe(0)
       expect(runRecordToRow(saved).qaCriteria).toEqual([
         { text: 'target line exists', pass: false },
         {
@@ -65,7 +66,7 @@ describe('runRecordToRow', () => {
     }
   })
 
-  test('expone result y executorReply', async () => {
+  test('persiste el costo desconocido y lo expone junto a result y executorReply', async () => {
     await (await import('../../db/migrate.ts')).runMigrations()
     const id = insertRun({
       project_id: null,
@@ -86,13 +87,20 @@ describe('runRecordToRow', () => {
       status: 'failed',
       input_tokens: 0,
       output_tokens: 0,
-      usd_cost: 0,
+      usd_cost: 0.01,
+      usd_unknown: true,
       elapsed_ms: 0,
       result: 'missing declared output(s): a.txt',
       executor_reply: 'veredicto del ejecutor',
     })
     try {
-      const row = runRecordToRow(getRun(id)!)
+      const saved = getRun(id)!
+      expect(saved.usd_unknown).toBe(1)
+      expect(saved.usd_cost).toBe(0.01)
+      const row = runRecordToRow(saved)
+      expect(row.costUsd).toBeNull()
+      expect(row.costSource).toBe('unknown')
+      expect(row).toMatchObject({ knownCostUsd: 0.01 })
       expect(row.result).toBe('missing declared output(s): a.txt')
       expect(row.executorReply).toBe('veredicto del ejecutor')
     } finally {

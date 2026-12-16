@@ -914,7 +914,7 @@ program
         const icon = r.status === 'done' ? '✓' : r.status === 'blocked' ? '✗' : '!'
         const qa = r.qa_verdict ? ` [qa:${r.qa_verdict}]` : ''
         console.log(
-          `  ${icon} ${r.created_at.slice(0, 19)}  ${r.task_class.padEnd(10)} ${r.model.padEnd(22)} $${r.usd_cost.toFixed(5)}  ${r.prompt.slice(0, 45)}${qa}${blocked > 0 ? `  [${blocked} blocked]` : ''}`,
+          `  ${icon} ${r.created_at.slice(0, 19)}  ${r.task_class.padEnd(10)} ${r.model.padEnd(22)} ${formatRunCost(r.usd_cost, 5, r.usd_unknown)}  ${r.prompt.slice(0, 45)}${qa}${blocked > 0 ? `  [${blocked} blocked]` : ''}`,
         )
       }
     },
@@ -1054,32 +1054,34 @@ task
   .action((targetPath?: string) => {
     const root = resolve(targetPath ?? '.')
     const file = loadTasks(root)
-    const { listRunsByTaskId } = require('./db/runs.ts')
     console.log(`\n  ${file.project} — task status\n`)
     const head = `  ${'id'.padEnd(22)} ${'status'.padEnd(18)} ${'retry'.padEnd(6)} ${'qa'.padEnd(6)} ${'cost'.padStart(10)}`
     console.log(head)
     console.log(`  ${'─'.repeat(head.length - 2)}`)
     let totalCost = 0
+    let totalCostUnknown = false
     for (const t of file.tasks) {
       let cost = 0
+      let costUnknown = false
       try {
-        const rows = listRunsByTaskId(t.id, getProject(root)?.id ?? null) as Array<{
-          usd_cost: number
-        }>
+        const rows = listRunsByTaskId(t.id, getProject(root)?.id ?? null)
         cost = rows.reduce((a, r) => a + (r.usd_cost ?? 0), 0)
+        costUnknown = rows.some((r) => r.usd_unknown === 1)
       } catch {
         /* no runs yet */
       }
       totalCost += cost
+      totalCostUnknown ||= costUnknown
       const qa = t.qa_verdict ?? '-'
       console.log(
-        `  ${t.id.padEnd(22)} ${t.status.padEnd(18)} ${String(t.retry_count).padEnd(6)} ${qa.padEnd(6)} ${(`$${cost.toFixed(5)}`).padStart(10)}`,
+        `  ${t.id.padEnd(22)} ${t.status.padEnd(18)} ${String(t.retry_count).padEnd(6)} ${qa.padEnd(6)} ${(`${costUnknown ? '≥ ' : ''}$${cost.toFixed(5)}`).padStart(10)}`,
       )
     }
     console.log(`  ${'─'.repeat(head.length - 2)}`)
     console.log(
-      `  ${'total'.padEnd(22)} ${''.padEnd(18)} ${''.padEnd(6)} ${''.padEnd(6)} ${(`$${totalCost.toFixed(5)}`).padStart(10)}`,
+      `  ${'total'.padEnd(22)} ${''.padEnd(18)} ${''.padEnd(6)} ${''.padEnd(6)} ${(`${totalCostUnknown ? '≥ ' : ''}$${totalCost.toFixed(5)}`).padStart(10)}`,
     )
+    if (totalCostUnknown) console.log('  ≥ costo desconocido en uno o más intentos')
     console.log()
   })
 
@@ -1294,7 +1296,7 @@ task
           )
           for (const f of result.filesWritten) console.log(`  → ${f}`)
           console.log(
-            `  tokens: ${result.cost.inputTokens}/${result.cost.outputTokens} · $${result.cost.usd.toFixed(5)} · ${result.elapsedMs}ms`,
+            `  tokens: ${result.cost.inputTokens}/${result.cost.outputTokens} · ${formatRunCost(result.cost.usd, 5, result.cost.usdUnknown)} · ${result.elapsedMs}ms`,
           )
 
           return 'done'
@@ -2459,7 +2461,7 @@ export function printRunDetail(r: import('./db/runs.ts').RunRecord) {
     console.log(header)
     console.log(`  ${'─'.repeat(header.length - 2)}`)
     for (const e of breakdown) {
-      const costStr = `$${e.costUsd.toFixed(6)}`
+      const costStr = e.source === 'unknown' ? '—' : `$${e.costUsd.toFixed(6)}`
       console.log(
         `  ${e.label.padEnd(22)} ${e.model.padEnd(28)} ${String(e.inputTokens).padStart(8)} ${String(e.outputTokens).padStart(8)} ${costStr.padStart(10)}`,
       )
@@ -2467,9 +2469,13 @@ export function printRunDetail(r: import('./db/runs.ts').RunRecord) {
     console.log(`  ${'─'.repeat(header.length - 2)}`)
   }
   console.log(
-    `input: ${r.input_tokens} tokens   output: ${r.output_tokens} tokens   $${r.usd_cost.toFixed(6)}   elapsed: ${formatElapsed(r.elapsed_ms)}`,
+    `input: ${r.input_tokens} tokens   output: ${r.output_tokens} tokens   ${formatRunCost(r.usd_cost, 6, r.usd_unknown || breakdown[0]?.source === 'unknown')}   elapsed: ${formatElapsed(r.elapsed_ms)}`,
   )
   console.log()
+}
+
+function formatRunCost(usd: number, decimals: number, unknown?: boolean | 0 | 1): string {
+  return unknown ? '— (costo desconocido)' : `$${usd.toFixed(decimals)}`
 }
 
 function parseJson<T>(value: string | null, fallback: T): T {

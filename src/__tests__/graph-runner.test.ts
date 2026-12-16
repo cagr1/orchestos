@@ -192,6 +192,32 @@ describe('runGraph (D1)', () => {
     expect(fakeLoadTasks(tmpDir).tasks[0].status).toBe('pending')
   })
 
+  it('warns after an unknown attempt and continues until measured spend reaches the cap', async () => {
+    writeTasks(tmpDir, [makeTask('a'), makeTask('b'), makeTask('c')])
+    runTaskMock
+      .mockResolvedValueOnce({
+        ...retryResult('a'),
+        cost: { inputTokens: 7, outputTokens: 3, usd: 0, usdUnknown: true },
+      })
+      .mockResolvedValueOnce(doneResult('a'))
+      .mockResolvedValueOnce(highCostResult('b'))
+    const warn = spyOn(console, 'error')
+    try {
+      const result = await runGraph(makeOpts(tmpDir, { maxCost: 0.14 }))
+
+      expect(runTaskMock).toHaveBeenCalledTimes(3)
+      expect(result.tasks[0]).toMatchObject({ id: 'a', outcome: 'completed', usd_unknown: true })
+      expect(result.tasks[2]?.outcome).toBe('skipped_circuit_breaker')
+      expect(result.aggregated_cost).toBeCloseTo(0.15)
+      expect(result.aggregated_cost_unknown).toBe(true)
+      expect(
+        warn.mock.calls.filter(([message]) => String(message).includes('costo desconocido')),
+      ).toHaveLength(1)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
   it('AUD.21 checks wall-clock before the next ready task', async () => {
     writeTasks(tmpDir, [makeTask('a'), makeTask('b')])
     let now = Date.now()

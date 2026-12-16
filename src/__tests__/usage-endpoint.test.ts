@@ -102,30 +102,33 @@ describe('GET /api/usage', () => {
     expect(typeof data.totalRuns).toBe('number')
   })
 
-  it('cada fila de byDayModel tiene los 6 campos con los tipos correctos, nunca null', async () => {
+  it('cada fila de byDayModel declara si el importe tiene precio', async () => {
     const res = await handleApiUsage(agentHome)
     const data = (await res.json()) as { byDayModel: Array<Record<string, unknown>> }
     for (const row of data.byDayModel) {
       expect(typeof row.date).toBe('string')
       expect(typeof row.model).toBe('string')
-      expect(typeof row.usd).toBe('number')
+      expect(typeof row.priced).toBe('boolean')
       expect(typeof row.runs).toBe('number')
       expect(typeof row.inputTokens).toBe('number')
       expect(typeof row.outputTokens).toBe('number')
-      expect(row.usd).not.toBeNull()
+      if (row.usd === null) expect(row.priced).toBe(false)
+      else expect(typeof row.usd).toBe('number')
     }
   })
 
   it('totalUsd y totalRuns son la suma exacta de las filas de byDayModel', async () => {
     const res = await handleApiUsage(agentHome)
     const data = (await res.json()) as {
-      byDayModel: Array<{ usd: number; runs: number }>
+      byDayModel: Array<{ usd: number | null; runs: number; priced: boolean }>
       totalUsd: number
+      totalUsdPartial: boolean
       totalRuns: number
     }
-    const sumUsd = data.byDayModel.reduce((t, r) => t + r.usd, 0)
+    const sumUsd = data.byDayModel.reduce((t, r) => t + (r.usd ?? 0), 0)
     const sumRuns = data.byDayModel.reduce((t, r) => t + r.runs, 0)
     expect(data.totalUsd).toBeCloseTo(sumUsd, 9)
+    expect(data.totalUsdPartial).toBe(data.byDayModel.some((row) => !row.priced))
     expect(data.totalRuns).toBe(sumRuns)
   })
 

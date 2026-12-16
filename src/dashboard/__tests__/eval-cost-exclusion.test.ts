@@ -58,7 +58,53 @@ describe('dashboard cost queries include all runs', () => {
         .get(cutoff)?.total ?? 0
 
     const response = handleApiHealth(process.cwd())
-    const body = (await response.json()) as { costLast7d: number }
-    expect(body.costLast7d).toBe(expected)
+    expect(await response.json()).toMatchObject({
+      costLast7d: expected,
+      costLast7dPartial: false,
+    })
   })
+})
+
+test('Usage and Health mark unpriced runs while retaining measured spend', async () => {
+  const unknownModel = `unknown-${suffix}`
+  const ids = [`unpriced-${suffix}`, `partial-${suffix}`]
+  const before = await handleApiHealth(process.cwd()).json()
+  try {
+    for (const [index, id] of ids.entries()) {
+      db.run(
+        `INSERT INTO runs
+          (id, prompt, task_class, model, provider, status, input_tokens, output_tokens,
+           usd_cost, usd_unknown, elapsed_ms, created_at)
+         VALUES (?, 'fixture', 'test', ?, 'codex', 'done', 10, 5, ?, 1, 1, ?)`,
+        [id, index === 0 ? unknownModel : `partial-${unknownModel}`, index === 0 ? 0 : 0.01, now],
+      )
+    }
+
+    const response = await handleApiUsage()
+    const usage = (await response.json()) as {
+      byDayModel: Array<{ model: string }>
+      byHour: Array<{ model: string }>
+      totalUsdPartial: boolean
+      totals: { orchestos: { usdPartial: boolean } }
+    }
+    const health = await handleApiHealth(process.cwd()).json()
+    for (const rows of [usage.byDayModel, usage.byHour]) {
+      expect(rows.find((row) => row.model === unknownModel)).toMatchObject({
+        priced: false,
+        usd: null,
+        runs: 1,
+      })
+      expect(rows.find((row) => row.model === `partial-${unknownModel}`)).toMatchObject({
+        priced: false,
+        usd: 0.01,
+        runs: 1,
+      })
+    }
+    expect(usage.totalUsdPartial).toBe(true)
+    expect(usage.totals.orchestos.usdPartial).toBe(true)
+    expect(health).toMatchObject({ costLast7dPartial: true })
+    expect(health.costLast7d).toBeCloseTo(before.costLast7d + 0.01, 8)
+  } finally {
+    db.run('DELETE FROM runs WHERE id IN (?, ?)', ids)
+  }
 })

@@ -23,9 +23,7 @@ import { taskScopeLines } from './task-prompt.ts'
  *     output_tokens, reasoning_output_tokens}`.
  *   - **Sin costo en USD en el evento** (a diferencia de claude/opencode) —
  *     se computa con `calcCost()` sobre el catálogo real, y SOLO si el
- *     modelo corrido está en catálogo (`getCatalog()?.has(model)`); si no,
- *     se lanza en vez de reportar $0 silencioso (F0.8, mismo criterio que
- *     los otros dos executors).
+ *     modelo corrido está en catálogo (`getCatalog()?.has(model)`).
  *   - `-m <model>`: Codex usa naming nativo de OpenAI (`gpt-5.4`), NO el id
  *     estilo OpenRouter de OrchestOS (`openai/gpt-5.4`) — mismo criterio que
  *     `orchestosModelToCliModel()`.
@@ -885,18 +883,22 @@ export const codexEngine: ExecutorEngine = {
     const prompt = withVerifyWebLine(buildCodexPrompt(ctx), mcpOffer)
     const codexModel = orchestosModelToCodexModel(ctx.model)
 
-    // BB.6 — se valida ANTES del spawn, no después: si el costo no va a poder
-    // medirse, fallar acá evita gastar tokens y tiempo en un run cuya evidencia
-    // económica iba a ser falsa de todos modos. Ver codexCostUnmeasurableMessage().
+    // BB.6: el modelo explícito evita que Codex ejecute un modelo distinto.
     if (!codexModel) {
       throw new ExecutorCodexError(codexCostUnmeasurableMessage(ctx.model))
     }
 
-    const pricingId = codexPricingId(ctx.model ?? codexModel)
-    if (!getCatalog()?.has(pricingId)) {
-      throw new ExecutorCodexError(
-        `codex model "${ctx.model ?? codexModel}" is not in the pricing catalog — cost unknown, not reported as $0`,
-      )
+    const catalogId = codexPricingId(ctx.model ?? codexModel)
+    const pricingId = getCatalog()?.has(catalogId) ? catalogId : undefined
+    const costWarning = pricingId
+      ? undefined
+      : `cost unknown: model ${ctx.model ?? codexModel} not in pricing catalog`
+    const withCostWarning = (outcome: ExecutorOutcome): ExecutorOutcome => {
+      if (costWarning) {
+        outcome.usdUnknown = true
+        outcome.log.push(costWarning)
+      }
+      return outcome
     }
 
     // R.8.5.1 — home del proyecto (no del worktree), el mismo que usa el chat.
@@ -923,7 +925,7 @@ export const codexEngine: ExecutorEngine = {
           approvals: opts.approvals,
           signal: opts.signal,
           idleOptions: opts.idleOptions,
-          priceUsage: (usage) => priceCodexAppServerUsage(pricingId, usage),
+          priceUsage: (usage) => (pricingId ? priceCodexAppServerUsage(pricingId, usage) : null),
           onStep: opts.onStep,
           threadConfig: mcpOffer ? codexMcpThreadConfig(mcpOffer) : undefined,
         })
@@ -931,7 +933,9 @@ export const codexEngine: ExecutorEngine = {
         appServerUsage = result
       } catch (error) {
         if (error instanceof AgentRecoveryError)
-          return pausedAfterRecovery(ctx.model, error.sessionId, error.usage, error.message)
+          return withCostWarning(
+            pausedAfterRecovery(ctx.model, error.sessionId, error.usage, error.message),
+          )
         throw error
       } finally {
         server.kill()
@@ -995,7 +999,7 @@ export const codexEngine: ExecutorEngine = {
         },
       })
       if (result.kind === 'idle')
-        return pausedAfterRecovery(ctx.model, result.sessionId, result.usage)
+        return withCostWarning(pausedAfterRecovery(ctx.model, result.sessionId, result.usage))
       resumedSessionId = result.value.resumedSessionId
       parsed = { ...result.value, ...result.usage, threadId: result.sessionId }
       execUsage = result.usage
@@ -1004,16 +1008,17 @@ export const codexEngine: ExecutorEngine = {
     // F0.8 — costo desconocido explícito, nunca $0 silencioso: codex no
     // expone total_cost_usd (a diferencia de claude/opencode), así que solo
     // se computa si el modelo corrido está en el catálogo real.
-    const usd = appServerUsage
-      ? (appServerUsage.usd ?? 0)
-      : (execUsage?.usd ??
-        knownCostWithCache(pricingId, {
-          input: parsed.inputTokens,
-          output: parsed.outputTokens,
-          cacheRead: parsed.cacheReadTokens,
-          cacheWrite: parsed.cacheWriteTokens,
-        }) ??
-        0)
+    const usd =
+      !pricingId || appServerUsage
+        ? (appServerUsage?.usd ?? 0)
+        : (execUsage?.usd ??
+          knownCostWithCache(pricingId, {
+            input: parsed.inputTokens,
+            output: parsed.outputTokens,
+            cacheRead: parsed.cacheReadTokens,
+            cacheWrite: parsed.cacheWriteTokens,
+          }) ??
+          0)
 
     const files = readWorktreeDiff(ctx.effectiveRoot, ctx.task.output)
 
@@ -1034,7 +1039,8 @@ export const codexEngine: ExecutorEngine = {
           inputTokens: parsed.inputTokens,
           outputTokens: parsed.outputTokens,
           costUsd: usd,
-          source: (appServerUsage ?? execUsage)?.usd === null ? 'unknown' : undefined,
+          source:
+            costWarning || (appServerUsage ?? execUsage)?.usd === null ? 'unknown' : undefined,
           binary: CODEX_BINARY,
           args:
             approvalMode === 'full'
@@ -1047,6 +1053,6 @@ export const codexEngine: ExecutorEngine = {
       log: [`codex: ${files.length} file(s) changed in worktree`],
     }
 
-    return outcome
+    return withCostWarning(outcome)
   },
 }

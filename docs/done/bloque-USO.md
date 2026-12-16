@@ -1381,3 +1381,23 @@ Movidos desde `PLAN.md` el 2026-12-15.
   - [x] **USO.91.4 — Capa lenta para los tests con git/procesos reales.** Descartado 12-14 (Carlos delegó la
     decisión): `test:changed` ya corre solo lo afectado (8-17 s) y `test:fast` 50-85 s; una capa aparte añade un
     mecanismo más sin ahorro en el ciclo diario. Se reabre si `test:fast` pasa de 2 min.
+
+- [x] **USO.70 — Auditoría de controles: libertad con verificación.** (Carlos, 2026-12-01; GO al rumbo, § "Libertad
+  con verificación") Inventario de cada punto donde OrchestOS bloquea, veta, descarta o restringe al agente (chat,
+  creación de tarea, harness, contrato, QA, merge, prompts, permisos de CLI, sandbox/red): `archivo:línea`, qué hace,
+  si es daño real o calibración, y propuesta (quitar / aviso / corrección en sesión / se queda). Ya recalibrados:
+  USO.49 (reintento), USO.50 (QA "no verificado"), USO.51 (lectura), USO.61 (outputs). Salida: mapa en
+  `docs/specs/USO.70-mapa.md` (26 filas, `310d53d6`). GO de Carlos (2026-12-01) a A+B+C en ese orden; D va en
+  USO.69. Se quedan (filas 11–14, 20, 23, 25, 26): rutas protegidas, symlinks, chat de solo lectura con salida a
+  tarea, worktree obligatorio, checks del proyecto, topes de costo, aprobaciones. Va antes de USO.69 y LRN.3.
+  Se cierra con USO.70.4 (lo único abierto, auditoría 12-16).
+  Cerrado (12-16) con USO.70.4, lo único abierto según la auditoría del 12-16.
+- [x] **USO.70.4 — Modelo de Codex sin precio avisa, no bloquea.** (sale de USO.70.2, fila 5) `codex.ts:726-731`
+  lanza si el modelo no está en el catálogo. Pasar a aviso con costo desconocido exige `usd: number | null` de punta a
+  punta (`RunRecord.usd_cost`, `ExecutorOutcome.usd`, CLI, evals, `graph-runner.ts:531`, UI `—`); la primera vuelta
+  de USO.70.2 lo intentó y rompió 9 consumidores. Ítem propio; no daña hoy (solo modelos nuevos sin precio).
+  Hecho (12-16): Codex con modelo fuera del catálogo corre con `usdUnknown` + aviso en log; migración 51
+  `runs.usd_unknown`; "—" por run y "≥" en totales (CLI, Runs, Usage, Health, prompts de análisis/diagnóstico);
+  `--max-cost` avisa y aplica al gasto medido; el grafo ya no pierde el gasto de reintentos. 2 rondas de qa Codex
+  (4 hallazgos, todos con test). Suite 3932/0. Evidencia `docs/done/evidence/USO.70.4-live.json`.
+  Ejecutado por: Codex (criterio) + Opus.

@@ -42,6 +42,7 @@ interface RunOutcomeGroups {
   runIds: string[]
   topModels: Record<string, number>
   avgCostUsd: number
+  avgCostPartial: boolean
   avgElapsedMs: number
 }
 
@@ -53,6 +54,7 @@ export interface RunSummary {
   qa_reason: string | null
   model: string
   usd_cost: number
+  usd_unknown?: 0 | 1
   elapsed_ms: number
   result: string | null
 }
@@ -69,10 +71,12 @@ export function groupRunsByOutcome(runs: RunSummary[]): RunOutcomeGroups {
   const failReasons: string[] = []
   const modelCounts: Record<string, number> = {}
   let totalCost = 0
+  let avgCostPartial = false
   let totalElapsed = 0
 
   for (const r of runs) {
     totalCost += r.usd_cost ?? 0
+    avgCostPartial ||= r.usd_unknown === 1
     totalElapsed += r.elapsed_ms ?? 0
 
     const model = r.model ?? 'unknown'
@@ -101,6 +105,7 @@ export function groupRunsByOutcome(runs: RunSummary[]): RunOutcomeGroups {
     runIds: runs.flatMap((run) => (run.id ? [run.id] : [])),
     topModels: modelCounts,
     avgCostUsd: totalCost / n,
+    avgCostPartial,
     avgElapsedMs: totalElapsed / n,
   }
 }
@@ -134,7 +139,7 @@ export function buildAnalyzePrompt(groups: RunOutcomeGroups): string {
     fail: String(groups.qaFail),
     blocked: String(groups.blocked),
     parseError: String(groups.parseError),
-    avgCost: groups.avgCostUsd.toFixed(4),
+    avgCost: `${groups.avgCostPartial ? '≥ ' : ''}$${groups.avgCostUsd.toFixed(4)}`,
     avgElapsed: String(Math.round(groups.avgElapsedMs / 1000)),
     failBlock,
     models: modelBlock,

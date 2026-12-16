@@ -3262,7 +3262,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               </SettingsRow>
               <SettingsRow
                 label="Last 7 days cost"
-                description={`$${health?.costLast7d.toFixed(2) ?? '0.00'} spent across the last 7 days.`}
+                description={`${health?.costLast7dPartial ? '≥ ' : ''}$${health?.costLast7d.toFixed(2) ?? '0.00'} spent across the last 7 days.`}
               >
                 <Button
                   variant="secondary"

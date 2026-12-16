@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from 'bun:test'
 import {
+  buildAnalyzePrompt,
   groupRunsByOutcome,
   parsePatternSuggestions,
   type RunSummary,
@@ -82,6 +83,13 @@ describe('groupRunsByOutcome — model tracking', () => {
 })
 
 describe('groupRunsByOutcome — cost and elapsed averages', () => {
+  it('marks an average that includes runs with unknown cost as partial', () => {
+    const unpriced = run({ usd_cost: 0, usd_unknown: 1 })
+    const prompt = buildAnalyzePrompt(groupRunsByOutcome([unpriced, unpriced, unpriced]))
+    expect(prompt).toContain('last 3 runs')
+    expect(prompt).toContain('avg_cost: ≥ $0.0000')
+  })
+
   it('computes average cost', () => {
     const g = groupRunsByOutcome([run({ usd_cost: 0.01 }), run({ usd_cost: 0.03 })])
     expect(g.avgCostUsd).toBeCloseTo(0.02)

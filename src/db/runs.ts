@@ -94,6 +94,7 @@ export interface RunRecord {
   executor_reply?: string | null
   output_tokens: number
   usd_cost: number
+  usd_unknown?: 0 | 1
   elapsed_ms: number
   result: string | null
   created_at: string
@@ -108,6 +109,7 @@ type InsertRunRecord = Omit<
   | 'cache_write_tokens'
   | 'cli_session_id'
   | 'created_at'
+  | 'usd_unknown'
   | 'files_read'
   | 'qa_model'
   | 'qa_criteria_json'
@@ -127,6 +129,7 @@ type InsertRunRecord = Omit<
   failure_kind?: RunFailureKind | null
   roles_json?: string | null
   id?: string
+  usd_unknown?: boolean | RunRecord['usd_unknown']
   files_read?: string | null
   qa_model?: string | null
   qa_criteria_json?: string | null
@@ -169,8 +172,8 @@ export function insertRun(r: InsertRunRecord): string {
       snapshot_before, snapshot_after, qa_verdict, qa_reason, qa_model, checks_json,
       constitution_rules, context_source, context_tokens, embed_hits, context_warnings_json,
       cost_breakdown_json, file_diffs, skill_gates_json, phase_skills_json, instinct_ids_json,
-      status, input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, usd_cost, elapsed_ms, result, created_at, cli_session_id, executor_reply, context_used_tokens, context_window_tokens, commit_sha, commit_base_sha, failure_kind, roles_json
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      status, input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, usd_cost, usd_unknown, elapsed_ms, result, created_at, cli_session_id, executor_reply, context_used_tokens, context_window_tokens, commit_sha, commit_base_sha, failure_kind, roles_json
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       id,
       scrub(r.project_id),
@@ -209,6 +212,7 @@ export function insertRun(r: InsertRunRecord): string {
       r.cache_write_tokens ?? 0,
       r.output_tokens,
       r.usd_cost,
+      r.usd_unknown ? 1 : 0,
       r.elapsed_ms,
       scrub(r.result),
       now,

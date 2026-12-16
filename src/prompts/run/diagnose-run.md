@@ -3,7 +3,7 @@ status:     {{status}}
 model:      {{model}}
 provider:   {{provider}}
 tokens:     {{inputTokens}} in / {{outputTokens}} out
-cost:       ${{cost}}
+cost:       {{cost}}
 elapsed:    {{elapsedMs}}ms
 qa_verdict: {{qaVerdict}}
 qa_reason:  {{qaReason}}

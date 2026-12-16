@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { diagnoseTask } from '../agents/diagnose.ts'
+import { buildDiagnosePrompt, diagnoseTask } from '../agents/diagnose.ts'
 
 const testRoot = mkdtempSync(join(tmpdir(), 'orchestos-diagnose-'))
 writeFileSync(
@@ -99,6 +99,12 @@ const mockRuns: any[] = [
     context_tokens: null,
   },
 ]
+
+it('shows unknown cost for each unpriced run in the diagnosis prompt', () => {
+  const runs = mockRuns.map((run) => ({ ...run, usd_unknown: 1, usd_cost: 0 }))
+  const prompt = buildDiagnosePrompt('t1-fail', 'Do something', runs)
+  expect(prompt.match(/cost:\s+unknown/g)).toHaveLength(3)
+})
 
 const mockLoadTasks = (_root: string) => ({
   version: 1,

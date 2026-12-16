@@ -29,6 +29,7 @@ export interface HealthResponse {
   blockedTasks: Array<{ id: string; description: string; retryCount: number }>
   pendingApproval: { unverifiedInstincts: number; draftSpecs: number }
   costLast7d: number
+  costLast7dPartial: boolean
   recentLearnings: Array<{ id: string; trigger: string; action: string; createdAt: string }>
   attentionCount: number
 }
@@ -91,9 +92,10 @@ export interface UsageResponse {
   byHour: UsageHourRow[]
   byDayModel: UsageRow[]
   totalUsd: number
+  totalUsdPartial?: boolean
   totalRuns: number
   totals?: {
-    orchestos: { usd: number; runs: number; tokens: number }
+    orchestos: { usd: number; usdPartial?: boolean; runs: number; tokens: number }
     cli: { usd: number; sessions: number; tokens: number; unpricedSessions: number }
   }
 }

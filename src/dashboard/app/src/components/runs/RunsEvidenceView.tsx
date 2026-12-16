@@ -36,6 +36,10 @@ function RunQaBadge({ run }: { run: RunItem }) {
   )
 }
 
+function RunCost({ usd }: { usd?: number | null }) {
+  return usd == null ? <span title="Costo desconocido">—</span> : `$${usd.toFixed(4)}`
+}
+
 export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
   runs,
   initialRunId,
@@ -58,9 +62,8 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
   const passRate =
     evaluatedRuns.length > 0 ? `${((passedRuns / evaluatedRuns.length) * 100).toFixed(1)}%` : '—'
   const passRatio = evaluatedRuns.length > 0 ? passedRuns / evaluatedRuns.length : 0
-  const totalCost = runs.some((run) => run.costUsd == null)
-    ? 'no medido'
-    : `$${runs.reduce((acc, r) => acc + (r.costUsd ?? 0), 0).toFixed(4)}`
+  const totalCostUnknown = runs.some((run) => run.costUsd == null)
+  const totalCost = runs.reduce((acc, r) => acc + (r.costUsd ?? r.knownCostUsd ?? 0), 0)
   const totalTokens = runs.some((run) => run.engine?.startsWith('cli:'))
     ? 'no medido'
     : runs.reduce((acc, r) => acc + (r.tokensUsed || 0), 0).toLocaleString()
@@ -126,7 +129,7 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
               <div>
                 Cost:{' '}
                 <span className="text-app-accent">
-                  {selectedRun.costUsd == null ? 'no medido' : `$${selectedRun.costUsd.toFixed(4)}`}
+                  <RunCost usd={selectedRun.costUsd} />
                 </span>
               </div>
               <div>
@@ -266,9 +269,7 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
                 <div className="p-3 rounded-control bg-app-bg border border-app">
                   <div className="text-app-muted text-xs">Total Incurred</div>
                   <div className="text-sm font-bold text-app font-mono mt-1">
-                    {selectedRun.costUsd == null
-                      ? 'no medido'
-                      : `$${selectedRun.costUsd.toFixed(4)}`}
+                    <RunCost usd={selectedRun.costUsd} />
                   </div>
                 </div>
                 <div className="p-3 rounded-control bg-app-bg border border-app">
@@ -310,7 +311,7 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
                           : (entry.inputTokens + entry.outputTokens).toLocaleString()}
                       </span>
                       <span className="text-app">
-                        {entry.source === 'unknown' ? 'no medido' : `$${entry.costUsd.toFixed(4)}`}
+                        <RunCost usd={entry.source === 'unknown' ? null : entry.costUsd} />
                       </span>
                     </div>
                   ))}
@@ -402,7 +403,11 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
                       ? 'error'
                       : undefined,
             },
-            { label: 'Total Cost', value: totalCost },
+            {
+              label: 'Total Cost',
+              value: `${totalCostUnknown ? '≥ ' : ''}$${totalCost.toFixed(4)}`,
+              hint: totalCostUnknown ? 'Costo desconocido en algunos runs' : undefined,
+            },
             { label: 'Token Volume', value: totalTokens },
           ]}
         />
@@ -495,7 +500,7 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
                     {run.duration}
                   </td>
                   <td className="px-3 tabular-nums text-app-muted whitespace-nowrap">
-                    {run.costUsd == null ? 'no medido' : `$${run.costUsd.toFixed(4)}`}
+                    <RunCost usd={run.costUsd} />
                   </td>
                   <td className="px-3 whitespace-nowrap">
                     <RunQaBadge run={run} />

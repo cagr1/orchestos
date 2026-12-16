@@ -34,6 +34,7 @@ interface RunRow {
   inputTokens: number
   outputTokens: number
   costUsd: number | null
+  knownCostUsd?: number
   elapsedMs: number
   engine: RunItem['engine'] | null
   iterations: number | null
@@ -92,6 +93,7 @@ export function mapRunRow(row: RunRow): RunItem {
     outputTokens: row.outputTokens,
     tokensUsed: row.inputTokens + row.outputTokens,
     costUsd: row.costUsd,
+    ...(row.knownCostUsd !== undefined ? { knownCostUsd: row.knownCostUsd } : {}),
     elapsedMs: row.elapsedMs,
     duration,
     engine: row.engine || 'single-shot',

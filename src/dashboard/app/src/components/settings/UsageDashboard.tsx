@@ -73,10 +73,12 @@ const shortDate = (date: string, es: boolean) =>
     day: 'numeric',
   })
 
-const unpricedSuffix = (day: UsageDay, es: boolean) =>
-  day.unpriced ? (es ? ' + sin precio' : ' + unpriced') : ''
+const unpricedSuffix = ({ unpriced }: Pick<UsageDay, 'unpriced'>, es: boolean) =>
+  unpriced ? (es ? ' + sin precio' : ' + unpriced') : ''
+const formatUsageCost = (usd: number, unpriced: boolean) =>
+  unpriced ? (usd === 0 ? '—' : `≥ ${formatUsd(usd)}`) : formatUsd(usd)
 const activitySummary = (day: UsageDay, es: boolean) =>
-  `${shortDate(day.date, es)} · ${day.runs} runs · ${formatUsd(day.usd)}${unpricedSuffix(day, es)}`
+  `${shortDate(day.date, es)} · ${day.runs} runs · ${formatUsageCost(day.usd, day.unpriced)}${unpricedSuffix(day, es)}`
 
 function metricSummary(
   day: UsageDay,
@@ -85,7 +87,7 @@ function metricSummary(
 ) {
   const value =
     key === 'usd'
-      ? `${formatUsd(day.usd)}${unpricedSuffix(day, es)}`
+      ? `${formatUsageCost(day.usd, day.unpriced)}${unpricedSuffix(day, es)}`
       : key === 'runs'
         ? `${day.runs.toLocaleString(localeOf(es))} · ${day.turns.toLocaleString(localeOf(es))} ${es ? 'turnos' : 'turns'}`
         : key === 'inputTokens'
@@ -406,8 +408,8 @@ export function UsageDashboard({
     {
       key: 'usd',
       title: es ? 'Gasto' : 'Spend',
-      value: formatUsd(totals.usd),
-      sub: `${formatUsd(totals.avgUsdPerRun)} ${es ? 'por run' : 'per run'}${totals.unpriced ? (es ? ' + sin precio' : ' + unpriced') : ''}`,
+      value: formatUsageCost(totals.usd, totals.unpriced),
+      sub: `${formatUsageCost(totals.avgUsdPerRun, totals.unpriced)} ${es ? 'por run' : 'per run'}${unpricedSuffix(totals, es)}`,
       anchor: 'usage-spend',
     },
     {
@@ -478,7 +480,10 @@ export function UsageDashboard({
         <>
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
             {metrics.map((metric) => {
-              const change = delta(totals[metric.key], before?.[metric.key] ?? null)
+              const change =
+                metric.key === 'usd' && (totals.unpriced || before?.unpriced)
+                  ? null
+                  : delta(totals[metric.key], before?.[metric.key] ?? null)
               const max = chart.maxima[metric.key]
               return (
                 <SettingsGroup key={metric.key}>
@@ -649,7 +654,7 @@ export function UsageDashboard({
                             </span>
                             <div className="grid flex-1 grid-cols-24 gap-1">
                               {row.map((cell) => {
-                                const label = `${weekdays[day]} ${cell.hour}–${cell.hour + 1} h · ${cell.runs} runs · ${formatTokens(cell.tokens)} tokens · ${formatUsd(cell.usd)}${cell.unpriced ? (es ? ' + sin precio' : ' + unpriced') : ''} · ~${formatDuration(cell.activeMs)}`
+                                const label = `${weekdays[day]} ${cell.hour}–${cell.hour + 1} h · ${cell.runs} runs · ${formatTokens(cell.tokens)} tokens · ${formatUsageCost(cell.usd, cell.unpriced)}${unpricedSuffix(cell, es)} · ~${formatDuration(cell.activeMs)}`
                                 return (
                                   <button
                                     key={cell.hour}
@@ -750,9 +755,13 @@ export function UsageDashboard({
                         <td className="px-1 py-2">{formatTokens(model.inputTokens)}</td>
                         <td className="px-1 py-2">{formatTokens(model.outputTokens)}</td>
                         <td className="px-1 py-2">{model.runs}</td>
-                        <td className="whitespace-nowrap px-1 py-2 text-app">
-                          {formatUsd(model.usd)}
-                          {model.unpriced ? ' +' : ''}
+                        <td
+                          className="whitespace-nowrap px-1 py-2 text-app"
+                          title={
+                            model.unpriced ? (es ? 'Costo desconocido' : 'Unknown cost') : undefined
+                          }
+                        >
+                          {formatUsageCost(model.usd, model.unpriced)}
                         </td>
                       </tr>
                     ))}

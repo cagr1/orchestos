@@ -1,7 +1,7 @@
 Run history summary (last {{total}} runs):
   run_ids: {{runIds}}
   pass: {{pass}}  fail: {{fail}}  blocked: {{blocked}}  parse_error: {{parseError}}
-  avg_cost: ${{avgCost}}  avg_elapsed: {{avgElapsed}}s
+  avg_cost: {{avgCost}}  avg_elapsed: {{avgElapsed}}s
 
 {{failBlock}}
 

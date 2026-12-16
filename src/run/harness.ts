@@ -141,7 +141,7 @@ export interface TaskResult {
   resume?: Task['resume']
   filesWritten: string[]
   filesBlocked: string[]
-  cost: { inputTokens: number; outputTokens: number; usd: number }
+  cost: { inputTokens: number; outputTokens: number; usd: number; usdUnknown?: boolean }
   elapsedMs: number
   /** Context-monitor warnings fired during this run. */
   contextWarnings: ContextWarning[]
@@ -562,6 +562,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         },
       })
       outcome = runOutcome
+      if (runOutcome.usdUnknown) for (const message of runOutcome.log) log.info(message)
       llmResponse = {
         inputTokens: runOutcome.inputTokens,
         outputTokens: runOutcome.outputTokens,
@@ -628,6 +629,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       const elapsedLLM = Math.round(performance.now() - t0)
       log.error(`LLM call failed: ${e.message}`)
       const usage = recoveryUsageFor(e)
+      const usdUnknown = requestedEngine === 'codex' && usage?.usd === null ? true : undefined
       const runId = insertRun({
         roles_json: rolesJson(),
         failure_kind: providerFailureKind(e),
@@ -662,6 +664,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         cache_read_tokens: usage?.cacheReadTokens ?? 0,
         cache_write_tokens: usage?.cacheWriteTokens ?? 0,
         usd_cost: usage?.usd ?? 0,
+        usd_unknown: usdUnknown,
         cost_breakdown_json: usage
           ? costBreakdownToJson([recoveryCostEntry('recovery', ctx.model, usage)])
           : null,
@@ -685,6 +688,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           inputTokens: usage?.inputTokens ?? 0,
           outputTokens: usage?.outputTokens ?? 0,
           usd: usage?.usd ?? 0,
+          usdUnknown,
         },
         elapsedMs: elapsedLLM,
         contextWarnings: ctx.contextWarnings,
@@ -821,6 +825,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         cache_write_tokens: llmResponse.cacheWriteTokens,
         output_tokens: llmResponse.outputTokens,
         usd_cost: cost,
+        usd_unknown: outcome?.usdUnknown,
         elapsed_ms: elapsed,
         result: e.message,
       })
@@ -839,6 +844,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           inputTokens: llmResponse.inputTokens,
           outputTokens: llmResponse.outputTokens,
           usd: cost,
+          usdUnknown: outcome?.usdUnknown,
         },
         elapsedMs: elapsed,
         contextWarnings: ctx.contextWarnings,
@@ -876,6 +882,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         cache_read_tokens: llmResponse.cacheReadTokens,
         cache_write_tokens: llmResponse.cacheWriteTokens,
         usd_cost: cost,
+        usd_unknown: outcome?.usdUnknown,
         elapsed_ms: elapsed,
         result: outcome.pauseReason,
       })
@@ -886,7 +893,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         ...preserveAttempt(outcome.pauseReason, true),
         filesWritten: [],
         filesBlocked: [],
-        cost: { ...llmResponse, usd: cost },
+        cost: { ...llmResponse, usd: cost, usdUnknown: outcome?.usdUnknown },
         elapsedMs: elapsed,
         contextWarnings: ctx.contextWarnings,
       }
@@ -952,6 +959,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         cache_write_tokens: llmResponse.cacheWriteTokens,
         output_tokens: llmResponse.outputTokens,
         usd_cost: cost,
+        usd_unknown: outcome?.usdUnknown,
         elapsed_ms: elapsedMissing,
         result: `${reason} — kept ${contractResult.written.length} file(s)`,
       })
@@ -971,6 +979,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           inputTokens: llmResponse.inputTokens,
           outputTokens: llmResponse.outputTokens,
           usd: cost,
+          usdUnknown: outcome?.usdUnknown,
         },
         elapsedMs: elapsedMissing,
         contextWarnings: ctx.contextWarnings,
@@ -1025,6 +1034,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         cache_write_tokens: llmResponse.cacheWriteTokens,
         output_tokens: llmResponse.outputTokens,
         usd_cost: cost,
+        usd_unknown: outcome?.usdUnknown,
         elapsed_ms: elapsedMissing,
         result: `${reason} — kept ${contractResult.written.length} file(s)`,
       })
@@ -1042,6 +1052,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           inputTokens: llmResponse.inputTokens,
           outputTokens: llmResponse.outputTokens,
           usd: cost,
+          usdUnknown: outcome?.usdUnknown,
         },
         elapsedMs: elapsedMissing,
         contextWarnings: ctx.contextWarnings,
@@ -1167,6 +1178,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           cache_write_tokens: llmResponse.cacheWriteTokens,
           output_tokens: llmResponse.outputTokens,
           usd_cost: cost,
+          usd_unknown: outcome?.usdUnknown,
           elapsed_ms: elapsedCheck,
           result: `check fail — ${worktree ? 'preserved' : 'reverted'} ${contractResult.written.length} file(s)${saved}`,
         })
@@ -1187,6 +1199,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
             inputTokens: llmResponse.inputTokens,
             outputTokens: llmResponse.outputTokens,
             usd: cost,
+            usdUnknown: outcome?.usdUnknown,
           },
           elapsedMs: elapsedCheck,
           contextWarnings: ctx.contextWarnings,
@@ -1310,6 +1323,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           input_tokens: llmResponse.inputTokens,
           output_tokens: llmResponse.outputTokens,
           usd_cost: cost,
+          usd_unknown: outcome?.usdUnknown,
           elapsed_ms: Math.round(performance.now() - t0),
           result: reason,
         })
@@ -1321,7 +1335,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           ...preserveAttempt(reason, true),
           filesWritten: contractResult.written.map(({ path }) => path),
           filesBlocked: [],
-          cost: { ...llmResponse, usd: cost },
+          cost: { ...llmResponse, usd: cost, usdUnknown: outcome?.usdUnknown },
           elapsedMs: Math.round(performance.now() - t0),
           contextWarnings: ctx.contextWarnings,
         }
@@ -1403,6 +1417,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         cache_write_tokens: llmResponse.cacheWriteTokens,
         output_tokens: totalTokens.outputTokens,
         usd_cost: totalCost,
+        usd_unknown: outcome?.usdUnknown,
         elapsed_ms: totalElapsed,
         result: `QA fail - ${worktree ? 'preserved' : 'reverted'} ${contractResult.written.length} file(s)${saved}`,
       })
@@ -1424,6 +1439,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
             inputTokens: totalTokens.inputTokens,
             outputTokens: totalTokens.outputTokens,
             usd: totalCost,
+            usdUnknown: outcome?.usdUnknown,
           },
           elapsedMs: totalElapsed,
           contextWarnings: ctx.contextWarnings,
@@ -1442,6 +1458,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           inputTokens: totalTokens.inputTokens,
           outputTokens: totalTokens.outputTokens,
           usd: totalCost,
+          usdUnknown: outcome?.usdUnknown,
         },
         elapsedMs: totalElapsed,
         contextWarnings: ctx.contextWarnings,
@@ -1507,6 +1524,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       cache_write_tokens: llmResponse.cacheWriteTokens,
       output_tokens: totalTokens.outputTokens,
       usd_cost: totalCost,
+      usd_unknown: outcome?.usdUnknown,
       elapsed_ms: totalElapsed,
       result: `${missing.length ? `done · incomplete: missing ${missing.join(', ')} · ` : ''}${contractResult.written.length} file(s) written`,
     })
@@ -1530,12 +1548,16 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         inputTokens: totalTokens.inputTokens,
         outputTokens: totalTokens.outputTokens,
         usd: totalCost,
+        usdUnknown: outcome?.usdUnknown,
       },
       elapsedMs: totalElapsed,
       contextWarnings: ctx.contextWarnings,
     }
   } catch (e: any) {
     const elapsed = Math.round(performance.now() - t0)
+    const unknownCost = outcome?.usdUnknown
+    const inputTokens = unknownCost ? (outcome?.inputTokens ?? 0) : 0
+    const outputTokens = unknownCost ? (outcome?.outputTokens ?? 0) : 0
     const mergeConflict = e instanceof MergeConflictError
     const reason = mergeConflict ? e.message : harnessText('unexpected', { message: e.message })
     let preserved: { resume?: Task['resume']; saved_attempt?: string; retryReason: string }
@@ -1581,9 +1603,10 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           context_tokens: failureCtx?.contextTokens ?? null,
           context_warnings_json: null,
           status: 'failed',
-          input_tokens: 0,
-          output_tokens: 0,
+          input_tokens: inputTokens,
+          output_tokens: outputTokens,
           usd_cost: 0,
+          usd_unknown: unknownCost,
           elapsed_ms: elapsed,
           result: reason,
         })
@@ -1599,7 +1622,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       ...preserved,
       filesWritten: [],
       filesBlocked: [],
-      cost: { inputTokens: 0, outputTokens: 0, usd: 0 },
+      cost: { inputTokens, outputTokens, usd: 0, usdUnknown: unknownCost },
       elapsedMs: elapsed,
       contextWarnings: [],
     }

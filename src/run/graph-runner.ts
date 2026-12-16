@@ -39,6 +39,7 @@ export interface GraphTaskEntry {
   outcome: GraphOutcome
   error?: string
   usd_cost: number
+  usd_unknown?: boolean
   tokens: { input: number; output: number }
   elapsed_ms: number
 }
@@ -46,6 +47,7 @@ export interface GraphTaskEntry {
 export interface GraphRunResult {
   tasks: GraphTaskEntry[]
   aggregated_cost: number
+  aggregated_cost_unknown?: boolean
   aggregated_tokens: { input: number; output: number }
   aggregated_ms: number
   circuit_break_reason?: string
@@ -102,6 +104,7 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
 
   const entries: GraphTaskEntry[] = []
   let totalCost = 0
+  let totalCostUnknown = false
   let totalInputTokens = 0
   let totalOutputTokens = 0
   let totalMs = 0
@@ -110,6 +113,13 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
   const requeuedForRateLimit = new Set<string>()
 
   const startedAt = Date.now()
+
+  const markUnknownCost = () => {
+    if (!totalCostUnknown && maxCost != null) {
+      console.error('[graph] aviso: costo desconocido. El tope se aplica al gasto medido.')
+    }
+    totalCostUnknown = true
+  }
 
   const limitReason = (extraCost: number): string | undefined => {
     if (maxMinutes != null && (Date.now() - startedAt) / 60_000 >= maxMinutes) {
@@ -191,6 +201,7 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
           loadTasksFn,
           updateTaskStatusFn,
           limitReason,
+          markUnknownCost,
         },
         requeuedForRateLimit,
       )
@@ -228,7 +239,7 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
       // nada — sería una métrica de costo disfrazada de salud de contexto.
       if (totalCost > COST_NOTICE_THRESHOLD_USD) {
         console.error(
-          `[graph] notice: costo acumulado $${totalCost.toFixed(2)} supera $${COST_NOTICE_THRESHOLD_USD.toFixed(2)}`,
+          `[graph] notice: costo acumulado ${totalCostUnknown ? '≥ ' : ''}$${totalCost.toFixed(2)} supera $${COST_NOTICE_THRESHOLD_USD.toFixed(2)}`,
         )
       }
 
@@ -283,6 +294,7 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
   return {
     tasks: entries,
     aggregated_cost: totalCost,
+    aggregated_cost_unknown: totalCostUnknown || undefined,
     aggregated_tokens: { input: totalInputTokens, output: totalOutputTokens },
     aggregated_ms: totalMs,
     circuit_break_reason: circuitBreakReason,
@@ -309,6 +321,7 @@ async function executeSingleTask(
     loadTasksFn: typeof loadTasksReal
     updateTaskStatusFn: typeof updateTaskStatusReal
     limitReason: (extraCost: number) => string | undefined
+    markUnknownCost: () => void
   },
   requeuedForRateLimit: Set<string>,
 ): Promise<GraphTaskEntry> {
@@ -325,6 +338,7 @@ async function executeSingleTask(
     loadTasksFn,
     updateTaskStatusFn,
     limitReason,
+    markUnknownCost,
   } = ctx
   const taskId = task.id
   const persist = (id: string, patch: Parameters<typeof updateTaskStatusFn>[2]): void => {
@@ -336,6 +350,7 @@ async function executeSingleTask(
   // del circuit breaker depende de sumarlas todas — descartar los intentos
   // intermedios subcontaría el gasto y dejaría que --max-cost nunca dispare.
   let accCost = 0
+  let accCostUnknown: boolean | undefined
   let accInput = 0
   let accOutput = 0
 
@@ -400,6 +415,7 @@ async function executeSingleTask(
         outcome: 'skipped_circuit_breaker',
         error: reason,
         usd_cost: accCost,
+        usd_unknown: accCostUnknown,
         tokens: { input: accInput, output: accOutput },
         elapsed_ms: 0,
       }
@@ -412,6 +428,7 @@ async function executeSingleTask(
         outcome: 'failed_permanent',
         error: 'task no longer exists in tasks.yaml',
         usd_cost: accCost,
+        usd_unknown: accCostUnknown,
         tokens: { input: accInput, output: accOutput },
         elapsed_ms: 0,
       }
@@ -420,8 +437,9 @@ async function executeSingleTask(
       return {
         id: taskId,
         outcome: 'completed',
-        usd_cost: 0,
-        tokens: { input: 0, output: 0 },
+        usd_cost: accCost,
+        usd_unknown: accCostUnknown,
+        tokens: { input: accInput, output: accOutput },
         elapsed_ms: 0,
       }
     }
@@ -432,8 +450,9 @@ async function executeSingleTask(
         id: taskId,
         outcome: 'failed_permanent',
         error: currentTask.retry_reason,
-        usd_cost: 0,
-        tokens: { input: 0, output: 0 },
+        usd_cost: accCost,
+        usd_unknown: accCostUnknown,
+        tokens: { input: accInput, output: accOutput },
         elapsed_ms: 0,
       }
     }
@@ -456,6 +475,7 @@ async function executeSingleTask(
         outcome: 'failed_permanent',
         error: message,
         usd_cost: accCost,
+        usd_unknown: accCostUnknown,
         tokens: { input: accInput, output: accOutput },
         elapsed_ms: 0,
       }
@@ -481,6 +501,10 @@ async function executeSingleTask(
 
     const cost = harnessResult.cost
     accCost += cost.usd
+    if (cost.usdUnknown) {
+      accCostUnknown = true
+      markUnknownCost()
+    }
     accInput += cost.inputTokens
     accOutput += cost.outputTokens
 
@@ -499,6 +523,7 @@ async function executeSingleTask(
         // en el outcome (antes este caso se reportaba como 'completed' a secas).
         outcome: requeuedForRateLimit.has(taskId) ? 'rate_limited_then_completed' : 'completed',
         usd_cost: accCost,
+        usd_unknown: accCostUnknown,
         tokens: { input: accInput, output: accOutput },
         elapsed_ms: 0,
       }
@@ -522,6 +547,7 @@ async function executeSingleTask(
         outcome: 'paused',
         error: harnessResult.retryReason,
         usd_cost: accCost,
+        usd_unknown: accCostUnknown,
         tokens: { input: accInput, output: accOutput },
         elapsed_ms: 0,
       }
@@ -556,6 +582,7 @@ async function executeSingleTask(
         outcome: 'blocked',
         error: harnessResult.retryReason,
         usd_cost: accCost,
+        usd_unknown: accCostUnknown,
         tokens: { input: accInput, output: accOutput },
         elapsed_ms: 0,
       }
@@ -619,6 +646,7 @@ async function executeSingleTask(
       outcome: 'paused',
       error: harnessResult.retryReason,
       usd_cost: accCost,
+      usd_unknown: accCostUnknown,
       tokens: { input: accInput, output: accOutput },
       elapsed_ms: 0,
     }
@@ -631,6 +659,7 @@ async function executeSingleTask(
     outcome: 'paused',
     error: 'exceeded max retry attempts in graph runner',
     usd_cost: accCost,
+    usd_unknown: accCostUnknown,
     tokens: { input: accInput, output: accOutput },
     elapsed_ms: 0,
   }

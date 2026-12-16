@@ -83,6 +83,17 @@ const makeResult = (): GraphRunResult => ({
 
 // ── B2: printGraphSummary — categorizes outcomes into the 3 plan buckets ───────
 describe('printGraphSummary (B2)', () => {
+  it('muestra — para una tarea sin costo medido y marca el total como mínimo', () => {
+    setRetry([])
+    const result = makeResult()
+    result.tasks[0]!.usd_unknown = true
+    result.aggregated_cost_unknown = true
+    const out = capture(() => printGraphSummary(result, MOCK_ROOT, mockLoadTasks))
+    expect(out).toMatch(/t1-alone\s+completed\s+—/i)
+    expect(out).toContain('≥ $0.00136')
+    expect(out).toContain('— costo desconocido')
+  })
+
   it('prints the autonomy metric in the headline', () => {
     setRetry([
       { id: 't1-alone', retry_count: 0 },

@@ -93,7 +93,7 @@ export function printGraphSummary(
       skipped_circuit_breaker: 'skipped',
     }
     console.log(
-      `  ${indent}${e.id.padEnd(COL_ID - indent.length)} ${outLabel[e.outcome].padEnd(COL_OUT)} ${(`$${e.usd_cost.toFixed(5)}`).padStart(COL_COST)} ${rcStr.padStart(COL_RET)} ${tokStr.padStart(COL_TOK)} ${String(e.elapsed_ms).padStart(COL_MS)}`,
+      `  ${indent}${e.id.padEnd(COL_ID - indent.length)} ${outLabel[e.outcome].padEnd(COL_OUT)} ${(e.usd_unknown ? '—' : `$${e.usd_cost.toFixed(5)}`).padStart(COL_COST)} ${rcStr.padStart(COL_RET)} ${tokStr.padStart(COL_TOK)} ${String(e.elapsed_ms).padStart(COL_MS)}`,
     )
     if (e.error) console.log(`  ${indent}${' '.repeat(COL_ID - indent.length)}   └─ ${e.error}`)
   }
@@ -144,8 +144,9 @@ export function printGraphSummary(
   console.log('')
   console.log(sep)
   console.log(
-    `  total: ${result.tasks.length} task(s) · $${result.aggregated_cost.toFixed(5)} · ${result.aggregated_ms}ms`,
+    `  total: ${result.tasks.length} task(s) · ${result.aggregated_cost_unknown ? '≥ ' : ''}$${result.aggregated_cost.toFixed(5)} · ${result.aggregated_ms}ms`,
   )
+  if (result.aggregated_cost_unknown) console.log('  — costo desconocido')
   console.log(`  ★ autonomy: ${autonomousCount}/${total} (${autonomyPct.toFixed(1)}%)`)
   if (result.circuit_break_reason) {
     console.log(`  ⏹ circuit break: ${result.circuit_break_reason}`)

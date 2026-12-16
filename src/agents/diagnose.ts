@@ -105,7 +105,7 @@ export function buildDiagnosePrompt(
         provider: redactSensitive(r.provider),
         inputTokens: String(r.input_tokens),
         outputTokens: String(r.output_tokens),
-        cost: r.usd_cost.toFixed(6),
+        cost: r.usd_unknown ? 'unknown' : `$${r.usd_cost.toFixed(6)}`,
         elapsedMs: String(r.elapsed_ms),
         qaVerdict: redactSensitive(r.qa_verdict ?? 'N/A'),
         qaReason: redactSensitive(r.qa_reason ?? 'N/A'),

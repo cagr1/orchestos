@@ -1,0 +1,27 @@
+{
+  "item": "USO.70.4",
+  "executor": "Codex",
+  "base": "b978c213",
+  "spec": "docs/specs/USO.70.4.md",
+  "gate": "bun run gate:evidence -- --label uso70.4-r2 -- bun <directorio-del-reporte>/live.ts",
+  "exitCode": 0,
+  "steps": [
+    {
+      "name": "SQLite temporal",
+      "result": "Dos runs de fixture. El run sin precio persistió usd_unknown=1 con un subtotal de QA de $0.01. El run con precio persistió usd_unknown=0."
+    },
+    {
+      "name": "GET /api/runs",
+      "result": "El run sin precio devolvió costUsd=null, costSource=unknown y knownCostUsd=0.01. El run con precio devolvió costUsd=0.25."
+    },
+    {
+      "name": "GET /api/usage y GET /api/health",
+      "result": "Ambos devolvieron $0.26 de gasto medido y el indicador de total parcial. Usage incluyó el run sin precio con priced=false y usd=0.01."
+    },
+    {
+      "name": "Chromium",
+      "result": "La tabla y el detalle mostraron — con el tooltip Costo desconocido. Runs mostró ≥ $0.2600. Usage y Health también mostraron $0.26 como subtotal parcial. Se revisaron las cuatro capturas."
+    }
+  ],
+  "scope": "La UI usa registros de prueba persistidos. La prueba del ejecutor simula el subproceso de Codex."
+}
