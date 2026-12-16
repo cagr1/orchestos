@@ -1921,6 +1921,7 @@ test('CHAT.3 CI.11 userMessage items preserve the live waiting phase and no-resp
 for (const scenario of [
   '429',
   '503',
+  'prev-second',
   'other-thread',
   'old-turn',
   'old-row',
@@ -1956,7 +1957,10 @@ for (const scenario of [
       ); CREATE INDEX idx_logs_thread_id_ts ON logs(thread_id, ts)`,
       )
     }
-    const status = scenario === '503' ? '503 Service Unavailable' : '429 Too Many Requests'
+    const status =
+      scenario === '503' || scenario === 'prev-second'
+        ? '503 Service Unavailable'
+        : '429 Too Many Requests'
     const server = new CodexAppServer({
       binary: 'fake',
       env: { CODEX_HOME: home },
@@ -1976,7 +1980,8 @@ for (const scenario of [
                   "INSERT INTO logs (ts,ts_nanos,level,target,feedback_log_body,thread_id) VALUES (?,0,'WARN','codex_core',?,?)",
                 )
                 .run(
-                  Math.floor(Date.now() / 1000) - (scenario === 'old-row' ? 10 : 0),
+                  Math.floor(Date.now() / 1000) -
+                    (scenario === 'old-row' ? 10 : scenario === 'prev-second' ? 1 : 0),
                   `session_loop{private_context=SECRET}: stream disconnected - retrying sampling request (${attempt}/5 in 69.999812541s)... turn_id=${scenario === 'old-turn' ? 'previous-turn' : 'native-turn'} retries=${attempt} max_retries=5 sampling_error=exceeded retry limit, last status: ${status}`,
                   scenario === 'other-thread' ? 'another-thread' : 'native-thread',
                 )
@@ -2007,7 +2012,7 @@ for (const scenario of [
       const retries = steps.flatMap((step) =>
         step.notice?.kind === 'retrying' ? [step.notice] : [],
       )
-      if (scenario === '429' || scenario === '503') {
+      if (scenario === '429' || scenario === '503' || scenario === 'prev-second') {
         expect(retries.map((notice) => notice.message)).toEqual([
           `Codex got ${status} — retry 1/5 in 70 s`,
           `Codex got ${status} — retry 2/5 in 70 s`,

@@ -823,7 +823,8 @@ export class CodexAppServer {
           .query<{ feedback_log_body: string | null }, [string, number]>(
             "SELECT feedback_log_body FROM logs WHERE thread_id = ? AND ts >= ? AND level IN ('WARN', 'ERROR') ORDER BY ts, id",
           )
-          .all(threadId, Math.floor(nativeLogStartedAt / 1000))
+          // Codex may log in the second before the watch starts; other turns are dropped by turn_id below.
+          .all(threadId, Math.floor(nativeLogStartedAt / 1000) - 1)
         for (const row of rows) {
           const body = row.feedback_log_body
           if (typeof body !== 'string') continue
