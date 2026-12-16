@@ -96,7 +96,11 @@ Etapa cerrada el 12-16: USO.108, USO.70.4 y USO.70 en `docs/done/bloque-USO.md`.
   al agente sin llamar al juez. Tras VER.1.1. Spec: docs/specs/VER.3.1.md
   Código integrado 12-16 (Sonnet): unión `Criterion`, `src/run/criteria.ts`, `file`→`command`→`http`/`dom`→juez; tests
   rojos sin el cambio (8) y verdes 144/144; `test:coverage` 3968/0. Falta: prueba en vivo con tarea web real y decidir
-  qué pasa sin navegador (hoy falla "cannot check"; recomendado: al juez marcado sin comprobar).
+  qué pasa sin navegador → VER.3.1b.
+- [ ] **VER.3.1b — El navegador nunca falta y el criterio solo promete lo que se puede probar.** (GO de Carlos 12-16:
+  "instalar todo lo necesario con un solo clic") Chrome → Edge → Chromium de Playwright en un solo lanzador; Install en
+  Settings si no hay ninguno; `create_task` rechaza `http`/`dom` en proyecto no web (capa común + adaptador); navegador
+  que no arranca = error del sistema, no fallo de la tarea. Spec: docs/specs/VER.3.1b.md
   Incluye VER.2: verificar comportamiento y no nombres es el mismo cambio (cruce resuelto 12-16).
 - [ ] **VER.2 — El contrato verifica comportamiento, no nombres de archivo.** (La Cosecha, fallo l; problema 8) Para
   cumplir los outputs declarados (`src/pages/*.tsx`) el agente creó reexportaciones de 2 líneas y metió todo en un
