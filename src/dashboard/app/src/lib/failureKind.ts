@@ -7,6 +7,7 @@ export const failureKindLabels = {
   'check': 'Check failed',
   'qa': 'QA failed',
   'merge_conflict': 'Merge conflict',
+  'browser': 'No browser',
   'unexpected': 'Internal error',
   'quota': 'Usage limit',
   'rate-limit': 'Rate limit',

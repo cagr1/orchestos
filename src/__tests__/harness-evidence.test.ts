@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stringify } from 'yaml'
+import { BROWSER_UNAVAILABLE_EXIT } from '../browser/launch.ts'
 import { DEFAULT_CONFIG } from '../config/schema.ts'
 import type { RunFailureKind } from '../db/runs.ts'
 import { db } from '../db/sqlite.ts'
@@ -1283,6 +1284,48 @@ describe('VER.3.1 — los criterios ejecutables los resuelve código antes del j
       const stored = JSON.parse(getRun(result.runId)!.qa_criteria_json!) as Array<{ kind?: string }>
       expect(stored.map((c) => c.kind)).toEqual(['file', undefined])
     } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('VER.3.1b — un navegador que no arranca es del sistema, no de la tarea', () => {
+  it('pausa sin juez ni reintento y registra el motivo como fallo de navegador', async () => {
+    process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
+    const calls = installMockFetch([
+      () => openRouterResponse('<<<FILE:index.html>>>\n<h1>hola</h1>\n<<<ENDFILE>>>'),
+    ])
+    const judge = spyOn(qaRunner, 'runQA')
+    const checks = spyOn(checkRunner, 'runChecks').mockImplementation(async (items) =>
+      items.map(({ cmd }) => ({
+        cmd,
+        exitCode: BROWSER_UNAVAILABLE_EXIT,
+        stdout: 'browser unavailable: no chromium',
+        stderr: '',
+        elapsedMs: 1,
+        timedOut: false,
+      })),
+    )
+    const dir = tmpDir()
+    try {
+      const task = baseTask({
+        output: ['index.html'],
+        acceptance_criteria: [{ kind: 'dom', text: 'hay título', selector: 'h1' }],
+      })
+      const result = await callRunTask(task, dir)
+      expect(result.status).toBe('paused')
+      expect(result.pauseCause).toBeUndefined()
+      expect(result.failureKind).toBe('browser')
+      expect(result.qaReason).toBeUndefined()
+      expect(result.retryReason).toContain('browser unavailable: no chromium')
+      expect(result.retryReason).not.toContain('CRITERION')
+      expect(judge).not.toHaveBeenCalled()
+      expect(calls).toHaveLength(1)
+      const { getRun } = await import('../db/runs.ts')
+      expect(getRun(result.runId)!.failure_kind).toBe('browser')
+    } finally {
+      checks.mockRestore()
+      judge.mockRestore()
       rmSync(dir, { recursive: true, force: true })
     }
   })

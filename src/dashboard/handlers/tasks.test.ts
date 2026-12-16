@@ -40,6 +40,24 @@ test('createTaskRecord persists the requested executor level through YAML reload
     )
   }
 })
+test('createTaskRecord rechaza un criterio dom en un proyecto móvil y lo acepta en uno web', () => {
+  const plain = mkdtempSync(join(tmpdir(), 'orchestos-proof-plain-'))
+  const web = mkdtempSync(join(tmpdir(), 'orchestos-proof-web-'))
+  roots.push(plain, web)
+  writeFileSync(join(plain, 'pubspec.yaml'), 'name: app')
+  writeFileSync(join(web, 'index.html'), '<h1>hola</h1>')
+  const params = {
+    description: 'Boton',
+    output: ['index.html'],
+    acceptance_criteria: [{ kind: 'dom', text: 'hay botón', selector: 'button' }],
+  }
+  expect(createTaskRecord(plain, { ...params, id: 'plain' })).toEqual({
+    error:
+      '"acceptance_criteria[0]" This project is not a web app: use `command`, `file` or `judgment` for dom "button"',
+    status: 400,
+  })
+  expect(createTaskRecord(web, { ...params, id: 'web' })).toEqual({ id: 'web' })
+})
 afterAll(() =>
   roots.forEach((root) => {
     db.run('DELETE FROM task_run_watch WHERE root = ?', [root])

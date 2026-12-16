@@ -60,6 +60,7 @@ const FAILURE_SUGGESTIONS = {
   qa: 'Address the failed acceptance criterion before retrying.',
   merge_conflict:
     'Resolve the conflict markers in the listed files, keeping the base branch changes, then retry.',
+  browser: 'Install a browser from Settings, then retry; the task itself did not fail.',
   unexpected: 'Inspect the internal error and fix the failing operation before retrying.',
   quota: 'Restore provider usage credits before retrying.',
   'rate-limit': 'Wait for the provider rate limit to reset before retrying.',

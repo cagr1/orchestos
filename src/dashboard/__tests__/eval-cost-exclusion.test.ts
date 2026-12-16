@@ -4,6 +4,8 @@ import { db } from '../../db/sqlite.ts'
 import { handleApiHealth } from '../handlers/setup.ts'
 import { handleApiUsage } from '../handlers/usage.ts'
 
+const noBrowser = async () => ({ available: false, channel: null })
+
 const suffix = randomUUID()
 const controlRunId = `cost-control-${suffix}`
 const evalRunId = `cost-eval-${suffix}`
@@ -57,7 +59,7 @@ describe('dashboard cost queries include all runs', () => {
         )
         .get(cutoff)?.total ?? 0
 
-    const response = handleApiHealth(process.cwd())
+    const response = await handleApiHealth(process.cwd(), noBrowser)
     expect(await response.json()).toMatchObject({
       costLast7d: expected,
       costLast7dPartial: false,
@@ -68,7 +70,7 @@ describe('dashboard cost queries include all runs', () => {
 test('Usage and Health mark unpriced runs while retaining measured spend', async () => {
   const unknownModel = `unknown-${suffix}`
   const ids = [`unpriced-${suffix}`, `partial-${suffix}`]
-  const before = await handleApiHealth(process.cwd()).json()
+  const before = await (await handleApiHealth(process.cwd(), noBrowser)).json()
   try {
     for (const [index, id] of ids.entries()) {
       db.run(
@@ -87,7 +89,7 @@ test('Usage and Health mark unpriced runs while retaining measured spend', async
       totalUsdPartial: boolean
       totals: { orchestos: { usdPartial: boolean } }
     }
-    const health = await handleApiHealth(process.cwd()).json()
+    const health = await (await handleApiHealth(process.cwd(), noBrowser)).json()
     for (const rows of [usage.byDayModel, usage.byHour]) {
       expect(rows.find((row) => row.model === unknownModel)).toMatchObject({
         priced: false,

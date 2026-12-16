@@ -15,6 +15,7 @@ import proposeLessonText from '../prompts/tools/propose_lesson.md' with { type: 
 import runTaskText from '../prompts/tools/run_task.md' with { type: 'text' }
 import verifyWebText from '../prompts/tools/verify_web.md' with { type: 'text' }
 import { ensureGitForEmptyProject } from '../run/auto-git-init.ts'
+import { unprovableCriterion } from '../run/proof-kinds.ts'
 import { type Criterion, parseCriterion } from '../tasks/schema.ts'
 import {
   RUN_IN_TERMINAL_DEFINITION,
@@ -227,6 +228,7 @@ export const CREATE_TASK_SCHEMA = {
 /** Devuelve los argumentos normalizados o el motivo por el que son inválidos. */
 export function parseCreateTaskArgs(
   input: unknown,
+  root?: string,
 ): { ok: true; args: CreateTaskArgs } | { ok: false; error: string } {
   if (!input || typeof input !== 'object' || Array.isArray(input))
     return { ok: false, error: toolText(createTaskText, 'arguments object') }
@@ -267,6 +269,12 @@ export function parseCreateTaskArgs(
         }
       parsed.push(result.criterion)
     }
+    const unprovable = root ? unprovableCriterion(root, parsed) : null
+    if (unprovable)
+      return {
+        ok: false,
+        error: toolText(createTaskText, 'acceptance criteria', { reason: unprovable }),
+      }
     if (parsed.length > 0) criteria = parsed
   }
   return {
@@ -542,7 +550,7 @@ export async function handleMcpMessage(
         const parsed = parseProposeLessonArgs(message.params?.arguments)
         return parsed.ok ? text(PROPOSE_LESSON_RESPONSE, false) : text(parsed.error, true)
       }
-      const parsed = parseCreateTaskArgs(message.params?.arguments)
+      const parsed = parseCreateTaskArgs(message.params?.arguments, options.root)
       if (!parsed.ok) return text(parsed.error, true)
       const { loadOrcheConfig, primeCliHealth, taskCreationBlocker } = await import(
         '../config/load.ts'

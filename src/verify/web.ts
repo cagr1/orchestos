@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, statSync } from 'nod
 import { extname, join, relative, resolve, sep } from 'node:path'
 import type { Browser, Page } from 'playwright'
 import { parseJson, z } from '../boundary/index.ts'
+import { BROWSER_UNAVAILABLE_EXIT, launchBrowser } from '../browser/launch.ts'
 import { webText } from '../prompts/run-text.ts'
 import { packageManagerFor } from '../run/checks.ts'
 import { criterionLine, criterionTarget } from '../run/criteria.ts'
@@ -28,7 +29,7 @@ function manifest(root: string): z.infer<typeof manifestSchema> {
   }
 }
 
-const WEB_DEPENDENCIES = [
+export const WEB_DEPENDENCIES = [
   'vite',
   'react-scripts',
   'parcel',
@@ -421,6 +422,12 @@ export async function verifyWeb(options: {
     criteria.length
       ? { exitCode: 1, text: unchecked(webText('skipped', { reason }), reason) }
       : { exitCode: 0, text: webText('skipped', { reason }) }
+  // Con criterios es un error del sistema, distinguible del fallo de la tarea: el harness no lo
+  // devuelve al agente ni llama al juez. Sin criterios sigue siendo un aviso que no bloquea.
+  const unavailable = (message: string) =>
+    criteria.length
+      ? { exitCode: BROWSER_UNAVAILABLE_EXIT, text: webText('browser-unavailable', { message }) }
+      : skipped(webText('browser-unavailable', { message }))
   const failed = (reason: string) => ({
     exitCode: 1,
     text: criteria.length
@@ -485,14 +492,9 @@ export async function verifyWeb(options: {
     if (!browser) {
       let chromiumBrowser: Browser
       try {
-        const { chromium } = await import('playwright')
-        chromiumBrowser = await chromium.launch({ headless: true })
+        chromiumBrowser = (await launchBrowser()).browser
       } catch (error) {
-        return skipped(
-          webText('browser-unavailable', {
-            message: error instanceof Error ? error.message : String(error),
-          }),
-        )
+        return unavailable(error instanceof Error ? error.message : String(error))
       }
       browser = {
         newPage: (viewport) => chromiumBrowser.newPage({ viewport, serviceWorkers: 'block' }),
@@ -510,8 +512,7 @@ export async function verifyWeb(options: {
       text: [summary.text, ...judged.lines].join('\n'),
     }
   } catch (error) {
-    if (error instanceof BrowserUnavailable)
-      return skipped(webText('browser-unavailable', { message: error.message }))
+    if (error instanceof BrowserUnavailable) return unavailable(error.message)
     return failed(error instanceof Error ? error.message : String(error))
   } finally {
     try {

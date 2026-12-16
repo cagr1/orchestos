@@ -11,5 +11,5 @@ No preview URL: open the Preview tab in Dev and enter your dev server URL
 The agent can open localhost URLs and public sites only
 
 ## browser missing
-{{error}}
-Install Chromium with: bunx playwright install chromium
+Preview browser unavailable: {{error}}
+No browser is installed. This is a system problem, not a task failure: it is installed from Settings > Health.

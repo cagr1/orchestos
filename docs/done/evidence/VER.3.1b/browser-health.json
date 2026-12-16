@@ -1,0 +1,23 @@
+[
+  {
+    "flujo": "ver31b-browser-health",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "/api/health informa el navegador",
+        "ok": true,
+        "detalle": "{\"available\":true,\"channel\":\"chrome\",\"install\":{\"state\":\"idle\"}}"
+      },
+      {
+        "nombre": "fila Browser visible con Chrome",
+        "ok": true,
+        "detalle": "Chrome"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-9813/ver31b-browser-health/health.png"
+    ]
+  }
+]

@@ -97,11 +97,18 @@ Etapa cerrada el 12-16: USO.108, USO.70.4 y USO.70 en `docs/done/bloque-USO.md`.
   Código integrado 12-16 (Sonnet): unión `Criterion`, `src/run/criteria.ts`, `file`→`command`→`http`/`dom`→juez; tests
   rojos sin el cambio (8) y verdes 144/144; `test:coverage` 3968/0. Falta: prueba en vivo con tarea web real y decidir
   qué pasa sin navegador → VER.3.1b.
-- [ ] **VER.3.1b — El navegador nunca falta y el criterio solo promete lo que se puede probar.** (GO de Carlos 12-16:
+- [x] **VER.3.1b — El navegador nunca falta y el criterio solo promete lo que se puede probar.** (GO de Carlos 12-16:
   "instalar todo lo necesario con un solo clic") Chrome → Edge → Chromium de Playwright en un solo lanzador; Install en
   Settings si no hay ninguno; `create_task` rechaza `http`/`dom` en proyecto no web (capa común + adaptador); navegador
   que no arranca = error del sistema, no fallo de la tarea. Spec: docs/specs/VER.3.1b.md
   Incluye VER.2: verificar comportamiento y no nombres es el mismo cambio (cruce resuelto 12-16).
+  Hecho 12-16: `src/browser/launch.ts` (Chrome → Edge → Chromium) para Preview y verifyWeb; `/api/health` + fila
+  Browser con Install en Settings › Health; `src/run/proof-kinds.ts` rechaza `http`/`dom` solo en proyectos
+  positivamente no web (vacío o desconocido se aceptan: NORTE.2 parte de cero); navegador que no arranca = run
+  `failure_kind: 'browser'`, pausa del sistema sin juez ni intento. `test:coverage` 3992/0; gate
+  `ver31b-browser-health` 2/2 (`docs/done/evidence/VER.3.1b/`). Sin probar en vivo: Install real ni estado Missing.
+  Texto visible: Browser, Install, Chrome, Edge, Chromium, Missing, Installing…, Checking…, No browser
+  Ejecutado por: claude-sonnet-5-5 (criterio), verificado por Opus.
 - [ ] **VER.2 — El contrato verifica comportamiento, no nombres de archivo.** (La Cosecha, fallo l; problema 8) Para
   cumplir los outputs declarados (`src/pages/*.tsx`) el agente creó reexportaciones de 2 líneas y metió todo en un
   `App.tsx` de 15 KB y un `index.css` de 14 KB escritos en pocas líneas. Los outputs declarados pasan a ser guía; la

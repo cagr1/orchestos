@@ -40,6 +40,7 @@ import {
 } from '../../run/executors/worktree-diff.ts'
 import { resolveProjectPath } from '../../run/path-policy.ts'
 import { killTree, treeSpawnOptions } from '../../run/process-tree.ts'
+import { unprovableCriterion } from '../../run/proof-kinds.ts'
 import { git, mergeWorktreeBack, openWorktree } from '../../run/sandbox.ts'
 import { DIRTY_TREE_REASON_PREFIX, listDirtyFiles } from '../../run/sandbox-policy.ts'
 import { isKnownSkillId } from '../../skills/catalog.ts'
@@ -392,6 +393,10 @@ function createTaskRecord(
     if (!parsedCriterion.ok)
       return { error: `"acceptance_criteria[${i}]" ${parsedCriterion.error}`, status: 400 }
     criteria.push(parsedCriterion.criterion)
+  }
+  for (const [i, criterion] of criteria.entries()) {
+    const unprovable = unprovableCriterion(root, [criterion])
+    if (unprovable) return { error: `"acceptance_criteria[${i}]" ${unprovable}`, status: 400 }
   }
   const engineRaw = params.engine?.trim()
   let engine: string | undefined

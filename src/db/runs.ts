@@ -10,6 +10,7 @@ export type RunFailureKind =
   | 'check'
   | 'qa'
   | 'merge_conflict'
+  | 'browser'
   | 'unexpected'
   | Exclude<CliNoticeKind, 'retrying'>
 
@@ -20,6 +21,7 @@ export const RUN_FAILURE_KINDS = [
   'check',
   'qa',
   'merge_conflict',
+  'browser',
   'unexpected',
   'quota',
   'rate-limit',

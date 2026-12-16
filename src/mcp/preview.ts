@@ -2,6 +2,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { APIResponse, Browser, Page, Response as PageResponse } from 'playwright'
 import { check, z } from '../boundary/index.ts'
+import { launchBrowser as launchSystemBrowser } from '../browser/launch.ts'
 import { localPreviewUrl, referenceUrl } from '../preview/local-url.ts'
 import { validPreviewShotName } from '../preview/paths.ts'
 import { toolText } from '../prompts/tool-text.ts'
@@ -65,10 +66,9 @@ export function previewToolDefinitions(previewExternal = true) {
 export type PreviewBrowserFactory = () => Promise<{ browser: Pick<Browser, 'close'>; page: Page }>
 
 const launchBrowser: PreviewBrowserFactory = async () => {
-  const { chromium } = await import('playwright')
   let browser: Browser
   try {
-    browser = await chromium.launch({ headless: true })
+    browser = (await launchSystemBrowser()).browser
   } catch (error) {
     throw new Error(
       toolText(navigateText, 'browser missing', {

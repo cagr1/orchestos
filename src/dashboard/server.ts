@@ -134,6 +134,7 @@ import {
 } from './handlers/runs.ts'
 import { handleApiSessionStatus } from './handlers/session-status.ts'
 import {
+  handleApiBrowserInstall,
   handleApiHealth,
   handleApiProvidersLocal,
   handleApiSettingsGet,
@@ -847,6 +848,9 @@ export async function route(
   }
   if (method === 'POST' && url.pathname === '/api/settings') {
     return handleApiSettingsPost(req)
+  }
+  if (method === 'POST' && url.pathname === '/api/system/browser/install') {
+    return handleApiBrowserInstall()
   }
   if (method === 'POST' && url.pathname === '/api/system/reset') {
     return withDashboardProject(

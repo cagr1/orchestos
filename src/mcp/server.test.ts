@@ -323,6 +323,26 @@ describe('parseCreateTaskArgs', () => {
       expect(parseCreateTaskArgs(bad).ok).toBe(false)
   })
 
+  test('un criterio dom se rechaza en un proyecto móvil y entra en uno web', () => {
+    const dom = [{ kind: 'dom', text: 'hay botón', selector: 'button' }]
+    const plain = mkdtempSync(join(tmpdir(), 'orchestos-mcp-proof-'))
+    writeFileSync(join(plain, 'pubspec.yaml'), 'name: app')
+    const web = mkdtempSync(join(tmpdir(), 'orchestos-mcp-proof-'))
+    writeFileSync(join(web, 'index.html'), '<h1>hola</h1>')
+    try {
+      const rejected = parseCreateTaskArgs({ ...validArgs, acceptance_criteria: dom }, plain)
+      expect(rejected.ok).toBe(false)
+      if (!rejected.ok)
+        expect(rejected.error).toContain(
+          'This project is not a web app: use `command`, `file` or `judgment` for dom "button"',
+        )
+      expect(parseCreateTaskArgs({ ...validArgs, acceptance_criteria: dom }, web).ok).toBe(true)
+    } finally {
+      rmSync(plain, { recursive: true, force: true })
+      rmSync(web, { recursive: true, force: true })
+    }
+  })
+
   test('acceptance_criteria opcional: válido pasa, inválido falla', () => {
     expect(
       parseCreateTaskArgs({ ...validArgs, acceptance_criteria: [' el botón existe '] }),

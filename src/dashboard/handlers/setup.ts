@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { badRequest, readBody, z } from '../../boundary/index.ts'
+import { browserInstallState, startBrowserInstall } from '../../browser/install.ts'
+import { type BrowserStatus, browserStatus } from '../../browser/launch.ts'
 import { getProject } from '../../db/projects.ts'
 import { DB_PATH, db } from '../../db/sqlite.ts'
 import { listInstincts } from '../../instincts/store.ts'
@@ -196,7 +198,10 @@ async function handleApiSettingsPost(req: Request): Promise<Response> {
   }
 }
 
-function handleApiHealth(root: string): Response {
+async function handleApiHealth(
+  root: string,
+  probeBrowser: () => Promise<BrowserStatus> = browserStatus,
+): Promise<Response> {
   const system = (() => {
     const dbPath = DB_PATH
     const env = readEnv()
@@ -302,6 +307,7 @@ function handleApiHealth(root: string): Response {
 
   const body: HealthResponse = {
     system,
+    browser: { ...(await probeBrowser()), install: browserInstallState() },
     blockedTasks,
     pendingApproval: { unverifiedInstincts, draftSpecs },
     costLast7d,
@@ -310,6 +316,11 @@ function handleApiHealth(root: string): Response {
     attentionCount,
   }
   return jsonResponse(body)
+}
+
+function handleApiBrowserInstall(): Response {
+  void startBrowserInstall()
+  return jsonResponse(browserInstallState())
 }
 
 const PROVIDER_CONFIGS: Record<
@@ -461,6 +472,7 @@ function formatSize(bytes: number): string {
 }
 
 export {
+  handleApiBrowserInstall,
   handleApiHealth,
   handleApiProvidersLocal,
   handleApiSettingsGet,

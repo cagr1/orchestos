@@ -3,6 +3,7 @@ import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { hasMagic } from 'glob'
 import { parseJson, z } from '../boundary/index.ts'
+import { BROWSER_UNAVAILABLE_EXIT } from '../browser/launch.ts'
 import {
   defaultCliAssignment,
   loadOrcheConfig,
@@ -73,7 +74,6 @@ import {
   taskEngineById,
   taskEngineForCli,
 } from './executors/task-engines.ts'
-
 import type { ExecutorEngine, ExecutorOutcome } from './executors/types.ts'
 import {
   isHostToolingArtifact,
@@ -1158,6 +1158,71 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           r.exitCode !== (effectiveChecks.find((c) => c.cmd === r.cmd)?.expect_exit ?? 0) ||
           r.timedOut,
       )
+      if (
+        firstFail?.exitCode === BROWSER_UNAVAILABLE_EXIT &&
+        /verify-web\.ts/.test(firstFail.cmd)
+      ) {
+        // El navegador es del sistema: no cuenta como intento, no vuelve al agente y no pasa por el juez.
+        const recovery = preserveAttempt(firstFail.stdout.trim(), true)
+        const elapsedBrowser = Math.round(performance.now() - t0)
+        const runId = insertRun({
+          roles_json: rolesJson(),
+          failure_kind: 'browser',
+          id: approvalRunId,
+          project_id: runProjectId,
+          cli_session_id: outcome?.cliSessionId ?? null,
+          executor_reply: outcome?.finalText ?? null,
+          prompt: ctx.task.description,
+          task_class: ctx.taskClass,
+          model: ctx.model,
+          provider: ctx.provider.name,
+          skill_id: ctx.task.skill ?? null,
+          phase_skills_json: ctx.phaseSkills.length ? JSON.stringify(ctx.phaseSkills) : null,
+          instinct_ids_json: JSON.stringify(ctx.instinctIds ?? []),
+          task_id: ctx.task.id,
+          allowed_outputs: JSON.stringify(declaredOutputs),
+          files_attempted: JSON.stringify(contractResult.filesAttempted),
+          files_authorized: JSON.stringify(contractResult.filesAuthorized),
+          files_blocked: JSON.stringify(contractResult.filesBlocked),
+          snapshot_before: JSON.stringify(before),
+          snapshot_after: JSON.stringify(after),
+          qa_verdict: null,
+          qa_reason: null,
+          checks_json: JSON.stringify(checksResults),
+          context_source: ctx.contextSource,
+          context_tokens: ctx.contextTokens,
+          context_warnings_json: ctx.contextWarnings.length
+            ? JSON.stringify(ctx.contextWarnings)
+            : null,
+          cost_breakdown_json: breakdownJson,
+          status: 'failed',
+          input_tokens: llmResponse.inputTokens,
+          cache_read_tokens: llmResponse.cacheReadTokens,
+          cache_write_tokens: llmResponse.cacheWriteTokens,
+          output_tokens: llmResponse.outputTokens,
+          usd_cost: cost,
+          usd_unknown: outcome?.usdUnknown,
+          elapsed_ms: elapsedBrowser,
+          result: recovery.retryReason,
+        })
+        runInserted = true
+        return {
+          status: 'paused',
+          failureKind: 'browser',
+          runId,
+          ...recovery,
+          filesWritten: [],
+          filesBlocked: [],
+          cost: {
+            inputTokens: llmResponse.inputTokens,
+            outputTokens: llmResponse.outputTokens,
+            usd: cost,
+            usdUnknown: outcome?.usdUnknown,
+          },
+          elapsedMs: elapsedBrowser,
+          contextWarnings: ctx.contextWarnings,
+        }
+      }
       if (firstFail) {
         const failureText = (expectedExit: number) => {
           const own =

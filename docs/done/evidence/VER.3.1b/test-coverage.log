@@ -1,0 +1,5 @@
+ 3992 pass
+ 0 fail
+coverage gate: functions 81.60% (required 69.00%)
+coverage gate: lines 70.36% (required 57.00%)
+exit 0

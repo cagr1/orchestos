@@ -95,6 +95,7 @@ import {
   getSettings,
   getSetup,
   getUsage,
+  installBrowser,
   mapSettingsKeys,
   resetSystem,
   saveApiKey,
@@ -1046,6 +1047,20 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   })
   const [setup, setSetup] = useState<SetupResponse | null>(null)
   const [health, setHealth] = useState<HealthResponse | null>(null)
+  const installBrowserFromHealth = async () => {
+    try {
+      await installBrowser()
+      let next = await getHealth()
+      setHealth(next)
+      while (next.browser.install.state === 'running') {
+        await new Promise((resolve) => setTimeout(resolve, 2000))
+        next = await getHealth()
+        setHealth(next)
+      }
+    } catch (error) {
+      setSettingsError(error instanceof Error ? error.message : String(error))
+    }
+  }
   const [localProvider, setLocalProvider] = useState<LocalProviderResponse | null>(null)
   const [executorModes, setExecutorModes] = useState<ExecutorModesResponse | null>(null)
   const [usage, setUsage] = useState<UsageResponse | null>(null)
@@ -3226,6 +3241,33 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     : settingsError || 'Checking system checks…'
                 }
               ></SettingsRow>
+              <SettingsRow
+                label="Browser"
+                description={
+                  !health
+                    ? 'Checking…'
+                    : health.browser.available
+                      ? ({ chrome: 'Chrome', msedge: 'Edge', chromium: 'Chromium' } as const)[
+                          health.browser.channel ?? 'chromium'
+                        ]
+                      : health.browser.install.state === 'running'
+                        ? 'Installing…'
+                        : health.browser.install.state === 'failed'
+                          ? health.browser.install.message
+                          : 'Missing'
+                }
+              >
+                {health && !health.browser.available && (
+                  <Button
+                    variant="secondary"
+                    size="compact"
+                    disabled={health.browser.install.state === 'running'}
+                    onClick={() => void installBrowserFromHealth()}
+                  >
+                    Install
+                  </Button>
+                )}
+              </SettingsRow>
               <SettingsRow
                 label="Blocked tasks"
                 description={`${health?.blockedTasks.length ?? 0} contract violations currently halting worktrees.`}

@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { handleApiHealth, handleApiSetup, handleApiSetupApiKey } from '../handlers/setup.ts'
 import { envFilePath } from '../settings-store.ts'
 
+const noBrowser = async () => ({ available: false, channel: null })
+
 // L62-002 (gate de seguridad L.6.2, 2026-08-02) — `handleApiSetupApiKey()`
 // escribía la key en el .env ANTES de validarla contra el proveedor, y solo
 // revertía si la respuesta era 401. Un timeout, un error de red o cualquier
@@ -141,7 +143,7 @@ describe('handleApiSetup — OpenRouter no es crítico', () => {
     const prev = process.env.OPENROUTER_API_KEY
     delete process.env.OPENROUTER_API_KEY
     try {
-      const res = handleApiHealth(tmpHome)
+      const res = await handleApiHealth(tmpHome, noBrowser)
       const body = (await res.json()) as {
         system: { items: { id: string; label: string; ok: boolean }[] }
       }

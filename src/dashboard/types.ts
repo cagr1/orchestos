@@ -1,3 +1,5 @@
+import type { BrowserInstallState } from '../browser/install.ts'
+import type { BrowserStatus } from '../browser/launch.ts'
 import type { RunFailureKind } from '../db/runs.ts'
 import type { TaskLaunchSettled } from '../db/task-launches.ts'
 import type { CutReport } from './cut-check.ts'
@@ -482,6 +484,8 @@ export interface HealthRecentLearning {
 export interface HealthResponse {
   /** Section 1 — system prerequisites (reuses SetupResponse structure) */
   system: SetupResponse
+  /** Browser used by Preview and web verification, and the state of its one-click install */
+  browser: BrowserStatus & { install: BrowserInstallState }
   /** Section 2 — tasks with status failed_permanent */
   blockedTasks: HealthBlockedTask[]
   /** Section 3 — items waiting for human approval */

@@ -388,6 +388,7 @@ describe('ERP.5.1 — chat→tarea conserva los criterios de aceptación', () =>
 
   it('VER.3.1: guarda criterios tipados validados y rechaza los inválidos', async () => {
     const { createTaskRecord } = await import('../handlers/tasks.ts')
+    writeFileSync(join(tmpDir, 'index.html'), '<h1>hola</h1>')
     const created = createTaskRecord(tmpDir, {
       id: 'typed-criteria',
       description: 'C',
@@ -409,6 +410,7 @@ describe('ERP.5.1 — chat→tarea conserva los criterios de aceptación', () =>
     })
     expect(invalid).toMatchObject({ status: 400 })
     expect(readFileSync(taskFilePath(tmpDir), 'utf-8')).not.toContain('bad-criteria')
+    rmSync(join(tmpDir, 'index.html'))
   })
 })
 

@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
+import { BROWSER_UNAVAILABLE_EXIT } from '../browser/launch.ts'
 import { evaluateCriteria, verifyWeb, type WebBrowser, type WebCriterionInput } from './web.ts'
 
 const roots: string[] = []
@@ -153,7 +154,7 @@ test('proyecto no web con criterios: fallan con motivo; sin criterios sigue omit
   expect(skipped.exitCode).toBe(0)
 })
 
-test('navegador no disponible con criterios: no se dan por buenos', async () => {
+test('navegador que no arranca con criterios: error de sistema, no CRITERION FAIL', async () => {
   const dir = root()
   writeFileSync(join(dir, 'index.html'), 'hola')
   const browser: WebBrowser = {
@@ -169,8 +170,7 @@ test('navegador no disponible con criterios: no se dan por buenos', async () => 
     browser,
     criteria: input({ kind: 'http', text: 'raíz', path: '/' }),
   })
-  expect(result.exitCode).toBe(1)
-  expect(result.text).toContain(
-    'CRITERION 1 FAIL http "/": browser unavailable: no chromium: cannot check',
-  )
+  expect(result.exitCode).toBe(BROWSER_UNAVAILABLE_EXIT)
+  expect(result.text).toContain('browser unavailable: no chromium')
+  expect(result.text).not.toContain('CRITERION')
 })

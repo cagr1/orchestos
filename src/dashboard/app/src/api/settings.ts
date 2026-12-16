@@ -24,8 +24,15 @@ export interface SetupResponse {
   items: SetupItem[]
 }
 
+export interface BrowserHealth {
+  available: boolean
+  channel: 'chrome' | 'msedge' | 'chromium' | null
+  install: { state: 'idle' | 'running' | 'done' } | { state: 'failed'; message: string }
+}
+
 export interface HealthResponse {
   system: SetupResponse
+  browser: BrowserHealth
   blockedTasks: Array<{ id: string; description: string; retryCount: number }>
   pendingApproval: { unverifiedInstincts: number; draftSpecs: number }
   costLast7d: number
@@ -211,6 +218,9 @@ export async function getSetup(): Promise<SetupResponse> {
 }
 export async function getHealth(): Promise<HealthResponse> {
   return request('/api/health')
+}
+export async function installBrowser(): Promise<void> {
+  await request('/api/system/browser/install', jsonInit('POST', {}))
 }
 export async function getLocalProvider(): Promise<LocalProviderResponse> {
   return request('/api/providers/local')
