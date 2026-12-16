@@ -87,6 +87,7 @@ tramo necesario. La sección transversal de ideas implementadas se conserva como
 - [Bloque TRUST](docs/done/bloque-TRUST.md)
 - [Bloque UI](docs/done/bloque-UI.md)
 - [Bloque USO](docs/done/bloque-USO.md)
+- [Bloque UX](docs/done/bloque-UX.md)
 - [Bloque VER](docs/done/bloque-VER.md)
 - [Bloque VIS](docs/done/bloque-VIS.md)
 - [Bloque WIN](docs/done/bloque-WIN.md)

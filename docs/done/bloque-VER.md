@@ -40,3 +40,18 @@ Movidos desde `PLAN.md` el 2026-12-13.
   (`docs/done/evidence/VER.1.2-live.log`). `test:coverage` 3547/0 (un timeout aislado de `task-report.test.ts`
   en una corrida: pasa 3/3 solo y en la siguiente completa).
   Ejecutado por: gpt-6.1-sol (criterio) + claude-opus-5-5 · qa: gpt-6.1-sol (resume sin la línea, corregido) + sonnet (sin defectos; `verify_web` compila sin `approve_action`, igual que el check de build del harness tras la tarea)
+
+## Movidos desde `PLAN.md` el 2026-12-16 (poda)
+
+- [x] **VER.3.1b — El navegador nunca falta y el criterio solo promete lo que se puede probar.** (GO de Carlos 12-16:
+  "instalar todo lo necesario con un solo clic") Chrome → Edge → Chromium de Playwright en un solo lanzador; Install en
+  Settings si no hay ninguno; `create_task` rechaza `http`/`dom` en proyecto no web (capa común + adaptador); navegador
+  que no arranca = error del sistema, no fallo de la tarea. Spec: docs/specs/VER.3.1b.md
+  Incluye VER.2: verificar comportamiento y no nombres es el mismo cambio (cruce resuelto 12-16).
+  Hecho 12-16: `src/browser/launch.ts` (Chrome → Edge → Chromium) para Preview y verifyWeb; `/api/health` + fila
+  Browser con Install en Settings › Health; `src/run/proof-kinds.ts` rechaza `http`/`dom` solo en proyectos
+  positivamente no web (vacío o desconocido se aceptan: NORTE.2 parte de cero); navegador que no arranca = run
+  `failure_kind: 'browser'`, pausa del sistema sin juez ni intento. `test:coverage` 3992/0; gate
+  `ver31b-browser-health` 2/2 (`docs/done/evidence/VER.3.1b/`). Sin probar en vivo: Install real ni estado Missing.
+  Texto visible: Browser, Install, Chrome, Edge, Chromium, Missing, Installing…, Checking…, No browser
+  Ejecutado por: claude-sonnet-5-5 (criterio), verificado por Opus.

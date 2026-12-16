@@ -1410,3 +1410,14 @@ Movidos desde `PLAN.md` el 2026-12-15.
   dashboard; si no es seguro, dice por qué). GO de Carlos 12-15, junto con UX.1 (el aviso pasa a la barra de estado).
   Texto visible: "N nuevos"/"N new" y "Reiniciar"/"Restart" (la entrada dice cuánto hay; el ícono solo no da el
   número), "Actualizar"/"Actualizando…" (acción y estado del botón) y la razón cuando no es seguro (una línea).
+
+## Movidos desde `PLAN.md` el 2026-12-16 (poda)
+
+- [x] **USO.99 — La tarea arranca con progreso: commits recientes y memoria de sus dependencias.** (mismo análisis; GO de Carlos 12-16)
+  `buildPrompt` (`src/run/prompt.ts:17-25`) no recibe memoria, `git log` ni `NEXT.md`; la memoria `task/<id>` que
+  guarda `recordTaskMemory` (`src/db/task-memory.ts:49`) nunca llega a un ejecutor. Propuesta: bloque de ~10 líneas
+  con tope de tokens (últimos commits sobre el área de la tarea, memoria de sus dependencias). Plan corto antes.
+  Hecho 12-16 (Sonnet): middleware `run/middlewares/progress-context.ts` deja `## Progress` (memoria de cada `depends_on`
+  + `git log -5` sobre sus archivos por `GitProbe`, tope 1500); llega también a los ejecutores CLI. 5 tests nuevos,
+  `test:coverage` 3973/0 (`docs/done/evidence/USO.99/`). Prueba en vivo con prompt construido, sin agente real.
+  Ejecutado por: claude-sonnet-5-5 (criterio), verificado por Opus.

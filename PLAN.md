@@ -26,47 +26,8 @@ Etapa cerrada el 12-16: USO.108, USO.70.4 y USO.70 en `docs/done/bloque-USO.md`.
 
 ### 2. Interfaz de Dev — spec `docs/specs/UX.md`
 
-  Hecho (12-16): `git fetch` cada 10 min, commits nuevos y botón Actualizar en la barra de estado
-  (`DashboardUpdatesEntry.tsx`, ícono propio); POST revalida (rama, divergencia, turno o tarea activos), `pull
-  --ff-only`, `install` si cambió `bun.lock`, `build:app` y reinicio desacoplado que solo apaga el viejo cuando el
-  nuevo cargó (`restart.ts`, `--wait-free-port`). Banner flotante eliminado. qa Codex: 5 hallazgos corregidos con test
-  (reemplazo que muere, install al reintentar, turno durante el lanzamiento, timeouts, credenciales en URLs). Gate en
-  vivo ×2 con clon atrasado: `docs/done/evidence/USO.108/`. Ejecutado por: Codex (criterio) + Opus.
-- [x] **UX.1 — Un solo reparto de espacio en Dev.** (revisión UX de Carlos, 12-15, GO; `docs/specs/UX.md` § 01)
-  Inspector y Browser son dos `ResizableAside` con anchos guardados por separado (`OrcaRightInspector.tsx:521`,
-  `App.tsx:3081`, `ResizableAside.tsx:28`): a 1024 se pierde el menú, el aviso de versión tapa la URL y un destino
-  caído muestra el 502 en texto plano del proxy (`src/preview/proxy.ts:159`). Una fuente de anchos en el contenedor,
-  selector de herramientas solo con iconos (Browser, Terminal, Archivos) que conserva el estado de cada una, reparto
-  por breakpoints del spec, aviso de versión en la barra de estado (con USO.108) y superficie "Unavailable" con Retry/
-  Start (USO.106). Gate del spec: 1440/1280/1024/979/780/779, arrastre sobre iframe sin recargarlo, 125 % de zoom.
-  - [x] **UX.1c — Destino caído: "Unavailable" con Retry/Start.** Cabecera `x-orchestos-preview-unavailable` en el 502
-    del proxy; Start vuelve a la URL pedida. Gate `ux1c-unavailable` 4/4 (`docs/done/evidence/UX.1c/`).
-    Texto visible: "Unavailable", "Retry", "Start" (contrato de `UX.md` § 01; un ícono solo no dice que el destino cayó).
-  - [x] **UX.1a — Geometría única.** `layout/dev-geometry.ts` (`computeDevLayout`, una clave `orchestos-dev-widths`
-    que migra las tres viejas); separador 8/32 px, Escape, doble clic, ARIA. Gate `ux1a-geometry` 10/10: 1440→779 al
-    píxel, arrastre sobre el iframe sin recarga, 125 %; `vis6-layout`, `shell-look` siguen verdes (`docs/done/evidence/UX.1a/`).
-    Texto visible: "Back", "Forward" en el menú ··· bajo 280 px (un menú lleva rótulo; los íconos ya están en la barra).
-  - [x] **UX.1b — Selector solo con iconos.** `dev/DevToolTabs.tsx`: Browser, Terminal, Archivos en la columna derecha,
-    tablist con flechas/Inicio/Fin, selección por proyecto; sin pestaña Browser en el hilo. Cambiar de herramienta no
-    desmonta iframe ni terminal. Gates `ux1b-tools` 15/15 (rojo forzando remontaje) + 10 flujos vecinos verdes
-    (`docs/done/evidence/UX.1b/`). Sin texto visible nuevo (nombres en aria-label y tooltip).
-- [x] **UX.2a — La línea de actividad dice qué hace y sobre qué.** (`docs/specs/UX.md` § 02) Hoy "Reading/Editing/
-  Running" sin objetivo y un pulso común (`TurnActivity.tsx:41,181`). Verbo + archivo relativo + tiempo tabular, en
-  Chat y Dev; prioridad error > herramienta pendiente > texto > espera; concurrencia "+N"; "Working" si no hay
-  clase; sin movimiento al terminar; sin repetir animaciones al reconectar. Gate: turno real que lee, edita, ejecuta
-  y responde; etiqueta en pantalla < 250 ms tras el evento; un solo Thinking.
-  Hecho 12-16: `classifyTurnActivity` (`thread/activity.ts`) única para Chat y Dev; aviso `no-response` conservado.
-  381 tests, `chat-streaming` 27/27, `chat-timeout` 7/7, `dev-session-tabs` 65/65 (`docs/done/evidence/UX.2a/`).
-  Sin probar: turno real con agente (< 250 ms) ni vista Dev en vivo.
-  Texto visible: Running, Editing, Reading, Searching, Fetching, Browsing, Writing, Thinking, Working, Paused, Failed
-  Texto visible: Worked for — verbos de `UX.md` § 02; el ícono solo no distingue la acción (UX.2b lo complementa).
-- [x] **UX.2b — Iconos animados por acción.** (`docs/specs/UX.md` § 02, dirección de arte) Tras UX.2a. Glifos
-  vectoriales de 1,5 px por acción (leer, buscar, escribir, editar, ejecutar, navegar), distinguibles en captura
-  estática, quietos al terminar, movimiento reducido respetado. Cierra con vídeo.
-  Incluye USO.80: misma superficie de actividad (cruce resuelto 12-16).
-  Hecho 12-16: `thread/ActivityGlyph.tsx`, un SVG por verbo con `motion`, quieto con movimiento reducido y al terminar.
-  310 tests, `chat-streaming` 27/27, `chat-timeout` 7/7; siluetas, fotogramas y vídeo en `docs/done/evidence/UX.2b/`.
-  USO.80 sigue abierto aparte (pide spec, prototipo y GO).
+Cerrados 12-16: UX.1, UX.2a, UX.2b en `docs/done/bloque-UX.md`.
+
 - [ ] **USO.80 — Ver qué rol actúa: color y animación por rol.** (Carlos, 2026-12-04: "hay trabajo corriendo pero el
   usuario o incluso yo no sé quién está actuando") Fila de fases en la tarjeta: Orquestador → Ejecutor → Checks →
   Revisor; la activa se anima con el color de su rol y nombra el modelo ("Codex · reviewing"). Cada rol con color
@@ -76,14 +37,8 @@ Etapa cerrada el 12-16: USO.108, USO.70.4 y USO.70 en `docs/done/bloque-USO.md`.
 
 ### 3. Tarea y verificador
 
-- [x] **USO.99 — La tarea arranca con progreso: commits recientes y memoria de sus dependencias.** (mismo análisis; GO de Carlos 12-16)
-  `buildPrompt` (`src/run/prompt.ts:17-25`) no recibe memoria, `git log` ni `NEXT.md`; la memoria `task/<id>` que
-  guarda `recordTaskMemory` (`src/db/task-memory.ts:49`) nunca llega a un ejecutor. Propuesta: bloque de ~10 líneas
-  con tope de tokens (últimos commits sobre el área de la tarea, memoria de sus dependencias). Plan corto antes.
-  Hecho 12-16 (Sonnet): middleware `run/middlewares/progress-context.ts` deja `## Progress` (memoria de cada `depends_on`
-  + `git log -5` sobre sus archivos por `GitProbe`, tope 1500); llega también a los ejecutores CLI. 5 tests nuevos,
-  `test:coverage` 3973/0 (`docs/done/evidence/USO.99/`). Prueba en vivo con prompt construido, sin agente real.
-  Ejecutado por: claude-sonnet-5-5 (criterio), verificado por Opus.
+Cerrados 12-16: USO.99 en `docs/done/bloque-USO.md`; VER.3.1b en `docs/done/bloque-VER.md`.
+
 - [ ] **VER.3 — Criterios tipados: lo que se puede ejecutar no lo juzga un LLM.** (`VER-rumbo.md` §1 y §2, patrones
   1 y 3) `create_task` emite cada criterio con su forma de prueba: `file`, `command`, `http`, `dom`, `visual` o
   `judgment`. Los cuatro primeros los resuelve código del harness, de barato a caro, y el primer fallo vuelve al agente;
@@ -97,18 +52,6 @@ Etapa cerrada el 12-16: USO.108, USO.70.4 y USO.70 en `docs/done/bloque-USO.md`.
   Código integrado 12-16 (Sonnet): unión `Criterion`, `src/run/criteria.ts`, `file`→`command`→`http`/`dom`→juez; tests
   rojos sin el cambio (8) y verdes 144/144; `test:coverage` 3968/0. Falta: prueba en vivo con tarea web real y decidir
   qué pasa sin navegador → VER.3.1b.
-- [x] **VER.3.1b — El navegador nunca falta y el criterio solo promete lo que se puede probar.** (GO de Carlos 12-16:
-  "instalar todo lo necesario con un solo clic") Chrome → Edge → Chromium de Playwright en un solo lanzador; Install en
-  Settings si no hay ninguno; `create_task` rechaza `http`/`dom` en proyecto no web (capa común + adaptador); navegador
-  que no arranca = error del sistema, no fallo de la tarea. Spec: docs/specs/VER.3.1b.md
-  Incluye VER.2: verificar comportamiento y no nombres es el mismo cambio (cruce resuelto 12-16).
-  Hecho 12-16: `src/browser/launch.ts` (Chrome → Edge → Chromium) para Preview y verifyWeb; `/api/health` + fila
-  Browser con Install en Settings › Health; `src/run/proof-kinds.ts` rechaza `http`/`dom` solo en proyectos
-  positivamente no web (vacío o desconocido se aceptan: NORTE.2 parte de cero); navegador que no arranca = run
-  `failure_kind: 'browser'`, pausa del sistema sin juez ni intento. `test:coverage` 3992/0; gate
-  `ver31b-browser-health` 2/2 (`docs/done/evidence/VER.3.1b/`). Sin probar en vivo: Install real ni estado Missing.
-  Texto visible: Browser, Install, Chrome, Edge, Chromium, Missing, Installing…, Checking…, No browser
-  Ejecutado por: claude-sonnet-5-5 (criterio), verificado por Opus.
 - [ ] **VER.2 — El contrato verifica comportamiento, no nombres de archivo.** (La Cosecha, fallo l; problema 8) Para
   cumplir los outputs declarados (`src/pages/*.tsx`) el agente creó reexportaciones de 2 líneas y metió todo en un
   `App.tsx` de 15 KB y un `index.css` de 14 KB escritos en pocas líneas. Los outputs declarados pasan a ser guía; la

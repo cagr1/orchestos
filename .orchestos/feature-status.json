@@ -4,43 +4,11 @@
   "note": "Derivado, no editar a mano — bun run plan:status regenera.",
   "items": [
     {
-      "id": "UX.1",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "2. Interfaz de Dev — spec `docs/specs/UX.md`",
-      "title": "Un solo reparto de espacio en Dev",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "UX.2a",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "2. Interfaz de Dev — spec `docs/specs/UX.md`",
-      "title": "La línea de actividad dice qué hace y sobre qué",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "UX.2b",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "2. Interfaz de Dev — spec `docs/specs/UX.md`",
-      "title": "Iconos animados por acción",
-      "status": "done",
-      "closedDate": null
-    },
-    {
       "id": "USO.80",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "2. Interfaz de Dev — spec `docs/specs/UX.md`",
       "title": "Ver qué rol actúa: color y animación por rol",
       "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "USO.99",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "3. Tarea y verificador",
-      "title": "La tarea arranca con progreso: commits recientes y memoria de sus dependencias",
-      "status": "done",
       "closedDate": null
     },
     {
@@ -57,14 +25,6 @@
       "block": "3. Tarea y verificador",
       "title": "Criterios tipados: lo ejecutable lo resuelve código, antes del juez",
       "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "VER.3.1b",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "3. Tarea y verificador",
-      "title": "El navegador nunca falta y el criterio solo promete lo que se puede probar",
-      "status": "done",
       "closedDate": null
     },
     {
