@@ -9,21 +9,20 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
 **Objetivo (12-15): igualar a Claude Code** — una copia exacta de una web de Awwwards salió en OrchestOS (12-15, Carlos).
-Cerrado 16-12 tarde (Opus + Codex Sol, Sonnet al agotarse Codex): UX.1 (1c `97c3dfd1`, 1a `d5f9c333`, 1b
-`df0673a5`), UX.2a (`03e4b55e`), UX.2b (`bd8fc060`), VER.3.1 (`f2ef47f6`, falta prueba en vivo), VER.3.1b navegador
-provisto + criterios por capacidad (`9196dfdc`), USO.99 (`b39aa972`). CI: gate `plan-doc` ya no depende de un literal
-(`b7689ce8`); timeout de `harness-worktree-resume` (`50eab4bc`). Cupo: `delegate` exige `Criterio: <motivo>` y lo
-mecánico va a Luna; Codex sin cupo → Haiku/Sonnet (vault `method/`, `de047f2`, `b6db319`).
+Cerrado 12-16 (sesión Opus, Codex/Sonnet/Haiku ejecutan): USO.80 fila de fases + color por rol (`5f546c09`, qa
+`c517aaf3`); VER.3.1 en vivo 11/11 (`6c40f7fc`); esquina de cabecera sin panel (`606448b1`); CI intermitente del
+reintento nativo de Codex (`5a5c99da`); gate `chat-turn-details` al día 35/35 (`12599379`); OpenCode elegible otra vez
+como ejecutor: catálogo cae a `opencode models` en 2.5.1 (`d69ca4d1`). Antes ese día: UX.1, UX.2a/b, VER.3.1b, USO.99.
 
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **`chat-turn-details`**: al día con NORTE.2.3/USO.86, 35/35 en vivo (12-16).
-2. **Etapa 2:** cerrada (USO.80 12-16).
-3. **Etapa 3:** VER.3.2 → VER.2 → VER.5 → VER.4 → VER.6 + LRN.2.
-4. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
-5. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
-6. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
+1. **Prueba con DeepSeek (Carlos, 12-16):** ejecutor `opencode` + `deepseek-v4.1-flash-free` en un proyecto de
+   prueba (Prueba4; OpenCode sin sandbox de archivos). Sin elección de esfuerzo: `opencode models` no da variantes.
+2. **Etapa 3:** VER.3.2 (el `visual` juzgado vuelve sin `kind` en `qa_criteria_json`) → VER.2 → VER.5 → VER.4 → VER.6 + LRN.2.
+3. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
+4. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
+5. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
 
 ## Decisiones pendientes
 - Ninguna.
