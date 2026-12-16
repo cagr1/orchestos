@@ -450,6 +450,10 @@ export interface DashboardBuildResponse {
   startedAt: string
   startCommit: string | null
   headCommit: string | null
+  behind: number
+  commits: Array<{ hash: string; subject: string }>
+  fetchError?: string
+  update: { safe: boolean; reason?: string }
 }
 
 // ── /api/health ───────────────────────────────────────────────────────────────

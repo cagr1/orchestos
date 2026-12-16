@@ -35,13 +35,19 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   lanza si el modelo no está en el catálogo. Pasar a aviso con costo desconocido exige `usd: number | null` de punta a
   punta (`RunRecord.usd_cost`, `ExecutorOutcome.usd`, CLI, evals, `graph-runner.ts:531`, UI `—`); la primera vuelta
   de USO.70.2 lo intentó y rompió 9 consumidores. Ítem propio; no daña hoy (solo modelos nuevos sin precio).
-- [ ] **USO.108 — El aviso "Actualización disponible" ya no salta.** Compara HEAD del árbol principal
+- [x] **USO.108 — El aviso "Actualización disponible" ya no salta.** Compara HEAD del árbol principal
   (`src/dashboard/handlers/dashboard-build.ts:27`), que desde PROC.6 solo avanza con `git pull`. Propuesta: `git fetch`
   periódico contra `origin/master`, cuántos commits nuevos y botón Actualizar (`pull --ff-only` + reinicio del
   dashboard; si no es seguro, dice por qué). GO de Carlos 12-15, junto con UX.1 (el aviso pasa a la barra de estado).
 
 ### 2. Interfaz de Dev — spec `docs/specs/UX.md`, corte en `docs/specs/UX.1.md`
 
+  Hecho (12-16): `git fetch` cada 10 min, commits nuevos y botón Actualizar en la barra de estado
+  (`DashboardUpdatesEntry.tsx`, ícono propio); POST revalida (rama, divergencia, turno o tarea activos), `pull
+  --ff-only`, `install` si cambió `bun.lock`, `build:app` y reinicio desacoplado que solo apaga el viejo cuando el
+  nuevo cargó (`restart.ts`, `--wait-free-port`). Banner flotante eliminado. qa Codex: 5 hallazgos corregidos con test
+  (reemplazo que muere, install al reintentar, turno durante el lanzamiento, timeouts, credenciales en URLs). Gate en
+  vivo ×2 con clon atrasado: `docs/done/evidence/USO.108/`. Ejecutado por: Codex (criterio) + Opus.
 - [ ] **UX.1 — Un solo reparto de espacio en Dev.** (revisión UX de Carlos, 12-15, GO; `docs/specs/UX.md` § 01)
   Inspector y Browser son dos `ResizableAside` con anchos guardados por separado (`OrcaRightInspector.tsx:521`,
   `App.tsx:3081`, `ResizableAside.tsx:28`): a 1024 se pierde el menú, el aviso de versión tapa la URL y un destino

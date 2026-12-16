@@ -36,7 +36,6 @@ import {
   stopActiveChatTurn as stopActiveChatSession,
   type TimelineResponse,
 } from './api/chat'
-import { type DashboardBuildResponse, getDashboardBuild, staleBuild } from './api/dashboardBuild'
 import { getProjectContext } from './api/project'
 import {
   chooseProject,
@@ -154,7 +153,6 @@ import {
   type SettingsSection,
 } from './components/settings/OrchestSettingsView'
 import { projectsWithApprovals, threadsWithApprovals } from './components/thread/taskCards'
-import { Banner, BannerDescription, BannerTitle } from './components/ui/banner'
 import {
   SESSION_POLL_INTERVAL_MS,
   useAttentionNotifications,
@@ -411,9 +409,6 @@ export default function App() {
   })
   const [refreshingUsage, setRefreshingUsage] = useState(false)
   const usageAbortRef = useRef<AbortController | null>(null)
-  const [dashboardBuild, setDashboardBuild] = useState<DashboardBuildResponse | null>(null)
-  const [dismissedBuilds, setDismissedBuilds] = useState<Set<string>>(() => new Set())
-  const staleDashboard = dashboardBuild ? staleBuild(dashboardBuild) : null
   const [historySessions, setHistorySessions] = useState<HistorySession[]>([])
   const [projectError, setProjectError] = useState<string | null>(null)
 
@@ -1427,24 +1422,6 @@ export default function App() {
       usageAbortRef.current?.abort()
     }
   }, [currentProjectId, refreshUsage])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const refresh = async () => {
-      try {
-        const info = await getDashboardBuild(controller.signal)
-        if (!controller.signal.aborted) setDashboardBuild(info)
-      } catch {
-        // Keep the last successful build info when the dashboard is temporarily unavailable.
-      }
-    }
-    void refresh()
-    const timer = window.setInterval(() => void refresh(), 60_000)
-    return () => {
-      window.clearInterval(timer)
-      controller.abort()
-    }
-  }, [])
 
   // Mode change handler that tracks previous mode
   const handleModeChange = (newMode: AppMode) => {
@@ -2571,32 +2548,6 @@ export default function App() {
       className="h-screen w-screen flex flex-col bg-app-bg text-app font-sans overflow-hidden"
     >
       <TooltipProvider>
-        {staleDashboard && dashboardBuild?.headCommit && (
-          <div className="fixed right-4 top-14 z-[60] w-80 rounded-control bg-app-surface shadow-2xl">
-            <Banner
-              key={dashboardBuild.headCommit}
-              status="info"
-              dismissible
-              open={!dismissedBuilds.has(dashboardBuild.headCommit)}
-              onDismiss={() => {
-                const commit = dashboardBuild.headCommit
-                if (commit) setDismissedBuilds((previous) => new Set(previous).add(commit))
-              }}
-            >
-              <BannerTitle>
-                {language === 'es' ? 'Actualización disponible' : 'Update available'}
-              </BannerTitle>
-              <BannerDescription>
-                {language === 'es'
-                  ? 'Reinicia el dashboard para verla.'
-                  : 'Restart the dashboard to see it.'}{' '}
-                <span className="font-mono">
-                  {staleDashboard.from} → {staleDashboard.to}
-                </span>
-              </BannerDescription>
-            </Banner>
-          </div>
-        )}
         {confirmation && (
           <ConfirmDialog
             title={confirmation.kind === 'delete' ? 'Delete this chat?' : 'Archive this agent?'}
@@ -3242,6 +3193,7 @@ export default function App() {
           </div>
         </div>
         <ShellStatusBar
+          language={language}
           servers={
             mode === 'dev' && currentProjectId
               ? {

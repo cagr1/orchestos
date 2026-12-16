@@ -2108,7 +2108,8 @@ program
   .description('Start the local dashboard server')
   .option('--port <n>', 'Port to listen on', '4242')
   .option('--no-open', 'Do not open the dashboard in a browser')
-  .action(async (opts: { port?: string; open?: boolean }) => {
+  .option('--wait-free-port', 'Wait up to 15 seconds for the dashboard port')
+  .action(async (opts: { port?: string; open?: boolean; waitFreePort?: boolean }) => {
     const { startServer } = await import('./dashboard/server.ts')
     const port = parseInt(opts.port ?? '4242', 10)
 
@@ -2132,7 +2133,13 @@ program
 
     ensureFreshUiBundle(root)
 
-    const { url } = startServer(port)
+    if (opts.waitFreePort) {
+      const { RESTART_READY, waitForDashboardPort } = await import('./dashboard/restart.ts')
+      console.log(RESTART_READY)
+      await waitForDashboardPort(port)
+    }
+    const { url, checkForDashboardUpdates } = startServer(port)
+    checkForDashboardUpdates()
     console.log(`[dashboard] Open ${url} in your browser`)
     if (process.stdout.isTTY && opts.open !== false) {
       const command =

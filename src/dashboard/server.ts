@@ -6,6 +6,7 @@ import { getChatSession } from '../db/chat-sessions.ts'
 import { reconcileChatTurns } from '../db/chat-turns.ts'
 import { listProjects as attemptProjects } from '../db/projects.ts'
 import { listRunsByTaskId as attemptRuns } from '../db/runs.ts'
+import { listTaskRunWatch } from '../db/task-run-watch.ts'
 import { stopPreviewProxies } from '../preview/proxy.ts'
 import { pruneAttempts } from '../run/attempts.ts'
 import { applyCliSearchPath } from '../run/executors/cli-discovery.ts'
@@ -54,11 +55,14 @@ import {
   handleApiChatSessionTurnStatus,
   handleApiSessionMessageDecision,
 } from './handlers/chat-sessions.ts'
-import { interruptActiveChatTurns } from './handlers/chat-turn-registry.ts'
+import { hasActiveChatTurns, interruptActiveChatTurns } from './handlers/chat-turn-registry.ts'
 import { handleApiCliUpdates } from './handlers/cli-update-status.ts'
 import { handleApiClisGet, handleApiClisSet } from './handlers/clis.ts'
 import { handleApiConfigGet, handleApiConfigInit, handleApiConfigSet } from './handlers/config.ts'
-import { createDashboardBuildHandler } from './handlers/dashboard-build.ts'
+import {
+  createDashboardBuildHandler,
+  type DashboardBuildHandler,
+} from './handlers/dashboard-build.ts'
 import {
   handleApiExplorerFile,
   handleApiExplorerSearch,
@@ -201,7 +205,8 @@ import {
   DashboardProjectError,
   isGeneralScopeRequest,
 } from './project-context.ts'
-import { installShutdownSignals } from './shutdown-signals.ts'
+import { launchDashboardRestart } from './restart.ts'
+import { installShutdownSignals, SHUTDOWN_GRACE_MS } from './shutdown-signals.ts'
 import { createTerminalSession, resolveShellCommand, stopTerminalSessions } from './terminal.ts'
 import { DEFAULT_PORT } from './types.ts'
 import { ensureFreshUiBundle, uiBundleWarning, withUiBundleWarning } from './ui-bundle.ts'
@@ -229,7 +234,7 @@ async function withDashboardProject(
 export async function route(
   req: Request,
   port: number,
-  dashboardBuild?: () => Response,
+  dashboardBuild?: DashboardBuildHandler,
 ): Promise<Response> {
   const url = new URL(req.url)
   const method = req.method
@@ -819,8 +824,20 @@ export async function route(
   if (method === 'GET' && url.pathname === '/api/health') {
     return withDashboardProject(req, (project) => handleApiHealth(project.root))
   }
-  if (method === 'GET' && url.pathname === '/api/dashboard-build') {
-    return dashboardBuild ? dashboardBuild() : errorResponse('Dashboard not started', 503)
+  if (
+    method === 'GET' &&
+    (url.pathname === '/api/dashboard/build' || url.pathname === '/api/dashboard-build')
+  ) {
+    const language = url.searchParams.get('language') === 'es' ? 'es' : 'en'
+    return dashboardBuild
+      ? dashboardBuild.get(language)
+      : errorResponse('Dashboard not started', 503)
+  }
+  if (method === 'POST' && url.pathname === '/api/dashboard/update') {
+    const language = url.searchParams.get('language') === 'es' ? 'es' : 'en'
+    return dashboardBuild
+      ? dashboardBuild.post(language)
+      : errorResponse('Dashboard not started', 503)
   }
   if (method === 'GET' && url.pathname === '/api/providers/local') {
     return handleApiProvidersLocal()
@@ -921,13 +938,41 @@ type TerminalSocketData = {
   processId?: string
 }
 
+function hasActiveTaskRuns(): boolean {
+  try {
+    return listTaskRunWatch().some(({ pid }) => {
+      try {
+        process.kill(pid, 0)
+        return true
+      } catch (error) {
+        return (error as NodeJS.ErrnoException).code !== 'ESRCH'
+      }
+    })
+  } catch {
+    return true
+  }
+}
+
 export function startServer(
   port = DEFAULT_PORT,
   terminalCommand?: string[],
-): { server: any; url: string } {
+): { server: any; url: string; checkForDashboardUpdates: () => void } {
   applyCliSearchPath()
   const { packageRoot } = resolveDashboardPaths(new URL('../cli.ts', import.meta.url).href)
-  const dashboardBuild = createDashboardBuildHandler(packageRoot)
+  const dashboardBuild = createDashboardBuildHandler(packageRoot, {
+    hasActiveChatTurns,
+    hasActiveTaskRuns,
+    launchRestart: () => launchDashboardRestart(packageRoot, server.port ?? port),
+    shutdown: () => {
+      const force = setTimeout(() => process.exit(0), SHUTDOWN_GRACE_MS)
+      void cleanUp(false)
+        .catch((error) => console.error('[dashboard] Restart cleanup failed', error))
+        .finally(() => {
+          clearTimeout(force)
+          process.exit(0)
+        })
+    },
+  })
   const dashboardToken = loadOrCreateDashboardToken()
   const terminalSessions = new WeakMap<object, ReturnType<typeof createTerminalSession>>()
   const processSubscriptions = new WeakMap<object, () => void>()
@@ -948,6 +993,7 @@ export function startServer(
       if (
         req.method === 'POST' &&
         (/^\/api\/providers\/[^/]+\/update$/.test(url.pathname) ||
+          url.pathname === '/api/dashboard/update' ||
           url.pathname === '/api/chat' ||
           url.pathname === '/api/verification')
       )
@@ -1115,13 +1161,13 @@ export function startServer(
     return stop(...args)
   }
   server.stop = stopWithCodex
-  uninstallSignals = installShutdownSignals(async () => {
-    await server.stop(true)
-    await childrenStopped
-  })
+  async function cleanUp(closeActiveConnections: boolean) {
+    await Promise.all([server.stop(closeActiveConnections), childrenStopped])
+  }
+  uninstallSignals = installShutdownSignals(() => cleanUp(true))
   const url = `http://localhost:${server.port}`
   console.log(`[dashboard] Server running at ${url}`)
-  return { server, url }
+  return { server, url, checkForDashboardUpdates: () => void dashboardBuild.start() }
 }
 
 if (import.meta.main) {
@@ -1131,5 +1177,5 @@ if (import.meta.main) {
   const port = parseInt(process.env.PORT ?? String(DEFAULT_PORT), 10)
   const { packageRoot } = resolveDashboardPaths(new URL('../cli.ts', import.meta.url).href)
   ensureFreshUiBundle(packageRoot)
-  startServer(port)
+  startServer(port).checkForDashboardUpdates()
 }

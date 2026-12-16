@@ -12,6 +12,10 @@ interface ActiveChatTurn {
 
 const activeTurns = new Map<string, ActiveChatTurn>()
 
+export function hasActiveChatTurns(): boolean {
+  return activeTurns.size > 0
+}
+
 export function interruptActiveChatTurns(): void {
   for (const [sessionId, turn] of activeTurns) {
     interruptChatTurn(turn.turnId)

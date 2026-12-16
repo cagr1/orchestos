@@ -1,0 +1,10 @@
+USO.108 gate en vivo — 2026-12-16, Opus. Clon temporal en master atrasado 1 commit contra un origin local (bare).
+Dashboard en :4343 con HOME temporal desde el clon (HEAD c20c5d4e = master + USO.108).
+Playwright 1440x900: entrada de la barra de estado "1 new" (ícono CircleArrowUp, distinto del de CLIs) →
+popover con "b0b302a3 gate: commit nuevo en origin" y botón Update → "Updating…" → git pull --ff-only →
+build:app → reinicio desacoplado (--wait-free-port; nuevo PID en :4343) → la página se recarga sola
+(performance.timeOrigin cambió) y la entrada desaparece (0). HEAD del clon tras el gate: b0b302a3.
+Captura: popover-y-actualizando.png. Hallazgo corregido en el gate: el ícono era el mismo Download que la entrada
+de actualizaciones de CLI ("↓ 1" junto a "↓ 1 new").
+Gate 2 (tras los 5 hallazgos de qa Codex): mismo recorrido; el proceso nuevo imprime "restart ready" antes de que el
+viejo salga (1 en dashboard.log), pull a 5cff40c1, recarga sola, entrada desaparece.
