@@ -18,6 +18,9 @@ Browser levanta el servidor con un clic y abre la página sola (USO.106 `ef51dfc
 15-12 noche (Opus + Codex): test intermitente de `generic-cli` con reloj inyectado (USO.103 `43e8902e`); la tarjeta
 no pierde pasos al relanzar, cursor por `id` (NORTE.2.6c `115cbeed`); un reintento tras 5 min de inactividad en
 Claude, Codex exec, app-server y OpenCode (NORTE.2.6b `23bdc81a`, `a5012da9`, `b9d95f77`; sin prueba en vivo).
+15-12 cierre (Opus): poda de docs — PLAN sin cerrados, specs y auditorías a `docs/done/`, un `PRODUCT.md`
+(`6ddb6108`); `IDEAS.md` con 8 ideas con criterio (`4ecdfb06`); cruce vault ↔ OrchestOS de skills y herramientas
+(`docs/reference/vault-cruce-2026-12-15.md`, `d0fdbf30`); revisión UX de Carlos → UX.1/2a/2b/3 (`c7ddfb8e`).
 
 ## Orden — todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
