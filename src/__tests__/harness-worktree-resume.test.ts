@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout, spyOn, test } from 'bun:test'
 import {
   existsSync,
   mkdirSync,
@@ -32,6 +32,9 @@ import { RunLogger } from '../run/logger.ts'
 import { createWorktree, git, openWorktree } from '../run/sandbox.ts'
 import { loadTasks, saveTasks, updateTaskStatus } from '../tasks/loader.ts'
 import type { Task } from '../tasks/schema.ts'
+
+// Cada test crea worktrees y hace merges con git real; en CI pasan de los 5 s por defecto.
+setDefaultTimeout(15_000)
 
 const previous = { home: process.env.ORCHESTOS_HOME, key: process.env.OPENROUTER_API_KEY }
 let qaOutput = ''
