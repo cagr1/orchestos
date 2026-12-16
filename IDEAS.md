@@ -5,6 +5,12 @@ Code, harness liviano). Detalle de cada una (`#N`): `docs/done/ideas-2026-07.md`
 
 ## Próximas
 
+- **Comparar harnesses: OrchestOS vs Claude Code vs Codex directo** — misma tarea en tres copias del proyecto (mismo
+  commit, pedido, modelo y esfuerzo); medir tokens por tipo (entrada, cache read, salida) en dólares equivalentes,
+  rondas hasta un resultado aceptable, tiempo y calidad; 2–3 corridas por harness. Usage ya lee los transcripts de
+  Claude y Codex por carpeta (`src/usage/cli-transcripts-reader.ts`), también los de sesiones directas (sin probar en
+  vivo). Objetivo: saber con cifras cuánto sube el nivel el sistema (Carlos, 2026-12-16).
+
 - **Pestañas en el panel derecho** — como Claude Desktop: un (+) abre otra instancia de Browser, Terminal o Archivos
   en el mismo panel (varias a la vez, cada una con su estado), más Changes con +/− y atajos. Extiende el selector de
   UX.1; iOS Simulator queda para cuando el producto madure (Carlos, 2026-12-16).
