@@ -22,11 +22,7 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 1. Cerrar lo casi hecho
 
-- [x] **USO.108 — El aviso "Actualización disponible" ya no salta.** Compara HEAD del árbol principal
-  (`src/dashboard/handlers/dashboard-build.ts:27`), que desde PROC.6 solo avanza con `git pull`. Propuesta: `git fetch`
-  periódico contra `origin/master`, cuántos commits nuevos y botón Actualizar (`pull --ff-only` + reinicio del
-  dashboard; si no es seguro, dice por qué). GO de Carlos 12-15, junto con UX.1 (el aviso pasa a la barra de estado).
-
+Etapa cerrada el 12-16: USO.108, USO.70.4 y USO.70 en `docs/done/bloque-USO.md`.
 ### 2. Interfaz de Dev — spec `docs/specs/UX.md`, corte en `docs/specs/UX.1.md`
 
   Hecho (12-16): `git fetch` cada 10 min, commits nuevos y botón Actualizar en la barra de estado

@@ -4,14 +4,6 @@
   "note": "Derivado, no editar a mano — bun run plan:status regenera.",
   "items": [
     {
-      "id": "USO.108",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "1. Cerrar lo casi hecho",
-      "title": "El aviso \"Actualización disponible\" ya no salta",
-      "status": "done",
-      "closedDate": null
-    },
-    {
       "id": "UX.1",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "2. Interfaz de Dev — spec `docs/specs/UX.md`, corte en `docs/specs/UX.1.md`",

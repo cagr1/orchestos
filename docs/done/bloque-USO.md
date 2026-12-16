@@ -1401,3 +1401,10 @@ Movidos desde `PLAN.md` el 2026-12-15.
   `--max-cost` avisa y aplica al gasto medido; el grafo ya no pierde el gasto de reintentos. 2 rondas de qa Codex
   (4 hallazgos, todos con test). Suite 3932/0. Evidencia `docs/done/evidence/USO.70.4-live.json`.
   Ejecutado por: Codex (criterio) + Opus.
+
+- [x] **USO.108 — El aviso "Actualización disponible" ya no salta.** Compara HEAD del árbol principal
+  (`src/dashboard/handlers/dashboard-build.ts:27`), que desde PROC.6 solo avanza con `git pull`. Propuesta: `git fetch`
+  periódico contra `origin/master`, cuántos commits nuevos y botón Actualizar (`pull --ff-only` + reinicio del
+  dashboard; si no es seguro, dice por qué). GO de Carlos 12-15, junto con UX.1 (el aviso pasa a la barra de estado).
+  Texto visible: "N nuevos"/"N new" y "Reiniciar"/"Restart" (la entrada dice cuánto hay; el ícono solo no da el
+  número), "Actualizar"/"Actualizando…" (acción y estado del botón) y la razón cuando no es seguro (una línea).
