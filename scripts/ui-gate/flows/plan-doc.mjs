@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { run } from '../lib.mjs'
@@ -139,11 +139,17 @@ export default async function planDoc({ page, api, step, visible, cleanup, conso
 
   const repoProject = (projects.data ?? []).find((item) => item.path === process.cwd())
   if (!repoProject) throw new Error('repository project was not registered')
+  // Un ID leído del PLAN.md real: un literal fijo se rompe cuando la poda lo borra,
+  // y los proyectos temporales del flujo ya contienen "UI.10.A" en su nombre.
+  const repoItemId = readFileSync(join(process.cwd(), 'PLAN.md'), 'utf8').match(
+    /^\s*- \[[ x]\] \*\*([A-Z]+\.\d+[a-z]?)\b/m,
+  )?.[1]
+  if (!repoItemId) throw new Error('PLAN.md has no checklist item with an ID')
   await openProjectPlan(process.cwd())
   await step(
     'repository PLAN.md item visible',
-    await visible(page.getByText('UI.10.A', { exact: false })),
-    'real repository plan item',
+    await visible(page.getByText(repoItemId, { exact: false }).first()),
+    `real repository plan item ${repoItemId}`,
   )
   await step('no browser console errors', consoleErrors().length === 0, consoleErrors().join('; '))
 }
