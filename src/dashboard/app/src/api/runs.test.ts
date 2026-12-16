@@ -23,3 +23,23 @@ it('VER.3.1: la evidencia de un criterio ejecutable muestra fuente y detalle', (
     .map((e) => e.rationale)
   expect(rationales).toEqual(['browser: not visible at 390px', 'a.html: <h1>'])
 })
+
+it('VER.3.2 maps every criterion source to its label', () => {
+  const item = mapRunRow({
+    id: 'r1',
+    taskId: 't1',
+    elapsedMs: 0,
+    qaCriteria: [
+      { text: 'manifest', pass: true, kind: 'file', evidence: { source: 'check', detail: 'ok' } },
+      { text: 'form', pass: true, kind: 'dom', evidence: { source: 'browser', detail: 'ok' } },
+      { text: 'photo', pass: true, kind: 'visual', source: 'judge' },
+      { text: 'copy', pass: false, kind: 'judgment', source: 'judge' },
+    ],
+  } as Parameters<typeof mapRunRow>[0])
+  expect(item.qaEvaluation.map(({ label }) => label)).toEqual([
+    'Checked',
+    'Browser',
+    'Screenshot',
+    'Judgment',
+  ])
+})

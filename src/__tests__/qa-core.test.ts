@@ -165,6 +165,50 @@ describe('computeFileDiffs', () => {
 })
 
 describe('runQA and parseVerdict', () => {
+  const screenshot = '/verify/project/task/1/390-01.png'
+  it.each([
+    { name: 'captura válida', screenshots: [screenshot], file: screenshot, pass: true },
+    { name: 'ruta inventada', screenshots: [screenshot], file: '/invented.png', pass: false },
+    { name: 'sin capturas', screenshots: [], file: screenshot, pass: false },
+    {
+      name: 'juez API',
+      screenshots: [screenshot],
+      file: screenshot,
+      pass: false,
+      judgeAgent: 'api' as const,
+    },
+  ])('VER.3.2 — $name', async ({ screenshots, file, pass, judgeAgent }) => {
+    const text = 'La portada muestra la foto del café'
+    let prompt = ''
+    const evidence = { file, excerpt: 'Se ve la foto del café en la portada' }
+    const result = await runQA({
+      description: text,
+      output: [],
+      written: [],
+      model: 'test-model',
+      acceptance_criteria: [{ text, kind: 'visual' }],
+      screenshots,
+      judgeAgent,
+      checksResults: [],
+      provider: providerReply(
+        JSON.stringify({ verdict: 'pass', criteria: [{ text, pass: true, evidence }] }),
+        (content) => {
+          prompt = content
+        },
+      ),
+    })
+    expect(result.verdict).toBe(pass ? 'pass' : 'fail')
+    expect(result.criteria?.[0]).toMatchObject({ text, pass, kind: 'visual', source: 'judge' })
+    if (!screenshots.length || judgeAgent === 'api') {
+      expect(result.criteria?.[0]?.reason).toBe('no screenshots: visual criterion not checked')
+      expect(prompt).not.toContain(screenshot)
+    } else {
+      expect(prompt).toContain('## Screenshots (open each before judging a visual criterion)')
+      expect(prompt).toContain(screenshot)
+      if (pass) expect(result.criteria?.[0]?.evidence).toEqual(evidence)
+    }
+  })
+
   for (const scenario of [
     { pass: true, real: true, verdict: 'pass', unverified: true },
     { pass: false, real: true, verdict: 'fail', unverified: undefined },
@@ -225,7 +269,9 @@ describe('runQA and parseVerdict', () => {
   it('R.3 accepts exactly A+B with literal evidence and preserves their identities', async () => {
     const result = await checkCriteria([criterion('A'), criterion('B')])
     expect(result.verdict).toBe('pass')
-    expect(result.criteria).toEqual([criterion('A'), criterion('B')])
+    expect(result.criteria).toEqual(
+      ['A', 'B'].map((text) => ({ ...criterion(text), kind: 'judgment', source: 'judge' })),
+    )
     expect(result.reason).toBe('model claims success')
   })
 

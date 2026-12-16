@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import type { Check, Criterion, CriterionKind, WebCriterion } from '../tasks/schema.ts'
-import { criterionText, isJudgedCriterion } from '../tasks/schema.ts'
+import { isJudgedCriterion } from '../tasks/schema.ts'
 import type { CheckResult } from './checks.ts'
 import { resolveProjectPath } from './path-policy.ts'
 
@@ -49,8 +49,8 @@ export function criterionLine(
 }
 
 /** Los que juzga el LLM: `visual`, `judgment` y los strings legados. */
-export function judgedCriteria(criteria: Criterion[] | undefined): string[] {
-  return (criteria ?? []).filter(isJudgedCriterion).map(criterionText)
+export function judgedCriteria(criteria: Criterion[] | undefined) {
+  return (criteria ?? []).filter(isJudgedCriterion)
 }
 
 function indexed<K extends CriterionKind>(

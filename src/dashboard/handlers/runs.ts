@@ -1,3 +1,4 @@
+import { basename } from 'node:path'
 import {
   deleteRun,
   getRun,
@@ -17,6 +18,7 @@ import { parseReadAudit } from '../../run/read-audit.ts'
 import { git } from '../../run/sandbox.ts'
 import { listDirtyFiles } from '../../run/sandbox-policy.ts'
 import { type CostBreakdownEntry, parseCostBreakdownJson } from '../../run/transcript-parser.ts'
+import { recordedVerifyShots } from '../../verify/shots.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
 import type {
   ContextWarningEntry,
@@ -124,13 +126,8 @@ export function runRecordToRow(r: RunRecord): RunRow {
     result: r.result,
     executorReply: r.executor_reply ?? null,
     qaModel: r.qa_model,
-    qaCriteria: parseJsonArray<{
-      text: string
-      pass: boolean
-      unverified?: boolean
-      kind?: string
-      evidence?: { file: string; excerpt: string } | { source: 'check' | 'browser'; detail: string }
-    }>(r.qa_criteria_json),
+    screenshots: recordedVerifyShots(r).map((path) => basename(path)),
+    qaCriteria: parseJsonArray<RunRow['qaCriteria'][number]>(r.qa_criteria_json),
     model: r.model,
     provider: r.provider,
     readAudit: parseReadAudit(r.read_audit_json),

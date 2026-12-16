@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { createPatch } from 'diff'
+import type { RoleAgent } from '../config/schema.ts'
 import {
   qaCheckLine,
   qaChecksNone,
@@ -17,6 +18,7 @@ import {
 import type { ProviderClient } from '../providers/index.ts'
 import type { SkillDef } from '../skills/registry.ts'
 import { buildSections } from '../skills/targets/_shared.ts'
+import type { JudgedCriterion } from '../tasks/schema.ts'
 import type { CheckResult } from './checks.ts'
 import type { FileChange } from './contract.ts'
 
@@ -27,7 +29,10 @@ interface QAEvidence {
 
 interface QACriterionResult {
   text: string
+  kind: JudgedCriterion['kind']
+  source: 'judge'
   pass: boolean
+  reason?: string
   unverified?: boolean
   evidence?: QAEvidence
 }
@@ -115,13 +120,16 @@ export function computeFileDiffs(
 
 // Nombre que ninguna ruta relativa de output puede tener (no pisa un archivo real "scope-check").
 export const SCOPE_EVIDENCE_FILE = '<scope-check>'
+const NO_SCREENSHOTS = 'no screenshots: visual criterion not checked'
 
 export async function runQA(opts: {
   description: string
   output: string[]
   written: FileChange[]
   model: string
-  acceptance_criteria?: string[]
+  acceptance_criteria?: Array<string | JudgedCriterion>
+  screenshots?: readonly string[]
+  judgeAgent?: RoleAgent
   checksResults: CheckResult[]
   provider: ProviderClient
   /**
@@ -144,19 +152,39 @@ export async function runQA(opts: {
     .join('\n\n')
   const scopeBlock = opts.changedPaths ? qaScopeBlock(opts.changedPaths.join(', ') || '(none)') : ''
 
-  const hasCriteria = opts.acceptance_criteria && opts.acceptance_criteria.length > 0
+  const criteria = (opts.acceptance_criteria ?? []).map(
+    (criterion): JudgedCriterion =>
+      typeof criterion === 'string' ? { text: criterion, kind: 'judgment' } : criterion,
+  )
+  const visualCriteria = criteria.filter(({ kind }) => kind === 'visual')
+  const screenshots =
+    visualCriteria.length && opts.judgeAgent !== 'api' ? (opts.screenshots ?? []) : []
+  const hasCriteria = criteria.length > 0
 
   const gateBlock = (opts.gateSkills ?? [])
     .filter((s) => s.id !== 'qa-structured')
     .map((s) => qaGateBlock(s.name, buildSections(s).join('\n\n')))
     .join('\n')
 
-  const system = qaSystem(Boolean(hasCriteria), SCOPE_EVIDENCE_FILE) + gateBlock
+  const system =
+    qaSystem(hasCriteria, SCOPE_EVIDENCE_FILE) +
+    gateBlock +
+    (screenshots.length
+      ? '\nFor visual criteria identified in the Screenshots section, cite the absolute screenshot path and describe what you see as evidence.excerpt.'
+      : '')
 
   const criteriaBlock = hasCriteria
-    ? qaCriteriaBlock(opts.acceptance_criteria!.map((c, i) => `${i + 1}. ${c}`).join('\n'))
+    ? qaCriteriaBlock(criteria.map(({ text }, i) => `${i + 1}. ${text}`).join('\n'))
     : ''
 
+  const screenshotBlock = screenshots.length
+    ? [
+        '',
+        '## Screenshots (open each before judging a visual criterion)',
+        `Visual criteria: ${criteria.flatMap(({ kind }, i) => (kind === 'visual' ? [i + 1] : [])).join(', ')}.`,
+        ...screenshots.map((path) => `- ${path}`),
+      ].join('\n')
+    : ''
   const userContent = qaUserContent({
     description: opts.description,
     criteria: criteriaBlock,
@@ -174,14 +202,28 @@ export async function runQA(opts: {
   const resp = await opts.provider.chat({
     model: opts.model,
     system,
-    messages: [{ role: 'user', content: userContent }],
+    messages: [{ role: 'user', content: userContent + screenshotBlock }],
+    ...(screenshots.length ? { readDirs: [...new Set(screenshots.map(dirname))] } : {}),
   })
 
   const evidenceSources =
     scopeBlock && !opts.written.some((f) => f.path === SCOPE_EVIDENCE_FILE)
       ? [...opts.written, { path: SCOPE_EVIDENCE_FILE, content: scopeBlock }]
       : opts.written
-  const parsed = parseVerdict(resp.text, opts.acceptance_criteria ?? [], evidenceSources)
+  const parsed = parseVerdict(resp.text, criteria, evidenceSources, screenshots)
+  if (visualCriteria.length && !screenshots.length) {
+    parsed.verdict = 'fail'
+    parsed.reason =
+      visualCriteria.length === criteria.length
+        ? NO_SCREENSHOTS
+        : `${NO_SCREENSHOTS} · ${parsed.reason}`
+    parsed.criteria = criteria.flatMap(({ text, kind }, index) => {
+      if (kind === 'visual')
+        return [{ text, kind, source: 'judge', pass: false, reason: NO_SCREENSHOTS }]
+      const result = parsed.criteria?.[index]
+      return result ? [result] : []
+    })
+  }
   return {
     verdict: parsed.verdict,
     reason: parsed.reason,
@@ -206,8 +248,9 @@ function parseCompleteJson(raw: string): { value?: unknown; parseError?: true } 
 
 function parseVerdict(
   raw: string,
-  expectedCriteria: string[],
+  expectedCriteria: JudgedCriterion[],
   written: FileChange[],
+  screenshots: readonly string[],
 ): { verdict: 'pass' | 'fail'; reason: string; criteria?: QACriterionResult[] } {
   const parsed = parseCompleteJson(raw)
   if (parsed.parseError) {
@@ -225,8 +268,8 @@ function parseVerdict(
   if (expectedCriteriaCount === 0) return { verdict: v, reason }
 
   if (
-    new Set(expectedCriteria).size !== expectedCriteriaCount ||
-    expectedCriteria.some((text) => !text.trim())
+    new Set(expectedCriteria.map(({ text }) => text)).size !== expectedCriteriaCount ||
+    expectedCriteria.some(({ text }) => !text.trim())
   ) {
     return {
       verdict: 'fail',
@@ -243,24 +286,20 @@ function parseVerdict(
     }
   }
 
-  // K.4a — un juez QA puede citar un excerpt plausible que nunca aparece en el
-  // archivo (evidencia fabricada). K.1 solo exigía evidencia no vacía; esto
-  // verifica que sea una cita LITERAL del contenido real escrito, sin costo de
-  // un segundo LLM.
+  // El juicio debe citar texto literal; la evidencia visual identifica una captura del intento.
   const byPath = new Map(written.map((f) => [f.path, f.content]))
 
   let identityMismatch = false
   const criteria: QACriterionResult[] = (o.criteria as unknown[]).map((c, index) => {
+    const { text: expectedText, kind } = expectedCriteria[index]!
     if (c === null || typeof c !== 'object' || Array.isArray(c)) {
-      const expectedText = expectedCriteria[index] ?? ''
       if (!identityMismatch) {
         identityMismatch = true
         reason = `QA criterion results must match the original text and order exactly (criterion ${index + 1}: got "?")`
       }
-      return { text: expectedText, pass: false }
+      return { text: expectedText, kind, source: 'judge', pass: false }
     }
     const cr = c as Record<string, unknown>
-    const expectedText = expectedCriteria[index] ?? ''
     const rawCriterionText = typeof cr.text === 'string' ? cr.text : '?'
     const matchesOriginal =
       typeof cr.text === 'string' &&
@@ -281,13 +320,18 @@ function parseVerdict(
         ? { file: rawEvidence.file, excerpt: rawEvidence.excerpt }
         : undefined
     const evidenceIsReal =
-      evidence !== undefined && (byPath.get(evidence.file) ?? '').includes(evidence.excerpt)
+      evidence !== undefined &&
+      (kind === 'visual'
+        ? screenshots.includes(evidence.file)
+        : (byPath.get(evidence.file) ?? '').includes(evidence.excerpt))
     const pass = matchesOriginal && cr.pass === true && evidenceIsReal
     return {
       text: expectedText,
+      kind,
+      source: 'judge',
       pass,
-      ...(pass && cr.unverified === true ? { unverified: true } : {}),
-      ...(evidence ? { evidence } : {}),
+      ...(kind === 'judgment' && pass && cr.unverified === true ? { unverified: true } : {}),
+      ...(evidence && (kind === 'judgment' || evidenceIsReal) ? { evidence } : {}),
     }
   })
 

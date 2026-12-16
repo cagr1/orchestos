@@ -812,3 +812,10 @@ de la tarea. El gasto de QA medido se conserva en el subtotal.
 Si un reintento de Codex falla con uso recuperado sin precio, la fila y el resultado también
 conservan la bandera.
 **Fuente**: `docs/specs/USO.70.4.md`.
+
+## 2026-12-16 America/Guayaquil — Codex (ejecutor VER.3.2)
+
+**Regla tocada**: `src/run/harness.ts`, evidencia de verificación web.
+**Clasificación**: RESPETÓ.
+**Por qué**: vincula las capturas del intento al registro del run y las pasa al juez visual.
+**Fuente**: `docs/specs/VER.3.2.md`.

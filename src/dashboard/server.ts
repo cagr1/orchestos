@@ -101,6 +101,7 @@ import {
   handleApiPreviewProxy,
   handleApiPreviewShot,
   handleApiPreviewUrl,
+  handleApiVerifyShot,
 } from './handlers/previews.ts'
 import { handleApiProfileGet, handleApiProfilePut } from './handlers/profile.ts'
 import {
@@ -281,6 +282,11 @@ export async function route(
   if (method === 'POST' && url.pathname === '/api/runs/analyze') {
     return withDashboardProject(req, (project) => handleApiRunsAnalyze(req, project.id))
   }
+  const verifyShot = url.pathname.match(/^\/api\/runs\/([^/]+)\/screenshots\/([^/]+)$/)
+  if (method === 'GET' && verifyShot)
+    return withDashboardProject(req, (project) =>
+      handleApiVerifyShot(verifyShot[1]!, verifyShot[2]!, project.id),
+    )
   if (method === 'GET' && (url.pathname === '/api/runs' || url.pathname.startsWith('/api/runs/'))) {
     return withDashboardProject(req, (project) => handleApiRuns(url, project.id))
   }

@@ -2,6 +2,7 @@ import type { FileDiffEntry, QaEvaluationItem, RunItem } from '../types/orchesto
 
 interface RunRow {
   id: string
+  projectId?: string | null
   taskId: string | null
   prompt?: string
   allowedOutputs?: string[]
@@ -23,10 +24,14 @@ interface RunRow {
   result?: string | null
   executorReply?: string | null
   qaModel?: string | null
+  screenshots?: string[]
   qaCriteria?: Array<{
     text: string
     pass: boolean
     unverified?: boolean
+    kind?: string
+    source?: 'judge'
+    reason?: string
     evidence?: { file: string; excerpt: string } | { source: 'check' | 'browser'; detail: string }
   }>
   model: string
@@ -64,18 +69,36 @@ export function mapRunRow(row: RunRow): RunItem {
           rationale: row.qaReason || 'No reason recorded',
         }
       : null,
-    ...(row.qaCriteria || []).map((c) => ({
-      kind: 'criterion' as const,
-      criterion: c.text,
-      passed: c.pass,
-      rationale:
-        (c.unverified ? 'Unverified — ' : '') +
-        (c.evidence
-          ? 'source' in c.evidence
-            ? `${c.evidence.source}: ${c.evidence.detail}`
-            : `${c.evidence.file}: ${c.evidence.excerpt}`
-          : 'no evidence in written files'),
-    })),
+    ...(row.qaCriteria || []).map((c): QaEvaluationItem => {
+      const source =
+        c.source ?? (c.evidence && 'source' in c.evidence ? c.evidence.source : undefined)
+      const label =
+        source === 'judge'
+          ? c.kind === 'visual'
+            ? 'Screenshot'
+            : 'Judgment'
+          : source === 'check'
+            ? 'Checked'
+            : source === 'browser'
+              ? 'Browser'
+              : undefined
+      return {
+        kind: 'criterion',
+        criterion: c.text,
+        passed: c.pass,
+        criterionKind: c.kind,
+        source,
+        label,
+        rationale:
+          (c.unverified ? 'Unverified — ' : '') +
+          (c.reason ??
+            (c.evidence
+              ? 'source' in c.evidence
+                ? `${c.evidence.source}: ${c.evidence.detail}`
+                : `${c.evidence.file}: ${c.evidence.excerpt}`
+              : 'no evidence in written files')),
+      }
+    }),
   ].filter((item): item is NonNullable<typeof item> => item !== null)
   return {
     id: row.id,
@@ -111,6 +134,10 @@ export function mapRunRow(row: RunRow): RunItem {
       output: [check.stderr, check.stdout].filter(Boolean).join('\n'),
     })),
     qaEvaluation,
+    screenshots: row.screenshots?.map((name) => ({
+      name,
+      url: `/api/runs/${encodeURIComponent(row.id)}/screenshots/${encodeURIComponent(name)}?project=${encodeURIComponent(row.projectId ?? 'none')}`,
+    })),
     filesAttempted: row.filesAttempted || [],
     filesAuthorized: row.filesAuthorized || [],
     filesBlocked: row.filesBlocked || [],

@@ -1,10 +1,12 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { readBody, z } from '../../boundary/index.ts'
 import { getProjectById } from '../../db/projects.ts'
+import { getRun } from '../../db/runs.ts'
 import { localPreviewUrl } from '../../preview/local-url.ts'
 import { previewDir, validPreviewShotName } from '../../preview/paths.ts'
 import { projectPreviewProxy } from '../../preview/proxy.ts'
+import { recordedVerifyShots, verifyShotFile } from '../../verify/shots.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
 
 export async function handleApiPreviewProxy(req: Request, projectId: string): Promise<Response> {
@@ -77,6 +79,26 @@ export async function handleApiPreviewShot(projectId: string, name: string): Pro
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT')
       return errorResponse('Preview not found', 404)
+    throw error
+  }
+}
+
+export async function handleApiVerifyShot(
+  runId: string,
+  name: string,
+  projectId: string | null,
+): Promise<Response> {
+  const notFound = () => errorResponse('Screenshot not found', 404)
+  if (!validPreviewShotName(name)) return notFound()
+  const run = getRun(runId)
+  if (!run || run.project_id !== projectId) return notFound()
+  const path = recordedVerifyShots(run).find((shot) => basename(shot) === name)
+  const file = path && verifyShotFile(path)
+  if (!file) return notFound()
+  try {
+    return new Response(await readFile(file), { headers: { 'Content-Type': 'image/png' } })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return notFound()
     throw error
   }
 }

@@ -83,7 +83,7 @@ describe('VER.3.1 — resolución de criterios', () => {
   })
 
   it('el juez solo recibe visual, judgment y strings legados', () => {
-    expect(judgedCriteria(criteria)).toEqual(['legado', 'se ve bien'])
+    expect(judgedCriteria(criteria)).toEqual(['legado', { kind: 'visual', text: 'se ve bien' }])
     expect(judgedCriteria(undefined)).toEqual([])
   })
 

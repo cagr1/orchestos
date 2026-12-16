@@ -13,6 +13,7 @@ import { autoRoute } from '../router/auto-route.ts'
 import { clientFromAssignment } from '../router/role-runner.ts'
 import { runTask } from '../run/harness.ts'
 import { RunLogger } from '../run/logger.ts'
+import { uninstrumentedReadAudit } from '../run/read-audit.ts'
 import type { Task } from '../tasks/schema.ts'
 
 const cfg = (roles: OrcheConfig['roles'] = {}): OrcheConfig => ({
@@ -32,6 +33,42 @@ const task: Task = {
 }
 
 describe('role runner', () => {
+  it('forwards QA screenshot directories to runClaudeChat', async () => {
+    let readDirs: string[] | undefined
+    const client = clientFromAssignment(
+      'reviewer',
+      { agent: 'claude', model: 'm' },
+      {
+        cwd: '/project',
+        deps: {
+          claude: async (...args) => {
+            readDirs = args[14]
+            return {
+              text: 'ok',
+              inputTokens: 0,
+              outputTokens: 0,
+              cacheReadTokens: 0,
+              cacheWriteTokens: 0,
+              model: 'm',
+              usd: null,
+              filesRead: null,
+              readAudit: uninstrumentedReadAudit(),
+              contextUsed: null,
+              contextWindow: null,
+            }
+          },
+        },
+      },
+    )
+    await client.provider.chat({
+      model: 'm',
+      system: '',
+      messages: [],
+      readDirs: ['/verify/project/task/1'],
+    })
+    expect(readDirs).toEqual(['/verify/project/task/1'])
+  })
+
   it('forwards API chat input unchanged', async () => {
     let received: unknown
     const provider = {

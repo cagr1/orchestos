@@ -200,6 +200,7 @@ export function defaultChecksFor(output: string[], effectiveRoot: string): Check
 
 export interface CheckResult {
   cmd: string
+  verifyShots?: string[]
   /** Versión observada del ejecutable antes del check, cuando se puede consultar. */
   version?: string
   exitCode: number

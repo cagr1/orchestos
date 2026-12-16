@@ -4,6 +4,14 @@ Rol: `criterio`. Escrito con `/effort xhigh` (2026-12-07). Requiere VER.1.1 y VE
 `docs/specs/VER-rumbo.md` §2 patrón 4 (evaluador sobre comportamiento con capturas; Claude como QA "talked itself into
 approving") y regla de VER.3: lo subjetivo dice "juicio", nunca "verificado".
 
+Criterio: decidir el cableado de `readDirs`/capturas entre harness, role runner y adaptadores sin romper VER.3.1, y la
+regla de evidencia de `visual` en el parser.
+
+Nota 12-16: los `archivo:línea` son de 12-07 y se corrieron; ubicar por símbolo (`runQA` en `harness.ts:~1414`, parser
+en `qa.ts:~250-290`). `CliRoleInput.readDirs` ya existe (`chat-adapters.ts:59`) y un adaptador ya lo pasa
+(`:218`); completar el resto. Hallazgo en vivo de VER.3.1: el `visual` juzgado vuelve sin `kind` en
+`qa_criteria_json` — el punto 4 lo corrige.
+
 ## Por qué
 
 Tras VER.3.1 el juez solo recibe `visual` y `judgment`, pero sigue sin ver la página: `ChatMessage.content` es texto

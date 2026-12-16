@@ -8,6 +8,7 @@ import { StatusBadge } from '../common/StatusBadge'
 import { EmptyState, ErrorState, SkeletonView } from '../common/ViewStateFeedback'
 import { StatStrip } from '../layout/page'
 import { SettingsSegmented } from '../settings/primitives'
+import { RunScreenshots } from './RunScreenshots'
 
 interface RunsEvidenceViewProps {
   initialRunId?: string
@@ -323,6 +324,7 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
           {/* Tab 4: QA */}
           {evidenceTab === 'qa' && (
             <div className="rounded-card border border-app bg-app-surface p-4 space-y-3 text-xs">
+              <RunScreenshots screenshots={selectedRun.screenshots} />
               {selectedRun.deterministicChecks.length > 0 && (
                 <div className="space-y-2">
                   <div className="font-semibold text-app">Medido</div>

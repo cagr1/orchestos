@@ -1,7 +1,52 @@
 import { expect, test } from 'bun:test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { orchestosDir } from '../../config/orchestos-home.ts'
+import { getRun } from '../../db/runs.ts'
+import { db } from '../../db/sqlite.ts'
+import * as previews from '../handlers/previews.ts'
+import { runRecordToRow } from '../handlers/runs.ts'
+
+test('VER.3.2 serves only recorded PNGs inside the run verification directory', async () => {
+  expect(previews.handleApiVerifyShot).toBeFunction()
+  const runId = crypto.randomUUID()
+  const taskId = runId
+  const relativeDir = join('local', taskId, '1', runId)
+  const dir = join(orchestosDir(), 'verify', relativeDir)
+  const outside = mkdtempSync(join(tmpdir(), 'verify-shot-outside-'))
+  const names = ['390-01.png', '390-02.png']
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, names[0]!), 'shot')
+  writeFileSync(join(outside, names[1]!), 'outside')
+  symlinkSync(join(outside, names[1]!), join(dir, names[1]!))
+  const checks = (paths: string[]) => JSON.stringify([{ verifyShots: paths }])
+  try {
+    db.run(
+      "INSERT INTO runs (id, task_id, prompt, task_class, model, provider, status, created_at, checks_json) VALUES (?, ?, '', 'test', 'm', 'test', 'done', CURRENT_TIMESTAMP, ?)",
+      [runId, taskId, checks(names.map((name) => join(relativeDir, name)))],
+    )
+    expect(runRecordToRow(getRun(runId)!).screenshots).toEqual(names)
+    const get = (name: string, projectId: string | null = null) =>
+      previews.handleApiVerifyShot(runId, name, projectId)
+    const response = await get(names[0]!)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Content-Type')).toBe('image/png')
+    expect(await response.text()).toBe('shot')
+    expect((await get('..')).status).toBe(404)
+    expect((await get(names[1]!)).status).toBe(404)
+    expect((await get(names[0]!, 'other-project')).status).toBe(404)
+    db.run('UPDATE runs SET checks_json = ? WHERE id = ?', [
+      checks([join(outside, names[1]!)]),
+      runId,
+    ])
+    expect((await get(names[1]!)).status).toBe(404)
+  } finally {
+    db.run('DELETE FROM runs WHERE id = ?', [runId])
+    rmSync(join(orchestosDir(), 'verify', 'local', taskId), { recursive: true, force: true })
+    rmSync(outside, { recursive: true, force: true })
+  }
+})
 
 test('project Preview URLs and shots persist locally and reject invalid input', async () => {
   const home = mkdtempSync(join(tmpdir(), 'preview-handler-'))

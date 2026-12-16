@@ -87,6 +87,9 @@ export interface QaEvaluationItem {
   criterion: string
   passed: boolean
   rationale: string
+  criterionKind?: string
+  source?: 'check' | 'browser' | 'judge'
+  label?: 'Checked' | 'Browser' | 'Screenshot' | 'Judgment'
 }
 
 export interface RunItem {
@@ -113,6 +116,7 @@ export interface RunItem {
   iterations: number
   deterministicChecks: DeterministicCheck[]
   qaEvaluation: QaEvaluationItem[]
+  screenshots?: Array<{ name: string; url: string }>
   filesAttempted: string[]
   filesAuthorized: string[]
   filesBlocked: string[]

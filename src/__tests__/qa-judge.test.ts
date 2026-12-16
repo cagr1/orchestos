@@ -55,7 +55,9 @@ describe('runQA — K.1 criterion evidence', () => {
     })
 
     expect(result.verdict).toBe('fail')
-    expect(result.criteria).toEqual([{ text: 'The module exports greeting', pass: false }])
+    expect(result.criteria).toEqual([
+      { text: 'The module exports greeting', pass: false, kind: 'judgment', source: 'judge' },
+    ])
   })
 
   it('preserves literal evidence for a passing criterion', async () => {

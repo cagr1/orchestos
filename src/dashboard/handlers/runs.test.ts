@@ -29,6 +29,8 @@ describe('runRecordToRow', () => {
         {
           text: 'External price',
           pass: true,
+          kind: 'judgment',
+          source: 'judge',
           unverified: true,
           evidence: { file: 'report.md', excerpt: 'Price unverified: website unavailable' },
         },
@@ -57,6 +59,8 @@ describe('runRecordToRow', () => {
         {
           text: 'External price',
           pass: true,
+          kind: 'judgment',
+          source: 'judge',
           unverified: true,
           evidence: { file: 'report.md', excerpt: 'Price unverified: website unavailable' },
         },

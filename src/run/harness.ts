@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, lstatSync, readFileSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { hasMagic } from 'glob'
 import { parseJson, z } from '../boundary/index.ts'
@@ -20,6 +20,7 @@ import { insertRun, listRunsByTaskId, type RunFailureKind } from '../db/runs.ts'
 import type { ContextWarning } from '../hooks/context-monitor.ts'
 import { checkContextHealth, type RunState, shouldCheck } from '../hooks/context-monitor.ts'
 import { recordInstinctOutcome } from '../instincts/store.ts'
+import { validPreviewShotName } from '../preview/paths.ts'
 import { harnessText, resumeNote, savedAttemptNote } from '../prompts/run-text.ts'
 import { getProvider } from '../providers/index.ts'
 import { supportsToolCalling } from '../providers/tool-call.ts'
@@ -36,6 +37,7 @@ import { loadInstalledSkill, resolveGates } from '../skills/catalog.ts'
 import { loadSpec } from '../spec/store.ts'
 import { tasksExist, updateTaskStatus } from '../tasks/loader.ts'
 import type { Task } from '../tasks/schema.ts'
+import { resolveVerifyPath, verifyTaskDir } from '../verify/shots.ts'
 import { createApprovalRun, finishApprovalRun } from './approvals.ts'
 import { restoreAttempt, saveRejected } from './attempts.ts'
 import {
@@ -1159,12 +1161,18 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         ? declaredChecks
         : defaultChecksFor(ctx.task.output, ctx.effectiveRoot)
     const declaredCommands = new Set(baseChecks.map((check) => check.cmd))
-    const outDir = join(
-      orchestosDir(),
-      'verify',
+    const attemptDir = join(
       runProjectId ?? 'local',
-      ctx.task.id.replace(/[^\w.-]/g, '_'),
+      verifyTaskDir(ctx.task.id),
       String(ctx.task.retry_count + 1),
+      approvalRunId,
+    )
+    const outDir = join(orchestosDir(), 'verify', attemptDir)
+    const webChecks = webVerifyChecksFor(
+      ctx.effectiveRoot,
+      outDir,
+      baseChecks.some((check) => /\brun build$/.test(check.cmd)),
+      webCriteria(ctx.task.acceptance_criteria),
     )
     // Orden: file → checks (con los `command`) → verify-web (con `http`/`dom`) → juez.
     const fileResolved = resolveFileCriteria(ctx.task.acceptance_criteria, ctx.effectiveRoot)
@@ -1175,13 +1183,9 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         (check) => !declaredCommands.has(check.cmd),
       ),
       ...commandChecks(ctx.task.acceptance_criteria),
-      ...webVerifyChecksFor(
-        ctx.effectiveRoot,
-        outDir,
-        baseChecks.some((check) => /\brun build$/.test(check.cmd)),
-        webCriteria(ctx.task.acceptance_criteria),
-      ),
+      ...webChecks,
     ]
+    let screenshots: string[] = []
     let checksResults: CheckResult[] = []
     let resolvedCriteria = fileResolved
     if (fileFailure || effectiveChecks.length > 0) {
@@ -1189,6 +1193,18 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       checksResults = fileFailure
         ? [fileFailure]
         : await runChecks(effectiveChecks, ctx.effectiveRoot, log)
+      if (!fileFailure && webChecks.length) {
+        const result = checksResults.at(-1)
+        const dir = resolveVerifyPath(attemptDir)
+        if (result && dir) {
+          const names = readdirSync(dir, { withFileTypes: true })
+            .filter((entry) => entry.isFile() && validPreviewShotName(entry.name))
+            .map((entry) => entry.name)
+            .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+          result.verifyShots = names.map((name) => join(attemptDir, name))
+          screenshots = names.map((name) => join(dir, name))
+        }
+      }
       resolvedCriteria = resolveCriteria(ctx.task.acceptance_criteria, fileResolved, checksResults)
       const firstFail = checksResults.find(
         (r) =>
@@ -1436,6 +1452,8 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           ],
           model: qaJudge.model,
           acceptance_criteria: judgedCriteria(ctx.task.acceptance_criteria),
+          screenshots,
+          judgeAgent: qaJudge.agent,
           checksResults,
           provider: qaJudge.provider,
           gateSkills: appliedGateSkills,
@@ -1643,7 +1661,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
 
     const runId = insertRun({
       roles_json: rolesJson(),
-      ...(approvalRunStarted ? { id: approvalRunId } : {}),
+      id: approvalRunId,
       project_id: runProjectId,
       cli_session_id: outcome?.cliSessionId ?? null,
       executor_reply: outcome?.finalText ?? null,

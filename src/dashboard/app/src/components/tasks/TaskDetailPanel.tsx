@@ -13,11 +13,13 @@ import {
   X,
 } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
-import { type ReactNode, useLayoutEffect } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { spring } from '@/lib/springs'
-import type { TaskItem } from '../../types/orchestos'
+import { getRun } from '../../api/runs'
+import type { RunItem, TaskItem } from '../../types/orchestos'
 import { statusLabel } from '../common/StatusBadge'
+import { RunScreenshots } from '../runs/RunScreenshots'
 
 export const TASK_STATUS_DOT: Record<string, string> = {
   done: 'bg-app-success',
@@ -57,18 +59,36 @@ function Property({
 
 export function TaskDetailPanel({
   task,
+  projectId,
+  run,
   maxAttempts,
   onClose,
   onResume,
   busy,
 }: {
   task: TaskItem
+  projectId: string
+  run?: RunItem
   maxAttempts: number
   onClose: () => void
   onResume?: () => void
   busy?: boolean
 }) {
   const reduceMotion = useReducedMotion() ?? false
+  const [loadedRun, setLoadedRun] = useState<RunItem>()
+  const runId = task.runId
+  useEffect(() => {
+    if (!runId || run || !projectId) return
+    let current = true
+    void getRun(runId, projectId)
+      .then((result) => {
+        if (current) setLoadedRun(result)
+      })
+      .catch(() => undefined)
+    return () => {
+      current = false
+    }
+  }, [runId, projectId, run])
 
   useLayoutEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -85,6 +105,12 @@ export function TaskDetailPanel({
   const lastRun = task.lastRunAt ? new Date(task.lastRunAt) : null
   const showDescription = task.description.trim() !== '' && task.description !== title
   const criteria = task.acceptance_criteria ?? []
+  const latestRun = run ?? (loadedRun?.id === runId ? loadedRun : undefined)
+  const criterionLabels = new Map(
+    latestRun?.qaEvaluation
+      .filter(({ kind }) => kind === 'criterion')
+      .map(({ criterion, label }) => [criterion, label]),
+  )
 
   return (
     <motion.aside
@@ -192,11 +218,17 @@ export function TaskDetailPanel({
             <h3 className="mb-1 text-[12.5px] text-app-muted">Acceptance criteria</h3>
             <ul className="list-disc space-y-1 pl-4 text-[13px] text-app">
               {criteria.map((item) => (
-                <li key={item}>{item}</li>
+                <li key={item}>
+                  {item}
+                  {criterionLabels.get(item) ? (
+                    <span className="ml-2 text-xs text-app-muted">{criterionLabels.get(item)}</span>
+                  ) : null}
+                </li>
               ))}
             </ul>
           </section>
         ) : null}
+        <RunScreenshots screenshots={latestRun?.screenshots} />
       </div>
     </motion.aside>
   )

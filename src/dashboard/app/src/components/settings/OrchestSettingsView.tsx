@@ -1711,6 +1711,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
     id
 
   const selectedProject = projects.find((p) => p.id === selectedProjectId) || projects[0]
+  const selectedTask = tasks.find((task) => task.id === selectedTaskId)
 
   const themeOptions = [
     {
@@ -4422,12 +4423,14 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         })}
                       </div>
                     )}
-                    {selectedTaskId && tasks.some((task) => task.id === selectedTaskId) && (
+                    {selectedTask && (
                       <TaskDetailPanel
-                        task={tasks.find((task) => task.id === selectedTaskId) as TaskItem}
+                        task={selectedTask}
+                        projectId={selectedProject.id}
+                        run={runs.find((run) => run.id === selectedTask.runId)}
                         maxAttempts={TASK_MAX_ATTEMPTS}
                         busy={taskRunBusy}
-                        onResume={onRunTask ? () => onRunTask(selectedTaskId) : undefined}
+                        onResume={onRunTask ? () => onRunTask(selectedTask.id) : undefined}
                         onClose={() => setSelectedTaskId(null)}
                       />
                     )}

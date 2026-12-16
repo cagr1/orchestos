@@ -1275,14 +1275,22 @@ describe('VER.3.1 — los criterios ejecutables los resuelve código antes del j
         ],
       })
       const result = await callRunTask(task, dir)
-      expect(result.status).toBe('done')
+      expect(result.status).toBe('retry')
       expect(calls).toHaveLength(2)
       const prompt = calls[1]!.messages.map((m) => m.content).join('\n')
       expect(prompt).toContain(`1. ${QA_CRITERION}`)
       expect(prompt).not.toContain('solo-ejecutable')
       const { getRun } = await import('../db/runs.ts')
-      const stored = JSON.parse(getRun(result.runId)!.qa_criteria_json!) as Array<{ kind?: string }>
-      expect(stored.map((c) => c.kind)).toEqual(['file', undefined])
+      const stored = JSON.parse(getRun(result.runId)!.qa_criteria_json!)
+      expect(stored).toEqual([
+        expect.objectContaining({ kind: 'file', pass: true }),
+        expect.objectContaining({
+          kind: 'visual',
+          source: 'judge',
+          pass: false,
+          reason: 'no screenshots: visual criterion not checked',
+        }),
+      ])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

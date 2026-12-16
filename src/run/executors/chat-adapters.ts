@@ -41,6 +41,7 @@ export interface CliRoleInput {
   timeout: number | undefined
   model: string
   effort?: string
+  readDirs?: string[]
   deps?: CliRoleDeps
 }
 
@@ -56,7 +57,6 @@ export interface CliTurnInput extends Omit<CliRoleInput, 'timeout'> {
   cut?: boolean
   devApprovalMode?: DevApprovalMode
   policy?: TurnPolicy
-  readDirs?: string[]
   generalChat?: boolean
   signal?: AbortSignal
   hasProjectContext: boolean
@@ -150,7 +150,23 @@ registerCliChatAdapter('claude', {
   taskToolRequiresSession: false,
   validateModel: validateCatalogModel('claude'),
   runRole: (i) =>
-    (i.deps?.claude ?? runClaudeChat)(i.cwd, i.system, i.message, i.timeout, i.model, i.effort),
+    (i.deps?.claude ?? runClaudeChat)(
+      i.cwd,
+      i.system,
+      i.message,
+      i.timeout,
+      i.model,
+      i.effort,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      i.readDirs,
+    ),
   async runTurn(i) {
     const onAbort = () => {
       if (i.sessionId) clearClaudeChatSession(i.sessionId)

@@ -67,6 +67,7 @@ export type Criterion =
   | { kind: 'judgment'; text: string }
 
 type ObjectCriterion = Exclude<Criterion, string>
+export type JudgedCriterion = Extract<ObjectCriterion, { kind: 'visual' | 'judgment' }>
 export type CriterionKind = ObjectCriterion['kind']
 export type WebCriterion = Extract<ObjectCriterion, { kind: 'http' | 'dom' }>
 
@@ -80,7 +81,7 @@ export function criterionKind(criterion: Criterion): CriterionKind {
 }
 
 /** Solo `visual` y `judgment` (y el string legado) los juzga el LLM; el resto lo resuelve código. */
-export function isJudgedCriterion(criterion: Criterion): boolean {
+export function isJudgedCriterion(criterion: Criterion): criterion is string | JudgedCriterion {
   const kind = criterionKind(criterion)
   return kind === 'visual' || kind === 'judgment'
 }
