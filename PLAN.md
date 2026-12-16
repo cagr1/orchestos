@@ -23,6 +23,7 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 ### 1. Cerrar lo casi hecho
 
 Etapa cerrada el 12-16: USO.108, USO.70.4 y USO.70 en `docs/done/bloque-USO.md`.
+
 ### 2. Interfaz de Dev — spec `docs/specs/UX.md`, corte en `docs/specs/UX.1.md`
 
   Hecho (12-16): `git fetch` cada 10 min, commits nuevos y botón Actualizar en la barra de estado

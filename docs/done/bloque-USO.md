@@ -1400,6 +1400,8 @@ Movidos desde `PLAN.md` el 2026-12-15.
   `runs.usd_unknown`; "—" por run y "≥" en totales (CLI, Runs, Usage, Health, prompts de análisis/diagnóstico);
   `--max-cost` avisa y aplica al gasto medido; el grafo ya no pierde el gasto de reintentos. 2 rondas de qa Codex
   (4 hallazgos, todos con test). Suite 3932/0. Evidencia `docs/done/evidence/USO.70.4-live.json`.
+  Texto visible: "—" con tooltip "Costo desconocido"/"Unknown cost" y "≥" en totales (un $0 mentiría; ningún ícono
+  dice "desconocido" sin texto).
   Ejecutado por: Codex (criterio) + Opus.
 
 - [x] **USO.108 — El aviso "Actualización disponible" ya no salta.** Compara HEAD del árbol principal
