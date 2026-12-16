@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import type { ContextSnapshot, WorktreeEntries } from '../chat/context-delta.ts'
 import type { TimelineTurn } from '../dashboard/app/src/api/chat.ts'
-import { livePhase } from '../dashboard/app/src/components/thread/thinking.ts'
+import { classifyTurnActivity } from '../dashboard/app/src/components/thread/activity.ts'
 import {
   appendLiveText,
   clearLiveText,
@@ -1892,7 +1892,7 @@ test('CHAT.3 CI.11 userMessage items preserve the live waiting phase and no-resp
                 createdAt: '2026-10-25T10:00:00Z',
               })),
             }
-            expect(livePhase(turn, false)).toBe(
+            expect(classifyTurnActivity(turn.steps, { pending: true }).waiting).toBe(
               'Request sent to gpt-test — no response yet, no error reported by Codex',
             )
           }

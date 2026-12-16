@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { TimelineStep, TimelineTurn } from '../../api/chat'
-import { formatDuration, formatElapsed, livePhase, parseDbTime, thoughtMs } from './thinking'
+import { formatDuration, formatElapsed, parseDbTime, thoughtMs } from './thinking'
 
 function step(seq: number, over: Partial<TimelineStep> = {}): TimelineStep {
   return {
@@ -72,31 +72,6 @@ describe('formatDuration', () => {
   })
 })
 
-describe('livePhase', () => {
-  test('herramienta en curso', () => {
-    const t = turn([step(1, { type: 'tool_use', tool: 'Bash', ok: null })])
-    expect(livePhase(t, false)).toBe('Running Bash')
-  })
-  test('herramienta sin nombre', () => {
-    const t = turn([step(1, { type: 'tool_use', tool: null, ok: null })])
-    expect(livePhase(t, false)).toBe('Running tool')
-  })
-  test('herramienta terminada vuelve a Thinking', () => {
-    const t = turn([step(1, { type: 'tool_use', tool: 'Bash', ok: true })])
-    expect(livePhase(t, false)).toBe('Thinking')
-  })
-  test('texto en vivo', () => {
-    expect(livePhase(turn([step(1)]), true)).toBe('Writing')
-  })
-  test('sin turno', () => {
-    expect(livePhase(undefined, false)).toBe('Thinking')
-  })
-  test('ordena por seq', () => {
-    const t = turn([step(2, { type: 'tool_use', tool: 'Read', ok: null }), step(1)])
-    expect(livePhase(t, false)).toBe('Running Read')
-  })
-})
-
 describe('thoughtMs', () => {
   test('hasta el primer paso posterior al último razonamiento', () => {
     const t = turn([step(1), step(2, { type: 'tool_use', createdAt: '2026-10-13 10:00:08' })])
@@ -114,36 +89,4 @@ describe('thoughtMs', () => {
   test('resultado negativo es undefined', () => {
     expect(thoughtMs(turn([step(1)], { updatedAt: '2026-10-13 09:00:00' }))).toBeUndefined()
   })
-})
-
-test('CHAT.3 silence reports only known facts without duplicating the elapsed counter', () => {
-  const waiting = step(0, {
-    type: 'notice',
-    notice: {
-      kind: 'no-response',
-      message: 'Request sent to gpt-test',
-      detail: 'no response yet, no error reported by Codex',
-    },
-  })
-  expect(livePhase(turn([waiting]), false)).toBe(
-    'Request sent to gpt-test — no response yet, no error reported by Codex',
-  )
-  expect(livePhase(turn([waiting, step(1)]), false)).toBe('Thinking')
-  expect(livePhase(turn([waiting]), true)).toBe('Writing')
-})
-
-test('CHAT.3 never says no error reported after a retry or quota notice', () => {
-  const waiting = step(0, {
-    type: 'notice',
-    notice: {
-      kind: 'no-response',
-      message: 'Request sent to model',
-      detail: 'no response yet, no error reported by Codex',
-    },
-  })
-  const quota = step(1, {
-    type: 'notice',
-    notice: { kind: 'quota', message: 'Usage limit reached' },
-  })
-  expect(livePhase(turn([waiting, quota]), false)).toBe('Thinking')
 })

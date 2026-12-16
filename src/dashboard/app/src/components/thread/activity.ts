@@ -1,4 +1,5 @@
 import type { TimelineStep } from '../../api/chat'
+import { latestAgentActivity } from './agentActivity'
 
 export type ToolCategory = 'commands' | 'edits' | 'reads' | 'searches' | 'web' | 'other'
 export interface ToolSummary {
@@ -22,10 +23,10 @@ export function toolCategory(tool: string | null): ToolCategory {
   const name = (tool ?? '').toLowerCase()
   if (/(^|__)preview_/.test(name)) return 'web'
   if (/^(bash|shell)$|^(exec|command)|(^|__)run(_|$)/.test(name)) return 'commands'
-  if (['edit', 'write', 'apply_patch', 'multiedit'].includes(name)) return 'edits'
-  if (name === 'read') return 'reads'
+  if (['edit', 'write', 'apply_patch', 'multiedit', 'file_change'].includes(name)) return 'edits'
+  if (/(^|__)read(_file)?$/.test(name)) return 'reads'
   if (name.includes('search') || name === 'grep' || name === 'glob') return 'searches'
-  if (name.startsWith('web') || name === 'fetch') return 'web'
+  if (name.startsWith('web') || /(^|__)fetch(_url)?$/.test(name)) return 'web'
   return 'other'
 }
 
@@ -42,7 +43,8 @@ export function toolLabel(step: TimelineStep): string {
     if (shell) return shell[2] ?? step.detail
     // Sin `boundary`: arrastraría zod y yaml al bundle del navegador (+430 KB).
     try {
-      const argv = (JSON.parse(step.detail) as { argv?: unknown }).argv
+      const { argv, command } = JSON.parse(step.detail) as { argv?: unknown; command?: unknown }
+      if (typeof command === 'string') return command
       if (Array.isArray(argv) && argv.every((part) => typeof part === 'string'))
         return argv.join(' ')
     } catch {
@@ -51,6 +53,124 @@ export function toolLabel(step: TimelineStep): string {
     return step.detail
   }
   return step.target || step.detail || step.tool || 'tool'
+}
+
+const activityVerbs = {
+  commands: 'Running',
+  edits: 'Editing',
+  reads: 'Reading',
+  searches: 'Searching',
+  web: 'Fetching',
+  other: 'Working',
+} as const
+
+interface CurrentActivity {
+  verb:
+    | (typeof activityVerbs)[ToolCategory]
+    | 'Browsing'
+    | 'Thinking'
+    | 'Writing'
+    | 'Paused'
+    | 'Failed'
+    | 'Worked for'
+  target?: string
+  /** Aviso de silencio del CLI (NORTE.2.6): sustituye al verbo mientras no haya respuesta ni error. */
+  waiting?: string
+  extra: number
+  state: 'active' | 'blocked' | 'finished'
+}
+
+function fileTarget(target: string, projectPath?: string): string {
+  const path = target.replaceAll('\\', '/').replace(/^\.\//, '')
+  const root = projectPath?.replaceAll('\\', '/').replace(/\/+$/, '')
+  if (root !== undefined && path.startsWith(`${root}/`)) return path.slice(root.length + 1)
+  if (/^(\/|[a-z]:\/|\.\.\/)/i.test(path)) return path.split('/').at(-1) ?? path
+  return path
+}
+
+export function toolFailed(step: TimelineStep): boolean {
+  return step.ok === false || (step.exitCode !== null && step.exitCode !== 0)
+}
+
+function pendingTool(step: TimelineStep): boolean {
+  return (
+    step.type === 'tool_use' &&
+    step.ok === null &&
+    step.exitCode === null &&
+    // Codex only emits file_change on completion, without an outcome.
+    step.tool !== 'file_change'
+  )
+}
+
+export function classifyTurnActivity(
+  steps: readonly TimelineStep[],
+  {
+    pending,
+    hasLiveText,
+    projectPath,
+  }: {
+    pending: boolean
+    hasLiveText?: boolean
+    projectPath?: string
+  },
+): CurrentActivity {
+  if (!pending) return { verb: 'Worked for', extra: 0, state: 'finished' }
+
+  const ordered = [...steps].sort((a, b) => a.seq - b.seq)
+  const action = ordered.findLast(
+    (step) =>
+      step.type === 'reasoning' ||
+      step.type === 'tool_use' ||
+      (step.type === 'text' && step.detail?.trim()) ||
+      (step.notice && step.notice.kind !== 'no-response'),
+  )
+  if (action?.notice) {
+    const verb = action.notice.kind === 'retrying' ? 'Paused' : 'Failed'
+    return { verb, extra: 0, state: 'blocked' }
+  }
+  if (action?.type === 'tool_use' && toolFailed(action))
+    return { verb: 'Failed', extra: 0, state: 'blocked' }
+
+  const silence = ordered.find((step) => step.notice?.kind === 'no-response')
+  if (
+    silence?.notice &&
+    !hasLiveText &&
+    !ordered.some(
+      (step) => step.seq > silence.seq && step.type !== 'notice' && step.type !== 'agent_activity',
+    )
+  )
+    return {
+      verb: 'Thinking',
+      waiting: `${silence.notice.message} — ${silence.notice.detail}`,
+      extra: 0,
+      state: 'active',
+    }
+
+  const heartbeat = latestAgentActivity(ordered)
+  if (heartbeat?.openCommands === 0 && !hasLiveText && action?.type !== 'text')
+    return { verb: 'Paused', extra: 0, state: 'blocked' }
+
+  const tools = ordered.filter(pendingTool)
+  const tool = tools.at(-1)
+  if (tool) {
+    const category = toolCategory(tool.tool)
+    const verb = /(^|__)preview_/.test(tool.tool ?? '') ? 'Browsing' : activityVerbs[category]
+    const command =
+      category === 'commands' && tool.detail ? toolLabel(tool).trim().split('\n')[0] : undefined
+    const target =
+      (category === 'reads' || category === 'edits') && tool.target
+        ? fileTarget(tool.target, projectPath)
+        : command && command.length > 64
+          ? `${command.slice(0, 63)}…`
+          : command
+    const knownCommands = tools.filter((step) => toolCategory(step.tool) === 'commands').length
+    const extra = tools.length - 1 + Math.max(0, (heartbeat?.openCommands ?? 0) - knownCommands)
+    return { verb, ...(target ? { target } : {}), extra, state: 'active' }
+  }
+  if (heartbeat && heartbeat.openCommands > 0)
+    return { verb: 'Running', extra: heartbeat.openCommands - 1, state: 'active' }
+  const verb = hasLiveText || action?.type === 'text' ? 'Writing' : 'Thinking'
+  return { verb, extra: 0, state: 'active' }
 }
 
 export function answerText(content: string, steps: TimelineStep[]): string {
@@ -124,9 +244,8 @@ export function buildTurnActivity(
       segment.summary[toolCategory(step.tool)]++
       segment.summary.added += step.added ?? 0
       segment.summary.removed += step.removed ?? 0
-      if (step.ok === false || (step.exitCode !== null && step.exitCode !== 0))
-        segment.summary.failed++
-      if (opts.pending && step.ok === null) segment.summary.running++
+      if (toolFailed(step)) segment.summary.failed++
+      if (opts.pending && pendingTool(step)) segment.summary.running++
     } else if (step.type === 'text' && index < lastTool) {
       segments.push({ kind: 'text', seq: step.seq, text: step.detail ?? '' })
     }

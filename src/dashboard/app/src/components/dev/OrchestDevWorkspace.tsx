@@ -697,6 +697,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
         exchange.assistantMessage ||
         steps.length ||
         exchange.commands.length ||
+        (exchange.optimistic && isWorking) ||
         (isCurrentExchange && timeline?.pending),
     )
     // Lo intermedio ya está en la actividad; Codex emite su paso `text` al final, así que se filtra por contenido.
@@ -826,10 +827,16 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
           <div className="space-y-1">
             <TurnActivity
               projectId={activeAgent ? activeAgent.projectId : activeProject.id}
+              projectPath={
+                !activeAgent || activeAgent.projectId === activeProject.id
+                  ? activeProject.path
+                  : undefined
+              }
               steps={exchange.steps}
               workedMs={exchange.turn ? workedMs(exchange.turn) : undefined}
               live={
-                exchange.turn?.status === 'pending' || (exchange.optimistic && isWorking)
+                exchange.turn?.status === 'pending' ||
+                (!exchange.turn && exchange.optimistic && isWorking)
                   ? {
                       elapsed: formatElapsed(
                         nowMs -
@@ -837,6 +844,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                             ? parseDbTime(exchange.turn.createdAt)
                             : (pendingUserMessage?.sentAt ?? nowMs)),
                       ),
+                      hasLiveText: Boolean(rawAssistantMessage.trim()),
                     }
                   : undefined
               }

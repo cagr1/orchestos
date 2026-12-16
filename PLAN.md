@@ -50,11 +50,16 @@ Etapa cerrada el 12-16: USO.108, USO.70.4 y USO.70 en `docs/done/bloque-USO.md`.
     tablist con flechas/Inicio/Fin, selección por proyecto; sin pestaña Browser en el hilo. Cambiar de herramienta no
     desmonta iframe ni terminal. Gates `ux1b-tools` 15/15 (rojo forzando remontaje) + 10 flujos vecinos verdes
     (`docs/done/evidence/UX.1b/`). Sin texto visible nuevo (nombres en aria-label y tooltip).
-- [ ] **UX.2a — La línea de actividad dice qué hace y sobre qué.** (`docs/specs/UX.md` § 02) Hoy "Reading/Editing/
+- [x] **UX.2a — La línea de actividad dice qué hace y sobre qué.** (`docs/specs/UX.md` § 02) Hoy "Reading/Editing/
   Running" sin objetivo y un pulso común (`TurnActivity.tsx:41,181`). Verbo + archivo relativo + tiempo tabular, en
   Chat y Dev; prioridad error > herramienta pendiente > texto > espera; concurrencia "+N"; "Working" si no hay
   clase; sin movimiento al terminar; sin repetir animaciones al reconectar. Gate: turno real que lee, edita, ejecuta
   y responde; etiqueta en pantalla < 250 ms tras el evento; un solo Thinking.
+  Hecho 12-16: `classifyTurnActivity` (`thread/activity.ts`) única para Chat y Dev; aviso `no-response` conservado.
+  381 tests, `chat-streaming` 27/27, `chat-timeout` 7/7, `dev-session-tabs` 65/65 (`docs/done/evidence/UX.2a/`).
+  Sin probar: turno real con agente (< 250 ms) ni vista Dev en vivo.
+  Texto visible: verbos de la tabla de `UX.md` § 02 (Running, Editing, Reading, Searching, Fetching, Browsing, Writing,
+  Thinking, Working, Paused, Failed, Worked for); el ícono solo no distingue la acción (UX.2b lo complementa).
 - [ ] **UX.2b — Iconos animados por acción.** (`docs/specs/UX.md` § 02, dirección de arte) Tras UX.2a. Glifos
   vectoriales de 1,5 px por acción (leer, buscar, escribir, editar, ejecutar, navegar), distinguibles en captura
   estática, quietos al terminar, movimiento reducido respetado. Cierra con vídeo.

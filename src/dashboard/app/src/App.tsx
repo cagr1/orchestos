@@ -2767,6 +2767,9 @@ export default function App() {
                     projectName={
                       projects.find((project) => project.id === activeThread?.projectId)?.name
                     }
+                    projectPath={
+                      projects.find((project) => project.id === activeThread?.projectId)?.path
+                    }
                     projectExists={
                       !activeThread?.projectId ||
                       (!deletingProjectIds.has(activeThread.projectId) &&

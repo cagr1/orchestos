@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { isFreshTurn, TurnActivity } from './TurnActivity'
+import { TurnActivity } from './TurnActivity'
 import { workedMs } from './thinking'
 
 test('turn activity text can be selected', () => {
@@ -29,15 +29,6 @@ const step = (seq: number, createdAt: string) => ({
   createdAt,
 })
 
-test('a live turn enters animated only when it just started', () => {
-  const now = Date.parse('2026-12-13T10:00:10Z')
-  expect(isFreshTurn([step(1, '2026-12-13T10:00:09Z')], now)).toBe(true)
-  expect(isFreshTurn([step(1, '2026-12-13T10:00:00Z'), step(2, '2026-12-13T10:00:09Z')], now)).toBe(
-    false,
-  )
-  expect(isFreshTurn([], now)).toBe(false)
-})
-
 test('finished turns render their blocks without an entrance', () => {
   const html = renderToStaticMarkup(
     createElement(TurnActivity, { steps: [step(1, new Date().toISOString())] }),
@@ -46,7 +37,7 @@ test('finished turns render their blocks without an entrance', () => {
   expect(html).not.toContain('opacity:0')
 })
 
-test('a resumed live turn shows its blocks still; a fresh one fades them in', () => {
+test('a resumed turn does not replay its steps even when they are recent', () => {
   const live = { elapsed: '1 s' }
   const resumed = renderToStaticMarkup(
     createElement(TurnActivity, { steps: [step(1, '2026-01-01T00:00:00Z')], live }),
@@ -56,24 +47,25 @@ test('a resumed live turn shows its blocks still; a fresh one fades them in', ()
   const fresh = renderToStaticMarkup(
     createElement(TurnActivity, { steps: [step(1, new Date().toISOString())], live }),
   )
-  expect(fresh).toContain('data-block-enter="animate"')
-  expect(fresh).toContain('opacity:0')
+  expect(fresh).toContain('data-block-enter="static"')
+  expect(fresh).not.toContain('opacity:0')
 })
 
-test('a finished turn shows how long it worked; a live or instant one does not', () => {
+test('a finished turn shows its time once and without a pulse', () => {
   const steps = [step(1, '2026-12-13T10:00:00Z')]
   const finished = renderToStaticMarkup(createElement(TurnActivity, { steps, workedMs: 192_000 }))
-  expect(finished).toContain('Worked for 3 m 12 s')
+  expect(finished.match(/Worked for 3 m 12 s/g)).toHaveLength(1)
+  expect(finished).not.toContain('data-activity-pulse')
   const live = renderToStaticMarkup(
     createElement(TurnActivity, { steps, workedMs: 192_000, live: { elapsed: '1 s' } }),
   )
   expect(live).not.toContain('Worked for')
-  expect(renderToStaticMarkup(createElement(TurnActivity, { steps, workedMs: 400 }))).not.toContain(
-    'Worked for',
+  expect(renderToStaticMarkup(createElement(TurnActivity, { steps, workedMs: 400 }))).toContain(
+    'Worked for 0 s',
   )
 })
 
-test('an empty live reasoning keeps earlier reasoning closed and shows the live line', () => {
+test('streamed text replaces Thinking and the elapsed time stays outside the live announcement', () => {
   const base = step(1, '2026-12-13T10:00:00Z')
   const steps = [
     { ...base, seq: 1, type: 'reasoning' as const, tool: null, detail: 'Texto anterior' },
@@ -81,11 +73,27 @@ test('an empty live reasoning keeps earlier reasoning closed and shows the live 
     { ...base, seq: 3, type: 'reasoning' as const, tool: null, detail: null },
   ]
   const html = renderToStaticMarkup(
-    createElement(TurnActivity, { steps, live: { elapsed: '2 s' } }),
+    createElement(TurnActivity, { steps, live: { elapsed: '2 s', hasLiveText: true } }),
   )
   expect(html).toContain('Thought')
   expect(html).not.toContain('data-state="open"')
-  expect(html).toContain('Thinking…')
+  expect(html).not.toContain('Thinking')
+  expect(html).toMatch(/aria-live="polite"[^>]*>Writing<\/span>/)
+  expect(html).toContain('tabular-nums">2 s</span>')
+})
+
+test('the live action shows the basename and exposes the relative path by keyboard', () => {
+  const reading = { ...step(1, '2026-12-13T10:00:00Z'), ok: null, target: '/repo/src/factura.ts' }
+  const html = renderToStaticMarkup(
+    createElement(TurnActivity, {
+      steps: [reading],
+      projectPath: '/repo',
+      live: { elapsed: '2 s' },
+    }),
+  )
+  expect(html).toContain('title="src/factura.ts"')
+  expect(html).toContain('tabindex="0"')
+  expect(html).toContain('Reading · <code aria-hidden="true">factura.ts</code>')
 })
 
 test('worked time comes from finished turns only', () => {

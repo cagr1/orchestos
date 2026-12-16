@@ -20,24 +20,6 @@ export function formatDuration(ms: number): string {
   return `${Math.floor(total / 60)} m ${String(total % 60).padStart(2, '0')} s`
 }
 
-export function livePhase(turn: TimelineTurn | undefined, hasLiveText: boolean): string {
-  const steps = turn ? [...turn.steps].sort((a, b) => a.seq - b.seq) : []
-  const waiting = steps.find((step) => step.notice?.kind === 'no-response')
-  const responded = steps.some(
-    (step) =>
-      step.type !== 'notice' && step.type !== 'agent_activity' && step.seq > (waiting?.seq ?? -1),
-  )
-  const reportedError = steps.some((step) => step.notice && step.notice.kind !== 'no-response')
-  if (waiting?.notice && !responded && !reportedError && !hasLiveText) {
-    return `${waiting.notice.message} — ${waiting.notice.detail}`
-  }
-  const last = steps
-    .filter((step) => step.type !== 'notice' && step.type !== 'agent_activity')
-    .pop()
-  if (last?.type === 'tool_use' && last.ok === null) return `Running ${last.tool ?? 'tool'}`
-  return hasLiveText ? 'Writing' : 'Thinking'
-}
-
 export function thoughtMs(turn: TimelineTurn): number | undefined {
   const steps = [...turn.steps].sort((a, b) => a.seq - b.seq)
   const lastReasoning = steps.filter((step) => step.type === 'reasoning').pop()

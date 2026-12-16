@@ -1,6 +1,6 @@
-import { FilePen, FileText, Globe, Search, Terminal, Wrench, X } from 'lucide-react'
+import { FilePen, FileText, Globe, Pause, Search, Terminal, Wrench, X } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import {
   ThinkingSteps,
   ThinkingStepsContent,
@@ -11,18 +11,22 @@ import { blockEnter } from '@/lib/springs'
 import type { TimelineStep } from '../../api/chat'
 import {
   buildTurnActivity,
+  classifyTurnActivity,
   previewShotName,
   summarizeTools,
   toolCategory,
+  toolFailed,
   toolLabel,
 } from './activity'
+import { latestAgentActivity } from './agentActivity'
 import { ThreadMarkdown } from './ThreadMarkdown'
 import { formatDuration, formatElapsed } from './thinking'
 
 interface TurnActivityProps {
   projectId?: string | null
+  projectPath?: string
   steps: TimelineStep[]
-  live?: { elapsed: string; activity?: string }
+  live?: { elapsed: string; hasLiveText?: boolean }
   /** Duración del turno terminado. */
   workedMs?: number
   /** La respuesta que se escribe en vivo: va tras la actividad y antes de la línea de estado. */
@@ -41,7 +45,11 @@ const toolIcons = {
 function ActivityPulse() {
   const reducedMotion = useReducedMotion()
   return (
-    <span aria-hidden="true" className="inline-flex h-3 shrink-0 items-center gap-px">
+    <span
+      aria-hidden="true"
+      data-activity-pulse=""
+      className="inline-flex h-3 shrink-0 items-center gap-px"
+    >
       {[4, 7, 11, 8, 5].map((height, index) => (
         <motion.span
           key={height}
@@ -57,33 +65,19 @@ function ActivityPulse() {
   )
 }
 
-function Reasoning({
-  text,
-  durationMs,
-  active,
-  elapsed,
-}: {
-  text: string
-  durationMs: number
-  active: boolean
-  elapsed?: string
-}) {
-  const [open, setOpen] = useState(active)
-  useEffect(() => setOpen(active), [active])
+function Reasoning({ text, durationMs }: { text: string; durationMs: number }) {
   return (
-    <ThinkingSteps open={open} onOpenChange={setOpen} className="-mx-3 w-full">
-      <ThinkingStepsHeader className="whitespace-nowrap">
-        <span
-          className={active ? 'inline-flex items-center gap-2 text-app-accent' : 'text-app-muted'}
-        >
-          {active && <ActivityPulse />}
-          {active
-            ? 'Thinking…'
-            : durationMs > 0
-              ? `Thought for ${formatDuration(durationMs)}`
-              : 'Thought'}
+    <ThinkingSteps defaultOpen={false} className="-mx-3 w-full">
+      <ThinkingStepsHeader className="whitespace-nowrap text-app-muted">
+        <span>
+          Thought
+          {durationMs > 0 && (
+            <>
+              {' '}
+              for <span className="tabular-nums">{formatDuration(durationMs)}</span>
+            </>
+          )}
         </span>
-        {active && <span className="ml-2 tabular-nums text-app-muted">{elapsed}</span>}
       </ThinkingStepsHeader>
       <ThinkingStepsContent className="whitespace-pre-wrap break-words text-app-muted">
         {text}
@@ -126,7 +120,7 @@ function PreviewShot({ projectId, name }: { projectId: string; name: string }) {
 function ToolRow({ step }: { step: TimelineStep }) {
   const Icon = toolIcons[toolCategory(step.tool)]
   const target = toolLabel(step)
-  const failed = step.ok === false || (step.exitCode !== null && step.exitCode !== 0)
+  const failed = toolFailed(step)
   const row = (
     <span
       data-tool-step=""
@@ -175,75 +169,75 @@ function ToolRow({ step }: { step: TimelineStep }) {
   )
 }
 
-function LiveStep({ step, elapsed }: { step?: TimelineStep; elapsed: string }) {
-  const category = toolCategory(step?.tool ?? null)
-  const verb = {
-    commands: 'Running',
-    edits: 'Editing',
-    reads: 'Reading',
-    searches: 'Searching',
-    web: 'Fetching',
-    other: 'Using',
-  }[category]
-  const target = step ? toolLabel(step) : 'tool'
-  const running = step?.type === 'tool_use' && step.ok === null
+function LiveStep({
+  activity: { verb, target, waiting, extra, state },
+  elapsed,
+}: {
+  activity: ReturnType<typeof classifyTurnActivity>
+  elapsed: string
+}) {
+  const path = verb === 'Reading' || verb === 'Editing' ? target : undefined
+  const label = path?.split('/').at(-1) ?? target
+  const BlockIcon = verb === 'Paused' ? Pause : X
   return (
-    <div className="flex min-w-0 items-center gap-2 py-1.5 text-sm text-app-muted">
-      <ActivityPulse />
-      <span className="min-w-0 truncate text-app-accent">
-        {running ? (
-          <>
-            {verb} <code>{target}</code>…
-          </>
-        ) : step?.type === 'text' ? (
-          'Writing…'
-        ) : (
-          'Thinking…'
-        )}
-      </span>
+    <div
+      data-thread-working=""
+      className="flex min-w-0 items-center gap-2 py-1.5 text-sm text-app-muted"
+    >
+      {state === 'active' && <ActivityPulse />}
+      {state === 'blocked' && (
+        <BlockIcon aria-hidden="true" className="size-3.5 shrink-0 text-app-muted" />
+      )}
+      <Tooltip content={path} forceOpen={path ? undefined : false}>
+        <span
+          aria-live="polite"
+          aria-atomic="true"
+          className="min-w-0 truncate text-app-accent"
+          title={path}
+          tabIndex={path ? 0 : undefined}
+        >
+          {waiting ?? verb}
+          {label && (
+            <>
+              {' '}
+              · <code aria-hidden={path ? true : undefined}>{label}</code>
+            </>
+          )}
+          {path && <span className="sr-only">{path}</span>}
+        </span>
+      </Tooltip>
+      {extra > 0 && <span className="shrink-0 tabular-nums">+{extra}</span>}
       <span className="shrink-0 tabular-nums">{elapsed}</span>
     </div>
   )
 }
 
-const FRESH_TURN_MS = 3000
-
-export function isFreshTurn(steps: TimelineStep[], now: number): boolean {
-  const first = Math.min(...steps.map((step) => Date.parse(step.createdAt)).filter(Number.isFinite))
-  return Number.isFinite(first) && now - first < FRESH_TURN_MS
-}
-
-export function TurnActivity({ steps, live, children, projectId, workedMs }: TurnActivityProps) {
+export function TurnActivity({
+  steps,
+  live,
+  children,
+  projectId,
+  projectPath,
+  workedMs,
+}: TurnActivityProps) {
   const segments = buildTurnActivity(steps, { pending: Boolean(live) })
-  const lastStep = [...steps]
-    .sort((a, b) => a.seq - b.seq)
-    .filter(
-      (step) =>
-        step.type !== 'notice' && step.type !== 'step_finish' && step.type !== 'agent_activity',
-    )
-    .at(-1)
-  const activeReasoning = Boolean(
-    live && !live.activity && lastStep?.type === 'reasoning' && Boolean(lastStep.detail?.trim()),
-  )
-  // Lo que ya estaba al montar (historial, o un turno retomado) no entra animado: solo lo que llega en vivo.
-  // El primer bloque monta junto con el componente, así que un turno recién empezado entra entero.
-  const mountedSeqs = useRef(
-    new Set(live && isFreshTurn(steps, Date.now()) ? [] : segments.map((segment) => segment.seq)),
-  )
+  const activity = classifyTurnActivity(steps, {
+    pending: Boolean(live),
+    hasLiveText: live?.hasLiveText,
+    projectPath,
+  })
+  const idle = activity.verb === 'Paused' ? latestAgentActivity(steps) : null
+  const elapsed =
+    idle?.openCommands === 0 ? formatElapsed(Date.now() - idle.lastActivity) : live?.elapsed
+  // Los primeros pasos pueden venir de una reconexión, incluso si el turno acaba de empezar.
+  const [mountedSeqs] = useState(() => new Set(segments.map((segment) => segment.seq)))
   const reducedMotion =
     typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   return (
-    <div
-      className="space-y-1 select-text"
-      data-turn-activity=""
-      {...(live
-        ? { 'data-thread-working': '', role: 'status', 'aria-live': 'polite' as const }
-        : {})}
-    >
-      {segments.map((segment, index) => {
-        const active = Boolean(live && index === segments.length - 1)
+    <div className="space-y-1 select-text" data-turn-activity="">
+      {segments.map((segment) => {
         // La clave es el primer paso del bloque: un texto que se inserta antes no remonta lo que ya se ve.
-        const enters = Boolean(live && !mountedSeqs.current.has(segment.seq))
+        const enters = Boolean(live && !mountedSeqs.has(segment.seq))
         return (
           <motion.div
             key={segment.seq}
@@ -252,9 +246,7 @@ export function TurnActivity({ steps, live, children, projectId, workedMs }: Tur
             transition={blockEnter}
             data-block-enter={enters ? 'animate' : 'static'}
           >
-            {segment.kind === 'reasoning' && (
-              <Reasoning {...segment} active={active && activeReasoning} elapsed={live?.elapsed} />
-            )}
+            {segment.kind === 'reasoning' && <Reasoning {...segment} />}
             {segment.kind === 'text' && <ThreadMarkdown text={segment.text} streaming={false} />}
             {segment.kind === 'tools' && (
               <ThinkingSteps
@@ -297,16 +289,12 @@ export function TurnActivity({ steps, live, children, projectId, workedMs }: Tur
         )
       })}
       {children}
-      {!live && workedMs !== undefined && workedMs >= 1000 && (
+      {activity.state === 'finished' && workedMs !== undefined && (
         <div data-turn-worked="" className="py-1 text-sm tabular-nums text-app-muted">
-          Worked for {formatElapsed(workedMs)}
+          {activity.verb} {formatElapsed(workedMs)}
         </div>
       )}
-      {live?.activity ? (
-        <div className="py-1 text-sm tabular-nums text-app-muted">{live.activity}</div>
-      ) : (
-        live && !activeReasoning && <LiveStep step={lastStep} elapsed={live.elapsed} />
-      )}
+      {elapsed !== undefined && <LiveStep activity={activity} elapsed={elapsed} />}
     </div>
   )
 }

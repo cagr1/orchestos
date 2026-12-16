@@ -34,21 +34,24 @@ export default async function chatTimeout(ctx) {
   const working = page.locator('[data-thread-working]')
   await step(
     'an open command replaces the working label',
-    await visible(working.getByText('Command running', { exact: true })),
+    await visible(working.getByText(/^Running\b/)),
   )
   await shot('command-running')
-  const warning = working.getByText(/^No activity · \d+:\d{2}$/)
-  await warning.waitFor({ state: 'visible' })
+  await working.getByText('Paused', { exact: true }).waitFor({ state: 'visible' })
+  const warning = working.locator('.tabular-nums').last()
   const first = await warning.innerText()
-  const [minutes, seconds] = first.split(' · ')[1].split(':').map(Number)
-  await step('the warning starts after at least three seconds', minutes * 60 + seconds >= 3, first)
+  await step(
+    'the warning starts after at least three seconds',
+    Number.parseInt(first, 10) >= 3,
+    first,
+  )
   await shot('idle-warning')
   await page.waitForFunction(
     (text) =>
       Array.from(document.querySelectorAll('[data-thread-working]')).some(
         (element) =>
-          /No activity · \d+:\d{2}/.test(element.textContent) &&
-          !element.textContent.includes(text),
+          /^Paused/.test(element.textContent) &&
+          element.querySelector('.tabular-nums')?.textContent !== text,
       ),
     first,
   )

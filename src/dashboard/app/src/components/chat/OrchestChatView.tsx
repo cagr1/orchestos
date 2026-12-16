@@ -1,5 +1,5 @@
 import { BookmarkPlus, Check, Copy, FileText } from 'lucide-react'
-import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+import { MotionConfig } from 'motion/react'
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -25,7 +25,6 @@ import { writeComposerDraft } from '../../lib/composer-drafts'
 import type { ChatAttachment, ChatThread, SessionStatus, TaskItem } from '../../types/orchestos'
 import { AgentComposer, type CliId } from '../common/AgentComposer'
 import { answerCopyText, answerText, turnOffersOpenDev } from '../thread/activity'
-import { agentActivityLabel, latestAgentActivity } from '../thread/agentActivity'
 import {
   type EntranceMode,
   enterSession,
@@ -44,7 +43,7 @@ import { ThreadMarkdown } from '../thread/ThreadMarkdown'
 import { ThreadThinking } from '../thread/ThreadThinking'
 import { TurnActivity } from '../thread/TurnActivity'
 import { buildTaskCards } from '../thread/taskCards'
-import { formatElapsed, livePhase } from '../thread/thinking'
+import { formatElapsed, parseDbTime } from '../thread/thinking'
 import { InlineMessageEditor, sendThroughComposer } from './InlineMessageEditor'
 import { RememberDialog } from './RememberDialog'
 
@@ -57,6 +56,7 @@ interface OrchestChatViewProps {
   thread?: ChatThread
   projectExists?: boolean
   projectName?: string
+  projectPath?: string
   onSendMessage: (
     content: string,
     attachments?: ChatAttachment[],
@@ -90,6 +90,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
   approvals = {},
   projectExists = true,
   projectName,
+  projectPath,
   onSendMessage,
   onApproveHeldTask,
   onRejectHeldTask,
@@ -292,7 +293,6 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
   )
   const [workStartedAt, setWorkStartedAt] = useState(0)
   const [nowMs, setNowMs] = useState(0)
-  const agentActivity = agentActivityLabel(latestAgentActivity(liveTurn?.steps ?? []), Date.now())
   useEffect(() => {
     if (!working) return
     const start = Date.now()
@@ -625,6 +625,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                             <TurnActivity
                               steps={msg.steps ?? []}
                               projectId={thread?.projectId}
+                              projectPath={projectPath}
                               workedMs={msg.workedMs}
                             />
                           </div>
@@ -755,77 +756,45 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                       </ChatMessage>
                     )
                   })}
-                <AnimatePresence>
-                  {working && (
-                    <motion.div
-                      key="thinking"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.15 }}
+                {working && !liveTurn?.settled && (
+                  <div key={sessionId}>
+                    <TurnActivity
+                      projectId={thread?.projectId}
+                      projectPath={projectPath}
+                      steps={liveTurn?.steps ?? []}
+                      live={{
+                        elapsed: formatElapsed(
+                          nowMs - (liveTurn ? parseDbTime(liveTurn.createdAt) : workStartedAt),
+                        ),
+                        hasLiveText: Boolean(liveAnswer.trim()),
+                      }}
                     >
-                      {liveTurn?.steps.some(
-                        (step) =>
-                          step.type !== 'notice' &&
-                          step.type !== 'step_finish' &&
-                          step.type !== 'agent_activity',
-                      ) ? (
-                        <TurnActivity
-                          key={sessionId}
-                          projectId={thread?.projectId}
-                          steps={liveTurn.steps}
-                          live={{
-                            elapsed: formatElapsed(nowMs - workStartedAt),
-                            activity: agentActivity,
-                          }}
+                      {liveAnswer && (
+                        <ChatMessage
+                          from="assistant"
+                          {...motionProps(liveMode.current ?? 'static')}
+                          data-entered={liveMode.current ?? 'static'}
+                          layout={false}
+                          className="max-w-full w-full select-text"
                         >
-                          {liveAnswer && (
-                            <ChatMessage
-                              key="live"
-                              from="assistant"
-                              {...motionProps(liveMode.current ?? 'static')}
-                              data-entered={liveMode.current ?? 'static'}
-                              layout={false}
-                              aria-live="polite"
-                              className="max-w-full w-full select-text"
-                            >
-                              <ThreadMarkdown text={liveAnswer} streaming />
-                            </ChatMessage>
-                          )}
-                        </TurnActivity>
-                      ) : (
-                        <>
-                          {/* Sin pasos (OpenRouter con herramientas) la respuesta en vivo igual se ve. */}
-                          {liveText && (
-                            <div className="select-text">
-                              <ThreadMarkdown text={liveText} streaming />
-                            </div>
-                          )}
-                          <ThreadThinking
-                            active
-                            label={agentActivity ?? livePhase(liveTurn, Boolean(liveText))}
-                            elapsed={
-                              agentActivity ? undefined : formatElapsed(nowMs - workStartedAt)
-                            }
-                            steps={[]}
-                          />
-                        </>
+                          <ThreadMarkdown text={liveAnswer} streaming />
+                        </ChatMessage>
                       )}
-                      {liveTurn?.steps.some(
-                        (step) => step.notice && step.notice.kind !== 'no-response',
-                      ) && (
-                        <ThreadThinking
-                          active={false}
-                          label=""
-                          steps={[]}
-                          notices={liveTurn.steps.flatMap((step) =>
-                            step.notice ? [step.notice] : [],
-                          )}
-                        />
-                      )}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                    </TurnActivity>
+                    {liveTurn?.steps.some(
+                      (step) => step.notice && step.notice.kind !== 'no-response',
+                    ) && (
+                      <ThreadThinking
+                        active={false}
+                        label=""
+                        steps={[]}
+                        notices={liveTurn.steps.flatMap((step) =>
+                          step.notice ? [step.notice] : [],
+                        )}
+                      />
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>

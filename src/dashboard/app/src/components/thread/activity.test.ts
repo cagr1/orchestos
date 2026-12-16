@@ -4,6 +4,7 @@ import {
   answerCopyText,
   answerText,
   buildTurnActivity,
+  classifyTurnActivity,
   previewShotName,
   summarizeTools,
   toolCategory,
@@ -32,6 +33,106 @@ function step(
     ...extra,
   }
 }
+
+describe('classifyTurnActivity', () => {
+  const live = { pending: true, projectPath: '/repo' }
+  const tool = (seq: number, name: string, fields?: Partial<TimelineStep>) =>
+    step(seq, 'tool_use', { tool: name, ...fields })
+
+  test.each([
+    ['Reading', tool(1, 'Read', { target: '/repo/src/factura.ts' }), 'src/factura.ts'],
+    ['Editing', tool(1, 'Edit', { target: './src/factura.ts' }), 'src/factura.ts'],
+    ['Running', tool(1, 'Bash', { detail: "/bin/zsh -lc 'bun test'" }), 'bun test'],
+    ['Searching', tool(1, 'Grep', { target: 'factura' }), undefined],
+    ['Fetching', tool(1, 'WebFetch'), undefined],
+    ['Browsing', tool(1, 'mcp__orchestos__preview_navigate'), undefined],
+    ['Writing', step(1, 'text', { detail: 'Respuesta' }), undefined],
+    ['Working', tool(1, 'Unrecognized'), undefined],
+    ['Thinking', step(1, 'text', { detail: ' ' }), undefined],
+  ] as const)('%s follows the current step', (verb, event, target) => {
+    expect(classifyTurnActivity([event], live)).toEqual({
+      verb,
+      ...(target === undefined ? {} : { target }),
+      extra: 0,
+      state: 'active',
+    })
+  })
+
+  test('uses the latest pending tool by sequence and counts the rest', () => {
+    const steps = [
+      tool(3, 'Edit', { target: 'src/factura.ts' }),
+      tool(1, 'Read', { target: 'src/other.ts' }),
+      tool(4, 'Bash', { detail: 'bun test', exitCode: 0, ok: true }),
+    ]
+    expect(classifyTurnActivity(steps, { ...live, hasLiveText: true })).toEqual({
+      verb: 'Editing',
+      target: 'src/factura.ts',
+      extra: 1,
+      state: 'active',
+    })
+  })
+
+  test('an active failure wins and clears when a later action arrives', () => {
+    const steps = [tool(1, 'Read'), tool(2, 'Bash', { detail: 'bun test', exitCode: 1, ok: false })]
+    expect(classifyTurnActivity(steps, { ...live, hasLiveText: true })).toEqual({
+      verb: 'Failed',
+      extra: 0,
+      state: 'blocked',
+    })
+    expect(classifyTurnActivity([...steps, tool(3, 'Edit')], live).verb).toBe('Editing')
+  })
+
+  test('a retry notice pauses until a later action arrives', () => {
+    const retry = step(2, 'notice', { notice: { kind: 'retrying', message: 'Retrying' } })
+    expect(classifyTurnActivity([tool(1, 'Read'), retry], live).verb).toBe('Paused')
+    expect(classifyTurnActivity([retry, step(3, 'reasoning')], live).verb).toBe('Thinking')
+  })
+
+  test('a finished turn overrides even pending tools', () => {
+    expect(classifyTurnActivity([tool(1, 'Read')], { pending: false })).toEqual({
+      verb: 'Worked for',
+      extra: 0,
+      state: 'finished',
+    })
+  })
+
+  test('real streamed text replaces the waiting state before a text step is stored', () => {
+    const steps = [step(1, 'reasoning')]
+    expect(classifyTurnActivity(steps, live).verb).toBe('Thinking')
+    expect(classifyTurnActivity(steps, { ...live, hasLiveText: true }).verb).toBe('Writing')
+  })
+
+  test('CHAT.3 silence reports only known facts until a response or an error arrives', () => {
+    const waiting = step(0, 'notice', {
+      notice: {
+        kind: 'no-response',
+        message: 'Request sent to gpt-test',
+        detail: 'no response yet, no error reported by Codex',
+      },
+    })
+    const beat = step(1, 'agent_activity', { detail: '{"openCommands":0,"lastActivity":1}' })
+    expect(classifyTurnActivity([waiting, beat], live)).toEqual({
+      verb: 'Thinking',
+      waiting: 'Request sent to gpt-test — no response yet, no error reported by Codex',
+      extra: 0,
+      state: 'active',
+    })
+    expect(classifyTurnActivity([waiting, step(2, 'reasoning')], live).waiting).toBeUndefined()
+    expect(classifyTurnActivity([waiting], { ...live, hasLiveText: true }).waiting).toBeUndefined()
+    const quota = step(3, 'notice', { notice: { kind: 'quota', message: 'Usage limit reached' } })
+    expect(classifyTurnActivity([waiting, quota], live).waiting).toBeUndefined()
+  })
+
+  test('heartbeat supplies a running command count and clears it when the adapter does', () => {
+    const commands = step(1, 'agent_activity', { detail: '{"openCommands":2,"lastActivity":1}' })
+    expect(classifyTurnActivity([commands], live)).toEqual({
+      verb: 'Running',
+      extra: 1,
+      state: 'active',
+    })
+    expect(classifyTurnActivity([commands, step(2, 'agent_activity')], live).verb).toBe('Thinking')
+  })
+})
 
 describe('turn activity', () => {
   test('empty reasoning is hidden and does not split a tool group', () => {

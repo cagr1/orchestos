@@ -357,7 +357,7 @@ export default async function chatStreaming({ page, api, step, shot, visible, cl
   await step(
     'working-indicator-names-phase',
     workingText !== null &&
-      /(Thinking|Writing|Running .+)/.test(workingText) &&
+      /^(Thinking|Writing|Running)\b/.test(workingText) &&
       /\d+ s/.test(workingText),
     `indicator text: ${JSON.stringify(workingText)}`,
   )
