@@ -105,6 +105,10 @@
     --app-error: #e11d48;
   }
 
+  /* USO.80 — color por rol; el tema claro cumple >= 3:1 contra --app-surface (#fff). */
+  :root { --role-sky: #5eb4e0; --role-violet: #a78bfa; --role-amber: #e0a43c; --role-emerald: #4cc38a; --role-rose: #e87a93; --role-slate: #8b9bb0; }
+  [data-theme="light"] { --role-sky: #0369a1; --role-violet: #6d28d9; --role-amber: #b45309; --role-emerald: #047857; --role-rose: #be123c; --role-slate: #475569; }
+
   body {
     background-color: var(--app-bg);
     color: var(--app-text);

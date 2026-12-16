@@ -280,7 +280,7 @@ export function handleApiChatSessionConsole(url: URL): Response {
     if (turn.error) lines.push({ at: turn.updated_at, kind: 'error', text: turn.error })
     if (turn.task_id) {
       for (const step of getRunSteps(turn.task_id, 0, session.project_id)) {
-        if (step.type === 'agent_activity') continue
+        if (step.type === 'agent_activity' || step.type === 'phase') continue
         let text = `[tool] ${step.label}`
         if (step.type === 'text') text = `[text] ${step.detail || step.label}`
         if (step.type === 'notice') text = `[notice] ${step.label}`

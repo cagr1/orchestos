@@ -393,7 +393,9 @@ it('RUN.2 logs a failed step insert and completes the run with later steps intac
   try {
     const result = await callRunTask(baseTask(), dir)
     expect(result.status).toBe('done')
-    expect(getRunSteps('g4-persist-test')).toMatchObject([{ type: 'text', label: 'Recovered' }])
+    expect(getRunSteps('g4-persist-test').filter((step) => step.type !== 'phase')).toMatchObject([
+      { type: 'text', label: 'Recovered' },
+    ])
     expect(errors).toHaveBeenCalledWith('Failed to persist run step', {
       task_id: 'g4-persist-test',
       type: 'notice',
@@ -503,4 +505,74 @@ it('USO.70.4 carries unknown Codex cost through a failed recovery', async () => 
   } finally {
     engineCall.mockRestore()
   }
+})
+
+describe('USO.80 — pasos phase del harness', () => {
+  async function phases(taskId: string) {
+    const { getRunSteps } = await import('../db/run-steps.ts')
+    return getRunSteps(taskId)
+      .filter((step) => step.type === 'phase')
+      .map((step) => JSON.parse(step.detail ?? '{}') as Record<string, unknown>)
+  }
+
+  it('emite executor, checks y reviewer en orden con agente y modelo', async () => {
+    process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
+    installMockFetch([
+      () => openRouterResponse('<<<FILE:out.txt>>>\nhello\n<<<ENDFILE>>>', 5, 3),
+      () => openRouterResponse(qaJson('pass', 'ok'), 3, 2),
+    ])
+    const dir = tmpDir()
+    try {
+      const result = await callRunTask(
+        baseTask({
+          acceptance_criteria: [QA_CRITERION],
+          checks: [{ cmd: 'true', expect_exit: 0 }],
+        } as Partial<Task>),
+        dir,
+      )
+      expect(result.status).toBe('done')
+      expect(await phases('g4-persist-test')).toEqual([
+        { phase: 'executor', agent: 'api', model: 'anthropic/claude-haiku-4-5' },
+        { phase: 'checks', agent: 'api', model: 'anthropic/claude-haiku-4-5' },
+        { phase: 'reviewer', agent: 'api', model: 'mock/reviewer' },
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('un revisor omitido emite reviewer con skipped', async () => {
+    process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
+    installMockFetch([() => openRouterResponse('<<<FILE:out.txt>>>\nhello\n<<<ENDFILE>>>', 5, 3)])
+    const dir = tmpDir()
+    try {
+      const result = await callRunTask(baseTask(), dir)
+      expect(result.status).toBe('done')
+      const seen = await phases('g4-persist-test')
+      expect(seen.at(-1)).toMatchObject({ phase: 'reviewer', skipped: true })
+      expect(seen[0]).toMatchObject({ phase: 'executor' })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('cada intento de un reintento vuelve a emitir executor', async () => {
+    process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
+    const dir = tmpDir()
+    const executors: number[] = []
+    try {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        installMockFetch([
+          () => openRouterResponse('<<<FILE:out.txt>>>\nhello\n<<<ENDFILE>>>', 5, 3),
+          () => openRouterResponse(qaJson('fail', 'no good'), 3, 2),
+        ])
+        await callRunTask(baseTask({ acceptance_criteria: [QA_CRITERION] }), dir)
+        const seen = await phases('g4-persist-test')
+        executors.push(seen.filter((p) => p.phase === 'executor').length)
+      }
+      expect(executors).toEqual([1, 1])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })

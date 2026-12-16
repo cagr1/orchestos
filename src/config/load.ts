@@ -31,6 +31,7 @@ import { orchestosDir } from './orchestos-home.ts'
 import {
   type AgentChoice,
   DEFAULT_CONFIG,
+  isRoleColorId,
   type OrcheConfig,
   parseRoleValue,
   ROLE_NAMES,
@@ -214,6 +215,7 @@ function resolveRoles(raw: Record<string, unknown>): Partial<Record<RoleName, Ro
       if (typeof obj.effort === 'string' && obj.effort.trim()) assignment.effort = obj.effort.trim()
       if (typeof obj.provider === 'string' && obj.provider.trim())
         assignment.provider = obj.provider.trim()
+      if (isRoleColorId(obj.color)) assignment.color = obj.color
       result[name] = assignment
       continue
     }

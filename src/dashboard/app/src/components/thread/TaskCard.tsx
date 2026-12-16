@@ -9,7 +9,7 @@ import {
   resolveRunApproval,
   revertRun,
 } from '@/api/runs'
-import { saveConfig } from '@/api/settings'
+import { getConfig, saveConfig } from '@/api/settings'
 import { listTaskSteps } from '@/api/tasks'
 import { Button } from '@/components/ui/button'
 import {
@@ -25,6 +25,8 @@ import type { FileDiffEntry, RunItem } from '@/types/orchestos'
 import { StatusBadge } from '../common/StatusBadge'
 import { type AgentActivity, agentActivityLabel, latestAgentActivity } from './agentActivity'
 import { createApprovalAnswers } from './approvalAnswers'
+import { PhaseRow } from './PhaseRow'
+import { agentDisplayName, type PhaseEvent, phaseEvents, phaseRowItems } from './phaseItems'
 import { ThreadMarkdown } from './ThreadMarkdown'
 import {
   approvalBlocks,
@@ -171,10 +173,18 @@ export function TaskCard({
 }: TaskCardProps) {
   const [activity, setActivity] = useState<AgentActivity | null>(null)
   const [now, setNow] = useState(0)
+  const [phases, setPhases] = useState<PhaseEvent[]>([])
+  const [roleColors, setRoleColors] = useState<Record<string, { color?: string } | null>>({})
   useEffect(() => {
     setActivity(null)
+    setPhases([])
     if (card.state !== 'running' || !projectId) return
     const controller = new AbortController()
+    getConfig(projectId, controller.signal)
+      .then((config) => {
+        if (!controller.signal.aborted) setRoleColors(config.roleAssignments ?? {})
+      })
+      .catch(() => {})
     let cursor = 0
     let timer: ReturnType<typeof setTimeout>
     const poll = async () => {
@@ -184,6 +194,8 @@ export function TaskCard({
         for (const step of steps) cursor = Math.max(cursor, step.id)
         if (steps.some((step) => step.type === 'agent_activity'))
           setActivity(latestAgentActivity(steps))
+        const added = phaseEvents(steps)
+        if (added.length) setPhases((current) => [...current, ...added])
       } catch {
         // A later poll can recover from a failed request.
       }
@@ -198,6 +210,8 @@ export function TaskCard({
     }
   }, [card.state, card.taskId, projectId])
   const activityLabel = card.state === 'running' ? agentActivityLabel(activity, now) : undefined
+  const phaseItems =
+    card.state === 'running' ? phaseRowItems(phases, agentDisplayName, roleColors) : null
   const [stopping, setStopping] = useState(false)
   const [stopError, setStopError] = useState('')
   const busy = actionBusy || stopping
@@ -385,6 +399,7 @@ export function TaskCard({
         </span>
         {attempt && <span className="text-app-muted">{attempt}</span>}
       </div>
+      {phaseItems && <PhaseRow items={phaseItems} />}
       <motion.div
         key={card.state}
         initial={reduced ? false : { opacity: 0 }}

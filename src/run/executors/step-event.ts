@@ -27,7 +27,7 @@ import { claudeFailureKind, cliFailureNotice } from './cli-failure.ts'
  */
 
 export interface ExecutorStepEvent {
-  type: 'tool_use' | 'text' | 'step_finish' | 'reasoning' | 'notice' | 'agent_activity'
+  type: 'tool_use' | 'text' | 'step_finish' | 'reasoning' | 'notice' | 'agent_activity' | 'phase'
   label: string
   notice?: CliNotice
   detail?: string

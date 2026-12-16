@@ -21,11 +21,25 @@ export const ROLE_NAMES = [
 ] as const
 export type RoleName = (typeof ROLE_NAMES)[number]
 export type RoleAgent = string
+/** USO.80 — paleta fija de color por rol; los valores viven como tokens `--role-<id>` en index.css. */
+export const ROLE_COLOR_IDS = ['sky', 'violet', 'amber', 'emerald', 'rose', 'slate'] as const
+export type RoleColorId = (typeof ROLE_COLOR_IDS)[number]
+export const DEFAULT_ROLE_COLORS: Record<RoleName, RoleColorId> = {
+  orchestrator: 'violet',
+  executor: 'sky',
+  executor_judgment: 'emerald',
+  reviewer: 'amber',
+  auxiliary: 'slate',
+}
+export function isRoleColorId(value: unknown): value is RoleColorId {
+  return typeof value === 'string' && (ROLE_COLOR_IDS as readonly string[]).includes(value)
+}
 export interface RoleAssignment {
   agent: RoleAgent
   model: string
   effort?: string
   provider?: string
+  color?: RoleColorId
 }
 
 /**

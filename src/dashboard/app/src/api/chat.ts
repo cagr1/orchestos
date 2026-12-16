@@ -175,7 +175,7 @@ export interface ConsoleExecResponse {
 
 export interface TimelineStep {
   seq: number
-  type: 'tool_use' | 'text' | 'step_finish' | 'reasoning' | 'notice' | 'agent_activity'
+  type: 'tool_use' | 'text' | 'step_finish' | 'reasoning' | 'notice' | 'agent_activity' | 'phase'
   notice?: CliNotice
   tool: string | null
   target: string | null

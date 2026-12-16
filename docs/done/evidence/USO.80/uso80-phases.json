@@ -1,0 +1,52 @@
+[
+  {
+    "flujo": "uso80-phases",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "simulated task launched",
+        "ok": true,
+        "detalle": "{\"ok\":true,\"id\":\"phase-task\",\"launchId\":\"cd4b2ea4-ddab-46e3-89c6-8075d0f10db0\",\"data\":{\"ok\":true,\"id\":\"phase-task\",\"launchId\":\"cd4b2ea4-ddab-46e3-89c6-8075d0f10db0\"},\"status\":200}"
+      },
+      {
+        "nombre": "Executor active with agent name, Checks and Reviewer future",
+        "ok": true,
+        "detalle": "{\"executor\":\"active\",\"checks\":\"future\",\"reviewer\":\"future\",\"executorText\":\"Executor\\n· Codex · gpt-6-luna\"}"
+      },
+      {
+        "nombre": "Checks active and Executor done within 2s",
+        "ok": true,
+        "detalle": "{\"executor\":\"done\",\"checks\":\"active\",\"reviewer\":\"future\"}"
+      },
+      {
+        "nombre": "Reviewer active within 2s with its own role color",
+        "ok": true,
+        "detalle": "{\"executor\":\"done\",\"checks\":\"done\",\"reviewer\":\"active\",\"executorColor\":\"#5eb4e0\",\"reviewerColor\":\"#e0a43c\"}"
+      },
+      {
+        "nombre": "Phase row disappears when the task ends",
+        "ok": true,
+        "detalle": "Create out.txt\nDone\ncodex/gpt-6-luna\n\n1 file(s) written\n\nReviewed by the same model\n1 file +1 −0 · View diff\nUndo"
+      },
+      {
+        "nombre": "Picking a color saves roles.executor.color",
+        "ok": true,
+        "detalle": "{\"before\":\"sky\",\"target\":\"rose\",\"puts\":[\"{\\\"roleAssignments\\\":{\\\"orchestrator\\\":{\\\"agent\\\":\\\"codex\\\",\\\"model\\\":\\\"gpt-6-luna\\\",\\\"effort\\\":\\\"medium\\\"},\\\"executor\\\":{\\\"agent\\\":\\\"codex\\\",\\\"model\\\":\\\"gpt-6-luna\\\",\\\"effort\\\":\\\"medium\\\",\\\"color\\\":\\\"rose\\\"},\\\"executor_judgment\\\":null,\\\"reviewer\\\":{\\\"agent\\\":\\\"codex\\\",\\\"model\\\":\\\"gpt-6-luna\\\",\\\"effort\\\":\\\"medium\\\"},\\\"auxiliary\\\":{\\\"agent\\\":\\\"codex\\\",\\\"model\\\":\\\"gpt-6-luna\\\",\\\"effort\\\":\\\"medium\\\"}},\\\"taskAgentRules\\\":[]}\"],\"checked\":\"rose\"}"
+      },
+      {
+        "nombre": "Reload shows the saved color selected",
+        "ok": true,
+        "detalle": "{\"after\":\"rose\"}"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-76528/uso80-phases/uso80-executor-active.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-76528/uso80-phases/uso80-checks-active.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-76528/uso80-phases/uso80-reviewer-active.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-76528/uso80-phases/uso80-task-finished.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-76528/uso80-phases/uso80-color-picker.png"
+    ]
+  }
+]

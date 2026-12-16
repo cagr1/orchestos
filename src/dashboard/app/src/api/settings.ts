@@ -126,7 +126,10 @@ export interface ConfigResponse {
   permissionMode?: 'yolo' | 'manual'
   roleChoice?: 'solo' | 'team' | null
   permissions?: { mode: 'yolo' | 'manual'; chat: string; tasks: string }
-  roleAssignments?: Record<string, { agent: string; model: string; effort?: string } | null>
+  roleAssignments?: Record<
+    string,
+    { agent: string; model: string; effort?: string; color?: string } | null
+  >
 }
 
 const CONFIG_ROLE_KEYS = ['planner', 'executor_heavy', 'executor_light', 'default', 'qa'] as const

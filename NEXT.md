@@ -35,6 +35,8 @@ mecánico va a Luna; Codex sin cupo → Haiku/Sonnet (vault `method/`, `de047f2`
 - SEC.2: Codex, modo Manual, Linux, Windows; OpenCode y CLI propios sin sandbox de archivos.
 - USO.70.3: Codex, OpenCode, motor API; contexto, rondas, 3 intentos y error del juez (cupo de Claude: visto en NORTE 6).
 - UX.2a con turno real de agente y vista Dev; VER.3.1b Install real y estado Missing; USO.99 con agente real.
+- Gate `model-routing` desfasado desde MET.1.3 (12-08): espera 4 tarjetas y su navegación a Settings › Model routing
+  quedó vieja (cae en la página del proyecto). No es regresión de producto.
 - `requireSpec` del YAML no llega a la config (`src/config/load.ts`): el gate de spec no se activa por config.
 
 ## Decisiones vigentes

@@ -413,6 +413,35 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           }
     ctx.cliEffort = ctx.task.cli_effort ?? route?.effort
 
+    // Fila de fases de la tarjeta (USO.80): un paso `phase` al entrar a cada fase del harness.
+    const emitPhase = (
+      phase: 'executor' | 'checks' | 'reviewer',
+      agent: string,
+      model: string,
+      skipped?: boolean,
+      level?: 'judgment',
+    ) => {
+      try {
+        insertRunStep(
+          ctx.task.id,
+          {
+            type: 'phase',
+            label: phase,
+            detail: JSON.stringify({
+              phase,
+              agent,
+              model,
+              ...(skipped ? { skipped: true } : {}),
+              ...(level ? { level } : {}),
+            }),
+          },
+          runProjectId,
+        )
+      } catch (error) {
+        console.error('Failed to persist run phase', { task_id: ctx.task.id, phase, error })
+      }
+    }
+
     const chain = createChain<RunContext>()
     chain
       .use(skillRoute)
@@ -561,6 +590,13 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     let elapsed: number
     try {
       clearRunSteps(ctx.task.id, runProjectId)
+      emitPhase(
+        'executor',
+        routeAgent,
+        ctx.model,
+        false,
+        route?.level === 'judgment' ? 'judgment' : undefined,
+      )
       const policy = actionApprovalPolicy(requestedEngine, t.approvalMode)
       ctx.task = { ...ctx.task, approvalMode: policy.approvalMode }
       const approvals =
@@ -1149,6 +1185,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     let checksResults: CheckResult[] = []
     let resolvedCriteria = fileResolved
     if (fileFailure || effectiveChecks.length > 0) {
+      emitPhase('checks', routeAgent, ctx.model)
       checksResults = fileFailure
         ? [fileFailure]
         : await runChecks(effectiveChecks, ctx.effectiveRoot, log)
@@ -1352,6 +1389,12 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       verdict: 'pass' | 'fail' | 'skipped'
     }
     if (!runsReviewer) {
+      emitPhase(
+        'reviewer',
+        effectiveReviewer?.agent ?? routeAgent,
+        effectiveReviewer?.model ?? ctx.model,
+        true,
+      )
       qa = {
         verdict: 'skipped' as const,
         reason: checksResults.length
@@ -1366,6 +1409,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     } else {
       if (route?.agent === qaJudge.agent && ctx.model === qaJudge.model)
         log.info('qa judge equals executor model — correlated errors risk')
+      emitPhase('reviewer', qaJudge.agent, qaJudge.model)
       try {
         qa = await runQA({
           description: [

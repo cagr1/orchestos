@@ -185,6 +185,20 @@ describe('model roles config', () => {
       rmSync(root, { recursive: true, force: true })
     }
   })
+  it('USO.80 accepts a palette color on a role and ignores an invalid one', () => {
+    const root = temp()
+    try {
+      writeFileSync(
+        join(root, 'orchestos.config.yaml'),
+        'roles:\n  executor: { agent: codex, model: m, color: rose }\n  reviewer: { agent: codex, model: m, color: hotpink }\n',
+      )
+      const roles = loadOrcheConfig(root).roles
+      expect(roles.executor?.color).toBe('rose')
+      expect(roles.reviewer).toEqual({ agent: 'codex', model: 'm' })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
   it('explicit null leaves a legacy role unassigned without warning', () => {
     const root = temp()
     const error = spyOn(console, 'error').mockImplementation(() => {})

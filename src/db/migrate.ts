@@ -1613,6 +1613,40 @@ export const FUTURE_MIGRATIONS: readonly SchemaMigrationStep[] = [
         throw new Error('Migration 51 did not add runs.usd_unknown')
     },
   },
+  {
+    version: 52,
+    name: 'phase-steps',
+    precondition: () => {},
+    apply: (database) => {
+      database.exec(`
+        CREATE TABLE run_steps_phase (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          task_id TEXT NOT NULL,
+          seq INTEGER NOT NULL,
+          type TEXT NOT NULL CHECK(type IN ('tool_use', 'text', 'step_finish', 'notice', 'agent_activity', 'phase')),
+          label TEXT NOT NULL,
+          detail TEXT,
+          cost_usd REAL,
+          tokens_json TEXT,
+          created_at TEXT NOT NULL,
+          project_id TEXT
+        );
+        INSERT INTO run_steps_phase
+          SELECT id, task_id, seq, type, label, detail, cost_usd, tokens_json, created_at, project_id FROM run_steps;
+        DROP TABLE run_steps;
+        ALTER TABLE run_steps_phase RENAME TO run_steps;
+        CREATE INDEX idx_run_steps_task_id ON run_steps(task_id, seq);
+        CREATE INDEX idx_run_steps_project_task_seq ON run_steps(project_id, task_id, seq);
+      `)
+    },
+    postcondition: (database) => {
+      const row = database
+        .query<{ sql: string }, []>("SELECT sql FROM sqlite_master WHERE name = 'run_steps'")
+        .get()
+      if (!row?.sql.includes("'phase'"))
+        throw new Error('Migration 52 did not enable phase in run_steps')
+    },
+  },
 ]
 
 function appliedVersions(database: Database): Set<number> {

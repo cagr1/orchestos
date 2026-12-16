@@ -12,6 +12,7 @@ import {
 import { orchestosDir } from '../../config/orchestos-home.ts'
 import {
   type AgentChoice,
+  isRoleColorId,
   type OrcheConfig,
   ROLE_NAMES,
   type RoleAssignment,
@@ -313,6 +314,7 @@ async function setConfig(req: Request, root: string): Promise<Response> {
         agent: assignment.agent,
         model: assignment.model.trim(),
         ...(assignment.effort ? { effort: assignment.effort } : {}),
+        ...(isRoleColorId(assignment.color) ? { color: assignment.color } : {}),
         ...(assignment.agent === 'api' && assignment.provider
           ? { provider: assignment.provider }
           : {}),
@@ -372,6 +374,7 @@ async function setConfig(req: Request, root: string): Promise<Response> {
               agent: assignment.agent,
               model: assignment.model.trim(),
               ...(assignment.effort ? { effort: assignment.effort } : {}),
+              ...(isRoleColorId(assignment.color) ? { color: assignment.color } : {}),
               ...(assignment.agent === 'api' && assignment.provider
                 ? { provider: assignment.provider }
                 : {}),

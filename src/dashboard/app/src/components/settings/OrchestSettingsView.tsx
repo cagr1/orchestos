@@ -65,6 +65,7 @@ import {
   validateChord,
 } from '@/lib/keybindings'
 import { useNotificationSettings, writeNotificationSettings } from '@/lib/notification-settings'
+import { roleColor } from '@/lib/roleColors'
 import { spring } from '@/lib/springs'
 import {
   DEFAULT_TERMINAL_SETTINGS,
@@ -140,6 +141,7 @@ import {
   SettingsSegmented,
   SettingsStepper,
 } from './primitives'
+import { RoleColorPicker } from './RoleColorPicker'
 import {
   missingRoleModels,
   type RoutingAgent,
@@ -1077,7 +1079,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   const [suggestedCli, setSuggestedCli] = useState<string | null>(null)
   const [routingCatalog, setRoutingCatalog] = useState<RoutingAgent[]>([])
   const [routingRoles, setRoutingRoles] = useState<
-    Record<string, { agent: string; model: string; effort?: string } | null>
+    Record<string, { agent: string; model: string; effort?: string; color?: string } | null>
   >({})
   const [routingCustomize, setRoutingCustomize] = useState(false)
   const routingCollapsed = !routingCustomize && Object.values(routingRoles).every((role) => !role)
@@ -1422,7 +1424,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
           const routed = nextConfig as ConfigResponse & {
             roleAssignments?: Record<
               string,
-              { agent: string; model: string; effort?: string } | null
+              { agent: string; model: string; effort?: string; color?: string } | null
             >
             taskAgentRules?: RoutingRule[]
           }
@@ -1517,7 +1519,10 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       )
       const updated = (await getConfig(configProjectId)) as ConfigResponse & {
         roleWarnings?: string[]
-        roleAssignments?: Record<string, { agent: string; model: string; effort?: string } | null>
+        roleAssignments?: Record<
+          string,
+          { agent: string; model: string; effort?: string; color?: string } | null
+        >
         taskAgentRules?: RoutingRule[]
       }
       setConfig(updated)
@@ -1761,7 +1766,14 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       ref={settingsRootRef}
       data-settings-saving={savingChanges || undefined}
       onFocusCapture={(event) => {
-        if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)
+        // A radio or checkbox commits on click; only typed text waits for blur to autosave.
+        const choice =
+          event.target instanceof HTMLInputElement &&
+          (event.target.type === 'radio' || event.target.type === 'checkbox')
+        if (
+          !choice &&
+          (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)
+        )
           textEditing.current = true
       }}
       onBlurCapture={() => {
@@ -3821,6 +3833,17 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                             )}
                           </div>
                         ) : null}
+                        <RoleColorPicker
+                          label={label}
+                          value={roleColor(key, routingRoles)}
+                          disabled={!assignment}
+                          onChange={(color) =>
+                            setRoutingRoles((current) => ({
+                              ...current,
+                              [key]: assignment ? { ...assignment, color } : null,
+                            }))
+                          }
+                        />
                         {agent?.error && <div className="text-app-muted">{agent.error}</div>}
                         {key === 'reviewer' &&
                           (
