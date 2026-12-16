@@ -98,6 +98,7 @@ export async function startPreviewProxy(
           redirect: 'manual',
         })
         const resultHeaders = new Headers(response.headers)
+        resultHeaders.delete('x-orchestos-preview-unavailable')
         if (external) {
           // The body below is already decoded by fetch.
           resultHeaders.delete('content-encoding')
@@ -156,7 +157,20 @@ export async function startPreviewProxy(
         }
         return new Response(response.body, { status: response.status, headers: resultHeaders })
       } catch {
-        return new Response('Preview target unavailable', { status: 502 })
+        const iframe = req.method === 'GET' && req.headers.get('sec-fetch-dest') === 'iframe'
+        return new Response(
+          iframe
+            ? '<!doctype html><script>parent.postMessage({type:"orchestos:location",href:location.href,unavailable:true},"*")</script>'
+            : 'Preview target unavailable',
+          {
+            status: 502,
+            headers: {
+              'content-type': iframe ? 'text/html; charset=utf-8' : 'text/plain;charset=UTF-8',
+              'cache-control': 'no-store',
+              'x-orchestos-preview-unavailable': '1',
+            },
+          },
+        )
       }
     },
     websocket: {

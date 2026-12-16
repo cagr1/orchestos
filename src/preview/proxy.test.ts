@@ -60,6 +60,45 @@ test('proxy rejects nonlocal targets', async () => {
   await expect(startPreviewProxy('https://example.com')).rejects.toThrow()
 })
 
+test('proxy distinguishes a stopped target from an upstream 502', async () => {
+  const target = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () =>
+      new Response('upstream error', {
+        status: 502,
+        headers: { 'x-orchestos-preview-unavailable': '1' },
+      }),
+  })
+  const proxy = await startPreviewProxy(target.url.href)
+  stops.push(proxy.stop, () => target.stop(true))
+  const upstream = await fetch(proxy.url)
+  expect(upstream.status).toBe(502)
+  expect(upstream.headers.get('x-orchestos-preview-unavailable')).toBeNull()
+  expect(await upstream.text()).toBe('upstream error')
+
+  target.stop(true)
+  const stopped = await fetch(proxy.url)
+  expect(stopped.status).toBe(502)
+  expect(await stopped.text()).toBe('Preview target unavailable')
+  expect(stopped.headers.get('x-orchestos-preview-unavailable')).toBe('1')
+
+  const frame = await fetch(`${proxy.url}/shop?q=1`, {
+    headers: { 'sec-fetch-dest': 'iframe' },
+  })
+  expect(frame.status).toBe(502)
+  expect(frame.headers.get('x-orchestos-preview-unavailable')).toBe('1')
+  const script = (await frame.text()).match(/<script>([\s\S]*)<\/script>/)?.[1]
+  if (!script) throw new Error('Missing unavailable notification')
+  const href = `${proxy.url}/shop?q=1#cart`
+  const messages: unknown[] = []
+  new Script(script).runInNewContext({
+    location: { href },
+    parent: { postMessage: (message: unknown) => messages.push(message) },
+  })
+  expect(messages).toEqual([{ type: 'orchestos:location', href, unavailable: true }])
+})
+
 test('proxy relays websocket messages with vite-hmr subprotocol', async () => {
   const target = Bun.serve({
     hostname: '127.0.0.1',

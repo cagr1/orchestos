@@ -1,0 +1,34 @@
+[
+  {
+    "flujo": "ux1c-unavailable",
+    "pass": true,
+    "steps": [
+      {
+        "nombre": "Arranca y muestra la página",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Servidor parado → Unavailable",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Retry y Start visibles",
+        "ok": true,
+        "detalle": "ok"
+      },
+      {
+        "nombre": "Start vuelve a la página pedida",
+        "ok": true,
+        "detalle": "ok"
+      }
+    ],
+    "notes": [],
+    "errores": [],
+    "capturas": [
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-25775/ux1c-unavailable/unavailable.png",
+      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-25775/ux1c-unavailable/restored.png"
+    ]
+  }
+]

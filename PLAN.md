@@ -39,6 +39,8 @@ Etapa cerrada el 12-16: USO.108, USO.70.4 y USO.70 en `docs/done/bloque-USO.md`.
   selector de herramientas solo con iconos (Browser, Terminal, Archivos) que conserva el estado de cada una, reparto
   por breakpoints del spec, aviso de versión en la barra de estado (con USO.108) y superficie "Unavailable" con Retry/
   Start (USO.106). Gate del spec: 1440/1280/1024/979/780/779, arrastre sobre iframe sin recargarlo, 125 % de zoom.
+  - [x] **UX.1c — Destino caído: "Unavailable" con Retry/Start.** Cabecera `x-orchestos-preview-unavailable` en el 502
+    del proxy; Start vuelve a la URL pedida. Gate `ux1c-unavailable` 4/4 (`docs/done/evidence/UX.1c/`).
 - [ ] **UX.2a — La línea de actividad dice qué hace y sobre qué.** (`docs/specs/UX.md` § 02) Hoy "Reading/Editing/
   Running" sin objetivo y un pulso común (`TurnActivity.tsx:41,181`). Verbo + archivo relativo + tiempo tabular, en
   Chat y Dev; prioridad error > herramienta pendiente > texto > espera; concurrencia "+N"; "Working" si no hay

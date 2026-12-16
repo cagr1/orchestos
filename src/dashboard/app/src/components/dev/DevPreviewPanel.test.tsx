@@ -45,6 +45,7 @@ type Scenario = {
   /** Successive list answers after the POST; the last one repeats. */
   sequence?: Process[][]
   saved?: string
+  unavailable?: boolean
   manual?: string
   /** Press the Browser's Start button once it appears (NORTE.2.14: opening the Browser starts nothing). */
   start?: boolean | string
@@ -64,6 +65,8 @@ function preview(options: Scenario): {
   url?: string
   text: string
   statusClass: string
+  unavailable: string
+  address?: string
   toolbar: string
   rows: string[]
   runningDot: boolean
@@ -138,6 +141,8 @@ function preview(options: Scenario): {
         stopped = true;
         return Response.json({ portFree: true });
       }
+      if (url.pathname.endsWith('/preview-proxy') && options.unavailable)
+        return new Response(null, { status: 502, headers: { 'x-orchestos-preview-unavailable': '1' } });
       if (init.method === 'PUT') {
         saved.push(JSON.parse(init.body).url);
         return Response.json({});
@@ -179,8 +184,12 @@ function preview(options: Scenario): {
       if (Array.isArray(node)) return node.map(text).join('');
       return React.isValidElement(node) ? text(node.props.children) : '';
     }
+    function controlName(node) {
+      return node.props['aria-label'] ??
+        (node.props.onClick && typeof node.props.children === 'string' ? node.props.children : undefined);
+    }
     function control(name) {
-      return nodes.find((node) => node.props['aria-label'] === name);
+      return nodes.find((node) => controlName(node) === name);
     }
     function serverRows() {
       return nodes.filter((node) => 'data-server-row' in node.props);
@@ -190,14 +199,16 @@ function preview(options: Scenario): {
         url: nodes.find((node) => node.type === 'iframe')?.props.src,
         text: text(nodes.find((node) => node.type === 'footer')),
         statusClass: nodes.find((node) => node.props.id === 'dev-preview-server-status')?.props.className ?? '',
+        unavailable: text(nodes.find((node) => node.props.role === 'status')),
+        address: nodes.find((node) => 'data-dev-browser-address' in node.props)?.props.value,
         toolbar: text(nodes.find((node) => node.props.role === 'toolbar')),
         rows: serverRows().map(text),
         runningDot: nodes.some((node) => node.props.className?.includes('bg-app-success')),
         rowExit: text(nodes.find((node) => node.props.className === 'shrink-0 text-app-error')),
         separatorClass: nodes.find((node) => node.type === 'span' && text(node).endsWith(' · '))?.props.className ?? '',
         lists,
-        controls: nodes.filter((node) => node.props['aria-label']).map((node) => ({
-          name: node.props['aria-label'], disabled: !!node.props.disabled,
+        controls: nodes.filter(controlName).map((node) => ({
+          name: controlName(node), disabled: !!node.props.disabled,
         })),
         posts, saved, focused, logs,
       };
@@ -484,6 +495,44 @@ test('an external URL offers Start without a managed process', () => {
   expect(result.controls).toContainEqual({ name: 'Start server', disabled: false })
   expect(result.controls.some(({ name }) => name === 'Stop server')).toBe(false)
   expect(result.posts).toEqual([])
+})
+
+test('an unavailable preview offers Retry and starts a configured stopped server once', () => {
+  const address = 'https://example.test/shop?q=1#cart'
+  const saved = { 'orchestos-preview-url:vis1': address }
+  const unavailable = preview({
+    unavailable: true,
+    storage: saved,
+    waitFor: 'Retry',
+  })
+  expect(unavailable.unavailable).toBe('Unavailable')
+  expect(unavailable.address).toBe(address)
+  expect(unavailable.controls).toContainEqual({ name: 'Retry', disabled: false })
+  expect(unavailable.controls.some(({ name }) => name === 'Start')).toBe(false)
+
+  const starting = preview({
+    unavailable: true,
+    storage: saved,
+    command: 'npm run dev',
+    start: 'Start',
+    waitFor: 'Starting',
+  })
+  expect(starting.address).toBe(address)
+  expect(starting.controls).toContainEqual({ name: 'Start', disabled: true })
+  expect(starting.controls).toContainEqual({ name: 'Retry', disabled: true })
+  expect(starting.posts).toEqual([{ command: 'npm run dev', origin: 'preview' }])
+
+  const running = preview({
+    unavailable: true,
+    storage: saved,
+    command: 'npm run dev',
+    start: 'Start',
+    next: [{ command: 'npm run dev', code: null, url: 'http://localhost:5173/' }],
+    waitFor: 'Running',
+  })
+  expect(running.address).toBe(address)
+  expect(running.saved).toEqual([])
+  expect(running.controls.some(({ name }) => name === 'Start')).toBe(false)
 })
 
 test('the footer identifies the running port while the Browser points at another site', () => {

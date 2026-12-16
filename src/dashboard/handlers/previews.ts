@@ -32,7 +32,9 @@ export async function handleApiPreviewProxy(req: Request, projectId: string): Pr
     await response.body?.cancel()
     final = response.url || external.href
   } catch {
-    return errorResponse('unreachable', 502)
+    const response = errorResponse('unreachable', 502)
+    response.headers.set('x-orchestos-preview-unavailable', '1')
+    return response
   }
   return jsonResponse({
     url: await projectPreviewProxy(projectId, final, { external: true }),

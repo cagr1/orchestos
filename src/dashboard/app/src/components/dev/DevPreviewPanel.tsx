@@ -211,11 +211,13 @@ export function DevPreviewPanel({
     inFlight: false,
     version: 0,
     command: null as string | null,
+    retry: null as (() => void) | null,
   })
   const stoppedServer = useRef<PreviewServer | null>(null)
   const processesPath = `/api/dev-processes?project=${encodeURIComponent(projectId)}`
   const [proxy, setProxy] = useState<{ target: string; url: string } | null>(null)
-  const [unreachable, setUnreachable] = useState<string | null>(null)
+  const [unreachable, setUnreachable] = useState<{ target: string; address: string } | null>(null)
+  const [proxyRetry, setProxyRetry] = useState(0)
   const redirected = useRef<string | null>(null)
   const editVersion = useRef(0)
   const navigate = useCallback(
@@ -264,6 +266,13 @@ export function DevPreviewPanel({
   const iframe = useRef<HTMLIFrameElement>(null)
   const afterLoads = useRef(new Set<() => void>())
   const proxyUrl = proxy?.target === url ? proxy.url : null
+  const unavailable = unreachable?.target === url ? unreachable : null
+  const retryPreview = () => {
+    if (!unavailable) return
+    setUnreachable(null)
+    if (unavailable.address !== url) navigate(unavailable.address)
+    else if (!proxyUrl) setProxyRetry((value) => value + 1)
+  }
   useEffect(() => {
     currentAddress.current = url ?? ''
   }, [url])
@@ -372,6 +381,7 @@ export function DevPreviewPanel({
     },
     [proxyUrl],
   )
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry reopens a failed proxy for the same URL.
   useEffect(() => {
     selectingRef.current = false
     setSelecting(false)
@@ -389,7 +399,15 @@ export function DevPreviewPanel({
       { signal: controller.signal },
     )
       .then(async (response) => {
-        if (!response.ok) throw new Error('Preview proxy unavailable')
+        if (!response.ok) {
+          if (
+            !controller.signal.aborted &&
+            response.status === 502 &&
+            response.headers.get('x-orchestos-preview-unavailable') === '1'
+          )
+            setUnreachable({ target: url, address: url })
+          return
+        }
         const result = (await response.json()) as { url: string; target?: string }
         if (!controller.signal.aborted) {
           const address = result.target ?? url
@@ -407,11 +425,9 @@ export function DevPreviewPanel({
           setProxy({ target: address, url: proxied.href })
         }
       })
-      .catch(() => {
-        if (!controller.signal.aborted && !localPreviewUrl(url)) setUnreachable(url)
-      })
+      .catch(() => {})
     return () => controller.abort()
-  }, [url, projectId])
+  }, [url, projectId, proxyRetry])
   useEffect(() => {
     if (!proxyUrl || !url) return
     const origin = new URL(proxyUrl).origin
@@ -431,9 +447,12 @@ export function DevPreviewPanel({
       }
       const location = previewLocation(event, proxyUrl, url, iframe.current?.contentWindow ?? null)
       if (location) {
-        recordRecentSite(projectId, location, event.data.ok, [origin])
         currentAddress.current = location
         if (document.activeElement !== addressInput.current) setInput(location)
+        if (event.data.unavailable === true) {
+          setUnreachable({ target: url, address: location })
+          pickerMode(false)
+        } else recordRecentSite(projectId, location, event.data.ok, [origin])
         return
       }
       const shot = previewShot(event, origin, iframe.current?.contentWindow ?? null)
@@ -561,12 +580,14 @@ export function DevPreviewPanel({
           const previous = lastLive.current
           const address = next.url
           const requestedStart = request.current.command !== null
+          const retry = request.current.retry
           const keepChooser =
             !currentAddress.current &&
             !requestedStart &&
             next.origin !== 'agent' &&
             !!serverCandidate(detectedCandidates, next)
           request.current.command = null
+          request.current.retry = null
           lastLive.current = next
           if (
             !keepChooser &&
@@ -576,7 +597,8 @@ export function DevPreviewPanel({
               waiting.current)
           ) {
             setServerError(null)
-            if (
+            if (retry && editVersion.current === followVersion.current) retry()
+            else if (
               !currentAddress.current ||
               (readBrowserSettings(projectId).onLaunch === 'follow' &&
                 editVersion.current === followVersion.current)
@@ -596,6 +618,7 @@ export function DevPreviewPanel({
         } else {
           waiting.current = null
           request.current.command = null
+          request.current.retry = null
         }
         setUrlTimedOut(!!waiting.current && Date.now() - waiting.current.since >= 90_000)
       } catch {
@@ -612,7 +635,11 @@ export function DevPreviewPanel({
   }, [active, pollIntervalMs, processesPath, projectId])
 
   const running = server?.code === null
-  const actOnServer = async (action: 'start' | 'stop', candidate?: Candidate) => {
+  const actOnServer = async (
+    action: 'start' | 'stop',
+    candidate?: Candidate,
+    retry?: () => void,
+  ) => {
     const state = request.current
     const startCommand = candidate?.command ?? command
     if (state.pending || (action === 'start' && (!startCommand || (!candidate && running)))) return
@@ -624,6 +651,7 @@ export function DevPreviewPanel({
     setServerError(null)
     if (action === 'start') {
       state.command = startCommand
+      state.retry = retry ?? null
       followVersion.current = editVersion.current
       stoppedServer.current = null
     }
@@ -650,6 +678,7 @@ export function DevPreviewPanel({
       }
     } catch (error) {
       state.command = null
+      state.retry = null
       setServerError(error instanceof Error ? error.message : String(error))
       setPending(null)
       state.pending = false
@@ -660,6 +689,8 @@ export function DevPreviewPanel({
   }
 
   const starting = pending === 'start' || (running && !server.url && !urlTimedOut)
+  const unavailableStart =
+    !!unavailable && ((!running && !!command) || (starting && request.current.retry !== null))
   const address = running && server.port ? normalizePreviewUrl(input) : null
   const port =
     running && server.port && (!address || Number(new URL(address).port) !== server.port)
@@ -844,7 +875,7 @@ export function DevPreviewPanel({
           <button
             type="button"
             aria-label="Back"
-            disabled={!proxyUrl}
+            disabled={!proxyUrl || !!unavailable}
             onClick={() => {
               pickerMode(false)
               if (proxyUrl)
@@ -862,7 +893,7 @@ export function DevPreviewPanel({
           <button
             type="button"
             aria-label="Forward"
-            disabled={!proxyUrl}
+            disabled={!proxyUrl || !!unavailable}
             onClick={() => {
               pickerMode(false)
               if (proxyUrl)
@@ -880,7 +911,7 @@ export function DevPreviewPanel({
           <button
             type="button"
             aria-label="Reload"
-            disabled={!url}
+            disabled={!url || !!unavailable}
             onClick={() => {
               pickerMode(false)
               setRevision((value) => value + 1)
@@ -912,18 +943,6 @@ export function DevPreviewPanel({
               navigate(next)
             }}
           />
-          {url && unreachable === url && (
-            <p className="text-app-muted">
-              {new URL(url).host} can't load here ·{' '}
-              <button
-                type="button"
-                className="text-app-accent hover:underline"
-                onClick={() => window.open(currentAddress.current, '_blank', 'noopener')}
-              >
-                Open in browser
-              </button>
-            </p>
-          )}
           {invalid && (
             <p role="alert" className="text-app-error">
               Enter an http:// or https:// URL
@@ -935,7 +954,7 @@ export function DevPreviewPanel({
             type="button"
             aria-label="Select element"
             aria-pressed={selecting}
-            disabled={!proxyUrl}
+            disabled={!proxyUrl || !!unavailable}
             onClick={() => pickerMode(!selecting)}
             className={`inline-flex items-center p-1 rounded-control hover:bg-app-surface disabled:opacity-50 ${selecting ? 'text-app-accent' : 'text-app-muted hover:text-app'}`}
           >
@@ -1031,7 +1050,7 @@ export function DevPreviewPanel({
               <button
                 type="button"
                 role="menuitem"
-                disabled={!proxyUrl}
+                disabled={!proxyUrl || !!unavailable}
                 className="flex w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated disabled:opacity-50"
                 onClick={() => {
                   if (proxyUrl)
@@ -1072,7 +1091,34 @@ export function DevPreviewPanel({
           )}
         </div>
       </header>
-      {url ? (
+      {unavailable ? (
+        <div className="flex flex-1 min-h-0 flex-col items-center justify-center gap-3 bg-app-bg p-3">
+          <span role="status" className="text-sm text-app-muted">
+            Unavailable
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="compact"
+              variant="secondary"
+              disabled={starting}
+              onClick={retryPreview}
+            >
+              Retry
+            </Button>
+            {unavailableStart && (
+              <Button
+                type="button"
+                size="compact"
+                disabled={starting || pending !== null}
+                onClick={() => void actOnServer('start', undefined, retryPreview)}
+              >
+                Start
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : url ? (
         <div className="flex flex-1 min-h-0 overflow-auto bg-app-bg">
           <iframe
             ref={(frame) => {
@@ -1137,26 +1183,28 @@ export function DevPreviewPanel({
         </div>
       )}
       <footer className="relative flex h-9 shrink-0 items-center gap-1.5 border-t border-app px-2 text-xs">
-        <Tooltip content={action}>
-          <Button
-            type="button"
-            aria-label={action}
-            aria-describedby={serverCommand ? 'dev-preview-server-status' : undefined}
-            size="icon-compact"
-            variant="ghost"
-            className={`shrink-0 ${action === 'Start server' ? 'text-app-accent' : ''}`}
-            disabled={pending !== null}
-            onClick={() => {
-              if (action === 'Open terminal') onOpenTerminal?.()
-              else void actOnServer(running ? 'stop' : 'start')
-            }}
-          >
-            <ActionIcon
-              aria-hidden
-              className={ActionIcon === LoaderCircle ? 'motion-safe:animate-spin' : undefined}
-            />
-          </Button>
-        </Tooltip>
+        {(!unavailableStart || running) && (
+          <Tooltip content={action}>
+            <Button
+              type="button"
+              aria-label={action}
+              aria-describedby={serverCommand ? 'dev-preview-server-status' : undefined}
+              size="icon-compact"
+              variant="ghost"
+              className={`shrink-0 ${action === 'Start server' ? 'text-app-accent' : ''}`}
+              disabled={pending !== null}
+              onClick={() => {
+                if (action === 'Open terminal') onOpenTerminal?.()
+                else void actOnServer(running ? 'stop' : 'start')
+              }}
+            >
+              <ActionIcon
+                aria-hidden
+                className={ActionIcon === LoaderCircle ? 'motion-safe:animate-spin' : undefined}
+              />
+            </Button>
+          </Tooltip>
+        )}
         {(status || serverCommand) && (
           <span
             id="dev-preview-server-status"

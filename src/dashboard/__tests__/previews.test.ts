@@ -36,6 +36,7 @@ test('project Preview URLs and shots persist locally and reject invalid input', 
       upstream.stop(true)
       const gone = await proxy(external)
       expect(gone.status).toBe(502)
+      expect(gone.headers.get('x-orchestos-preview-unavailable')).toBe('1')
       expect(await gone.json()).toEqual({ error: 'unreachable' })
       expect((await proxy('http://localhost:5173', 'missing')).status).toBe(404)
       const first = await (await proxy('http://localhost:5173')).json()
