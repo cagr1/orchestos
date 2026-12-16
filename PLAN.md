@@ -58,8 +58,8 @@ Etapa cerrada el 12-16: USO.108, USO.70.4 y USO.70 en `docs/done/bloque-USO.md`.
   Hecho 12-16: `classifyTurnActivity` (`thread/activity.ts`) única para Chat y Dev; aviso `no-response` conservado.
   381 tests, `chat-streaming` 27/27, `chat-timeout` 7/7, `dev-session-tabs` 65/65 (`docs/done/evidence/UX.2a/`).
   Sin probar: turno real con agente (< 250 ms) ni vista Dev en vivo.
-  Texto visible: verbos de la tabla de `UX.md` § 02 (Running, Editing, Reading, Searching, Fetching, Browsing, Writing,
-  Thinking, Working, Paused, Failed, Worked for); el ícono solo no distingue la acción (UX.2b lo complementa).
+  Texto visible: Running, Editing, Reading, Searching, Fetching, Browsing, Writing, Thinking, Working, Paused, Failed
+  Texto visible: Worked for — verbos de `UX.md` § 02; el ícono solo no distingue la acción (UX.2b lo complementa).
 - [ ] **UX.2b — Iconos animados por acción.** (`docs/specs/UX.md` § 02, dirección de arte) Tras UX.2a. Glifos
   vectoriales de 1,5 px por acción (leer, buscar, escribir, editar, ejecutar, navegar), distinguibles en captura
   estática, quietos al terminar, movimiento reducido respetado. Cierra con vídeo.
