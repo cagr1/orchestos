@@ -19,8 +19,18 @@ y el juez (`runQA`, `harness.ts:1370`) corren sin dejar fila en `run_steps`. Rol
    harness, la tarea ya la creó). La activa lleva el glifo animado de UX.2b y nombra agente y modelo
    ("Codex · gpt-6-luna"); las pasadas quedan quietas con check; las futuras atenuadas; revisor omitido tachado.
    Vale igual en Solo. Movimiento reducido respetado. Al terminar la tarea la fila desaparece (el resultado ya lo dice).
-3. **Color:** el activo usa `--app-accent`, los demás neutros (UI.24). Color propio por rol elegible en Settings queda
-   **fuera** salvo GO explícito (ver Decisión).
+3. **Color por rol (GO de Carlos 12-16).** Paleta fija de 6 tonos apagados como tokens `--role-<id>` en
+   `index.css` (`sky`, `violet`, `amber`, `emerald`, `rose`, `slate`), con valor para los temas oscuros y para
+   `[data-theme="light"]` (contraste ≥ 3:1 contra `--app-surface`). Por defecto: orchestrator `violet`, executor
+   `sky`, executor_judgment `emerald`, reviewer `amber`, auxiliary `slate`. La fase Checks no es un rol (la corre
+   código): glifo en `--app-text-muted`.
+   - Persistencia: `color?: RoleColorId` opcional en la asignación de rol (`src/config/schema.ts:25-27`) →
+     `roles.<rol>.color` en `orchestos.config.yaml`; ausente = el de defecto; un valor fuera de la paleta se ignora.
+   - Settings › Model routing: en cada tarjeta `data-role-card` (`OrchestSettingsView.tsx:3576`) una fila de 6
+     muestras (`radiogroup`, `aria-label` "<Rol> color", flechas), guarda igual que el modelo.
+   - Tarjeta: la fase activa tiñe su fondo (`color-mix` 12 %) y el trazo del glifo con el color del rol que la corre;
+     las pasadas quedan con check neutro. Excepción explícita a UI.24: el color dice quién actúa, que es estado.
+   Texto visible nuevo: "Executor", "Checks", "Reviewer", "Color".
 
 Prototipo: `docs/specs/USO.80-proto.html`.
 
@@ -37,5 +47,4 @@ Prototipo: `docs/specs/USO.80-proto.html`.
 
 ## Decisión de Carlos
 
-Color por rol configurable en Settings (lo pedía el ítem) vs. un solo acento para la fase activa (recomendado: UI.24
-y `UX.md` dejaron color fuera de la selección; la fila ya dice rol y modelo en texto).
+Color por rol configurable (12-16). Más roles a futuro → `IDEAS.md`.

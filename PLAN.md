@@ -34,6 +34,7 @@ Cerrados 12-16: UX.1, UX.2a, UX.2b en `docs/done/bloque-UX.md`.
   propio elegible en Settings › Model routing (paleta corta, tonos apagados; celeste queda como acento; sin
   degradados, regla de UI.24: color solo como estado). Vale también en modo Solo (muestra la fase). Es la base visual
   de USO.79. Spec con evidencia, prototipo y GO.
+  GO de Carlos 12-16 con color por rol configurable: `docs/specs/USO.80.md`, prototipo `docs/specs/USO.80-proto.html`.
 
 ### 3. Tarea y verificador
 
