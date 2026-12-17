@@ -35,7 +35,12 @@ import { whichCli } from './cli-discovery.ts'
  */
 
 import { resolveTaskPolicy } from '../../agent-policy/turn-policy.ts'
-import { getOpencodeCatalog, hasNativeOpencodeModel } from '../../router/opencode-catalog.ts'
+import {
+  ensureOpencodeCatalogLoaded,
+  getOpencodeCatalog,
+  hasNativeOpencodeModel,
+  registerNativeOpencodeModels,
+} from '../../router/opencode-catalog.ts'
 import { cliChildEnv } from '../path-policy.ts'
 import { type AgentIdleOptions, watchAgentIdle } from './agent-idle.ts'
 import {
@@ -95,26 +100,42 @@ function buildOpencodeArgsDisplay(model?: string, variant?: string): string[] {
   return args
 }
 
+async function loadNativeModels(force = false): Promise<Map<string, string[]>> {
+  if (!force && nativeVariantsCache && Date.now() - nativeVariantsCache.loadedAt <= 5 * 60_000)
+    return nativeVariantsCache.models
+  try {
+    const { readOpencodeModelCatalog } = await import('../../dashboard/chat-cli-models.ts')
+    const binary = findOpencodeBinary()
+    if (!binary) return new Map()
+    const models = await readOpencodeModelCatalog(undefined, binary)
+    registerNativeOpencodeModels(models.map((entry) => entry.id))
+    nativeVariantsCache = {
+      loadedAt: Date.now(),
+      models: new Map(models.map((entry) => [entry.id, entry.efforts ?? []])),
+    }
+    return nativeVariantsCache.models
+  } catch {
+    return new Map()
+  }
+}
+
+/** Una tarea corre en un proceso hijo (`orchestos task run`) que no heredó los catálogos leídos por el dashboard. */
+async function resolveOpencodeModel(model: string | undefined): Promise<string | undefined> {
+  if (!model) return undefined
+  const known = orchestosModelToOpencodeModel(model)
+  if (known) return known
+  await loadNativeModels(true)
+  if (hasNativeOpencodeModel(model)) return model
+  await ensureOpencodeCatalogLoaded()
+  return orchestosModelToOpencodeModel(model)
+}
+
 async function supportedVariant(
   model: string | undefined,
   variant: string | undefined,
 ): Promise<string | undefined> {
   if (!model || !variant) return undefined
-  if (!nativeVariantsCache || Date.now() - nativeVariantsCache.loadedAt > 5 * 60_000) {
-    try {
-      const { readOpencodeModelCatalog } = await import('../../dashboard/chat-cli-models.ts')
-      const binary = findOpencodeBinary()
-      if (!binary) return undefined
-      const models = await readOpencodeModelCatalog(undefined, binary)
-      nativeVariantsCache = {
-        loadedAt: Date.now(),
-        models: new Map(models.map((entry) => [entry.id, entry.efforts ?? []])),
-      }
-    } catch {
-      return undefined
-    }
-  }
-  return nativeVariantsCache.models.get(model)?.includes(variant) ? variant : undefined
+  return (await loadNativeModels()).get(model)?.includes(variant) ? variant : undefined
 }
 
 // -- NDJSON parsing --------------------------------------------------------
@@ -348,7 +369,7 @@ export async function runOpencodeChat(
     throw new ExecutorOpencodeError(opencodeUnavailableMessage(process.env.PATH))
   }
 
-  const opencodeModel = orchestosModelToOpencodeModel(model)
+  const opencodeModel = await resolveOpencodeModel(model)
   if (model && !opencodeModel) {
     throw new ExecutorOpencodeError(`OpenCode no reconoce el modelo solicitado: ${model}`)
   }
@@ -384,7 +405,7 @@ export const opencodeEngine: ExecutorEngine = {
     }
 
     const prompt = buildCliTaskPrompt(ctx, resolveTaskPolicy({ engine: 'opencode' }))
-    const model = orchestosModelToOpencodeModel(ctx.model)
+    const model = await resolveOpencodeModel(ctx.model)
     if (ctx.model && !model) {
       throw new ExecutorOpencodeError(`OpenCode no reconoce el modelo solicitado: ${ctx.model}`)
     }

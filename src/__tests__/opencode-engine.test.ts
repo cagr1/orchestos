@@ -366,6 +366,35 @@ describe('G.5 — opencodeEngine (opencode subprocess)', () => {
     expect(runCall?.cmd).not.toContain('--variant')
   })
 
+  it('proceso de tarea sin catálogos cargados: resuelve el modelo con `opencode models`', async () => {
+    _resetOpencodeCatalog()
+    globalThis.fetch = (async () => {
+      throw new Error('models.dev no debe consultarse si el modelo es nativo')
+    }) as unknown as typeof fetch
+    const root = makeGitRepo()
+    const wt = createWorktree('g5-native-catalog', 'main', root)
+    trackWorktree(wt)
+    const proc = installMockSpawn(ndjson(stepFinish(0, 5, 1)))
+    Bun.spawn = ((cmd: string[], opts?: { cwd?: string }) => {
+      spawnCalls.push({ cmd: cmd.slice(), cwd: opts?.cwd ?? '' })
+      const selected = cmd.includes('model.list')
+        ? makeMockProc(JSON.stringify({ data: [] }))
+        : cmd.at(-1) === 'models'
+          ? makeMockProc('opencode/deepseek-v4.1-flash-free\n')
+          : proc
+      selected.start?.()
+      return selected as unknown as ReturnType<typeof Bun.spawn>
+    }) as typeof Bun.spawn
+
+    const ctx = { ...buildCtx(wt, baseTask()), model: 'opencode/deepseek-v4.1-flash-free' }
+    await opencodeEngine.run(ctx, { maxTokens: 1024, maxIterations: 1, timeoutMs: 5000 })
+
+    const runCall = spawnCalls.find((call) => call.cmd.includes('run'))
+    expect(runCall?.cmd[(runCall?.cmd.indexOf('--model') ?? -2) + 1]).toBe(
+      'opencode/deepseek-v4.1-flash-free',
+    )
+  })
+
   it('binario ausente: throw con mensaje accionable ANTES de crear worktree o spawn', async () => {
     const originalW = Bun.which
     ;(Bun as any).which = (_bin: string) => null
