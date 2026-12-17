@@ -15,6 +15,11 @@ Code, harness liviano). Detalle de cada una (`#N`): `docs/done/ideas-2026-07.md`
   en el mismo panel (varias a la vez, cada una con su estado), más Changes con +/− y atajos. Extiende el selector de
   UX.1; iOS Simulator queda para cuando el producto madure (Carlos, 2026-12-16).
 
+- **Compartir el resultado verificado por link** — un link que abre la web de la tarea con sus capturas y cada
+  criterio con su evidencia, para mandarlo a un cliente. Frente a Raycast Agents (PR, CI, equipos, nube) es lo único
+  que sirve al usuario que no programa, y cada link muestra el producto. Hoy no existe: sin PR, sin link, solo local
+  (`src/run/sandbox-policy.ts:7`) (Carlos, 2026-12-17).
+
 - **Más roles para el trabajo diario** — con el tiempo, sumar roles a los cinco de hoy (orquestador, ejecutor,
   ejecutor de criterio, revisor, auxiliar), cada uno con su color de USO.80, para ver qué agente actúa según su rol
   (Carlos, 2026-12-16).
