@@ -7,6 +7,11 @@ import cutText from '../prompts/chat/cut.md' with { type: 'text' }
 import cutOutputText from '../prompts/chat/cut-output.md' with { type: 'text' }
 import cutResponseText from '../prompts/chat/cut-response.md' with { type: 'text' }
 import devText from '../prompts/chat/dev.md' with { type: 'text' }
+import devDirectText from '../prompts/chat/dev-direct.md' with { type: 'text' }
+import devOrchestratorText from '../prompts/chat/dev-orchestrator.md' with { type: 'text' }
+import devOrchestratorResponseText from '../prompts/chat/dev-orchestrator-response.md' with {
+  type: 'text',
+}
 import devPreviewText from '../prompts/chat/dev-preview.md' with { type: 'text' }
 import devResponseText from '../prompts/chat/dev-response.md' with { type: 'text' }
 import documentsText from '../prompts/chat/documents.md' with { type: 'text' }
@@ -354,7 +359,9 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
           ? shellNetworkText
           : shellOfflineText
         : shellTerminalText
+    // Write access is a permission, not a role: with create_task offered the orchestrator delegates (VER.7).
     toolText = prompt(devText, {
+      role: prompt(taskTool ? devOrchestratorText : devDirectText),
       shell: prompt(shell),
       webTools:
         policy.webTools && policy.claudeTools.includes('WebFetch')
@@ -409,7 +416,7 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
   const responseGuidance = input.cut
     ? prompt(cutResponseText)
     : canEdit
-      ? prompt(devResponseText)
+      ? prompt(taskTool ? devOrchestratorResponseText : devResponseText)
       : prompt(responseText, {
           suffix: taskTool
             ? `; ${prompt(taskResponseText, { fileChanges: prompt(taskFileChanges) })}`
@@ -439,7 +446,7 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     const interview = taskTool
       ? ' ' +
         prompt(interviewText, {
-          edit: canEdit ? ` ${prompt(interviewDirectEditText)}` : '',
+          edit: canEdit && !taskTool ? ` ${prompt(interviewDirectEditText)}` : '',
           skill: grilling ? `\n\n${grilling.instructions}` : '',
         })
       : ''

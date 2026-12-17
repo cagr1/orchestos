@@ -472,7 +472,7 @@ test('run_in_terminal removes the no-command instruction when offered', () => {
   }
 })
 
-test('NORTE.2.3: writable Dev edits directly while read-only Dev keeps task guidance', () => {
+test('VER.7: writable Dev delegates with create_task; read-only Dev keeps task guidance', () => {
   for (const agent of ['claude', 'codex']) {
     const input = {
       agent,
@@ -483,11 +483,13 @@ test('NORTE.2.3: writable Dev edits directly while read-only Dev keeps task guid
     }
     const policy = resolveTurnPolicy({ agent, surface: 'dev', devApprovalMode: 'full' })
     const writable = buildChatSystemPrompt({ ...input, policy })
-    expect(writable).toContain('Edit project files directly')
+    expect(writable).toContain('You are the orchestrator: plan, delegate and verify.')
+    expect(writable).toContain('Edit project files directly only for small changes')
     expect(writable).toContain('with your own shell')
     expect(writable).toContain('preview_*')
-    expect(writable).toContain('only when the user explicitly asks for a task')
-    expect(writable).toContain('does not apply to direct edits')
+    expect(writable).not.toContain('only when the user explicitly asks for a task')
+    expect(writable).not.toContain('does not apply to direct edits')
+    expect(writable).toContain('Before calling `create_task`, interview them')
     expect(writable).not.toContain('File changes go through create_task')
     expect(writable).not.toContain('Create a task for file changes.')
     expect(writable).not.toContain('call create_task again right away')
@@ -522,7 +524,19 @@ test('USO.95: the edit-mode prompt promises a shell only when the turn offers on
   expect(withShell).toContain('WebFetch and WebSearch')
   expect(withShell).not.toContain('project tests are not available')
   for (const prompt of [noShell, withShell])
-    expect(prompt.match(/only when the user explicitly asks for a task/g)).toHaveLength(1)
+    expect(prompt.match(/Delegate substantial changes with create_task/g)).toHaveLength(1)
+})
+
+test('VER.7: without create_task, writable Dev still edits directly', () => {
+  const prompt = buildChatSystemPrompt({
+    agent: 'claude',
+    autoTaskInstruction: '',
+    offeredTools: ['run_in_terminal', 'preview_screenshot'],
+    policy: resolveTurnPolicy({ agent: 'claude', surface: 'dev', devApprovalMode: 'full' }),
+  })
+  expect(prompt).toContain('Edit project files directly to fulfill the user request.')
+  expect(prompt).not.toContain('You are the orchestrator')
+  expect(prompt).toContain('Use create_task only when the user explicitly asks for a task')
 })
 
 test('USO.102: the shell network sentence matches each engine', () => {
