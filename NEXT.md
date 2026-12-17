@@ -9,24 +9,24 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
 **Objetivo (12-15): igualar a Claude Code** — una copia exacta de una web de Awwwards salió en OrchestOS (12-15, Carlos).
-Cerrado 12-16 (sesión Opus, Codex/Sonnet/Haiku ejecutan): USO.80 fila de fases + color por rol (`5f546c09`, qa
-`c517aaf3`); VER.3.1 en vivo 11/11 (`6c40f7fc`); esquina de cabecera sin panel (`606448b1`); CI intermitente del
-reintento nativo de Codex (`5a5c99da`); gate `chat-turn-details` al día 35/35 (`12599379`); OpenCode elegible otra vez
-como ejecutor: catálogo cae a `opencode models` en 2.5.1 (`d69ca4d1`); VER.3.2 en vivo 13/13,
-VER.3 cerrado. Antes ese día: UX.1, UX.2a/b, VER.3.1b, USO.99.
+Cerrado 12-16/17 (sesión Opus; Codex Sol/Luna ejecutan): VER.3.2 en vivo 13/13 y VER.3 cerrado (`746469b1`,
+`6484267e`; fix: miniaturas con token); falso "overloaded" tras un corte que Claude Code reintentó (`e8b49303`);
+aviso de actualización "OrchestOS 0.N" sin hashes (`b9e49144`); IDEAS: pestañas en el panel derecho y comparar
+harnesses (`b62e6075`). Antes: USO.80, VER.3.1, OpenCode elegible (`d69ca4d1`), UX.1, UX.2a/b, VER.3.1b, USO.99.
 
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. **Prueba con DeepSeek (Carlos, 12-16):** ejecutor `opencode` + `deepseek-v4.1-flash-free` en un proyecto de
    prueba (Prueba4; OpenCode sin sandbox de archivos). Sin elección de esfuerzo: `opencode models` no da variantes.
-2. **Etapa 3:** VER.2 → VER.5 → VER.4 → VER.6 + LRN.2.
+2. **Etapa 3:** VER.2 (spec con evidencia de La Cosecha + GO de Carlos antes de código) → VER.5 → VER.4 → VER.6 + LRN.2.
 3. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
 4. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
 5. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
 
 ## Decisiones pendientes
-- Ninguna.
+- GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.
+- GO del spec de VER.2 cuando esté escrito.
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.2 lo toca)
 - USO.88 (cierre tras `result` con hijo en segundo plano): la corrida 9 murió por cupo antes de probarlo.
