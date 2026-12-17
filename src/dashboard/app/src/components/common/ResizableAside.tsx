@@ -1,7 +1,28 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { clampWidth } from '../layout/dev-geometry'
 
 type Side = 'left' | 'right'
+
+// The header and the panel below each render a separator for the same edge; they light up
+// together so the edge reads as one line from top to bottom.
+const hotCount: Record<Side, number> = { left: 0, right: 0 }
+const listeners = new Set<() => void>()
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+function useSideHot(side: Side, hot: boolean): boolean {
+  useEffect(() => {
+    if (!hot) return
+    hotCount[side] += 1
+    for (const listener of listeners) listener()
+    return () => {
+      hotCount[side] -= 1
+      for (const listener of listeners) listener()
+    }
+  }, [side, hot])
+  return useSyncExternalStore(subscribe, () => hotCount[side] > 0)
+}
 
 export interface ResizeControl {
   value: number
@@ -24,6 +45,9 @@ export function ResizeSeparator({
   className?: string
 }) {
   const [dragging, setDragging] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const active = useSideHot(side, dragging || hovered || focused)
   const drag = useRef<{ id: number; x: number; width: number } | null>(null)
   const direction = side === 'left' ? 1 : -1
   const widthAt = (width: number) => clampWidth(width, control.min, control.max)
@@ -70,6 +94,10 @@ export function ResizeSeparator({
         aria-valuemin={control.min}
         aria-valuemax={control.max}
         onDoubleClick={control.onReset}
+        onPointerEnter={() => setHovered(true)}
+        onPointerLeave={() => setHovered(false)}
+        onFocus={(event) => setFocused(event.currentTarget.matches(':focus-visible'))}
+        onBlur={() => setFocused(false)}
         onKeyDown={(event) => {
           if (event.key === 'Escape' && drag.current) {
             event.preventDefault()
@@ -114,7 +142,7 @@ export function ResizeSeparator({
         }}
       />
       <span
-        className={`pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 bg-app-border transition-[width] duration-[120ms] motion-reduce:transition-none group-hover:w-0.5 group-has-[:focus-visible]:w-0.5 ${dragging ? 'w-0.5' : 'w-px'}`}
+        className={`pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 bg-app-border transition-[width] duration-[120ms] motion-reduce:transition-none ${active ? 'w-0.5' : 'w-px'}`}
       />
     </div>
   )

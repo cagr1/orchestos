@@ -13,6 +13,7 @@ test('separator uses 8px and 32px, cancels a drag on Escape and resets on double
       useState: () => [false, () => {}],
       useRef: () => ref,
       useEffect: () => {},
+      useSyncExternalStore: () => false,
     }));
     const { ResizeSeparator } = await import(${JSON.stringify(`${import.meta.dir}/ResizableAside.tsx`)});
     let width = 500, draft, resets = 0, captured = false;

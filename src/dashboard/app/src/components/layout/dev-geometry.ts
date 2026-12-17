@@ -10,9 +10,9 @@ const legacyKeys = {
   inspector: 'orchestos-aside-right-width-v2',
 }
 const limits = {
-  nav: { min: 200, max: 420, initial: 256 },
+  nav: { min: 220, max: 420, initial: 256 },
   browser: { min: 360, max: 1400 },
-  inspector: { min: 280, max: 640, initial: 300 },
+  inspector: { min: 220, max: 640, initial: 300 },
 }
 const minThread = 420
 const minSplit = minThread + limits.browser.min
