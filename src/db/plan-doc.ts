@@ -69,7 +69,8 @@ function validatePlanDocumentIntegrity(segments: RenderedPlanSegment[], database
     }
   }
   for (const row of rows) {
-    if (!parsedById.has(row.id)) throw new Error(`plan_items row ${row.id} is missing from PLAN.md`)
+    if (row.status !== 'done' && !parsedById.has(row.id))
+      throw new Error(`plan_items row ${row.id} is missing from PLAN.md`)
   }
 }
 
@@ -87,7 +88,9 @@ export function renderPlan(database: Database = db): string {
     if (segments[index]?.text == null) throw new Error(`PLAN.md segment ${index} has no text`)
   }
   validatePlanDocumentIntegrity(segments, database)
+  // PLAN.md guarda solo lo abierto: un ítem cerrado vive en docs/done/, no en el plan renderizado.
   return segments
+    .filter((segment) => segment.kind !== 'item' || !segment.text?.startsWith('- [x] '))
     .map((segment) =>
       segment.kind === 'item' ? normalizePlanItemHeader(segment.text ?? '') : (segment.text ?? ''),
     )

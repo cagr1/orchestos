@@ -121,7 +121,7 @@ function importSources(sources: PlanItemSource[], root: string, reconcile: boole
 
     const sourceIds = new Set(sources.map((item) => item.id))
     const orphanIds = db
-      .query<{ id: string }, []>('SELECT id FROM plan_items')
+      .query<{ id: string }, []>("SELECT id FROM plan_items WHERE status = 'open'")
       .all()
       .map((item) => item.id)
       .filter((id) => !sourceIds.has(id))

@@ -166,6 +166,13 @@ export function listPlanItemsWithDeps(database: Database = db): PlanItemWithDeps
 
 const FULL_COMMIT_SHA = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i
 
+function isPrunedPlanItem(
+  before: PlanItemStatus | undefined,
+  after: PlanItemStatus | undefined,
+): boolean {
+  return before === 'open' && after === undefined
+}
+
 const reachableCommits = new Map<string, { head: string; reachable: Set<string> }>()
 const commitContent = new Map<
   string,
@@ -200,16 +207,20 @@ export function findAllPlanTransitionCommits(root: string): PlanTransitionCommit
     const document = git(root, ['show', `${sha}:PLAN.md`])
     return document.exitCode === 0
       ? new Map(parsePlanFeatureStatus(document.stdout).map((item) => [item.id, item.status]))
-      : new Map<string, PlanItemStatus>()
+      : null
   })
   for (const [index, sha] of shas.entries()) {
     const after = parsed[index]
     const before = parsed[index + 1] ?? new Map<string, PlanItemStatus>()
     if (!after) continue
+    for (const [id, status] of before) {
+      if (isPrunedPlanItem(status, after.get(id)) && !closeCommits.has(id))
+        closeCommits.set(id, sha)
+    }
     for (const [id, status] of after) {
       if (status === 'done' && before.get(id) !== 'done' && !closeCommits.has(id))
         closeCommits.set(id, sha)
-      if (status === 'open' && before.get(id) === 'done' && !reopenCommits.has(id))
+      if (status === 'open' && before.get(id) !== 'open' && !reopenCommits.has(id))
         reopenCommits.set(id, sha)
     }
   }
@@ -301,12 +312,40 @@ export function listPlanItemsWithCommitStatus(
     commitContent.set(contentKey, value)
     return value
   }
+  const laterPlanCommits = new Map<string, string[]>()
+  const commitsAfter = (sha: string): string[] => {
+    const cached = laterPlanCommits.get(sha)
+    if (cached) return cached
+    const history = git(root, [
+      'log',
+      '--first-parent',
+      '--ancestry-path',
+      '--format=%H',
+      `${sha}..${head.stdout}`,
+      '--',
+      'PLAN.md',
+    ])
+    const commits = history.exitCode === 0 ? history.stdout.split('\n').filter(Boolean) : []
+    laterPlanCommits.set(sha, commits)
+    return commits
+  }
   return listPlanItemsWithDeps(database).map((item) => {
     const sha = item.commitSha
-    if (!sha) return { ...item, commitPending: false }
+    if (!sha || item.status !== 'done') return { ...item, commitPending: false }
     const state = stateFor(sha)
-    const confirmed = state?.after.get(item.id) === 'done' && state.before.get(item.id) !== 'done'
-    return { ...item, commitPending: item.status === 'done' && !confirmed }
+    const before = state?.before.get(item.id)
+    const after = state?.after.get(item.id)
+    if ((after === 'done' && before !== 'done') || isPrunedPlanItem(before, after))
+      return { ...item, commitPending: false }
+    if (after === 'open') {
+      for (const candidate of commitsAfter(sha)) {
+        const transition = stateFor(candidate)
+        if (!transition || transition.after.has(item.id)) break
+        if (isPrunedPlanItem(transition.before.get(item.id), transition.after.get(item.id)))
+          return { ...item, commitSha: candidate, commitPending: false }
+      }
+    }
+    return { ...item, commitPending: true }
   })
 }
 
@@ -377,11 +416,11 @@ export function preparePlanItemClose(options: PreparePlanCloseOptions): PlanItem
     const openHeader = `- [ ] **${options.id} —`
     if (!segment.text.startsWith(openHeader))
       throw new Error(`PLAN.md segment is not open: ${options.id}`)
-    const changedSegment = `- [x] **${options.id} —${segment.text.slice(openHeader.length)}`
+    const closedSegment = `- [x] **${options.id} —${segment.text.slice(openHeader.length)}`
 
     closePlanItem(options.id, options.provisionalSha, options.now, database)
     database.run("UPDATE plan_doc_segments SET text = ? WHERE doc = 'PLAN.md' AND position = ?", [
-      changedSegment,
+      closedSegment,
       segment.position,
     ])
     const rendered = renderPlan(database)

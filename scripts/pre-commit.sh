@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Bloquean solo hooks, candado, tsc, secretos y Biome (PROC.1 fila 17, 2026-12-05); el resto avisa.
+# Bloquean hooks, candado, tsc, secretos, Biome y cierres sin podar; el resto avisa.
 cd "$(git rev-parse --show-toplevel)"
 
 # Evita que el hook instalado diverja de esta fuente versionada.
@@ -50,6 +50,8 @@ if ((${#biome_files[@]})); then
     fi
   fi
 fi
+
+bun run scripts/plan-gate.ts --closed-only
 
 if git diff --cached --name-only --diff-filter=ACMRTUXB | grep -Fxq 'PLAN.md'; then
   # PLAN.md es la fuente de verdad; la DB se reconcilia desde él.

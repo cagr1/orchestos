@@ -156,3 +156,13 @@ test('renderPlan rejects missing, extra, duplicated, and wrongly-labelled item s
     database.close()
   }
 })
+
+test('renderPlan omite el ítem cerrado y conserva el encabezado', () => {
+  const database = integrityFixture()
+  database.run("UPDATE plan_items SET status = 'done' WHERE id = 'F.1'")
+  database.run(
+    "UPDATE plan_doc_segments SET text = replace(text, '[ ]', '[x]') WHERE item_id = 'F.1'",
+  )
+  expect(renderPlan(database)).toBe('## Sprint fixture\n### Block fixture\n')
+  database.close()
+})

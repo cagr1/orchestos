@@ -10,9 +10,10 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { hasLiveGateEvidence } from './agent-governance.ts'
 import { type CommandRunner, closeItem, runCommand } from './item-close.ts'
+import { closedPlanItemIds } from './plan-gate.ts'
 
+const archive = 'docs/done/bloque-F.md'
 const roots: string[] = []
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
@@ -127,11 +128,15 @@ test('closes by explicit paths, produces gate-compatible declarations and keeps 
   f.write('unrelated.txt', 'do not commit\n')
   expect(await closeItem(f.args, f.root, f.dependencies)).toBe(0)
   const plan = readFileSync(join(f.root, 'PLAN.md'), 'utf8')
-  expect(plan).toMatch(/^\s+Ejecutado por: .+?· Spec: (docs\/specs\/[^\s`)]+\.md)$/m)
-  expect(plan).toContain('  Hecho: resultado del cerebro.')
+  const done = readFileSync(join(f.root, archive), 'utf8')
+  expect(done).toStartWith('# Cerrados de F\n\n- [x] **F.1 — Fixture.**\n')
+  expect(plan).not.toContain('F.1')
+  expect(done).toMatch(/^\s+Ejecutado por: .+?· Spec: (docs\/specs\/[^\s`)]+\.md)$/m)
+  expect(done).toContain('  Hecho: resultado del cerebro.')
   expect(plan).toContain('- [ ] **F.2 — Otro.**\n  No tocar.')
-  const diff = f.git('show', '--format=', '--', 'PLAN.md')
-  expect(hasLiveGateEvidence(diff, ['evidence.json'])).toBe(true)
+  const diff = f.git('show', '--format=', '--', 'PLAN.md', archive)
+  expect(closedPlanItemIds(diff)).toEqual(['F.1'])
+  expect(done).toContain('Gate en vivo: Playwright flujo 9/9 — `evidence.json`')
   expect(existsSync(join(f.root, 'docs/specs/F.1.md'))).toBe(false)
   expect(f.reconciles()).toBe(2)
   expect(f.git('log', '-1', '--format=%B').trim()).toEndWith(
@@ -156,11 +161,11 @@ test('hook failure keeps edits and retry does not duplicate declarations', async
   const f = fixture()
   f.failCommit(true)
   expect(await closeItem(f.args, f.root, f.dependencies)).toBe(1)
-  const first = readFileSync(join(f.root, 'PLAN.md'), 'utf8')
+  const first = readFileSync(join(f.root, archive), 'utf8')
   expect(f.output).toEqual(['hook stdout\nhook stderr\n'])
   f.failCommit(false)
   expect(await closeItem([...f.args, '--no-push'], f.root, f.dependencies)).toBe(0)
-  expect(readFileSync(join(f.root, 'PLAN.md'), 'utf8')).toBe(first)
+  expect(readFileSync(join(f.root, archive), 'utf8')).toBe(first)
   expect(first.match(/Ejecutado por:/g)).toHaveLength(1)
   expect(first.match(/Gate en vivo:/g)).toHaveLength(1)
   expect(f.git('show', '--format=', '--name-status')).toContain('D\tdocs/specs/F.1.md')
@@ -173,8 +178,9 @@ test('dry-run previews diff and commit without touching working tree, index, spe
   const status = f.git('status', '--porcelain')
   const index = f.git('ls-files', '--stage')
   expect(await closeItem([...f.args, '--dry-run'], f.root, f.dependencies)).toBe(0)
-  expect(f.output[0]).toContain('+- [x] **F.1')
-  expect(f.output[1]).toContain("'git' 'commit'")
+  expect(f.output[0]).toContain('-- [ ] **F.1')
+  expect(f.output[1]).toContain('+- [x] **F.1')
+  expect(f.output[2]).toContain("'git' 'commit'")
   expect(readFileSync(join(f.root, 'PLAN.md'), 'utf8')).toBe(before)
   expect(existsSync(join(f.root, 'docs/specs/F.1.md'))).toBe(true)
   expect(f.git('status', '--porcelain')).toBe(status)
@@ -199,7 +205,7 @@ test('wraps free text at 120 columns and keeps executor and citations intact', a
   args[args.indexOf('--live') + 1] = `Playwright ${'flujo verificado '.repeat(20)}`
   args[args.indexOf('--executor') + 1] = `fixture ${'modelo '.repeat(20)}`
   expect(await closeItem(args, f.root, f.dependencies)).toBe(1)
-  const plan = readFileSync(join(f.root, 'PLAN.md'), 'utf8')
+  const plan = readFileSync(join(f.root, archive), 'utf8')
   for (const line of plan.split('\n').filter((line) => !line.includes('Ejecutado por:')))
     expect(line.length).toBeLessThanOrEqual(120)
   expect(plan).toContain(
@@ -207,7 +213,7 @@ test('wraps free text at 120 columns and keeps executor and citations intact', a
   )
   expect(plan).toContain('`evidence.json`')
   expect(await closeItem(args, f.root, f.dependencies)).toBe(1)
-  expect(readFileSync(join(f.root, 'PLAN.md'), 'utf8')).toBe(plan)
+  expect(readFileSync(join(f.root, archive), 'utf8')).toBe(plan)
 })
 
 test('accepts deleted paths, untracked own spec and no-delegation', async () => {
@@ -232,7 +238,7 @@ test('accepts deleted paths, untracked own spec and no-delegation', async () => 
       f.dependencies,
     ),
   ).toBe(0)
-  expect(readFileSync(join(f.root, 'PLAN.md'), 'utf8')).toContain('  Sin delegación: fix chico')
+  expect(readFileSync(join(f.root, archive), 'utf8')).toContain('  Sin delegación: fix chico')
   expect(existsSync(join(f.root, 'docs/specs/F.1.md'))).toBe(false)
   expect(f.commands.find((command) => command[1] === 'commit')).not.toContain('docs/specs/F.1.md')
 })

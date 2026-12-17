@@ -4,30 +4,6 @@
   "note": "Derivado, no editar a mano — bun run plan:status regenera.",
   "items": [
     {
-      "id": "VER.3",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "3. Tarea y verificador",
-      "title": "Criterios tipados: lo que se puede ejecutar no lo juzga un LLM",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "VER.3.2",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "3. Tarea y verificador",
-      "title": "El juez ve capturas y la tarjeta dice qué respalda cada criterio",
-      "status": "done",
-      "closedDate": null
-    },
-    {
-      "id": "VER.2",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "3. Tarea y verificador",
-      "title": "El contrato verifica comportamiento, no nombres de archivo",
-      "status": "done",
-      "closedDate": null
-    },
-    {
       "id": "VER.5",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "3. Tarea y verificador",

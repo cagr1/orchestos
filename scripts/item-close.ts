@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { parsePlanDocumentSegments, parsePlanItemSources } from './plan-status.ts'
@@ -95,33 +95,22 @@ function wrapFreeText(prefix: string, text: string, suffix = ''): string {
   return lines.join('\n')
 }
 
-function closePlan(plan: string, options: Options): string {
-  return parsePlanDocumentSegments(plan)
-    .map((segment) => {
-      if (segment.itemId !== options.item) return segment.text
-      let text = segment.text.replace(/^- \[ \]/, '- [x]')
-      const additions: string[] = []
-      if (options.live) {
-        const citations = options.evidence.map((path) => `\`${path}\``).join(', ')
-        const gate = wrapFreeText('  Gate en vivo:', options.live, ` — ${citations}`)
-        // Only free text wraps; evidence citations stay intact.
-        if (!text.includes(gate)) additions.push(gate)
-      }
-      const declaration = options.executor
-        ? `  ${provenance(options)}`
-        : wrapFreeText('  Sin delegación:', options.noDelegation)
-      if (!text.includes(`${declaration}\n`) && !text.endsWith(declaration))
-        additions.push(declaration)
-      if (additions.length) {
-        if (!text.endsWith('\n')) text += '\n'
-        text += `${additions.join('\n')}\n`
-      }
-      return text
-    })
-    .join('')
+function archiveEntry(text: string, options: Options): string {
+  text = text.replace(/^- \[ \]/, '- [x]')
+  const additions: string[] = []
+  if (options.live) {
+    const citations = options.evidence.map((path) => `\`${path}\``).join(', ')
+    const gate = wrapFreeText('  Gate en vivo:', options.live, ` — ${citations}`)
+    if (!text.includes(gate)) additions.push(gate)
+  }
+  const declaration = options.executor
+    ? `  ${provenance(options)}`
+    : wrapFreeText('  Sin delegación:', options.noDelegation)
+  if (!text.includes(`${declaration}\n`) && !text.endsWith(declaration)) additions.push(declaration)
+  return `${text.trimEnd()}\n${additions.length ? `${additions.join('\n')}\n` : ''}`
 }
 
-function planDiff(before: string, after: string): string {
+function planDiff(path: string, before: string, after: string): string {
   if (before === after) return ''
   const lines = (text: string) => (text.endsWith('\n') ? text.slice(0, -1) : text).split('\n')
   const oldLines = lines(before)
@@ -140,8 +129,8 @@ function planDiff(before: string, after: string): string {
   const removed = oldLines.slice(start, oldLines.length - end)
   const added = newLines.slice(start, newLines.length - end)
   return [
-    '--- a/PLAN.md',
-    '+++ b/PLAN.md',
+    `--- a/${path}`,
+    `+++ b/${path}`,
     `@@ -${start + 1},${removed.length} +${start + 1},${added.length} @@`,
     ...removed.map((line) => `-${line}`),
     ...added.map((line) => `+${line}`),
@@ -175,17 +164,28 @@ export async function closeItem(
   const { options, errors } = parseOptions(args)
   const planPath = join(root, 'PLAN.md')
   const plan = existsSync(planPath) ? readFileSync(planPath, 'utf8') : ''
-  const item = parsePlanItemSources(plan).find((source) => source.id === options.item)
-  if (!item) errors.push(`Ítem no encontrado en PLAN.md: ${options.item}`)
-  if (item?.status === 'done') {
-    const head = runner(['git', 'show', 'HEAD:PLAN.md'], root)
-    if (head.exitCode !== 0) errors.push(head.stderr || 'No se pudo comprobar el cierre en HEAD')
-    else if (
-      parsePlanItemSources(head.stdout).some(
-        (source) => source.id === item.id && source.status === 'done',
+  const segments = parsePlanDocumentSegments(plan)
+  const item = segments.find((segment) => segment.itemId === options.item)
+  const validId = /^[A-Za-z0-9][A-Za-z0-9.'-]*$/.test(options.item)
+  const prefix = validId ? options.item.split('.')[0] : ''
+  const donePath = `docs/done/bloque-${prefix}.md`
+  const doneFile = join(root, donePath)
+  const done = validId && existsSync(doneFile) ? readFileSync(doneFile, 'utf8') : ''
+  const archived = parsePlanItemSources(done).some(
+    (source) => source.id === options.item && source.status === 'done',
+  )
+  if (!item || item.text.startsWith('- [x]')) {
+    if (!item && !archived) errors.push(`Ítem no encontrado en PLAN.md: ${options.item}`)
+    else {
+      const head = runner(['git', 'show', 'HEAD:PLAN.md'], root)
+      if (head.exitCode !== 0) errors.push(head.stderr || 'No se pudo comprobar el cierre en HEAD')
+      else if (
+        !parsePlanItemSources(head.stdout).some(
+          (source) => source.id === options.item && source.status === 'open',
+        )
       )
-    )
-      errors.push(`El ítem ${item.id} ya tiene commit de cierre`)
+        errors.push(`El ítem ${options.item} ya tiene commit de cierre`)
+    }
   }
   const lockPath =
     dependencies.writerLockPath ?? join(homedir(), '.agent-method/hooks/writer-lock.js')
@@ -217,7 +217,17 @@ export async function closeItem(
     return 1
   }
 
-  const nextPlan = closePlan(plan, options)
+  const nextPlan = segments
+    .filter((segment) => segment !== item)
+    .map((segment) => segment.text)
+    .join('')
+  const archiveHeader = done || `# Cerrados de ${prefix}`
+  const separator = archiveHeader.endsWith('\n\n')
+    ? ''
+    : archiveHeader.endsWith('\n')
+      ? '\n'
+      : '\n\n'
+  const nextDone = item ? `${archiveHeader}${separator}${archiveEntry(item.text, options)}` : done
   const ownSpec = `docs/specs/${options.item}.md`
   const removeSpec = options.spec === ownSpec && existsSync(join(root, ownSpec))
   const checked = (command: string[]): string => {
@@ -236,6 +246,7 @@ export async function closeItem(
     const paths = [
       ...new Set([
         'PLAN.md',
+        donePath,
         ...options.paths,
         ...options.evidence,
         ...(trackedSpec ? [ownSpec] : []),
@@ -247,11 +258,16 @@ export async function closeItem(
     commit.push('--', ...paths)
     if (options.dryRun) {
       // Preview without writing temporary files or changing the index/DB.
-      output(planDiff(plan, nextPlan))
+      output(planDiff('PLAN.md', plan, nextPlan))
+      output(planDiff(donePath, done, nextDone))
       output(commit.map((arg) => `'${arg.replaceAll("'", "'\\''")}'`).join(' '))
       return 0
     }
-    writeFileSync(planPath, nextPlan)
+    if (nextDone !== done) {
+      mkdirSync(join(root, 'docs/done'), { recursive: true })
+      writeFileSync(doneFile, nextDone)
+    }
+    if (nextPlan !== plan) writeFileSync(planPath, nextPlan)
     if (removeSpec) {
       if (specInIndex) checked(['git', 'rm', '-q', '--', ownSpec])
       else unlinkSync(join(root, ownSpec))

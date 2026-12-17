@@ -91,14 +91,15 @@ it('does not exempt new dashboard files containing only comments', () => {
   expect(main(root)).toBe(1)
 })
 
-it('passes when the item closed inline in PLAN.md carries its own evidence', () => {
+it('passes when a pruned item carries its own evidence in docs/done', () => {
   const root = makeRepo()
   baseCommit(root)
   write(root, 'src/dashboard/app/src/App.tsx', 'export default function App() { return null }\n')
+  write(root, 'PLAN.md', '## Sprint fixture\n### Block fixture\n')
   write(
     root,
-    'PLAN.md',
-    '## Sprint fixture\n### Block fixture\n- [x] **F.1 — Item fixture.**\n  Gate en vivo: verificado con Playwright (navegador real) — `scripts/f1-evidence.json`.\n',
+    'docs/done/bloque-F.md',
+    '- [x] **F.1 — Item fixture.**\n  Gate en vivo: verificado con Playwright `scripts/f1-evidence.json`.\n',
   )
   write(root, 'scripts/f1-evidence.json', '{}\n')
   git(root, ['add', '-A'])
@@ -117,15 +118,11 @@ it('passes when evidence for the closed item lives in docs/done/ behind an evide
   const root = makeRepo()
   baseCommit(root)
   write(root, 'src/dashboard/app/src/App.tsx', 'export default function App() { return null }\n')
-  write(
-    root,
-    'PLAN.md',
-    '## Sprint fixture\n### Block fixture\n- [x] **F.1 — Item fixture.** → [evidencia](docs/done/bloque-F.md#bloque-f-f-1)\n',
-  )
+  write(root, 'PLAN.md', '## Sprint fixture\n### Block fixture\n')
   write(
     root,
     'docs/done/bloque-F.md',
-    '<a id="bloque-f-f-1"></a>\nGate en vivo: verificado con Playwright (navegador real) — `scripts/f1-evidence.json`.\n',
+    '- [x] **F.1 — Item fixture.** → [evidencia](docs/done/bloque-F.md#bloque-f-f-1)\n\n<a id="bloque-f-f-1"></a>\nGate en vivo: verificado con Playwright (navegador real) — `scripts/f1-evidence.json`.\n',
   )
   write(root, 'scripts/f1-evidence.json', '{}\n')
   git(root, ['add', '-A'])
@@ -138,15 +135,11 @@ it('fails when the archived section has the phrase but the cited evidence file i
   const root = makeRepo()
   baseCommit(root)
   write(root, 'src/dashboard/app/src/App.tsx', 'export default function App() { return null }\n')
-  write(
-    root,
-    'PLAN.md',
-    '## Sprint fixture\n### Block fixture\n- [x] **F.1 — Item fixture.** → [evidencia](docs/done/bloque-F.md#bloque-f-f-1)\n',
-  )
+  write(root, 'PLAN.md', '## Sprint fixture\n### Block fixture\n')
   write(
     root,
     'docs/done/bloque-F.md',
-    '<a id="bloque-f-f-1"></a>\nGate en vivo: verificado con Playwright (navegador real) — `scripts/f1-evidence.json`.\n',
+    '- [x] **F.1 — Item fixture.** → [evidencia](docs/done/bloque-F.md#bloque-f-f-1)\n\n<a id="bloque-f-f-1"></a>\nGate en vivo: verificado con Playwright (navegador real) — `scripts/f1-evidence.json`.\n',
   )
   // scripts/f1-evidence.json is never written or staged.
   git(root, ['add', 'PLAN.md', 'docs/done/bloque-F.md', 'src/dashboard/app/src/App.tsx'])
@@ -159,12 +152,8 @@ it('fails when the archived section is missing the browser/Playwright phrase ent
   const root = makeRepo()
   baseCommit(root)
   write(root, 'src/dashboard/app/src/App.tsx', 'export default function App() { return null }\n')
-  write(
-    root,
-    'PLAN.md',
-    '## Sprint fixture\n### Block fixture\n- [x] **F.1 — Item fixture.** → [evidencia](docs/done/bloque-F.md#bloque-f-f-1)\n',
-  )
-  write(root, 'docs/done/bloque-F.md', '<a id="bloque-f-f-1"></a>\nTests unitarios verdes.\n')
+  write(root, 'PLAN.md', '## Sprint fixture\n### Block fixture\n')
+  write(root, 'docs/done/bloque-F.md', '- [x] **F.1 — Item fixture.**\n  Tests unitarios verdes.\n')
   write(root, 'scripts/f1-evidence.json', '{}\n')
   git(root, ['add', '-A'])
   git(root, ['rm', '--cached', 'docs/specs/F.1.md'])
@@ -179,17 +168,12 @@ it('requires staged evidence for every archived closing item, with citations on 
   git(root, ['add', 'PLAN.md'])
   git(root, ['commit', '-m', 'open both items'])
   write(root, 'src/dashboard/app/src/App.tsx', 'export default function App() { return null }\n')
-  write(
-    root,
-    'PLAN.md',
-    '- [x] **F.1 — First.** → [evidencia](docs/done/bloque-F.md#f1)\n' +
-      '- [x] **F.2 — Second.** → [evidencia](docs/done/bloque-F.md#f2)\n',
-  )
+  write(root, 'PLAN.md', '# Plan\n')
   write(
     root,
     'docs/done/bloque-F.md',
-    '<a id="f1"></a>\nGate en vivo: navegador real.\n`scripts/f1-evidence.json`\n' +
-      '<a id="f2"></a>\nGate en vivo: Playwright real.\n`scripts/f2-evidence.json`\n',
+    '- [x] **F.1 — First.**\n  Gate en vivo: navegador real.\n  `scripts/f1-evidence.json`\n' +
+      '- [x] **F.2 — Second.**\n  Gate en vivo: Playwright real.\n  `scripts/f2-evidence.json`\n',
   )
   write(root, 'scripts/f1-evidence.json', '{}\n')
   git(root, ['add', '-A'])

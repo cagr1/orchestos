@@ -69,9 +69,9 @@ o se cambie se mide con esta regla:
   Biome de lo tocado.
 - Un contrato de CLI externo (flags, salida) lo prueba el cerebro en vivo y lo pega en el spec como "verificado; no
   invoques": el ejecutor no corre otros CLIs.
-- Ronda de corrección = spec propio (`docs/specs/<ID>-rN.md`), no un anexo. Ítem ya `[x]`: reabrir (`[ ]` + reconcile)
-  antes de delegar.
-- Cierre = un commit: código + `[x]` + evidencia + `Ejecutado por: … · Spec: docs/specs/<ID>.md` (la línea termina en
+- Ronda de corrección = spec propio (`docs/specs/<ID>-rN.md`), no un anexo. Ítem ya cerrado: reabrir (volver a
+  `PLAN.md` como `[ ]` + reconcile) antes de delegar.
+- Cierre = un commit: código + ítem podado de `PLAN.md` + entrada `[x]` en `docs/done/bloque-<PREFIJO>.md` con evidencia + `Ejecutado por: … · Spec: docs/specs/<ID>.md` (la línea termina en
   la ruta) + `Gate en vivo:` citando un `.json`/`.log` staged si toca dashboard/config + borrado del spec. El spec no se
   commitea aparte (`scripts/plan-gate.ts` acepta uno nunca commiteado).
 - Evidencia de ejecutor: solo `docs/done/evidence/<ID>-live.json`; las carpetas `<ID>/` con logs que deje el ejecutor se
@@ -90,12 +90,11 @@ o se cambie se mide con esta regla:
   `PLAN.md`. Solo entra lo que nace de trabajar un ítem del plan (se corrige dentro de él, se cierra, se poda) y la
   regresión de algo que ya funcionaba. Lo demás va a `IDEAS.md` sin ID; si Carlos propone algo nuevo, se le recuerda
   esta regla. Orden de trabajo: `PLAN.md` § Orden.
-- **Cerrar un ítem**: `[x]` + "Hecho:" con evidencia en `PLAN.md` y `git commit -- <rutas>`; el pre-commit reconcilia
-  la DB y avisa (no bloquea) si falta procedencia o gate en vivo (PROC.1, 2026-12-05). `bun run item:close` sigue
-  disponible como atajo opcional (`--dry-run` muestra sin escribir). Antes (GOV.5.2) era obligatorio.
-- `PLAN.md` se renderiza desde la DB: tras editarlo a mano, `bun run plan:reconcile` una vez antes del commit. Desde
-  GOV.5.1 (2026-11-27) un `[x]` sin commitear se re-reconcilia sin reabrirlo; antes había que reabrir `[ ]`,
-  reconcile, `[x]`, reconcile.
+- **Cerrar un ítem = podarlo** (Carlos, 2026-12-17): se quita de `PLAN.md` y su entrada `[x]` con evidencia y
+  `Ejecutado por:` va a `docs/done/bloque-<PREFIJO>.md`, en el mismo `git commit -- <rutas>`. `PLAN.md` nunca guarda
+  un `[x]`: el pre-commit lo bloquea. Solo sigue abierto lo que deja trabajo derivado (un hijo nuevo `[ ]`). El
+  pre-commit reconcilia la DB y avisa (no bloquea) si falta procedencia o gate en vivo. Atajo: `bun run item:close`.
+- `PLAN.md` se renderiza desde la DB: tras editarlo a mano, `bun run plan:reconcile` una vez antes del commit.
 - Ítem = línea de primer nivel `- [ ] **ID — título.**` con `**` cerrado en la misma línea; el preflight no ve
   sub-ítems con sangría (usar el padre).
 - `--scope` del preflight usa globs (`src/dashboard/**`) e incluye `PLAN.md`, `NEXT.md`, `LEDGER.md`, `docs/**` y

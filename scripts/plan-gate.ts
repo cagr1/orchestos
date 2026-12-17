@@ -126,48 +126,102 @@ function checkSegmentStatuses(db: Database): void {
   }
 }
 
-/**
- * IDs whose PLAN.md line flips from `[ ]` to `[x]` in the staged diff. Shared with
- * `check-live-gate.ts` so both gates agree on what "this commit closes" means.
- */
-export function closedPlanItemIds(diff: string): string[] {
-  const deletedOpen = new Set<string>()
-  const addedDone = new Set<string>()
-  const line = /^(--|\+-) \[([ x])\] \*\*([A-Za-z0-9][A-Za-z0-9.'-]*) — /
-  for (const entry of diff.split('\n')) {
-    const match = entry.match(line)
-    if (!match) continue
-    if (match[1] === '--' && match[2] === ' ' && match[3]) deletedOpen.add(match[3])
-    if (match[1] === '+-' && match[2] === 'x' && match[3]) addedDone.add(match[3])
-  }
-  return [...deletedOpen].filter((id) => addedDone.has(id))
+export function closedLinesInPlan(plan: string): string[] {
+  return plan.split('\n').flatMap((line, index) => {
+    const closed = line.match(/^[ \t]*- \[x\](?=\s|$)(?: \*\*([A-Za-z0-9][A-Za-z0-9.'-]*) — )?/)
+    return closed ? [closed[1] ?? `línea ${index + 1}`] : []
+  })
 }
 
-export function parentsWithAllChildrenDone(plan: string): { parent: string; children: string[] }[] {
-  const items = parsePlanFeatureStatus(plan)
-  const childrenByParent = new Map<string, string[]>()
-  for (const item of items) {
-    const parent = items.find(
-      (candidate) =>
-        (item.id.startsWith(`${candidate.id}.`) &&
-          /^\d+$/.test(item.id.slice(candidate.id.length + 1))) ||
-        (item.id.startsWith(candidate.id) && /^[a-z]$/.test(item.id.slice(candidate.id.length))),
-    )
-    if (!parent) continue
-    const children = childrenByParent.get(parent.id) ?? []
-    children.push(item.id)
-    childrenByParent.set(parent.id, children)
+function closedPlanEntries(diff: string): Map<string, { path: string; line: number }> {
+  const deletedOpen = new Set<string>()
+  const addedOpen = new Set<string>()
+  const addedDone = new Map<string, { path: string; line: number }>()
+  let oldPlan = false
+  let archive = ''
+  let line: number | null = null
+  for (const entry of diff.split('\n')) {
+    if (entry.startsWith('diff --git ')) {
+      oldPlan = false
+      archive = ''
+      line = null
+    } else if (entry.startsWith('@@ ')) {
+      line = Number(entry.match(/^@@ -\d+(?:,\d+)? \+(\d+)/)?.[1])
+    } else if (line === null) {
+      if (entry === '--- a/PLAN.md') oldPlan = true
+      archive = entry.match(/^\+\+\+ b\/(docs\/done\/[^/]+\.md)\t?$/)?.[1] ?? archive
+    } else {
+      const id = entry.match(/^[+-]- \[[ x]\] \*\*([A-Za-z0-9][A-Za-z0-9.'-]*) — /)?.[1]
+      if (id && oldPlan && entry.startsWith('-- [ ]')) deletedOpen.add(id)
+      if (id && oldPlan && entry.startsWith('+- [ ]')) addedOpen.add(id)
+      if (id && archive && entry.startsWith('+- [x]')) addedDone.set(id, { path: archive, line })
+      if (entry.startsWith('+') || entry.startsWith(' ')) line += 1
+    }
   }
+  return new Map([...addedDone].filter(([id]) => deletedOpen.has(id) && !addedOpen.has(id)))
+}
+
+export function closedPlanItemIds(diff: string): string[] {
+  return [...closedPlanEntries(diff).keys()]
+}
+
+export function stagedClosures(
+  cwd?: string,
+): { id: string; text: string; evidenceHref: string | null }[] {
+  const diff = git(
+    [
+      '-c',
+      'core.quotePath=false',
+      'diff',
+      '--cached',
+      '--no-renames',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--src-prefix=a/',
+      '--dst-prefix=b/',
+      '-U0',
+      '--',
+      'PLAN.md',
+      ':(glob)docs/done/*.md',
+    ],
+    cwd,
+  )
+  return [...closedPlanEntries(diff)].map(([id, { path, line }]) => {
+    const tail = stagedBlob(path, cwd)
+      .split('\n')
+      .slice(line - 1)
+      .join('\n')
+    const segment = parsePlanDocumentSegments(tail)[0]
+    if (segment?.itemId !== id) throw new Error(`Closed item ${id} is missing from staged ${path}`)
+    const evidenceHref = parsePlanItemSources(segment.text)[0]?.evidenceHref ?? null
+    return { id, text: segment.text, evidenceHref }
+  })
+}
+
+export function parentsWithAllChildrenDone(
+  plan: string,
+  head: string,
+): { parent: string; children: string[] }[] {
+  const items = parsePlanFeatureStatus(plan)
+  const previous = parsePlanFeatureStatus(head)
   return items
     .filter((item) => item.status === 'open')
-    .flatMap((parent) => {
-      const children = childrenByParent.get(parent.id) ?? []
-      if (children.length === 0) return []
-      const allDone = children.every(
-        (childId) => items.find((item) => item.id === childId)?.status === 'done',
-      )
-      return allDone ? [{ parent: parent.id, children }] : []
+    .flatMap(({ id: parent }) => {
+      const isChild = ({ id }: { id: string }) =>
+        (id.startsWith(`${parent}.`) && /^\d+$/.test(id.slice(parent.length + 1))) ||
+        (id.startsWith(parent) && /^[a-z]$/.test(id.slice(parent.length)))
+      const children = previous.filter(isChild).map((item) => item.id)
+      const hasCurrentChild = items.some(isChild)
+      return children.length > 0 && !hasCurrentChild ? [{ parent, children }] : []
     })
+}
+
+function checkClosedLines(): void {
+  const ids = closedLinesInPlan(git(['show', ':PLAN.md']))
+  if (ids.length)
+    throw new Error(
+      `PLAN.md guarda solo lo abierto: poda ${ids.join(', ')} y llévalos a docs/done/bloque-<P>.md`,
+    )
 }
 
 export function checkProvenance(): void {
@@ -178,28 +232,16 @@ export function checkProvenance(): void {
       'PLAN.md: ítem sin título parseable (el título debe abrir y cerrar ** en la misma línea):\n' +
         unparsed.map(({ line, text }) => `  línea ${line}: ${text.slice(0, 100)}`).join('\n'),
     )
-  const diff = git(['diff', '--cached', '-U0', '--', 'PLAN.md'])
-  const closed = closedPlanItemIds(diff)
+  const closed = stagedClosures()
   if (closed.length === 0) return
-  const segments = parsePlanDocumentSegments(stagedPlan)
-  const sources = new Map(parsePlanItemSources(stagedPlan).map((item) => [item.id, item]))
   const deletedSpecs = new Set(
     git(['diff', '--cached', '--diff-filter=D', '--name-only']).split('\n').filter(Boolean),
   )
-  for (const id of closed) {
-    const segment = segments.find((candidate) => candidate.itemId === id)
-    if (!segment) throw new Error(`Closed item ${id} is missing from staged PLAN.md`)
-    const hasDelegation = segment.text.split('\n').some((item) => /^\s+Ejecutado por:/.test(item))
-    const noDelegation = segment.text
-      .split('\n')
-      .some((item) => /^\s+Sin delegación:\s+\S/.test(item))
-    const evidenceAdded = diff
-      .split('\n')
-      .some((item) => item.startsWith('+') && /^\+\s+Ejecutado por:/.test(item))
-    if (noDelegation) continue
-    const declaration = segment.text.match(
-      /^\s+Ejecutado por: .+?· Spec: (docs\/specs\/[^\s`)]+\.md)/m,
-    )
+  for (const { id, text, evidenceHref } of closed) {
+    if (/^[ \t]+Sin delegación:\s+\S/m.test(text)) continue
+    const declaration = text.match(/^[ \t]+Ejecutado por: .+?· Spec: (docs\/specs\/[^\s`)]+\.md)/m)
+    if (!evidenceHref && !/^[ \t]+Ejecutado por:/m.test(text))
+      throw new Error(`Procedencia ${id}: la entrada de docs/done/ debe añadir Ejecutado por:`)
     const referencedSpec = declaration?.[1]
     const ownSpecDeleted = deletedSpecs.has(`docs/specs/${id}.md`)
     const ownSpec = `docs/specs/${id}.md`
@@ -214,11 +256,10 @@ export function checkProvenance(): void {
       throw new Error(
         `Procedencia ${id}: commit must delete docs/specs/${id}.md, or the spec must be deleted from disk if it was never committed (or use Sin delegación: <motivo>)`,
       )
-    const source = sources.get(id)
-    if (source?.evidenceHref) {
-      const hrefSplit = source.evidenceHref.indexOf('#')
-      const { path, section } = evidenceSectionFromIndex(source.evidenceHref)
-      const anchor = source.evidenceHref.slice(hrefSplit + 1)
+    if (evidenceHref) {
+      const hrefSplit = evidenceHref.indexOf('#')
+      const { path, section } = evidenceSectionFromIndex(evidenceHref)
+      const anchor = evidenceHref.slice(hrefSplit + 1)
       const declarationInEvidence = section.match(
         /^Ejecutado por: .+ · Spec: (docs\/specs\/\S+\.md)$/m,
       )
@@ -234,17 +275,14 @@ export function checkProvenance(): void {
         throw new Error(
           `Procedencia ${id}: executor declaration must be added in this evidence section`,
         )
-      continue
     }
-    if (!hasDelegation || !evidenceAdded)
-      throw new Error(
-        `Procedencia ${id}: staged PLAN.md must add a line starting with Ejecutado por:`,
-      )
   }
 }
 
 if (import.meta.main) {
   try {
+    checkClosedLines()
+    if (Bun.argv.includes('--closed-only')) process.exit(0)
     configureWorktreePlanHome()
     const { runMigrations } = await import('../src/db/migrate.ts')
     const { db } = await import('../src/db/sqlite.ts')
@@ -252,9 +290,12 @@ if (import.meta.main) {
     checkSegmentStatuses(db)
     checkProvenance()
     const stagedPlan = git(['show', ':PLAN.md'])
-    for (const { parent, children } of parentsWithAllChildrenDone(stagedPlan))
+    for (const { parent, children } of parentsWithAllChildrenDone(
+      stagedPlan,
+      git(['show', 'HEAD:PLAN.md']),
+    ))
       console.warn(
-        `⚠ plan gate: ${parent} abierto con todos sus hijos [x] (${children.join(', ')}): cerrarlo o abrir el hijo que falta`,
+        `⚠ plan gate: ${parent} abierto con todos sus hijos podados (${children.join(', ')}): cerrar el padre`,
       )
   } catch (error) {
     console.error(`✗ plan gate: ${error instanceof Error ? error.message : String(error)}`)

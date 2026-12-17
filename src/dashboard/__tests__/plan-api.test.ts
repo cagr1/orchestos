@@ -77,9 +77,8 @@ async function isolated(): Promise<{ statuses: number[]; blockedBy: string[]; re
           const close = await request('/api/plan/items/A/prepare-close', { method: 'POST', headers: { 'x-orchestos-project-id': 'fixture' } })
           const closed = await close.json()
           const afterClose = readFileSync(join(root, 'PLAN.md'), 'utf8')
-          const changed = beforeClose.split('\\n').filter((line, index) => line !== afterClose.split('\\n')[index])
           assert(close.status === 200 && closed.commitPending === true, 'ready close must be pending')
-          assert(changed.length === 1 && changed[0].startsWith('- [ ] **A —') && afterClose.includes('- [x] **A —'), 'only A segment must change')
+          assert(afterClose === beforeClose.replace('- [ ] **A — First.**\\n  A body.\\n', ''), 'only A segment must be pruned')
           const row = db.query('SELECT status, commit_sha FROM plan_items WHERE id = ?').get('A')
           assert(row.status === 'done' && row.commit_sha, 'closed row must have provisional SHA')
           assert(await status('/api/plan/items/A/prepare-close', { method: 'POST', headers: { 'x-orchestos-project-id': 'fixture' } }) === 409, 'done close must be 409')
@@ -110,8 +109,7 @@ it('exercises plan API routes in an isolated database fixture', async () => {
 })
 
 // S.6a part D: strict body validation, and part C: commitPending survives a re-read, is
-// untouched by mutating another item, and clears only once a real closing commit + reconcile
-// confirm the transition in Git — never from client-side memory of the prepare-close response.
+// untouched by mutating another item, and clears only when Git proves a real closing commit.
 async function isolatedCommitLifecycle(): Promise<{
   bodyRejections: number[]
   pendingAfterReload: boolean
@@ -126,7 +124,7 @@ async function isolatedCommitLifecycle(): Promise<{
         '-e',
         `
           const { execFileSync } = await import('node:child_process')
-          const { mkdirSync, writeFileSync } = await import('node:fs')
+          const { mkdirSync, readFileSync, writeFileSync } = await import('node:fs')
           const { join } = await import('node:path')
           const { db } = await import('./src/db/sqlite.ts')
           const { runMigrations } = await import('./src/db/migrate.ts')
@@ -134,7 +132,9 @@ async function isolatedCommitLifecycle(): Promise<{
           const { route } = await import('./src/dashboard/server.ts')
           const home = process.env.ORCHESTOS_HOME
           const root = join(home, 'project')
-          const plan = '## Sprint One\\n### Block One\\n- [ ] **A — First.**\\n  A body.\\n\\n- [ ] **B — Second.**\\n  B body.\\n'
+          const removedOpen = '\\n- [ ] **C — Third.**\\n  C body.\\n'
+          const plan = '## Sprint One\\n### Block One\\n- [ ] **A — First.**\\n  A body.\\n\\n- [ ] **B — Second.**\\n  B body.\\n' + removedOpen
+          const { getPlanItem, readyItems } = await import('./src/db/plan-items.ts')
           const assert = (condition, message) => { if (!condition) throw new Error(message) }
           const gitEnv = { ...process.env, GIT_AUTHOR_NAME: 'fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid', GIT_COMMITTER_NAME: 'fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid' }
           const git = (args) => execFileSync('git', args, { cwd: root, stdio: 'pipe', env: gitEnv })
@@ -167,7 +167,9 @@ async function isolatedCommitLifecycle(): Promise<{
           bodyRejections.push(malformedUrlStatus)
 
           // Part C — commitPending persists across independent reads and survives an unrelated
-          // mutation, then clears only after a real commit is proven by Git via reconcile.
+          // mutation, then clears only after Git proves the removal.
+          assert(await putRaw('B', JSON.stringify({ dependsOn: ['A'] })) === 200, 'B must depend on A')
+          assert(!readyItems(db).some((item) => item.id === 'B'), 'B must start blocked')
           const close = await request('/api/plan/items/A/prepare-close', { method: 'POST', headers: { 'x-orchestos-project-id': 'fixture' } })
           const closed = await close.json()
           assert(close.status === 200 && closed.commitPending === true, 'prepare-close must report commitPending')
@@ -176,18 +178,39 @@ async function isolatedCommitLifecycle(): Promise<{
           const pendingAfterReload = reread.items.find((item) => item.id === 'A')?.commitPending
           assert(pendingAfterReload === true, 'a fresh GET must still report commitPending for the pending item')
 
-          assert(await putRaw('B', JSON.stringify({ dependsOn: [] })) === 200, 'unrelated mutation must succeed')
+          assert(await putRaw('C', JSON.stringify({ dependsOn: [] })) === 200, 'unrelated mutation must succeed')
           const afterUnrelated = await (await request('/api/plan')).json()
           const pendingAfterUnrelatedMutation = afterUnrelated.items.find((item) => item.id === 'A')?.commitPending
-          assert(pendingAfterUnrelatedMutation === true, 'mutating B must not clear A pending state')
+          assert(pendingAfterUnrelatedMutation === true, 'mutating C must not clear A pending state')
 
-          // The real closing commit: PLAN.md now says [x] for A (written by prepare-close).
+          git(['commit', '--allow-empty', '-m', 'unrelated'])
+          const afterUnrelatedCommit = await (await request('/api/plan')).json()
+          assert(afterUnrelatedCommit.items.find((item) => item.id === 'A')?.commitPending === true, 'an unrelated commit must not confirm A')
+
+          const planPath = join(root, 'PLAN.md')
+          const pruned = readFileSync(planPath, 'utf8')
+          assert(!pruned.includes('**A —'), 'prepare-close must prune A from PLAN.md')
+          writeFileSync(planPath, pruned.replace(removedOpen, ''), 'utf8')
           git(['add', 'PLAN.md'])
-          git(['commit', '-m', 'close A'])
           importPlan(root, true)
+          assert(getPlanItem('A', db)?.status === 'done', 'reconcile must retain the pruned done row')
+          assert(getPlanItem('C', db) === null, 'reconcile must delete the absent open row')
+          assert(readyItems(db).map((item) => item.id).join() === 'B', 'only B must be ready')
+          const reconciled = await request('/api/plan')
+          assert(reconciled.status === 200, 'GET must accept the reconciled document')
+          const { items } = await reconciled.json()
+          const readyB = items.find((item) => item.id === 'B')
+          assert(readyB.ready && readyB.dependsOn.join() === 'A' && readyB.blockedBy.length === 0, 'reconcile must retain the satisfied dependency')
+          assert(items.find((item) => item.id === 'A')?.commitPending === true, 'reconciled A must still be pending before commit')
+
+          git(['commit', '-m', 'close A'])
+          const closingSha = git(['rev-parse', 'HEAD']).toString().trim()
+          git(['commit', '--allow-empty', '-m', 'advance HEAD'])
           const afterRealCommit = await (await request('/api/plan')).json()
-          const pendingAfterRealCommit = afterRealCommit.items.find((item) => item.id === 'A')?.commitPending
+          const confirmed = afterRealCommit.items.find((item) => item.id === 'A')
+          const pendingAfterRealCommit = confirmed?.commitPending
           assert(pendingAfterRealCommit === false, 'a proven closing commit must clear commitPending')
+          assert(confirmed.commitSha === closingSha, 'the API must report the closing commit SHA')
 
           console.log(JSON.stringify({ bodyRejections, pendingAfterReload, pendingAfterUnrelatedMutation, pendingAfterRealCommit }))
           db.close()

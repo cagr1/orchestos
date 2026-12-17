@@ -20,29 +20,8 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ## Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo
 
-### 1. Cerrar lo casi hecho
-
-Etapa cerrada el 12-16: USO.108, USO.70.4 y USO.70 en `docs/done/bloque-USO.md`.
-
-### 2. Interfaz de Dev — spec `docs/specs/UX.md`
-
-Cerrados 12-16: UX.1, UX.2a, UX.2b en `docs/done/bloque-UX.md`.
-
-Cerrado 12-16: USO.80 en `docs/done/bloque-USO.md`.
-
 ### 3. Tarea y verificador
 
-Cerrados 12-16: USO.99 en `docs/done/bloque-USO.md`; VER.3.1b en `docs/done/bloque-VER.md`.
-
-- [x] **VER.3 — Criterios tipados: lo que se puede ejecutar no lo juzga un LLM.** Cerrado 12-16 con sus hijos
-  VER.3.1 y VER.3.2 en `docs/done/bloque-VER.md`. Sin delegación: lo cierran sus hijos, sin spec propio.
-- [x] **VER.3.2 — El juez ve capturas y la tarjeta dice qué respalda cada criterio.** Cerrado 12-16.
-  Gate en vivo: `ver32-live` 13/13 con Playwright sobre el dashboard real y agentes Claude
-  (`docs/done/evidence/VER.3.2-live.log`). Detalle en
-  `docs/done/bloque-VER.md`.
-- [x] **VER.2 — El contrato verifica comportamiento, no nombres de archivo.** Cerrado 12-17. Gate en vivo `ver2-live`
-  8/8 (`docs/done/evidence/VER.2-live.log`). Detalle en `docs/done/bloque-VER.md`.
-  Ejecutado por: gpt-6.2-sol (detector, cableado, gate) + claude-opus-5-5 (spec, revisión, verificación).
 - [ ] **VER.5 — Medir: recall del verificador y escapes.** (`VER-rumbo.md` §4) (a) NORTE siembra fallos conocidos
   sobre un resultado aprobado (borrar una imagen, romper una ruta, quitar un handler, cambiar un texto pedido) y cuenta
   cuántos caza la verificación: ese recall es la cifra. (b) Un "no funciona / falta X" del usuario tras `done` se

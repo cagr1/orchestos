@@ -70,7 +70,7 @@ afterEach(() => {
 })
 
 describe('preparePlanItemClose', () => {
-  test('changes exactly one item segment and keeps rendered plan byte-exact', () => {
+  test('prunes the closed item and keeps the rest of the rendered plan byte-exact', () => {
     const database = fixtureDb()
     const root = mkdtempSync(join(tmpdir(), 'plan-close-'))
     roots.push(root)
@@ -114,8 +114,11 @@ describe('preparePlanItemClose', () => {
     })
     expect(closed.status).toBe('done')
     expect(readFileSync(join(root, 'PLAN.md'), 'utf-8')).toBe(
-      '## Sprint fixture\n- [x] **A — A.**\n- [ ] **B — B.**\n- [ ] **C — C.**\n',
+      '## Sprint fixture\n- [ ] **B — B.**\n- [ ] **C — C.**\n',
     )
+    expect(database.query("SELECT text FROM plan_doc_segments WHERE item_id = 'A'").get()).toEqual({
+      text: '- [x] **A — A.**\n',
+    })
     expect(listPlanItemsWithDeps(database).find((item) => item.id === 'B')?.status).toBe('open')
     database.close()
   })
@@ -206,7 +209,7 @@ describe('listPlanItemsWithCommitStatus — shallow history (S.7c)', () => {
     gitRun(root, ['commit', '-m', 'X open'])
     const parentSha = gitHead(root)
 
-    writeFileSync(join(root, 'PLAN.md'), '## Sprint fixture\n- [x] **X — X item.**\n')
+    writeFileSync(join(root, 'PLAN.md'), '## Sprint fixture\n')
     gitRun(root, ['add', 'PLAN.md'])
     gitRun(root, ['commit', '-m', 'close X'])
     const closeSha = gitHead(root)

@@ -39,8 +39,10 @@ test('ledger CLIs isolate secondary worktrees and rebuild closed SHAs from git',
     expect(result.exitCode, result.stderr.toString()).toBe(0)
     return result.stdout.toString()
   }
+  const openItem = (id: string) => `- [ ] **${id} — Tree-specific item.**\n  Worktree body.\n`
   const plan = (id: string) =>
-    `## Sprint fixture\n\n- [x] **F.1 — Historical close.**\n  Literal evidence.\n\n- [ ] **${id} — Tree-specific item.**\n  Worktree body.\n`
+    `## Sprint fixture\n\n- [x] **F.1 — Historical close.**\n  Literal evidence.\n\n${openItem(id)}`
+  const openPlan = (id: string) => `## Sprint fixture\n\n\n${openItem(id)}`
   const rows = (path: string) => {
     const database = new Database(path, { readonly: true })
     try {
@@ -74,8 +76,7 @@ test('ledger CLIs isolate secondary worktrees and rebuild closed SHAs from git',
       { id: 'F.1', status: 'done', commit_sha: historicalSha },
       { id: 'W.1', status: 'open', commit_sha: null },
     ])
-    cli(secondary, 'plan-render.ts', ['--check'], '/dev/null')
-    cli(secondary, 'plan-gate.ts', [], '/dev/null')
+    expect(cli(secondary, 'plan-render.ts', [], '/dev/null')).toBe(openPlan('W.1'))
     expect(cli(secondary, 'next.ts', [], '/dev/null')).toContain('W.1')
     cli(secondary, 'check-ledger-gate.ts', [], '/dev/null')
     cli(secondary, 'check-live-gate.ts', [], '/dev/null')
@@ -86,8 +87,7 @@ test('ledger CLIs isolate secondary worktrees and rebuild closed SHAs from git',
       { id: 'F.1', status: 'done', commit_sha: historicalSha },
       { id: 'M.1', status: 'open', commit_sha: null },
     ])
-    cli(primary, 'plan-render.ts', ['--check'])
-    cli(primary, 'plan-gate.ts')
+    expect(cli(primary, 'plan-render.ts')).toBe(openPlan('M.1'))
     expect(cli(primary, 'next.ts')).toContain('M.1')
     expect(rows(localDb)).toEqual([
       { id: 'F.1', status: 'done', commit_sha: historicalSha },
@@ -95,11 +95,6 @@ test('ledger CLIs isolate secondary worktrees and rebuild closed SHAs from git',
     ])
     cli(secondary, 'plan-import.ts', ['--reconcile'])
     expect(rows(sharedDb)).toEqual(primaryRows)
-    cli(primary, 'plan-render.ts', ['--check'])
-    cli(secondary, 'plan-render.ts', ['--check'])
-    expect(cli(primary, 'plan-render.ts')).toBe(readFileSync(join(primary, 'PLAN.md'), 'utf8'))
-    expect(cli(secondary, 'plan-render.ts')).toBe(readFileSync(join(secondary, 'PLAN.md'), 'utf8'))
-
     // Delete only the fixture's private ledger, then reconstruct without any shared seed.
     rmSync(localHome, { recursive: true, force: true })
     cli(secondary, 'plan-import.ts', ['--reconcile'])
@@ -108,7 +103,17 @@ test('ledger CLIs isolate secondary worktrees and rebuild closed SHAs from git',
       status: 'done',
       commit_sha: historicalSha,
     })
+    expect(cli(secondary, 'plan-render.ts')).toBe(openPlan('W.1'))
+    writeFileSync(join(secondary, 'PLAN.md'), openPlan('W.1'))
+    git(secondary, ['add', 'PLAN.md'])
+    cli(secondary, 'plan-import.ts', ['--reconcile'])
     cli(secondary, 'plan-render.ts', ['--check'])
+    cli(secondary, 'plan-gate.ts')
+    expect(rows(localDb)).toEqual([
+      { id: 'F.1', status: 'done', commit_sha: historicalSha },
+      { id: 'W.1', status: 'open', commit_sha: null },
+    ])
+    expect(readFileSync(join(primary, 'PLAN.md'), 'utf8')).toBe(plan('M.1'))
     expect(rows(sharedDb)).toEqual(primaryRows)
   } finally {
     rmSync(root, { recursive: true, force: true })

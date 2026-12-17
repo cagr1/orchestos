@@ -251,3 +251,8 @@ un Edit de 1 línea en `.claude/hooks/` y Carlos pidió que avise en vez de bloq
 **Push tras cada commit (hasta 2026-12-13)**: "`git push --no-verify origin master`, sin pedirlo" desde el árbol
 principal, con un escritor por árbol. Cambió el 2026-12-13 (PROC.6): las sesiones de Claude y Codex se turnaban por
 el candado; ahora cada sesión trabaja en su worktree e integra con `pull --rebase` + `push HEAD:master`.
+
+**Cerrar un ítem (hasta 2026-12-17)**: "`[x]` + "Hecho:" con evidencia en `PLAN.md`"; el `[x]` quedaba en el plan
+hasta una poda manual. Cambió el 2026-12-17 (Carlos): VER.2, VER.3 y VER.3.2 seguían en `PLAN.md` como `[x]` tras
+cerrarse y confundían a Carlos y a los agentes. Ahora cerrar = podar de `PLAN.md` y llevar la entrada a
+`docs/done/bloque-<PREFIJO>.md`; el pre-commit bloquea un `[x]` en `PLAN.md`.
