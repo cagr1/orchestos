@@ -19,14 +19,13 @@ harnesses (`b62e6075`). Antes: USO.80, VER.3.1, OpenCode elegible (`d69ca4d1`), 
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. **Prueba con DeepSeek (Carlos, 12-16):** ejecutor `opencode` + `deepseek-v4.1-flash-free` en un proyecto de
    prueba (Prueba4; OpenCode sin sandbox de archivos). Sin elección de esfuerzo: `opencode models` no da variantes.
-2. **Etapa 3:** VER.2 (spec con evidencia de La Cosecha + GO de Carlos antes de código) → VER.5 → VER.4 → VER.6 + LRN.2.
+2. **Etapa 3:** VER.2 (GO 12-17: D1 a, D2 a, D3 400; spec `docs/specs/VER.2.md`) → VER.5 → VER.4 → VER.6 + LRN.2.
 3. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
 4. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
 5. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
 
 ## Decisiones pendientes
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.
-- GO del spec de VER.2 (`docs/specs/VER.2.md`, decisiones D1–D3).
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.2 lo toca)
 - USO.88 (cierre tras `result` con hijo en segundo plano): la corrida 9 murió por cupo antes de probarlo.
