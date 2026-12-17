@@ -827,3 +827,11 @@ conservan la bandera.
 **Por qué**: los outputs literales faltantes generan un aviso. Las señales de integridad pueden
 pedir una corrección en sesión y quedan registradas junto al resultado de checks y revisión.
 **Fuente**: `docs/specs/VER.2.md`, decisiones D1–D3.
+
+## 2026-12-17 America/Guayaquil — Codex (ejecutor VER.5.1)
+
+**Regla tocada**: `src/run/harness.ts`, selección de páginas e integridad.
+**Clasificación**: RESPETÓ.
+**Por qué**: la sonda web usa los HTML servidos que declara la tarea. La señal de líneas largas
+en archivos nuevos toma en cuenta el estilo de los archivos rastreados antes del intento.
+**Fuente**: `docs/specs/VER.5.1.md`, apartados (a), (b) y (d).

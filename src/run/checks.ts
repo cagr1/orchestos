@@ -67,13 +67,17 @@ export function webVerifyChecksFor(
   outDir: string,
   built: boolean,
   criteria: Array<{ index: number; criterion: WebCriterion }> = [],
+  pages?: string[],
+  pageOutputs?: string[],
 ): Check[] {
   // Con criterios web la sonda corre aunque no haya sitio: así falla con motivo en vez de omitirse.
   if (detectWeb(root).kind === 'none' && criteria.length === 0) return []
   const checker = resolve(import.meta.dir, '../../scripts/verify-web.ts')
+  const encoded = (flag: string, value: unknown[]) =>
+    ` --${flag} b64:${Buffer.from(JSON.stringify(value)).toString('base64')}`
   return [
     {
-      cmd: `${commandArgument(process.execPath)} run ${commandArgument(checker)} --root ${commandArgument(root)} --out ${commandArgument(outDir)}${built ? ' --no-build' : ''}${criteria.length ? ` --criteria ${commandArgument(`b64:${Buffer.from(JSON.stringify(criteria)).toString('base64')}`)}` : ''}`,
+      cmd: `${commandArgument(process.execPath)} run ${commandArgument(checker)} --root ${commandArgument(root)} --out ${commandArgument(outDir)}${built ? ' --no-build' : ''}${criteria.length ? encoded('criteria', criteria) : ''}${pages?.length ? encoded('pages', pages) : ''}${pageOutputs?.length ? encoded('page-outputs', pageOutputs) : ''}`,
       timeout_ms: 600_000,
       trusted: true,
     },

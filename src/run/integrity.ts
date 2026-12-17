@@ -64,6 +64,7 @@ function testTamperDetail(before: string, after: string | null): string | undefi
 export function detectIntegrity(input: {
   files: Array<{ path: string; before: string | null; after: string | null }>
   declaredOutputs: string[]
+  projectHasLongLines?: (ext: string) => boolean
 }): IntegritySignal[] {
   const signals: IntegritySignal[] = []
   for (const { path, before, after } of input.files) {
@@ -82,7 +83,12 @@ export function detectIntegrity(input: {
       )
     ) {
       const line = longestLine(after)
-      if (line.length > 400 && (before === null || longestLine(before).length <= 400)) {
+      if (
+        line.length > 400 &&
+        (before === null
+          ? !input.projectHasLongLines?.(posix.extname(path).slice(1).toLowerCase())
+          : longestLine(before).length <= 400)
+      ) {
         signals.push({
           kind: 'minified-line',
           path,

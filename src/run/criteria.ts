@@ -21,13 +21,15 @@ export interface ResolvedCriterion {
 /** Cmd del resultado sintético con que un criterio `file` fallido entra por el camino de check fallido. */
 export const FILE_CRITERIA_CMD = 'criteria:file'
 
-const WEB_LINE = /^CRITERION (\d+) (PASS|FAIL) (file|command|http|dom) /
+// El destino entre comillas es opcional: un selector `dom` multilínea no cierra la comilla en esta línea.
+const WEB_LINE = /^CRITERION (\d+) (PASS|FAIL) (file|command|http|dom) (?:"([^"\n]*)")?/
 
 export function criterionTarget(criterion: Executable): string {
   switch (criterion.kind) {
     case 'file':
-    case 'http':
       return criterion.path
+    case 'http':
+      return criterion.path ?? '/'
     case 'command':
       return criterion.cmd
     case 'dom':
@@ -66,9 +68,24 @@ function indexed<K extends CriterionKind>(
 
 export function webCriteria(
   criteria: Criterion[] | undefined,
+  pages?: string[],
 ): Array<{ index: number; criterion: WebCriterion }> {
-  return [...indexed(criteria, 'http'), ...indexed(criteria, 'dom')].sort(
-    (a, b) => a.index - b.index,
+  return withDefaultWebPath(
+    [...indexed(criteria, 'http'), ...indexed(criteria, 'dom')].sort((a, b) => a.index - b.index),
+    pages,
+  )
+}
+
+export function withDefaultWebPath(
+  criteria: Array<{ index: number; criterion: WebCriterion }>,
+  pages?: string[],
+): Array<{ index: number; criterion: WebCriterion }> {
+  const path = pages?.length === 1 ? pages[0] : undefined
+  if (!path || path === '/') return criteria
+  return criteria.map((entry) =>
+    entry.criterion.path === undefined
+      ? { ...entry, criterion: { ...entry.criterion, path } }
+      : entry,
   )
 }
 
@@ -89,7 +106,7 @@ export function criterionProof(criterion: Criterion): string | null {
     case 'command':
       return `checked: ${criterion.cmd} exits ${criterion.expect_exit ?? 0}`
     case 'http':
-      return `checked on the served page: ${criterion.path} answers ${criterion.status ?? 200}${criterion.contains ? ` and contains "${criterion.contains}"` : ''}`
+      return `checked on the served page: ${criterion.path ?? '(task page)'} answers ${criterion.status ?? 200}${criterion.contains ? ` and contains "${criterion.contains}"` : ''}`
     case 'dom':
       return `checked on the served page: ${criterion.selector} visible${criterion.contains ? ` with "${criterion.contains}"` : ''}${criterion.width ? ` at ${criterion.width}px` : ''}`
     default:
@@ -172,17 +189,20 @@ export function resolveCriteria(
         : `exit ${result.exitCode}${pass ? '' : `, expected ${expected}`}`,
     })
   }
-  const lines = new Map<number, { line: string; pass: boolean }>()
+  const lines = new Map<number, { line: string; pass: boolean; target?: string }>()
   for (const result of checksResults)
     for (const line of result.stdout.split('\n')) {
       const match = WEB_LINE.exec(line)
-      if (match) lines.set(Number(match[1]), { line, pass: match[2] === 'PASS' })
+      if (match) lines.set(Number(match[1]), { line, pass: match[2] === 'PASS', target: match[4] })
     }
   for (const { index, criterion } of webCriteria(criteria)) {
     const found = lines.get(index)
     if (!found) continue
     const { line, pass } = found
-    const target = criterionTarget(criterion)
+    const target =
+      criterion.kind === 'http' && criterion.path === undefined
+        ? (found.target ?? '/')
+        : criterionTarget(criterion)
     const head = criterionLine(index, pass, criterion.kind, target)
     const detail = line.startsWith(head) ? line.slice(head.length).replace(/^: /, '') : ''
     resolved.push({

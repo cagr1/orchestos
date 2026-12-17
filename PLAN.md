@@ -22,6 +22,11 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 3. Tarea y verificador
 
+- [ ] **VER.5.2 — Reintentar = verificar primero.** Un reintento con trabajo preservado (`task.resume`) corre antes la
+  verificación (checks, web, juez) sobre el worktree sin llamar al ejecutor; solo si falla, el agente recibe ese fallo.
+  Prueba4 12-17: `faq.html` ya hecha se le volvió a pedir entera a DeepSeek.
+- [ ] **VER.5.3 — Una aprobación pendiente no cuelga la tarea en silencio.** Prueba4 12-17: DeepSeek pidió escribir
+  un script fuera del proyecto; corrida lanzada por CLI, nadie podía aprobar y quedó 20 min esperando sin aviso.
 - [ ] **VER.5 — Medir: recall del verificador y escapes.** (`VER-rumbo.md` §4) (a) NORTE siembra fallos conocidos
   sobre un resultado aprobado (borrar una imagen, romper una ruta, quitar un handler, cambiar un texto pedido) y cuenta
   cuántos caza la verificación: ese recall es la cifra. (b) Un "no funciona / falta X" del usuario tras `done` se

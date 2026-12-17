@@ -38,6 +38,7 @@ import { loadSpec } from '../spec/store.ts'
 import { tasksExist, updateTaskStatus } from '../tasks/loader.ts'
 import type { Task } from '../tasks/schema.ts'
 import { resolveVerifyPath, verifyTaskDir } from '../verify/shots.ts'
+import { detectWeb, servedTaskWebPages } from '../verify/web.ts'
 import { createApprovalRun, finishApprovalRun } from './approvals.ts'
 import { restoreAttempt, saveRejected } from './attempts.ts'
 import {
@@ -106,6 +107,7 @@ import {
   restoreContents,
   runQA,
   snapshotContents,
+  uncheckedVisual,
 } from './qa.ts'
 import type { Worktree } from './sandbox.ts'
 import { createWorktree, MergeConflictError, mergeWorktreeBack, openWorktree } from './sandbox.ts'
@@ -116,6 +118,34 @@ import { costBreakdownToJson } from './transcript-parser.ts'
 
 /** `runs.snapshot_before/after`: ruta → hash (o `absent`). */
 const SnapshotSchema = z.record(z.string(), z.string().nullable())
+
+function projectLongLineCheck(root: string, originals: Map<string, string | null>) {
+  const byExtension = new Map<string, boolean>()
+  return (ext: string): boolean => {
+    const cached = byExtension.get(ext)
+    if (cached !== undefined) return cached
+    const tracked = Bun.spawnSync(['git', 'ls-files', '-z', '--', `*.${ext}`], { cwd: root })
+    const paths = tracked.exitCode === 0 ? tracked.stdout.toString().split('\0') : []
+    const found = paths
+      .filter((path) => path && !path.includes('.min.') && !/(^|\/)(dist|build)\//.test(path))
+      .slice(0, 200)
+      .some((path) => {
+        try {
+          const full = resolveProjectPath(root, path)
+          const source = originals.has(path)
+            ? originals.get(path)
+            : lstatSync(full).isFile()
+              ? readFileSync(full, 'utf8')
+              : null
+          return source?.split(/\r?\n/).some((line) => line.length > 400) ?? false
+        } catch {
+          return false
+        }
+      })
+    byExtension.set(ext, found)
+    return found
+  }
+}
 
 export interface HarnessOpts {
   readProfile?: typeof readUserProfile
@@ -1078,24 +1108,29 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       ...normalizedDeletedPaths,
       ...integrityAttemptOutputs,
     ])
+    const integrityFiles = [...integrityPaths].map((path) => {
+      const previous = Object.hasOwn(beforeContent, path) ? beforeContent[path] : undefined
+      // The resumed worktree already contains the edits from the integrity attempt.
+      const original =
+        forkPoint && integrityAttemptOutputs.has(path)
+          ? readGitBaseline(ctx.effectiveRoot, path, forkPoint).content
+          : previous?.existed
+            ? previous.content
+            : null
+      const full = resolveProjectPath(ctx.effectiveRoot, path, 'read')
+      return {
+        path,
+        before: original?.toString() ?? null,
+        after: existsSync(full) && lstatSync(full).isFile() ? readFileSync(full, 'utf8') : null,
+      }
+    })
     const signals = detectIntegrity({
       declaredOutputs,
-      files: [...integrityPaths].map((path) => {
-        const previous = Object.hasOwn(beforeContent, path) ? beforeContent[path] : undefined
-        // The resumed worktree already contains the edits from the integrity attempt.
-        const original =
-          forkPoint && integrityAttemptOutputs.has(path)
-            ? readGitBaseline(ctx.effectiveRoot, path, forkPoint).content
-            : previous?.existed
-              ? previous.content
-              : null
-        const full = resolveProjectPath(ctx.effectiveRoot, path, 'read')
-        return {
-          path,
-          before: original?.toString() ?? null,
-          after: existsSync(full) && lstatSync(full).isFile() ? readFileSync(full, 'utf8') : null,
-        }
-      }),
+      files: integrityFiles,
+      projectHasLongLines: projectLongLineCheck(
+        ctx.effectiveRoot,
+        new Map(integrityFiles.map(({ path, before }) => [path, before])),
+      ),
     })
     integrityJson = signals.length ? JSON.stringify(signals) : null
     if (signals.length && !integrityRetried && ctx.task.retry_count + 1 < MAX_RETRIES) {
@@ -1210,11 +1245,19 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       approvalRunId,
     )
     const outDir = join(orchestosDir(), 'verify', attemptDir)
+    const web = detectWeb(ctx.effectiveRoot)
+    const pages =
+      web.kind === 'static'
+        ? servedTaskWebPages(ctx.task.output, web.dir, ctx.effectiveRoot)
+        : undefined
     const webChecks = webVerifyChecksFor(
       ctx.effectiveRoot,
       outDir,
       baseChecks.some((check) => /\brun build$/.test(check.cmd)),
-      webCriteria(ctx.task.acceptance_criteria),
+      webCriteria(ctx.task.acceptance_criteria, pages),
+      pages,
+      // The build check may create or replace the served directory before verification starts.
+      web.kind === 'build' ? ctx.task.output : undefined,
     )
     // Orden: file → checks (con los `command`) → verify-web (con `http`/`dom`) → juez.
     const fileResolved = resolveFileCriteria(ctx.task.acceptance_criteria, ctx.effectiveRoot)
@@ -1441,9 +1484,14 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       .map((g) => g.skill)
     if (securitySkill) appliedGateSkills.push(securitySkill)
 
+    const forJudge = judgedCriteria(ctx.task.acceptance_criteria)
+    // Sin capturas, un visual no lo puede ver nadie: queda `unverified` sin pagar al juez por él.
+    const uncheckedVisuals = screenshots.length
+      ? []
+      : forJudge.flatMap((c) => (typeof c !== 'string' && c.kind === 'visual' ? [c.text] : []))
     const runsReviewer =
       userDoesNotCode ||
-      judgedCriteria(ctx.task.acceptance_criteria).length > 0 ||
+      forJudge.length > uncheckedVisuals.length ||
       appliedGateSkills.filter((s) => s.id !== 'qa-structured').length > 0
     const qaJudge = runsReviewer ? reviewerClient() : null
     let qa: Omit<Awaited<ReturnType<typeof runQA>>, 'model' | 'verdict'> & {
@@ -1459,9 +1507,12 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       )
       qa = {
         verdict: 'skipped' as const,
-        reason: checksResults.length
-          ? `Sin revisión LLM (${resolvedCriteria.length ? `${resolvedCriteria.length} criterio(s) comprobados por código` : 'la tarea no declara criterios'}). Checks: ${checksResults.length} en verde: ${checksResults.map((check) => check.cmd).join(', ')}`
-          : 'Sin revisión LLM y sin checks: nada verificó esta tarea',
+        reason:
+          (checksResults.length
+            ? `Sin revisión LLM (${resolvedCriteria.length ? `${resolvedCriteria.length} criterio(s) comprobados por código` : 'la tarea no declara criterios'}). Checks: ${checksResults.length} en verde: ${checksResults.map((check) => check.cmd).join(', ')}`
+            : 'Sin revisión LLM y sin checks: nada verificó esta tarea') +
+          (uncheckedVisuals.length ? ` (${uncheckedVisuals.length} unverified)` : ''),
+        ...(uncheckedVisuals.length ? { criteria: uncheckedVisuals.map(uncheckedVisual) } : {}),
         inputTokens: 0,
         outputTokens: 0,
         model: null,
@@ -1497,7 +1548,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
               }),
           ],
           model: qaJudge.model,
-          acceptance_criteria: judgedCriteria(ctx.task.acceptance_criteria),
+          acceptance_criteria: forJudge,
           screenshots,
           judgeAgent: qaJudge.agent,
           checksResults,

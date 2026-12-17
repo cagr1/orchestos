@@ -1,0 +1,12 @@
+# VER.5.1 en vivo — 2026-12-17, verify-web del worktree sobre el faq.html real de DeepSeek (Prueba4, tarea chat-a06b3aee)
+# Antes (run 15:51): CRITERION 6 FAIL dom "button[aria-expanded]": not visible at 1280px; capturas solo de index
+# Después: pages=[/faq.html,/index.html]
+verify-web: PASS — ./ served at 390 and 1280 px
+OK 390px: 4 images, 8 links, 3 screens
+OK 1280px: 4 images, 8 links, 3 screens
+OK 390px: 18 images, 9 links, 9 screens
+OK 1280px: 18 images, 9 links, 9 screens
+CRITERION 5 PASS http "/faq.html"
+CRITERION 6 PASS dom "button[aria-expanded]"
+capturas: faq-{390,1280}-01..03.png + index-{390,1280}-01..09.png (12 por viewport)
+test:coverage: 4050 pass / 0 fail; functions 81.81 %, lines 70.63 %

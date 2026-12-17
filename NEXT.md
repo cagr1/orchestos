@@ -17,14 +17,15 @@ paneles 220 px (`52c75eba`), aviso flotante (`43635f6c`).
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **Etapa 3:** VER.5 (spec en `docs/specs/VER.5.md`; espera GO de D1–D3; sumar el hueco visto con DeepSeek: el
-   verificador captura solo la raíz, no las páginas que crea la tarea, y el juez pausa) → VER.4 → VER.6 + LRN.2.
+1. **Etapa 3:** VER.5.2 (reintentar = verificar primero) → VER.5.3 (aprobación pendiente colgada) → VER.5 (GO
+   12-17: D1 a, D2 a, D3 **b** — la cifra solo en `result.json`, es métrica interna) → VER.4 → VER.6 + LRN.2.
+   Criterio de Carlos (12-17): revisión sin restricciones de más; un fallo del verificador no se cobra al ejecutor ni
+   en tokens (INS-2026-042). VER.5.1 cerrado: `docs/done/bloque-VER.md`.
 2. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
 3. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
 4. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
 
 ## Decisiones pendientes
-- VER.5 D1–D3 (`docs/specs/VER.5.md`): recomendado juez fuera del recall, `report_escape` desde el chat, línea en uso.
 - Prueba4: ¿restaurar su config (sus ejecutores quedaron en OpenCode/DeepSeek; copia en `/tmp/prueba4-config.bak`)? ¿Borrar
   el "hola" que la sesión 12-17 mandó por error a la sesión de SiteAnalitica?
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.

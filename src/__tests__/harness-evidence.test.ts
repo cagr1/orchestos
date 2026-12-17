@@ -1207,9 +1207,9 @@ describe('VER.3.1 — los criterios ejecutables los resuelve código antes del j
     }
   })
 
-  it('mezcla: el juez solo recibe visual/judgment', async () => {
+  it('mezcla: sin capturas, un visual queda unverified sin llamar al juez', async () => {
     process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
-    const calls = installMockFetch([EXEC, () => openRouterResponse(qaJson('pass', 'ok'))])
+    const calls = installMockFetch([EXEC])
     const dir = tmpDir()
     try {
       const task = baseTask({
@@ -1219,11 +1219,9 @@ describe('VER.3.1 — los criterios ejecutables los resuelve código antes del j
         ],
       })
       const result = await callRunTask(task, dir)
-      expect(result.status).toBe('retry')
-      expect(calls).toHaveLength(2)
-      const prompt = calls[1]!.messages.map((m) => m.content).join('\n')
-      expect(prompt).toContain(`1. ${QA_CRITERION}`)
-      expect(prompt).not.toContain('solo-ejecutable')
+      expect(result.status).toBe('done')
+      expect(result.qaReason).toContain('(1 unverified)')
+      expect(calls).toHaveLength(1)
       const { getRun } = await import('../db/runs.ts')
       const stored = JSON.parse(getRun(result.runId)!.qa_criteria_json!)
       expect(stored).toEqual([
@@ -1231,7 +1229,8 @@ describe('VER.3.1 — los criterios ejecutables los resuelve código antes del j
         expect.objectContaining({
           kind: 'visual',
           source: 'judge',
-          pass: false,
+          pass: true,
+          unverified: true,
           reason: 'no screenshots: visual criterion not checked',
         }),
       ])

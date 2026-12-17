@@ -169,12 +169,12 @@ describe('runQA and parseVerdict', () => {
   it.each([
     { name: 'captura válida', screenshots: [screenshot], file: screenshot, pass: true },
     { name: 'ruta inventada', screenshots: [screenshot], file: '/invented.png', pass: false },
-    { name: 'sin capturas', screenshots: [], file: screenshot, pass: false },
+    { name: 'sin capturas', screenshots: [], file: screenshot, pass: true },
     {
       name: 'juez API',
       screenshots: [screenshot],
       file: screenshot,
-      pass: false,
+      pass: true,
       judgeAgent: 'api' as const,
     },
   ])('VER.3.2 — $name', async ({ screenshots, file, pass, judgeAgent }) => {
@@ -200,13 +200,67 @@ describe('runQA and parseVerdict', () => {
     expect(result.verdict).toBe(pass ? 'pass' : 'fail')
     expect(result.criteria?.[0]).toMatchObject({ text, pass, kind: 'visual', source: 'judge' })
     if (!screenshots.length || judgeAgent === 'api') {
+      expect(result.criteria?.[0]?.unverified).toBe(true)
       expect(result.criteria?.[0]?.reason).toBe('no screenshots: visual criterion not checked')
+      expect(result.reason).toContain('(1 unverified)')
       expect(prompt).not.toContain(screenshot)
     } else {
       expect(prompt).toContain('## Screenshots (open each before judging a visual criterion)')
       expect(prompt).toContain(screenshot)
       if (pass) expect(result.criteria?.[0]?.evidence).toEqual(evidence)
     }
+  })
+
+  describe('VER.5.1 — visual sin capturas', () => {
+    const visual = 'FAQ layout'
+    const judgment = 'FAQ explains returns'
+    const file = 'faq.html'
+    const excerpt = 'Returns within 30 days'
+    const judge = (reply: unknown, onMessage?: (content: string) => void) =>
+      runQA({
+        description: 'FAQ',
+        output: [file],
+        written: [{ path: file, content: excerpt }],
+        model: 'test-model',
+        acceptance_criteria: [{ text: visual, kind: 'visual' }, judgment],
+        checksResults: [],
+        provider: providerReply(
+          typeof reply === 'string' ? reply : JSON.stringify(reply),
+          onMessage,
+        ),
+      })
+
+    it.each([true, false])('el juez solo recibe lo que puede ver (pass=%s)', async (pass) => {
+      let prompt = ''
+      const result = await judge(
+        {
+          verdict: pass ? 'pass' : 'fail',
+          criteria: [{ text: judgment, pass, evidence: { file, excerpt } }],
+        },
+        (content) => {
+          prompt = content
+        },
+      )
+      expect(prompt).not.toContain(visual)
+      expect(result.verdict).toBe(pass ? 'pass' : 'fail')
+      expect(result.criteria?.[0]).toMatchObject({ text: visual, pass: true, unverified: true })
+      expect(result.criteria?.[1]).toMatchObject({ text: judgment, pass })
+    })
+
+    it('un rechazo del juez por otra causa sigue siendo fail', async () => {
+      const result = await judge({
+        verdict: 'fail',
+        reason: 'Se borró nav.html',
+        criteria: [{ text: judgment, pass: true, evidence: { file, excerpt } }],
+      })
+      expect(result.verdict).toBe('fail')
+      expect(result.reason).toBe('Se borró nav.html')
+    })
+
+    it('una respuesta malformada no aprueba', async () => {
+      const result = await judge('{"verdict":"fail","criteria":42}')
+      expect(result.verdict).toBe('fail')
+    })
   })
 
   for (const scenario of [

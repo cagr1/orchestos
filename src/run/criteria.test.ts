@@ -36,6 +36,27 @@ const criteria: Criterion[] = [
 ]
 
 describe('VER.3.1 — resolución de criterios', () => {
+  it('VER.5.1 — un selector dom multilínea conserva su resultado', () => {
+    const criteria: Criterion[] = [{ kind: 'dom', text: 'Hay contenido', selector: 'div,\nspan' }]
+    const web = criterionLine(1, true, 'dom', 'div,\nspan')
+    const resolved = resolveCriteria(
+      criteria,
+      [],
+      [
+        {
+          cmd: 'bun run verify-web',
+          exitCode: 0,
+          stdout: web,
+          stderr: '',
+          elapsedMs: 5,
+          timedOut: false,
+        },
+      ],
+    )
+    expect(resolved).toHaveLength(1)
+    expect(resolved[0]?.pass).toBe(true)
+  })
+
   it('file: existe, contiene el texto literal o falla con motivo', () => {
     const dir = project()
     mkdirSync(join(dir, 'src'))
@@ -100,12 +121,14 @@ describe('VER.3.1 — resolución de criterios', () => {
       'verify-web: PASS',
       criterionLine(4, true, 'http', '/about'),
       criterionLine(5, false, 'dom', '#contacto form', 'not visible at 390px'),
+      criterionLine(7, false, 'http', '/faq.html', 'status 404, expected 200'),
     ].join('\n')
     const resolved = resolveCriteria(
-      criteria,
+      [...criteria, { kind: 'http', text: 'FAQ responde' }],
       [],
       [result('bun test', 1), result('bun run verify-web', 1, web)],
     )
+    expect(resolved[3]?.target).toBe('/faq.html')
     expect(persistedCriteria(resolved)).toEqual([
       {
         text: 'tests',
@@ -124,6 +147,12 @@ describe('VER.3.1 — resolución de criterios', () => {
         kind: 'dom',
         pass: false,
         evidence: { source: 'browser', detail: 'not visible at 390px' },
+      },
+      {
+        text: 'FAQ responde',
+        kind: 'http',
+        pass: false,
+        evidence: { source: 'browser', detail: 'status 404, expected 200' },
       },
     ])
   })

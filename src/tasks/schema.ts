@@ -54,7 +54,7 @@ export type Criterion =
   | string // legado: equivale a { kind: 'judgment', text }
   | { kind: 'file'; text: string; path: string; contains?: string }
   | { kind: 'command'; text: string; cmd: string; expect_exit?: number }
-  | { kind: 'http'; text: string; path: string; status?: number; contains?: string }
+  | { kind: 'http'; text: string; path?: string; status?: number; contains?: string }
   | {
       kind: 'dom'
       text: string
@@ -89,7 +89,7 @@ export function isJudgedCriterion(criterion: Criterion): criterion is string | J
 const CRITERION_FIELDS: Record<CriterionKind, { required: string[]; optional: string[] }> = {
   file: { required: ['path'], optional: ['contains'] },
   command: { required: ['cmd'], optional: ['expect_exit'] },
-  http: { required: ['path'], optional: ['status', 'contains'] },
+  http: { required: [], optional: ['path', 'status', 'contains'] },
   dom: { required: ['selector'], optional: ['path', 'contains', 'width'] },
   visual: { required: [], optional: [] },
   judgment: { required: [], optional: [] },

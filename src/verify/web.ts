@@ -5,7 +5,8 @@ import { parseJson, z } from '../boundary/index.ts'
 import { BROWSER_UNAVAILABLE_EXIT, launchBrowser } from '../browser/launch.ts'
 import { webText } from '../prompts/run-text.ts'
 import { packageManagerFor } from '../run/checks.ts'
-import { criterionLine, criterionTarget } from '../run/criteria.ts'
+import { criterionLine, criterionTarget, withDefaultWebPath } from '../run/criteria.ts'
+import { isSafeRelPath, normalizeRelPath, resolveProjectPath } from '../run/path-policy.ts'
 import { spawnTree, terminateTree } from '../run/process-tree.ts'
 import type { WebCriterion } from '../tasks/schema.ts'
 
@@ -85,6 +86,37 @@ export function outputDir(root: string): string | null {
   )
 }
 
+export function taskWebPages(
+  output: string[],
+  serves: (path: string) => boolean,
+  outputPrefix = '',
+): string[] {
+  const pages = new Set<string>()
+  for (const entry of output) {
+    const path = normalizeRelPath(entry)
+    const servedPath =
+      outputPrefix && path.startsWith(outputPrefix) ? path.slice(outputPrefix.length) : path
+    if (isSafeRelPath(servedPath) && /\.html$/i.test(servedPath) && serves(servedPath))
+      pages.add(`/${servedPath.split('/').map(encodeURIComponent).join('/')}`)
+  }
+  return pages.size ? [...pages] : ['/']
+}
+
+export function servedTaskWebPages(output: string[], dir: string, root: string): string[] {
+  const prefix = relative(root, dir).split(sep).join('/')
+  return taskWebPages(
+    output,
+    (path) => {
+      try {
+        return statSync(resolveProjectPath(dir, path)).isFile()
+      } catch {
+        return false
+      }
+    },
+    prefix ? `${prefix}/` : '',
+  )
+}
+
 export function serveStatic(dir: string): { url: string; stop(): void } {
   const root = realpathSync(dir)
   const server = Bun.serve({
@@ -144,9 +176,54 @@ export async function inspect(
   url: string,
   outDir: string,
   browser: WebBrowser,
+  pages?: string[],
 ): Promise<WebFindings> {
   mkdirSync(outDir, { recursive: true })
   const findings: WebFindings = { source: url, errors: [], viewports: [], shots: [] }
+  const routes = pages?.length ? [...new Set(pages)] : [null]
+  const prefixes = new Set<string>()
+  const shotCounts = new Map<number, number>()
+  for (const [index, route] of routes.entries()) {
+    const target = new URL(route ?? url, url)
+    if (target.origin !== new URL(url).origin) throw new Error(`Invalid page route: ${route}`)
+    const label = route === null || route === '/' ? '' : route
+    const slug = label
+      ? label
+          .replace(/\.html$/i, '')
+          .replace(/[^\w-]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 40) || 'page'
+      : ''
+    let prefix = slug ? `${slug}-` : ''
+    while (prefixes.has(prefix)) prefix = `${index + 1}-${prefix}`
+    prefixes.add(prefix)
+    await inspectPage(route === null ? url : target.href, outDir, browser, findings, {
+      label,
+      prefix,
+      following: routes.length - index - 1,
+      shotCounts,
+    })
+  }
+  return findings
+}
+
+async function inspectPage(
+  url: string,
+  outDir: string,
+  browser: WebBrowser,
+  findings: WebFindings,
+  {
+    label,
+    prefix,
+    following,
+    shotCounts,
+  }: {
+    label: string
+    prefix: string
+    following: number
+    shotCounts: Map<number, number>
+  },
+): Promise<void> {
   const origin = new URL(url).origin
   const local = (value: string) => new URL(value, url).origin === origin
   const display = (value: string) => {
@@ -164,7 +241,7 @@ export async function inspect(
     } catch (error) {
       throw new BrowserUnavailable(error instanceof Error ? error.message : String(error))
     }
-    const record = (error: string) => findings.errors.push(error)
+    const record = (error: string) => findings.errors.push(label ? `${label}: ${error}` : error)
     try {
       page.on('console', (message) => {
         if (message.type() === 'error') record(`${width}px console: ${message.text()}`)
@@ -184,11 +261,15 @@ export async function inspect(
       await idle()
       await waitForVisibleContent(page)
       // The 12-shot cap limits files, not the walk: lazy images below it must still enter the viewport.
+      const used = shotCounts.get(width) ?? 0
+      const available = 12 - used
+      const limit = Math.min(available, Math.max(1, available - following))
       let screens = 0
       for (let step = 0; step < 60; step++) {
-        if (screens < 12) {
-          const path = join(outDir, `${width}-${String(++screens).padStart(2, '0')}.png`)
+        if (screens < limit) {
+          const path = join(outDir, `${prefix}${width}-${String(screens + 1).padStart(2, '0')}.png`)
           await page.screenshot({ path })
+          shotCounts.set(width, used + ++screens)
           findings.shots.push(path)
         }
         const end = await page.evaluate(
@@ -276,7 +357,6 @@ export async function inspect(
       await page.close()
     }
   }
-  return findings
 }
 
 export function summarize(findings: WebFindings): { exitCode: number; text: string } {
@@ -438,17 +518,27 @@ export async function evaluateCriteria(
   base: string,
   browser: WebBrowser,
   criteria: WebCriterionInput[],
+  pages: string[] = [],
 ): Promise<{ failed: boolean; lines: string[] }> {
   const pass: string[] = []
   const fail: string[] = []
   const waitBudget = { ms: DOM_VISIBLE_BUDGET_MS }
   for (const { index, criterion } of criteria) {
-    let problem: string | null
-    try {
-      problem = await evaluateCriterion(base, browser, criterion, waitBudget)
-    } catch (error) {
-      problem = firstLine(error)
+    // Sin ruta y con varias páginas de la tarea (la nueva y la que solo ganó un enlace), vale cualquiera.
+    const candidates =
+      criterion.path === undefined && pages.length > 1
+        ? pages.map((path) => ({ ...criterion, path }))
+        : [criterion]
+    let problem: string | null = null
+    for (const candidate of candidates) {
+      try {
+        problem = await evaluateCriterion(base, browser, candidate, waitBudget)
+      } catch (error) {
+        problem = firstLine(error)
+      }
+      if (problem === null) break
     }
+    if (problem !== null && candidates.length > 1) problem += ` (${pages.join(', ')})`
     const line = criterionLine(
       index,
       problem === null,
@@ -467,6 +557,8 @@ export async function verifyWeb(options: {
   build: boolean
   browser?: WebBrowser
   criteria?: WebCriterionInput[]
+  pages?: string[]
+  pageOutputs?: string[]
 }): Promise<{ exitCode: number; text: string }> {
   const { root, outDir, build } = options
   const criteria = options.criteria ?? []
@@ -565,11 +657,19 @@ export async function verifyWeb(options: {
       }
     }
     server = serveStatic(dir)
-    const findings = await inspect(server.url, outDir, browser)
+    const pages = options.pageOutputs
+      ? servedTaskWebPages(options.pageOutputs, dir, root)
+      : options.pages
+    const findings = await inspect(server.url, outDir, browser, pages)
     findings.source = `${relative(root, dir) || '.'}/`
     const summary = summarize(findings)
     if (criteria.length === 0) return summary
-    const judged = await evaluateCriteria(server.url, browser, criteria)
+    const judged = await evaluateCriteria(
+      server.url,
+      browser,
+      withDefaultWebPath(criteria, pages),
+      pages,
+    )
     return {
       exitCode: summary.exitCode || judged.failed ? 1 : 0,
       text: [summary.text, ...judged.lines].join('\n'),

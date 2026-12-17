@@ -2,19 +2,74 @@ import { afterEach, expect, spyOn, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import type { Page } from 'playwright'
+import { validPreviewShotName } from '../preview/paths.ts'
+import { webCriteria } from '../run/criteria.ts'
 import {
   detectWeb,
   inspect,
   outputDir,
   serveStatic,
   summarize,
+  taskWebPages,
   verifyWeb,
   type WebBrowser,
   type WebFindings,
   waitForVisibleContent,
 } from './web.ts'
+
+const taskPagesFixture = join(import.meta.dir, '__fixtures__', 'task-pages')
+
+test('taskWebPages selects served HTML outputs and falls back to the root', () => {
+  const serves = (path: string) => path === 'faq.html'
+  expect(taskWebPages(['faq.html', 'styles.css'], serves)).toEqual(['/faq.html'])
+  expect(taskWebPages(['styles.css', 'missing.html'], serves)).toEqual(['/'])
+  expect(taskWebPages(['dist/faq.html', 'faq.html', '../faq.html'], serves, 'dist/')).toEqual([
+    '/faq.html',
+  ])
+})
+
+test('verifyWeb captures both task pages within the viewport budget and reports FAQ errors', async () => {
+  const fake = fakeBrowser(14, true)
+  const result = await verifyWeb({
+    root: taskPagesFixture,
+    outDir: root(),
+    build: false,
+    pages: ['/', '/faq.html'],
+    browser: fake.browser,
+  })
+  expect(result.text).toContain('FAQ fixture console error')
+  const shots = fake.screenshots.map((path) => basename(path))
+  expect(shots.every(validPreviewShotName)).toBe(true)
+  for (const width of [390, 1280]) {
+    expect(shots).toContain(`${width}-01.png`)
+    expect(shots).toContain(`faq-${width}-01.png`)
+    expect(shots.filter((shot) => shot.includes(`${width}-`)).length).toBe(12)
+  }
+})
+
+test('a pathless DOM criterion runs on the sole task page', async () => {
+  const pages = ['/faq.html']
+  const result = await verifyWeb({
+    root: taskPagesFixture,
+    outDir: root(),
+    build: false,
+    browser: fakeBrowser(1, true).browser,
+    pages,
+    criteria: webCriteria(
+      [
+        { kind: 'dom', text: 'FAQ button', selector: 'button[aria-expanded]' },
+        { kind: 'http', text: 'FAQ text', contains: 'Frequently asked questions' },
+        { kind: 'http', text: 'Home text', path: '/', contains: 'Welcome to the home page.' },
+      ],
+      pages,
+    ),
+  })
+  expect(result.text).toContain('CRITERION 1 PASS dom "button[aria-expanded]"')
+  expect(result.text).toContain('CRITERION 2 PASS http "/faq.html"')
+  expect(result.text).toContain('CRITERION 3 PASS http "/"')
+})
 
 const roots: string[] = []
 afterEach(() => {
@@ -154,7 +209,29 @@ test('summarize groups duplicates, limits ERROR lines, and lists stats and shots
   expect(summarize(findings()).text).toContain('verify-web: PASS')
 })
 
-function fakeBrowser(pageScreens = 1) {
+test('a pathless DOM criterion passes on any task page when the task has several', async () => {
+  // Prueba4 12-17: la tarea declaró faq.html y index.html (solo ganó un enlace); el botón vive en faq.html.
+  const pages = ['/index.html', '/faq.html']
+  const result = await verifyWeb({
+    root: taskPagesFixture,
+    outDir: root(),
+    build: false,
+    browser: fakeBrowser(1, true).browser,
+    pages,
+    criteria: webCriteria(
+      [
+        { kind: 'dom', text: 'FAQ button', selector: 'button[aria-expanded]' },
+        { kind: 'dom', text: 'Missing', selector: '#missing' },
+      ],
+      pages,
+    ),
+  })
+  expect(result.text).toContain('CRITERION 1 PASS dom "button[aria-expanded]"')
+  expect(result.text).toContain('CRITERION 2 FAIL dom "#missing"')
+  expect(result.text).toContain('(/index.html, /faq.html)')
+})
+
+function fakeBrowser(pageScreens = 1, taskFixture = false) {
   const events = new Map<string, (...args: any[]) => void>()
   const requests: string[] = []
   const screenshots: string[] = []
@@ -162,11 +239,18 @@ function fakeBrowser(pageScreens = 1) {
   let scrolls = 0
   let width = 0
   let closed = 0
+  let body = ''
   const page = {
     on(event: string, listener: (...args: any[]) => void) {
       events.set(event, listener)
     },
     async goto(url: string) {
+      if (taskFixture) {
+        body = await (await fetch(url)).text()
+        const message = body.match(/console\.error\('([^']+)'\)/)?.[1]
+        if (message) events.get('console')?.({ type: () => 'error', text: () => message })
+        return
+      }
       events.get('console')?.({ type: () => 'error', text: () => 'fixture error' })
       events.get('pageerror')?.(new Error('fixture exception'))
       events.get('response')?.({ url: () => `${url}/bad.jpg`, status: () => 404 })
@@ -184,6 +268,16 @@ function fakeBrowser(pageScreens = 1) {
     async waitForTimeout() {},
     async screenshot({ path }: { path: string }) {
       screenshots.push(path)
+    },
+    locator(selector: string) {
+      return {
+        first: () => ({
+          async waitFor() {
+            if (selector !== 'button[aria-expanded]' || !body.includes('aria-expanded='))
+              throw Object.assign(new Error('not visible'), { name: 'TimeoutError' })
+          },
+        }),
+      }
     },
     async evaluate(fn: () => unknown, distance?: number) {
       if (distance !== undefined) {
@@ -205,6 +299,11 @@ function fakeBrowser(pageScreens = 1) {
     request: {
       async get(url: string) {
         requests.push(url)
+        if (taskFixture) {
+          const response = await fetch(url)
+          const content = await response.text()
+          return { status: () => response.status, text: async () => content, async dispose() {} }
+        }
         return { status: () => 404, async dispose() {} }
       },
     },

@@ -215,6 +215,13 @@ describe('projects API mappings', () => {
           unverified: true,
           evidence: { file: 'report.md', excerpt: 'Price unverified: website unavailable' },
         },
+        {
+          text: 'FAQ layout',
+          kind: 'visual',
+          pass: true,
+          unverified: true,
+          reason: 'no screenshots: visual criterion not checked',
+        },
       ],
       model: 'codex',
       provider: 'codex',
@@ -236,6 +243,13 @@ describe('projects API mappings', () => {
       passed: true,
       rationale: 'Unverified — report.md: Price unverified: website unavailable',
     })
+    expect(run.qaEvaluation).toContainEqual(
+      expect.objectContaining({
+        criterion: 'FAQ layout',
+        criterionKind: 'visual',
+        rationale: 'Unverified — no screenshots: visual criterion not checked',
+      }),
+    )
     expect(run.qaEvaluation[0]).toEqual({
       kind: 'judge',
       criterion: 'QA verdict: fail',

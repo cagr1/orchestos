@@ -94,3 +94,15 @@ Movidos desde `PLAN.md` el 2026-12-13.
   `qa_reason`, intento 2 de corrección, `done` con `integrity_json` y la línea en la tarjeta; ningún `output_missing`
   (`docs/done/evidence/VER.2-live.log`, `VER.2-live-card.png`). Suite 4027/0.
   Ejecutado por: gpt-6.2-sol (detector, cableado y gate) + Opus (spec, revisión, fixes de etiqueta y tipos, verificación).
+- [x] **VER.5.1 — El verificador mira lo que la tarea hizo; su hueco no gasta reintentos.** (Cerrado 2026-12-17; Prueba4)
+  Causa: `faq.html` bien hecha por DeepSeek quedó en pausa tras 5 corridas (~360k tokens); 3 de 4 fallos fueron del
+  verificador: capturas y `dom` solo en `/`, `minified-line` contra un export de Webflow (líneas de 6360 car.).
+  Arreglo: `verify-web --pages` captura las páginas `.html` que declara la tarea (tope total de 12 por viewport, mismo
+  costo del juez); `dom`/`http` sin `path` se comprueban en la página de la tarea o, si hay varias, en cualquiera;
+  sin capturas, un `visual` no se le pide al juez y queda `unverified` (si no queda nada que juzgar, no se llama al
+  juez); `minified-line` en archivo nuevo solo si el proyecto no tiene ya líneas largas en esa extensión.
+  Hallazgos de qa corregidos: el juez ya no aprueba un rechazo por otra causa ni una respuesta malformada; prefijo
+  de captura acotado; selector `dom` multilínea. Evidencia: `docs/done/evidence/VER.5.1-live.log` (criterio 6 pasa
+  de FAIL a PASS sobre el trabajo real; captura `VER.5.1-faq-1280.png`). Suite 4050/0. Sin probar: corrida completa
+  con DeepSeek (se colgó en una aprobación → VER.5.3). Vault: INS-2026-042.
+  Ejecutado por: gpt-6.2-sol (implementación) + Opus (spec, revisión, arreglos de qa, caso multi-página, verificación).

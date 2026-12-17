@@ -122,6 +122,17 @@ export function computeFileDiffs(
 export const SCOPE_EVIDENCE_FILE = '<scope-check>'
 const NO_SCREENSHOTS = 'no screenshots: visual criterion not checked'
 
+export function uncheckedVisual(text: string): QACriterionResult {
+  return {
+    text,
+    kind: 'visual',
+    source: 'judge',
+    pass: true,
+    unverified: true,
+    reason: NO_SCREENSHOTS,
+  }
+}
+
 export async function runQA(opts: {
   description: string
   output: string[]
@@ -159,7 +170,10 @@ export async function runQA(opts: {
   const visualCriteria = criteria.filter(({ kind }) => kind === 'visual')
   const screenshots =
     visualCriteria.length && opts.judgeAgent !== 'api' ? (opts.screenshots ?? []) : []
-  const hasCriteria = criteria.length > 0
+  // Sin capturas el juez no puede ver lo visual: no se le pide y queda `unverified`, no `fail` del ejecutor.
+  const visualUnchecked = visualCriteria.length > 0 && !screenshots.length
+  const judged = visualUnchecked ? criteria.filter(({ kind }) => kind !== 'visual') : criteria
+  const hasCriteria = judged.length > 0
 
   const gateBlock = (opts.gateSkills ?? [])
     .filter((s) => s.id !== 'qa-structured')
@@ -174,7 +188,7 @@ export async function runQA(opts: {
       : '')
 
   const criteriaBlock = hasCriteria
-    ? qaCriteriaBlock(criteria.map(({ text }, i) => `${i + 1}. ${text}`).join('\n'))
+    ? qaCriteriaBlock(judged.map(({ text }, i) => `${i + 1}. ${text}`).join('\n'))
     : ''
 
   const screenshotBlock = screenshots.length
@@ -210,19 +224,16 @@ export async function runQA(opts: {
     scopeBlock && !opts.written.some((f) => f.path === SCOPE_EVIDENCE_FILE)
       ? [...opts.written, { path: SCOPE_EVIDENCE_FILE, content: scopeBlock }]
       : opts.written
-  const parsed = parseVerdict(resp.text, criteria, evidenceSources, screenshots)
-  if (visualCriteria.length && !screenshots.length) {
-    parsed.verdict = 'fail'
-    parsed.reason =
-      visualCriteria.length === criteria.length
-        ? NO_SCREENSHOTS
-        : `${NO_SCREENSHOTS} · ${parsed.reason}`
-    parsed.criteria = criteria.flatMap(({ text, kind }, index) => {
-      if (kind === 'visual')
-        return [{ text, kind, source: 'judge', pass: false, reason: NO_SCREENSHOTS }]
-      const result = parsed.criteria?.[index]
+  const parsed = parseVerdict(resp.text, judged, evidenceSources, screenshots)
+  if (visualUnchecked) {
+    let next = 0
+    const fromJudge = parsed.criteria ?? []
+    parsed.criteria = criteria.flatMap(({ text, kind }) => {
+      if (kind === 'visual') return [uncheckedVisual(text)]
+      const result = fromJudge[next++]
       return result ? [result] : []
     })
+    if (parsed.verdict === 'pass') parsed.reason += ` (${visualCriteria.length} unverified)`
   }
   return {
     verdict: parsed.verdict,
