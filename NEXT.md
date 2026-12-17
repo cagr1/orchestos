@@ -26,7 +26,7 @@ harnesses (`b62e6075`). Antes: USO.80, VER.3.1, OpenCode elegible (`d69ca4d1`), 
 
 ## Decisiones pendientes
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.
-- GO del spec de VER.2 cuando esté escrito.
+- GO del spec de VER.2 (`docs/specs/VER.2.md`, decisiones D1–D3).
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.2 lo toca)
 - USO.88 (cierre tras `result` con hijo en segundo plano): la corrida 9 murió por cupo antes de probarlo.
