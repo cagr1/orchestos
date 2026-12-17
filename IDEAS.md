@@ -30,6 +30,7 @@ Code, harness liviano). Detalle de cada una (`#N`): `docs/done/ideas-2026-07.md`
 
 - **Comparación visual contra la referencia** — al clonar o imitar un sitio, diff de capturas original vs resultado,
   como AI Website Cloner Template. Ataca la brecha exosat. (`docs/reference/vault-cruce-2026-12-15.md`)
+- **Renombrar a OrquestOS** (Carlos, 12-17) — el repo sigue como OrchestOS; alcance del cambio por definir.
 
 ## A futuro
 

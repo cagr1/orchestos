@@ -17,14 +17,17 @@ falso "overloaded" (`e8b49303`), aviso "OrchestOS 0.N" (`b9e49144`), USO.80, VER
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **Prueba con DeepSeek (Carlos, 12-16):** ejecutor `opencode` + `deepseek-v4.1-flash-free` en un proyecto de
-   prueba (Prueba4; OpenCode sin sandbox de archivos). Sin elección de esfuerzo: `opencode models` no da variantes.
-2. **Etapa 3:** VER.5 (spec + GO de Carlos antes de código) → VER.4 → VER.6 + LRN.2.
+1. **Prueba con DeepSeek (12-17):** DeepSeek ejecuta en Prueba4 (`faq.html`, 4 rondas). Arreglado en el camino:
+   modelo de OpenCode no resuelto en el proceso de tarea, `dom` y capturas antes de que termine un loader, uso de
+   OpenCode en la barra (GO 12-17). Queda: el juez pausa porque las capturas son solo de la raíz, no de las páginas
+   que crea la tarea (hueco del verificador → VER.5).
+2. **Etapa 3:** VER.5 (spec en `docs/specs/VER.5.md`; espera GO de D1–D3) → VER.4 → VER.6 + LRN.2.
 3. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
 4. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
 5. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
 
 ## Decisiones pendientes
+- VER.5 D1–D3 (`docs/specs/VER.5.md`): recomendado juez fuera del recall, `report_escape` desde el chat, línea en uso.
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.2 lo toca)
