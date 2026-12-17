@@ -42,6 +42,7 @@ Cerrados 12-16: USO.99 en `docs/done/bloque-USO.md`; VER.3.1b en `docs/done/bloq
   `docs/done/bloque-VER.md`.
 - [x] **VER.2 — El contrato verifica comportamiento, no nombres de archivo.** Cerrado 12-17. Gate en vivo `ver2-live`
   8/8 (`docs/done/evidence/VER.2-live.log`). Detalle en `docs/done/bloque-VER.md`.
+  Ejecutado por: gpt-6.2-sol (detector, cableado, gate) + claude-opus-5-5 (spec, revisión, verificación).
 - [ ] **VER.5 — Medir: recall del verificador y escapes.** (`VER-rumbo.md` §4) (a) NORTE siembra fallos conocidos
   sobre un resultado aprobado (borrar una imagen, romper una ruta, quitar un handler, cambiar un texto pedido) y cuenta
   cuántos caza la verificación: ese recall es la cifra. (b) Un "no funciona / falta X" del usuario tras `done` se
