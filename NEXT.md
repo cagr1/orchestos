@@ -9,17 +9,17 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
 **Objetivo (12-15): igualar a Claude Code** — una copia exacta de una web de Awwwards salió en OrchestOS (12-15, Carlos).
-Cerrado 12-17: VER.2 en vivo 8/8; aviso de versión vuelve a ser notificación flotante (`43635f6c`). Cerrado 12-16/17 (sesión Opus; Codex Sol/Luna ejecutan): VER.3.2 en vivo 13/13 y VER.3 cerrado (`746469b1`,
-`6484267e`; fix: miniaturas con token); falso "overloaded" tras un corte que Claude Code reintentó (`e8b49303`);
-aviso de actualización "OrchestOS 0.N" sin hashes (`b9e49144`); IDEAS: pestañas en el panel derecho y comparar
-harnesses (`b62e6075`). Antes: USO.80, VER.3.1, OpenCode elegible (`d69ca4d1`), UX.1, UX.2a/b, VER.3.1b, USO.99.
+Cerrado 12-17 (sesión Opus; Codex Sol ejecuta): VER.2 en vivo 8/8 (`bc328185`); cerrar = podar, el pre-commit
+bloquea `[x]` en `PLAN.md` (`2e2880df`); paneles laterales mín. 220 px y borde de arrastre como una línea
+(`52c75eba`); aviso de versión vuelve a ser notificación flotante (`43635f6c`). Antes (12-16/17): VER.3/VER.3.2,
+falso "overloaded" (`e8b49303`), aviso "OrchestOS 0.N" (`b9e49144`), USO.80, VER.3.1, OpenCode elegible, UX.1/2.
 
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. **Prueba con DeepSeek (Carlos, 12-16):** ejecutor `opencode` + `deepseek-v4.1-flash-free` en un proyecto de
    prueba (Prueba4; OpenCode sin sandbox de archivos). Sin elección de esfuerzo: `opencode models` no da variantes.
-2. **Etapa 3:** VER.5 → VER.4 → VER.6 + LRN.2.
+2. **Etapa 3:** VER.5 (spec + GO de Carlos antes de código) → VER.4 → VER.6 + LRN.2.
 3. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
 4. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
 5. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
