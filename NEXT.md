@@ -9,16 +9,16 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
 **Objetivo (12-15): igualar a Claude Code** — una copia exacta de una web de Awwwards salió en OrchestOS (12-15, Carlos).
-Cerrado 12-17 tarde (sesión Opus): prueba con DeepSeek — OpenCode resuelve su modelo en el proceso de tarea
-(`f08c5c93`); `dom` y capturas esperan a que termine un loader (`a0b3a8b7`); uso de OpenCode en la barra inferior,
-GO 12-17 (`44fb386d`); spec de VER.5 (`a9cfbbfc`). Antes (12-17): VER.2 (`bc328185`), cerrar = podar (`2e2880df`),
-paneles 220 px (`52c75eba`), aviso flotante (`43635f6c`).
+Cerrado 12-17 noche (sesión Opus; Codex Sol ejecuta): VER.5.1 — el verificador mira las páginas de la tarea, su
+hueco no gasta reintentos (`9e2c8716`); VER.5.2 — reintentar = verificar primero, la FAQ de Prueba4 quedó `done` con 0
+tokens de ejecutor (`3e454a1e`); vault INS-2026-042 (sin commitear en el vault). Antes (12-17): prueba con DeepSeek
+(`f08c5c93`, `a0b3a8b7`, `44fb386d`), VER.2 (`bc328185`), cerrar = podar (`2e2880df`).
 
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. **Etapa 3:** Prueba5 (GO 12-17: carpeta vacía, por chat "web de una cafetería: inicio, carta y contacto con
-   formulario", OpenCode/DeepSeek; antes actualizar el dashboard :4242 con master) → VER.5.3 (aprobación pendiente colgada) → VER.5 (GO
+   formulario", OpenCode/DeepSeek; antes actualizar el dashboard :4242 con master — pull ff-only en el árbol principal, build, reinicio) → VER.5.3 (aprobación pendiente colgada) → VER.5 (GO
    12-17: D1 a, D2 a, D3 **b** — la cifra solo en `result.json`, es métrica interna) → VER.4 → VER.6 + LRN.2.
    Criterio de Carlos (12-17): revisión sin restricciones de más; un fallo del verificador no se cobra al ejecutor ni
    en tokens (INS-2026-042). VER.5.1 y VER.5.2 cerrados: `docs/done/bloque-VER.md`; VER.5.4 (OpenCode reanuda sesión) en PLAN.
