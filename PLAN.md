@@ -40,11 +40,8 @@ Cerrados 12-16: USO.99 en `docs/done/bloque-USO.md`; VER.3.1b en `docs/done/bloq
   Gate en vivo: `ver32-live` 13/13 con Playwright sobre el dashboard real y agentes Claude
   (`docs/done/evidence/VER.3.2-live.log`). Detalle en
   `docs/done/bloque-VER.md`.
-- [ ] **VER.2 — El contrato verifica comportamiento, no nombres de archivo.** (La Cosecha, fallo l; problema 8) Para
-  cumplir los outputs declarados (`src/pages/*.tsx`) el agente creó reexportaciones de 2 líneas y metió todo en un
-  `App.tsx` de 15 KB y un `index.css` de 14 KB escritos en pocas líneas. Los outputs declarados pasan a ser guía; la
-  prueba es VER.1 más los checks. Aviso al agente, en su sesión, ante un archivo declarado que solo reexporta y ante
-  líneas desmedidas (estilo minificado). Spec con evidencia y GO, escrito con `/effort high` (ver VER.1).
+- [x] **VER.2 — El contrato verifica comportamiento, no nombres de archivo.** Cerrado 12-17. Gate en vivo `ver2-live`
+  8/8 (`docs/done/evidence/VER.2-live.log`). Detalle en `docs/done/bloque-VER.md`.
 - [ ] **VER.5 — Medir: recall del verificador y escapes.** (`VER-rumbo.md` §4) (a) NORTE siembra fallos conocidos
   sobre un resultado aprobado (borrar una imagen, romper una ruta, quitar un handler, cambiar un texto pedido) y cuenta
   cuántos caza la verificación: ese recall es la cifra. (b) Un "no funciona / falta X" del usuario tras `done` se

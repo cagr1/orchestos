@@ -142,6 +142,7 @@ export function runRecordToRow(r: RunRecord): RunRow {
     engine,
     iterations,
     fileDiffs: parseFileDiffs(r.file_diffs),
+    integrity_json: r.integrity_json ?? null,
     commitSha: r.commit_sha ?? null,
     revertedSha: r.reverted_sha ?? null,
     revertedAt: r.reverted_at ?? null,

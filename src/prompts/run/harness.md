@@ -13,6 +13,21 @@ Roadmap checks missing (not pass): {{checks}}
 ## missing-outputs
 missing declared output(s): {{paths}}
 
+## outputs-not-created
+Declarado, no creado: {{paths}}
+
+## integrity-reexport
+{{path}} ({{detail}}): implementa el código en el archivo declarado.
+
+## integrity-minified
+{{path}} ({{detail}}): divide el código en líneas legibles.
+
+## integrity-test-tamper
+{{path}} ({{detail}}): conserva los tests y sus asserts salvo que la tarea pida cambiarlos.
+
+## integrity-check-tamper
+{{path}} ({{detail}}): conserva la configuración de checks salvo que la tarea pida cambiarla.
+
 ## qa-opinion
 Opinión del juez QA ({{model}}): {{reason}}
 

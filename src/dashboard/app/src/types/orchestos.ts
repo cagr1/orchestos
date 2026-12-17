@@ -121,6 +121,7 @@ export interface RunItem {
   filesAuthorized: string[]
   filesBlocked: string[]
   fileDiffs: FileDiffEntry[]
+  integrity_json?: string | null
   commitSha?: string | null
   revertedSha?: string | null
   revertedAt?: string | null

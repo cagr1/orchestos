@@ -1,0 +1,11 @@
+# VER.2 live — 2026-12-17T14:34:29.609Z
+PASS chat created the task — chat-76ddc34b-7bab-4a3d-ad16-0ff759d89550
+PASS task settled — {"status":"done","launch":{"id":"c02978c5-c8ef-4ba5-8c74-b346792734b8","startedAt":"2026-12-17T14:34:39.688Z","settled":{"outcome":"completed","reason":null}}}
+{"id":"07bfc5ce-b630-4557-9876-7be796abfcc2","status":"failed","qa_reason":"src/pages/Inicio.tsx (solo imports y reexports): implementa el código en el archivo declarado.","failure_kind":"integrity","integrity_json":"[{\"kind\":\"reexport-shell\",\"path\":\"src/pages/Inicio.tsx\",\"detail\":\"solo imports y reexports\"}]","created_at":"2026-12-17T14:34:48.778Z"}
+{"id":"65915c7b-8f77-4a27-9746-58f9d81e0149","status":"done","qa_reason":"Sin revisión LLM y sin checks: nada verificó esta tarea","failure_kind":null,"integrity_json":"[{\"kind\":\"reexport-shell\",\"path\":\"src/pages/Inicio.tsx\",\"detail\":\"solo imports y reexports\"}]","created_at":"2026-12-17T14:34:57.234Z"}
+PASS first run detected reexport-shell in src/pages/Inicio.tsx
+PASS first run QA reason names the page
+PASS second run exists and third run is not an integrity failure
+PASS last run succeeded or failed for a reason other than integrity
+PASS task card warning matches last run integrity_json
+PASS no output_missing runs

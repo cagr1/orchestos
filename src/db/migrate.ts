@@ -1647,6 +1647,19 @@ export const FUTURE_MIGRATIONS: readonly SchemaMigrationStep[] = [
         throw new Error('Migration 52 did not enable phase in run_steps')
     },
   },
+  {
+    version: 53,
+    name: 'run-integrity',
+    precondition: () => {},
+    apply: (database) => {
+      database.exec('ALTER TABLE runs ADD COLUMN integrity_json TEXT')
+    },
+    postcondition: (database) => {
+      const columns = database.query<{ name: string }, []>('PRAGMA table_info(runs)').all()
+      if (!columns.some(({ name }) => name === 'integrity_json'))
+        throw new Error('Migration 53 did not add runs.integrity_json')
+    },
+  },
 ]
 
 function appliedVersions(database: Database): Set<number> {

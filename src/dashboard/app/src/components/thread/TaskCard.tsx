@@ -119,6 +119,27 @@ function TaskDiff({ diff }: { diff: FileDiffEntry }) {
   )
 }
 
+const integrityLabels: Record<string, string> = {
+  'reexport-shell': 'Re-export only',
+  'minified-line': 'Minified line',
+  'test-tamper': 'Tests weakened',
+  'check-tamper': 'Checks changed',
+}
+
+function integrityNotice(json?: string | null): string | undefined {
+  if (!json) return
+  try {
+    const signals: unknown = JSON.parse(json)
+    if (!Array.isArray(signals) || !signals.length) return
+    const [first] = signals
+    if (typeof first?.kind !== 'string' || typeof first.path !== 'string') return
+    const extra = signals.length > 1 ? ` +${signals.length - 1}` : ''
+    return `${integrityLabels[first.kind] ?? first.kind} · ${first.path}${extra}`
+  } catch {
+    return
+  }
+}
+
 export function TaskRunDiff({ codes, run }: { codes?: boolean | null; run: RunItem }) {
   if (codes === false || run.fileDiffs.length === 0) return null
   return (
@@ -276,6 +297,7 @@ export function TaskCard({
   const [undoError, setUndoError] = useState('')
   const [undoFiles, setUndoFiles] = useState<string[]>([])
   const runId = card.state === 'done' ? last?.runId : null
+  const warning = run?.id === runId ? integrityNotice(run?.integrity_json) : undefined
 
   useEffect(() => {
     if (!runId || !projectId) return
@@ -519,6 +541,7 @@ export function TaskCard({
             {error}
           </div>
         )}
+        {warning && <p className="truncate text-xs text-app-muted">{warning}</p>}
         {runId && run && <TaskRunDiff codes={codes} run={run} />}
         {run?.revertedSha ? (
           <span data-task-undone className="text-xs text-app-muted">

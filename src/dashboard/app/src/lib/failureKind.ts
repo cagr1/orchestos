@@ -4,6 +4,7 @@ export const failureKindLabels = {
   'parse': 'Unreadable reply',
   'contract': 'Contract violation',
   'output_missing': 'Missing output',
+  'integrity': 'Integrity warning',
   'check': 'Check failed',
   'qa': 'QA failed',
   'merge_conflict': 'Merge conflict',

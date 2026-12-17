@@ -550,6 +550,20 @@ test('textos del harness', () => {
     'Roadmap checks missing (not pass): a, b',
   )
   expect(harnessText('missing-outputs', { paths: 'a, b' })).toBe('missing declared output(s): a, b')
+  expect(harnessText('outputs-not-created', { paths: 'a, b' })).toBe('Declarado, no creado: a, b')
+  const integrity = { path: 'p', detail: 'd' }
+  expect(harnessText('integrity-reexport', integrity)).toBe(
+    'p (d): implementa el código en el archivo declarado.',
+  )
+  expect(harnessText('integrity-minified', integrity)).toBe(
+    'p (d): divide el código en líneas legibles.',
+  )
+  expect(harnessText('integrity-test-tamper', integrity)).toBe(
+    'p (d): conserva los tests y sus asserts salvo que la tarea pida cambiarlos.',
+  )
+  expect(harnessText('integrity-check-tamper', integrity)).toBe(
+    'p (d): conserva la configuración de checks salvo que la tarea pida cambiarla.',
+  )
   expect(harnessText('qa-opinion', { model: 'm', reason: 'r' })).toBe('Opinión del juez QA (m): r')
   expect(harnessText('qa-unavailable', { error: 'boom' })).toBe('QA no pudo revisar: boom')
   expect(harnessText('unexpected', { message: 'x' })).toBe('unexpected: x')

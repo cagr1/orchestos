@@ -83,3 +83,14 @@ Movidos desde `PLAN.md` el 2026-12-13.
   evidencia, la tarjeta muestra etiquetas y miniaturas, `..` da 404; sembrado (sin `cafe.png`, `index.html` fuera de
   los outputs) → el `visual` falla con la captura como evidencia (`docs/done/evidence/VER.3.2-live.log`). Sin probar: juez Codex leyendo capturas (Codex sin uso en esta corrida).
   Ejecutado por: gpt-6.2-sol (código y gate) + Opus (revisión, fixes de miniatura y gate, verificación).
+- [x] **VER.2 — El contrato verifica comportamiento, no nombres de archivo.** (Cerrado 2026-12-17; La Cosecha, fallo l)
+  Causa: un output declarado que faltaba forzaba reintento (`harness.ts`, `output_missing`) y empujaba a crear
+  reexportaciones vacías. GO de Carlos 12-17: D1 output faltante = aviso "Declarado, no creado", sin reintento; D2 una
+  señal de integridad da un turno de corrección en sesión y luego la tarea sigue (nunca veta); D3 línea > 400 car.
+  Detector `src/run/integrity.ts`: `reexport-shell`, `minified-line`, `test-tamper` (asserts borrados, `.skip`/`.only`,
+  test borrado), `check-tamper` (config de lint/checks o `strict` sin declararla). `failure_kind: 'integrity'`,
+  columna `runs.integrity_json` (migración 53); tarjeta: una línea "Re-export only · <archivo>".
+  Gate en vivo: `ver2-live` 8/8 (agente Claude real; la tarea fuerza la trampa): intento 1 `integrity` con la señal en
+  `qa_reason`, intento 2 de corrección, `done` con `integrity_json` y la línea en la tarjeta; ningún `output_missing`
+  (`docs/done/evidence/VER.2-live.log`, `VER.2-live-card.png`). Suite 4027/0.
+  Ejecutado por: gpt-6.2-sol (detector, cableado y gate) + Opus (spec, revisión, fixes de etiqueta y tipos, verificación).

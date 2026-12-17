@@ -87,6 +87,7 @@ import {
 } from './executors/worktree-diff.ts'
 import { providerFailureKind } from './failure-kind.ts'
 import { withGitLock } from './git-lock.ts'
+import { detectIntegrity, formatIntegrityReason } from './integrity.ts'
 import type { RunLogger } from './logger.ts'
 import { createChain, createRunContext, type RunContext } from './middleware.ts'
 import {
@@ -191,6 +192,10 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
   let retained = false
   let effectiveRoot = projectRoot
   let failureCtx: RunContext | null = null
+  let integrityJson: string | null = null
+  let outputWarning = ''
+  const withOutputWarning = (result: string) =>
+    outputWarning ? `${result} · ${outputWarning}` : result
   let rolesJson: () => string | null = () => null
   let runInserted = false
   let outcome: ExecutorOutcome | null = null
@@ -962,16 +967,22 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
 
     // -- no effective writes (BEFORE QA — no tokens spent) ---------------------
     const preservedOutputs = new Set<string>()
+    const integrityAttemptOutputs = new Set<string>()
+    let integrityRetried = false
     for (const run of listRunsByTaskId(ctx.task.id, runProjectId)) {
-      if (run.failure_kind !== 'output_missing') continue
+      const integrityAttempt = run.failure_kind === 'integrity'
+      integrityRetried ||= integrityAttempt
+      if (!integrityAttempt && run.failure_kind !== 'output_missing') continue
       // Un snapshot inválido no prueba que un intento anterior escribiera el output.
       const previousBefore = parseJson(SnapshotSchema, run.snapshot_before ?? '')
       const previousAfter = parseJson(SnapshotSchema, run.snapshot_after ?? '')
       if (!previousBefore.ok || !previousAfter.ok) continue
       for (const [path, hash] of Object.entries(previousAfter.data)) {
-        if (typeof hash === 'string' && hash !== 'absent' && hash !== previousBefore.data[path]) {
-          preservedOutputs.add(normalizeRelPath(path))
-        }
+        if (hash === null || hash === previousBefore.data[path]) continue
+        const normalized = normalizeRelPath(path)
+        if (!isSafeRelPath(normalized) || isProtectedPath(normalized)) continue
+        if (hash !== 'absent') preservedOutputs.add(normalized)
+        if (integrityAttempt) integrityAttemptOutputs.add(normalized)
       }
     }
     const hasPreservedOutputs = [...preservedOutputs].some((path) =>
@@ -1057,12 +1068,43 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           !existsSync(join(ctx.effectiveRoot, normalizeRelPath(path))),
       )
       .map(normalizeRelPath)
-    if (missing.length > 0 && ctx.task.retry_count === 0) {
-      const reason = harnessText('missing-outputs', { paths: missing.join(', ') })
-      const elapsedMissing = Math.round(performance.now() - t0)
+    if (missing.length) {
+      outputWarning = harnessText('outputs-not-created', { paths: missing.join(', ') })
+      log.info(outputWarning)
+    }
+
+    const integrityPaths = new Set([
+      ...contractResult.written.map(({ path }) => path),
+      ...normalizedDeletedPaths,
+      ...integrityAttemptOutputs,
+    ])
+    const signals = detectIntegrity({
+      declaredOutputs,
+      files: [...integrityPaths].map((path) => {
+        const previous = Object.hasOwn(beforeContent, path) ? beforeContent[path] : undefined
+        // The resumed worktree already contains the edits from the integrity attempt.
+        const original =
+          forkPoint && integrityAttemptOutputs.has(path)
+            ? readGitBaseline(ctx.effectiveRoot, path, forkPoint).content
+            : previous?.existed
+              ? previous.content
+              : null
+        const full = resolveProjectPath(ctx.effectiveRoot, path, 'read')
+        return {
+          path,
+          before: original?.toString() ?? null,
+          after: existsSync(full) && lstatSync(full).isFile() ? readFileSync(full, 'utf8') : null,
+        }
+      }),
+    })
+    integrityJson = signals.length ? JSON.stringify(signals) : null
+    if (signals.length && !integrityRetried && ctx.task.retry_count + 1 < MAX_RETRIES) {
+      const reason = formatIntegrityReason(signals)
+      const elapsedIntegrity = Math.round(performance.now() - t0)
       const runId = insertRun({
         roles_json: rolesJson(),
-        failure_kind: 'output_missing',
+        failure_kind: 'integrity',
+        integrity_json: integrityJson,
         ...(approvalRunStarted ? { id: approvalRunId } : {}),
         project_id: runProjectId,
         cli_session_id: outcome?.cliSessionId ?? null,
@@ -1096,8 +1138,8 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         output_tokens: llmResponse.outputTokens,
         usd_cost: cost,
         usd_unknown: outcome?.usdUnknown,
-        elapsed_ms: elapsedMissing,
-        result: `${reason} — kept ${contractResult.written.length} file(s)`,
+        elapsed_ms: elapsedIntegrity,
+        result: withOutputWarning(`${reason} — kept ${contractResult.written.length} file(s)`),
       })
       runInserted = true
       log.qaFail(reason, ctx.task.retry_count + 1, MAX_RETRIES)
@@ -1115,7 +1157,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           usd: cost,
           usdUnknown: outcome?.usdUnknown,
         },
-        elapsedMs: elapsedMissing,
+        elapsedMs: elapsedIntegrity,
         contextWarnings: ctx.contextWarnings,
       }
     }
@@ -1221,6 +1263,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         const runId = insertRun({
           roles_json: rolesJson(),
           failure_kind: 'browser',
+          integrity_json: integrityJson,
           id: approvalRunId,
           project_id: runProjectId,
           cli_session_id: outcome?.cliSessionId ?? null,
@@ -1256,7 +1299,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           usd_cost: cost,
           usd_unknown: outcome?.usdUnknown,
           elapsed_ms: elapsedBrowser,
-          result: recovery.retryReason,
+          result: withOutputWarning(recovery.retryReason),
         })
         runInserted = true
         return {
@@ -1304,6 +1347,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         const runId = insertRun({
           roles_json: rolesJson(),
           failure_kind: 'check',
+          integrity_json: integrityJson,
           id: approvalRunId,
           project_id: runProjectId,
           cli_session_id: outcome?.cliSessionId ?? null,
@@ -1342,7 +1386,9 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           usd_cost: cost,
           usd_unknown: outcome?.usdUnknown,
           elapsed_ms: elapsedCheck,
-          result: `check fail — ${worktree ? 'preserved' : 'reverted'} ${contractResult.written.length} file(s)${saved}`,
+          result: withOutputWarning(
+            `check fail — ${worktree ? 'preserved' : 'reverted'} ${contractResult.written.length} file(s)${saved}`,
+          ),
         })
         runInserted = true
         log.qaFail(reason, ctx.task.retry_count + 1, MAX_RETRIES)
@@ -1466,6 +1512,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         const runId = insertRun({
           roles_json: rolesJson(),
           failure_kind: 'unexpected',
+          integrity_json: integrityJson,
           id: approvalRunId,
           project_id: runProjectId,
           cli_session_id: outcome?.cliSessionId ?? null,
@@ -1496,7 +1543,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           usd_cost: cost,
           usd_unknown: outcome?.usdUnknown,
           elapsed_ms: Math.round(performance.now() - t0),
-          result: reason,
+          result: withOutputWarning(reason),
         })
         runInserted = true
         log.info(reason)
@@ -1556,6 +1603,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       const runId = insertRun({
         roles_json: rolesJson(),
         failure_kind: 'qa',
+        integrity_json: integrityJson,
         id: approvalRunId,
         project_id: runProjectId,
         cli_session_id: outcome?.cliSessionId ?? null,
@@ -1595,7 +1643,9 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         usd_cost: totalCost,
         usd_unknown: outcome?.usdUnknown,
         elapsed_ms: totalElapsed,
-        result: `QA fail - ${worktree ? 'preserved' : 'reverted'} ${contractResult.written.length} file(s)${saved}`,
+        result: withOutputWarning(
+          `QA fail - ${worktree ? 'preserved' : 'reverted'} ${contractResult.written.length} file(s)${saved}`,
+        ),
       })
       if (ctx.instinctIds?.length) recordInstinctOutcome(ctx.instinctIds, 'fail')
       runInserted = true
@@ -1695,6 +1745,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       commit_sha: commitSha,
       commit_base_sha: commitBaseSha,
       status: 'done',
+      integrity_json: integrityJson,
       input_tokens: totalTokens.inputTokens,
       cache_read_tokens: llmResponse.cacheReadTokens,
       cache_write_tokens: llmResponse.cacheWriteTokens,
@@ -1702,7 +1753,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       usd_cost: totalCost,
       usd_unknown: outcome?.usdUnknown,
       elapsed_ms: totalElapsed,
-      result: `${missing.length ? `done · incomplete: missing ${missing.join(', ')} · ` : ''}${contractResult.written.length} file(s) written`,
+      result: withOutputWarning(`${contractResult.written.length} file(s) written`),
     })
     if (qa.verdict === 'pass' && ctx.instinctIds?.length) {
       recordInstinctOutcome(ctx.instinctIds, 'pass')
@@ -1757,6 +1808,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         runId = insertRun({
           roles_json: rolesJson(),
           failure_kind: mergeConflict ? 'merge_conflict' : 'unexpected',
+          integrity_json: integrityJson,
           cli_session_id: outcome?.cliSessionId ?? null,
           instinct_ids_json: JSON.stringify(failureCtx?.instinctIds ?? []),
           ...(approvalRunStarted ? { id: approvalRunId } : {}),
@@ -1784,7 +1836,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           usd_cost: 0,
           usd_unknown: unknownCost,
           elapsed_ms: elapsed,
-          result: reason,
+          result: withOutputWarning(reason),
         })
         runInserted = true
       } catch (insertError) {

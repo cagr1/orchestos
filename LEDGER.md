@@ -819,3 +819,11 @@ conservan la bandera.
 **Clasificación**: RESPETÓ.
 **Por qué**: vincula las capturas del intento al registro del run y las pasa al juez visual.
 **Fuente**: `docs/specs/VER.3.2.md`.
+
+## 2026-12-17 America/Guayaquil — Codex (ejecutor VER.2-B)
+
+**Regla tocada**: `src/run/harness.ts`, verificación de outputs e integridad.
+**Clasificación**: RESPETÓ.
+**Por qué**: los outputs literales faltantes generan un aviso. Las señales de integridad pueden
+pedir una corrección en sesión y quedan registradas junto al resultado de checks y revisión.
+**Fuente**: `docs/specs/VER.2.md`, decisiones D1–D3.

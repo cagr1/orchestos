@@ -7,6 +7,7 @@ export type RunFailureKind =
   | 'parse'
   | 'contract'
   | 'output_missing'
+  | 'integrity'
   | 'check'
   | 'qa'
   | 'merge_conflict'
@@ -18,6 +19,7 @@ export const RUN_FAILURE_KINDS = [
   'parse',
   'contract',
   'output_missing',
+  'integrity',
   'check',
   'qa',
   'merge_conflict',
@@ -65,6 +67,7 @@ export interface RunRecord {
   qa_reason: string | null
   qa_model: string | null
   qa_criteria_json?: string | null
+  integrity_json?: string | null
   checks_json: string | null
   constitution_rules: number | null
   context_source: string | null
@@ -174,8 +177,8 @@ export function insertRun(r: InsertRunRecord): string {
       snapshot_before, snapshot_after, qa_verdict, qa_reason, qa_model, checks_json,
       constitution_rules, context_source, context_tokens, embed_hits, context_warnings_json,
       cost_breakdown_json, file_diffs, skill_gates_json, phase_skills_json, instinct_ids_json,
-      status, input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, usd_cost, usd_unknown, elapsed_ms, result, created_at, cli_session_id, executor_reply, context_used_tokens, context_window_tokens, commit_sha, commit_base_sha, failure_kind, roles_json
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      status, input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, usd_cost, usd_unknown, elapsed_ms, result, created_at, cli_session_id, executor_reply, context_used_tokens, context_window_tokens, commit_sha, commit_base_sha, failure_kind, roles_json, integrity_json
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       id,
       scrub(r.project_id),
@@ -226,6 +229,7 @@ export function insertRun(r: InsertRunRecord): string {
       r.commit_base_sha ?? null,
       r.failure_kind ?? null,
       r.roles_json ?? null,
+      scrub(r.integrity_json),
     ],
   )
   return id

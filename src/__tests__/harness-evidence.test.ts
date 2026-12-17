@@ -408,53 +408,22 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
     }
   })
 
-  it('USO.72: a partial declaration retries once, then delivers with a warning', async () => {
-    process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
-    installMockFetch([
-      () => openRouterResponse('<<<FILE:out-a.txt>>>\nhello\n<<<ENDFILE>>>'),
-      () => openRouterResponse('<<<FILE:out-a.txt>>>\nhello\n<<<ENDFILE>>>'),
-    ])
-    const dir = tmpDir()
-    try {
-      const task = baseTask({ output: ['out-a.txt', 'out-b.txt'] })
-      const first = await callRunTask(task, dir)
-      expect(first.status).toBe('retry')
-      expect(first.qaReason).toBe('missing declared output(s): out-b.txt')
-      const result = await callRunTask(
-        { ...task, saved_attempt: first.saved_attempt, retry_count: 1 },
-        dir,
-      )
-      expect(result.status).toBe('done')
-      const { getRun } = await import('../db/runs.ts')
-      expect(getRun(result.runId)!.result).toContain('incomplete: missing out-b.txt')
-      expect(readFileSync(join(dir, 'out-a.txt'), 'utf8')).toContain('hello')
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  })
-
   for (const mode of ['cwd', 'worktree'] as const) {
-    it(`USO.60: QA receives both current and preserved outputs after output_missing in ${mode}`, async () => {
+    it(`VER.2: checks and QA run in the first attempt with a missing declared output in ${mode}`, async () => {
       process.env.OPENROUTER_API_KEY = ['test', 'uso52', 'key'].join('-')
       const qaSpy = spyOn(qaRunner, 'runQA')
       installMockFetch([
         () => openRouterResponse('<<<FILE:out-a.txt>>>\nhello\n<<<ENDFILE>>>'),
-        () => openRouterResponse('<<<FILE:out-b.txt>>>\nworld\n<<<ENDFILE>>>'),
         () =>
           openRouterResponse(
             JSON.stringify({
               verdict: 'pass',
-              reason: 'Both outputs contain the required text',
+              reason: 'A contains the required text',
               criteria: [
                 {
                   text: 'A contains hello',
                   pass: true,
                   evidence: { file: 'out-a.txt', excerpt: 'hello' },
-                },
-                {
-                  text: 'B contains world',
-                  pass: true,
-                  evidence: { file: 'out-b.txt', excerpt: 'world' },
                 },
               ],
             }),
@@ -465,14 +434,14 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
         const task = baseTask({
           id: `f3-3-evidence-uso52-${mode}`,
           output: ['out-a.txt', 'out-b.txt'],
-          acceptance_criteria: ['A contains hello', 'B contains world'],
+          acceptance_criteria: ['A contains hello'],
+          checks: [{ cmd: 'test -f out-a.txt' }],
         })
         const git = (...args: string[]) => {
           const result = Bun.spawnSync(['git', ...args], { cwd: dir })
           expect(result.exitCode).toBe(0)
           return result.stdout.toString().trim()
         }
-        let baseSha: string | undefined
         const branch = mode === 'worktree' ? 'main' : undefined
         if (branch) {
           git('init', '-b', branch)
@@ -489,45 +458,20 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
             '-m',
             'fixture',
           )
-          baseSha = git('rev-parse', 'HEAD')
         }
-        const first = await callRunTask(
-          { ...task, acceptance_criteria: [] },
-          dir,
-          undefined,
-          null,
-          false,
-          branch,
-        )
-        expect(first.status).toBe('retry')
-        expect(first.qaReason).toBe('missing declared output(s): out-b.txt')
-        expect(qaSpy).not.toHaveBeenCalled()
-        const { getRun } = await import('../db/runs.ts')
-        const firstRow = getRun(first.runId)!
-        expect(firstRow.failure_kind).toBe('output_missing')
-        expect(firstRow.status).toBe('failed')
-        expect(firstRow.commit_sha).toBeNull()
-        expect(firstRow.commit_base_sha).toBeNull()
-        const keptRoot = first.resume?.worktree ?? join(dir, first.saved_attempt!, 'files')
-        expect(readFileSync(join(keptRoot, 'out-a.txt'), 'utf8')).toContain('hello')
-        if (branch) expect(git('rev-parse', 'HEAD')).toBe(baseSha!)
-        const second = await callRunTask(
-          { ...task, resume: first.resume, saved_attempt: first.saved_attempt, retry_count: 1 },
-          dir,
-          undefined,
-          null,
-          false,
-          branch,
-        )
-        expect(second.status).toBe('done')
+        const result = await callRunTask(task, dir, undefined, null, false, branch)
+        expect(result.status).toBe('done')
         expect(qaSpy).toHaveBeenCalledTimes(1)
-        expect(qaSpy.mock.calls[0]![0].written).toEqual([
-          { path: 'out-b.txt', content: 'world\n' },
-          { path: 'out-a.txt', content: 'hello\n' },
+        expect(qaSpy.mock.calls[0]![0].checksResults).toEqual([
+          expect.objectContaining({ cmd: 'test -f out-a.txt', exitCode: 0 }),
         ])
-        expect(getRun(second.runId)!.status).toBe('done')
+        expect(qaSpy.mock.calls[0]![0].written).toEqual([{ path: 'out-a.txt', content: 'hello\n' }])
+        const { getRun } = await import('../db/runs.ts')
+        const row = getRun(result.runId)!
+        expect(row.failure_kind).toBeNull()
+        expect(row.qa_verdict).toBe('pass')
+        expect(row.result).toContain('Declarado, no creado: out-b.txt')
         expect(readFileSync(join(dir, 'out-a.txt'), 'utf8')).toContain('hello')
-        expect(readFileSync(join(dir, 'out-b.txt'), 'utf8')).toContain('world')
       } finally {
         qaSpy.mockRestore()
         rmSync(dir, { recursive: true, force: true })
@@ -575,7 +519,7 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
       const second = await callRunTask({ ...task, retry_count: 2 }, dir)
       expect(second.status).toBe('done')
       const { getRun } = await import('../db/runs.ts')
-      expect(getRun(second.runId)!.result).toContain('incomplete: missing out-a.txt')
+      expect(getRun(second.runId)!.result).toContain('Declarado, no creado: out-a.txt')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -692,10 +636,10 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
     try {
       const task = baseTask({ output: ['./out-a.txt', 'out-b.txt'] })
       const result = await callRunTask(task, dir)
-      expect(result.status).toBe('retry')
-      expect(result.qaReason).toBe('missing declared output(s): out-b.txt')
+      expect(result.status).toBe('done')
       const { getRun } = await import('../db/runs.ts')
       const row = getRun(result.runId)!
+      expect(row.result).toContain('Declarado, no creado: out-b.txt')
       const resultText = `${row.result ?? ''} ${row.qa_reason ?? ''}`
       expect(resultText).not.toContain('out-a.txt,')
       expect(resultText).not.toContain('./out-a.txt')

@@ -44,6 +44,7 @@ interface RunRow {
   engine: RunItem['engine'] | null
   iterations: number | null
   fileDiffs: FileDiffEntry[]
+  integrity_json?: string | null
   commitSha?: string | null
   revertedSha?: string | null
   revertedAt?: string | null
@@ -142,6 +143,7 @@ export function mapRunRow(row: RunRow): RunItem {
     filesAuthorized: row.filesAuthorized || [],
     filesBlocked: row.filesBlocked || [],
     fileDiffs: row.fileDiffs,
+    integrity_json: row.integrity_json,
     commitSha: row.commitSha,
     revertedSha: row.revertedSha,
     revertedAt: row.revertedAt,
