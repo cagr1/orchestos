@@ -55,8 +55,13 @@ export function DashboardUpdatesNotice({
 
   if (!visible) return null
   const es = language === 'es'
-  const label =
-    info.behind > 0 ? `${info.behind} ${es ? 'nuevos' : 'new'}` : es ? 'Reiniciar' : 'Restart'
+  const label = info.version
+    ? `OrchestOS ${info.version}`
+    : info.behind > 0
+      ? `${info.behind} ${es ? 'nuevos' : 'new'}`
+      : es
+        ? 'Reiniciar'
+        : 'Restart'
   return (
     <div ref={root} className="relative">
       <button
@@ -76,18 +81,6 @@ export function DashboardUpdatesNotice({
           transition={reduceMotion ? { duration: 0 } : spring.fast}
           className="absolute right-0 bottom-full mb-1.5 w-80 max-w-[calc(100vw-1rem)] max-h-[calc(100vh-4rem)] overflow-y-auto p-3 rounded-control bg-app-surface border border-app shadow-2xl z-50 text-app font-sans space-y-3"
         >
-          {info.commits.length > 0 && (
-            <ul className="space-y-1 text-[11px]">
-              {info.commits.map(({ hash, subject }) => (
-                <li key={hash} className="flex min-w-0 gap-2">
-                  <span className="shrink-0 font-mono">{hash}</span>
-                  <span className="truncate" title={subject}>
-                    {subject}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
           <div className="flex items-center gap-2">
             <Button
               variant="secondary"

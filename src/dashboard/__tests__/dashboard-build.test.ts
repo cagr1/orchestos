@@ -12,7 +12,8 @@ function fixture() {
     branch: 'master',
     behind: '2' as string | null,
     ahead: '0',
-    log: 'def5678\tNewer commit\nabc1234\tOlder commit',
+    upstreamCount: '2219',
+    headCount: '2217',
     lock: 'old lock',
     chat: false,
     task: false,
@@ -48,8 +49,10 @@ function fixture() {
             return state.behind
           case 'rev-list --count origin/master..HEAD':
             return state.ahead
-          case 'log -10 --format=%h%x09%s HEAD..origin/master':
-            return state.log
+          case 'rev-list --count origin/master':
+            return state.upstreamCount
+          case 'rev-list --count HEAD':
+            return state.headCount
           default:
             throw new Error(`Unexpected git command: ${args.join(' ')}`)
         }
@@ -68,7 +71,7 @@ function fixture() {
 }
 
 describe('dashboard build metadata', () => {
-  it('preserves the start commit and time and returns the newest upstream commits first', async () => {
+  it('preserves the start commit and time and names the update by version, not by commit', async () => {
     const { handler, state } = fixture()
     const initial = await (await handler.get()).json()
     expect(initial).toEqual({
@@ -76,10 +79,7 @@ describe('dashboard build metadata', () => {
       startCommit: 'current',
       headCommit: 'current',
       behind: 2,
-      commits: [
-        { hash: 'def5678', subject: 'Newer commit' },
-        { hash: 'abc1234', subject: 'Older commit' },
-      ],
+      version: '0.2219',
       update: { safe: true },
     })
     state.head = 'new'
@@ -88,7 +88,7 @@ describe('dashboard build metadata', () => {
       ...initial,
       headCommit: 'new',
       behind: 0,
-      commits: [],
+      version: '0.2217',
     })
   })
 
@@ -115,11 +115,11 @@ describe('dashboard build metadata', () => {
     run.delete(FETCH)
     state.behind = '0'
     state.now += 600_000
-    expect(await (await handler.get()).json()).toEqual({ ...data, behind: 0, commits: [] })
+    expect(await (await handler.get()).json()).toEqual({ ...data, behind: 0, version: '0.2217' })
     expect(operations).toEqual([FETCH, FETCH, FETCH])
   })
 
-  it('returns null commits and blocks the update without a git checkout', async () => {
+  it('returns no version and blocks the update without a git checkout', async () => {
     const handler = createDashboardBuildHandler('/fake/orchestos', {
       hasActiveChatTurns: () => false,
       hasActiveTaskRuns: () => false,
@@ -132,7 +132,7 @@ describe('dashboard build metadata', () => {
       startCommit: null,
       headCommit: null,
       behind: 0,
-      commits: [],
+      version: null,
       update: { safe: false, reason: 'Switch to master to update.' },
     })
   })

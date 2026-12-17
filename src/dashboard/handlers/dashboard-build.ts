@@ -4,7 +4,7 @@ import { errorResponse, jsonResponse } from '../http.ts'
 import type { DashboardBuildResponse } from '../types.ts'
 
 type Language = 'en' | 'es'
-type Comparison = Pick<DashboardBuildResponse, 'behind' | 'commits'> & { ahead: number }
+type Comparison = Pick<DashboardBuildResponse, 'behind' | 'version'> & { ahead: number }
 
 export interface DashboardBuildProbe {
   readGit(root: string, args: string[]): string | null
@@ -123,20 +123,9 @@ export function createDashboardBuildHandler(
     const behind = git('rev-list', '--count', 'HEAD..origin/master')
     const ahead = git('rev-list', '--count', 'origin/master..HEAD')
     if (behind === null || ahead === null) return
-    const log = Number(behind) ? git('log', '-10', '--format=%h%x09%s', 'HEAD..origin/master') : ''
-    if (log === null) return
-    return {
-      behind: Number(behind),
-      ahead: Number(ahead),
-      commits: log
-        ? log.split('\n').map((line) => {
-            const tab = line.indexOf('\t')
-            return tab === -1
-              ? { hash: line, subject: '' }
-              : { hash: line.slice(0, tab), subject: line.slice(tab + 1) }
-          })
-        : [],
-    }
+    // Versión = commits de master: crece sola con cada integración y no expone hashes.
+    const count = git('rev-list', '--count', Number(behind) ? 'origin/master' : 'HEAD')
+    return { behind: Number(behind), ahead: Number(ahead), version: count ? `0.${count}` : null }
   }
 
   function unsafeReason(data: Comparison | undefined): Reason | undefined {
@@ -163,7 +152,7 @@ export function createDashboardBuildHandler(
         startCommit,
         headCommit,
         behind: data?.behind ?? 0,
-        commits: data?.commits ?? [],
+        version: data?.version ?? null,
         fetchError,
         update: unsafe ? { safe: false, reason: reasonText(unsafe, language) } : { safe: true },
       }

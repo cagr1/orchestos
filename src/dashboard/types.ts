@@ -458,7 +458,7 @@ export interface DashboardBuildResponse {
   startCommit: string | null
   headCommit: string | null
   behind: number
-  commits: Array<{ hash: string; subject: string }>
+  version: string | null
   fetchError?: string
   update: { safe: boolean; reason?: string }
 }

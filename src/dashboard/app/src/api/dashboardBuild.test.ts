@@ -20,7 +20,7 @@ const current: DashboardBuildResponse = {
   startCommit: 'same',
   headCommit: 'same',
   behind: 0,
-  commits: [],
+  version: '0.2217',
   update: { safe: true },
 }
 
@@ -136,15 +136,10 @@ describe('dashboard update entry', () => {
     expect(render(current)).toBe('')
   })
 
-  it('shows new commits and the update action', () => {
-    const html = render({
-      ...current,
-      behind: 3,
-      commits: [{ hash: 'def5678', subject: 'New dashboard' }],
-    })
-    expect(html).toContain('3 new')
-    expect(html).toContain('def5678')
-    expect(html).toContain('New dashboard')
+  it('names the update by version, without commit ids', () => {
+    const html = render({ ...current, behind: 3, version: '0.2220' })
+    expect(html).toContain('OrchestOS 0.2220')
+    expect(html).not.toContain('same')
     expect(html).toContain('>Update</span>')
     expect(html).not.toContain('disabled=""')
   })
@@ -158,14 +153,14 @@ describe('dashboard update entry', () => {
       },
       'es',
     )
-    expect(html).toContain('Reiniciar')
+    expect(html).toContain('OrchestOS 0.2217')
     expect(html).toContain('Actualizar')
     expect(html).toContain('disabled=""')
     expect(html).toContain('Hay un turno de chat activo.')
   })
 
   it('disables the action while the update is in progress', () => {
-    const html = render({ ...current, behind: 3 }, 'es', true)
+    const html = render({ ...current, behind: 3, version: null }, 'es', true)
     expect(html).toContain('3 nuevos')
     expect(html).toContain('Actualizando…')
     expect(html).toContain('disabled=""')
