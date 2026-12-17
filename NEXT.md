@@ -9,25 +9,24 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
 **Objetivo (12-15): igualar a Claude Code** — una copia exacta de una web de Awwwards salió en OrchestOS (12-15, Carlos).
-Cerrado 12-17 (sesión Opus; Codex Sol ejecuta): VER.2 en vivo 8/8 (`bc328185`); cerrar = podar, el pre-commit
-bloquea `[x]` en `PLAN.md` (`2e2880df`); paneles laterales mín. 220 px y borde de arrastre como una línea
-(`52c75eba`); aviso de versión vuelve a ser notificación flotante (`43635f6c`). Antes (12-16/17): VER.3/VER.3.2,
-falso "overloaded" (`e8b49303`), aviso "OrchestOS 0.N" (`b9e49144`), USO.80, VER.3.1, OpenCode elegible, UX.1/2.
+Cerrado 12-17 tarde (sesión Opus): prueba con DeepSeek — OpenCode resuelve su modelo en el proceso de tarea
+(`f08c5c93`); `dom` y capturas esperan a que termine un loader (`a0b3a8b7`); uso de OpenCode en la barra inferior,
+GO 12-17 (`44fb386d`); spec de VER.5 (`a9cfbbfc`). Antes (12-17): VER.2 (`bc328185`), cerrar = podar (`2e2880df`),
+paneles 220 px (`52c75eba`), aviso flotante (`43635f6c`).
 
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **Prueba con DeepSeek (12-17):** DeepSeek ejecuta en Prueba4 (`faq.html`, 4 rondas). Arreglado en el camino:
-   modelo de OpenCode no resuelto en el proceso de tarea, `dom` y capturas antes de que termine un loader, uso de
-   OpenCode en la barra (GO 12-17). Queda: el juez pausa porque las capturas son solo de la raíz, no de las páginas
-   que crea la tarea (hueco del verificador → VER.5).
-2. **Etapa 3:** VER.5 (spec en `docs/specs/VER.5.md`; espera GO de D1–D3) → VER.4 → VER.6 + LRN.2.
-3. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
-4. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
-5. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
+1. **Etapa 3:** VER.5 (spec en `docs/specs/VER.5.md`; espera GO de D1–D3; sumar el hueco visto con DeepSeek: el
+   verificador captura solo la raíz, no las páginas que crea la tarea, y el juez pausa) → VER.4 → VER.6 + LRN.2.
+2. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
+3. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
+4. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
 
 ## Decisiones pendientes
 - VER.5 D1–D3 (`docs/specs/VER.5.md`): recomendado juez fuera del recall, `report_escape` desde el chat, línea en uso.
+- Prueba4: ¿restaurar su config (sus ejecutores quedaron en OpenCode/DeepSeek; copia en `/tmp/prueba4-config.bak`)? ¿Borrar
+  el "hola" que la sesión 12-17 mandó por error a la sesión de SiteAnalitica?
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.2 lo toca)
