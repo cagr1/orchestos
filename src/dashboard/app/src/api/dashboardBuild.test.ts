@@ -117,15 +117,16 @@ describe('dashboard update entry', () => {
     info: DashboardBuildResponse | null,
     language: 'en' | 'es' = 'en',
     updating = false,
+    dismissed = false,
   ) {
     return renderToStaticMarkup(
       createElement(DashboardUpdatesNotice, {
         info,
         language,
-        open: true,
+        dismissed,
+        onDismiss() {},
         updating,
         error: null,
-        onOpenChange() {},
         onUpdate() {},
       }),
     )
@@ -138,7 +139,7 @@ describe('dashboard update entry', () => {
 
   it('names the update by version, without commit ids', () => {
     const html = render({ ...current, behind: 3, version: '0.2220' })
-    expect(html).toContain('OrchestOS 0.2220')
+    expect(html).toContain('OrchestOS 0.2220 available')
     expect(html).not.toContain('same')
     expect(html).toContain('>Update</span>')
     expect(html).not.toContain('disabled=""')
@@ -161,8 +162,14 @@ describe('dashboard update entry', () => {
 
   it('disables the action while the update is in progress', () => {
     const html = render({ ...current, behind: 3, version: null }, 'es', true)
-    expect(html).toContain('3 nuevos')
+    expect(html).toContain('Actualización disponible')
     expect(html).toContain('Actualizando…')
     expect(html).toContain('disabled=""')
+  })
+  it('floats as a notification and stays hidden once dismissed', () => {
+    const pending = { ...current, behind: 3, version: '0.2220' }
+    expect(render(pending)).toContain('fixed right-4 top-14')
+    expect(render(pending, 'en', false, true)).toBe('')
+    expect(render(pending, 'en', true, true)).toContain('Updating…')
   })
 })

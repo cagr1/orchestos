@@ -5,7 +5,6 @@ import { Tooltip } from '@/components/ui/tooltip'
 import type { SessionStatus } from '../../types/orchestos'
 import { ProviderLogo } from '../common/ProviderLogos'
 import { CliUpdatesEntry } from './CliUpdatesEntry'
-import { DashboardUpdatesEntry } from './DashboardUpdatesEntry'
 import { DevServersEntry, type DevServersProps } from './DevServersEntry'
 
 export interface CliQuotaInfo {
@@ -127,7 +126,6 @@ interface ShellStatusBarProps {
   refreshing?: boolean
   onRefresh?: () => void
   servers?: DevServersProps
-  language?: 'en' | 'es'
 }
 
 export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
@@ -135,10 +133,8 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
   refreshing = false,
   onRefresh,
   servers,
-  language = 'en',
 }) => {
   const [hasUpdates, setHasUpdates] = useState(false)
-  const [hasDashboardUpdate, setHasDashboardUpdate] = useState(false)
   const [activeCliId, setActiveCliId] = useState<string | null>(null)
   const [status, setStatus] = useState<SessionStatus | null>(incomingStatus ?? null)
   const [, setNow] = useState(Date.now())
@@ -184,7 +180,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
 
   return (
     <footer
-      className={`${quotas.length === 0 && !servers && !hasUpdates && !hasDashboardUpdate ? 'hidden' : 'flex'} h-7 border-t border-app bg-app-bg px-3 items-center justify-between select-none text-xs flex-shrink-0 z-30 relative font-mono`}
+      className={`${quotas.length === 0 && !servers && !hasUpdates ? 'hidden' : 'flex'} h-7 border-t border-app bg-app-bg px-3 items-center justify-between select-none text-xs flex-shrink-0 z-30 relative font-mono`}
     >
       {/* Functional CLIs with a quota source */}
       <div className="flex items-center gap-4">
@@ -250,7 +246,6 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
       <div className="ml-auto flex items-center">
         {servers && <DevServersEntry key={servers.projectId} {...servers} />}
         <CliUpdatesEntry onVisibilityChange={setHasUpdates} />
-        <DashboardUpdatesEntry language={language} onVisibilityChange={setHasDashboardUpdate} />
       </div>
 
       {/* Floating Detail Panel (above the bar, not clipped) */}

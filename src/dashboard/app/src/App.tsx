@@ -144,6 +144,7 @@ import {
   SESSION_TABS_KEY,
   visibleSessionTabs,
 } from './components/dev/session-tabs'
+import { DashboardUpdatesEntry } from './components/layout/DashboardUpdatesEntry'
 import type { DevServer } from './components/layout/DevServersEntry'
 import { ShellHeader } from './components/layout/ShellHeader'
 import { ShellSidebar } from './components/layout/ShellSidebar'
@@ -2608,6 +2609,7 @@ export default function App() {
       className="h-screen w-screen flex flex-col bg-app-bg text-app font-sans overflow-hidden"
     >
       <TooltipProvider>
+        <DashboardUpdatesEntry language={language} />
         {confirmation && (
           <ConfirmDialog
             title={confirmation.kind === 'delete' ? 'Delete this chat?' : 'Archive this agent?'}
@@ -3314,7 +3316,6 @@ export default function App() {
           </div>
         </div>
         <ShellStatusBar
-          language={language}
           servers={
             mode === 'dev' && currentProjectId
               ? {
