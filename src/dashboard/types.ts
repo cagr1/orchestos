@@ -186,6 +186,7 @@ export interface SessionStatusResponse {
     quotaSource: boolean
     available: boolean
     observedAt: string | null
+    usageTokens5h?: number | null
     context: {
       used: number
       window: number

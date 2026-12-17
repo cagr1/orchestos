@@ -398,6 +398,8 @@ export interface SessionCliStatus {
   quotaSource: boolean
   available: boolean
   observedAt: string | null
+  /** Tokens de las últimas 5 h para CLIs sin ventana de cuota (OpenCode). */
+  usageTokens5h?: number | null
   context: {
     used: number
     window: number

@@ -24,6 +24,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { globSync } from 'glob'
 import { type CliDetectionResult, detectInstalledClis } from '../src/run/executors/cli-registry.ts'
+import { OPENCODE_USAGE_WINDOW_MS, readOpencodeTokens } from '../src/usage/opencode-tokens.ts'
 import {
   type ContextAdapter,
   DEFAULT_ADAPTERS,
@@ -44,6 +45,8 @@ export interface SessionStatus {
   observedAt: string | null
   context: SessionMetrics['context'] | null
   rateLimits: SessionMetrics['rateLimits']
+  /** Tokens de las últimas 5 h para CLIs sin ventana de cuota (OpenCode); ausente en el resto. */
+  usageTokens5h?: number | null
 }
 
 export interface SessionStatusResponse {
@@ -426,6 +429,7 @@ interface SessionStatusOptions {
   readCodexRateLimits?: typeof readCodexRateLimitsLive
   refreshClaudeUsage?: () => Promise<unknown>
   detectClis?: typeof detectInstalledClis
+  readOpencodeTokens?: typeof readOpencodeTokens
 }
 
 type CodexLimits = Awaited<ReturnType<typeof readCodexRateLimitsLive>>
@@ -587,7 +591,11 @@ export async function readActiveSessionStatuses(
     })
   }
 
+  const opencodeTokens = options.readOpencodeTokens ?? readOpencodeTokens
   return detections.map((cli) => ({
+    ...(cli.id === 'opencode' && cli.installed && !explicit
+      ? { usageTokens5h: opencodeTokens(Date.now() - OPENCODE_USAGE_WINDOW_MS) }
+      : {}),
     ...(found.get(cli.id) ?? {
       id: cli.id,
       label: cli.label,

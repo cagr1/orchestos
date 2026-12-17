@@ -536,6 +536,36 @@ describe('session status', () => {
     })
   })
 
+  test('OpenCode instalado lleva sus tokens de las últimas 5 h; sin instalar, no', async () => {
+    const project = temp('orchestos-opencode-project-')
+    const agentHome = temp('orchestos-opencode-home-')
+    const since: number[] = []
+    const cli = (installed: boolean) => ({
+      id: 'opencode' as const,
+      label: 'OpenCode',
+      binary: 'opencode',
+      icon: 'opencode',
+      readBoundary: { kind: 'none' as const, reason: 'test' },
+      installed,
+      path: installed ? '/fake/opencode' : null,
+    })
+    const read = (installed: boolean) =>
+      readActiveSessionStatuses({
+        projectRoot: project,
+        agentHome,
+        detectClis: () => [cli(installed)],
+        readOpencodeTokens: (sinceMs) => {
+          since.push(sinceMs)
+          return 1_234
+        },
+      })
+    const before = Date.now()
+    expect((await read(true))[0]?.usageTokens5h).toBe(1_234)
+    expect(since[0]).toBeGreaterThanOrEqual(before - 5 * 3_600_000 - 1_000)
+    expect(since[0]).toBeLessThanOrEqual(Date.now() - 5 * 3_600_000)
+    expect((await read(false))[0]).not.toHaveProperty('usageTokens5h')
+  })
+
   test('USO.37: un timeout de Codex conserva la última lectura buena hasta 15 min', () => {
     const reader = {}
     const window = { id: 'primary', usedPct: 14, remainingPct: 86, windowMinutes: 300, resetsAt: 1 }

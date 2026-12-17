@@ -121,6 +121,27 @@ export function mapQuotas(status: SessionStatus | null): CliQuotaInfo[] {
     })
 }
 
+export interface CliUsageInfo {
+  id: string
+  name: string
+  tokens5h: number
+}
+
+/** CLIs sin ventana de cuota (OpenCode): su uso se muestra en tokens. */
+export function mapUsage(status: SessionStatus | null): CliUsageInfo[] {
+  return (status?.clis ?? []).flatMap((cli) =>
+    cli.functional && !cli.quotaSource && typeof cli.usageTokens5h === 'number'
+      ? [{ id: cli.id, name: cli.label, tokens5h: cli.usageTokens5h }]
+      : [],
+  )
+}
+
+export function formatTokens(tokens: number): string {
+  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
+  if (tokens >= 1_000) return `${Math.round(tokens / 1_000)}k`
+  return String(tokens)
+}
+
 interface ShellStatusBarProps {
   status?: SessionStatus | null
   refreshing?: boolean
@@ -148,6 +169,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
   }, [])
 
   const quotas = mapQuotas(status)
+  const usage = mapUsage(status)
 
   // Close floating panel on outside click and Escape key
   useLayoutEffect(() => {
@@ -180,7 +202,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
 
   return (
     <footer
-      className={`${quotas.length === 0 && !servers && !hasUpdates ? 'hidden' : 'flex'} h-7 border-t border-app bg-app-bg px-3 items-center justify-between select-none text-xs flex-shrink-0 z-30 relative font-mono`}
+      className={`${quotas.length === 0 && usage.length === 0 && !servers && !hasUpdates ? 'hidden' : 'flex'} h-7 border-t border-app bg-app-bg px-3 items-center justify-between select-none text-xs flex-shrink-0 z-30 relative font-mono`}
     >
       {/* Functional CLIs with a quota source */}
       <div className="flex items-center gap-4">
@@ -228,6 +250,20 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
             </Tooltip>
           )
         })}
+        {usage.map((cli) => (
+          <Tooltip
+            content={`${cli.name}: ${cli.tokens5h.toLocaleString('en-US')} tokens in the last 5 hours`}
+            key={cli.id}
+          >
+            <span
+              data-usage-cli={cli.id}
+              className="flex items-center gap-1.5 py-0.5 px-1 rounded-control text-app-muted"
+            >
+              <ProviderLogo id={cli.id} size={14} className="w-3.5 h-3.5 flex-shrink-0" />
+              <span className="text-[11px]">{formatTokens(cli.tokens5h)}</span>
+            </span>
+          </Tooltip>
+        ))}
         {quotas.length > 0 && onRefresh && (
           <Tooltip content="Refresh usage">
             <button

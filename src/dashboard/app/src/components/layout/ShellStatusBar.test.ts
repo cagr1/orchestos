@@ -348,3 +348,39 @@ describe('reset credit expiration', () => {
     expect(formatCreditExpiry(null)).toBeUndefined()
   })
 })
+
+describe('OpenCode usage', () => {
+  const opencode = (usageTokens5h: number | null | undefined) =>
+    ({
+      available: true,
+      clis: [
+        {
+          id: 'opencode',
+          label: 'OpenCode',
+          binary: 'opencode',
+          icon: 'opencode',
+          installed: true,
+          functional: true,
+          quotaSource: false,
+          available: false,
+          observedAt: null,
+          context: null,
+          rateLimits: null,
+          usageTokens5h,
+        },
+      ],
+    }) as SessionStatus
+
+  test('a CLI without quota windows shows its 5-hour tokens with its logo', () => {
+    const html = renderStatusBar(opencode(249_779))
+    expect(html).toContain('data-usage-cli="opencode"')
+    expect(html).toContain('250k')
+    expect(html).toContain('OpenCode: 249,779 tokens in the last 5 hours')
+    expect(html).not.toContain('data-quota-cli="opencode"')
+  })
+
+  test('no usage source, no chip', () => {
+    expect(mapQuotas(opencode(null))).toEqual([])
+    expect(mapQuotas(opencode(undefined))).toEqual([])
+  })
+})
