@@ -182,6 +182,7 @@ export async function inspect(
       await page.goto(url, { waitUntil: 'load', timeout: 30_000 })
       const idle = () => page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {})
       await idle()
+      await waitForVisibleContent(page)
       // The 12-shot cap limits files, not the walk: lazy images below it must still enter the viewport.
       let screens = 0
       for (let step = 0; step < 60; step++) {
@@ -318,6 +319,48 @@ export interface WebCriterionInput {
   criterion: WebCriterion
 }
 
+/**
+ * Un loader de entrada tapa la página varios segundos: capturarla antes le muestra al juez solo la animación.
+ * Dos formas vistas (Exosat, 12-17): `visibility: hidden` en el contenido (`innerText` lo excluye) y una capa
+ * `position: fixed` que cubre la vista. Se espera a texto visible estable y sin esa capa en el centro.
+ */
+export async function waitForVisibleContent(
+  page: Pick<Page, 'evaluate' | 'waitForTimeout'>,
+  { pollMs = 500, maxMs = 15_000 }: { pollMs?: number; maxMs?: number } = {},
+): Promise<void> {
+  let previous: string | null = null
+  for (let waited = 0; waited <= maxMs; waited += pollMs) {
+    // Una navegación del propio loader destruye el contexto: se vuelve a leer en la siguiente vuelta.
+    const state = await page
+      .evaluate(() => {
+        let covered = false
+        for (
+          let node = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+          node && node !== document.body;
+          node = node.parentElement
+        ) {
+          const box = node.getBoundingClientRect()
+          if (
+            getComputedStyle(node).position === 'fixed' &&
+            box.width >= innerWidth * 0.9 &&
+            box.height >= innerHeight * 0.9
+          )
+            covered = true
+        }
+        return { text: document.body?.innerText.trim() ?? '', covered }
+      })
+      .catch(() => undefined)
+    if (state !== undefined && typeof (state as { text?: unknown } | null)?.text !== 'string')
+      return
+    if (state) {
+      const { text, covered } = state as { text: string; covered: boolean }
+      if (!covered && text.length > 0 && text === previous) return
+      previous = covered ? null : text
+    }
+    await page.waitForTimeout(pollMs)
+  }
+}
+
 async function walkPage(page: Page, height: number): Promise<void> {
   await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {})
   for (let step = 0; step < 60; step++) {
@@ -335,10 +378,16 @@ function firstLine(error: unknown): string {
   return (error instanceof Error ? error.message : String(error)).split('\n')[0] ?? ''
 }
 
+// Un loader de entrada deja la página con `visibility: hidden` unos segundos; el usuario la ve al terminar.
+// El total queda acotado: el harness corta la sonda a los 600 s y se perderían todas las líneas CRITERION.
+const DOM_VISIBLE_TIMEOUT_MS = 15_000
+const DOM_VISIBLE_BUDGET_MS = 120_000
+
 async function evaluateCriterion(
   base: string,
   browser: WebBrowser,
   criterion: WebCriterion,
+  waitBudget: { ms: number },
 ): Promise<string | null> {
   const width = criterion.kind === 'dom' ? (criterion.width ?? 1280) : 1280
   const height = width === 390 ? 844 : 800
@@ -360,9 +409,22 @@ async function evaluateCriterion(
       }
     }
     await page.goto(url, { waitUntil: 'load', timeout: 30_000 })
+    const settling = Date.now()
+    await waitForVisibleContent(page, { maxMs: Math.min(DOM_VISIBLE_TIMEOUT_MS, waitBudget.ms) })
+    waitBudget.ms = Math.max(0, waitBudget.ms - (Date.now() - settling))
     await walkPage(page, height)
     const target = page.locator(criterion.selector).first()
-    if (!(await target.isVisible())) return `not visible at ${width}px`
+    const timeout = Math.min(DOM_VISIBLE_TIMEOUT_MS, waitBudget.ms)
+    const started = Date.now()
+    const visible = await target.waitFor({ state: 'visible', timeout: Math.max(timeout, 1) }).then(
+      () => true,
+      (error: unknown) => {
+        if (error instanceof Error && error.name === 'TimeoutError') return false
+        throw error
+      },
+    )
+    waitBudget.ms = Math.max(0, waitBudget.ms - (Date.now() - started))
+    if (!visible) return `not visible at ${width}px`
     if (criterion.contains && !((await target.textContent()) ?? '').includes(criterion.contains))
       return `text not found at ${width}px: "${criterion.contains}"`
     return null
@@ -379,10 +441,11 @@ export async function evaluateCriteria(
 ): Promise<{ failed: boolean; lines: string[] }> {
   const pass: string[] = []
   const fail: string[] = []
+  const waitBudget = { ms: DOM_VISIBLE_BUDGET_MS }
   for (const { index, criterion } of criteria) {
     let problem: string | null
     try {
-      problem = await evaluateCriterion(base, browser, criterion)
+      problem = await evaluateCriterion(base, browser, criterion, waitBudget)
     } catch (error) {
       problem = firstLine(error)
     }

@@ -13,6 +13,7 @@ import {
   verifyWeb,
   type WebBrowser,
   type WebFindings,
+  waitForVisibleContent,
 } from './web.ts'
 
 const roots: string[] = []
@@ -323,4 +324,54 @@ test('NORTE.2.9 a Vite project without a build script is built with vite, not se
     pm: 'npm',
     command: [join(dir, 'node_modules', '.bin', 'vite'), 'build', '--outDir', 'dist'],
   })
+})
+
+test('waitForVisibleContent espera a que el texto visible aparezca y se estabilice, con tope', async () => {
+  const fake = (lengths: Array<number | Error | { length: number; covered: boolean }>) => {
+    let call = 0
+    const waits: number[] = []
+    return {
+      page: {
+        evaluate: async () => {
+          const value = lengths[Math.min(call++, lengths.length - 1)]
+          if (value instanceof Error) throw value
+          const { length, covered } =
+            typeof value === 'number' || value === undefined
+              ? { length: value ?? 0, covered: false }
+              : value
+          return { text: 'x'.repeat(length), covered }
+        },
+        waitForTimeout: async (ms: number) => {
+          waits.push(ms)
+        },
+      } as unknown as Pick<Page, 'evaluate' | 'waitForTimeout'>,
+      calls: () => call,
+      waits,
+    }
+  }
+  // Loader: sin texto visible, luego aparece la página y se mantiene.
+  const loader = fake([0, 0, 0, 1200, 1200])
+  await waitForVisibleContent(loader.page, { pollMs: 10, maxMs: 1_000 })
+  expect(loader.calls()).toBe(5)
+  // Sin texto nunca: se rinde en el tope.
+  const empty = fake([0])
+  await waitForVisibleContent(empty.page, { pollMs: 10, maxMs: 50 })
+  expect(empty.waits.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(60)
+  // Capa fija encima con el texto ya presente: espera a que la capa se vaya.
+  const overlay = fake([
+    { length: 208, covered: true },
+    { length: 208, covered: true },
+    { length: 3200, covered: false },
+    { length: 3200, covered: false },
+  ])
+  await waitForVisibleContent(overlay.page, { pollMs: 10, maxMs: 1_000 })
+  expect(overlay.calls()).toBe(4)
+  // El loader navega y destruye el contexto: se reintenta, no se rinde.
+  const navigating = fake([new Error('Execution context was destroyed'), 900, 900])
+  await waitForVisibleContent(navigating.page, { pollMs: 10, maxMs: 1_000 })
+  expect(navigating.calls()).toBe(3)
+  // Página normal: dos lecturas iguales y sigue.
+  const ready = fake([800])
+  await waitForVisibleContent(ready.page, { pollMs: 10 })
+  expect(ready.calls()).toBe(2)
 })

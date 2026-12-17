@@ -19,11 +19,16 @@ function root() {
 // Navegador falso: cada selector/ruta declara cómo responde, por ancho de ventana.
 function fakeSite(options: {
   visible?: Record<string, number[]>
+  /** Visible solo tras esperar: una animación de entrada la oculta al cargar. */
+  late?: string[]
+  /** El selector no es CSS válido: Playwright lanza un error que no es de tiempo. */
+  invalid?: string[]
   text?: Record<string, string>
   routes?: Record<string, { status: number; body: string }>
 }) {
   const opened: Array<{ width: number; url: string }> = []
   const requested: string[] = []
+  const waits: number[] = []
   let closed = 0
   const browser: WebBrowser = {
     async newPage(viewport) {
@@ -43,6 +48,13 @@ function fakeSite(options: {
           const first = {
             async isVisible() {
               return found
+            },
+            async waitFor({ timeout }: { timeout: number }) {
+              waits.push(timeout)
+              if (options.invalid?.includes(selector))
+                throw new Error(`Unexpected token in ${selector}`)
+              if (!found && !options.late?.includes(selector))
+                throw Object.assign(new Error('timeout'), { name: 'TimeoutError' })
             },
             async textContent() {
               return options.text?.[selector] ?? ''
@@ -65,7 +77,7 @@ function fakeSite(options: {
     },
     async close() {},
   }
-  return { browser, opened, requested, closed: () => closed }
+  return { browser, opened, requested, waits, closed: () => closed }
 }
 
 const input = (...list: WebCriterionInput['criterion'][]): WebCriterionInput[] =>
@@ -123,6 +135,51 @@ test('http: estado por defecto 200, estado pedido y texto', async () => {
     'CRITERION 4 FAIL http "/about": text not found: "Contacto"',
   ])
   expect(site.requested[1]).toBe('http://127.0.0.1:9/gone')
+})
+
+test('dom: espera a que una animación de entrada termine antes de dar el elemento por oculto', async () => {
+  const site = fakeSite({ late: ['.faq button[aria-expanded]'] })
+  const result = await evaluateCriteria(
+    'http://127.0.0.1:9',
+    site.browser,
+    input({ kind: 'dom', text: 'acordeón', selector: '.faq button[aria-expanded]' }),
+  )
+  expect(result.lines).toEqual(['CRITERION 1 PASS dom ".faq button[aria-expanded]"'])
+})
+
+test('dom: un selector inválido dice su error, no "not visible"', async () => {
+  const site = fakeSite({ invalid: ['css=['] })
+  const result = await evaluateCriteria(
+    'http://127.0.0.1:9',
+    site.browser,
+    input({ kind: 'dom', text: 'roto', selector: 'css=[' }),
+  )
+  expect(result.lines).toEqual(['CRITERION 1 FAIL dom "css=[": Unexpected token in css=['])
+})
+
+test('dom: la espera total por visibilidad queda acotada aunque fallen muchos criterios', async () => {
+  const site = fakeSite({})
+  const missing = Array.from({ length: 41 }, (_, i) => ({
+    kind: 'dom' as const,
+    text: `falta ${i}`,
+    selector: `#ausente-${i}`,
+  }))
+  const originalNow = Date.now
+  let now = 0
+  // Cada espera consume su plazo entero, como un selector que nunca aparece.
+  Date.now = () => now
+  try {
+    const waits = site.waits
+    const push = waits.push.bind(waits)
+    waits.push = (...items: number[]) => {
+      now += items.reduce((a, b) => a + b, 0)
+      return push(...items)
+    }
+    await evaluateCriteria('http://127.0.0.1:9', site.browser, input(...missing))
+  } finally {
+    Date.now = originalNow
+  }
+  expect(site.waits.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(120_000 + 41)
 })
 
 test('verifyWeb evalúa los criterios sobre la página servida y falla si uno falla', async () => {
