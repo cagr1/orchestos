@@ -173,6 +173,7 @@ export interface Task {
   retry_count: number
   retry_reason?: string // last QA fail reason
   saved_attempt?: string
+  verify_first?: boolean
   resume?: { worktree: string; branch: string; base?: string; session_id?: string }
   qa_verdict?: 'pass' | 'fail' | 'skipped'
   run_id?: string // last SQLite run id
@@ -197,6 +198,8 @@ export function validateTask(t: unknown, index: number): Task {
     err('"output" must be a non-empty array — this is the contract')
   const output = validateStringArray(task.output, 'output', err) as string[]
 
+  if (task.verify_first !== undefined && typeof task.verify_first !== 'boolean')
+    err('invalid verify_first')
   const executor = validateExecutor(task.executor, err)
 
   return {
@@ -221,6 +224,7 @@ export function validateTask(t: unknown, index: number): Task {
     retry_count: typeof task.retry_count === 'number' ? task.retry_count : 0,
     retry_reason: typeof task.retry_reason === 'string' ? task.retry_reason : undefined,
     saved_attempt: validateSavedAttempt(task.saved_attempt, err),
+    verify_first: task.verify_first as boolean | undefined,
     resume: validateResume(task.resume, err),
     qa_verdict: validateMember(task.qa_verdict, QA_VERDICTS, 'qa_verdict', err),
     run_id: typeof task.run_id === 'string' ? task.run_id : undefined,

@@ -1196,7 +1196,7 @@ task
         // sandbox, marcar la task como running, etc. Mismo mensaje que el
         // engine + endpoint del dashboard (single source of truth: external.ts).
         const cliEngine = taskEngineById(t.engine)
-        if (cliEngine && !cliEngine.findBinary()) {
+        if (!t.verify_first && cliEngine && !cliEngine.findBinary()) {
           console.error(`[task] ${cliEngine.unavailableMessage(process.env.PATH)}`)
           return 'failed'
         }
@@ -1333,9 +1333,16 @@ task
         if (result.status === 'pending') {
           updateTaskStatus(root, taskId, {
             status: 'pending',
+            run_id: result.runId || t.run_id,
+            qa_verdict: result.qaVerdict ?? t.qa_verdict,
             resume: result.resume,
             retry_reason: result.retryReason,
           })
+          // VER.5.2: lo preservado no pasó la verificación; ahora sí trabaja el agente, con ese fallo.
+          if (result.verificationFailed) {
+            console.error(`[task] ↻ ${taskId} verificado sin agente: falla — ${result.retryReason}`)
+            return 'retry'
+          }
           console.error(`[task] ⏸ ${taskId} pending — ${result.retryReason}`)
           return 'blocked'
         }
@@ -2347,6 +2354,8 @@ async function runClarifyMode(
   } else if (result.status === 'pending') {
     updateTaskStatus(root, taskId, {
       status: 'pending',
+      run_id: result.runId || t.run_id,
+      qa_verdict: result.qaVerdict ?? t.qa_verdict,
       resume: result.resume,
       retry_reason: result.retryReason,
     })

@@ -835,3 +835,11 @@ pedir una corrección en sesión y quedan registradas junto al resultado de chec
 **Por qué**: la sonda web usa los HTML servidos que declara la tarea. La señal de líneas largas
 en archivos nuevos toma en cuenta el estilo de los archivos rastreados antes del intento.
 **Fuente**: `docs/specs/VER.5.1.md`, apartados (a), (b) y (d).
+
+## 2026-12-17 America/Guayaquil — Codex (ejecutor VER.5.2)
+
+**Regla tocada**: `src/run/harness.ts`, verificación al relanzar.
+**Clasificación**: RESPETÓ.
+**Por qué**: verifica el trabajo preservado con los checks y el juez habituales. Un rechazo conserva
+el worktree y el motivo para el siguiente intento sin incrementar el contador (INS-2026-042).
+**Fuente**: `docs/specs/VER.5.2.md`.

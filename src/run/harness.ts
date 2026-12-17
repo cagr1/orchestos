@@ -83,6 +83,7 @@ import {
   listCommittedWorktreePaths,
   listWorktreeChanges,
   readGitBaseline,
+  readWorktreeDiff,
   worktreeForkPoint,
   worktreeSetupArtifacts,
 } from './executors/worktree-diff.ts'
@@ -118,6 +119,7 @@ import { costBreakdownToJson } from './transcript-parser.ts'
 
 /** `runs.snapshot_before/after`: ruta → hash (o `absent`). */
 const SnapshotSchema = z.record(z.string(), z.string().nullable())
+const VERIFY_FIRST_RESULT = 'verify-first · '
 
 function projectLongLineCheck(root: string, originals: Map<string, string | null>) {
   const byExtension = new Map<string, boolean>()
@@ -185,6 +187,7 @@ export interface TaskResult {
   qaReason?: string
   /** Razon del fallo o retry - para pasarla a updateTaskStatus como retry_reason */
   retryReason?: string
+  verificationFailed?: boolean
   pauseCause?: 'exhausted'
   failureKind?: RunFailureKind
   saved_attempt?: string
@@ -220,6 +223,12 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
 
   let worktree: Worktree | null = null
   let retained = false
+  let verifyFirst = false
+  const failureStatus = (
+    status: TaskResult['status'],
+    pauseCause?: TaskResult['pauseCause'],
+  ): Pick<TaskResult, 'status' | 'pauseCause' | 'verificationFailed'> =>
+    verifyFirst ? { status: 'pending', verificationFailed: true } : { status, pauseCause }
   let effectiveRoot = projectRoot
   let failureCtx: RunContext | null = null
   let integrityJson: string | null = null
@@ -263,6 +272,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       }
     }
     retained = true
+    if (verifyFirst) return { resume: t.resume, retryReason: reason }
     if (!pause) {
       try {
         const fork = worktreeForkPoint(worktree.path)
@@ -288,6 +298,11 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
   }
 
   try {
+    const verifyRequested = !dryRun && t.verify_first === true
+    if (!dryRun && t.verify_first !== undefined) {
+      if (tasksExist(projectRoot)) updateTaskStatus(projectRoot, t.id, { verify_first: undefined })
+      t.verify_first = undefined
+    }
     if (orcheConfig?.requireSpec) {
       const spec = loadSpec(projectRoot, t.id)
       if (spec?.frontmatter.status !== 'approved') {
@@ -297,7 +312,11 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       }
     }
 
-    const { policy, worktree: createdWorktree } = withGitLock(projectRoot, () => {
+    const {
+      policy,
+      worktree: createdWorktree,
+      resumed,
+    } = withGitLock(projectRoot, () => {
       const p = dryRun
         ? { mode: 'cwd' as const, branch: null, warnings: [] as string[] }
         : sandboxMode
@@ -319,7 +338,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         (p.mode === 'worktree' && p.branch && t.id
           ? createWorktree(t.id, p.branch, projectRoot, project?.setup_script)
           : null)
-      return { policy: p, worktree: wt }
+      return { policy: p, worktree: wt, resumed }
     })
     for (const w of policy.warnings) log.info(w)
     const excludedFiles =
@@ -329,11 +348,15 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       worktree = createdWorktree
       effectiveRoot = worktree.path
       retained = true
-      t.resume = {
-        worktree: worktree.path,
-        branch: worktree.branch,
-        base: worktree.baseBranch,
-        session_id: t.resume?.session_id,
+      const fork = verifyRequested && resumed ? worktreeForkPoint(worktree.path) : null
+      verifyFirst = !!fork && listWorktreeChanges(worktree.path, fork).length > 0
+      if (!verifyFirst) {
+        t.resume = {
+          worktree: worktree.path,
+          branch: worktree.branch,
+          base: worktree.baseBranch,
+          session_id: t.resume?.session_id,
+        }
       }
       persistRecovery()
       log.info(`sandbox: worktree created at ${worktree.path} (branch: ${worktree.branch})`)
@@ -489,7 +512,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
 
     await chain.run(ctx)
 
-    attemptBefore = snapshotContents(effectiveRoot, t.output)
+    attemptBefore = verifyFirst ? {} : snapshotContents(effectiveRoot, t.output)
     const dirtyBefore: ContentSnapshot = {}
     if (!worktree) {
       const status = Bun.spawnSync(
@@ -574,7 +597,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     }
 
     // -- snapshot before -------------------------------------------------------
-    const before = snapshotHashes(ctx.effectiveRoot, ctx.task.output)
+    const before = verifyFirst ? {} : snapshotHashes(ctx.effectiveRoot, ctx.task.output)
     const beforeContent = attemptBefore
 
     await ensureCatalogLoaded()
@@ -583,7 +606,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     const MIN_OUTPUT_BUDGET = 2048
     const SAFETY_MARGIN = 8192
     const availableForOutput = contextWindow - promptTokens - SAFETY_MARGIN
-    if (availableForOutput < MIN_OUTPUT_BUDGET) {
+    if (!verifyFirst && availableForOutput < MIN_OUTPUT_BUDGET) {
       const reason = `context insuficiente: prompt ~${promptTokens} tokens deja sólo ~${Math.max(availableForOutput, 0)} tokens de margen en una ventana de ${contextWindow} (modelo ${ctx.model}) — se necesitan al menos ${MIN_OUTPUT_BUDGET}`
       log.info(`context budget: ${reason} — dejando paused sin llamar al LLM`)
       return {
@@ -627,36 +650,51 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     let elapsed: number
     try {
       clearRunSteps(ctx.task.id, runProjectId)
-      emitPhase(
-        'executor',
-        routeAgent,
-        ctx.model,
-        false,
-        route?.level === 'judgment' && !route.levelFallback ? 'judgment' : undefined,
-      )
-      const policy = actionApprovalPolicy(requestedEngine, t.approvalMode)
-      ctx.task = { ...ctx.task, approvalMode: policy.approvalMode }
-      const approvals =
-        policy.approvalMode !== 'full'
-          ? createApprovalRun(approvalRunId, t.id, runProjectId, policy.approvalMode)
-          : undefined
-      approvalRunStarted = !!approvals
-      const runOutcome: ExecutorOutcome = await engine.run(ctx, {
-        approvals,
-        maxTokens,
-        maxIterations,
-        onStep: (event) => {
-          try {
-            insertRunStep(ctx.task.id, event, runProjectId)
-          } catch (error) {
-            console.error('Failed to persist run step', {
-              task_id: ctx.task.id,
-              type: event.type,
-              error,
-            })
-          }
-        },
-      })
+      let runOutcome: ExecutorOutcome
+      if (verifyFirst) {
+        emitPhase('checks', routeAgent, ctx.model)
+        runOutcome = {
+          files: readWorktreeDiff(ctx.effectiveRoot, ctx.task.output),
+          inputTokens: 0,
+          outputTokens: 0,
+          usd: 0,
+          iterations: 0,
+          costByIteration: [],
+          log: ['verify-first: se verifica el trabajo preservado sin llamar al ejecutor'],
+        }
+        for (const message of runOutcome.log) log.info(message)
+      } else {
+        emitPhase(
+          'executor',
+          routeAgent,
+          ctx.model,
+          false,
+          route?.level === 'judgment' && !route.levelFallback ? 'judgment' : undefined,
+        )
+        const policy = actionApprovalPolicy(requestedEngine, t.approvalMode)
+        ctx.task = { ...ctx.task, approvalMode: policy.approvalMode }
+        const approvals =
+          policy.approvalMode !== 'full'
+            ? createApprovalRun(approvalRunId, t.id, runProjectId, policy.approvalMode)
+            : undefined
+        approvalRunStarted = !!approvals
+        runOutcome = await engine.run(ctx, {
+          approvals,
+          maxTokens,
+          maxIterations,
+          onStep: (event) => {
+            try {
+              insertRunStep(ctx.task.id, event, runProjectId)
+            } catch (error) {
+              console.error('Failed to persist run step', {
+                task_id: ctx.task.id,
+                type: event.type,
+                error,
+              })
+            }
+          },
+        })
+      }
       outcome = runOutcome
       if (runOutcome.usdUnknown) for (const message of runOutcome.log) log.info(message)
       llmResponse = {
@@ -669,6 +707,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       parsed = { files: runOutcome.files }
       elapsed = Math.round(performance.now() - t0)
     } catch (e: any) {
+      if (verifyFirst) throw e
       if (e instanceof ExecutorParseError) {
         elapsed = Math.round(performance.now() - t0)
         log.error(`parse error: ${e.message}`)
@@ -927,8 +966,10 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       })
       runInserted = true
       return {
-        status: ctx.task.retry_count + 1 >= MAX_RETRIES ? 'paused' : 'failed',
-        pauseCause: ctx.task.retry_count + 1 >= MAX_RETRIES ? 'exhausted' : undefined,
+        ...failureStatus(
+          ctx.task.retry_count + 1 >= MAX_RETRIES ? 'paused' : 'failed',
+          ctx.task.retry_count + 1 >= MAX_RETRIES ? 'exhausted' : undefined,
+        ),
         runId,
         ...preserveAttempt(
           `contract violation: ${worktreeViolation ? e.message : blocked.join(', ')}`,
@@ -1001,7 +1042,8 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     let integrityRetried = false
     for (const run of listRunsByTaskId(ctx.task.id, runProjectId)) {
       const integrityAttempt = run.failure_kind === 'integrity'
-      integrityRetried ||= integrityAttempt
+      // El paso de verify-first no tuvo agente: aporta su línea base, pero no gasta el turno de corrección.
+      integrityRetried ||= integrityAttempt && !run.result?.startsWith(VERIFY_FIRST_RESULT)
       if (!integrityAttempt && run.failure_kind !== 'output_missing') continue
       // Un snapshot inválido no prueba que un intento anterior escribiera el output.
       const previousBefore = parseJson(SnapshotSchema, run.snapshot_before ?? '')
@@ -1066,11 +1108,13 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         result: `${reason} — kept ${contractResult.written.length} file(s)`,
       })
       runInserted = true
-      log.qaFail(reason, ctx.task.retry_count + 1, MAX_RETRIES)
+      if (!verifyFirst) log.qaFail(reason, ctx.task.retry_count + 1, MAX_RETRIES)
       const missingExhausted = ctx.task.retry_count + 1 >= MAX_RETRIES
       return {
-        status: missingExhausted ? 'paused' : 'retry',
-        pauseCause: missingExhausted ? 'exhausted' : undefined,
+        ...failureStatus(
+          missingExhausted ? 'paused' : 'retry',
+          missingExhausted ? 'exhausted' : undefined,
+        ),
         runId,
         qaVerdict: 'fail',
         qaReason: reason,
@@ -1133,7 +1177,10 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       ),
     })
     integrityJson = signals.length ? JSON.stringify(signals) : null
-    if (signals.length && !integrityRetried && ctx.task.retry_count + 1 < MAX_RETRIES) {
+    if (
+      signals.length &&
+      (verifyFirst || (!integrityRetried && ctx.task.retry_count + 1 < MAX_RETRIES))
+    ) {
       const reason = formatIntegrityReason(signals)
       const elapsedIntegrity = Math.round(performance.now() - t0)
       const runId = insertRun({
@@ -1174,12 +1221,14 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         usd_cost: cost,
         usd_unknown: outcome?.usdUnknown,
         elapsed_ms: elapsedIntegrity,
-        result: withOutputWarning(`${reason} — kept ${contractResult.written.length} file(s)`),
+        result: withOutputWarning(
+          `${verifyFirst ? VERIFY_FIRST_RESULT : ''}${reason} — kept ${contractResult.written.length} file(s)`,
+        ),
       })
       runInserted = true
-      log.qaFail(reason, ctx.task.retry_count + 1, MAX_RETRIES)
+      if (!verifyFirst) log.qaFail(reason, ctx.task.retry_count + 1, MAX_RETRIES)
       return {
-        status: 'retry',
+        ...failureStatus('retry'),
         runId,
         qaVerdict: 'fail',
         qaReason: reason,
@@ -1274,7 +1323,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     let checksResults: CheckResult[] = []
     let resolvedCriteria = fileResolved
     if (fileFailure || effectiveChecks.length > 0) {
-      emitPhase('checks', routeAgent, ctx.model)
+      if (!verifyFirst) emitPhase('checks', routeAgent, ctx.model)
       checksResults = fileFailure
         ? [fileFailure]
         : await runChecks(effectiveChecks, ctx.effectiveRoot, log)
@@ -1346,7 +1395,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         })
         runInserted = true
         return {
-          status: 'paused',
+          ...failureStatus('paused'),
           failureKind: 'browser',
           runId,
           ...recovery,
@@ -1434,11 +1483,13 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           ),
         })
         runInserted = true
-        log.qaFail(reason, ctx.task.retry_count + 1, MAX_RETRIES)
+        if (!verifyFirst) log.qaFail(reason, ctx.task.retry_count + 1, MAX_RETRIES)
         const checksExhausted = ctx.task.retry_count + 1 >= MAX_RETRIES
         return {
-          status: checksExhausted ? 'paused' : 'retry',
-          pauseCause: checksExhausted ? 'exhausted' : undefined,
+          ...failureStatus(
+            checksExhausted ? 'paused' : 'retry',
+            checksExhausted ? 'exhausted' : undefined,
+          ),
           runId,
           qaVerdict: 'fail',
           qaReason: reason,
@@ -1599,7 +1650,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         runInserted = true
         log.info(reason)
         return {
-          status: 'paused',
+          ...failureStatus('paused'),
           runId,
           ...preserveAttempt(reason, true),
           filesWritten: contractResult.written.map(({ path }) => path),
@@ -1687,10 +1738,10 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           : null,
         cost_breakdown_json: finalBreakdownJson,
         status: 'failed',
-        input_tokens: totalTokens.inputTokens,
+        input_tokens: verifyFirst ? 0 : totalTokens.inputTokens,
         cache_read_tokens: llmResponse.cacheReadTokens,
         cache_write_tokens: llmResponse.cacheWriteTokens,
-        output_tokens: totalTokens.outputTokens,
+        output_tokens: verifyFirst ? 0 : totalTokens.outputTokens,
         usd_cost: totalCost,
         usd_unknown: outcome?.usdUnknown,
         elapsed_ms: totalElapsed,
@@ -1701,7 +1752,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       if (ctx.instinctIds?.length) recordInstinctOutcome(ctx.instinctIds, 'fail')
       runInserted = true
 
-      if (newStatus === 'paused') {
+      if (!verifyFirst && newStatus === 'paused') {
         log.info(`Paused: ${qa.reason}`)
         return {
           status: 'paused',
@@ -1722,9 +1773,9 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           contextWarnings: ctx.contextWarnings,
         }
       }
-      log.qaFail(qa.reason, retryCount, MAX_RETRIES)
+      if (!verifyFirst) log.qaFail(qa.reason, retryCount, MAX_RETRIES)
       return {
-        status: 'retry',
+        ...failureStatus('retry'),
         runId,
         qaVerdict: 'fail',
         qaReason: qa.reason,
@@ -1797,10 +1848,10 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       commit_base_sha: commitBaseSha,
       status: 'done',
       integrity_json: integrityJson,
-      input_tokens: totalTokens.inputTokens,
+      input_tokens: verifyFirst ? 0 : totalTokens.inputTokens,
       cache_read_tokens: llmResponse.cacheReadTokens,
       cache_write_tokens: llmResponse.cacheWriteTokens,
-      output_tokens: totalTokens.outputTokens,
+      output_tokens: verifyFirst ? 0 : totalTokens.outputTokens,
       usd_cost: totalCost,
       usd_unknown: outcome?.usdUnknown,
       elapsed_ms: totalElapsed,
@@ -1896,7 +1947,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       }
     }
     return {
-      status: mergeConflict && t.retry_count + 1 < MAX_RETRIES ? 'retry' : 'failed',
+      ...failureStatus(mergeConflict && t.retry_count + 1 < MAX_RETRIES ? 'retry' : 'failed'),
       runId,
       ...preserved,
       filesWritten: [],

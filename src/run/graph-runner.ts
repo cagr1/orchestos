@@ -553,16 +553,18 @@ async function executeSingleTask(
       }
     }
 
-    if (harnessResult.status === 'retry') {
-      const retryCount = currentTask.retry_count + 1
+    if (harnessResult.status === 'retry' || harnessResult.verificationFailed) {
+      const verificationFailed = harnessResult.verificationFailed === true
+      const retryCount = currentTask.retry_count + (verificationFailed ? 0 : 1)
       persist(taskId, {
         status: 'pending',
-        qa_verdict: 'fail',
+        qa_verdict: verificationFailed ? harnessResult.qaVerdict : 'fail',
         retry_reason: harnessResult.retryReason,
         resume: harnessResult.resume,
         retry_count: retryCount,
+        ...(verificationFailed ? { run_id: harnessResult.runId || currentTask.run_id } : {}),
       })
-      console.error(`  ↻ ${taskId} retry ${retryCount}/${MAX_RETRIES}`)
+      if (!verificationFailed) console.error(`  ↻ ${taskId} retry ${retryCount}/${MAX_RETRIES}`)
       continue
     }
 

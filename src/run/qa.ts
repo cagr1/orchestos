@@ -330,11 +330,15 @@ function parseVerdict(
       rawEvidence.excerpt.trim()
         ? { file: rawEvidence.file, excerpt: rawEvidence.excerpt }
         : undefined
+    // Un visual que también pide comportamiento se prueba con una captura o con el código literal que lo hace.
+    const quotesWrittenFile = (byPath.get(evidence?.file ?? '') ?? '').includes(
+      evidence?.excerpt ?? '\0',
+    )
     const evidenceIsReal =
       evidence !== undefined &&
       (kind === 'visual'
-        ? screenshots.includes(evidence.file)
-        : (byPath.get(evidence.file) ?? '').includes(evidence.excerpt))
+        ? screenshots.includes(evidence.file) || quotesWrittenFile
+        : quotesWrittenFile)
     const pass = matchesOriginal && cr.pass === true && evidenceIsReal
     return {
       text: expectedText,

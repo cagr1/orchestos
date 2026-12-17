@@ -4,18 +4,18 @@
   "note": "Derivado, no editar a mano — bun run plan:status regenera.",
   "items": [
     {
-      "id": "VER.5.2",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "3. Tarea y verificador",
-      "title": "Reintentar = verificar primero",
-      "status": "open",
-      "closedDate": null
-    },
-    {
       "id": "VER.5.3",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "3. Tarea y verificador",
       "title": "Una aprobación pendiente no cuelga la tarea en silencio",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "VER.5.4",
+      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
+      "block": "3. Tarea y verificador",
+      "title": "OpenCode reanuda su sesión al reintentar",
       "status": "open",
       "closedDate": null
     },

@@ -19,6 +19,7 @@ import {
   loadTaskRows,
 } from '../dashboard/handlers/tasks.ts'
 import { getProject, purgeProject, upsertProject } from '../db/projects.ts'
+import { getRunSteps } from '../db/run-steps.ts'
 import { getRun } from '../db/runs.ts'
 import { db } from '../db/sqlite.ts'
 import { upsertTaskRunWatch } from '../db/task-run-watch.ts'
@@ -119,7 +120,7 @@ function fakeCli(
   Bun.which = ((bin: string) =>
     bin === 'codex' || bin === 'claude' ? '/fake/cli' : original.which(bin)) as typeof Bun.which
   Bun.spawn = ((args: string[], opts: any) => {
-    if (args[0] === 'false') return original.spawn(args, opts)
+    if (args[0] === 'false' || args[0] === 'grep') return original.spawn(args, opts)
     let input = ''
     const call = {
       args,
@@ -210,12 +211,13 @@ async function execute(root: string, task: Task) {
   updateTaskStatus(root, task.id, {
     resume: result.resume,
     retry_reason: result.retryReason,
-    retry_count: task.retry_count + (result.status === 'done' ? 0 : 1),
+    retry_count:
+      task.retry_count + (result.status === 'retry' || result.status === 'paused' ? 1 : 0),
     qa_verdict: result.qaVerdict,
     status:
       result.status === 'done'
         ? 'done'
-        : result.status === 'retry'
+        : result.status === 'retry' || result.status === 'pending'
           ? 'pending'
           : result.status === 'paused'
             ? 'paused'
@@ -223,6 +225,84 @@ async function execute(root: string, task: Task) {
   })
   return result
 }
+
+for (const preserved of ['passing', 'failing', 'empty', 'absent'] as const) {
+  test(`VER.5.2 verifies preserved work first: ${preserved}`, async () => {
+    const check = 'grep -qx ready out.txt'
+    const { root, task } = fixture({
+      acceptance_criteria: [],
+      checks: [{ cmd: check }],
+      retry_count: 2,
+    })
+    if (preserved !== 'absent') {
+      const wt = createWorktree(task.id, 'main', root)
+      task.resume = { worktree: wt.path, branch: wt.branch, base: 'main', session_id: 'session-61' }
+      if (preserved !== 'empty')
+        writeFileSync(join(wt.path, 'out.txt'), preserved === 'passing' ? 'ready' : 'unfinished')
+    }
+    const resume = task.resume
+    const marked = { ...task, verify_first: true }
+    saveTasks(root, { version: 1, project: 'test', tasks: [marked] })
+    const calls = fakeCli('codex', (_args, cwd) => {
+      writeFileSync(join(cwd, 'out.txt'), 'ready')
+      return codexDone()
+    })
+    const result = await execute(root, marked)
+    const stored = loadTasks(root).tasks[0]!
+    expect(stored.verify_first).toBeUndefined()
+    if (preserved === 'empty' || preserved === 'absent') {
+      expect(result.status).toBe('done')
+      expect(calls).toHaveLength(1)
+      return
+    }
+    expect(calls).toHaveLength(0)
+    expect(getRun(result.runId)).toMatchObject({
+      input_tokens: 0,
+      output_tokens: 0,
+      model: task.executor_model,
+      executor_reply: null,
+    })
+    expect(
+      getRunSteps(task.id)
+        .filter((step) => step.type === 'phase')
+        .map((step) => step.label),
+    ).toEqual(preserved === 'failing' ? ['checks'] : ['checks', 'reviewer'])
+    if (preserved === 'failing') {
+      expect(result.status).toBe('pending')
+      expect(stored).toMatchObject({ status: 'pending', retry_count: 2, resume })
+      expect(stored.retry_reason).toContain(check)
+      expect((await execute(root, stored)).status).toBe('done')
+      expect(calls).toHaveLength(1)
+      expect(await calls[0]!.input).toContain(check)
+    } else {
+      expect(result.status).toBe('done')
+      expect(readFileSync(join(root, 'out.txt'), 'utf8')).toBe('ready')
+    }
+  })
+}
+
+test('VER.5.2 — verify-first no gasta el turno de corrección de integridad del agente', async () => {
+  const { root, task } = fixture({
+    acceptance_criteria: [],
+    checks: [{ cmd: 'grep -qx ready out.txt' }],
+    output: ['out.txt', 'long.js'],
+  })
+  const wt = createWorktree(task.id, 'main', root)
+  task.resume = { worktree: wt.path, branch: wt.branch, base: 'main', session_id: 'session-61' }
+  writeFileSync(join(wt.path, 'out.txt'), 'ready')
+  writeFileSync(join(wt.path, 'long.js'), `export const x = '${'a'.repeat(500)}'\n`)
+  const marked = { ...task, verify_first: true }
+  saveTasks(root, { version: 1, project: 'test', tasks: [marked] })
+  // El agente deja el archivo intacto: la señal sigue y debe recibir su turno de corrección.
+  const calls = fakeCli('codex', () => codexDone())
+  const first = await execute(root, marked)
+  expect(first.status).toBe('pending')
+  expect(calls).toHaveLength(0)
+  const second = await execute(root, loadTasks(root).tasks[0]!)
+  expect(calls).toHaveLength(1)
+  expect(second.status).toBe('retry')
+  expect(getRun(second.runId)?.failure_kind).toBe('integrity')
+})
 
 test('QA failure → same files, branch and codex session → success clears worktree and resume', async () => {
   const { root, task } = fixture()

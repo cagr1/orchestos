@@ -106,3 +106,12 @@ Movidos desde `PLAN.md` el 2026-12-13.
   de FAIL a PASS sobre el trabajo real; captura `VER.5.1-faq-1280.png`). Suite 4050/0. Sin probar: corrida completa
   con DeepSeek (se colgó en una aprobación → VER.5.3). Vault: INS-2026-042.
   Ejecutado por: gpt-6.2-sol (implementación) + Opus (spec, revisión, arreglos de qa, caso multi-página, verificación).
+- [x] **VER.5.2 — Reintentar = verificar primero.** (Cerrado 2026-12-17; Prueba4)
+  Causa: relanzar una tarea pausada con el trabajo hecho en su worktree le volvía a pedir todo al agente (~100k
+  tokens, 20+ min). Arreglo: relanzar una tarea `failed`/`paused` con `resume` marca `verify_first`; el harness
+  verifica lo preservado sin ejecutor ni aprobaciones (0 tokens); si pasa → `done`, si falla → `pending` sin gastar
+  reintento y el agente recibe ese fallo en la misma corrida. Hallazgos de qa corregidos: el CLI dejaba la tarea
+  `pending` con exit 1; el paso de verificar gastaba el turno de corrección de integridad (test rojo→verde). En vivo
+  se vio otro hueco del juez y se corrigió: un `visual` mixto acepta como evidencia una captura o el código literal.
+  Evidencia: `docs/done/evidence/VER.5.2-live.log` (FAQ de Prueba4 `done` con 0 tokens de ejecutor). Suite 4058/0.
+  Ejecutado por: gpt-6.2-sol (implementación) + Opus (spec, revisión, arreglos de qa y del juez, verificación en vivo).

@@ -211,6 +211,30 @@ describe('runQA and parseVerdict', () => {
     }
   })
 
+  it.each([
+    { name: 'código literal', excerpt: 'panel.hidden = isOpen', pass: true },
+    { name: 'código inventado', excerpt: 'panel.toggle()', pass: false },
+  ])('VER.5.2 — visual con evidencia de $name', async ({ excerpt, pass }) => {
+    // Prueba4 12-17: el juez miró las capturas y citó el script del acordeón para un visual mixto.
+    const text = 'faq.html se ve como index.html y el acordeón abre al hacer clic'
+    const result = await runQA({
+      description: text,
+      output: ['faq.html'],
+      written: [{ path: 'faq.html', content: 'if (panel) panel.hidden = isOpen' }],
+      model: 'test-model',
+      acceptance_criteria: [{ text, kind: 'visual' }],
+      screenshots: ['/tmp/verify/faq-1280-01.png'],
+      checksResults: [],
+      provider: providerReply(
+        JSON.stringify({
+          verdict: 'pass',
+          criteria: [{ text, pass: true, evidence: { file: 'faq.html', excerpt } }],
+        }),
+      ),
+    })
+    expect(result.verdict).toBe(pass ? 'pass' : 'fail')
+  })
+
   describe('VER.5.1 — visual sin capturas', () => {
     const visual = 'FAQ layout'
     const judgment = 'FAQ explains returns'

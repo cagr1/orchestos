@@ -1,0 +1,9 @@
+# VER.5.2 en vivo — 2026-12-17, Prueba4, tarea chat-a06b3aee (faq.html preservada de DeepSeek)
+# Corrida 1 (21:12): verify-first sin agente; juez rechazó el visual por citar código en vez de captura → arreglado (visual acepta código literal)
+#   y el CLI dejó la tarea pending con exit 1 (hallazgo qa 1) → arreglado: verificationFailed vuelve a 'retry'
+# Corrida 2 (21:16):
+[task] Running: chat-a06b3aee-4a56-475e-a14b-05e49f67a5e6
+[task] ✓ chat-a06b3aee-4a56-475e-a14b-05e49f67a5e6 done · QA pass — faq.html reuses the same stylesheet, header and footer as index.html, and its script opens and closes 5 accessible accordion panels about Exosat's services by toggling aria-expanded and hidden.
+runs: status=done input_tokens=0 output_tokens=0 qa_verdict=pass (sin llamada a DeepSeek; solo el juez)
+Prueba4: faq.html integrada, index.html enlaza a faq.html, worktree limpiado
+test:coverage: 4058 pass / 0 fail; 81.87 / 70.67

@@ -349,6 +349,7 @@ describe('dashboard task commit-run (ERP.4.13)', () => {
         )
         expect(response.status).toBe(200)
         expect(loadTasks(root).tasks[0]?.resume).toEqual(resume)
+        expect(readFileSync(path, 'utf8')).toContain('verify_first: true')
         expect(readFileSync(path, 'utf8')).toContain('retry_count: 0')
         expect(readFileSync(path, 'utf8')).toContain('status: pending')
       } finally {
@@ -356,6 +357,25 @@ describe('dashboard task commit-run (ERP.4.13)', () => {
       }
     },
   )
+
+  test('relanzar una tarea pausada sin resume no marca verify_first', async () => {
+    const root = fixture()
+    updateTaskStatus(root, 'task-dirty', { status: 'paused' })
+    const originalSpawn = Bun.spawn
+    Bun.spawn = (() => ({ pid: 424244, exited: Promise.resolve(0) })) as unknown as typeof Bun.spawn
+    try {
+      const url = new URL('http://localhost/api/tasks/task-dirty/run')
+      const response = await handleApiTasksRun(
+        new Request(url, { method: 'POST', body: '{}' }),
+        url,
+        root,
+      )
+      expect(response.status).toBe(200)
+      expect(readFileSync(taskFilePath(root), 'utf8')).not.toContain('verify_first')
+    } finally {
+      Bun.spawn = originalSpawn
+    }
+  })
 
   test('sin identidad git el commit se rechaza con 409 y la tarea no se lanza', async () => {
     const root = fixture()
