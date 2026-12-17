@@ -26,6 +26,15 @@ paneles 220 px (`52c75eba`), aviso flotante (`43635f6c`).
 4. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
 
 ## Decisiones pendientes
+- **Retomar aquí (pausa 12-17):** VER.5.2 a medias — Codex detenido por Carlos; diff parcial sin commitear en el
+  worktree `.claude/worktrees/ver-pausa-raiz` (5 archivos: harness-worktree-resume.test, cli.ts, tasks.test,
+  graph-runner.ts, LEDGER; copia en `/tmp/ver52-parcial.diff`). Spec: `docs/specs/VER.5.2.md`. Re-delegar o revisar.
+- **Prueba5 con OpenCode/DeepSeek** (pedido de Carlos 12-17), dos preguntas con recomendación: (1) tarea — carpeta
+  vacía y por chat "web de una cafetería: inicio, carta y contacto con formulario" (3 páginas, prueba VER.5.1);
+  alternativas: copiar Prueba4 con otra página, o la dicta Carlos. (2) actualizar el dashboard :4242 (pull ff-only,
+  build, reinicio) para que corra con VER.5.1 — recomendado sí.
+- Prueba4: la tarea FAQ quedó `paused` (retry 5) con el trabajo de DeepSeek en su worktree; sirve para la prueba en
+  vivo de VER.5.2 (relanzar → `done` sin llamar al agente).
 - Prueba4: ¿restaurar su config (sus ejecutores quedaron en OpenCode/DeepSeek; copia en `/tmp/prueba4-config.bak`)? ¿Borrar
   el "hola" que la sesión 12-17 mandó por error a la sesión de SiteAnalitica?
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.
