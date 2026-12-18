@@ -250,7 +250,10 @@ export async function runChecks(
     if (result.timedOut) {
       logger.error(`CHECK timeout: ${check.cmd}`)
     } else if (result.exitCode !== expected) {
-      logger.error(`CHECK failed: ${check.cmd} exit=${result.exitCode} expected=${expected}`)
+      const reason = result.stderr.trim().split('\n').pop()?.trim()
+      logger.error(
+        `CHECK failed: ${check.cmd} exit=${result.exitCode} expected=${expected}${reason ? ` — ${reason.slice(0, 200)}` : ''}`,
+      )
     }
   }
   return results

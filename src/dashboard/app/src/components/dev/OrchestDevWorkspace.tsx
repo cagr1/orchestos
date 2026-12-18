@@ -220,6 +220,12 @@ function buildExchanges(timeline: TimelineResponse | null): DevExchangeData[] {
   return exchanges
 }
 
+// La pestaña nueva no tiene sesión hasta enviar: pasar de ninguna a la recién creada es el mismo
+// envío, y descartar ahí el optimista deja la burbuja vacía hasta que termina el primer turno.
+export function dropsPendingOnAgentChange(previous?: string, next?: string): boolean {
+  return previous !== undefined && previous !== next
+}
+
 export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
   codes,
   mode = 'dev',
@@ -335,8 +341,12 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
     sentAt: number
   } | null>(null)
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: cambiar de agente descarta el mensaje optimista y reinicia el estado local.
+  const previousAgentId = useRef(activeAgent?.id)
+  // Cambiar de agente descarta el mensaje optimista y reinicia el estado local.
   useEffect(() => {
+    const previous = previousAgentId.current
+    previousAgentId.current = activeAgent?.id
+    if (!dropsPendingOnAgentChange(previous, activeAgent?.id)) return
     setPendingUserMessage(null)
     setSendError(null)
     setSessionStatus('done')

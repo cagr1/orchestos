@@ -157,6 +157,24 @@ describe('VER.3.1 — resolución de criterios', () => {
     ])
   })
 
+  it('un command fallido muestra la última línea de stderr: "exit 1" solo no dice por qué', () => {
+    const [cutout] = resolveCriteria(
+      [{ kind: 'command', text: 'recorte', cmd: 'cmp a.png /fuera/b.png' }],
+      [],
+      [
+        {
+          cmd: 'cmp a.png /fuera/b.png',
+          exitCode: 1,
+          stdout: '',
+          stderr: '\npath outside project: /fuera/b.png\n',
+          elapsedMs: 1,
+          timedOut: false,
+        },
+      ],
+    )
+    expect(cutout?.detail).toBe('exit 1, expected 0 — path outside project: /fuera/b.png')
+  })
+
   it('criterionProof resume la prueba de los ejecutables y calla en los juzgados', () => {
     expect(criterionProof(criteria[1]!)).toBe('checked: src/hero.txt exists and contains "Hola"')
     expect(criterionProof(criteria[2]!)).toBe('checked: bun test exits 0')

@@ -162,6 +162,13 @@ export function describeFailure(r: ResolvedCriterion): string {
   return criterionLine(r.index, false, r.kind, r.target, r.detail)
 }
 
+// Un rechazo previo al spawn (ruta fuera del proyecto, cwd inválido) también sale como exit 1: sin el
+// motivo, el orquestador y el usuario lo leen como un fallo del ejecutor.
+function failureReason(stderr: string): string {
+  const last = stderr.trim().split('\n').pop()?.trim()
+  return last ? ` — ${last.slice(0, 200)}` : ''
+}
+
 /**
  * Criterios ejecutables con evidencia: `file` ya resueltos, `command` por el resultado de su check y
  * `http`/`dom` por las líneas `CRITERION` de verify-web. Los que no llegaron a correr no aparecen.
@@ -186,7 +193,7 @@ export function resolveCriteria(
       source: 'check',
       detail: result.timedOut
         ? `timed out after ${result.elapsedMs}ms`
-        : `exit ${result.exitCode}${pass ? '' : `, expected ${expected}`}`,
+        : `exit ${result.exitCode}${pass ? '' : `, expected ${expected}${failureReason(result.stderr)}`}`,
     })
   }
   const lines = new Map<number, { line: string; pass: boolean; target?: string }>()

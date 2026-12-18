@@ -12,7 +12,7 @@ import type {
 import { AgentComposer, type AgentComposerProps } from '../common/AgentComposer'
 import { RoleChoiceCard } from '../thread/RoleChoiceCard'
 import { TaskCard } from '../thread/TaskCard'
-import { OrchestDevWorkspace } from './OrchestDevWorkspace'
+import { dropsPendingOnAgentChange, OrchestDevWorkspace } from './OrchestDevWorkspace'
 import { type SessionTabs, visibleSessionTabs } from './session-tabs'
 
 type WorkspaceProps = Parameters<typeof OrchestDevWorkspace>[0]
@@ -322,4 +322,11 @@ test('Dev forwards the coding preference to its task cards', () => {
     })
     expect(cards[0].props.codes).toBe(codes)
   }
+})
+
+test('el primer mensaje de una pestaña nueva no se descarta cuando se crea su sesión', () => {
+  expect(dropsPendingOnAgentChange(undefined, 'session-new')).toBe(false)
+  expect(dropsPendingOnAgentChange('a', 'a')).toBe(false)
+  expect(dropsPendingOnAgentChange('a', 'b')).toBe(true)
+  expect(dropsPendingOnAgentChange('a', undefined)).toBe(true)
 })

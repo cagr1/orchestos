@@ -1892,6 +1892,9 @@ export default function App() {
   }
 
   const devSendLock = useRef(false)
+  // La pestaña nueva toma el id de su sesión al primer envío; la vista conserva su key para no
+  // remontarse y perder el mensaje optimista mientras corre el primer turno.
+  const devTabKeys = useRef(new Map<string, string>())
   const handleDevSendMessage: typeof handleSendMessage = async (
     content,
     attachments,
@@ -1924,6 +1927,7 @@ export default function App() {
         setActiveThreadId(thread.id)
         // USO.48: el effort elegido en la pestaña nueva sigue en la sesión que se crea al enviar.
         moveComposerEffort(`new:${currentProject.id}`, resolvedThread.id)
+        if (activeDevTab?.type === 'new') devTabKeys.current.set(resolvedThread.id, activeDevTab.id)
         updateDevTabs(currentProject.id, (tabs) =>
           convertNewTab(tabs, activeDevTab?.id ?? null, resolvedThread.id),
         )
@@ -2952,7 +2956,11 @@ export default function App() {
                         codes={codes}
                         language={language}
                         mode={mode === 'settings' ? 'dev' : mode}
-                        key={activeDevTab?.id ?? activeProjectId}
+                        key={
+                          (activeDevTab && devTabKeys.current.get(activeDevTab.id)) ??
+                          activeDevTab?.id ??
+                          activeProjectId
+                        }
                         activeProject={currentProject}
                         activeAgent={activeAgent}
                         obscured={mode === 'settings'}
