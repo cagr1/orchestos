@@ -9,7 +9,10 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
 **Objetivo (12-15): igualar a Claude Code.** **Prioridad (Carlos 12-17): cerrar los errores de las pruebas.**
-Cerrado 12-18 en vivo: USO.93.2 (`6dcde0d5`), 93.3 (`92197541`) y 93.4 (`cb81cf0e`). USO.109 con GO y spec.
+Cerrado 12-18: USO.93.2–93.4 (`6dcde0d5`, `92197541`, `cb81cf0e`); USO.109 código + Claude en vivo (`fbe0234c`,
+sigue abierto); NAT.1 hilo de Codex no efímero, la imagen llega al proyecto (`4082a57a`); foto del proyecto con
+`.orchestos/` ignorado (`84d15666`). **Principio NAT (Carlos 12-18, GO):** guiar a los agentes con meta verificable, no
+apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`docs/done/evidence/DIAG-harness-macro-astra.md`).
 
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
@@ -45,7 +48,7 @@ Cerrado 12-18 en vivo: USO.93.2 (`6dcde0d5`), 93.3 (`92197541`) y 93.4 (`cb81cf0
 - ¿Borrar los rastros de prueba 12-17/18? Mensajes "PRUEBA-DESAPARECE" (chat general y prueba1), 2 sesiones
   "Prueba de OrchestOS (USO.93.1)", tareas `chat-7a5c66af`/`chat-cd32d858` y en prueba1 `notes/live-check*.md`,
   `notes/{followup,verifier}-check.md` y `notes/integration-check*.md`.
-- GO para pasar "notas de versión" (`IDEAS.md`) a `PLAN.md`; recomendación: tras USO.109.
+- GO para pasar "notas de versión" (`IDEAS.md`) a `PLAN.md`; recomendación: tras el lote de arreglos.
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.2 lo toca)
 - USO.88 (cierre tras `result` con hijo en segundo plano): la corrida 9 murió por cupo antes de probarlo.
