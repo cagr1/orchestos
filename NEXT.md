@@ -10,8 +10,8 @@ curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
 **Objetivo (12-15): igualar a Claude Code** — una copia exacta de una web de Awwwards salió en OrchestOS (12-15, Carlos).
 Cerrado 12-17 23h: Update ya no falla con "port 4242 is still in use" (`b56efd39`); Carlos reinició y anduvo.
-Cerrado 12-18: USO.93.3 (fallo del verificador pausa sin cobrar; 4 de 5 hallazgos de `qa` corregidos).
-Cerrado 12-18: USO.93.2 (rescatado del worktree borrado, revisado, 4 defectos de `qa` corregidos, en vivo).
+Cerrado 12-18: USO.93.2 (`6dcde0d5`, rescatado del worktree borrado, 4 defectos de `qa` corregidos, en vivo) y
+USO.93.3 (`92197541`, fallo del verificador pausa sin cobrar, en vivo). Abierto USO.109 con GO y spec (`ee5295ba`).
 Cerrado 12-17 noche: Prueba5 (sitio aprobado e integrado), `ecede1da`, USO.93 con GO (`a1a765c1`), USO.93.1 (`19d7e4da`).
 **Prioridad de Carlos (12-17): cerrar los errores que van saliendo en las pruebas.**
 
@@ -20,7 +20,8 @@ Cerrado 12-17 noche: Prueba5 (sitio aprobado e integrado), `ecede1da`, USO.93 co
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. **USO.93** (`docs/specs/USO.93-orquestacion-visible.md`, GO 12-17): 93.1, 93.2 y 93.3 cerrados (12-18, en vivo).
    Sigue **93.4** lo aprobado entra solo si pasan gates, base vigente y sin conflictos.
-   Luego **USO.109** (GO 12-18): ningún CLI encerrado en su proyecto; mismas capacidades para todos.
+   Luego **USO.109** (GO 12-18, spec `docs/specs/USO.109-spec.md`): ningún CLI encerrado en su proyecto; mismas
+   capacidades para todos.
 2. **Errores de las pruebas, sin ítem aún:** Run desde el dashboard pone `retry_count` en 0 aunque el intento ya se
    gastó (`tasks.ts:697`, hallazgo `qa` 93.3); el primer turno dice "Todavía no se ha ejecutado… o te pedirá
    aprobarla" aunque la tarea arrancó sola (12-18); DeepSeek en la tarea del sitio llegó a 209k/128k de contexto
@@ -35,7 +36,9 @@ Cerrado 12-17 noche: Prueba5 (sitio aprobado e integrado), `ecede1da`, USO.93 co
 ## Decisiones pendientes
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.
 - ¿Borrar los rastros de prueba de la sesión 12-17? Mensajes "PRUEBA-DESAPARECE" (chat general "Tu eres una
-  agente…" y prueba1), 2 sesiones "Prueba de OrchestOS (USO.93.1)" y `prueba1/notes/live-check*.md`.
+  agente…" y prueba1), 2 sesiones "Prueba de OrchestOS (USO.93.1)", `prueba1/notes/live-check*.md`, y de 12-18
+  `prueba1/notes/{followup,verifier}-check.md` con sus tareas `chat-7a5c66af` y `chat-cd32d858`.
+- GO para pasar "notas de versión" (`IDEAS.md`) a `PLAN.md`; recomendación: tras USO.109.
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.2 lo toca)
 - USO.88 (cierre tras `result` con hijo en segundo plano): la corrida 9 murió por cupo antes de probarlo.
