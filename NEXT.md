@@ -8,8 +8,8 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 **Regla de alcance (Carlos, 12-16): nada nuevo hasta cerrar `PLAN.md`.** Solo entra lo que nace de un ítem en
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
-**Objetivo (12-15): igualar a Claude Code.** Cerrado 12-18: USO.93.2, 93.3 y 93.4 (en vivo; detalle en `PLAN.md`
-y git). Abierto USO.109 con GO y spec. **Prioridad (Carlos 12-17): cerrar los errores de las pruebas.**
+**Objetivo (12-15): igualar a Claude Code.** **Prioridad (Carlos 12-17): cerrar los errores de las pruebas.**
+Cerrado 12-18 en vivo: USO.93.2 (`6dcde0d5`), 93.3 (`92197541`) y 93.4 (`cb81cf0e`). USO.109 con GO y spec.
 
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
@@ -33,9 +33,9 @@ y git). Abierto USO.109 con GO y spec. **Prioridad (Carlos 12-17): cerrar los er
 
 ## Decisiones pendientes
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.
-- ¿Borrar los rastros de prueba de la sesión 12-17? Mensajes "PRUEBA-DESAPARECE" (chat general "Tu eres una
-  agente…" y prueba1), 2 sesiones "Prueba de OrchestOS (USO.93.1)", `prueba1/notes/live-check*.md`, y de 12-18
-  `prueba1/notes/{followup,verifier}-check.md` con sus tareas `chat-7a5c66af` y `chat-cd32d858`.
+- ¿Borrar los rastros de prueba 12-17/18? Mensajes "PRUEBA-DESAPARECE" (chat general y prueba1), 2 sesiones
+  "Prueba de OrchestOS (USO.93.1)", tareas `chat-7a5c66af`/`chat-cd32d858` y en prueba1 `notes/live-check*.md`,
+  `notes/{followup,verifier}-check.md` y `notes/integration-check*.md`.
 - GO para pasar "notas de versión" (`IDEAS.md`) a `PLAN.md`; recomendación: tras USO.109.
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.2 lo toca)
