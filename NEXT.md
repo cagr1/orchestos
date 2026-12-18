@@ -9,18 +9,17 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
 **Objetivo (12-15): igualar a Claude Code.** **Prioridad (Carlos 12-17): cerrar los errores de las pruebas.**
-Cerrado 12-18: USO.93.2–93.4 (`6dcde0d5`, `92197541`, `cb81cf0e`); USO.109 (`fbe0234c`, cerrado con Codex en vivo); NAT.1 hilo de Codex no efímero, la imagen llega al proyecto (`4082a57a`); foto del proyecto con
-`.orchestos/` ignorado (`84d15666`). **Principio NAT (Carlos 12-18, GO):** guiar a los agentes con meta verificable, no
+Cerrado 12-18: USO.93.2–93.4 (`6dcde0d5`, `92197541`, `cb81cf0e`); USO.109 (`fbe0234c` + `a6f77ce7`: Codex en vivo en Manual, el candado de la tarea se suelta); NAT.1 hilo de Codex no efímero, la imagen llega al proyecto (`4082a57a`); foto del proyecto con
+`.orchestos/` ignorado (`84d15666`); reparto por capacidad: tarea que pide imágenes va a Codex (`dfd1e18c`).
+Excel/texto/PDF los escribe cualquier agente por código (probado en vivo con Claude: `.xlsx` con fórmulas); la
+verificación solo comprueba que existan salvo criterio ejecutable. **Principio NAT (Carlos 12-18, GO):** guiar a los agentes con meta verificable, no
 apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`docs/done/evidence/DIAG-harness-macro-astra.md`).
 
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. **Lote de arreglos antes de relanzar Prueba6** (Carlos 12-18: "terminar los arreglos para volver a probar todo").
-   Pedido de Prueba6 en `docs/done/evidence/PRUEBA6-pedido.md`; fotos en `prueba6/fotos/`. En este orden:
-   1. ~~Foto del proyecto con `.orchestos/` ya en `.gitignore` (git 2.50)~~ — cerrado 12-18 (`sandbox.ts`, test).
-   2. ~~Reparto por capacidad~~ — cerrado 12-18 (`needs: image_generation` → Codex; `docs/done/bloque-NAT.md`).
-   3. ~~Codex en tareas Manual / USO.109~~ — cerrado 12-18 (en vivo; candado de la tarea se suelta).
+   Pedido de Prueba6 en `docs/done/evidence/PRUEBA6-pedido.md`; fotos en `prueba6/fotos/`. 1–3 cerrados (Rumbo). En orden:
    4. **VER.5.3** — una aprobación pendiente no cuelga la tarea en silencio.
    5. **Tarjeta de tarea fallida antes de arrancar**: muestra `unknown/unknown` y "Full access: API can't ask per
       action yet" (`taskCards.ts:237`) aunque el motor era Claude.
