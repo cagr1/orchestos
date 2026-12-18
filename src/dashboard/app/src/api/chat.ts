@@ -45,6 +45,7 @@ export interface ChatActivityRow {
 }
 
 export interface ChatMessageRow {
+  origin?: 'task-event'
   sessionMessage?: {
     id: string
     toSessionId: string
@@ -222,6 +223,7 @@ export interface TimelineResponse {
     createdAt: string
   }>
   pending: boolean
+  followupPending?: boolean
   events: Array<
     | InboundSessionMessage
     | { kind: 'turn'; at: string; turnId: string }
@@ -318,6 +320,7 @@ export function mapMessage(row: ChatMessageRow): ChatMessage {
     id: String(row.id),
     taskId: row.taskId ?? undefined,
     role: row.role,
+    origin: row.origin,
     content: row.content,
     stopped: row.stopped,
     turnId: row.turnId ?? undefined,

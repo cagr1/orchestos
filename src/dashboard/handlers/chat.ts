@@ -1033,6 +1033,7 @@ export function pickAutoSkill(
 async function handleApiChat(
   req: Request,
   _fallbackProject?: DashboardProjectContext,
+  taskEvent?: { origin: 'task-event'; isCurrent: () => boolean },
 ): Promise<Response> {
   const turnStartedAt = Date.now()
   const parsed = await readBody(
@@ -1057,6 +1058,8 @@ async function handleApiChat(
     return badRequest(parsed.error)
   }
   const body = parsed.data
+  if (!taskEvent && body.requestKey?.trim().startsWith('followup:'))
+    return badRequest('requestKey is reserved')
   if (
     body.approvalMode !== undefined &&
     !['full', 'auto-edit', 'supervised'].includes(body.approvalMode as string)
@@ -1123,7 +1126,7 @@ async function handleApiChat(
   const orchestratorAssignment = orcheConfig.roles.orchestrator
   const lastSessionAssistant = session
     ? listChatMessages(session.id)
-        .filter((row) => row.role === 'assistant')
+        .filter((row) => row.role === 'assistant' && row.model)
         .at(-1)
     : undefined
   const sessionModel = lastSessionAssistant?.model
@@ -1260,7 +1263,7 @@ async function handleApiChat(
         }),
       )
       .digest('hex')
-    const claim = beginTurn({
+    const claimInput = {
       sessionId: session.id,
       projectId: session.project_id,
       requestKey,
@@ -1268,8 +1271,14 @@ async function handleApiChat(
       owner: CHAT_TURN_OWNER,
       leaseMs: chatTurnLeaseMs,
       userContent: message,
+      agent: chatAgent,
+      origin: taskEvent?.origin,
       hasAttachments: Array.isArray(body.fileIds) && body.fileIds.length > 0,
-    })
+    }
+    const claim = taskEvent
+      ? db.transaction(() => (taskEvent.isCurrent() ? beginTurn(claimInput) : null)).immediate()
+      : beginTurn(claimInput)
+    if (!claim) return turnJsonResponse({ claim: 'stale-result' }, 409)
     if (claim.kind === 'conflict') {
       return errorResponse('requestKey was already used with different message content', 409)
     }
@@ -1284,6 +1293,7 @@ async function handleApiChat(
           ageMs: blocker ? Math.max(0, Date.now() - Date.parse(blocker.created_at)) : null,
         }),
       )
+      if (taskEvent) return turnJsonResponse({ claim: claim.kind }, 409)
       return errorResponse('A response for this conversation is already being generated', 409)
     }
     if (claim.kind === 'interrupted') {
@@ -1293,9 +1303,11 @@ async function handleApiChat(
       )
     }
     if (claim.kind === 'duplicate-pending') {
+      if (taskEvent) return turnJsonResponse({ claim: claim.kind }, 409)
       return errorResponse('A response for this request is already being generated', 409)
     }
     if (claim.kind === 'duplicate-result') {
+      if (taskEvent) return turnJsonResponse({ claim: claim.kind }, 200, claim.turn.id)
       if (claim.turn.status === 'failed') {
         return jsonResponse(
           {
@@ -1676,7 +1688,13 @@ async function handleApiChat(
         hasProjectContext &&
         sessionAllowsTaskExecution(session?.mode ?? null)
       ) {
-        const requested = await requestTaskRun(runProposal, root, project.id, session?.id)
+        // The task can change while the model answers a task event; an old result must not relaunch it.
+        const requested =
+          taskEvent && !taskEvent.isCurrent()
+            ? {
+                error: 'run_task: the task changed while you were answering; it was not relaunched',
+              }
+            : await requestTaskRun(runProposal, root, project.id, session?.id)
         autoTask = 'id' in requested ? { ...requested, queued: [] } : requested
       }
       const chainNote =
@@ -1688,11 +1706,9 @@ async function handleApiChat(
           ? '\n\n⚠ No task created: every output file is ignored by Git.'
           : autoTask && 'held' in autoTask
             ? `\n\n⏸ Created task \`${autoTask.id}\`, waiting for your approval before it runs (Manual permissions).${chainNote}`
-            : autoTask && 'id' in autoTask
-              ? `\n\n▶ Run requested for task \`${autoTask.id}\`.${chainNote}`
-              : autoTask && 'error' in autoTask
-                ? `\n\n⚠ Could not auto-create the task: ${autoTask.error}`
-                : '') +
+            : autoTask && 'error' in autoTask
+              ? `\n\n⚠ Could not auto-create the task: ${autoTask.error}`
+              : '') +
         (taskLimitReached
           ? `\n\n⚠ Task limit: ${MAX_TASKS_PER_TURN} per turn; additional proposals were not created.`
           : '')
@@ -1981,9 +1997,12 @@ async function handleApiChat(
       textBlocks.join('') +
       (isCut ? cutPrompt({ hasNextMd: existsSync(join(root, 'NEXT.md')) }) : message)
 
+    const userHistory = originalHistory.filter(
+      (entry) => !('origin' in entry && entry.origin === 'task-event'),
+    )
     const readDirs =
       hasProjectContext && !generalSession && !isCut
-        ? userReadDirsForTurn({ message, history: originalHistory }, root)
+        ? userReadDirsForTurn({ message: taskEvent ? '' : message, history: userHistory }, root)
         : []
     if (readDirs.length)
       systemPrompt += `\nThe user authorized reading these directories: ${JSON.stringify(readDirs)}. Read only; do not modify them.\n`

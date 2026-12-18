@@ -65,7 +65,7 @@ const reasons = {
     'Hay commits locales fuera de origin/master.',
   ],
   chat: ['A chat turn is active.', 'Hay un turno de chat activo.'],
-  task: ['A task run is active.', 'Hay una tarea en ejecución.'],
+  task: ['Waiting for the task run to finish.', 'Espera a que termine la tarea.'],
   updating: ['The dashboard is already updating.', 'El dashboard ya se está actualizando.'],
   current: ['The dashboard is up to date.', 'El dashboard está al día.'],
 }

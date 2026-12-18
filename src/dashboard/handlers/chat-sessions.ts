@@ -8,6 +8,7 @@ import {
   resolveChatDocument,
 } from '../../chat/documents.ts'
 import { loadOrcheConfig } from '../../config/load.ts'
+import { hasChatFollowupWork } from '../../db/chat-followups.ts'
 import {
   archiveChatSession,
   type ChatMessageRecord,
@@ -133,6 +134,7 @@ function toMessageRow(row: ChatMessageRecord): ChatMessageRow {
     id: row.id,
     sessionId: row.session_id,
     role: row.role,
+    ...(row.origin ? { origin: row.origin } : {}),
     content: row.content,
     model: row.model,
     taskId: row.task_id,
@@ -530,6 +532,7 @@ export function handleApiChatSessionTimeline(url: URL): Response {
       createdAt: command.created_at,
     })),
     pending: hasActiveTurn(id),
+    followupPending: hasChatFollowupWork(id),
     events,
   })
 }
@@ -620,11 +623,12 @@ export function handleApiChatSessionTurnStatus(url: URL): Response {
   if (!id) return errorResponse('Invalid session id', 400)
   if (!getChatSession(id)) return errorResponse('Chat session not found', 404)
   const turn = getLastTurn(id)
-  if (!turn) return jsonResponse({ kind: 'none' } satisfies ChatTurnStatusRow)
+  if (!turn || (turn.origin === 'task-event' && turn.status !== 'pending'))
+    return jsonResponse({ kind: 'none' } satisfies ChatTurnStatusRow)
   const interrupted = () =>
     jsonResponse({
       kind: 'interrupted',
-      userContent: turn.user_content,
+      userContent: turn.origin === 'task-event' ? null : turn.user_content,
       hasAttachments: turn.has_attachments === 1,
     } satisfies ChatTurnStatusRow)
   // Completed and cancelled turns already have their persisted text in chat_messages.

@@ -1,0 +1,25 @@
+{
+  "item": "USO.93.2",
+  "date": "2026-12-18",
+  "gate": "dashboard del worktree (puerto 4343) con copia de la DB real (ORCHESTOS_HOME temporal), proyecto prueba1, agentes reales",
+  "run": {
+    "session": "USO.93.2 en vivo (Dev, claude-opus-5-5)",
+    "request": "Crea y ejecuta una sola tarea: escribir notes/followup-check.md con OK",
+    "task": "chat-7a5c66af · codex/gpt-6-luna · Done, 1 file written",
+    "followup": {
+      "id": 1,
+      "outcome": "completed",
+      "status": "delivered",
+      "attempts": 0,
+      "turn_origin": "task-event"
+    },
+    "orchestrator_reply": "La tarea terminó bien… su contenido es `OK.`, con un punto al final que no pediste…",
+    "ui": { "event_bubble_visible": false, "run_requested_visible": false, "reply_visible": true }
+  },
+  "screen": "/tmp/uso932-rev/shots/dev.png",
+  "qa": "gpt-6.1-sol (delegate qa): 4 hallazgos, los 4 corregidos; 2 con test rojo→verde",
+  "limits": [
+    "Solo se probó en vivo el resultado completed; failed/paused y el tope de recuperación, por tests",
+    "El primer turno dice 'Todavía no se ha ejecutado… o te pedirá aprobarla' aunque la tarea arrancó sola (texto previo a 93.2)"
+  ]
+}

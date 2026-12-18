@@ -216,6 +216,7 @@ export interface ProjectContext {
 }
 
 export interface ChatMessage {
+  origin?: 'task-event'
   turnId?: string
   settled?: ChatTurnSettled
   sessionMessage?: {

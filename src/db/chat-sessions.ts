@@ -35,6 +35,8 @@ export interface ChatSessionRecord {
 interface StoredChatMessage {
   id: number
   session_id: string
+  agent?: string | null
+  origin?: 'task-event' | null
   role: 'user' | 'assistant'
   content: string
   model: string | null
@@ -476,7 +478,7 @@ export function rewindToUserMessage(
       if (pending) throw new ChatSessionBusyError('Chat session is busy')
       const message = db
         .query<{ id: number; content: string }, [string, number]>(
-          "SELECT id, content FROM chat_messages WHERE session_id = ? AND id = ? AND role = 'user'",
+          "SELECT id, content FROM chat_messages WHERE session_id = ? AND id = ? AND role = 'user' AND NOT EXISTS (SELECT 1 FROM chat_turns WHERE id = chat_messages.turn_id AND origin = 'task-event')",
         )
         .get(sessionId, messageId)
       if (!message) return null
@@ -502,7 +504,7 @@ export function rewindToUserMessage(
 export function listChatMessages(sessionId: string): ChatMessageRecord[] {
   return db
     .query<StoredChatMessage, string>(
-      `SELECT m.*, CASE WHEN m.role = 'assistant' AND t.status = 'cancelled' THEN 1 ELSE 0 END AS stopped
+      `SELECT m.*, t.agent, CASE WHEN m.role = 'user' THEN t.origin END AS origin, CASE WHEN m.role = 'assistant' AND t.status = 'cancelled' THEN 1 ELSE 0 END AS stopped
        FROM chat_messages m LEFT JOIN chat_turns t ON t.id = m.turn_id WHERE m.session_id = ? ORDER BY m.id ASC`,
     )
     .all(sessionId)

@@ -1660,6 +1660,46 @@ export const FUTURE_MIGRATIONS: readonly SchemaMigrationStep[] = [
         throw new Error('Migration 53 did not add runs.integrity_json')
     },
   },
+  {
+    version: 54,
+    name: 'chat-followups',
+    precondition: () => {},
+    apply: (database) => {
+      // Some historical ledgers record chat_turns before the table exists.
+      if (database.query("SELECT 1 FROM sqlite_master WHERE name = 'chat_turns'").get()) {
+        database.exec(`
+          ALTER TABLE chat_turns ADD COLUMN origin TEXT;
+          ALTER TABLE chat_turns ADD COLUMN agent TEXT;
+        `)
+      }
+      database.exec(`
+        CREATE TABLE chat_followups (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id TEXT NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+          project_id TEXT,
+          root TEXT NOT NULL,
+          task_id TEXT NOT NULL,
+          launch_id TEXT NOT NULL UNIQUE,
+          outcome TEXT NOT NULL CHECK(outcome IN ('completed', 'failed', 'interrupted', 'blocked')),
+          reason TEXT,
+          task_status TEXT NOT NULL,
+          evidence TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'delivered', 'skipped')),
+          skip_reason TEXT,
+          turn_id TEXT,
+          attempts INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL,
+          delivered_at TEXT
+        );
+        CREATE INDEX idx_chat_followups_pending ON chat_followups(status, created_at, id);
+        CREATE INDEX idx_chat_followups_task ON chat_followups(root, task_id, id);
+      `)
+    },
+    postcondition: (database) => {
+      if (!database.query("SELECT name FROM sqlite_master WHERE name = 'chat_followups'").get())
+        throw new Error('Migration 54 did not create chat_followups')
+    },
+  },
 ]
 
 function appliedVersions(database: Database): Set<number> {

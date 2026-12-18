@@ -141,7 +141,7 @@ describe('dashboard build metadata', () => {
     [{ branch: 'feature' }, 'Switch to master to update.'],
     [{ ahead: '1' }, 'Local commits are absent from origin/master.'],
     [{ chat: true }, 'A chat turn is active.'],
-    [{ task: true }, 'A task run is active.'],
+    [{ task: true }, 'Waiting for the task run to finish.'],
     [{ behind: null }, 'Could not compare with origin/master.'],
   ] as const)('reports and enforces the unsafe state %j', async (change, reason) => {
     const { handler, operations, state } = fixture()

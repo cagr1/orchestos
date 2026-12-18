@@ -25,7 +25,8 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 - [ ] **USO.93 — El usuario ve quién trabaja y el orquestador siempre vuelve con respuesta.** (Carlos 12-17, sube
   al frente) Hoy la tarea es una caja negra: el turno acaba en "Run requested", nadie vuelve a invocar al orquestador
   y los colores de rol no llegan al chat. Plan: `docs/specs/USO.93-orquestacion-visible.md` (GO 12-17). Hecho: 93.1 franja en vivo con color al pie del
-  chat (`docs/done/evidence/USO.93.1-live.json`). Sigue: 93.2 el orquestador vuelve con el resultado.
+  chat (`docs/done/evidence/USO.93.1-live.json`); 93.2 el orquestador vuelve solo al chat cuando la tarea termina, se
+  pausa o falla (`docs/done/evidence/USO.93.2-followup-live.json`). Sigue: 93.3 el fallo del verificador no consume intentos.
 - [ ] **USO.109 — Ningún CLI queda encerrado en su proyecto.** (Carlos 12-18, GO; va tras USO.93) Dentro de
   OrchestOS un CLI puede menos que el mismo CLI en la terminal: no puede guardar un aprendizaje en MemoriesMD ni usar
   `delegate investigar`. Causas: `--restricted` (H.9.2, `external.ts:649`), home aislado sin las reglas globales

@@ -1,6 +1,7 @@
 import { parseJson, z } from '../../boundary/index.ts'
 import { loadOrcheConfig } from '../../config/load.ts'
-import { appendTaskReport, type TaskReportData } from '../../db/chat-sessions.ts'
+import { insertChatFollowup } from '../../db/chat-followups.ts'
+import { appendTaskReport, getChatSession, type TaskReportData } from '../../db/chat-sessions.ts'
 import { listRunsByTaskId } from '../../db/runs.ts'
 import { db } from '../../db/sqlite.ts'
 import { settleTaskLaunch, type TaskLaunchSettled } from '../../db/task-launches.ts'
@@ -12,6 +13,7 @@ import { taskEngineForCli } from '../../run/executors/task-engines.ts'
 import { MAX_RETRIES } from '../../run/qa.ts'
 import { DIRTY_TREE_REASON_PREFIX, listDirtyFiles } from '../../run/sandbox-policy.ts'
 import { loadTasks } from '../../tasks/loader.ts'
+import { scheduleChatFollowups } from '../chat-followups.ts'
 import { recheckCutAfterTask } from '../cut-recheck.ts'
 import { runRecordToRow } from './runs.ts'
 import { INTERRUPTED_REASON } from './task-run-reconcile.ts'
@@ -135,11 +137,12 @@ function buildTaskReportData(
   root: string,
   taskId: string,
   projectId?: string | null,
-): { content: string; data: TaskReportData } {
+): { content: string; data: TaskReportData; status: string; evidence?: string } {
   const task = loadTasks(root).tasks.find((item) => item.id === taskId)
   const status = task?.status ?? 'missing'
   if (status === 'pending' && task?.retry_reason?.startsWith(DIRTY_TREE_REASON_PREFIX)) {
     return {
+      status,
       content: `✗ Task \`${taskId}\` not started · uncommitted changes in the project`,
       data: { outcome: status, dirtyFiles: listDirtyFiles(root) },
     }
@@ -212,6 +215,14 @@ function buildTaskReportData(
       ? { attempt: task.retry_count, maxAttempts: MAX_RETRIES }
       : {}
   return {
+    status,
+    evidence: evidence?.qaCriteria
+      .flatMap((criterion) => {
+        if (typeof criterion?.text !== 'string') return []
+        const verdict = criterion.unverified ? 'unverified' : criterion.pass ? 'pass' : 'fail'
+        return `${verdict}: ${bounded(criterion.text, 256)}`
+      })
+      .join('\n'),
     content: `${headline}\n\n> ${summary || 'No run was recorded.'}`,
     data: {
       outcome,
@@ -244,12 +255,34 @@ export function settleTaskRun(
     db.transaction(() => {
       if (!deleteTaskRunWatch(row)) return
       if (row.launch_id) settleTaskLaunch(row.launch_id, result.outcome, result.reason)
-      if (row.session_id && appendReport) {
-        const report = buildTaskReportData(row.root, row.task_id, row.project_id)
+      if (!row.session_id) return
+      const report = appendReport
+        ? buildTaskReportData(row.root, row.task_id, row.project_id)
+        : null
+      if (row.launch_id && getChatSession(row.session_id)) {
+        insertChatFollowup({
+          session_id: row.session_id,
+          project_id: row.project_id,
+          root: row.root,
+          task_id: row.task_id,
+          launch_id: row.launch_id,
+          outcome: result.outcome,
+          reason: result.reason ?? report?.data.diagnosis?.cause ?? null,
+          task_status: report?.status ?? 'missing',
+          evidence: bounded(
+            [report?.data.summary, report?.evidence && `Acceptance criteria:\n${report.evidence}`]
+              .filter(Boolean)
+              .join('\n'),
+            6000,
+          ),
+        })
+      }
+      if (report && appendReport) {
         appendReport(row.session_id, row.task_id, report.content, report.data)
         recheckCutAfterTask(row.session_id, row.root)
       }
     }).immediate()
+    if (row.session_id) scheduleChatFollowups()
   } catch (error) {
     console.error('Could not settle task run', error)
   }

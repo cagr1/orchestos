@@ -13,6 +13,7 @@ import {
   getDefaultChatAgent,
   getSessionContext,
   getTimeline,
+  mapMessage,
   rewindSession,
   type TimelineResponse,
 } from '../../api/chat'
@@ -121,7 +122,6 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null)
   const [documentError, setDocumentError] = useState<string | null>(null)
   const [isWorking, setIsWorking] = useState(false)
-  const working = isWorking || thread?.running === true
   // Ref: el padre pasa una flecha nueva en cada render y no debe reiniciar el poll.
   const onTurnSettledRef = useRef(onTurnSettled)
   onTurnSettledRef.current = onTurnSettled
@@ -145,7 +145,6 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
     null,
   )
   const lastProjectId = useRef(thread?.projectId)
-  const [liveTimeline, setLiveTimeline] = useState<TimelineResponse | null>(null)
   const [composerModel, setComposerModel] = useState('')
 
   useEffect(() => {
@@ -176,7 +175,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
     }
   }, [thread?.projectId, projectExists])
 
-  const messages = thread?.messages || []
+  const loadedMessages = thread?.messages || []
   // UI.24.5 — una tarjeta por tarea; los reportes posteriores la alimentan y no son burbujas
   const taskCards = buildTaskCards([], busyReportActions)
   const runReportAction = (messageId: string, action: () => void | Promise<void> | undefined) => {
@@ -195,6 +194,20 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
       .finally(() => setBusyReportActions((prev) => ({ ...prev, [messageId]: false })))
   }
   const sessionId = thread?.id
+  const [polled, setPolled] = useState<{ sessionId: string; timeline: TimelineResponse } | null>(
+    null,
+  )
+  const liveTimeline = polled && polled.sessionId === sessionId ? polled.timeline : null
+  const working = isWorking || (liveTimeline?.pending ?? thread?.running === true)
+  const lastMessageId = useRef<string | undefined>(undefined)
+  lastMessageId.current = loadedMessages.findLast((message) => message.origin !== 'task-event')?.id
+  const newReports = liveTimeline?.messages.filter(
+    (row) => row.taskReport && !loadedMessages.some(({ id }) => id === String(row.id)),
+  )
+  const messages = newReports?.length
+    ? [...loadedMessages, ...newReports.map(mapMessage)]
+    : loadedMessages
+  const pollFast = working || liveTimeline?.followupPending === true
   const messagesLoaded = thread?.messagesLoaded !== false
   // UI.24.7 — la entrada se decide una vez por instancia (la ref) con un registro de módulo
   // que sobrevive a los re-montajes; `markEntered` corre tras el commit.
@@ -244,31 +257,37 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
   useEffect(() => stickToBottom(), [sessionId, stickToBottom])
 
   useEffect(() => {
-    if (!working || !sessionId || !projectExists) {
-      setLiveTimeline(null)
-      return
-    }
+    if (!sessionId || !projectExists) return
     let disposed = false
     let controller: AbortController | null = null
     const refresh = () => {
-      controller?.abort()
+      if (controller) return
       controller = new AbortController()
       void getTimeline(sessionId, thread?.projectId ?? null, controller.signal)
         .then((timeline) => {
           if (disposed) return
-          setLiveTimeline(timeline)
-          if (!isWorking && !timeline.pending) onTurnSettledRef.current?.()
+          setPolled({ sessionId, timeline })
+          const last = timeline.messages.findLast((message) => message.origin !== 'task-event')
+          if (
+            !isWorking &&
+            !timeline.pending &&
+            (working || (last && String(last.id) !== lastMessageId.current))
+          )
+            onTurnSettledRef.current?.()
         })
         .catch(() => {})
+        .finally(() => {
+          controller = null
+        })
     }
     refresh()
-    const timer = window.setInterval(refresh, 300)
+    const timer = window.setInterval(refresh, pollFast ? 300 : 5000)
     return () => {
       disposed = true
       controller?.abort()
       window.clearInterval(timer)
     }
-  }, [working, isWorking, sessionId, thread?.projectId, projectExists])
+  }, [working, pollFast, isWorking, sessionId, thread?.projectId, projectExists])
   const liveText = liveTimeline?.live?.text ?? ''
   const liveMode = useRef<EntranceMode | null>(null)
   if (!liveText) liveMode.current = null
@@ -446,7 +465,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                 className="max-w-3xl lg:max-w-4xl mx-auto flex flex-col gap-2"
               >
                 {messages
-                  .filter((msg) => !taskCards.hidden.has(msg.id))
+                  .filter((msg) => msg.origin !== 'task-event' && !taskCards.hidden.has(msg.id))
                   .map((msg) => {
                     const isUser = msg.role === 'user'
 

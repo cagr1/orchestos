@@ -144,7 +144,8 @@ function buildExchanges(timeline: TimelineResponse | null): DevExchangeData[] {
       steps: turn.steps,
       commands: [] as TimelineResponse['commands'],
       userMessage: timeline.messages.find(
-        (message) => message.role === 'user' && message.turnId === turn.id,
+        (message) =>
+          message.role === 'user' && message.origin !== 'task-event' && message.turnId === turn.id,
       ),
       assistantMessage: timeline.messages.find(
         (message) => message.role === 'assistant' && message.turnId === turn.id,
@@ -153,7 +154,7 @@ function buildExchanges(timeline: TimelineResponse | null): DevExchangeData[] {
     .sort((a, b) => Date.parse(a.turn?.createdAt ?? '') - Date.parse(b.turn?.createdAt ?? ''))
   const turnExchanges = new Map(exchanges.map((exchange) => [exchange.id, exchange]))
   const legacyMessages = timeline.messages.filter((message) => {
-    if (message.turnId || message.cutReport) return false
+    if (message.turnId || message.cutReport || message.origin === 'task-event') return false
     if (message.role !== 'user') return true
     const next = timeline.messages.find((candidate) => candidate.id === message.id + 1)
     const exchange =
@@ -459,7 +460,8 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
     }
     void refreshTimeline()
     // USO.3: quieta basta cada 5 s; un turno en curso sigue a 300 ms.
-    const pollInterval = sessionStatus === 'working' || timeline?.pending ? 300 : 5000
+    const pollInterval =
+      sessionStatus === 'working' || timeline?.pending || timeline?.followupPending ? 300 : 5000
     const timer = window.setInterval(() => void refreshTimeline(), pollInterval)
     return () => {
       disposed = true
@@ -471,6 +473,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
     activeAgent?.projectId,
     sessionStatus,
     timeline?.pending,
+    timeline?.followupPending,
     onTimelinePending,
     mode,
   ])

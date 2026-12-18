@@ -14,6 +14,7 @@ import { stopCodexAppServers } from '../run/executors/codex-app-server.ts'
 import { killAllTrees } from '../run/process-tree.ts'
 import { startStorageRetention } from '../storage/retention.ts'
 import { guardRequest, loadOrCreateDashboardToken, withPageToken } from './auth-token.ts'
+import { scheduleChatFollowups, startChatFollowups } from './chat-followups.ts'
 import {
   describeDevStart,
   devProcessInfo,
@@ -1130,10 +1131,11 @@ export function startServer(
   const storageRetention = startStorageRetention()
   const stop = server.stop.bind(server)
   // R.8.4 — cierra los reportes de runs que el reinicio anterior dejó a medias.
+  const stopFollowups = startChatFollowups(handleApiChat)
   let taskRunReconcile: { stop(): void } | null = null
   try {
     reconcileChatTurns()
-    taskRunReconcile = reconcileTaskRuns()
+    taskRunReconcile = reconcileTaskRuns({ drainFollowups: scheduleChatFollowups })
   } catch (error) {
     console.error('[dashboard] Could not reconcile task runs', error)
   }
@@ -1155,6 +1157,7 @@ export function startServer(
   const stopWithCodex = (...args: any[]) => {
     if (!stopped) {
       stopped = true
+      stopFollowups()
       taskRunReconcile?.stop()
       storageRetention.stop()
       uninstallSignals()

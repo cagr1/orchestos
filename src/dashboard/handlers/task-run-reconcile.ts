@@ -57,6 +57,7 @@ interface ReconcileOptions {
   launch?: typeof spawnTaskRun
   probe?: RunnerProbe
   pollMs?: number
+  drainFollowups?: () => void
   /** Inyectable para tests: por defecto un `setInterval` con `unref`. */
   schedule?: (fn: () => void, ms: number) => { stop(): void }
 }
@@ -211,7 +212,8 @@ export function reconcileTaskRuns(options: ReconcileOptions = {}): { stop(): voi
         console.error(`Could not reconcile task run ${row.task_id}`, error)
       }
     }
-    if (watching === 0) stop()
+    options.drainFollowups?.()
+    if (watching === 0 && !options.drainFollowups) stop()
     else if (!poller) poller = schedule(pass, pollMs)
   }
 
