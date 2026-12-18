@@ -5,6 +5,11 @@ Code, harness liviano). Detalle de cada una (`#N`): `docs/done/ideas-2026-07.md`
 
 ## Próximas
 
+- **Notas de versión profesionales** — cada versión (hoy `0.12.0`, tag `v0.12`) con su "Qué hay de nuevo": mejoras y
+  correcciones en lenguaje de usuario, agrupadas (Nuevo / Mejorado / Corregido), sin IDs internos ni jerga. Fuente
+  mecánica: commits `feat`/`fix` desde el tag anterior + cierres de `docs/done/`; se muestran en el dashboard tras
+  "Update" y en `CHANGELOG.md`. Sirve igual para la futura versión de escritorio (Carlos, 2026-12-18).
+
 - **Comparar harnesses: OrchestOS vs Claude Code vs Codex directo** — misma tarea en tres copias del proyecto (mismo
   commit, pedido, modelo y esfuerzo); medir tokens por tipo (entrada, cache read, salida) en dólares equivalentes,
   rondas hasta un resultado aceptable, tiempo y calidad; 2–3 corridas por harness. Usage ya lee los transcripts de
