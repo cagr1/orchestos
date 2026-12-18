@@ -26,6 +26,15 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   al frente) Hoy la tarea es una caja negra: el turno acaba en "Run requested", nadie vuelve a invocar al orquestador
   y los colores de rol no llegan al chat. Plan: `docs/specs/USO.93-orquestacion-visible.md` (GO 12-17). Hecho: 93.1 franja en vivo con color al pie del
   chat (`docs/done/evidence/USO.93.1-live.json`). Sigue: 93.2 el orquestador vuelve con el resultado.
+- [ ] **USO.109 — Ningún CLI queda encerrado en su proyecto.** (Carlos 12-18, GO; va tras USO.93) Dentro de
+  OrchestOS un CLI puede menos que el mismo CLI en la terminal: no puede guardar un aprendizaje en MemoriesMD ni usar
+  `delegate investigar`. Causas: `--restricted` (H.9.2, `external.ts:649`), home aislado sin las reglas globales
+  (R.8.5.1, `cli-registry.ts:84`), web en Dev solo para Claude (USO.102, `turn-policy.ts:97`) y nada para los demás
+  CLI. Decisión: (a) cada CLI lee y escribe con los permisos de tu usuario, como en la terminal; (b) carga
+  `~/.claude/CLAUDE.md` / `~/.codex/AGENTS.md`, y el choque de R.8.5 (Codex se niega por el candado) se corrige con
+  `ORCHESTOS_ROLE=executor` + `AGENT_WRITER_TOKEN`; (c) toda capacidad (web, shell, red) se da por superficie, igual
+  para todos los motores que la soporten. Revierte H.9.2 y R.8.5.1. Gate: test que falla si un motor recibe menos que
+  otro en la misma superficie + en vivo: desde un proyecto, cada CLI escribe una nota en MemoriesMD e investiga.
 - [ ] **VER.5.3 — Una aprobación pendiente no cuelga la tarea en silencio.** Prueba4 12-17: DeepSeek pidió escribir
   un script fuera del proyecto; corrida lanzada por CLI, nadie podía aprobar y quedó 20 min esperando sin aviso.
 - [ ] **VER.5.4 — OpenCode reanuda su sesión al reintentar.** (hallazgo qa 12-17) Con `resume.session_id`, las dos

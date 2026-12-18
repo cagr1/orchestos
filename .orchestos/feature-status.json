@@ -12,6 +12,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.109",
+      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
+      "block": "3. Tarea y verificador",
+      "title": "Ningún CLI queda encerrado en su proyecto",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "VER.5.3",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "3. Tarea y verificador",

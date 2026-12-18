@@ -17,13 +17,13 @@ Cerrado 12-17 noche: Prueba5 (sitio aprobado e integrado), `ecede1da`, USO.93 co
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. **USO.93** (`docs/specs/USO.93-orquestacion-visible.md`, GO 12-17): **93.2 a medias** — spec
-   `docs/specs/USO.93.2-spec.md` delegado a `criterio` (Codex sol) 12-17 22:0x; seguía corriendo al cortar. Su diff
-   está **sin commitear en el worktree** `.claude/worktrees/uso-93-2-orquestador-vuelve` (rama
-   `worktree-uso-93-2-orquestador-vuelve`; log `/tmp/uso932-criterio.log`): tabla `chat_followups`, despachador
-   `src/dashboard/chat-followups.ts`, prompt `src/prompts/task-followup.ts`, cambios en chat/Dev/dashboard-build.
-   Siguiente: entrar a ese worktree (`EnterWorktree` path), leer el reporte del ejecutor, revisar el diff (criterio →
+   `docs/specs/USO.93.2-spec.md`, ejecutado por `criterio` (Codex sol) 12-17; su worktree desapareció sin integrar
+   (12-18). El diff se rescató de `/tmp/uso-93-2-gates/USO.93.2.patch` en la rama local **`rescate-uso-93-2`**
+   (21 archivos; reporte del ejecutor al final de `/tmp/uso932-criterio.log`: 4082 tests en verde).
+   Siguiente: worktree nuevo desde esa rama, leer el reporte del ejecutor, revisar el diff (criterio →
    lo lee el cerebro; `qa`), tsc + lint + `bun run test:coverage`, en vivo (tarea pausada → el orquestador vuelve
    solo), commit e integrar. Luego **93.3** fallo del verificador no consume intentos (INS-2026-042) → **93.4** lo aprobado entra solo si pasan gates, base vigente y sin conflictos.
+   Luego **USO.109** (GO 12-18): ningún CLI encerrado en su proyecto; mismas capacidades para todos.
 2. **Errores de las pruebas, sin ítem aún:** DeepSeek en la tarea del sitio llegó a 209k/128k de contexto
    (`prueba5/runs/2026-12-18-01-52.log`); "QA no pudo revisar: claude not found in PATH" (00:44Z) sin causa
    (`~/.local/bin` estaba en el PATH); la franja de 93.1 no muestra actividad de Codex (no emite `agent_activity`).
