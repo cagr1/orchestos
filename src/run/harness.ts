@@ -37,6 +37,7 @@ import { loadInstalledSkill, resolveGates } from '../skills/catalog.ts'
 import { loadSpec } from '../spec/store.ts'
 import { tasksExist, updateTaskStatus } from '../tasks/loader.ts'
 import type { Task } from '../tasks/schema.ts'
+import { writeImagePreviews } from '../verify/image-previews.ts'
 import { resolveVerifyPath, verifyTaskDir } from '../verify/shots.ts'
 import { detectWeb, servedTaskWebPages } from '../verify/web.ts'
 import { createApprovalRun, finishApprovalRun } from './approvals.ts'
@@ -1575,6 +1576,26 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         log.info('qa judge equals executor model — correlated errors risk')
       emitPhase('reviewer', qaJudge.agent, qaJudge.model)
       try {
+        const qaWritten = [
+          ...contractResult.written,
+          ...[...preservedOutputs]
+            .filter((path) => !contractResult.written.some((file) => file.path === path))
+            .flatMap((path) => {
+              try {
+                const full = resolveProjectPath(ctx.effectiveRoot, path, 'read')
+                if (!existsSync(full)) return []
+                const bytes = readFileSync(full)
+                // A NUL byte marks a binary (image); other bytes stay text so literal evidence still matches.
+                return [
+                  bytes.includes(0)
+                    ? { path, content: '', binary: true }
+                    : { path, content: bytes.toString('utf-8') },
+                ]
+              } catch {
+                return []
+              }
+            }),
+        ]
         qa = await runQA({
           description: [
             ctx.task.description,
@@ -1585,19 +1606,8 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           output: ctx.task.output,
           untouchedDeclared: effective.untouchedDeclared,
           deletedPaths,
-          written: [
-            ...contractResult.written,
-            ...[...preservedOutputs]
-              .filter((path) => !contractResult.written.some((file) => file.path === path))
-              .flatMap((path) => {
-                try {
-                  const full = resolveProjectPath(ctx.effectiveRoot, path, 'read')
-                  return existsSync(full) ? [{ path, content: readFileSync(full, 'utf-8') }] : []
-                } catch {
-                  return []
-                }
-              }),
-          ],
+          written: qaWritten,
+          imagePreviews: writeImagePreviews(qaWritten, ctx.effectiveRoot, outDir),
           model: qaJudge.model,
           acceptance_criteria: forJudge,
           screenshots,

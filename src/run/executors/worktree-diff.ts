@@ -159,14 +159,15 @@ export function readWorktreeDiff(
     // readFileSync sobre un directorio tira EISDIR. isFile() lo descarta. Si en el
     // futuro hace falta descender, cambiar a readdirSync(full, { recursive: true, withFileTypes: true }).
     if (!statSync(full).isFile()) continue
-    const bytes = readFileSync(full)
-    const content = bytes.toString('utf8')
-    const binary = bytes.includes(0) || !Buffer.from(content, 'utf8').equals(bytes)
-    files.push(
-      binary ? { path: normalized, content: '', binary: true } : { path: normalized, content },
-    )
+    files.push(fileChangeFromBytes(normalized, readFileSync(full)))
   }
   return files
+}
+
+export function fileChangeFromBytes(path: string, bytes: Buffer): FileChange {
+  const content = bytes.toString('utf8')
+  const binary = bytes.includes(0) || !Buffer.from(content, 'utf8').equals(bytes)
+  return binary ? { path, content: '', binary: true } : { path, content }
 }
 
 /** Read original bytes from the same git baseline in worktree and cwd modes. */

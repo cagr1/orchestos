@@ -15,6 +15,13 @@ NINGUNA verificación mecánica corrió.
 ### {{path}}
 (binary file, not shown)
 
+## file-image
+### {{path}}
+(image, not shown here: open {{open}} to judge it. Cite {{path}} as evidence.file and describe what you see as evidence.excerpt.)
+
+## image-preview
+{{path}} with its transparent areas drawn as a checkerboard
+
 ## file
 ### {{path}}
 ```

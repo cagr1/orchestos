@@ -115,7 +115,7 @@ describe('USO.61-A3 binary and deletion evidence', () => {
         prompt = message
       }),
     })
-    expect(prompt).toContain('### image.png\n(binary file, not shown)')
+    expect(prompt).toContain('### image.png\n(image, not shown here: open image.png to judge it.')
     expect(prompt).toContain('Deleted: obsolete.txt')
   })
 })

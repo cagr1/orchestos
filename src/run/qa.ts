@@ -119,6 +119,7 @@ export function computeFileDiffs(
 }
 
 // Nombre que ninguna ruta relativa de output puede tener (no pisa un archivo real "scope-check").
+const IMAGE_FILE = /\.(png|jpe?g|webp|gif|avif)$/i
 export const SCOPE_EVIDENCE_FILE = '<scope-check>'
 const NO_SCREENSHOTS = 'no screenshots: visual criterion not checked'
 
@@ -154,12 +155,26 @@ export async function runQA(opts: {
   gateSkills?: SkillDef[]
   /** USO.55 — rutas cambiadas según git en el worktree; ya validadas contra `output`. */
   changedPaths?: string[]
+  /** VER.8 — written PNG → copy drawn over a checkerboard, so the judge sees real transparency. */
+  imagePreviews?: Record<string, string>
   untouchedDeclared?: string[]
   deletedPaths?: string[]
 }): Promise<QAVerdict> {
   // USO.55: no sumar un "\n" a un archivo que ya termina en salto (QA veía una línea vacía falsa).
+  // An API judge gets text only: it cannot open an image, so naming one proves nothing.
+  const seesImages = opts.judgeAgent !== 'api'
+  const previews = seesImages ? (opts.imagePreviews ?? {}) : {}
   const filesBlock = opts.written
-    .map((f) => qaFile(f.path, f.content, Boolean(f.binary)))
+    .map((f) =>
+      qaFile(
+        f.path,
+        f.content,
+        Boolean(f.binary),
+        seesImages && f.binary && IMAGE_FILE.test(f.path)
+          ? { preview: previews[f.path] }
+          : undefined,
+      ),
+    )
     .join('\n\n')
   const scopeBlock = opts.changedPaths ? qaScopeBlock(opts.changedPaths.join(', ') || '(none)') : ''
 
@@ -217,14 +232,16 @@ export async function runQA(opts: {
     model: opts.model,
     system,
     messages: [{ role: 'user', content: userContent + screenshotBlock }],
-    ...(screenshots.length ? { readDirs: [...new Set(screenshots.map(dirname))] } : {}),
+    ...(screenshots.length || Object.keys(previews).length
+      ? { readDirs: [...new Set([...screenshots, ...Object.values(previews)].map(dirname))] }
+      : {}),
   })
 
   const evidenceSources =
     scopeBlock && !opts.written.some((f) => f.path === SCOPE_EVIDENCE_FILE)
       ? [...opts.written, { path: SCOPE_EVIDENCE_FILE, content: scopeBlock }]
       : opts.written
-  const parsed = parseVerdict(resp.text, judged, evidenceSources, screenshots)
+  const parsed = parseVerdict(resp.text, judged, evidenceSources, screenshots, previews, seesImages)
   if (visualUnchecked) {
     let next = 0
     const fromJudge = parsed.criteria ?? []
@@ -262,6 +279,8 @@ function parseVerdict(
   expectedCriteria: JudgedCriterion[],
   written: FileChange[],
   screenshots: readonly string[],
+  previews: Record<string, string> = {},
+  seesImages = true,
 ): { verdict: 'pass' | 'fail'; reason: string; criteria?: QACriterionResult[] } {
   const parsed = parseCompleteJson(raw)
   if (parsed.parseError) {
@@ -299,6 +318,11 @@ function parseVerdict(
 
   // El juicio debe citar texto literal; la evidencia visual identifica una captura del intento.
   const byPath = new Map(written.map((f) => [f.path, f.content]))
+  const writtenImages = new Set(
+    (seesImages ? written : [])
+      .filter((f) => f.binary && IMAGE_FILE.test(f.path))
+      .flatMap((f) => (previews[f.path] ? [f.path, previews[f.path]!] : [f.path])),
+  )
 
   let identityMismatch = false
   const criteria: QACriterionResult[] = (o.criteria as unknown[]).map((c, index) => {
@@ -334,11 +358,13 @@ function parseVerdict(
     const quotesWrittenFile = (byPath.get(evidence?.file ?? '') ?? '').includes(
       evidence?.excerpt ?? '\0',
     )
+    // An image has no text to quote: the judge looked at it, so naming a written image is the evidence (VER.8).
+    const namesWrittenImage = writtenImages.has(evidence?.file ?? '')
     const evidenceIsReal =
       evidence !== undefined &&
       (kind === 'visual'
-        ? screenshots.includes(evidence.file) || quotesWrittenFile
-        : quotesWrittenFile)
+        ? screenshots.includes(evidence.file) || quotesWrittenFile || namesWrittenImage
+        : quotesWrittenFile || namesWrittenImage)
     const pass = matchesOriginal && cr.pass === true && evidenceIsReal
     return {
       text: expectedText,

@@ -353,3 +353,88 @@ describe('USO.61 — declared outputs guide QA', () => {
     )
   })
 })
+
+describe('VER.8 — a judged image is evidence by itself', () => {
+  const judgeSays = (file: string, pass = true) => ({
+    name: 'test',
+    chat: async () => ({
+      text: JSON.stringify({
+        verdict: pass ? 'pass' : 'fail',
+        reason: 'looked at it',
+        criteria: [
+          {
+            text: 'The cafe photo shows VOLCÁN on the wall',
+            pass,
+            evidence: { file, excerpt: 'the wall sign reads VOLCÁN' },
+          },
+        ],
+      }),
+      inputTokens: 1,
+      outputTokens: 1,
+      model: 'test-model',
+    }),
+  })
+  const run = (file: string, pass = true) =>
+    runQA({
+      description: 'Generate photos',
+      output: ['assets/img/cafe.jpg'],
+      written: [{ path: 'assets/img/cafe.jpg', content: '', binary: true }],
+      model: 'test-model',
+      acceptance_criteria: ['The cafe photo shows VOLCÁN on the wall'],
+      checksResults: [],
+      provider: judgeSays(file, pass),
+    })
+
+  it('keeps the judge pass when the evidence names a written image', async () => {
+    const result = await run('assets/img/cafe.jpg')
+    expect(result.verdict).toBe('pass')
+    expect(result.criteria?.[0]?.pass).toBe(true)
+  })
+  it('still fails when the cited image was not written by the task', async () => {
+    expect((await run('assets/img/other.jpg')).verdict).toBe('fail')
+  })
+  it('keeps the judge fail', async () => {
+    expect((await run('assets/img/cafe.jpg', false)).verdict).toBe('fail')
+  })
+})
+
+describe('VER.8 — an API judge cannot see images', () => {
+  it('does not accept a named image as evidence from an API judge', async () => {
+    let prompt = ''
+    const result = await runQA({
+      description: 'Generate a logo',
+      output: ['logo.png'],
+      written: [{ path: 'logo.png', content: '', binary: true }],
+      model: 'm',
+      acceptance_criteria: ['The logo is yellow'],
+      judgeAgent: 'api',
+      imagePreviews: { 'logo.png': '/tmp/x/1-logo.png' },
+      checksResults: [],
+      provider: {
+        name: 'test',
+        chat: async ({ messages }) => {
+          prompt = String(messages[0]?.content)
+          return {
+            text: JSON.stringify({
+              verdict: 'pass',
+              reason: 'ok',
+              criteria: [
+                {
+                  text: 'The logo is yellow',
+                  pass: true,
+                  evidence: { file: 'logo.png', excerpt: 'yellow' },
+                },
+              ],
+            }),
+            inputTokens: 1,
+            outputTokens: 1,
+            model: 'm',
+          }
+        },
+      },
+    })
+    expect(prompt).toContain('(binary file, not shown)')
+    expect(prompt).not.toContain('/tmp/x/1-logo.png')
+    expect(result.verdict).toBe('fail')
+  })
+})

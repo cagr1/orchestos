@@ -46,10 +46,22 @@ export const qaDeleted = (paths: string): string => `${toolText(qa, 'deleted', {
 export const qaCheckLine = (cmd: string, exitCode: number): string =>
   toolText(qa, 'check-line', { cmd, exitCode: String(exitCode) })
 export const qaChecksNone = (): string => toolText(qa, 'checks-none')
-export const qaFile = (path: string, content: string, binary: boolean): string =>
-  binary
-    ? toolText(qa, 'file-binary', { path })
-    : toolText(qa, 'file', { path, content, newline: content.endsWith('\n') ? '' : '\n' })
+export const qaFile = (
+  path: string,
+  content: string,
+  binary: boolean,
+  image?: { preview?: string },
+): string =>
+  image
+    ? toolText(qa, 'file-image', {
+        path,
+        open: image.preview
+          ? `${image.preview} (${toolText(qa, 'image-preview', { path })})`
+          : path,
+      })
+    : binary
+      ? toolText(qa, 'file-binary', { path })
+      : toolText(qa, 'file', { path, content, newline: content.endsWith('\n') ? '' : '\n' })
 export const qaUserContent = (vars: {
   description: string
   criteria: string

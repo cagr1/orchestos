@@ -137,7 +137,7 @@ test('QA con criterios, gate, alcance y borrados', async () => {
     \`\`\`
 
     ### img.png
-    (binary file, not shown)
+    (image, not shown here: open img.png to judge it. Cite img.png as evidence.file and describe what you see as evidence.excerpt.)
 
     Return your JSON verdict now."
   `)
