@@ -25,8 +25,24 @@ rol existen para ver quién actúa, no para decorar.
    steps que ya existen) y el tiempo. El texto del orquestador lleva también su color. Sin tarjeta aparte.
 3. **Un fallo del verificador no se cobra al ejecutor** (INS-2026-042): comando rechazado, binario ausente o juez
    caído → no consume intento; va directo al punto 1 como "no pude verificar: <motivo>".
-4. **Menos decisiones del usuario:** lo que el juez aprueba entra solo al proyecto (commit propio, reversible desde
-   History); "Apply" desaparece.
+4. **Menos decisiones del usuario:** lo que el juez aprueba entra solo al proyecto si además pasan los gates, la base
+   sigue vigente y no hay conflictos ni cambios ajenos tocados (commit propio, reversible desde History). Si falta
+   una condición, queda "Apply" con el motivo en una línea. Publicar (push) sigue pidiendo permiso.
+
+## Guardas del punto 1 (segunda opinión de Astra, 12-17)
+
+- Evento persistido por transición (done / paused / failed) con `chatId`, `taskId`, `runId`; se deduplica por corrida
+  y transición, y se entrega aunque el dashboard se haya reiniciado.
+- Un turno activo por chat: si el orquestador está respondiendo, el evento espera en cola; no lo interrumpe.
+- El resultado de una corrida vieja no relanza una tarea ya reemplazada o cancelada.
+- Tope de recuperaciones automáticas por causa y presupuesto por cadena; al agotarse, pausa con motivo en el chat.
+- El orquestador puede reparar un comando de verificación; cambiar lo que se pide (el criterio de aceptación) exige
+  conservar la intención del usuario.
+
+## Orden
+
+2 (colores y actividad en vivo) → 1 (el orquestador vuelve, con guardas) → 3 (fallo del verificador no se cobra) → 4.
+Cada punto se cierra con gate y captura antes del siguiente.
 
 ## Fuera
 
@@ -37,4 +53,5 @@ Recall del verificador (VER.5), escenarios ocultos (VER.4), Windows.
 Prueba6 en vivo con Carlos (carpeta vacía, "copia con identidad propia"): sin escribir nada más, el chat muestra
 cada agente con su color mientras trabaja y el orquestador vuelve solo con el resultado de cada tarea. Gate Playwright
 que lanza una tarea con fixture, la hace pausar por un criterio irrealizable y exige: bloque coloreado del ejecutor
-visible durante la corrida, intento no cobrado y un turno del orquestador posterior en el mismo chat.
+visible durante la corrida, intento no cobrado y un turno del orquestador posterior en el mismo chat. Casos: evento
+duplicado, reinicio del dashboard a mitad de la corrida, chat ocupado, tarea cancelada y conflicto al integrar.
