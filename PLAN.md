@@ -30,18 +30,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   intento (`docs/done/evidence/USO.93.3-live.json`); 93.4 lo aprobado entra solo si la base sigue vigente (re-check)
   y no pisa cambios sin guardar (pausa sin cobrar + Apply; `docs/done/evidence/USO.93.4-integracion-live.json`).
   Falta: la verificación del plan madre en Prueba6 (etapa 3).
-- [ ] **USO.109 — Ningún CLI queda encerrado en su proyecto.** (Carlos 12-18, GO; va tras USO.93) Dentro de
-  OrchestOS un CLI puede menos que el mismo CLI en la terminal: no puede guardar un aprendizaje en MemoriesMD ni usar
-  `delegate investigar`. Causas: `--restricted` (H.9.2, `external.ts:649`), home aislado sin las reglas globales
-  (R.8.5.1, `cli-registry.ts:84`), web en Dev solo para Claude (USO.102, `turn-policy.ts:97`) y nada para los demás
-  CLI. Decisión: (a) cada CLI lee y escribe con los permisos de tu usuario, como en la terminal; (b) carga
-  `~/.claude/CLAUDE.md` / `~/.codex/AGENTS.md`, y el choque de R.8.5 (Codex se niega por el candado) se corrige con
-  `ORCHESTOS_ROLE=executor` + `AGENT_WRITER_TOKEN`; (c) toda capacidad (web, shell, red) se da por superficie, igual
-  para todos los motores que la soporten. Revierte H.9.2 y R.8.5.1. Gate: test que falla si un motor recibe menos que
-  otro en la misma superficie + en vivo: desde un proyecto, cada CLI escribe una nota en MemoriesMD e investiga.
-  Hecho 12-18 (código + gates; en vivo con Claude: nota en MemoriesMD, web, reglas globales;
-  `docs/done/evidence/USO.109-live.json`). Falta: Codex en vivo (nota, web, tarea real que escribe sin negarse por el
-  candado) y liberar el candado de la tarea al terminar (hallazgo `qa`).
 - [ ] **NAT — Harness nativo: guiar a los agentes, no apretarlos.** (Carlos 12-18, GO) Cada CLI corre como en su
   terminal; OrchestOS añade worktree, aprobación, verificación y revisión. Toda diferencia con el CLI nativo justifica
   qué protege y tiene un test. Auditoría: `docs/done/evidence/DIAG-harness-macro-astra.md`. NAT.1 cerrado (`docs/done/bloque-NAT.md`).

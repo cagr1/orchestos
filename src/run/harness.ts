@@ -73,6 +73,7 @@ import { recoveryCostEntry, recoveryUsageFor } from './executors/agent-recovery.
 import { agenticEngine } from './executors/agentic.ts'
 import { actionApprovalPolicy } from './executors/cli-registry.ts'
 import { ExecutorParseError, singleShotEngine } from './executors/single-shot.ts'
+import { releaseTaskWriterLock } from './executors/task-cli-env.ts'
 import {
   cliForTaskEngine,
   engineHasCapability,
@@ -798,22 +799,26 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
             ? createApprovalRun(approvalRunId, t.id, runProjectId, policy.approvalMode)
             : undefined
         approvalRunStarted = !!approvals
-        runOutcome = await engine.run(ctx, {
-          approvals,
-          maxTokens,
-          maxIterations,
-          onStep: (event) => {
-            try {
-              insertRunStep(ctx.task.id, event, runProjectId)
-            } catch (error) {
-              console.error('Failed to persist run step', {
-                task_id: ctx.task.id,
-                type: event.type,
-                error,
-              })
-            }
-          },
-        })
+        try {
+          runOutcome = await engine.run(ctx, {
+            approvals,
+            maxTokens,
+            maxIterations,
+            onStep: (event) => {
+              try {
+                insertRunStep(ctx.task.id, event, runProjectId)
+              } catch (error) {
+                console.error('Failed to persist run step', {
+                  task_id: ctx.task.id,
+                  type: event.type,
+                  error,
+                })
+              }
+            },
+          })
+        } finally {
+          releaseTaskWriterLock(ctx.effectiveRoot)
+        }
       }
       outcome = runOutcome
       if (runOutcome.usdUnknown) for (const message of runOutcome.log) log.info(message)

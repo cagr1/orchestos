@@ -9,8 +9,7 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
 **Objetivo (12-15): igualar a Claude Code.** **Prioridad (Carlos 12-17): cerrar los errores de las pruebas.**
-Cerrado 12-18: USO.93.2–93.4 (`6dcde0d5`, `92197541`, `cb81cf0e`); USO.109 código + Claude en vivo (`fbe0234c`,
-sigue abierto); NAT.1 hilo de Codex no efímero, la imagen llega al proyecto (`4082a57a`); foto del proyecto con
+Cerrado 12-18: USO.93.2–93.4 (`6dcde0d5`, `92197541`, `cb81cf0e`); USO.109 (`fbe0234c`, cerrado con Codex en vivo); NAT.1 hilo de Codex no efímero, la imagen llega al proyecto (`4082a57a`); foto del proyecto con
 `.orchestos/` ignorado (`84d15666`). **Principio NAT (Carlos 12-18, GO):** guiar a los agentes con meta verificable, no
 apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`docs/done/evidence/DIAG-harness-macro-astra.md`).
 
@@ -21,9 +20,7 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
    Pedido de Prueba6 en `docs/done/evidence/PRUEBA6-pedido.md`; fotos en `prueba6/fotos/`. En este orden:
    1. ~~Foto del proyecto con `.orchestos/` ya en `.gitignore` (git 2.50)~~ — cerrado 12-18 (`sandbox.ts`, test).
    2. ~~Reparto por capacidad~~ — cerrado 12-18 (`needs: image_generation` → Codex; `docs/done/bloque-NAT.md`).
-   3. **Codex en tareas Manual sin escritura en `~`** (hueco de USO.109): `app-server` `taskTurn` no recibe
-      `writable_roots` (`codex-app-server.ts:1337`, `codex.ts:904`). Cerrar USO.109 con Codex en vivo y soltar el
-      candado de la tarea al terminar.
+   3. ~~Codex en tareas Manual / USO.109~~ — cerrado 12-18 (en vivo; candado de la tarea se suelta).
    4. **VER.5.3** — una aprobación pendiente no cuelga la tarea en silencio.
    5. **Tarjeta de tarea fallida antes de arrancar**: muestra `unknown/unknown` y "Full access: API can't ask per
       action yet" (`taskCards.ts:237`) aunque el motor era Claude.

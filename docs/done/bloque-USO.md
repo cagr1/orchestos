@@ -1437,3 +1437,7 @@ Movidos desde `PLAN.md` el 2026-12-15.
   color (se conserva; verificado leyendo el código, sin test). Sin cambio: reintento limpia pasos por diseño (la
   tarjeta acumula), carrera cosmética del revisor omitido al terminar, `fieldset` de radios nativo, gate con agente
   simulado (declarado). `test:coverage` 4008/0; `uso80-phases` 7/7.
+- [x] **USO.109 — Ningún CLI queda encerrado en su proyecto** (2026-12-18). Cada CLI lee y escribe con los permisos
+  del usuario, carga sus reglas globales y recibe las mismas capacidades por superficie; revierte H.9.2 y R.8.5.1
+  (`fbe0234c`). Cierre: Codex en vivo en tarea Manual (nota en `~`, web, sin negarse por el candado) y el candado de
+  la tarea se suelta al terminar el agente (`releaseTaskWriterLock`). Evidencia: `docs/done/evidence/USO.109-live.json`.

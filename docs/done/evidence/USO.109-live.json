@@ -7,8 +7,20 @@
     "web": "GSAP 3.15.1, fuente https://registry.npmjs.org/gsap/latest",
     "reglas_globales": "citó 'Idioma espejo' de ~/.claude/CLAUDE.md sin leer archivos"
   },
-  "gates": { "typecheck": "ok", "lint": "ok", "test:coverage": "4082 pass, 0 fail" },
-  "qa": "Sonnet (Codex sin cupo): 3 hallazgos; 2 corregidos con test (tareas Claude sin --add-dir ~, candado ajeno sin causa), 1 abierto (el candado de la tarea no se suelta)",
+  "gates": {
+    "typecheck": "ok",
+    "lint": "ok",
+    "test:coverage": "4082 pass, 0 fail"
+  },
+  "qa": "Sonnet (Codex sin cupo): 3 hallazgos; 2 corregidos con test (tareas Claude sin --add-dir ~, candado ajeno sin causa), 1 cerrado 12-18 (el candado de la tarea se suelta al terminar)",
   "ejecutor": "gpt-6.2-sol (delegate criterio), cortado por cupo antes del reporte; gates corridos por el cerebro",
-  "limits": ["Codex no probado en vivo (sin cupo hasta 13:38)"]
+  "limits": ["Codex en chat (no tarea) no repetido: lo cubre la sesión del 12-18 con Claude"],
+  "codex": {
+    "fecha": "2026-12-18",
+    "modo": "tarea Manual (auto-edit, app-server), gpt-6.1-terra, proyecto git temporal, CLI task run --sandbox worktree",
+    "nota_fuera_del_proyecto": "~/.orchestos-nat-check/note.md con 'home ok' + notes.md en el proyecto, commit 0c48d17, sin negarse por el candado",
+    "web": "curl https://example.com → title.txt = 'Example Domain'",
+    "candado": "releaseTaskWriterLock en finally de engine.run: suelta solo el candado que tomó este proceso, con su token exacto, en cualquier modo de sandbox; test rojo (lógica por prefijo) → verde"
+  },
+  "qa_candado": "Codex qa 12-18: 3 hallazgos; corregido 3 (--sandbox cwd en worktree enlazado no soltaba) y endurecido a token exacto; sin cambio 1 (dos corridas simultáneas de la misma tarea reanudada comparten token) y 2 (carrera de milisegundos entre leer y borrar)"
 }
