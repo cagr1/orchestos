@@ -212,9 +212,11 @@ function withWorkingTreeIndex<T>(projectRoot: string, action: (env: NodeJS.Proce
   const temporary = mkdtempSync(join(tmpdir(), 'orchestos-snapshot-'))
   const env = { ...commitEnv(process.env), GIT_INDEX_FILE: join(temporary, 'index') }
   try {
+    // git ≥2.50 rejects an exclude pathspec that names an already ignored path.
+    const ignored = git(['check-ignore', '-q', '.orchestos'], projectRoot).exitCode === 0
     for (const args of [
       ['read-tree', 'HEAD'],
-      ['add', '-A', '--', '.', ':(exclude).orchestos'],
+      ['add', '-A', '--', '.', ...(ignored ? [] : [':(exclude).orchestos'])],
     ]) {
       const result = git(args, projectRoot, env)
       if (result.exitCode !== 0) throw new Error(`Cannot snapshot working tree: ${result.stderr}`)

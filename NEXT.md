@@ -14,21 +14,27 @@ Cerrado 12-18 en vivo: USO.93.2 (`6dcde0d5`), 93.3 (`92197541`) y 93.4 (`cb81cf0
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **USO.93** (`docs/specs/USO.93-orquestacion-visible.md`, GO 12-17): 93.1 a 93.4 cerrados (12-18, en vivo); su
-   verificación de conjunto va en Prueba6, pospuesta por Carlos (12-18): el pedido real (marca "DE verde", pedido en
-   `docs/done/evidence/PRUEBA6-pedido.md`, fotos en `prueba6/fotos/`) pide imágenes que Claude no genera.
-   Causa de las imágenes perdidas: hilo efímero de Codex → **NAT** (GO 12-18), NAT.1 cerrado; relanzar Prueba6.
-   **USO.109** en master con Claude verificado en vivo; falta Codex en vivo (cupo desde 13:38) y soltar el candado
-   de la tarea al terminar.
-2. **Errores de las pruebas, sin ítem aún:** Run desde el dashboard pone `retry_count` en 0 aunque el intento ya se
-   gastó (`tasks.ts:697`, hallazgo `qa` 93.3); el primer turno dice "Todavía no se ha ejecutado… o te pedirá
-   aprobarla" aunque la tarea arrancó sola (12-18); DeepSeek en la tarea del sitio llegó a 209k/128k de contexto
-   (`prueba5/runs/2026-12-18-01-52.log`); "QA no pudo revisar: claude not found in PATH" (00:44Z) sin causa
-   (`~/.local/bin` estaba en el PATH); la franja de 93.1 no muestra actividad de Codex (no emite `agent_activity`). De 93.4: Apply en modo foto
-   (proyecto con archivos sin versionar) no deja commit y History no revierte; la foto falla con `.orchestos/` en
-   `.gitignore` en git 2.50.1 (Codex, sin reproducir); bordes del re-check: un setup que cambia archivos versionados
-   se pierde, un derivado sin seguimiento bloquea como `unexpected`, History no refleja el re-check si entró por Apply.
-3. **Etapa 3:** Prueba6 (mismo pedido sin instrucciones, carpeta vacía) → VER.5.3 → VER.5 (GO 12-17: D1 a, D2 a,
+1. **Lote de arreglos antes de relanzar Prueba6** (Carlos 12-18: "terminar los arreglos para volver a probar todo").
+   Pedido de Prueba6 en `docs/done/evidence/PRUEBA6-pedido.md`; fotos en `prueba6/fotos/`. En este orden:
+   1. ~~Foto del proyecto con `.orchestos/` ya en `.gitignore` (git 2.50)~~ — cerrado 12-18 (`sandbox.ts`, test).
+   2. **Reparto por capacidad** (NAT): una tarea que necesita generar imágenes va a un CLI que las genere; hoy va
+      por `executor_level` y cayó en Claude dos veces (prueba6 12-18). Si ningún CLI puede, se dice antes de lanzar.
+   3. **Codex en tareas Manual sin escritura en `~`** (hueco de USO.109): `app-server` `taskTurn` no recibe
+      `writable_roots` (`codex-app-server.ts:1337`, `codex.ts:904`). Cerrar USO.109 con Codex en vivo y soltar el
+      candado de la tarea al terminar.
+   4. **VER.5.3** — una aprobación pendiente no cuelga la tarea en silencio.
+   5. **Tarjeta de tarea fallida antes de arrancar**: muestra `unknown/unknown` y "Full access: API can't ask per
+      action yet" (`taskCards.ts:237`) aunque el motor era Claude.
+   6. **Errores de las pruebas**: `retry_count` a 0 al dar Run (`tasks.ts:697`); primer turno "Todavía no se ha
+      ejecutado…" con la tarea ya arrancada; DeepSeek a 209k/128k de contexto (`prueba5/runs/2026-12-18-01-52.log`);
+      "QA no pudo revisar: claude not found in PATH"; la franja de 93.1 sin actividad de Codex (`agent_activity`);
+      93.4: Apply en modo foto no deja commit y History no revierte; bordes del re-check (setup que cambia
+      versionados, derivado sin seguimiento como `unexpected`, History sin re-check por Apply).
+   7. **NAT.2 → NAT.5** (`PLAN.md`), en orden.
+   Después: Prueba6 en carpeta vacía, que cierra USO.93.
+2. Pendiente fuera del repo: `delegate` encuadra a `astra` como ejecutor ("no invoques codex/claude"); el cambio
+   (prompt de cerebro par) va en `MemoriesMD/method/bin/delegate` cuando se libere su candado.
+3. **Etapa 3:** VER.5 (GO 12-17: D1 a, D2 a,
    D3 **b**) → VER.4 → VER.6 + LRN.2. VER.5.4 en PLAN.
 4. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
 5. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.

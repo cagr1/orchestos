@@ -84,6 +84,23 @@ describe('NORTE.2.8 working tree snapshot', () => {
     }
   })
 
+  it('snapshots a project that already ignores .orchestos/ (Prueba6, git 2.50)', () => {
+    const root = snapshotFixture()
+    let worktree: Worktree | undefined
+    try {
+      writeFileSync(join(root, '.gitignore'), '.orchestos/\n')
+      writeFileSync(join(root, 'new.txt'), 'untracked\n')
+      mkdirSync(join(root, '.orchestos'), { recursive: true })
+      writeFileSync(join(root, '.orchestos', 'runtime.txt'), 'private\n')
+      worktree = createWorktree('snapshot-ignored', 'main', root)
+      expect(readFileSync(join(worktree.path, 'new.txt'), 'utf8')).toBe('untracked\n')
+      expect(existsSync(join(worktree.path, '.orchestos', 'runtime.txt'))).toBe(false)
+    } finally {
+      worktree?.cleanup()
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   for (const strategy of ['commit', 'squash'] as const) {
     it(`applies ${strategy} task changes without committing or disturbing Dev changes`, () => {
       const root = snapshotFixture()
