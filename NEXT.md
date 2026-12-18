@@ -9,21 +9,21 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
 **Objetivo (12-15): igualar a Claude Code** — una copia exacta de una web de Awwwards salió en OrchestOS (12-15, Carlos).
-Cerrado 12-17 noche (sesión Opus): Prueba5 terminada — sitio aprobado por el juez e integrado; Carlos: "el
-resultado de la página está excelente". Dev: el primer mensaje de una pestaña nueva ya no desaparece; un criterio
-fallido dice por qué (`ecede1da`). USO.93 redefinido con GO y segunda opinión de Astra (`a6b66b57`, `a1a765c1`);
-USO.93.1 franja en vivo con color al pie del chat (`19d7e4da`). Antes: VER.7 (`c28f9d1d`), VER.8 (`7edeef0f`).
+Cerrado 12-17 23h: Update ya no falla con "port 4242 is still in use" (`b56efd39`); Carlos reinició y anduvo.
+Cerrado 12-17 noche: Prueba5 (sitio aprobado e integrado), `ecede1da`, USO.93 con GO (`a1a765c1`), USO.93.1 (`19d7e4da`).
 **Prioridad de Carlos (12-17): cerrar los errores que van saliendo en las pruebas.**
 
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **USO.93** (`docs/specs/USO.93-orquestacion-visible.md`, GO 12-17), en orden: **93.2** el orquestador vuelve
-   con el resultado al terminar/pausar/fallar una tarea, con las guardas de Astra del spec (evidencia: en prueba1 el
-   orquestador acaba en "Todavía no sé si ya se creó…" y nunca vuelve; en Prueba5 dijo "no ha escrito ningún
-   archivo" a mitad de corrida) → **93.3** fallo del verificador no consume intentos (INS-2026-042) → **93.4** lo
-   aprobado entra solo si pasan gates, base vigente y sin conflictos. Dentro de 93.2: el aviso "OrchestOS x
-   available / A task run is active." dice qué pasará ("se actualiza al terminar la tarea").
+1. **USO.93** (`docs/specs/USO.93-orquestacion-visible.md`, GO 12-17): **93.2 a medias** — spec
+   `docs/specs/USO.93.2-spec.md` delegado a `criterio` (Codex sol) 12-17 22:0x; seguía corriendo al cortar. Su diff
+   está **sin commitear en el worktree** `.claude/worktrees/uso-93-2-orquestador-vuelve` (rama
+   `worktree-uso-93-2-orquestador-vuelve`; log `/tmp/uso932-criterio.log`): tabla `chat_followups`, despachador
+   `src/dashboard/chat-followups.ts`, prompt `src/prompts/task-followup.ts`, cambios en chat/Dev/dashboard-build.
+   Siguiente: entrar a ese worktree (`EnterWorktree` path), leer el reporte del ejecutor, revisar el diff (criterio →
+   lo lee el cerebro; `qa`), tsc + lint + `bun run test:coverage`, en vivo (tarea pausada → el orquestador vuelve
+   solo), commit e integrar. Luego **93.3** fallo del verificador no consume intentos (INS-2026-042) → **93.4** lo aprobado entra solo si pasan gates, base vigente y sin conflictos.
 2. **Errores de las pruebas, sin ítem aún:** DeepSeek en la tarea del sitio llegó a 209k/128k de contexto
    (`prueba5/runs/2026-12-18-01-52.log`); "QA no pudo revisar: claude not found in PATH" (00:44Z) sin causa
    (`~/.local/bin` estaba en el PATH); la franja de 93.1 no muestra actividad de Codex (no emite `agent_activity`).
