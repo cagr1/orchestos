@@ -18,24 +18,23 @@ rol (`c28f9d1d`); VER.8 — el juez aprueba imágenes y ve su transparencia (`7e
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. **Etapa 3:** Prueba5 a medias (copia de deadstockcoffee.com con identidad propia, pedido detallado: imágenes con
    Codex vía `taskAgentRules` en `prueba5/orchestos.config.yaml`, skills parallax + ink). Sesión de chat
-   `372bbf7d…`; tarea de imágenes `chat-f13f1d67…` **pausada**: 8 fotos aprobadas, `hero-fg.png` (barista
-   recortado) imposible — Codex no tiene segmentación y dejó el PNG opaco. La tarea del sitio (`…-2`, DeepSeek)
-   espera detrás. Sigue según la decisión de abajo → **Prueba6**: mismo pedido sin instrucciones ("copia con
+   `372bbf7d…`; tarea de imágenes `chat-f13f1d67…` **relanzada 12-17 20:5x** por capas: `hero-fg.png` = recorte
+   transparente que Codex ya generó (su `image_gen` tiene `transparent_background`; el PNG opaco salió de exigir
+   calce píxel a píxel con `hero-bg.jpg`), `hero-bg.jpg` se regenera sin personas; criterio 4 = `cmp` contra
+   `docs/ref/hero-fg-source.png` (el de `agent-home` se rechazaba por ruta fuera del worktree). La tarea del sitio
+   espera detrás. Al terminar → **Prueba6**: mismo pedido sin instrucciones ("copia con
    identidad propia"), carpeta vacía, para ver si genera o busca imágenes solo → VER.5.3 → VER.5 (GO 12-17: D1 a,
    D2 a, D3 **b**) → VER.4 → VER.6 + LRN.2. Criterio de Carlos (12-17): revisión sin restricciones de más; un fallo
    del verificador no se cobra al ejecutor ni en tokens (INS-2026-042). VER.5.4 en PLAN.
    **USO.93 sube de prioridad** (Carlos 12-17: "si se crea una tarea ni yo sé si los agentes trabajan"): el chat
    termina en "Run requested…" y no muestra ejecutor trabajando / juez revisando / pausada y por qué. Plan corto y
-   GO de Carlos antes de tocarlo.
+   GO de Carlos antes de tocarlo. Evidencia 12-17: la tarea estuvo 16 min pausada sin que el chat lo dijera, y el
+   mensaje "QA no pudo revisar: claude not found in PATH" (00:44Z) no se diagnosticó (`~/.local/bin` estaba en el PATH).
 2. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
 3. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
 4. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
 
 ## Decisiones pendientes
-- Prueba5, portada: (a, recomendada) quitar la capa recortada del barista — portada = `hero-bg.jpg` + titular +
-  parallax simple, aceptar las 8 fotos y seguir con la tarea del sitio; (b) instalar `rembg` para Codex.
-- Prueba4: ¿restaurar su config (sus ejecutores quedaron en OpenCode/DeepSeek; copia en `/tmp/prueba4-config.bak`)? ¿Borrar
-  el "hola" que la sesión 12-17 mandó por error a la sesión de SiteAnalitica?
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.2 lo toca)
