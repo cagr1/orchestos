@@ -851,3 +851,17 @@ el worktree y el motivo para el siguiente intento sin incrementar el contador (I
 **Por qué**: una verificación indisponible conserva el intento y entrega su motivo al orquestador
 sin incrementar el contador. Un fallo comprobado conserva la prioridad.
 **Fuente**: `docs/specs/USO.93.3-spec.md` e INS-2026-042.
+
+## 2026-12-18 America/Guayaquil — Codex (ejecutor USO.93.4)
+
+**Regla tocada**: `src/run/harness.ts`, integración del resultado de QA.
+**Clasificación**: RESPETÓ.
+**Por qué**: vuelve a ejecutar los checks sobre la base actualizada y conserva el intento si
+el resultado falla o la integración tocaría un archivo con cambios del usuario.
+**Fuente**: `docs/specs/USO.93.4-spec.md`. Contrapruebas según INS-2026-027.
+
+**Ronda 2**: el commit recoge las salidas de los checks repetidos y la aprobación con foto se
+pausa cuando cambia la base, conservando la foto y el trabajo aprobado.
+
+**Ronda 3**: los checks repetidos conservan los archivos de setup sin versionar y el historial
+lee las salidas del commit integrado.

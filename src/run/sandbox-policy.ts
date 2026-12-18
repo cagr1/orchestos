@@ -35,17 +35,25 @@ export function discardDerivedFiles(projectRoot: string, files: string[]): void 
   }
 }
 
-export function listDirtyFiles(projectRoot: string, strict = false): string[] {
-  return listDirtyFilesWithDerived(projectRoot, strict, derivedFilesFor(projectRoot))
+export function listDirtyFiles(
+  projectRoot: string,
+  strict = false,
+  allUntracked = false,
+): string[] {
+  return listDirtyFilesWithDerived(projectRoot, strict, derivedFilesFor(projectRoot), allUntracked)
 }
 
 function listDirtyFilesWithDerived(
   projectRoot: string,
   strict: boolean,
   derivedFiles: string[],
+  allUntracked = false,
 ): string[] {
   // spawn directo: `git()` recorta el stdout y comería el espacio inicial de ` M ruta`
-  const proc = Bun.spawnSync(['git', 'status', '--porcelain', '-z'], { cwd: projectRoot })
+  const proc = Bun.spawnSync(
+    ['git', 'status', '--porcelain', '-z', ...(allUntracked ? ['--untracked-files=all'] : [])],
+    { cwd: projectRoot },
+  )
   if (proc.exitCode !== 0) {
     if (strict) throw new Error(proc.stderr.toString().trim() || 'git status failed')
     return []

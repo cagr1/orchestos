@@ -8,25 +8,23 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 **Regla de alcance (Carlos, 12-16): nada nuevo hasta cerrar `PLAN.md`.** Solo entra lo que nace de un ítem en
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
-**Objetivo (12-15): igualar a Claude Code** — una copia exacta de una web de Awwwards salió en OrchestOS (12-15, Carlos).
-Cerrado 12-17 23h: Update ya no falla con "port 4242 is still in use" (`b56efd39`); Carlos reinició y anduvo.
-Cerrado 12-18: USO.93.2 (`6dcde0d5`, rescatado del worktree borrado, 4 defectos de `qa` corregidos, en vivo) y
-USO.93.3 (`92197541`, fallo del verificador pausa sin cobrar, en vivo). Abierto USO.109 con GO y spec (`ee5295ba`).
-Cerrado 12-17 noche: Prueba5 (sitio aprobado e integrado), `ecede1da`, USO.93 con GO (`a1a765c1`), USO.93.1 (`19d7e4da`).
-**Prioridad de Carlos (12-17): cerrar los errores que van saliendo en las pruebas.**
+**Objetivo (12-15): igualar a Claude Code.** Cerrado 12-18: USO.93.2, 93.3 y 93.4 (en vivo; detalle en `PLAN.md`
+y git). Abierto USO.109 con GO y spec. **Prioridad (Carlos 12-17): cerrar los errores de las pruebas.**
 
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **USO.93** (`docs/specs/USO.93-orquestacion-visible.md`, GO 12-17): 93.1, 93.2 y 93.3 cerrados (12-18, en vivo).
-   Sigue **93.4** lo aprobado entra solo si pasan gates, base vigente y sin conflictos.
-   Luego **USO.109** (GO 12-18, spec `docs/specs/USO.109-spec.md`): ningún CLI encerrado en su proyecto; mismas
-   capacidades para todos.
+1. **USO.93** (`docs/specs/USO.93-orquestacion-visible.md`, GO 12-17): 93.1 a 93.4 cerrados (12-18, en vivo); su
+   verificación de conjunto va en Prueba6. Sigue **USO.109** (GO 12-18, `docs/specs/USO.109-spec.md`): ningún CLI
+   encerrado en su proyecto; mismas capacidades para todos.
 2. **Errores de las pruebas, sin ítem aún:** Run desde el dashboard pone `retry_count` en 0 aunque el intento ya se
    gastó (`tasks.ts:697`, hallazgo `qa` 93.3); el primer turno dice "Todavía no se ha ejecutado… o te pedirá
    aprobarla" aunque la tarea arrancó sola (12-18); DeepSeek en la tarea del sitio llegó a 209k/128k de contexto
    (`prueba5/runs/2026-12-18-01-52.log`); "QA no pudo revisar: claude not found in PATH" (00:44Z) sin causa
-   (`~/.local/bin` estaba en el PATH); la franja de 93.1 no muestra actividad de Codex (no emite `agent_activity`).
+   (`~/.local/bin` estaba en el PATH); la franja de 93.1 no muestra actividad de Codex (no emite `agent_activity`). De 93.4: Apply en modo foto
+   (proyecto con archivos sin versionar) no deja commit y History no revierte; la foto falla con `.orchestos/` en
+   `.gitignore` en git 2.50.1 (Codex, sin reproducir); bordes del re-check: un setup que cambia archivos versionados
+   se pierde, un derivado sin seguimiento bloquea como `unexpected`, History no refleja el re-check si entró por Apply.
 3. **Etapa 3:** Prueba6 (mismo pedido sin instrucciones, carpeta vacía) → VER.5.3 → VER.5 (GO 12-17: D1 a, D2 a,
    D3 **b**) → VER.4 → VER.6 + LRN.2. VER.5.4 en PLAN.
 4. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).

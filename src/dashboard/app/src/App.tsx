@@ -2112,6 +2112,13 @@ export default function App() {
     const result = await listTasks(projectId)
     if (projectId === currentProject?.id) setTasks(result.tasks)
     setThreadTasks({ projectId, tasks: result.tasks })
+    // Apply añade un reporte al chat; sin recargar, la tarjeta seguiría con el motivo de la pausa.
+    const threadId = activeThread.id
+    const messages = await loadThreadMessages(threadId, projectId).catch(() => null)
+    if (messages)
+      setThreads((prev) =>
+        prev.map((item) => (item.id === threadId ? { ...item, messages } : item)),
+      )
   }
 
   const handleApproveHeldTask = (taskId: string) =>

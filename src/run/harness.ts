@@ -36,7 +36,7 @@ import { clientFromAssignment, roleClient } from '../router/role-runner.ts'
 import { loadInstalledSkill, resolveGates } from '../skills/catalog.ts'
 import { loadSpec } from '../spec/store.ts'
 import { tasksExist, updateTaskStatus } from '../tasks/loader.ts'
-import type { Task } from '../tasks/schema.ts'
+import type { Check, Task } from '../tasks/schema.ts'
 import { writeImagePreviews } from '../verify/image-previews.ts'
 import { resolveVerifyPath, verifyTaskDir } from '../verify/shots.ts'
 import { detectWeb, servedTaskWebPages } from '../verify/web.ts'
@@ -81,6 +81,7 @@ import {
 } from './executors/task-engines.ts'
 import type { ExecutorEngine, ExecutorOutcome } from './executors/types.ts'
 import {
+  fileChangeFromBytes,
   isHostToolingArtifact,
   listCommittedWorktreePaths,
   listWorktreeChanges,
@@ -113,7 +114,15 @@ import {
   uncheckedVisual,
 } from './qa.ts'
 import type { Worktree } from './sandbox.ts'
-import { createWorktree, MergeConflictError, mergeWorktreeBack, openWorktree } from './sandbox.ts'
+import {
+  createWorktree,
+  IntegrationBaseChanged,
+  IntegrationBlockedError,
+  MergeConflictError,
+  mergeWorktreeBack,
+  openWorktree,
+  rebaseWorktreeForChecks,
+} from './sandbox.ts'
 import { listDirtyFiles, resolveSandboxMode, type SandboxMode } from './sandbox-policy.ts'
 import { costBreakdownToJson } from './transcript-parser.ts'
 
@@ -203,6 +212,99 @@ export interface TaskResult {
 }
 
 // -- main ----------------------------------------------------------------------
+
+// Una base que cambia sin parar no debe dejar la corrida en un bucle.
+const MAX_BASE_CHANGES = 3
+
+function readIntegratedHistory(root: string, paths: string[], base: string, commit: string) {
+  const after: Record<string, string> = {}
+  const before: ContentSnapshot = {}
+  const written = []
+  for (const path of paths) {
+    const content = readGitBaseline(root, path, commit).content
+    after[path] = content ? createHash('sha1').update(content).digest('hex') : 'absent'
+    if (!content) continue
+    const prior = readGitBaseline(root, path, base).content
+    if (prior?.equals(content)) continue
+    before[path] = { existed: prior !== null, content: prior ?? '' }
+    written.push(fileChangeFromBytes(path, content))
+  }
+  return { after, fileDiffs: computeFileDiffs(before, written, after) }
+}
+
+async function integrateApprovedWorktree(
+  worktree: Worktree,
+  task: Task,
+  checks: Check[],
+  log: RunLogger,
+) {
+  const message = `orchestos(${task.id}): ${task.description.slice(0, 72)}`
+  let results: CheckResult[] = []
+  for (let attempt = 1; ; attempt++) {
+    try {
+      let checkedBase: string | undefined
+      if (checks.length || worktree.snapshot) {
+        const { base, rebased } = rebaseWorktreeForChecks(worktree, task.output, message)
+        checkedBase = base
+        if (rebased) {
+          results = await runChecks(checks, worktree.path, log)
+          const failures = results.filter(
+            (result, index) =>
+              result.verifierFailure ||
+              result.timedOut ||
+              result.exitCode !== (checks[index]?.expect_exit ?? 0),
+          )
+          // Como en el primer check: un fallo real del ejecutor gana sobre "no pude verificar".
+          const failure =
+            failures.find((result) => classifyCheckFailure(result) === 'executor') ?? failures[0]
+          if (failure) {
+            const classification = classifyCheckFailure(failure)
+            // Igual que en el primer check (USO.93.3): si no se pudo verificar, no se cobra al ejecutor.
+            if (classification !== 'executor')
+              return {
+                kind: 'verifier' as const,
+                reason: harnessText('verifier-unavailable', {
+                  error: `${failure.cmd} — ${classification.verifier}`.replace(/\s+/g, ' ').trim(),
+                }),
+                results,
+              }
+            const output = (
+              failure.verifierFailure ||
+              failure.stderr.trim() ||
+              failure.stdout.trim() ||
+              (failure.timedOut ? 'tiempo agotado' : `exit ${failure.exitCode}`)
+            )
+              .replace(/\s+/g, ' ')
+              .slice(-300)
+            return {
+              kind: 'check' as const,
+              reason: `la base cambió y ${failure.cmd} falla sobre ella: ${output}`,
+              results,
+            }
+          }
+        }
+      }
+      const commitSha = mergeWorktreeBack(worktree, 'commit', message, task.output, {
+        protectUserChanges: true,
+        checkedBase,
+      })
+      return { kind: 'merged' as const, commitSha, results }
+    } catch (error) {
+      if (error instanceof IntegrationBaseChanged) {
+        if (attempt < MAX_BASE_CHANGES) continue
+        // No es culpa del ejecutor: pausa sin cobrar y queda Apply.
+        return {
+          kind: 'integration_blocked' as const,
+          reason: harnessText('integration-base-moved'),
+          results,
+        }
+      }
+      if (error instanceof IntegrationBlockedError)
+        return { kind: 'integration_blocked' as const, reason: error.message, results }
+      throw error
+    }
+  }
+}
 
 export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
   const {
@@ -1840,22 +1942,56 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     // -- success: merge worktree back (if applicable) --------------------------
     let commitSha: string | null = null
     let commitBaseSha: string | null = null
+    let integratedHistory: ReturnType<typeof readIntegratedHistory> | undefined
+    let integrationFailure:
+      | { kind: 'check' | 'verifier' | 'integration_blocked'; reason: string }
+      | undefined
     if (worktree) {
       const mergedBranch = worktree.branch
-      commitSha = mergeWorktreeBack(
+      const integration = await integrateApprovedWorktree(
         worktree,
-        'commit',
-        `orchestos(${ctx.task.id}): ${ctx.task.description.slice(0, 72)}`,
-        ctx.task.output,
+        ctx.task,
+        effectiveChecks.filter((check) => !webChecks.includes(check)),
+        log,
       )
-      commitBaseSha = commitSha ? (worktree.mergedBaseSha ?? null) : null
-      worktree = null
-      log.info(`sandbox: merged ${mergedBranch} into ${sandboxBranch ?? ''}`)
+      checksResults.push(...integration.results)
+      if (integration.kind === 'merged') {
+        commitSha = integration.commitSha
+        commitBaseSha = commitSha ? (worktree.mergedBaseSha ?? null) : null
+        worktree = null
+        if (commitSha && commitBaseSha && integration.results.length) {
+          integratedHistory = readIntegratedHistory(
+            projectRoot,
+            ctx.task.output,
+            commitBaseSha,
+            commitSha,
+          )
+        }
+        log.info(`sandbox: merged ${mergedBranch} into ${sandboxBranch ?? ''}`)
+      } else {
+        integrationFailure = integration
+      }
     }
 
-    const fileDiffs = computeFileDiffs(beforeContent, contractResult.written, after)
+    // Bloqueo de integración o verificador caído: pausa sin cobrar intento.
+    const integrationBlocked =
+      integrationFailure?.kind === 'integration_blocked' || integrationFailure?.kind === 'verifier'
+    const checksExhausted =
+      integrationFailure?.kind === 'check' && ctx.task.retry_count + 1 >= MAX_RETRIES
+    const recovery = integrationFailure
+      ? preserveAttempt(integrationFailure.reason, integrationBlocked || checksExhausted)
+      : undefined
+    const verdict = integrationFailure?.kind === 'check' ? 'fail' : qa.verdict
+    const integrationElapsed = integrationFailure
+      ? Math.round(performance.now() - t0)
+      : totalElapsed
+    const fileDiffs = integrationFailure
+      ? []
+      : (integratedHistory?.fileDiffs ??
+        computeFileDiffs(beforeContent, contractResult.written, after))
 
     const runId = insertRun({
+      failure_kind: integrationFailure?.kind,
       roles_json: rolesJson(),
       id: approvalRunId,
       project_id: runProjectId,
@@ -1874,9 +2010,9 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       files_authorized: JSON.stringify(contractResult.filesAuthorized),
       files_blocked: JSON.stringify(contractResult.filesBlocked),
       snapshot_before: JSON.stringify(before),
-      snapshot_after: JSON.stringify(after),
-      qa_verdict: qa.verdict,
-      qa_reason: qa.reason,
+      snapshot_after: JSON.stringify(integratedHistory?.after ?? after),
+      qa_verdict: verdict,
+      qa_reason: integrationFailure?.reason ?? qa.reason,
       qa_model: qa.model,
       qa_criteria_json: allCriteriaJson(),
       skill_gates_json: gatesJson,
@@ -1890,7 +2026,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       file_diffs: fileDiffs.length ? JSON.stringify(fileDiffs) : null,
       commit_sha: commitSha,
       commit_base_sha: commitBaseSha,
-      status: 'done',
+      status: integrationBlocked ? 'blocked' : integrationFailure ? 'failed' : 'done',
       integrity_json: integrityJson,
       input_tokens: verifyFirst ? 0 : totalTokens.inputTokens,
       cache_read_tokens: llmResponse.cacheReadTokens,
@@ -1898,13 +2034,44 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       output_tokens: verifyFirst ? 0 : totalTokens.outputTokens,
       usd_cost: totalCost,
       usd_unknown: outcome?.usdUnknown,
-      elapsed_ms: totalElapsed,
-      result: withOutputWarning(`${contractResult.written.length} file(s) written`),
+      elapsed_ms: integrationElapsed,
+      result: withOutputWarning(
+        integrationFailure?.reason ?? `${contractResult.written.length} file(s) written`,
+      ),
     })
-    if (qa.verdict === 'pass' && ctx.instinctIds?.length) {
+    if (!integrationFailure && qa.verdict === 'pass' && ctx.instinctIds?.length) {
       recordInstinctOutcome(ctx.instinctIds, 'pass')
     }
     runInserted = true
+
+    if (integrationFailure) {
+      const { kind, reason } = integrationFailure
+      if (integrationBlocked) log.info(reason)
+      else if (!verifyFirst) log.qaFail(reason, ctx.task.retry_count + 1, MAX_RETRIES)
+      return {
+        ...failureStatus(
+          integrationBlocked || checksExhausted ? 'paused' : 'retry',
+          checksExhausted ? 'exhausted' : undefined,
+          integrationBlocked,
+        ),
+        ...recovery,
+        runId,
+        failureKind: kind,
+        qaVerdict: verdict,
+        qaReason: reason,
+        retryReason: reason,
+        filesWritten: [],
+        filesBlocked: [],
+        cost: {
+          inputTokens: totalTokens.inputTokens,
+          outputTokens: totalTokens.outputTokens,
+          usd: totalCost,
+          usdUnknown: outcome?.usdUnknown,
+        },
+        elapsedMs: integrationElapsed,
+        contextWarnings: ctx.contextWarnings,
+      }
+    }
 
     if (qa.verdict === 'pass') log.qaPass(qa.reason)
     else log.info(`QA:skipped  ${qa.reason}`)

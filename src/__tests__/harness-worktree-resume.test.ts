@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout, spyOn, test } from 'bun:test'
+import { createHash } from 'node:crypto'
 import {
   existsSync,
   mkdirSync,
@@ -11,6 +12,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DEFAULT_CONFIG } from '../config/schema.ts'
+import { handleApiRunsRevert } from '../dashboard/handlers/runs.ts'
 import { INTERRUPTED_REASON, reconcileTaskRuns } from '../dashboard/handlers/task-run-reconcile.ts'
 import {
   handleApiTasksApply,
@@ -18,10 +20,12 @@ import {
   handleApiTasksDelete,
   loadTaskRows,
 } from '../dashboard/handlers/tasks.ts'
-import { getProject, purgeProject, upsertProject } from '../db/projects.ts'
+import { createChatSession, listChatMessages } from '../db/chat-sessions.ts'
+import { getProject, purgeProject, updateProjectSettings, upsertProject } from '../db/projects.ts'
 import { getRunSteps } from '../db/run-steps.ts'
 import { getRun } from '../db/runs.ts'
 import { db } from '../db/sqlite.ts'
+import { insertTaskLaunch } from '../db/task-launches.ts'
 import { upsertTaskRunWatch } from '../db/task-run-watch.ts'
 import { _resetCatalog } from '../router/model-catalog.ts'
 import { recordAttempt } from '../run/attempts.ts'
@@ -210,6 +214,7 @@ async function execute(root: string, task: Task) {
     },
   })
   updateTaskStatus(root, task.id, {
+    run_id: result.runId,
     resume: result.resume,
     retry_reason: result.retryReason,
     retry_count:
@@ -827,4 +832,309 @@ test('typed timeout pauses a worktree attempt with durable resume and one-line r
   } finally {
     engine.mockRestore()
   }
+})
+
+for (const passes of [false, true]) {
+  test(`approval rechecks the advanced base (passes: ${passes})`, async () => {
+    const { root, task } = fixture({ checks: [{ cmd: 'grep -qx keep untouched.txt' }] })
+    fakeCli('codex', (_args, cwd) => {
+      writeFileSync(join(cwd, 'out.txt'), 'approved')
+      return codexDone()
+    })
+    reviewer('pass')
+    const review = globalThis.fetch
+    globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
+      writeFileSync(join(root, 'untouched.txt'), passes ? 'keep' : 'changed')
+      writeFileSync(join(root, 'base.txt'), 'base advanced')
+      expect(git(['add', 'untouched.txt', 'base.txt'], root).exitCode).toBe(0)
+      expect(git(['commit', '-m', 'advance base'], root).exitCode).toBe(0)
+      return review(...args)
+    }) as typeof fetch
+
+    const result = await execute(root, task)
+    expect(readFileSync(join(root, 'base.txt'), 'utf8')).toBe('base advanced')
+    if (passes) {
+      expect(result.status).toBe('done')
+      expect(git(['show', 'HEAD:out.txt'], root).stdout).toBe('approved')
+    } else {
+      expect(result.status).toBe('retry')
+      expect(result.retryReason).toContain(
+        'la base cambió y grep -qx keep untouched.txt falla sobre ella:',
+      )
+      expect(getRun(result.runId)?.failure_kind).toBe('check')
+      expect(existsSync(join(root, 'out.txt'))).toBe(false)
+      expect(readFileSync(join(result.resume!.worktree, 'untouched.txt'), 'utf8')).toBe('changed')
+    }
+  })
+}
+
+test('approval recheck: an unavailable verifier pauses without spending a retry', async () => {
+  const { root, task } = fixture({ checks: [{ cmd: 'sh check.sh' }] })
+  writeFileSync(join(root, 'check.sh'), '[ -f base.txt ] && exit 127\nexit 0\n')
+  expect(git(['add', 'check.sh'], root).exitCode).toBe(0)
+  expect(git(['commit', '-m', 'check script'], root).exitCode).toBe(0)
+  fakeCli('codex', (_args, cwd) => {
+    writeFileSync(join(cwd, 'out.txt'), 'approved')
+    return codexDone()
+  })
+  reviewer('pass')
+  const review = globalThis.fetch
+  globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
+    writeFileSync(join(root, 'base.txt'), 'base advanced')
+    expect(git(['add', 'base.txt'], root).exitCode).toBe(0)
+    expect(git(['commit', '-m', 'advance base'], root).exitCode).toBe(0)
+    return review(...args)
+  }) as typeof fetch
+
+  const result = await execute(root, task)
+  expect(result.status).toBe('paused')
+  expect(result.retryReason).toStartWith('no pude verificar:')
+  expect(getRun(result.runId)?.failure_kind).toBe('verifier')
+  expect(existsSync(join(root, 'out.txt'))).toBe(false)
+})
+
+test('approval pauses without spending a retry when the base keeps moving', async () => {
+  const { root, task } = fixture({ checks: [{ cmd: 'sh advance.sh' }] })
+  // Cada corrida del check avanza la base: la integración nunca encuentra la base que verificó.
+  writeFileSync(
+    join(root, 'advance.sh'),
+    `date +%s%N > "${root}/moving.txt"\ngit -C "${root}" add moving.txt\ngit -C "${root}" commit -qm move\nexit 0\n`,
+  )
+  expect(git(['add', 'advance.sh'], root).exitCode).toBe(0)
+  expect(git(['commit', '-m', 'advance script'], root).exitCode).toBe(0)
+  fakeCli('codex', (_args, cwd) => {
+    writeFileSync(join(cwd, 'out.txt'), 'approved')
+    return codexDone()
+  })
+  reviewer('pass')
+
+  const result = await execute(root, task)
+  expect(result.status).toBe('paused')
+  expect(result.retryReason).toBe(
+    'No la integré porque el proyecto cambió mientras se verificaba. Apply cuando quieras.',
+  )
+  expect(getRun(result.runId)?.failure_kind).toBe('integration_blocked')
+  expect(existsSync(join(root, 'out.txt'))).toBe(false)
+})
+
+test('approval recheck: a real failure wins over an unavailable verifier', async () => {
+  const { root, task } = fixture({ checks: [{ cmd: 'sh missing.sh' }, { cmd: 'sh real.sh' }] })
+  writeFileSync(join(root, 'missing.sh'), '[ -f base.txt ] && exit 127\nexit 0\n')
+  writeFileSync(join(root, 'real.sh'), '[ -f base.txt ] && exit 1\nexit 0\n')
+  expect(git(['add', 'missing.sh', 'real.sh'], root).exitCode).toBe(0)
+  expect(git(['commit', '-m', 'check scripts'], root).exitCode).toBe(0)
+  fakeCli('codex', (_args, cwd) => {
+    writeFileSync(join(cwd, 'out.txt'), 'approved')
+    return codexDone()
+  })
+  reviewer('pass')
+  const review = globalThis.fetch
+  globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
+    writeFileSync(join(root, 'base.txt'), 'base advanced')
+    expect(git(['add', 'base.txt'], root).exitCode).toBe(0)
+    expect(git(['commit', '-m', 'advance base'], root).exitCode).toBe(0)
+    return review(...args)
+  }) as typeof fetch
+
+  const result = await execute(root, task)
+  expect(result.status).toBe('retry')
+  expect(result.retryReason).toContain('la base cambió y sh real.sh falla sobre ella')
+  expect(getRun(result.runId)?.failure_kind).toBe('check')
+})
+
+for (const overlaps of [true, false]) {
+  test(`approval preserves user edits (overlap: ${overlaps})`, async () => {
+    const { root, task } = fixture({ retry_count: 1 })
+    // Con proyecto registrado, el run lleva project_id y el reporte del chat lo encuentra.
+    upsertProject(root, {} as never, '')
+    const userPath = overlaps ? 'out.txt' : 'untouched.txt'
+    fakeCli('codex', (_args, cwd) => {
+      writeFileSync(join(cwd, 'out.txt'), 'approved')
+      writeFileSync(join(root, userPath), 'user edit')
+      return codexDone()
+    })
+    reviewer('pass')
+
+    const result = await runGraph({
+      projectRoot: root,
+      contextText: '',
+      sandboxMode: 'worktree',
+      orcheConfig: {
+        ...DEFAULT_CONFIG,
+        roles: {
+          executor: { agent: 'codex', model: task.executor_model! },
+          reviewer: { agent: 'api', provider: 'openrouter', model: 'mock/reviewer' },
+        },
+      },
+    })
+    expect(readFileSync(join(root, userPath), 'utf8')).toBe('user edit')
+    if (!overlaps) {
+      expect(result.tasks[0]?.outcome).toBe('completed')
+      expect(git(['show', 'HEAD:out.txt'], root).stdout).toBe('approved')
+      expect(git(['status', '--short', '--', userPath], root).stdout).toBe('M untouched.txt')
+      return
+    }
+
+    const reason =
+      'No la integré porque tienes cambios sin guardar en: out.txt. Apply cuando quieras.'
+    expect(result.tasks[0]).toMatchObject({ outcome: 'paused', error: reason })
+    const stored = loadTasks(root).tasks[0]!
+    expect(stored).toMatchObject({ retry_count: 1, retry_reason: reason })
+    expect(stored.resume).toBeDefined()
+    expect(getRun(stored.run_id!)).toMatchObject({
+      failure_kind: 'integration_blocked',
+      status: 'blocked',
+      qa_verdict: 'pass',
+    })
+    const url = new URL(`http://localhost/api/tasks/${task.id}/apply`)
+    const blocked = handleApiTasksApply(url, root)
+    expect(blocked.status).toBe(409)
+    expect(await blocked.json()).toMatchObject({ error: reason })
+    expect(readFileSync(join(root, userPath), 'utf8')).toBe('user edit')
+    rmSync(join(root, userPath))
+    const base = git(['rev-parse', 'HEAD'], root).stdout
+    const session = createChatSession({ agent: 'claude' })
+    insertTaskLaunch({
+      id: `launch-${task.id}`,
+      root,
+      task_id: task.id,
+      project_id: getRun(stored.run_id!)!.project_id,
+      session_id: session.id,
+      pid: 1,
+      started_at: new Date().toISOString(),
+    })
+    expect(handleApiTasksApply(url, root).status).toBe(200)
+    // La tarjeta del chat lee el último reporte: tras Apply ya no muestra el motivo de la pausa.
+    expect(listChatMessages(session.id).at(-1)?.taskReport).toMatchObject({
+      summary: 'Aplicado por el usuario',
+    })
+    expect(loadTasks(root).tasks[0]).toMatchObject({
+      status: 'done',
+      retry_reason: 'Aplicado por el usuario',
+    })
+    expect(git(['show', 'HEAD:out.txt'], root).stdout).toBe('approved')
+    expect(getRun(stored.run_id!)).toMatchObject({
+      status: 'done',
+      result: 'Aplicado por el usuario',
+      commit_sha: git(['rev-parse', 'HEAD'], root).stdout,
+      commit_base_sha: base,
+    })
+    const revert = handleApiRunsRevert(
+      new URL(`http://localhost/api/runs/${stored.run_id}/revert`),
+      { root, id: getRun(stored.run_id!)!.project_id },
+    )
+    expect(revert.status).toBe(200)
+    expect(existsSync(join(root, 'out.txt'))).toBe(false)
+  })
+}
+
+test('approval rechecks with worktree setup artifacts on the new base', async () => {
+  const { root, task } = fixture({ checks: [{ cmd: 'grep -qx ready setup.flag' }] })
+  upsertProject(root, {} as never, '')
+  const project = getProject(root)!
+  updateProjectSettings(project.id, { setup_script: 'echo ready > setup.flag' })
+  try {
+    fakeCli('codex', (_args, cwd) => {
+      writeFileSync(join(cwd, 'out.txt'), 'approved')
+      return codexDone()
+    })
+    reviewer('pass')
+    const review = globalThis.fetch
+    globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
+      writeFileSync(join(root, 'base.txt'), 'base advanced')
+      expect(git(['add', 'base.txt'], root).exitCode).toBe(0)
+      expect(git(['commit', '-m', 'advance base'], root).exitCode).toBe(0)
+      return review(...args)
+    }) as typeof fetch
+
+    expect((await execute(root, task)).status).toBe('done')
+    expect(git(['show', 'HEAD:out.txt'], root).stdout).toBe('approved')
+    expect(git(['show', 'HEAD:setup.flag'], root).exitCode).not.toBe(0)
+  } finally {
+    purgeProject(project.id)
+  }
+})
+
+test('approval integrates declared outputs updated by checks on the new base', async () => {
+  const { root, task } = fixture({ checks: [{ cmd: 'sh check.sh' }] })
+  writeFileSync(join(root, 'check.sh'), 'if test -f base.txt; then cat base.txt > out.txt; fi\n')
+  expect(git(['add', 'check.sh'], root).exitCode).toBe(0)
+  expect(git(['commit', '-m', 'add check'], root).exitCode).toBe(0)
+  fakeCli('codex', (_args, cwd) => {
+    writeFileSync(join(cwd, 'out.txt'), 'approved')
+    return codexDone()
+  })
+  reviewer('pass')
+  const review = globalThis.fetch
+  globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
+    writeFileSync(join(root, 'base.txt'), 'checked on the new base')
+    expect(git(['add', 'base.txt'], root).exitCode).toBe(0)
+    expect(git(['commit', '-m', 'advance base'], root).exitCode).toBe(0)
+    return review(...args)
+  }) as typeof fetch
+
+  const result = await execute(root, task)
+  expect(result.status).toBe('done')
+  const committed = git(['show', 'HEAD:out.txt'], root).stdout
+  expect(committed).toBe('checked on the new base')
+  const run = getRun(result.runId)!
+  expect(JSON.parse(run.snapshot_after!)).toEqual({
+    'out.txt': createHash('sha1').update(committed).digest('hex'),
+  })
+  expect(JSON.parse(run.file_diffs!)).toEqual([
+    expect.objectContaining({ path: 'out.txt', diff: expect.stringContaining(`+${committed}`) }),
+  ])
+})
+
+test('approval pauses a snapshot when the base moves', async () => {
+  const { root, task } = fixture({ checks: [{ cmd: 'grep -qx keep untouched.txt' }] })
+  writeFileSync(join(root, '.gitignore'), '/.orchestos/*\n')
+  writeFileSync(join(root, 'local.txt'), 'user edit')
+  fakeCli('codex', (_args, cwd) => {
+    expect(readFileSync(join(cwd, 'local.txt'), 'utf8')).toBe('user edit')
+    writeFileSync(join(cwd, 'out.txt'), 'approved')
+    return codexDone()
+  })
+  reviewer('pass')
+  const review = globalThis.fetch
+  globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
+    writeFileSync(join(root, 'base.txt'), 'base advanced')
+    expect(git(['add', 'base.txt'], root).exitCode).toBe(0)
+    expect(git(['commit', '-m', 'advance base'], root).exitCode).toBe(0)
+    return review(...args)
+  }) as typeof fetch
+
+  const result = await execute(root, task)
+  expect({ status: result.status, reason: result.retryReason }).toEqual({
+    status: 'paused',
+    reason: 'No la integré porque el proyecto cambió mientras se verificaba. Apply cuando quieras.',
+  })
+  expect(getRun(result.runId)).toMatchObject({
+    status: 'blocked',
+    failure_kind: 'integration_blocked',
+    qa_verdict: 'pass',
+  })
+  expect(readFileSync(join(result.resume!.worktree, 'local.txt'), 'utf8')).toBe('user edit')
+  expect(readFileSync(join(root, 'local.txt'), 'utf8')).toBe('user edit')
+  expect(existsSync(join(root, 'out.txt'))).toBe(false)
+})
+
+test('approval pauses when an ignored user file blocks integration', async () => {
+  const { root, task } = fixture()
+  fakeCli('codex', (_args, cwd) => {
+    writeFileSync(join(cwd, 'out.txt'), 'approved')
+    writeFileSync(join(root, '.gitignore'), '.orchestos/\nout.txt\n')
+    writeFileSync(join(root, 'out.txt'), 'ignored user edit')
+    return codexDone()
+  })
+  reviewer('pass')
+
+  const result = await execute(root, task)
+  expect(result.status).toBe('paused')
+  expect(result.retryReason).toBe(
+    'No la integré porque tienes cambios sin guardar en: out.txt. Apply cuando quieras.',
+  )
+  expect(getRun(result.runId)?.failure_kind).toBe('integration_blocked')
+  expect(result.resume).toBeDefined()
+  expect(readFileSync(join(root, 'out.txt'), 'utf8')).toBe('ignored user edit')
 })

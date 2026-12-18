@@ -14,7 +14,7 @@ import type { AgentChoice } from '../../config/schema.ts'
 import { getChatSession } from '../../db/chat-sessions.ts'
 import { getProject } from '../../db/projects.ts'
 import { getRunSteps } from '../../db/run-steps.ts'
-import { getRun } from '../../db/runs.ts'
+import { getRun, latestTaskRun, markRunApplied } from '../../db/runs.ts'
 import { db } from '../../db/sqlite.ts'
 import {
   getTaskLaunch,
@@ -56,6 +56,7 @@ import {
 import { errorResponse, jsonResponse, validateTaskId } from '../http.ts'
 import { readEnv } from '../settings-store.ts'
 import type { DiagnoseRow, TaskRow } from '../types.ts'
+import { reportTaskOutcome } from './task-report.ts'
 import { psRunnerProbe, settleExitedTaskRun } from './task-run-reconcile.ts'
 
 const stoppingLaunches = new Set<string>()
@@ -599,7 +600,7 @@ export function handleApiTasksApply(url: URL, root: string): Response {
   if (!id) return errorResponse('Missing or invalid task id', 400)
   if (!existsSync(tasksPath(root))) return errorResponse('tasks.yaml not found', 404)
   try {
-    return mutateTasks(root, (file) => {
+    const response = mutateTasks(root, (file) => {
       const task = file.tasks.find((item) => item.id === id)
       if (!task) return errorResponse('Task not found', 404)
       if ((task.status !== 'failed_permanent' && task.status !== 'paused') || !task.resume)
@@ -626,18 +627,36 @@ export function handleApiTasksApply(url: URL, root: string): Response {
           409,
         )
       for (const path of effective.outputs) resolveProjectPath(worktree.path, path, 'write')
-      mergeWorktreeBack(
+      const project = getProject(root)
+      const run =
+        (project && latestTaskRun(task.id, project.id)) ??
+        (task.run_id ? getRun(task.run_id) : null)
+      const commitSha = mergeWorktreeBack(
         worktree,
         'commit',
         `orchestos(${task.id}): ${task.description.slice(0, 72)}`,
         effective.outputs,
+        { protectUserChanges: true },
       )
+      const applied =
+        run?.qa_verdict === 'fail' ? 'Aplicado por el usuario pese a QA' : 'Aplicado por el usuario'
+      if (run)
+        markRunApplied(
+          run.id,
+          commitSha,
+          commitSha ? (worktree.mergedBaseSha ?? null) : null,
+          applied,
+        )
       task.status = 'done'
       task.saved_attempt = undefined
       task.resume = undefined
-      task.retry_reason = 'Aplicado por el usuario pese a QA'
+      task.retry_reason = applied
       return jsonResponse({ ok: true, id })
     })
+    // La tarjeta del chat muestra el último reporte; sin uno nuevo seguiría el motivo de la pausa.
+    const launch = response.ok ? latestTaskLaunch(root, id) : null
+    if (launch?.session_id) reportTaskOutcome(root, launch.session_id, id, launch.project_id)
+    return response
   } catch (error) {
     return errorResponse(error instanceof Error ? error.message : String(error), 409)
   }

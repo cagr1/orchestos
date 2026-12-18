@@ -11,6 +11,7 @@ export type RunFailureKind =
   | 'check'
   | 'verifier'
   | 'qa'
+  | 'integration_blocked'
   | 'merge_conflict'
   | 'browser'
   | 'unexpected'
@@ -24,6 +25,7 @@ export const RUN_FAILURE_KINDS = [
   'check',
   'verifier',
   'qa',
+  'integration_blocked',
   'merge_conflict',
   'browser',
   'unexpected',
@@ -237,6 +239,19 @@ export function insertRun(r: InsertRunRecord): string {
   return id
 }
 
+export function markRunApplied(
+  id: string,
+  commitSha: string | null,
+  commitBaseSha: string | null,
+  result: string,
+): void {
+  // La tarjeta de una tarea `done` muestra `result`: el motivo del bloqueo ya no aplica.
+  db.run(
+    "UPDATE runs SET status = 'done', commit_sha = ?, commit_base_sha = ?, result = ? WHERE id = ?",
+    [commitSha, commitBaseSha, result, id],
+  )
+}
+
 /** ERP.7.2a — registra que la tarea fue deshecha por `revertedSha`. */
 export function markRunReverted(id: string, revertedSha: string): void {
   db.run('UPDATE runs SET reverted_sha = ?, reverted_at = ? WHERE id = ?', [
@@ -325,6 +340,14 @@ export function deleteRun(id: string): boolean {
     db.run('UPDATE chat_turns SET run_id = NULL WHERE run_id = ?', [id])
     return db.run('DELETE FROM runs WHERE id = ?', [id]).changes > 0
   })()
+}
+
+export function latestTaskRun(taskId: string, projectId: string): RunRecord | null {
+  return db
+    .query<RunRecord, [string, string]>(
+      'SELECT * FROM runs WHERE task_id = ? AND project_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1',
+    )
+    .get(taskId, projectId)
 }
 
 export function listRunsByTaskId(taskId: string, projectId: string | null): RunRecord[] {

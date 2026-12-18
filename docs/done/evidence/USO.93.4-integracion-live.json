@@ -1,0 +1,27 @@
+{
+  "item": "USO.93.4",
+  "date": "2026-12-18",
+  "gate": "dashboard del worktree (puerto 4343, ORCHESTOS_HOME temporal con copia de la DB real), prueba1, Opus + Codex reales; Playwright channel chrome",
+  "runs": [
+    {
+      "task": "chat-eec7f9e1 · notes/integration-check.md",
+      "user_change": "archivo sin guardar del usuario creado en prueba1 tras crearse el worktree de la tarea",
+      "run": "status blocked · failure_kind integration_blocked · retry_count sin cambio",
+      "reason": "No la integré porque tienes cambios sin guardar en: notes/integration-check.md. Apply cuando quieras.",
+      "followup": "el orquestador volvió solo, comprobó el archivo del usuario y explicó por qué no se integró",
+      "apply": "409 con el mismo motivo mientras el archivo existe; 200, tarea done y OK integrado al quitarlo"
+    },
+    {
+      "task": "chat-397432c1 / chat-5d635394 · Apply desde el botón de la tarjeta",
+      "defect_found_live": "tras Apply la tarjeta seguía mostrando el motivo de la pausa (último reporte del chat sin actualizar)",
+      "fix": "Apply escribe 'Aplicado por el usuario' en el run y añade el reporte de cierre al chat; el front recarga los mensajes",
+      "ui": "tarjeta Done · 'Aplicado por el usuario' · '1 earlier attempt', sin recargar la página"
+    }
+  ],
+  "screens": ["/tmp/uso934-shots/chat.png", "/tmp/uso934-shots/4-card.png"],
+  "qa": "gpt-6.1-sol en tres rondas: 4 + 3 + 5 hallazgos; corregidos con test los que cambian comportamiento; 3 bordes anotados en NEXT.md",
+  "limits": [
+    "prueba1 tiene casi todo sin versionar: la tarea corre en modo foto y Apply aplica un parche sin commit, así que Revert desde History no se pudo mostrar en vivo (cubierto por test en repo limpio; previo a 93.4, anotado)",
+    "El juez no corrió en estas tareas (qa_verdict skipped): el texto de pausa ya no dice 'Aprobada'"
+  ]
+}

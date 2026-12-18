@@ -37,6 +37,12 @@ QA no pudo revisar: {{error}}
 ## verifier-unavailable
 no pude verificar: {{error}}
 
+## integration-blocked
+No la integré porque tienes cambios sin guardar en: {{paths}}. Apply cuando quieras.
+
+## integration-base-moved
+No la integré porque el proyecto cambió mientras se verificaba. Apply cuando quieras.
+
 ## unexpected
 unexpected: {{message}}
 

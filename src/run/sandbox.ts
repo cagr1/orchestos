@@ -1,6 +1,7 @@
 import {
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
@@ -10,6 +11,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, win32 } from 'node:path'
+import { harnessText } from '../prompts/run-text.ts'
 import { recordAttempt } from './attempts.ts'
 import { isBuildArtifact } from './effective-outputs.ts'
 import {
@@ -42,6 +44,14 @@ export interface Worktree {
 }
 
 type MergeStrategy = 'commit' | 'squash' | 'discard'
+
+export class IntegrationBlockedError extends Error {
+  constructor(reason: string) {
+    super(reason.replace(/\s+/g, ' ').trim())
+  }
+}
+
+export class IntegrationBaseChanged extends Error {}
 
 export class MergeConflictError extends Error {
   constructor(
@@ -388,40 +398,12 @@ ${setupScript}`,
   return { path: worktreeDir, branch, baseBranch, projectRoot, setupArtifacts, snapshot, cleanup }
 }
 
-// Mes 22/E.5 — toda esta función toca `worktree.projectRoot` (checkout, merge,
-// worktree remove, branch -D) — el mismo repo/working-dir que los auto-commits
-// de tasks.yaml (D.5/D.7) y que OTRO merge-back concurrente. `withGitLock`
-// serializa contra ambos (ver git-lock.ts para la causa raíz que esto cierra).
-export function mergeWorktreeBack(worktree: Worktree, strategy: 'discard', message?: string): null
-export function mergeWorktreeBack(
+function prepareWorktreeCommit(
   worktree: Worktree,
-  strategy: Exclude<MergeStrategy, 'discard'>,
-  message: string | undefined,
   paths: string[],
-): string | null
-export function mergeWorktreeBack(
-  worktree: Worktree,
-  strategy: MergeStrategy,
   message?: string,
-  paths?: string[],
-): string | null {
-  return withGitLock(worktree.projectRoot, () =>
-    mergeWorktreeBackLocked(worktree, strategy, message, paths),
-  )
-}
-
-function mergeWorktreeBackLocked(
-  worktree: Worktree,
-  strategy: MergeStrategy,
-  message?: string,
-  paths?: string[],
-): string | null {
-  if (strategy === 'discard') {
-    worktree.cleanup()
-    return null
-  }
-
-  if (!paths) throw new Error('Declared paths are required to merge a worktree')
+  keepSetupArtifacts = false,
+): string {
   const merging = git(['rev-parse', '--verify', 'MERGE_HEAD'], worktree.path).exitCode === 0
   const forkPoint = worktreeForkPoint(worktree.path)
   if (!forkPoint) throw new Error('fork-point: missing')
@@ -499,9 +481,154 @@ function mergeWorktreeBackLocked(
   const cleanReset = git(['reset', '--hard', '-q', 'HEAD'], worktree.path)
   if (cleanReset.exitCode !== 0)
     throw new Error(`git reset excluded changes failed in worktree: ${cleanReset.stderr}`)
-  const clean = git(['clean', '-fdq', '--', '.', ':!node_modules'], worktree.path)
+  const setupExclusions = keepSetupArtifacts
+    ? worktree.setupArtifacts.map((path) => `:(exclude,literal)${path}`)
+    : []
+  const clean = git(
+    ['clean', '-fdq', '--', '.', ':!node_modules', ...setupExclusions],
+    worktree.path,
+  )
   if (clean.exitCode !== 0)
     throw new Error(`git clean excluded changes failed in worktree: ${clean.stderr}`)
+
+  return forkPoint
+}
+
+export function rebaseWorktreeForChecks(
+  worktree: Worktree,
+  paths: string[],
+  message: string,
+): { base: string; rebased: boolean } {
+  return withGitLock(worktree.projectRoot, () => {
+    const base = git(['rev-parse', '--verify', worktree.baseBranch], worktree.path)
+    if (base.exitCode !== 0) throw new Error(`Cannot resolve integration base: ${base.stderr}`)
+    const ancestor = git(
+      ['merge-base', '--is-ancestor', base.stdout, worktree.branch],
+      worktree.path,
+    )
+    if (ancestor.exitCode === 0) return { base: base.stdout, rebased: false }
+    if (ancestor.exitCode !== 1)
+      throw new Error(`Cannot check integration base: ${ancestor.stderr}`)
+
+    if (worktree.snapshot) throw new IntegrationBlockedError(harnessText('integration-base-moved'))
+
+    prepareWorktreeCommit(worktree, paths, message, true)
+    const rebase = git(['rebase', base.stdout], worktree.path)
+    if (rebase.exitCode !== 0) preserveMergeConflict(worktree)
+    const fork = git(
+      ['config', `branch.${worktree.branch}.orchestosForkPoint`, base.stdout],
+      worktree.path,
+    )
+    if (fork.exitCode !== 0) throw new Error(`Cannot update integration fork point: ${fork.stderr}`)
+    return { base: base.stdout, rebased: true }
+  })
+}
+
+interface MergeOptions {
+  protectUserChanges?: boolean
+  checkedBase?: string
+}
+
+function ignoredIntegrationPaths(root: string, changed: string[]): string[] {
+  if (!changed.length) return []
+  const pathspecs = new Set(changed)
+  for (const path of changed) {
+    let parent = ''
+    for (const part of path.split('/').slice(0, -1)) {
+      parent = parent ? `${parent}/${part}` : part
+      const entry = lstatSync(join(root, parent), { throwIfNoEntry: false })
+      if (!entry) break
+      if (!entry.isDirectory()) {
+        pathspecs.add(parent)
+        break
+      }
+    }
+  }
+  const ignored = Bun.spawnSync(
+    [
+      'git',
+      '--literal-pathspecs',
+      'ls-files',
+      '--others',
+      '--ignored',
+      '--exclude-standard',
+      '-z',
+      '--',
+      ...pathspecs,
+    ],
+    { cwd: root },
+  )
+  if (ignored.exitCode !== 0)
+    throw new Error(`Cannot inspect ignored files: ${ignored.stderr.toString().trim()}`)
+  return ignored.stdout.toString().split('\0').filter(Boolean)
+}
+
+// Mes 22/E.5 — toda esta función toca `worktree.projectRoot` (checkout, merge,
+// worktree remove, branch -D) — el mismo repo/working-dir que los auto-commits
+// de tasks.yaml (D.5/D.7) y que OTRO merge-back concurrente. `withGitLock`
+// serializa contra ambos (ver git-lock.ts para la causa raíz que esto cierra).
+export function mergeWorktreeBack(worktree: Worktree, strategy: 'discard', message?: string): null
+export function mergeWorktreeBack(
+  worktree: Worktree,
+  strategy: Exclude<MergeStrategy, 'discard'>,
+  message: string | undefined,
+  paths: string[],
+  options?: MergeOptions,
+): string | null
+export function mergeWorktreeBack(
+  worktree: Worktree,
+  strategy: MergeStrategy,
+  message?: string,
+  paths?: string[],
+  options?: MergeOptions,
+): string | null {
+  return withGitLock(worktree.projectRoot, () =>
+    mergeWorktreeBackLocked(worktree, strategy, message, paths, options),
+  )
+}
+
+function mergeWorktreeBackLocked(
+  worktree: Worktree,
+  strategy: MergeStrategy,
+  message?: string,
+  paths?: string[],
+  { protectUserChanges, checkedBase }: MergeOptions = {},
+): string | null {
+  if (strategy === 'discard') {
+    worktree.cleanup()
+    return null
+  }
+
+  if (!paths) throw new Error('Declared paths are required to merge a worktree')
+  const currentBase = () => git(['rev-parse', worktree.baseBranch], worktree.projectRoot).stdout
+  if (checkedBase && checkedBase !== currentBase()) throw new IntegrationBaseChanged()
+  const forkPoint = prepareWorktreeCommit(worktree, paths, message)
+  const currentBranch = git(['symbolic-ref', '--quiet', '--short', 'HEAD'], worktree.projectRoot)
+  const baseCheckedOut =
+    currentBranch.exitCode === 0 && currentBranch.stdout === worktree.baseBranch
+  const checkUserChanges = () => {
+    if (!protectUserChanges || !baseCheckedOut) return
+    const base = worktree.snapshot
+      ? forkPoint
+      : git(['merge-base', worktree.baseBranch, worktree.branch], worktree.path).stdout
+    if (!base) throw new Error('Cannot find integration merge base')
+    const changed = listCommittedWorktreePaths(worktree.path, base)
+    const dirty = [
+      ...listDirtyFiles(worktree.projectRoot, true, true),
+      ...ignoredIntegrationPaths(worktree.projectRoot, changed),
+    ]
+    const overlap = dirty.filter((path) =>
+      changed.some(
+        (file) => path === file || file.startsWith(`${path}/`) || path.startsWith(`${file}/`),
+      ),
+    )
+    if (overlap.length)
+      throw new IntegrationBlockedError(
+        harnessText('integration-blocked', { paths: overlap.join(', ') }),
+      )
+  }
+  checkUserChanges()
+  if (checkedBase && checkedBase !== currentBase()) throw new IntegrationBaseChanged()
 
   if (worktree.snapshot) {
     const patch = Bun.spawnSync(['git', 'diff', '--binary', forkPoint, worktree.branch], {
@@ -545,18 +672,21 @@ function mergeWorktreeBackLocked(
   // `bun run typecheck` fallando de forma transitoria), `git merge` lo
   // rechazaría con "your local changes would be overwritten" — el error real
   // reproducido en vivo que E.5/E.6 no cubrían. Best-effort, nunca bloquea.
-  const currentBranch = git(['symbolic-ref', '--quiet', '--short', 'HEAD'], worktree.projectRoot)
-  const baseCheckedOut =
-    currentBranch.exitCode === 0 && currentBranch.stdout === worktree.baseBranch
   if (baseCheckedOut) {
     const derivedFiles = derivedFilesFor(worktree.projectRoot)
     discardDerivedFiles(worktree.projectRoot, derivedFiles)
   }
-  const headBefore = git(['rev-parse', worktree.baseBranch], worktree.projectRoot).stdout
+  const headBefore = currentBase()
+  if (checkedBase && checkedBase !== headBefore) throw new IntegrationBaseChanged()
   const advanceBase = () =>
     git(
       baseCheckedOut
-        ? ['merge', '--ff-only', worktree.branch]
+        ? [
+            'merge',
+            '--ff-only',
+            ...(protectUserChanges ? ['--no-overwrite-ignore'] : []),
+            worktree.branch,
+          ]
         : ['fetch', '.', `${worktree.branch}:${worktree.baseBranch}`],
       worktree.projectRoot,
     )
@@ -585,8 +715,14 @@ function mergeWorktreeBackLocked(
   if (strategy === 'commit' || !baseCheckedOut) {
     const merge = advanceBase()
     if (merge.exitCode !== 0) {
+      checkUserChanges()
+      if (checkedBase) {
+        if (currentBase() !== checkedBase) throw new IntegrationBaseChanged()
+        throw new Error(`git merge ${worktree.branch} failed: ${merge.stderr}`)
+      }
       const rebase = git(['rebase', worktree.baseBranch], worktree.path)
       if (rebase.exitCode !== 0) preserveMergeConflict(worktree)
+      checkUserChanges()
       const retry = advanceBase()
       if (retry.exitCode !== 0)
         throw new Error(
