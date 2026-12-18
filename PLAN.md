@@ -22,6 +22,9 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 3. Tarea y verificador
 
+- [ ] **USO.93 — El usuario ve quién trabaja y el orquestador siempre vuelve con respuesta.** (Carlos 12-17, sube
+  al frente) Hoy la tarea es una caja negra: el turno acaba en "Run requested", nadie vuelve a invocar al orquestador
+  y los colores de rol no llegan al chat. Plan: `docs/specs/USO.93-orquestacion-visible.md`. Espera GO.
 - [ ] **VER.5.3 — Una aprobación pendiente no cuelga la tarea en silencio.** Prueba4 12-17: DeepSeek pidió escribir
   un script fuera del proyecto; corrida lanzada por CLI, nadie podía aprobar y quedó 20 min esperando sin aviso.
 - [ ] **VER.5.4 — OpenCode reanuda su sesión al reintentar.** (hallazgo qa 12-17) Con `resume.session_id`, las dos
