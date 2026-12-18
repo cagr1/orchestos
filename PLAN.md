@@ -42,6 +42,18 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   Hecho 12-18 (código + gates; en vivo con Claude: nota en MemoriesMD, web, reglas globales;
   `docs/done/evidence/USO.109-live.json`). Falta: Codex en vivo (nota, web, tarea real que escribe sin negarse por el
   candado) y liberar el candado de la tarea al terminar (hallazgo `qa`).
+- [ ] **NAT — Harness nativo: guiar a los agentes, no apretarlos.** (Carlos 12-18, GO) Cada CLI corre como en su
+  terminal; OrchestOS añade worktree, aprobación, verificación y revisión. Toda diferencia con el CLI nativo justifica
+  qué protege y tiene un test. Auditoría: `docs/done/evidence/DIAG-harness-macro-astra.md`. NAT.1 cerrado (`docs/done/bloque-NAT.md`).
+  - [ ] NAT.2 — Medir la frontera real (escritura fuera, secretos, symlinks) antes de abrir herramientas.
+  - [ ] NAT.3 — Devolver herramientas, plugins y MCP (`--tools`, `--disallowedTools Agent`, `--strict-mcp-config`,
+    `features.plugins=false`). Gate: nativo vs OrchestOS con skill, MCP, web, imagen y subagente.
+  - [ ] NAT.4 — Recortar el texto inyectado a meta, criterios y estado; unificar superficies. Gate: mismas tareas,
+    mismos criterios, se mide el resultado.
+  - [ ] NAT.5 — Recuperación, integridad y presupuesto de intentos por causa. Gate: fallos inyectados conservan el
+    trabajo y dan la causa correcta.
+    Incluye (qa NAT.1): los hilos de tarea de Codex quedan en `~/.codex/sessions` y la retención los salta como
+    `codex-missing` al borrar el worktree (`src/storage/scan.ts:395`, `retention.ts:35`).
 - [ ] **VER.5.3 — Una aprobación pendiente no cuelga la tarea en silencio.** Prueba4 12-17: DeepSeek pidió escribir
   un script fuera del proyecto; corrida lanzada por CLI, nadie podía aprobar y quedó 20 min esperando sin aviso.
 - [ ] **VER.5.4 — OpenCode reanuda su sesión al reintentar.** (hallazgo qa 12-17) Con `resume.session_id`, las dos

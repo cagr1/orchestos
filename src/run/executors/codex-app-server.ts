@@ -1307,7 +1307,7 @@ export class CodexAppServer {
     }
   }
 
-  /** Fresh task thread; recovery keeps the ephemeral thread while the server is alive. */
+  /** Fresh task thread, persisted like a native one: Codex only tells the model where it saved a generated image in a non-ephemeral thread. */
   async taskTurn(
     input: TurnOptions & {
       cwd: string
@@ -1338,7 +1338,7 @@ export class CodexAppServer {
                 approvalPolicy,
                 approvalsReviewer: 'user',
                 model: input.model,
-                ephemeral: true,
+                ephemeral: false,
                 ...(input.threadConfig ? { config: input.threadConfig } : {}),
               },
               input,

@@ -103,6 +103,8 @@ describe('Codex app-server', () => {
         threadConfig: config,
       })
       expect(calls.find((call) => call.method === 'thread/start').params.config).toEqual(config)
+      // Harness nativo 1: an ephemeral thread hides saved artifact paths (generated images) from the model.
+      expect(calls.find((call) => call.method === 'thread/start').params.ephemeral).not.toBe(true)
     } finally {
       await server.kill()
     }

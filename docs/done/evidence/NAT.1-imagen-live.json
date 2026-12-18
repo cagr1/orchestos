@@ -1,0 +1,32 @@
+{
+  "item": "NAT.1",
+  "date": "2026-12-18",
+  "gate": "CodexAppServer.taskTurn real (lanzador de tareas de OrchestOS), gpt-6-luna, repo /tmp/diag-img/repo, pedido: foto de bolón en assets/gen/hero.png",
+  "runs": [
+    {
+      "launch": "codex exec nativo",
+      "model_got_path": true,
+      "delivery": "cp desde generated_images",
+      "file": "assets/gen/hero.png 2.1 MB"
+    },
+    {
+      "launch": "taskTurn ephemeral:true auto-edit",
+      "model_got_path": false,
+      "delivery": "leyó la skill imagegen y buscó con find -mmin"
+    },
+    {
+      "launch": "taskTurn ephemeral:true supervised",
+      "model_got_path": false,
+      "delivery": "48 comandos base64 por trozos"
+    },
+    {
+      "launch": "taskTurn ephemeral:false supervised (código NAT.1)",
+      "model_got_path": true,
+      "delivery": "cp desde generated_images, 0 trozos base64",
+      "file": "assets/gen/hero.png 2.2 MB"
+    }
+  ],
+  "prueba6": "chat-ebddc05b: 3 intentos, ninguna imagen en el worktree; respuesta del ejecutor: 'La imagen generada quedó disponible en la conversación, pero no se guardó en el proyecto'",
+  "test": "src/__tests__/codex-app-server.test.ts VER.1.2: thread/start sin ephemeral:true (rojo antes, verde después)",
+  "limits": ["Falta Prueba6 relanzada con la web usando la imagen y captura"]
+}

@@ -20,6 +20,14 @@
       "closedDate": null
     },
     {
+      "id": "NAT",
+      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
+      "block": "3. Tarea y verificador",
+      "title": "Harness nativo: guiar a los agentes, no apretarlos",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "VER.5.3",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "3. Tarea y verificador",
