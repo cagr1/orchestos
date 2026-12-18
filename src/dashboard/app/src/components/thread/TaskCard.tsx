@@ -9,8 +9,7 @@ import {
   resolveRunApproval,
   revertRun,
 } from '@/api/runs'
-import { getConfig, saveConfig } from '@/api/settings'
-import { listTaskSteps } from '@/api/tasks'
+import { saveConfig } from '@/api/settings'
 import { Button } from '@/components/ui/button'
 import {
   ThinkingStep,
@@ -23,10 +22,10 @@ import { failureKindLabels } from '@/lib/failureKind'
 import { cn } from '@/lib/utils'
 import type { FileDiffEntry, RunItem } from '@/types/orchestos'
 import { StatusBadge } from '../common/StatusBadge'
-import { type AgentActivity, agentActivityLabel, latestAgentActivity } from './agentActivity'
+import { agentActivityLabel } from './agentActivity'
 import { createApprovalAnswers } from './approvalAnswers'
 import { PhaseRow } from './PhaseRow'
-import { agentDisplayName, type PhaseEvent, phaseEvents, phaseRowItems } from './phaseItems'
+import { agentDisplayName, phaseRowItems } from './phaseItems'
 import { ThreadMarkdown } from './ThreadMarkdown'
 import {
   approvalBlocks,
@@ -38,6 +37,7 @@ import {
   taskName,
   taskWorktreeRelativePath,
 } from './taskCards'
+import { useTaskLiveActivity } from './useTaskLiveActivity'
 
 const LABEL: Record<TaskCardState, string> = {
   paused: 'Paused',
@@ -192,44 +192,11 @@ export function TaskCard({
   projectId,
   offerReviewer = true,
 }: TaskCardProps) {
-  const [activity, setActivity] = useState<AgentActivity | null>(null)
-  const [now, setNow] = useState(0)
-  const [phases, setPhases] = useState<PhaseEvent[]>([])
-  const [roleColors, setRoleColors] = useState<Record<string, { color?: string } | null>>({})
-  useEffect(() => {
-    setActivity(null)
-    setPhases([])
-    if (card.state !== 'running' || !projectId) return
-    const controller = new AbortController()
-    getConfig(projectId, controller.signal)
-      .then((config) => {
-        if (!controller.signal.aborted) setRoleColors(config.roleAssignments ?? {})
-      })
-      .catch(() => {})
-    let cursor = 0
-    let timer: ReturnType<typeof setTimeout>
-    const poll = async () => {
-      try {
-        const steps = await listTaskSteps(card.taskId, projectId, cursor, controller.signal)
-        if (controller.signal.aborted) return
-        for (const step of steps) cursor = Math.max(cursor, step.id)
-        if (steps.some((step) => step.type === 'agent_activity'))
-          setActivity(latestAgentActivity(steps))
-        const added = phaseEvents(steps)
-        if (added.length) setPhases((current) => [...current, ...added])
-      } catch {
-        // A later poll can recover from a failed request.
-      }
-      if (controller.signal.aborted) return
-      setNow(Date.now())
-      timer = setTimeout(poll, 1000)
-    }
-    void poll()
-    return () => {
-      controller.abort()
-      clearTimeout(timer)
-    }
-  }, [card.state, card.taskId, projectId])
+  const { activity, phases, roleColors, now } = useTaskLiveActivity(
+    card.taskId,
+    projectId,
+    card.state === 'running',
+  )
   const activityLabel = card.state === 'running' ? agentActivityLabel(activity, now) : undefined
   const phaseItems =
     card.state === 'running' ? phaseRowItems(phases, agentDisplayName, roleColors) : null

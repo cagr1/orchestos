@@ -33,6 +33,7 @@ import { RememberDialog } from '../chat/RememberDialog'
 import { AgentComposer, type CliId } from '../common/AgentComposer'
 import { answerCopyText, answerText } from '../thread/activity'
 import { CutReportCard, cutContinuation } from '../thread/CutReportCard'
+import { LiveAgentsStrip } from '../thread/LiveAgentsStrip'
 import { ProjectGitNotice } from '../thread/ProjectGitNotice'
 import { RoleChoiceCard } from '../thread/RoleChoiceCard'
 import { InboundSessionMessageBlock, SessionMessageCard } from '../thread/SessionMessageCard'
@@ -1261,6 +1262,18 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                 {sendError.message}
               </div>
             )}
+          {mode === 'dev' && activeAgent && !browserComposer && (
+            <LiveAgentsStrip
+              byTask={taskCards.byTask}
+              tasks={tasks}
+              projectId={activeProject.id}
+              onOpenTask={(taskId) =>
+                timelineContentRef.current
+                  ?.querySelector(`[data-task-id="${CSS.escape(taskId)}"]`)
+                  ?.scrollIntoView({ block: 'nearest' })
+              }
+            />
+          )}
           <AgentComposer
             mode={mode}
             language={language}
