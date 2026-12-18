@@ -11,4 +11,4 @@
   modelo de un rol de ese CLI o el primero de su catálogo; si ninguno, 400 y el chat lo dice. El harness rechaza antes
   de lanzar un motor sin la capacidad. Gate: tests de registro, creación, MCP y harness (rojo→verde) + en vivo con
   Executor Claude: la tarea corrió en Codex, que usó `image_gen` y dejó `logo.png` con commit. Evidencia:
-  `docs/done/evidence/NAT-reparto-capacidad-live.json`.
+  `docs/done/evidence/NAT-reparto-capacidad-live.json`. Ejecutado por: Codex (criterio) + Claude Opus 5.5.
