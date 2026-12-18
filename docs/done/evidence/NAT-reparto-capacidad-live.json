@@ -1,0 +1,22 @@
+{
+  "item": "NEXT 1.2 — Reparto por capacidad (NAT)",
+  "date": "2026-12-18",
+  "setup": "proyecto git temporal con roles.executor = claude; tarea por POST /api/tasks con engine external y needs [image_generation]",
+  "creation": {
+    "status": 200,
+    "engine": "codex",
+    "executor_model": "gpt-6.3-astra",
+    "needs": ["image_generation"]
+  },
+  "run": {
+    "command": "bun src/cli.ts task run <proyecto> --id logo --sandbox worktree",
+    "agent": "codex",
+    "codex_tool": "image_gen__imagegen",
+    "exitCode": 0,
+    "totalMs": 60423,
+    "cost_usd": 0.16305,
+    "commit": "b407cf5 orchestos(logo)",
+    "file": "logo.png: PNG image data, 128 x 128, 8-bit/color RGBA"
+  },
+  "qa": "Codex qa: 4 hallazgos; corregidos 1 (modelo vacío: Codex exige -m) y 2 (Codex fijado sin instalar); 3 (setup_script antes del rechazo) y 4 (tareas previas del mismo turno quedan pending si una falla) son del flujo previo, sin cambio"
+}

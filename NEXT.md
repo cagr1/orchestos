@@ -20,8 +20,7 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
 1. **Lote de arreglos antes de relanzar Prueba6** (Carlos 12-18: "terminar los arreglos para volver a probar todo").
    Pedido de Prueba6 en `docs/done/evidence/PRUEBA6-pedido.md`; fotos en `prueba6/fotos/`. En este orden:
    1. ~~Foto del proyecto con `.orchestos/` ya en `.gitignore` (git 2.50)~~ — cerrado 12-18 (`sandbox.ts`, test).
-   2. **Reparto por capacidad** (NAT): una tarea que necesita generar imágenes va a un CLI que las genere; hoy va
-      por `executor_level` y cayó en Claude dos veces (prueba6 12-18). Si ningún CLI puede, se dice antes de lanzar.
+   2. ~~Reparto por capacidad~~ — cerrado 12-18 (`needs: image_generation` → Codex; `docs/done/bloque-NAT.md`).
    3. **Codex en tareas Manual sin escritura en `~`** (hueco de USO.109): `app-server` `taskTurn` no recibe
       `writable_roots` (`codex-app-server.ts:1337`, `codex.ts:904`). Cerrar USO.109 con Codex en vivo y soltar el
       candado de la tarea al terminar.

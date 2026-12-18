@@ -865,3 +865,11 @@ pausa cuando cambia la base, conservando la foto y el trabajo aprobado.
 
 **Ronda 3**: los checks repetidos conservan los archivos de setup sin versionar y el historial
 lee las salidas del commit integrado.
+
+## 2026-12-18 America/Guayaquil — Codex (ejecutor NAT)
+
+**Regla tocada**: `src/run/harness.ts`, selección del ejecutor.
+**Clasificación**: RESPETÓ.
+**Por qué**: comprueba las capacidades declaradas antes de lanzar el ejecutor y usa la ruta
+existente para persistir un fallo de selección.
+**Fuente**: `docs/specs/NAT-reparto-capacidad.md`.

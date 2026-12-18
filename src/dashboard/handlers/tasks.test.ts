@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from 'bun:test'
+import { afterAll, describe, expect, spyOn, test } from 'bun:test'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,12 +11,14 @@ import {
   pendingApprovals,
   resolveApproval,
 } from '../../run/approvals.ts'
+import { taskEngineForCli } from '../../run/executors/task-engines.ts'
 import { loadTasks, tasksPath as taskFilePath, updateTaskStatus } from '../../tasks/loader.ts'
 import {
   createTaskRecord,
   handleApiTaskLaunch,
   handleApiTasks,
   handleApiTasksCommitRun,
+  handleApiTasksCreate,
   handleApiTasksRun,
   loadTaskRows,
   resolveTaskRunProjectId,
@@ -24,6 +26,88 @@ import {
 } from './tasks.ts'
 
 const roots: string[] = []
+
+test('task creation routes required image generation and keeps ordinary tasks on their engine', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'orchestos-task-capability-'))
+  roots.push(root)
+  const probe = spyOn(taskEngineForCli('codex')!, 'findBinary').mockReturnValue('/bin/codex')
+  const params = {
+    description: 'Create a picture',
+    output: ['out.png'],
+    engine: 'external',
+    executor_model: 'claude-model',
+    cli_effort: 'high',
+  }
+  const create = (id: string, needs?: string[]) =>
+    handleApiTasksCreate(
+      new Request('http://localhost/api/tasks', {
+        method: 'POST',
+        body: JSON.stringify({ ...params, id, needs }),
+      }),
+      root,
+    )
+  // Codex no corre con modelo vacío: el desvío toma el modelo de un rol de Codex en la config.
+  writeFileSync(
+    join(root, 'orchestos.config.yaml'),
+    'roles:\n  reviewer: { agent: codex, model: codex-test }\n',
+  )
+  try {
+    expect((await create('image', ['image_generation'])).status).toBe(200)
+    expect(loadTasks(root).tasks[0]).toMatchObject({
+      engine: 'codex',
+      executor_model: 'codex-test',
+      cli_effort: undefined,
+      needs: ['image_generation'],
+    })
+    probe.mockReturnValue(null)
+    const missing = await create('missing', ['image_generation'])
+    expect(missing.status).toBe(400)
+    expect(await missing.json()).toMatchObject({
+      error:
+        'This task needs image generation and none of your installed CLIs can do it (Codex can).',
+    })
+    const pinned = await handleApiTasksCreate(
+      new Request('http://localhost/api/tasks', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...params,
+          engine: 'codex',
+          id: 'pinned',
+          needs: ['image_generation'],
+        }),
+      }),
+      root,
+    )
+    expect(pinned.status).toBe(400)
+    expect((await create('ordinary')).status).toBe(200)
+    probe.mockReturnValue('/bin/codex')
+    writeFileSync(
+      join(root, 'orchestos.config.yaml'),
+      'roles:\n  executor: { agent: codex, model: test }\n',
+    )
+    const api = await handleApiTasksCreate(
+      new Request('http://localhost/api/tasks', {
+        method: 'POST',
+        body: JSON.stringify({
+          id: 'api-model',
+          description: 'Create a picture',
+          output: ['out.png'],
+          executor_model: 'gpt-4o',
+          needs: ['image_generation'],
+        }),
+      }),
+      root,
+    )
+    expect(api.status).toBe(200)
+    expect(loadTasks(root).tasks.map(({ id, engine }) => [id, engine])).toEqual([
+      ['image', 'codex'],
+      ['ordinary', 'external'],
+      ['api-model', 'codex'],
+    ])
+  } finally {
+    probe.mockRestore()
+  }
+})
 test('createTaskRecord persists the requested executor level through YAML reload', () => {
   const root = mkdtempSync(join(tmpdir(), 'orchestos-executor-level-'))
   roots.push(root)

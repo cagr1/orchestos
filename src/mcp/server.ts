@@ -15,6 +15,7 @@ import proposeLessonText from '../prompts/tools/propose_lesson.md' with { type: 
 import runTaskText from '../prompts/tools/run_task.md' with { type: 'text' }
 import verifyWebText from '../prompts/tools/verify_web.md' with { type: 'text' }
 import { ensureGitForEmptyProject } from '../run/auto-git-init.ts'
+import { TASK_CAPABILITIES, type TaskCapability } from '../run/executors/task-engines.ts'
 import { unprovableCriterion } from '../run/proof-kinds.ts'
 import { type Criterion, parseCriterion } from '../tasks/schema.ts'
 import {
@@ -169,7 +170,10 @@ export interface CreateTaskArgs {
   outputs: string[]
   acceptance_criteria?: Criterion[]
   level?: 'mechanical' | 'judgment'
+  needs?: TaskCapability[]
 }
+
+const createTaskNeeds = z.array(z.enum(TASK_CAPABILITIES)).optional()
 
 export const CREATE_TASK_SCHEMA = {
   type: 'object',
@@ -179,6 +183,12 @@ export const CREATE_TASK_SCHEMA = {
       enum: ['mechanical', 'judgment'],
       description:
         'mechanical: a bounded, fully specified change. judgment: needs design decisions, debugging or rigor. Defaults to mechanical. You choose the level, never the model.',
+    },
+    needs: {
+      type: 'array',
+      items: { enum: TASK_CAPABILITIES },
+      description:
+        'Capabilities the executor must have. image_generation: the task must create new raster images (photos, illustrations); not code, SVG or CSS. OrchestOS routes it to an agent that can.',
     },
     title: { type: 'string', description: 'Short task title.' },
     description: {
@@ -232,12 +242,14 @@ export function parseCreateTaskArgs(
 ): { ok: true; args: CreateTaskArgs } | { ok: false; error: string } {
   if (!input || typeof input !== 'object' || Array.isArray(input))
     return { ok: false, error: toolText(createTaskText, 'arguments object') }
-  const { title, description, outputs, acceptance_criteria, level } = input as Record<
+  const { title, description, outputs, acceptance_criteria, level, needs } = input as Record<
     string,
     unknown
   >
   if (level !== undefined && level !== 'mechanical' && level !== 'judgment')
     return { ok: false, error: toolText(createTaskText, 'level') }
+  const parsedNeeds = check(createTaskNeeds, needs)
+  if (!parsedNeeds.ok) return { ok: false, error: `needs: ${parsedNeeds.error}` }
   if (typeof title !== 'string' || !title.trim())
     return { ok: false, error: toolText(createTaskText, 'title') }
   if (typeof description !== 'string' || !description.trim())
@@ -285,6 +297,7 @@ export function parseCreateTaskArgs(
       outputs: clean,
       ...(criteria ? { acceptance_criteria: criteria } : {}),
       ...(level !== undefined ? { level } : {}),
+      ...(parsedNeeds.data !== undefined ? { needs: parsedNeeds.data } : {}),
     },
   }
 }

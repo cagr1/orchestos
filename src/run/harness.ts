@@ -75,6 +75,8 @@ import { actionApprovalPolicy } from './executors/cli-registry.ts'
 import { ExecutorParseError, singleShotEngine } from './executors/single-shot.ts'
 import {
   cliForTaskEngine,
+  engineHasCapability,
+  missingTaskCapabilitiesMessage,
   requireTaskEngineForAgent,
   taskEngineById,
   taskEngineForCli,
@@ -510,6 +512,11 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         chatAgentFallback = true
       }
     }
+    const routeAgent = route?.agent ?? cliForTaskEngine(t.engine) ?? 'api'
+    const needs = t.needs
+    if (needs?.length && !needs.every((cap) => engineHasCapability(t.engine ?? routeAgent, cap))) {
+      throw new Error(missingTaskCapabilitiesMessage(needs))
+    }
     if (!route && !modelOverride) {
       const engineCli = cliForTaskEngine(t.engine)
       if (engineCli && effectiveConfig.roles.executor)
@@ -573,7 +580,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       ))
     ctx.model = modelOverride ?? route!.model
     ctx.providerName = route?.provider ?? t.executor
-    const routeAgent = route?.agent ?? cliForTaskEngine(t.engine) ?? 'api'
     ctx.provider =
       routeAgent === 'api'
         ? getProvider(ctx.providerName)

@@ -20,6 +20,41 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
+test('fails an incompatible engine before launching the executor', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'orchestos-executor-capability-'))
+  roots.push(root)
+  const run = spyOn(externalEngine, 'run').mockImplementation(async () => {
+    throw new Error('executor must not launch')
+  })
+  spies.push(run)
+  const result = await runTask({
+    projectRoot: root,
+    contextText: '',
+    sandboxMode: 'cwd',
+    logger: new RunLogger(root, 'capability'),
+    orcheConfig: { ...DEFAULT_CONFIG, roles: {} },
+    task: {
+      id: 'capability',
+      description: 'Generate an image',
+      executor: 'openrouter',
+      engine: 'external',
+      executor_model: '',
+      needs: ['image_generation'],
+      input: [],
+      output: ['out.png'],
+      depends_on: [],
+      status: 'pending',
+      retry_count: 0,
+    },
+  })
+  runs.push(result.runId)
+  expect(result.status).toBe('failed')
+  expect(getRun(result.runId)?.result).toContain(
+    'This task needs image generation and none of your installed CLIs can do it (Codex can).',
+  )
+  expect(run).not.toHaveBeenCalled()
+})
+
 test.each([
   [undefined, undefined, undefined, 'chat-agent', undefined, undefined, undefined],
   [

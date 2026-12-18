@@ -186,3 +186,15 @@ exports[`project API tool descriptions 1`] = `
   },
 ]
 `;
+
+exports[`create_task exposes the same capability schema via MCP and API 1`] = `
+{
+  "description": "Capabilities the executor must have. image_generation: the task must create new raster images (photos, illustrations); not code, SVG or CSS. OrchestOS routes it to an agent that can.",
+  "items": {
+    "enum": [
+      "image_generation",
+    ],
+  },
+  "type": "array",
+}
+`;

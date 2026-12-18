@@ -296,6 +296,14 @@ describe('servidor MCP de OrchestOS (stdio real)', () => {
 })
 
 describe('parseCreateTaskArgs', () => {
+  test('accepts declared capabilities and rejects unknown ones', () => {
+    expect(parseCreateTaskArgs({ ...validArgs, needs: ['image_generation'] })).toEqual({
+      ok: true,
+      args: { ...validArgs, needs: ['image_generation'] },
+    })
+    expect(parseCreateTaskArgs({ ...validArgs, needs: ['foo'] }).ok).toBe(false)
+  })
+
   test('level accepts only the two executor levels and stays absent by default', () => {
     for (const level of ['mechanical', 'judgment'] as const)
       expect(parseCreateTaskArgs({ ...validArgs, level })).toEqual({
@@ -506,6 +514,7 @@ describe('AT.20 ronda 2', () => {
                       title: 'Hello',
                       description: 'Create hello.txt',
                       outputs: ['hello.txt'],
+                      needs: ['image_generation'],
                     }),
                   },
                 },
@@ -527,7 +536,12 @@ describe('AT.20 ronda 2', () => {
       expect(proposals).toEqual([
         {
           ok: true,
-          args: { title: 'Hello', description: 'Create hello.txt', outputs: ['hello.txt'] },
+          args: {
+            title: 'Hello',
+            description: 'Create hello.txt',
+            outputs: ['hello.txt'],
+            needs: ['image_generation'],
+          },
         },
       ])
       expect(await api.execute('create_task', { title: 'x' }, 'c')).toContain('[Error:')

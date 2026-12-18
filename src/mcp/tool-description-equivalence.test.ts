@@ -99,3 +99,14 @@ test('project API tool descriptions', () => {
     messageSessionApiTool(nothing).tool,
   ])
 })
+
+test('create_task exposes the same capability schema via MCP and API', async () => {
+  const reply = (await handleMcpMessage(
+    { id: 1, method: 'tools/list' },
+    { root: '/project', tools: ['create_task'] },
+  )) as { result: { tools: { inputSchema: { properties: Record<string, unknown> } }[] } }
+  const needs = reply.result.tools[0]?.inputSchema.properties.needs
+  expect(needs).toBeDefined()
+  expect(createTaskApiTool(() => {}).tool.input_schema.properties.needs).toEqual(needs)
+  expect(needs).toMatchSnapshot()
+})

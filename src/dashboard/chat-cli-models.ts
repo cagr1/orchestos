@@ -99,6 +99,13 @@ export function parseCodexModelsCache(raw: string): CliModelOption[] {
   }
 }
 
+/** Primer modelo que el propio CLI ofrece (Codex exige `-m`; vacío no corre). Solo Codex tiene catálogo local. */
+export function firstCliModelSync(cliId: string, home = homedir()): string | undefined {
+  if (cliId !== 'codex') return undefined
+  const path = `${home}/.codex/models_cache.json`
+  return existsSync(path) ? parseCodexModelsCache(readFileSync(path, 'utf8'))[0]?.id : undefined
+}
+
 export function parseClaudeHelp(raw: string): { models: CliModelOption[]; efforts: string[] } {
   const aliasMatch = raw.match(/--model[\s\S]{0,320}?\(e\.g\.[\s\S]*?\)/i)
   const models = aliasMatch

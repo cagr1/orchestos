@@ -1,11 +1,13 @@
-import { afterEach, describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it, spyOn } from 'bun:test'
 import type { OrcheConfig } from '../config/schema.ts'
 import { autoRoute } from '../router/auto-route.ts'
 import { taskFieldsFromRule } from '../router/engine-cascade.ts'
 import { singleShotEngine } from '../run/executors/single-shot.ts'
 import {
+  capableEngine,
   cliForTaskEngine,
   cliTaskEngineIds,
+  engineHasCapability,
   registerTaskEngine,
   requireTaskEngineForAgent,
   taskEngineById,
@@ -19,6 +21,7 @@ const fakeEntry = {
   cliId: 'gemini',
   engineId: 'gemini',
   engine: singleShotEngine,
+  capabilities: [],
   findBinary: () => '/usr/bin/gemini',
   unavailableMessage: (hint?: string) => `gemini missing ${hint ?? ''}`,
 }
@@ -47,6 +50,32 @@ const cfg = (agent: string): OrcheConfig =>
 afterEach(() => unregisterTaskEngine('gemini'))
 
 describe('task engine registry', () => {
+  it('resolves image generation by CLI and engine id', () => {
+    expect(engineHasCapability('codex', 'image_generation')).toBe(true)
+    expect(engineHasCapability('claude', 'image_generation')).toBe(false)
+    expect(engineHasCapability('external', 'image_generation')).toBe(false)
+  })
+
+  it('honors an installed capable preference and never picks an uninstalled one', () => {
+    const codex = taskEngineForCli('codex')!
+    const probe = spyOn(codex, 'findBinary').mockReturnValue(null)
+    try {
+      expect(capableEngine(['image_generation'], 'codex')).toBeNull()
+      expect(capableEngine(['image_generation'], 'claude')).toBeNull()
+      probe.mockReturnValue('/bin/codex')
+      expect(capableEngine(['image_generation'], 'codex')).toBe(codex)
+      expect(capableEngine(['image_generation'], 'claude')).toBe(codex)
+    } finally {
+      probe.mockRestore()
+    }
+  })
+
+  it('rejects unknown task capabilities with the allowed list', () => {
+    expect(() => validateTask({ ...makeTask(), output: ['a'], needs: ['foo'] }, 0)).toThrow(
+      "unknown needs 'foo' — allowed: image_generation",
+    )
+  })
+
   it('resolves built-ins in both directions', () => {
     expect(taskEngineForCli('claude')?.engineId).toBe('external')
     expect(taskEngineForCli('codex')?.engineId).toBe('codex')

@@ -32,7 +32,15 @@ import { commitPaths } from '../../run/commit-tasks-yaml.ts'
 import { resolveEffectiveOutputs } from '../../run/effective-outputs.ts'
 import { cliChatAdapterFor } from '../../run/executors/chat-adapters.ts'
 import { detectInstalledClis } from '../../run/executors/cli-registry.ts'
-import { taskEngineForCli, validTaskEngineIds } from '../../run/executors/task-engines.ts'
+import {
+  capableEngine,
+  cliForTaskEngine,
+  missingTaskCapabilitiesMessage,
+  TASK_CAPABILITIES,
+  type TaskCapability,
+  taskEngineForCli,
+  validTaskEngineIds,
+} from '../../run/executors/task-engines.ts'
 import {
   isHostToolingArtifact,
   listWorktreeChanges,
@@ -53,6 +61,7 @@ import {
   parseCriterion,
   type Task,
 } from '../../tasks/schema.ts'
+import { firstCliModelSync } from '../chat-cli-models.ts'
 import { errorResponse, jsonResponse, validateTaskId } from '../http.ts'
 import { readEnv } from '../settings-store.ts'
 import type { DiagnoseRow, TaskRow } from '../types.ts'
@@ -359,6 +368,7 @@ interface CreateTaskParams {
   cli_effort?: string
   approvalMode?: string
   task_class?: string
+  needs?: TaskCapability[]
   skill?: string
 }
 
@@ -407,13 +417,33 @@ function createTaskRecord(
       error: `unknown engine '${engineRaw}' — allowed: ${validTaskEngineIds().join(', ')}`,
       status: 400,
     }
+  let executorModelRaw = params.executor_model?.trim()
+  let cliEffort = params.cli_effort?.trim() || undefined
+  const needs = params.needs
+  if (needs?.length) {
+    const { roles } = loadOrcheConfig(root)
+    const role =
+      params.executor_level === 'judgment'
+        ? (roles.executor_judgment ?? roles.executor)
+        : roles.executor
+    // Modelo propio sin motor = agente por API (autoRoute), aunque el rol Executor sea un CLI.
+    const agent = engine ? cliForTaskEngine(engine) : executorModelRaw ? 'api' : role?.agent
+    const entry = capableEngine(needs, agent)
+    if (!entry) return { error: missingTaskCapabilitiesMessage(needs), status: 400 }
+    if (entry.cliId !== agent) {
+      // El modelo sale de la config (un rol de ese CLI) o del catálogo del CLI, nunca vacío: Codex no corre sin `-m`.
+      const matchingRole = [role, roles.executor, ...Object.values(roles)].find(
+        (assignment) => assignment?.agent === entry.cliId,
+      )
+      engine = entry.engineId
+      executorModelRaw = matchingRole?.model || firstCliModelSync(entry.cliId) || ''
+      cliEffort = matchingRole?.effort
+    }
+  }
   // Con motor CLI, modelo vacío = default del CLI y se conserva; sin motor, vacío = sin modelo.
-  const executorModelRaw = params.executor_model?.trim()
   const executorModel = executorModelRaw || (engine && executorModelRaw === '' ? '' : undefined)
   const executor =
     params.executor || (executorModel ? inferExecutorFromModel(executorModel) : undefined)
-  const cliEffortRaw = params.cli_effort?.trim()
-  const cliEffort = cliEffortRaw || undefined
   const taskClass = isTaskClass(params.task_class) ? params.task_class : undefined
   ensureTasksYaml(root)
   try {
@@ -446,6 +476,7 @@ function createTaskRecord(
       if (cliEffort) newTask.cli_effort = cliEffort
       if (params.approvalMode) newTask.approvalMode = params.approvalMode
       if (taskClass) newTask.task_class = taskClass
+      if (needs?.length) newTask.needs = needs
       const skill = params.skill?.trim()
       if (skill && isKnownSkillId(skill, root)) newTask.skill = skill
       ;(file.tasks as any[]).push(newTask)
@@ -551,6 +582,7 @@ async function handleApiTasksCreate(req: Request, root: string): Promise<Respons
       cli_effort: z.string().optional(),
       approvalMode: z.string().optional(),
       task_class: z.string().optional(),
+      needs: z.array(z.enum(TASK_CAPABILITIES)).optional(),
       skill: z.string().optional(),
     }),
     req,

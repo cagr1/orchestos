@@ -4,11 +4,19 @@ import { whichCli } from './cli-discovery.ts'
 import { allClis, configuredClis } from './cli-registry.ts'
 import type { ExecutorEngine } from './types.ts'
 
+export const TASK_CAPABILITIES = ['image_generation'] as const
+export type TaskCapability = (typeof TASK_CAPABILITIES)[number]
+
+const capabilityLabels: Record<TaskCapability, string> = {
+  image_generation: 'image generation',
+}
+
 export interface TaskEngineEntry {
   cliId: string
   /** Id persistido en tasks.yaml y runs (`external` sigue siendo Claude). */
   engineId: string
   engine: ExecutorEngine
+  capabilities: readonly TaskCapability[]
   findBinary(): string | null
   unavailableMessage(pathHint?: string): string
 }
@@ -22,11 +30,13 @@ function lazyBuiltin(
   engineId: string,
   module: string,
   names: { engine: string; find: string; message: string },
+  capabilities: readonly TaskCapability[] = [],
 ): TaskEngineEntry {
   const mod = (): Record<string, any> => require(module)
   return {
     cliId,
     engineId,
+    capabilities,
     get engine() {
       return mod()[names.engine] as ExecutorEngine
     },
@@ -46,11 +56,13 @@ const entries: TaskEngineEntry[] = [
     find: 'findOpencodeBinary',
     message: 'opencodeUnavailableMessage',
   }),
-  lazyBuiltin('codex', 'codex', './codex.ts', {
-    engine: 'codexEngine',
-    find: 'findCodexBinary',
-    message: 'codexUnavailableMessage',
-  }),
+  lazyBuiltin(
+    'codex',
+    'codex',
+    './codex.ts',
+    { engine: 'codexEngine', find: 'findCodexBinary', message: 'codexUnavailableMessage' },
+    ['image_generation'],
+  ),
 ]
 
 function load(): TaskEngineEntry[] {
@@ -60,6 +72,7 @@ function load(): TaskEngineEntry[] {
       (cli): TaskEngineEntry => ({
         cliId: cli.id,
         engineId: `cli:${cli.id}`,
+        capabilities: [],
         get engine() {
           return require('./generic-cli.ts').genericCliEngine(cli) as ExecutorEngine
         },
@@ -99,6 +112,30 @@ export function taskEngineById(engineId: string | undefined): TaskEngineEntry | 
 
 export function cliForTaskEngine(engineId: string | undefined): string | undefined {
   return taskEngineById(engineId)?.cliId
+}
+
+export function engineHasCapability(id: string | undefined, cap: TaskCapability): boolean {
+  return (taskEngineById(id) ?? taskEngineForCli(id))?.capabilities.includes(cap) ?? false
+}
+
+export function capableEngine(
+  needs: readonly TaskCapability[],
+  preferredCliId?: string,
+): TaskEngineEntry | null {
+  const covers = (entry: TaskEngineEntry) => needs.every((cap) => entry.capabilities.includes(cap))
+  const candidates = load()
+  const preferred = candidates.find((entry) => entry.cliId === preferredCliId)
+  if (preferred && covers(preferred) && preferred.findBinary() !== null) return preferred
+  return candidates.find((entry) => covers(entry) && entry.findBinary() !== null) ?? null
+}
+
+export function missingTaskCapabilitiesMessage(needs: readonly TaskCapability[]): string {
+  const capable = load()
+    .filter((entry) => needs.every((cap) => entry.capabilities.includes(cap)))
+    .map((entry) => allClis().find((cli) => cli.id === entry.cliId)?.label ?? entry.cliId)
+  const hint = capable.length ? ` (${capable.join(', ')} can)` : ''
+  const labels = [...new Set(needs)].map((cap) => capabilityLabels[cap]).join(', ')
+  return `This task needs ${labels} and none of your installed CLIs can do it${hint}.`
 }
 
 export function cliTaskEngineIds(): string[] {

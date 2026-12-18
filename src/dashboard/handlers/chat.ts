@@ -1616,6 +1616,7 @@ async function handleApiChat(
                     depends_on: previous ? [previous.id] : [],
                     acceptance_criteria: proposal.args.acceptance_criteria,
                     ...(proposal.args.level ? { executor_level: proposal.args.level } : {}),
+                    ...(proposal.args.needs?.length ? { needs: proposal.args.needs } : {}),
                     approvalMode,
                     task_class: draft.taskClass,
                     ...ruleFields,

@@ -1,7 +1,11 @@
 import type { TaskClass } from '../router/classify.ts'
 import type { ApprovalMode } from '../run/approvals.ts'
 import { validSavedAttempt } from '../run/attempts.ts'
-import { validTaskEngineIds } from '../run/executors/task-engines.ts'
+import {
+  TASK_CAPABILITIES,
+  type TaskCapability,
+  validTaskEngineIds,
+} from '../run/executors/task-engines.ts'
 
 export const TASK_ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
@@ -164,6 +168,7 @@ export interface Task {
   cli_effort?: string
   /** Clase declarada al crear la tarea; sin ella el harness clasifica por la descripción. */
   task_class?: TaskClass
+  needs?: TaskCapability[]
   input: string[] // files the LLM can read (relative to project root)
   output: string[] // files the LLM is allowed to write — REQUIRED, must be non-empty
   acceptance_criteria?: Criterion[]
@@ -215,6 +220,7 @@ export function validateTask(t: unknown, index: number): Task {
     approvalMode: validateApprovalMode(task.approvalMode, err),
     cli_effort: validateCliEffort(task.cli_effort, task.engine, err),
     task_class: validateTaskClass(task.task_class, err),
+    needs: validateNeeds(task.needs, err),
     input: validateStringArray(optionalList(task.input), 'input', err) ?? [],
     output,
     acceptance_criteria: validateCriteria(task.acceptance_criteria, err),
@@ -284,6 +290,17 @@ function validateTaskClass(value: unknown, err: (msg: string) => never): TaskCla
   if (!isTaskClass(value))
     err(`unknown task_class '${String(value)}' — allowed: ${TASK_CLASSES.join(', ')}`)
   return value as TaskClass
+}
+
+function validateNeeds(value: unknown, err: (msg: string) => never): TaskCapability[] | undefined {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value)) err('"needs" must be an array')
+  for (const capability of value) {
+    if (!TASK_CAPABILITIES.some((allowed) => allowed === capability)) {
+      err(`unknown needs '${String(capability)}' — allowed: ${TASK_CAPABILITIES.join(', ')}`)
+    }
+  }
+  return value as TaskCapability[]
 }
 
 function validateEngine(value: unknown, err: (msg: string) => never): TaskEngine | undefined {
