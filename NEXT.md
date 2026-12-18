@@ -9,33 +9,34 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
 **Objetivo (12-15): igualar a Claude Code** — una copia exacta de una web de Awwwards salió en OrchestOS (12-15, Carlos).
-Cerrado 12-17 tarde-noche (sesión Opus, Prueba5): VER.7 — el orquestador delega, "full access" es permiso y no
-rol (`c28f9d1d`); VER.8 — el juez aprueba imágenes y ve su transparencia (`7edeef0f`, cierre `d0934ded`). Antes
-(12-17): VER.5.1 (`9e2c8716`), VER.5.2 (`3e454a1e`), vault INS-2026-042 (sin commitear en el vault).
+Cerrado 12-17 noche (sesión Opus): Prueba5 terminada — sitio aprobado por el juez e integrado; Carlos: "el
+resultado de la página está excelente". Dev: el primer mensaje de una pestaña nueva ya no desaparece; un criterio
+fallido dice por qué (`ecede1da`). USO.93 redefinido con GO y segunda opinión de Astra (`a6b66b57`, `a1a765c1`);
+USO.93.1 franja en vivo con color al pie del chat (`19d7e4da`). Antes: VER.7 (`c28f9d1d`), VER.8 (`7edeef0f`).
+**Prioridad de Carlos (12-17): cerrar los errores que van saliendo en las pruebas.**
 
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **Etapa 3:** Prueba5 a medias (copia de deadstockcoffee.com con identidad propia, pedido detallado: imágenes con
-   Codex vía `taskAgentRules` en `prueba5/orchestos.config.yaml`, skills parallax + ink). Sesión de chat
-   `372bbf7d…`; tarea de imágenes `chat-f13f1d67…` **relanzada 12-17 20:5x** por capas: `hero-fg.png` = recorte
-   transparente que Codex ya generó (su `image_gen` tiene `transparent_background`; el PNG opaco salió de exigir
-   calce píxel a píxel con `hero-bg.jpg`), `hero-bg.jpg` se regenera sin personas; criterio 4 = `cmp` contra
-   `docs/ref/hero-fg-source.png` (el de `agent-home` se rechazaba por ruta fuera del worktree). La tarea del sitio
-   espera detrás. Al terminar → **Prueba6**: mismo pedido sin instrucciones ("copia con
-   identidad propia"), carpeta vacía, para ver si genera o busca imágenes solo → VER.5.3 → VER.5 (GO 12-17: D1 a,
-   D2 a, D3 **b**) → VER.4 → VER.6 + LRN.2. Criterio de Carlos (12-17): revisión sin restricciones de más; un fallo
-   del verificador no se cobra al ejecutor ni en tokens (INS-2026-042). VER.5.4 en PLAN.
-   **USO.93 sube de prioridad** (Carlos 12-17: "si se crea una tarea ni yo sé si los agentes trabajan"): el chat
-   termina en "Run requested…" y no muestra ejecutor trabajando / juez revisando / pausada y por qué. Plan corto y
-   GO de Carlos antes de tocarlo. Evidencia 12-17: la tarea estuvo 16 min pausada sin que el chat lo dijera, y el
-   mensaje "QA no pudo revisar: claude not found in PATH" (00:44Z) no se diagnosticó (`~/.local/bin` estaba en el PATH).
-2. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
-3. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
-4. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
+1. **USO.93** (`docs/specs/USO.93-orquestacion-visible.md`, GO 12-17), en orden: **93.2** el orquestador vuelve
+   con el resultado al terminar/pausar/fallar una tarea, con las guardas de Astra del spec (evidencia: en prueba1 el
+   orquestador acaba en "Todavía no sé si ya se creó…" y nunca vuelve; en Prueba5 dijo "no ha escrito ningún
+   archivo" a mitad de corrida) → **93.3** fallo del verificador no consume intentos (INS-2026-042) → **93.4** lo
+   aprobado entra solo si pasan gates, base vigente y sin conflictos. Dentro de 93.2: el aviso "OrchestOS x
+   available / A task run is active." dice qué pasará ("se actualiza al terminar la tarea").
+2. **Errores de las pruebas, sin ítem aún:** DeepSeek en la tarea del sitio llegó a 209k/128k de contexto
+   (`prueba5/runs/2026-12-18-01-52.log`); "QA no pudo revisar: claude not found in PATH" (00:44Z) sin causa
+   (`~/.local/bin` estaba en el PATH); la franja de 93.1 no muestra actividad de Codex (no emite `agent_activity`).
+3. **Etapa 3:** Prueba6 (mismo pedido sin instrucciones, carpeta vacía) → VER.5.3 → VER.5 (GO 12-17: D1 a, D2 a,
+   D3 **b**) → VER.4 → VER.6 + LRN.2. VER.5.4 en PLAN.
+4. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
+5. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
+6. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
 
 ## Decisiones pendientes
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.
+- ¿Borrar los rastros de prueba de la sesión 12-17? Mensajes "PRUEBA-DESAPARECE" (chat general "Tu eres una
+  agente…" y prueba1), 2 sesiones "Prueba de OrchestOS (USO.93.1)" y `prueba1/notes/live-check*.md`.
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.2 lo toca)
 - USO.88 (cierre tras `result` con hijo en segundo plano): la corrida 9 murió por cupo antes de probarlo.
