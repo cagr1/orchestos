@@ -6,6 +6,7 @@ export const failureKindLabels = {
   'output_missing': 'Missing output',
   'integrity': 'Integrity warning',
   'check': 'Check failed',
+  'verifier': 'Check unavailable',
   'qa': 'QA failed',
   'merge_conflict': 'Merge conflict',
   'browser': 'No browser',

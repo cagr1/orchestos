@@ -1,176 +1,19 @@
-[
-  {
-    "flujo": "turn-blocks",
-    "pass": true,
-    "steps": [
-      {
-        "nombre": "live turn blocks fade in",
-        "ok": true,
-        "detalle": "blocks=[{\"start\":0,\"end\":1}]"
-      },
-      {
-        "nombre": "sent message travels from the composer",
-        "ok": true,
-        "detalle": "sends=[{\"start\":{\"x\":-12,\"y\":28,\"scale\":1,\"opacity\":0},\"end\":{\"x\":0,\"y\":0,\"scale\":1,\"opacity\":1}}]"
-      },
-      {
-        "nombre": "reduced motion: live turn blocks arrive with opacity 1",
-        "ok": true,
-        "detalle": "blocks=[{\"start\":1,\"end\":1}]"
-      },
-      {
-        "nombre": "reduced motion: sent message arrives at rest",
-        "ok": true,
-        "detalle": "sends=[{\"start\":{\"x\":0,\"y\":0,\"scale\":1,\"opacity\":1},\"end\":{\"x\":0,\"y\":0,\"scale\":1,\"opacity\":1}}]"
-      }
-    ],
-    "notes": [],
-    "errores": [],
-    "capturas": []
+{
+  "item": "USO.93.3",
+  "date": "2026-12-18",
+  "gate": "dashboard del worktree (puerto 4343) con copia de la DB real, prueba1, Opus + Codex reales; captura Playwright",
+  "run": {
+    "request": "tarea que escribe notes/verifier-check.md con criterio command `orchestos-no-such-tool --check`",
+    "task": "chat-cd32d858 · codex/gpt-6-luna · Paused",
+    "run_failure_kind": "verifier",
+    "retry_count_after": 0,
+    "reason": "no pude verificar: orchestos-no-such-tool --check — Executable not found in $PATH: \"orchestos-no-such-tool\"",
+    "followup": "delivered; el orquestador explica que falló el verificador, no el código, y no reintenta a ciegas",
+    "ui": { "card": "Paused + motivo en una línea", "event_bubble_visible": false }
   },
-  {
-    "flujo": "chat-stop",
-    "pass": true,
-    "steps": [
-      {
-        "nombre": "Chat: live text before Stop",
-        "ok": true,
-        "detalle": "turn=14621ff4-bdfa-414b-ae6c-242aaf03025f; partial=25"
-      },
-      {
-        "nombre": "Chat: Enter while busy queues without concurrent POST or Stop",
-        "ok": true,
-        "detalle": "posts=0"
-      },
-      {
-        "nombre": "Chat: submit icon swaps to stop",
-        "ok": true,
-        "detalle": "icons=[\"on\"]"
-      },
-      {
-        "nombre": "Chat: Stop sends the current turnId",
-        "ok": true,
-        "detalle": "14621ff4-bdfa-414b-ae6c-242aaf03025f"
-      },
-      {
-        "nombre": "Chat: POST completes as stopped",
-        "ok": true,
-        "detalle": "{\"text\":\"uno\\ndos\\ntres\\ncuatro\\ncinco\\nseis\\nsiete\\nocho\\nnueve\\ndiez\\nonce\\ndoce\\ntrece\\ncatorce\\nquince\\ndieciséis\\ndiecisiete\\ndieciocho\\ndiecinueve\\nveinte\\nveintiuno\\nveintidós\\nveintitrés\\nvein"
-      },
-      {
-        "nombre": "Chat: Stopping was visible and disabled",
-        "ok": true,
-        "detalle": "MutationObserver sampled stopping button"
-      },
-      {
-        "nombre": "Chat: stopped mark visible",
-        "ok": true,
-        "detalle": "Response stopped"
-      },
-      {
-        "nombre": "Chat: persisted partial is stopped",
-        "ok": true,
-        "detalle": "length=524"
-      },
-      {
-        "nombre": "Chat: partial does not grow for 5 s",
-        "ok": true,
-        "detalle": "partial=524"
-      },
-      {
-        "nombre": "Chat: cancelled Claude session cannot resume",
-        "ok": true,
-        "detalle": "{\"session\":{\"claude_session_id\":null},\"turns\":[{\"status\":\"cancelled\"}]}"
-      },
-      {
-        "nombre": "Chat: second turn in same session completes normally",
-        "ok": true,
-        "detalle": "{\"body\":{\"text\":\"listo\",\"documents\":[],\"model\":\"claude-haiku-5-5 via Claude Code CLI (effort: low)\",\"readAudit\":{\"version\":1,\"source\":\"claude-stream\",\"coverage\":\"explicit-tools-only\",\"completeness\":\"complete\",\"tools\":[\"Read\",\"Grep\",\"Glob\"],\"limitations\":[\"implicit-reads-not-observed\",\"search-file-set-not-observed\"],\"issues\":[],\"operations\":[]},\"taskSuggestion\":{\"isTask\":false,\"reason\":\"\"},\"autoTask\":null,\"autoTaskSkipped\":false,\"turnId\":\"1349bc81-4686-425c-8faa-aab7acdaa29d\",\"settled\":{\"outcome\":\"completed\",\"reason\":null}},\"state\":{\"session\":{\"claude_session_id\":\"d40c1524-c524-48aa-bf7f-2fe2d4182219\"},\"turns\":[{\"status\":\"cancelled\"},{\"status\":\"completed\"}]}}"
-      },
-      {
-        "nombre": "Chat: second answer appears in thread",
-        "ok": true,
-        "detalle": "second response rendered"
-      },
-      {
-        "nombre": "Chat: reload restores Stop and working state",
-        "ok": true,
-        "detalle": "session=67af39c6-f619-4c16-8e74-1b52d84709ed"
-      },
-      {
-        "nombre": "Chat: recovered turn completes and its persisted answer appears",
-        "ok": true,
-        "detalle": "saved=5670"
-      },
-      {
-        "nombre": "Dev: live text before Stop",
-        "ok": true,
-        "detalle": "turn=1fc51514-985b-46aa-b27d-0a2c90d44628; partial=36"
-      },
-      {
-        "nombre": "Dev: Enter while busy queues without concurrent POST or Stop",
-        "ok": true,
-        "detalle": "posts=0"
-      },
-      {
-        "nombre": "Dev: submit icon swaps to stop",
-        "ok": true,
-        "detalle": "icons=[\"on\"]"
-      },
-      {
-        "nombre": "Dev: Stop sends the current turnId",
-        "ok": true,
-        "detalle": "1fc51514-985b-46aa-b27d-0a2c90d44628"
-      },
-      {
-        "nombre": "Dev: POST completes as stopped",
-        "ok": true,
-        "detalle": "{\"text\":\"uno\\ndos\\ntres\\ncuatro\\ncinco\\nseis\\nsiete\\nocho\\nnueve\\ndiez\\nonce\\ndoce\\ntrece\\ncatorce\\nquince\\ndieciséis\\ndiecisiete\\ndieciocho\\ndiecinueve\\nveinte\\nveintiuno\\nveintidós\\nveintitrés\\nvein"
-      },
-      {
-        "nombre": "Dev: Stopping was visible and disabled",
-        "ok": true,
-        "detalle": "MutationObserver sampled stopping button"
-      },
-      {
-        "nombre": "Dev: stopped mark visible",
-        "ok": true,
-        "detalle": "Response stopped"
-      },
-      {
-        "nombre": "Dev: persisted partial is stopped",
-        "ok": true,
-        "detalle": "length=524"
-      },
-      {
-        "nombre": "Dev: partial does not grow for 5 s",
-        "ok": true,
-        "detalle": "partial=524"
-      },
-      {
-        "nombre": "Dev: cancelled Claude session cannot resume",
-        "ok": true,
-        "detalle": "{\"session\":{\"claude_session_id\":null},\"turns\":[{\"status\":\"cancelled\"}]}"
-      },
-      {
-        "nombre": "Dev: second turn in same session completes normally",
-        "ok": true,
-        "detalle": "{\"body\":{\"text\":\"listo\",\"model\":\"claude-haiku-5-5 via Claude Code CLI (effort: low)\",\"readAudit\":{\"version\":1,\"source\":\"claude-stream\",\"coverage\":\"explicit-tools-only\",\"completeness\":\"complete\",\"tools\":[\"Read\",\"Grep\",\"Glob\"],\"limitations\":[\"implicit-reads-not-observed\",\"search-file-set-not-observed\"],\"issues\":[],\"operations\":[]},\"taskSuggestion\":{\"isTask\":false,\"reason\":\"\"},\"autoTask\":null,\"autoTaskSkipped\":false,\"turnId\":\"fbfbe41a-30c7-40db-a6e9-0a6918464d62\",\"settled\":{\"outcome\":\"completed\",\"reason\":null}},\"state\":{\"session\":{\"claude_session_id\":\"af659d7e-5751-4f7d-b7fc-482a1cbfc67b\"},\"turns\":[{\"status\":\"cancelled\"},{\"status\":\"completed\"}]}}"
-      },
-      {
-        "nombre": "Dev: second answer appears in thread",
-        "ok": true,
-        "detalle": "second response rendered"
-      }
-    ],
-    "notes": [],
-    "errores": [],
-    "capturas": [
-      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-6806/chat-stop/chat-stopped.png",
-      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-6806/chat-stop/chat-second-turn.png",
-      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-6806/chat-stop/chat-reloaded-completed.png",
-      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-6806/chat-stop/dev-stopped.png",
-      "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-6806/chat-stop/dev-second-turn.png"
-    ]
-  }
-]
+  "screen": "/tmp/uso932-rev/shots/933.png",
+  "qa": "gpt-6.1-sol: 5 hallazgos; 1, 2, 3 y 5 corregidos con test (5 también en la pausa por juez caído); 4 previo (Run desde el dashboard pone retry_count en 0, tasks.ts:697) → anotado",
+  "limits": [
+    "Un exit 127 dentro de un script del proyecto (dependencia que el ejecutor no instaló) pausa en vez de cobrar: el orquestador recibe el motivo y decide"
+  ]
+}

@@ -34,6 +34,9 @@ Opinión del juez QA ({{model}}): {{reason}}
 ## qa-unavailable
 QA no pudo revisar: {{error}}
 
+## verifier-unavailable
+no pude verificar: {{error}}
+
 ## unexpected
 unexpected: {{message}}
 

@@ -9,6 +9,7 @@ export type RunFailureKind =
   | 'output_missing'
   | 'integrity'
   | 'check'
+  | 'verifier'
   | 'qa'
   | 'merge_conflict'
   | 'browser'
@@ -21,6 +22,7 @@ export const RUN_FAILURE_KINDS = [
   'output_missing',
   'integrity',
   'check',
+  'verifier',
   'qa',
   'merge_conflict',
   'browser',

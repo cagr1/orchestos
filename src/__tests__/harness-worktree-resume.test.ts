@@ -120,7 +120,8 @@ function fakeCli(
   Bun.which = ((bin: string) =>
     bin === 'codex' || bin === 'claude' ? '/fake/cli' : original.which(bin)) as typeof Bun.which
   Bun.spawn = ((args: string[], opts: any) => {
-    if (args[0] === 'false' || args[0] === 'grep') return original.spawn(args, opts)
+    if (args[0] === 'false' || args[0] === 'grep' || args[0] === 'sh')
+      return original.spawn(args, opts)
     let input = ''
     const call = {
       args,
@@ -280,6 +281,23 @@ for (const preserved of ['passing', 'failing', 'empty', 'absent'] as const) {
     }
   })
 }
+
+test('USO.93.3 — una pausa del verificador conserva verify-first: no se re-ejecuta al agente', async () => {
+  const { root, task } = fixture({
+    acceptance_criteria: [{ kind: 'command', text: 'corre el check', cmd: "sh -c 'exit 127'" }],
+  })
+  const wt = createWorktree(task.id, 'main', root)
+  task.resume = { worktree: wt.path, branch: wt.branch, base: 'main', session_id: 'session-61' }
+  writeFileSync(join(wt.path, 'out.txt'), 'ready')
+  const marked = { ...task, verify_first: true }
+  saveTasks(root, { version: 1, project: 'test', tasks: [marked] })
+  const calls = fakeCli('codex', () => codexDone())
+  const first = await execute(root, marked)
+  expect(first.status).toBe('paused')
+  expect(calls).toHaveLength(0)
+  // retry_count lo decide graph-runner (cubierto en harness-evidence); aquí, solo verify-first.
+  expect(loadTasks(root).tasks[0]).toMatchObject({ verify_first: true })
+})
 
 test('VER.5.2 — verify-first no gasta el turno de corrección de integridad del agente', async () => {
   const { root, task } = fixture({

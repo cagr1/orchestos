@@ -44,6 +44,7 @@ export interface VerificationResult {
   timedOut: boolean
   cancelled: boolean
   output: string
+  verifierFailure?: string
 }
 
 /** Motivo por el que no se ejecutó nada; su mensaje puede mostrarse al agente. */
@@ -302,9 +303,17 @@ export async function runVerification(
 
   const timeout = AbortSignal.timeout(options.timeoutMs ?? VERIFICATION_TIMEOUT_MS)
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
-  const stopped = (output: string, exitCode: number): VerificationResult => {
+  const stopped = (output: string, exitCode: number, preparing = false): VerificationResult => {
     const cancelled = !!options.signal?.aborted
-    return { command, exitCode, timedOut: !cancelled && timeout.aborted, cancelled, output }
+    const timedOut = !cancelled && timeout.aborted
+    return {
+      command,
+      exitCode,
+      timedOut,
+      cancelled,
+      output,
+      ...(timedOut && preparing ? { verifierFailure: 'verification setup timed out' } : {}),
+    }
   }
   const temporary = await realpath(await mkdtemp(join(tmpdir(), 'orchestos-verify-')))
   const marks = { inside: `${temporary}.inside`, outside: `${temporary}.outside` }
@@ -318,7 +327,7 @@ export async function runVerification(
       await copyWorkspace(project, work, signal)
       signal.throwIfAborted()
     } catch (error) {
-      if (signal.aborted) return stopped('', 1)
+      if (signal.aborted) return stopped('', 1, true)
       throw error
     }
     const env = {
@@ -354,7 +363,7 @@ export async function runVerification(
         killSignal: 'SIGKILL',
       })
       const runs = (await probe.exited) === 0
-      if (signal.aborted) return stopped('', 1)
+      if (signal.aborted) return stopped('', 1, true)
       if (!runs) {
         const reason =
           'this node installation cannot be isolated (it needs files beyond its own binary and npm)'
@@ -367,6 +376,7 @@ export async function runVerification(
       }
     }
 
+    if (signal.aborted) return stopped('', 1, true)
     const proc = spawnTree([SANDBOX_EXEC, '-p', profileFor(), ...toolchain.argv], {
       cwd: work,
       env,

@@ -11,6 +11,7 @@ import { upsertTaskRunWatch } from '../db/task-run-watch.ts'
 import { tasksPath } from '../tasks/loader.ts'
 import { createChatFollowupDispatcher } from './chat-followups.ts'
 import { settleTaskRun } from './handlers/task-report.ts'
+import { taskRunSettled } from './handlers/task-run-reconcile.ts'
 
 const fixtures: Array<() => void> = []
 afterEach(() => {
@@ -86,6 +87,39 @@ it('writes the event in the same transaction as settlement', () => {
   settleTaskRun(row, failure)
   expect(listPendingChatFollowups().filter((event) => event.launch_id === launchId)).toHaveLength(1)
   expect(listChatMessages(session.id)).toHaveLength(1)
+})
+
+it('passes the verifier failure reason to the orchestrator after a pause', async () => {
+  const { root, session, write } = fixture()
+  write('paused')
+  const launchId = randomUUID()
+  insertTaskLaunch({
+    id: launchId,
+    root,
+    task_id: 'proof',
+    project_id: null,
+    session_id: session.id,
+    pid: 1,
+    started_at: new Date().toISOString(),
+  })
+  const row = upsertTaskRunWatch({
+    root,
+    task_id: 'proof',
+    project_id: null,
+    session_id: session.id,
+    launch_id: launchId,
+    pid: 1,
+  })
+  const reason = 'no pude verificar: missing-tool — command not found (exit 127)'
+  const settled = taskRunSettled({ status: 'paused', retry_reason: reason }, false)
+  expect(settled).toEqual({ outcome: 'interrupted', reason })
+  settleTaskRun(row, settled!)
+  const messages: string[] = []
+  await createChatFollowupDispatcher(async (request) => {
+    messages.push((await request.json()).message)
+    return Response.json({ turnId: 'delivered-turn' })
+  })()
+  expect(messages).toEqual([expect.stringContaining(reason)])
 })
 
 it('waits for a busy session and delivers once with a new dispatcher', async () => {

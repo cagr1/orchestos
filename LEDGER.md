@@ -843,3 +843,11 @@ en archivos nuevos toma en cuenta el estilo de los archivos rastreados antes del
 **Por qué**: verifica el trabajo preservado con los checks y el juez habituales. Un rechazo conserva
 el worktree y el motivo para el siguiente intento sin incrementar el contador (INS-2026-042).
 **Fuente**: `docs/specs/VER.5.2.md`.
+
+## 2026-12-18 America/Guayaquil — Codex (ejecutor USO.93.3)
+
+**Regla tocada**: `src/run/harness.ts`, clasificación de fallos de verificación.
+**Clasificación**: RESPETÓ.
+**Por qué**: una verificación indisponible conserva el intento y entrega su motivo al orquestador
+sin incrementar el contador. Un fallo comprobado conserva la prioridad.
+**Fuente**: `docs/specs/USO.93.3-spec.md` e INS-2026-042.

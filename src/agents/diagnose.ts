@@ -58,6 +58,7 @@ const FAILURE_SUGGESTIONS = {
   output_missing: 'Create every declared output before completing the task.',
   integrity: 'Address the integrity signals recorded for the affected files.',
   check: 'Fix the failing deterministic check using its recorded output.',
+  verifier: 'Restore the verifier using the recorded command and reason before retrying.',
   qa: 'Address the failed acceptance criterion before retrying.',
   merge_conflict:
     'Resolve the conflict markers in the listed files, keeping the base branch changes, then retry.',

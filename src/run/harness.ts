@@ -42,6 +42,7 @@ import { resolveVerifyPath, verifyTaskDir } from '../verify/shots.ts'
 import { detectWeb, servedTaskWebPages } from '../verify/web.ts'
 import { createApprovalRun, finishApprovalRun } from './approvals.ts'
 import { restoreAttempt, saveRejected } from './attempts.ts'
+import { classifyCheckFailure } from './check-failure.ts'
 import {
   type CheckResult,
   defaultChecksFor,
@@ -225,11 +226,15 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
   let worktree: Worktree | null = null
   let retained = false
   let verifyFirst = false
+  let keepVerifyFirst = () => {}
   const failureStatus = (
     status: TaskResult['status'],
     pauseCause?: TaskResult['pauseCause'],
+    verificationUnavailable = false,
   ): Pick<TaskResult, 'status' | 'pauseCause' | 'verificationFailed'> =>
-    verifyFirst ? { status: 'pending', verificationFailed: true } : { status, pauseCause }
+    verifyFirst && !verificationUnavailable
+      ? { status: 'pending', verificationFailed: true }
+      : { status, pauseCause }
   let effectiveRoot = projectRoot
   let failureCtx: RunContext | null = null
   let integrityJson: string | null = null
@@ -303,6 +308,12 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     if (!dryRun && t.verify_first !== undefined) {
       if (tasksExist(projectRoot)) updateTaskStatus(projectRoot, t.id, { verify_first: undefined })
       t.verify_first = undefined
+    }
+    // A pause the verifier caused must re-verify the preserved work, not re-run the executor.
+    keepVerifyFirst = () => {
+      if (!verifyRequested) return
+      if (tasksExist(projectRoot)) updateTaskStatus(projectRoot, t.id, { verify_first: true })
+      t.verify_first = true
     }
     if (orcheConfig?.requireSpec) {
       const spec = loadSpec(projectRoot, t.id)
@@ -1325,10 +1336,17 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     let resolvedCriteria = fileResolved
     if (fileFailure || effectiveChecks.length > 0) {
       if (!verifyFirst) emitPhase('checks', routeAgent, ctx.model)
-      checksResults = fileFailure
+      // A file criterion the verifier could not read must not hide a real failure in the other checks.
+      const fileBlocks = fileFailure && !fileFailure.verifierFailure
+      checksResults = fileBlocks
         ? [fileFailure]
-        : await runChecks(effectiveChecks, ctx.effectiveRoot, log)
-      if (!fileFailure && webChecks.length) {
+        : [
+            ...(fileFailure ? [fileFailure] : []),
+            ...(effectiveChecks.length
+              ? await runChecks(effectiveChecks, ctx.effectiveRoot, log)
+              : []),
+          ]
+      if (!fileBlocks && webChecks.length) {
         const result = checksResults.at(-1)
         const dir = resolveVerifyPath(attemptDir)
         if (result && dir) {
@@ -1341,15 +1359,19 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         }
       }
       resolvedCriteria = resolveCriteria(ctx.task.acceptance_criteria, fileResolved, checksResults)
-      const firstFail = checksResults.find(
+      const failedChecks = checksResults.filter(
         (r) =>
+          r.verifierFailure ||
           r.exitCode !== (effectiveChecks.find((c) => c.cmd === r.cmd)?.expect_exit ?? 0) ||
           r.timedOut,
       )
-      if (
-        firstFail?.exitCode === BROWSER_UNAVAILABLE_EXIT &&
-        /verify-web\.ts/.test(firstFail.cmd)
-      ) {
+      const browserUnavailable = (r: CheckResult) =>
+        r.exitCode === BROWSER_UNAVAILABLE_EXIT && /verify-web\.ts/.test(r.cmd)
+      const firstFail =
+        failedChecks.find(
+          (r) => !browserUnavailable(r) && classifyCheckFailure(r) === 'executor',
+        ) ?? failedChecks[0]
+      if (firstFail && browserUnavailable(firstFail)) {
         // El navegador es del sistema: no cuenta como intento, no vuelve al agente y no pasa por el juez.
         const recovery = preserveAttempt(firstFail.stdout.trim(), true)
         const elapsedBrowser = Math.round(performance.now() - t0)
@@ -1413,6 +1435,13 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         }
       }
       if (firstFail) {
+        const classification = classifyCheckFailure(firstFail)
+        const verifier = classification !== 'executor'
+        const verifierReason = verifier
+          ? harnessText('verifier-unavailable', {
+              error: `${firstFail.cmd} — ${classification.verifier}`.replace(/\s+/g, ' ').trim(),
+            })
+          : undefined
         const failureText = (expectedExit: number) => {
           const own =
             firstFail.cmd === FILE_CRITERIA_CMD
@@ -1423,23 +1452,23 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
             .map(describeFailure)
           return commandLines.length ? `${commandLines.join('\n')}\n${own}` : own
         }
+        const expectedExit =
+          effectiveChecks.find((check) => check.cmd === firstFail.cmd)?.expect_exit ?? 0
+        const checksExhausted = !verifier && ctx.task.retry_count + 1 >= MAX_RETRIES
         const recovery = preserveAttempt(
-          failureText(
-            effectiveChecks.find((check) => check.cmd === firstFail.cmd)?.expect_exit ?? 0,
-          ),
-          ctx.task.retry_count + 1 >= MAX_RETRIES,
+          verifierReason ?? failureText(expectedExit),
+          verifier || checksExhausted,
         )
         const saved =
           !worktree && t.saved_attempt ? harnessText('saved-note', { path: t.saved_attempt }) : ''
-        const expectedExit =
-          effectiveChecks.find((check) => check.cmd === firstFail.cmd)?.expect_exit ?? 0
-        const reason = saved
-          ? `${saved.slice(2)}\n${failureText(expectedExit)}`
-          : failureText(expectedExit)
+        const reason =
+          verifierReason ??
+          (saved ? `${saved.slice(2)}\n${failureText(expectedExit)}` : failureText(expectedExit))
+        const failureKind = verifier ? 'verifier' : 'check'
         const elapsedCheck = Math.round(performance.now() - t0)
         const runId = insertRun({
           roles_json: rolesJson(),
-          failure_kind: 'check',
+          failure_kind: failureKind,
           integrity_json: integrityJson,
           id: approvalRunId,
           project_id: runProjectId,
@@ -1459,7 +1488,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           files_blocked: JSON.stringify(contractResult.filesBlocked),
           snapshot_before: JSON.stringify(before),
           snapshot_after: JSON.stringify(after),
-          qa_verdict: 'fail',
+          qa_verdict: verifier ? null : 'fail',
           qa_reason: reason,
           qa_criteria_json: resolvedCriteria.length
             ? JSON.stringify(persistedCriteria(resolvedCriteria))
@@ -1480,22 +1509,26 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           usd_unknown: outcome?.usdUnknown,
           elapsed_ms: elapsedCheck,
           result: withOutputWarning(
-            `check fail — ${worktree ? 'preserved' : 'reverted'} ${contractResult.written.length} file(s)${saved}`,
+            verifierReason ??
+              `check fail — ${worktree ? 'preserved' : 'reverted'} ${contractResult.written.length} file(s)${saved}`,
           ),
         })
         runInserted = true
-        if (!verifyFirst) log.qaFail(reason, ctx.task.retry_count + 1, MAX_RETRIES)
-        const checksExhausted = ctx.task.retry_count + 1 >= MAX_RETRIES
+        if (verifier) {
+          keepVerifyFirst()
+          log.info(reason)
+        } else if (!verifyFirst) log.qaFail(reason, ctx.task.retry_count + 1, MAX_RETRIES)
         return {
           ...failureStatus(
-            checksExhausted ? 'paused' : 'retry',
+            verifier || checksExhausted ? 'paused' : 'retry',
             checksExhausted ? 'exhausted' : undefined,
+            verifier,
           ),
+          ...(verifier ? { failureKind } : { qaVerdict: 'fail' as const }),
           runId,
-          qaVerdict: 'fail',
           qaReason: reason,
           ...recovery,
-          retryReason: checksExhausted ? recovery.retryReason : reason,
+          retryReason: verifier || checksExhausted ? recovery.retryReason : reason,
           filesWritten: [],
           filesBlocked: [],
           cost: {
@@ -1618,6 +1651,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           ...(qaChangedPaths ? { changedPaths: qaChangedPaths } : {}),
         })
       } catch (e: any) {
+        keepVerifyFirst()
         const reason = harnessText('qa-unavailable', {
           error: e instanceof Error ? e.message : String(e),
         })

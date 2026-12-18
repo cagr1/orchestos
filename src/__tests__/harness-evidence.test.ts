@@ -6,6 +6,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -1204,6 +1205,85 @@ describe('VER.3.1 — los criterios ejecutables los resuelve código antes del j
     } finally {
       judge.mockRestore()
       rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it.each([
+    ['orchestos-fixture-missing-command', false, 'verifier'],
+    ['test -f missing.txt', true, 'check'],
+    ['orchestos-fixture-missing-command', true, 'check'],
+    ['test -f ../missing.txt', false, 'verifier'],
+  ] as const)('USO.93.3: %s, con aserción fallida adicional=%s', async (cmd, assertion, kind) => {
+    process.env.OPENROUTER_API_KEY = ['test', 'uso93', 'key'].join('-')
+    installMockFetch([EXEC])
+    const { runGraph } = await import('../run/graph-runner.ts')
+    const { getRun } = await import('../db/runs.ts')
+    const dir = tmpDir()
+    try {
+      const task = baseTask({
+        retry_count: qaRunner.MAX_RETRIES - 1,
+        acceptance_criteria: [
+          { kind: 'command', text: 'ejecuta el check', cmd },
+          ...(assertion && cmd !== 'test -f missing.txt'
+            ? [{ kind: 'command' as const, text: 'existe el archivo', cmd: 'test -f missing.txt' }]
+            : []),
+        ],
+      })
+      saveTasks(dir, { version: 1, project: 'test', tasks: [task] })
+      const graph = await runGraph({
+        projectRoot: dir,
+        contextText: '',
+        runTaskFn: ({ task: current }) => callRunTask(current, dir),
+      })
+      const [persisted] = loadTasks(dir).tasks
+      expect(persisted!.status).toBe('paused')
+      const run = getRun(persisted!.run_id!)!
+      expect(run.failure_kind).toBe(kind)
+      expect(persisted!.retry_count).toBe(task.retry_count + Number(kind === 'check'))
+      expect(graph.tasks[0]?.error).toBe(persisted!.retry_reason)
+      expect(JSON.parse(run.checks_json!)).toContainEqual(
+        expect.objectContaining({ cmd, exitCode: expect.any(Number), stderr: expect.any(String) }),
+      )
+      if (kind === 'verifier') {
+        expect(run.qa_verdict).toBeNull()
+        expect(persisted!.retry_reason).toStartWith('no pude verificar: ')
+        expect(persisted!.retry_reason).toContain(cmd)
+      } else {
+        expect(persisted!.retry_reason).toContain('test -f missing.txt')
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('USO.93.3: un criterio de archivo ilegible no oculta un check que falla', async () => {
+    process.env.OPENROUTER_API_KEY = ['test', 'uso93', 'key'].join('-')
+    installMockFetch([EXEC])
+    const { runGraph } = await import('../run/graph-runner.ts')
+    const { getRun } = await import('../db/runs.ts')
+    const dir = tmpDir()
+    const outside = tmpDir()
+    try {
+      symlinkSync(outside, join(dir, 'linked'))
+      const task = baseTask({
+        retry_count: qaRunner.MAX_RETRIES - 1,
+        acceptance_criteria: [
+          { kind: 'file', text: 'existe fuera', path: 'linked/x.txt' },
+          { kind: 'command', text: 'existe el archivo', cmd: 'test -f missing.txt' },
+        ],
+      })
+      saveTasks(dir, { version: 1, project: 'test', tasks: [task] })
+      await runGraph({
+        projectRoot: dir,
+        contextText: '',
+        runTaskFn: ({ task: current }) => callRunTask(current, dir),
+      })
+      const [persisted] = loadTasks(dir).tasks
+      expect(getRun(persisted!.run_id!)!.failure_kind).toBe('check')
+      expect(persisted!.retry_count).toBe(task.retry_count + 1)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+      rmSync(outside, { recursive: true, force: true })
     }
   })
 

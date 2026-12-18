@@ -5,6 +5,7 @@ import { parseJson, z } from '../boundary/index.ts'
 import { checkStreamHeader, checkText } from '../prompts/run-text.ts'
 import type { Check, WebCriterion } from '../tasks/schema.ts'
 import { detectWeb } from '../verify/web.ts'
+import { classifyCheckFailure } from './check-failure.ts'
 import { jsSyntaxCheckForHtmlFile, jsSyntaxCheckForJsFile } from './html-script-check.ts'
 import type { RunLogger } from './logger.ts'
 import { PathPolicyError, resolveProjectCwd, safeChildEnv } from './path-policy.ts'
@@ -212,6 +213,7 @@ export interface CheckResult {
   stderr: string
   elapsedMs: number
   timedOut: boolean
+  verifierFailure?: string
 }
 
 /** Bounded measured failure, retaining the end of stderr before stdout. */
@@ -271,7 +273,14 @@ export async function runOneCheck(check: Check, projectRoot: string): Promise<Ch
     cwd = resolveProjectCwd(projectRoot, check.cwd ?? '.')
   } catch (e) {
     const message = e instanceof PathPolicyError ? e.message : 'invalid command cwd'
-    return failureResult(check.cmd, message, started, false)
+    const failure = e instanceof Error ? classifyCheckFailure(e) : 'executor'
+    return failureResult(
+      check.cmd,
+      message,
+      started,
+      false,
+      failure === 'executor' ? undefined : failure.verifier,
+    )
   }
 
   if (!command) {
@@ -286,7 +295,8 @@ export async function runOneCheck(check: Check, projectRoot: string): Promise<Ch
         const candidate = resolveCommandPath(value, cwd)
         const realCandidate = realPathOrResolved(candidate)
         if (!isWithinRoot(realCandidate, realRoot)) {
-          return failureResult(check.cmd, `path outside project: ${arg}`, started, false)
+          const reason = `path outside project: ${arg}`
+          return failureResult(check.cmd, reason, started, false, reason)
         }
       }
     }
@@ -324,8 +334,16 @@ export async function runOneCheck(check: Check, projectRoot: string): Promise<Ch
       elapsedMs: Math.round(performance.now() - started),
       timedOut,
     }
-  } catch (e: any) {
-    return failureResult(check.cmd, e.message, started, timedOut)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    const failure = error instanceof Error && !timedOut ? classifyCheckFailure(error) : 'executor'
+    return failureResult(
+      check.cmd,
+      message,
+      started,
+      timedOut,
+      failure === 'executor' ? undefined : failure.verifier,
+    )
   }
 }
 
@@ -386,6 +404,7 @@ function failureResult(
   message: string,
   started: number,
   timedOut: boolean,
+  verifierFailure?: string,
 ): CheckResult {
   return {
     cmd,
@@ -394,6 +413,7 @@ function failureResult(
     stderr: tail(message),
     elapsedMs: Math.round(performance.now() - started),
     timedOut,
+    ...(verifierFailure ? { verifierFailure: tail(verifierFailure) } : {}),
   }
 }
 

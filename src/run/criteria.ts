@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import type { Check, Criterion, CriterionKind, WebCriterion } from '../tasks/schema.ts'
 import { isJudgedCriterion } from '../tasks/schema.ts'
 import type { CheckResult } from './checks.ts'
-import { resolveProjectPath } from './path-policy.ts'
+import { PathPolicyError, resolveProjectPath } from './path-policy.ts'
 
 type Executable = Exclude<Criterion, string>
 type Of<K extends CriterionKind> = Extract<Executable, { kind: K }>
@@ -16,6 +16,7 @@ export interface ResolvedCriterion {
   pass: boolean
   source: 'check' | 'browser'
   detail: string
+  verifierFailure?: string
 }
 
 /** Cmd del resultado sintético con que un criterio `file` fallido entra por el camino de check fallido. */
@@ -139,6 +140,7 @@ export function resolveFileCriteria(
         ...base,
         pass: false,
         detail: error instanceof Error ? error.message : String(error),
+        ...(error instanceof PathPolicyError ? { verifierFailure: error.message } : {}),
       }
     }
   })
@@ -148,6 +150,9 @@ export function resolveFileCriteria(
 export function fileFailureResult(resolved: ResolvedCriterion[]): CheckResult | null {
   const failed = resolved.filter((r) => r.kind === 'file' && !r.pass)
   if (failed.length === 0) return null
+  const verifierFailure = failed.every((r) => r.verifierFailure)
+    ? failed.map(describeFailure).join('\n')
+    : undefined
   return {
     cmd: FILE_CRITERIA_CMD,
     exitCode: 1,
@@ -155,6 +160,7 @@ export function fileFailureResult(resolved: ResolvedCriterion[]): CheckResult | 
     stderr: '',
     elapsedMs: 0,
     timedOut: false,
+    ...(verifierFailure ? { verifierFailure } : {}),
   }
 }
 
@@ -183,7 +189,7 @@ export function resolveCriteria(
     const result = checksResults.find((r) => r.cmd === criterion.cmd)
     if (!result) continue
     const expected = criterion.expect_exit ?? 0
-    const pass = !result.timedOut && result.exitCode === expected
+    const pass = !result.verifierFailure && !result.timedOut && result.exitCode === expected
     resolved.push({
       index,
       kind: 'command',
