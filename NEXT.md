@@ -9,24 +9,31 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
 **Objetivo (12-15): igualar a Claude Code** — una copia exacta de una web de Awwwards salió en OrchestOS (12-15, Carlos).
-Cerrado 12-17 noche (sesión Opus; Codex Sol ejecuta): VER.5.1 — el verificador mira las páginas de la tarea, su
-hueco no gasta reintentos (`9e2c8716`); VER.5.2 — reintentar = verificar primero, la FAQ de Prueba4 quedó `done` con 0
-tokens de ejecutor (`3e454a1e`); vault INS-2026-042 (sin commitear en el vault). Antes (12-17): prueba con DeepSeek
-(`f08c5c93`, `a0b3a8b7`, `44fb386d`), VER.2 (`bc328185`), cerrar = podar (`2e2880df`).
+Cerrado 12-17 tarde-noche (sesión Opus, Prueba5): VER.7 — el orquestador delega, "full access" es permiso y no
+rol (`c28f9d1d`); VER.8 — el juez aprueba imágenes y ve su transparencia (`7edeef0f`, cierre `d0934ded`). Antes
+(12-17): VER.5.1 (`9e2c8716`), VER.5.2 (`3e454a1e`), vault INS-2026-042 (sin commitear en el vault).
 
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **Etapa 3:** Prueba5 (GO 12-17: carpeta vacía, por chat "web de una cafetería: inicio, carta y contacto con
-   formulario", OpenCode/DeepSeek; antes actualizar el dashboard :4242 con master — pull ff-only en el árbol principal, build, reinicio) → VER.5.3 (aprobación pendiente colgada) → VER.5 (GO
-   12-17: D1 a, D2 a, D3 **b** — la cifra solo en `result.json`, es métrica interna) → VER.4 → VER.6 + LRN.2.
-   Criterio de Carlos (12-17): revisión sin restricciones de más; un fallo del verificador no se cobra al ejecutor ni
-   en tokens (INS-2026-042). VER.5.1 y VER.5.2 cerrados: `docs/done/bloque-VER.md`; VER.5.4 (OpenCode reanuda sesión) en PLAN.
+1. **Etapa 3:** Prueba5 a medias (copia de deadstockcoffee.com con identidad propia, pedido detallado: imágenes con
+   Codex vía `taskAgentRules` en `prueba5/orchestos.config.yaml`, skills parallax + ink). Sesión de chat
+   `372bbf7d…`; tarea de imágenes `chat-f13f1d67…` **pausada**: 8 fotos aprobadas, `hero-fg.png` (barista
+   recortado) imposible — Codex no tiene segmentación y dejó el PNG opaco. La tarea del sitio (`…-2`, DeepSeek)
+   espera detrás. Sigue según la decisión de abajo → **Prueba6**: mismo pedido sin instrucciones ("copia con
+   identidad propia"), carpeta vacía, para ver si genera o busca imágenes solo → VER.5.3 → VER.5 (GO 12-17: D1 a,
+   D2 a, D3 **b**) → VER.4 → VER.6 + LRN.2. Criterio de Carlos (12-17): revisión sin restricciones de más; un fallo
+   del verificador no se cobra al ejecutor ni en tokens (INS-2026-042). VER.5.4 en PLAN.
+   **USO.93 sube de prioridad** (Carlos 12-17: "si se crea una tarea ni yo sé si los agentes trabajan"): el chat
+   termina en "Run requested…" y no muestra ejecutor trabajando / juez revisando / pausada y por qué. Plan corto y
+   GO de Carlos antes de tocarlo.
 2. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
 3. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
 4. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
 
 ## Decisiones pendientes
+- Prueba5, portada: (a, recomendada) quitar la capa recortada del barista — portada = `hero-bg.jpg` + titular +
+  parallax simple, aceptar las 8 fotos y seguir con la tarea del sitio; (b) instalar `rembg` para Codex.
 - Prueba4: ¿restaurar su config (sus ejecutores quedaron en OpenCode/DeepSeek; copia en `/tmp/prueba4-config.bak`)? ¿Borrar
   el "hola" que la sesión 12-17 mandó por error a la sesión de SiteAnalitica?
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.
