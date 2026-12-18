@@ -22,19 +22,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 3. Tarea y verificador
 
-- [ ] **VER.8 — El juez puede aprobar una imagen y ve su transparencia.** Prueba5 12-17: (1) `parseVerdict` exigía
-  citar texto literal de un archivo escrito; una imagen no tiene texto → todo criterio de juicio sobre imágenes
-  fallaba aunque el juez (Opus) lo aprobara. (2) Los preservados entre reintentos llegaban al juez como texto, no
-  binario. (3) El PNG recortado guardaba los colores bajo el 99 % de sus píxeles transparentes; el juez vio la escena
-  entera. Arreglo: nombrar una imagen escrita es evidencia; preservados con detección binaria; el juez abre una copia
-  sobre tablero de ajedrez (`src/verify/png-flatten.ts`, `image-previews.ts`). Verificación: tests + juez re-corrido
-  en vivo sobre las 9 imágenes de Prueba5.
-- [ ] **VER.7 — El orquestador delega; el modo de aprobación no cambia su rol.** Prueba5 12-17: en `full`, el
-  prompt de Dev (`src/prompts/chat/dev.md`) mandaba al orquestador (Opus) editar directo; hizo la web entera
-  (20.6k tokens, $0.84) sin `create_task` ni verificador. Patrón de la industria (Anthropic orchestrator-workers,
-  Aider architect/editor): "full access" es permiso de herramientas, no rol. Con `create_task` ofrecido, el trabajo
-  sustancial (página, feature, varios archivos) va al ejecutor de la config con spec y criterios; el orquestador
-  verifica en el preview y edita directo solo lo chico. Verificación: tests de prompt + Prueba5 repetida en vivo.
 - [ ] **VER.5.3 — Una aprobación pendiente no cuelga la tarea en silencio.** Prueba4 12-17: DeepSeek pidió escribir
   un script fuera del proyecto; corrida lanzada por CLI, nadie podía aprobar y quedó 20 min esperando sin aviso.
 - [ ] **VER.5.4 — OpenCode reanuda su sesión al reintentar.** (hallazgo qa 12-17) Con `resume.session_id`, las dos

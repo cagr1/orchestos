@@ -4,22 +4,6 @@
   "note": "Derivado, no editar a mano — bun run plan:status regenera.",
   "items": [
     {
-      "id": "VER.8",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "3. Tarea y verificador",
-      "title": "El juez puede aprobar una imagen y ve su transparencia",
-      "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "VER.7",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "3. Tarea y verificador",
-      "title": "El orquestador delega; el modo de aprobación no cambia su rol",
-      "status": "open",
-      "closedDate": null
-    },
-    {
       "id": "VER.5.3",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "3. Tarea y verificador",

@@ -115,3 +115,21 @@ Movidos desde `PLAN.md` el 2026-12-13.
   se vio otro hueco del juez y se corrigió: un `visual` mixto acepta como evidencia una captura o el código literal.
   Evidencia: `docs/done/evidence/VER.5.2-live.log` (FAQ de Prueba4 `done` con 0 tokens de ejecutor). Suite 4058/0.
   Ejecutado por: gpt-6.2-sol (implementación) + Opus (spec, revisión, arreglos de qa y del juez, verificación en vivo).
+- [x] **VER.7 — El orquestador delega; el modo de aprobación no cambia su rol.** (Cerrado 2026-12-17; Prueba5)
+  Causa: en Dev con `auto-edit`/`full` el prompt (`src/prompts/chat/dev.md`) mandaba al orquestador editar directo;
+  Opus hizo la web entera (20.6k tokens, $0.84) sin `create_task` ni verificador. Arreglo (patrón orchestrator-workers
+  de Anthropic, architect/editor de Aider: "full access" es permiso, no rol): con `create_task` ofrecido, el prompt de
+  Dev dice planificar, delegar con spec y criterios, verificar y editar directo solo lo chico. En vivo: el mismo pedido
+  creó 2 tareas (imágenes → Codex por `taskAgentRules`, sitio → DeepSeek) y el orquestador no escribió código.
+  Ejecutado por: claude-opus-5-5.
+- [x] **VER.8 — El juez puede aprobar una imagen y ve su transparencia.** (Cerrado 2026-12-17; Prueba5)
+  Causas: (1) `parseVerdict` exigía citar texto literal de un archivo; una imagen no lo tiene → todo criterio de
+  juicio sobre imágenes fallaba aunque el juez lo aprobara; (2) los preservados entre reintentos llegaban como texto;
+  (3) el PNG recortado guardaba los colores bajo el 99 % de sus píxeles transparentes y el juez vio la escena entera.
+  Arreglo: nombrar una imagen escrita es evidencia (solo juez CLI); preservados con NUL → binarios; el juez abre una
+  copia del PNG sobre tablero (`src/verify/png-flatten.ts`, `image-previews.ts`). qa (Codex): 5 hallazgos, 3
+  corregidos (juez API, Latin-1, cabecera PNG); cita de imagen ajena al criterio = limitación K.4a ya aceptada.
+  En vivo (verify-first, 0 tokens de ejecutor): los 2 criterios de juicio que antes fallaban pasan con evidencia
+  correcta; el recorte falla con motivo cierto ("polígono tosco… visto sobre el tablero"). Suite relevante 2124/0.
+  Hallazgo aparte: Codex no tiene herramienta de segmentación; su último intento dejó `hero-fg.png` opaco (el juez
+  lo detectó). Ejecutado por: claude-opus-5-5 + codex gpt-6-luna (`png-flatten.ts`).
