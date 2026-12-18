@@ -45,7 +45,7 @@ export async function launchDashboardRestart(
   child.once('exit', (code) => {
     exited = code ?? 1
   })
-  const output = () => readFileSync(log, 'utf-8').slice(offset)
+  const output = () => readFileSync(log).subarray(offset).toString('utf-8')
   const deadline = Date.now() + readyTimeoutMs
   while (!output().includes(RESTART_READY)) {
     if (exited !== null || Date.now() >= deadline) {

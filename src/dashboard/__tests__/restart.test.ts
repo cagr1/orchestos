@@ -31,3 +31,12 @@ test('USO.108 the launch waits for the ready line and the replacement can be can
   expect(log).toBe(join(root, 'home', 'dashboard.log'))
   cancel()
 })
+
+test('the ready line is found after a log with multibyte text (byte offset, not char offset)', async () => {
+  const root = fixture(`console.log(${JSON.stringify(RESTART_READY)}); await Bun.sleep(30_000)`)
+  const home = join(root, 'home')
+  mkdirSync(home)
+  writeFileSync(join(home, 'dashboard.log'), `${'— acción ✓ '.repeat(40)}\n`)
+  const { cancel } = await launchDashboardRestart(root, 4999, 5_000, home)
+  cancel()
+})
