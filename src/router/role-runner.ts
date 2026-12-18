@@ -41,7 +41,6 @@ export function clientFromAssignment(
         timeout,
         model: a.model,
         effort: a.effort,
-        readDirs: input.readDirs,
         deps,
       })
       return {

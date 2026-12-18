@@ -1,8 +1,8 @@
 import { resolveTaskPolicy } from '../../agent-policy/turn-policy.ts'
 import type { CustomCliConfig } from '../../config/schema.ts'
-import { cliChildEnv } from '../path-policy.ts'
 import { spawnCli, terminateTree } from '../process-tree.ts'
 import { type AgentIdleOptions, pausedForInactivity, watchAgentIdle } from './agent-idle.ts'
+import { taskCliEnv } from './task-cli-env.ts'
 import { buildCliTaskPrompt } from './task-prompt.ts'
 import type { ExecutorEngine } from './types.ts'
 import { readWorktreeDiff } from './worktree-diff.ts'
@@ -32,7 +32,7 @@ export function genericCliEngine(
       try {
         proc = spawnCli([cli.command, ...args], {
           cwd: ctx.effectiveRoot,
-          env: cliChildEnv(cli.id),
+          env: taskCliEnv(cli.id, ctx.effectiveRoot),
           stdin: promptInArgs ? 'ignore' : new Blob([prompt]),
           stdout: 'pipe',
           stderr: 'pipe',

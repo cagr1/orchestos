@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import { EventEmitter } from 'node:events'
+import { homedir } from 'node:os'
 import { PassThrough } from 'node:stream'
 import { CodexAppServer } from './codex-app-server.ts'
 import { buildClaudeChatArgs, CLAUDE_GENERAL_CHAT_TOOLS } from './external.ts'
@@ -10,7 +11,6 @@ test('USO.11 Claude general chat allows document/web tools without widening proj
       '',
       undefined,
       undefined,
-      '/settings',
       '/chat',
       '/attachments',
       undefined,
@@ -24,11 +24,11 @@ test('USO.11 Claude general chat allows document/web tools without widening proj
   expect(project).toContain('/attachments')
   expect(general[general.indexOf('--tools') + 1]).toBe(CLAUDE_GENERAL_CHAT_TOOLS)
   expect(CLAUDE_GENERAL_CHAT_TOOLS).toBe('Read,Glob,Grep,Write,Edit,WebSearch,WebFetch')
-  expect(general).toContain('--restricted')
+  expect(general).not.toContain('--restricted')
   expect(general).toContain('--strict-mcp-config')
   expect(general).toContain('acceptEdits')
   expect(general).not.toContain('/attachments')
-  expect(general).not.toContain('Bash')
+  expect(general[general.indexOf('--allowedTools') + 1]).not.toContain('Bash')
 })
 
 for (const [generalChat, cut] of [
@@ -107,9 +107,13 @@ for (const [generalChat, cut] of [
       const turn = calls.find((call) => call.method === 'turn/start')!
       expect(turn.params.sandboxPolicy).toEqual(
         cut
-          ? { type: 'workspaceWrite', writableRoots: ['/chat', '/chat/.git'], networkAccess: true }
+          ? {
+              type: 'workspaceWrite',
+              writableRoots: ['/chat', '/chat/.git', homedir()],
+              networkAccess: true,
+            }
           : generalChat
-            ? { type: 'workspaceWrite', writableRoots: ['/chat'], networkAccess: false }
+            ? { type: 'workspaceWrite', writableRoots: ['/chat', homedir()], networkAccess: false }
             : { type: 'readOnly', networkAccess: false },
       )
       expect(turn.params.approvalPolicy).toBe('never')

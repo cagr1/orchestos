@@ -1,1 +1,1 @@
-You can read the web with WebFetch and WebSearch.
+You can read the web with {{tools}}.

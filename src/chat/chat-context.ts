@@ -363,10 +363,9 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     toolText = prompt(devText, {
       role: prompt(taskTool ? devOrchestratorText : devDirectText),
       shell: prompt(shell),
-      webTools:
-        policy.webTools && policy.claudeTools.includes('WebFetch')
-          ? ` ${prompt(webToolsText)}`
-          : '',
+      webTools: policy.webTools
+        ? ` ${prompt(webToolsText, { tools: claudeFileTools ? 'WebFetch and WebSearch' : 'web search' })}`
+        : '',
       preview: policy.previewExternal ? ` ${prompt(devPreviewText)}` : '',
     })
   } else if (input.offeredTools?.includes('run_in_terminal')) {

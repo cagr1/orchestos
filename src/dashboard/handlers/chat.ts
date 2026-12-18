@@ -120,11 +120,6 @@ import {
 import { cliChatAdapterFor } from '../../run/executors/chat-adapters.ts'
 import { type CliNotice, cliFailureNotice } from '../../run/executors/cli-failure.ts'
 import { readCliHealth } from '../../run/executors/cli-health.ts'
-import {
-  type CliCapabilityProbe,
-  KNOWN_CLIS,
-  readBoundaryFor,
-} from '../../run/executors/cli-registry.ts'
 import { CLAUDE_CHAT_TOOLS } from '../../run/executors/external.ts'
 import type { ExecutorStepEvent } from '../../run/executors/step-event.ts'
 import { taskEngineForCli } from '../../run/executors/task-engines.ts'
@@ -138,7 +133,6 @@ import {
   uninstrumentedReadAudit,
 } from '../../run/read-audit.ts'
 import { capToolOutput } from '../../run/tool-output-cap.ts'
-import { userReadDirsForTurn } from '../../run/user-read-paths.ts'
 import { redactSensitive } from '../../security/secrets.ts'
 import { untrustedContent } from '../../security/untrusted-content.ts'
 import { isReviewOnlyGate, listAllSkillCandidates } from '../../skills/catalog.ts'
@@ -309,25 +303,6 @@ export function setChatTurnLeaseForTests(leaseMs: number, renewMs: number): void
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024
 const FILE_TTL_MS = 30 * 60 * 1000
-
-/**
- * H.9.2 (reabierto 2026-09-06) — antes leía `cli.readBoundary` DECLARADO, así que
- * bastaba con que el registro dijera `project-root` para dejar pasar el chat. Con
- * dos instalaciones de Claude Code conviviendo (2.1.234 sin `--restricted` y
- * 2.1.263 con él), eso habría corrido el chat de proyecto sin frontera y en
- * silencio. Ahora consulta la frontera EFECTIVA, verificada contra el binario.
- * Un resultado que no sea `project-root` se comunica como aviso no bloqueante.
- */
-export function projectChatReadBoundaryWarning(
-  agent: string | undefined,
-  probe?: CliCapabilityProbe,
-): string | null {
-  const cli = KNOWN_CLIS.find((definition) => definition.id === agent)
-  if (!cli) return null
-  const effective = readBoundaryFor(cli, probe)
-  if (effective.kind === 'project-root') return null
-  return effective.reason
-}
 
 interface FileEntry {
   type: ChatFileType
@@ -1189,7 +1164,6 @@ async function handleApiChat(
           ? { agent: assignmentAgent as RoleAgent, model: '', effort: body.effort }
           : undefined
     : resolvedOrchestratorAssignment
-  const readBoundaryWarning = hasProjectContext ? projectChatReadBoundaryWarning(chatAgent) : null
   const requestedCliModel = body.model?.trim() || chatAssignment?.model
   if (cliAdapter && chatAssignment?.model) {
     const catalog = (await readCliModelCatalogsCached()).find((item) => item.id === chatAgent)
@@ -1908,7 +1882,7 @@ async function handleApiChat(
           )
         : undefined
     const lessons = listApplicable(hasProjectContext ? project.id : null)
-    let systemPrompt = buildChatSystemPrompt({
+    const systemPrompt = buildChatSystemPrompt({
       cut: isCut,
       policy,
       hasProject: hasProjectContext,
@@ -1997,15 +1971,6 @@ async function handleApiChat(
       textBlocks.join('') +
       (isCut ? cutPrompt({ hasNextMd: existsSync(join(root, 'NEXT.md')) }) : message)
 
-    const userHistory = originalHistory.filter(
-      (entry) => !('origin' in entry && entry.origin === 'task-event'),
-    )
-    const readDirs =
-      hasProjectContext && !generalSession && !isCut
-        ? userReadDirsForTurn({ message: taskEvent ? '' : message, history: userHistory }, root)
-        : []
-    if (readDirs.length)
-      systemPrompt += `\nThe user authorized reading these directories: ${JSON.stringify(readDirs)}. Read only; do not modify them.\n`
     // Solo lo activa scripts/ui-gate/run.mjs.
     if (process.env.ORCHESTOS_GATE_CAPTURE_DIR && session)
       try {
@@ -2032,7 +1997,6 @@ async function handleApiChat(
       cacheWriteTokens?: number
       outputTokens: number
       readAudit?: ReadAudit
-      readBoundaryWarning?: string | null
       provider?: string
       canonicalModel?: string
       reportedUsd?: number | null
@@ -2130,7 +2094,6 @@ async function handleApiChat(
               autoTask,
               autoTaskSkipped,
               readAudit: params.readAudit,
-              readBoundaryWarning: params.readBoundaryWarning ?? undefined,
             },
           })
         } else {
@@ -2221,7 +2184,6 @@ async function handleApiChat(
             cut: isCut,
             devApprovalMode,
             policy,
-            readDirs,
             sessionId: session?.id,
             historyLength: rawHistory.length,
             transcript,
@@ -2247,7 +2209,6 @@ async function handleApiChat(
             cacheWriteTokens: result.cacheWriteTokens,
             outputTokens: result.outputTokens,
             readAudit: result.readAudit,
-            readBoundaryWarning,
             provider: chatAgent,
             canonicalModel: result.model,
             reportedUsd: result.usd,
@@ -2267,7 +2228,6 @@ async function handleApiChat(
               : { isTask: false, reason: '' },
             autoTask,
             autoTaskSkipped,
-            readBoundaryWarning: readBoundaryWarning ?? undefined,
           })
         } catch (e: any) {
           if (signal?.aborted) throw e

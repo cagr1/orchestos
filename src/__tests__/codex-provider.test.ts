@@ -3,7 +3,6 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chat } from '../providers/codex.ts'
-import { generalChatConfigHome } from '../run/executors/codex.ts'
 
 const originalSpawn = Bun.spawn
 
@@ -35,20 +34,7 @@ function mockSpawn(
 }
 
 describe('providers/codex — R.8.5.1', () => {
-  it('ubica el chat general bajo ORCHESTOS_HOME', () => {
-    const originalHome = process.env.ORCHESTOS_HOME
-    const home = mkdtempSync(join(tmpdir(), 'orchestos-codex-home-'))
-    try {
-      process.env.ORCHESTOS_HOME = home
-      expect(generalChatConfigHome()).toBe(join(home, '.orchestos', 'general-chat'))
-    } finally {
-      if (originalHome === undefined) delete process.env.ORCHESTOS_HOME
-      else process.env.ORCHESTOS_HOME = originalHome
-      rmSync(home, { recursive: true, force: true })
-    }
-  })
-
-  it('lanza codex exec con CODEX_HOME aislado en el home del proyecto', async () => {
+  it('lanza codex exec con el home del usuario', async () => {
     const root = mkdtempSync(join(tmpdir(), 'orchestos-codex-provider-'))
     try {
       const calls: Array<{
@@ -76,8 +62,8 @@ describe('providers/codex — R.8.5.1', () => {
       ])
       const stdin = calls[0]!.stdin
       expect(stdin instanceof Blob ? await stdin.text() : stdin).toBe('s\n\n## user\nq')
-      expect(calls[0]!.env?.CODEX_HOME).toBe(home)
-      expect(existsSync(join(home, 'AGENTS.md'))).toBe(true)
+      expect(calls[0]!.env?.CODEX_HOME).toBeUndefined()
+      expect(existsSync(home)).toBe(false)
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

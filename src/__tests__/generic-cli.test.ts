@@ -88,11 +88,11 @@ it('loads trusted declarations afresh, exposes honest capabilities and validates
   expect(allClis().find((c) => c.id === cli.id)).toMatchObject({
     generic: true,
     supportsActionApproval: false,
-    readBoundary: { kind: 'none' },
+    supportsWebTools: false,
     subagentBlock: 'not-guaranteed',
     mcp: { kind: 'none' },
   })
-  expect(detectInstalledClis(() => null).find((c) => c.id === cli.id)?.installed).toBe(true)
+  expect(detectInstalledClis().find((c) => c.id === cli.id)?.installed).toBe(true)
   expect(taskEngineForCli(cli.id)?.engineId).toBe('cli:fixture-cli')
   expect(validTaskEngineIds()).toContain('cli:fixture-cli')
   expect(

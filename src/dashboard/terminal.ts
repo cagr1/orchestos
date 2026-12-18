@@ -84,9 +84,17 @@ export function createTerminalSession(options: TerminalOptions): TerminalSession
   let exited = false
   let terminalClosed = false
   let closing: Promise<void> | null = null
+  const env: Record<string, string | undefined> = {
+    ...process.env,
+    ...options.env,
+    TERM: 'xterm-256color',
+    COLORTERM: 'truecolor',
+  }
+  delete env.ORCHESTOS_ROLE
+  delete env.AGENT_WRITER_TOKEN
   child = Bun.spawn(withControllingTty(command), {
     cwd: options.cwd,
-    env: { ...process.env, ...options.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' },
+    env,
     terminal,
     // POSIX: its own session makes the PTY its controlling terminal, so `resize` reaches it as SIGWINCH (without
     // it OpenCode never redrew at the new width) and `killTree` can kill the whole group.

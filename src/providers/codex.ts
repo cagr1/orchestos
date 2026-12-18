@@ -1,10 +1,5 @@
-import { homedir } from 'node:os'
-import { provisionCliConfigHome } from '../run/executors/cli-registry.ts'
-import {
-  buildCodexChatEnv,
-  CODEX_LEAN_ARGS,
-  generalChatConfigHome,
-} from '../run/executors/codex.ts'
+import { CODEX_LEAN_ARGS } from '../run/executors/codex.ts'
+import { cliChildEnv } from '../run/path-policy.ts'
 import type { ChatMessage, ChatResponse } from './openrouter.ts'
 
 export async function chat(
@@ -19,16 +14,9 @@ export async function chat(
     '\n\n',
   )
 
-  // R.8.5.1 — sin CODEX_HOME aislado el CLI hereda el ~/.codex/AGENTS.md del usuario.
-  // Sin proyecto, el mismo home general que usa el chat general.
-  const configHome = provisionCliConfigHome(
-    ctx.projectRoot ?? homedir(),
-    'codex',
-    homedir(),
-    ctx.projectRoot ? undefined : generalChatConfigHome(),
-  )
   const proc = Bun.spawn(['codex', 'exec', ...CODEX_LEAN_ARGS, '--json', '-'], {
-    env: buildCodexChatEnv(configHome.path),
+    env: cliChildEnv('codex'),
+    cwd: ctx.projectRoot,
     stdin: new Blob([prompt]),
     stdout: 'pipe',
     stderr: 'pipe',

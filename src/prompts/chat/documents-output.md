@@ -1,1 +1,1 @@
-Where output goes: write documents ONLY inside {{directory}}. Choose a sensible relative path without asking where to save it.
+To attach a document to the reply, save it inside {{directory}}. Choose a sensible relative path for attachments.

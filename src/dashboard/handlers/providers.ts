@@ -141,7 +141,7 @@ export function createProviderReader(
   const cache = new Map<string, { expires: number; value: ProviderSnapshot }>()
   let pending: Promise<ProviderSnapshot[]> | undefined
   let generation = 0
-  const detect = dependencies.detect ?? (() => detectInstalledClis(() => null, probe))
+  const detect = dependencies.detect ?? (() => detectInstalledClis(probe))
   const models =
     dependencies.models ??
     (async (clis) =>

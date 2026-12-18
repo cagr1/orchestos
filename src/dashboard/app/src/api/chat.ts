@@ -32,7 +32,6 @@ export interface ChatSessionRow {
   archivedAt?: string | null
   running?: boolean
   delegating?: boolean
-  readBoundaryWarning?: string
   lastModel?: string | null
   lastEffort?: string | null
 }
@@ -150,7 +149,6 @@ export interface ChatSendResponse {
     status: ToolExecution['status']
   }>
   autoTask?: { id: string; launchId?: string; held?: boolean; existingFiles?: string[] } | null
-  readBoundaryWarning?: string
 }
 
 export interface ConsoleLine {

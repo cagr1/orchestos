@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { homedir } from 'node:os'
 import { buildChatSystemPrompt } from '../chat/chat-context.ts'
 import { createTaskApiTool } from '../mcp/adapters.ts'
 import { handleMcpMessage } from '../mcp/server.ts'
@@ -35,14 +36,12 @@ for (const agent of ['claude', 'codex']) {
                 prompt,
                 undefined,
                 undefined,
-                '/settings',
                 '/project',
                 undefined,
                 undefined,
                 undefined,
                 general,
                 cut,
-                [],
                 devApprovalMode,
                 policy,
               )
@@ -82,7 +81,10 @@ for (const agent of ['claude', 'codex']) {
         }
         expect(prompt.includes('WebFetch')).toBe(claudeTools.includes('WebFetch') && !general)
         if (agent === 'claude' && general) expect(claudeTools).toContain('WebFetch')
-        if (agent === 'codex') expect(sandbox.networkAccess).toBe(cut)
+        if (agent === 'codex')
+          expect(sandbox.networkAccess).toBe(
+            cut || (surface === 'dev' && devApprovalMode === 'full'),
+          )
 
         for (const permissionMode of [undefined, 'manual', 'yolo'] as const) {
           const { taskApproval, previewExternal } = resolveTurnPolicy({
@@ -140,9 +142,11 @@ test('Claude task args match what the task prompt claims', () => {
   expect(policy.claudeTools).toContain('Bash')
   expect(policy.claudeTools).toContain('Write')
   expect(policy.commandNetwork).toBe(true)
-  const args = buildClaudeArgs('p', undefined, undefined, false, 'settings.json')
+  const args = buildClaudeArgs('p', undefined, undefined, false, true)
   expect(flagValue(args, '--allowedTools')).toBe(policy.claudeAllowedTools.join(','))
   expect(flagValue(args, '--tools')).toBe(policy.claudeTools.join(','))
+  // USO.109: a task reaches the user's home like Codex's writable_roots, not only its worktree.
+  expect(flagValue(args, '--add-dir')).toBe(homedir())
   const supervised = resolveTaskPolicy({ engine: 'external', approvalMode: 'supervised' })
   expect(supervised.claudeAllowedTools).toEqual(['Read', 'Glob', 'Grep'])
 })
@@ -168,4 +172,20 @@ test('API agent and single-shot policies match their prompts', () => {
   expect(taskScopeLines(['a.ts'], agentic)).toEqual([])
   const shot = resolveTaskPolicy({ engine: 'single-shot' })
   expect([shot.write, shot.shell, shot.commandNetwork]).toEqual(['contract', 'none', false])
+})
+
+test('USO.109 applies the same web, network and edit policy to Claude and Codex', () => {
+  for (const surface of surfaces) {
+    for (const devApprovalMode of modes) {
+      const claude = resolveTurnPolicy({ agent: 'claude', surface, devApprovalMode })
+      const codex = resolveTurnPolicy({ agent: 'codex', surface, devApprovalMode })
+      expect([codex.webTools, codex.commandNetwork, codex.editFiles]).toEqual([
+        claude.webTools,
+        claude.commandNetwork,
+        claude.editFiles,
+      ])
+      if (claude.commandNetwork) expect(codex.shell).toBe(claude.shell)
+      if (surface === 'dev' && devApprovalMode === 'auto-edit') expect(codex.webTools).toBe(true)
+    }
+  }
 })

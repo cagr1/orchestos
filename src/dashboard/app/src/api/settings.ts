@@ -51,7 +51,7 @@ export interface ExecutorMode {
   label?: string
   detected: boolean
   path: string | null
-  readBoundary?: string
+  supportsWebTools?: boolean
   /** `false` = el CLI no tiene ejecutor de tareas: no se ofrece al rol Ejecutor. */
   taskEngine?: boolean
   /** Modo de sesión: `chat`, `terminal` (tab Dev) o `null` (sin adaptador). */

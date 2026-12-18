@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync, symlinkSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { db } from '../db/sqlite.ts'
 import { handleMcpMessage, parseServerArgs } from '../mcp/server.ts'
@@ -216,7 +216,7 @@ test('VER.1.2 Claude merges task tools into one server and allowedTools flag, in
         undefined,
         undefined,
         false,
-        '/settings.json',
+        true,
         { runId: 'r', mode },
         offer.root,
         resume,
@@ -265,14 +265,7 @@ test('full arguments allow shell and edits; manual modes offer only approval MCP
     failIfUnavailable: false,
     network: { allowedDomains: ['*'], allowLocalBinding: true },
     filesystem: {
-      allowWrite: [
-        '~/.npm',
-        '~/.bun/install/cache',
-        '~/.cache',
-        '~/.cargo/registry',
-        '~/Library/Caches',
-        '~/Library/pnpm',
-      ],
+      allowWrite: ['//'],
       denyRead: [
         '~/.orchestos/.env',
         '~/.orchestos/dashboard-token',
@@ -285,30 +278,23 @@ test('full arguments allow shell and edits; manual modes offer only approval MCP
       ],
     },
   })
-  const sandboxedFull = buildClaudeArgs('prompt', undefined, undefined, false, '/settings.json', {
+  const sandboxedFull = buildClaudeArgs('prompt', undefined, undefined, false, true, {
     runId: 'r',
     mode: 'full',
   })
   expect(sandboxedFull).toEqual([
     ...full,
-    '--restricted',
     '--strict-mcp-config',
     '--tools',
     CLAUDE_TASK_ALLOWED_TOOLS,
     '--settings',
     CLAUDE_TASK_SETTINGS,
+    '--add-dir',
+    homedir(),
   ])
   for (const mode of ['auto-edit', 'supervised'] as const) {
     const adapter = { runId: 'r', mode }
-    const args = buildClaudeArgs(
-      'prompt',
-      undefined,
-      undefined,
-      true,
-      '/settings.json',
-      adapter,
-      root,
-    )
+    const args = buildClaudeArgs('prompt', undefined, undefined, true, true, adapter, root)
     const flag = (name: string) => args[args.indexOf(name) + 1]
     expect(flag('--allowedTools')).toBe('Read,Glob,Grep')
     expect(args.filter((value) => value === '--allowedTools')).toHaveLength(1)
@@ -316,7 +302,7 @@ test('full arguments allow shell and edits; manual modes offer only approval MCP
     expect(flag('--tools')).toBe(CLAUDE_TASK_ALLOWED_TOOLS)
     expect(args.filter((value) => value === '--tools')).toHaveLength(1)
     expect(flag('--settings')).toBe(CLAUDE_TASK_SETTINGS)
-    expect(args).toContain('--restricted')
+    expect(args).not.toContain('--restricted')
     expect(args).toContain('--strict-mcp-config')
     expect(flag('--permission-prompt-tool')).toBe('mcp__orchestos__approve_action')
     expect(JSON.parse(flag('--mcp-config')!).mcpServers).toEqual({
@@ -335,9 +321,9 @@ test('full arguments allow shell and edits; manual modes offer only approval MCP
         ],
       },
     })
-    expect(
-      buildClaudeArgsDisplay(undefined, undefined, true, '/settings.json', adapter, root),
-    ).toEqual(args.map((value) => (value === 'prompt' ? '<contract>' : value)))
+    expect(buildClaudeArgsDisplay(undefined, undefined, true, true, adapter, root)).toEqual(
+      args.map((value) => (value === 'prompt' ? '<contract>' : value)),
+    )
   }
   expect(KNOWN_CLIS.find((cli) => cli.id === 'claude')?.supportsActionApproval).toBe(true)
   expect(KNOWN_CLIS.find((cli) => cli.id === 'opencode')?.supportsActionApproval).toBe(true)

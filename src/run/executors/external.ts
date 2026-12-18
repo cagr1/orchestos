@@ -1,9 +1,11 @@
+import { homedir } from 'node:os'
 import { safeTimeoutMs } from '../../boundary/config-limits.ts'
 import { check, parseJson, z } from '../../boundary/index.ts'
 import { spawnCli, terminateTree } from '../process-tree.ts'
 import { whichCli } from './cli-discovery.ts'
 import { CliFailure, claudeFailureKind, cliFailureNotice } from './cli-failure.ts'
 import { correctionPrompt } from './retry-prompt.ts'
+import { taskCliEnv } from './task-cli-env.ts'
 /**
  * src/run/executors/external.ts — B.1
  *
@@ -24,7 +26,6 @@ import { correctionPrompt } from './retry-prompt.ts'
  */
 
 import { realpathSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { recordClaudeRateLimitEvent } from '../../../scripts/session-status.ts'
 import {
@@ -33,7 +34,6 @@ import {
   resolveTurnPolicy,
   type TurnPolicy,
 } from '../../agent-policy/turn-policy.ts'
-import { orchestosDir } from '../../config/orchestos-home.ts'
 import {
   claudeMcpArgs,
   type McpOffer,
@@ -51,7 +51,7 @@ import {
   recoverAgentTurn,
   recoveryCostLabel,
 } from './agent-recovery.ts'
-import { KNOWN_CLIS, provisionCliConfigHome, supportsRestrictedMode } from './cli-registry.ts'
+import { KNOWN_CLIS } from './cli-registry.ts'
 import { MAX_RUN_MS, startRunTimers, type TimeoutKind } from './run-timers.ts'
 import { startSpawnTrace } from './spawn-trace.ts'
 import {
@@ -77,14 +77,7 @@ export const CLAUDE_TASK_SETTINGS = JSON.stringify({
     failIfUnavailable: false,
     network: { allowedDomains: ['*'], allowLocalBinding: true },
     filesystem: {
-      allowWrite: [
-        '~/.npm',
-        '~/.bun/install/cache',
-        '~/.cache',
-        '~/.cargo/registry',
-        '~/Library/Caches',
-        '~/Library/pnpm',
-      ],
+      allowWrite: ['//'],
       denyRead: [
         '~/.orchestos/.env',
         '~/.orchestos/dashboard-token',
@@ -289,7 +282,7 @@ export function buildClaudeArgs(
   model?: string,
   effort?: string,
   blockSubagents = false,
-  settingsPath?: string,
+  taskSettings = false,
   approvals?: Pick<ApprovalAdapter, 'runId' | 'mode'>,
   projectRoot = process.cwd(),
   resumeSessionId?: string,
@@ -313,16 +306,18 @@ export function buildClaudeArgs(
   if (cliModel) args.push('--model', cliModel)
   if (effort) args.push('--effort', effort)
   if (blockSubagents) args.push(...claudeSubagentBlockArgs())
-  if (settingsPath)
+  if (taskSettings)
     args.push(
-      ...CLAUDE_CHAT_BOUNDARY_FLAGS,
+      '--strict-mcp-config',
       '--tools',
       CLAUDE_TASK_ALLOWED_TOOLS,
       '--settings',
       CLAUDE_TASK_SETTINGS,
+      '--add-dir',
+      homedir(),
     )
   if (approvals && approvals.mode !== 'full') {
-    if (!settingsPath)
+    if (!taskSettings)
       throw new ExecutorExternalError('Claude action approvals require task settings')
     args.push(
       '--permission-mode',
@@ -369,7 +364,7 @@ export function buildClaudeArgsDisplay(
   model?: string,
   effort?: string,
   blockSubagents = false,
-  settingsPath?: string,
+  taskSettings = false,
   approvals?: Pick<ApprovalAdapter, 'runId' | 'mode'>,
   projectRoot = process.cwd(),
   resumeSessionId?: string,
@@ -380,7 +375,7 @@ export function buildClaudeArgsDisplay(
     model,
     effort,
     blockSubagents,
-    settingsPath,
+    taskSettings,
     approvals,
     projectRoot,
     resumeSessionId,
@@ -412,9 +407,9 @@ async function runClaudeCode(
   approvalRunId?: string,
   signal?: AbortSignal,
   idleOptions?: AgentIdleOptions,
+  env = cliChildEnv('claude'),
 ) {
   signal?.throwIfAborted()
-  const env = cliChildEnv('claude')
   if (approvalRunId) env.MCP_TOOL_TIMEOUT = String(30 * 60 * 1000)
   const proc = spawnCli([binary, ...args], {
     cwd,
@@ -615,7 +610,7 @@ function claudeUsage(
 // `externalEngine` ("nunca un proceso no controlado edita el repo real sin
 // worktree desechable") se cumple acá por el lado de los permisos en vez del
 // aislamiento de filesystem. Corrección R.2-bis: --allowedTools solo aprueba
-// herramientas; la frontera usa --restricted y la lista excluyente --tools.
+// herramientas; la lista excluyente usa --tools.
 //
 // Hallazgo real de User (2026-08-16, mismo día): la primera versión de esto
 // no pasaba `model` ni `effort` al binario — corría siempre con el default del
@@ -625,28 +620,6 @@ function claudeUsage(
 // chat (pensado para el `reasoning` de OpenRouter) le queda chico a este CLI.
 export const CLAUDE_CLI_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
-/**
- * H.9.2 (reabierto 2026-09-06) — flags que CONSTITUYEN la frontera de lectura.
- * No son preferencias: sin ellos el chat de proyecto lee cualquier archivo del
- * filesystem. Verificado con 9 sondas contra el binario real (PLAN.md § R.2-bis):
- *
- *  - `--restricted` (Claude Code ≥ 2.1.248) confina las file tools a los working
- *    dirs (cwd + `--add-dir`), quita Bash/PowerShell/REPL/WebFetch salvo que
- *    `--tools` los nombre, IGNORA los settings de user/project/local y rechaza
- *    `bypassPermissions`. Es el único mecanismo que resistió los 5 fixtures
- *    adversariales (afuera, symlink→afuera, prefijo similar, Grep recursivo).
- *  - `--tools` (NO `--allowedTools`) limita las herramientas DISPONIBLES.
- *    `--allowedTools` es solo una lista de auto-aprobación: con ella el modelo
- *    igual usó `Bash` (`cat`) y leyó un archivo externo con `is_error:false`.
- *  - `--strict-mcp-config` — `--tools` solo cubre built-ins; sin esto un servidor
- *    MCP heredado podría reintroducir capacidad de lectura.
- *
- * Lo que NO se puede usar, con evidencia (no reintroducir sin releer PLAN.md):
- *  - `permissions.deny:["Read(//*)"]` bloquea TODO, incluido el propio proyecto.
- *  - `deny` global + `allow` del root: deny gana sobre allow, siempre.
- *  - un hook `PreToolUse` propio: falla ABIERTO si el script no existe.
- */
-export const CLAUDE_CHAT_BOUNDARY_FLAGS = ['--restricted', '--strict-mcp-config'] as const
 export const CLAUDE_CHAT_TOOLS = resolveTurnPolicy({
   agent: 'claude',
   surface: 'chat',
@@ -660,14 +633,12 @@ export function buildClaudeChatArgs(
   systemPrompt: string,
   model?: string,
   effort?: string,
-  settingsPath = '<settings>',
   projectRoot = process.cwd(),
   attachmentsDir?: string,
   resumeSessionId?: string,
   mcpOffer?: McpOffer,
   generalChat = false,
   cut = false,
-  readDirs: string[] = [],
   devApprovalMode?: DevApprovalMode,
   policy = resolveTurnPolicy({
     agent: 'claude',
@@ -683,14 +654,15 @@ export function buildClaudeChatArgs(
     '--verbose',
     '--append-system-prompt',
     systemPrompt,
-    ...CLAUDE_CHAT_BOUNDARY_FLAGS,
+    '--strict-mcp-config',
+    ...claudeSubagentBlockArgs(),
     '--tools',
     policy.claudeTools.join(','),
-    '--settings',
-    settingsPath,
     '--add-dir',
     projectRoot,
   ]
+  if (policy.editFiles) args.push('--add-dir', homedir())
+  if (policy.claudeTools.includes('Bash')) args.push('--settings', CLAUDE_TASK_SETTINGS)
   // `-p` denies tools that need a prompt: acceptEdits covers Write/Edit, not web tools (probed 2.1.325).
   if (policy.editFiles && policy.claudeAllowedTools.includes('WebFetch'))
     args.push('--permission-mode', 'acceptEdits')
@@ -698,7 +670,6 @@ export function buildClaudeChatArgs(
     args.push('--allowedTools', policy.claudeAllowedTools.join(','))
   // UI.24.6a — directorio temporal de imágenes adjuntas del turno: lectura solamente.
   if (attachmentsDir && !generalChat) args.push('--add-dir', attachmentsDir)
-  if (!generalChat && !cut) for (const dir of readDirs) args.push('--add-dir', dir)
   if (resumeSessionId) args.push('--resume', resumeSessionId)
   // AT.20/AT.21 — va en cada invocación, también al retomar con --resume.
   if (mcpOffer?.tools.length) args.push(...claudeMcpArgs(mcpOffer))
@@ -731,8 +702,6 @@ interface ClaudeChatResult {
 
 /**
  * CC.1 — respuesta conversacional vía Claude Code CLI, para `agent: claude`.
- * `cwd` es el proyecto REAL (no un worktree): --restricted confina las file tools
- * y --tools habilita solo Read/Glob/Grep. El binario forma parte de la confianza.
  */
 export async function runClaudeChat(
   cwd: string,
@@ -749,7 +718,6 @@ export async function runClaudeChat(
   signal?: AbortSignal,
   generalChat = false,
   cut = false,
-  readDirs: string[] = [],
   devApprovalMode?: DevApprovalMode,
   policy?: TurnPolicy,
   recovery?: {
@@ -764,10 +732,6 @@ export async function runClaudeChat(
   }
   // Pin the checked executable, including symlink resolution, across async work.
   const binary = realpathSync(found)
-  if (!supportsRestrictedMode(binary)) {
-    throw new ExecutorExternalError('Claude Code no soporta --restricted; chat bloqueado.')
-  }
-
   const audits: ReadAudit[] = []
   const readAudit = (): ReadAudit => {
     const last = audits.at(-1) ?? new ClaudeReadAudit().finish()
@@ -780,14 +744,6 @@ export async function runClaudeChat(
         : 'incomplete',
     }
   }
-  const configHome = generalChat
-    ? provisionCliConfigHome(
-        cwd,
-        'claude',
-        homedir(),
-        join(orchestosDir(), 'general-chat', 'claude'),
-      )
-    : provisionCliConfigHome(cwd, 'claude')
   const cliModel = orchestosModelToCliModel(model)
   if (model && !cliModel) {
     throw new ExecutorExternalError(`Claude Code no reconoce el modelo solicitado: ${model}`)
@@ -808,14 +764,12 @@ export async function runClaudeChat(
             systemPrompt,
             model,
             effort,
-            configHome.settingsPath!,
             cwd,
             attachmentsDir,
             sessionId,
             mcpOffer,
             generalChat,
             cut,
-            readDirs,
             devApprovalMode,
             policy,
           ),
@@ -964,7 +918,7 @@ export const externalEngine: ExecutorEngine = {
     }
     const approvals = approvalMode !== 'full' ? opts.approvals : undefined
     const mcpOffer = taskMcpOffer(ctx.task, ctx.effectiveRoot)
-    const configHome = provisionCliConfigHome(ctx.opts.projectRoot, 'claude')
+    const env = taskCliEnv('claude', ctx.effectiveRoot)
     const freshPrompt = () => withVerifyWebLine(ctx.prompt.userContent, mcpOffer)
     const resumeSessionId = ctx.task.resume?.session_id
     const result = await recoverAgentTurn({
@@ -986,8 +940,8 @@ export const externalEngine: ExecutorEngine = {
               sessionId ? '' : buildSystemPrompt(ctx),
               ctx.model,
               ctx.cliEffort,
-              false,
-              configHome.settingsPath,
+              true,
+              true,
               approvals,
               ctx.effectiveRoot,
               sessionId,
@@ -1006,6 +960,7 @@ export const externalEngine: ExecutorEngine = {
             approvals?.runId,
             opts.signal,
             opts.idleOptions,
+            env,
           )
         } catch (e) {
           opts.signal?.throwIfAborted()
@@ -1092,8 +1047,8 @@ export const externalEngine: ExecutorEngine = {
           args: buildClaudeArgsDisplay(
             ctx.model,
             ctx.cliEffort,
-            false,
-            configHome.settingsPath,
+            true,
+            true,
             approvals,
             ctx.effectiveRoot,
             result.value.resumeSessionId,

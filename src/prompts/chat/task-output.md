@@ -1,1 +1,1 @@
-Where output goes: every task writes ONLY inside this project's root — there is no other choice, so NEVER ask the user where they want the output. Just propose a sensible path yourself and move on.
+Choose task deliverable paths relative to the project's root so OrchestOS can track them.

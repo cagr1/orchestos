@@ -194,38 +194,6 @@ async function waitForHealth(base) {
   return false
 }
 
-async function preserveCodexHome(base) {
-  const response = await fetch(`${base}/api/projects`, { headers: tokenHeaders })
-  if (!response.ok) throw new Error(`projects returned HTTP ${response.status}`)
-  const projects = await response.json()
-  const prefix = `${path.resolve(os.tmpdir())}${path.sep}orchestos-ui-`
-  const homes = [
-    {
-      source: path.join(process.env.ORCHESTOS_HOME, '.orchestos', 'general-chat'),
-      name: 'general-chat',
-    },
-  ]
-  for (const project of Array.isArray(projects) ? projects : []) {
-    if (typeof project.path !== 'string' || !path.resolve(project.path).startsWith(prefix)) continue
-    homes.push({
-      source: path.join(project.path, '.orchestos', 'agent-home', 'codex'),
-      name: project.id,
-    })
-  }
-  for (const { source: codexHome, name } of homes) {
-    for (const directory of ['log', 'sessions']) {
-      const source = path.join(codexHome, directory)
-      try {
-        await fsp.access(source)
-      } catch (error) {
-        if (error.code === 'ENOENT') continue
-        throw error
-      }
-      await fsp.cp(source, path.join(runDir, 'codex-home', name, directory), { recursive: true })
-    }
-  }
-}
-
 async function runFlow(name, base, port) {
   const result = { flujo: name, pass: false, steps: [], notes: [], errores: [], capturas: [] }
   let secondaryRejections = 0
@@ -362,16 +330,6 @@ async function runFlow(name, base, port) {
       }
     }
   } finally {
-    // Preserve Codex's own diagnostics before the flow removes its temporary project.
-    if (!result.pass) {
-      try {
-        await preserveCodexHome(base)
-      } catch (error) {
-        result.errores.push(
-          `Codex evidence copy failed: ${error instanceof Error ? error.message : String(error)}`,
-        )
-      }
-    }
     if (process.env.ORCHESTOS_GATE_EVIDENCE_HOME) {
       try {
         const databasePathLiteral = JSON.stringify(databasePath)

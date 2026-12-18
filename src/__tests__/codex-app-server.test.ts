@@ -3,7 +3,7 @@ import { describe, expect, spyOn, test } from 'bun:test'
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
 import { EventEmitter, once } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import type { ContextSnapshot, WorktreeEntries } from '../chat/context-delta.ts'
@@ -147,7 +147,7 @@ describe('Codex app-server', () => {
         idleOptions: { recoverMs: 1000 },
       })
       expect(policies).toEqual([
-        { type: 'workspaceWrite', writableRoots: ['/project'], networkAccess: true },
+        { type: 'workspaceWrite', writableRoots: ['/project', homedir()], networkAccess: true },
         { type: 'readOnly', networkAccess: false },
       ])
     } finally {
@@ -348,7 +348,7 @@ describe('Codex app-server', () => {
       expect(turns[0].params.sandboxPolicy).toEqual({ type: 'readOnly', networkAccess: false })
       expect(turns[1].params.sandboxPolicy).toEqual({
         type: 'workspaceWrite',
-        writableRoots: ['/project', '/git-metadata/worktrees/project'],
+        writableRoots: ['/project', '/git-metadata/worktrees/project', homedir()],
         networkAccess: true,
       })
       expect(turns[1].params.input[0].text).toContain(
@@ -555,7 +555,7 @@ describe('Codex app-server', () => {
           .map((call) => call.params.sandboxPolicy),
       ).toEqual([
         { type: 'readOnly', networkAccess: false },
-        { type: 'workspaceWrite', writableRoots: ['/project'], networkAccess: false },
+        { type: 'workspaceWrite', writableRoots: ['/project', homedir()], networkAccess: false },
         { type: 'readOnly', networkAccess: false },
       ])
       await server.turn({ ...turn, sessionId: 'new-dev', canEdit: true })

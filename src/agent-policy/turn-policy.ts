@@ -1,3 +1,5 @@
+import { KNOWN_CLIS } from '../run/executors/cli-registry.ts'
+
 export type TurnSurface = 'chat' | 'dev' | 'general' | 'cut'
 export type DevApprovalMode = 'supervised' | 'auto-edit' | 'full'
 type ProjectPermissionMode = 'manual' | 'yolo'
@@ -44,7 +46,7 @@ export function resolveTaskPolicy(input: {
   const cli: TaskPolicy = {
     write: 'worktree',
     shell: 'own',
-    commandNetwork: false,
+    commandNetwork: true,
     codexSandbox: 'read-only',
     claudeTools: [],
     claudeAllowedTools: [],
@@ -54,18 +56,17 @@ export function resolveTaskPolicy(input: {
     case 'external':
       return {
         ...cli,
-        commandNetwork: true,
         claudeTools: claudeTaskTools,
         claudeAllowedTools: approvalMode === 'full' ? claudeTaskTools : claudeReadTools,
       }
     case 'codex':
-      return { ...cli, commandNetwork: true, codexSandbox: 'workspace-write' }
+      return { ...cli, codexSandbox: 'workspace-write' }
     case 'opencode':
       return { ...cli, opencodeAutoFlag: '--auto' }
     case 'agentic':
-      return { ...cli, write: 'buffer', shell: 'checks' }
+      return { ...cli, write: 'buffer', shell: 'checks', commandNetwork: false }
     case 'single-shot':
-      return { ...cli, write: 'contract', shell: 'none' }
+      return { ...cli, write: 'contract', shell: 'none', commandNetwork: false }
     default:
       return cli
   }
@@ -91,17 +92,18 @@ export function resolveTurnPolicy(input: {
   const general = surface === 'general'
   const writableDev =
     surface === 'dev' && devApprovalMode !== undefined && devApprovalMode !== 'supervised'
-  const editFiles = (claude || codex) && (cut || general || writableDev)
-  const claudeFull = claude && writableDev && devApprovalMode === 'full'
-  const bash = claude && (cut || claudeFull)
-  const webTools = (claude && (general || writableDev)) || (codex && general)
+  const cli = KNOWN_CLIS.find((definition) => definition.id === agent)
+  const editFiles = Boolean(cli && cli.mcp.kind !== 'none') && (cut || general || writableDev)
+  const fullDev = writableDev && devApprovalMode === 'full'
+  const webTools = editFiles && Boolean(cli?.supportsWebTools) && (general || writableDev)
   const claudeTools = claude ? [...claudeReadTools] : []
   const claudeAllowedTools: string[] = []
   if (claude && editFiles) claudeTools.push(...(general ? ['Write', 'Edit'] : ['Edit', 'Write']))
-  if (bash) claudeTools.push('Bash')
+  const commandNetwork = editFiles && (cut || fullDev)
+  if (claude && commandNetwork) claudeTools.push('Bash')
   if (claude && webTools) {
     claudeTools.push(...claudeWebTools)
-    if (claudeFull) claudeAllowedTools.push('Bash')
+    if (fullDev) claudeAllowedTools.push('Bash')
     claudeAllowedTools.push(...claudeWebTools)
   }
   if (claude && cut) {
@@ -113,12 +115,11 @@ export function resolveTurnPolicy(input: {
     )
   }
 
-  const codexSandbox = codex && editFiles ? 'workspace-write' : 'read-only'
+  const codexSandbox = editFiles ? 'workspace-write' : 'read-only'
   return {
     editFiles,
-    shell: bash || codexSandbox === 'workspace-write' ? 'own' : codex ? 'readonly' : 'none',
-    // /cut already allows git push. Dev Codex and general Codex keep command networking disabled.
-    commandNetwork: (cut && (claude || codex)) || claudeFull,
+    shell: commandNetwork || (codex && editFiles) ? 'own' : codex ? 'readonly' : 'none',
+    commandNetwork,
     webTools,
     previewExternal: !general,
     taskApproval: taskApprovalFor(input.permissionMode),

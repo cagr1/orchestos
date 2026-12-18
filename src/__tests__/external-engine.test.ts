@@ -30,7 +30,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { clientFromAssignment } from '../router/role-runner.ts'
 import {
@@ -291,7 +291,7 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
     const tools = spawnCalls[0]!.cmd[spawnCalls[0]!.cmd.indexOf('--allowedTools') + 1]!.split(',')
     expect(tools).toContain('Bash')
     expect(tools).toContain('MultiEdit')
-    expect(spawnCalls[0]!.cmd).not.toContain('--disallowedTools')
+    expect(spawnCalls[0]!.cmd).toContain('--disallowedTools')
 
     // Outcome: files del diff (NO filtrado — el engine devuelve TODO el diff,
     // enforceContract en el harness es quien decide qué pasa)
@@ -327,12 +327,15 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
       '<contract>',
       '--allowedTools',
       'Edit,MultiEdit,Write,Read,Glob,Grep,Bash',
-      '--restricted',
+      '--disallowedTools',
+      'Agent',
       '--strict-mcp-config',
       '--tools',
       CLAUDE_TASK_ALLOWED_TOOLS,
       '--settings',
       CLAUDE_TASK_SETTINGS,
+      '--add-dir',
+      homedir(),
     ])
     // Log con conteo de archivos
     expect(outcome.log).toHaveLength(1)
@@ -893,13 +896,15 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
 
     const settings = CLAUDE_TASK_SETTINGS
     const spawned = spawnCalls[0]!.cmd
-    expect(spawned).toContain('--restricted')
+    expect(spawned).not.toContain('--restricted')
+    expect(spawnCalls[0]!.env?.ORCHESTOS_ROLE).toBe('executor')
+    expect(spawnCalls[0]!.env?.AGENT_WRITER_TOKEN).toBeTruthy()
     expect(spawned).toContain('--strict-mcp-config')
     expect(spawned.filter((value) => value === '--tools')).toHaveLength(1)
     expect(spawned[spawned.indexOf('--tools') + 1]).toBe(CLAUDE_TASK_ALLOWED_TOOLS)
     expect(spawned[spawned.indexOf('--settings') + 1]).toBe(settings)
     const display = outcome.costByIteration[0]!.args!
-    expect(display).toContain('--restricted')
+    expect(display).not.toContain('--restricted')
     expect(display[display.indexOf('--settings') + 1]).toBe(settings)
   })
 

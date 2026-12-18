@@ -41,7 +41,6 @@ export interface CliRoleInput {
   timeout: number | undefined
   model: string
   effort?: string
-  readDirs?: string[]
   deps?: CliRoleDeps
 }
 
@@ -150,23 +149,7 @@ registerCliChatAdapter('claude', {
   taskToolRequiresSession: false,
   validateModel: validateCatalogModel('claude'),
   runRole: (i) =>
-    (i.deps?.claude ?? runClaudeChat)(
-      i.cwd,
-      i.system,
-      i.message,
-      i.timeout,
-      i.model,
-      i.effort,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      i.readDirs,
-    ),
+    (i.deps?.claude ?? runClaudeChat)(i.cwd, i.system, i.message, i.timeout, i.model, i.effort),
   async runTurn(i) {
     const onAbort = () => {
       if (i.sessionId) clearClaudeChatSession(i.sessionId)
@@ -231,7 +214,6 @@ registerCliChatAdapter('claude', {
           i.signal,
           i.generalChat,
           i.cut,
-          i.readDirs,
           i.devApprovalMode,
           i.policy,
           { freshPrompt, resetText: i.resetText },

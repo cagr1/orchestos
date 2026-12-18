@@ -15,8 +15,10 @@ Cerrado 12-18 en vivo: USO.93.2 (`6dcde0d5`), 93.3 (`92197541`) y 93.4 (`cb81cf0
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. **USO.93** (`docs/specs/USO.93-orquestacion-visible.md`, GO 12-17): 93.1 a 93.4 cerrados (12-18, en vivo); su
-   verificación de conjunto va en Prueba6. Sigue **USO.109** (GO 12-18, `docs/specs/USO.109-spec.md`): ningún CLI
-   encerrado en su proyecto; mismas capacidades para todos.
+   verificación de conjunto va en Prueba6, pospuesta por Carlos (12-18): el pedido real (marca "DE verde", pedido en
+   `docs/done/evidence/PRUEBA6-pedido.md`, fotos en `prueba6/fotos/`) pide imágenes que Claude no genera.
+   **USO.109** en master con Claude verificado en vivo; falta Codex en vivo (cupo desde 13:38) y soltar el candado
+   de la tarea al terminar.
 2. **Errores de las pruebas, sin ítem aún:** Run desde el dashboard pone `retry_count` en 0 aunque el intento ya se
    gastó (`tasks.ts:697`, hallazgo `qa` 93.3); el primer turno dice "Todavía no se ha ejecutado… o te pedirá
    aprobarla" aunque la tarea arrancó sola (12-18); DeepSeek en la tarea del sitio llegó a 209k/128k de contexto

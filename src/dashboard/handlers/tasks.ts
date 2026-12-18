@@ -139,7 +139,7 @@ async function handleApiSystemExecutorModes(root = process.cwd()): Promise<Respo
     label: string
     detected: boolean
     path: string | null
-    readBoundary?: string
+    supportsWebTools?: boolean
     taskEngine: boolean
     generic?: boolean
     /** Modo de sesión de chat: `null` = el CLI no tiene adaptador de chat ni terminal. */
@@ -159,7 +159,7 @@ async function handleApiSystemExecutorModes(root = process.cwd()): Promise<Respo
       generic: cli.generic,
       detected: cli.installed,
       path: cli.path,
-      readBoundary: cli.readBoundary.kind,
+      supportsWebTools: cli.supportsWebTools,
       taskEngine: taskEngineForCli(cli.id) !== undefined,
       session: sessionModeForCli(cli.id),
     })),

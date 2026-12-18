@@ -10,12 +10,9 @@
  * overrideados, sin depender del binario real ni de red).
  */
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { realpathSync } from 'node:fs'
 import { recoveryUsageFor } from '../run/executors/agent-recovery.ts'
-import { _resetCliCapabilityCache } from '../run/executors/cli-registry.ts'
 import {
   buildClaudeChatArgs,
-  CLAUDE_CHAT_BOUNDARY_FLAGS,
   ExecutorExternalError,
   runClaudeChat,
 } from '../run/executors/external.ts'
@@ -27,16 +24,12 @@ import {
 } from './fixtures/cli-recovery.ts'
 
 const originalWhich = Bun.which
-const originalSpawnSync = Bun.spawnSync
 beforeEach(() => {
-  _resetCliCapabilityCache()
   ;(Bun as any).which = (_bin: string) => process.execPath
-  ;(Bun as any).spawnSync = () => ({ exitCode: 0, stdout: Buffer.from('  --restricted  mode') })
 })
 afterEach(() => {
   Bun.which = originalWhich
   Bun.spawn = originalSpawn
-  Bun.spawnSync = originalSpawnSync
 })
 
 const originalSpawn = Bun.spawn
@@ -198,7 +191,6 @@ describe('runClaudeChat (CC.1)', () => {
       controller.signal,
       false,
       false,
-      [],
       undefined,
       undefined,
       {
@@ -338,27 +330,6 @@ describe('runClaudeChat (CC.1)', () => {
       if (ignoresTerm) expect(startedAt[1]! - startedAt[0]!).toBeGreaterThanOrEqual(1900)
     })
 
-  it('rechaza el binario viejo antes del spawn de conversación', async () => {
-    ;(Bun as any).spawnSync = () => ({ exitCode: 0, stdout: Buffer.from('  --settings') })
-    overrideBunSpawn(makeMockProc(''))
-    await expect(runClaudeChat('/tmp/p', 'sys', 'msg', 5000)).rejects.toThrow('--restricted')
-    expect(spawnCalls).toHaveLength(0)
-  })
-
-  it('ejecuta la ruta canónica comprobada aunque PATH cambie durante la sonda', async () => {
-    let checked = ''
-    ;(Bun as any).spawnSync = (cmd: string[]) => {
-      // R.9: la provisión también llama `git rev-parse`; solo cuenta la sonda de Claude.
-      if (cmd[0] === 'git') return { exitCode: 1, stdout: Buffer.from('') }
-      checked = cmd[0]!
-      ;(Bun as any).which = () => '/otro/claude'
-      return { exitCode: 0, stdout: Buffer.from('  --restricted  mode') }
-    }
-    overrideBunSpawn(makeMockProc(streamOf(resultEvent({}))))
-    await runClaudeChat('/tmp/p', 'sys', 'msg', 5000)
-    expect(checked).toBe(realpathSync(process.execPath))
-    expect(spawnCalls[0]!.cmd[0]).toBe(checked)
-  })
   it('CI.25: un result con is_error lanza el motivo del CLI en vez de devolver texto vacío', async () => {
     overrideBunSpawn(
       makeMockProc(
@@ -369,28 +340,13 @@ describe('runClaudeChat (CC.1)', () => {
       'Not logged in · Please run /login',
     )
   })
-  it('construye --settings apuntando al archivo aislado del proyecto', () => {
-    const args = buildClaudeChatArgs(
-      'system',
-      undefined,
-      undefined,
-      '/repo/.orchestos/agent-home/claude/settings.json',
-    )
-    const idx = args.indexOf('--settings')
-    expect(idx).toBeGreaterThan(-1)
-    expect(args[idx + 1]).toBe('/repo/.orchestos/agent-home/claude/settings.json')
-    const addDir = args.indexOf('--add-dir')
-    expect(args[addDir + 1]).toBe(process.cwd())
-  })
-
   it('AT.19.1 — --resume solo aparece con resumeSessionId', () => {
-    const base = buildClaudeChatArgs('system', undefined, undefined, '/s.json', '/proj')
+    const base = buildClaudeChatArgs('system', undefined, undefined, '/proj')
     expect(base).not.toContain('--resume')
     const resumed = buildClaudeChatArgs(
       'system',
       undefined,
       undefined,
-      '/s.json',
       '/proj',
       undefined,
       'abc-123',
@@ -398,45 +354,10 @@ describe('runClaudeChat (CC.1)', () => {
     expect(resumed[resumed.indexOf('--resume') + 1]).toBe('abc-123')
   })
 
-  it('USO.51 — adds user read directories only to project read-only chat', () => {
-    for (const [generalChat, cut] of [
-      [false, false],
-      [true, false],
-      [false, true],
-    ]) {
-      const args = buildClaudeChatArgs(
-        'system',
-        undefined,
-        undefined,
-        '/s.json',
-        '/proj',
-        undefined,
-        undefined,
-        undefined,
-        generalChat,
-        cut,
-        ['/outside/one', '/outside/two'],
-      )
-      const dirs = args.flatMap((arg, index) => (arg === '--add-dir' ? [args[index + 1]] : []))
-      expect(dirs).toEqual(
-        generalChat || cut ? ['/proj'] : ['/proj', '/outside/one', '/outside/two'],
-      )
-    }
-  })
-
   it('UI.24.6a — el directorio de adjuntos se suma con --add-dir; sin él los args no cambian', () => {
-    const base = buildClaudeChatArgs('system', undefined, undefined, '/s.json', '/proj')
-    expect(
-      buildClaudeChatArgs('system', undefined, undefined, '/s.json', '/proj', undefined),
-    ).toEqual(base)
-    const withAtt = buildClaudeChatArgs(
-      'system',
-      undefined,
-      undefined,
-      '/s.json',
-      '/proj',
-      '/tmp/att',
-    )
+    const base = buildClaudeChatArgs('system', undefined, undefined, '/proj')
+    expect(buildClaudeChatArgs('system', undefined, undefined, '/proj', undefined)).toEqual(base)
+    const withAtt = buildClaudeChatArgs('system', undefined, undefined, '/proj', '/tmp/att')
     expect(withAtt.slice(base.length)).toEqual(['--add-dir', '/tmp/att'])
     expect(withAtt.slice(0, base.length)).toEqual(base)
   })
@@ -499,20 +420,6 @@ describe('runClaudeChat (CC.1)', () => {
   // archivo del filesystem en silencio — que es exactamente cómo se cerró este
   // ítem roto la primera vez. Este test existe para que ese cambio no compile
   // limpio: la regla se hace cumplir mecánicamente, no por prosa en un comentario.
-  it('el spawn del chat SIEMPRE lleva los flags que constituyen la frontera', async () => {
-    overrideBunSpawn(
-      makeMockProc(streamOf(assistantText('ok'), resultEvent({ total_cost_usd: 0, usage: {} }))),
-    )
-    await runClaudeChat('/tmp/some-project', 'system prompt', 'hola', 5000)
-
-    for (const flag of CLAUDE_CHAT_BOUNDARY_FLAGS) {
-      expect(spawnCalls[0]!.cmd).toContain(flag)
-    }
-    // Y no debe quedar ningún `permissions.deny` implícito reintroducido por
-    // costumbre: la frontera es el flag, no un patrón de permisos (sondas 1/4/7).
-    expect(spawnCalls[0]!.cmd.join(' ')).not.toContain('Read(//')
-  })
-
   it('corre en el proyecto real (cwd), sin exigir worktree', async () => {
     const stdout = streamOf(
       assistantText('ok'),

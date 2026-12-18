@@ -1,6 +1,7 @@
 import { parseJson, z } from '../../boundary/index.ts'
 import { spawnCli, terminateTree } from '../process-tree.ts'
 import { whichCli } from './cli-discovery.ts'
+import { taskCliEnv } from './task-cli-env.ts'
 
 /**
  * src/run/executors/opencode.ts — G.5
@@ -171,6 +172,7 @@ const opencodeEventSchema = z.object({
 // -- subprocess -------------------------------------------------------------
 
 interface OpenCodeRunOptions {
+  env?: Record<string, string>
   timeoutMs?: number
   onStep?: (event: ExecutorStepEvent) => void
   idleOptions?: AgentIdleOptions
@@ -181,11 +183,11 @@ interface OpenCodeRunOptions {
 async function runOpencodeAttempt(
   cwd: string,
   args: string[],
-  { timeoutMs, onStep, idleOptions, signal }: OpenCodeRunOptions,
+  { timeoutMs, onStep, idleOptions, signal, env = cliChildEnv('opencode') }: OpenCodeRunOptions,
 ) {
   const proc = spawnCli([OPENCODE_BINARY, ...args], {
     cwd,
-    env: cliChildEnv('opencode'),
+    env,
     stdout: 'pipe',
     stderr: 'pipe',
   })
@@ -411,7 +413,12 @@ export const opencodeEngine: ExecutorEngine = {
     }
     const variant = await supportedVariant(model, ctx.cliEffort)
 
-    const options = { onStep: opts.onStep, idleOptions: opts.idleOptions, signal: opts.signal }
+    const options = {
+      onStep: opts.onStep,
+      idleOptions: opts.idleOptions,
+      signal: opts.signal,
+      env: taskCliEnv('opencode', ctx.effectiveRoot),
+    }
     const approvals = opts.approvals?.mode === 'full' ? undefined : opts.approvals
     let completed: Awaited<ReturnType<typeof runOpencode>>
     try {

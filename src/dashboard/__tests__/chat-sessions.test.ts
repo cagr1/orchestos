@@ -786,8 +786,8 @@ describe('CC.2 — chat sessions backend', () => {
     expect(result.projectBody).toMatchObject({
       projectId: 'p1',
       agent: 'codex',
-      readBoundaryWarning: 'Codex no limita la lectura a este proyecto',
     })
+    expect(result.projectBody).not.toHaveProperty('readBoundaryWarning')
     expect(result.projectRows).toHaveLength(1)
     expect(result.generalStatus).toBe(201)
     expect(result.generalBody).toMatchObject({ projectId: null, agent: 'codex' })

@@ -11,7 +11,6 @@ export interface ChatOpts {
   effort?: string
   maxTokens?: number
   signal?: AbortSignal
-  readDirs?: string[]
 }
 
 /** Raíz del proyecto de quien llama; solo la usan los proveedores que lanzan un CLI. */

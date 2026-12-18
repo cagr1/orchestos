@@ -2,6 +2,7 @@ import { Database } from 'bun:sqlite'
 import { type ChildProcessWithoutNullStreams, execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { resolveTurnPolicy, type TurnPolicy } from '../../agent-policy/turn-policy.ts'
@@ -42,7 +43,11 @@ type Child = ChildProcessWithoutNullStreams
 
 export function codexTurnSandbox(policy: TurnPolicy, writableRoots: string[]) {
   return policy.codexSandbox === 'workspace-write'
-    ? { type: 'workspaceWrite', writableRoots, networkAccess: policy.commandNetwork }
+    ? {
+        type: 'workspaceWrite',
+        writableRoots: [...new Set([...writableRoots, homedir()])],
+        networkAccess: policy.commandNetwork,
+      }
     : { type: 'readOnly', networkAccess: policy.commandNetwork }
 }
 
@@ -814,8 +819,7 @@ export class CodexAppServer {
         clearInterval(nativeLogTimer)
         return
       }
-      const home = this.options.env.CODEX_HOME
-      if (!home) return
+      const home = this.options.env.CODEX_HOME ?? join(this.options.env.HOME ?? homedir(), '.codex')
       let db: Database | undefined
       try {
         db = new Database(join(home, 'logs_2.sqlite'), { readonly: true })
@@ -1370,7 +1374,7 @@ export class CodexAppServer {
                 approvalsReviewer: 'user',
                 sandboxPolicy: {
                   type: 'workspaceWrite',
-                  writableRoots: [input.cwd],
+                  writableRoots: [input.cwd, homedir()],
                   networkAccess: true,
                 },
               },

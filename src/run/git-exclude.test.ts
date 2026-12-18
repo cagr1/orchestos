@@ -3,7 +3,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setSkillEnabled } from '../skills/registry.ts'
-import { provisionCliConfigHome } from './executors/cli-registry.ts'
 import { excludeRuntimeArtifacts } from './git-exclude.ts'
 import { RunLogger } from './logger.ts'
 import { listDirtyFiles } from './sandbox-policy.ts'
@@ -39,7 +38,6 @@ describe('excludeRuntimeArtifacts', () => {
     git(['commit', '-m', 'initial'], root)
 
     new RunLogger(root, 't1')
-    provisionCliConfigHome(root, 'claude', tempDir())
     mkdirSync(join(root, '.orchestos', 'worktrees', 'x'), { recursive: true })
     writeFileSync(join(root, '.orchestos', 'worktrees', 'x', 'state.json'), '{}')
 

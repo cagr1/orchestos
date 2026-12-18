@@ -244,7 +244,7 @@ describe('UI.14 round 5 CLI model catalogs', () => {
         icon: 'opencode',
         installed: true,
         path: '/opencode',
-        readBoundary: { kind: 'none', reason: 'test' },
+        supportsWebTools: false,
       },
     ])
     expect(catalogs[0]?.models).toEqual(models)
@@ -317,7 +317,7 @@ describe('UI.14 round 5 CLI model catalogs', () => {
             icon: 'claude',
             installed: true,
             path: binary,
-            readBoundary: { kind: 'none', reason: 'test' },
+            supportsWebTools: false,
           },
         ],
         home,
@@ -347,7 +347,7 @@ describe('UI.14 round 5 CLI model catalogs', () => {
           icon: 'claude',
           installed: true,
           path: '/claude-broken',
-          readBoundary: { kind: 'none', reason: 'test' },
+          supportsWebTools: false,
         },
         {
           id: 'opencode',
@@ -356,7 +356,7 @@ describe('UI.14 round 5 CLI model catalogs', () => {
           icon: 'opencode',
           installed: true,
           path: '/opencode-good',
-          readBoundary: { kind: 'none', reason: 'test' },
+          supportsWebTools: false,
         },
       ],
     )

@@ -79,7 +79,7 @@ it('detects login-shell binaries using the shared detector and includes all fall
     join(home, '.opencode/bin'),
   ])
     expect(path).toContain(dir)
-  expect(detectInstalledClis(() => null, probe).find((cli) => cli.id === 'codex')).toMatchObject({
+  expect(detectInstalledClis(probe).find((cli) => cli.id === 'codex')).toMatchObject({
     installed: true,
     path: '/login/bin/codex',
   })

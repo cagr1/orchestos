@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { createPatch } from 'diff'
 import type { RoleAgent } from '../config/schema.ts'
 import {
@@ -232,9 +232,6 @@ export async function runQA(opts: {
     model: opts.model,
     system,
     messages: [{ role: 'user', content: userContent + screenshotBlock }],
-    ...(screenshots.length || Object.keys(previews).length
-      ? { readDirs: [...new Set([...screenshots, ...Object.values(previews)].map(dirname))] }
-      : {}),
   })
 
   const evidenceSources =

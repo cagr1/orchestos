@@ -93,7 +93,6 @@ export interface ChatSessionRow {
   lastPersistentTaskId: string | null
   lastModel: string | null
   lastEffort: string | null
-  readBoundaryWarning?: string
 }
 
 export interface ChatMessageRow {

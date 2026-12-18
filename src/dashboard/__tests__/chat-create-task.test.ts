@@ -60,14 +60,14 @@ describe('create_task en el chat', () => {
   })
 
   it('claude recibe --mcp-config en cada invocación, también con --resume, y solo si se ofrece', () => {
-    const base = ['prompt', undefined, undefined, '<settings>', '/p', undefined] as const
+    const base = ['prompt', undefined, undefined, '/p', undefined] as const
     const first = buildClaudeChatArgs(...base, undefined, { tools: ['create_task'], root: '/p' })
     const resumed = buildClaudeChatArgs(...base, 'sess-1', { tools: ['create_task'], root: '/p' })
     expect(first).toContain('--mcp-config')
     expect(resumed).toContain('--mcp-config')
     expect(resumed).toContain('--resume')
     expect(resumed).toContain('--strict-mcp-config')
-    expect(resumed).toContain('--restricted')
+    expect(resumed).not.toContain('--restricted')
     expect(buildClaudeChatArgs(...base, 'sess-1')).not.toContain('--mcp-config')
   })
 

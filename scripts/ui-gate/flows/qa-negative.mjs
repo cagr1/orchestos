@@ -245,15 +245,18 @@ export default async function qaNegative({ page, api, step, shot, visible, clean
   )
   if (control.task?.status !== 'done' || control.run?.qaVerdict !== 'pass') return
 
-  // R.8.5.1 — la tarea de Codex corre con el CODEX_HOME aislado del proyecto.
-  const agentHome = join(projectRoot, '.orchestos', 'agent-home', 'codex')
+  const agentHome = join(homedir(), '.codex')
   const allRollouts = rolloutFiles(join(agentHome, 'sessions'))
-  // Solo el rollout de la ejecución de gate-qa-ok: el contrato de salida de su prompt
-  // (`buildCodexPrompt`) declara ok.txt; un rollout de chat o del revisor no lo lleva.
-  const taskMarker = 'You may ONLY create or edit these files: ok.txt.'
-  const rollouts = allRollouts.filter((path) => readFileSync(path, 'utf8').includes(taskMarker))
+  const rollouts = allRollouts.filter((path) => {
+    const text = readFileSync(path, 'utf8')
+    return (
+      text.split('\n', 1)[0].includes(basename(projectRoot)) &&
+      text.includes('ok.txt') &&
+      text.includes('VERDE')
+    )
+  })
   await step(
-    'task rollout written inside the project agent home',
+    'task rollout written in the user Codex home',
     rollouts.length > 0,
     JSON.stringify({ agentHome, antes: allRollouts.length, despues: rollouts.length }),
   )
@@ -265,26 +268,14 @@ export default async function qaNegative({ page, api, step, shot, visible, clean
         .map((line) => line.trim())
         .find((line) => line.length > 20)
     : undefined
-  await step(
-    'rollout contains the OrchestOS generated instructions',
-    rolloutText.includes('OrchestOS isolated agent home'),
-    JSON.stringify({
-      rolloutBytes: rolloutText.length,
-      hostAgents: hostLine === undefined ? 'absent' : 'checked',
-    }),
-  )
-  if (hostLine !== undefined) {
+  if (hostLine !== undefined && rollouts.length > 0) {
     await step(
-      'rollout does not contain the host AGENTS.md distinctive line',
-      !rolloutText.includes(hostLine),
-      `línea del host comprobada: ${JSON.stringify(hostLine.slice(0, 60))}`,
+      'rollout contains the host AGENTS.md distinctive line',
+      rolloutText.includes(hostLine),
+      `transcripciones: ${rollouts.length}`,
     )
   }
 
-  // R.8.5 — el CLAUDE.md global del host no llega a la tarea de Claude. Señal mecánica: la transcripción
-  // de la sesión que el CLI deja en ~/.claude/projects/. Sin `--restricted` incluye el contenido de
-  // ~/.claude/CLAUDE.md; con él no (sonda manual 2026-10-12, claude 2.1.296: sin flag 1 coincidencia,
-  // con --restricted 0). Solo se emite si el archivo existe en el host.
   const hostClaudeMd = join(homedir(), '.claude', 'CLAUDE.md')
   if (existsSync(hostClaudeMd)) {
     prior = await taskAndRun(api, project.id, 'gate-claude-home')
@@ -325,9 +316,9 @@ export default async function qaNegative({ page, api, step, shot, visible, clean
     )
     if (hostClaudeLine !== undefined && transcripts.length > 0) {
       await step(
-        'Claude task transcript does not contain the host CLAUDE.md distinctive line',
-        !transcriptText.includes(hostClaudeLine),
-        `línea del host comprobada: ${JSON.stringify(hostClaudeLine.slice(0, 60))} · transcripciones: ${transcripts.length}`,
+        'Claude task transcript contains the host CLAUDE.md distinctive line',
+        transcriptText.includes(hostClaudeLine),
+        `transcripciones: ${transcripts.length}`,
       )
     }
   }

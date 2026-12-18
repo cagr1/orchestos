@@ -19,9 +19,6 @@ export default async function devCodexSkills({ page, api, step, shot, cleanup, e
   writeGateRoles(root)
   const project = (await api('/api/projects')).data.find((item) => item.path === root)
   if (!project) throw new Error('Catalog fixture project was not registered')
-  const codexHome = join(root, '.orchestos', 'agent-home', 'codex')
-  mkdirSync(codexHome, { recursive: true })
-  writeFileSync(join(codexHome, 'auth.json'), '{}\n')
   const headers = { 'x-orchestos-project-id': project.id, 'Content-Type': 'application/json' }
   cleanup(async () => {
     const purged = await api(`/api/projects/${encodeURIComponent(project.id)}/purge`, {

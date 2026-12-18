@@ -274,7 +274,7 @@ describe('USO.39 prompt por caso', () => {
     expect(prompt).not.toContain('tasks, recent runs')
     expect(prompt).toContain('open_in_dev')
     expect(prompt).toContain('this chat has no shell')
-    expect(prompt).toContain('This chat has no project')
+    expect(prompt).toContain('This chat has no active project')
     expect(prompt).not.toContain('You have no shell access.')
   })
 
@@ -334,7 +334,7 @@ describe('USO.39 prompt por caso', () => {
       expect(prompt).toContain(
         'only requests to change files in the project go through `create_task`',
       )
-      expect(prompt).toContain('every task writes ONLY')
+      expect(prompt).toContain('so OrchestOS can track them')
       expect(prompt).toContain('call create_task again')
     }
   })
@@ -548,7 +548,8 @@ test('USO.102: the shell network sentence matches each engine', () => {
       policy: resolveTurnPolicy({ agent, surface: 'dev', devApprovalMode: 'full' }),
     })
   const codex = full('codex')
-  expect(codex).toContain('it has no network, so run installs')
+  expect(codex).toContain('it has network access')
+  expect(codex).toContain('You can read the web with web search.')
   expect(codex).not.toContain('WebFetch')
   for (const agent of ['claude', 'codex'])
     expect(full(agent)).toContain('opens external sites read-only')

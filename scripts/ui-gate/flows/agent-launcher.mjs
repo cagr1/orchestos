@@ -24,6 +24,14 @@ export default async function agentLauncher({ page, api, step, shot, cleanup, vi
             session: 'terminal',
             path: null,
           },
+          {
+            id: 'gate-no-web',
+            label: 'Gate No Web',
+            detected: true,
+            session: 'terminal',
+            supportsWebTools: false,
+            path: '/fixture/gate-no-web',
+          },
         ],
       },
     })
@@ -82,6 +90,7 @@ export default async function agentLauncher({ page, api, step, shot, cleanup, vi
     await page.reload({ waitUntil: 'domcontentloaded' })
     await page.getByRole('button', { name: 'Dev', exact: true }).click()
     await tabs.waitFor()
+    await page.locator('[data-composer-region] textarea').waitFor()
   }
   const openLauncher = async (source) => {
     if (source === 'tabs') await plus.click()
@@ -100,6 +109,9 @@ export default async function agentLauncher({ page, api, step, shot, cleanup, vi
     (await api(`/api/chat/sessions?project=${encodeURIComponent(project.id)}`)).data.length
   await enterDev()
   await openLauncher('tabs')
+  const noWeb = dialog.getByRole('option', { name: 'Gate No Web', exact: true })
+  await step('launcher labels a CLI without web', (await noWeb.innerText()).includes('No web'))
+  await shot('agent-launcher-capability')
   await step(
     'launcher focuses search on open',
     await search.evaluate((input) => document.activeElement === input),

@@ -62,7 +62,9 @@ export function AgentLaunchOption({
           ? 'Not installed'
           : option.state === 'setup-required'
             ? 'Setup required'
-            : option.shortcut}
+            : option.mode.supportsWebTools === false
+              ? 'No web'
+              : option.shortcut}
       </span>
     </button>
   )

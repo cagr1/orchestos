@@ -19,7 +19,6 @@ import {
   buildCodexArgs,
   buildCodexArgsDisplay,
   buildCodexChatArgs,
-  buildCodexChatEnv,
   buildCodexResumeArgs,
   CODEX_CHAT_EFFORT_LEVELS,
   codexEngine,
@@ -309,16 +308,13 @@ describe('G.4.2b — codexEngine (codex subprocess)', () => {
     const withImages = buildCodexChatArgs('p', 'gpt-5.4', 'high', ['/t/a.png', '/t/b.jpg'])
     expect(withImages.slice(base.length)).toEqual(['--image', '/t/a.png', '--image', '/t/b.jpg'])
   })
-  it('construye el flag de aislamiento y CODEX_HOME dentro del repo', () => {
+  it('preserva la configuración global y permite chat sin Git', () => {
     const args = buildCodexChatArgs('prompt')
-    expect(args).toContain('--ignore-user-config')
+    expect(args).not.toContain('--ignore-user-config')
     expect(args).toContain('--skip-git-repo-check')
-    expect(buildCodexChatEnv('/repo/.orchestos/agent-home/codex').CODEX_HOME).toBe(
-      '/repo/.orchestos/agent-home/codex',
-    )
   })
 
-  it('R.8.5.1 — la tarea corre con CODEX_HOME aislado del proyecto, no del worktree', async () => {
+  it('USO.109 — la tarea usa el home del usuario y recibe identidad de escritor', async () => {
     const root = makeGitRepo()
     const wt = createWorktree('r851-codex-home', 'main', root)
     trackWorktree(wt)
@@ -331,15 +327,14 @@ describe('G.4.2b — codexEngine (codex subprocess)', () => {
       timeoutMs: 5000,
     })
 
-    const home = join(wt.projectRoot, '.orchestos', 'agent-home', 'codex')
     expect(spawnCalls).toHaveLength(1)
     expect(spawnCalls[0]!.cwd).toBe(wt.path)
-    expect(spawnCalls[0]!.env?.CODEX_HOME).toBe(home)
-    expect(existsSync(join(home, 'AGENTS.md'))).toBe(true)
-    expect(wt.path.startsWith(home)).toBe(false)
+    expect(spawnCalls[0]!.env?.CODEX_HOME).toBeUndefined()
+    expect(spawnCalls[0]!.env?.ORCHESTOS_ROLE).toBe('executor')
+    expect(spawnCalls[0]!.env?.AGENT_WRITER_TOKEN).toBeTruthy()
   })
 
-  it('R.8.5.1 — runCodexChat con cwd de worktree usa el home del proyecto cuando se pasa projectRoot', async () => {
+  it('USO.109 — el chat de worktree usa el home del usuario sin identidad de ejecutor', async () => {
     const root = makeGitRepo()
     const wt = createWorktree('r851-chat-home', 'main', root)
     trackWorktree(wt)
@@ -359,9 +354,10 @@ describe('G.4.2b — codexEngine (codex subprocess)', () => {
       wt.projectRoot,
     )
 
-    const home = join(wt.projectRoot, '.orchestos', 'agent-home', 'codex')
     expect(spawnCalls[0]!.cwd).toBe(wt.path)
-    expect(spawnCalls[0]!.env?.CODEX_HOME).toBe(home)
+    expect(spawnCalls[0]!.env?.CODEX_HOME).toBeUndefined()
+    expect(spawnCalls[0]!.env?.ORCHESTOS_ROLE).toBeUndefined()
+    expect(spawnCalls[0]!.env?.AGENT_WRITER_TOKEN).toBeUndefined()
     expect(existsSync(join(wt.path, '.orchestos', 'agent-home'))).toBe(false)
   })
 

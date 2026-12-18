@@ -1,0 +1,14 @@
+{
+  "item": "USO.109",
+  "date": "2026-12-18",
+  "gate": "dashboard del worktree (puerto 4343) con copia de la DB real (ORCHESTOS_HOME temporal), proyecto prueba1, Dev auto-edit, claude-sonnet-5-5",
+  "claude": {
+    "nota_fuera_del_proyecto": "~/Projects/MemoriesMD/inbox/uso-109-claude.md creado con 'prueba USO.109 desde prueba1 (Claude)'",
+    "web": "GSAP 3.15.1, fuente https://registry.npmjs.org/gsap/latest",
+    "reglas_globales": "citó 'Idioma espejo' de ~/.claude/CLAUDE.md sin leer archivos"
+  },
+  "gates": { "typecheck": "ok", "lint": "ok", "test:coverage": "4082 pass, 0 fail" },
+  "qa": "Sonnet (Codex sin cupo): 3 hallazgos; 2 corregidos con test (tareas Claude sin --add-dir ~, candado ajeno sin causa), 1 abierto (el candado de la tarea no se suelta)",
+  "ejecutor": "gpt-6.2-sol (delegate criterio), cortado por cupo antes del reporte; gates corridos por el cerebro",
+  "limits": ["Codex no probado en vivo (sin cupo hasta 13:38)"]
+}

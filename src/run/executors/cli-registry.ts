@@ -16,39 +16,13 @@
  * (G.4.3/G.4.4), no el guard interno de cada executor.
  */
 
-import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  statSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs'
-import { homedir } from 'node:os'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
 import { orchestosDir } from '../../config/orchestos-home.ts'
 import type { CustomCliConfig } from '../../config/schema.ts'
-import { excludeRuntimeArtifacts, ignoreSelf } from '../git-exclude.ts'
-import { safeChildEnv } from '../path-policy.ts'
-import {
-  type CliDiscoveryProbe,
-  cliSearchPath,
-  systemCliDiscoveryProbe,
-  whichCli,
-} from './cli-discovery.ts'
+import { type CliDiscoveryProbe, cliSearchPath, systemCliDiscoveryProbe } from './cli-discovery.ts'
 import { cliForTaskEngine } from './task-engines.ts'
-
-export type CliReadBoundary =
-  // H.9.2 (reabierto 2026-09-06) — `project-root` ya no es una promesa del
-  // registro: declara QUÉ mecanismo la sostiene y ese mecanismo se verifica
-  // contra el binario instalado antes de spawnear (`readBoundaryFor()` abajo).
-  // El cierre anterior daba por buena la frontera por estar escrita acá; las
-  // sondas de PLAN.md § R.2-bis mostraron que no existía en ninguna dirección.
-  { kind: 'project-root'; mechanism: 'restricted-flag' } | { kind: 'none'; reason: string }
 
 /** AT.20 — cómo se le ofrece a este CLI el servidor MCP de OrchestOS (`create_task`) en el chat. */
 export type CliMcpAdapter =
@@ -62,31 +36,12 @@ export interface CliDefinition {
   label: string
   icon: string
   generic?: boolean
-  readBoundary: CliReadBoundary
+  supportsWebTools: boolean
   subagentBlock: { args: string[] } | 'not-guaranteed'
   mcp: CliMcpAdapter
   quotaSource: boolean
   supportsActionApproval: boolean
-  configHome: {
-    directory: string
-    instructionFile: string
-    settingsFile?: string
-    envVar?: 'CODEX_HOME'
-  }
 }
-
-interface ProvisionedCliConfigHome {
-  path: string
-  settingsPath?: string
-  envVar?: 'CODEX_HOME'
-}
-
-const GENERATED_INSTRUCTIONS = `# OrchestOS isolated agent home
-
-This file is generated at runtime by OrchestOS for this project.
-It contains only project-runtime rules: follow the instructions supplied by OrchestOS for the current project.
-Do not load or reference user-level configuration, personal instructions, or private vaults unless the user names those paths in the conversation; user-named paths may be read, never modified.
-`
 
 /** Agregar un CLI nuevo = una entrada acá. `kimi` queda sin binario real
  * todavía (solo `Kimi.app`, GUI) — se detecta igual, `installed` da false
@@ -99,14 +54,9 @@ export const KNOWN_CLIS: CliDefinition[] = [
     binary: 'claude',
     label: 'Claude Code',
     icon: 'claude',
-    readBoundary: { kind: 'project-root', mechanism: 'restricted-flag' },
+    supportsWebTools: true,
     subagentBlock: { args: ['--disallowedTools', 'Agent'] },
     mcp: { kind: 'claude-mcp-config' },
-    configHome: {
-      directory: 'claude',
-      instructionFile: 'CLAUDE.md',
-      settingsFile: 'settings.json',
-    },
   },
   {
     id: 'codex',
@@ -115,13 +65,9 @@ export const KNOWN_CLIS: CliDefinition[] = [
     binary: 'codex',
     label: 'Codex',
     icon: 'openai',
-    readBoundary: {
-      kind: 'none',
-      reason: 'Codex no limita la lectura a este proyecto',
-    },
+    supportsWebTools: true,
     subagentBlock: 'not-guaranteed',
     mcp: { kind: 'codex-thread-config' },
-    configHome: { directory: 'codex', instructionFile: 'AGENTS.md', envVar: 'CODEX_HOME' },
   },
   {
     id: 'opencode',
@@ -130,13 +76,9 @@ export const KNOWN_CLIS: CliDefinition[] = [
     binary: 'opencode',
     label: 'opencode',
     icon: 'opencode',
-    readBoundary: {
-      kind: 'none',
-      reason: 'No hay un contrato verificado de frontera de lectura para este CLI.',
-    },
+    supportsWebTools: true,
     subagentBlock: 'not-guaranteed',
     mcp: { kind: 'none', reason: 'OpenCode no participa en el chat (sin MCP en chat).' },
-    configHome: { directory: 'opencode', instructionFile: 'AGENTS.md' },
   },
   {
     id: 'deepseek',
@@ -145,11 +87,7 @@ export const KNOWN_CLIS: CliDefinition[] = [
     binary: 'deepseek',
     label: 'DeepSeek',
     icon: 'deepseek',
-    readBoundary: {
-      kind: 'none',
-      reason: 'No hay un contrato verificado de frontera de lectura para este CLI.',
-    },
-    configHome: { directory: 'deepseek', instructionFile: 'AGENTS.md' },
+    supportsWebTools: false,
     mcp: { kind: 'none', reason: 'Sin adaptador MCP verificado para el chat.' },
     subagentBlock: 'not-guaranteed',
   },
@@ -160,11 +98,7 @@ export const KNOWN_CLIS: CliDefinition[] = [
     binary: 'gemini',
     label: 'Gemini',
     icon: 'gemini',
-    readBoundary: {
-      kind: 'none',
-      reason: 'No hay un contrato verificado de frontera de lectura para este CLI.',
-    },
-    configHome: { directory: 'gemini', instructionFile: 'AGENTS.md' },
+    supportsWebTools: true,
     mcp: { kind: 'none', reason: 'Sin adaptador MCP verificado para el chat.' },
     subagentBlock: 'not-guaranteed',
   },
@@ -175,11 +109,7 @@ export const KNOWN_CLIS: CliDefinition[] = [
     binary: 'kimi',
     label: 'Kimi',
     icon: 'kimi',
-    readBoundary: {
-      kind: 'none',
-      reason: 'No hay un contrato verificado de frontera de lectura para este CLI.',
-    },
-    configHome: { directory: 'kimi', instructionFile: 'AGENTS.md' },
+    supportsWebTools: false,
     mcp: { kind: 'none', reason: 'Sin adaptador MCP verificado para el chat.' },
     subagentBlock: 'not-guaranteed',
   },
@@ -190,11 +120,7 @@ export const KNOWN_CLIS: CliDefinition[] = [
     binary: 'glm',
     label: 'GLM',
     icon: 'glm',
-    readBoundary: {
-      kind: 'none',
-      reason: 'No hay un contrato verificado de frontera de lectura para este CLI.',
-    },
-    configHome: { directory: 'glm', instructionFile: 'AGENTS.md' },
+    supportsWebTools: false,
     mcp: { kind: 'none', reason: 'Sin adaptador MCP verificado para el chat.' },
     subagentBlock: 'not-guaranteed',
   },
@@ -268,179 +194,13 @@ export function allClis(): CliDefinition[] {
         icon: 'terminal',
         generic: true,
         quotaSource: false,
-        readBoundary: {
-          kind: 'none',
-          reason: 'CLI configurado por el usuario: OrchestOS no limita su lectura',
-        },
+        supportsWebTools: false,
         subagentBlock: 'not-guaranteed',
         mcp: { kind: 'none', reason: 'CLI genérico' },
         supportsActionApproval: false,
-        // Generic task engines do not provision a config home or claim isolation.
-        configHome: { directory: cli.id, instructionFile: 'AGENTS.md' },
       }),
     ),
   ]
-}
-
-export function provisionCliConfigHome(
-  projectRoot: string,
-  cliId: CliDefinition['id'],
-  userHome = homedir(),
-  configHomeOverride?: string,
-): ProvisionedCliConfigHome {
-  const definition = KNOWN_CLIS.find((cli) => cli.id === cliId)
-  if (!definition) throw new Error(`Unknown CLI: ${cliId}`)
-
-  const path =
-    configHomeOverride ??
-    join(projectRoot, '.orchestos', 'agent-home', definition.configHome.directory)
-  excludeRuntimeArtifacts(projectRoot)
-  if (!configHomeOverride) ignoreSelf(join(projectRoot, '.orchestos', 'agent-home'))
-  mkdirSync(path, { recursive: true })
-  if (cliId === 'codex') {
-    rmSync(join(path, 'cache', 'remote_plugin_catalog'), { recursive: true, force: true })
-    rmSync(join(path, 'plugins', 'cache'), { recursive: true, force: true })
-  }
-  writeFileSync(join(path, definition.configHome.instructionFile), GENERATED_INSTRUCTIONS, 'utf8')
-
-  const settingsPath = definition.configHome.settingsFile
-    ? join(path, definition.configHome.settingsFile)
-    : undefined
-  if (settingsPath) {
-    // H.9.2 (reabierto 2026-09-06) — acá vivía `permissions.deny: ['Read(//*)']`,
-    // que NO acotaba la lectura al proyecto: bloqueaba TODO, incluido el propio
-    // root (sonda 1, PLAN.md § R.2-bis) — el chat de proyecto no podía leer ni un
-    // archivo. La frontera real la da `--restricted` en el spawn
-    // (`CLAUDE_CHAT_BOUNDARY_FLAGS`, external.ts), no un patrón de permisos: no
-    // existe un `deny` que exprese "todo salvo X" (deny gana sobre allow siempre).
-    // El settings vacío no aísla por sí solo: --restricted ignora las fuentes
-    // user/project/local; --strict-mcp-config elimina los MCP heredados.
-    writeFileSync(settingsPath, `${JSON.stringify({})}\n`, 'utf8')
-  }
-
-  if (cliId === 'codex' && existsSync(join(userHome, '.codex', 'auth.json'))) {
-    const authTarget = join(path, 'auth.json')
-    let targetExists = false
-    try {
-      lstatSync(authTarget)
-      targetExists = true
-    } catch {}
-    if (!targetExists) symlinkSync(join(userHome, '.codex', 'auth.json'), authTarget)
-  }
-
-  return { path, settingsPath, envVar: definition.configHome.envVar }
-}
-
-/**
- * H.9.2 (reabierto 2026-09-06) — la frontera declarada en KNOWN_CLIS es una
- * INTENCIÓN; esto verifica si el binario instalado la sostiene de verdad.
- *
- * Motivo concreto, medido en la máquina de User: convivían dos instalaciones
- * de Claude Code (2.1.234 en `~/.local/bin` sombreando a 2.1.263 de npm) y solo
- * una soporta `--restricted`. Asumir la capability por "el CLI se llama claude"
- * habría corrido el chat de proyecto SIN frontera y sin decirlo — exactamente el
- * fallo que reabrió este ítem.
- *
- * Sonda inyectable, nunca un spawn directo dentro del test: es la misma regla que
- * `ToolchainProbe` (`detect/roadmap-profile.ts`), impuesta tras el incidente de
- * CI del 2026-08-01 (un test que afirmaba sobre el PATH del host).
- */
-export type CliCapabilityProbe = (binary: string, args: string[]) => string | null
-
-const spawnCliCapabilityProbe: CliCapabilityProbe = (binary, args) => {
-  const startedAt = performance.now()
-  let exitCode: number | null = null
-  let signalCode: string | null = null
-  try {
-    const proc = Bun.spawnSync([binary, ...args], { env: safeChildEnv(), timeout: 5_000 })
-    exitCode = proc.exitCode
-    signalCode = proc.signalCode ?? null
-    return proc.exitCode === 0 ? proc.stdout.toString() : null
-  } catch {
-    return null /* binario ausente o no ejecutable — se trata como "sin capability" */
-  } finally {
-    if (exitCode !== 0) {
-      console.error(
-        `[cli-capability] binary=${JSON.stringify(binary)} exitCode=${exitCode} signalCode=${signalCode} durationMs=${Math.round(performance.now() - startedAt)}`,
-      )
-    }
-  }
-}
-
-/** Cache por binario: `--help` es barato pero está en el camino caliente del chat. */
-const CAPABILITY_FAILURE_RETRY_MS = 30_000
-const capabilityCache = new Map<string, { supported: boolean; retryAt?: number }>()
-
-/** Solo para tests — evita que una entrada cacheada filtre entre casos. */
-export function _resetCliCapabilityCache(): void {
-  capabilityCache.clear()
-}
-
-export function supportsRestrictedMode(
-  binary: string,
-  probe: CliCapabilityProbe = spawnCliCapabilityProbe,
-  options: { cache?: boolean; now?: () => number } = {},
-): boolean {
-  // Por defecto solo se cachea el resultado de la sonda REAL. Cachear las inyectadas
-  // hacía que una sonda distinta devolviera el valor de la anterior — detectado
-  // en el gate en vivo del 2026-09-06, donde simular un binario viejo devolvió
-  // `project-root` porque la llamada anterior ya había cacheado `true`. Un cache
-  // que ignora su entrada es peor que no tener cache: miente en silencio.
-  const useCache = options.cache ?? probe === spawnCliCapabilityProbe
-  const now = options.now ?? Date.now
-  let cacheKey = binary
-  if (useCache) {
-    try {
-      const resolved = whichCli(binary)
-      if (!resolved) return false
-      binary = realpathSync(resolved)
-      const stat = statSync(binary)
-      cacheKey = `${binary}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`
-    } catch {
-      return false
-    }
-    const cached = capabilityCache.get(cacheKey)
-    if (cached !== undefined) {
-      if (cached.retryAt === undefined || now() < cached.retryAt) return cached.supported
-      capabilityCache.delete(cacheKey)
-    }
-  }
-  const help = probe(binary, ['--help'])
-  // Se busca el flag en su forma declarada, no una subcadena suelta: `--restricted`
-  // aparece en la línea de opciones seguida de espacios y su descripción.
-  const supported = help !== null && /^\s*--restricted(\s|$)/m.test(help)
-  // Un fallo transitorio sigue siendo fail-closed y se reintenta tras una ventana breve.
-  if (useCache) {
-    if (capabilityCache.size >= 32) capabilityCache.clear()
-    capabilityCache.set(
-      cacheKey,
-      help === null
-        ? { supported: false, retryAt: now() + CAPABILITY_FAILURE_RETRY_MS }
-        : { supported },
-    )
-  }
-  return supported
-}
-
-/**
- * Frontera EFECTIVA de un CLI: la declarada, degradada a `none` si el binario
- * instalado no sostiene su mecanismo. Fail-closed por diseño — quien consuma
- * esto y reciba `none` debe rechazar el chat de proyecto, nunca correrlo igual.
- */
-export function readBoundaryFor(
-  definition: CliDefinition,
-  probe: CliCapabilityProbe = spawnCliCapabilityProbe,
-): CliReadBoundary {
-  if (definition.readBoundary.kind !== 'project-root') return definition.readBoundary
-  if (definition.readBoundary.mechanism === 'restricted-flag') {
-    if (!supportsRestrictedMode(definition.binary, probe)) {
-      return {
-        kind: 'none',
-        reason: `El binario \`${definition.binary}\` instalado no soporta \`--restricted\` (requiere Claude Code 2.1.248 o superior), que es lo que sostiene su frontera de lectura. Actualizá el CLI para habilitar el chat de proyecto.`,
-      }
-    }
-  }
-  return definition.readBoundary
 }
 
 export interface CliDetectionResult {
@@ -449,30 +209,23 @@ export interface CliDetectionResult {
   binary: string
   icon: string
   generic?: boolean
-  readBoundary: CliReadBoundary
+  supportsWebTools: boolean
   installed: boolean
   path: string | null
 }
 
 export function detectInstalledClis(
-  probe: CliCapabilityProbe = spawnCliCapabilityProbe,
   discovery: CliDiscoveryProbe = systemCliDiscoveryProbe,
 ): CliDetectionResult[] {
   const searchPath = cliSearchPath(discovery)
   return allClis().map((def) => {
     const path = discovery.which(def.binary, searchPath)
-    // H.9.2 — se expone la frontera EFECTIVA (verificada contra el binario), no la
-    // declarada: si la UI mostrara `project-root` sobre un binario que no la
-    // sostiene, estaría prometiendo un aislamiento inexistente.
-    const readBoundary: CliReadBoundary = path
-      ? readBoundaryFor({ ...def, binary: path }, probe)
-      : { kind: 'none', reason: `El binario ${def.binary} no está instalado.` }
     return {
       id: def.id,
       label: def.label,
       binary: def.binary,
       icon: def.icon,
-      readBoundary,
+      supportsWebTools: def.supportsWebTools,
       installed: !!path,
       path,
     }

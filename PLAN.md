@@ -39,6 +39,9 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   `ORCHESTOS_ROLE=executor` + `AGENT_WRITER_TOKEN`; (c) toda capacidad (web, shell, red) se da por superficie, igual
   para todos los motores que la soporten. Revierte H.9.2 y R.8.5.1. Gate: test que falla si un motor recibe menos que
   otro en la misma superficie + en vivo: desde un proyecto, cada CLI escribe una nota en MemoriesMD e investiga.
+  Hecho 12-18 (código + gates; en vivo con Claude: nota en MemoriesMD, web, reglas globales;
+  `docs/done/evidence/USO.109-live.json`). Falta: Codex en vivo (nota, web, tarea real que escribe sin negarse por el
+  candado) y liberar el candado de la tarea al terminar (hallazgo `qa`).
 - [ ] **VER.5.3 — Una aprobación pendiente no cuelga la tarea en silencio.** Prueba4 12-17: DeepSeek pidió escribir
   un script fuera del proyecto; corrida lanzada por CLI, nadie podía aprobar y quedó 20 min esperando sin aviso.
 - [ ] **VER.5.4 — OpenCode reanuda su sesión al reintentar.** (hallazgo qa 12-17) Con `resume.session_id`, las dos

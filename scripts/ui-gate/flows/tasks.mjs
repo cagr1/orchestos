@@ -8,7 +8,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parse as yamlParse, stringify as yamlStringify } from 'yaml'
@@ -173,7 +173,7 @@ async function captureRoleTaskDiagnostics({
       return { status, log, worktrees, worktreePaths, roleFiles }
     }),
     codexRollouts: await capture(() => {
-      const sessionsDir = join(projectRoot, '.orchestos', 'agent-home', 'codex', 'sessions')
+      const sessionsDir = join(homedir(), '.codex', 'sessions')
       return readdirSync(sessionsDir, { recursive: true })
         .filter(
           (relativePath) =>
@@ -183,6 +183,7 @@ async function captureRoleTaskDiagnostics({
         .filter(({ path }) => statSync(path).mtimeMs >= attemptStartedAt)
         .map(({ path }) => {
           const lines = readFileSync(path, 'utf8').split('\n').filter(Boolean)
+          if (!lines[0]?.includes(basename(projectRoot))) return null
           return {
             path,
             lines: [lines[0], ...lines.slice(-60)]
@@ -190,6 +191,7 @@ async function captureRoleTaskDiagnostics({
               .map((line) => line.slice(0, 2000)),
           }
         })
+        .filter(Boolean)
     }),
   }
 }

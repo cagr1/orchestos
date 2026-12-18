@@ -91,6 +91,7 @@ interface ServerProcess {
 }
 
 interface ServerInput {
+  env?: Record<string, string>
   binary: string
   cwd: string
   prompt: string
@@ -123,7 +124,7 @@ const defaultProbe: OpencodeServerProbe = {
 
 export async function runOpencodeServer(input: ServerInput, probe = defaultProbe) {
   const password = randomBytes(32).toString('hex')
-  const env = { ...cliChildEnv('opencode'), OPENCODE_SERVER_PASSWORD: password }
+  const env = { ...(input.env ?? cliChildEnv('opencode')), OPENCODE_SERVER_PASSWORD: password }
   const authorization = `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`
   const accounted = new Set<string>()
   try {

@@ -33,16 +33,19 @@ const task: Task = {
 }
 
 describe('role runner', () => {
-  it('forwards QA screenshot directories to runClaudeChat', async () => {
-    let readDirs: string[] | undefined
+  it('passes reviewer context to Claude and returns its response', async () => {
     const client = clientFromAssignment(
       'reviewer',
       { agent: 'claude', model: 'm' },
       {
         cwd: '/project',
         deps: {
-          claude: async (...args) => {
-            readDirs = args[14]
+          claude: async (cwd, system, message) => {
+            expect([cwd, system, message]).toEqual([
+              '/project',
+              'review instructions',
+              '## user\nreview output',
+            ])
             return {
               text: 'ok',
               inputTokens: 0,
@@ -60,13 +63,12 @@ describe('role runner', () => {
         },
       },
     )
-    await client.provider.chat({
+    const response = await client.provider.chat({
       model: 'm',
-      system: '',
-      messages: [],
-      readDirs: ['/verify/project/task/1'],
+      system: 'review instructions',
+      messages: [{ role: 'user', content: 'review output' }],
     })
-    expect(readDirs).toEqual(['/verify/project/task/1'])
+    expect(response.text).toBe('ok')
   })
 
   it('forwards API chat input unchanged', async () => {

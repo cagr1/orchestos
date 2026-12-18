@@ -1,8 +1,8 @@
 import { check, z } from '../../boundary/index.ts'
-import { dashboardProjectFromId } from '../../dashboard/project-context.ts'
 import { spawnCli, terminateTree } from '../process-tree.ts'
 import { whichCli } from './cli-discovery.ts'
 import { correctionPrompt } from './retry-prompt.ts'
+import { taskCliEnv } from './task-cli-env.ts'
 import { taskScopeLines } from './task-prompt.ts'
 /**
  * src/run/executors/codex.ts — G.4.2b
@@ -46,7 +46,6 @@ import {
   type TurnPolicy,
 } from '../../agent-policy/turn-policy.ts'
 import { systemGitProbe } from '../../chat/context-delta.ts'
-import { orchestosDir } from '../../config/orchestos-home.ts'
 import {
   getChatContextState,
   getChatSession,
@@ -73,7 +72,6 @@ import {
   recoverAgentTurn,
   recoveryCostLabel,
 } from './agent-recovery.ts'
-import { provisionCliConfigHome } from './cli-registry.ts'
 import { CodexAppServer, getCodexAppServer } from './codex-app-server.ts'
 import { startRunTimers } from './run-timers.ts'
 import { startSpawnTrace } from './spawn-trace.ts'
@@ -180,6 +178,7 @@ export function buildCodexArgs(
     'never',
     '-c',
     'model_reasoning_summary=auto',
+    ...codexWritableRootsArgs,
     ...(codexTaskPolicy.commandNetwork
       ? ['-c', 'sandbox_workspace_write.network_access=true']
       : []),
@@ -207,6 +206,7 @@ export function buildCodexResumeArgs(
     'sandbox_mode="workspace-write"',
     '-c',
     'model_reasoning_summary=auto',
+    ...codexWritableRootsArgs,
     ...(codexTaskPolicy.commandNetwork
       ? ['-c', 'sandbox_workspace_write.network_access=true']
       : []),
@@ -219,20 +219,8 @@ export function buildCodexResumeArgs(
 }
 
 export function buildCodexArgsDisplay(model?: string, cliEffort?: string): string[] {
-  const args = [
-    'exec',
-    '<contract>',
-    '--json',
-    '--sandbox',
-    CODEX_TASK_SANDBOX,
-    '--color',
-    'never',
-    '-c',
-    'model_reasoning_summary=auto',
-    ...CODEX_LEAN_ARGS,
-  ]
-  if (model) args.push('-m', model)
-  if (cliEffort) args.push('-c', `model_reasoning_effort=${cliEffort}`)
+  const args = buildCodexArgs('', model, cliEffort)
+  args[1] = '<contract>'
   return args
 }
 
@@ -507,6 +495,11 @@ export async function readCodexRolloutContext(
   }
 }
 
+const codexWritableRootsArgs = [
+  '-c',
+  `sandbox_workspace_write.writable_roots=[${JSON.stringify(homedir())}]`,
+]
+
 export function buildCodexChatArgs(
   _prompt: string,
   model?: string,
@@ -529,13 +522,18 @@ export function buildCodexChatArgs(
     policy.codexSandbox,
     '--color',
     'never',
-    '--ignore-user-config',
     '--skip-git-repo-check',
     '-c',
     'model_reasoning_summary=auto',
     ...CODEX_LEAN_ARGS,
   ]
-  if (policy.commandNetwork) args.push('-c', 'sandbox_workspace_write.network_access=true')
+  if (policy.editFiles)
+    args.push(
+      ...codexWritableRootsArgs,
+      '-c',
+      `sandbox_workspace_write.network_access=${policy.commandNetwork}`,
+    )
+  args.push('-c', `web_search="${policy.webTools ? 'live' : 'disabled'}"`)
   if (model) args.push('-m', model)
   if (cliEffort) args.push('-c', `model_reasoning_effort=${cliEffort}`)
   // UI.24.6a — `codex exec -i, --image <FILE>...`; va tras el prompt, un flag por imagen.
@@ -555,21 +553,11 @@ export const CODEX_CHAT_EFFORT_LEVELS = Object.freeze([
   'ultra',
 ] as const)
 
-export function buildCodexChatEnv(configHomePath: string): Record<string, string> {
-  return { ...cliChildEnv('codex'), CODEX_HOME: configHomePath }
-}
-
-function codexChatAppServer(binary: string, projectRoot: string, isGeneralSession = false) {
-  const configHome = provisionCliConfigHome(
-    projectRoot,
-    'codex',
-    homedir(),
-    isGeneralSession ? generalChatConfigHome() : undefined,
-  )
+function codexChatAppServer(binary: string) {
   return getCodexAppServer(
-    configHome.path,
+    join(homedir(), '.codex'),
     binary,
-    buildCodexChatEnv(configHome.path),
+    cliChildEnv('codex'),
     { get: getCodexChatThread, set: setCodexChatThread },
     { context: { get: getChatContextState, set: setChatContextState }, git: systemGitProbe },
   )
@@ -578,7 +566,7 @@ function codexChatAppServer(binary: string, projectRoot: string, isGeneralSessio
 export async function listCodexChatSkills(cwd: string) {
   const binary = findCodexBinary()
   if (!binary) throw new ExecutorCodexError(codexUnavailableMessage(process.env.PATH))
-  return codexChatAppServer(binary, cwd).listSkills(cwd)
+  return codexChatAppServer(binary).listSkills(cwd)
 }
 
 interface CodexChatRecoveryOptions {
@@ -594,7 +582,6 @@ async function runCodexChatExec(
   model?: string,
   cliEffort?: string,
   onChatStep?: (event: ExecutorStepEvent) => void,
-  projectRoot?: string,
   imagePaths: string[] = [],
   mcpOffer?: McpOffer,
   signal?: AbortSignal,
@@ -609,8 +596,6 @@ async function runCodexChatExec(
 
   const codexModel = orchestosModelToCodexModel(model)
   const prompt = [systemPrompt, userMessage].filter(Boolean).join('\n\n')
-  // R.8.5.1 — el home es el del proyecto aunque el cwd sea un worktree.
-  const configHome = provisionCliConfigHome(projectRoot ?? cwd, 'codex')
 
   const args = buildCodexChatArgs(
     prompt,
@@ -622,7 +607,7 @@ async function runCodexChatExec(
     canEdit,
     policy,
   )
-  const env = buildCodexChatEnv(configHome.path)
+  const env = cliChildEnv('codex')
   const catalogId = model ? codexPricingId(model) : undefined
   const pricingId = catalogId && getCatalog()?.has(catalogId) ? catalogId : undefined
   const result = await recoverAgentTurn({
@@ -680,7 +665,7 @@ async function runCodexChatExec(
     text: result.value,
     ...result.usage,
     model: model ?? 'codex (cli default model)',
-    ...(await readCodexRolloutContext(configHome.path, result.sessionId)),
+    ...(await readCodexRolloutContext(join(homedir(), '.codex'), result.sessionId)),
   }
 }
 
@@ -711,7 +696,7 @@ export async function runCodexChat(
   sessionId?: string,
   onTextDelta?: (text: string) => void,
   transcript?: string,
-  projectRoot?: string,
+  _projectRoot?: string,
   imagePaths: string[] = [],
   mcpOffer?: McpOffer,
   signal?: AbortSignal,
@@ -730,7 +715,6 @@ export async function runCodexChat(
       model,
       cliEffort,
       onChatStep,
-      projectRoot,
       imagePaths,
       mcpOffer,
       signal,
@@ -753,7 +737,7 @@ export async function runCodexChat(
       surface: cut ? 'cut' : isGeneralSession ? 'general' : canEdit ? 'dev' : 'chat',
       devApprovalMode: canEdit ? 'auto-edit' : undefined,
     })
-  const server = codexChatAppServer(binary, projectRoot ?? cwd, isGeneralSession)
+  const server = codexChatAppServer(binary)
   const notifyStep = (step: ExecutorStepEvent) => onChatStep?.(step)
   try {
     const result = await server.turn({
@@ -768,19 +752,16 @@ export async function runCodexChat(
       transcript,
       model: orchestosModelToCodexModel(model),
       effort: cliEffort,
-      // Native web_search does not require command sandbox network access.
-      threadConfig:
-        isGeneralSession && turnPolicy.webTools
-          ? {
-              ...(mcpOffer?.tools.length ? codexMcpThreadConfig(mcpOffer) : {}),
-              web_search: 'live',
-            }
-          : mcpOffer?.tools.length
-            ? codexMcpThreadConfig(mcpOffer)
-            : undefined,
-      offerKey: isGeneralSession
-        ? `general:${cwd}:${mcpOfferKey(mcpOffer)}`
-        : mcpOfferKey(mcpOffer),
+      threadConfig: {
+        ...(mcpOffer?.tools.length ? codexMcpThreadConfig(mcpOffer) : {}),
+        web_search: turnPolicy.webTools ? 'live' : 'disabled',
+      },
+      // Web availability is part of the thread configuration it was started with.
+      offerKey: JSON.stringify([
+        isGeneralSession ? cwd : null,
+        turnPolicy.webTools,
+        mcpOfferKey(mcpOffer),
+      ]),
       signal,
       idleOptions: recovery?.idleOptions,
       resetText: recovery?.resetText,
@@ -829,13 +810,12 @@ export async function runCodexChat(
         model,
         cliEffort,
         onChatStep,
-        undefined,
         imagePaths,
         mcpOffer,
         signal,
-        false,
-        !isGeneralSession && !cut && turnPolicy.editFiles,
-        undefined,
+        cut,
+        turnPolicy.editFiles,
+        turnPolicy,
         recovery,
       )
     }
@@ -857,13 +837,8 @@ export async function runCodexChatCommand(sessionId: string, name: string): Prom
   if (!session) throw new ExecutorCodexError('Chat session not found')
   const binary = findCodexBinary()
   if (!binary) throw new ExecutorCodexError(codexUnavailableMessage(process.env.PATH))
-  const cwd = session.project_id ? dashboardProjectFromId(session.project_id).root : homedir()
-  const server = codexChatAppServer(binary, cwd, session.project_id === null)
+  const server = codexChatAppServer(binary)
   await server.cliCommand(sessionId, name)
-}
-
-export function generalChatConfigHome(): string {
-  return join(orchestosDir(), 'general-chat')
 }
 
 // -- engine ---------------------------------------------------------------------
@@ -902,9 +877,7 @@ export const codexEngine: ExecutorEngine = {
       return outcome
     }
 
-    // R.8.5.1 — home del proyecto (no del worktree), el mismo que usa el chat.
-    const configHome = provisionCliConfigHome(ctx.opts.projectRoot, 'codex')
-
+    const env = taskCliEnv('codex', ctx.effectiveRoot)
     let parsed: ReturnType<typeof parseCodexStream>
     let resumedSessionId: string | undefined
     let execUsage: RecoveryUsage | undefined
@@ -914,7 +887,7 @@ export const codexEngine: ExecutorEngine = {
       if (!opts.approvals) throw new ExecutorCodexError('Task approval adapter is required')
       const server = new CodexAppServer({
         binary: CODEX_BINARY,
-        env: buildCodexChatEnv(configHome.path),
+        env,
         store: { get: () => ({ threadId: null, contextHash: null }), set: () => {} },
       })
       try {
@@ -943,7 +916,6 @@ export const codexEngine: ExecutorEngine = {
       }
     } else {
       const sessionId = ctx.task.resume?.session_id
-      const env = buildCodexChatEnv(configHome.path)
       const result = await recoverAgentTurn({
         initial: {
           sessionId,

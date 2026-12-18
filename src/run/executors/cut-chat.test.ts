@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { buildCodexArgs, buildCodexChatArgs } from './codex'
-import { buildClaudeChatArgs, CLAUDE_CHAT_BOUNDARY_FLAGS } from './external'
+import { buildClaudeChatArgs } from './external'
 
 test('NORTE.2.3: Dev Claude tools follow each message approval mode', () => {
   for (const mode of ['auto-edit', 'full', 'supervised', undefined] as const) {
@@ -8,14 +8,12 @@ test('NORTE.2.3: Dev Claude tools follow each message approval mode', () => {
       'system',
       'sonnet',
       'medium',
-      '/settings',
       '/project',
       undefined,
       'session',
       undefined,
       false,
       false,
-      [],
       mode,
     )
     expect(args[args.indexOf('--tools') + 1]).toBe(
@@ -30,8 +28,8 @@ test('NORTE.2.3: Dev Claude tools follow each message approval mode', () => {
       expect(args[args.indexOf('--allowedTools') + 1]).toBe(
         mode === 'full' ? 'Bash,WebSearch,WebFetch' : 'WebSearch,WebFetch',
       )
-    for (const flag of CLAUDE_CHAT_BOUNDARY_FLAGS) expect(args).toContain(flag)
-    expect(args[args.indexOf('--settings') + 1]).toBe('/settings')
+    expect(args).toContain('--strict-mcp-config')
+    expect(args).not.toContain('--restricted')
     expect(args).toContain('--resume')
   }
 })
@@ -49,7 +47,6 @@ test('Claude cut permits only the specified git commands and NEXT.md edits', () 
       'system',
       'sonnet',
       'medium',
-      '/settings',
       '/project',
       undefined,
       'session',
@@ -73,7 +70,8 @@ test('Claude cut permits only the specified git commands and NEXT.md edits', () 
     'Edit(NEXT.md)',
     'Write(NEXT.md)',
   ])
-  for (const flag of CLAUDE_CHAT_BOUNDARY_FLAGS) expect(cut).toContain(flag)
+  expect(cut).toContain('--strict-mcp-config')
+  expect(cut).not.toContain('--restricted')
   expect(cut).not.toContain('--dangerously-skip-permissions')
   expect(cut).not.toContain('--permission-mode')
   expect(cut).toContain('--resume')

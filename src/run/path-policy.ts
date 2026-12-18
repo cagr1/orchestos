@@ -165,5 +165,13 @@ export function cliChildEnv(
       : cli === 'codex'
         ? ['OPENAI_API_KEY']
         : ['OPENROUTER_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GOOGLE_API_KEY']
-  return safeChildEnv(source, keep)
+  const env = safeChildEnv(source, [
+    ...keep,
+    'XDG_CONFIG_HOME',
+    'XDG_DATA_HOME',
+    'XDG_STATE_HOME',
+    'XDG_CACHE_HOME',
+  ])
+  delete env.ORCHESTOS_ROLE
+  return env
 }

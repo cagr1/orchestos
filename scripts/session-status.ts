@@ -38,7 +38,7 @@ export interface SessionStatus {
   label: string
   binary: string
   icon: string
-  readBoundary: CliDetectionResult['readBoundary']
+  supportsWebTools: CliDetectionResult['supportsWebTools']
   installed: boolean
   available: boolean
   /** Última escritura de la fuente (statusline de Claude o transcript), no hora del request. */
@@ -543,7 +543,7 @@ export async function readActiveSessionStatuses(
       label: cli.label,
       binary: cli.binary,
       icon: cli.icon,
-      readBoundary: cli.readBoundary,
+      supportsWebTools: cli.supportsWebTools,
       installed: cli.installed,
       available: true,
       observedAt:
@@ -562,7 +562,7 @@ export async function readActiveSessionStatuses(
         label: cli.label,
         binary: cli.binary,
         icon: cli.icon,
-        readBoundary: cli.readBoundary,
+        supportsWebTools: cli.supportsWebTools,
         installed: cli.installed,
         available: true,
         observedAt: claudeStatusline.observedAt,
@@ -582,7 +582,7 @@ export async function readActiveSessionStatuses(
       label: codex.label,
       binary: codex.binary,
       icon: codex.icon,
-      readBoundary: codex.readBoundary,
+      supportsWebTools: codex.supportsWebTools,
       installed: codex.installed,
       available: true,
       observedAt: null,
@@ -601,7 +601,7 @@ export async function readActiveSessionStatuses(
       label: cli.label,
       binary: cli.binary,
       icon: cli.icon,
-      readBoundary: cli.readBoundary,
+      supportsWebTools: cli.supportsWebTools,
       installed: cli.installed,
       available: false,
       observedAt: null,
