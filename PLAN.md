@@ -42,8 +42,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     trabajo y dan la causa correcta.
     Incluye (qa NAT.1): los hilos de tarea de Codex quedan en `~/.codex/sessions` y la retención los salta como
     `codex-missing` al borrar el worktree (`src/storage/scan.ts:395`, `retention.ts:35`).
-- [ ] **VER.5.3 — Una aprobación pendiente no cuelga la tarea en silencio.** Prueba4 12-17: DeepSeek pidió escribir
-  un script fuera del proyecto; corrida lanzada por CLI, nadie podía aprobar y quedó 20 min esperando sin aviso.
 - [ ] **VER.5.4 — OpenCode reanuda su sesión al reintentar.** (hallazgo qa 12-17) Con `resume.session_id`, las dos
   rutas de OpenCode (`opencode run` y el servidor con aprobaciones) abren una sesión nueva: el agente rehace contexto
   y gasta tokens. Codex y Claude ya reanudan.

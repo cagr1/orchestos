@@ -115,6 +115,17 @@ Movidos desde `PLAN.md` el 2026-12-13.
   se vio otro hueco del juez y se corrigió: un `visual` mixto acepta como evidencia una captura o el código literal.
   Evidencia: `docs/done/evidence/VER.5.2-live.log` (FAQ de Prueba4 `done` con 0 tokens de ejecutor). Suite 4058/0.
   Ejecutado por: gpt-6.2-sol (implementación) + Opus (spec, revisión, arreglos de qa y del juez, verificación en vivo).
+- [x] **VER.5.3 — Una aprobación pendiente no cuelga la tarea en silencio.** (Cerrado 2026-12-19; Prueba4)
+  Causa: `requestApproval` (`src/run/approvals.ts`) esperaba sin límite; en una corrida lanzada por CLI nadie podía
+  aprobar y DeepSeek quedó 20 min parado (el detector de inactividad se pausa mientras hay aprobación pendiente).
+  Arreglo, como un CLI headless que deniega lo que no puede preguntar: sin respuesta en 10 min la solicitud se
+  rechaza sola (evento `approval_expired`, atómico frente a una decisión que llegue a la vez) y el agente sigue; el
+  harness anuncia cada solicitud una vez en el log y en stderr, también las del hijo MCP de Claude. Hallazgos de qa
+  corregidos: plazo con reloj monotónico; un SQLite ocupado al vencer no tumba el hijo MCP; el aviso se redacta, y el
+  redactor compartido ahora tapa asignaciones con prefijo (`API_TOKEN=…`), que también se colaban en los logs de run.
+  Tests rojo→verde en `action-approvals.test.ts` y `secrets.test.ts`. Sin probar en vivo (exige esperar los 10 min
+  con una corrida real).
+  Ejecutado por: Opus (implementación) + gpt-6.2-sol (qa).
 - [x] **VER.7 — El orquestador delega; el modo de aprobación no cambia su rol.** (Cerrado 2026-12-17; Prueba5)
   Causa: en Dev con `auto-edit`/`full` el prompt (`src/prompts/chat/dev.md`) mandaba al orquestador editar directo;
   Opus hizo la web entera (20.6k tokens, $0.84) sin `create_task` ni verificador. Arreglo (patrón orchestrator-workers

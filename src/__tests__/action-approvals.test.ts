@@ -19,6 +19,7 @@ import {
   isIrreversibleCommand,
   pendingApprovals,
   resolveApproval,
+  watchPendingApprovals,
 } from '../run/approvals.ts'
 import { codexApprovalRequest, codexCommandKey } from '../run/executors/codex-approval.ts'
 import { validateTask } from '../tasks/schema.ts'
@@ -169,6 +170,32 @@ describe('durable approval adapter', () => {
       expect.objectContaining({ type: 'approval_resolved', decision: 'auto' }),
     ])
     finishApprovalRun(id)
+  })
+  test('unanswered request expires as a visible reject; the run stays usable', async () => {
+    const id = randomUUID()
+    ids.push(id)
+    const adapter = createApprovalRun(id, `task-${id}`, null, 'supervised', 50)
+    expect(await adapter.requestApproval(command)).toBe('reject')
+    expect(pendingApprovals(id)).toHaveLength(0)
+    expect(approvalEvents(id).map((e: any) => e.type)).toEqual([
+      'approval_requested',
+      'approval_expired',
+    ])
+    const next = adapter.requestApproval(command)
+    resolveApproval(id, pendingApprovals(id)[0]!.approvalId, 'approve')
+    expect(await next).toBe('approve')
+    finishApprovalRun(id)
+  })
+  test('the harness announces each pending request once', async () => {
+    const { id, adapter } = session()
+    const notices: string[] = []
+    const stop = watchPendingApprovals(id, (message) => notices.push(message), { intervalMs: 10 })
+    const first = adapter.requestApproval(command)
+    await wait()
+    stop()
+    expect(notices).toEqual([expect.stringContaining('Aprobación pendiente: bun test')])
+    finishApprovalRun(id)
+    expect(await first).toBe('reject')
   })
   test('dead owner rejects pending; finish is idempotent', async () => {
     const { id, adapter } = session()

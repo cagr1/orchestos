@@ -178,21 +178,77 @@ export function resolveApproval(
     .immediate()
 }
 
+/** Nobody may be watching (a run launched from a terminal or by another agent): an unanswered
+ * request is denied, like a headless CLI denies what it cannot ask, so the agent moves on. */
+export const APPROVAL_TIMEOUT_MS = 10 * 60_000
+
+function describeRequest(request: ApprovalRequest): string {
+  return request.kind === 'command'
+    ? (request.detail.command ?? 'comando')
+    : (request.detail.files?.join(', ') ?? 'edición')
+}
+
+/** Runs in the harness process: it sees requests from every route, including Claude's MCP child,
+ * whose stderr nobody reads. */
+export function watchPendingApprovals(
+  runId: string,
+  notify: (message: string) => void,
+  { intervalMs = 1000, timeoutMs = APPROVAL_TIMEOUT_MS } = {},
+): () => void {
+  const seen = new Set<string>()
+  const minutes = Math.max(1, Math.round(timeoutMs / 60_000))
+  const check = () => {
+    for (const pending of pendingApprovals(runId)) {
+      if (seen.has(pending.approvalId)) continue
+      seen.add(pending.approvalId)
+      notify(
+        `Aprobación pendiente: ${describeRequest(pending)} — apruébala en el dashboard; sin respuesta se rechaza en ${minutes} min`,
+      )
+    }
+  }
+  const timer = setInterval(check, intervalMs)
+  return () => clearInterval(timer)
+}
+
+/** Atomic with resolveApproval: a decision that lands first wins. */
+function expireApproval(runId: string, approvalId: string): boolean {
+  try {
+    return db
+      .transaction(() => {
+        const changed = db.run(
+          "UPDATE action_approvals SET decision = 'reject' WHERE id = ? AND decision IS NULL",
+          [approvalId],
+        ).changes
+        if (changed) event(runId, 'approval_expired', { runId, approvalId, decision: 'reject' })
+        return changed > 0
+      })
+      .immediate()
+  } catch {
+    // A busy DB must not crash the MCP child with the request still open; the loop retries.
+    return false
+  }
+}
+
 export function createApprovalRun(
   runId: string,
   taskId: string,
   projectId: string | null,
   mode: ApprovalMode,
+  timeoutMs = APPROVAL_TIMEOUT_MS,
 ): ApprovalAdapter {
   db.run(
     'INSERT INTO approval_runs (id, task_id, project_id, owner_pid, active, grants) VALUES (?, ?, ?, ?, 1, ?)',
     [runId, taskId, projectId, process.pid, '[]'],
   )
-  return approvalAdapterFor(runId, mode)
+  return approvalAdapterFor(runId, mode, timeoutMs)
 }
 
 /** Reconnect an MCP process to the run owned by the harness, preserving its grants and lifetime. */
-export function approvalAdapterFor(runId: string, mode: ApprovalMode): ApprovalAdapter {
+export function approvalAdapterFor(
+  runId: string,
+  mode: ApprovalMode,
+  timeoutMs = APPROVAL_TIMEOUT_MS,
+): ApprovalAdapter {
   return {
     runId,
     mode,
@@ -216,12 +272,15 @@ export function approvalAdapterFor(runId: string, mode: ApprovalMode): ApprovalA
         )
       }).immediate()
       if (automatic) return 'approve'
+      // Monotonic: a wall-clock jump must not stretch or skip the wait.
+      const deadline = performance.now() + timeoutMs
       for (;;) {
         const row = db
           .query<ApprovalRow, [string]>('SELECT * FROM action_approvals WHERE id = ?')
           .get(approvalId)
         if (!row || row.decision)
           return row?.decision && row.decision !== 'reject' ? 'approve' : 'reject'
+        if (performance.now() >= deadline && expireApproval(runId, approvalId)) return 'reject'
         await new Promise((resolve) => setTimeout(resolve, 100))
       }
     },

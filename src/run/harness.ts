@@ -33,6 +33,7 @@ import {
 } from '../router/model-catalog.ts'
 import { knownCost } from '../router/pricing.ts'
 import { clientFromAssignment, roleClient } from '../router/role-runner.ts'
+import { redactSensitive } from '../security/secrets.ts'
 import { loadInstalledSkill, resolveGates } from '../skills/catalog.ts'
 import { loadSpec } from '../spec/store.ts'
 import { tasksExist, updateTaskStatus } from '../tasks/loader.ts'
@@ -40,7 +41,7 @@ import type { Check, Task } from '../tasks/schema.ts'
 import { writeImagePreviews } from '../verify/image-previews.ts'
 import { resolveVerifyPath, verifyTaskDir } from '../verify/shots.ts'
 import { detectWeb, servedTaskWebPages } from '../verify/web.ts'
-import { createApprovalRun, finishApprovalRun } from './approvals.ts'
+import { createApprovalRun, finishApprovalRun, watchPendingApprovals } from './approvals.ts'
 import { restoreAttempt, saveRejected } from './attempts.ts'
 import { classifyCheckFailure } from './check-failure.ts'
 import {
@@ -799,6 +800,12 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
             ? createApprovalRun(approvalRunId, t.id, runProjectId, policy.approvalMode)
             : undefined
         approvalRunStarted = !!approvals
+        const stopApprovalNotices = approvals
+          ? watchPendingApprovals(approvalRunId, (message) => {
+              log.info(message)
+              console.error(`[${t.id}] ${redactSensitive(message)}`)
+            })
+          : undefined
         try {
           runOutcome = await engine.run(ctx, {
             approvals,
@@ -817,6 +824,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
             },
           })
         } finally {
+          stopApprovalNotices?.()
           releaseTaskWriterLock(ctx.effectiveRoot)
         }
       }

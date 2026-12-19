@@ -46,6 +46,13 @@ describe('secret detection and redaction', () => {
     expect(redacted).toContain('[REDACTED:provider-key]')
   })
 
+  it('redacts prefixed env assignments such as API_TOKEN=… in a command', () => {
+    const value = ['qa9', 'Zx81', 'mPq4', 'Lr72', 'Wv'].join('')
+    const redacted = redactSensitive(`API_TOKEN=${value} bun run build`)
+    expect(redacted).not.toContain(value)
+    expect(redacted).toContain('bun run build')
+  })
+
   it('redacts secrets before writing logs and HTTP errors', async () => {
     const secret = ['sk-or-v1-', '12345678901234567890123456789012'].join('')
     const root = mkdtempSync(join(tmpdir(), 'secrets-log-test-'))

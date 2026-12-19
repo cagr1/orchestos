@@ -40,7 +40,7 @@ const DETECTORS: Array<{ kind: SecretKind; pattern: RegExp }> = [
   {
     kind: 'credential-assignment',
     pattern:
-      /\b(?:api[_-]?key|token|secret|password|private[_-]?key|authorization)\s*[:=]\s*["']?([A-Za-z0-9_./+=-]{16,})["']?/gi,
+      /\b(?:[A-Za-z0-9]+_)*(?:api[_-]?key|token|secret|password|private[_-]?key|authorization)\s*[:=]\s*["']?([A-Za-z0-9_./+=-]{16,})["']?/gi,
   },
 ]
 
