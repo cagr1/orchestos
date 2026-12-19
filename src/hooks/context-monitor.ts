@@ -36,8 +36,8 @@ export interface ContextWarning {
 }
 
 export interface RunState {
-  /** Input tokens sent in the last LLM call (system + context + user). */
-  promptTokens: number
+  /** Input tokens sent in the last LLM call (system + context + user); null = not measured. */
+  promptTokens: number | null
   /** Maximum context window for the current model, in tokens. */
   modelContextWindow: number
   /** Cumulative USD cost for this run or sub-agent session. */
@@ -85,12 +85,36 @@ export function getModelContextWindow(model: string): number {
 // Core check
 // ---------------------------------------------------------------------------
 
+/**
+ * A run's inputTokens sum every turn of an agentic engine, so they describe the last call only for
+ * a single API call; CLIs loop internally (codex exec reports 1 iteration anyway), so for them only
+ * their own per-call report counts.
+ */
+export function lastCallContext(
+  run: {
+    inputTokens: number
+    iterations?: number
+    contextUsed?: number | null
+    contextWindow?: number | null
+  },
+  catalogWindow: number,
+  viaCli = false,
+): Pick<RunState, 'promptTokens' | 'modelContextWindow'> {
+  const window = run.contextWindow && run.contextWindow > 0 ? run.contextWindow : catalogWindow
+  if (typeof run.contextUsed === 'number')
+    return { promptTokens: run.contextUsed, modelContextWindow: window }
+  return {
+    promptTokens: !viaCli && (run.iterations ?? 1) <= 1 ? run.inputTokens : null,
+    modelContextWindow: window,
+  }
+}
+
 export function checkContextHealth(state: RunState): ContextWarning[] {
   const warnings: ContextWarning[] = []
 
   // Context remaining
-  const usedRatio = state.promptTokens / state.modelContextWindow
-  const remainingRatio = 1 - usedRatio
+  const remainingRatio =
+    state.promptTokens === null ? 1 : 1 - state.promptTokens / state.modelContextWindow
   if (remainingRatio < 0.25) {
     warnings.push({
       code: 'context_critical',

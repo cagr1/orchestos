@@ -68,3 +68,32 @@ export function applyCliSearchPath(probe: CliDiscoveryProbe = systemCliDiscovery
 export function whichCli(binary: string): string | null {
   return Bun.which(binary, { PATH: process.env.PATH ?? '' })
 }
+
+/** A CLI's self-update (`npm install --global`) removes its binary for ~40 s. */
+export const CLI_REAPPEAR_MS = 60_000
+
+/** The binary a failed call reports missing: the engines' own message or Bun's spawn ENOENT. */
+function missingBinary(error: unknown): string | null {
+  const message = error instanceof Error ? error.message : ''
+  // Anchored: another error (a CLI's stderr, an LLM reply) may merely quote the text.
+  const match =
+    /^[\w .-]+ binary "([^"]+)" not found in PATH/.exec(message) ??
+    /^Executable not found in \$PATH: "([^"]+)"/.exec(message)
+  return match?.[1] ?? null
+}
+
+/** Retry once after the update window when the call failed only because a CLI binary is missing now. */
+export async function retryIfCliMissing<T>(
+  call: () => Promise<T>,
+  wait: (ms: number) => Promise<unknown> = Bun.sleep,
+  which: (binary: string) => string | null = whichCli,
+): Promise<T> {
+  try {
+    return await call()
+  } catch (error) {
+    const binary = missingBinary(error)
+    if (!binary || which(binary)) throw error
+    await wait(CLI_REAPPEAR_MS)
+    return call()
+  }
+}

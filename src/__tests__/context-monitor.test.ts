@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import {
   checkContextHealth,
   getModelContextWindow,
+  lastCallContext,
   type RunState,
   shouldCheck,
 } from '../hooks/context-monitor.ts'
@@ -151,5 +152,30 @@ describe('shouldCheck', () => {
   it('default debounce is 5', () => {
     expect(shouldCheck(5)).toBe(true)
     expect(shouldCheck(6)).toBe(false)
+  })
+})
+
+describe('lastCallContext', () => {
+  it('an agentic run sums turns: without a per-call report it does not warn', () => {
+    const measured = lastCallContext({ inputTokens: 209_563, iterations: 14 }, 128_000)
+    expect(measured.promptTokens).toBeNull()
+    expect(checkContextHealth(state(measured)).map((w) => w.code)).toEqual([])
+  })
+  it('uses the CLI per-call report and its window when present', () => {
+    expect(
+      lastCallContext(
+        { inputTokens: 209_563, iterations: 14, contextUsed: 120_000, contextWindow: 128_000 },
+        64_000,
+      ),
+    ).toEqual({ promptTokens: 120_000, modelContextWindow: 128_000 })
+  })
+  it('a CLI that reports one iteration still looped: not measured without its report', () => {
+    expect(
+      lastCallContext({ inputTokens: 209_563, iterations: 1 }, 128_000, true).promptTokens,
+    ).toBeNull()
+  })
+  it('a single call is still measured by its input tokens', () => {
+    const measured = lastCallContext({ inputTokens: 110_000, iterations: 1 }, 128_000)
+    expect(checkContextHealth(state(measured)).map((w) => w.code)).toEqual(['context_critical'])
   })
 })

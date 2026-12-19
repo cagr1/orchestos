@@ -18,7 +18,12 @@ import { getProject } from '../db/projects.ts'
 import { clearRunSteps, insertRunStep } from '../db/run-steps.ts'
 import { insertRun, listRunsByTaskId, type RunFailureKind } from '../db/runs.ts'
 import type { ContextWarning } from '../hooks/context-monitor.ts'
-import { checkContextHealth, type RunState, shouldCheck } from '../hooks/context-monitor.ts'
+import {
+  checkContextHealth,
+  lastCallContext,
+  type RunState,
+  shouldCheck,
+} from '../hooks/context-monitor.ts'
 import { recordInstinctOutcome } from '../instincts/store.ts'
 import { validPreviewShotName } from '../preview/paths.ts'
 import { harnessText, resumeNote, savedAttemptNote } from '../prompts/run-text.ts'
@@ -72,6 +77,7 @@ import {
 import { isBuildArtifact, isProtectedPath, resolveEffectiveOutputs } from './effective-outputs.ts'
 import { recoveryCostEntry, recoveryUsageFor } from './executors/agent-recovery.ts'
 import { agenticEngine } from './executors/agentic.ts'
+import { retryIfCliMissing } from './executors/cli-discovery.ts'
 import { actionApprovalPolicy } from './executors/cli-registry.ts'
 import { ExecutorParseError, singleShotEngine } from './executors/single-shot.ts'
 import { releaseTaskWriterLock } from './executors/task-cli-env.ts'
@@ -807,22 +813,24 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
             })
           : undefined
         try {
-          runOutcome = await engine.run(ctx, {
-            approvals,
-            maxTokens,
-            maxIterations,
-            onStep: (event) => {
-              try {
-                insertRunStep(ctx.task.id, event, runProjectId)
-              } catch (error) {
-                console.error('Failed to persist run step', {
-                  task_id: ctx.task.id,
-                  type: event.type,
-                  error,
-                })
-              }
-            },
-          })
+          const engineRun = () =>
+            engine.run(ctx, {
+              approvals,
+              maxTokens,
+              maxIterations,
+              onStep: (event) => {
+                try {
+                  insertRunStep(ctx.task.id, event, runProjectId)
+                } catch (error) {
+                  console.error('Failed to persist run step', {
+                    task_id: ctx.task.id,
+                    type: event.type,
+                    error,
+                  })
+                }
+              },
+            })
+          runOutcome = await retryIfCliMissing(engineRun)
         } finally {
           stopApprovalNotices?.()
           releaseTaskWriterLock(ctx.effectiveRoot)
@@ -1383,10 +1391,13 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     if (shouldCheck(monitorCallCount ?? 0)) {
       await ensureCatalogLoaded()
       const monitorState: RunState = {
-        promptTokens: llmResponse.inputTokens,
-        modelContextWindow: contextWindowFor(ctx.model),
+        ...lastCallContext(
+          { ...outcome, inputTokens: llmResponse.inputTokens },
+          contextWindowFor(ctx.model),
+          routeAgent !== 'api' || !!cliForTaskEngine(requestedEngine),
+        ),
         cumulativeCostUsd: cost,
-        recentToolCalls: [], // harness is single-shot; no tool loop
+        recentToolCalls: [],
         filesModified: contractResult.written.length,
       }
       for (const w of checkContextHealth(monitorState)) {
@@ -1750,27 +1761,29 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
               }
             }),
         ]
-        qa = await runQA({
-          description: [
-            ctx.task.description,
-            ...(ctx.roadmapMissingChecks?.length
-              ? [harnessText('roadmap-missing', { checks: ctx.roadmapMissingChecks.join(', ') })]
-              : []),
-          ].join('\n\n'),
-          output: ctx.task.output,
-          untouchedDeclared: effective.untouchedDeclared,
-          deletedPaths,
-          written: qaWritten,
-          imagePreviews: writeImagePreviews(qaWritten, ctx.effectiveRoot, outDir),
-          model: qaJudge.model,
-          acceptance_criteria: forJudge,
-          screenshots,
-          judgeAgent: qaJudge.agent,
-          checksResults,
-          provider: qaJudge.provider,
-          gateSkills: appliedGateSkills,
-          ...(qaChangedPaths ? { changedPaths: qaChangedPaths } : {}),
-        })
+        qa = await retryIfCliMissing(() =>
+          runQA({
+            description: [
+              ctx.task.description,
+              ...(ctx.roadmapMissingChecks?.length
+                ? [harnessText('roadmap-missing', { checks: ctx.roadmapMissingChecks.join(', ') })]
+                : []),
+            ].join('\n\n'),
+            output: ctx.task.output,
+            untouchedDeclared: effective.untouchedDeclared,
+            deletedPaths,
+            written: qaWritten,
+            imagePreviews: writeImagePreviews(qaWritten, ctx.effectiveRoot, outDir),
+            model: qaJudge.model,
+            acceptance_criteria: forJudge,
+            screenshots,
+            judgeAgent: qaJudge.agent,
+            checksResults,
+            provider: qaJudge.provider,
+            gateSkills: appliedGateSkills,
+            ...(qaChangedPaths ? { changedPaths: qaChangedPaths } : {}),
+          }),
+        )
       } catch (e: any) {
         keepVerifyFirst()
         const reason = harnessText('qa-unavailable', {
