@@ -53,6 +53,10 @@ describe('secret detection and redaction', () => {
     expect(redacted).toContain('bun run build')
   })
 
+  it('detection does not flag a prefixed name assigned from a variable in code', () => {
+    expect(findSecrets('process.env.OPENROUTER_API_KEY = previousOpenrouterKey')).toEqual([])
+  })
+
   it('redacts secrets before writing logs and HTTP errors', async () => {
     const secret = ['sk-or-v1-', '12345678901234567890123456789012'].join('')
     const root = mkdtempSync(join(tmpdir(), 'secrets-log-test-'))

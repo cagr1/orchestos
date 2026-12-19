@@ -40,7 +40,7 @@ const DETECTORS: Array<{ kind: SecretKind; pattern: RegExp }> = [
   {
     kind: 'credential-assignment',
     pattern:
-      /\b(?:[A-Za-z0-9]+_)*(?:api[_-]?key|token|secret|password|private[_-]?key|authorization)\s*[:=]\s*["']?([A-Za-z0-9_./+=-]{16,})["']?/gi,
+      /\b(?:api[_-]?key|token|secret|password|private[_-]?key|authorization)\s*[:=]\s*["']?([A-Za-z0-9_./+=-]{16,})["']?/gi,
   },
 ]
 
@@ -71,11 +71,16 @@ export function findSecrets(text: string): SecretFinding[] {
   return findings
 }
 
+// Redaction only: also prefixed names (API_TOKEN=…) as in a shell command. Detection skips them,
+// because in tracked code `OPENROUTER_API_KEY = previousKey` is an identifier, not a secret.
+const PREFIXED_ASSIGNMENT =
+  /\b(?:[A-Za-z0-9]+_)+(?:api[_-]?key|token|secret|password|private[_-]?key|authorization)\s*[:=]\s*["']?([A-Za-z0-9_./+=-]{16,})["']?/gi
+
 export function redactSensitive(text: string): string {
   let redacted = text
   for (const detector of DETECTORS) {
     detector.pattern.lastIndex = 0
     redacted = redacted.replace(detector.pattern, `[REDACTED:${detector.kind}]`)
   }
-  return redacted
+  return redacted.replace(PREFIXED_ASSIGNMENT, '[REDACTED:credential-assignment]')
 }
