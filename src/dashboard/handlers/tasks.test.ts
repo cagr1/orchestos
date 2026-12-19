@@ -452,7 +452,11 @@ describe('dashboard task commit-run (ERP.4.13)', () => {
         .replace('retry_count: 0', 'retry_count: 1'),
     )
     const originalSpawn = Bun.spawn
-    Bun.spawn = (() => ({ pid: 424245, exited: Promise.resolve(0) })) as unknown as typeof Bun.spawn
+    // A run that never exits: its settlement must not rewrite the task before the assertion.
+    Bun.spawn = (() => ({
+      pid: 424245,
+      exited: new Promise(() => {}),
+    })) as unknown as typeof Bun.spawn
     try {
       const response = await handleApiTasksRun(
         new Request('http://localhost/api/tasks/task-dirty/run', { method: 'POST', body: '{}' }),
