@@ -287,6 +287,19 @@ it('task reports persist requested and effective approval modes with registry CL
   }
 })
 
+it('a run that failed before routing names no executor and infers no approval notice', () => {
+  const { root, session, taskId, projectId } = setup('failed', 'boom')
+  const path = taskFilePath(root)
+  writeFileSync(path, `${readFileSync(path, 'utf8')}    approvalMode: supervised\n`)
+  addRun(taskId, 'boom', projectId, 'failed', 'unknown')
+  reportTaskOutcome(root, session.id, taskId, projectId)
+  const message = listChatMessages(session.id)[0]
+  expect(message?.content).not.toContain('unknown')
+  expect(message?.taskReport).not.toHaveProperty('provider')
+  expect(message?.taskReport).not.toHaveProperty('approvalCli')
+  expect(message?.taskReport).toHaveProperty('runId')
+})
+
 function reportData(fixture: ReturnType<typeof setup>) {
   reportTaskOutcome(fixture.root, fixture.session.id, fixture.taskId, fixture.projectId)
   return listChatMessages(fixture.session.id)[0]?.taskReport

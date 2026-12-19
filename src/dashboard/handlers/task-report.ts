@@ -192,7 +192,10 @@ function buildTaskReportData(
   const review = reviewNote(root, run)
   const executor = executorNote(run)
   const excludedFiles = stillExcluded(root, run)
-  const providerModel = run ? ` · ${run.provider}/${run.model}` : ''
+  // A run that failed before routing records provider/model as 'unknown': nothing ran, so the
+  // card neither names an executor nor infers an approval policy from it.
+  const executed = run && run.provider !== 'unknown' ? run : null
+  const providerModel = executed ? ` · ${executed.provider}/${executed.model}` : ''
   const unverifiedCount =
     evidence?.qaCriteria.filter((criterion) => criterion.unverified).length ?? 0
   const headline = verifiedDone
@@ -229,14 +232,15 @@ function buildTaskReportData(
       ...(status === 'pending' ? { dirtyFiles: listDirtyFiles(root) } : {}),
       ...(interrupted ? { interrupted: true } : {}),
       ...(diagnosis && Object.keys(diagnosis).length ? { diagnosis } : {}),
-      ...(run && task?.approvalMode
+      ...(executed && task?.approvalMode
         ? actionApprovalPolicy(
-            task.engine ?? taskEngineForCli(run.provider)?.engineId ?? 'single-shot',
+            task.engine ?? taskEngineForCli(executed.provider)?.engineId ?? 'single-shot',
             task.approvalMode,
           )
         : {}),
       ...attempt,
-      ...(run ? { provider: run.provider, model: run.model, runId: run.id } : {}),
+      ...(executed ? { provider: executed.provider, model: executed.model } : {}),
+      ...(run ? { runId: run.id } : {}),
       ...(review ? { review } : {}),
       ...(executor ? { executor } : {}),
       ...(excludedFiles ? { excludedFiles } : {}),
