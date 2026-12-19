@@ -24,7 +24,7 @@ import {
 } from './adapters.ts'
 import { PREVIEW_TOOLS } from './preview.ts'
 import {
-  CREATE_TASK_RESPONSE,
+  createTaskResponse,
   handleMcpMessage,
   PROPOSE_LESSON_RESPONSE,
   parseCreateTaskArgs,
@@ -205,11 +205,18 @@ describe('servidor MCP de OrchestOS (stdio real)', () => {
       'outputs',
     ])
     expect(replies[2].result).toEqual({
-      content: [{ type: 'text', text: CREATE_TASK_RESPONSE }],
+      content: [{ type: 'text', text: createTaskResponse('auto') }],
       isError: false,
     })
     expect(replies[3].result.isError).toBe(true)
     expect(replies[4].error.code).toBe(-32601)
+  })
+
+  test('la respuesta de create_task dice si la tarea arranca sola o espera al usuario', () => {
+    expect(createTaskResponse('auto')).toContain('starts it right away')
+    expect(createTaskResponse('auto')).not.toContain('approves it')
+    expect(createTaskResponse('user')).toContain('approves it before it runs')
+    expect(createTaskResponse('user')).not.toContain('starts it right away')
   })
 
   test('tools/list solo lista las herramientas pedidas; la no ofrecida es desconocida', async () => {
@@ -532,7 +539,7 @@ describe('AT.20 ronda 2', () => {
       })
       expect(result.text).toBe('Proposed.')
       expect(bodies[0].tools[0].function.name).toBe('create_task')
-      expect(bodies[1].messages.at(-1).content).toBe(CREATE_TASK_RESPONSE)
+      expect(bodies[1].messages.at(-1).content).toBe(createTaskResponse('auto'))
       expect(proposals).toEqual([
         {
           ok: true,

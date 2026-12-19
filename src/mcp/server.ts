@@ -64,7 +64,12 @@ export const APPROVE_ACTION_SCHEMA = {
   required: ['tool_name', 'input'],
 } as const
 export const CREATE_TASK_TOOL = 'create_task'
-export const CREATE_TASK_RESPONSE = toolText(createTaskText, 'response')
+export function createTaskResponse(taskApproval: TurnPolicy['taskApproval']): string {
+  return toolText(
+    createTaskText,
+    taskApproval === 'user' ? 'response user approval' : 'response automatic',
+  )
+}
 
 export function createTaskDescription(taskApproval: TurnPolicy['taskApproval']): string {
   return toolText(createTaskText, 'description', {
@@ -572,7 +577,9 @@ export async function handleMcpMessage(
       const blocker = taskCreationBlocker(loadOrcheConfig(options.root), parsed.args.outputs, {
         isGitRepo: ensureGitForEmptyProject(options.root),
       })
-      return blocker ? text(taskNotCreated(blocker), true) : text(CREATE_TASK_RESPONSE, false)
+      return blocker
+        ? text(taskNotCreated(blocker), true)
+        : text(createTaskResponse(options.taskApproval ?? 'auto'), false)
     }
     default:
       return failure(

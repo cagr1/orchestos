@@ -35,11 +35,11 @@ import type { Task } from '../tasks/schema.ts'
 import { detectWeb } from '../verify/web.ts'
 import { RUN_READONLY_TOOL, readonlyToolDefinition, runReadonly } from './readonly.ts'
 import {
-  CREATE_TASK_RESPONSE,
   CREATE_TASK_SCHEMA,
   CREATE_TASK_TOOL,
   type CreateTaskArgs,
   createTaskDescription,
+  createTaskResponse,
   type LessonProposal,
   MCP_SERVER_NAME,
   MESSAGE_SESSION_DESCRIPTION,
@@ -261,7 +261,7 @@ export function createTaskApiTool(
         return apiError(taskNotCreated(blocked))
       }
       onProposal(parsed)
-      return parsed.ok ? CREATE_TASK_RESPONSE : apiError(parsed.error)
+      return parsed.ok ? createTaskResponse(taskApproval) : apiError(parsed.error)
     },
   }
 }

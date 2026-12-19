@@ -7,8 +7,11 @@ The user approves the task before it runs.
 ## automatic approval
 Created tasks start automatically.
 
-## response
-Task proposal received. OrchestOS will attempt to create it and either request a run or hold it for the user's approval; you will not see the result in this turn. Do not tell the user it is done.
+## response automatic
+Task proposal received. OrchestOS creates it and starts it right away; its report arrives in this chat when it finishes, not in this turn. Tell the user it is running; do not say it is done or that it waits for approval.
+
+## response user approval
+Task proposal received. OrchestOS shows it to the user, who approves it before it runs; you will not see the result in this turn. Do not tell the user it is done or running.
 
 ## blocked
 Task not created: {{reason}}
