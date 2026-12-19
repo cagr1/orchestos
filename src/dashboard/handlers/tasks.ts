@@ -49,6 +49,7 @@ import {
 import { resolveProjectPath } from '../../run/path-policy.ts'
 import { killTree, treeSpawnOptions } from '../../run/process-tree.ts'
 import { unprovableCriterion } from '../../run/proof-kinds.ts'
+import { MAX_RETRIES } from '../../run/qa.ts'
 import { git, mergeWorktreeBack, openWorktree } from '../../run/sandbox.ts'
 import { DIRTY_TREE_REASON_PREFIX, listDirtyFiles } from '../../run/sandbox-policy.ts'
 import { isKnownSkillId } from '../../skills/catalog.ts'
@@ -750,7 +751,9 @@ async function launchTask(
       task.status === 'failed_permanent' ||
       task.status === 'paused'
     ) {
-      task.retry_count = 0
+      // Only an exhausted budget restarts on a manual Run; otherwise the attempts already spent stay spent.
+      if (task.status === 'failed_permanent' || task.retry_count >= MAX_RETRIES)
+        task.retry_count = 0
       task.verify_first = task.resume ? true : undefined
     }
     if (clarification)

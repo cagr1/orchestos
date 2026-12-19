@@ -442,6 +442,30 @@ describe('dashboard task commit-run (ERP.4.13)', () => {
     },
   )
 
+  test('relanzar una tarea con intentos restantes conserva los ya gastados', async () => {
+    const root = fixture()
+    const path = taskFilePath(root)
+    writeFileSync(
+      path,
+      readFileSync(path, 'utf8')
+        .replace('status: pending', 'status: paused')
+        .replace('retry_count: 0', 'retry_count: 1'),
+    )
+    const originalSpawn = Bun.spawn
+    Bun.spawn = (() => ({ pid: 424245, exited: Promise.resolve(0) })) as unknown as typeof Bun.spawn
+    try {
+      const response = await handleApiTasksRun(
+        new Request('http://localhost/api/tasks/task-dirty/run', { method: 'POST', body: '{}' }),
+        new URL('http://localhost/api/tasks/task-dirty/run'),
+        root,
+      )
+      expect(response.status).toBe(200)
+      expect(loadTasks(root).tasks[0]?.retry_count).toBe(1)
+    } finally {
+      Bun.spawn = originalSpawn
+    }
+  })
+
   test('relanzar una tarea pausada sin resume no marca verify_first', async () => {
     const root = fixture()
     updateTaskStatus(root, 'task-dirty', { status: 'paused' })

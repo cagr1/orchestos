@@ -9,7 +9,7 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
 **Objetivo (12-15): igualar a Claude Code.** **Prioridad (Carlos 12-17): cerrar los errores de las pruebas.**
-Cerrado 12-19: VER.5.3 (aprobación sin respuesta se rechaza a los 10 min, con aviso); tarjeta de tarea que falló antes de enrutar ya no muestra `unknown/unknown` ni el aviso de Full access inferido (sin probar en vivo: las tarjetas viejas quedaron guardadas con el dato anterior). Cerrado 12-18: USO.93.2–93.4 (`6dcde0d5`, `92197541`, `cb81cf0e`); USO.109 (`fbe0234c` + `a6f77ce7`: Codex en vivo en Manual, el candado de la tarea se suelta); NAT.1 hilo de Codex no efímero, la imagen llega al proyecto (`4082a57a`); foto del proyecto con
+Cerrado 12-19: VER.5.3 (aprobación sin respuesta se rechaza a los 10 min, con aviso); tarjeta de tarea que falló antes de enrutar ya no muestra `unknown/unknown` ni el aviso de Full access inferido (sin probar en vivo: las tarjetas viejas quedaron guardadas con el dato anterior); Run ya no reinicia `retry_count` si quedan intentos (solo al agotarse, como pedía USO.49). Cerrado 12-18: USO.93.2–93.4 (`6dcde0d5`, `92197541`, `cb81cf0e`); USO.109 (`fbe0234c` + `a6f77ce7`: Codex en vivo en Manual, el candado de la tarea se suelta); NAT.1 hilo de Codex no efímero, la imagen llega al proyecto (`4082a57a`); foto del proyecto con
 `.orchestos/` ignorado (`84d15666`); reparto por capacidad: tarea que pide imágenes va a Codex (`dfd1e18c`).
 Excel/texto/PDF los escribe cualquier agente por código (probado en vivo con Claude: `.xlsx` con fórmulas); la
 verificación solo comprueba que existan salvo criterio ejecutable. **Principio NAT (Carlos 12-18, GO):** guiar a los agentes con meta verificable, no
@@ -20,7 +20,7 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. **Lote de arreglos antes de relanzar Prueba6** (Carlos 12-18: "terminar los arreglos para volver a probar todo").
    Pedido de Prueba6 en `docs/done/evidence/PRUEBA6-pedido.md`; fotos en `prueba6/fotos/`. 1–5 cerrados (Rumbo). En orden:
-   6. **Errores de las pruebas**: `retry_count` a 0 al dar Run (`tasks.ts:697`); primer turno "Todavía no se ha
+   6. **Errores de las pruebas**: primer turno "Todavía no se ha
       ejecutado…" con la tarea ya arrancada; DeepSeek a 209k/128k de contexto (`prueba5/runs/2026-12-18-01-52.log`);
       "QA no pudo revisar: claude not found in PATH"; la franja de 93.1 sin actividad de Codex (`agent_activity`);
       93.4: Apply en modo foto no deja commit y History no revierte; bordes del re-check (setup que cambia
