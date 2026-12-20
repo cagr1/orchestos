@@ -873,3 +873,11 @@ lee las salidas del commit integrado.
 **Por qué**: comprueba las capacidades declaradas antes de lanzar el ejecutor y usa la ruta
 existente para persistir un fallo de selección.
 **Fuente**: `docs/specs/NAT-reparto-capacidad.md`.
+
+## 2026-12-20 17:46 America/Guayaquil — Codex
+
+**Regla tocada**: AGENTS.md § PLAN.md y su DB, registro obligatorio de cambios en `harness.ts`.
+
+**Clasificación**: RESPETÓ
+
+**Por qué**: USO.93.4 comparte los checks de integración entre la aprobación del harness y Apply.

@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { diagnoseTask } from '../../agents/diagnose.ts'
-import { badRequest, readBody, z } from '../../boundary/index.ts'
+import { badRequest, parseJson, readBody, z } from '../../boundary/index.ts'
 import {
   loadOrcheConfig,
   primeCliHealth,
@@ -46,12 +46,15 @@ import {
   listWorktreeChanges,
   worktreeForkPoint,
 } from '../../run/executors/worktree-diff.ts'
+import { integrateApprovedWorktree, integrationChecksFor } from '../../run/harness.ts'
+import { RunLogger } from '../../run/logger.ts'
 import { resolveProjectPath } from '../../run/path-policy.ts'
 import { killTree, treeSpawnOptions } from '../../run/process-tree.ts'
 import { unprovableCriterion } from '../../run/proof-kinds.ts'
 import { MAX_RETRIES } from '../../run/qa.ts'
-import { git, mergeWorktreeBack, openWorktree } from '../../run/sandbox.ts'
+import { git, IntegrationBlockedError, mergeWorktreeBack, openWorktree } from '../../run/sandbox.ts'
 import { DIRTY_TREE_REASON_PREFIX, listDirtyFiles } from '../../run/sandbox-policy.ts'
+import { redactSensitive } from '../../security/secrets.ts'
 import { isKnownSkillId } from '../../skills/catalog.ts'
 import { ensureTasksYaml, scaffoldTasksYaml } from '../../tasks/init.ts'
 import { loadTasks, mutateTasks, tasksPath } from '../../tasks/loader.ts'
@@ -628,70 +631,101 @@ async function handleApiTasksCreate(req: Request, root: string): Promise<Respons
   return jsonResponse({ ok: true, id: result.id })
 }
 
-export function handleApiTasksApply(url: URL, root: string): Response {
+const applyingTasks = new Set<string>()
+
+export async function handleApiTasksApply(url: URL, root: string): Promise<Response> {
   const id = validateTaskId(decodeURIComponent(url.pathname.split('/')[3] ?? ''))
   if (!id) return errorResponse('Missing or invalid task id', 400)
   if (!existsSync(tasksPath(root))) return errorResponse('tasks.yaml not found', 404)
+  const key = join(root, id)
+  if (applyingTasks.has(key)) return errorResponse('Task Apply already in progress', 409)
+  applyingTasks.add(key)
   try {
-    const response = mutateTasks(root, (file) => {
-      const task = file.tasks.find((item) => item.id === id)
-      if (!task) return errorResponse('Task not found', 404)
-      if ((task.status !== 'failed_permanent' && task.status !== 'paused') || !task.resume)
-        return errorResponse('Task has no failed work to apply', 409)
-      const worktree = openWorktree(
-        root,
-        task.resume.worktree,
-        task.resume.branch,
-        task.resume.base,
+    const task = loadTasks(root).tasks.find((item) => item.id === id)
+    if (!task) return errorResponse('Task not found', 404)
+    if ((task.status !== 'failed_permanent' && task.status !== 'paused') || !task.resume)
+      return errorResponse('Task has no failed work to apply', 409)
+    const worktree = openWorktree(root, task.resume.worktree, task.resume.branch, task.resume.base)
+    if (!worktree) return errorResponse('Preserved worktree is unavailable', 409)
+    const fork = worktreeForkPoint(worktree.path)!
+    const changed = listWorktreeChanges(worktree.path, fork)
+      .map(({ path }) => path)
+      .filter(
+        (path) =>
+          !isHostToolingArtifact(path, task.output) &&
+          (!worktree.setupArtifacts.includes(path) || task.output.includes(path)),
       )
-      if (!worktree) return errorResponse('Preserved worktree is unavailable', 409)
-      const fork = worktreeForkPoint(worktree.path)!
-      const changed = listWorktreeChanges(worktree.path, fork)
-        .map(({ path }) => path)
-        .filter(
-          (path) =>
-            !isHostToolingArtifact(path, task.output) &&
-            (!worktree.setupArtifacts.includes(path) || task.output.includes(path)),
-        )
-      const effective = resolveEffectiveOutputs(task.output, changed)
-      if (effective.protectedHits.length)
-        return errorResponse(
-          `CONTRACT VIOLATION — protected paths: ${effective.protectedHits.join(', ')}`,
-          409,
-        )
-      for (const path of effective.outputs) resolveProjectPath(worktree.path, path, 'write')
-      const project = getProject(root)
-      const run =
-        (project && latestTaskRun(task.id, project.id)) ??
-        (task.run_id ? getRun(task.run_id) : null)
-      const commitSha = mergeWorktreeBack(
+    const effective = resolveEffectiveOutputs(task.output, changed)
+    if (effective.protectedHits.length)
+      return errorResponse(
+        `CONTRACT VIOLATION — protected paths: ${effective.protectedHits.join(', ')}`,
+        409,
+      )
+    for (const path of effective.outputs) resolveProjectPath(worktree.path, path, 'write')
+    const project = getProject(root)
+    const run =
+      (project && latestTaskRun(task.id, project.id)) ?? (task.run_id ? getRun(task.run_id) : null)
+    const finalize = (merge: () => string | null) =>
+      mutateTasks(root, (file) => {
+        const current = file.tasks.find((item) => item.id === id)
+        // Checks run outside the synchronous tasks lock.
+        if (!current || JSON.stringify(current) !== JSON.stringify(task))
+          throw new IntegrationBlockedError('Task changed while applying preserved work')
+        const commitSha = merge()
+        const applied =
+          run?.qa_verdict === 'fail'
+            ? 'Aplicado por el usuario pese a QA'
+            : 'Aplicado por el usuario'
+        if (run)
+          markRunApplied(
+            run.id,
+            commitSha,
+            commitSha ? (worktree.mergedBaseSha ?? null) : null,
+            applied,
+          )
+        current.status = 'done'
+        current.saved_attempt = undefined
+        current.resume = undefined
+        current.retry_reason = applied
+        return commitSha
+      })
+    if (worktree.snapshot) {
+      finalize(() =>
+        mergeWorktreeBack(
+          worktree,
+          'commit',
+          `orchestos(${task.id}): ${task.description.slice(0, 72)}`,
+          effective.outputs,
+          { protectUserChanges: true },
+        ),
+      )
+    } else {
+      const integration = await integrateApprovedWorktree(
         worktree,
-        'commit',
-        `orchestos(${task.id}): ${task.description.slice(0, 72)}`,
-        effective.outputs,
-        { protectUserChanges: true },
+        { ...task, output: effective.outputs },
+        integrationChecksFor(task, worktree.path),
+        new RunLogger(root, id),
+        finalize,
       )
-      const applied =
-        run?.qa_verdict === 'fail' ? 'Aplicado por el usuario pese a QA' : 'Aplicado por el usuario'
-      if (run)
-        markRunApplied(
+      if (run && integration.results.length) {
+        const previous = parseJson(z.array(z.unknown()), run.checks_json ?? '[]')
+        const checks = [...(previous.ok ? previous.data : []), ...integration.results]
+        db.run('UPDATE runs SET checks_json = ? WHERE id = ?', [
+          redactSensitive(JSON.stringify(checks)),
           run.id,
-          commitSha,
-          commitSha ? (worktree.mergedBaseSha ?? null) : null,
-          applied,
-        )
-      task.status = 'done'
-      task.saved_attempt = undefined
-      task.resume = undefined
-      task.retry_reason = applied
-      return jsonResponse({ ok: true, id })
-    })
+        ])
+      }
+      if (integration.kind !== 'merged')
+        return errorResponse(redactSensitive(integration.reason).replace(/\s+/g, ' ').trim(), 409)
+    }
     // La tarjeta del chat muestra el último reporte; sin uno nuevo seguiría el motivo de la pausa.
-    const launch = response.ok ? latestTaskLaunch(root, id) : null
+    const launch = latestTaskLaunch(root, id)
     if (launch?.session_id) reportTaskOutcome(root, launch.session_id, id, launch.project_id)
-    return response
+    return jsonResponse({ ok: true, id })
   } catch (error) {
     return errorResponse(error instanceof Error ? error.message : String(error), 409)
+  } finally {
+    applyingTasks.delete(key)
   }
 }
 

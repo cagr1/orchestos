@@ -500,7 +500,7 @@ export function rebaseWorktreeForChecks(
   worktree: Worktree,
   paths: string[],
   message: string,
-): { base: string; rebased: boolean } {
+): { base: string; needsChecks: boolean } {
   return withGitLock(worktree.projectRoot, () => {
     const base = git(['rev-parse', '--verify', worktree.baseBranch], worktree.path)
     if (base.exitCode !== 0) throw new Error(`Cannot resolve integration base: ${base.stderr}`)
@@ -508,13 +508,23 @@ export function rebaseWorktreeForChecks(
       ['merge-base', '--is-ancestor', base.stdout, worktree.branch],
       worktree.path,
     )
-    if (ancestor.exitCode === 0) return { base: base.stdout, rebased: false }
+    const recheckKey = `branch.${worktree.branch}.orchestosIntegrationRecheck`
+    if (ancestor.exitCode === 0) {
+      return {
+        base: base.stdout,
+        needsChecks: git(['config', '--get', recheckKey], worktree.path).stdout === 'true',
+      }
+    }
     if (ancestor.exitCode !== 1)
       throw new Error(`Cannot check integration base: ${ancestor.stderr}`)
 
     if (worktree.snapshot) throw new IntegrationBlockedError(harnessText('integration-base-moved'))
 
     prepareWorktreeCommit(worktree, paths, message, true)
+    // A failed re-check leaves the branch rebased. Retrying Apply still has to verify it.
+    const recheck = git(['config', recheckKey, 'true'], worktree.path)
+    if (recheck.exitCode !== 0)
+      throw new Error(`Cannot record pending integration checks: ${recheck.stderr}`)
     const rebase = git(['rebase', base.stdout], worktree.path)
     if (rebase.exitCode !== 0) preserveMergeConflict(worktree)
     const fork = git(
@@ -522,7 +532,7 @@ export function rebaseWorktreeForChecks(
       worktree.path,
     )
     if (fork.exitCode !== 0) throw new Error(`Cannot update integration fork point: ${fork.stderr}`)
-    return { base: base.stdout, rebased: true }
+    return { base: base.stdout, needsChecks: true }
   })
 }
 

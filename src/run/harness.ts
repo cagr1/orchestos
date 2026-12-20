@@ -242,11 +242,25 @@ function readIntegratedHistory(root: string, paths: string[], base: string, comm
   return { after, fileDiffs: computeFileDiffs(before, written, after) }
 }
 
-async function integrateApprovedWorktree(
+export function integrationChecksFor(
+  task: Task,
+  root: string,
+  baseChecks = task.checks?.length ? task.checks : defaultChecksFor(task.output, root),
+): Check[] {
+  const declaredCommands = new Set(baseChecks.map((check) => check.cmd))
+  return [
+    ...baseChecks,
+    ...roadmapChecksFor(task.output, root).filter((check) => !declaredCommands.has(check.cmd)),
+    ...commandChecks(task.acceptance_criteria),
+  ]
+}
+
+export async function integrateApprovedWorktree(
   worktree: Worktree,
   task: Task,
   checks: Check[],
   log: RunLogger,
+  finalize: (merge: () => string | null) => string | null = (merge) => merge(),
 ) {
   const message = `orchestos(${task.id}): ${task.description.slice(0, 72)}`
   let results: CheckResult[] = []
@@ -254,9 +268,9 @@ async function integrateApprovedWorktree(
     try {
       let checkedBase: string | undefined
       if (checks.length || worktree.snapshot) {
-        const { base, rebased } = rebaseWorktreeForChecks(worktree, task.output, message)
+        const { base, needsChecks } = rebaseWorktreeForChecks(worktree, task.output, message)
         checkedBase = base
-        if (rebased) {
+        if (needsChecks) {
           results = await runChecks(checks, worktree.path, log)
           const failures = results.filter(
             (result, index) =>
@@ -294,10 +308,12 @@ async function integrateApprovedWorktree(
           }
         }
       }
-      const commitSha = mergeWorktreeBack(worktree, 'commit', message, task.output, {
-        protectUserChanges: true,
-        checkedBase,
-      })
+      const commitSha = finalize(() =>
+        mergeWorktreeBack(worktree, 'commit', message, task.output, {
+          protectUserChanges: true,
+          checkedBase,
+        }),
+      )
       return { kind: 'merged' as const, commitSha, results }
     } catch (error) {
       if (error instanceof IntegrationBaseChanged) {
@@ -1430,7 +1446,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       declaredChecks.length > 0
         ? declaredChecks
         : defaultChecksFor(ctx.task.output, ctx.effectiveRoot)
-    const declaredCommands = new Set(baseChecks.map((check) => check.cmd))
     const attemptDir = join(
       runProjectId ?? 'local',
       verifyTaskDir(ctx.task.id),
@@ -1456,11 +1471,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     const fileResolved = resolveFileCriteria(ctx.task.acceptance_criteria, ctx.effectiveRoot)
     const fileFailure = fileFailureResult(fileResolved)
     const effectiveChecks = [
-      ...baseChecks,
-      ...roadmapChecksFor(ctx.task.output, ctx.effectiveRoot).filter(
-        (check) => !declaredCommands.has(check.cmd),
-      ),
-      ...commandChecks(ctx.task.acceptance_criteria),
+      ...integrationChecksFor(ctx.task, ctx.effectiveRoot, baseChecks),
       ...webChecks,
     ]
     let screenshots: string[] = []

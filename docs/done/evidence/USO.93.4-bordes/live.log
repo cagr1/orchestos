@@ -1,0 +1,5 @@
+[gate:evidence] isolated home: /var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/orchestos-evidence-uso93-4-bordes-49c5tt
+[gate:evidence] durable home: /Users/carlosgallardo
+POST Apply over broken base {"status":409,"body":{"error":"la base cambió y grep -qx keep base.txt falla sobre ella: exit 1"}}
+POST Apply over repaired base {"status":200,"body":{"ok":true,"id":"apply-recheck"}}
+[gate:evidence] evidence: 0 exported, 1 duplicate(s)

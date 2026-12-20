@@ -494,7 +494,10 @@ test('exhausted QA preserves work; Apply merges effective paths, leaves verdict 
   expect(stored.status).toBe('paused')
   expect(stored.retry_reason).not.toContain('\n')
   expect(loadTaskRows(root)[0]!.resume).toEqual(stored.resume)
-  const response = handleApiTasksApply(new URL(`http://localhost/api/tasks/${task.id}/apply`), root)
+  const response = await handleApiTasksApply(
+    new URL(`http://localhost/api/tasks/${task.id}/apply`),
+    root,
+  )
   expect(response.status).toBe(200)
   expect(readFileSync(join(root, 'out.txt'), 'utf8')).toBe('still useful')
   expect(readFileSync(join(root, 'extra.txt'), 'utf8')).toBe('extra')
@@ -509,7 +512,8 @@ test('exhausted QA preserves work; Apply merges effective paths, leaves verdict 
   expect(applied.resume).toBeUndefined()
   expect(existsSync(stored.resume!.worktree)).toBe(false)
   expect(
-    handleApiTasksApply(new URL(`http://localhost/api/tasks/${task.id}/apply`), root).status,
+    (await handleApiTasksApply(new URL(`http://localhost/api/tasks/${task.id}/apply`), root))
+      .status,
   ).toBe(409)
 })
 
@@ -559,7 +563,10 @@ test('Apply uses the preserved base when the project is on another branch', asyn
   const activeHead = git(['rev-parse', 'active'], root).stdout
   const mainHead = git(['rev-parse', 'main'], root).stdout
 
-  const response = handleApiTasksApply(new URL(`http://localhost/api/tasks/${task.id}/apply`), root)
+  const response = await handleApiTasksApply(
+    new URL(`http://localhost/api/tasks/${task.id}/apply`),
+    root,
+  )
 
   expect(response.status, await response.text()).toBe(200)
   expect(git(['show', 'main:out.txt'], root).stdout).toBe('preserved work')
@@ -987,7 +994,7 @@ for (const overlaps of [true, false]) {
       qa_verdict: 'pass',
     })
     const url = new URL(`http://localhost/api/tasks/${task.id}/apply`)
-    const blocked = handleApiTasksApply(url, root)
+    const blocked = await handleApiTasksApply(url, root)
     expect(blocked.status).toBe(409)
     expect(await blocked.json()).toMatchObject({ error: reason })
     expect(readFileSync(join(root, userPath), 'utf8')).toBe('user edit')
@@ -1003,7 +1010,7 @@ for (const overlaps of [true, false]) {
       pid: 1,
       started_at: new Date().toISOString(),
     })
-    expect(handleApiTasksApply(url, root).status).toBe(200)
+    expect((await handleApiTasksApply(url, root)).status).toBe(200)
     // La tarjeta del chat lee el último reporte: tras Apply ya no muestra el motivo de la pausa.
     expect(listChatMessages(session.id).at(-1)?.taskReport).toMatchObject({
       summary: 'Aplicado por el usuario',
@@ -1053,6 +1060,131 @@ test('approval rechecks with worktree setup artifacts on the new base', async ()
   } finally {
     purgeProject(project.id)
   }
+})
+
+for (const edge of ['tracked setup change', 'untracked check artifact'] as const) {
+  test(`approval rechecks the advanced base with a ${edge}`, async () => {
+    const { root, task } = fixture({ checks: [{ cmd: 'sh check.sh' }] })
+    writeFileSync(
+      join(root, 'check.sh'),
+      'if test -f base.txt; then mkdir -p dist; echo derived > dist/check.tsbuildinfo; fi\n',
+    )
+    expect(git(['add', 'check.sh'], root).exitCode).toBe(0)
+    expect(
+      git(
+        ['-c', 'user.name=Test', '-c', 'user.email=test@invalid', 'commit', '-m', 'add check'],
+        root,
+      ).exitCode,
+    ).toBe(0)
+    upsertProject(root, {} as never, '')
+    const project = getProject(root)!
+    if (edge === 'tracked setup change') {
+      updateProjectSettings(project.id, { setup_script: 'echo setup > untouched.txt' })
+      writeFileSync(join(root, 'check.sh'), 'test -f out.txt\n')
+      expect(git(['add', 'check.sh'], root).exitCode).toBe(0)
+      expect(
+        git(
+          [
+            '-c',
+            'user.name=Test',
+            '-c',
+            'user.email=test@invalid',
+            'commit',
+            '-m',
+            'use output check',
+          ],
+          root,
+        ).exitCode,
+      ).toBe(0)
+    }
+    try {
+      fakeCli('codex', (_args, cwd) => {
+        if (edge === 'tracked setup change')
+          expect(readFileSync(join(cwd, 'untouched.txt'), 'utf8').trim()).toBe('setup')
+        writeFileSync(join(cwd, 'out.txt'), 'approved')
+        return codexDone()
+      })
+      reviewer('pass')
+      const review = globalThis.fetch
+      globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
+        writeFileSync(join(root, 'base.txt'), 'base advanced')
+        writeFileSync(join(root, 'untouched.txt'), 'new base')
+        expect(git(['add', 'base.txt', 'untouched.txt'], root).exitCode).toBe(0)
+        expect(
+          git(
+            [
+              '-c',
+              'user.name=Test',
+              '-c',
+              'user.email=test@invalid',
+              'commit',
+              '-m',
+              'advance base',
+            ],
+            root,
+          ).exitCode,
+        ).toBe(0)
+        return review(...args)
+      }) as typeof fetch
+
+      const result = await execute(root, task)
+      expect(result.status).toBe('done')
+      expect(JSON.parse(getRun(result.runId)!.checks_json!)).toHaveLength(2)
+      expect(git(['show', 'HEAD:out.txt'], root).stdout).toBe('approved')
+      expect(git(['show', 'HEAD:untouched.txt'], root).stdout).toBe('new base')
+      expect(existsSync(join(root, 'dist', 'check.tsbuildinfo'))).toBe(false)
+    } finally {
+      purgeProject(project.id)
+    }
+  })
+}
+
+test('Apply rechecks the advanced base and records the result before integration', async () => {
+  const { root, task } = fixture({ retry_count: 2, checks: [{ cmd: 'sh check.sh' }] })
+  writeFileSync(join(root, 'check.sh'), 'cat untouched.txt; grep -qx keep untouched.txt\n')
+  expect(git(['add', 'check.sh'], root).exitCode).toBe(0)
+  expect(
+    git(
+      ['-c', 'user.name=Test', '-c', 'user.email=test@invalid', 'commit', '-m', 'add check'],
+      root,
+    ).exitCode,
+  ).toBe(0)
+  fakeCli('codex', (_args, cwd) => {
+    writeFileSync(join(cwd, 'out.txt'), 'approved')
+    return codexDone()
+  })
+  reviewer('fail')
+  const result = await execute(root, task)
+  expect(result.status).toBe('paused')
+  expect(JSON.parse(getRun(result.runId)!.checks_json!)).toMatchObject([{ exitCode: 0 }])
+  const advance = (content: string) => {
+    writeFileSync(join(root, 'untouched.txt'), content)
+    expect(git(['add', 'untouched.txt'], root).exitCode).toBe(0)
+    expect(
+      git(
+        ['-c', 'user.name=Test', '-c', 'user.email=test@invalid', 'commit', '-m', 'advance base'],
+        root,
+      ).exitCode,
+    ).toBe(0)
+  }
+  advance('broken\n')
+  const url = new URL(`http://localhost/api/tasks/${task.id}/apply`)
+  const blocked = await handleApiTasksApply(url, root)
+  expect(blocked.status).toBe(409)
+  const { error } = await blocked.json()
+  expect(error).toContain('la base cambió y sh check.sh falla sobre ella: broken')
+  expect(error).not.toContain('\n')
+  expect(existsSync(join(root, 'out.txt'))).toBe(false)
+  expect(loadTasks(root).tasks[0]?.resume).toBeDefined()
+  expect(JSON.parse(getRun(result.runId)!.checks_json!).at(-1)).toMatchObject({ exitCode: 1 })
+  expect((await handleApiTasksApply(url, root)).status).toBe(409)
+
+  advance('keep\n')
+  expect((await handleApiTasksApply(url, root)).status).toBe(200)
+  expect(git(['show', 'HEAD:out.txt'], root).stdout).toBe('approved')
+  const run = getRun(result.runId)!
+  expect(run.status).toBe('done')
+  expect(JSON.parse(run.checks_json!).at(-1)).toMatchObject({ exitCode: 0, stdout: 'keep\n' })
 })
 
 test('approval integrates declared outputs updated by checks on the new base', async () => {

@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, existsSync, writeFileSync, rmSync, realpathSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+const repo = process.cwd()
+const { runMigrations } = await import(join(repo, 'src/db/migrate.ts'))
+const { db } = await import(join(repo, 'src/db/sqlite.ts'))
+const { upsertProject, getProject } = await import(join(repo, 'src/db/projects.ts'))
+const { git, createWorktree } = await import(join(repo, 'src/run/sandbox.ts'))
+const { saveTasks } = await import(join(repo, 'src/tasks/loader.ts'))
+const { startServer } = await import(join(repo, 'src/dashboard/server.ts'))
+const { loadOrCreateDashboardToken } = await import(join(repo, 'src/dashboard/auth-token.ts'))
+const { chromium } = await import(join(repo, 'node_modules/playwright/index.mjs'))
+runMigrations()
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'uso93-live-')))
+let server
+let browser
+try {
+  const gitOk = (...args: string[]) => {
+    const result = git(args, root)
+    assert.equal(result.exitCode, 0, result.stderr)
+    return result.stdout
+  }
+  const commit = (message: string) =>
+    gitOk('-c', 'user.name=Test', '-c', 'user.email=test@invalid', 'commit', '-m', message)
+  gitOk('init', '-b', 'main')
+  writeFileSync(join(root, 'base.txt'), 'keep\n')
+  gitOk('add', 'base.txt')
+  commit('fixture')
+  upsertProject(root, {}, '')
+  const project = getProject(root)
+  const task = {
+    id: 'apply-recheck',
+    description: 'Apply re-check fixture',
+    engine: 'codex',
+    executor_model: 'openai/gpt-6-luna',
+    input: [],
+    output: ['out.txt'],
+    acceptance_criteria: [],
+    depends_on: [],
+    status: 'paused',
+    retry_count: 0,
+    checks: [{ cmd: 'grep -qx keep base.txt' }],
+    run_id: 'uso93-live',
+  }
+  const worktree = createWorktree(task.id, 'main', root)
+  writeFileSync(join(worktree.path, 'out.txt'), 'approved\n')
+  saveTasks(root, { version: 1, project: 'live', tasks: [{
+    ...task, resume: { worktree: worktree.path, branch: worktree.branch, base: 'main' },
+  }] })
+  db.run(
+    `INSERT INTO runs (id, project_id, task_id, prompt, task_class, model, provider, status, created_at, checks_json)
+     VALUES (?, ?, ?, ?, 'edit', 'fixture', 'fixture', 'blocked', ?, ?)`,
+    [task.run_id, project.id, task.id, task.description, new Date().toISOString(),
+      JSON.stringify([{ cmd: task.checks[0].cmd, exitCode: 0 }])],
+  )
+  const advance = (content: string) => {
+    writeFileSync(join(root, 'base.txt'), content)
+    gitOk('add', 'base.txt')
+    commit('advance base')
+  }
+  advance('broken\n')
+  const dashboard = startServer(0)
+  server = dashboard.server
+  browser = await chromium.launch({ headless: true })
+  const page = await browser.newPage()
+  await page.goto(dashboard.url)
+  const request = (path: string, method = 'GET') => page.evaluate(
+    async ({ path, method, headers }) => {
+      const response = await fetch(path, { method, headers })
+      return { status: response.status, body: await response.json() }
+    },
+    { path, method, headers: {
+      'x-orchestos-token': loadOrCreateDashboardToken(),
+      'x-orchestos-project-id': project.id,
+    } },
+  )
+  const apply = () => request(`/api/tasks/${task.id}/apply`, 'POST')
+  const history = () => request(`/api/runs/${task.run_id}`)
+  const blocked = await apply()
+  console.log('POST Apply over broken base', JSON.stringify(blocked))
+  assert.equal(blocked.status, 409)
+  assert.equal(existsSync(join(root, 'out.txt')), false)
+  const failure = await history()
+  console.log('GET History after failed Apply', JSON.stringify(failure))
+  assert.equal(db.query('SELECT checks_json FROM runs WHERE id = ?').get(task.run_id).checks_json.includes('"exitCode":1'), true)
+  assert.equal((await apply()).status, 409)
+  advance('keep\n')
+  const applied = await apply()
+  console.log('POST Apply over repaired base', JSON.stringify(applied))
+  assert.equal(applied.status, 200)
+  assert.equal(gitOk('show', 'HEAD:out.txt'), 'approved')
+  console.log('GET History after successful Apply', JSON.stringify(await history()))
+} finally {
+  await browser?.close()
+  server?.stop(true)
+  rmSync(root, { recursive: true, force: true })
+}
