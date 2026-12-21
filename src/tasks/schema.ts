@@ -148,9 +148,15 @@ export function parseCriterion(
   return { ok: true, criterion: out as Criterion }
 }
 
+export interface TaskUserRequest {
+  text: string
+  images?: string[]
+}
+
 export interface Task {
   id: string // kebab-case, unique within file
   description: string
+  user_request?: TaskUserRequest
   skill?: string // skill id from skills/
   executor: TaskExecutor
   /** Per-task model override — wins over orchestos.config.yaml executor_heavy/light role */
@@ -210,6 +216,9 @@ export function validateTask(t: unknown, index: number): Task {
   return {
     id: task.id as string,
     description: task.description as string,
+    ...(task.user_request === undefined
+      ? {}
+      : { user_request: validateUserRequest(task.user_request, err) }),
     skill: typeof task.skill === 'string' ? task.skill : undefined,
     executor,
     executor_model: typeof task.executor_model === 'string' ? task.executor_model : undefined,
@@ -319,6 +328,16 @@ function validateCliEffort(
   if (value === undefined) return undefined
   if (typeof value !== 'string' || value.trim() === '') err('cli_effort must be a non-empty string')
   return value.trim()
+}
+
+function validateUserRequest(value: unknown, err: (msg: string) => never): TaskUserRequest {
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    err('"user_request" must be an object')
+  const { text, images } = value as Record<string, unknown>
+  if (typeof text !== 'string' || !text.trim())
+    err('"user_request.text" must be a non-empty string')
+  const paths = validateStringArray(images, 'user_request.images', err)
+  return { text, ...(paths ? { images: paths } : {}) }
 }
 
 function validateStringArray(

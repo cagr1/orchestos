@@ -15,11 +15,13 @@ import {
 } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { parse, stringify } from 'yaml'
+import { parseYamlText, z } from '../boundary/index.ts'
 import { finishTaskAttempts } from '../run/attempts.ts'
 import { isProcessAlive, withFileLock } from '../run/file-lock.ts'
 import { excludeRuntimeArtifacts } from '../run/git-exclude.ts'
 import { resolveProjectPath } from '../run/path-policy.ts'
 import { type Task, type TasksFile, validateTasksFile } from './schema.ts'
+import { removeTaskRequestImages } from './user-request-images.ts'
 
 const TASKS_FILE = 'tasks.yaml'
 
@@ -144,7 +146,9 @@ export function mutateTasks<T>(root: string, fn: (file: TasksFile) => T): T {
     const path = tasksPath(root)
     const original = readFileSync(path, 'utf-8')
     const file = loadTasks(root)
-    const previousStatuses = new Map(file.tasks.map((task) => [task.id, task.status]))
+    const previousTasks = new Map(
+      file.tasks.map(({ id, status, user_request }) => [id, { status, user_request }]),
+    )
     const result = fn(file)
     for (const task of file.tasks) if (task.status === 'done') task.saved_attempt = undefined
     validateTasksFile(file)
@@ -153,10 +157,22 @@ export function mutateTasks<T>(root: string, fn: (file: TasksFile) => T): T {
       { lineWidth: 120 },
     )
     if (content !== original) writeTasksAtomic(path, content)
+    const retainedIds = new Set(file.tasks.map((task) => task.id))
+    const usedImages = new Set(file.tasks.flatMap((task) => task.user_request?.images ?? []))
+    for (const [id, task] of previousTasks) {
+      const images = task.user_request?.images
+      if (!retainedIds.has(id) && images?.length && !images.some((path) => usedImages.has(path))) {
+        try {
+          removeTaskRequestImages(dirname(dirname(path)), id)
+        } catch (error) {
+          console.warn(`Could not remove request images for ${id}: ${error}`)
+        }
+      }
+    }
     for (const task of file.tasks) {
       if (
         (task.status === 'done' || task.status === 'failed') &&
-        previousStatuses.get(task.id) !== task.status
+        previousTasks.get(task.id)?.status !== task.status
       ) {
         try {
           finishTaskAttempts(root, task.id)
@@ -167,6 +183,17 @@ export function mutateTasks<T>(root: string, fn: (file: TasksFile) => T): T {
     }
     return result
   })
+}
+
+const TaskListSchema = z.looseObject({ tasks: z.array(z.looseObject({})) })
+
+/** El pedido literal es del ejecutor y del revisor: quien consulta la lista no lo necesita ni lo paga. */
+export function withoutUserRequests(yaml: string): string {
+  if (!yaml.includes('user_request')) return yaml
+  const file = parseYamlText(TaskListSchema, yaml)
+  if (!file.ok) return '[tasks.yaml is not valid YAML]'
+  for (const task of file.data.tasks) delete task.user_request
+  return stringify(file.data, { lineWidth: 120 })
 }
 
 export function hashFile(path: string): string {

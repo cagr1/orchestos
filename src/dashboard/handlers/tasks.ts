@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { diagnoseTask } from '../../agents/diagnose.ts'
 import { badRequest, parseJson, readBody, z } from '../../boundary/index.ts'
@@ -65,6 +65,7 @@ import {
   parseCriterion,
   type Task,
 } from '../../tasks/schema.ts'
+import { removeTaskRequestImages, storeTaskRequestImages } from '../../tasks/user-request-images.ts'
 import { firstCliModelSync } from '../chat-cli-models.ts'
 import { errorResponse, jsonResponse, validateTaskId } from '../http.ts'
 import { readEnv } from '../settings-store.ts'
@@ -382,7 +383,7 @@ interface CreateTaskParams {
 function createTaskRecord(
   root: string,
   params: CreateTaskParams,
-  options: { reservedId?: boolean } = {},
+  options: { reservedId?: boolean; userRequest?: { text: string; images: string[] } } = {},
 ): { id: string } | { error: string; status: number } {
   if (!params.description?.trim()) return { error: 'description is required', status: 400 }
   if (
@@ -450,6 +451,7 @@ function createTaskRecord(
     params.executor || (executorModel ? inferExecutorFromModel(executorModel) : undefined)
   const taskClass = isTaskClass(params.task_class) ? params.task_class : undefined
   ensureTasksYaml(root)
+  let storedImages: { root: string; id: string } | undefined
   try {
     const result = mutateTasks(root, (file) => {
       let finalId = id
@@ -470,6 +472,13 @@ function createTaskRecord(
         status: 'pending',
         retry_count: 0,
       }
+      if (options.userRequest) {
+        const { text, images: sources } = options.userRequest
+        const storageRoot = dirname(dirname(tasksPath(root)))
+        const images = sources.length ? storeTaskRequestImages(storageRoot, finalId, sources) : []
+        if (images.length) storedImages = { root: storageRoot, id: finalId }
+        newTask.user_request = { text, ...(images.length ? { images } : {}) }
+      }
       if (criteria.length) newTask.acceptance_criteria = criteria
       if (params.depends_on?.length) newTask.depends_on = params.depends_on
       if (executor) newTask.executor = executor
@@ -489,6 +498,13 @@ function createTaskRecord(
     const finalId = result.id
     return { id: finalId }
   } catch (e: any) {
+    if (storedImages) {
+      try {
+        removeTaskRequestImages(storedImages.root, storedImages.id)
+      } catch (error) {
+        console.warn(`Could not remove request images for ${storedImages.id}: ${error}`)
+      }
+    }
     return { error: e.message, status: e.status === 409 ? 409 : 500 }
   }
 }

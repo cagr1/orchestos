@@ -87,10 +87,15 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     cambios pequeños") Tres retoques marcados tardaron 21 min; el código estaba a los 75 s. El orquestador hace los
     retoques él mismo y el agente recibe un navegador que puede usar (sitio propio, scroll a un punto, evaluar). Spec:
     `docs/specs/NORTE.2.16.md`. Cierra con la misma petición medida en vivo.
-    Hecho 12-21 (`6748e3ec`): navegador del agente y retoques directos. Falta la medición en vivo.
+    Hecho 12-21 (`6748e3ec`): navegador del agente y retoques directos. En vivo (franja de `prueba6b`, rediseño de una
+    escena, sin tareas ni pistas): 7 min 21 s frente a 21 min; primera edición a 2 min 13 s; ~1 min perdido por el candado
+    de la sesión supervisora. No cumple aún: falta medir un retoque pequeño y recortar las ~10 pasadas de captura.
   - [ ] **NORTE.2.17 — La tarea y el revisor reciben el pedido literal del usuario.** (Carlos, 12-21: "falta de
     comunicación entre agente") Hoy solo viaja la versión reescrita por el orquestador; se pierden sus palabras, la
     captura y la referencia. Spec: `docs/specs/NORTE.2.17.md`. Se mide en vivo junto con 2.16.
+    Código 12-21: solo ejecutor y revisor, con tope de 8 000 caracteres; `read_tasks` lo omite. Sin arreglar: el revisor
+    por API recibe la ruta de la captura, no la imagen; una tarea creada en un turno automático no lleva la captura
+    original. Falta verlo en vivo con una tarea real.
 
 ### 6. Después de NORTE.2 (congelados hasta entonces)
 

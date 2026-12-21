@@ -8,6 +8,7 @@ import {
   renderTaskDescription,
   renderTaskInput,
   renderTaskOutputContract,
+  renderTaskUserRequest,
 } from '../prompts/task-text.ts'
 import { classifyTask } from '../router/classify.ts'
 import { buildSkillInstructions } from '../skills/catalog.ts'
@@ -48,7 +49,7 @@ export function buildPrompt(
     .filter(Boolean)
     .join('\n')
 
-  let userContent = `${renderTaskDescription(task.description)}\n`
+  let userContent = `${renderTaskDescription(task.description)}${renderTaskUserRequest(task.user_request)}\n`
   const criteria = (task.acceptance_criteria ?? [])
     .map((c) => {
       const text = criterionText(c).replace(/\s+/g, ' ').trim()

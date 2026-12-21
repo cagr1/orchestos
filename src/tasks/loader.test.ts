@@ -2,6 +2,7 @@ import { afterEach, expect, it } from 'bun:test'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { renderTaskUserRequest } from '../prompts/task-text.ts'
 
 const tempDirs: string[] = []
 afterEach(() => {
@@ -20,6 +21,7 @@ import {
   saveTasks,
   tasksPath as taskFilePath,
   updateTaskStatus,
+  withoutUserRequests,
 } from './loader.ts'
 
 function fixture(root: string) {
@@ -97,4 +99,29 @@ it('mutateTasks does not write when its callback throws and updateTaskStatus nev
     'Task "one" not found in tasks.yaml',
   )
   expect(loadTasks(root).tasks.some((task) => task.id === 'one')).toBe(false)
+})
+
+it('NORTE.2.17 listing tasks leaves out the literal user request', () => {
+  const yaml = [
+    'version: 1',
+    'project: fixture',
+    'tasks:',
+    '  - id: one',
+    '    description: visible',
+    '    user_request:',
+    '      text: |-',
+    '        only for the executor',
+    '      images: [/tmp/private.png]',
+  ].join('\n')
+  const listed = withoutUserRequests(yaml)
+  expect(listed).toContain('visible')
+  expect(listed).not.toMatch(/only for the executor|private\.png|user_request/)
+})
+
+it('NORTE.2.17 a very long request reaches the agent bounded, with its start and its end', () => {
+  const text = `KEEP-START ${'<div></div>'.repeat(20_000)} KEEP-END`
+  const rendered = renderTaskUserRequest({ text })
+  expect(rendered.length).toBeLessThan(9_000)
+  expect(rendered).toContain('KEEP-START')
+  expect(rendered).toContain('KEEP-END')
 })

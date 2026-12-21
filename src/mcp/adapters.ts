@@ -5,6 +5,7 @@ import previewIntermediate from '../prompts/shared/preview-intermediate.md' with
 import verifyWebBeforeFinish from '../prompts/shared/verify-web-before-finish.md' with {
   type: 'text',
 }
+import previewReference from '../prompts/task/preview-reference.md' with { type: 'text' }
 import { toolText } from '../prompts/tool-text.ts'
 import mcpText from '../prompts/tools/mcp.md' with { type: 'text' }
 import proposeLessonText from '../prompts/tools/propose_lesson.md' with { type: 'text' }
@@ -97,6 +98,7 @@ export interface McpOffer {
   previewExternal?: boolean
   /** Preview puede correr el build del proyecto: solo un turno que edita. */
   previewBuild?: boolean
+  compareUserReference?: boolean
 }
 
 /** Solo los motores que reciben la oferta (Claude, Codex) añaden esta línea a su prompt. */
@@ -109,15 +111,17 @@ export const VERIFY_WEB_PROMPT_LINE = toolText(verifyWebText, 'prompt', {
 
 export function withVerifyWebLine(text: string, offer: McpOffer | undefined): string {
   if (!offer?.tools.includes('verify_web')) return text
-  const preview = offer.tools.includes('preview_scroll') ? `${previewIntermediate.trim()}\n` : ''
-  return `${text}\n\n${preview}${VERIFY_WEB_PROMPT_LINE}\n`
+  const hasScroll = offer.tools.includes('preview_scroll')
+  const preview = hasScroll ? `${previewIntermediate.trim()}\n` : ''
+  const reference = hasScroll && offer.compareUserReference ? `${previewReference.trim()}\n` : ''
+  return `${text}\n\n${preview}${reference}${VERIFY_WEB_PROMPT_LINE}\n`
 }
 
 // A web built from scratch has no index.html yet: its declared outputs are the only signal.
 const WEB_OUTPUT = /\.(html|jsx|tsx|vue|svelte|astro)$/i
 
 export function taskMcpOffer(
-  task: Pick<Task, 'id'> & Partial<Pick<Task, 'output'>>,
+  task: Pick<Task, 'id'> & Partial<Pick<Task, 'output' | 'user_request'>>,
   effectiveRoot: string,
 ): McpOffer | undefined {
   const declaresWeb = (task.output ?? []).some((path) => WEB_OUTPUT.test(path))
@@ -126,6 +130,7 @@ export function taskMcpOffer(
     tools: [...PREVIEW_TOOLS, 'verify_web'],
     root: effectiveRoot,
     previewDir: join(orchestosDir(), 'verify', 'agent', task.id.replace(/[^\w.-]/g, '_')),
+    ...(task.user_request ? { compareUserReference: true } : {}),
   }
 }
 

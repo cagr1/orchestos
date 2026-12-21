@@ -89,7 +89,7 @@ it('creates ordered chains per turn, deduplicates tool calls, validates all and 
         String.raw`
       const assert = (await import('node:assert/strict')).default
       const { spyOn } = await import('bun:test')
-      const { mkdirSync, writeFileSync } = await import('node:fs')
+      const { existsSync, mkdirSync, readFileSync, writeFileSync } = await import('node:fs')
       const { join } = await import('node:path')
       const { runMigrations } = await import('./src/db/migrate.ts')
       const { db } = await import('./src/db/sqlite.ts')
@@ -125,7 +125,9 @@ it('creates ordered chains per turn, deduplicates tool calls, validates all and 
         for (const proposal of proposals) await options.executeTool('create_task', proposal)
         return { text: 'Proposed.', inputTokens: 1, outputTokens: 1 }
       })
-      const { handleApiChat } = await import('./src/dashboard/handlers/chat.ts')
+      const { handleApiChat, handleApiChatUpload } = await import('./src/dashboard/handlers/chat.ts')
+      const { buildPrompt } = await import('./src/run/prompt.ts')
+      const { runQA } = await import('./src/run/qa.ts')
       runMigrations()
       mkdirSync(join(process.env.ORCHESTOS_HOME, '.orchestos/cache'), { recursive: true })
       writeFileSync(join(process.env.ORCHESTOS_HOME, '.orchestos/cache/models.json'), JSON.stringify({ schemaVersion: 2, fetchedAt: Date.now(), models: {} }))
@@ -154,7 +156,18 @@ it('creates ordered chains per turn, deduplicates tool calls, validates all and 
         }
         const beforeLaunch = launches.length
         const beforeClassification = classificationCalls
-        const response = await handleApiChat(new Request('http://localhost/api/chat?project=' + project.id, { method: 'POST', body: JSON.stringify({ sessionId: session.id, message: 'Build three files' }) }))
+        const message = 'Build three files\n\n## Design feedback\nKeep the line moving, as on beevrac.fr.'
+        const chatUrl = 'http://localhost/api/chat?project=' + project.id
+        let fileIds
+        const imageBytes = new Uint8Array([137, 80, 78, 71])
+        if (scenario === 'three') {
+          assert.equal(Bun.spawnSync(['git', 'init', '-q', root]).exitCode, 0)
+          const form = new FormData()
+          form.set('file', new File([imageBytes], 'scene.png', { type: 'image/png' }))
+          const upload = await handleApiChatUpload(new Request(chatUrl, { method: 'POST', body: form }))
+          fileIds = [(await upload.json()).fileId]
+        }
+        const response = await handleApiChat(new Request(chatUrl, { method: 'POST', body: JSON.stringify({ sessionId: session.id, message, fileIds }) }))
         const payload = await response.json()
         assert.equal(response.status, 200, JSON.stringify(payload))
         const tasks = loadTasks(root).tasks
@@ -199,6 +212,50 @@ it('creates ordered chains per turn, deduplicates tool calls, validates all and 
           assert.equal(launches.at(-1)[4], session.id)
         }
         if (scenario === 'nine') assert.match(payload.text, /8.*limit|limit.*8/i)
+        assert.deepEqual(tasks.map(task => task.user_request?.text), tasks.map(() => message))
+        if (scenario === 'three') {
+          for (const task of tasks) {
+            const [path] = task.user_request.images
+            assert.deepEqual(readFileSync(path), Buffer.from(imageBytes))
+            assert.equal(Bun.spawnSync(['git', '-C', root, 'check-ignore', '-q', path]).exitCode, 0)
+            const executor = buildPrompt(task, '', root, '').userContent
+            let reviewer
+            await runQA({
+              description: task.description,
+              user_request: task.user_request,
+              output: task.output,
+              written: [],
+              model: 'fixture',
+              checksResults: [],
+              provider: { chat: async ({ messages }) => {
+                reviewer = messages[0].content
+                return { text: '{"verdict":"pass","reason":"ok"}', inputTokens: 1, outputTokens: 1 }
+              } },
+            })
+            for (const prompt of [executor, reviewer]) {
+              assert.ok(prompt.includes('User request, verbatim'))
+              assert.ok(prompt.includes(message))
+              assert.ok(prompt.includes(path))
+            }
+          }
+          for (const i of [1, 2]) {
+            const automatic = await handleApiChat(new Request(chatUrl, { method: 'POST', body: JSON.stringify({
+              sessionId: session.id, requestKey: 'followup:fixture:' + i, message: 'Automatic task report ' + i,
+            }) }), undefined, { origin: 'task-event', isCurrent: () => true })
+            assert.equal(automatic.status, 200, await automatic.text())
+            const automaticTasks = loadTasks(root).tasks.slice(i * count)
+            assert.equal(automaticTasks.length, count)
+            assert.ok(automaticTasks.every(task => task.user_request.text === message))
+          }
+          const [first, second, third] = tasks.map(task => task.user_request.images[0])
+          assert.equal(tasksHandler.handleApiTasksDelete(new URL('http://localhost/api/tasks/' + ids[0]), root).status, 200)
+          assert.equal(existsSync(first), false)
+          assert.equal(existsSync(second), true)
+          const bulk = new Request('http://localhost/api/tasks/bulk-delete', { method: 'POST', body: JSON.stringify({ ids: ids.slice(1) }) })
+          assert.equal((await tasksHandler.handleApiTasksBulkDelete(bulk, root)).status, 200)
+          assert.equal(existsSync(second), false)
+          assert.equal(existsSync(third), false)
+        }
       }
       console.log('chain scenarios passed')
       db.close()

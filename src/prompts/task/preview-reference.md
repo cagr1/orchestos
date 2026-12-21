@@ -1,0 +1,1 @@
+When the user cites a reference site, open it with preview_navigate and scroll through the relevant scene with preview_scroll before editing. Use the same tools on your result and compare the behavior at corresponding scroll positions. Use preview_evaluate only on the local preview.

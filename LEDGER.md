@@ -893,3 +893,10 @@ existente para persistir un fallo de selección.
 **Regla tocada**: presupuesto de intentos del arnés (NAT.5.3).
 **Clasificación**: RESPETÓ
 **Por qué**: los avisos de integridad quedan registrados y dejan paso a checks y QA. Una base movida conserva el trabajo para Apply sin cobrar un intento.
+
+## 2026-12-21 America/Guayaquil — Codex
+
+**Regla tocada**: registro obligatorio de cambios en `src/run/harness.ts`.
+**Clasificación**: RESPETÓ
+**Por qué**: NORTE.2.17 pasa el pedido original de la tarea al revisor.
+**Fuente**: `docs/specs/NORTE.2.17.md`.

@@ -1807,6 +1807,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         ]
         qa = await retryIfCliMissing(() =>
           runQA({
+            user_request: ctx.task.user_request,
             description: [
               ctx.task.description,
               ...(ctx.roadmapMissingChecks?.length

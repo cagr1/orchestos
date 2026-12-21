@@ -137,7 +137,7 @@ import { redactSensitive } from '../../security/secrets.ts'
 import { untrustedContent } from '../../security/untrusted-content.ts'
 import { isReviewOnlyGate, listAllSkillCandidates } from '../../skills/catalog.ts'
 import { listSpecs } from '../../spec/store.ts'
-import { loadTasks, tasksPath } from '../../tasks/loader.ts'
+import { loadTasks, tasksPath, withoutUserRequests } from '../../tasks/loader.ts'
 import { CODEX_COMMANDS, readCliCommands } from '../chat-cli-commands.ts'
 import { readCliModelCatalogsCached } from '../chat-cli-models.ts'
 import { appendLiveText, clearLiveText, getLiveText, replaceLiveText } from '../chat-live.ts'
@@ -609,6 +609,7 @@ function readProjectTextFile(
   name: string,
   root: string,
   observed?: (result: ReadOutcome) => void,
+  transform: (content: string) => string = (content) => content,
 ): string {
   // R.2-ter — mismo boundary que executeReadFile: un nombre fijo (PLAN.md,
   // tasks.yaml, IDEAS.md) no elimina el riesgo de symlink — si el archivo en
@@ -629,7 +630,7 @@ function readProjectTextFile(
   }
   // slice(256K) = guard de memoria; capToolOutput() = guard de contexto (A.3).
   try {
-    const content = readFileSync(path, 'utf-8')
+    const content = transform(readFileSync(path, 'utf-8'))
     observed?.('succeeded')
     return capToolOutput(content.slice(0, 256 * 1024))
   } catch (error) {
@@ -656,7 +657,12 @@ export async function executeReadTasks(
   try {
     const path = tasksPath(root)
     const projectRoot = dirname(dirname(path))
-    return readProjectTextFile(relative(projectRoot, path), projectRoot, observed)
+    return readProjectTextFile(
+      relative(projectRoot, path),
+      projectRoot,
+      observed,
+      withoutUserRequests,
+    )
   } catch (error) {
     observed?.(error instanceof PathPolicyError ? 'rejected' : 'failed')
     return '[tasks.yaml not found in this project]'
@@ -1482,14 +1488,31 @@ async function handleApiChat(
 
     // CC.2 — una sesión es la fuente de verdad de su historia. Ignorar el array
     // enviado por el cliente evita mezclar/injectar mensajes de otra sesión.
-    const originalHistory = session
-      ? listChatMessages(session.id)
-      : Array.isArray(body.history)
-        ? body.history
-        : []
-    const rawHistory = session ? modelHistoryFromMessages(originalHistory) : originalHistory
+    const sessionMessages = session ? listChatMessages(session.id) : []
+    const rawHistory = session ? modelHistoryFromMessages(sessionMessages) : (body.history ?? [])
     const history = rawHistory.slice(-10)
     const transcript = buildChatTranscript(history)
+    let attachedFiles: FileEntry[] = []
+    if (Array.isArray(body.fileIds) && body.fileIds.length > 0) {
+      pruneExpiredFiles()
+      attachedFiles = body.fileIds.map((id) => fileStore.get(id)).filter((f): f is FileEntry => !!f)
+      const missing = body.fileIds.length - attachedFiles.length
+      if (missing) {
+        const error = `Attachment expired or not found: ${missing} file(s). Attach them again.`
+        finishTurnFailure({ error })
+        return turnErrorResponse(error, 400)
+      }
+    }
+    const taskRequestText = taskEvent
+      ? sessionMessages.findLast((row) => row.role === 'user' && row.origin !== 'task-event')
+          ?.content
+      : message
+    const userRequest = taskRequestText
+      ? {
+          text: taskRequestText,
+          images: attachedFiles.filter((file) => file.type === 'image').map((file) => file.content),
+        }
+      : undefined
 
     const barShownByCount = rawHistory.length + 1 >= 3
     let taskSuggestion = { isTask: false, reason: '' }
@@ -1579,7 +1602,7 @@ async function handleApiChat(
                       : {}),
                     skill,
                   },
-                  { reservedId: activeTurnId !== null },
+                  { reservedId: activeTurnId !== null, userRequest },
                 )
                 if ('error' in created) {
                   autoTask = { error: created.error }
@@ -1646,18 +1669,6 @@ async function handleApiChat(
         barShown: barShownByCount || isTask,
       })
       return { text: text + note, taskSuggestion, autoTask, autoTaskSkipped }
-    }
-
-    let attachedFiles: FileEntry[] = []
-    if (Array.isArray(body.fileIds) && body.fileIds.length > 0) {
-      pruneExpiredFiles()
-      attachedFiles = body.fileIds.map((id) => fileStore.get(id)).filter((f): f is FileEntry => !!f)
-      const missing = body.fileIds.length - attachedFiles.length
-      if (missing) {
-        const error = `Attachment expired or not found: ${missing} file(s). Attach them again.`
-        finishTurnFailure({ error })
-        return turnErrorResponse(error, 400)
-      }
     }
 
     let taskRows: any[] = []

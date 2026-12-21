@@ -35,6 +35,17 @@ test('VER.1.2 task MCP offer requires web and sanitizes the task directory', () 
       root,
       previewDir: join(orchestosDir(), 'verify', 'agent', '.._task_a__b'),
     })
+    const legacy = adapters.taskMcpOffer(task, root)
+    const withRequest = adapters.taskMcpOffer(
+      { ...task, user_request: { text: 'Compare with beevrac.fr' } },
+      root,
+    )
+    expect(withVerifyWebLine('fix it', legacy)).not.toContain(
+      'When the user cites a reference site',
+    )
+    expect(withVerifyWebLine('fix it', withRequest)).toContain(
+      'open it with preview_navigate and scroll through the relevant scene with preview_scroll before editing',
+    )
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

@@ -453,7 +453,7 @@ test('NORTE.2.16 gives a clear error when the task has no site', async () => {
   }
 })
 
-test('NORTE.2.16 returns a screenshot and actual progress for every wheel position', async () => {
+test('Preview scrolls a public reference and restricts arbitrary evaluation to localhost', async () => {
   let y = 0
   const deltas: number[] = []
   const page = Object.assign(new FixturePage(), {
@@ -475,7 +475,14 @@ test('NORTE.2.16 returns a screenshot and actual progress for every wheel positi
     { task: true },
   )
   try {
-    await session.call('preview_navigate', { url: 'http://localhost:5173/' })
+    const navigation = await session.call('preview_navigate', {
+      url: 'https://example.com/reference',
+    })
+    expect(navigation.isError).toBe(false)
+    expect(await session.call('preview_evaluate', { expression: 'document.title' })).toMatchObject({
+      isError: true,
+      content: [{ text: 'Evaluation is available on localhost pages only' }],
+    })
     const result = await session.call('preview_scroll', {
       selector: '#scene',
       progress: [0, 0.5, 1],

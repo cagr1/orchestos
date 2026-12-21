@@ -15,10 +15,12 @@ import {
   qaUntouched,
   qaUserContent,
 } from '../prompts/run-text.ts'
+import userRequestReview from '../prompts/task/user-request-review.md' with { type: 'text' }
+import { renderTaskUserRequest } from '../prompts/task-text.ts'
 import type { ProviderClient } from '../providers/index.ts'
 import type { SkillDef } from '../skills/registry.ts'
 import { buildSections } from '../skills/targets/_shared.ts'
-import type { JudgedCriterion } from '../tasks/schema.ts'
+import type { JudgedCriterion, TaskUserRequest } from '../tasks/schema.ts'
 import type { CheckResult } from './checks.ts'
 import type { FileChange } from './contract.ts'
 
@@ -137,6 +139,7 @@ export function uncheckedVisual(text: string): QACriterionResult {
 
 export async function runQA(opts: {
   description: string
+  user_request?: TaskUserRequest
   output: string[]
   written: FileChange[]
   model: string
@@ -199,6 +202,7 @@ export async function runQA(opts: {
   const system =
     qaSystem(hasCriteria, SCOPE_EVIDENCE_FILE) +
     gateBlock +
+    (opts.user_request ? `\n${userRequestReview.trimEnd()}` : '') +
     (screenshots.length
       ? '\nFor visual criteria identified in the Screenshots section, cite the absolute screenshot path and describe what you see as evidence.excerpt.'
       : '')
@@ -216,7 +220,7 @@ export async function runQA(opts: {
       ].join('\n')
     : ''
   const userContent = qaUserContent({
-    description: opts.description,
+    description: opts.description + renderTaskUserRequest(opts.user_request),
     criteria: criteriaBlock,
     output: opts.output.join(', '),
     untouched: opts.untouchedDeclared?.length ? qaUntouched(opts.untouchedDeclared.join(', ')) : '',

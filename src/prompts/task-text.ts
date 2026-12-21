@@ -1,3 +1,4 @@
+import type { TaskUserRequest } from '../tasks/schema.ts'
 import { render } from './render.ts'
 import inputFile from './task/input-file.md' with { type: 'text' }
 import outputContract from './task/output-contract.md' with { type: 'text' }
@@ -7,6 +8,8 @@ import progressCommits from './task/progress-commits.md' with { type: 'text' }
 import progressDependencies from './task/progress-dependencies.md' with { type: 'text' }
 import skillGuidelines from './task/skill-guidelines.md' with { type: 'text' }
 import taskDescription from './task/task-description.md' with { type: 'text' }
+import userRequest from './task/user-request.md' with { type: 'text' }
+import userRequestImages from './task/user-request-images.md' with { type: 'text' }
 
 export function renderTaskOutputContract(paths: readonly string[]): string {
   const files = paths.map((path) => render(outputFile.trimEnd(), { path }))
@@ -22,6 +25,22 @@ export function renderSkillGuidelines(name: string, sections: readonly string[])
 
 export function renderTaskDescription(description: string): string {
   return render(taskDescription.trimEnd(), { description })
+}
+
+const MAX_REQUEST_CHARS = 8_000
+
+/** Lo señalado en la página trae HTML: se conservan el principio y el final, donde está lo que pide. */
+function boundedRequest(text: string): string {
+  if (text.length <= MAX_REQUEST_CHARS) return text
+  return `${text.slice(0, 6_000)}\n[…]\n${text.slice(-(MAX_REQUEST_CHARS - 6_000))}`
+}
+
+export function renderTaskUserRequest(request?: TaskUserRequest): string {
+  if (!request) return ''
+  const images = request.images?.length
+    ? `\n\n${render(userRequestImages.trimEnd(), { paths: request.images.map((path) => `- ${path}`).join('\n') })}`
+    : ''
+  return `\n\n${render(userRequest.trimEnd(), { text: boundedRequest(request.text), images })}`
 }
 
 export function renderTaskInput(heading: string, path: string, content: string): string {
