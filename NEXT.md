@@ -9,7 +9,8 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
 **Objetivo (12-15): igualar a Claude Code.** **Prioridad (Carlos 12-17): cerrar los errores de las pruebas.**
-Cerrado 12-21: bloque NAT completo (`docs/done/bloque-NAT.md`). Antes: lote 12-19/20 (`docs/done/bloque-USO.md`).
+Cerrado 12-21: bloque NAT completo (`docs/done/bloque-NAT.md`): NAT.3.1 (`d94b1afc`), NAT.5.4 (`32465b10`), NAT.5.2
+(`abe0ca82`), NAT.5.3 (`3d59fcb4`), NAT.4.1 (`6bdc91df`). Antes: lote 12-19/20 (`docs/done/bloque-USO.md`).
 Excel/texto/PDF los escribe cualquier agente por código (probado en vivo con Claude: `.xlsx` con fórmulas); la
 verificación solo comprueba que existan salvo criterio ejecutable. **Principio NAT (Carlos 12-18, GO):** guiar a los agentes con meta verificable, no
 apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`docs/done/evidence/DIAG-harness-macro-astra.md`).
@@ -17,14 +18,14 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **Lote de arreglos antes de relanzar Prueba6** (Carlos 12-18: "terminar los arreglos para volver a probar todo").
-   Pedido de Prueba6 en `docs/done/evidence/PRUEBA6-pedido.md`; fotos en `prueba6/fotos/`. En orden:
-   - Los arreglos de NAT están todos cerrados: **lo siguiente es relanzar Prueba6**.
+1. **Prueba6** en carpeta vacía; cierra USO.93. Los arreglos previos están cerrados. Pedido en
+   `docs/done/evidence/PRUEBA6-pedido.md`; fotos en `prueba6/fotos/`. La lanza Carlos desde el dashboard; el cerebro
+   observa y registra lo que falle.
+   - Antes: confirmar que el CLI de Claude tiene cupo (se agotó el 12-21); sin Claude la prueba no vale.
    - Al volver el cupo de Claude: `node scripts/ui-gate/run.mjs ver2-live` (actualizado en NAT.5.3, sin corrida completa).
    - A observar en Prueba6: franja de 93.1 vacía si Codex solo edita (emite `agent_activity` con comando abierto o
      tras 90 s quieto); monitor de contexto sin medir en `agentic` multironda y Codex app-server
      (`tool-call.ts:746`, `codex-app-server.ts:1400`).
-   Después: Prueba6 en carpeta vacía, que cierra USO.93.
 2. Pendiente fuera del repo: `delegate` encuadra a `astra` como ejecutor ("no invoques codex/claude"); el cambio
    (prompt de cerebro par) va en `MemoriesMD/method/bin/delegate` cuando se libere su candado.
 3. **Etapa 3:** VER.5 (GO 12-17: D1 a, D2 a,
@@ -34,6 +35,10 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
 6. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
 
 ## Decisiones pendientes
+- ¿Prueba6 con comparación: el mismo pedido a Claude Code solo, en otra carpeta? Recomendación: sí; responde si
+  OrchestOS aporta frente al CLI directo (`IDEAS.md`, comparar harnesses).
+- ¿Borrar 4 worktrees del 12-17/18 ya integrados? `nat-codex-manual-roots`, `nat-reparto-capacidad`,
+  `ver-juez-imagenes`, `ver-rol-orquestador`.
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.
 - ¿Borrar los rastros de prueba 12-17/18? Mensajes "PRUEBA-DESAPARECE" (chat general y prueba1), 2 sesiones
   "Prueba de OrchestOS (USO.93.1)", tareas `chat-7a5c66af`/`chat-cd32d858` y en prueba1 `notes/live-check*.md`,
