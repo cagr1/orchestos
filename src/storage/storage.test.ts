@@ -244,6 +244,23 @@ describe('orphaned projects and temporary leftovers', () => {
     expect(existsSync(later)).toBe(true)
   })
 
+  test('un hilo de tarea cuyo worktree ya no existe caduca por edad; la carpeta perdida del usuario no', () => {
+    const gone = join(home, 'app/.orchestos/worktrees/t-1')
+    const meta = (cwd: string) => JSON.stringify({ type: 'session_meta', payload: { cwd } })
+    const old = file('.codex/sessions/2026/old.jsonl', meta(gone), 40)
+    const recent = file('.codex/sessions/2026/recent.jsonl', meta(gone), 2)
+    const user = file('.codex/sessions/2026/user.jsonl', meta(join(home, 'gone')), 40)
+    const claude = file('.claude/projects/wt/old.jsonl', JSON.stringify({ cwd: gone }), 40)
+    writeRetention(30, options)
+    expect(runRetention(options).files).toBe(2)
+    expect([old, claude, recent, user].map((path) => existsSync(path))).toEqual([
+      false,
+      false,
+      true,
+      true,
+    ])
+  })
+
   test('protected names match regardless of case and a missing cwd under a linked temp root is a test project', () => {
     expect(protectedStoragePath('/r/p/Memory/MEMORY.md', '/r', 0, DAY)).toBe(true)
     expect(protectedStoragePath('/r/p/live.JSONL', '/r', DAY, DAY)).toBe(true)

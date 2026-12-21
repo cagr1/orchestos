@@ -195,6 +195,12 @@ export function orphanKind(
   return existsSync(cwd) ? null : 'missing'
 }
 
+/** Un worktree de tarea ya borrado no se puede reanudar: su hilo caduca por edad, no es historia del usuario. */
+function sessionOrphanKind(cwd: string, tmpRoots: string[]) {
+  const kind = orphanKind(cwd, tmpRoots)
+  return kind === 'missing' && /[\\/]\.orchestos[\\/]worktrees[\\/]/.test(cwd) ? null : kind
+}
+
 export function isOrphanCwd(cwd: string, tmpRoot: string, platform = process.platform) {
   return orphanKind(cwd, [tmpRoot], platform) !== null
 }
@@ -392,7 +398,7 @@ export function scanStorage(options: StorageOptions = {}): {
               rel.endsWith('.jsonl') && stat.isFile()
                 ? readSessionCwd(path, true, deadline)
                 : undefined
-            const orphan = cwd ? orphanKind(cwd, tmpRoots) : null
+            const orphan = cwd ? sessionOrphanKind(cwd, tmpRoots) : null
             if (orphan) category = orphan === 'test' ? 'codex-orphans' : 'codex-missing'
             else if (old(stat.mtimeMs)) category = 'codex-sessions'
           } else if (rel.startsWith('generated_images/')) category = 'codex-images'
@@ -405,7 +411,7 @@ export function scanStorage(options: StorageOptions = {}): {
             // A project folder holding no file at all (only empty dirs) has nothing to lose.
             claudeOrphans.set(
               project,
-              cwd ? orphanKind(cwd, tmpRoots) : hasAnyFile(project, root) ? null : 'test',
+              cwd ? sessionOrphanKind(cwd, tmpRoots) : hasAnyFile(project, root) ? null : 'test',
             )
           }
           const orphan = claudeOrphans.get(project)

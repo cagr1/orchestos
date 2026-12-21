@@ -66,3 +66,8 @@
   (actúa fuera del proyecto). Gate: tests rojo→verde + tarea supervisada real en los tres CLI, aprobando y rechazando
   al subagente (`docs/done/evidence/NAT.3.1/live.log`); suite 4141/0, `security:gate`. Ejecutado por: Codex (criterio)
   + Claude Opus 5.5 (mediciones, reglas del usuario en OpenCode, gate en vivo).
+- [x] **NAT.5.4 — Los hilos de tarea entran en la retención por edad** (2026-12-21). Un hilo de Codex o Claude cuyo
+  `cwd` es un worktree de tarea ya borrado no se puede reanudar: caduca por edad como cualquier sesión, en vez de
+  quedar para siempre en `codex-missing`/`claude-missing` (`src/storage/scan.ts`, `sessionOrphanKind`). La carpeta
+  perdida del usuario sigue sin tocarse. Gate: test rojo→verde (vencido, reciente, del usuario). Ejecutado por:
+  Claude Opus 5.5 (fix chico).

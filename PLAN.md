@@ -44,8 +44,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     - [ ] NAT.5.3 — Integridad: reexport, línea larga o menos asserts son aviso, no intento cobrado, salvo check o
       invariante que demuestre el defecto. Runner muerto entre intentos se cierra como interrumpido. Base movida con
       etiqueta propia (hoy «Unsaved changes»).
-    - [ ] NAT.5.4 — Los hilos de tarea de Codex (`~/.codex/sessions`) entran en la retención por edad cuando ya no
-      sirven para reanudar; hoy se saltan como `codex-missing` (`src/storage/scan.ts:390`, `retention.ts:32`).
 - [ ] **VER.5.4 — OpenCode reanuda su sesión al reintentar.** (hallazgo qa 12-17) Con `resume.session_id`, las dos
   rutas de OpenCode (`opencode run` y el servidor con aprobaciones) abren una sesión nueva: el agente rehace contexto
   y gasta tokens. Codex y Claude ya reanudan.
