@@ -38,3 +38,12 @@
   corta la cadena tras guardar la primera. Gate: tests rojo→verde + en vivo sobre Prueba6: 22 808 → 4 201 caracteres,
   4,7 → 2,4 s, misma clase y misma skill elegida (`docs/done/evidence/NAT.4/live.log`). Ejecutado por: Codex
   (criterio) + Claude Opus 5.5 (prompt a archivo, fix de la cadena, gate en vivo).
+- [x] **NAT.5.1 — Solo cobra intento un defecto del producto** (2026-12-21). Auditoría de causas:
+  `docs/done/evidence/NAT.5-auditoria.md`. Pausan con 0 y su causa en `retry_reason`, conservando worktree y
+  `verify_first`: CLI ausente tras la espera o caída atribuible al propio CLI (sin `turn.completed`, no arrancó),
+  `fork-point: missing` (fallo del arnés), respuesta vacía/inválida/incompleta del juez y navegador ausente en
+  `verify_first`. El grafo ya no reencola con el contador a 0 ante un 429: pausa con 0. Siguen cobrando: check del
+  producto en rojo, rechazo válido del juez (aunque otro criterio venga mal formado) y una salida con código que puede
+  ser del proyecto. De paso (qa): un `pass` sin motivo ni criterios ya no aprueba. Gate: 11 casos inyectados con
+  ejecutor falso (contador, testigo intacto, causa, invocaciones) + juez, rojo→verde; suite completa 4132/0.
+  Ejecutado por: Codex (criterio) + Claude Opus 5.5 (3 hallazgos de qa corregidos).

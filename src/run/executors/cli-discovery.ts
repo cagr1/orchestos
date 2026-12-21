@@ -73,12 +73,12 @@ export function whichCli(binary: string): string | null {
 export const CLI_REAPPEAR_MS = 60_000
 
 /** The binary a failed call reports missing: the engines' own message or Bun's spawn ENOENT. */
-function missingBinary(error: unknown): string | null {
+export function missingBinary(error: unknown): string | null {
   const message = error instanceof Error ? error.message : ''
   // Anchored: another error (a CLI's stderr, an LLM reply) may merely quote the text.
   const match =
     /^[\w .-]+ binary "([^"]+)" not found in PATH/.exec(message) ??
-    /^Executable not found in \$PATH: "([^"]+)"/.exec(message)
+    /^(?:failed to spawn claude code: )?Executable not found in \$PATH: "([^"]+)"/.exec(message)
   return match?.[1] ?? null
 }
 

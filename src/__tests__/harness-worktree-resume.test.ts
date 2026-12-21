@@ -304,6 +304,138 @@ test('USO.93.3 — una pausa del verificador conserva verify-first: no se re-eje
   expect(loadTasks(root).tasks[0]).toMatchObject({ verify_first: true })
 })
 
+const unavailableBrowser = "sh -c 'echo browser unavailable; exit 69' verify-web.ts"
+
+for (const scenario of [
+  { kind: 'missing CLI', reason: 'CLI no disponible', calls: 2 },
+  { kind: 'CLI exit', reason: 'codex produced no turn.completed event', calls: 1 },
+  { kind: 'missing fork', reason: 'fork-point: missing', calls: 1 },
+  { kind: 'missing resume fork', reason: 'fork-point: missing', calls: 0 },
+  { kind: 'empty QA', reason: 'QA response not parseable', calls: 1 },
+  { kind: 'incomplete QA', reason: 'QA response must include exactly', calls: 0 },
+  { kind: 'browser', reason: 'browser unavailable', calls: 0 },
+  { kind: '429', reason: '429 Too Many Requests', calls: 1 },
+  { kind: 'project exit', reason: 'Project build subprocess exited with code 1', calls: 2 },
+  { kind: 'product check', reason: 'false', calls: 2 },
+  { kind: 'valid QA rejection', reason: 'fix the output', calls: 2 },
+]) {
+  test(`NAT.5.1 — ${scenario.kind} conserva el trabajo y cobra según la causa`, async () => {
+    const productCheck = scenario.kind === 'product check'
+    const charges =
+      productCheck || scenario.kind === 'valid QA rejection' || scenario.kind === 'project exit'
+    const browser = scenario.kind === 'browser'
+    const verifyFirst =
+      browser ||
+      scenario.kind === 'incomplete QA' ||
+      scenario.kind === 'missing resume fork' ||
+      scenario.kind === 'CLI exit'
+    const cmd = browser ? unavailableBrowser : 'false'
+    const { root, task } = fixture({
+      retry_count: 1,
+      ...(browser || productCheck
+        ? { acceptance_criteria: [{ kind: 'command', text: 'Run the check', cmd }] }
+        : {}),
+      ...(verifyFirst ? { verify_first: true } : {}),
+    })
+    const witness = Buffer.from('preserved work\r\n')
+    if (scenario.kind === 'CLI exit') {
+      writeFileSync(join(root, 'out.txt'), witness)
+      expect(git(['add', 'out.txt'], root).exitCode).toBe(0)
+      expect(git(['commit', '-m', 'witness'], root).exitCode).toBe(0)
+    }
+    const wt = createWorktree(task.id, 'main', root)
+    task.resume = { worktree: wt.path, branch: wt.branch, base: 'main' }
+    writeFileSync(join(wt.path, 'out.txt'), witness)
+    saveTasks(root, { version: 1, project: 'test', tasks: [task] })
+    if (scenario.kind === 'missing resume fork')
+      expect(
+        git(['config', '--unset', `branch.${wt.branch}.orchestosForkPoint`], root).exitCode,
+      ).toBe(0)
+
+    let unavailable = false
+    const attempts: number[] = []
+    const calls = fakeCli('codex', (_args, cwd, attempt) => {
+      attempts.push(loadTasks(root).tasks[0]!.retry_count)
+      writeFileSync(join(cwd, 'out.txt'), witness)
+      if (scenario.kind === 'missing CLI') {
+        unavailable = attempt === 1
+        throw new Error('Executable not found in $PATH: "codex"')
+      }
+      if (scenario.kind === 'CLI exit') return []
+      if (scenario.kind === '429')
+        return [{ type: 'turn.failed', error: { message: '429 Too Many Requests' } }]
+      if (scenario.kind === 'project exit')
+        return [
+          {
+            type: 'turn.failed',
+            error: {
+              message: 'Project build subprocess exited with code 1: SyntaxError in out.txt',
+            },
+          },
+        ]
+      if (scenario.kind === 'missing fork') {
+        const branch = git(['symbolic-ref', '--short', 'HEAD'], cwd).stdout
+        expect(
+          git(['config', '--unset', `branch.${branch}.orchestosForkPoint`], cwd).exitCode,
+        ).toBe(0)
+      }
+      return codexDone()
+    })
+    const fakeWhich = Bun.which
+    Bun.which = ((binary: string, options?: Parameters<typeof Bun.which>[1]) => {
+      if (binary === 'codex' && unavailable) {
+        unavailable = false
+        return null
+      }
+      return fakeWhich(binary, options)
+    }) as typeof Bun.which
+    const wait = spyOn(Bun, 'sleep').mockResolvedValue(undefined)
+    if (scenario.kind === 'valid QA rejection') reviewer('fail')
+    else
+      globalThis.fetch = (async () =>
+        Response.json({
+          choices: [
+            {
+              message: {
+                content: scenario.kind === 'empty QA' ? '' : '{"verdict":"pass","reason":"ok"}',
+              },
+            },
+          ],
+        })) as unknown as typeof fetch
+    const diagnose = async () => {
+      throw new Error('Diagnosis unavailable in fixture')
+    }
+
+    try {
+      const result = await runGraph({
+        projectRoot: root,
+        contextText: '',
+        sandboxMode: 'worktree',
+        diagnoseFn: diagnose,
+        orcheConfig: {
+          ...DEFAULT_CONFIG,
+          roles: {
+            executor: { agent: 'codex', model: task.executor_model! },
+            reviewer: { agent: 'api', provider: 'openrouter', model: 'mock/reviewer' },
+          },
+        },
+      })
+      expect(result.tasks[0]?.outcome).toBe('paused')
+      const stored = loadTasks(root).tasks[0]!
+      expect(stored.retry_count).toBe(charges ? 3 : 1)
+      expect(stored.retry_reason).toContain(scenario.reason)
+      expect(stored.resume?.worktree).toBe(wt.path)
+      expect(readFileSync(join(wt.path, 'out.txt'))).toEqual(witness)
+      expect(calls).toHaveLength(scenario.calls)
+      if (verifyFirst) expect(stored.verify_first).toBe(true)
+      if (charges) expect(attempts).toEqual([1, 2])
+      if (scenario.kind === 'missing CLI') expect(wait).toHaveBeenCalledWith(60_000)
+    } finally {
+      wait.mockRestore()
+    }
+  })
+}
+
 test('VER.5.2 — verify-first no gasta el turno de corrección de integridad del agente', async () => {
   const { root, task } = fixture({
     acceptance_criteria: [],

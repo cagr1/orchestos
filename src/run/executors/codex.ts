@@ -955,7 +955,9 @@ export const codexEngine: ExecutorEngine = {
           const usage = codexExecUsage(summary, pricingId)
           if (ran.idleExpired) return { kind: 'idle', sessionId: summary.parsed.threadId, usage }
           if (!summary.completed) {
-            const error = codexMissingTerminal()
+            const error = summary.errorMessage
+              ? new ExecutorCodexError(summary.errorMessage)
+              : codexMissingTerminal()
             if (
               sessionId &&
               ((!began && !summary.began) ||

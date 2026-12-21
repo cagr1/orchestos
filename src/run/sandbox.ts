@@ -176,6 +176,7 @@ export function openWorktree(
   path: string,
   branch: string,
   baseBranch?: string,
+  onMissingForkPoint?: () => never,
 ): Worktree | null {
   if (!existsSync(path)) return null
   const listed = git(['worktree', 'list', '--porcelain', '-z'], projectRoot)
@@ -186,7 +187,8 @@ export function openWorktree(
       fields.includes(`branch refs/heads/${branch}`)
     )
   })
-  if (listed.exitCode !== 0 || !registered || !worktreeForkPoint(path)) return null
+  if (listed.exitCode !== 0 || !registered) return null
+  if (!worktreeForkPoint(path)) return onMissingForkPoint?.() ?? null
   const base = baseBranch ?? resolveSandboxBase(projectRoot).branch
   if (!base) return null
   return {

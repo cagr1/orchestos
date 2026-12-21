@@ -42,11 +42,15 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     proyecto pesa ~2–7k chars en proyectos cargados (lote `NEXT`, memoria, lecciones, runs:
     `src/chat/chat-context.ts:217–337,424–456`); el resto de recortes por superficie ahorra 0,2–1,2k. Gate: mismas
     peticiones, misma tarea creada y mismo modo, caracteres por llamada.
-  - [ ] NAT.5 — Recuperación, integridad y presupuesto de intentos por causa. Gate: fallos inyectados conservan el
-    trabajo y dan la causa correcta.
-    Incluye (NAT.2): en OpenCode supervisado, rechazar una aprobación aborta toda la tarea ("Step interrupted")
-    en vez de dejar que el modelo siga con el resto. Incluye (qa NAT.1): los hilos de tarea de Codex quedan en `~/.codex/sessions` y la retención los salta como
-    `codex-missing` al borrar el worktree (`src/storage/scan.ts:395`, `retention.ts:35`).
+  - [ ] NAT.5 — Recuperación y presupuesto de intentos por causa. Auditoría: `docs/done/evidence/NAT.5-auditoria.md`.
+    Gate: fallos inyectados conservan el trabajo y dan la causa correcta.
+    - [ ] NAT.5.2 — OpenCode supervisado: rechazar una aprobación no aborta la tarea; una continuación en la misma
+      sesión y, si no puede seguir, pausa con 0 y causa `rechazada`/`expirada` (medido en NAT.2).
+    - [ ] NAT.5.3 — Integridad: reexport, línea larga o menos asserts son aviso, no intento cobrado, salvo check o
+      invariante que demuestre el defecto. Runner muerto entre intentos se cierra como interrumpido. Base movida con
+      etiqueta propia (hoy «Unsaved changes»).
+    - [ ] NAT.5.4 — Los hilos de tarea de Codex (`~/.codex/sessions`) entran en la retención por edad cuando ya no
+      sirven para reanudar; hoy se saltan como `codex-missing` (`src/storage/scan.ts:390`, `retention.ts:32`).
 - [ ] **VER.5.4 — OpenCode reanuda su sesión al reintentar.** (hallazgo qa 12-17) Con `resume.session_id`, las dos
   rutas de OpenCode (`opencode run` y el servidor con aprobaciones) abren una sesión nueva: el agente rehace contexto
   y gasta tokens. Codex y Claude ya reanudan.

@@ -77,7 +77,7 @@ import {
 import { isBuildArtifact, isProtectedPath, resolveEffectiveOutputs } from './effective-outputs.ts'
 import { recoveryCostEntry, recoveryUsageFor } from './executors/agent-recovery.ts'
 import { agenticEngine } from './executors/agentic.ts'
-import { retryIfCliMissing } from './executors/cli-discovery.ts'
+import { missingBinary, retryIfCliMissing } from './executors/cli-discovery.ts'
 import { actionApprovalPolicy } from './executors/cli-registry.ts'
 import { ExecutorParseError, singleShotEngine } from './executors/single-shot.ts'
 import { releaseTaskWriterLock } from './executors/task-cli-env.ts'
@@ -222,6 +222,12 @@ export interface TaskResult {
 }
 
 // -- main ----------------------------------------------------------------------
+
+class MissingForkPointError extends Error {
+  constructor() {
+    super('fork-point: missing')
+  }
+}
 
 // Una base que cambia sin parar no debe dejar la corrida en un bucle.
 const MAX_BASE_CHANGES = 3
@@ -470,6 +476,9 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
               t.resume.worktree,
               t.resume.branch,
               t.resume.base ?? p.branch ?? undefined,
+              () => {
+                throw new MissingForkPointError()
+              },
             )
           : null
       if (t.resume && !resumed && !dryRun) t.resume = undefined
@@ -919,12 +928,25 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         }
       }
       const elapsedLLM = Math.round(performance.now() - t0)
+      const unavailableCli = missingBinary(e)
+      const failureKind = unavailableCli ? 'process-exit' : providerFailureKind(e)
+      // Only an exit the harness can attribute to the CLI itself is free; "exited with code 1" may be the project.
+      const cliInfra =
+        unavailableCli !== null ||
+        /^codex produced no turn\.completed event|^the agent stopped before finishing$|^failed to spawn claude code:/i.test(
+          e.message,
+        )
+      const paused =
+        ['timeout', 'quota', 'rate-limit'].includes(failureKind) ||
+        (failureKind === 'process-exit' && cliInfra)
+      const reason = unavailableCli ? `CLI no disponible: ${e.message}` : e.message
+      if (failureKind === 'process-exit' && cliInfra) keepVerifyFirst()
       log.error(`LLM call failed: ${e.message}`)
       const usage = recoveryUsageFor(e)
       const usdUnknown = requestedEngine === 'codex' && usage?.usd === null ? true : undefined
       const runId = insertRun({
         roles_json: rolesJson(),
-        failure_kind: providerFailureKind(e),
+        failure_kind: failureKind,
         ...(approvalRunStarted ? { id: approvalRunId } : {}),
         project_id: runProjectId,
         cli_session_id: outcome?.cliSessionId ?? null,
@@ -961,19 +983,14 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           ? costBreakdownToJson([recoveryCostEntry('recovery', ctx.model, usage)])
           : null,
         elapsed_ms: elapsedLLM,
-        result: e.message,
+        result: reason,
       })
       runInserted = true
       return {
-        status: ['timeout', 'quota', 'rate-limit'].includes(providerFailureKind(e))
-          ? 'paused'
-          : 'failed',
-        failureKind: providerFailureKind(e),
+        status: paused ? 'paused' : 'failed',
+        failureKind,
         runId,
-        ...preserveAttempt(
-          e.message,
-          ['timeout', 'quota', 'rate-limit'].includes(providerFailureKind(e)),
-        ),
+        ...preserveAttempt(reason, paused),
         filesWritten: [],
         filesBlocked: [],
         cost: {
@@ -1014,6 +1031,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     let worktreeBlocked: string[] = []
     let qaChangedPaths: string[] | undefined
     let worktreeViolation = false
+    let missingForkPoint = false
     let contractResult: ReturnType<typeof enforceContract>
     try {
       if (effective.protectedHits.length) {
@@ -1035,7 +1053,10 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
           continue
         }
         resolveProjectPath(ctx.effectiveRoot, path, 'write')
-        if (worktree && !forkPoint) throw new Error('fork-point: missing')
+        if (worktree && !forkPoint) {
+          missingForkPoint = true
+          throw new Error('fork-point: missing')
+        }
         const previous = readGitBaseline(ctx.effectiveRoot, path, forkPoint ?? 'HEAD')
         const existed = previous.content !== null
         beforeContent[path] = {
@@ -1053,6 +1074,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         const forkPoint = worktreeForkPoint(worktree.path)
         worktreeViolation = true
         if (!forkPoint) {
+          missingForkPoint = true
           worktreeBlocked = ['fork-point: missing']
           throw new Error('fork-point: missing')
         }
@@ -1081,10 +1103,14 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       const blocked = [
         ...new Set([...attempted.filter((p) => !ctx.task.output.includes(p)), ...worktreeBlocked]),
       ]
-      log.contractViolation(blocked)
+      if (missingForkPoint) {
+        keepVerifyFirst()
+        log.error(e.message)
+      } else log.contractViolation(blocked)
+      const exhausted = ctx.task.retry_count + 1 >= MAX_RETRIES
       const runId = insertRun({
         roles_json: rolesJson(),
-        failure_kind: 'contract',
+        failure_kind: missingForkPoint ? 'unexpected' : 'contract',
         ...(approvalRunStarted ? { id: approvalRunId } : {}),
         project_id: runProjectId,
         cli_session_id: outcome?.cliSessionId ?? null,
@@ -1124,13 +1150,16 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       runInserted = true
       return {
         ...failureStatus(
-          ctx.task.retry_count + 1 >= MAX_RETRIES ? 'paused' : 'failed',
-          ctx.task.retry_count + 1 >= MAX_RETRIES ? 'exhausted' : undefined,
+          missingForkPoint || exhausted ? 'paused' : 'failed',
+          !missingForkPoint && exhausted ? 'exhausted' : undefined,
+          missingForkPoint,
         ),
         runId,
         ...preserveAttempt(
-          `contract violation: ${worktreeViolation ? e.message : blocked.join(', ')}`,
-          ctx.task.retry_count + 1 >= MAX_RETRIES,
+          missingForkPoint
+            ? `Fallo del arnés: ${e.message}`
+            : `contract violation: ${worktreeViolation ? e.message : blocked.join(', ')}`,
+          missingForkPoint || exhausted,
         ),
         filesWritten: [],
         filesBlocked: blocked,
@@ -1516,7 +1545,10 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         ) ?? failedChecks[0]
       if (firstFail && browserUnavailable(firstFail)) {
         // El navegador es del sistema: no cuenta como intento, no vuelve al agente y no pasa por el juez.
-        const recovery = preserveAttempt(firstFail.stdout.trim(), true)
+        keepVerifyFirst()
+        const reason =
+          firstFail.stdout.trim() || firstFail.stderr.trim() || 'Navegador no disponible'
+        const recovery = preserveAttempt(reason, true)
         const elapsedBrowser = Math.round(performance.now() - t0)
         const runId = insertRun({
           roles_json: rolesJson(),
@@ -1561,7 +1593,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         })
         runInserted = true
         return {
-          ...failureStatus('paused'),
+          ...failureStatus('paused', undefined, true),
           failureKind: 'browser',
           runId,
           ...recovery,
@@ -1795,58 +1827,16 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
             ...(qaChangedPaths ? { changedPaths: qaChangedPaths } : {}),
           }),
         )
-      } catch (e: any) {
-        keepVerifyFirst()
-        const reason = harnessText('qa-unavailable', {
-          error: e instanceof Error ? e.message : String(e),
-        })
-        const runId = insertRun({
-          roles_json: rolesJson(),
-          failure_kind: 'unexpected',
-          integrity_json: integrityJson,
-          id: approvalRunId,
-          project_id: runProjectId,
-          cli_session_id: outcome?.cliSessionId ?? null,
-          executor_reply: outcome?.finalText ?? null,
-          task_id: ctx.task.id,
-          prompt: ctx.task.description,
-          task_class: ctx.taskClass,
-          model: ctx.model,
-          provider: ctx.provider.name,
-          skill_id: ctx.task.skill ?? null,
-          allowed_outputs: JSON.stringify(declaredOutputs),
-          files_attempted: JSON.stringify(contractResult.filesAttempted),
-          files_authorized: JSON.stringify(contractResult.filesAuthorized),
-          files_blocked: JSON.stringify(contractResult.filesBlocked),
-          snapshot_before: JSON.stringify(before),
-          snapshot_after: JSON.stringify(after),
-          qa_verdict: null,
-          qa_reason: reason,
-          qa_model: qaJudge?.model ?? null,
-          checks_json: JSON.stringify(checksResults),
-          file_diffs: JSON.stringify(
-            computeFileDiffs(beforeContent, contractResult.written, after),
-          ),
-          cost_breakdown_json: breakdownJson,
-          status: 'failed',
-          input_tokens: llmResponse.inputTokens,
-          output_tokens: llmResponse.outputTokens,
-          usd_cost: cost,
-          usd_unknown: outcome?.usdUnknown,
-          elapsed_ms: Math.round(performance.now() - t0),
-          result: withOutputWarning(reason),
-        })
-        runInserted = true
-        log.info(reason)
-        return {
-          ...failureStatus('paused'),
-          runId,
-          ...preserveAttempt(reason, true),
-          filesWritten: contractResult.written.map(({ path }) => path),
-          filesBlocked: [],
-          cost: { ...llmResponse, usd: cost, usdUnknown: outcome?.usdUnknown },
-          elapsedMs: Math.round(performance.now() - t0),
-          contextWarnings: ctx.contextWarnings,
+      } catch (e: unknown) {
+        const error = e instanceof Error ? e.message : String(e)
+        qa = {
+          verdict: 'fail',
+          reason: error,
+          invalidResponse: error,
+          model: qaJudge.model,
+          inputTokens: 0,
+          outputTokens: 0,
+          usd: 0,
         }
       }
     }
@@ -1873,6 +1863,57 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     const totalTokens = {
       inputTokens: llmResponse.inputTokens + qa.inputTokens,
       outputTokens: llmResponse.outputTokens + qa.outputTokens,
+    }
+
+    if (qa.invalidResponse !== undefined) {
+      keepVerifyFirst()
+      const reason = harnessText('qa-unavailable', { error: qa.invalidResponse })
+      const runId = insertRun({
+        roles_json: rolesJson(),
+        failure_kind: 'unexpected',
+        integrity_json: integrityJson,
+        id: approvalRunId,
+        project_id: runProjectId,
+        cli_session_id: outcome?.cliSessionId ?? null,
+        executor_reply: outcome?.finalText ?? null,
+        task_id: ctx.task.id,
+        prompt: ctx.task.description,
+        task_class: ctx.taskClass,
+        model: ctx.model,
+        provider: ctx.provider.name,
+        skill_id: ctx.task.skill ?? null,
+        allowed_outputs: JSON.stringify(declaredOutputs),
+        files_attempted: JSON.stringify(contractResult.filesAttempted),
+        files_authorized: JSON.stringify(contractResult.filesAuthorized),
+        files_blocked: JSON.stringify(contractResult.filesBlocked),
+        snapshot_before: JSON.stringify(before),
+        snapshot_after: JSON.stringify(after),
+        qa_verdict: null,
+        qa_reason: reason,
+        qa_model: qaJudge?.model ?? null,
+        checks_json: JSON.stringify(checksResults),
+        file_diffs: JSON.stringify(computeFileDiffs(beforeContent, contractResult.written, after)),
+        cost_breakdown_json: finalBreakdownJson,
+        status: 'failed',
+        input_tokens: totalTokens.inputTokens,
+        output_tokens: totalTokens.outputTokens,
+        usd_cost: totalCost,
+        usd_unknown: outcome?.usdUnknown,
+        elapsed_ms: Math.round(performance.now() - t0),
+        result: withOutputWarning(reason),
+      })
+      runInserted = true
+      log.info(reason)
+      return {
+        ...failureStatus('paused', undefined, true),
+        runId,
+        ...preserveAttempt(reason, true),
+        filesWritten: contractResult.written.map(({ path }) => path),
+        filesBlocked: [],
+        cost: { ...totalTokens, usd: totalCost, usdUnknown: outcome?.usdUnknown },
+        elapsedMs: Math.round(performance.now() - t0),
+        contextWarnings: ctx.contextWarnings,
+      }
     }
 
     const allCriteriaJson = () => {
@@ -2142,10 +2183,18 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     const inputTokens = unknownCost ? (outcome?.inputTokens ?? 0) : 0
     const outputTokens = unknownCost ? (outcome?.outputTokens ?? 0) : 0
     const mergeConflict = e instanceof MergeConflictError
-    const reason = mergeConflict ? e.message : harnessText('unexpected', { message: e.message })
+    const missingForkPoint = e instanceof MissingForkPointError
+    const reason = missingForkPoint
+      ? `Fallo del arnés: ${e.message}`
+      : mergeConflict
+        ? e.message
+        : harnessText('unexpected', { message: e.message })
     let preserved: { resume?: Task['resume']; saved_attempt?: string; retryReason: string }
     try {
-      preserved = preserveAttempt(reason)
+      if (missingForkPoint) {
+        keepVerifyFirst()
+        preserved = { resume: t.resume, saved_attempt: t.saved_attempt, retryReason: reason }
+      } else preserved = preserveAttempt(reason)
     } catch (saveError) {
       preserved = {
         resume: t.resume,
@@ -2201,7 +2250,15 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       }
     }
     return {
-      ...failureStatus(mergeConflict && t.retry_count + 1 < MAX_RETRIES ? 'retry' : 'failed'),
+      ...failureStatus(
+        missingForkPoint
+          ? 'paused'
+          : mergeConflict && t.retry_count + 1 < MAX_RETRIES
+            ? 'retry'
+            : 'failed',
+        undefined,
+        missingForkPoint,
+      ),
       runId,
       ...preserved,
       filesWritten: [],

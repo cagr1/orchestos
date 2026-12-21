@@ -715,3 +715,38 @@ describe('runQA and parseVerdict', () => {
     expect(withoutScope.verdict).toBe('fail')
   })
 })
+
+describe('NAT.5.1 respuestas del juez', () => {
+  const base = {
+    description: 'Write out.txt',
+    output: ['out.txt'],
+    written: [{ path: 'out.txt', content: 'actual' }],
+    model: 'test-model',
+    checksResults: [],
+  }
+
+  it('un pass sin motivo ni criterios es respuesta inválida, no aprobación', async () => {
+    const result = await runQA({ ...base, provider: providerReply('{"verdict":"pass"}') })
+    expect(result.verdict).toBe('fail')
+    expect(result.invalidResponse).toBe('QA pass must include a reason')
+  })
+
+  it('un criterio rechazado vale aunque otro traiga evidencia inventada', async () => {
+    const result = await runQA({
+      ...base,
+      acceptance_criteria: ['A', 'B'],
+      provider: providerReply(
+        JSON.stringify({
+          verdict: 'fail',
+          reason: 'A missing',
+          criteria: [
+            { text: 'A', pass: false },
+            { text: 'B', pass: true, evidence: { file: 'out.txt', quote: 'invented' } },
+          ],
+        }),
+      ),
+    })
+    expect(result.verdict).toBe('fail')
+    expect(result.invalidResponse).toBeUndefined()
+  })
+})

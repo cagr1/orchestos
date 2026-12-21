@@ -50,6 +50,7 @@ export function normalizeCriterionText(text: string): string {
 interface QAVerdict {
   verdict: 'pass' | 'fail'
   reason: string
+  invalidResponse?: string
   criteria?: QACriterionResult[]
   inputTokens: number
   outputTokens: number
@@ -252,6 +253,7 @@ export async function runQA(opts: {
   return {
     verdict: parsed.verdict,
     reason: parsed.reason,
+    ...(parsed.invalidResponse ? { invalidResponse: parsed.invalidResponse } : {}),
     criteria: parsed.criteria,
     inputTokens: resp.inputTokens,
     outputTokens: resp.outputTokens,
@@ -278,18 +280,32 @@ function parseVerdict(
   screenshots: readonly string[],
   previews: Record<string, string> = {},
   seesImages = true,
-): { verdict: 'pass' | 'fail'; reason: string; criteria?: QACriterionResult[] } {
+): Pick<QAVerdict, 'verdict' | 'reason' | 'criteria' | 'invalidResponse'> {
+  const invalid = (reason: string) => ({
+    verdict: 'fail' as const,
+    reason,
+    invalidResponse: reason,
+  })
   const parsed = parseCompleteJson(raw)
   if (parsed.parseError) {
-    return { verdict: 'fail', reason: `QA response not parseable: ${raw.slice(0, 200)}` }
+    return invalid(`QA response not parseable: ${raw.slice(0, 200)}`)
   }
   const obj = parsed.value
   if (obj === null || typeof obj !== 'object' || Array.isArray(obj)) {
-    return { verdict: 'fail', reason: 'QA response must be a JSON object' }
+    return invalid('QA response must be a JSON object')
   }
   const o = obj as Record<string, unknown>
-  const v = o.verdict === 'pass' ? 'pass' : 'fail'
   let reason = typeof o.reason === 'string' ? o.reason : '(no reason)'
+  if (o.verdict !== 'pass' && o.verdict !== 'fail')
+    return { ...invalid('QA response must include a pass or fail verdict'), reason }
+  // Without criteria the reason is the only evidence a pass carries.
+  if (
+    o.verdict === 'pass' &&
+    !(typeof o.reason === 'string' && o.reason.trim()) &&
+    !(Array.isArray(o.criteria) && o.criteria.length)
+  )
+    return invalid('QA pass must include a reason')
+  const v = o.verdict
 
   const expectedCriteriaCount = expectedCriteria.length
   if (expectedCriteriaCount === 0) return { verdict: v, reason }
@@ -299,16 +315,14 @@ function parseVerdict(
     expectedCriteria.some(({ text }) => !text.trim())
   ) {
     return {
-      verdict: 'fail',
-      reason: 'Original QA criteria must be non-empty and unique',
+      ...invalid('Original QA criteria must be non-empty and unique'),
       criteria: [],
     }
   }
 
   if (!Array.isArray(o.criteria) || o.criteria.length !== expectedCriteriaCount) {
     return {
-      verdict: 'fail',
-      reason: `QA response must include exactly ${expectedCriteriaCount} criterion results`,
+      ...invalid(`QA response must include exactly ${expectedCriteriaCount} criterion results`),
       criteria: [],
     }
   }
@@ -322,6 +336,8 @@ function parseVerdict(
   )
 
   let identityMismatch = false
+  let invalidCriterion: string | undefined
+  let validRejection = false
   const criteria: QACriterionResult[] = (o.criteria as unknown[]).map((c, index) => {
     const { text: expectedText, kind } = expectedCriteria[index]!
     if (c === null || typeof c !== 'object' || Array.isArray(c)) {
@@ -363,6 +379,10 @@ function parseVerdict(
         ? screenshots.includes(evidence.file) || quotesWrittenFile || namesWrittenImage
         : quotesWrittenFile || namesWrittenImage)
     const pass = matchesOriginal && cr.pass === true && evidenceIsReal
+    if (matchesOriginal && cr.pass === false) validRejection = true
+    if (typeof cr.pass !== 'boolean' || (cr.pass && !evidenceIsReal)) {
+      invalidCriterion ??= `QA criterion ${index + 1} must include a boolean result and valid evidence for a pass`
+    }
     return {
       text: expectedText,
       kind,
@@ -382,6 +402,10 @@ function parseVerdict(
     verdict,
     reason,
     criteria,
+    // A criterion the judge validly rejected is a product defect even if another one is malformed.
+    ...(identityMismatch || (invalidCriterion && !validRejection)
+      ? { invalidResponse: identityMismatch ? reason : invalidCriterion }
+      : {}),
   }
 }
 

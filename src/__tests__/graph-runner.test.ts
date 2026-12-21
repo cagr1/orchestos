@@ -526,30 +526,6 @@ describe('runGraph (D1)', () => {
     expect(result.tasks[0]).toMatchObject({ id: 'already-done', outcome: 'completed' })
   })
 
-  it('allows only one rate-limit requeue before pausing', async () => {
-    writeTasks(tmpDir, [makeTask('rate-limited')])
-    runTaskMock.mockImplementation(async (opts: any) => failedResult(opts.task.id))
-    diagnoseTaskMock.mockResolvedValue({
-      taskId: 'rate-limited',
-      pattern: 'rate_limit',
-      confidence: 'high',
-      suggestion: 'wait and retry',
-      details: '',
-      usdCost: 0.005,
-    })
-
-    const realSetTimeout = globalThis.setTimeout
-    globalThis.setTimeout = ((fn: any, _ms: number, ...args: any[]) =>
-      realSetTimeout(fn, 1, ...args)) as typeof globalThis.setTimeout
-    try {
-      const result = await runGraph(makeOpts(tmpDir))
-      expect(result.tasks[0]?.outcome).toBe('paused')
-      expect(result.tasks[0]?.error).toBe('mock failure in harness')
-    } finally {
-      globalThis.setTimeout = realSetTimeout
-    }
-  })
-
   it('falls back to an unknown diagnosis when the diagnosis provider throws', async () => {
     writeTasks(tmpDir, [makeTask('a'), makeTask('b', ['a'])])
     runTaskMock.mockImplementation(async (opts: any) => failedResult(opts.task.id))
@@ -561,48 +537,24 @@ describe('runGraph (D1)', () => {
     expect(result.tasks.find((t) => t.id === 'b')?.outcome).toBe('pending')
   })
 
-  // ── Diagnose-guided retry ─────────────────────────────────────────────────
-
-  it('diagnose rate_limit → task is requeued and completes as rate_limited_then_completed', async () => {
-    writeTasks(tmpDir, [makeTask('a')])
-
-    let aCalls = 0
-    runTaskMock.mockImplementation(async (opts: any) => {
-      if (opts.task.id === 'a') {
-        aCalls++
-        // First 3 calls: fail (needs MAX_RETRIES=3 attempts to hit permanent)
-        if (aCalls <= 3) return failedResult('a')
-        // 4th call (after rate_limit requeue): succeed
-        return doneResult('a')
-      }
-      return doneResult(opts.task.id)
-    })
-
+  it('a rate-limit diagnosis does not reset an exhausted budget', async () => {
+    writeTasks(tmpDir, [{ ...makeTask('a'), retry_count: 1 }])
+    runTaskMock.mockImplementation(async () => failedResult('a'))
     diagnoseTaskMock.mockResolvedValue({
       taskId: 'a',
       pattern: 'rate_limit',
       confidence: 'high',
-      suggestion: 'wait 10s and retry',
+      suggestion: 'wait and retry',
       details: 'provider rate limited',
       usdCost: 0.005,
     })
 
-    // Speed up the graph-runner's internal sleep (RATE_LIMIT_REQUEUE_DELAY_MS = 10s → 1ms)
-    const realSetTimeout = globalThis.setTimeout
-    globalThis.setTimeout = ((fn: any, _ms: number, ...args: any[]) =>
-      realSetTimeout(fn, 1, ...args)) as typeof globalThis.setTimeout
-    try {
-      const result = await runGraph(makeOpts(tmpDir))
+    const result = await runGraph(makeOpts(tmpDir))
 
-      const a = result.tasks.find((t) => t.id === 'a')!
-      expect(a.outcome).toBe('rate_limited_then_completed')
-      // Cost should include failed attempts + diagnose + successful attempt
-      expect(a.usd_cost).toBeGreaterThan(0)
-      expect(result.autonomy_metric).toBe(1)
-      expect(result.circuit_break_reason).toBeUndefined()
-    } finally {
-      globalThis.setTimeout = realSetTimeout
-    }
+    expect(result.tasks[0]?.outcome).toBe('paused')
+    expect(fakeLoadTasks(tmpDir).tasks[0]?.retry_count).toBe(3)
+    expect(runTaskMock).toHaveBeenCalledTimes(2)
+    expect(diagnoseTaskMock).toHaveBeenCalledTimes(1)
   })
 
   it('diagnose non-rate_limit (unknown) → task stays paused, no requeue', async () => {

@@ -1,7 +1,5 @@
-import type { FailurePattern } from '../agents/diagnose.ts'
 import { diagnoseTask } from '../agents/diagnose.ts'
 import type { OrcheConfig } from '../config/schema.ts'
-import { harnessText } from '../prompts/run-text.ts'
 import {
   loadTasks as loadTasksReal,
   updateTaskStatus as updateTaskStatusReal,
@@ -17,7 +15,6 @@ import { resolveSandboxMode, type SandboxMode } from './sandbox-policy.ts'
 // ---------------------------------------------------------------------------
 
 const GRAPH_MAX_ITERATIONS = 200
-const RATE_LIMIT_REQUEUE_DELAY_MS = 10_000
 /** Aviso informativo de costo de sesión, alineado con el cost_notice de context-monitor ($5). */
 const COST_NOTICE_THRESHOLD_USD = 5
 
@@ -110,8 +107,6 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
   let totalMs = 0
   let circuitBreakReason: string | undefined
 
-  const requeuedForRateLimit = new Set<string>()
-
   const startedAt = Date.now()
 
   const markUnknownCost = () => {
@@ -186,25 +181,21 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
       if (circuitBreakReason) break
 
       const t0 = performance.now()
-      const entry = await executeSingleTask(
-        task,
-        {
-          projectRoot,
-          contextText,
-          projectId,
-          orcheConfig,
-          orcheConfigFound,
-          sandboxMode,
-          keepWorktree,
-          runTaskFn,
-          diagnoseFn,
-          loadTasksFn,
-          updateTaskStatusFn,
-          limitReason,
-          markUnknownCost,
-        },
-        requeuedForRateLimit,
-      )
+      const entry = await executeSingleTask(task, {
+        projectRoot,
+        contextText,
+        projectId,
+        orcheConfig,
+        orcheConfigFound,
+        sandboxMode,
+        keepWorktree,
+        runTaskFn,
+        diagnoseFn,
+        loadTasksFn,
+        updateTaskStatusFn,
+        limitReason,
+        markUnknownCost,
+      })
       entry.elapsed_ms = Math.round(performance.now() - t0)
 
       entries.push(entry)
@@ -224,8 +215,6 @@ export async function runGraph(opts: GraphRunOpts): Promise<GraphRunResult> {
         console.error(`[graph] ⏸ ${task.id} paused — ${entry.error}`)
       } else if (entry.outcome === 'blocked') {
         console.error(`[graph] ⊘ ${task.id} blocked`)
-      } else if (entry.outcome === 'rate_limited_then_completed') {
-        console.error(`[graph] ✓ ${task.id} done (after rate-limit requeue)`)
       } else {
         console.error(`[graph] ✓ ${task.id} done`)
       }
@@ -323,7 +312,6 @@ async function executeSingleTask(
     limitReason: (extraCost: number) => string | undefined
     markUnknownCost: () => void
   },
-  requeuedForRateLimit: Set<string>,
 ): Promise<GraphTaskEntry> {
   const {
     projectRoot,
@@ -346,7 +334,7 @@ async function executeSingleTask(
   }
 
   // Acumuladores de TODOS los intentos: una tarea puede hacer varias llamadas
-  // LLM (retries + requeue de rate_limit) y cada una cuesta dinero. El costo
+  // LLM y cada una cuesta dinero. El costo
   // del circuit breaker depende de sumarlas todas — descartar los intentos
   // intermedios subcontaría el gasto y dejaría que --max-cost nunca dispare.
   let accCost = 0
@@ -403,10 +391,8 @@ async function executeSingleTask(
   // ── Internal retry loop ───────────────────────────────────────────────
   // Each iteration: runTask returns 'retry' while retries remain,
   // 'failed' when exhausted. We loop until 'done' or 'failed'.
-  // Bound covers two full exhaustion cycles (MAX_RETRIES each) because a
-  // rate_limit diagnosis resets retry_count to 0 and starts a fresh cycle
-  // (design.md §2 — at most one requeue per task).
-  for (let attempt = 0; attempt < MAX_RETRIES * 2 + 1; attempt++) {
+  // verify_first can add one verification pass without calling the executor.
+  for (let attempt = 0; attempt < MAX_RETRIES + 1; attempt++) {
     const reason = limitReason(accCost)
     if (reason) {
       persist(taskId, { status: 'pending' })
@@ -519,9 +505,7 @@ async function executeSingleTask(
       })
       return {
         id: taskId,
-        // Si llegó a 'done' tras un requeue por rate_limit, refleja ese camino
-        // en el outcome (antes este caso se reportaba como 'completed' a secas).
-        outcome: requeuedForRateLimit.has(taskId) ? 'rate_limited_then_completed' : 'completed',
+        outcome: 'completed',
         usd_cost: accCost,
         usd_unknown: accCostUnknown,
         tokens: { input: accInput, output: accOutput },
@@ -529,11 +513,7 @@ async function executeSingleTask(
       }
     }
 
-    if (
-      harnessResult.status === 'paused' &&
-      harnessResult.pauseCause !== 'exhausted' &&
-      harnessResult.failureKind !== 'rate-limit'
-    ) {
+    if (harnessResult.status === 'paused' && harnessResult.pauseCause !== 'exhausted') {
       persist(taskId, {
         status: 'paused',
         run_id: harnessResult.runId || currentTask.run_id,
@@ -616,31 +596,15 @@ async function executeSingleTask(
       continue
     }
 
-    // ── Diagnose and apply strategy (design.md §2) ──────────────────────
+    // ── Diagnose the exhausted attempt ──────────────────────
     // AR.3: diagnoseTask hace una llamada LLM real (rol Auxiliary) — su costo cuenta
     // para el circuit breaker igual que cualquier otra llamada del grafo.
-    let diag: { pattern: FailurePattern; suggestion: string; details: string }
     try {
       const full = await diagnoseFn(taskId, projectRoot)
-      diag = { pattern: full.pattern, suggestion: full.suggestion, details: full.details }
       accCost += full.usdCost
-      console.error(`  [diagnose] ${diag.pattern} (${full.confidence}) — ${diag.suggestion}`)
+      console.error(`  [diagnose] ${full.pattern} (${full.confidence}) — ${full.suggestion}`)
     } catch {
-      diag = { pattern: 'unknown', suggestion: 'diagnosis unavailable', details: '' }
       console.error(`  [diagnose] unavailable`)
-    }
-
-    // rate_limit → one requeue with backoff (design.md §2)
-    if (diag.pattern === 'rate_limit' && !requeuedForRateLimit.has(taskId)) {
-      requeuedForRateLimit.add(taskId)
-      persist(taskId, {
-        status: 'pending',
-        retry_count: 0,
-        retry_reason: harnessText('rate-limit-requeue'),
-      })
-      console.error(`  ⏳ rate_limit → requeue after ${RATE_LIMIT_REQUEUE_DELAY_MS}ms`)
-      await sleep(RATE_LIMIT_REQUEUE_DELAY_MS)
-      continue
     }
 
     return {
@@ -665,10 +629,6 @@ async function executeSingleTask(
     tokens: { input: accInput, output: accOutput },
     elapsed_ms: 0,
   }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 function waitingOnPaused(tasks: Task[], id: string, visited = new Set<string>()): boolean {

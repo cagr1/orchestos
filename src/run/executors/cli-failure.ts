@@ -45,7 +45,12 @@ export function classifyCliFailure(text: string): CliNoticeKind {
   )
     return 'invalid-model'
   if (/timed out|timeout|time limit|límite de tiempo/i.test(text)) return 'timeout'
-  if (/exited|process.exit|no result event/i.test(text)) return 'process-exit'
+  if (
+    /exited|process.exit|no result event|^codex produced no turn\.completed event|^the agent stopped before finishing$|^failed to spawn claude code:/i.test(
+      text,
+    )
+  )
+    return 'process-exit'
   return 'unknown'
 }
 
