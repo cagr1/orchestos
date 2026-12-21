@@ -32,15 +32,15 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   Falta: la verificación del plan madre en Prueba6 (etapa 3).
 - [ ] **NAT — Harness nativo: guiar a los agentes, no apretarlos.** (Carlos 12-18, GO) Cada CLI corre como en su
   terminal; OrchestOS añade worktree, aprobación, verificación y revisión. Toda diferencia con el CLI nativo justifica
-  qué protege y tiene un test. Auditoría: `docs/done/evidence/DIAG-harness-macro-astra.md`. NAT.1 cerrado (`docs/done/bloque-NAT.md`).
-  - [ ] NAT.2 — Medir la frontera real (escritura fuera, secretos, symlinks) antes de abrir herramientas.
+  qué protege y tiene un test. Auditoría: `docs/done/evidence/DIAG-harness-macro-astra.md`. NAT.1 y NAT.2 cerrados (`docs/done/bloque-NAT.md`).
   - [ ] NAT.3 — Devolver herramientas, plugins y MCP (`--tools`, `--disallowedTools Agent`, `--strict-mcp-config`,
     `features.plugins=false`). Gate: nativo vs OrchestOS con skill, MCP, web, imagen y subagente.
   - [ ] NAT.4 — Recortar el texto inyectado a meta, criterios y estado; unificar superficies. Gate: mismas tareas,
     mismos criterios, se mide el resultado.
   - [ ] NAT.5 — Recuperación, integridad y presupuesto de intentos por causa. Gate: fallos inyectados conservan el
     trabajo y dan la causa correcta.
-    Incluye (qa NAT.1): los hilos de tarea de Codex quedan en `~/.codex/sessions` y la retención los salta como
+    Incluye (NAT.2): en OpenCode supervisado, rechazar una aprobación aborta toda la tarea ("Step interrupted")
+    en vez de dejar que el modelo siga con el resto. Incluye (qa NAT.1): los hilos de tarea de Codex quedan en `~/.codex/sessions` y la retención los salta como
     `codex-missing` al borrar el worktree (`src/storage/scan.ts:395`, `retention.ts:35`).
 - [ ] **VER.5.4 — OpenCode reanuda su sesión al reintentar.** (hallazgo qa 12-17) Con `resume.session_id`, las dos
   rutas de OpenCode (`opencode run` y el servidor con aprobaciones) abren una sesión nueva: el agente rehace contexto

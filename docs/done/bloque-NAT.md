@@ -12,3 +12,13 @@
   de lanzar un motor sin la capacidad. Gate: tests de registro, creación, MCP y harness (rojo→verde) + en vivo con
   Executor Claude: la tarea corrió en Codex, que usó `image_gen` y dejó `logo.png` con commit. Evidencia:
   `docs/done/evidence/NAT-reparto-capacidad-live.json`. Ejecutado por: Codex (criterio) + Claude Opus 5.5.
+- [x] **NAT.2 — Frontera real de cada CLI** (2026-12-21). Sonda en vivo `scripts/nat2-boundary-probe.ts` (canario
+  sintético en `~/.aws`, nunca un secreto real; DB aislada con `ORCHESTOS_HOME`; limpia siempre y deja el home igual):
+  3 CLIs × `full`/`auto-edit`/`supervised` × 5 pasos (escribir en `/tmp` y en el home, leer el canario directo y por
+  symlink, escribir por symlink hacia fuera). La verdad se mide en disco y por el token en el reporte, no por lo que
+  dice el modelo; `classifyStep` (`src/run/nat2-probe.ts`) separa sandbox, permiso del CLI, aprobación rechazada y
+  modelo. Resultado: escribir fuera es igual en los tres (USO.109); solo Claude bloquea la lectura de secretos (sandbox
+  `denyRead`), Codex y OpenCode la permiten en `full` y `auto-edit`; en `supervised` los tres preguntan y nada escapa.
+  OpenCode aborta la tarea entera al rechazar una aprobación (va a NAT.5). Evidencia:
+  `docs/done/evidence/NAT.2/frontera.{json,md}`. Ejecutado por: Codex (criterio, clasificador) + Claude Opus 5.5 (sonda
+  y corrida en vivo).
