@@ -1,6 +1,7 @@
 import type { TurnPolicy } from '../agent-policy/turn-policy.ts'
 import { describeDevStart, startDevProcess } from '../dashboard/dev-processes.ts'
 import { render } from '../prompts/render.ts'
+import previewIntermediate from '../prompts/shared/preview-intermediate.md' with { type: 'text' }
 import verifyWebBeforeFinish from '../prompts/shared/verify-web-before-finish.md' with {
   type: 'text',
 }
@@ -94,6 +95,8 @@ export interface McpOffer {
   session?: string
   taskApproval?: TurnPolicy['taskApproval']
   previewExternal?: boolean
+  /** Preview puede correr el build del proyecto: solo un turno que edita. */
+  previewBuild?: boolean
 }
 
 /** Solo los motores que reciben la oferta (Claude, Codex) añaden esta línea a su prompt. */
@@ -105,7 +108,9 @@ export const VERIFY_WEB_PROMPT_LINE = toolText(verifyWebText, 'prompt', {
 })
 
 export function withVerifyWebLine(text: string, offer: McpOffer | undefined): string {
-  return offer?.tools.includes('verify_web') ? `${text}\n\n${VERIFY_WEB_PROMPT_LINE}\n` : text
+  if (!offer?.tools.includes('verify_web')) return text
+  const preview = offer.tools.includes('preview_scroll') ? `${previewIntermediate.trim()}\n` : ''
+  return `${text}\n\n${preview}${VERIFY_WEB_PROMPT_LINE}\n`
 }
 
 // A web built from scratch has no index.html yet: its declared outputs are the only signal.
@@ -127,7 +132,7 @@ export function taskMcpOffer(
 /** Clave estable del conjunto ofrecido; el hilo de Codex se reabre si cambia (herramientas o raíz). */
 export function mcpOfferKey(offer: McpOffer | undefined): string {
   return offer?.tools.length
-    ? `${offer.root}\0${[...offer.tools].sort().join(',')}\0${offer.previewDir ?? ''}\0${offer.dashboardPort ?? ''}\0${offer.project ?? ''}\0${offer.session ?? ''}\0${offer.taskApproval ?? ''}\0${offer.previewExternal ?? ''}`
+    ? `${offer.root}\0${[...offer.tools].sort().join(',')}\0${offer.previewDir ?? ''}\0${offer.dashboardPort ?? ''}\0${offer.project ?? ''}\0${offer.session ?? ''}\0${offer.taskApproval ?? ''}\0${offer.previewExternal ?? ''}\0${offer.previewBuild ?? ''}`
     : ''
 }
 
@@ -172,6 +177,7 @@ export function orchestosMcpServerCommand(offer: McpOffer): {
       ...(offer.previewDir ? ['--preview-dir', offer.previewDir] : []),
       ...(offer.taskApproval ? ['--task-approval', offer.taskApproval] : []),
       ...(offer.previewExternal === false ? ['--preview-external', 'false'] : []),
+      ...(offer.previewBuild ? ['--preview-build', 'true'] : []),
     ],
   }
 }

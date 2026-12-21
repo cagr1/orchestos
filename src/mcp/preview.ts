@@ -8,14 +8,20 @@ import { validPreviewShotName } from '../preview/paths.ts'
 import { toolText } from '../prompts/tool-text.ts'
 import clickText from '../prompts/tools/preview_click.md' with { type: 'text' }
 import consoleText from '../prompts/tools/preview_console.md' with { type: 'text' }
+import evaluateText from '../prompts/tools/preview_evaluate.md' with { type: 'text' }
 import navigateText from '../prompts/tools/preview_navigate.md' with { type: 'text' }
 import screenshotText from '../prompts/tools/preview_screenshot.md' with { type: 'text' }
+import scrollText from '../prompts/tools/preview_scroll.md' with { type: 'text' }
+import { scrollPreview } from './preview-scroll.ts'
+import { PreviewSite } from './preview-site.ts'
 
 export const PREVIEW_TOOLS = [
   'preview_navigate',
   'preview_screenshot',
   'preview_console',
   'preview_click',
+  'preview_scroll',
+  'preview_evaluate',
 ] as const
 export const NO_PREVIEW_URL = toolText(navigateText, 'missing URL')
 const ALLOWED_URLS_ONLY = toolText(navigateText, 'disallowed URL')
@@ -33,7 +39,10 @@ export function previewToolDefinitions(previewExternal = true) {
       }),
       inputSchema: {
         type: 'object',
-        properties: { url: { type: 'string' } },
+        properties: {
+          url: { type: 'string' },
+          width: { type: 'integer', minimum: 320, maximum: 1920 },
+        },
         additionalProperties: false,
       },
     },
@@ -60,6 +69,34 @@ export function previewToolDefinitions(previewExternal = true) {
         additionalProperties: false,
       },
     },
+    {
+      name: 'preview_scroll',
+      description: toolText(scrollText, 'description'),
+      inputSchema: {
+        type: 'object',
+        properties: {
+          selector: { type: 'string' },
+          progress: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 6,
+            items: { type: 'number', minimum: 0, maximum: 1 },
+          },
+        },
+        required: ['progress'],
+        additionalProperties: false,
+      },
+    },
+    {
+      name: 'preview_evaluate',
+      description: toolText(evaluateText, 'description'),
+      inputSchema: {
+        type: 'object',
+        properties: { expression: { type: 'string' } },
+        required: ['expression'],
+        additionalProperties: false,
+      },
+    },
   ]
 }
 
@@ -83,7 +120,7 @@ const launchBrowser: PreviewBrowserFactory = async () => {
     })
     return { browser, page }
   } catch (error) {
-    await browser.close()
+    void browser.close().catch(() => {})
     throw error
   }
 }
@@ -95,19 +132,28 @@ export class PreviewSession {
   private blocked = false
   private navigated = false
   private connectionRefused = false
+  private readonly site?: PreviewSite
+  private operation?: AbortController
 
   constructor(
     private dir: string,
     private factory: PreviewBrowserFactory = launchBrowser,
-  ) {}
+    private options: { root?: string; task?: boolean; build?: boolean } = {},
+  ) {
+    if (options.root) this.site = new PreviewSite(options.root, options.build)
+  }
 
   private record(message: string) {
     if (this.errors.length < 100) this.errors.push(message.slice(0, 500))
   }
 
-  private async open(): Promise<Page> {
+  private async open(signal: AbortSignal): Promise<Page> {
     if (this.page) return this.page
     const { browser, page } = await this.factory()
+    if (signal.aborted) {
+      void browser.close().catch(() => {})
+      signal.throwIfAborted()
+    }
     this.browser = browser
     this.page = page
     const context = page.context()
@@ -128,7 +174,7 @@ export class PreviewSession {
       for (let hop = 0; hop <= 10; hop++) {
         let response: APIResponse
         try {
-          response = await route.fetch({ url: current, maxRedirects: 0 })
+          response = await route.fetch({ url: current, maxRedirects: 0, timeout: 5_000 })
         } catch (error) {
           if (/ERR_CONNECTION_REFUSED|ECONNREFUSED|Connection refused/i.test(String(error))) {
             this.connectionRefused = true
@@ -193,20 +239,41 @@ export class PreviewSession {
     if (this.blocked || !allowedPreviewUrl(page.url())) throw new Error(ALLOWED_URLS_ONLY)
   }
 
-  private async navigate(input?: string) {
-    let value = input
-    if (value === undefined) {
-      try {
-        value = await readFile(join(this.dir, 'url'), 'utf8')
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  private async navigate(signal: AbortSignal, input?: string, width = 1280) {
+    const route = input?.trim()
+    if (route && /^[/][\\/]/.test(route)) throw new Error(ALLOWED_URLS_ONLY)
+    const isRoute = route?.startsWith('/') ?? false
+    const useProject = route === undefined || isRoute
+    let value = route
+    if (useProject) {
+      let saved: string | undefined
+      if (!this.options.task) {
+        try {
+          saved = await readFile(join(this.dir, 'url'), 'utf8')
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+        }
       }
+      const base = saved?.trim() || (await this.site?.url(signal))
+      if (!base) throw new Error(NO_PREVIEW_URL)
+      const local = localPreviewUrl(base)
+      if (!local) throw new Error(ALLOWED_URLS_ONLY)
+      if (isRoute && route) {
+        const resolved = new URL(route, local)
+        if (resolved.origin !== new URL(local).origin) throw new Error(ALLOWED_URLS_ONLY)
+        value = resolved.href
+      } else value = local
     }
-    if (!value?.trim()) throw new Error(NO_PREVIEW_URL)
+    if (!value) throw new Error(NO_PREVIEW_URL)
     const localUrl = localPreviewUrl(value)
     const url = localUrl ?? referenceUrl(value)
     if (!url) throw new Error(ALLOWED_URLS_ONLY)
-    const page = await this.open()
+    signal.throwIfAborted()
+    const page = await this.open(signal)
+    const height = width <= 480 ? 844 : 800
+    const viewport = page.viewportSize()
+    if (viewport?.width !== width || viewport.height !== height)
+      await page.setViewportSize({ width, height })
     // Un documento abortado deja a Chromium navegando a chrome-error:// un instante después;
     // sin esperarla, la siguiente navegación se interrumpe.
     if (this.blocked)
@@ -216,13 +283,14 @@ export class PreviewSession {
     this.errors = []
     this.blocked = false
     this.navigated = false
-    if (input !== undefined && localUrl) {
+    if (!useProject && localUrl && !this.options.task) {
       await mkdir(this.dir, { recursive: true })
       await writeFile(join(this.dir, 'url'), `${localUrl}\n`)
     }
     const deadline = Date.now() + 60_000
     let response: PageResponse | null
     while (true) {
+      signal.throwIfAborted()
       try {
         this.connectionRefused = false
         response = await page.goto(url, { timeout: Math.max(1, deadline - Date.now()) })
@@ -239,20 +307,75 @@ export class PreviewSession {
       }
     }
     this.assertAllowed(page)
+    const title = await page.title()
+    signal.throwIfAborted()
+    this.assertAllowed(page)
     this.navigated = true
-    return { title: await page.title(), url: page.url(), status: response?.status() ?? null }
+    return { title, url: page.url(), status: response?.status() ?? null }
   }
 
   async call(name: string, input: unknown) {
+    if (this.operation)
+      return {
+        content: [{ type: 'text' as const, text: 'Preview is busy' }],
+        isError: true,
+      }
+    const operation = new AbortController()
+    this.operation = operation
+    const { signal } = operation
+    const mayNavigate =
+      name === 'preview_navigate' ||
+      (!this.navigated && !['preview_evaluate', 'preview_console'].includes(name))
+    const seconds = mayNavigate
+      ? 110
+      : name === 'preview_scroll'
+        ? 30
+        : name === 'preview_click'
+          ? 12
+          : 10
+    const timer = setTimeout(
+      () => operation.abort(new Error(`Preview timed out after ${seconds} seconds`)),
+      seconds * 1000,
+    )
+    try {
+      return await Promise.race([
+        new Promise<never>((_, reject) =>
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
+        ),
+        this.run(name, input, signal),
+      ])
+    } catch (error) {
+      if (signal.aborted) void this.resetBrowser().catch(() => {})
+      return {
+        content: [
+          { type: 'text' as const, text: error instanceof Error ? error.message : String(error) },
+        ],
+        isError: true,
+      }
+    } finally {
+      clearTimeout(timer)
+      this.operation = undefined
+    }
+  }
+
+  private async run(name: string, input: unknown, signal: AbortSignal) {
     const text = (value: string, isError = false) => ({
       content: [{ type: 'text' as const, text: value }],
       isError,
     })
     try {
       if (name === 'preview_navigate') {
-        const args = check(z.object({ url: z.string().optional() }).strict(), input ?? {})
+        const args = check(
+          z
+            .object({
+              url: z.string().optional(),
+              width: z.number().int().min(320).max(1920).optional(),
+            })
+            .strict(),
+          input ?? {},
+        )
         if (!args.ok) throw new Error(args.error)
-        return text(JSON.stringify(await this.navigate(args.data.url)))
+        return text(JSON.stringify(await this.navigate(signal, args.data.url, args.data.width)))
       }
       if (name === 'preview_console') {
         const args = check(z.object({}).strict(), input ?? {})
@@ -260,13 +383,56 @@ export class PreviewSession {
         if (this.navigated && this.page) this.assertAllowed(this.page)
         return text(this.errors.join('\n') || toolText(consoleText, 'no errors'))
       }
+      if (name === 'preview_evaluate') {
+        const args = check(z.object({ expression: z.string().min(1) }).strict(), input ?? {})
+        if (!args.ok) throw new Error(args.error)
+        const page = this.page
+        if (!this.navigated || !page) throw new Error(NO_PREVIEW_URL)
+        this.assertAllowed(page)
+        if (!localPreviewUrl(page.url())) throw new Error(toolText(evaluateText, 'localhost only'))
+        const result = await page.evaluate(
+          async ({ expression, origin }) => {
+            if (location.origin !== origin)
+              throw new Error('Preview page changed during evaluation')
+            // biome-ignore lint/security/noGlobalEval: Evaluate inside the checked localhost document.
+            return (JSON.stringify(await globalThis.eval(expression)) ?? 'null').slice(0, 8000)
+          },
+          { expression: args.data.expression, origin: new URL(page.url()).origin },
+        )
+        this.assertAllowed(page)
+        return text(result)
+      }
+      if (name === 'preview_scroll') {
+        const args = check(
+          z
+            .object({
+              selector: z.string().min(1).optional(),
+              progress: z.array(z.number().min(0).max(1)).min(1).max(6),
+            })
+            .strict(),
+          input ?? {},
+        )
+        if (!args.ok) throw new Error(args.error)
+        if (!this.navigated) await this.navigate(signal)
+        const page = await this.open(signal)
+        return await scrollPreview(page, args.data.progress, args.data.selector, () => {
+          signal.throwIfAborted()
+          this.assertAllowed(page)
+        })
+      }
       if (name === 'preview_screenshot') {
         const args = check(z.object({ fullPage: z.boolean().optional() }).strict(), input ?? {})
         if (!args.ok) throw new Error(args.error)
-        if (!this.navigated) await this.navigate()
-        const page = await this.open()
+        if (!this.navigated) await this.navigate(signal)
+        const page = await this.open(signal)
         this.assertAllowed(page)
-        const bytes = await page.screenshot({ type: 'png', fullPage: args.data.fullPage ?? false })
+        const bytes = await page.screenshot({
+          type: 'png',
+          fullPage: args.data.fullPage ?? false,
+          timeout: 5_000,
+        })
+        signal.throwIfAborted()
+        this.assertAllowed(page)
         const shots = join(this.dir, 'shots')
         await mkdir(shots, { recursive: true })
         const name = `${new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').replace('.', '-').replace('Z', '')}.png`
@@ -292,8 +458,8 @@ export class PreviewSession {
         input ?? {},
       )
       if (!args.ok) throw new Error(args.error)
-      if (!this.navigated) await this.navigate()
-      const page = await this.open()
+      if (!this.navigated) await this.navigate(signal)
+      const page = await this.open(signal)
       this.assertAllowed(page)
       if (!localPreviewUrl(page.url())) throw new Error(toolText(clickText, 'localhost only'))
       this.blocked = false
@@ -317,10 +483,29 @@ export class PreviewSession {
     }
   }
 
-  async close() {
-    await this.browser?.close()
+  private async resetBrowser() {
+    const browser = this.browser
     this.browser = undefined
     this.page = undefined
     this.navigated = false
+    this.blocked = false
+    if (!browser) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      await Promise.race([
+        browser.close(),
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, 2_000)
+        }),
+      ])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  async close() {
+    this.operation?.abort(new Error('Preview session closed'))
+    this.site?.close()
+    await this.resetBrowser()
   }
 }

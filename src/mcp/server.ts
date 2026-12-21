@@ -318,6 +318,7 @@ export interface McpServerOptions {
   session?: string
   previewDir?: string
   previewSession?: PreviewSession
+  previewBuild?: boolean
   verifyWeb?: typeof verifyWeb
   approvalRun?: string
   approvalMode?: ApprovalMode
@@ -501,7 +502,11 @@ export async function handleMcpMessage(
       if (PREVIEW_TOOLS.some((tool) => tool === name)) {
         if (!options.previewDir)
           return failure(-32602, toolText(mcpText, 'unknown tool', { name: String(name) }))
-        options.previewSession ??= new PreviewSession(options.previewDir)
+        options.previewSession ??= new PreviewSession(options.previewDir, undefined, {
+          root: options.root,
+          task: options.tools.includes('verify_web'),
+          build: options.previewBuild || options.tools.includes('verify_web'),
+        })
         return result(await options.previewSession.call(name, message.params?.arguments))
       }
       if (name === APPROVE_ACTION_TOOL) {
@@ -664,6 +669,7 @@ export function parseServerArgs(argv: string[]): McpServerOptions {
     approvalRun: value('--approval-run'),
     taskApproval: taskApproval === 'user' || taskApproval === 'auto' ? taskApproval : undefined,
     previewExternal: value('--preview-external') === 'false' ? false : undefined,
+    previewBuild: value('--preview-build') === 'true' ? true : undefined,
     approvalMode:
       mode === 'full' || mode === 'auto-edit' || mode === 'supervised' ? mode : undefined,
   }

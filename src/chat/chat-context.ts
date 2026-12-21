@@ -55,6 +55,7 @@ import verifyReadFilesText from '../prompts/chat/verify-read-files.md' with { ty
 import verifyReadonlyText from '../prompts/chat/verify-readonly.md' with { type: 'text' }
 import webToolsText from '../prompts/chat/web-tools.md' with { type: 'text' }
 import { render } from '../prompts/render.ts'
+import previewIntermediate from '../prompts/shared/preview-intermediate.md' with { type: 'text' }
 import taskFileChanges from '../prompts/shared/task-file-changes.md' with { type: 'text' }
 import verifyFactsText from '../prompts/shared/verify-facts.md' with { type: 'text' }
 import { loadInstalledSkill } from '../skills/catalog.ts'
@@ -423,10 +424,11 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
             claudeFileTools || policy.shell !== 'none' ? ` ${prompt(verifyReadFilesText)}` : '',
         })
       : ''
-  const previewText =
-    policy.previewExternal && input.offeredTools?.includes('preview_screenshot')
-      ? ` ${prompt(previewTemplateText, { tool: `${toolPrefix}preview_screenshot` })}`
-      : ''
+  const previewText = input.offeredTools?.includes('preview_screenshot')
+    ? ` ${prompt(previewTemplateText, { tool: `${toolPrefix}preview_screenshot` })}${
+        input.offeredTools.includes('preview_scroll') ? ` ${prompt(previewIntermediate)}` : ''
+      }`
+    : ''
   const responseGuidance = input.cut
     ? prompt(cutResponseText)
     : canEdit

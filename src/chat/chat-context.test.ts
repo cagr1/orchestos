@@ -598,8 +598,10 @@ test('VER.7: writable Dev delegates with create_task; read-only Dev keeps task g
     }
     const policy = resolveTurnPolicy({ agent, surface: 'dev', devApprovalMode: 'full' })
     const writable = buildChatSystemPrompt({ ...input, policy })
-    expect(writable).toContain('You are the orchestrator: plan, delegate and verify.')
-    expect(writable).toContain('Edit project files directly only for small changes')
+    expect(writable).toContain('You are the orchestrator: plan, edit, delegate and verify.')
+    expect(writable).toContain(
+      'Make adjustments to existing work yourself, even across several files',
+    )
     expect(writable).toContain('with your own shell')
     expect(writable).toContain('preview_*')
     expect(writable).not.toContain('only when the user explicitly asks for a task')
@@ -618,7 +620,14 @@ test('USO.95: the edit-mode prompt promises a shell only when the turn offers on
   const input = {
     agent: 'claude' as const,
     autoTaskInstruction: '',
-    offeredTools: ['create_task', 'run_readonly', 'run_in_terminal', 'preview_screenshot'],
+    offeredTools: [
+      'create_task',
+      'run_readonly',
+      'run_in_terminal',
+      'preview_screenshot',
+      'preview_scroll',
+      'preview_evaluate',
+    ],
     userCodes: false,
   }
   const noShell = buildChatSystemPrompt({
@@ -638,8 +647,14 @@ test('USO.95: the edit-mode prompt promises a shell only when the turn offers on
   expect(withShell).not.toContain('no network')
   expect(withShell).toContain('WebFetch and WebSearch')
   expect(withShell).not.toContain('project tests are not available')
-  for (const prompt of [noShell, withShell])
-    expect(prompt.match(/Delegate substantial changes with create_task/g)).toHaveLength(1)
+  for (const prompt of [noShell, withShell]) {
+    expect(prompt).toContain(
+      'Make adjustments to existing work yourself, even across several files',
+    )
+    expect(prompt).toContain('create a task only for the image')
+    expect(prompt).toContain('capture scroll progress with preview_scroll')
+    expect(prompt).toContain('Use verify_web as the final web check when it is offered')
+  }
 })
 
 test('VER.7: without create_task, writable Dev still edits directly', () => {

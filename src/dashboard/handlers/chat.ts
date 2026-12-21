@@ -1804,6 +1804,7 @@ async function handleApiChat(
               ? {
                   previewDir: previewDir(project.id),
                   previewExternal: policy.previewExternal,
+                  ...(canEdit ? { previewBuild: true } : {}),
                   dashboardPort: Number(new URL(req.url).port),
                   ...(verifyOffered && session ? { session: session.id } : {}),
                 }
@@ -2294,7 +2295,9 @@ async function handleApiChat(
             ? runInTerminalApiTool(project.id, root)
             : null
         const apiPreviewSession =
-          previewOffered && project.id ? new PreviewSession(previewDir(project.id)) : null
+          previewOffered && project.id
+            ? new PreviewSession(previewDir(project.id), undefined, { root, build: canEdit })
+            : null
         const previewTools = apiPreviewSession
           ? previewApiTools(apiPreviewSession, policy.previewExternal)
           : []

@@ -1,0 +1,1 @@
+For intermediate web states, open the project with preview_navigate, capture scroll progress with preview_scroll, and inspect values with preview_evaluate. Use these tools for browser checks during editing. Use verify_web as the final web check when it is offered.

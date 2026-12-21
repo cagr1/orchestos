@@ -39,7 +39,7 @@ exports[`claude Dev auto-edit tool descriptions 1`] = `
     "name": "search_memory",
   },
   {
-    "description": "Open the local app Preview URL, or a public site read-only to use as a reference.",
+    "description": "Open your project in Preview, or a public site read-only to use as a reference. Omit the URL to open the project or pass a route such as /menu. Set width (320–1920) to check another viewport.",
     "name": "preview_navigate",
   },
   {
@@ -53,6 +53,14 @@ exports[`claude Dev auto-edit tool descriptions 1`] = `
   {
     "description": "Click a selector or matching text in the local app Preview.",
     "name": "preview_click",
+  },
+  {
+    "description": "Scroll the page or a selected scene with the mouse wheel. Pass one to six progress values from 0 to 1. A pinned scene uses its pin spacer's range. Returns a screenshot and actual progress at each point.",
+    "name": "preview_scroll",
+  },
+  {
+    "description": "Evaluate a JavaScript expression in the open localhost page. Returns JSON truncated to 8,000 characters. Times out after 10 seconds.",
+    "name": "preview_evaluate",
   },
 ]
 `;
@@ -100,7 +108,7 @@ exports[`codex Dev full tool descriptions 1`] = `
     "name": "search_memory",
   },
   {
-    "description": "Open the local app Preview URL, or a public site read-only to use as a reference.",
+    "description": "Open your project in Preview, or a public site read-only to use as a reference. Omit the URL to open the project or pass a route such as /menu. Set width (320–1920) to check another viewport.",
     "name": "preview_navigate",
   },
   {
@@ -114,6 +122,14 @@ exports[`codex Dev full tool descriptions 1`] = `
   {
     "description": "Click a selector or matching text in the local app Preview.",
     "name": "preview_click",
+  },
+  {
+    "description": "Scroll the page or a selected scene with the mouse wheel. Pass one to six progress values from 0 to 1. A pinned scene uses its pin spacer's range. Returns a screenshot and actual progress at each point.",
+    "name": "preview_scroll",
+  },
+  {
+    "description": "Evaluate a JavaScript expression in the open localhost page. Returns JSON truncated to 8,000 characters. Times out after 10 seconds.",
+    "name": "preview_evaluate",
   },
 ]
 `;
@@ -169,7 +185,7 @@ exports[`project API tool descriptions 1`] = `
     "name": "run_in_terminal",
   },
   {
-    "description": "Open the local app Preview URL, or a public site read-only to use as a reference.",
+    "description": "Open your project in Preview, or a public site read-only to use as a reference. Omit the URL to open the project or pass a route such as /menu. Set width (320–1920) to check another viewport.",
     "name": "preview_navigate",
   },
   {
@@ -183,6 +199,14 @@ exports[`project API tool descriptions 1`] = `
   {
     "description": "Click a selector or matching text in the local app Preview.",
     "name": "preview_click",
+  },
+  {
+    "description": "Scroll the page or a selected scene with the mouse wheel. Pass one to six progress values from 0 to 1. A pinned scene uses its pin spacer's range. Returns a screenshot and actual progress at each point.",
+    "name": "preview_scroll",
+  },
+  {
+    "description": "Evaluate a JavaScript expression in the open localhost page. Returns JSON truncated to 8,000 characters. Times out after 10 seconds.",
+    "name": "preview_evaluate",
   },
   {
     "description": "Propose a lesson OrchestOS should remember for future chats and tasks in this project. Call it when the user corrects you or a mistake and its fix become clear. The user approves it before it applies.",

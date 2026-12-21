@@ -1,6 +1,14 @@
 import { expect, test } from 'bun:test'
 import { EventEmitter } from 'node:events'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { BrowserContext, Page, Route } from 'playwright'
@@ -16,6 +24,9 @@ class FixtureContext extends EventEmitter {
 
 class FixturePage extends EventEmitter {
   current = 'about:blank'
+  viewportSize() {
+    return { width: 1280, height: 800 }
+  }
   fixtureContext = new FixtureContext()
   redirects = new Map<string, string>()
   fetched: string[] = []
@@ -361,5 +372,166 @@ test('preview_navigate retries connection refused and persists an explicit local
   } finally {
     await session.close()
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('NORTE.2.16 rejects evaluation on a public page before executing JavaScript', async () => {
+  const page = new FixturePage()
+  const session = new PreviewSession('/unused', async () => ({
+    page: page as unknown as Page,
+    browser: { close: async () => {} },
+  }))
+  try {
+    expect((await session.call('preview_navigate', { url: 'https://example.com/' })).isError).toBe(
+      false,
+    )
+    const result = await session.call('preview_evaluate', { expression: 'document.title' })
+    expect(result).toMatchObject({
+      isError: true,
+      content: [{ type: 'text', text: 'Evaluation is available on localhost pages only' }],
+    })
+  } finally {
+    await session.close()
+  }
+})
+
+test('NORTE.2.16 routes use the saved localhost origin and accept a mobile viewport', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'preview-route-'))
+  const page = Object.assign(new FixturePage(), {
+    setViewportSize: async (viewport: { width: number; height: number }) => {
+      expect(viewport).toEqual({ width: 400, height: 844 })
+    },
+  })
+  const session = new PreviewSession(dir, async () => ({
+    page: page as unknown as Page,
+    browser: { close: async () => {} },
+  }))
+  try {
+    writeFileSync(join(dir, 'url'), 'http://localhost:5173/home\n')
+    expect(await session.call('preview_navigate', { url: '/menu', width: 400 })).toMatchObject({
+      isError: false,
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            title: 'Fixture',
+            url: 'http://localhost:5173/menu',
+            status: 200,
+          }),
+        },
+      ],
+    })
+    expect(readFileSync(join(dir, 'url'), 'utf8')).toBe('http://localhost:5173/home\n')
+  } finally {
+    await session.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('NORTE.2.16 rejects malformed scroll progress without opening the browser', async () => {
+  const session = new PreviewSession('/unused', async () => {
+    throw new Error('Browser must stay closed')
+  })
+  for (const progress of [[], [-0.1], [1.1], [0, 0, 0, 0, 0, 0, 0]]) {
+    const result = await session.call('preview_scroll', { progress })
+    expect(result.isError).toBe(true)
+    expect(result.content[0]).not.toMatchObject({ text: 'Browser must stay closed' })
+  }
+})
+
+test('NORTE.2.16 gives a clear error when the task has no site', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'preview-no-web-'))
+  const session = new PreviewSession(root, undefined, { root, task: true })
+  try {
+    expect(await session.call('preview_navigate', {})).toEqual({
+      isError: true,
+      content: [{ type: 'text', text: 'No website found in the project' }],
+    })
+  } finally {
+    await session.close()
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('NORTE.2.16 returns a screenshot and actual progress for every wheel position', async () => {
+  let y = 0
+  const deltas: number[] = []
+  const page = Object.assign(new FixturePage(), {
+    evaluate: async () => ({ y, start: 200, end: 2200, transforms: [], x: 640, centerY: 400 }),
+    mouse: {
+      move: async () => {},
+      wheel: async (_x: number, delta: number) => {
+        deltas.push(delta)
+        y += delta
+      },
+    },
+  })
+  const session = new PreviewSession(
+    '/unused',
+    async () => ({
+      page: page as unknown as Page,
+      browser: { close: async () => {} },
+    }),
+    { task: true },
+  )
+  try {
+    await session.call('preview_navigate', { url: 'http://localhost:5173/' })
+    const result = await session.call('preview_scroll', {
+      selector: '#scene',
+      progress: [0, 0.5, 1],
+    })
+    expect(result.isError).toBe(false)
+    expect(deltas).toEqual([200, 1000, 1000])
+    expect(result.content).toEqual(
+      [0, 0.5, 1].flatMap((progress) => [
+        { type: 'text', text: JSON.stringify({ progress }) },
+        {
+          type: 'image',
+          data: Buffer.from('png fixture').toString('base64'),
+          mimeType: 'image/png',
+        },
+      ]),
+    )
+  } finally {
+    await session.close()
+  }
+})
+
+test('NORTE.2.16 warns when the wheel never reaches the requested point', async () => {
+  const page = Object.assign(new FixturePage(), {
+    evaluate: async () => ({ y: 0, start: 0, end: 2000, transforms: [], x: 640, centerY: 400 }),
+    mouse: { move: async () => {}, wheel: async () => {} },
+  })
+  const session = new PreviewSession(
+    '/unused',
+    async () => ({ page: page as unknown as Page, browser: { close: async () => {} } }),
+    { task: true },
+  )
+  try {
+    await session.call('preview_navigate', { url: 'http://localhost:5173/' })
+    const result = await session.call('preview_scroll', { progress: [0.5] })
+    expect(result.content[0]).toMatchObject({
+      text: expect.stringContaining('did not reach the requested progress'),
+    })
+  } finally {
+    await session.close()
+  }
+})
+
+test('NORTE.2.16 a read-only turn never runs the project build', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'preview-readonly-'))
+  writeFileSync(
+    join(root, 'package.json'),
+    JSON.stringify({ scripts: { build: 'touch built' }, devDependencies: { vite: '1' } }),
+  )
+  const session = new PreviewSession(join(root, '.preview'), undefined, { root })
+  try {
+    const result = await session.call('preview_navigate', {})
+    expect(result.isError).toBe(true)
+    expect(result.content[0]).toMatchObject({ text: expect.stringContaining('read-only') })
+    expect(existsSync(join(root, 'built'))).toBe(false)
+  } finally {
+    await session.close()
+    rmSync(root, { recursive: true, force: true })
   }
 })

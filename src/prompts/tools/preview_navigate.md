@@ -1,5 +1,5 @@
 ## description
-Open the local app Preview URL{{external}}.
+Open your project in Preview{{external}}. Omit the URL to open the project or pass a route such as /menu. Set width (320–1920) to check another viewport.
 
 ## external
 , or a public site read-only to use as a reference

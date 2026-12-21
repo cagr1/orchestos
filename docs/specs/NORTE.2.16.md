@@ -25,7 +25,7 @@ Lovable pasan lo señalado al mismo agente del chat. GSAP: con `scrub` hay que e
 2. **`preview_scroll`** `{ selector?, progress: number[] }` (0–1, de 1 a 6 puntos). Rango: la página entera o, con
    `selector`, el recorrido del elemento; si está dentro de un `.pin-spacer` o es su padre, el recorrido de ese espaciador.
    Baja con rueda real (`page.mouse.wheel`), no con `scrollTo`; espera a que se asiente (posición y transformaciones
-   iguales en dos lecturas, máximo 2 s) y devuelve una captura por punto con su progreso real. Una llamada, una escena.
+   iguales en varias lecturas, máximo 3 s: Lenis no llega en 2); avisa si no alcanzó el punto, y devuelve una captura por punto con su progreso real. Una llamada, una escena.
 3. **`preview_evaluate`** `{ expression }`: solo en páginas locales, máximo 10 s, resultado JSON recortado a 8 000
    caracteres. Mismas reglas de URL permitida que el resto.
 4. Toda operación del navegador tiene límite; ninguna puede dejar la herramienta colgada.

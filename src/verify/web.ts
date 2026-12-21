@@ -117,7 +117,10 @@ export function servedTaskWebPages(output: string[], dir: string, root: string):
   )
 }
 
-export function serveStatic(dir: string): { url: string; stop(): void } {
+export function serveStatic(
+  dir: string,
+  allowsFile: (path: string) => boolean = () => true,
+): { url: string; stop(): void } {
   const root = realpathSync(dir)
   const server = Bun.serve({
     hostname: '127.0.0.1',
@@ -137,13 +140,19 @@ export function serveStatic(dir: string): { url: string; stop(): void } {
         const rel = relative(root, candidate)
         return rel !== '..' && !rel.startsWith(`..${sep}`) && !rel.startsWith(sep)
       }
-      if (!inside(file)) return missing()
+      if (!inside(file) || !allowsFile(relative(root, file))) return missing()
       try {
         if (!existsSync(file)) {
           if (extname(path)) return missing()
           file = join(root, 'index.html')
         } else if (statSync(file).isDirectory()) file = join(file, 'index.html')
-        if (!inside(realpathSync(file)) || !statSync(file).isFile()) return missing()
+        const resolved = realpathSync(file)
+        if (
+          !inside(resolved) ||
+          !allowsFile(relative(root, resolved)) ||
+          !statSync(resolved).isFile()
+        )
+          return missing()
         return new Response(Bun.file(file))
       } catch {
         return missing()
@@ -569,6 +578,50 @@ async function within<T>(work: Promise<T>, ms: number): Promise<T> {
   }
 }
 
+export async function buildWeb(
+  root: string,
+  project: Extract<WebProject, { kind: 'build' }>,
+  options: { timeoutMs?: number; env?: Record<string, string>; signal?: AbortSignal } = {},
+): Promise<string | null> {
+  if (!existsSync(join(root, 'node_modules'))) return webText('no-dependencies', { pm: project.pm })
+  try {
+    options.signal?.throwIfAborted()
+    const proc = spawnTree(project.command, {
+      cwd: root,
+      env: options.env,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    })
+    let timedOut = false
+    const stop = () => {
+      void terminateTree(proc).catch(() => {})
+    }
+    options.signal?.addEventListener('abort', stop, { once: true })
+    const timer = setTimeout(() => {
+      timedOut = true
+      stop()
+    }, options.timeoutMs ?? 300_000)
+    try {
+      const [exit, stdout, stderr] = await Promise.all([
+        proc.exited,
+        new Response(proc.stdout).text(),
+        new Response(proc.stderr).text(),
+      ])
+      if (exit === 0 && !timedOut) return null
+      const detail = [stdout, stderr].filter(Boolean).join('\n').trim().split('\n').slice(-20)
+      if (timedOut) detail.unshift('Build timed out')
+      return webText('build-failed', { detail: detail.join('\n') })
+    } finally {
+      clearTimeout(timer)
+      options.signal?.removeEventListener('abort', stop)
+    }
+  } catch (error) {
+    return webText('build-failed', {
+      detail: error instanceof Error ? error.message : String(error),
+    })
+  }
+}
+
 export async function verifyWeb(options: {
   root: string
   outDir: string
@@ -612,45 +665,8 @@ export async function verifyWeb(options: {
   })
   if (project.kind === 'none') return skipped(webText('not-web'))
   if (project.kind === 'build' && build) {
-    if (!existsSync(join(root, 'node_modules')))
-      return failed(webText('no-dependencies', { pm: project.pm }))
-    try {
-      const proc = spawnTree(project.command, {
-        cwd: root,
-        stdout: 'pipe',
-        stderr: 'pipe',
-      })
-      let timedOut = false
-      const timer = setTimeout(() => {
-        timedOut = true
-        void terminateTree(proc)
-      }, 300_000)
-      try {
-        const [exit, stdout, stderr] = await Promise.all([
-          proc.exited,
-          new Response(proc.stdout).text(),
-          new Response(proc.stderr).text(),
-        ])
-        if (exit !== 0 || timedOut)
-          return failed(
-            webText('build-failed', {
-              detail: [stdout, stderr]
-                .filter(Boolean)
-                .join('\n')
-                .trim()
-                .split('\n')
-                .slice(-20)
-                .join('\n'),
-            }),
-          )
-      } finally {
-        clearTimeout(timer)
-      }
-    } catch (error) {
-      return failed(
-        webText('build-failed', { detail: error instanceof Error ? error.message : String(error) }),
-      )
-    }
+    const error = await buildWeb(root, project)
+    if (error) return failed(error)
   }
   const dir = project.kind === 'static' ? project.dir : outputDir(root)
   if (!dir) {
