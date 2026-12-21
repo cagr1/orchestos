@@ -9,7 +9,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { continueTurnPrompt } from '../prompts/run-text.ts'
@@ -211,6 +211,13 @@ const stepFinish = (cost: number, input: number, output: number) => ({
   part: { type: 'step-finish', cost, tokens: { input, output } },
 })
 
+function taskCliCommand(cmd: string[]): string[] {
+  if (process.platform !== 'darwin' || !existsSync('/usr/bin/sandbox-exec')) return cmd
+  expect(cmd.slice(0, 2)).toEqual(['/usr/bin/sandbox-exec', '-p'])
+  expect(cmd[2]).toContain('(deny file-read*')
+  return cmd.slice(3)
+}
+
 // -- tests ---------------------------------------------------------------------
 
 describe('G.5 — opencodeEngine (opencode subprocess)', () => {
@@ -273,7 +280,7 @@ describe('G.5 — opencodeEngine (opencode subprocess)', () => {
       timeoutMs: 5000,
       approvals: { runId: 'task', mode: 'auto-edit', requestApproval: async () => 'reject' },
     })
-    expect(spawnCalls[0]?.cmd).toEqual([
+    expect(taskCliCommand(spawnCalls[0]!.cmd)).toEqual([
       'opencode',
       'serve',
       '--port',
@@ -315,7 +322,7 @@ describe('G.5 — opencodeEngine (opencode subprocess)', () => {
 
     expect(spawnCalls).toHaveLength(1)
     expect(spawnCalls[0]!.cwd).toBe(wt.path)
-    expect(spawnCalls[0]!.cmd[0]).toBe('opencode')
+    expect(taskCliCommand(spawnCalls[0]!.cmd)[0]).toBe('opencode')
     expect(spawnCalls[0]!.cmd).toContain('run')
     expect(spawnCalls[0]!.cmd).toContain('--format')
     expect(spawnCalls[0]!.cmd).toContain('json')
@@ -514,10 +521,11 @@ describe('G.5 — opencodeEngine (opencode subprocess)', () => {
       if (scenario === 'restart') {
         expect(calls[1]!.args).toEqual(args)
       } else {
+        const promptIndex = args.indexOf('run') + 1
         expect(calls[1]!.args).toEqual([
-          'run',
+          ...args.slice(0, promptIndex),
           continueTurnPrompt(),
-          ...args.slice(2),
+          ...args.slice(promptIndex + 1),
           '--session',
           sessionID,
         ])

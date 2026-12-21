@@ -12,6 +12,7 @@ import {
 } from '../run/approvals.ts'
 import type { AgentIdleOptions } from '../run/executors/agent-idle.ts'
 import { CodexAppServer } from '../run/executors/codex-app-server.ts'
+import { codexTaskPermissionArgs } from '../run/executors/task-secret-paths.ts'
 
 const ids: string[] = []
 beforeAll(() => runMigrations())
@@ -159,11 +160,16 @@ function fixture(
       }
     }
   })
+  let serverArgs: string[] = []
   const server = new CodexAppServer({
     binary: 'fake',
     env: {},
     store: { get: () => ({ threadId: null, contextHash: null }), set: () => {} },
-    spawnProcess: () => child,
+    permissionArgs: codexTaskPermissionArgs(true),
+    spawnProcess: (_binary, args) => {
+      serverArgs = args
+      return child
+    },
   })
   const run = server
     .taskTurn({
@@ -174,7 +180,15 @@ function fixture(
       approvals: adapter,
     })
     .finally(() => finishApprovalRun(id))
-  return { id, run, calls, responses }
+  return {
+    id,
+    run,
+    calls,
+    responses,
+    get serverArgs() {
+      return serverArgs
+    },
+  }
 }
 
 test('NORTE.2.6: Codex task survives five minutes waiting for approval', async () => {
@@ -270,7 +284,6 @@ for (const decision of ['approve', 'reject'] as const)
       ])
       expect(f.calls.find((r) => r.method === 'thread/start').params).toMatchObject({
         approvalPolicy: 'on-request',
-        sandbox: 'workspace-write',
       })
       expect(f.calls.find((r) => r.method === 'turn/start').params.approvalPolicy).toBe(
         'on-request',
@@ -287,6 +300,15 @@ for (const mode of ['auto-edit', 'supervised'] as const) {
     const policy = mode === 'auto-edit' ? 'on-request' : 'untrusted'
     expect(f.calls.find((r) => r.method === 'thread/start').params.approvalPolicy).toBe(policy)
     expect(f.calls.find((r) => r.method === 'turn/start').params.approvalPolicy).toBe(policy)
+    expect(f.serverArgs[0]).toBe('app-server')
+    expect(f.serverArgs).toContain('default_permissions="orchestos"')
+    expect(f.serverArgs.find((arg) => arg.startsWith('permissions.orchestos='))).toContain(
+      '"~/.codex/auth.json"="deny"',
+    )
+    expect(f.calls.find((r) => r.method === 'thread/start').params).not.toHaveProperty('sandbox')
+    expect(f.calls.find((r) => r.method === 'turn/start').params).not.toHaveProperty(
+      'sandboxPolicy',
+    )
   })
 }
 

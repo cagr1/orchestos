@@ -79,8 +79,11 @@ test('Claude cut permits only the specified git commands and NEXT.md edits', () 
 
 test('Codex tasks and cut use network while ordinary chat stays read-only', () => {
   const task = buildCodexArgs('install dependencies')
-  expect(task[task.indexOf('--sandbox') + 1]).toBe('workspace-write')
-  expect(task).toContain('sandbox_workspace_write.network_access=true')
+  expect(task).not.toContain('--sandbox')
+  expect(task).toContain('default_permissions="orchestos"')
+  expect(task.find((arg) => arg.startsWith('permissions.orchestos='))).toContain(
+    'network={enabled=true}',
+  )
   const args = (cut?: boolean) =>
     buildCodexChatArgs('prompt', 'gpt', 'medium', ['/image.png'], undefined, cut)
   expect(args()).toEqual(args(false))

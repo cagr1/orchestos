@@ -76,6 +76,7 @@ import { CodexAppServer, getCodexAppServer } from './codex-app-server.ts'
 import { startRunTimers } from './run-timers.ts'
 import { startSpawnTrace } from './spawn-trace.ts'
 import { codexCommandActivity, codexEventToStep, type ExecutorStepEvent } from './step-event.ts'
+import { codexTaskPermissionArgs } from './task-secret-paths.ts'
 import type { ExecutorEngine, ExecutorOutcome } from './types.ts'
 import { readWorktreeDiff } from './worktree-diff.ts'
 
@@ -172,16 +173,11 @@ export function buildCodexArgs(
     'exec',
     '-',
     '--json',
-    '--sandbox',
-    CODEX_TASK_SANDBOX,
     '--color',
     'never',
     '-c',
     'model_reasoning_summary=auto',
-    ...codexWritableRootsArgs,
-    ...(codexTaskPolicy.commandNetwork
-      ? ['-c', 'sandbox_workspace_write.network_access=true']
-      : []),
+    ...codexTaskPermissionArgs(codexTaskPolicy.commandNetwork),
   ]
   if (model) args.push('-m', model)
   if (cliEffort) args.push('-c', `model_reasoning_effort=${cliEffort}`)
@@ -202,13 +198,8 @@ export function buildCodexResumeArgs(
     '-',
     '--json',
     '-c',
-    'sandbox_mode="workspace-write"',
-    '-c',
     'model_reasoning_summary=auto',
-    ...codexWritableRootsArgs,
-    ...(codexTaskPolicy.commandNetwork
-      ? ['-c', 'sandbox_workspace_write.network_access=true']
-      : []),
+    ...codexTaskPermissionArgs(codexTaskPolicy.commandNetwork),
   ]
   if (model) args.push('-m', model)
   if (cliEffort) args.push('-c', `model_reasoning_effort=${cliEffort}`)
@@ -890,6 +881,7 @@ export const codexEngine: ExecutorEngine = {
       const server = new CodexAppServer({
         binary: CODEX_BINARY,
         env,
+        permissionArgs: codexTaskPermissionArgs(codexTaskPolicy.commandNetwork),
         store: { get: () => ({ threadId: null, contextHash: null }), set: () => {} },
       })
       try {

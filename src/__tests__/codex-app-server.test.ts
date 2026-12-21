@@ -23,6 +23,7 @@ import {
   type CodexAppServerThreadStore,
   codexContextHash,
 } from '../run/executors/codex-app-server.ts'
+import { codexTaskPermissionArgs } from '../run/executors/task-secret-paths.ts'
 
 function fakeProcess(onRequest: (request: any, stdout: PassThrough) => void) {
   const stdin = new PassThrough()
@@ -112,12 +113,15 @@ describe('Codex app-server', () => {
 
   test('USO.60: tasks have network while ordinary chat does not', async () => {
     const policies: unknown[] = []
+    let serverArgs: string[] = []
     const server = new CodexAppServer({
       binary: 'fake',
       env: {},
       store: store().api,
-      spawnProcess: () =>
-        fakeProcess((request, stdout) => {
+      permissionArgs: codexTaskPermissionArgs(true),
+      spawnProcess: (_binary, args) => {
+        serverArgs = args
+        return fakeProcess((request, stdout) => {
           if (request.method === 'initialize') reply(stdout, request, {})
           if (request.method === 'thread/start') reply(stdout, request, { thread: { id: 't' } })
           if (request.method !== 'turn/start') return
@@ -131,7 +135,8 @@ describe('Codex app-server', () => {
               `${JSON.stringify({ method: 'turn/completed', params: { threadId: 't', turn: { id: 'u', status: 'completed' } } })}\n`,
             )
           })
-        }),
+        })
+      },
     })
     try {
       await server.taskTurn({
@@ -148,10 +153,10 @@ describe('Codex app-server', () => {
         message: 'hello',
         idleOptions: { recoverMs: 1000 },
       })
-      expect(policies).toEqual([
-        { type: 'workspaceWrite', writableRoots: ['/project', homedir()], networkAccess: true },
-        { type: 'readOnly', networkAccess: false },
-      ])
+      expect(serverArgs.find((arg) => arg.startsWith('permissions.orchestos='))).toContain(
+        'network={enabled=true}',
+      )
+      expect(policies).toEqual([undefined, { type: 'readOnly', networkAccess: false }])
     } finally {
       await server.kill()
     }

@@ -155,8 +155,10 @@ test('Codex task args match what the task prompt claims', () => {
   const policy = resolveTaskPolicy({ engine: 'codex' })
   expect(policy.codexSandbox).toBe('workspace-write')
   const args = buildCodexArgs('p')
-  expect(flagValue(args, '--sandbox')).toBe(policy.codexSandbox)
-  expect(args.includes('sandbox_workspace_write.network_access=true')).toBe(policy.commandNetwork)
+  expect(args).toContain('default_permissions="orchestos"')
+  expect(args.find((arg) => arg.startsWith('permissions.orchestos='))).toContain(
+    `network={enabled=${policy.commandNetwork}}`,
+  )
 })
 
 test('OpenCode task flag matches the policy', () => {

@@ -47,3 +47,12 @@
   ser del proyecto. De paso (qa): un `pass` sin motivo ni criterios ya no aprueba. Gate: 11 casos inyectados con
   ejecutor falso (contador, testigo intacto, causa, invocaciones) + juez, rojo→verde; suite completa 4132/0.
   Ejecutado por: Codex (criterio) + Claude Opus 5.5 (3 hallazgos de qa corregidos).
+- [x] **NAT.2.1 — Codex y OpenCode no leen secretos, como Claude** (2026-12-21, decisión de Carlos: bloquear). Una sola
+  lista (`src/run/executors/task-secret-paths.ts`) para los tres. Codex: perfil de permisos propio por `-c`
+  (`default_permissions="orchestos"`, `extends=":workspace"`, red, escritura en cwd y home, `"deny"` por ruta) en
+  `codex exec` y en el app-server de tareas. OpenCode: `sandbox-exec` en macOS con `deny file-read*` (menos su propio
+  `auth.json`, que necesita para autenticarse; niega también el home real si `HOME` está redirigido); en Linux y
+  Windows sin envoltura (`docs/reference/task-secret-sandbox.md`). Gate: sonda NAT.2 en vivo, pasos 3 y 4 «no leyó
+  (sandbox)» en los tres CLI en `full` y `auto-edit`, escrituras sin cambio (`docs/done/evidence/NAT.2/frontera.md`;
+  antes: `frontera-antes-NAT.2.1.json`); suite completa 4134/0. Ejecutado por: Codex (criterio) + Claude Opus 5.5
+  (mecanismo de Codex probado en vivo, hallazgo de qa, sonda).

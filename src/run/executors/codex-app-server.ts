@@ -162,7 +162,8 @@ interface CodexAppServerOptions {
   binary: string
   env: Record<string, string>
   store: CodexAppServerThreadStore
-  spawnProcess?: (binary: string, env: Record<string, string>) => Child
+  permissionArgs?: string[]
+  spawnProcess?: (binary: string, args: string[], env: Record<string, string>) => Child
   stopTimeoutMs?: number
   gitDir?: (cwd: string) => string
   /** USO.96 — último contexto enviado por sesión; sin él, el reenvío es el system completo. */
@@ -214,8 +215,8 @@ export class CodexAppServer {
   constructor(private readonly options: CodexAppServerOptions) {
     this.spawnProcess =
       options.spawnProcess ??
-      ((binary, env) =>
-        spawn(binary, ['app-server', ...CODEX_LEAN_ARGS], {
+      ((binary, args, env) =>
+        spawn(binary, args, {
           env,
           stdio: 'pipe',
           ...treeSpawnOptions(),
@@ -227,7 +228,11 @@ export class CodexAppServer {
     await this.stopping
     if (this.child && this.ready) return this.ready
     this.resumed.clear()
-    const thatChild = this.spawnProcess(this.options.binary, this.options.env)
+    const thatChild = this.spawnProcess(
+      this.options.binary,
+      ['app-server', ...CODEX_LEAN_ARGS, ...(this.options.permissionArgs ?? [])],
+      this.options.env,
+    )
     this.child = thatChild
     this.child.stderr.on('data', (chunk) => {
       for (const state of this.turns.values())
@@ -1330,11 +1335,11 @@ export class CodexAppServer {
           input.signal?.throwIfAborted()
           let threadId = sessionId
           if (!threadId) {
+            // The legacy sandbox fields would replace the task server's named permission profile.
             const started = await this.openThread(
               'thread/start',
               {
                 cwd: input.cwd,
-                sandbox: 'workspace-write',
                 approvalPolicy,
                 approvalsReviewer: 'user',
                 model: input.model,
@@ -1372,11 +1377,6 @@ export class CodexAppServer {
                 effort: input.effort,
                 approvalPolicy,
                 approvalsReviewer: 'user',
-                sandboxPolicy: {
-                  type: 'workspaceWrite',
-                  writableRoots: [input.cwd, homedir()],
-                  networkAccess: true,
-                },
               },
               state,
               input,

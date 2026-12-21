@@ -61,6 +61,7 @@ import {
   type ExecutorStepEvent,
 } from './step-event.ts'
 import { taskScopeLines } from './task-prompt.ts'
+import { TASK_SECRET_PATHS } from './task-secret-paths.ts'
 import type { ExecutorEngine, ExecutorOutcome } from './types.ts'
 import { readWorktreeDiff } from './worktree-diff.ts'
 
@@ -73,16 +74,7 @@ export const CLAUDE_TASK_SETTINGS = JSON.stringify({
     network: { allowedDomains: ['*'], allowLocalBinding: true },
     filesystem: {
       allowWrite: ['//'],
-      denyRead: [
-        '~/.orchestos/.env',
-        '~/.orchestos/dashboard-token',
-        '~/.ssh',
-        '~/.aws',
-        '~/.netrc',
-        '~/.config/gh',
-        '~/.codex/auth.json',
-        '~/.local/share/opencode/auth.json',
-      ],
+      denyRead: TASK_SECRET_PATHS,
     },
   },
 })

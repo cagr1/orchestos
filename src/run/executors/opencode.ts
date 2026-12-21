@@ -55,6 +55,7 @@ import { measureOpencodeUsage } from './opencode-usage.ts'
 import { startRunTimers } from './run-timers.ts'
 import { type ExecutorStepEvent, opencodeEventToStep } from './step-event.ts'
 import { buildCliTaskPrompt } from './task-prompt.ts'
+import { opencodeTaskCommand } from './task-secret-paths.ts'
 import type { ExecutorEngine, ExecutorOutcome } from './types.ts'
 import { readWorktreeDiff } from './worktree-diff.ts'
 
@@ -172,6 +173,7 @@ const opencodeEventSchema = z.object({
 // -- subprocess -------------------------------------------------------------
 
 interface OpenCodeRunOptions {
+  task?: boolean
   env?: Record<string, string>
   timeoutMs?: number
   onStep?: (event: ExecutorStepEvent) => void
@@ -183,9 +185,17 @@ interface OpenCodeRunOptions {
 async function runOpencodeAttempt(
   cwd: string,
   args: string[],
-  { timeoutMs, onStep, idleOptions, signal, env = cliChildEnv('opencode') }: OpenCodeRunOptions,
+  {
+    task,
+    timeoutMs,
+    onStep,
+    idleOptions,
+    signal,
+    env = cliChildEnv('opencode'),
+  }: OpenCodeRunOptions,
 ) {
-  const proc = spawnCli([OPENCODE_BINARY, ...args], {
+  const command = [OPENCODE_BINARY, ...args]
+  const proc = spawnCli(task ? opencodeTaskCommand(command, env) : command, {
     cwd,
     env,
     stdout: 'pipe',
@@ -436,7 +446,7 @@ export const opencodeEngine: ExecutorEngine = {
             ctx.effectiveRoot,
             prompt,
             (text) => buildOpencodeArgs(text, model, variant),
-            options,
+            { ...options, task: true },
           )
     } catch (error) {
       if (error instanceof AgentRecoveryError)

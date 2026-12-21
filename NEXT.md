@@ -9,7 +9,7 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
 **Objetivo (12-15): igualar a Claude Code.** **Prioridad (Carlos 12-17): cerrar los errores de las pruebas.**
-Cerrado: lote de arreglos 12-19/20 (`docs/done/bloque-USO.md`) y NAT.1–NAT.5.1 (`docs/done/bloque-NAT.md`).
+Cerrado: lote de arreglos 12-19/20 (`docs/done/bloque-USO.md`) y NAT.1–NAT.5.1 + NAT.2.1 (`docs/done/bloque-NAT.md`).
 Excel/texto/PDF los escribe cualquier agente por código (probado en vivo con Claude: `.xlsx` con fórmulas); la
 verificación solo comprueba que existan salvo criterio ejecutable. **Principio NAT (Carlos 12-18, GO):** guiar a los agentes con meta verificable, no
 apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`docs/done/evidence/DIAG-harness-macro-astra.md`).
@@ -19,8 +19,7 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. **Lote de arreglos antes de relanzar Prueba6** (Carlos 12-18: "terminar los arreglos para volver a probar todo").
    Pedido de Prueba6 en `docs/done/evidence/PRUEBA6-pedido.md`; fotos en `prueba6/fotos/`. En orden:
-   - **NAT.2.1 → NAT.3.1 → NAT.5.2 → NAT.5.4 → NAT.4.1** (`PLAN.md`). Decidido por Carlos 12-21: Codex y OpenCode
-     bloquean leer secretos como Claude; las reglas `allow` del usuario valen en tareas supervisadas.
+   - **NAT.3.1 → NAT.5.2 → NAT.5.4 → NAT.4.1** (`PLAN.md`). Decidido por Carlos 12-21: las reglas `allow` del usuario valen en tareas supervisadas.
    - A observar en Prueba6: franja de 93.1 vacía si Codex solo edita (emite `agent_activity` con comando abierto o
      tras 90 s quieto); monitor de contexto sin medir en `agentic` multironda y Codex app-server
      (`tool-call.ts:746`, `codex-app-server.ts:1400`).

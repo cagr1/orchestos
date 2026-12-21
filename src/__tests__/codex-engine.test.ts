@@ -471,8 +471,8 @@ describe('G.4.2b — codexEngine (codex subprocess)', () => {
     expect(spawnCalls[0]!.cmd[0]).toBe('/usr/local/bin/codex') // WIN.6: arranca el binario resuelto por Bun.which
     expect(spawnCalls[0]!.cmd).toContain('exec')
     expect(spawnCalls[0]!.cmd).toContain('--json')
-    expect(spawnCalls[0]!.cmd).toContain('--sandbox')
-    expect(spawnCalls[0]!.cmd).toContain('workspace-write')
+    expect(spawnCalls[0]!.cmd).not.toContain('--sandbox')
+    expect(spawnCalls[0]!.cmd).toContain('default_permissions="orchestos"')
     expect(spawnCalls[0]!.cmd).toContain('-m')
     expect(spawnCalls[0]!.cmd).toContain('gpt-5.4') // prefijo openai/ pelado
     expect(spawnCalls[0]!.cmd).toContain('-c')
@@ -835,8 +835,7 @@ describe('USO.61-B — codex resume arguments', () => {
   it('uses stdin and config sandbox, preserving model, effort and native plugins', () => {
     const args = buildCodexResumeArgs('session-61', 'gpt-6-luna', 'medium')
     expect(args.slice(0, 5)).toEqual(['exec', 'resume', 'session-61', '-', '--json'])
-    expect(args).toContain('sandbox_mode="workspace-write"')
-    expect(args).toContain('sandbox_workspace_write.network_access=true')
+    expect(args).toContain('default_permissions="orchestos"')
     expect(args).not.toContain('features.plugins=false')
     expect(args).not.toContain('features.remote_plugin=false')
     expect(args).toContain('model_reasoning_effort=medium')

@@ -7,6 +7,7 @@ import { AgentRecoveryError, recoverAgentTurn } from './agent-recovery.ts'
 import { type OpencodePermission, opencodeApprovalRequest } from './opencode-approval.ts'
 import { measureOpencodeUsage } from './opencode-usage.ts'
 import { type ExecutorStepEvent, opencodeEventToStep } from './step-event.ts'
+import { opencodeTaskCommand } from './task-secret-paths.ts'
 
 interface Part {
   id?: string
@@ -113,12 +114,15 @@ export interface OpencodeServerProbe {
 
 const defaultProbe: OpencodeServerProbe = {
   spawn: (binary, cwd, env) =>
-    spawnTree([binary, 'serve', '--port', '0', '--hostname', '127.0.0.1'], {
-      cwd,
-      env,
-      stdout: 'pipe',
-      stderr: 'pipe',
-    }),
+    spawnTree(
+      opencodeTaskCommand([binary, 'serve', '--port', '0', '--hostname', '127.0.0.1'], env),
+      {
+        cwd,
+        env,
+        stdout: 'pipe',
+        stderr: 'pipe',
+      },
+    ),
   fetch: (...args) => fetch(...args),
 }
 
