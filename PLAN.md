@@ -90,14 +90,17 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     Hecho 12-21 (`6748e3ec`): navegador del agente y retoques directos. En vivo (franja de `prueba6b`, rediseño de una
     escena, sin tareas ni pistas): 7 min 21 s frente a 21 min; primera edición a 2 min 13 s; ~1 min perdido por el candado
     de la sesión supervisora. No cumple aún: recortar las ~10 pasadas de captura.
-    Retoque pequeño: editado a los ~20 s, pero la comprobación se colgó 4 min con la URL guardada muerta (corregido).
+    Retoques pequeños (`b7723bd4`): 37 s y 48 s en total, misma conversación; antes, 7 min por la URL guardada muerta.
+    Abierto: `verify_web` se colgó 300 s una vez, causa desconocida (`docs/specs/NORTE.2.16-verify-hang.md`); el servidor
+    de la página no vuelve solo tras Update (hay que pulsar Start); textos intermedios en inglés a un pedido en español.
     Abierto: dos proyectos con build y el mismo puerto guardado; el agente puede mirar el del otro.
   - [ ] **NORTE.2.17 — La tarea y el revisor reciben el pedido literal del usuario.** (Carlos, 12-21: "falta de
     comunicación entre agente") Hoy solo viaja la versión reescrita por el orquestador; se pierden sus palabras, la
     captura y la referencia. Spec: `docs/specs/NORTE.2.17.md`. Se mide en vivo junto con 2.16.
     Código 12-21: solo ejecutor y revisor, con tope de 8 000 caracteres; `read_tasks` lo omite. Sin arreglar: el revisor
     por API recibe la ruta de la captura, no la imagen; una tarea creada en un turno automático no lleva la captura
-    original. Falta verlo en vivo con una tarea real.
+    original. En vivo 12-21: tarea con captura, el ejecutor la abrió y usó Preview; QA pass a la primera, 8 min 43 s
+    (5 min fueron el cuelgue de `verify_web`).
 
 ### 6. Después de NORTE.2 (congelados hasta entonces)
 
