@@ -19,7 +19,8 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. **Lote de arreglos antes de relanzar Prueba6** (Carlos 12-18: "terminar los arreglos para volver a probar todo").
    Pedido de Prueba6 en `docs/done/evidence/PRUEBA6-pedido.md`; fotos en `prueba6/fotos/`. En orden:
-   - **NAT.5.2 → NAT.5.4 → NAT.4.1** (`PLAN.md`); NAT.3.1 espera la decisión de abajo.
+   - **NAT.2.1 → NAT.3.1 → NAT.5.2 → NAT.5.4 → NAT.4.1** (`PLAN.md`). Decidido por Carlos 12-21: Codex y OpenCode
+     bloquean leer secretos como Claude; las reglas `allow` del usuario valen en tareas supervisadas.
    - A observar en Prueba6: franja de 93.1 vacía si Codex solo edita (emite `agent_activity` con comando abierto o
      tras 90 s quieto); monitor de contexto sin medir en `agentic` multironda y Codex app-server
      (`tool-call.ts:746`, `codex-app-server.ts:1400`).
@@ -33,14 +34,6 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
 6. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
 
 ## Decisiones pendientes
-- **Secretos en Codex y OpenCode** (NAT.2, `docs/done/evidence/NAT.2/frontera.md`): en `full` y `auto-edit` ambos leen
-  `~/.aws/…` y siguen symlinks hacia secretos; Claude no (su `denyRead`). Escribir fuera del proyecto es igual en los
-  tres (USO.109). ¿Igualar la protección de secretos para Codex/OpenCode o aceptarlo como en su terminal nativa?
-  Recomendación: igualar, porque es la única diferencia entre CLIs que no protege nada a propósito.
-- **NAT.3.1: ¿las reglas `allow` del propio usuario valen dentro de una tarea supervisada?** En su terminal sí:
-  Claude no pregunta lo que el usuario ya permitió. Si valen, NAT.3.1 solo tiene que cerrar el cambio de modo de los
-  subagentes; si no, hay que ignorar los settings del usuario en tareas supervisadas (pierde paridad con el nativo).
-  Recomendación: que valgan; supervisado protege lo que el usuario no decidió.
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.
 - ¿Borrar los rastros de prueba 12-17/18? Mensajes "PRUEBA-DESAPARECE" (chat general y prueba1), 2 sesiones
   "Prueba de OrchestOS (USO.93.1)", tareas `chat-7a5c66af`/`chat-cd32d858` y en prueba1 `notes/live-check*.md`,
