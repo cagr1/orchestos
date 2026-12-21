@@ -359,7 +359,8 @@ function codexStreamSummary(stdout: string) {
       if (
         evt?.type === 'item.completed' &&
         evt.item?.type === 'agent_message' &&
-        typeof evt.item.text === 'string'
+        typeof evt.item.text === 'string' &&
+        evt.item.text.trim()
       )
         finalText = evt.item.text
     } catch {}
@@ -440,6 +441,8 @@ interface CodexChatResult {
   threadId?: string
   commitContext?: () => void
   text: string
+  /** Last agent message; `text` also carries the progress messages before it. */
+  finalText?: string
   inputTokens: number
   cacheReadTokens: number
   cacheWriteTokens: number
@@ -649,13 +652,18 @@ async function runCodexChatExec(
         throw error
       }
       if (model && !codexModel) throw new ExecutorCodexError(codexCostUnmeasurableMessage(model))
-      return { kind: 'done', sessionId: summary.parsed.threadId, usage, value: text }
+      return {
+        kind: 'done',
+        sessionId: summary.parsed.threadId,
+        usage,
+        value: { text, finalText: summary.parsed.finalText },
+      }
     },
   })
   if (result.kind === 'idle') throw new AgentRecoveryError(result.usage)
   return {
     threadId: result.sessionId,
-    text: result.value,
+    ...result.value,
     ...result.usage,
     model: model ?? 'codex (cli default model)',
     ...(await readCodexRolloutContext(join(homedir(), '.codex'), result.sessionId)),

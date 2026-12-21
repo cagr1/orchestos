@@ -225,6 +225,8 @@ async function runOpencodeAttempt(
   const decoder = new TextDecoder()
   const samples: NonNullable<z.infer<typeof opencodeEventSchema>['part']>[] = []
   const text: string[] = []
+  let finalText = ''
+  let finalMessageId: unknown
   let sessionId: string | undefined
   let reportedError: unknown
   let openStep = false
@@ -242,7 +244,15 @@ async function runOpencodeAttempt(
       samples.push(event.part)
     }
     for (const step of opencodeEventToStep(event)) {
-      if (step.type === 'text' && step.detail) text.push(step.detail)
+      if (step.type === 'text' && step.detail) {
+        text.push(step.detail)
+        const messageId = event.part?.messageID
+        if (messageId && messageId === finalMessageId) finalText += step.detail
+        else if (step.detail.trim()) {
+          finalText = step.detail
+          finalMessageId = messageId
+        }
+      }
       try {
         onStep?.(step)
       } catch {
@@ -272,6 +282,7 @@ async function runOpencodeAttempt(
       sessionId,
       usage,
       text: text.join('\n\n'),
+      finalText,
       steps: samples.length,
       idleExpired: timedOut && !!idle,
       timedOut,
@@ -332,12 +343,18 @@ async function runOpencode(
           error: new ExecutorOpencodeError(`${message} — cost unknown, not reported as $0`),
         }
       }
-      return { kind: 'done', sessionId: ran.sessionId, usage, value: ran.text }
+      return { kind: 'done', sessionId: ran.sessionId, usage, value: ran }
     },
   })
   if (result.kind === 'idle')
     throw new AgentRecoveryError(result.usage, undefined, result.sessionId)
-  return { text: result.value, steps, sessionId: result.sessionId, usage: result.usage }
+  return {
+    text: result.value.text,
+    finalText: result.value.finalText,
+    steps,
+    sessionId: result.sessionId,
+    usage: result.usage,
+  }
 }
 
 // -- chat (CC.1-D1, 2026-08-19) -----------------------------------------------
@@ -351,6 +368,7 @@ async function runOpencode(
 // marca como "dangerous": auto-aprueba TODO lo no denegado explícitamente,
 // lo opuesto de lo que quiere el chat).
 interface OpencodeChatResult {
+  finalText?: string
   text: string
   inputTokens: number
   outputTokens: number
@@ -397,6 +415,7 @@ export async function runOpencodeChat(
   return {
     ...result.usage,
     text: result.text,
+    finalText: result.finalText,
     usd: result.usage.usd ?? 0,
     model: model ?? 'opencode (cli default model)',
   }
@@ -430,7 +449,7 @@ export const opencodeEngine: ExecutorEngine = {
       env: taskCliEnv('opencode', ctx.effectiveRoot),
     }
     const approvals = opts.approvals?.mode === 'full' ? undefined : opts.approvals
-    let completed: Awaited<ReturnType<typeof runOpencode>>
+    let completed: Omit<Awaited<ReturnType<typeof runOpencode>>, 'finalText'>
     try {
       completed = approvals
         ? await runOpencodeServer({

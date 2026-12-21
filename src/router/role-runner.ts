@@ -44,7 +44,8 @@ export function clientFromAssignment(
         deps,
       })
       return {
-        text: result.text,
+        // The verdict is parsed whole: progress messages before it would corrupt the JSON.
+        text: role === 'reviewer' ? result.finalText || result.text : result.text,
         inputTokens: result.inputTokens,
         outputTokens: result.outputTokens,
         model: result.model,

@@ -46,6 +46,8 @@ export interface CliRoleInput {
 
 export interface CliRoleResult {
   text: string
+  /** Last agent message; `text` also carries the progress messages before it. */
+  finalText?: string
   inputTokens: number
   outputTokens: number
   model: string
