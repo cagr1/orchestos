@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
-import type { ApprovalAdapter } from '../approvals.ts'
+import { continueAfterDenialPrompt } from '../../prompts/run-text.ts'
+import { type ApprovalAdapter, describeRequest } from '../approvals.ts'
 import { cliChildEnv } from '../path-policy.ts'
 import { spawnTree, terminateTree } from '../process-tree.ts'
 import { AgentIdleError, type AgentIdleOptions, watchAgentIdle } from './agent-idle.ts'
@@ -135,6 +136,7 @@ export async function runOpencodeServer(input: ServerInput, probe = defaultProbe
   const env = { ...(input.env ?? cliChildEnv('opencode')), OPENCODE_SERVER_PASSWORD: password }
   const authorization = `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`
   const accounted = new Set<string>()
+  const recovery = { usedApprovalContinuation: false }
   try {
     const result = await recoverAgentTurn({
       initial: { prompt: input.prompt },
@@ -142,12 +144,22 @@ export async function runOpencodeServer(input: ServerInput, probe = defaultProbe
       signal: input.signal,
       resetText: input.resetText,
       attempt: ({ prompt, sessionId }) =>
-        runServerAttempt({ ...input, prompt }, probe, env, authorization, accounted, sessionId),
+        runServerAttempt(
+          { ...input, prompt },
+          probe,
+          env,
+          authorization,
+          accounted,
+          recovery,
+          sessionId,
+        ),
     })
     if (result.kind === 'idle')
       throw new AgentRecoveryError(result.usage, undefined, result.sessionId)
+    const { pauseReason, ...value } = result.value
+    if (pauseReason) throw new AgentRecoveryError(result.usage, pauseReason, result.sessionId)
     return {
-      ...result.value,
+      ...value,
       steps: accounted.size,
       sessionId: result.sessionId,
       usage: result.usage,
@@ -164,6 +176,7 @@ async function runServerAttempt(
   env: Record<string, string>,
   authorization: string,
   accounted: Set<string>,
+  recovery: { usedApprovalContinuation: boolean },
   sessionId?: string,
 ) {
   const controller = new AbortController()
@@ -354,14 +367,20 @@ async function runServerAttempt(
     await api(`${path}/prompt`, { text: input.prompt })
     const replied = new Set<string>()
     const emitted = new Set<string>()
+    let interruptedMessages: SessionMessage[] = []
+    let denial: { request: string; expired: boolean } | undefined
     let openCommands = new Set<string>()
     let lastSnapshot = ''
     while (true) {
       for (const permission of await api<OpencodePermission[]>('/api/permission/request')) {
         const key = `${permission.sessionID}:${permission.id}`
         if (replied.has(key) || !(await belongsToTask(permission.sessionID))) continue
+        const request = opencodeApprovalRequest(permission, input.cwd)
         const decision = await idle.awaitingApproval(() =>
-          bounded(input.approvals.requestApproval(opencodeApprovalRequest(permission, input.cwd))),
+          bounded(
+            input.approvals.requestApprovalResult?.(request) ??
+              input.approvals.requestApproval(request),
+          ),
         )
         // Never send OpenCode's pattern-wide "always", even for an OrchestOS grant.
         await api(
@@ -371,6 +390,8 @@ async function runServerAttempt(
           },
         )
         replied.add(key)
+        if (permission.sessionID === id && (decision === 'reject' || decision === 'expired'))
+          denial = { request: describeRequest(request), expired: decision === 'expired' }
       }
       const active = await api<Record<string, { type: string }>>('/api/session/active')
       const activeTaskSessions = new Set<string>()
@@ -442,8 +463,30 @@ async function runServerAttempt(
       openCommands = runningCommands
       // Poll status again if discovery found a child after the last active snapshot.
       if (ready && descendants.size === knownDescendants) {
-        if (last.error || last.finish === 'error')
-          throw new Error(`OpenCode task failed: ${JSON.stringify(last.error ?? last.finish)}`)
+        let pauseReason: string | undefined
+        if (last.error || last.finish === 'error') {
+          const aborted =
+            last.error &&
+            typeof last.error === 'object' &&
+            'type' in last.error &&
+            last.error.type === 'aborted'
+          if (!aborted || !denial)
+            throw new Error(`OpenCode task failed: ${JSON.stringify(last.error ?? last.finish)}`)
+          if (!recovery.usedApprovalContinuation) {
+            recovery.usedApprovalContinuation = true
+            interruptedMessages = messages
+            for (const message of messages) previous.add(message.id)
+            const prompt = continueAfterDenialPrompt(denial.request)
+            denial = undefined
+            input.resetText?.()
+            idle.touch()
+            await api(`${path}/prompt`, { text: prompt })
+            continue
+          }
+          const request = denial.request.replace(/\s+/g, ' ').trim()
+          const summary = request.length > 120 ? `${request.slice(0, 119)}…` : request
+          pauseReason = `Aprobación ${denial.expired ? 'expirada' : 'rechazada'}: ${summary}`
+        }
         const text = assistants
           .flatMap((message) =>
             (message.content ?? [])
@@ -456,9 +499,10 @@ async function runServerAttempt(
           sessionId,
           usage: measureOpencodeUsage(samples),
           value: {
-            stdout: opencodeMessagesToStream(messages),
+            stdout: opencodeMessagesToStream([...interruptedMessages, ...messages]),
             text,
             timedOut: false,
+            pauseReason,
           },
         }
       }

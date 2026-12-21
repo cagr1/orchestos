@@ -71,3 +71,9 @@
   quedar para siempre en `codex-missing`/`claude-missing` (`src/storage/scan.ts`, `sessionOrphanKind`). La carpeta
   perdida del usuario sigue sin tocarse. Gate: test rojo→verde (vencido, reciente, del usuario). Ejecutado por:
   Claude Opus 5.5 (fix chico).
+- [x] **NAT.5.2 — OpenCode supervisado: rechazar una aprobación no aborta la tarea** (2026-12-21). Si el turno aborta
+  por un rechazo de la sesión raíz, OrchestOS continúa una vez en la misma sesión, diciendo qué se rechazó y que no se
+  rodee; si vuelve a pasar, pausa con 0 intentos y causa `Aprobación rechazada|expirada: <petición>`, con sesión, uso y
+  worktree. Un aborto sin rechazo sigue siendo fallo. Gate: tests rojo→verde + tarea real que siguió tras el rechazo y
+  terminó con su reporte (`docs/done/evidence/NAT.5.2/live.log`); la pausa por segundo rechazo, solo con tests; suite
+  4149/0. Ejecutado por: Codex (criterio) + Claude Opus 5.5 (gate en vivo).

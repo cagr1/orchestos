@@ -29,6 +29,7 @@ import { insertTaskLaunch } from '../db/task-launches.ts'
 import { upsertTaskRunWatch } from '../db/task-run-watch.ts'
 import { _resetCatalog } from '../router/model-catalog.ts'
 import { recordAttempt } from '../run/attempts.ts'
+import { pausedAfterRecovery } from '../run/executors/agent-recovery.ts'
 import { CliFailure } from '../run/executors/cli-failure.ts'
 import { singleShotEngine } from '../run/executors/single-shot.ts'
 import { runGraph } from '../run/graph-runner.ts'
@@ -968,6 +969,44 @@ test('typed timeout pauses a worktree attempt with durable resume and one-line r
     expect(readFileSync(join(result.resume!.worktree, 'out.txt'), 'utf8')).toBe(
       'unfinished on timeout',
     )
+  } finally {
+    engine.mockRestore()
+  }
+})
+
+test('NAT.5.2: an approval pause persists the worktree and reason without charging an attempt', async () => {
+  const { root, task } = fixture({ engine: 'single-shot', retry_count: 1 })
+  const reason = 'Aprobación rechazada: mkdir one'
+  const engine = spyOn(singleShotEngine, 'run').mockImplementation(async (ctx) => {
+    writeFileSync(join(ctx.effectiveRoot, 'out.txt'), 'unfinished after denial')
+    return pausedAfterRecovery(
+      ctx.model,
+      'ses_1',
+      { inputTokens: 40, outputTokens: 6, cacheReadTokens: 0, cacheWriteTokens: 0, usd: 0.06 },
+      reason,
+    )
+  })
+  try {
+    const result = await runGraph({
+      projectRoot: root,
+      contextText: '',
+      sandboxMode: 'worktree',
+      orcheConfig: {
+        ...DEFAULT_CONFIG,
+        roles: {
+          executor: { agent: 'api', provider: 'openrouter', model: 'mock/model' },
+          reviewer: { agent: 'api', provider: 'openrouter', model: 'mock/reviewer' },
+        },
+      },
+    })
+    expect(result.tasks[0]?.outcome).toBe('paused')
+    const stored = loadTasks(root).tasks.find(({ id }) => id === task.id)
+    expect(stored).toMatchObject({ retry_count: 1, retry_reason: reason })
+    expect(stored?.resume?.worktree).toBeDefined()
+    expect(readFileSync(join(stored!.resume!.worktree, 'out.txt'), 'utf8')).toBe(
+      'unfinished after denial',
+    )
+    expect(getRun(stored!.run_id!)).toMatchObject({ cli_session_id: 'ses_1' })
   } finally {
     engine.mockRestore()
   }

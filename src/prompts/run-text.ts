@@ -1,6 +1,7 @@
 import { render } from './render.ts'
 import checks from './run/checks.md' with { type: 'text' }
 import continueTurn from './run/continue.md' with { type: 'text' }
+import continueAfterDenial from './run/continue-after-denial.md' with { type: 'text' }
 import diagnoseCheck from './run/diagnose-check.md' with { type: 'text' }
 import diagnosePrompt from './run/diagnose-prompt.md' with { type: 'text' }
 import diagnoseRun from './run/diagnose-run.md' with { type: 'text' }
@@ -29,6 +30,8 @@ const file = (template: string, vars: Vars = {}): string => render(template.trim
 
 // Recuperación tras inactividad (NORTE.2.6b)
 export const continueTurnPrompt = (): string => file(continueTurn)
+export const continueAfterDenialPrompt = (request: string): string =>
+  file(continueAfterDenial, { request: JSON.stringify(request) })
 
 // QA
 export const qaScopeHeaderText = (): string => file(qaScopeHeader)

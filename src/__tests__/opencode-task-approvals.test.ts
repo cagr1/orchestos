@@ -2,7 +2,13 @@ import { describe, expect, it } from 'bun:test'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { continueTurnPrompt } from '../prompts/run-text.ts'
-import { type ApprovalAdapter, decideApproval } from '../run/approvals.ts'
+import {
+  type ApprovalAdapter,
+  approvalEvents,
+  createApprovalRun,
+  decideApproval,
+  finishApprovalRun,
+} from '../run/approvals.ts'
 import { recoveryUsageFor } from '../run/executors/agent-recovery.ts'
 import {
   type OpencodePermission,
@@ -56,7 +62,6 @@ function fixture(
     idleFirst?: boolean
     rejectAuth?: boolean
     banner?: string
-    rejected?: boolean
   } = {},
 ) {
   let exit!: (code: number) => void
@@ -114,19 +119,7 @@ function fixture(
       if (path.endsWith('/reply')) return new Response(null, { status: 204 })
       if (path === '/api/permission/request')
         value = round++ === 0 ? (options.permissions ?? []) : []
-      if (path.endsWith('/message'))
-        value =
-          options.idleFirst && polls === 1
-            ? []
-            : options.rejected
-              ? [
-                  {
-                    ...messages[0],
-                    finish: 'error',
-                    error: { type: 'aborted', message: 'Step interrupted' },
-                  },
-                ]
-              : messages
+      if (path.endsWith('/message')) value = options.idleFirst && polls === 1 ? [] : messages
       if (path === '/api/session/active') {
         polls++
         value = {}
@@ -658,14 +651,130 @@ for (const banner of [
   })
 }
 
-it('fails the task after a rejected permission', async () => {
-  const f = fixture({ permissions: [permission()], rejected: true })
+function approvalTurns(
+  second: 'success' | 'abort' | 'stop' | 'no-abort' | 'unrelated' | 'unrelated-second',
+) {
+  const f = fixture()
+  const controller = new AbortController()
+  const fetch = f.probe.fetch
+  let turn = 0
+  let polls = 0
+  let spawns = 0
+  const spawn = f.probe.spawn
+  f.probe.spawn = (...args) => {
+    spawns++
+    return spawn(...args)
+  }
+  f.probe.waitForPoll = async () => {}
+  const aborted = {
+    ...messages[0]!,
+    content: [{ type: 'text', text: 'Interrupted text' }],
+    finish: 'error',
+    error: { type: 'aborted', message: 'Step interrupted' },
+  }
+  f.probe.fetch = async (url, init) => {
+    const response = await fetch(url, init)
+    const path = new URL(String(url)).pathname
+    if (path.endsWith('/prompt')) {
+      turn++
+      polls = 0
+      if (turn === 2 && second === 'stop') controller.abort()
+    }
+    if (path === '/api/permission/request') {
+      const ask = second !== 'unrelated' && (turn === 1 || second === 'abort')
+      return Response.json({ data: ask ? [{ ...permission(), id: `per_${turn}` }] : [] })
+    }
+    if (path.endsWith('/message')) {
+      const done = second === 'no-abort' ? messages : [aborted]
+      const next =
+        second === 'success' ? { ...messages[0]!, id: 'msg_2' } : { ...aborted, id: 'msg_2' }
+      return Response.json({ data: turn === 2 && ++polls >= 2 ? [...done, next] : done })
+    }
+    return response
+  }
   f.input.approvals.requestApproval = async () => 'reject'
-  await expect(runOpencodeServer(f.input, f.probe)).rejects.toThrow('OpenCode task failed')
+  return {
+    ...f,
+    run: (
+      approvals = f.input.approvals,
+      onStep?: Parameters<typeof runOpencodeServer>[0]['onStep'],
+    ) => runOpencodeServer({ ...f.input, approvals, signal: controller.signal, onStep }, f.probe),
+    prompts: () => f.calls.filter((call) => call.path.endsWith('/prompt')),
+    spawns: () => spawns,
+  }
+}
+
+it('continues after a rejected root permission in the same session and counts each turn once', async () => {
+  const f = approvalTurns('success')
+  const textSteps: string[] = []
+  const result = await f.run(undefined, (step) => {
+    if (step.type === 'text') textSteps.push(step.detail ?? '')
+  })
+  expect(f.prompts().map((call) => call.path)).toEqual(Array(2).fill('/api/session/ses_1/prompt'))
+  expect(f.prompts()[1]?.body.text).toContain('mkdir one')
   expect(f.calls.find((call) => call.path.endsWith('/reply'))).toEqual({
     path: '/api/session/ses_1/permission/per_1/reply',
     body: { decision: 'reject' },
   })
+  expect(f.spawns()).toBe(1)
+  expect(f.kills).toEqual(['SIGTERM'])
+  expect(result.sessionId).toBe('ses_1')
+  expect(result.text).toBe('done')
+  expect(textSteps).toEqual(['Interrupted text', 'done'])
+  expect(result.steps).toBe(2)
+  expect(result.usage).toMatchObject({ inputTokens: 40, outputTokens: 6, usd: 0.06 })
+  expect(result.stdout.split('Interrupted text')).toHaveLength(2)
+})
+
+it('pauses after a second rejected root permission aborts the task', async () => {
+  const f = approvalTurns('abort')
+  const error = await f.run().catch((error: unknown) => error)
+  expect(error).toMatchObject({ message: 'Aprobación rechazada: mkdir one', sessionId: 'ses_1' })
+  expect(recoveryUsageFor(error)).toMatchObject({ inputTokens: 40, outputTokens: 6, usd: 0.06 })
+  expect(f.prompts()).toHaveLength(2)
+  expect(f.kills).toEqual(['SIGTERM'])
+})
+
+it('reports expiration when unanswered approvals abort both turns', async () => {
+  const runId = crypto.randomUUID()
+  const adapter = createApprovalRun(runId, 'opencode-expiration', null, 'supervised', 0)
+  try {
+    const f = approvalTurns('abort')
+    await expect(f.run(adapter)).rejects.toThrow('Aprobación expirada: mkdir one')
+    expect(f.prompts()).toHaveLength(2)
+    expect(
+      approvalEvents(runId).filter(
+        (event) => (event as { type: string }).type === 'approval_expired',
+      ),
+    ).toHaveLength(2)
+  } finally {
+    finishApprovalRun(runId)
+  }
+})
+
+it('fails an unrelated abort without continuing', async () => {
+  const f = approvalTurns('unrelated')
+  await expect(f.run()).rejects.toThrow('OpenCode task failed')
+  expect(f.prompts()).toHaveLength(1)
+})
+
+it('does not attribute a later abort to an earlier denial', async () => {
+  const f = approvalTurns('unrelated-second')
+  await expect(f.run()).rejects.toThrow('OpenCode task failed')
+  expect(f.prompts()).toHaveLength(2)
+})
+
+it('does not continue after a denial when OpenCode finishes normally', async () => {
+  const f = approvalTurns('no-abort')
+  expect((await f.run()).text).toBe('done')
+  expect(f.prompts()).toHaveLength(1)
+})
+
+it('stops the same server when cancelled during the continuation', async () => {
+  const f = approvalTurns('stop')
+  await expect(f.run()).rejects.toThrow('OpenCode task cancelled')
+  expect(f.prompts()).toHaveLength(2)
+  expect(f.spawns()).toBe(1)
   expect(f.kills).toEqual(['SIGTERM'])
 })
 

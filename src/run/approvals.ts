@@ -7,6 +7,7 @@ import { realPathWithin } from './path-policy.ts'
 
 export type ApprovalMode = 'supervised' | 'auto-edit' | 'full'
 export type ApprovalDecision = 'approve' | 'reject' | 'approve-always'
+type ApprovalResult = 'approve' | 'reject' | 'expired' | 'closed'
 export interface ApprovalRequest {
   kind: 'command' | 'edit'
   detail: { command?: string; cwd?: string; diff?: string; files?: string[] }
@@ -19,6 +20,7 @@ export interface ApprovalAdapter {
   readonly runId: string
   readonly mode: ApprovalMode
   requestApproval(request: ApprovalRequest): Promise<'approve' | 'reject'>
+  requestApprovalResult?(request: ApprovalRequest): Promise<ApprovalResult>
 }
 export interface PendingApproval extends ApprovalRequest {
   runId: string
@@ -182,7 +184,7 @@ export function resolveApproval(
  * request is denied, like a headless CLI denies what it cannot ask, so the agent moves on. */
 export const APPROVAL_TIMEOUT_MS = 10 * 60_000
 
-function describeRequest(request: ApprovalRequest): string {
+export function describeRequest(request: ApprovalRequest): string {
   return request.kind === 'command'
     ? (request.detail.command ?? 'comando')
     : (request.detail.files?.join(', ') ?? 'edición')
@@ -249,40 +251,45 @@ export function approvalAdapterFor(
   mode: ApprovalMode,
   timeoutMs = APPROVAL_TIMEOUT_MS,
 ): ApprovalAdapter {
+  const requestApprovalResult = async (request: ApprovalRequest): Promise<ApprovalResult> => {
+    const session = getApprovalRun(runId)
+    if (!session?.active) return 'closed'
+    const approvalId = randomUUID()
+    const automatic =
+      decideApproval(mode, request, new Set(JSON.parse(session.grants))) === 'auto-approve'
+    db.transaction(() => {
+      db.run(
+        'INSERT INTO action_approvals (id, run_id, request_json, decision) VALUES (?, ?, ?, ?)',
+        [approvalId, runId, JSON.stringify(request), automatic ? 'auto' : null],
+      )
+      event(
+        runId,
+        automatic ? 'approval_resolved' : 'approval_requested',
+        automatic
+          ? { runId, approvalId, decision: 'auto' }
+          : { runId, approvalId, kind: request.kind, detail: request.detail },
+      )
+    }).immediate()
+    if (automatic) return 'approve'
+    // Monotonic: a wall-clock jump must not stretch or skip the wait.
+    const deadline = performance.now() + timeoutMs
+    for (;;) {
+      const row = db
+        .query<ApprovalRow, [string]>('SELECT * FROM action_approvals WHERE id = ?')
+        .get(approvalId)
+      if (!row) return 'closed'
+      if (row.decision === 'reject') return getApprovalRun(runId)?.active ? 'reject' : 'closed'
+      if (row.decision) return 'approve'
+      if (performance.now() >= deadline && expireApproval(runId, approvalId)) return 'expired'
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+  }
   return {
     runId,
     mode,
+    requestApprovalResult,
     async requestApproval(request) {
-      const session = getApprovalRun(runId)
-      if (!session?.active) return 'reject'
-      const approvalId = randomUUID()
-      const automatic =
-        decideApproval(mode, request, new Set(JSON.parse(session.grants))) === 'auto-approve'
-      db.transaction(() => {
-        db.run(
-          'INSERT INTO action_approvals (id, run_id, request_json, decision) VALUES (?, ?, ?, ?)',
-          [approvalId, runId, JSON.stringify(request), automatic ? 'auto' : null],
-        )
-        event(
-          runId,
-          automatic ? 'approval_resolved' : 'approval_requested',
-          automatic
-            ? { runId, approvalId, decision: 'auto' }
-            : { runId, approvalId, kind: request.kind, detail: request.detail },
-        )
-      }).immediate()
-      if (automatic) return 'approve'
-      // Monotonic: a wall-clock jump must not stretch or skip the wait.
-      const deadline = performance.now() + timeoutMs
-      for (;;) {
-        const row = db
-          .query<ApprovalRow, [string]>('SELECT * FROM action_approvals WHERE id = ?')
-          .get(approvalId)
-        if (!row || row.decision)
-          return row?.decision && row.decision !== 'reject' ? 'approve' : 'reject'
-        if (performance.now() >= deadline && expireApproval(runId, approvalId)) return 'reject'
-        await new Promise((resolve) => setTimeout(resolve, 100))
-      }
+      return (await requestApprovalResult(request)) === 'approve' ? 'approve' : 'reject'
     },
   }
 }

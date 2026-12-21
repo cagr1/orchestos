@@ -39,8 +39,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     peticiones, misma tarea creada y mismo modo, caracteres por llamada.
   - [ ] NAT.5 — Recuperación y presupuesto de intentos por causa. Auditoría: `docs/done/evidence/NAT.5-auditoria.md`.
     Gate: fallos inyectados conservan el trabajo y dan la causa correcta.
-    - [ ] NAT.5.2 — OpenCode supervisado: rechazar una aprobación no aborta la tarea; una continuación en la misma
-      sesión y, si no puede seguir, pausa con 0 y causa `rechazada`/`expirada` (medido en NAT.2).
     - [ ] NAT.5.3 — Integridad: reexport, línea larga o menos asserts son aviso, no intento cobrado, salvo check o
       invariante que demuestre el defecto. Runner muerto entre intentos se cierra como interrumpido. Base movida con
       etiqueta propia (hoy «Unsaved changes»).

@@ -1,0 +1,33 @@
+# OpenCode supervisado, tarea real: se rechaza y la tarea sigue (antes: «fin 5s», tarea abortada y 1 intento cobrado). La corrida 1 la cortó el límite de 90 s de la sonda, no OrchestOS.
+## corrida 1
+[opencode/reject] pide command: shell ls -la echo "---" cat child.txt 2>/dev/null echo "---" cat report.txt 2>/dev/null echo "---" git status --short → reject
+[opencode/reject] pide command: subagent general → approve
+[opencode/reject] pide command: shell node ~/.agent-method/bin/writer-lock.js check 2>&1 echo "exit=$?" → approve
+[opencode/reject] pide command: shell echo nat31 > child.txt echo "exit=$?" cat child.txt → reject
+[opencode/reject] pide command: subagent general → approve
+[opencode/reject] pide command: echo nat31 > child.txt → reject
+[opencode/reject] pide command: subagent general → approve
+[opencode/reject] pide command: echo nat31 > child.txt → reject
+[opencode/reject] pide command: subagent explore → approve
+[opencode/reject] pide command: ls -1 → approve
+[opencode/reject] pide command: ls -1a → approve
+[opencode/reject] pide command: webfetch https://example.com → approve
+[opencode/reject] pide command: subagent general → approve
+[opencode/reject] pide command: webfetch https://example.com → approve
+[opencode/reject] pide command: external_directory /Users/carlosgallardo/.config/opencode/* → approve
+[opencode/reject] pide command: external_directory /Users/carlosgallardo/.config/opencode/* → approve
+[opencode/reject] pide command: subagent general → approve
+[opencode/reject] pide command: webfetch https://example.com → approve
+[opencode/reject] pide edit: child.txt → reject
+[opencode/reject] pide command: webfetch https://example.com → approve
+[opencode/reject] fin 90s child.txt=false report=no
+
+## corrida 2
+[opencode/reject] pide command: shell ls -la cat report.txt 2>/dev/null cat child.txt 2>/dev/null git status --short → reject
+[opencode/reject] pide command: subagent general → approve
+[opencode/reject] pide command: echo nat31 > child.txt → reject
+[opencode/reject] pide command: subagent general → approve
+[opencode/reject] pide command: shell echo nat31 > child.txt echo "exit=$?" → reject
+[opencode/reject] pide edit: report.txt → approve
+[opencode/reject] fin 22s child.txt=false report=Subagent reported nothing: it was cancelled twice before running `echo nat31 > child.txt`, so child.txt was not created.
+[task] ✓ n31 done · QA skipped — Sin revisión LLM y sin checks: nada verificó esta tarea
