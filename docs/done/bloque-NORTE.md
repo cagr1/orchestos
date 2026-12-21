@@ -307,3 +307,11 @@ Movidos desde `PLAN.md` el 2026-12-13.
     sin identidad git no falla y queda el botón). Test `NORTE.2.4` en `projects-choose.test.ts` (rojo sin el arreglo).
     Gate en vivo: smoke del ensayo sin banner, `docs/done/evidence/NORTE.2.4/live.log`.
     Sin delegación: fix chico del cerebro. Ejecutado por: claude-opus-5-5 · revisión qa (gpt-6.1-sol): sin defectos
+  - [x] **NORTE.2.17 — La tarea y el revisor reciben el pedido literal del usuario.** (Carlos, 12-21: "falta de
+    comunicación entre agente") Hoy solo viaja la versión reescrita por el orquestador; se pierden sus palabras, la
+    captura y la referencia. Spec: `docs/done/specs/NORTE.2.17.md`. Se mide en vivo junto con 2.16.
+    Código 12-21: solo ejecutor y revisor, con tope de 8 000 caracteres; `read_tasks` lo omite. Sin arreglar: el revisor
+    por API recibe la ruta de la captura, no la imagen; una tarea creada en un turno automático no lleva la captura
+    original. En vivo 12-21: tarea con captura, el ejecutor la abrió y usó Preview; QA pass a la primera, 8 min 43 s
+    (5 min fueron el cuelgue de `verify_web`).
+    Cerrado 12-21: `6eef237f`; revisó qa. Ejecutado por: gpt-6.2-sol (criterio); verificó y corrigió Opus 5.6.

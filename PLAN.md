@@ -82,7 +82,7 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 - [ ] **NORTE.2 — Una web desde cero, codo a codo.** Sesión real con Carlos, proyecto nuevo (no copia): primera
   versión en < 15 min; cada vuelta señalar → cambio visible en < 2 min. Se mide en vivo; NORTE.1 queda retirado.
-  Hijos NORTE.2.1–2.15 cerrados: [docs/done/bloque-NORTE.md](docs/done/bloque-NORTE.md) (movidos 12-16).
+  Hijos NORTE.2.1–2.15 y 2.17 cerrados: [docs/done/bloque-NORTE.md](docs/done/bloque-NORTE.md) (movidos 12-16).
   - [ ] **NORTE.2.16 — Señalar algo y verlo cambiado en menos de 2 minutos.** (Carlos, 12-21: "mucho tiempo para
     cambios pequeños") Tres retoques marcados tardaron 21 min; el código estaba a los 75 s. El orquestador hace los
     retoques él mismo y el agente recibe un navegador que puede usar (sitio propio, scroll a un punto, evaluar). Spec:
@@ -98,13 +98,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   - [ ] **NORTE.2.18 — Inspección profunda: cinco pedidos reales, OrchestOS frente a Claude Code solo.** (GO de Carlos,
     12-21) Mide tiempo, tokens y calidad paso a paso; cada paso se queda con evidencia, se corrige o se borra. Spec:
     `docs/specs/NORTE.2.18.md`.
-  - [ ] **NORTE.2.17 — La tarea y el revisor reciben el pedido literal del usuario.** (Carlos, 12-21: "falta de
-    comunicación entre agente") Hoy solo viaja la versión reescrita por el orquestador; se pierden sus palabras, la
-    captura y la referencia. Spec: `docs/specs/NORTE.2.17.md`. Se mide en vivo junto con 2.16.
-    Código 12-21: solo ejecutor y revisor, con tope de 8 000 caracteres; `read_tasks` lo omite. Sin arreglar: el revisor
-    por API recibe la ruta de la captura, no la imagen; una tarea creada en un turno automático no lleva la captura
-    original. En vivo 12-21: tarea con captura, el ejecutor la abrió y usó Preview; QA pass a la primera, 8 min 43 s
-    (5 min fueron el cuelgue de `verify_web`).
 
 ### 6. Después de NORTE.2 (congelados hasta entonces)
 

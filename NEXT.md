@@ -9,8 +9,8 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
 **Objetivo (12-15): igualar a Claude Code.** **Prioridad (Carlos 12-17): cerrar los errores de las pruebas.**
-Cerrado 12-21: bloque NAT completo (`docs/done/bloque-NAT.md`): NAT.3.1 (`d94b1afc`), NAT.5.4 (`32465b10`), NAT.5.2
-(`abe0ca82`), NAT.5.3 (`3d59fcb4`), NAT.4.1 (`6bdc91df`). Antes: lote 12-19/20 (`docs/done/bloque-USO.md`).
+Cerrado 12-21: NORTE.2.17 (`6eef237f`), bloque NAT (`docs/done/bloque-NAT.md`). En curso, integrado: NORTE.2.16
+(`6748e3ec`, `b7723bd4`, `c89437e6`) y el instrumento de NORTE.2.18 (`c1723423`, `b7ff2031`).
 Excel/texto/PDF los escribe cualquier agente por código (probado en vivo con Claude: `.xlsx` con fórmulas); la
 verificación solo comprueba que existan salvo criterio ejecutable. **Principio NAT (Carlos 12-18, GO):** guiar a los agentes con meta verificable, no
 apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`docs/done/evidence/DIAG-harness-macro-astra.md`).
@@ -18,16 +18,15 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-0b. **NORTE.2.18, lo primero (GO 12-21): inspección profunda.** Spec `docs/specs/NORTE.2.18.md`. Instrumento
-   listo y probado. Seguir: `bun scripts/norte/compare.mjs --date 2026-12-21` (reanuda; en segundo plano, mirar antes la
-   cuota semanal: 47 % el 12-21) → puntuación a ciegas → fichas por paso → arreglos. Resultados e indicios:
-   `docs/done/evidence/NORTE.2.18-inspeccion.md`. Base de las
-   corridas: `~/.orchestos/e2e/compare/base-prueba6b.bundle` (no borrar). `prueba6b` y su copia se eliminaron el 12-21 a
-   pedido de Carlos; `prueba6` queda (fotos originales). **Carlos repetirá la web desde cero para medir el tiempo**: brief en
-   `docs/done/evidence/PRUEBA6-pedido.md`; referencia, la primera versión del 12-21: 34 min (15:09 → 15:43), con tres intervenciones.
-   NORTE.2.16 y 2.17 están integrados y medidos (`PLAN.md`); de 2.16 queda: el servidor de la página no vuelve solo tras
-   Update, textos intermedios en inglés, y buscar `recovered:` para hallar la causa del cuelgue de `verify_web`.
-1. **USO.93: una corrida limpia.** Prueba6 (12-21) entregó la web (`prueba6b`), pero con tres intervenciones; los 4
+0b. **Primero, si Carlos ya repitió la web desde cero** (proyecto nuevo, brief `docs/done/evidence/PRUEBA6-pedido.md`):
+   desglose por paso desde los registros. Referencia: 34 min con tres intervenciones. No medir nada mientras él prueba.
+0c. **NORTE.2.18, inspección profunda (GO 12-21).** `docs/specs/NORTE.2.18.md`; resultados en
+   `docs/done/evidence/NORTE.2.18-inspeccion.md`. Seguir: `bun scripts/norte/compare.mjs --date 2026-12-21` (reanuda; antes,
+   mirar la cuota semanal: 47 % el 12-21) → puntuación a ciegas → fichas → arreglos. Base de las corridas:
+   `~/.orchestos/e2e/compare/base-prueba6b.bundle` (no borrar).
+0d. **NORTE.2.16, lo que falta:** el servidor de la página no vuelve solo tras Update; textos intermedios en inglés;
+   ~10 pasadas de captura por pedido; dos proyectos con build y el mismo puerto; buscar `recovered:` (cuelgue).
+1. **USO.93: una corrida limpia.** Prueba6 (12-21) entregó la web, pero con tres intervenciones; los 4
    fallos están corregidos (`docs/done/evidence/PRUEBA6-resultado.md`). Falta una corrida con dos tareas encadenadas que
    termine sola. Propuesta: los datos reales de la web (precios, dirección, horario), que hoy son inventados.
    - A observar: tarjeta "Queued" → corriendo con su franja; el orquestador abre la web en su turno automático.
