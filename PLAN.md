@@ -95,6 +95,9 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     buscar `recovered:` en los resultados). Abierto: el servidor
     de la página no vuelve solo tras Update (hay que pulsar Start); textos intermedios en inglés a un pedido en español.
     Abierto: dos proyectos con build y el mismo puerto guardado; el agente puede mirar el del otro.
+  - [ ] **NORTE.2.18 — Inspección profunda: cinco pedidos reales, OrchestOS frente a Claude Code solo.** (GO de Carlos,
+    12-21) Mide tiempo, tokens y calidad paso a paso; cada paso se queda con evidencia, se corrige o se borra. Spec:
+    `docs/specs/NORTE.2.18.md`.
   - [ ] **NORTE.2.17 — La tarea y el revisor reciben el pedido literal del usuario.** (Carlos, 12-21: "falta de
     comunicación entre agente") Hoy solo viaja la versión reescrita por el orquestador; se pierden sus palabras, la
     captura y la referencia. Spec: `docs/specs/NORTE.2.17.md`. Se mide en vivo junto con 2.16.

@@ -18,6 +18,11 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
+0b. **NORTE.2.18, lo primero (GO 12-21): inspección profunda.** Spec `docs/specs/NORTE.2.18.md`. Orden: revisar y subir
+   `scripts/norte/compare.mjs` → corrida real del pedido 5 en ambos lados → las demás → informe → arreglos. Proyectos de
+   prueba: `prueba6b` es la web de Carlos (no se toca sin decirlo); `prueba6b-medida` es una copia de medición.
+   NORTE.2.16 y 2.17 están integrados y medidos (`PLAN.md`); de 2.16 queda: el servidor de la página no vuelve solo tras
+   Update, textos intermedios en inglés, y buscar `recovered:` para hallar la causa del cuelgue de `verify_web`.
 1. **USO.93: una corrida limpia.** Prueba6 (12-21) entregó la web (`prueba6b`), pero con tres intervenciones; los 4
    fallos están corregidos (`docs/done/evidence/PRUEBA6-resultado.md`). Falta una corrida con dos tareas encadenadas que
    termine sola. Propuesta: los datos reales de la web (precios, dirección, horario), que hoy son inventados.
@@ -36,8 +41,8 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
 6. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
 
 ## Decisiones pendientes
-- ¿Prueba6 con comparación: el mismo pedido a Claude Code solo, en otra carpeta? Recomendación: sí; responde si
-  OrchestOS aporta frente al CLI directo (`IDEAS.md`, comparar harnesses).
+- ¿Pasar a `prueba6b` las etiquetas grandes y los números dorados (hechos en `prueba6b-medida`)? Recomendación: sí; la
+  página de historia, cuando Carlos dé los datos reales del local.
 - ¿Borrar 4 worktrees del 12-17/18 ya integrados? `nat-codex-manual-roots`, `nat-reparto-capacidad`,
   `ver-juez-imagenes`, `ver-rol-orquestador`.
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.
