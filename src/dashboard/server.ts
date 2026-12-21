@@ -1131,7 +1131,7 @@ export function startServer(
   const storageRetention = startStorageRetention()
   const stop = server.stop.bind(server)
   // R.8.4 — cierra los reportes de runs que el reinicio anterior dejó a medias.
-  const stopFollowups = startChatFollowups(handleApiChat)
+  const stopFollowups = startChatFollowups(handleApiChat, server.port ?? port)
   let taskRunReconcile: { stop(): void } | null = null
   try {
     reconcileChatTurns()

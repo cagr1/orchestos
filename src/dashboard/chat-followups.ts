@@ -38,7 +38,7 @@ function currentTasks(event: ChatFollowup) {
   return tasks
 }
 
-export function createChatFollowupDispatcher(chat: ChatHandler) {
+export function createChatFollowupDispatcher(chat: ChatHandler, port = 80) {
   const delivering = new Set<string>()
 
   async function deliver(event: ChatFollowup) {
@@ -87,7 +87,8 @@ export function createChatFollowupDispatcher(chat: ChatHandler) {
     )
     const model = last?.model?.replace(/\s+via\s+.+$/i, '').replace(/\s*\(effort: [^)]+\)/i, '')
     const response = await chat(
-      new Request('http://localhost/api/chat', {
+      // The turn's tools reach the dashboard through this port.
+      new Request(`http://127.0.0.1:${port}/api/chat`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -145,8 +146,8 @@ export function createChatFollowupDispatcher(chat: ChatHandler) {
 
 let drain: ReturnType<typeof createChatFollowupDispatcher> | null = null
 
-export function startChatFollowups(chat: ChatHandler): () => void {
-  const dispatcher = createChatFollowupDispatcher(chat)
+export function startChatFollowups(chat: ChatHandler, port: number): () => void {
+  const dispatcher = createChatFollowupDispatcher(chat, port)
   drain = dispatcher
   return () => {
     if (drain === dispatcher) drain = null

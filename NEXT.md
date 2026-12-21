@@ -18,14 +18,15 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **Prueba6** en carpeta vacía; cierra USO.93. Los arreglos previos están cerrados. Pedido en
-   `docs/done/evidence/PRUEBA6-pedido.md`; fotos en `prueba6/fotos/`. La lanza Carlos desde el dashboard; el cerebro
-   observa y registra lo que falle.
-   - Antes: confirmar que el CLI de Claude tiene cupo (se agotó el 12-21); sin Claude la prueba no vale.
-   - Al volver el cupo de Claude: `node scripts/ui-gate/run.mjs ver2-live` (actualizado en NAT.5.3, sin corrida completa).
-   - A observar en Prueba6: franja de 93.1 vacía si Codex solo edita (emite `agent_activity` con comando abierto o
-     tras 90 s quieto); monitor de contexto sin medir en `agentic` multironda y Codex app-server
-     (`tool-call.ts:746`, `codex-app-server.ts:1400`).
+1. **USO.93: una corrida limpia.** Prueba6 (12-21) entregó la web (`prueba6b`), pero con tres intervenciones; los 4
+   fallos están corregidos (`docs/done/evidence/PRUEBA6-resultado.md`). Falta una corrida con dos tareas encadenadas que
+   termine sola. Propuesta: los datos reales de la web (precios, dirección, horario), que hoy son inventados.
+   - A observar: tarjeta "Queued" → corriendo con su franja; el orquestador abre la web en su turno automático.
+   - Abierto: el mismo modelo revisó las imágenes que hizo; el criterio visual sin web queda "unverified"; el panel
+     Files no se refresca al integrar una tarea.
+   - Pendiente: `node scripts/ui-gate/run.mjs ver2-live` (actualizado en NAT.5.3, sin corrida completa).
+   - Monitor de contexto sin medir en `agentic` multironda y Codex app-server (`tool-call.ts:746`,
+     `codex-app-server.ts:1400`); franja de 93.1 vacía si Codex solo edita.
 2. Pendiente fuera del repo: `delegate` encuadra a `astra` como ejecutor ("no invoques codex/claude"); el cambio
    (prompt de cerebro par) va en `MemoriesMD/method/bin/delegate` cuando se libere su candado.
 3. **Etapa 3:** VER.5 (GO 12-17: D1 a, D2 a,

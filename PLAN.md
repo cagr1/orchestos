@@ -29,7 +29,8 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   pausa o falla (`docs/done/evidence/USO.93.2-followup-live.json`); 93.3 un fallo del verificador pausa sin cobrar
   intento (`docs/done/evidence/USO.93.3-live.json`); 93.4 lo aprobado entra solo si la base sigue vigente (re-check)
   y no pisa cambios sin guardar (pausa sin cobrar + Apply; `docs/done/evidence/USO.93.4-integracion-live.json`).
-  Falta: la verificación del plan madre en Prueba6 (etapa 3).
+  Prueba6 (12-21): la web cumple, el flujo no pasó solo; 4 fallos corregidos
+  (`docs/done/evidence/PRUEBA6-resultado.md`). Falta: una corrida con dos tareas que termine sin intervención.
 - [ ] **VER.5.4 — OpenCode reanuda su sesión al reintentar.** (hallazgo qa 12-17) Con `resume.session_id`, las dos
   rutas de OpenCode (`opencode run` y el servidor con aprobaciones) abren una sesión nueva: el agente rehace contexto
   y gasta tokens. Codex y Claude ya reanudan.

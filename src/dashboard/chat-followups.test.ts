@@ -287,3 +287,14 @@ it('sends the agent and model of the same assistant reply', async () => {
   })()
   expect(bodies).toEqual([expect.objectContaining({ agent: 'codex', model: 'gpt-5.4' })])
 })
+
+it('gives the automatic turn the dashboard port its tools need', async () => {
+  const { seed } = fixture()
+  seed()
+  let url = ''
+  await createChatFollowupDispatcher(async (request) => {
+    url = request.url
+    return Response.json({ turnId: 'turn' })
+  }, 4242)()
+  expect(new URL(url).port).toBe('4242')
+})
