@@ -1,4 +1,4 @@
-import { realpathSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { readdir, stat } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { isBuildArtifact } from '../run/effective-outputs.ts'
@@ -44,6 +44,10 @@ export class PreviewSite {
     private root: string,
     private canBuild = false,
   ) {}
+
+  get isStatic(): boolean {
+    return detectWeb(this.root).kind === 'static' && !existsSync(join(this.root, 'package.json'))
+  }
 
   async url(signal: AbortSignal): Promise<string> {
     const project = detectWeb(this.root)

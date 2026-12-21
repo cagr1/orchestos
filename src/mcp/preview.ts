@@ -245,9 +245,19 @@ export class PreviewSession {
     const isRoute = route?.startsWith('/') ?? false
     const useProject = route === undefined || isRoute
     let value = route
+    let fallback = false
+    const projectUrl = (base: string) => {
+      const local = localPreviewUrl(base)
+      if (!local) throw new Error(ALLOWED_URLS_ONLY)
+      if (!isRoute || !route) return local
+      const resolved = new URL(route, local)
+      if (resolved.origin !== new URL(local).origin) throw new Error(ALLOWED_URLS_ONLY)
+      return resolved.href
+    }
     if (useProject) {
       let saved: string | undefined
-      if (!this.options.task) {
+      // La URL guardada es un puerto que puede estar muerto o servir otro proyecto: un sitio estático no la necesita.
+      if (!this.options.task && !this.site?.isStatic) {
         try {
           saved = await readFile(join(this.dir, 'url'), 'utf8')
         } catch (error) {
@@ -256,17 +266,12 @@ export class PreviewSession {
       }
       const base = saved?.trim() || (await this.site?.url(signal))
       if (!base) throw new Error(NO_PREVIEW_URL)
-      const local = localPreviewUrl(base)
-      if (!local) throw new Error(ALLOWED_URLS_ONLY)
-      if (isRoute && route) {
-        const resolved = new URL(route, local)
-        if (resolved.origin !== new URL(local).origin) throw new Error(ALLOWED_URLS_ONLY)
-        value = resolved.href
-      } else value = local
+      fallback = !!saved?.trim() && !!this.site
+      value = projectUrl(base)
     }
     if (!value) throw new Error(NO_PREVIEW_URL)
     const localUrl = localPreviewUrl(value)
-    const url = localUrl ?? referenceUrl(value)
+    let url = localUrl ?? referenceUrl(value)
     if (!url) throw new Error(ALLOWED_URLS_ONLY)
     signal.throwIfAborted()
     const page = await this.open(signal)
@@ -287,23 +292,25 @@ export class PreviewSession {
       await mkdir(this.dir, { recursive: true })
       await writeFile(join(this.dir, 'url'), `${localUrl}\n`)
     }
-    const deadline = Date.now() + 60_000
+    let deadline = Date.now() + (fallback ? 3_000 : 60_000)
     let response: PageResponse | null
     while (true) {
       signal.throwIfAborted()
       try {
         this.connectionRefused = false
-        response = await page.goto(url, { timeout: Math.max(1, deadline - Date.now()) })
+        response = await page.goto(url, { timeout: 30_000 })
         break
       } catch (error) {
-        if (
-          this.blocked ||
-          (!this.connectionRefused &&
-            !/ERR_CONNECTION_REFUSED|ECONNREFUSED|Connection refused/i.test(String(error))) ||
-          Date.now() >= deadline
-        )
-          throw error
-        await Bun.sleep(Math.min(500, deadline - Date.now()))
+        const refused =
+          this.connectionRefused ||
+          /ERR_CONNECTION_REFUSED|ECONNREFUSED|Connection refused/i.test(String(error))
+        if (this.blocked || !refused) throw error
+        if (Date.now() + 500 < deadline) await Bun.sleep(500)
+        else if (fallback && this.site) {
+          fallback = false
+          url = projectUrl(await this.site.url(signal))
+          deadline = Date.now() + 5_000
+        } else throw new Error(toolText(navigateText, 'nothing running', { url }))
       }
     }
     this.assertAllowed(page)

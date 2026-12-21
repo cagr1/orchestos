@@ -13,3 +13,6 @@ The agent can open localhost URLs and public sites only
 ## browser missing
 Preview browser unavailable: {{error}}
 No browser is installed. This is a system problem, not a task failure: it is installed from Settings > Health.
+
+## nothing running
+Nothing is running at {{url}}

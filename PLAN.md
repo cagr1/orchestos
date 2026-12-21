@@ -89,7 +89,9 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     `docs/specs/NORTE.2.16.md`. Cierra con la misma petición medida en vivo.
     Hecho 12-21 (`6748e3ec`): navegador del agente y retoques directos. En vivo (franja de `prueba6b`, rediseño de una
     escena, sin tareas ni pistas): 7 min 21 s frente a 21 min; primera edición a 2 min 13 s; ~1 min perdido por el candado
-    de la sesión supervisora. No cumple aún: falta medir un retoque pequeño y recortar las ~10 pasadas de captura.
+    de la sesión supervisora. No cumple aún: recortar las ~10 pasadas de captura.
+    Retoque pequeño: editado a los ~20 s, pero la comprobación se colgó 4 min con la URL guardada muerta (corregido).
+    Abierto: dos proyectos con build y el mismo puerto guardado; el agente puede mirar el del otro.
   - [ ] **NORTE.2.17 — La tarea y el revisor reciben el pedido literal del usuario.** (Carlos, 12-21: "falta de
     comunicación entre agente") Hoy solo viaja la versión reescrita por el orquestador; se pierden sus palabras, la
     captura y la referencia. Spec: `docs/specs/NORTE.2.17.md`. Se mide en vivo junto con 2.16.

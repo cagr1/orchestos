@@ -542,3 +542,85 @@ test('NORTE.2.16 a read-only turn never runs the project build', async () => {
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('NORTE.2.16 a static project opens its own folder, not the saved port of another server', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'preview-own-'))
+  const root = join(dir, 'site')
+  mkdirSync(root)
+  writeFileSync(join(root, 'index.html'), '<title>Mine</title>')
+  writeFileSync(join(dir, 'url'), 'http://localhost:5173/')
+  const visited: string[] = []
+  const page = new FixturePage()
+  const goto = page.goto.bind(page)
+  page.goto = async (url: string) => {
+    visited.push(url)
+    return goto(url)
+  }
+  const session = new PreviewSession(
+    dir,
+    async () => ({ page: page as unknown as Page, browser: { close: async () => {} } }),
+    { root },
+  )
+  try {
+    expect((await session.call('preview_navigate', {})).isError).toBe(false)
+    expect(visited).toHaveLength(1)
+    expect(visited[0]).not.toContain(':5173')
+  } finally {
+    await session.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('NORTE.2.16 a dead saved URL falls back to the project build within seconds', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'preview-dead-'))
+  const root = join(dir, 'app')
+  mkdirSync(join(root, 'dist'), { recursive: true })
+  writeFileSync(join(root, 'dist', 'index.html'), '<title>Built</title>')
+  writeFileSync(
+    join(root, 'package.json'),
+    JSON.stringify({ scripts: { build: 'vite build' }, devDependencies: { vite: '1' } }),
+  )
+  writeFileSync(join(dir, 'url'), 'http://localhost:5173/')
+  const page = new FixturePage()
+  const goto = page.goto.bind(page)
+  page.goto = async (url: string) => {
+    if (url.includes(':5173')) throw new Error('net::ERR_CONNECTION_REFUSED')
+    return goto(url)
+  }
+  const session = new PreviewSession(
+    dir,
+    async () => ({ page: page as unknown as Page, browser: { close: async () => {} } }),
+    { root },
+  )
+  try {
+    const start = Date.now()
+    expect((await session.call('preview_navigate', {})).isError).toBe(false)
+    expect(Date.now() - start).toBeLessThan(5_000)
+  } finally {
+    await session.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('NORTE.2.16 a project with its own dev server keeps the saved URL', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'preview-parcel-'))
+  writeFileSync(join(dir, 'index.html'), '<script type="module" src="src.ts"></script>')
+  writeFileSync(
+    join(dir, 'package.json'),
+    JSON.stringify({ scripts: { dev: 'parcel index.html' } }),
+  )
+  writeFileSync(join(dir, 'url'), 'http://localhost:5173/')
+  const page = new FixturePage()
+  const session = new PreviewSession(
+    dir,
+    async () => ({ page: page as unknown as Page, browser: { close: async () => {} } }),
+    { root: dir },
+  )
+  try {
+    const result = await session.call('preview_navigate', {})
+    expect(result.content[0]).toMatchObject({ text: expect.stringContaining('localhost:5173') })
+  } finally {
+    await session.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
