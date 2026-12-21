@@ -56,6 +56,7 @@ for (const [agent, devApprovalMode, manual] of [
         'run_readonly',
         'list_tasks',
         'get_task_status',
+        'search_memory',
         ...PREVIEW_TOOLS,
         'run_in_terminal',
         'verify_project',

@@ -1,10 +1,13 @@
 import { describe, expect, it, test } from 'bun:test'
 import { resolveTurnPolicy } from '../agent-policy/turn-policy.ts'
+import { chatContextHash } from '../run/executors/codex-app-server.ts'
 import {
   buildChatSystemPrompt as buildPrompt,
   chatProjectContext,
   displayRunModel,
 } from './chat-context.ts'
+import { contextDelta } from './context-delta.ts'
+import { chatBatch } from './next-batch.ts'
 
 function buildChatSystemPrompt(
   input: Omit<Parameters<typeof buildPrompt>[0], 'policy'> & {
@@ -19,6 +22,118 @@ function buildChatSystemPrompt(
     })
   return buildPrompt({ ...input, policy })
 }
+
+const loadedProject = {
+  autoTaskInstruction: '',
+  agent: 'codex',
+  now: new Date('2026-12-21T12:00:00Z'),
+  tasks: [
+    { id: 'pending', status: 'pending', description: 'Repeated description' },
+    ...Array.from({ length: 5 }, (_, i) => ({
+      id: `done-${i}`,
+      status: 'done',
+      description: i === 4 ? 'Repeated description' : `Done task ${i}`,
+    })),
+  ],
+  taskCounts: { pending: 1, done: 5 },
+  runs: Array.from({ length: 10 }, (_, i) => ({
+    id: `run-${i}`,
+    task_id: `task-${i}`,
+    status: 'done',
+    model: 'test-model',
+    usd_cost: i === 9 ? null : 0.5,
+  })),
+  memory: Array.from({ length: 20 }, (_, i) => ({
+    scope: 'project',
+    topic_key: `topic-${i}`,
+    content: `detail-${i} `.repeat(15),
+  })),
+}
+const statusTools = ['list_tasks', 'get_task_status']
+
+test('NAT.4.1 tasks and runs compact only with the status tools', () => {
+  const compact = buildChatSystemPrompt({ ...loadedProject, offeredTools: statusTools })
+  expect(compact).toContain('Tasks (6 total — 1 pending, 0 running, 5 done, 0 failed')
+  expect(compact).toContain('done-4 [done]: Repeated description [duplicate of pending]')
+  expect(compact).not.toContain('done-3 [done]')
+  expect(compact).not.toContain('Read tasks.yaml')
+  expect(compact).toMatch(
+    /Recent runs \(last 10, total cost \$4\.5000 \(partial: 1 runs without price\)\):[^\n]*task-0[^\n]*get_task_status/,
+  )
+  expect(compact).not.toContain('task-1 |')
+  for (const offeredTools of [[], ['list_tasks'], ['get_task_status']]) {
+    const full = buildChatSystemPrompt({ ...loadedProject, offeredTools })
+    expect(full).toContain('done-3 [done]')
+    expect(full).toContain('Read tasks.yaml')
+    expect(full).toContain('task-1 |')
+  }
+})
+
+test('NAT.4.1 memory keeps its contents without search or with at most three entries', () => {
+  const full = buildChatSystemPrompt(loadedProject)
+  expect(full).toContain('[project] topic-0: detail-0')
+  const offeredTools = [...statusTools, 'search_memory']
+  const compact = buildChatSystemPrompt({ ...loadedProject, offeredTools })
+  expect(compact).toContain('  - [project] topic-0\n')
+  expect(compact).toContain('search_memory')
+  expect(compact).not.toContain('detail-0')
+  const memory = loadedProject.memory.slice(0, 3)
+  expect(buildChatSystemPrompt({ ...loadedProject, memory, offeredTools })).toContain(
+    '[project] topic-0: detail-0',
+  )
+})
+
+test('NAT.4.1 cut keeps the full state even with tools, and API without tools keeps all four sections', () => {
+  const nextBatch = chatBatch('## Next\n1. Ship\n2. Verify')
+  const project = { ...loadedProject, nextBatch, offeredTools: [] }
+  // Fingerprints of the complete prompt from the implementation before NAT.4.1.
+  const api = buildChatSystemPrompt({ ...project, agent: 'api' })
+  const cut = buildChatSystemPrompt({
+    ...project,
+    cut: true,
+    offeredTools: [...statusTools, 'search_memory'],
+  })
+  expect(Bun.hash(api).toString(16)).toBe('41a064f28ad33f4f')
+  expect(Bun.hash(cut).toString(16)).toBe('a903a9910661fef')
+})
+
+test('NAT.4.1 a change to the latest run resends its section and changes the context hash', () => {
+  const input = { ...loadedProject, offeredTools: [...statusTools, 'search_memory'] }
+  const before = buildChatSystemPrompt(input)
+  const runs = input.runs.map((run, i) => (i === 0 ? { ...run, status: 'failed' } : run))
+  const after = buildChatSystemPrompt({ ...input, runs })
+  const delta = contextDelta(
+    { system: before, head: null, at: '2026-12-21T11:00:00Z' },
+    { system: after, head: null, at: input.now.toISOString(), commits: [], worktreeChanges: [] },
+  )
+  expect(delta).toMatch(/Recent runs [^\n]*task-0 \| failed/)
+  expect(delta).not.toContain('Memory (')
+  expect(chatContextHash(before)).not.toBe(chatContextHash(after))
+})
+
+test('NAT.4.1 loaded project prompt shrinks by at least half', () => {
+  const later = Array.from({ length: 30 }, (_, i) => `${i + 2}. ${'Long later action. '.repeat(5)}`)
+  const next = [
+    '## Next',
+    '0. Prepare',
+    '1. Ship',
+    ...later,
+    '## Pending decisions',
+    '- Ask User',
+  ].join('\n')
+  const before = buildChatSystemPrompt({
+    ...loadedProject,
+    nextBatch: chatBatch(next),
+    offeredTools: ['list_tasks'],
+  })
+  const after = buildChatSystemPrompt({
+    ...loadedProject,
+    nextBatch: chatBatch(next, true),
+    offeredTools: [...statusTools, 'search_memory'],
+  })
+  console.log(`NAT.4.1 loaded project prompt: ${before.length} -> ${after.length} characters`)
+  expect(after.length).toBeLessThan(before.length / 2)
+})
 
 describe('chat system context', () => {
   const base = {

@@ -1,0 +1,34 @@
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, openSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+const v=process.argv[2], S='/tmp/nat31.41G2/n41', repo=join(S,v), port=v==='before'?47811:47812, token='a'.repeat(64)
+const home=process.env.ORCHESTOS_HOME!
+const imp=(p:string)=>import(join(repo,p))
+const { runMigrations }=await imp('src/db/migrate.ts'); const { db }=await imp('src/db/sqlite.ts'); const { upsertProject,getProject }=await imp('src/db/projects.ts'); const { insertRun }=await imp('src/db/runs.ts')
+const { stringify, parse }=await import(join(repo,'node_modules/yaml'))
+runMigrations(); const root=realpathSync(mkdtempSync(join(tmpdir(),'n41-')))
+const git=(...a:string[])=>Bun.spawnSync(['git',...a],{cwd:root}); git('init','-q','-b','main')
+mkdirSync(join(root,'src')); writeFileSync(join(root,'README.md'),'# Shop\nTienda de prueba.\n'); writeFileSync(join(root,'src/price.ts'),'export const price = (n: number) => n\n'); writeFileSync(join(root,'.gitignore'),'.orchestos/\n')
+writeFileSync(join(root,'NEXT.md'),`# NEXT\n\n## Objetivo\nTienda lista para vender. ${'Contexto del objetivo del proyecto. '.repeat(8)}\n\n## Orden\n1. **SHOP.1**: crear src/tax.ts con una función tax(n) que devuelve n * 0.15.\n${Array.from({length:8},(_,i)=>`${i+2}. **SHOP.${i+2}**: paso futuro ${i+2}, ${'detalle del paso futuro que describe el trabajo. '.repeat(3)}`).join('\n')}\n\n## Decisiones pendientes\n- ¿Moneda USD o EUR?\n`)
+const r0=Bun.spawnSync(['bun','src/cli.ts','init',root],{cwd:repo,env:{...process.env}}); if(r0.exitCode)console.log('init',r0.stderr.toString().slice(-300))
+const cfgp=join(root,'orchestos.config.yaml'); const cfg:any=(()=>{try{return parse(readFileSync(cfgp,'utf8'))??{}}catch{return {}}})(); cfg.permissionMode='manual'; cfg.roles={...cfg.roles,orchestrator:{agent:'codex',model:'gpt-6-luna',effort:'medium'},executor:{agent:'codex',model:'gpt-6-luna',effort:'medium'}}; writeFileSync(cfgp,stringify(cfg))
+writeFileSync(join(root,'tasks.yaml'),stringify({version:1,project:'shop',tasks:[{id:'base-setup',description:'Crear la base del proyecto',input:[],output:['README.md'],acceptance_criteria:[],depends_on:[],status:'done',retry_count:0}]}))
+git('add','-A'); git('-c','user.name=N','-c','user.email=n@invalid','commit','-qm','f'); upsertProject(root,{},''); const project=getProject(root)
+const now=new Date().toISOString()
+for(let i=0;i<20;i++) db.run('INSERT INTO memory_entries (id,project_id,topic_key,scope,content,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',[`m${i}`,project.id,i===7?'decision/pasarela-de-pago':`fact/dato-${i}`,'project',i===7?'Se eligió la pasarela Kushki por comisiones bajas en Ecuador; Stripe quedó descartada.':`Dato ${i} del proyecto: ${'información guardada por una corrida anterior '.repeat(3)}`,now,now])
+for(let i=0;i<10;i++) insertRun({project_id:project.id,prompt:'x',task_class:'implement',model:'gpt-6-luna',provider:'codex',task_id:`old-${i}`,status:i===3?'failed':'done',input_tokens:1,output_tokens:1,usd_cost:0.01,elapsed_ms:1,result:'ok',skill_id:null,allowed_outputs:'[]',files_attempted:null,files_authorized:null,files_blocked:null,snapshot_before:null,snapshot_after:null,qa_verdict:null,qa_reason:null,context_source:null,context_tokens:0} as any)
+const log=join(S,`${v}.dash.log`); const fd=openSync(log,'w')
+const dash=Bun.spawn(['bun','src/cli.ts','dashboard','--port',String(port)],{cwd:repo,env:{...process.env,ORCHESTOS_DASHBOARD_TOKEN:token,ORCHESTOS_CLAUDE_USAGE_LIVE:'0'},stdout:fd,stderr:fd})
+const base=`http://127.0.0.1:${port}`; const H={'x-orchestos-token':token,'x-orchestos-project-id':project.id,'Content-Type':'application/json',Origin:base}
+const api=async(p:string,b?:any)=>{const r=await fetch(base+p,{method:b?'POST':'GET',headers:H,body:b?JSON.stringify(b):undefined});const t=await r.text();if(!r.ok)console.log('HTTP',p,r.status,t.slice(0,300));try{return JSON.parse(t)}catch{return t}}
+for(let i=0;i<80;i++){try{await fetch(base+'/api/projects',{headers:H});break}catch{await Bun.sleep(200)}}
+const asks=['Agrega a src/price.ts una función discount(n, pct) que aplique un porcentaje de descuento. Créalo como tarea.','continúa','¿Qué pasarela de pago elegimos y por qué? ¿Y qué corridas recientes fallaron?']
+await Promise.all(asks.map(async(message,k)=>{ const s=await api('/api/chat/sessions',{agent:'codex',mode:'code',title:`t${k}`}); const t0=Date.now()
+ await api('/api/chat',{sessionId:s.id,history:[],message,requestKey:crypto.randomUUID(),agent:'codex',model:'gpt-6-luna',effort:'medium'})
+ let turn:any; while(Date.now()-t0<75000){const tl=await api(`/api/chat/sessions/${s.id}/timeline`); turn=tl.turns?.at(-1); if(turn?.settled!=null)break; await Bun.sleep(700)}
+ const ms=await api(`/api/chat/sessions/${s.id}/messages`); const last=(ms.messages??ms).filter?.((m:any)=>m.role==='assistant').at(-1)
+ console.log(`[${v}] ${k+1}. ${message.slice(0,50)} (${Math.round((Date.now()-t0)/1000)}s, settled=${JSON.stringify(turn?.settled)?.slice(0,60)})\n   → ${String(last?.content??JSON.stringify(ms).slice(0,300)).replace(/\s+/g,' ').slice(0,420)}`)
+ const steps=db.query('SELECT * FROM chat_sessions WHERE id=?').get(s.id) as any; void steps }))
+const ts=[null,...(await imp('src/tasks/loader.ts')).loadTasks(root).tasks.filter((t:any)=>t.id.startsWith('chat-'))]; console.log(`[${v}] tareas:`,JSON.stringify(ts.slice(1).map((t:any)=>({clase:t.task_class??t.class,out:t.output,modo:t.approvalMode,skill:t.skill,engine:t.engine,estado:t.status}))))
+const L=readFileSync(log,'utf8').split('\n').filter(l=>l.startsWith('[n41]')); console.log(`[${v}] caracteres por llamada:`,L.map(l=>l.split(' ')[1]).join(', '))
+dash.kill(); await dash.exited; rmSync(root,{recursive:true,force:true})

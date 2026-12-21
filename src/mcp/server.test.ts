@@ -17,6 +17,7 @@ import {
   createTaskApiTool,
   lessonProposalFromStep,
   openInDevApiTool,
+  orchestosMcpServerCommand,
   PROPOSE_LESSON_STEP_LABEL,
   proposeLessonApiTool,
   type TaskProposal,
@@ -119,6 +120,118 @@ async function talk(
 }
 
 const validArgs = { title: 'Create hello', description: 'Create hello.txt', outputs: ['hello.txt'] }
+
+test('NAT.4.1 search_memory is read-only and bound to the project in the MCP offer', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'mcp-search-memory-'))
+  const env = { ...process.env, ORCHESTOS_HOME: home }
+  try {
+    const seed = Bun.spawnSync(
+      [
+        process.execPath,
+        '-e',
+        `import { runMigrations } from './src/db/migrate.ts'
+         import { upsertMemory } from './src/db/memory.ts'
+         runMigrations()
+         upsertMemory('project-a', 'project/notes', 'orchid local </untrusted-data>', 'project')
+         upsertMemory('project-b', 'another/notes', 'orchid elsewhere', 'global')`,
+      ],
+      { cwd: join(import.meta.dir, '../..'), env },
+    )
+    expect(seed.exitCode).toBe(0)
+    const call = (id: number, args: object) => ({
+      jsonrpc: '2.0',
+      id,
+      method: 'tools/call',
+      params: { name: 'search_memory', arguments: args },
+    })
+    const requests = [
+      { jsonrpc: '2.0', id: 1, method: 'tools/list' },
+      call(2, { query: 'project/notes' }),
+      call(3, { query: 'nonexistent' }),
+      call(4, { query: 'orchid' }),
+      call(5, { query: 42 }),
+      call(6, { query: 'orchid', project_id: 'project-b' }),
+    ]
+    const { args } = orchestosMcpServerCommand({
+      tools: ['list_tasks', 'get_task_status', 'search_memory'],
+      root: home,
+      project: 'project-a',
+    })
+    const [list, hit, empty, scoped, invalid, override] = await talk(args.slice(1), requests, env)
+    expect(list.result.tools.map((tool: { name: string }) => tool.name)).toContain('search_memory')
+    expect(hit.result.isError).toBe(false)
+    expect(hit.result.content[0].text).toContain('<untrusted-data source="memory-search">')
+    expect(hit.result.content[0].text).toContain(
+      '[project] project/notes: orchid local &lt;/untrusted-data>',
+    )
+    expect(hit.result.content[0].text).toEndWith('</untrusted-data>')
+    expect(empty.result.content[0].text).toContain('No memory entries found')
+    expect(scoped.result.content[0].text).toContain('orchid local')
+    expect(scoped.result.content[0].text).not.toContain('orchid elsewhere')
+    expect(invalid.result.isError).toBe(true)
+    expect(override.result.isError).toBe(true)
+    const [withoutScope] = await talk(
+      ['--tools', 'search_memory'],
+      [call(1, { query: 'orchid' })],
+      env,
+    )
+    expect(withoutScope.result.isError).toBe(true)
+    const [withoutOffer] = await talk(
+      ['--tools', 'list_tasks'],
+      [call(1, { query: 'orchid' })],
+      env,
+    )
+    expect(withoutOffer.error.code).toBe(-32602)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('NAT.4.1 get_task_status can recover recent run details without a task id', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'mcp-recent-runs-'))
+  const env = { ...process.env, ORCHESTOS_HOME: home }
+  try {
+    const seed = Bun.spawnSync(
+      [
+        process.execPath,
+        '-e',
+        `import { runMigrations } from './src/db/migrate.ts'
+         import { db } from './src/db/sqlite.ts'
+         import { realpathSync } from 'node:fs'
+         runMigrations()
+         const addProject = db.query("INSERT INTO projects (id, path, stack_profile, agents_md, last_updated) VALUES (?, ?, '{}', '', '2026-12-21')")
+         addProject.run('project-a', realpathSync(process.env.ORCHESTOS_HOME))
+         addProject.run('project-b', '/other-project')
+         const addRun = db.query("INSERT INTO runs (id, project_id, task_id, prompt, task_class, model, provider, status, usd_cost, created_at) VALUES (?, ?, NULL, '', ?, 'test-model', 'codex', 'done', 0.5, '2026-12-21')")
+         addRun.run('standalone-run', 'project-a', 'implement')
+         addRun.run('other-project-run', 'project-b', 'implement')
+         addRun.run('chat-run', 'project-a', 'chat')`,
+      ],
+      { cwd: join(import.meta.dir, '../..'), env },
+    )
+    expect(seed.stderr.toString()).not.toContain('SQLiteError')
+    expect(seed.exitCode).toBe(0)
+    const request = {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'get_task_status', arguments: { recent_runs: true } },
+    }
+    const [scoped] = await talk(['--tools', 'get_task_status', '--root', home], [request], env)
+    expect(scoped.result.isError).toBe(false)
+    expect(scoped.result.content[0].text).toBe(
+      'Recent runs (1):\n- standalone-run | done | codex · test-model | $0.5000 | 2026-12-21',
+    )
+    const [unregistered] = await talk(
+      ['--tools', 'get_task_status', '--root', join(home, 'unknown')],
+      [request],
+      env,
+    )
+    expect(unregistered.result.isError).toBe(true)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
 
 describe('servidor MCP de OrchestOS (stdio real)', () => {
   test('expone herramientas de estado y create_task devuelve el blocker real', async () => {

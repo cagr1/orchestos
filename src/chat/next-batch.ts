@@ -117,20 +117,23 @@ const indent = (text: string) => text.replace(/^/gm, '  ')
  * Lote para el agente: la siguiente acción primero y sin ambigüedad, luego la preparación (paso 0), el resto del
  * orden, el objetivo y las decisiones del usuario aparte. Sin secciones conocidas va el archivo entero. Siempre con tope.
  */
-export function chatBatch(markdown: string): string | null {
+export function chatBatch(markdown: string, canReadNext = false): string | null {
   const sections = batchSections(markdown)
-  const text = (sections.length ? brief(sections) : markdown.replace(/\r\n?/g, '\n')).trim()
+  const text = (
+    sections.length ? brief(sections, canReadNext) : markdown.replace(/\r\n?/g, '\n')
+  ).trim()
   if (!text) return null
   return text.length > MAX_BATCH_CHARS
     ? `${text.slice(0, MAX_BATCH_CHARS)}\n… (NEXT.md continues)`
     : text
 }
 
-function brief(sections: Section[]): string {
+function brief(sections: Section[], canReadNext: boolean): string {
   const of = (role: Role) => sections.filter((s) => s.role === role)
   const entries = of('order').flatMap((s) => orderEntries(s.lines))
   const actionAt = entries.findIndex((e) => e.step !== null && e.step !== 0)
   const action = entries[actionAt]
+  const compact = canReadNext && !!action
   const before = actionAt < 0 ? entries : entries.slice(0, actionAt)
   const preparation = entries.filter((e) => e.step === 0)
   const notes = [
@@ -146,13 +149,15 @@ function brief(sections: Section[]): string {
     out.push(
       `Preparation (setup before the action, not the action itself):\n${indent(preparation.map((e) => body(e.lines)).join('\n'))}`,
     )
-  if (after.length)
-    out.push(`Then, in order:\n${indent(after.map((e) => body(e.lines)).join('\n'))}`)
-  if (notes.length) out.push(`${action ? 'Order notes' : 'Order'}:\n${indent(notes.join('\n'))}`)
-  const goal = of('goal')
-    .map((s) => body(s.lines))
-    .filter(Boolean)
-  if (goal.length) out.push(`Goal:\n${indent(goal.join('\n'))}`)
+  if (!compact) {
+    if (after.length)
+      out.push(`Then, in order:\n${indent(after.map((e) => body(e.lines)).join('\n'))}`)
+    if (notes.length) out.push(`${action ? 'Order notes' : 'Order'}:\n${indent(notes.join('\n'))}`)
+    const goal = of('goal')
+      .map((s) => body(s.lines))
+      .filter(Boolean)
+    if (goal.length) out.push(`Goal:\n${indent(goal.join('\n'))}`)
+  }
   const decisions = of('decisions')
     .map((s) => body(s.lines))
     .filter(Boolean)
@@ -160,5 +165,6 @@ function brief(sections: Section[]): string {
     out.push(
       `Pending decisions (the user's call; do not decide or act on them):\n${indent(decisions.join('\n'))}`,
     )
+  if (compact) out.push('Read NEXT.md for the rest of the batch.')
   return out.join('\n\n')
 }

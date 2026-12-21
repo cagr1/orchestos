@@ -2,6 +2,21 @@ import { expect, test } from 'bun:test'
 import { cutPrompt } from './cut-prompt.ts'
 import { BATCH_SECTIONS, batchFromNext, chatBatch, MAX_BATCH_CHARS } from './next-batch.ts'
 
+test('NAT.4.1 keeps only action, preparation and pending decisions when NEXT.md is readable', () => {
+  const next =
+    '## Status\nGoal text\n## Next — notes\n0. Install\n1. Ship\n2. Verify\n## Pending decisions\n- Ask'
+  const full = chatBatch(next)
+  expect(full).toContain('Then, in order:')
+  expect(full).toContain('Goal text')
+  expect(chatBatch(next, false)).toBe(full)
+  const compact = chatBatch(next, true)
+  for (const text of ['1. Ship', '0. Install', '- Ask', 'Read NEXT.md'])
+    expect(compact).toContain(text)
+  for (const text of ['2. Verify', 'Order notes', 'Goal text']) expect(compact).not.toContain(text)
+  const noAction = '## Next\n0. Install only'
+  expect(chatBatch(noAction, true)).toBe(chatBatch(noAction))
+})
+
 test('reads the headings that /cut writes', () => {
   const headings = [
     ...cutPrompt({ hasNextMd: true }).matchAll(/## ([A-Z][a-z]+(?: [a-z]+)?)/g),

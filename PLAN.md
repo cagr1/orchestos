@@ -30,13 +30,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   intento (`docs/done/evidence/USO.93.3-live.json`); 93.4 lo aprobado entra solo si la base sigue vigente (re-check)
   y no pisa cambios sin guardar (pausa sin cobrar + Apply; `docs/done/evidence/USO.93.4-integracion-live.json`).
   Falta: la verificación del plan madre en Prueba6 (etapa 3).
-- [ ] **NAT — Harness nativo: guiar a los agentes, no apretarlos.** (Carlos 12-18, GO) Cada CLI corre como en su
-  terminal; OrchestOS añade worktree, aprobación, verificación y revisión. Toda diferencia con el CLI nativo justifica
-  qué protege y tiene un test. Auditoría: `docs/done/evidence/DIAG-harness-macro-astra.md`. NAT.1–NAT.5 cerrados, salvo NAT.4.1 (`docs/done/bloque-NAT.md`).
-  - [ ] NAT.4.1 — Estado del chat a demanda (NAT.4 cerró el borrador). Medido: el bloque de estado del chat de
-    proyecto pesa ~2–7k chars en proyectos cargados (lote `NEXT`, memoria, lecciones, runs:
-    `src/chat/chat-context.ts:217–337,424–456`); el resto de recortes por superficie ahorra 0,2–1,2k. Gate: mismas
-    peticiones, misma tarea creada y mismo modo, caracteres por llamada.
 - [ ] **VER.5.4 — OpenCode reanuda su sesión al reintentar.** (hallazgo qa 12-17) Con `resume.session_id`, las dos
   rutas de OpenCode (`opencode run` y el servidor con aprobaciones) abren una sesión nueva: el agente rehace contexto
   y gasta tokens. Codex y Claude ya reanudan.

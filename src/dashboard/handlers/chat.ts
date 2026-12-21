@@ -74,6 +74,7 @@ import {
 import { PREVIEW_TOOLS, PreviewSession } from '../../mcp/preview.ts'
 import { RUN_READONLY_TOOL } from '../../mcp/readonly.ts'
 import { RUN_IN_TERMINAL_TOOL } from '../../mcp/run-in-terminal.ts'
+import { SEARCH_MEMORY_TOOL, searchMemory } from '../../mcp/search-memory.ts'
 import {
   CREATE_TASK_TOOL,
   type LessonProposal,
@@ -95,7 +96,6 @@ import {
   READ_PLAN_TOOL,
   READ_TASKS_TOOL,
   runToolLoop,
-  SEARCH_MEMORY_TOOL,
   supportsToolCalling,
   type ToolExecutor,
 } from '../../providers/tool-call.ts'
@@ -595,59 +595,11 @@ async function readResponseTextLimited(resp: Response, maxBytes: number): Promis
   }
 }
 
-export async function executeSearchMemory(
-  _toolName: string,
-  input: unknown,
-  projectId?: string | null,
-): Promise<string> {
-  const query = (input as { query?: string })?.query?.trim().slice(0, 256)
-  if (!query) return '[Error: no search query provided]'
-
-  try {
-    const ftsQuery = `"${query.replace(/"/g, '""')}"*`
-    const rows = projectId
-      ? db
-          .query<Pick<MemoryEntry, 'topic_key' | 'scope' | 'content'>, [string, string]>(
-            `SELECT e.topic_key, e.scope, e.content
-           FROM memory_entries e
-           JOIN memory_fts ON memory_fts.rowid = e.rowid
-           WHERE e.project_id = ? AND memory_fts MATCH ?
-           ORDER BY bm25(memory_fts)
-           LIMIT 20`,
-          )
-          .all(projectId, ftsQuery)
-      : db
-          .query<Pick<MemoryEntry, 'topic_key' | 'scope' | 'content'>, [string]>(
-            `SELECT e.topic_key, e.scope, e.content
-           FROM memory_entries e
-           JOIN memory_fts ON memory_fts.rowid = e.rowid
-           WHERE memory_fts MATCH ? AND e.scope = 'global'
-           ORDER BY bm25(memory_fts)
-           LIMIT 20`,
-          )
-          .all(ftsQuery)
-
-    if (rows.length === 0) return `[No memory entries found for "${query}"]`
-
-    const header = `[Memory search results for "${query}"]\n\n`
-    // A.3: cap defensivo — un hit con content muy largo o N hits consecutivos
-    // no debe comerse la ventana de contexto del chat.
-    return capToolOutput(
-      untrustedContent(
-        'memory-search',
-        header + rows.map((r) => `[${r.scope}] ${r.topic_key}: ${r.content}`).join('\n'),
-      ),
-    )
-  } catch (e: any) {
-    return `[Error searching memory: ${e.message}]`
-  }
-}
-
 /** Lote de `NEXT.md` para el contexto, con el mismo límite de rutas que `readProjectTextFile`. */
-function projectNextBatch(root: string): string | null {
+function projectNextBatch(root: string, canReadNext: boolean): string | null {
   try {
     const path = resolveProjectPath(root, 'NEXT.md', 'read')
-    return existsSync(path) ? chatBatch(readFileSync(path, 'utf-8')) : null
+    return existsSync(path) ? chatBatch(readFileSync(path, 'utf-8'), canReadNext) : null
   } catch {
     return null
   }
@@ -1756,9 +1708,13 @@ async function handleApiChat(
           taskLastActivity[row.task_id] = row.at
       } catch {}
     const memoryRows: MemoryEntry[] = []
+    let hasMemories = false
     if (hasProjectContext)
       try {
         memoryRows.push(...chatMemoryRows(project.id ?? null))
+        hasMemories =
+          memoryRows.length > 0 ||
+          !!db.query('SELECT 1 FROM memory_entries WHERE project_id = ? LIMIT 1').get(project.id)
       } catch {}
 
     let specRows: { id: string; status: string }[] = []
@@ -1806,6 +1762,7 @@ async function handleApiChat(
         : !isOllama && supportsToolCalling('openrouter', model))
     const readonlyOffered =
       hasProjectContext && (!!cliAdapter || (!isOllama && supportsToolCalling('openrouter', model)))
+    const memoryOffered = !isCut && readonlyOffered && !!project.id && hasMemories
     const siblings =
       project.id && session && hasProjectContext
         ? listChatSessions(project.id, 'active')
@@ -1828,6 +1785,7 @@ async function handleApiChat(
       ...(taskToolOffered && orcheConfig.permissionMode !== 'manual' ? [RUN_TASK_TOOL] : []),
       ...(readonlyOffered ? [RUN_READONLY_TOOL] : []),
       ...(readonlyOffered ? TASK_STATUS_TOOLS : []),
+      ...(memoryOffered ? [SEARCH_MEMORY_TOOL.name] : []),
       ...(previewOffered ? [...PREVIEW_TOOLS, RUN_IN_TERMINAL_TOOL] : []),
       ...(verifyOffered ? [VERIFY_PROJECT_TOOL] : []),
       ...(readonlyOffered && project.id ? [PROPOSE_LESSON_TOOL] : []),
@@ -1841,12 +1799,12 @@ async function handleApiChat(
             tools: offeredTools,
             root,
             ...(taskToolOffered ? { taskApproval: policy.taskApproval } : {}),
+            ...(project.id && (memoryOffered || previewOffered) ? { project: project.id } : {}),
             ...(previewOffered && project.id
               ? {
                   previewDir: previewDir(project.id),
                   previewExternal: policy.previewExternal,
                   dashboardPort: Number(new URL(req.url).port),
-                  project: project.id,
                   ...(verifyOffered && session ? { session: session.id } : {}),
                 }
               : {}),
@@ -1874,7 +1832,12 @@ async function handleApiChat(
           existsSync(join(root, file)),
         )
       : []
-    const nextBatch = hasProjectContext ? projectNextBatch(root) : null
+    const canReadNext =
+      !isCut &&
+      (cliAdapter
+        ? policy.claudeTools.includes('Read') || policy.shell !== 'none'
+        : readonlyOffered)
+    const nextBatch = hasProjectContext ? projectNextBatch(root, canReadNext) : null
     const rejectedTasks =
       hasProjectContext && session
         ? rejectedSessionTasks(
@@ -2371,7 +2334,7 @@ async function handleApiChat(
             ...(hasProjectContext
               ? [
                   FETCH_URL_TOOL,
-                  SEARCH_MEMORY_TOOL,
+                  ...(memoryOffered ? [SEARCH_MEMORY_TOOL] : []),
                   READ_PLAN_TOOL,
                   READ_TASKS_TOOL,
                   READ_IDEAS_TOOL,
@@ -2416,7 +2379,12 @@ async function handleApiChat(
                     ? { [sessionMessageTool.tool.name]: sessionMessageTool.execute }
                     : {}),
                   fetch_url: (name, input) => executeFetchUrl(name, input, undefined, signal),
-                  search_memory: (name, input) => executeSearchMemory(name, input, project.id),
+                  ...(memoryOffered
+                    ? {
+                        [SEARCH_MEMORY_TOOL.name]: async (_name: string, input: unknown) =>
+                          searchMemory(input, project.id).text,
+                      }
+                    : {}),
                   read_plan: auditedReader,
                   read_tasks: auditedReader,
                   read_ideas: auditedReader,

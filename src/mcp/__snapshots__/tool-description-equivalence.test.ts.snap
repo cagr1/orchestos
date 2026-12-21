@@ -31,8 +31,12 @@ exports[`claude Dev auto-edit tool descriptions 1`] = `
     "name": "list_tasks",
   },
   {
-    "description": "Show one task of this project: status, outputs, QA verdict, last failure reason and its latest runs. Read-only.",
+    "description": "Show one task by task_id: status, outputs, QA verdict, last failure reason and its latest runs. Use recent_runs: true for the latest ten runs across this project. Read-only.",
     "name": "get_task_status",
+  },
+  {
+    "description": "Searches the project memory (past decisions, facts, and context saved by previous runs) by keyword. Use when the user asks about a past decision or fact that is not already present in the conversation or in the project state summary above — the summary only shows the 20 most recently updated entries, older or unrelated ones must be searched for explicitly.",
+    "name": "search_memory",
   },
   {
     "description": "Open the local app Preview URL, or a public site read-only to use as a reference.",
@@ -88,8 +92,12 @@ exports[`codex Dev full tool descriptions 1`] = `
     "name": "list_tasks",
   },
   {
-    "description": "Show one task of this project: status, outputs, QA verdict, last failure reason and its latest runs. Read-only.",
+    "description": "Show one task by task_id: status, outputs, QA verdict, last failure reason and its latest runs. Use recent_runs: true for the latest ten runs across this project. Read-only.",
     "name": "get_task_status",
+  },
+  {
+    "description": "Searches the project memory (past decisions, facts, and context saved by previous runs) by keyword. Use when the user asks about a past decision or fact that is not already present in the conversation or in the project state summary above — the summary only shows the 20 most recently updated entries, older or unrelated ones must be searched for explicitly.",
+    "name": "search_memory",
   },
   {
     "description": "Open the local app Preview URL, or a public site read-only to use as a reference.",
@@ -153,7 +161,7 @@ exports[`project API tool descriptions 1`] = `
     "name": "list_tasks",
   },
   {
-    "description": "Show one task of this project: status, outputs, QA verdict, last failure reason and its latest runs. Read-only.",
+    "description": "Show one task by task_id: status, outputs, QA verdict, last failure reason and its latest runs. Use recent_runs: true for the latest ten runs across this project. Read-only.",
     "name": "get_task_status",
   },
   {

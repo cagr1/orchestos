@@ -34,6 +34,7 @@ import type { ExecutorStepEvent } from '../run/executors/step-event.ts'
 import type { Task } from '../tasks/schema.ts'
 import { detectWeb } from '../verify/web.ts'
 import { RUN_READONLY_TOOL, readonlyToolDefinition, runReadonly } from './readonly.ts'
+import { SEARCH_MEMORY_TOOL } from './search-memory.ts'
 import {
   CREATE_TASK_SCHEMA,
   CREATE_TASK_TOOL,
@@ -148,6 +149,12 @@ export function orchestosMcpServerCommand(offer: McpOffer): {
   args: string[]
   env: Record<string, string>
 } {
+  const dashboardTool =
+    offer.tools.includes('run_in_terminal') || offer.tools.includes(VERIFY_PROJECT_TOOL)
+  const dashboardArgs =
+    dashboardTool && offer.dashboardPort && offer.project
+      ? ['--dashboard-port', String(offer.dashboardPort)]
+      : []
   return {
     env: orchestosMcpServerEnv(),
     command: process.execPath,
@@ -157,10 +164,9 @@ export function orchestosMcpServerCommand(offer: McpOffer): {
       offer.tools.join(','),
       '--root',
       offer.root,
-      ...((offer.tools.includes('run_in_terminal') || offer.tools.includes(VERIFY_PROJECT_TOOL)) &&
-      offer.dashboardPort &&
-      offer.project
-        ? ['--dashboard-port', String(offer.dashboardPort), '--project', offer.project]
+      ...dashboardArgs,
+      ...(offer.project && (dashboardArgs.length || offer.tools.includes(SEARCH_MEMORY_TOOL.name))
+        ? ['--project', offer.project]
         : []),
       ...(offer.session ? ['--session', offer.session] : []),
       ...(offer.previewDir ? ['--preview-dir', offer.previewDir] : []),

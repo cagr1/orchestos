@@ -3,6 +3,7 @@ import type { ToolchainProbe } from '../detect/roadmap-profile.ts'
 import type { StackProfile } from '../generators/agents-md.ts'
 import { RUN_READONLY_STEP_LABEL } from '../mcp/adapters.ts'
 import { RUN_READONLY_TOOL, readonlyPrograms } from '../mcp/readonly.ts'
+import { GET_TASK_STATUS_TOOL, LIST_TASKS_TOOL } from '../mcp/task-status.ts'
 import cutText from '../prompts/chat/cut.md' with { type: 'text' }
 import cutOutputText from '../prompts/chat/cut-output.md' with { type: 'text' }
 import cutResponseText from '../prompts/chat/cut-response.md' with { type: 'text' }
@@ -212,6 +213,12 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
   const noProject = input.hasProject === false
   const canEdit = input.policy.editFiles && !input.cut && !noProject && !input.documentDirectory
   const taskTool = !input.cut && !!input.offeredTools?.includes('create_task')
+  const compactStatus =
+    !input.cut &&
+    input.offeredTools?.includes(LIST_TASKS_TOOL) &&
+    input.offeredTools.includes(GET_TASK_STATUS_TOOL)
+  const cliAgent = input.agent === 'claude' || input.agent === 'codex'
+  const toolPrefix = cliAgent ? 'mcp__orchestos__' : ''
   const lines: string[] = []
   const toolLines: string[] = []
   if (input.tasks) {
@@ -224,7 +231,7 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     const older = input.tasks.filter(isOld).length
     const tasks = input.tasks
       .filter((t) => t.status !== 'done' && !isOld(t))
-      .concat(input.tasks.filter((t) => t.status === 'done').slice(-5))
+      .concat(input.tasks.filter((t) => t.status === 'done').slice(compactStatus ? -1 : -5))
     const counts = input.taskCounts ?? {}
     const shown =
       tasks.length < input.tasks.length ? `; showing ${tasks.length} of ${input.tasks.length}` : ''
@@ -258,7 +265,8 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
       )
     }
     if (older) lines.push(`  +${older} older (failed/stuck) — use list_tasks`)
-    if (input.tasks.length > 0) lines.push('Read tasks.yaml for full task descriptions.')
+    if (!compactStatus && input.tasks.length > 0)
+      lines.push('Read tasks.yaml for full task descriptions.')
   }
   if (input.rejectedTasks?.length) {
     lines.push('\nRejected by the user (deleted, nothing was run):')
@@ -271,7 +279,8 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
         'A new user message that requests the same change again IS a new request: call create_task again right away. Do not ask the user to resend it.',
       )
   }
-  if (input.runs?.length) {
+  const latestRun = input.runs?.[0]
+  if (input.runs && latestRun) {
     const unknown = input.runs.filter(
       (r) => r.usd_cost == null || /"source"\s*:\s*"unknown"/.test(r.cost_breakdown_json ?? ''),
     ).length
@@ -283,18 +292,19 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
           : Number(r.usd_cost)),
       0,
     )
-    lines.push(
-      `\nRecent runs (last ${input.runs.length}, total cost $${total.toFixed(4)}${unknown ? ` (partial: ${unknown} runs without price)` : ''}):`,
-    )
-    for (const r of input.runs) {
+    const heading = `\nRecent runs (last ${input.runs.length}, total cost $${total.toFixed(4)}${unknown ? ` (partial: ${unknown} runs without price)` : ''}):`
+    const formatRun = (r: NonNullable<ChatPromptInput['runs']>[number]) => {
       const qa = r.qa_verdict ? ` qa:${r.qa_verdict}` : ''
       const costUnknown =
         r.usd_cost == null || /"source"\s*:\s*"unknown"/.test(r.cost_breakdown_json ?? '')
       const date = r.created_at ? localDate(new Date(r.created_at), tz) : 'unknown time'
-      lines.push(
-        `  - ${r.task_id || r.id} | ${r.status}${qa} | ${displayRunModel(r.model, r.provider ?? input.agent ?? 'api')} | ${costUnknown ? 'n/a' : `$${Number(r.usd_cost).toFixed(4)}`} | ${date} (${tz})`,
-      )
+      return `${r.task_id || r.id} | ${r.status}${qa} | ${displayRunModel(r.model, r.provider ?? input.agent ?? 'api')} | ${costUnknown ? 'n/a' : `$${Number(r.usd_cost).toFixed(4)}`} | ${date} (${tz})`
     }
+    if (compactStatus)
+      lines.push(
+        `${heading} Latest: ${formatRun(latestRun)}. For details call \`${toolPrefix}get_task_status\` with {"recent_runs":true}.`,
+      )
+    else lines.push(heading, ...input.runs.map((run) => `  - ${formatRun(run)}`))
   }
   if (input.projectFiles?.length)
     lines.push(
@@ -308,9 +318,16 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
       input.nextBatch.replace(/^/gm, '  '),
     )
   if (input.memory?.length) {
-    lines.push(`\nMemory (${input.memory.length} entries):`)
+    const compactMemory =
+      !input.cut && input.memory.length > 3 && input.offeredTools?.includes('search_memory')
+    const hint = compactMemory
+      ? ` Use \`${toolPrefix}search_memory\` with a topic key or query.`
+      : ''
+    lines.push(`\nMemory (${input.memory.length} entries):${hint}`)
     for (const m of input.memory)
-      lines.push(`  - [${m.scope}] ${m.topic_key}: ${m.content.slice(0, 120)}`)
+      lines.push(
+        `  - [${m.scope}] ${m.topic_key}${compactMemory ? '' : `: ${m.content.slice(0, 120)}`}`,
+      )
   }
   if (input.lessons?.length) {
     lines.push('\n## Lessons', 'Lessons learned in this project. Apply them when they fit.')
@@ -387,8 +404,6 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     toolText = prompt(noProject ? noProjectText : taskTool ? taskOnlyText : noDirectChangesText)
   }
 
-  const cliAgent = input.agent === 'claude' || input.agent === 'codex'
-  const toolPrefix = cliAgent ? 'mcp__orchestos__' : ''
   const programs = input.offeredTools?.includes(RUN_READONLY_TOOL)
     ? readonlyPrograms(input.readonlyProbe)
     : []

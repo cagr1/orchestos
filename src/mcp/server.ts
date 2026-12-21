@@ -43,6 +43,7 @@ import type { ApprovalMode } from '../run/approvals.ts'
 import { verifyWeb } from '../verify/web.ts'
 import { PREVIEW_TOOLS, PreviewSession, previewToolDefinitions } from './preview.ts'
 import { RUN_READONLY_TOOL, readonlyToolDefinition, runReadonly } from './readonly.ts'
+import { SEARCH_MEMORY_TOOL, searchMemory } from './search-memory.ts'
 import {
   GET_TASK_STATUS_DEFINITION,
   GET_TASK_STATUS_TOOL,
@@ -428,6 +429,15 @@ export async function handleMcpMessage(
           ...(options.tools.includes(GET_TASK_STATUS_TOOL)
             ? [{ name: GET_TASK_STATUS_TOOL, ...GET_TASK_STATUS_DEFINITION }]
             : []),
+          ...(options.tools.includes(SEARCH_MEMORY_TOOL.name)
+            ? [
+                {
+                  name: SEARCH_MEMORY_TOOL.name,
+                  description: SEARCH_MEMORY_TOOL.description,
+                  inputSchema: { ...SEARCH_MEMORY_TOOL.input_schema, additionalProperties: false },
+                },
+              ]
+            : []),
           ...(options.previewDir
             ? previewToolDefinitions(options.previewExternal).filter((tool) =>
                 options.tools.includes(tool.name),
@@ -536,6 +546,10 @@ export async function handleMcpMessage(
       }
       if (name === GET_TASK_STATUS_TOOL) {
         const out = getTaskStatus(message.params?.arguments, options.root)
+        return text(out.text, out.isError)
+      }
+      if (name === SEARCH_MEMORY_TOOL.name) {
+        const out = searchMemory(message.params?.arguments, options.project)
         return text(out.text, out.isError)
       }
       if (name === VERIFY_PROJECT_TOOL) {

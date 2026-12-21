@@ -408,17 +408,7 @@ export const FETCH_URL_TOOL: ToolDef = {
   },
 }
 
-export const SEARCH_MEMORY_TOOL: ToolDef = {
-  name: 'search_memory',
-  description: toolCallText('search_memory'),
-  input_schema: {
-    type: 'object',
-    required: ['query'],
-    properties: {
-      query: { type: 'string', description: toolCallText('search_memory-query') },
-    },
-  },
-}
+export { SEARCH_MEMORY_TOOL } from '../mcp/search-memory.ts'
 
 export const READ_PLAN_TOOL: ToolDef = {
   name: 'read_plan',

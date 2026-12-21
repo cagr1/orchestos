@@ -86,3 +86,12 @@
   `ui:gate ver2-live` se actualizó pero no se corrió completo: el CLI de Claude estaba sin cupo. Ejecutado por: Codex
   (criterio) + Claude Opus 5.5 (gate en vivo de integridad).
 - [x] **NAT.5 — Recuperación y presupuesto de intentos por causa** (2026-12-21). Cerrado con NAT.5.1–NAT.5.4.
+- [x] **NAT.4.1 — Estado del chat a demanda** (2026-12-21). Un dato sale del prompt solo si ese turno ofrece la
+  herramienta que lo devuelve: corridas en una línea (detalle con `get_task_status {"recent_runs":true}`), memoria por
+  clave con `search_memory` (nueva para los CLI, `src/mcp/search-memory.ts`, limitada al proyecto), del lote de
+  `NEXT.md` la siguiente acción, la preparación y las decisiones, y solo la última tarea terminada. `/cut` y el chat sin
+  herramientas, idénticos. Gate: tests rojo→verde; suite 4166/0 y `security:gate` PASS; mismas 3 peticiones en el
+  dashboard real con Codex: 8924 → 4411 caracteres por llamada, mismas tareas, clase y modo, mismas respuestas
+  (`docs/done/evidence/NAT.4.1/live.log`). Con Claude no se midió en vivo (CLI sin cupo). Ejecutado por: Codex
+  (criterio) + Claude Opus 5.5 (gate en vivo).
+- [x] **NAT — Harness nativo: guiar a los agentes, no apretarlos** (2026-12-21). Cerrado con NAT.1–NAT.5.
