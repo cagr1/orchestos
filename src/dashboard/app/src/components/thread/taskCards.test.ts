@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ChatMessage, ChatThread, ProjectItem, RunItem, TaskItem } from '../../types/orchestos'
-import { TaskRunDiff } from './TaskCard'
+import { LiveAgentsStrip } from './LiveAgentsStrip'
+import { TaskCard, TaskRunDiff } from './TaskCard'
 import {
   approvalBlocks,
   approvalModeNotice,
@@ -30,6 +31,69 @@ const report = (id: string, taskId: string, taskReport: ChatMessage['taskReport'
   msg(id, { taskId, taskReport, content })
 
 describe('buildTaskCards', () => {
+  const chainedTask = (
+    id: string,
+    depends_on: string[],
+    status: TaskItem['status'] = 'pending',
+  ) => ({ id, depends_on, status, description: 'Publish the report' })
+
+  test('una tarea encadenada pasa de la cola a la franja y recibe su reporte en el ancla original', () => {
+    const messages = [msg('1', { taskId: 't', taskDescription: 'Draft the report' })]
+    const second = chainedTask('t-2', ['t'])
+    const unrelated = chainedTask('t-3', ['other'])
+    const queued = buildTaskCards(messages, {}, [unrelated, second])
+    expect([...queued.byTask.keys()]).toEqual(['t', 't-2'])
+    expect(queued.byTask.get('t-2')).toMatchObject({
+      anchorId: '1',
+      description: second.description,
+      showAnchorText: false,
+      state: 'queued',
+    })
+    expect(
+      orderedReportCards(messages, queued).map(
+        (entry) => entry.kind === 'task' && entry.card.taskId,
+      ),
+    ).toEqual(['t', 't-2'])
+
+    const tasks = [chainedTask('t', [], 'done'), chainedTask('t-2', ['t'], 'running')]
+    const running = buildTaskCards(messages, {}, tasks)
+    expect(running.byTask.get('t-2')?.state).toBe('running')
+    const strip = renderToStaticMarkup(
+      createElement(LiveAgentsStrip, {
+        byTask: running.byTask,
+        tasks,
+        projectId: 'project',
+        onOpenTask: () => {},
+      }),
+    )
+    expect(strip).toContain('title="Publish the report"')
+    expect(strip).not.toContain('title="Draft the report"')
+
+    const reported = [...messages, report('2', 't-2', { outcome: 'done' })]
+    const done = buildTaskCards(reported, {}, [chainedTask('t-2', ['t'], 'done')])
+    expect(done.byTask.get('t-2')).toMatchObject({
+      anchorId: '1',
+      actionKey: '2',
+      state: 'done',
+      reports: [{ messageId: '2' }],
+    })
+    expect([...done.hidden]).toEqual(['2'])
+    expect(orderedReportCards(reported, done)).toHaveLength(2)
+  })
+
+  test('solo la primera tarjeta pide aprobación y su acción no cambia el estado de la cola', () => {
+    const cards = buildTaskCards([held('1', 't')], {}, [chainedTask('t-2', ['t'])])
+    expect(cards.byTask.get('t')?.state).toBe('held')
+    const card = cards.byTask.get('t-2')!
+    expect(card.state).toBe('queued')
+    expect(card.actionKey).not.toBe('1')
+    const html = renderToStaticMarkup(createElement(TaskCard, { card }))
+    expect(html).toContain('>Queued<')
+    expect(html).not.toMatch(/>(?:Approve &amp; Run|Reject|Stop|Resume|Run)</)
+    const busy = buildTaskCards([held('1', 't')], { '1': true }, [chainedTask('t-2', ['t'])])
+    expect(busy.byTask.get('t-2')?.state).toBe('queued')
+  })
+
   test('held', () => {
     const cards = buildTaskCards([held('1', 't')])
     expect(cards.byTask.get('t')?.state).toBe('held')

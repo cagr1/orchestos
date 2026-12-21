@@ -156,7 +156,11 @@ import {
   type ProjectSubTab,
   type SettingsSection,
 } from './components/settings/OrchestSettingsView'
-import { projectsWithApprovals, threadsWithApprovals } from './components/thread/taskCards'
+import {
+  buildTaskCards,
+  projectsWithApprovals,
+  threadsWithApprovals,
+} from './components/thread/taskCards'
 import {
   SESSION_POLL_INTERVAL_MS,
   useAttentionNotifications,
@@ -1135,27 +1139,26 @@ export default function App() {
   const activeThreadMessages = activeThread?.messages
   useEffect(() => {
     if (!currentProjectId) return
+    const messagesById = new Map(
+      (activeThreadMessages ?? []).map((message) => [message.id, message]),
+    )
+    const messageTaskIds = (activeThreadMessages ?? [])
+      .filter((message) => message.role === 'assistant' && message.taskId && !message.taskHeld)
+      .map((message) => message.taskId as string)
+    if (
+      !hasRunningTasks &&
+      !hasRunningThreadTasks &&
+      !activeThreadMessages?.some((message) => message.taskId)
+    )
+      return
     const localCountOf = (taskId: string) =>
       (activeThreadMessages ?? []).filter((other) => other.taskId === taskId).length
-    const awaiting = [
-      ...new Set(
-        (activeThreadMessages ?? [])
-          .filter((message) => message.role === 'assistant' && message.taskId && !message.taskHeld)
-          .map((message) => message.taskId as string),
-      ),
-    ].filter(
-      (taskId) =>
-        !reportedTaskIds.current.has(
-          `${pollThreadId}:${taskId}:${pollThreadId ? localCountOf(taskId) : 0}`,
-        ),
-    )
-    if (!awaiting.length && !hasRunningTasks && !hasRunningThreadTasks) return
     let disposed = false
-    let polling = false
+    let timer: number | undefined
     const poll = async () => {
-      if (polling || document.hidden) return
-      polling = true
+      let shouldPoll = true
       try {
+        if (document.hidden) return
         const result = await pollProjectAndThreadTasks(currentProjectId, activeThreadProjectId)
         if (disposed) return
         const tasks = result.threadTasks
@@ -1173,6 +1176,17 @@ export default function App() {
         )
         if (disposed) return
         setApprovals({ projectId: activeThreadProjectId, byRun })
+        const cards = buildTaskCards(activeThreadMessages ?? [], {}, tasks)
+        const taskIds = new Set(messageTaskIds)
+        for (const card of cards.byTask.values()) {
+          const anchor = messagesById.get(card.anchorId)
+          if (anchor?.role === 'assistant' && !anchor.taskHeld && anchor.taskId !== card.taskId)
+            taskIds.add(card.taskId)
+        }
+        const awaiting = [...taskIds].filter(
+          (id) => !reportedTaskIds.current.has(`${pollThreadId}:${id}:${localCountOf(id)}`),
+        )
+        shouldPoll = awaiting.length > 0 || hasRunningTasks || hasRunningThreadTasks
         for (const taskId of awaiting) {
           if (disposed || !pollThreadId) return
           const task = tasks.find((item) => item.id === taskId)
@@ -1230,18 +1244,19 @@ export default function App() {
       } catch {
         // A transient polling failure should not hide a report forever.
       } finally {
-        polling = false
+        if (!disposed && shouldPoll) {
+          // USO.3: 1 s solo con una tarea corriendo; una que espera turno se consulta cada 5 s.
+          timer = window.setTimeout(
+            () => void poll(),
+            hasRunningTasks || hasRunningThreadTasks ? 1_000 : 5_000,
+          )
+        }
       }
     }
-    // USO.3: 1 s solo con una tarea corriendo; una que espera turno se consulta cada 5 s.
-    const timer = window.setInterval(
-      () => void poll(),
-      hasRunningTasks || hasRunningThreadTasks ? 1_000 : 5_000,
-    )
     void poll()
     return () => {
       disposed = true
-      window.clearInterval(timer)
+      window.clearTimeout(timer)
     }
   }, [
     pollThreadId,

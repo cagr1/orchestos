@@ -314,7 +314,8 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
   )
   const [taskActionErrors, setTaskActionErrors] = useState<Record<string, string>>({})
   const [busyTaskActions, setBusyTaskActions] = useState<Record<string, boolean>>({})
-  const taskCards = buildTaskCards(messages, busyTaskActions)
+  const taskCards = buildTaskCards(messages, busyTaskActions, tasks)
+  const roleChoiceAnchorId = taskCards.byTask.get(tasks[0]?.id ?? '')?.anchorId
   const runTaskAction = (key: string, action: () => void | Promise<void> | undefined) => {
     setBusyTaskActions((previous) => ({ ...previous, [key]: true }))
     setTaskActionErrors((previous) => ({ ...previous, [key]: '' }))
@@ -1157,7 +1158,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
               })),
               mode === 'dev' ? (timeline?.messages ?? messages) : messages,
               taskCards,
-            ).map((entry) => {
+            ).map((entry, index, entries) => {
               if (entry.kind === 'exchange') return DevExchange(entry.value)
               if (entry.kind === 'cut')
                 return mode === 'dev' ? (
@@ -1170,6 +1171,8 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                 ) : null
               const card = entry.card
               const task = tasks.find((item) => item.id === card.taskId)
+              const next = entries[index + 1]
+              const lastAtAnchor = next?.kind !== 'task' || next.card.anchorId !== card.anchorId
               return (
                 <Fragment key={card.taskId}>
                   <TaskCard
@@ -1206,14 +1209,17 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                       runTaskAction(card.actionKey, () => onViewEvidence?.(runId))
                     }
                   />
-                  {mode === 'dev' && activeAgent && tasks[0]?.id === card.taskId && (
-                    <RoleChoiceCard
-                      projectId={activeProject.id}
-                      chatCli={activeAgent.agent}
-                      chatModel={activeAgent.model ?? ''}
-                      onShownChange={setRoleChoiceShown}
-                    />
-                  )}
+                  {mode === 'dev' &&
+                    activeAgent &&
+                    roleChoiceAnchorId === card.anchorId &&
+                    lastAtAnchor && (
+                      <RoleChoiceCard
+                        projectId={activeProject.id}
+                        chatCli={activeAgent.agent}
+                        chatModel={activeAgent.model ?? ''}
+                        onShownChange={setRoleChoiceShown}
+                      />
+                    )}
                 </Fragment>
               )
             })}

@@ -42,6 +42,7 @@ import { useTaskLiveActivity } from './useTaskLiveActivity'
 const LABEL: Record<TaskCardState, string> = {
   paused: 'Paused',
   held: 'Ready to run',
+  queued: 'Queued',
   running: 'Running',
   failed: 'Failed',
   pending: 'Pending',
@@ -51,6 +52,7 @@ const LABEL: Record<TaskCardState, string> = {
 const DOT: Record<TaskCardState, string> = {
   paused: 'bg-app-warning',
   held: 'bg-app-warning',
+  queued: 'bg-app-muted',
   running: 'bg-app-muted',
   failed: 'bg-app-error',
   pending: 'bg-app-muted',
@@ -60,6 +62,7 @@ const DOT: Record<TaskCardState, string> = {
 const TEXT: Record<TaskCardState, string> = {
   paused: 'text-app-warning',
   held: 'text-app-warning',
+  queued: 'text-app-muted',
   running: 'text-app',
   failed: 'text-app-error',
   pending: 'text-app-muted',

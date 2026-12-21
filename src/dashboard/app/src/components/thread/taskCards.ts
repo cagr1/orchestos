@@ -1,7 +1,7 @@
 import type { PendingApproval } from '../../api/runs'
 import type { ChatMessage, ChatThread, ProjectItem, TaskItem } from '../../types/orchestos'
 
-export type TaskCardState = 'paused' | 'held' | 'running' | 'failed' | 'pending' | 'done'
+export type TaskCardState = 'paused' | 'held' | 'queued' | 'running' | 'failed' | 'pending' | 'done'
 
 export interface TaskCardReport {
   diagnosis?: NonNullable<ChatMessage['taskReport']>['diagnosis']
@@ -32,7 +32,7 @@ export interface TaskCardData {
   description: string
   reports: TaskCardReport[]
   state: TaskCardState
-  /** Id del mensaje que lleva el estado de acción (último reporte o ancla). */
+  /** Clave de acción del último reporte, ancla o tarea encadenada. */
   actionKey: string
   /** Texto del ancla sin el aviso "Created task `id`…" (el id vive en la tarjeta). */
   anchorText: string
@@ -63,10 +63,11 @@ function stripCreatedNotice(content: string, taskId: string): string {
     .trim()
 }
 
-/** Agrupa los mensajes con `taskId`: una tarjeta por tarea, anclada al primer mensaje. */
+/** Agrupa los reportes por tarea y ancla las tareas encadenadas al mensaje del turno. */
 export function buildTaskCards(
   messages: ChatMessage[],
   busyMessageIds: Record<string, boolean> = {},
+  tasks: readonly Pick<TaskItem, 'id' | 'depends_on' | 'description' | 'status'>[] = [],
 ): TaskCards {
   const byTask = new Map<string, TaskCardData>()
   const hidden = new Set<string>()
@@ -101,26 +102,58 @@ export function buildTaskCards(
       runId: message.taskReport.runId,
     })
     reports.set(message.taskId, list)
-    if (anchors.get(message.taskId)?.id !== message.id) hidden.add(message.id)
   }
 
+  const taskById = new Map(tasks.map((task) => [task.id, task]))
+  const chained = new Map<string, (typeof tasks)[number][]>()
+  const attached = new Set<string>()
   for (const [taskId, anchor] of anchors) {
+    if (attached.has(taskId) || anchor.taskDeleted) continue
+    const children: (typeof tasks)[number][] = []
+    let previous = taskId
+    for (let index = 2; ; index++) {
+      const child = taskById.get(`${taskId}-${index}`)
+      if (!child?.depends_on.includes(previous)) break
+      previous = child.id
+      const ownAnchor = anchors.get(child.id)
+      if (ownAnchor && !ownAnchor.taskReport) continue
+      children.push(child)
+      attached.add(child.id)
+    }
+    if (children.length) chained.set(taskId, children)
+  }
+
+  const entries = [...anchors].flatMap(([taskId, anchor]) =>
+    attached.has(taskId)
+      ? []
+      : [
+          { taskId, anchor, child: undefined },
+          ...(chained.get(taskId) ?? []).map((child) => ({
+            taskId: child.id,
+            anchor,
+            child,
+          })),
+        ],
+  )
+  for (const { taskId, anchor, child } of entries) {
     const list = reports.get(taskId) ?? []
     // Tarea rechazada sin reportes: no hay tarjeta, el texto del orquestador es un mensaje normal.
     if (anchor.taskDeleted && list.length === 0) continue
     const last = list.at(-1)
-    const anchorIsReport = Boolean(anchor.taskReport)
-    const anchorText = anchorIsReport ? '' : stripCreatedNotice(anchor.content, taskId)
+    for (const report of list) {
+      if (report.messageId !== anchor.id) hidden.add(report.messageId)
+    }
+    const anchorText = child || anchor.taskReport ? '' : stripCreatedNotice(anchor.content, taskId)
     // Solo la descripción real de la tarea (proposedTask o taskDescription que pone App); `heldTask` y el
     // texto del ancla son el mensaje del orquestador, no la descripción: no se usan de respaldo.
-    const description = stripCreatedNotice(
-      anchor.proposedTask?.description ?? anchor.taskDescription ?? '',
-      taskId,
-    )
-    const actionKey = last?.messageId ?? anchor.id
+    const description =
+      child?.description ??
+      stripCreatedNotice(anchor.proposedTask?.description ?? anchor.taskDescription ?? '', taskId)
+    const actionKey = last?.messageId ?? (child ? `task:${taskId}` : anchor.id)
     let state: TaskCardState
     if (busyMessageIds[actionKey]) state = 'running'
     else if (last) state = last.state
+    else if (child) state = child.status === 'pending' ? 'queued' : 'running'
     else state = anchor.taskHeld && anchor.proposedTask ? 'held' : 'running'
     byTask.set(taskId, {
       taskId,
@@ -246,12 +279,16 @@ export function orderedReportCards(
   | { kind: 'cut'; id: string; report: NonNullable<ChatMessage['cutReport']> }
   | { kind: 'task'; card: TaskCardData }
 )[] {
-  const anchors = new Map([...tasks.byTask.values()].map((card) => [card.anchorId, card]))
+  const anchors = new Map<string, TaskCardData[]>()
+  for (const card of tasks.byTask.values()) {
+    const cards = anchors.get(card.anchorId) ?? []
+    cards.push(card)
+    anchors.set(card.anchorId, cards)
+  }
   return messages.flatMap((message): ReturnType<typeof orderedReportCards> => {
     if (message.cutReport)
       return [{ kind: 'cut', id: String(message.id), report: message.cutReport }]
-    const card = anchors.get(String(message.id))
-    return card ? [{ kind: 'task', card }] : []
+    return (anchors.get(String(message.id)) ?? []).map((card) => ({ kind: 'task', card }))
   })
 }
 
