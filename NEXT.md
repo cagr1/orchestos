@@ -18,8 +18,10 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
 ## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
 0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-0b. **NORTE.2.18, lo primero (GO 12-21): inspección profunda.** Spec `docs/specs/NORTE.2.18.md`. Orden: revisar y subir
-   `scripts/norte/compare.mjs` → corrida real del pedido 5 en ambos lados → las demás → informe → arreglos. Proyectos de
+0b. **NORTE.2.18, lo primero (GO 12-21): inspección profunda.** Spec `docs/specs/NORTE.2.18.md`. Instrumento
+   listo y probado. Seguir: `bun scripts/norte/compare.mjs --date 2026-12-21` (reanuda; en segundo plano, mirar antes la
+   cuota semanal: 47 % el 12-21) → puntuación a ciegas → fichas por paso → arreglos. Resultados e indicios:
+   `docs/done/evidence/NORTE.2.18-inspeccion.md`. Proyectos de
    prueba: `prueba6b` es la web de Carlos (no se toca sin decirlo); `prueba6b-medida` es una copia de medición.
    NORTE.2.16 y 2.17 están integrados y medidos (`PLAN.md`); de 2.16 queda: el servidor de la página no vuelve solo tras
    Update, textos intermedios en inglés, y buscar `recovered:` para hallar la causa del cuelgue de `verify_web`.

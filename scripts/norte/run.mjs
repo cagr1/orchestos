@@ -30,7 +30,7 @@ const QUOTA_MAX_AGE_MS = 15 * 60_000
 const QUOTA_MIN_REMAINING_PCT = 60
 
 /** @param {{reading: {windows: Array<{id: string, remainingPct: number, observedAt?: string}>, observedAt: string} | null, now: Date}} input */
-export function quotaBlockers({ reading, now }) {
+export function quotaBlockers({ reading, now }, minimum = QUOTA_MIN_REMAINING_PCT) {
   const blockers = []
   const fiveHour = reading?.windows.find((window) => window.id === 'five_hour')
   if (!fiveHour) blockers.push('Claude 5 h quota: no reading')
@@ -38,10 +38,9 @@ export function quotaBlockers({ reading, now }) {
     const age = now.getTime() - Date.parse(fiveHour.observedAt ?? reading.observedAt)
     if (!(age <= QUOTA_MAX_AGE_MS))
       blockers.push(`Claude 5 h quota: reading is ${Math.round(age / 60_000)} min old`)
-    if (fiveHour.remainingPct < QUOTA_MIN_REMAINING_PCT)
-      blockers.push(
-        `Claude 5 h quota: ${fiveHour.remainingPct}% left (< ${QUOTA_MIN_REMAINING_PCT}%)`,
-      )
+    if (!Number.isFinite(fiveHour.remainingPct)) blockers.push('Claude 5 h quota: invalid reading')
+    else if (fiveHour.remainingPct < minimum)
+      blockers.push(`Claude 5 h quota: ${fiveHour.remainingPct}% left (< ${minimum}%)`)
   }
   return blockers
 }
@@ -90,7 +89,7 @@ function bunEval(source, args = [], env = process.env) {
   return execFileSync('bun', ['-e', source, ...args], { env, encoding: 'utf8', stdio: 'pipe' })
 }
 
-function readProjectRoles(root) {
+export function readProjectRoles(root) {
   return JSON.parse(
     bunEval(
       'import { loadOrcheConfig } from "./src/config/load.ts"; console.log(JSON.stringify(loadOrcheConfig(process.argv[1]).roles))',
@@ -99,7 +98,7 @@ function readProjectRoles(root) {
   )
 }
 
-function readClaudeQuota() {
+export function readClaudeQuota() {
   return JSON.parse(
     bunEval(
       'import { refreshClaudeUsageLive, readClaudeStatuslineRateLimits } from "./scripts/session-status.ts"; await refreshClaudeUsageLive({ timeoutMs: 5000 }); console.log(JSON.stringify(readClaudeStatuslineRateLimits()))',
@@ -193,7 +192,7 @@ export async function killLeftovers(temp, exec = execFileSync, sleep = (ms) => d
   return count
 }
 
-async function freePort() {
+export async function freePort() {
   const server = net.createServer()
   await new Promise((resolve, reject) => {
     server.once('error', reject)
@@ -206,9 +205,10 @@ async function freePort() {
   return port
 }
 
-async function waitHealthy(url, child, headers = {}) {
+export async function waitHealthy(url, child, headers = {}, signal) {
   const deadline = Date.now() + 30_000
   while (Date.now() < deadline) {
+    signal?.throwIfAborted()
     if (child.exitCode !== null || child.signalCode !== null) throw new Error('Server exited')
     try {
       if ((await fetch(url, { headers, signal: AbortSignal.timeout(2000) })).ok) return
@@ -218,8 +218,8 @@ async function waitHealthy(url, child, headers = {}) {
   throw new Error('Server health timeout')
 }
 
-async function stop(child) {
-  if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return
+export async function stop(child) {
+  if (!child?.pid) return
   // npm/npx spawn grandchildren; the detached process group belongs only to this run.
   try {
     process.kill(-child.pid, 'SIGTERM')
@@ -227,7 +227,8 @@ async function stop(child) {
     if (error.code === 'ESRCH') return
     throw error
   }
-  await Promise.race([new Promise((resolve) => child.once('exit', resolve)), delay(3000)])
+  if (child.exitCode === null && child.signalCode === null)
+    await Promise.race([new Promise((resolve) => child.once('exit', resolve)), delay(3000)])
   try {
     process.kill(-child.pid, 'SIGKILL')
   } catch (error) {
