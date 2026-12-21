@@ -1441,3 +1441,11 @@ Movidos desde `PLAN.md` el 2026-12-15.
   del usuario, carga sus reglas globales y recibe las mismas capacidades por superficie; revierte H.9.2 y R.8.5.1
   (`fbe0234c`). Cierre: Codex en vivo en tarea Manual (nota en `~`, web, sin negarse por el candado) y el candado de
   la tarea se suelta al terminar el agente (`releaseTaskWriterLock`). Evidencia: `docs/done/evidence/USO.109-live.json`. Ejecutado por: Codex (criterio) + Claude Opus 5.5.
+- [x] **Lote de arreglos antes de Prueba6** (2026-12-19/20, NEXT 1.1–1.6). Tarjeta de una tarea que falló antes de
+  enrutar sin `unknown/unknown` ni aviso de Full inferido (`57652a7b`; tarjetas viejas guardan el dato anterior); Run
+  reinicia `retry_count` solo al agotarse (`f9028bf7`); `create_task` le dice al orquestador si la tarea arranca sola o
+  espera (`6a8934a1`); el monitor de contexto mide la última llamada, no la suma de turnos, y juez y ejecutor esperan
+  60 s si el auto-update de Claude Code quita el binario (`13c3ce02`); Apply repite los checks si la base se movió
+  (409 con motivo, resultado en History; `cbd38838`, `docs/done/evidence/USO.93.4-bordes/`); setup que cambia
+  versionados y derivado sin seguimiento no se reproducen (tests de guarda); Apply en modo foto sin commit es la
+  decisión NORTE.2.8. VER.5.3 en `bloque-VER.md`. Ejecutado por: Codex (criterio) + Claude Opus 5.5.
