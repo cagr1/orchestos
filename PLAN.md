@@ -87,6 +87,10 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     cambios pequeños") Tres retoques marcados tardaron 21 min; el código estaba a los 75 s. El orquestador hace los
     retoques él mismo y el agente recibe un navegador que puede usar (sitio propio, scroll a un punto, evaluar). Spec:
     `docs/specs/NORTE.2.16.md`. Cierra con la misma petición medida en vivo.
+    Hecho 12-21 (`6748e3ec`): navegador del agente y retoques directos. Falta la medición en vivo.
+  - [ ] **NORTE.2.17 — La tarea y el revisor reciben el pedido literal del usuario.** (Carlos, 12-21: "falta de
+    comunicación entre agente") Hoy solo viaja la versión reescrita por el orquestador; se pierden sus palabras, la
+    captura y la referencia. Spec: `docs/specs/NORTE.2.17.md`. Se mide en vivo junto con 2.16.
 
 ### 6. Después de NORTE.2 (congelados hasta entonces)
 

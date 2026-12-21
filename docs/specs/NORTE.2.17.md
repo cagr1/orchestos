@@ -1,8 +1,8 @@
-# NORTE.2.16b — La tarea y el revisor reciben el pedido literal del usuario
+# NORTE.2.17 — La tarea y el revisor reciben el pedido literal del usuario
 
 Criterio: decide qué manda cuando el pedido literal y el reescrito difieren, y pasa datos del usuario entre agentes.
 
-Empieza cuando NORTE.2.16 esté integrado: toca los mismos archivos.
+NORTE.2.16 ya está integrado (`6748e3ec`).
 
 ## Causa verificada (12-21, turno `b41519b8…`)
 `create_task` guarda solo `description`, redactada por el orquestador (`src/dashboard/handlers/chat.ts:~1566`,
@@ -33,7 +33,7 @@ tareas del mismo turno lo comparten; turno automático; tarea sin el campo no ca
 borra con la tarea; ida y vuelta por `tasks.yaml` con texto multilínea. `bunx tsc --noEmit`, Biome, `bun test ./src/tasks
 ./src/run ./src/chat ./src/dashboard`.
 
-## Prueba en vivo de 2.16 + 2.16b
+## Prueba en vivo de 2.16 + 2.17
 Sobre una copia de `prueba6b`, desde el dashboard y sin añadir pistas, el mensaje de Carlos del 12-21: "justo donde se hace
 la escena de cómo se hace el bolón la franja que viene bajando debería seguir bajando… que se vea como un scroll
 storytelling… beevrac.fr". Pasa si, dentro de la escena fija, la línea se desplaza hacia arriba mientras se dibuja, en
