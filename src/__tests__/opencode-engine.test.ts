@@ -242,6 +242,10 @@ describe('G.5 — opencodeEngine (opencode subprocess)', () => {
       if (path === '/api/session' && init?.method === 'POST') {
         return Response.json({ data: { id: 'ses_task' } })
       }
+      if (path === '/api/session') {
+        expect(new URL(url).searchParams.get('parentID')).toBe('ses_task')
+        return Response.json({ data: [] })
+      }
       if (path === '/api/session/ses_task/prompt') {
         return Response.json({ data: { id: 'msg_user', type: 'user' } })
       }

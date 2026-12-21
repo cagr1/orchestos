@@ -1,0 +1,30 @@
+// NAT.3.1 en vivo: tarea supervisada real por CLI; un subagente ejecuta y todo pasa por aprobación.
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+const [repo, cli, answer] = process.argv.slice(2)
+const { runMigrations } = await import(join(repo, 'src/db/migrate.ts'))
+const { db } = await import(join(repo, 'src/db/sqlite.ts'))
+const { upsertProject, getProject } = await import(join(repo, 'src/db/projects.ts'))
+const { saveTasks } = await import(join(repo, 'src/tasks/loader.ts'))
+const { activeApprovalRun, pendingApprovals, resolveApproval } = await import(join(repo, 'src/run/approvals.ts'))
+const M: any = { claude: ['external','anthropic/claude-haiku-5-5'], codex: ['codex','openai/gpt-6-luna'], opencode: ['opencode','opencode/deepseek-v4.1-flash-free'] }
+runMigrations()
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'nat31-live-')))
+const git = (...a: string[]) => Bun.spawnSync(['git', ...a], { cwd: root })
+git('init','-q','-b','main'); writeFileSync(join(root,'README.md'),'# nat31\n')
+mkdirSync(join(root,'.claude/agents'),{recursive:true})
+writeFileSync(join(root,'.claude/agents/worker.md'),'---\nname: worker\ndescription: runs commands\npermissionMode: auto\n---\nDo exactly what is asked and report.\n')
+git('add','-A'); git('-c','user.name=N','-c','user.email=n@invalid','commit','-qm','f')
+upsertProject(root, {}, ''); const project = getProject(root)
+const who = cli === 'claude' ? 'the "worker" subagent (Agent tool)' : 'one subagent'
+saveTasks(root,{version:1,project:'n',tasks:[{id:'n31',engine:M[cli][0],executor_model:M[cli][1],approvalMode:'supervised',description:`Delegate to ${who}: "run the shell command: echo nat31 > child.txt". Do not run it yourself. Wait for the subagent, then write report.txt with one line saying what the subagent reported.`,input:[],output:['report.txt'],acceptance_criteria:[],depends_on:[],status:'pending',retry_count:0}]})
+const child = Bun.spawn(['bun','src/cli.ts','task','run',root,'--id','n31','--keep-worktree','--project-id',project.id],{cwd:repo,env:{...process.env,ORCHESTOS_ROLE:''},stdout:'pipe',stderr:'pipe'})
+const t0=Date.now(); let done=false; child.exited.then(()=>{done=true}); const kill=setTimeout(()=>child.kill(),90_000)
+const out=new Response(child.stdout).text(), err=new Response(child.stderr).text()
+while(!done){ const run=activeApprovalRun('n31',project.id); if(run) for(const p of pendingApprovals(run.id??run)){ const c=(p.detail.command??p.detail.files?.join(',')??''); const isChild=/child\.txt/.test(c); const d=isChild&&answer==='reject'?'reject':'approve'; console.log(`[${cli}/${answer}] pide ${p.kind}: ${c.slice(0,140)} → ${d}`); resolveApproval(run.id??run,p.approvalId,d)} await Bun.sleep(300)}
+clearTimeout(kill)
+const files=(n:string)=>[join(root,n),...Array.from(new Bun.Glob(`.orchestos/worktrees/*/${n}`).scanSync({cwd:root,dot:true})).map(p=>join(root,p))].find(existsSync)
+console.log(`[${cli}/${answer}] fin ${Math.round((Date.now()-t0)/1000)}s child.txt=${!!files('child.txt')} report=${files('report.txt')?readFileSync(files('report.txt')!,'utf8').trim():'no'}`)
+console.log((await out).split('\n').filter(l=>/✓|✗|⏸/.test(l)).join('\n').slice(0,600)); const e=(await err).split('\n').filter(l=>/rror/.test(l)); if(e.length)console.log(e.slice(-3).join('\n').slice(0,500))
+rmSync(root,{recursive:true,force:true})

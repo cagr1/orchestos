@@ -17,6 +17,7 @@ import {
 } from '../dashboard/chat-live.ts'
 import { codexMcpThreadConfig, taskProposalFromStep } from '../mcp/adapters.ts'
 import { continueTurnPrompt } from '../prompts/run-text.ts'
+import { type ApprovalRequest, decideApproval } from '../run/approvals.ts'
 import { AgentIdleError } from '../run/executors/agent-idle.ts'
 import {
   CodexAppServer,
@@ -157,6 +158,8 @@ describe('Codex app-server', () => {
         'network={enabled=true}',
       )
       expect(policies).toEqual([undefined, { type: 'readOnly', networkAccess: false }])
+      expect(serverArgs).toContain('features.plugins=false')
+      expect(serverArgs).toContain('features.remote_plugin=false')
     } finally {
       await server.kill()
     }
@@ -2568,5 +2571,126 @@ test('NORTE.2.6b.2: a second expired thread fails without opening another or tri
     expect(fake.calls.filter((request) => request.method === 'thread/start')).toHaveLength(2)
   } finally {
     await fake.server.kill()
+  }
+})
+
+test('task approval routes MCP, child and grandchild requests and denies unknown requests', async () => {
+  const responses = new Map<number, any>()
+  const requests: ApprovalRequest[] = []
+  let stdout!: PassThrough
+  let startup: string[] = []
+  const send = (message: unknown) => stdout.write(JSON.stringify(message) + '\n')
+  const notify = (method: string, params: unknown) => send({ method, params })
+  const ask = (id: number, method: string, params: unknown) => send({ id, method, params })
+  const mcp = 'mcpServer/elicitation/request'
+  const edit = 'item/fileChange/requestApproval'
+  const child = { threadId: 'child', turnId: 'child-turn' }
+  const grandchild = { threadId: 'grandchild', turnId: 'grandchild-turn' }
+  const parent = { threadId: 'task', turnId: 'task-turn' }
+  const mcpParams = (tool: string) => ({
+    ...parent,
+    serverName: 'sample',
+    _meta: {
+      codex_approval_kind: 'mcp_tool_call',
+      tool_name: tool,
+      tool_params: { message: 'hello' },
+    },
+  })
+  const announce = (owner: typeof parent, agentThreadId: string) =>
+    notify('item/started', {
+      ...owner,
+      item: { type: 'subAgentActivity', kind: 'started', agentThreadId },
+    })
+  const server = new CodexAppServer({
+    binary: 'fake',
+    env: {},
+    store: store().api,
+    lean: false,
+    spawnProcess: (_binary, args) => {
+      startup = args
+      const proc = fakeProcess((request, output) => {
+        if (request.method === 'initialize') reply(output, request, {})
+        if (request.method === 'thread/start')
+          reply(output, request, { thread: { id: parent.threadId } })
+        if (request.method === 'turn/start') {
+          reply(output, request, { turn: { id: parent.turnId } })
+          queueMicrotask(() => {
+            announce(parent, child.threadId)
+            announce(child, grandchild.threadId)
+            for (const session of [child, grandchild]) {
+              notify('item/started', {
+                ...session,
+                item: {
+                  type: 'fileChange',
+                  id: 'patch',
+                  changes: [{ path: `/tmp/${session.threadId}`, diff: '+hello' }],
+                },
+              })
+            }
+            ask(100, mcp, mcpParams('send'))
+            ask(101, mcp, mcpParams('deny'))
+            ask(102, edit, { ...child, itemId: 'patch' })
+            ask(103, edit, { ...grandchild, itemId: 'patch' })
+            ask(104, edit, { ...child, threadId: 'stranger', itemId: 'patch' })
+            ask(105, mcp, parent)
+            ask(106, 'item/permissions/requestApproval', parent)
+            ask(107, 'item/tool/requestUserInput', parent)
+          })
+        }
+        if (request.id >= 100) responses.set(request.id, request.result)
+      })
+      stdout = proc.stdout
+      return proc
+    },
+  })
+  const run = server.taskTurn({
+    cwd: '/tmp',
+    model: 'model',
+    prompt: 'prompt',
+    approvals: {
+      runId: 'run',
+      mode: 'auto-edit',
+      async requestApproval(request) {
+        requests.push(request)
+        if (request.kind === 'command') {
+          expect(decideApproval('auto-edit', request, new Set())).toBe('ask')
+          expect(request.detail.command).toContain('sample')
+          expect(request.detail.command).toContain('{"message":"hello"}')
+        }
+        return request.detail.command?.includes('deny') ||
+          request.detail.files?.includes('/tmp/grandchild')
+          ? 'reject'
+          : 'approve'
+      },
+    },
+  })
+  try {
+    for (let count = 0; responses.size < 8 && count < 100; count++) await Bun.sleep(5)
+    expect(startup).toEqual(['app-server'])
+    expect(Object.fromEntries(responses)).toEqual({
+      100: { action: 'accept', content: {}, _meta: null },
+      101: { action: 'decline', content: null, _meta: null },
+      102: { decision: 'accept' },
+      103: { decision: 'decline' },
+      104: { decision: 'decline' },
+      105: { action: 'decline', content: null, _meta: null },
+      106: { permissions: {}, scope: 'turn' },
+      107: { answers: {} },
+    })
+    expect(requests.map((request) => request.detail.files).filter(Boolean)).toEqual([
+      ['/tmp/child'],
+      ['/tmp/grandchild'],
+    ])
+    notify('thread/tokenUsage/updated', {
+      ...parent,
+      tokenUsage: { last: { inputTokens: 1, outputTokens: 1 } },
+    })
+    notify('turn/completed', { ...parent, turn: { id: parent.turnId, status: 'completed' } })
+    ask(108, edit, { ...child, itemId: 'patch' })
+    await run
+    expect(responses.get(108)).toEqual({ decision: 'decline' })
+  } finally {
+    await server.kill()
+    await run.catch(() => {})
   }
 })

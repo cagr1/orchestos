@@ -65,7 +65,7 @@ import { TASK_SECRET_PATHS } from './task-secret-paths.ts'
 import type { ExecutorEngine, ExecutorOutcome } from './types.ts'
 import { readWorktreeDiff } from './worktree-diff.ts'
 
-export const CLAUDE_TASK_SETTINGS = JSON.stringify({
+const claudeTaskSettings = {
   sandbox: {
     enabled: true,
     autoAllowBashIfSandboxed: false,
@@ -77,7 +77,9 @@ export const CLAUDE_TASK_SETTINGS = JSON.stringify({
       denyRead: TASK_SECRET_PATHS,
     },
   },
-})
+}
+
+export const CLAUDE_TASK_SETTINGS = JSON.stringify(claudeTaskSettings)
 
 function claudeSubagentBlockArgs(): string[] {
   const capability = KNOWN_CLIS.find((cli) => cli.id === 'claude')?.subagentBlock
@@ -293,15 +295,19 @@ export function buildClaudeArgs(
   if (cliModel) args.push('--model', cliModel)
   if (effort) args.push('--effort', effort)
   if (blockSubagents) args.push(...claudeSubagentBlockArgs())
-  if (taskSettings && approvals && approvals.mode !== 'full') {
-    // User permission rules can approve tools before the permission prompt tool sees them.
-    args.push(
-      '--strict-mcp-config',
-      '--tools',
-      resolveTaskPolicy({ engine: 'external' }).claudeTools.join(','),
-    )
+  if (taskSettings) {
+    let settings = CLAUDE_TASK_SETTINGS
+    if (approvals && approvals.mode !== 'full') {
+      const command = [process.execPath, join(import.meta.dir, 'claude-task-pre-tool.cjs')]
+        .map((arg) => `'${arg.replaceAll("'", "'\\''")}'`)
+        .join(' ')
+      settings = JSON.stringify({
+        ...claudeTaskSettings,
+        hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command }] }] },
+      })
+    }
+    args.push('--settings', settings, '--add-dir', homedir())
   }
-  if (taskSettings) args.push('--settings', CLAUDE_TASK_SETTINGS, '--add-dir', homedir())
   if (approvals && approvals.mode !== 'full') {
     if (!taskSettings)
       throw new ExecutorExternalError('Claude action approvals require task settings')
@@ -926,8 +932,7 @@ export const externalEngine: ExecutorEngine = {
               sessionId ? '' : buildSystemPrompt(ctx),
               ctx.model,
               ctx.cliEffort,
-              // Full: el subagente corre en el mismo proceso, con el mismo sandbox; no hay aprobación que saltarse.
-              approvalMode !== 'full',
+              false,
               true,
               approvals,
               ctx.effectiveRoot,
@@ -1034,7 +1039,7 @@ export const externalEngine: ExecutorEngine = {
           args: buildClaudeArgsDisplay(
             ctx.model,
             ctx.cliEffort,
-            approvalMode !== 'full',
+            false,
             true,
             approvals,
             ctx.effectiveRoot,

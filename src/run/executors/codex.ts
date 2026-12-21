@@ -881,6 +881,7 @@ export const codexEngine: ExecutorEngine = {
       const server = new CodexAppServer({
         binary: CODEX_BINARY,
         env,
+        lean: false,
         permissionArgs: codexTaskPermissionArgs(codexTaskPolicy.commandNetwork),
         store: { get: () => ({ threadId: null, contextHash: null }), set: () => {} },
       })

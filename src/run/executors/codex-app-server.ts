@@ -104,6 +104,12 @@ type TurnState = {
   onTurnId?: () => void
 }
 
+type TaskApprovalThread = {
+  rootId: string
+  turnId?: string
+  items: Map<string, unknown>
+}
+
 type TurnOptions = {
   signal?: AbortSignal
   idleOptions?: AgentIdleOptions
@@ -162,6 +168,7 @@ interface CodexAppServerOptions {
   binary: string
   env: Record<string, string>
   store: CodexAppServerThreadStore
+  lean?: boolean
   permissionArgs?: string[]
   spawnProcess?: (binary: string, args: string[], env: Record<string, string>) => Child
   stopTimeoutMs?: number
@@ -208,8 +215,10 @@ export class CodexAppServer {
   private turns = new Map<string, TurnState>()
   private taskApprovals = new Map<
     string,
-    { adapter: ApprovalAdapter; cwd: string; items: Map<string, any> }
+    { adapter: ApprovalAdapter; cwd: string; threads: Map<string, TaskApprovalThread> }
   >()
+  private taskThreads = new Map<string, TaskApprovalThread>()
+  private handlesTaskApprovals = false
   private readonly spawnProcess: NonNullable<CodexAppServerOptions['spawnProcess']>
 
   constructor(private readonly options: CodexAppServerOptions) {
@@ -230,7 +239,11 @@ export class CodexAppServer {
     this.resumed.clear()
     const thatChild = this.spawnProcess(
       this.options.binary,
-      ['app-server', ...CODEX_LEAN_ARGS, ...(this.options.permissionArgs ?? [])],
+      [
+        'app-server',
+        ...(this.options.lean === false ? [] : CODEX_LEAN_ARGS),
+        ...(this.options.permissionArgs ?? []),
+      ],
       this.options.env,
     )
     this.child = thatChild
@@ -295,31 +308,69 @@ export class CodexAppServer {
     }
     const message = parsed.data as JsonRpcMessage
     if (message.id !== undefined && message.method) {
-      const state = this.taskApprovals.get(message.params?.threadId)
+      if (!this.handlesTaskApprovals) return
+      const { id, method, params } = message
+      const thread = this.taskThreads.get(params?.threadId)
+      const state = thread && this.taskApprovals.get(thread.rootId)
+      const turn = thread && this.turns.get(thread.rootId)
+      const isLive = () =>
+        thread !== undefined &&
+        this.taskThreads.get(params.threadId) === thread &&
+        !!turn?.turnId &&
+        !turn.finished &&
+        !turn.idleExpired &&
+        typeof params.turnId === 'string' &&
+        params.turnId.length > 0 &&
+        (thread.rootId === params.threadId
+          ? turn.turnId === params.turnId
+          : !thread.turnId || thread.turnId === params.turnId)
+      const elicitation = method === 'mcpServer/elicitation/request'
       const supported =
-        message.method === 'item/fileChange/requestApproval' ||
-        message.method === 'item/commandExecution/requestApproval'
+        method === 'item/fileChange/requestApproval' ||
+        method === 'item/commandExecution/requestApproval' ||
+        (elicitation && params?._meta?.codex_approval_kind === 'mcp_tool_call')
       const child = this.child
       const reply = (decision: 'accept' | 'decline') => {
-        if (child && this.child === child)
-          child.stdin.write(`${JSON.stringify({ id: message.id, result: { decision } })}\n`)
+        if (!child || this.child !== child) return
+        let result: unknown
+        switch (method) {
+          case 'mcpServer/elicitation/request':
+            result = { action: decision, content: decision === 'accept' ? {} : null, _meta: null }
+            break
+          case 'item/permissions/requestApproval':
+            result = { permissions: {}, scope: 'turn' }
+            break
+          case 'item/tool/requestUserInput':
+            result = { answers: {} }
+            break
+          case 'item/tool/call':
+            result = { success: false, contentItems: [] }
+            break
+          case 'applyPatchApproval':
+          case 'execCommandApproval':
+            result = { decision: 'abort' }
+            break
+          case 'item/fileChange/requestApproval':
+          case 'item/commandExecution/requestApproval':
+            result = { decision }
+            break
+          default:
+            child.stdin.write(
+              `${JSON.stringify({ id, error: { code: -32601, message: 'Method not supported' } })}\n`,
+            )
+            return
+        }
+        child.stdin.write(`${JSON.stringify({ id, result })}\n`)
       }
-      if (!state) return
-      const turn = this.turns.get(message.params?.threadId)
-      if (
-        !supported ||
-        !turn?.turnId ||
-        turn.finished ||
-        turn.idleExpired ||
-        message.params?.turnId !== turn.turnId
-      ) {
+      if (!state || !thread || !supported || !isLive()) {
         reply('decline')
         return
       }
+      if (thread.rootId !== params.threadId) thread.turnId ??= params.turnId
       const request = codexApprovalRequest(
-        message.method,
-        message.params,
-        state.items.get(message.params.itemId),
+        method,
+        params,
+        thread.items.get(params.itemId),
         state.cwd,
       )
       console.error(
@@ -327,7 +378,7 @@ export class CodexAppServer {
           event: 'request',
           method: message.method,
           itemId: message.params.itemId,
-          itemFound: state.items.has(message.params.itemId),
+          itemFound: thread.items.has(message.params.itemId),
           kind: request.kind,
           files: request.detail.files ?? [],
           withinProject: request.withinProject ?? false,
@@ -350,7 +401,7 @@ export class CodexAppServer {
           availableDecisions: message.params.availableDecisions,
         })}`,
       )
-      const decide = () => state.adapter.requestApproval(request)
+      const decide = async () => state.adapter.requestApproval(request)
       void (turn?.idle ? turn.idle.awaitingApproval(decide) : decide()).then(
         (decision) => {
           const automatic =
@@ -363,7 +414,7 @@ export class CodexAppServer {
               auto: automatic,
             })}`,
           )
-          reply(decision === 'approve' ? 'accept' : 'decline')
+          reply(decision === 'approve' && isLive() ? 'accept' : 'decline')
         },
         () => {
           console.error(
@@ -501,7 +552,45 @@ export class CodexAppServer {
     )
   }
 
+  private trackTaskApprovalItems(method: string, params: any): void {
+    const thread = this.taskThreads.get(params.threadId)
+    if (!thread) return
+    const state = this.taskApprovals.get(thread.rootId)
+    const turn = this.turns.get(thread.rootId)
+    if (!state || !turn?.turnId || turn.finished || turn.idleExpired) return
+    const isRoot = thread.rootId === params.threadId
+    if (!isRoot && method === 'turn/started' && typeof params.turn?.id === 'string') {
+      thread.turnId = params.turn.id
+      thread.items.clear()
+    }
+    if (
+      (method !== 'item/started' && method !== 'item/completed') ||
+      typeof params.turnId !== 'string'
+    )
+      return
+    if (isRoot ? turn.turnId !== params.turnId : thread.turnId && thread.turnId !== params.turnId)
+      return
+    if (!isRoot) thread.turnId ??= params.turnId
+    const item = params.item
+    if (method === 'item/started' && item?.type === 'fileChange' && typeof item.id === 'string') {
+      thread.items.set(item.id, item)
+    }
+    if (
+      item?.type === 'subAgentActivity' &&
+      item.kind === 'started' &&
+      typeof item.agentThreadId === 'string' &&
+      item.agentThreadId &&
+      !this.taskThreads.has(item.agentThreadId) &&
+      !this.turns.has(item.agentThreadId)
+    ) {
+      const child = { rootId: thread.rootId, items: new Map() }
+      this.taskThreads.set(item.agentThreadId, child)
+      state.threads.set(item.agentThreadId, child)
+    }
+  }
+
   private notification(method: string, params: any): void {
+    this.trackTaskApprovalItems(method, params)
     const observed = this.turns.get(params.threadId)
     for (const state of observed ? [observed] : this.turns.values()) {
       const counts = state.diagnostics.notifications
@@ -659,7 +748,6 @@ export class CodexAppServer {
         : undefined
     if (method === 'item/started' && params.item?.type === 'fileChange') {
       if (!matching) return
-      this.taskApprovals.get(params.threadId)?.items.set(params.item.id, params.item)
       console.error(
         `[codex-approval] ${JSON.stringify({
           event: 'item-started',
@@ -1324,6 +1412,7 @@ export class CodexAppServer {
     },
   ) {
     const retired = new Set<string>()
+    this.handlesTaskApprovals = true
     const approvalPolicy = input.approvals.mode === 'auto-edit' ? 'on-request' : 'untrusted'
     const result = await recoverAgentTurn({
       initial: { prompt: input.prompt },
@@ -1362,11 +1451,10 @@ export class CodexAppServer {
             onStep: input.onStep,
             finish: () => {},
           }
-          this.taskApprovals.set(threadId, {
-            adapter: input.approvals,
-            cwd: input.cwd,
-            items: new Map(),
-          })
+          const rootThread = { rootId: threadId, items: new Map() }
+          const threads = new Map([[threadId, rootThread]])
+          this.taskThreads.set(threadId, rootThread)
+          this.taskApprovals.set(threadId, { adapter: input.approvals, cwd: input.cwd, threads })
           try {
             return await this.runTurnAttempt(
               threadId,
@@ -1382,6 +1470,7 @@ export class CodexAppServer {
               input,
             )
           } finally {
+            for (const id of threads.keys()) this.taskThreads.delete(id)
             this.taskApprovals.delete(threadId)
           }
         } catch (error) {

@@ -8,6 +8,7 @@ import { handleMcpMessage, parseServerArgs } from '../mcp/server.ts'
 import {
   approvalAdapterFor,
   createApprovalRun,
+  decideApproval,
   finishApprovalRun,
   getApprovalRun,
   pendingApprovals,
@@ -240,7 +241,7 @@ test('VER.1.2 Claude merges task tools into one server and allowedTools flag, in
   }
 })
 
-test('full arguments allow shell and edits; manual modes offer only approval MCP and preapprove only reads', () => {
+test('full arguments allow shell and edits; manual modes expose native tools and preserve sandbox settings', () => {
   const full = [
     '-p',
     '--output-format',
@@ -290,17 +291,19 @@ test('full arguments allow shell and edits; manual modes offer only approval MCP
   ])
   for (const mode of ['auto-edit', 'supervised'] as const) {
     const adapter = { runId: 'r', mode }
-    const args = buildClaudeArgs('prompt', undefined, undefined, true, true, adapter, root)
+    const args = buildClaudeArgs('prompt', undefined, undefined, false, true, adapter, root)
     const flag = (name: string) => args[args.indexOf(name) + 1]
     expect(flag('--allowedTools')).toBe('Read,Glob,Grep')
     expect(args.filter((value) => value === '--allowedTools')).toHaveLength(1)
     expect(flag('--permission-mode')).toBe('manual')
-    expect(flag('--tools')).toBe('Edit,MultiEdit,Write,Read,Glob,Grep,Bash')
-    expect(flag('--disallowedTools')).toBe('Agent')
-    expect(args.filter((value) => value === '--tools')).toHaveLength(1)
-    expect(flag('--settings')).toBe(CLAUDE_TASK_SETTINGS)
+    expect(args).not.toContain('--tools')
+    expect(args).not.toContain('--disallowedTools')
+    const settings = JSON.parse(flag('--settings')!)
+    expect(settings.sandbox).toEqual(JSON.parse(CLAUDE_TASK_SETTINGS).sandbox)
+    expect(settings).not.toHaveProperty('permissions')
+    expect(settings.hooks.PreToolUse[0].matcher).toBe('*')
     expect(args).not.toContain('--restricted')
-    expect(args).toContain('--strict-mcp-config')
+    expect(args).not.toContain('--strict-mcp-config')
     expect(flag('--permission-prompt-tool')).toBe('mcp__orchestos__approve_action')
     expect(JSON.parse(flag('--mcp-config')!).mcpServers).toEqual({
       orchestos: {
@@ -318,7 +321,7 @@ test('full arguments allow shell and edits; manual modes offer only approval MCP
         ],
       },
     })
-    expect(buildClaudeArgsDisplay(undefined, undefined, true, true, adapter, root)).toEqual(
+    expect(buildClaudeArgsDisplay(undefined, undefined, false, true, adapter, root)).toEqual(
       args.map((value) => (value === 'prompt' ? '<contract>' : value)),
     )
   }
@@ -389,4 +392,51 @@ test('Claude edits without content explicitly warn instead of showing only a pat
     expect(request.detail.diff).toBe('Claude Code did not provide the content of this change.')
     expect(request.withinProject).toBe(true)
   }
+})
+
+test('Claude hook asks for non-read tools in alternate modes and invalid payloads', () => {
+  const args = buildClaudeArgs('prompt', undefined, undefined, false, true, {
+    runId: 'r',
+    mode: 'supervised',
+  })
+  const settings = JSON.parse(args[args.indexOf('--settings') + 1]!)
+  const { command } = settings.hooks.PreToolUse[0].hooks[0]
+  const ask = { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask' } }
+  for (const mode of [
+    'default',
+    'manual',
+    'acceptEdits',
+    'auto',
+    'dontAsk',
+    'bypassPermissions',
+    'plan',
+    'unknown',
+  ]) {
+    for (const tool of ['Read', 'Glob', 'Grep', 'Bash', 'Edit', 'Agent', 'mcp__sample__send']) {
+      const run = Bun.spawnSync(['/bin/sh', '-c', command], {
+        stdin: Buffer.from(JSON.stringify({ permission_mode: mode, tool_name: tool })),
+      })
+      expect(run.exitCode).toBe(0)
+      const output = run.stdout.toString()
+      if (['default', 'manual'].includes(mode) || ['Read', 'Glob', 'Grep'].includes(tool)) {
+        expect(output).toBe('')
+      } else {
+        expect(JSON.parse(output)).toEqual(ask)
+      }
+    }
+  }
+  for (const payload of ['{', 'null', '{}']) {
+    const run = Bun.spawnSync(['/bin/sh', '-c', command], { stdin: Buffer.from(payload) })
+    expect(run.exitCode).toBe(0)
+    expect(JSON.parse(run.stdout.toString())).toEqual(ask)
+  }
+})
+
+test('Claude MCP asks in auto-edit and includes its arguments', () => {
+  const request = claudeApprovalRequest(
+    { tool_name: 'mcp__sample__send', input: { message: 'hello' } },
+    root,
+  )
+  expect(request.detail.command).toBe('mcp__sample__send {"message":"hello"}')
+  expect(decideApproval('auto-edit', request, new Set())).toBe('ask')
 })

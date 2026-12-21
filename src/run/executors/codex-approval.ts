@@ -25,6 +25,17 @@ export function codexApprovalRequest(
   item: any,
   projectRoot: string,
 ): ApprovalRequest {
+  if (method === 'mcpServer/elicitation/request') {
+    const meta = params._meta
+    return {
+      kind: 'command',
+      detail: {
+        command: `${params.serverName} ${meta.tool_name} ${JSON.stringify(meta.tool_params)}`,
+        cwd: projectRoot,
+      },
+      withinProject: false,
+    }
+  }
   if (method === 'item/fileChange/requestApproval') {
     const changes: any[] = Array.isArray(item?.changes) ? item.changes : []
     const files = changes.flatMap((change) =>

@@ -23,6 +23,10 @@ interface Part {
   }
 }
 
+interface ConfigEntry {
+  info?: { permissions?: Array<{ action: string; resource: string; effect: string }> }
+}
+
 interface SessionMessage {
   id: string
   type: string
@@ -218,7 +222,7 @@ async function runServerAttempt(
     void consume(proc.stdout).catch((error) => controller.abort(error))
     void consume(proc.stderr).catch((error) => controller.abort(error))
     const base = await bounded(address)
-    const apiBody = async <T>(path: string, body?: unknown): Promise<T> => {
+    const apiBody = async <T>(path: string, body?: unknown, missingOk = false): Promise<T> => {
       controller.signal.throwIfAborted()
       const response = await bounded(
         probe.fetch(
@@ -231,12 +235,18 @@ async function runServerAttempt(
           },
         ),
       )
+      if (missingOk && response.status === 404) return undefined as T
       if (!response.ok) throw new Error(`OpenCode ${path}: HTTP ${response.status}`)
       return response.status === 204 ? (undefined as T) : (bounded(response.json()) as Promise<T>)
     }
     const api = async <T>(path: string, body?: unknown): Promise<T> =>
       (await apiBody<{ data: T } | undefined>(path, body))?.data as T
     const slash = input.model?.indexOf('/') ?? -1
+    // Las reglas de sesión pisan la configuración: sin repetirlas aquí, el `ask` general anularía las del usuario.
+    const userRules = async () =>
+      ((await apiBody<ConfigEntry[]>('/api/config', undefined, true)) ?? []).flatMap(
+        (entry) => entry.info?.permissions ?? [],
+      )
     const id =
       sessionId ??
       (
@@ -249,6 +259,7 @@ async function runServerAttempt(
               resource: '*',
               effect: 'allow',
             })),
+            ...(await userRules()),
           ],
           ...(input.model && slash > 0
             ? {
@@ -264,24 +275,70 @@ async function runServerAttempt(
     if (typeof id !== 'string' || !id) throw new Error('OpenCode returned no session id')
     sessionId = id
     const path = `/api/session/${encodeURIComponent(id)}`
-    const measure = (messages: SessionMessage[]) => {
+    const sessionPath = (session: string) => `/api/session/${encodeURIComponent(session)}`
+    const ownership = new Map([[id, true]])
+    const descendants = new Set<string>()
+    const belongsToTask = async (session: string) => {
+      const chain = new Set<string>()
+      let current = session
+      while (!ownership.has(current) && !chain.has(current)) {
+        chain.add(current)
+        const response = await apiBody<{ data: { parentID?: string } } | undefined>(
+          sessionPath(current),
+          undefined,
+          true,
+        )
+        const parent = response?.data?.parentID
+        if (typeof parent !== 'string' || !parent) break
+        current = parent
+      }
+      const belongs = ownership.get(current) === true
+      for (const member of chain) {
+        ownership.set(member, belongs)
+        if (belongs) descendants.add(member)
+      }
+      return belongs
+    }
+    const discoverDescendants = async () => {
+      const queue = [id]
+      const visited = new Set(queue)
+      for (const parent of queue) {
+        const query = new URLSearchParams({ parentID: parent, limit: '200' })
+        while (true) {
+          const page = await apiBody<{
+            data: Array<{ id: string; parentID?: string }>
+            cursor?: { next?: string }
+          }>(`/api/session?${query}`)
+          for (const child of page.data) {
+            if (child.parentID !== parent || visited.has(child.id)) continue
+            visited.add(child.id)
+            queue.push(child.id)
+            ownership.set(child.id, true)
+            descendants.add(child.id)
+          }
+          if (!page.cursor?.next) break
+          query.set('cursor', page.cursor.next)
+        }
+      }
+    }
+    const measure = (session: string, messages: SessionMessage[]) => {
       for (const message of messages) {
         if (message.type !== 'assistant' || !message.time?.completed) continue
-        const key = `${id}:${message.id}`
+        const key = `${session}:${message.id}`
         if (accounted.has(key)) continue
         accounted.add(key)
         samples.push(message)
       }
     }
-    const readMessages = async (): Promise<SessionMessage[]> => {
+    const readMessages = async (session = id): Promise<SessionMessage[]> => {
       const messages = new Map<string, SessionMessage>()
       let query = 'order=asc&limit=200'
       while (true) {
         const page = await apiBody<{
           data: SessionMessage[]
           cursor?: { next?: string }
-        }>(`${path}/message?${query}`)
-        measure(page.data)
+        }>(`${sessionPath(session)}/message?${query}`)
+        measure(session, page.data)
         for (const message of page.data) messages.set(message.id, message)
         if (page.data.length < 200) return [...messages.values()]
         if (!page.cursor?.next) throw new Error('OpenCode message page returned no next cursor')
@@ -301,25 +358,42 @@ async function runServerAttempt(
     let lastSnapshot = ''
     while (true) {
       for (const permission of await api<OpencodePermission[]>('/api/permission/request')) {
-        if (permission.sessionID !== id || replied.has(permission.id)) continue
+        const key = `${permission.sessionID}:${permission.id}`
+        if (replied.has(key) || !(await belongsToTask(permission.sessionID))) continue
         const decision = await idle.awaitingApproval(() =>
           bounded(input.approvals.requestApproval(opencodeApprovalRequest(permission, input.cwd))),
         )
         // Never send OpenCode's pattern-wide "always", even for an OrchestOS grant.
-        await api(`${path}/permission/${encodeURIComponent(permission.id)}/reply`, {
-          decision: decision === 'approve' ? 'once' : 'reject',
-        })
-        replied.add(permission.id)
+        await api(
+          `${sessionPath(permission.sessionID)}/permission/${encodeURIComponent(permission.id)}/reply`,
+          {
+            decision: decision === 'approve' ? 'once' : 'reject',
+          },
+        )
+        replied.add(key)
       }
       const active = await api<Record<string, { type: string }>>('/api/session/active')
-      const busy = id in active
+      const activeTaskSessions = new Set<string>()
+      for (const session of Object.keys(active)) {
+        if (await belongsToTask(session)) activeTaskSessions.add(session)
+      }
+      const busy = activeTaskSessions.size > 0
       // Read after status: an idle transition must not finalize an older snapshot.
       const history = await readMessages()
       const messages = history.filter((message) => !previous.has(message.id))
       const assistants = messages.filter((message) => message.type === 'assistant')
-      incomplete = assistants.some((message) => !message.time?.completed)
+      const last = assistants.at(-1)
+      const ready = !busy && !!last?.time?.completed
+      const knownDescendants = descendants.size
+      // An already finished child might never appear in an active or permission poll.
+      if (ready) await discoverDescendants()
+      const taskMessages = new Map([[id, assistants]])
+      for (const session of descendants) taskMessages.set(session, await readMessages(session))
+      incomplete = [...taskMessages.values()].some((messages) =>
+        messages.some((message) => message.type === 'assistant' && !message.time?.completed),
+      )
       const runningCommands = new Set<string>()
-      const snapshot = JSON.stringify(assistants)
+      const snapshot = JSON.stringify([...taskMessages])
       if (lastSnapshot !== snapshot) {
         lastSnapshot = snapshot
         idle.touch()
@@ -332,18 +406,20 @@ async function runServerAttempt(
         for (const step of opencodeEventToStep(event)) input.onStep?.(step)
         emitted.add(id)
       }
+      for (const [session, messages] of taskMessages) {
+        if (!activeTaskSessions.has(session)) continue
+        for (const message of messages) {
+          for (const [index, part] of (message.content ?? []).entries()) {
+            if (part.type !== 'tool' || part.name !== 'bash' || part.state?.status !== 'running')
+              continue
+            const key = `${session}:${message.id}:${part.id ?? index}`
+            runningCommands.add(key)
+            idle.commandStarted(key)
+          }
+        }
+      }
       for (const message of assistants) {
         for (const [index, part] of (message.content ?? []).entries()) {
-          if (
-            busy &&
-            part.type === 'tool' &&
-            part.name === 'bash' &&
-            part.state?.status === 'running'
-          ) {
-            const id = `${message.id}:${part.id ?? index}`
-            runningCommands.add(id)
-            idle.commandStarted(id)
-          }
           if (
             part.type === 'tool' &&
             part.state?.status !== 'completed' &&
@@ -364,9 +440,8 @@ async function runServerAttempt(
         if (!runningCommands.has(id)) idle.commandEnded(id)
       }
       openCommands = runningCommands
-      const last = assistants.at(-1)
-      // A fresh session is also idle: require a completed assistant message before accepting idle.
-      if (!busy && last?.time?.completed) {
+      // Poll status again if discovery found a child after the last active snapshot.
+      if (ready && descendants.size === knownDescendants) {
         if (last.error || last.finish === 'error')
           throw new Error(`OpenCode task failed: ${JSON.stringify(last.error ?? last.finish)}`)
         const text = assistants

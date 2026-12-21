@@ -50,6 +50,7 @@ const messages = [
 function fixture(
   options: {
     permissions?: OpencodePermission[]
+    config?: unknown[]
     fail?: boolean
     ignoreTerm?: boolean
     idleFirst?: boolean
@@ -106,7 +107,9 @@ function fixture(
         return new Response('Unauthorized', { status: 401 })
       if (options.fail) return new Response('error', { status: 500 })
       let value: unknown = true
-      if (path === '/api/session') value = { id: 'ses_1' }
+      if (path === '/api/config') return Response.json(options.config ?? [])
+      if (path === '/api/session')
+        value = parsed.searchParams.has('parentID') ? [] : { id: 'ses_1' }
       if (path.endsWith('/prompt')) value = { id: 'msg_user', type: 'user' }
       if (path.endsWith('/reply')) return new Response(null, { status: 204 })
       if (path === '/api/permission/request')
@@ -179,11 +182,25 @@ describe('OpenCode permission mapping', () => {
   it('unknown permissions have no reusable identity', () => {
     expect(opencodeApprovalRequest(permission('network', ['mkdir *']), cwd)).toEqual({
       kind: 'command',
-      detail: { command: 'network mkdir *', cwd },
+      detail: { command: 'network {"resources":["mkdir *"],"metadata":{}}', cwd },
       readOnly: false,
-      withinProject: true,
+      withinProject: false,
     })
   })
+})
+
+it('las reglas del usuario van después del ask general, así valen como en su terminal', async () => {
+  const rule = { action: 'shell', resource: 'echo *', effect: 'allow' }
+  const f = fixture({
+    config: [
+      { type: 'document', info: { permissions: [rule] } },
+      { type: 'directory', path: '/x' },
+    ],
+  })
+  await runOpencodeServer(f.input, f.probe)
+  const sent = f.calls.find((call) => call.path === '/api/session')?.body.permissions
+  expect(sent[0]).toEqual({ action: '*', resource: '*', effect: 'ask' })
+  expect(sent.at(-1)).toEqual(rule)
 })
 
 it('converts assistant stored parts into the existing text/tool/tokens/cost parser format', () => {
@@ -351,7 +368,7 @@ it('authenticates every request with a fresh password for each server', async ()
 it('reports authentication failure clearly and stops the server', async () => {
   const f = fixture({ rejectAuth: true })
   await expect(runOpencodeServer(f.input, f.probe)).rejects.toThrow(
-    'OpenCode /api/session: HTTP 401',
+    'OpenCode /api/config: HTTP 401',
   )
   expect(f.kills).toEqual(['SIGTERM'])
 })
@@ -855,4 +872,83 @@ it('converts failed tool output and completed part timing without duplicate emis
   expect(steps.map((step) => step.type)).toEqual(['text', 'tool_use', 'reasoning', 'step_finish'])
   expect(steps[1]).toMatchObject({ output: 'denied', ok: false })
   expect(result.stdout).toContain('denied')
+})
+
+it.each(['approve', 'reject'] as const)(
+  'routes a child approval (%s), waits for it and accounts for usage once',
+  async (decision) => {
+    const child = 'ses_child'
+    const other = 'ses_other'
+    const f = fixture({
+      permissions: [
+        { ...permission(), sessionID: child },
+        { ...permission(), sessionID: other, id: 'per_other' },
+      ],
+    })
+    const fetch = f.probe.fetch
+    let polls = 0
+    const childMessages = [{ ...messages[0]!, cost: 0.2, tokens: { input: 10, output: 4 } }]
+    f.probe.fetch = async (url, init) => {
+      const response = await fetch(url, init)
+      const path = new URL(String(url)).pathname
+      if (path === '/api/session/active') {
+        polls++
+        return Response.json({
+          data: polls < 3 ? { [child]: { type: 'running' }, [other]: { type: 'running' } } : {},
+        })
+      }
+      if (path === `/api/session/${child}`)
+        return Response.json({ data: { id: child, parentID: 'ses_1' } })
+      if (path === `/api/session/${other}`) return Response.json({ data: { id: other } })
+      if (path === `/api/session/${child}/message`) return Response.json({ data: childMessages })
+      return response
+    }
+    f.input.approvals.requestApproval = async () => decision
+    const result = await runOpencodeServer(f.input, f.probe)
+    expect(polls).toBe(3)
+    expect(f.calls.filter(({ path }) => path.endsWith('/reply'))).toEqual([
+      {
+        path: `/api/session/${child}/permission/per_1/reply`,
+        body: { decision: decision === 'approve' ? 'once' : 'reject' },
+      },
+    ])
+    expect(f.calls.filter(({ path }) => path === `/api/session/${child}`)).toHaveLength(1)
+    expect(result.usage).toMatchObject({ inputTokens: 30, outputTokens: 7 })
+    expect(result.usage.usd).toBeCloseTo(0.23)
+  },
+)
+
+it('OpenCode MCP asks in auto-edit and includes permission metadata', () => {
+  const request = opencodeApprovalRequest(
+    permission('sample_send', ['hello'], {
+      server: 'sample',
+      tool: 'send',
+      arguments: { message: 'hello' },
+    }),
+    cwd,
+  )
+  expect(request.detail.command).toContain('"arguments":{"message":"hello"}')
+  expect(decideApproval('auto-edit', request, new Set())).toBe('ask')
+})
+
+it('accounts for a nested child that finished between active polls', async () => {
+  const f = fixture()
+  const fetch = f.probe.fetch
+  f.probe.fetch = async (url, init) => {
+    const parsed = new URL(String(url))
+    if (parsed.pathname === '/api/session' && parsed.searchParams.has('parentID')) {
+      const parentID = parsed.searchParams.get('parentID')
+      const id = parentID === 'ses_1' ? 'child' : parentID === 'child' ? 'grandchild' : undefined
+      return Response.json({ data: id ? [{ id, parentID }] : [] })
+    }
+    if (parsed.pathname === '/api/session/grandchild/message') {
+      return Response.json({ data: [{ ...messages[0]!, cost: 0.15 }] })
+    }
+    if (parsed.pathname === '/api/session/child/message') return Response.json({ data: [] })
+    return fetch(url, init)
+  }
+  const result = await runOpencodeServer(f.input, f.probe)
+  expect(result.usage.usd).toBeCloseTo(0.18)
+  expect(result.usage.inputTokens).toBe(40)
+  expect(result.text).toBe('done')
 })

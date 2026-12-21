@@ -50,6 +50,6 @@ export function claudeApprovalRequest(
     kind: 'command',
     detail: { command: `${tool_name} ${JSON.stringify(input)}`, cwd: projectRoot },
     readOnly: false,
-    withinProject: approvalPathWithin(projectRoot, projectRoot),
+    withinProject: !tool_name.startsWith('mcp__') && approvalPathWithin(projectRoot, projectRoot),
   }
 }

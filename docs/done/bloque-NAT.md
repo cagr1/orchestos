@@ -56,3 +56,13 @@
   (sandbox)» en los tres CLI en `full` y `auto-edit`, escrituras sin cambio (`docs/done/evidence/NAT.2/frontera.md`;
   antes: `frontera-antes-NAT.2.1.json`); suite completa 4134/0. Ejecutado por: Codex (criterio) + Claude Opus 5.5
   (mecanismo de Codex probado en vivo, hallazgo de qa, sonda).
+- [x] **NAT.3.1 — Herramientas nativas también con aprobación** (2026-12-21). `supervised`/`auto-edit` tienen
+  subagentes, MCP, web y plugins como `full`, y cada petición, también la de un hijo, pasa por OrchestOS. Claude: un
+  agente con `permissionMode: acceptEdits|auto` escribía sin preguntar; un hook `PreToolUse`
+  (`claude-task-pre-tool.cjs`) fuerza la pregunta si el modo cambió. Codex: el servidor de tareas carga plugins (el del
+  chat no), los MCP piden por `elicitation` y las peticiones de hilos hijos se responden (antes quedaban sin respuesta y
+  la tarea se colgaba). OpenCode: se atienden las sesiones descendientes, el turno espera al hijo activo y suma su uso;
+  las reglas `permission` del usuario van tras el `ask` general. Una herramienta MCP pregunta también en `auto-edit`
+  (actúa fuera del proyecto). Gate: tests rojo→verde + tarea supervisada real en los tres CLI, aprobando y rechazando
+  al subagente (`docs/done/evidence/NAT.3.1/live.log`); suite 4141/0, `security:gate`. Ejecutado por: Codex (criterio)
+  + Claude Opus 5.5 (mediciones, reglas del usuario en OpenCode, gate en vivo).

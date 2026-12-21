@@ -32,12 +32,7 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   Falta: la verificación del plan madre en Prueba6 (etapa 3).
 - [ ] **NAT — Harness nativo: guiar a los agentes, no apretarlos.** (Carlos 12-18, GO) Cada CLI corre como en su
   terminal; OrchestOS añade worktree, aprobación, verificación y revisión. Toda diferencia con el CLI nativo justifica
-  qué protege y tiene un test. Auditoría: `docs/done/evidence/DIAG-harness-macro-astra.md`. NAT.1–NAT.4 cerrados (`docs/done/bloque-NAT.md`).
-  - [ ] NAT.3.1 — Herramientas nativas también con aprobación (`supervised`/`auto-edit`). Hoy solo Full las tiene
-    (NAT.3). Las reglas `allow` del usuario valen, como en su terminal (Carlos 12-21). Falta: que un subagente no
-    pueda cambiar de modo bajo Manual; en Codex el app-server (compartido con chat) sigue con plugins apagados y no enruta
-    aprobaciones MCP (`codex-app-server.ts:293`); OpenCode: aprobación de sesiones hijas sin verificar. Gate: cada
-    capacidad devuelta pide aprobación, incluidos los hijos.
+  qué protege y tiene un test. Auditoría: `docs/done/evidence/DIAG-harness-macro-astra.md`. NAT.1–NAT.4 y NAT.3.1 cerrados (`docs/done/bloque-NAT.md`).
   - [ ] NAT.4.1 — Estado del chat a demanda (NAT.4 cerró el borrador). Medido: el bloque de estado del chat de
     proyecto pesa ~2–7k chars en proyectos cargados (lote `NEXT`, memoria, lecciones, runs:
     `src/chat/chat-context.ts:217–337,424–456`); el resto de recortes por superficie ahorra 0,2–1,2k. Gate: mismas

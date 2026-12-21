@@ -8,6 +8,26 @@ export interface OpencodePermission {
   metadata?: Record<string, unknown>
 }
 
+const nativeActions = new Set([
+  'bash',
+  'shell',
+  'read',
+  'glob',
+  'grep',
+  'list',
+  'edit',
+  'write',
+  'patch',
+  'webfetch',
+  'websearch',
+  'task',
+  'subagent',
+  'skill',
+  'todowrite',
+  'todoread',
+  'external_directory',
+])
+
 /** OpenCode's pattern grants are broader than our exact command grants. */
 export function opencodeApprovalRequest(
   input: OpencodePermission,
@@ -47,10 +67,16 @@ export function opencodeApprovalRequest(
       withinProject: approvalPathWithin(projectRoot, projectRoot),
     }
   }
+  const native = nativeActions.has(input.action)
   return {
     kind: 'command',
-    detail: { command: `${input.action} ${input.resources.join(' ')}`, cwd: projectRoot },
+    detail: {
+      command: native
+        ? `${input.action} ${input.resources.join(' ')}`
+        : `${input.action} ${JSON.stringify({ resources: input.resources, metadata })}`,
+      cwd: projectRoot,
+    },
     readOnly: false,
-    withinProject: approvalPathWithin(projectRoot, projectRoot),
+    withinProject: native && approvalPathWithin(projectRoot, projectRoot),
   }
 }

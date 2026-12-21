@@ -21,7 +21,7 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 1. **Lote de arreglos antes de relanzar Prueba6** (Carlos 12-18: "terminar los arreglos para volver a probar todo").
    Pedido de Prueba6 en `docs/done/evidence/PRUEBA6-pedido.md`; fotos en `prueba6/fotos/`. En orden:
-   - **NAT.3.1 → NAT.5.2 → NAT.5.3 → NAT.5.4 → NAT.4.1** (`PLAN.md`). Decidido por Carlos 12-21: las reglas `allow` del usuario valen en tareas supervisadas.
+   - **NAT.5.2 → NAT.5.3 → NAT.5.4 → NAT.4.1** (`PLAN.md`).
    - A observar en Prueba6: franja de 93.1 vacía si Codex solo edita (emite `agent_activity` con comando abierto o
      tras 90 s quieto); monitor de contexto sin medir en `agentic` multironda y Codex app-server
      (`tool-call.ts:746`, `codex-app-server.ts:1400`).
