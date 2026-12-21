@@ -568,7 +568,7 @@ export async function execute({ request, side, attempt, dir, temp, signal }) {
       '--quiet',
       '--no-local',
       '--no-checkout',
-      path.join(homedir(), 'Projects/projects/prueba6b'),
+      path.join(homedir(), '.orchestos/e2e/compare/base-prueba6b.bundle'),
       root,
     ])
     run('git', ['checkout', '--quiet', '-B', 'main', baseCommit], root)

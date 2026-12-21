@@ -6,7 +6,7 @@ GO de Carlos 2026-12-21: "arreglemos esto que es importante". Motivo: medir pedi
 inservible, esperas de 60 s y cuelgues de 5 min, con todas las pruebas en verde.
 
 ## Los cinco pedidos (texto fijo, escrito como lo haría un usuario; sin pistas)
-Base: clon limpio de `~/Projects/projects/prueba6b` en `c1e8d3b`, uno por corrida.
+Base: clon limpio de `~/.orchestos/e2e/compare/base-prueba6b.bundle` en `c1e8d3b`, uno por corrida.
 1. **Retoque**: "el numero grande de cada paso casi no se ve porque solo tiene borde, ponlo relleno con el mismo dorado de la
    linea y un poco mas grande".
 2. **Página nueva, con captura**: "crea una pagina nueva historia.html que cuente la historia del local en tres parrafos cortos
