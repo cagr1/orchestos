@@ -18,7 +18,6 @@ import { KNOWN_CLIS } from '../run/executors/cli-registry.ts'
 import {
   buildClaudeArgs,
   buildClaudeArgsDisplay,
-  CLAUDE_TASK_ALLOWED_TOOLS,
   CLAUDE_TASK_SETTINGS,
 } from '../run/executors/external.ts'
 
@@ -227,7 +226,7 @@ test('VER.1.2 Claude merges task tools into one server and allowedTools flag, in
       expect(args.filter((arg) => arg === '--allowedTools')).toHaveLength(1)
       expect(value('--allowedTools').split(',')).toContain('mcp__orchestos__verify_web')
       expect(value('--allowedTools')).toStartWith(
-        mode === 'full' ? CLAUDE_TASK_ALLOWED_TOOLS : 'Read,Glob,Grep',
+        mode === 'full' ? 'Edit,MultiEdit,Write,Read,Glob,Grep,Bash' : 'Read,Glob,Grep',
       )
       const servers = JSON.parse(value('--mcp-config')).mcpServers
       expect(Object.keys(servers)).toEqual(['orchestos'])
@@ -284,9 +283,6 @@ test('full arguments allow shell and edits; manual modes offer only approval MCP
   })
   expect(sandboxedFull).toEqual([
     ...full,
-    '--strict-mcp-config',
-    '--tools',
-    CLAUDE_TASK_ALLOWED_TOOLS,
     '--settings',
     CLAUDE_TASK_SETTINGS,
     '--add-dir',
@@ -299,7 +295,8 @@ test('full arguments allow shell and edits; manual modes offer only approval MCP
     expect(flag('--allowedTools')).toBe('Read,Glob,Grep')
     expect(args.filter((value) => value === '--allowedTools')).toHaveLength(1)
     expect(flag('--permission-mode')).toBe('manual')
-    expect(flag('--tools')).toBe(CLAUDE_TASK_ALLOWED_TOOLS)
+    expect(flag('--tools')).toBe('Edit,MultiEdit,Write,Read,Glob,Grep,Bash')
+    expect(flag('--disallowedTools')).toBe('Agent')
     expect(args.filter((value) => value === '--tools')).toHaveLength(1)
     expect(flag('--settings')).toBe(CLAUDE_TASK_SETTINGS)
     expect(args).not.toContain('--restricted')

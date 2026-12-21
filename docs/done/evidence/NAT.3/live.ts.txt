@@ -1,0 +1,33 @@
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+const repo = process.argv[2]
+const { runMigrations } = await import(join(repo, 'src/db/migrate.ts'))
+const { db } = await import(join(repo, 'src/db/sqlite.ts'))
+const { upsertProject, getProject } = await import(join(repo, 'src/db/projects.ts'))
+const { saveTasks } = await import(join(repo, 'src/tasks/loader.ts'))
+runMigrations()
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'nat3-live-')))
+try {
+  const git = (...a: string[]) => Bun.spawnSync(['git', ...a], { cwd: root })
+  git('init', '-q', '-b', 'main')
+  writeFileSync(join(root, 'README.md'), '# nat3\nProyecto de prueba de herramientas nativas.\n')
+  git('add', '-A'); git('-c', 'user.name=NAT3', '-c', 'user.email=nat3@invalid', 'commit', '-qm', 'fixture')
+  upsertProject(root, {}, '')
+  const project = getProject(root)
+  saveTasks(root, { version: 1, project: 'nat3', tasks: [{
+    id: 'nat3-native', engine: 'external', executor_model: 'anthropic/claude-haiku-5-5', approvalMode: 'full',
+    description: 'Prueba de herramientas. Haz cada paso de verdad con la herramienta indicada y escribe report.txt con una línea por paso (`N: ok <dato>` o `N: no <motivo exacto>`). 1) Usa la herramienta Agent (subagente) para que lea README.md y te devuelva su segunda línea. 2) Lista los nombres de las herramientas MCP (mcp__*) que tienes disponibles. 3) Usa WebFetch sobre https://example.com y anota el título de la página.',
+    input: [], output: ['report.txt'], acceptance_criteria: [], depends_on: [], status: 'pending', retry_count: 0,
+  }] })
+  const child = Bun.spawn(['bun', 'src/cli.ts', 'task', 'run', root, '--id', 'nat3-native', '--keep-worktree', '--project-id', project.id], { cwd: repo, env: { ...process.env, ORCHESTOS_ROLE: '' }, stdout: 'pipe', stderr: 'pipe' })
+  await child.exited
+  const err = await new Response(child.stderr).text()
+  console.log(err.split('\n').filter((l) => l.includes('cli-spawn') && l.includes('"start"')).join('\n').slice(0, 1500))
+  const out = await new Response(child.stdout).text()
+  console.log(out.split('\n').filter((l) => /✓|✗|⏸/.test(l)).join('\n'))
+  const report = [join(root, 'report.txt'), ...Array.from(new Bun.Glob('.orchestos/worktrees/*/report.txt').scanSync({ cwd: root, dot: true })).map((p) => join(root, p))].find(existsSync)
+  console.log('--- report.txt\n' + (report ? readFileSync(report, 'utf8') : '(sin report)'))
+  const tools = db.query("SELECT label FROM run_steps WHERE task_id = 'nat3-native' AND type = 'tool_use'").all().map((r: { label: string }) => r.label)
+  console.log('--- tool_use\n' + JSON.stringify(tools))
+} finally { rmSync(root, { recursive: true, force: true }) }

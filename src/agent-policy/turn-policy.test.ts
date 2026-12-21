@@ -144,7 +144,7 @@ test('Claude task args match what the task prompt claims', () => {
   expect(policy.commandNetwork).toBe(true)
   const args = buildClaudeArgs('p', undefined, undefined, false, true)
   expect(flagValue(args, '--allowedTools')).toBe(policy.claudeAllowedTools.join(','))
-  expect(flagValue(args, '--tools')).toBe(policy.claudeTools.join(','))
+  expect(args).not.toContain('--tools')
   // USO.109: a task reaches the user's home like Codex's writable_roots, not only its worktree.
   expect(flagValue(args, '--add-dir')).toBe(homedir())
   const supervised = resolveTaskPolicy({ engine: 'external', approvalMode: 'supervised' })

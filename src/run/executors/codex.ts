@@ -86,7 +86,7 @@ export const CODEX_TASK_SANDBOX = codexTaskPolicy.codexSandbox
 export class ExecutorCodexError extends Error {}
 
 const CODEX_BINARY = 'codex'
-// OrchestOS no usa plugins; evita ~116 MB por proyecto.
+// Las llamadas internas no usan plugins; desactivarlos evita ~116 MB por proyecto.
 export const CODEX_LEAN_ARGS = [
   '-c',
   'features.plugins=false',
@@ -182,7 +182,6 @@ export function buildCodexArgs(
     ...(codexTaskPolicy.commandNetwork
       ? ['-c', 'sandbox_workspace_write.network_access=true']
       : []),
-    ...CODEX_LEAN_ARGS,
   ]
   if (model) args.push('-m', model)
   if (cliEffort) args.push('-c', `model_reasoning_effort=${cliEffort}`)
@@ -210,7 +209,6 @@ export function buildCodexResumeArgs(
     ...(codexTaskPolicy.commandNetwork
       ? ['-c', 'sandbox_workspace_write.network_access=true']
       : []),
-    ...CODEX_LEAN_ARGS,
   ]
   if (model) args.push('-m', model)
   if (cliEffort) args.push('-c', `model_reasoning_effort=${cliEffort}`)
@@ -218,8 +216,12 @@ export function buildCodexResumeArgs(
   return args
 }
 
-export function buildCodexArgsDisplay(model?: string, cliEffort?: string): string[] {
-  const args = buildCodexArgs('', model, cliEffort)
+export function buildCodexArgsDisplay(
+  model?: string,
+  cliEffort?: string,
+  mcpOffer?: McpOffer,
+): string[] {
+  const args = buildCodexArgs('', model, cliEffort, mcpOffer)
   args[1] = '<contract>'
   return args
 }
@@ -1018,8 +1020,8 @@ export const codexEngine: ExecutorEngine = {
           args:
             approvalMode === 'full'
               ? resumedSessionId
-                ? buildCodexResumeArgs(resumedSessionId, codexModel, ctx.cliEffort)
-                : buildCodexArgsDisplay(codexModel, ctx.cliEffort)
+                ? buildCodexResumeArgs(resumedSessionId, codexModel, ctx.cliEffort, mcpOffer)
+                : buildCodexArgsDisplay(codexModel, ctx.cliEffort, mcpOffer)
               : ['app-server'],
         },
       ],

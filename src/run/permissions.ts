@@ -1,10 +1,5 @@
-/**
- * UI.8.6 — descripción honesta de lo que puede hacer el agente, derivada de los flags reales
- * de los builders (no de literales duplicados): si un flag cambia, el texto cambia solo.
- */
 import type { OrcheConfig } from '../config/schema.ts'
 import { CODEX_TASK_SANDBOX } from './executors/codex.ts'
-import { CLAUDE_TASK_ALLOWED_TOOLS } from './executors/external.ts'
 import { OPENCODE_TASK_AUTO_FLAG } from './executors/opencode.ts'
 
 export interface PermissionsDescription {
@@ -17,7 +12,7 @@ export function describePermissions(cfg: OrcheConfig): PermissionsDescription {
   const agent = cfg.roles.executor?.agent
   let tasks = 'isolated worktree'
   if (agent === 'claude')
-    tasks = `isolated worktree · tools: ${CLAUDE_TASK_ALLOWED_TOOLS.split(',').join(', ')}`
+    tasks = 'isolated worktree · native tools in Full access · approval by task mode'
   else if (agent === 'codex') tasks = `isolated worktree · sandbox ${CODEX_TASK_SANDBOX}`
   else if (agent === 'opencode')
     tasks = `isolated worktree · all tools auto-approved (${OPENCODE_TASK_AUTO_FLAG})`

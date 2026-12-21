@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { OrcheConfig } from '../config/schema.ts'
 import { CODEX_TASK_SANDBOX } from './executors/codex.ts'
-import { CLAUDE_TASK_ALLOWED_TOOLS } from './executors/external.ts'
 import { OPENCODE_TASK_AUTO_FLAG } from './executors/opencode.ts'
 import { describePermissions } from './permissions.ts'
 
@@ -14,11 +13,10 @@ function cfg(agent?: string, permissionMode?: 'manual'): OrcheConfig {
   } as unknown as OrcheConfig
 }
 
-test('claude: la descripción contiene cada herramienta del flag real', () => {
+test('claude: la descripción distingue el catálogo y la aprobación por tarea', () => {
   const d = describePermissions(cfg('claude'))
-  for (const tool of CLAUDE_TASK_ALLOWED_TOOLS.split(',')) expect(d.tasks).toContain(tool)
-  expect(d.tasks).toContain('Bash')
-  expect(d.tasks).not.toContain('no shell')
+  expect(d.tasks).toContain('native tools in Full access')
+  expect(d.tasks).toContain('approval by task mode')
   expect(d.chat).toBe('read-only')
   expect(d.mode).toBe('yolo')
 })

@@ -109,7 +109,11 @@ it('VER.1.2 task exec and resumed exec carry the web MCP offer', () => {
   for (const args of [
     buildCodexArgs('prompt', undefined, undefined, offer),
     buildCodexResumeArgs('session', undefined, undefined, offer),
+    // Lo que History muestra debe ser lo que recibe el subproceso.
+    buildCodexArgsDisplay(undefined, undefined, offer),
   ]) {
+    expect(args).not.toContain('features.plugins=false')
+    expect(args).not.toContain('features.remote_plugin=false')
     expect(args).toContain('mcp_servers.orchestos.default_tools_approval_mode="approve"')
     const config = args.find((arg) => arg.startsWith('mcp_servers.orchestos.args='))!
     expect(JSON.parse(config.split('=').slice(1).join('='))).toEqual([
@@ -828,12 +832,13 @@ describe('ERP.4.8 — parseCodexStream.finalText', () => {
 })
 
 describe('USO.61-B — codex resume arguments', () => {
-  it('uses stdin and config sandbox, preserving model, effort and lean settings', () => {
+  it('uses stdin and config sandbox, preserving model, effort and native plugins', () => {
     const args = buildCodexResumeArgs('session-61', 'gpt-6-luna', 'medium')
     expect(args.slice(0, 5)).toEqual(['exec', 'resume', 'session-61', '-', '--json'])
     expect(args).toContain('sandbox_mode="workspace-write"')
     expect(args).toContain('sandbox_workspace_write.network_access=true')
-    expect(args).toContain('features.plugins=false')
+    expect(args).not.toContain('features.plugins=false')
+    expect(args).not.toContain('features.remote_plugin=false')
     expect(args).toContain('model_reasoning_effort=medium')
     expect(args.slice(args.indexOf('-m'), args.indexOf('-m') + 2)).toEqual(['-m', 'gpt-6-luna'])
     expect(args).not.toContain('--sandbox')

@@ -32,9 +32,12 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   Falta: la verificación del plan madre en Prueba6 (etapa 3).
 - [ ] **NAT — Harness nativo: guiar a los agentes, no apretarlos.** (Carlos 12-18, GO) Cada CLI corre como en su
   terminal; OrchestOS añade worktree, aprobación, verificación y revisión. Toda diferencia con el CLI nativo justifica
-  qué protege y tiene un test. Auditoría: `docs/done/evidence/DIAG-harness-macro-astra.md`. NAT.1 y NAT.2 cerrados (`docs/done/bloque-NAT.md`).
-  - [ ] NAT.3 — Devolver herramientas, plugins y MCP (`--tools`, `--disallowedTools Agent`, `--strict-mcp-config`,
-    `features.plugins=false`). Gate: nativo vs OrchestOS con skill, MCP, web, imagen y subagente.
+  qué protege y tiene un test. Auditoría: `docs/done/evidence/DIAG-harness-macro-astra.md`. NAT.1–NAT.3 cerrados (`docs/done/bloque-NAT.md`).
+  - [ ] NAT.3.1 — Herramientas nativas también con aprobación (`supervised`/`auto-edit`). Hoy solo Full las tiene
+    (NAT.3). Falta: en Claude las reglas `allow` del usuario resuelven antes que `approve_action` y un subagente puede
+    cambiar de modo bajo Manual; en Codex el app-server (compartido con chat) sigue con plugins apagados y no enruta
+    aprobaciones MCP (`codex-app-server.ts:293`); OpenCode: aprobación de sesiones hijas sin verificar. Gate: cada
+    capacidad devuelta pide aprobación, incluidos los hijos.
   - [ ] NAT.4 — Recortar el texto inyectado a meta, criterios y estado; unificar superficies. Gate: mismas tareas,
     mismos criterios, se mide el resultado.
   - [ ] NAT.5 — Recuperación, integridad y presupuesto de intentos por causa. Gate: fallos inyectados conservan el

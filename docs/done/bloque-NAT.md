@@ -22,3 +22,10 @@
   OpenCode aborta la tarea entera al rechazar una aprobación (va a NAT.5). Evidencia:
   `docs/done/evidence/NAT.2/frontera.{json,md}`. Ejecutado por: Codex (criterio, clasificador) + Claude Opus 5.5 (sonda
   y corrida en vivo).
+- [x] **NAT.3 — Tareas en Full con el catálogo nativo** (2026-12-21). Claude en Full ya no recibe
+  `--strict-mcp-config`, `--tools` ni `--disallowedTools Agent`; conserva `--settings` (sandbox y `denyRead`). `codex
+  exec` de tareas carga sus plugins; las llamadas internas de Codex siguen sin ellos. En `supervised`/`auto-edit` todo
+  sigue recortado hasta NAT.3.1 (motivo en `PLAN.md`). De paso (qa): el comando mostrado de Codex omitía la config MCP
+  que recibe el subproceso. Gate: tests de argumentos rojo→verde + tarea real de Claude en Full que usó subagente
+  (`Agent`), los MCP del usuario y `WebFetch` (`docs/done/evidence/NAT.3/live.log`). Ejecutado por: Codex (criterio) +
+  Claude Opus 5.5 (subagentes en Full, display de Codex, gate en vivo).

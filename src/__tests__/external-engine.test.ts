@@ -34,7 +34,6 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { clientFromAssignment } from '../router/role-runner.ts'
 import {
-  CLAUDE_TASK_ALLOWED_TOOLS,
   CLAUDE_TASK_SETTINGS,
   ExecutorExternalError,
   externalEngine,
@@ -291,7 +290,7 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
     const tools = spawnCalls[0]!.cmd[spawnCalls[0]!.cmd.indexOf('--allowedTools') + 1]!.split(',')
     expect(tools).toContain('Bash')
     expect(tools).toContain('MultiEdit')
-    expect(spawnCalls[0]!.cmd).toContain('--disallowedTools')
+    expect(spawnCalls[0]!.cmd).not.toContain('--disallowedTools')
 
     // Outcome: files del diff (NO filtrado — el engine devuelve TODO el diff,
     // enforceContract en el harness es quien decide qué pasa)
@@ -327,11 +326,6 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
       '<contract>',
       '--allowedTools',
       'Edit,MultiEdit,Write,Read,Glob,Grep,Bash',
-      '--disallowedTools',
-      'Agent',
-      '--strict-mcp-config',
-      '--tools',
-      CLAUDE_TASK_ALLOWED_TOOLS,
       '--settings',
       CLAUDE_TASK_SETTINGS,
       '--add-dir',
@@ -873,7 +867,7 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
     }
   })
 
-  it('SEC.2 — la tarea restringe herramientas y aplica el sandbox en spawn y display', async () => {
+  it('SEC.2 — Full access restaura el catálogo y aplica el sandbox en spawn y display', async () => {
     const root = makeGitRepo()
     const wt = createWorktree('r851-claude-iso', 'main', root)
     trackWorktree(wt)
@@ -899,9 +893,8 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
     expect(spawned).not.toContain('--restricted')
     expect(spawnCalls[0]!.env?.ORCHESTOS_ROLE).toBe('executor')
     expect(spawnCalls[0]!.env?.AGENT_WRITER_TOKEN).toBeTruthy()
-    expect(spawned).toContain('--strict-mcp-config')
-    expect(spawned.filter((value) => value === '--tools')).toHaveLength(1)
-    expect(spawned[spawned.indexOf('--tools') + 1]).toBe(CLAUDE_TASK_ALLOWED_TOOLS)
+    expect(spawned).not.toContain('--strict-mcp-config')
+    expect(spawned).not.toContain('--tools')
     expect(spawned[spawned.indexOf('--settings') + 1]).toBe(settings)
     const display = outcome.costByIteration[0]!.args!
     expect(display).not.toContain('--restricted')
