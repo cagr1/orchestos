@@ -1,0 +1,3 @@
+# Tarea real en Codex que crea un reexport: queda el aviso, termina y no cobra intento
+[task] ✓ n53 done · QA skipped — Sin revisión LLM y sin checks: nada verificó esta tarea
+[{"status":"done","failure_kind":null,"integrity_json":"[{\"kind\":\"reexport-shell\",\"path\":\"src/pages/Inicio.ts\",\"detail\":\"solo imports y reexports\",\"warning\":true}]"}] intentos 0 estado done

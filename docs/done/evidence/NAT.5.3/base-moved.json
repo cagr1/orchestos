@@ -1,0 +1,12 @@
+{
+  "item": "NAT.5.3",
+  "date": "2026-12-21",
+  "gate": "Dashboard real del worktree y Playwright Chromium con ORCHESTOS_HOME temporal",
+  "fixture": "Run blocked de un proyecto temporal, guardado con failure_kind base_moved",
+  "checks": [
+    "GET /api/runs/:id devolvió 200 y failureKind base_moved",
+    "La fila de Runs mostró Base moved",
+    "El detalle del run mostró Base moved y se verificó la captura"
+  ],
+  "scope": "El navegador verificó la presentación de un run sembrado. La pausa, el contador y Apply se comprueban en harness-worktree-resume.test.ts."
+}

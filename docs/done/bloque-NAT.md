@@ -77,3 +77,12 @@
   worktree. Un aborto sin rechazo sigue siendo fallo. Gate: tests rojo→verde + tarea real que siguió tras el rechazo y
   terminó con su reporte (`docs/done/evidence/NAT.5.2/live.log`); la pausa por segundo rechazo, solo con tests; suite
   4149/0. Ejecutado por: Codex (criterio) + Claude Opus 5.5 (gate en vivo).
+- [x] **NAT.5.3 — Integridad como aviso, runner muerto = interrumpido, base movida con etiqueta propia** (2026-12-21).
+  Reexport, línea larga y menos asserts se registran y siguen a checks y QA sin cobrar; test borrado, `skip`/`only`
+  añadido y config de checks alterada siguen cobrando. Un runner muerto entre intentos cierra el lanzamiento como
+  `interrupted` y conserva el fallo anterior y el contador. `failure_kind` `base_moved` («Base moved») separado de
+  «Unsaved changes», con la misma pausa sin cobro. Gate: tests rojo→verde; suite 4158/0; tarea real en Codex con el
+  aviso y 0 intentos; Gate en vivo: navegador (Playwright), etiqueta en Runs (`docs/done/evidence/NAT.5.3/`). El flujo
+  `ui:gate ver2-live` se actualizó pero no se corrió completo: el CLI de Claude estaba sin cupo. Ejecutado por: Codex
+  (criterio) + Claude Opus 5.5 (gate en vivo de integridad).
+- [x] **NAT.5 — Recuperación y presupuesto de intentos por causa** (2026-12-21). Cerrado con NAT.5.1–NAT.5.4.

@@ -323,10 +323,10 @@ export async function integrateApprovedWorktree(
       return { kind: 'merged' as const, commitSha, results }
     } catch (error) {
       if (error instanceof IntegrationBaseChanged) {
-        if (attempt < MAX_BASE_CHANGES) continue
+        if (error.retryable && attempt < MAX_BASE_CHANGES) continue
         // No es culpa del ejecutor: pausa sin cobrar y queda Apply.
         return {
-          kind: 'integration_blocked' as const,
+          kind: 'base_moved' as const,
           reason: harnessText('integration-base-moved'),
           results,
         }
@@ -1363,11 +1363,12 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       ),
     })
     integrityJson = signals.length ? JSON.stringify(signals) : null
+    const invariants = signals.filter((signal) => !signal.warning)
     if (
-      signals.length &&
+      invariants.length &&
       (verifyFirst || (!integrityRetried && ctx.task.retry_count + 1 < MAX_RETRIES))
     ) {
-      const reason = formatIntegrityReason(signals)
+      const reason = formatIntegrityReason(invariants)
       const elapsedIntegrity = Math.round(performance.now() - t0)
       const runId = insertRun({
         roles_json: rolesJson(),
@@ -2028,7 +2029,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     let commitBaseSha: string | null = null
     let integratedHistory: ReturnType<typeof readIntegratedHistory> | undefined
     let integrationFailure:
-      | { kind: 'check' | 'verifier' | 'integration_blocked'; reason: string }
+      | { kind: 'check' | 'verifier' | 'integration_blocked' | 'base_moved'; reason: string }
       | undefined
     if (worktree) {
       const mergedBranch = worktree.branch
@@ -2057,9 +2058,8 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       }
     }
 
-    // Bloqueo de integración o verificador caído: pausa sin cobrar intento.
     const integrationBlocked =
-      integrationFailure?.kind === 'integration_blocked' || integrationFailure?.kind === 'verifier'
+      integrationFailure !== undefined && integrationFailure.kind !== 'check'
     const checksExhausted =
       integrationFailure?.kind === 'check' && ctx.task.retry_count + 1 >= MAX_RETRIES
     const recovery = integrationFailure

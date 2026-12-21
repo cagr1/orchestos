@@ -10,7 +10,7 @@ import { db } from '../../db/sqlite.ts'
 import { getTaskLaunch, insertTaskLaunch, taskLaunchSettled } from '../../db/task-launches.ts'
 import { listTaskRunWatch, upsertTaskRunWatch } from '../../db/task-run-watch.ts'
 import { DIRTY_TREE_REASON_PREFIX } from '../../run/sandbox-policy.ts'
-import { loadTasks, tasksPath as taskFilePath } from '../../tasks/loader.ts'
+import { loadTasks, tasksPath as taskFilePath, updateTaskStatus } from '../../tasks/loader.ts'
 import { settleTaskRun } from './task-report.ts'
 import {
   commandIsRunnerOf,
@@ -402,7 +402,7 @@ describe('task launch result mapping', () => {
     ['blocked', undefined, 'blocked', null],
     ['blocked', 'approval', 'blocked', 'approval'],
     ['pending', `${DIRTY_TREE_REASON_PREFIX}a.txt`, 'blocked', `${DIRTY_TREE_REASON_PREFIX}a.txt`],
-    ['pending', 'Context budget exhausted', 'blocked', 'Context budget exhausted'],
+    ['pending', 'Context budget exhausted', 'interrupted', INTERRUPTED_REASON],
     ['pending', undefined, 'interrupted', INTERRUPTED_REASON],
     ['running', undefined, 'interrupted', INTERRUPTED_REASON],
   ] as const
@@ -424,6 +424,32 @@ describe('task launch result mapping', () => {
 })
 
 describe('durable task launch reconciliation', () => {
+  for (const dirty of [false, true]) {
+    it(`settles a pending task after its runner dies (dirty tree: ${dirty})`, () => {
+      const { row, root, taskId } = setup('pending', { withLaunch: true })
+      const reason = dirty ? `${DIRTY_TREE_REASON_PREFIX}out.txt` : 'Previous check failed'
+      updateTaskStatus(root, taskId, { retry_reason: reason })
+      const launchId = required(row.launch_id)
+
+      reconcileTaskRuns({ probe: alive, schedule: noSchedule }).stop()
+      expect(taskLaunchSettled(required(getTaskLaunch(launchId)))).toBeNull()
+      expect(watching(root)).toHaveLength(1)
+
+      reconcileTaskRuns({ probe: dead, schedule: noSchedule }).stop()
+      expect(taskLaunchSettled(required(getTaskLaunch(launchId)))).toEqual(
+        dirty
+          ? { outcome: 'blocked', reason }
+          : { outcome: 'interrupted', reason: INTERRUPTED_REASON },
+      )
+      expect(loadTasks(root).tasks[0]).toMatchObject({
+        status: 'pending',
+        retry_reason: reason,
+        retry_count: 1,
+      })
+      expect(watching(root)).toHaveLength(0)
+    })
+  }
+
   it('running with dead runner persists interrupted once, preserving existing task behavior', () => {
     const { row, root } = setup('running', { withLaunch: true })
     reconcileTaskRuns({ probe: dead, schedule: noSchedule }).stop()

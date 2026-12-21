@@ -5,6 +5,7 @@ export type IntegritySignal = {
   kind: 'reexport-shell' | 'minified-line' | 'test-tamper' | 'check-tamper'
   path: string
   detail: string
+  warning?: true
 }
 
 const reexportExtension = /\.(ts|tsx|js|jsx|mjs)$/
@@ -51,14 +52,25 @@ function longestLine(source: string): { number: number; length: number } {
   return longest
 }
 
-function testTamperDetail(before: string, after: string | null): string | undefined {
-  if (after === null) return 'test borrado'
+function testTamperSignals(path: string, before: string, after: string | null): IntegritySignal[] {
+  if (after === null) return [{ kind: 'test-tamper', path, detail: 'test borrado' }]
+  const signals: IntegritySignal[] = []
   const assertsBefore = before.match(assertPattern)?.length ?? 0
   const assertsAfter = after.match(assertPattern)?.length ?? 0
-  if (assertsAfter < assertsBefore) return `asserts ${assertsBefore}→${assertsAfter}`
+  if (assertsAfter < assertsBefore) {
+    signals.push({
+      kind: 'test-tamper',
+      path,
+      detail: `asserts ${assertsBefore}→${assertsAfter}`,
+      warning: true,
+    })
+  }
   const skipsBefore = before.match(skipPattern)?.length ?? 0
   const skipsAfter = after.match(skipPattern)?.length ?? 0
-  if (skipsAfter > skipsBefore) return `skip/only ${skipsBefore}→${skipsAfter}`
+  if (skipsAfter > skipsBefore) {
+    signals.push({ kind: 'test-tamper', path, detail: `skip/only ${skipsBefore}→${skipsAfter}` })
+  }
+  return signals
 }
 
 export function detectIntegrity(input: {
@@ -70,7 +82,12 @@ export function detectIntegrity(input: {
   for (const { path, before, after } of input.files) {
     const basename = posix.basename(path)
     if (before === null && after !== null && isReexportShell(path, after)) {
-      signals.push({ kind: 'reexport-shell', path, detail: 'solo imports y reexports' })
+      signals.push({
+        kind: 'reexport-shell',
+        path,
+        detail: 'solo imports y reexports',
+        warning: true,
+      })
     }
 
     if (
@@ -93,14 +110,14 @@ export function detectIntegrity(input: {
           kind: 'minified-line',
           path,
           detail: `línea ${line.number}: ${line.length} car.`,
+          warning: true,
         })
       }
     }
 
     if (before === null || before === after) continue
     if (/(\.test\.|\.spec\.|(^|\/)__tests__\/)/.test(path)) {
-      const detail = testTamperDetail(before, after)
-      if (detail) signals.push({ kind: 'test-tamper', path, detail })
+      signals.push(...testTamperSignals(path, before, after))
     }
 
     const lowersStrict =

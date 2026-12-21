@@ -102,7 +102,7 @@ export function taskRunSettled(
     case 'blocked':
       return { outcome: 'blocked', reason }
     case 'pending':
-      if (reason) return { outcome: 'blocked', reason }
+      if (reason?.startsWith(DIRTY_TREE_REASON_PREFIX)) return { outcome: 'blocked', reason }
       return { outcome: 'interrupted', reason: INTERRUPTED_REASON }
     case 'running':
       return { outcome: 'interrupted', reason: INTERRUPTED_REASON }

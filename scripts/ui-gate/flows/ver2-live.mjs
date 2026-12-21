@@ -1,4 +1,4 @@
-/** VER.2 en vivo — detección de reexport-shell y turno de corrección. */
+/** VER.2 en vivo — aviso de reexport-shell en la tarjeta. */
 import { execFileSync } from 'node:child_process'
 import {
   appendFileSync,
@@ -172,18 +172,11 @@ export default async function ver2Live(ctx) {
   const last = runs.at(-1)
   await check(
     'first run detected reexport-shell in src/pages/Inicio.tsx',
-    first?.failure_kind === 'integrity' &&
-      first.integrity_json?.includes('reexport-shell') &&
-      first.integrity_json.includes(PAGE),
-  )
-  await check('first run QA reason names the page', first?.qa_reason?.includes(PAGE))
-  await check(
-    'second run exists and third run is not an integrity failure',
-    runs.length >= 2 && runs[2]?.failure_kind !== 'integrity',
+    first?.integrity_json?.includes('reexport-shell') && first.integrity_json.includes(PAGE),
   )
   await check(
-    'last run succeeded or failed for a reason other than integrity',
-    Boolean(last && (last.status === 'done' || last.failure_kind !== 'integrity')),
+    'reexport-shell did not cause an integrity retry',
+    Boolean(first && runs.every((item) => item.failure_kind !== 'integrity')),
   )
   let cardMatches = false
   if (terminal) {

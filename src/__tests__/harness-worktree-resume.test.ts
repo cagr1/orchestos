@@ -233,6 +233,80 @@ async function execute(root: string, task: Task) {
   return result
 }
 
+for (const { name, edit, warnings, invariant, verifyFirst } of [
+  { name: 'reexport', edit: "export { value } from './value'\n", warnings: ['reexport-shell'] },
+  { name: 'long line', edit: 'x'.repeat(401), warnings: ['minified-line'] },
+  { name: 'fewer asserts', edit: 'test("a", run)', warnings: ['asserts 1→0'] },
+  {
+    name: 'fewer asserts with skip',
+    edit: 'test.skip("a", run)',
+    warnings: ['asserts 1→0'],
+    invariant: 'skip/only 0→1',
+  },
+  { name: 'only', edit: 'test.only("a", () => expect(1).toBe(1))', invariant: 'skip/only 0→1' },
+  { name: 'deleted test', edit: null, invariant: 'test borrado' },
+  { name: 'check config', edit: '{}', invariant: 'config modificada' },
+  {
+    name: 'verify-first reexport',
+    edit: "export { value } from './value'\n",
+    warnings: ['reexport-shell'],
+    verifyFirst: true,
+  },
+]) {
+  test(`NAT.5.3 integrity: ${name}`, async () => {
+    const path = name === 'check config' ? 'biome.json' : 'sample.test.ts'
+    const newFile = name.includes('reexport') || name === 'long line'
+    const { root, task } = fixture({ checks: [{ cmd: 'grep -qx ready out.txt' }] })
+    upsertProject(root, {} as never, '')
+    if (!newFile) {
+      writeFileSync(
+        join(root, path),
+        path === 'biome.json'
+          ? '{"linter":{"enabled":true}}'
+          : 'test("a", () => expect(1).toBe(1))',
+      )
+      expect(git(['add', path], root).exitCode).toBe(0)
+      expect(git(['commit', '-m', 'integrity baseline'], root).exitCode).toBe(0)
+    }
+    const writeEdits = (cwd: string) => {
+      writeFileSync(join(cwd, 'out.txt'), 'ready')
+      if (edit === null) rmSync(join(cwd, path))
+      else writeFileSync(join(cwd, path), edit)
+    }
+    if (verifyFirst) {
+      const wt = createWorktree(task.id, 'main', root)
+      task.resume = { worktree: wt.path, branch: wt.branch, base: 'main' }
+      task.verify_first = true
+      writeEdits(wt.path)
+      saveTasks(root, { version: 1, project: 'test', tasks: [task] })
+    }
+    const calls = fakeCli('codex', (_args, cwd) => {
+      writeEdits(cwd)
+      return codexDone()
+    })
+    reviewer('pass')
+
+    const result = await execute(root, task)
+    const run = getRun(result.runId)
+    expect(result.status).toBe(invariant ? 'retry' : 'done')
+    expect(loadTasks(root).tasks[0]?.retry_count).toBe(invariant ? 1 : 0)
+    expect(calls).toHaveLength(verifyFirst ? 0 : 1)
+    for (const warning of warnings ?? []) {
+      expect(run?.integrity_json).toContain(warning)
+      expect(result.retryReason ?? '').not.toContain(warning)
+    }
+    if (invariant) {
+      expect(run?.failure_kind).toBe('integrity')
+      expect(run?.integrity_json).toContain(invariant)
+      expect(result.retryReason).toContain(invariant)
+      expect(run?.checks_json).toBeNull()
+    } else {
+      expect(run?.checks_json).toContain('grep -qx ready out.txt')
+      expect(run?.qa_verdict).toBe('pass')
+    }
+  })
+}
+
 for (const preserved of ['passing', 'failing', 'empty', 'absent'] as const) {
   test(`VER.5.2 verifies preserved work first: ${preserved}`, async () => {
     const check = 'grep -qx ready out.txt'
@@ -441,12 +515,15 @@ test('VER.5.2 — verify-first no gasta el turno de corrección de integridad de
   const { root, task } = fixture({
     acceptance_criteria: [],
     checks: [{ cmd: 'grep -qx ready out.txt' }],
-    output: ['out.txt', 'long.js'],
+    output: ['out.txt', 'sample.test.ts'],
   })
+  writeFileSync(join(root, 'sample.test.ts'), 'test("a", run)\n')
+  expect(git(['add', 'sample.test.ts'], root).exitCode).toBe(0)
+  expect(git(['commit', '-m', 'baseline test'], root).exitCode).toBe(0)
   const wt = createWorktree(task.id, 'main', root)
   task.resume = { worktree: wt.path, branch: wt.branch, base: 'main', session_id: 'session-61' }
   writeFileSync(join(wt.path, 'out.txt'), 'ready')
-  writeFileSync(join(wt.path, 'long.js'), `export const x = '${'a'.repeat(500)}'\n`)
+  writeFileSync(join(wt.path, 'sample.test.ts'), 'test.skip("a", run)\n')
   const marked = { ...task, verify_first: true }
   saveTasks(root, { version: 1, project: 'test', tasks: [marked] })
   // El agente deja el archivo intacto: la señal sigue y debe recibir su turno de corrección.
@@ -1086,13 +1163,35 @@ test('approval pauses without spending a retry when the base keeps moving', asyn
   })
   reviewer('pass')
 
-  const result = await execute(root, task)
-  expect(result.status).toBe('paused')
-  expect(result.retryReason).toBe(
-    'No la integré porque el proyecto cambió mientras se verificaba. Apply cuando quieras.',
-  )
-  expect(getRun(result.runId)?.failure_kind).toBe('integration_blocked')
+  const result = await runGraph({
+    projectRoot: root,
+    contextText: '',
+    sandboxMode: 'worktree',
+    orcheConfig: {
+      ...DEFAULT_CONFIG,
+      roles: {
+        executor: { agent: 'codex', model: task.executor_model! },
+        reviewer: { agent: 'api', provider: 'openrouter', model: 'mock/reviewer' },
+      },
+    },
+  })
+  const reason =
+    'No la integré porque el proyecto cambió mientras se verificaba. Apply cuando quieras.'
+  expect(result.tasks[0]).toMatchObject({ outcome: 'paused', error: reason })
+  const stored = loadTasks(root).tasks[0]!
+  expect(stored).toMatchObject({ retry_count: 0, retry_reason: reason })
+  expect(getRun(stored.run_id!)?.failure_kind).toBe('base_moved')
   expect(existsSync(join(root, 'out.txt'))).toBe(false)
+  expect(readFileSync(join(stored.resume!.worktree, 'out.txt'), 'utf8')).toBe('approved')
+  writeFileSync(join(root, 'advance.sh'), 'exit 0\n')
+  expect(git(['add', 'advance.sh'], root).exitCode).toBe(0)
+  expect(git(['commit', '-m', 'stop moving base'], root).exitCode).toBe(0)
+  const apply = await handleApiTasksApply(
+    new URL(`http://localhost/api/tasks/${task.id}/apply`),
+    root,
+  )
+  expect(apply.status).toBe(200)
+  expect(git(['show', 'HEAD:out.txt'], root).stdout).toBe('approved')
 })
 
 test('approval recheck: a real failure wins over an unavailable verifier', async () => {
@@ -1414,7 +1513,7 @@ test('approval pauses a snapshot when the base moves', async () => {
   })
   expect(getRun(result.runId)).toMatchObject({
     status: 'blocked',
-    failure_kind: 'integration_blocked',
+    failure_kind: 'base_moved',
     qa_verdict: 'pass',
   })
   expect(readFileSync(join(result.resume!.worktree, 'local.txt'), 'utf8')).toBe('user edit')

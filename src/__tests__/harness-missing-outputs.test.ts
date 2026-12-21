@@ -14,7 +14,7 @@ import { runTask } from '../run/harness.ts'
 import { RunLogger } from '../run/logger.ts'
 import { MAX_RETRIES } from '../run/qa.ts'
 import { git } from '../run/sandbox.ts'
-import { loadTasks, saveTasks, updateTaskStatus } from '../tasks/loader.ts'
+import { saveTasks, updateTaskStatus } from '../tasks/loader.ts'
 import type { Task } from '../tasks/schema.ts'
 
 const roots: string[] = []
@@ -134,51 +134,19 @@ for (const attempt of [0, 2]) {
 const page = 'src/pages/A.tsx'
 const shell = "import App from '../App'\nexport default App\n"
 
-for (const corrected of [true, false]) {
-  test(`integrity correction: ${corrected ? 'fixes' : 'retains'} the reexport signal`, async () => {
-    const { root, task } = fixture()
-    task.output = [page]
-    task.checks = [{ cmd: `test -f ${page}` }]
-    const first = await execute(root, task, [page], shell)
-    const firstRow = getRun(first.runId)
-    expect(first.status).toBe('retry')
-    expect(firstRow?.failure_kind).toBe('integrity')
-    expect(firstRow?.status).toBe('failed')
-    expect(firstRow?.qa_reason).toContain(page)
-    expect(first.retryReason).toBe(firstRow?.qa_reason ?? undefined)
-    expect(firstRow?.integrity_json).toContain('reexport-shell')
-    expect(firstRow?.checks_json).toBeNull()
-
-    const stored = loadTasks(root).tasks[0]!
-    const second = await execute(
+for (const attempt of [0, MAX_RETRIES - 1]) {
+  test(`an integrity warning leaves the failed check as the cause on attempt ${attempt}`, async () => {
+    const { root, task } = fixture(attempt)
+    const result = await execute(
       root,
-      { ...task, resume: stored.resume, retry_count: 1 },
-      corrected ? [page] : [],
-      'export default function A() { return <main /> }',
+      { ...task, output: [page, 'missing.txt'], checks: [{ cmd: 'false' }] },
+      [page],
+      shell,
     )
-    const secondRow = getRun(second.runId)
-    expect(second.status).toBe('done')
-    expect(secondRow?.failure_kind).toBeNull()
-    expect(secondRow?.checks_json).toContain(task.checks[0]!.cmd)
-    if (corrected) expect(secondRow?.integrity_json).toBeNull()
-    else expect(secondRow?.integrity_json).toBe(firstRow?.integrity_json ?? undefined)
-    expect(readFileSync(join(root, page), 'utf8')).toContain(
-      corrected ? 'function A()' : 'export default App',
-    )
+    const row = getRun(result.runId)
+    expect(result.status).toBe(attempt === 0 ? 'retry' : 'paused')
+    expect(row?.failure_kind).toBe('check')
+    expect(row?.integrity_json).toContain('reexport-shell')
+    expect(row?.result).toContain('Declarado, no creado: missing.txt')
   })
 }
-
-test('last attempt stores integrity on a failed check without an integrity retry', async () => {
-  const { root, task } = fixture(MAX_RETRIES - 1)
-  const result = await execute(
-    root,
-    { ...task, output: [page, 'missing.txt'], checks: [{ cmd: 'false' }] },
-    [page],
-    shell,
-  )
-  const row = getRun(result.runId)
-  expect(result.status).toBe('paused')
-  expect(row?.failure_kind).toBe('check')
-  expect(row?.integrity_json).toContain('reexport-shell')
-  expect(row?.result).toContain('Declarado, no creado: missing.txt')
-})

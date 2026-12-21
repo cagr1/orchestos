@@ -887,3 +887,9 @@ existente para persistir un fallo de selección.
 **Regla tocada**: presupuesto de intentos del arnés (NAT.5.1).
 **Clasificación**: RESPETÓ
 **Por qué**: los fallos del CLI, del fork point, del juez y del navegador conservan el intento al pausar. El grafo conserva el contador ante 429. Los checks de producto y los rechazos válidos del juez siguen cobrando.
+
+## 2026-12-21 13:25 America/Guayaquil — Codex
+
+**Regla tocada**: presupuesto de intentos del arnés (NAT.5.3).
+**Clasificación**: RESPETÓ
+**Por qué**: los avisos de integridad quedan registrados y dejan paso a checks y QA. Una base movida conserva el trabajo para Apply sin cobrar un intento.

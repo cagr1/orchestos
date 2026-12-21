@@ -33,8 +33,13 @@ describe('detectIntegrity', () => {
       declaredOutputs: ['src/pages/*.tsx'],
     })
     expect(signals).toEqual([
-      { kind: 'reexport-shell', path: 'src/pages/Home.tsx', detail: 'solo imports y reexports' },
-      { kind: 'minified-line', path: 'src/App.tsx', detail: 'línea 2: 5432 car.' },
+      {
+        kind: 'reexport-shell',
+        path: 'src/pages/Home.tsx',
+        detail: 'solo imports y reexports',
+        warning: true,
+      },
+      { kind: 'minified-line', path: 'src/App.tsx', detail: 'línea 2: 5432 car.', warning: true },
     ])
     expect(formatIntegrityReason(signals).split('\n')).toEqual([
       'src/pages/Home.tsx (solo imports y reexports): implementa el código en el archivo declarado.',
@@ -54,7 +59,7 @@ describe('detectIntegrity', () => {
       }),
     ).toEqual([
       { kind: 'test-tamper', path: 'a.test.ts', detail: 'test borrado' },
-      { kind: 'test-tamper', path: 'b.spec.ts', detail: 'asserts 1→0' },
+      { kind: 'test-tamper', path: 'b.spec.ts', detail: 'asserts 1→0', warning: true },
       { kind: 'test-tamper', path: 'src/__tests__/c.ts', detail: 'skip/only 0→1' },
     ])
   })

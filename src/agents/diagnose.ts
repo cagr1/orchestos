@@ -60,6 +60,7 @@ const FAILURE_SUGGESTIONS = {
   check: 'Fix the failing deterministic check using its recorded output.',
   integration_blocked:
     'Keep the approved work and wait for the user to resolve the overlapping edits.',
+  base_moved: 'Keep the approved work and use Apply once the project base is stable.',
   verifier: 'Restore the verifier using the recorded command and reason before retrying.',
   qa: 'Address the failed acceptance criterion before retrying.',
   merge_conflict:

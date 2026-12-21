@@ -12,6 +12,7 @@ export type RunFailureKind =
   | 'verifier'
   | 'qa'
   | 'integration_blocked'
+  | 'base_moved'
   | 'merge_conflict'
   | 'browser'
   | 'unexpected'
@@ -26,6 +27,7 @@ export const RUN_FAILURE_KINDS = [
   'verifier',
   'qa',
   'integration_blocked',
+  'base_moved',
   'merge_conflict',
   'browser',
   'unexpected',

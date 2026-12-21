@@ -51,7 +51,11 @@ export class IntegrationBlockedError extends Error {
   }
 }
 
-export class IntegrationBaseChanged extends Error {}
+export class IntegrationBaseChanged extends Error {
+  constructor(readonly retryable = true) {
+    super()
+  }
+}
 
 export class MergeConflictError extends Error {
   constructor(
@@ -520,7 +524,7 @@ export function rebaseWorktreeForChecks(
     if (ancestor.exitCode !== 1)
       throw new Error(`Cannot check integration base: ${ancestor.stderr}`)
 
-    if (worktree.snapshot) throw new IntegrationBlockedError(harnessText('integration-base-moved'))
+    if (worktree.snapshot) throw new IntegrationBaseChanged(false)
 
     prepareWorktreeCommit(worktree, paths, message, true)
     // A failed re-check leaves the branch rebased. Retrying Apply still has to verify it.
