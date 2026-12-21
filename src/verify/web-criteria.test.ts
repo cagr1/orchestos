@@ -42,7 +42,9 @@ function fakeSite(options: {
         async evaluate() {
           return true
         },
-        async screenshot() {},
+        async screenshot() {
+          return Buffer.from('screenshot')
+        },
         locator(selector: string) {
           const found = options.visible?.[selector]?.includes(viewport.width) ?? false
           const first = {

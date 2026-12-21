@@ -91,7 +91,8 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     escena, sin tareas ni pistas): 7 min 21 s frente a 21 min; primera edición a 2 min 13 s; ~1 min perdido por el candado
     de la sesión supervisora. No cumple aún: recortar las ~10 pasadas de captura.
     Retoques pequeños (`b7723bd4`): 37 s y 48 s en total, misma conversación; antes, 7 min por la URL guardada muerta.
-    Abierto: `verify_web` se colgó 300 s una vez, causa desconocida (`docs/specs/NORTE.2.16-verify-hang.md`); el servidor
+    `verify_web`: un cuelgue se corta a los 60 s por inspección, dice el paso y se reintenta solo (causa aún desconocida:
+    buscar `recovered:` en los resultados). Abierto: el servidor
     de la página no vuelve solo tras Update (hay que pulsar Start); textos intermedios en inglés a un pedido en español.
     Abierto: dos proyectos con build y el mismo puerto guardado; el agente puede mirar el del otro.
   - [ ] **NORTE.2.17 — La tarea y el revisor reciben el pedido literal del usuario.** (Carlos, 12-21: "falta de

@@ -1,5 +1,13 @@
 import { afterEach, expect, spyOn, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -32,15 +40,16 @@ test('taskWebPages selects served HTML outputs and falls back to the root', () =
 
 test('verifyWeb captures both task pages within the viewport budget and reports FAQ errors', async () => {
   const fake = fakeBrowser(14, true)
+  const outDir = root()
   const result = await verifyWeb({
     root: taskPagesFixture,
-    outDir: root(),
+    outDir,
     build: false,
     pages: ['/', '/faq.html'],
     browser: fake.browser,
   })
   expect(result.text).toContain('FAQ fixture console error')
-  const shots = fake.screenshots.map((path) => basename(path))
+  const shots = readdirSync(outDir)
   expect(shots.every(validPreviewShotName)).toBe(true)
   for (const width of [390, 1280]) {
     expect(shots).toContain(`${width}-01.png`)
@@ -234,7 +243,6 @@ test('a pathless DOM criterion passes on any task page when the task has several
 function fakeBrowser(pageScreens = 1, taskFixture = false) {
   const events = new Map<string, (...args: any[]) => void>()
   const requests: string[] = []
-  const screenshots: string[] = []
   let position = 0
   let scrolls = 0
   let width = 0
@@ -266,8 +274,8 @@ function fakeBrowser(pageScreens = 1, taskFixture = false) {
       throw new Error('networkidle timeout')
     },
     async waitForTimeout() {},
-    async screenshot({ path }: { path: string }) {
-      screenshots.push(path)
+    async screenshot() {
+      return Buffer.from('screenshot')
     },
     locator(selector: string) {
       return {
@@ -321,17 +329,14 @@ function fakeBrowser(pageScreens = 1, taskFixture = false) {
       closed++
     },
   }
-  return { browser, requests, screenshots, closed: () => closed, scrolls: () => scrolls }
+  return { browser, requests, closed: () => closed, scrolls: () => scrolls }
 }
 
 test('inspect traverses both viewports, records findings, checks unique same-origin paths only on desktop', async () => {
   const fake = fakeBrowser()
   const result = await inspect('http://127.0.0.1:1234', root(), fake.browser)
   const text = summarize(result).text
-  expect(fake.screenshots.map((path) => path.split('/').pop())).toEqual([
-    '390-01.png',
-    '1280-01.png',
-  ])
+  expect(result.shots.map((path) => basename(path))).toEqual(['390-01.png', '1280-01.png'])
   expect(fake.requests).toEqual(['http://127.0.0.1:1234/about'])
   expect(text).toContain('390px broken image /broken.jpg')
   expect(text).toContain('console: fixture error')
@@ -399,7 +404,120 @@ test('verifyWeb gives up on a browser that never answers', async () => {
     browserTimeoutMs: 50,
   })
   expect(result.text).toContain('browser unavailable: no response')
+  expect(result.text).toContain('390px / stuck at newPage')
 }, 2_000)
+
+test.each(['once', 'always', 'page error', 'error then hang'] as const)(
+  'verifyWeb handles a screenshot hang (%s)',
+  async (scenario) => {
+    const dir = root()
+    const outDir = root()
+    writeFileSync(join(dir, 'index.html'), 'hello')
+    const pages: number[] = []
+    const closed: number[] = []
+    const errors = spyOn(console, 'error').mockImplementation(() => {})
+    let launches = 0
+    const createBrowser = async (): Promise<WebBrowser> => {
+      const attempt = ++launches
+      return {
+        async newPage({ width }) {
+          pages.push(width)
+          let shots = 0
+          return {
+            on(event: string, listener: (error: Error) => void) {
+              if (event !== 'pageerror') return
+              if (scenario === 'page error' || (scenario === 'error then hang' && width === 390))
+                listener(new Error('script crashed'))
+              if (width === 1280 && attempt === 1 && scenario !== 'page error')
+                listener(new Error('abandoned attempt'))
+            },
+            async goto() {},
+            async waitForLoadState() {},
+            async waitForTimeout() {},
+            async screenshot(options?: { path?: string }) {
+              if (
+                ++shots === 2 &&
+                width === 1280 &&
+                scenario !== 'page error' &&
+                (attempt === 1 || scenario === 'always' || scenario === 'error then hang')
+              )
+                return new Promise(() => {})
+              const data = Buffer.from(`browser ${attempt}`)
+              if (options?.path) writeFileSync(options.path, data)
+              return data
+            },
+            async evaluate(fn: () => unknown) {
+              if (String(fn).includes('scrollY')) return shots >= 2
+              return {
+                brokenImages: [],
+                images: 0,
+                links: [],
+                anchors: [],
+                scrollWidth: width,
+                innerWidth: width,
+              }
+            },
+            async close() {},
+          } as unknown as Page
+        },
+        async close() {
+          closed.push(attempt)
+          if (scenario === 'once' && attempt === 1) await new Promise(() => {})
+        },
+      }
+    }
+    try {
+      const result = await verifyWeb({
+        root: dir,
+        outDir,
+        build: false,
+        browser: await createBrowser(),
+        createBrowser,
+        inspectionTimeoutMs: 35,
+        browserTimeoutMs: 200,
+        browserCloseTimeoutMs: 20,
+      })
+      if (scenario === 'once') {
+        expect(result.exitCode).toBe(0)
+        expect(result.text).toContain('verify-web: PASS')
+        expect(result.text).toContain('recovered: 1280px / stuck at screenshot 2')
+        expect(result.text).not.toContain('abandoned attempt')
+        expect(errors).toHaveBeenCalledWith('recovered: 1280px / stuck at screenshot 2')
+        expect(pages).toEqual([390, 1280, 1280])
+        expect(closed).toEqual([1, 2])
+        expect(readdirSync(outDir).sort()).toEqual([
+          '1280-01.png',
+          '1280-02.png',
+          '390-01.png',
+          '390-02.png',
+        ])
+        expect(readFileSync(join(outDir, '390-01.png'), 'utf8')).toBe('browser 1')
+        expect(readFileSync(join(outDir, '1280-01.png'), 'utf8')).toBe('browser 2')
+      } else if (scenario === 'error then hang') {
+        expect(result.exitCode).toBe(1)
+        expect(result.text).toContain('verify-web: FAIL')
+        expect(result.text).toContain('script crashed')
+        expect(result.text).toContain('1280px / stuck at screenshot 2')
+      } else if (scenario === 'always') {
+        expect(result.text).toContain('verify-web: SKIPPED')
+        expect(result.text).toContain('1280px / stuck at screenshot 2')
+        expect(result.text).not.toContain('recovered:')
+        expect(pages).toEqual([390, 1280, 1280])
+        expect(closed).toEqual([1, 2])
+        expect(readdirSync(outDir).sort()).toEqual(['390-01.png', '390-02.png'])
+      } else {
+        expect(result.exitCode).toBe(1)
+        expect(result.text).toContain('verify-web: FAIL')
+        expect(result.text).toContain('script crashed')
+        expect(pages).toEqual([390, 1280])
+        expect(closed).toEqual([1])
+      }
+    } finally {
+      errors.mockRestore()
+    }
+  },
+  900,
+)
 
 test('verifyWeb skips non-web projects and diagnoses missing dependencies and build output', async () => {
   const dir = root()

@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { extname, join, relative, resolve, sep } from 'node:path'
-import type { Browser, Page } from 'playwright'
+import type { Page } from 'playwright'
 import { parseJson, z } from '../boundary/index.ts'
 import { BROWSER_UNAVAILABLE_EXIT, launchBrowser } from '../browser/launch.ts'
 import { webText } from '../prompts/run-text.ts'
@@ -181,11 +181,37 @@ export interface WebFindings {
 
 class BrowserUnavailable extends Error {}
 
+class InspectionTimeout extends BrowserUnavailable {
+  constructor(
+    ms: number,
+    readonly location: string,
+  ) {
+    super(`no response in ${Math.round(ms / 1000)} s: ${location}`)
+  }
+}
+
+type InspectionStep = <T>(name: string, work: () => Promise<T>) => Promise<T>
+
+interface InspectionPolicy {
+  timeoutMs?: number
+  remainingMs?(): number
+  replaceBrowser?(timeout: InspectionTimeout): Promise<WebBrowser>
+  recovered?(location: string): void
+}
+
+/** Un cuelgue posterior no borra lo que una inspección completa ya encontró roto. */
+function keepErrors(found: string[], error: unknown): unknown {
+  return error instanceof BrowserUnavailable && found.length
+    ? new Error([...found, error.message].join('\n'))
+    : error
+}
+
 export async function inspect(
   url: string,
   outDir: string,
   browser: WebBrowser,
   pages?: string[],
+  policy: InspectionPolicy = {},
 ): Promise<WebFindings> {
   mkdirSync(outDir, { recursive: true })
   const findings: WebFindings = { source: url, errors: [], viewports: [], shots: [] }
@@ -206,90 +232,128 @@ export async function inspect(
     let prefix = slug ? `${slug}-` : ''
     while (prefixes.has(prefix)) prefix = `${index + 1}-${prefix}`
     prefixes.add(prefix)
-    await inspectPage(route === null ? url : target.href, outDir, browser, findings, {
-      label,
-      prefix,
-      following: routes.length - index - 1,
-      shotCounts,
-    })
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 1280, height: 800 },
+    ]) {
+      const { width } = viewport
+      const used = shotCounts.get(width) ?? 0
+      const available = 12 - used
+      const limit = Math.min(available, Math.max(1, available - (routes.length - index - 1)))
+      const run = () =>
+        inspectViewport(route === null ? url : target.href, browser, viewport, label, limit, policy)
+      let result: Awaited<ReturnType<typeof run>>
+      try {
+        result = await run()
+      } catch (error) {
+        if (!(error instanceof InspectionTimeout) || !policy.replaceBrowser)
+          throw keepErrors(findings.errors, error)
+        try {
+          browser = await policy.replaceBrowser(error)
+          result = await run()
+        } catch (again) {
+          throw keepErrors(findings.errors, again)
+        }
+        policy.recovered?.(error.location)
+      }
+      findings.errors.push(...result.errors)
+      if (result.measured) findings.viewports.push(result.measured)
+      for (const [index, screenshot] of result.screenshots.entries()) {
+        const path = join(outDir, `${prefix}${width}-${String(index + 1).padStart(2, '0')}.png`)
+        writeFileSync(path, screenshot)
+        findings.shots.push(path)
+      }
+      shotCounts.set(width, used + result.screenshots.length)
+    }
   }
   return findings
 }
 
-async function inspectPage(
+async function inspectViewport(
   url: string,
-  outDir: string,
   browser: WebBrowser,
-  findings: WebFindings,
-  {
-    label,
-    prefix,
-    following,
-    shotCounts,
-  }: {
-    label: string
-    prefix: string
-    following: number
-    shotCounts: Map<number, number>
-  },
-): Promise<void> {
+  viewport: { width: number; height: number },
+  label: string,
+  limit: number,
+  { timeoutMs = 60_000, remainingMs = () => Infinity }: InspectionPolicy,
+) {
   const origin = new URL(url).origin
   const local = (value: string) => new URL(value, url).origin === origin
   const display = (value: string) => {
     const parsed = new URL(value, url)
     return parsed.origin === origin ? `${parsed.pathname}${parsed.search}` : parsed.href
   }
-  for (const viewport of [
-    { width: 390, height: 844 },
-    { width: 1280, height: 800 },
-  ]) {
-    const { width, height } = viewport
-    let page: Page
-    try {
-      page = await browser.newPage(viewport)
-    } catch (error) {
-      throw new BrowserUnavailable(error instanceof Error ? error.message : String(error))
+  const { width, height } = viewport
+  const budget = Math.min(timeoutMs, remainingMs())
+  const endsAt = performance.now() + budget
+  const controller = new AbortController()
+  const step: InspectionStep = (name, work) => {
+    const timeout = () => {
+      const error = new InspectionTimeout(budget, `${width}px / stuck at ${name}`)
+      controller.abort(error)
+      return error
     }
-    const record = (error: string) => findings.errors.push(label ? `${label}: ${error}` : error)
-    try {
-      page.on('console', (message) => {
-        if (message.type() === 'error') record(`${width}px console: ${message.text()}`)
-      })
-      page.on('pageerror', (error) => record(`${width}px console: ${error.message}`))
-      page.on('response', (response) => {
-        if (response.status() >= 400 && local(response.url()))
-          record(`${width}px HTTP ${response.status()}: ${display(response.url())}`)
-      })
-      page.on('requestfailed', (request) => {
-        const error = request.failure()?.errorText ?? ''
-        if (local(request.url()) && !error.includes('net::ERR_ABORTED'))
-          record(`${width}px request failed: ${display(request.url())} ${error}`)
-      })
-      await page.goto(url, { waitUntil: 'load', timeout: 30_000 })
-      const idle = () => page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {})
-      await idle()
-      await waitForVisibleContent(page)
-      // The 12-shot cap limits files, not the walk: lazy images below it must still enter the viewport.
-      const used = shotCounts.get(width) ?? 0
-      const available = 12 - used
-      const limit = Math.min(available, Math.max(1, available - following))
-      let screens = 0
-      for (let step = 0; step < 60; step++) {
-        if (screens < limit) {
-          const path = join(outDir, `${prefix}${width}-${String(screens + 1).padStart(2, '0')}.png`)
-          await page.screenshot({ path })
-          shotCounts.set(width, used + ++screens)
-          findings.shots.push(path)
-        }
-        const end = await page.evaluate(
-          () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1,
+    const remaining = Math.ceil(endsAt - performance.now())
+    if (remaining <= 0) throw timeout()
+    return within(work(), remaining, timeout)
+  }
+  const errors: string[] = []
+  // Playwright can still return a screenshot after the deadline. Only publish completed attempts.
+  const screenshots: Buffer[] = []
+  let measurement: WebFindings['viewports'][number] | undefined
+  let page: Page
+  try {
+    page = await step('newPage', () => browser.newPage(viewport))
+  } catch (error) {
+    if (error instanceof InspectionTimeout) throw error
+    throw new BrowserUnavailable(error instanceof Error ? error.message : String(error))
+  }
+  const record = (error: string) => errors.push(label ? `${label}: ${error}` : error)
+  const recordFailure = (error: unknown) => {
+    if (error instanceof InspectionTimeout) throw error
+    record(
+      `${width}px inspection failed: ${error instanceof Error ? error.message : String(error)}`,
+    )
+  }
+  try {
+    page.on('console', (message) => {
+      if (message.type() === 'error') record(`${width}px console: ${message.text()}`)
+    })
+    page.on('pageerror', (error) => record(`${width}px console: ${error.message}`))
+    page.on('response', (response) => {
+      if (response.status() >= 400 && local(response.url()))
+        record(`${width}px HTTP ${response.status()}: ${display(response.url())}`)
+    })
+    page.on('requestfailed', (request) => {
+      const error = request.failure()?.errorText ?? ''
+      if (local(request.url()) && !error.includes('net::ERR_ABORTED'))
+        record(`${width}px request failed: ${display(request.url())} ${error}`)
+    })
+    await step('goto', () => page.goto(url, { waitUntil: 'load', timeout: 30_000 }))
+    const idle = () =>
+      step('idle', () => page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {}))
+    await idle()
+    await step('idle', () => waitForVisibleContent(page, { signal: controller.signal }))
+    // The 12-shot cap limits files, not the walk: lazy images below it must still enter the viewport.
+    for (let index = 1; index <= 60; index++) {
+      if (screenshots.length < limit)
+        screenshots.push(
+          await step(`screenshot ${screenshots.length + 1}`, () => page.screenshot()),
         )
-        if (end) break
-        await page.evaluate((distance) => window.scrollBy(0, distance), height * 0.85)
-        await page.waitForTimeout(350)
-      }
-      await idle()
-      const measured = await page.evaluate(() => {
+      const end = await step(`scroll ${index}`, () =>
+        page.evaluate(
+          () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1,
+        ),
+      )
+      if (end) break
+      await step(`scroll ${index}`, () =>
+        page.evaluate((distance) => window.scrollBy(0, distance), height * 0.85),
+      )
+      await step(`scroll ${index}`, () => page.waitForTimeout(350))
+    }
+    await idle()
+    const measured = await step('measure', () =>
+      page.evaluate(() => {
         const images = Array.from(document.images).filter((image) => image.getAttribute('src'))
         const anchors = Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'))
           .map((a) => a.getAttribute('href') ?? '')
@@ -317,55 +381,54 @@ async function inspectPage(
             (a) => a.getAttribute('href') ?? '',
           ),
         }
-      })
-      for (const image of measured.brokenImages) record(`${width}px broken image ${image}`)
-      if (measured.scrollWidth - measured.innerWidth > 1)
-        record(
-          `${width}px horizontal overflow: content ${measured.scrollWidth}px wide in a ${measured.innerWidth}px window`,
-        )
-      if (measured.blank) record(`${width}px blank page`)
-      for (const anchor of measured.anchors) record(`link ${anchor} has no target`)
-      findings.viewports.push({
-        width,
-        images: measured.images,
-        links: measured.links.length,
-        screens,
-      })
-      if (width === 1280) {
-        const paths = new Set<string>()
-        for (const href of measured.links) {
-          if (href.startsWith('#')) continue
-          let link: URL
-          try {
-            link = new URL(href, url)
-          } catch {
-            continue
-          }
-          if (link.origin !== origin || paths.has(link.pathname)) continue
-          paths.add(link.pathname)
-          try {
-            const response = await page.request.get(link.href)
-            try {
-              if (response.status() >= 400) record(`GET ${link.pathname} → ${response.status()}`)
-            } finally {
-              await response.dispose()
-            }
-          } catch (error) {
-            record(
-              `GET ${link.pathname}: ${error instanceof Error ? error.message : String(error)}`,
-            )
-          }
-          if (paths.size >= 30) break
-        }
-      }
-    } catch (error) {
+      }),
+    )
+    for (const image of measured.brokenImages) record(`${width}px broken image ${image}`)
+    if (measured.scrollWidth - measured.innerWidth > 1)
       record(
-        `${width}px inspection failed: ${error instanceof Error ? error.message : String(error)}`,
+        `${width}px horizontal overflow: content ${measured.scrollWidth}px wide in a ${measured.innerWidth}px window`,
       )
-    } finally {
-      await page.close()
+    if (measured.blank) record(`${width}px blank page`)
+    for (const anchor of measured.anchors) record(`link ${anchor} has no target`)
+    measurement = {
+      width,
+      images: measured.images,
+      links: measured.links.length,
+      screens: screenshots.length,
     }
+    if (width === 1280) {
+      const paths = new Set<string>()
+      for (const href of measured.links) {
+        if (href.startsWith('#')) continue
+        let link: URL
+        try {
+          link = new URL(href, url)
+        } catch {
+          continue
+        }
+        if (link.origin !== origin || paths.has(link.pathname)) continue
+        paths.add(link.pathname)
+        try {
+          const response = await step(`GET ${link.pathname}`, () => page.request.get(link.href))
+          try {
+            if (response.status() >= 400) record(`GET ${link.pathname} → ${response.status()}`)
+          } finally {
+            await step(`GET ${link.pathname}`, () => response.dispose())
+          }
+        } catch (error) {
+          if (error instanceof InspectionTimeout) throw error
+          record(`GET ${link.pathname}: ${error instanceof Error ? error.message : String(error)}`)
+        }
+        if (paths.size >= 30) break
+      }
+    }
+  } catch (error) {
+    recordFailure(error)
+  } finally {
+    if (!controller.signal.aborted)
+      await step('close', async () => page.close()).catch(recordFailure)
   }
+  return { errors, screenshots, measured: measurement }
 }
 
 export function summarize(findings: WebFindings): { exitCode: number; text: string } {
@@ -415,10 +478,15 @@ export interface WebCriterionInput {
  */
 export async function waitForVisibleContent(
   page: Pick<Page, 'evaluate' | 'waitForTimeout'>,
-  { pollMs = 500, maxMs = 15_000 }: { pollMs?: number; maxMs?: number } = {},
+  {
+    pollMs = 500,
+    maxMs = 15_000,
+    signal,
+  }: { pollMs?: number; maxMs?: number; signal?: AbortSignal } = {},
 ): Promise<void> {
   let previous: string | null = null
   for (let waited = 0; waited <= maxMs; waited += pollMs) {
+    signal?.throwIfAborted()
     // Una navegación del propio loader destruye el contexto: se vuelve a leer en la siguiente vuelta.
     const state = await page
       .evaluate(() => {
@@ -439,6 +507,7 @@ export async function waitForVisibleContent(
         return { text: document.body?.innerText.trim() ?? '', covered }
       })
       .catch(() => undefined)
+    signal?.throwIfAborted()
     if (state !== undefined && typeof (state as { text?: unknown } | null)?.text !== 'string')
       return
     if (state) {
@@ -561,16 +630,17 @@ export async function evaluateCriteria(
 }
 
 /** `page.evaluate` and `browser.close` have no timeout of their own: a stuck browser would hang the task. */
-async function within<T>(work: Promise<T>, ms: number): Promise<T> {
+async function within<T>(
+  work: Promise<T>,
+  ms: number,
+  timeout = () => new BrowserUnavailable(`no response in ${Math.round(ms / 1000)} s`),
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     return await Promise.race([
       work,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new BrowserUnavailable(`no response in ${Math.round(ms / 1000)} s`)),
-          ms,
-        )
+        timer = setTimeout(() => reject(timeout()), ms)
       }),
     ])
   } finally {
@@ -627,14 +697,15 @@ export async function verifyWeb(options: {
   outDir: string
   build: boolean
   browser?: WebBrowser
+  createBrowser?: () => Promise<WebBrowser>
   criteria?: WebCriterionInput[]
   pages?: string[]
   pageOutputs?: string[]
   browserTimeoutMs?: number
+  inspectionTimeoutMs?: number
+  browserCloseTimeoutMs?: number
 }): Promise<{ exitCode: number; text: string }> {
-  const { root, outDir, build, browserTimeoutMs = 300_000 } = options
-  let endsAt = 0
-  const deadline = () => Math.max(1, endsAt - Date.now())
+  const { root, outDir, build, browserTimeoutMs = 300_000, browserCloseTimeoutMs = 5_000 } = options
   const criteria = options.criteria ?? []
   const project = detectWeb(root)
   // Un criterio que no se pudo comprobar falla: no se da por bueno lo que nadie miró.
@@ -679,45 +750,91 @@ export async function verifyWeb(options: {
     return failed(webText('no-index'))
   }
   let browser = options.browser
+  const createBrowser =
+    options.createBrowser ??
+    (options.browser
+      ? undefined
+      : async () => {
+          const { browser } = await launchBrowser()
+          return {
+            newPage: (viewport: Parameters<WebBrowser['newPage']>[0]) =>
+              browser.newPage({ viewport, serviceWorkers: 'block' }),
+            close: () => browser.close(),
+          }
+        })
+  const endsAt = performance.now() + browserTimeoutMs
+  const remainingMs = () => Math.max(0, Math.ceil(endsAt - performance.now()))
+  const closeBrowser = async (current: WebBrowser) => {
+    try {
+      const pending = current.close()
+      const ms = Math.min(remainingMs(), browserCloseTimeoutMs)
+      if (ms > 0) await within(pending, ms)
+      else void pending.catch(() => {})
+    } catch {}
+  }
+  const openBrowser = async (create: () => Promise<WebBrowser>) => {
+    const pending = Promise.resolve().then(create)
+    try {
+      return await within(pending, remainingMs())
+    } catch (error) {
+      // A launch that finishes after the total deadline still owns a browser.
+      if (error instanceof BrowserUnavailable) void pending.then(closeBrowser, () => {})
+      throw new BrowserUnavailable(error instanceof Error ? error.message : String(error))
+    }
+  }
+  const recoveries: string[] = []
+  const withRecoveries = (result: { exitCode: number; text: string }) => ({
+    ...result,
+    text: [result.text, ...recoveries].join('\n'),
+  })
   let server: ReturnType<typeof serveStatic> | undefined
   try {
-    if (!browser) {
-      let chromiumBrowser: Browser
-      try {
-        chromiumBrowser = (await launchBrowser()).browser
-      } catch (error) {
-        return unavailable(error instanceof Error ? error.message : String(error))
-      }
-      browser = {
-        newPage: (viewport) => chromiumBrowser.newPage({ viewport, serviceWorkers: 'block' }),
-        close: () => chromiumBrowser.close(),
-      }
-    }
+    if (!browser && createBrowser) browser = await openBrowser(createBrowser)
+    if (!browser) throw new BrowserUnavailable('no browser')
     server = serveStatic(dir)
-    endsAt = Date.now() + browserTimeoutMs
     const pages = options.pageOutputs
       ? servedTaskWebPages(options.pageOutputs, dir, root)
       : options.pages
-    const findings = await within(inspect(server.url, outDir, browser, pages), deadline())
+    const findings = await inspect(server.url, outDir, browser, pages, {
+      timeoutMs: options.inspectionTimeoutMs,
+      remainingMs,
+      replaceBrowser:
+        createBrowser &&
+        (async (timeout) => {
+          if (browser) await closeBrowser(browser)
+          browser = undefined
+          if (remainingMs() === 0) throw timeout
+          browser = await openBrowser(createBrowser)
+          return browser
+        }),
+      recovered: (location) => {
+        const line = `recovered: ${location}`
+        recoveries.push(line)
+        console.error(line)
+      },
+    })
     findings.source = `${relative(root, dir) || '.'}/`
     const summary = summarize(findings)
-    if (criteria.length === 0) return summary
+    if (criteria.length === 0) return withRecoveries(summary)
     const judged = await within(
       evaluateCriteria(server.url, browser, withDefaultWebPath(criteria, pages), pages),
-      deadline(),
+      remainingMs(),
     )
-    return {
+    return withRecoveries({
       exitCode: summary.exitCode || judged.failed ? 1 : 0,
       text: [summary.text, ...judged.lines].join('\n'),
-    }
+    })
   } catch (error) {
-    if (error instanceof BrowserUnavailable) return unavailable(error.message)
-    return failed(error instanceof Error ? error.message : String(error))
+    return withRecoveries(
+      error instanceof BrowserUnavailable
+        ? unavailable(error.message)
+        : failed(error instanceof Error ? error.message : String(error)),
+    )
   } finally {
     try {
       server?.stop()
     } finally {
-      if (browser) await within(browser.close(), 5_000).catch(() => {})
+      if (browser) await closeBrowser(browser)
     }
   }
 }
