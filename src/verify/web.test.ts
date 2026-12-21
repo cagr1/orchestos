@@ -387,6 +387,20 @@ test('verifyWeb skips unavailable browsers and closes them', async () => {
   spy.mockRestore()
 })
 
+test('verifyWeb gives up on a browser that never answers', async () => {
+  const dir = root()
+  writeFileSync(join(dir, 'index.html'), 'hello')
+  const browser: WebBrowser = { newPage: () => new Promise(() => {}), close: async () => {} }
+  const result = await verifyWeb({
+    root: dir,
+    outDir: root(),
+    build: false,
+    browser,
+    browserTimeoutMs: 50,
+  })
+  expect(result.text).toContain('browser unavailable: no response')
+}, 2_000)
+
 test('verifyWeb skips non-web projects and diagnoses missing dependencies and build output', async () => {
   const dir = root()
   const options = { root: dir, outDir: root(), build: true }

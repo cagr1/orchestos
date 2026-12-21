@@ -551,6 +551,24 @@ export async function evaluateCriteria(
   return { failed: fail.length > 0, lines: [...pass, ...fail] }
 }
 
+/** `page.evaluate` and `browser.close` have no timeout of their own: a stuck browser would hang the task. */
+async function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new BrowserUnavailable(`no response in ${Math.round(ms / 1000)} s`)),
+          ms,
+        )
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export async function verifyWeb(options: {
   root: string
   outDir: string
@@ -559,8 +577,11 @@ export async function verifyWeb(options: {
   criteria?: WebCriterionInput[]
   pages?: string[]
   pageOutputs?: string[]
+  browserTimeoutMs?: number
 }): Promise<{ exitCode: number; text: string }> {
-  const { root, outDir, build } = options
+  const { root, outDir, build, browserTimeoutMs = 300_000 } = options
+  let endsAt = 0
+  const deadline = () => Math.max(1, endsAt - Date.now())
   const criteria = options.criteria ?? []
   const project = detectWeb(root)
   // Un criterio que no se pudo comprobar falla: no se da por bueno lo que nadie miró.
@@ -657,18 +678,17 @@ export async function verifyWeb(options: {
       }
     }
     server = serveStatic(dir)
+    endsAt = Date.now() + browserTimeoutMs
     const pages = options.pageOutputs
       ? servedTaskWebPages(options.pageOutputs, dir, root)
       : options.pages
-    const findings = await inspect(server.url, outDir, browser, pages)
+    const findings = await within(inspect(server.url, outDir, browser, pages), deadline())
     findings.source = `${relative(root, dir) || '.'}/`
     const summary = summarize(findings)
     if (criteria.length === 0) return summary
-    const judged = await evaluateCriteria(
-      server.url,
-      browser,
-      withDefaultWebPath(criteria, pages),
-      pages,
+    const judged = await within(
+      evaluateCriteria(server.url, browser, withDefaultWebPath(criteria, pages), pages),
+      deadline(),
     )
     return {
       exitCode: summary.exitCode || judged.failed ? 1 : 0,
@@ -681,7 +701,7 @@ export async function verifyWeb(options: {
     try {
       server?.stop()
     } finally {
-      await browser?.close()
+      if (browser) await within(browser.close(), 5_000).catch(() => {})
     }
   }
 }
