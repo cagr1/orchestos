@@ -104,10 +104,10 @@ it('creates ordered chains per turn, deduplicates tool calls, validates all and 
       const { uninstrumentedReadAudit } = await import('./src/run/read-audit.ts')
       const { readCliModelCatalogsCached } = await import('./src/dashboard/chat-cli-models.ts')
       await readCliModelCatalogsCached({ read: async () => [] })
-      let draftCalls = 0
-      spyOn(projectHandler, 'buildNaturalDraft').mockImplementation(async () => {
-        draftCalls++
-        return { id: 'draft', description: 'Unused', taskClass: 'code', skillOptions: [] }
+      let classificationCalls = 0
+      spyOn(projectHandler, 'classifyTaskProposal').mockImplementation(async () => {
+        classificationCalls++
+        return { id: 'draft', taskClass: 'implement', skillOptions: [] }
       })
       const launches = []
       spyOn(tasksHandler, 'spawnTaskRun').mockImplementation((...args) => {
@@ -153,7 +153,7 @@ it('creates ordered chains per turn, deduplicates tool calls, validates all and 
           return { text: 'Proposed.', resultLabel: 'fixture', inputTokens: 1, outputTokens: 1, readAudit: uninstrumentedReadAudit() }
         }
         const beforeLaunch = launches.length
-        const beforeDraft = draftCalls
+        const beforeClassification = classificationCalls
         const response = await handleApiChat(new Request('http://localhost/api/chat?project=' + project.id, { method: 'POST', body: JSON.stringify({ sessionId: session.id, message: 'Build three files' }) }))
         const payload = await response.json()
         assert.equal(response.status, 200, JSON.stringify(payload))
@@ -165,14 +165,14 @@ it('creates ordered chains per turn, deduplicates tool calls, validates all and 
             assert.equal(tasks[0].status, 'pending')
           } else assert.equal(payload.autoTaskSkipped, true)
           assert.equal(launches.length, beforeLaunch)
-          assert.equal(draftCalls, beforeDraft + 1)
+          assert.equal(classificationCalls, beforeClassification + 1)
           continue
         }
         if (scenario === 'invalid') {
           assert.equal(tasks.length, 0)
           assert.match(payload.autoTask.error, /create_task:/)
           assert.equal(launches.length, beforeLaunch)
-          assert.equal(draftCalls, beforeDraft)
+          assert.equal(classificationCalls, beforeClassification)
           continue
         }
         const expectedCount = scenario === 'nine' ? 8 : scenario === 'duplicate' ? 1 : scenario === 'ignored' ? 2 : 3
@@ -183,7 +183,7 @@ it('creates ordered chains per turn, deduplicates tool calls, validates all and 
         assert.deepEqual(tasks.map(t => t.depends_on), ids.map((_, i) => i ? [ids[i - 1]] : []))
         assert.deepEqual(payload.autoTask.queued, ids.slice(1))
         assert.doesNotMatch(payload.text, /Run requested for task/)
-        assert.equal(draftCalls, beforeDraft + 1)
+        assert.equal(classificationCalls, beforeClassification + 1)
         assert.ok(tasks.every(t => t.status === 'pending'))
         const keptProposals = proposals.filter(p => scenario !== 'ignored' || p.outputs[0] !== 'file-1.txt').slice(0, expectedCount)
         assert.deepEqual(tasks.map(t => t.description), keptProposals.map(p => p.description))

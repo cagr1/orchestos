@@ -1,13 +1,18 @@
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
-import { readBody, z } from '../../boundary/index.ts'
+import { parseJson, readBody, z } from '../../boundary/index.ts'
 import { loadOrcheConfig } from '../../config/load.ts'
 import type { RoleAssignment } from '../../config/schema.ts'
 import { refreshProjectContext } from '../../context/load.ts'
 import { buildProfile } from '../../detect/profile.ts'
 import { generateAgentsMd } from '../../generators/agents-md.ts'
 import { generateContextJson } from '../../generators/context-json.ts'
-import { renderDraftReply, renderDraftSystem } from '../../prompts/gen-text.ts'
+import type { CreateTaskArgs } from '../../mcp/server.ts'
+import {
+  renderClassifyProposal,
+  renderDraftReply,
+  renderDraftSystem,
+} from '../../prompts/gen-text.ts'
 import type { TaskClass } from '../../router/classify.ts'
 import { roleClient } from '../../router/role-runner.ts'
 import { git } from '../../run/sandbox.ts'
@@ -308,6 +313,67 @@ async function buildNaturalDraft(
     skillCandidates,
     skillOptions,
     taskClass: parseDraftTaskClass(draft.task_class),
+  }
+}
+
+const taskProposalClassification = z.object({
+  id: z.string(),
+  task_class: z.unknown().optional(),
+  skill_candidates: z.unknown().optional(),
+})
+
+export async function classifyTaskProposal(
+  proposals: Pick<CreateTaskArgs, 'description' | 'outputs' | 'acceptance_criteria'>[],
+  root: string,
+  signal?: AbortSignal,
+  orchestratorFallback?: RoleAssignment,
+): Promise<Pick<NaturalDraft, 'id' | 'taskClass' | 'skillOptions'> | undefined> {
+  try {
+    let existingIds: string[] = []
+    try {
+      existingIds = loadTasks(root).tasks.map(({ id }) => id)
+    } catch {}
+
+    const skills = listAllSkillCandidates(root)
+    const system = renderClassifyProposal(
+      existingIds,
+      skills.map(({ id, description }) => `- ${id} — ${description}`),
+    )
+    const orchestrator = roleClient(
+      loadOrcheConfig(root),
+      'orchestrator',
+      { cwd: root },
+      orchestratorFallback,
+    )
+    const { text } = await orchestrator.provider.chat({
+      model: orchestrator.model,
+      system,
+      messages: [{ role: 'user', content: JSON.stringify(proposals) }],
+      signal,
+    })
+    const parsed = parseJson(taskProposalClassification, text)
+    if (!parsed.ok) return undefined
+    const classification = parsed.data
+    const id = classification.id
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 64)
+    if (!id) return undefined
+    const candidates = Array.isArray(classification.skill_candidates)
+      ? classification.skill_candidates
+      : []
+    return {
+      id,
+      taskClass: parseDraftTaskClass(classification.task_class),
+      skillOptions: skills
+        .filter((skill) => candidates.includes(skill.id))
+        .map(({ id, name, description }) => ({ id, name, description })),
+    }
+  } catch {
+    signal?.throwIfAborted()
+    return undefined
   }
 }
 

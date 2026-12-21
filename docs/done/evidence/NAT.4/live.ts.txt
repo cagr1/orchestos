@@ -1,0 +1,14 @@
+import { join } from 'node:path'
+const repo = process.argv[2]
+const root = process.argv[3]
+const { buildNaturalDraft, classifyTaskProposal } = await import(join(repo, 'src/dashboard/handlers/project.ts'))
+const { loadTasks } = await import(join(repo, 'src/tasks/loader.ts'))
+const t = loadTasks(root).tasks[0]
+const proposal = { description: t.description, outputs: t.output, acceptance_criteria: t.acceptance_criteria ?? [] }
+const t0 = performance.now()
+const before = await buildNaturalDraft(t.description, root, { history: [], assistantReply: '' })
+const t1 = performance.now()
+const after = await classifyTaskProposal([proposal], root)
+const t2 = performance.now()
+const pick = (d: any) => d && { id: d.id, taskClass: d.taskClass, skills: d.skillOptions?.map((s: any) => s.id) }
+console.log(JSON.stringify({ task: t.id, before: { ...pick(before), ms: Math.round(t1 - t0) }, after: { ...pick(after), ms: Math.round(t2 - t1) } }, null, 1))

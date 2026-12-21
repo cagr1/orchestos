@@ -1,4 +1,5 @@
 import agentsMd from './gen/agents-md.md' with { type: 'text' }
+import classifyProposal from './gen/classify-proposal.md' with { type: 'text' }
 import curatorRetry from './gen/curator-retry.md' with { type: 'text' }
 import curatorSystem from './gen/curator-system.md' with { type: 'text' }
 import cutHandoffNext from './gen/cut-handoff-next.md' with { type: 'text' }
@@ -104,6 +105,8 @@ export function renderDraftSystem(parts: {
     followup: hasContext ? `${fill(draftFollowup)}\n` : '',
   })
 }
+export const renderClassifyProposal = (ids: string[], skills: string[]) =>
+  fill(classifyProposal, { ids: ids.join(', '), skills: skills.join('\n') })
 export const renderDraftReply = (input: string, reply: string) => fill(draftReply, { input, reply })
 
 export const renderProviderPing = () => fill(providerPing)

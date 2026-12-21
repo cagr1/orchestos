@@ -20,7 +20,9 @@ async function isolated(body: string): Promise<any> {
       if (existsSync(${JSON.stringify(join(home, 'proposal.json'))})) {
         console.log(JSON.stringify({ type: 'assistant', message: { content: [
           { type: 'text', text: 'Task proposed.' },
-          { type: 'tool_use', id: 'toolu_fake', name: 'mcp__orchestos__create_task', input: JSON.parse(readFileSync(${JSON.stringify(join(home, 'proposal.json'))}, 'utf8')) },
+          ...[JSON.parse(readFileSync(${JSON.stringify(join(home, 'proposal.json'))}, 'utf8'))].flat().map((input, i) => (
+            { type: 'tool_use', id: 'toolu_fake' + i, name: 'mcp__orchestos__create_task', input }
+          )),
         ] } }))
       }
       console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'Task proposed.', session_id: 'fake-session', usage: { input_tokens: 1, output_tokens: 1 }, total_cost_usd: 0, num_turns: 1 }))
@@ -62,16 +64,20 @@ async function isolated(body: string): Promise<any> {
         viaClaude = true
       }
       let draftOutput = ['existing.txt']
+      let invalidClassification = false
+      const classificationRequests = []
       let beforeResponse = () => {}
       globalThis.fetch = async (url, init) => {
         if (String(url).includes('11434')) return new Response('{}', { status: 503 })
         const payload = JSON.parse(init.body)
         const system = payload.messages.find(m => m.role === 'system')?.content || ''
         calls++
-        const content = system.includes('skill_candidates')
-          ? JSON.stringify({ id: 'draft-id', description: 'Modify existing fixture', output: draftOutput, executor: 'openrouter', skill_candidates: [] })
+        const isDraft = system.includes('skill_candidates')
+        if (isDraft) classificationRequests.push(payload.messages)
+        const content = isDraft
+          ? JSON.stringify({ id: invalidClassification ? 123 : 'Draft ID', task_class: 'fix', description: 'Modify existing fixture', output: draftOutput, executor: 'openrouter', skill_candidates: ['fixture-skill-0', 'invented-skill'] })
           : 'fixture response'
-        if (!system.includes('skill_candidates')) await beforeResponse()
+        if (!isDraft) await beforeResponse()
         return new Response(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 1, completion_tokens: 1 } }))
       }
       const session = createChatSession({ projectId: 'fixture', agent: 'api', mode: 'code' })
@@ -102,6 +108,97 @@ async function isolated(body: string): Promise<any> {
     rmSync(home, { recursive: true, force: true })
   }
 }
+
+it('classifies a create_task proposal without historical descriptions or skill rules and falls back on invalid JSON fields', async () => {
+  const result = await isolated(`
+    const { spyOn } = await import('bun:test')
+    const { stringify } = await import('yaml')
+    const catalog = await import('./src/skills/catalog.ts')
+    const { loadTasks, mutateTasks } = await import('./src/tasks/loader.ts')
+    const { handleApiNatural } = await import('./src/dashboard/handlers/project.ts')
+    writeFileSync(taskFilePath(root), stringify({
+      version: 1, project: 'fixture',
+      tasks: Array.from({ length: 15 }, (_, i) => ({
+        id: 'historical-' + i, description: ('HISTORICAL DESCRIPTION ' + i + ' ').repeat(200),
+        output: ['existing.txt'], status: 'pending', retry_count: 0,
+      })),
+    }))
+    mkdirSync(join(root, 'skills'))
+    for (let i = 0; i < 10; i++) {
+      const id = 'fixture-skill-' + i
+      writeFileSync(join(root, 'skills', id + '.yaml'), stringify({
+        id, version: '1.0.0', name: 'Fixture skill ' + i, description: 'Short description ' + i,
+        instructions: 'SKILL BODY', targets: ['claude'],
+        when_to_use: [('LONG SKILL RULE ' + i + ' ').repeat(200)],
+      }))
+    }
+    const candidates = catalog.listAllSkillCandidates(root).filter(({ id }) => id.startsWith('fixture-skill-'))
+    spyOn(catalog, 'listAllSkillCandidates').mockReturnValue(candidates)
+    const criteria = ['Verify the fixture']
+    useTaskTool({ title: 'Modify fixture', description: 'Repair the fixture', outputs: ['existing.txt'], acceptance_criteria: criteria })
+    const legacyChat = () => request('legacy', { sessionId: undefined, agent: 'claude' })
+    const classified = await legacyChat()
+    invalidClassification = true
+    const fallback = await legacyChat()
+    invalidClassification = false
+    const natural = await handleApiNatural(new Request('http://localhost/api/natural', {
+      method: 'POST', body: JSON.stringify({ input: 'Repair the fixture' }),
+    }), root)
+    const [classification, retry, draft] = classificationRequests
+    const tasks = loadTasks(root).tasks.slice(15)
+    // Sin turno y sin clasificación, un id derivado ocupado con sufijo no corta la cadena.
+    mutateTasks(root, (file) => { file.tasks.push({ id: 'chain-step-2', description: 'x', output: ['existing.txt'], status: 'pending', retry_count: 0 }) })
+    useTaskTool([
+      { title: 'Chain', description: 'Chain step', outputs: ['existing.txt'] },
+      { title: 'Chain next', description: 'Chain next', outputs: ['existing.txt'] },
+    ])
+    invalidClassification = true
+    const chain = await legacyChat()
+    invalidClassification = false
+    const chainIds = loadTasks(root).tasks.map(({ id }) => id).filter((id) => id.startsWith('chain-step'))
+    console.log(JSON.stringify({
+      chain: await chain.json(), chainIds,
+      classified: await classified.json(), fallback: await fallback.json(),
+      natural: await natural.json(), statuses: [classified.status, fallback.status, natural.status],
+      system: classification?.[0].content, messages: classification?.slice(1),
+      retryMessages: retry?.slice(1),
+      draftHasHistory: draft?.[0].content.includes('HISTORICAL DESCRIPTION 14'),
+      draftHasSkillRules: draft?.[0].content.includes('LONG SKILL RULE 9'),
+      tasks,
+    }))
+  `)
+  expect(result.system).not.toContain('HISTORICAL DESCRIPTION')
+  expect(result.system).not.toContain('LONG SKILL RULE')
+  expect(result.system).not.toContain('SKILL BODY')
+  expect(result.system.length).toBeLessThan(3000)
+  expect(result.system).toContain('historical-14')
+  expect(result.system).toContain('fixture-skill-9 — Short description 9')
+  expect(result.messages).toEqual([
+    {
+      role: 'user',
+      content: expect.stringContaining('Repair the fixture'),
+    },
+  ])
+  expect(result.messages[0].content).toContain('existing.txt')
+  expect(result.messages[0].content).toContain('Verify the fixture')
+  expect(result.retryMessages).toEqual(result.messages)
+  expect(result.statuses).toEqual([200, 200, 200])
+  expect(result.classified.autoTask).toMatchObject({ id: 'draft-id', held: true })
+  expect(result.fallback.autoTask).toMatchObject({ id: 'repair-the-fixture', held: true })
+  expect(result.tasks).toHaveLength(2)
+  expect(result.tasks[0]).toMatchObject({
+    id: 'draft-id',
+    task_class: 'fix',
+    skill: 'fixture-skill-0',
+  })
+  expect(result.tasks[1].task_class).toBeUndefined()
+  expect(result.tasks[1].skill).toBeUndefined()
+  expect(result.natural).toMatchObject({ id: 'draft-id', output: ['existing.txt'] })
+  expect(result.draftHasHistory).toBe(true)
+  expect(result.draftHasSkillRules).toBe(true)
+  expect(result.chain.autoTask?.error).toBeUndefined()
+  expect(result.chainIds).toHaveLength(3)
+})
 
 it('rejects concurrent HTTP requests and replays committed results without provider calls', async () => {
   const result = await isolated(`

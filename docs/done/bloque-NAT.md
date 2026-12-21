@@ -29,3 +29,12 @@
   que recibe el subproceso. Gate: tests de argumentos rojo→verde + tarea real de Claude en Full que usó subagente
   (`Agent`), los MCP del usuario y `WebFetch` (`docs/done/evidence/NAT.3/live.log`). Ejecutado por: Codex (criterio) +
   Claude Opus 5.5 (subagentes en Full, display de Codex, gate en vivo).
+- [x] **NAT.4 — Crear una tarea desde el chat ya no paga un borrador de ~23–29k caracteres** (2026-12-21). `create_task`
+  ya trae descripción, outputs y criterios; del borrador solo se usaban id, clase y skill, pero se le mandaba el
+  contexto del proyecto, hasta 15 descripciones completas y el catálogo entero de skills. Ahora `classifyTaskProposal`
+  (`src/dashboard/handlers/project.ts`, prompt en `src/prompts/gen/classify-proposal.md`) recibe la propuesta, los ids
+  existentes y `id — descripción` de cada skill; si falla, id derivado y sin skill. El camino sin propuesta
+  (`handleApiNatural`) no cambia. De paso (qa): sin turno activo, un id ocupado en la segunda tarea de una cadena ya no
+  corta la cadena tras guardar la primera. Gate: tests rojo→verde + en vivo sobre Prueba6: 22 808 → 4 201 caracteres,
+  4,7 → 2,4 s, misma clase y misma skill elegida (`docs/done/evidence/NAT.4/live.log`). Ejecutado por: Codex
+  (criterio) + Claude Opus 5.5 (prompt a archivo, fix de la cadena, gate en vivo).

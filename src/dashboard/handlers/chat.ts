@@ -164,7 +164,7 @@ import {
   unregisterChatTurn,
   waitForChatWork,
 } from './chat-turn-registry.ts'
-import { buildNaturalDraft, dropIgnoredOutputs } from './project.ts'
+import { classifyTaskProposal, dropIgnoredOutputs } from './project.ts'
 import { createTaskRecord, launchTask, spawnTaskRun } from './tasks.ts'
 import { grantVerification, offersVerification } from './verification.ts'
 
@@ -1570,22 +1570,22 @@ async function handleApiChat(
         if (blocker) autoTask = { error: blocker }
         else {
           try {
-            const draft = await buildNaturalDraft(
-              message,
+            const classification = await classifyTaskProposal(
+              proposals.map(({ args: { description, outputs, acceptance_criteria } }) => ({
+                description,
+                outputs,
+                acceptance_criteria,
+              })),
               root,
-              {
-                history,
-                assistantReply: text,
-              },
               signal,
               chatAssignment
                 ? { agent: chatAssignment.agent, model: chatAssignment.model }
                 : undefined,
             )
             signal?.throwIfAborted()
-            const skill = pickAutoSkill(draft.skillOptions, root)
+            const skill = classification && pickAutoSkill(classification.skillOptions, root)
             const createdTasks: Array<{ id: string; existingFiles: string[] }> = []
-            let firstId = draft.id
+            let firstId = classification?.id
             for (const proposal of proposals) {
               const output = dropIgnoredOutputs(root, proposal.args.outputs)
               if (output.length === 0) continue
@@ -1603,8 +1603,8 @@ async function handleApiChat(
                 const existingFiles = output.filter((f: string) => existsSync(join(root, f)))
                 signal?.throwIfAborted()
                 const index = createdTasks.length
-                if (index === 0)
-                  firstId = activeTurnId ? reserveTurnTask(activeTurnId, CHAT_TURN_OWNER) : draft.id
+                if (index === 0 && activeTurnId)
+                  firstId = reserveTurnTask(activeTurnId, CHAT_TURN_OWNER)
                 const id = index === 0 ? firstId : `${firstId}-${index + 1}`
                 const previous = createdTasks.at(-1)
                 const created = createTaskRecord(
@@ -1618,7 +1618,7 @@ async function handleApiChat(
                     ...(proposal.args.level ? { executor_level: proposal.args.level } : {}),
                     ...(proposal.args.needs?.length ? { needs: proposal.args.needs } : {}),
                     approvalMode,
-                    task_class: draft.taskClass,
+                    task_class: classification?.taskClass,
                     ...ruleFields,
                     ...(chatAssignment
                       ? {
@@ -1627,7 +1627,7 @@ async function handleApiChat(
                       : {}),
                     skill,
                   },
-                  { reservedId: activeTurnId !== null || index > 0 },
+                  { reservedId: activeTurnId !== null },
                 )
                 if ('error' in created) {
                   autoTask = { error: created.error }

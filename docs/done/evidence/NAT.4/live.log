@@ -1,0 +1,30 @@
+"--append-system-prompt","<22808 chars>"
+"--append-system-prompt","<4201 chars>"
+{
+ "task": "chat-0c2690b2-87b6-44dd-8fab-66e9142a35ad",
+ "before": {
+  "id": "de-verde-storytelling-landing",
+  "taskClass": "implement",
+  "skills": [
+   "design-brief-inference",
+   "design-tokens",
+   "frontend-design",
+   "qa-structured",
+   "ux-guidelines"
+  ],
+  "ms": 4654
+ },
+ "after": {
+  "id": "landing-storytelling-de-verde",
+  "taskClass": "implement",
+  "skills": [
+   "design-tokens",
+   "frontend-design",
+   "qa-structured",
+   "ux-guidelines"
+  ],
+  "ms": 2446
+ }
+}
+before frontend-design
+after frontend-design

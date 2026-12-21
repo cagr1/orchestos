@@ -24,7 +24,7 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
       `agent_activity`, pero solo con comando abierto o tras 90 s quieto (igual Claude); si solo edita, queda vacía;
       monitor de contexto sin medir en `agentic` multironda y Codex app-server (el dato por turno existe y no llega al
       harness: `tool-call.ts:746`, `codex-app-server.ts:1400`; hallazgo qa 12-19);
-   7. **NAT.3.1 → NAT.5** (`PLAN.md`), en orden (NAT.2 y NAT.3 cerrados 12-21).
+   7. **NAT.3.1 → NAT.5** (`PLAN.md`), en orden (NAT.2–NAT.4 cerrados 12-21; NAT.3.1 espera la decisión de abajo).
    Después: Prueba6 en carpeta vacía, que cierra USO.93.
 2. Pendiente fuera del repo: `delegate` encuadra a `astra` como ejecutor ("no invoques codex/claude"); el cambio
    (prompt de cerebro par) va en `MemoriesMD/method/bin/delegate` cuando se libere su candado.
@@ -39,6 +39,10 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
   `~/.aws/…` y siguen symlinks hacia secretos; Claude no (su `denyRead`). Escribir fuera del proyecto es igual en los
   tres (USO.109). ¿Igualar la protección de secretos para Codex/OpenCode o aceptarlo como en su terminal nativa?
   Recomendación: igualar, porque es la única diferencia entre CLIs que no protege nada a propósito.
+- **NAT.3.1: ¿las reglas `allow` del propio usuario valen dentro de una tarea supervisada?** En su terminal sí:
+  Claude no pregunta lo que el usuario ya permitió. Si valen, NAT.3.1 solo tiene que cerrar el cambio de modo de los
+  subagentes; si no, hay que ignorar los settings del usuario en tareas supervisadas (pierde paridad con el nativo).
+  Recomendación: que valgan; supervisado protege lo que el usuario no decidió.
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.
 - ¿Borrar los rastros de prueba 12-17/18? Mensajes "PRUEBA-DESAPARECE" (chat general y prueba1), 2 sesiones
   "Prueba de OrchestOS (USO.93.1)", tareas `chat-7a5c66af`/`chat-cd32d858` y en prueba1 `notes/live-check*.md`,

@@ -1074,7 +1074,7 @@ describe('CC.2 — chat sessions backend', () => {
         openRouterCalls += 1
         const requestBody = JSON.parse(String(init.body))
         const system = String(requestBody.messages?.[0]?.content ?? '')
-        const content = system.includes('convierte instrucciones en lenguaje natural')
+        const content = system.includes('Clasifica la propuesta de tareas para OrchestOS')
           ? JSON.stringify({ id: 'python-hello-world-script', description: 'Create hello.py', output: ['hello.py'], executor: 'openrouter', skill_candidates: [] })
           : 'No se creó una tarea real porque esta sesión general no tiene un proyecto asociado.'
         return new Response(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 10, completion_tokens: 5 }, model: 'deepseek/deepseek-v4-flash' }), { status: 200 })
@@ -1251,7 +1251,7 @@ describe('CC.2 — chat sessions backend', () => {
         const body = JSON.parse(String(init.body))
         requests.push(body)
         const system = String(body.messages?.[0]?.content ?? '')
-        const content = system.includes('convierte instrucciones en lenguaje natural')
+        const content = system.includes('Clasifica la propuesta de tareas para OrchestOS')
             ? JSON.stringify({ id: 'readme-role-task', description: 'Edit README', output: ['README.md'], executor: 'openrouter', skill_candidates: [] })
             : 'unexpected chat call'
         return new Response(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 10, completion_tokens: 5 }, model: body.model }), { status: 200 })
@@ -1274,7 +1274,7 @@ describe('CC.2 — chat sessions backend', () => {
     expect(result.payload).toMatchObject({ autoTask: { held: true, existingFiles: ['README.md'] } })
     expect(result.tasksYaml).not.toContain('executor_model:')
     expect(result.tasksYaml).not.toContain('engine:')
-    // Solo el borrador (id, skills); el chat lo contesta el CLI y las salidas son las de create_task.
+    // Solo la clasificación pasa por la API. El CLI contesta el chat y propone los outputs.
     expect(result.models).toEqual(['deepseek/deepseek-v4-flash'])
     expect(String((result.payload as { text: string }).text)).toContain('⏸ Created task')
   })
@@ -1306,7 +1306,7 @@ describe('CC.2 — chat sessions backend', () => {
         const body = JSON.parse(String(init.body))
         requests.push(body)
         const system = String(body.messages?.[0]?.content ?? '')
-        const content = system.includes('convierte instrucciones en lenguaje natural')
+        const content = system.includes('Clasifica la propuesta de tareas para OrchestOS')
             ? JSON.stringify({ id: 'new-file-manual-task', description: 'Edit README', output: ['IGNORED.md'], executor: 'openrouter', skill_candidates: [] })
             : 'unexpected chat call'
         return new Response(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 10, completion_tokens: 5 }, model: body.model }), { status: 200 })
@@ -1351,7 +1351,7 @@ describe('CC.2 — chat sessions backend', () => {
       globalThis.fetch = async (_url, init) => {
         const body = JSON.parse(String(init.body))
         const system = String(body.messages?.[0]?.content ?? '')
-        const content = system.includes('convierte instrucciones en lenguaje natural')
+        const content = system.includes('Clasifica la propuesta de tareas para OrchestOS')
             ? JSON.stringify({ id: 'held-readme-task', description: 'Edit README', output: ['README.md'], executor: 'codex', skill_candidates: [] })
             : 'unexpected chat call'
         return new Response(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 10, completion_tokens: 5 }, model: body.model }), { status: 200 })
@@ -1439,7 +1439,7 @@ describe('CC.2 — chat sessions backend', () => {
       globalThis.fetch = async (_url, init) => {
         calls += 1
         const request = JSON.parse(String(init.body))
-        const content = String(request.messages?.[0]?.content).includes('convierte instrucciones en lenguaje natural')
+        const content = String(request.messages?.[0]?.content).includes('Clasifica la propuesta de tareas para OrchestOS')
           ? JSON.stringify({ isTask: false, reason: 'conversational request' })
           : 'respuesta legacy'
         return new Response(JSON.stringify({
