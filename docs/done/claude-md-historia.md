@@ -256,3 +256,10 @@ el candado; ahora cada sesión trabaja en su worktree e integra con `pull --reba
 hasta una poda manual. Cambió el 2026-12-17 (Carlos): VER.2, VER.3 y VER.3.2 seguían en `PLAN.md` como `[x]` tras
 cerrarse y confundían a Carlos y a los agentes. Ahora cerrar = podar de `PLAN.md` y llevar la entrada a
 `docs/done/bloque-<PREFIJO>.md`; el pre-commit bloquea un `[x]` en `PLAN.md`.
+
+## 2026-12-21 — poda de `AGENTS.md` (GO de Carlos)
+
+Versión anterior íntegra: `git show 3d9e6c66:AGENTS.md`. Se quitó historia e instrucciones repetidas. Cambian tres reglas:
+los docs y el plan ya no llevan commit propio salvo al abrir y cortar el lote; se delega por tamaño o capacidad que falta
+(antes "la dificultad cambia el ejecutor, nunca quién escribe"); y la velocidad pasa a ser gate con
+`scripts/norte/report.mjs`. En el protocolo, TypeScript/backend ya no exige `test:coverage` antes del push.

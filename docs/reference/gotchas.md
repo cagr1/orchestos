@@ -58,3 +58,25 @@ cambios ya commiteados). No editar `src/` mientras corre un ejecutor delegado o 
 el dashboard se arranca dentro de Orca hereda su `CODEX_HOME`. `delegate` siempre en background. PNG de
 `docs/done/evidence/` en `.gitignore`. Spec para `criterio`: dar el principio y "caso no cubierto → lo más
 simple y anotarlo"; uno rígido (selectores exactos) lo hizo parar dos veces. `qa` exige spec en archivo, no texto.
+
+## Recetas de pruebas y front
+
+- `ui:gate` sin lista de flujos no corre nada (lista nocturna en `scripts/nightly-ui-gates.ts`). Tras tocar flujos:
+  `bunx biome lint --only=correctness/noUndeclaredVariables scripts/ui-gate/flows`.
+- Flujos: `page.reload` tras registrar el proyecto; ausencia con `ctx.hidden()` o `count() === 0` (`visible()` espera
+  15 s); todo `api()` con scope manda `x-orchestos-project-id` o `?project=none` (sin él escribe en este repo); fin de
+  turno = `settled` no nulo del turno (`waitTurnSettled`) o del lanzamiento (`waitLaunchSettled`), en
+  `scripts/ui-gate/lib.mjs`; todo flujo borra lo que
+  siembra, y el cerebro lo comprueba con una consulta propia a la DB o la API.
+- Fixtures de git: `git -c user.name=… -c user.email=… commit`; si el commit lo hace código de producción, identidad
+  local en el repo temporal. Fixture que escribe un hook: `mkdirSync('.git/hooks', { recursive: true })` antes.
+- Tareas de fixture: `engine: codex` + `executor_model` del roster, nunca `executor: codex`; la tarea debe modificar su
+  output. Fin de run = cambia status, `retryCount` o `runId`.
+- Literal con forma de clave en un test: construirlo con `.join('')`. Columna nueva de `runs` = migración numerada,
+  no `safeAddColumn`.
+- Tailwind: un `\_` dentro de una variante arbitraria va en `String.raw`. `color-mix()` dentro de una propiedad
+  personalizada se rebaja al respaldo: tokens derivados como literales por tema; verificar en `dist/main.css`.
+- La fuente se cambia en `--font-sans` del `@theme` de `index.css`, no en `body`.
+- Gates de color: diferencia de claridad `L*` contra el fondo efectivo del ancestro, con contraprueba que falle; una
+  captura mirada sigue siendo obligatoria.
+- `Button` de solo icono recibe el icono como hijo; con texto, `leadingIcon={Icono}`.

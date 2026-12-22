@@ -56,10 +56,9 @@ o se cambie se mide con esta regla:
   producto (`src/`, `tests/`, `scripts/`, `.claude/hooks/`) salvo **fixes chicos**: si el spec saldría más largo
   que el diff o el archivo ya está en contexto, lo edita él con `Edit` y `qa` (otro proveedor) revisa el diff. Sí
   escribe `PLAN.md`, `NEXT.md`, `AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`, `docs/`. En Claude Code,
-  `.claude/hooks/brain-no-code.js` avisa (no bloquea) pasadas 20 líneas por edición o 40 en la sesión (PROC.3.1, GO
-  de Carlos 2026-12-07); en Codex rige este texto. Versiones anteriores: `docs/done/claude-md-historia.md`.
-- Delegar: el ejecutor es otro modelo (otro CLI o un subagente) que recibe solo el spec. Qué modelo hace cada rol es
-  configuración del operador, no de este repo. La dificultad cambia el ejecutor, nunca quién escribe.
+  `.claude/hooks/brain-no-code.js` avisa (no bloquea) pasadas 20 líneas por edición o 40 en la sesión; en Codex rige este texto.
+- Delegar por tamaño o por capacidad que falta, no por costumbre: si explicarlo cuesta más que hacerlo, se hace. El
+  ejecutor es otro modelo que recibe solo el spec; qué modelo hace cada rol es configuración del operador.
 - Ejecutor: implementa y corre sus tests; no commitea ni toca `PLAN.md`/`NEXT.md`. Su reporte y su `exit 0` no son
   evidencia: el cerebro lee el diff completo, corre `bun run typecheck` (dos tsconfig), audita los `step()` de cada
   flujo y revisa `.orchestos/active-item.json` (scope estrecho → borrarlo al cerrar).
@@ -78,8 +77,8 @@ o se cambie se mide con esta regla:
   borran antes del commit.
 - Trabajo cerrado sin revisor de otro proveedor (ejecutor y cerebro del mismo): decirlo en el commit y en el reporte.
 - Un caso de campo se fecha contra el commit del arreglo antes de presentarlo como evidencia.
-- La evidencia del ítem cerrado va a `docs/done/bloque-<PREFIJO>.md`; `PLAN.md` guarda solo lo abierto.
-- `NEXT.md` se toca solo al cerrar o cortar un lote: orden y trampas vivas, no historia.
+- `NEXT.md` y los docs sueltos no tienen commit propio: un commit de plan al abrir el lote y uno al cortarlo; todo lo
+  demás viaja en el commit del ítem (Carlos, 2026-12-21: 157 de 375 commits en dos semanas eran papeleo).
 - Frontera de seguridad (sandbox, permisos, rutas, ejecución): se cierra solo tras la revisión de un modelo de otro proveedor sin hallazgos altos.
   Preferir fallar cerrado a listas de prohibidos.
 - Texto visible nuevo de UI: declararlo en `Texto visible:` del ítem con por qué no basta un ícono (`ui:text-gate`).
@@ -90,10 +89,8 @@ o se cambie se mide con esta regla:
   `PLAN.md`. Solo entra lo que nace de trabajar un ítem del plan (se corrige dentro de él, se cierra, se poda) y la
   regresión de algo que ya funcionaba. Lo demás va a `IDEAS.md` sin ID; si Carlos propone algo nuevo, se le recuerda
   esta regla. Orden de trabajo: `PLAN.md` § Orden.
-- **Cerrar un ítem = podarlo** (Carlos, 2026-12-17): se quita de `PLAN.md` y su entrada `[x]` con evidencia y
-  `Ejecutado por:` va a `docs/done/bloque-<PREFIJO>.md`, en el mismo `git commit -- <rutas>`. `PLAN.md` nunca guarda
-  un `[x]`: el pre-commit lo bloquea. Solo sigue abierto lo que deja trabajo derivado (un hijo nuevo `[ ]`). El
-  pre-commit reconcilia la DB y avisa (no bloquea) si falta procedencia o gate en vivo. Atajo: `bun run item:close`.
+- **Cerrar un ítem = podarlo**, en el commit de cierre: `PLAN.md` nunca guarda un `[x]` (el pre-commit lo bloquea). Solo
+  sigue abierto lo que deja un hijo nuevo `[ ]`. Atajo: `bun run item:close`.
 - `PLAN.md` se renderiza desde la DB: tras editarlo a mano, `bun run plan:reconcile` una vez antes del commit.
 - Ítem = línea de primer nivel `- [ ] **ID — título.**` con `**` cerrado en la misma línea; el preflight no ve
   sub-ítems con sangría (usar el padre).
@@ -103,59 +100,31 @@ o se cambie se mide con esta regla:
 
 ## Gates y tests
 
-- **Los tests sirven al producto** (PROC.2, Carlos, 2026-12-05). CI (`tsc` + lint + `test:coverage`) es la puerta;
-  la verificación de fondo es NORTE.1 (prompt → web → capturas). Un test que se rompe por un cambio de comportamiento
-  intencional y no protegía nada se borra o se reescribe, no se parchea. Tras push de código, el cerebro corre
-  `test:fast` en segundo plano y mira `gh run list --workflow CI` antes del siguiente ítem (USO.86.1: un push con
-  solo los tests del archivo dejó CI rojo 40 min). Mutación, ui-gates nocturnos y review nocturno, fuera hasta NORTE.1
-  3/3. Antes (2026-09 a 12-04): mutación nocturna, nocturnas de ui-gates y trinquete de cobertura.
-- **Cada prueba corre una vez** (Carlos, 2026-11-08: "pasamos más tiempo en pruebas que en código… no quiero que
-  se corra 3 veces"). Ejecutor: tests del ítem + su flujo nuevo, sin `test:coverage` ni otros flujos. Cerebro: el
-  flujo nuevo **1 vez** + los flujos que cubren los archivos tocados. Al cerrar un cambio de comportamiento, grep de
-  los tests y flujos que lo asumen (CI.86; USO.86.1). Un flujo que falla una vez y pasa al repetir no se repite tres
-  veces: se abre ítem con su evidencia. Antes: el cerebro corría cada flujo nuevo 3 veces y el pre-push 17 flujos.
-- Al trabajar: `bun run test:changed` (solo los tests que importan lo no commiteado, ~8 s; USO.91.2). Suite
-  completa local: `bun run test:fast` (paralelo, ~50-70 s; USO.91.1). `bun run test:coverage` (serie, ~6 min,
-  umbrales y check de restos) solo al cerrar un cambio de marco; CI lo corre en cada push. Nunca `bun test` a secas
+- **Los tests sirven al producto.** CI (`tsc` + lint + `test:coverage`) es la puerta. Un test que se rompe por un cambio
+  intencional y no protegía nada se borra o se reescribe. Tras push de código: `test:fast` en segundo plano y
+  `gh run list --workflow CI` antes del siguiente ítem. Mutación y ui-gates nocturnos, fuera hasta NORTE.1 3/3.
+- **La velocidad es un gate.** Antes de cerrar una etapa de `PLAN.md`, o un cambio del chat, las tareas o sus prompts:
+  `bun scripts/norte/compare.mjs --side A --date <hoy>` y `bun scripts/norte/report.mjs <hoy> 2026-12-21` (exit 1 si un
+  pedido pasa de 1,5 × Claude Code solo). El lado B se repite solo si cambia el modelo.
+- **Cada prueba corre una vez.** Ejecutor: tests del ítem y su flujo nuevo. Cerebro: el flujo nuevo y los que cubren los
+  archivos tocados. Al cambiar un comportamiento, grep de los tests y flujos que lo asumen. Un flujo que falla una vez y
+  pasa al repetir abre ítem con su evidencia.
+- Al trabajar: `bun run test:changed` (~8 s). Suite local: `bun run test:fast` (~60 s). `bun run test:coverage` (~6 min) solo
+  al cerrar un cambio de marco (hooks, gates, harness, arnés), una vez; CI lo corre en cada push. Nunca `bun test` a secas
   sin `--parallel`. Flaky bajo carga (`chat-sessions`, `context-adapters`): repetir en frío antes de culpar al diff.
-  Antes (hasta 12-11): toda verificación completa era `test:coverage`.
 - Gate en vivo con home temporal: `bun run gate:evidence -- --label <gate-id> -- <comando>`. Migra la DB durable antes
   de exportar: una migración sin commitear llega a `~/.orchestos/db.sqlite`.
-- Capturas de gates (Carlos, 2026-11-05): se miran en el `runDir` (`$TMPDIR/ui-gate-<pid>/`) y, ya verificadas, se
-  borran junto con su carpeta. No se versionan imágenes; `.gitignore` las excluye de `docs/done/evidence/`, donde va
-  solo el `result.json` o el log. Antes la regla decía "nunca borrar el temporal a mano"; así se juntaron 1938
-  carpetas (384 MB) y 50 imágenes versionadas.
-- `ui:gate` sin lista de flujos no corre nada (lista nocturna en `scripts/nightly-ui-gates.ts`). Tras tocar flujos:
-  `bunx biome lint --only=correctness/noUndeclaredVariables scripts/ui-gate/flows`.
-- Flujos: `page.reload` tras registrar el proyecto; ausencia con `ctx.hidden()` o `count() === 0` (`visible()` espera
-  15 s); todo `api()` con scope manda `x-orchestos-project-id` o `?project=none` (sin él escribe en este repo); fin de
-  turno = `settled` no nulo del turno (`waitTurnSettled`) o del lanzamiento (`waitLaunchSettled`), en
-  `scripts/ui-gate/lib.mjs` (RUN.3.3, 2026-11-27; antes: la respuesta de `POST /api/chat`); todo flujo borra lo que
-  siembra, y el cerebro lo comprueba con una consulta propia a la DB o la API.
-- Un cambio de marco (hooks, gates, harness, arnés de tests) se cierra con `test:coverage`, una vez.
+- Capturas de gates: se miran en el `runDir` (`$TMPDIR/ui-gate-<pid>/`) y se borran con su carpeta. No se versionan
+  imágenes; a `docs/done/evidence/` va solo el `result.json` o el log.
 - Fix chico del cerebro: con `Edit`; escribir código por Bash da aviso (se ve peor en el diff y no se cuenta).
 - Cambiar un texto que emite el producto (UI, API, CLI, mensajes de error) = `rg "<texto viejo>"` en `src/`,
   `scripts/ui-gate/` y tests; la suite completa la corre el pre-push. Cambiar la forma de una respuesta de API = grepear los fixtures
   `JSON.stringify` de `app/src/api/*.test.ts` (no están tipados).
 - Todo arnés con dashboard de prueba pone `ORCHESTOS_CLAUDE_USAGE_LIVE=0`. Los ui-gates recompilan el `dist/`
   compartido que sirve el dashboard real (4242): avisar a Carlos antes de que mire.
-- Fixtures de git: `git -c user.name=… -c user.email=… commit`; si el commit lo hace código de producción, identidad
-  local en el repo temporal. Fixture que escribe un hook: `mkdirSync('.git/hooks', { recursive: true })` antes.
-- Tareas de fixture: `engine: codex` + `executor_model` del roster, nunca `executor: codex`; la tarea debe modificar su
-  output. Fin de run = cambia status, `retryCount` o `runId`.
-- Literal con forma de clave en un test: construirlo con `.join('')`. Columna nueva de `runs` = migración numerada,
-  no `safeAddColumn`.
 - Lo que dependa de un binario del sistema va detrás de una sonda inyectable (`ToolchainProbe`).
 - macOS no tiene `timeout`: `perl -e 'alarm N; exec @ARGV' …`. Matar procesos por PID, no `pkill -f`.
-
-## Front
-
-- Tailwind: un `\_` dentro de una variante arbitraria va en `String.raw`. `color-mix()` dentro de una propiedad
-  personalizada se rebaja al respaldo: tokens derivados como literales por tema; verificar en `dist/main.css`.
-- La fuente se cambia en `--font-sans` del `@theme` de `index.css`, no en `body`.
-- Gates de color: diferencia de claridad `L*` contra el fondo efectivo del ancestro, con contraprueba que falle; una
-  captura mirada sigue siendo obligatoria.
-- `Button` de solo icono recibe el icono como hijo; con texto, `leadingIcon={Icono}`.
+- **Antes de tocar flujos `ui:gate`, fixtures o CSS**: leer `docs/reference/gotchas.md` § Recetas de pruebas y front.
 
 ## Un árbol, un escritor
 
@@ -174,7 +143,7 @@ o se cambie se mide con esta regla:
   `roadmap check` es determinista: ninguna heurística marca `detected` sin señal real del filesystem o el código.
   Ampliar sus límites a proyectos externos reales espera decisión de Carlos.
 - Costo del revisor QA: lo reporta el adaptador en `ChatResponse.usd`; `null` = sin precio → `—`. Nunca ramas de
-  precio por marca en `harness.ts`. `knownCost` (`src/run/harness.ts:867`; import en `:38`; antes decía `:835`, 2026-11-10) solo entra si el adaptador no informa
+  precio por marca en `harness.ts`. `knownCost` solo entra si el adaptador no informa
   (`undefined`).
 - Skill: un campo de `skills/*.yaml` llega al LLM solo si está en `SkillDef`, `validateSkill()`
   (`src/skills/registry.ts`) y `buildSections()` (`src/skills/targets/_shared.ts`, único renderer; su orden es

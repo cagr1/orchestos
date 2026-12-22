@@ -43,7 +43,7 @@ mocks o la afirmación de otro agente.
 | Cambio | Gates requeridos |
 |---|---|
 | Documentación/reglas | revisión de contradicciones, preflight y diff acotado |
-| TypeScript/backend | typecheck + tests relevantes + `bun run test:coverage` antes del push |
+| TypeScript/backend | typecheck + tests de lo tocado; la suite completa la corre CI |
 | Seguridad/límite de confianza | tests relevantes + `bun run security:gate`; declarar qué puede y no puede hacer cada tool |
 | Dashboard/UI | tests relevantes + dashboard real + navegador real; acción, endpoint, persistencia y estado visible |
 | Configuración | PUT/lectura efectiva + reinicio/recarga + consumidor real; no basta que el YAML cambie |

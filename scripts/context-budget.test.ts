@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { claudeAdapter } from './context-adapters.ts'
 import { budgetStatus, readTranscriptUsage } from './context-budget.ts'
 
 const fixtures = join(import.meta.dir, 'fixtures', 'context-budget')
@@ -135,6 +136,13 @@ describe('context budget', () => {
       level: 'ok',
     })
     expect(budgetStatus({ used: 250_000, window: 1_000_000 })).toEqual({ pct: 25, level: 'warn' })
+  })
+
+  test('Claude avisa sobre lo que cabe de verdad (400 K), no sobre el millón del catálogo', () => {
+    const { thresholds } = claudeAdapter
+    expect(budgetStatus({ used: 159_999, window: 1_000_000, thresholds }).level).toBe('ok')
+    expect(budgetStatus({ used: 160_000, window: 1_000_000, thresholds }).level).toBe('warn')
+    expect(budgetStatus({ used: 260_000, window: 1_000_000, thresholds }).level).toBe('critical')
   })
 
   test('400_000 / 1_000_000 es crítico por tokens', () => {

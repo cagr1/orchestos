@@ -147,7 +147,8 @@ export const DEFAULT_THRESHOLDS: BudgetThresholds = DEFAULT_BUDGET_THRESHOLDS
  */
 export const claudeAdapter: ContextAdapter = {
   id: 'claude',
-  thresholds: DEFAULT_THRESHOLDS,
+  // Claude Code compacta sobre 400 K aunque el catálogo publique 1 M: 40 % y 65 % de lo que de verdad cabe.
+  thresholds: { ...DEFAULT_THRESHOLDS, warnTokens: 160_000, criticalTokens: 260_000 },
   async read(transcriptPath) {
     const usage = readTranscriptUsage(transcriptPath)
     if (!usage) return null
