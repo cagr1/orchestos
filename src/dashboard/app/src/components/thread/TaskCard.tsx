@@ -1,14 +1,8 @@
 import { Check, Copy, RotateCw, Undo2, X } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { stopProjectTask } from '@/api/chat'
-import {
-  type ApprovalDecision,
-  getRun,
-  type PendingApproval,
-  resolveRunApproval,
-  revertRun,
-} from '@/api/runs'
+import { getRun, type PendingApproval, revertRun } from '@/api/runs'
 import { saveConfig } from '@/api/settings'
 import { Button } from '@/components/ui/button'
 import {
@@ -20,22 +14,20 @@ import {
 import { Tooltip } from '@/components/ui/tooltip'
 import { failureKindLabels } from '@/lib/failureKind'
 import { cn } from '@/lib/utils'
-import type { FileDiffEntry, RunItem } from '@/types/orchestos'
+import type { RunItem } from '@/types/orchestos'
 import { StatusBadge } from '../common/StatusBadge'
+import { ApprovalRequests, TaskDiff } from './ApprovalRequests'
 import { agentActivityLabel } from './agentActivity'
-import { createApprovalAnswers } from './approvalAnswers'
 import { PhaseRow } from './PhaseRow'
 import { agentDisplayName, phaseRowItems } from './phaseItems'
 import { ThreadMarkdown } from './ThreadMarkdown'
 import {
-  approvalBlocks,
   approvalModeNotice,
   type TaskCardData,
   type TaskCardReport,
   type TaskCardState,
   taskDetail,
   taskName,
-  taskWorktreeRelativePath,
 } from './taskCards'
 import { useTaskLiveActivity } from './useTaskLiveActivity'
 
@@ -96,29 +88,6 @@ function reportText(report: TaskCardReport, taskId: string): string {
     .join('\n')
   return (
     quote || report.content.replace(new RegExp(`^[✓✗]\\s*Task\\s*\`?${taskId}\`?\\s*`), '').trim()
-  )
-}
-
-function TaskDiff({ diff }: { diff: FileDiffEntry }) {
-  return (
-    <div className="rounded-card border border-app bg-app-surface overflow-hidden text-xs">
-      <div className="px-3 py-2 bg-app-elevated border-b border-app flex items-center justify-between font-mono">
-        <span className="text-app font-medium">{diff.filePath || diff.path}</span>
-        {diff.additions !== undefined || diff.deletions !== undefined ? (
-          <span className="text-emerald-400">
-            <span className="[[data-diff-palette=colorblind]_&]:text-sky-400">
-              +{diff.additions ?? 0}
-            </span>{' '}
-            <span className="[[data-diff-palette=colorblind]_&]:text-orange-400">
-              -{diff.deletions ?? 0}
-            </span>
-          </span>
-        ) : null}
-      </div>
-      <pre className="p-3 bg-app-bg font-mono text-xs text-app overflow-x-auto leading-relaxed">
-        {diff.patch || diff.diff}
-      </pre>
-    </div>
   )
 }
 
@@ -219,24 +188,6 @@ export function TaskCard({
   }
   const [reviewerSet, setReviewerSet] = useState(false)
   const [reviewerError, setReviewerError] = useState('')
-  const [, refreshApprovalAnswers] = useState(0)
-  const approvalAnswers = useMemo(
-    () =>
-      createApprovalAnswers(
-        async (id, decision) => {
-          if (!activeRunId || !projectId) throw new Error('Missing approval run or project')
-          await resolveRunApproval(activeRunId, projectId, id, decision)
-        },
-        () => refreshApprovalAnswers((version) => version + 1),
-      ),
-    [activeRunId, projectId],
-  )
-  const approvalIds = JSON.stringify(
-    card.state === 'running' ? approvals.map((request) => request.approvalId).sort() : [],
-  )
-  useEffect(() => {
-    approvalAnswers.sync(JSON.parse(approvalIds) as string[])
-  }, [approvalAnswers, approvalIds])
   const [copied, setCopied] = useState(false)
   const reduced = useReducedMotion()
   const last = card.reports.at(-1)
@@ -283,11 +234,6 @@ export function TaskCard({
       current = false
     }
   }, [runId, projectId])
-
-  const answerApproval = async (approvalId: string, decision: ApprovalDecision) => {
-    if (!activeRunId || !projectId) return
-    await approvalAnswers.submit(approvalId, decision)
-  }
 
   const undo = async () => {
     if (!runId || !projectId) return
@@ -552,76 +498,12 @@ export function TaskCard({
             ))}
           </div>
         )}
-        {card.state === 'running' &&
-          activeRunId &&
-          approvalBlocks(approvals).map((request) => (
-            <div key={request.approvalId} data-task-approval className="flex flex-col gap-2">
-              <span className="text-xs font-medium text-app">{request.label}</span>
-              {request.kind === 'command' ? (
-                <>
-                  <pre className="p-3 bg-app-bg font-mono text-xs text-app overflow-x-auto leading-relaxed">
-                    {request.detail.command}
-                  </pre>
-                  {request.detail.cwd && (
-                    <div className="font-mono text-xs text-app-muted">{request.detail.cwd}</div>
-                  )}
-                </>
-              ) : (
-                <>
-                  {request.files.length > 0 &&
-                    (!request.detail.diff || request.files.length > 1) && (
-                      <div className="font-mono text-xs text-app-muted">
-                        {request.files.map((file) => (
-                          <div key={file}>{taskWorktreeRelativePath(file)}</div>
-                        ))}
-                      </div>
-                    )}
-                  {request.detail.diff && (
-                    <TaskDiff
-                      diff={{
-                        status: 'modified',
-                        filePath:
-                          request.files.length > 1
-                            ? `${request.files.length} files`
-                            : taskWorktreeRelativePath(request.files[0] ?? ''),
-                        patch: request.detail.diff,
-                      }}
-                    />
-                  )}
-                </>
-              )}
-              <div className="flex items-center gap-2 pt-1">
-                <Button
-                  variant="primary"
-                  leadingIcon={Check}
-                  disabled={approvalAnswers.disabled(request.approvalId)}
-                  onClick={() => void answerApproval(request.approvalId, 'approve')}
-                >
-                  Approve
-                </Button>
-                <Button
-                  variant="secondary"
-                  leadingIcon={X}
-                  disabled={approvalAnswers.disabled(request.approvalId)}
-                  onClick={() => void answerApproval(request.approvalId, 'reject')}
-                >
-                  Reject
-                </Button>
-                <Button
-                  variant="secondary"
-                  disabled={approvalAnswers.disabled(request.approvalId)}
-                  onClick={() => void answerApproval(request.approvalId, 'approve-always')}
-                >
-                  Always approve in this task
-                </Button>
-              </div>
-            </div>
-          ))}
-        {approvalAnswers.error && (
-          <div role="alert" className="text-xs text-app-error">
-            {approvalAnswers.error}
-          </div>
-        )}
+        <ApprovalRequests
+          approvals={card.state === 'running' && activeRunId ? approvals : []}
+          runId={activeRunId}
+          projectId={projectId}
+          allowAlways
+        />
         {card.state === 'running' && (
           <div className="flex items-center gap-2 pt-1">
             <Button variant="secondary" disabled={busy} onClick={() => void stop()}>

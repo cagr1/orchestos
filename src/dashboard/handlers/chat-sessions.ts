@@ -48,6 +48,7 @@ import {
   listSessionMessagesForTurn,
   SessionMessageError,
 } from '../../db/session-messages.ts'
+import { chatTurnApprovals } from '../../run/approvals.ts'
 import { runOneCheck } from '../../run/checks.ts'
 import { cliChatAdapterFor } from '../../run/executors/chat-adapters.ts'
 import { KNOWN_CLIS } from '../../run/executors/cli-registry.ts'
@@ -348,7 +349,10 @@ export function handleApiChatActivity(): Response {
       const session = getChatSession(activity.id)
       if (!session?.project_id || session.archived_at) return []
       const project = getProjectById(session.project_id)
-      return project && !project.removed_at ? [{ ...activity, projectId: project.id }] : []
+      if (!project || project.removed_at) return []
+      const turn = getActiveTurn(activity.id)
+      const approvals = turn ? chatTurnApprovals(turn.id).map((request) => request.approvalId) : []
+      return [{ ...activity, projectId: project.id, ...(approvals.length ? { approvals } : {}) }]
     }),
   )
 }
@@ -489,7 +493,9 @@ export function handleApiChatSessionTimeline(url: URL): Response {
       id: command.id,
     })),
   ].sort((a, b) => a.at.localeCompare(b.at) || ('seq' in a ? a.seq : 0) - ('seq' in b ? b.seq : 0))
+  const activeTurn = getActiveTurn(id)
   return jsonResponse({
+    approvals: activeTurn ? chatTurnApprovals(activeTurn.id) : [],
     live: getLiveText(id),
     turns: turns.map((turn) => ({
       id: turn.id,

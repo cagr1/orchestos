@@ -662,7 +662,7 @@ export function buildClaudeChatArgs(
   const asks = policy.commandApproval
   if (policy.claudeTools.includes('Bash'))
     args.push('--settings', asks ? claudeAskingSettings('Bash') : CLAUDE_TASK_SETTINGS)
-  // The chat has no approval card: its permission tool allows what the mode allows and denies the rest.
+  // Allows what the mode allows; the rest waits for the chat's card, or is denied without an approval run.
   if (asks) args.push('--permission-prompt-tool', CLAUDE_PERMISSION_TOOL)
   // `-p` denies tools that need a prompt: acceptEdits covers Write/Edit, not web tools (probed 2.1.325).
   if (policy.editFiles && policy.claudeAllowedTools.includes('WebFetch'))
@@ -795,7 +795,7 @@ export async function runClaudeChat(
           binary,
           audit,
           onChatTextDelta,
-          undefined,
+          mcpOffer?.approvalRun,
           signal,
           recovery?.idleOptions,
         )

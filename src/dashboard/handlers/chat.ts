@@ -110,6 +110,7 @@ import {
 } from '../../router/model-catalog.ts'
 import { knownCost } from '../../router/pricing.ts'
 import { clientFromAssignment } from '../../router/role-runner.ts'
+import { chatApprovalTaskId, createApprovalRun, finishApprovalRun } from '../../run/approvals.ts'
 import { ensureGitForEmptyProject } from '../../run/auto-git-init.ts'
 import {
   type RecoveryUsage,
@@ -1180,6 +1181,7 @@ async function handleApiChat(
   let signal: AbortSignal | undefined
   let leaseTimer: ReturnType<typeof setInterval> | undefined
   let revokeVerification: (() => void) | undefined
+  let approvalRunId: string | undefined
   if (session) {
     const requestKey =
       typeof body.requestKey === 'string' && body.requestKey.trim()
@@ -1278,6 +1280,8 @@ async function handleApiChat(
         }
         clearInterval(leaseTimer)
         console.warn('[chat] stopped renewing turn lease', turnId)
+        // The timeline no longer shows this turn: its request must not stay open with nobody to answer.
+        if (approvalRunId) finishApprovalRun(approvalRunId)
       }, chatTurnRenewMs)
     }
     let chatStepSeq = 0
@@ -1804,11 +1808,25 @@ async function handleApiChat(
         ? [MESSAGE_SESSION_TOOL]
         : []),
     ]
+    if (cliAdapter && policy.commandApproval && session && activeTurnId) {
+      const runId = activeTurnId
+      createApprovalRun(
+        runId,
+        chatApprovalTaskId(runId),
+        session.project_id,
+        policy.commandApproval,
+      )
+      approvalRunId = runId
+      // Stop closes it at once: an Approve while the CLI is dying must not run the command.
+      signal?.addEventListener('abort', () => finishApprovalRun(runId), { once: true })
+      if (signal?.aborted) finishApprovalRun(runId)
+    }
     const mcpOffer: McpOffer | undefined =
-      cliAdapter && offeredTools.length
+      cliAdapter && (offeredTools.length || approvalRunId)
         ? {
             tools: offeredTools,
             root,
+            ...(approvalRunId ? { approvalRun: approvalRunId } : {}),
             ...(taskToolOffered ? { taskApproval: policy.taskApproval } : {}),
             ...(project.id && (memoryOffered || previewOffered) ? { project: project.id } : {}),
             ...(previewOffered && project.id
@@ -2546,6 +2564,7 @@ async function handleApiChat(
     if (isolatedCwd) rmSync(isolatedCwd, { recursive: true, force: true })
     clearInterval(leaseTimer)
     revokeVerification?.()
+    if (approvalRunId) finishApprovalRun(approvalRunId)
     if (session && activeTurnId) unregisterChatTurn(session.id, activeTurnId)
   }
 }

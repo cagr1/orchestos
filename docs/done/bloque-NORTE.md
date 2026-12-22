@@ -315,3 +315,8 @@ Movidos desde `PLAN.md` el 2026-12-13.
     original. En vivo 12-21: tarea con captura, el ejecutor la abrió y usó Preview; QA pass a la primera, 8 min 43 s
     (5 min fueron el cuelgue de `verify_web`).
     Cerrado 12-21: `6eef237f`; revisó qa. Ejecutado por: gpt-6.2-sol (criterio); verificó y corrigió Opus 5.6.
+  - [x] **NORTE.2.18 — Inspección profunda: cinco pedidos reales, OrchestOS frente a Claude Code solo.** (GO de Carlos,
+    12-21) Mide tiempo, tokens y calidad paso a paso; cada paso se queda con evidencia, se corrige o se borra. Spec:
+    `docs/done/specs/NORTE.2.18.md`.
+    Cerrado 12-22: los cinco pedidos ≤ 1,5 × Claude Code solo; publicar desde Dev en Auto-edit pide permiso. Sin arreglar:
+    los pasos de A no separan herramienta de modelo. Evidencia: `docs/done/evidence/NORTE.2.18-inspeccion.md`.

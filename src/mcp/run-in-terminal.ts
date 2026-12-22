@@ -27,7 +27,7 @@ export async function runInTerminal(input: unknown, port?: number, project?: str
   // Loaded here: approvals open SQLite, and listing tools must not.
   const { isIrreversibleCommand } = await import('../run/approvals.ts')
   if (isIrreversibleCommand(args.data.command))
-    return { text: toolText(approveActionText, 'no approval channel'), isError: true }
+    return { text: toolText(approveActionText, 'terminal cannot publish'), isError: true }
   if (!port || !project) return { text: 'Dashboard project required', isError: true }
   try {
     const dashboardToken = loadOrCreateDashboardToken()

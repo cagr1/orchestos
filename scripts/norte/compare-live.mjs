@@ -125,6 +125,17 @@ export async function capture(browser, url, width, dir, name) {
   try {
     const response = await page.goto(String(url), { waitUntil: 'load', timeout: 30_000 })
     if (!response?.ok()) throw new Error(`Captura HTTP ${response?.status()}`)
+    // Las secciones que aparecen al bajar solo se pintan si se recorre la página.
+    for (let index = 0; index < 40; index++) {
+      const end = await page.evaluate(() => {
+        window.scrollBy({ top: window.innerHeight * 0.85, behavior: 'instant' })
+        return window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1
+      })
+      await page.waitForTimeout(350)
+      if (end) break
+    }
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+    await page.waitForTimeout(350)
     const filename = `${name}-${width}.png`
     await page.screenshot({ path: path.join(dir, filename), fullPage: true, timeout: 30_000 })
     return filename

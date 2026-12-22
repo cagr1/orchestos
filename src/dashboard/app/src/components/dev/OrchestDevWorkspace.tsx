@@ -31,6 +31,7 @@ import type {
 import { InlineMessageEditor, sendThroughComposer } from '../chat/InlineMessageEditor'
 import { RememberDialog } from '../chat/RememberDialog'
 import { AgentComposer, type CliId } from '../common/AgentComposer'
+import { ApprovalRequests } from '../thread/ApprovalRequests'
 import { answerCopyText, answerText } from '../thread/activity'
 import { CutReportCard, cutContinuation } from '../thread/CutReportCard'
 import { LiveAgentsStrip } from '../thread/LiveAgentsStrip'
@@ -291,9 +292,6 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
   const [sessionStatus, setSessionStatus] = useState<SessionStatus>('done')
   const [isFailingBashExpanded, setIsFailingBashExpanded] = useState(false)
   const [isPassingBashExpanded, setIsPassingBashExpanded] = useState(false)
-
-  // Approval state
-  const [approvalState, setApprovalState] = useState<'pending' | 'approved' | 'denied'>('pending')
 
   // Copy buttons state
   const [copiedFail, setCopiedFail] = useState(false)
@@ -596,19 +594,6 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
   }
 
   const cliId = getCliId()
-  const handleApprove = () => {
-    setApprovalState('approved')
-    setSessionStatus('working')
-    setTimeout(() => {
-      setSessionStatus('done')
-    }, 1200)
-  }
-
-  const handleDeny = () => {
-    setApprovalState('denied')
-    setSessionStatus('failed')
-  }
-
   const handleCopyBash = (text: string, type: 'fail' | 'pass') => {
     navigator.clipboard.writeText(text)
     if (type === 'fail') {
@@ -685,6 +670,9 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
   function DevExchange(exchange: DevExchangeData) {
     if (exchange.inbound)
       return <InboundSessionMessageBlock key={exchange.id} message={exchange.inbound} />
+    const turnApprovals = (timeline?.approvals ?? []).filter(
+      (request) => request.runId === exchange.id,
+    )
     const isCurrentExchange =
       timeline?.live?.turnId === exchange.id || exchange.turn?.status === 'pending'
     const exchangeUserMessage = exchange.userMessage
@@ -985,33 +973,13 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
           </div>
         )}
 
-        {/* 7. APPROVAL CARD: command or path, one-line reason, Approve / Deny */}
-        {/* THE ONLY ELEMENT WITH AN ACCENT BORDER IN THE TURN */}
-        {approvalState === 'pending' && false && (
-          <div className="border border-app-accent rounded-card p-3 bg-app-surface text-app shadow-2xs space-y-2.5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1 min-w-0">
-                <div className="font-mono text-xs font-semibold text-app">{''}</div>
-                <div className="text-xs text-app-muted leading-relaxed">{''}</div>
-              </div>
-
-              <div className="flex items-center gap-2 flex-shrink-0">
-                <button
-                  type="button"
-                  onClick={handleDeny}
-                  className="px-2.5 py-1 rounded-control text-xs font-medium text-app-muted hover:text-app hover:bg-app-elevated border border-app transition-colors"
-                >
-                  Deny
-                </button>
-                <button
-                  type="button"
-                  onClick={handleApprove}
-                  className="px-3 py-1 rounded-control text-xs font-medium bg-app-accent text-white hover:opacity-90 transition-opacity shadow-2xs"
-                >
-                  Approve
-                </button>
-              </div>
-            </div>
+        {turnApprovals.length > 0 && (
+          <div className="mt-3 flex flex-col gap-2 whitespace-normal rounded-card border border-app bg-app-surface p-4">
+            <ApprovalRequests
+              approvals={turnApprovals}
+              runId={exchange.id}
+              projectId={activeAgent?.projectId}
+            />
           </div>
         )}
 

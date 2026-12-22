@@ -101,6 +101,8 @@ export interface McpOffer {
   compareUserReference?: boolean
   /** `approve_action` without an approval run: decides by this mode and denies what would ask. */
   approvalMode?: 'auto-edit'
+  /** Run where `approve_action` waits for the user. New on every turn: stays out of `mcpOfferKey`. */
+  approvalRun?: string
 }
 
 /** Solo los motores que reciben la oferta (Claude, Codex) añaden esta línea a su prompt. */
@@ -188,6 +190,7 @@ export function orchestosMcpServerCommand(offer: McpOffer): {
       ...(offer.previewExternal === false ? ['--preview-external', 'false'] : []),
       ...(offer.previewBuild ? ['--preview-build', 'true'] : []),
       ...(offer.approvalMode ? ['--approval-mode', offer.approvalMode] : []),
+      ...(offer.approvalRun ? ['--approval-run', offer.approvalRun] : []),
     ],
   }
 }

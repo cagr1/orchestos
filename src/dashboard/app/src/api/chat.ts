@@ -10,6 +10,7 @@ import type {
   ChatThread,
   ToolExecution,
 } from '../types/orchestos'
+import type { PendingApproval } from './runs'
 import { DIRTY_TREE_REASON_PREFIX, launchOutcome } from './tasks'
 
 export interface CliCommand {
@@ -41,6 +42,8 @@ export interface ChatActivityRow {
   projectId: string
   running: boolean
   delegating: boolean
+  /** Ids of the permissions the turn is waiting on. */
+  approvals?: string[]
 }
 
 export interface ChatMessageRow {
@@ -208,6 +211,7 @@ export interface InboundSessionMessage {
   consumed: boolean
 }
 export interface TimelineResponse {
+  approvals?: PendingApproval[]
   live: { turnId: string; text: string } | null
   turns: TimelineTurn[]
   messages: ChatMessageRow[]

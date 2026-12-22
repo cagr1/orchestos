@@ -90,7 +90,7 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 - [ ] **NORTE.2 — Una web desde cero, codo a codo.** Sesión real con Carlos, proyecto nuevo (no copia): primera
   versión en < 15 min; cada vuelta señalar → cambio visible en < 2 min. Se mide en vivo; NORTE.1 queda retirado.
-  Hijos NORTE.2.1–2.15 y 2.17 cerrados: [docs/done/bloque-NORTE.md](docs/done/bloque-NORTE.md) (movidos 12-16).
+  Hijos NORTE.2.1–2.15, 2.17 y 2.18 cerrados: [docs/done/bloque-NORTE.md](docs/done/bloque-NORTE.md) (movidos 12-16).
   - [ ] **NORTE.2.16 — Señalar algo y verlo cambiado en menos de 2 minutos.** (Carlos, 12-21: "mucho tiempo para
     cambios pequeños") Tres retoques marcados tardaron 21 min; el código estaba a los 75 s. El orquestador hace los
     retoques él mismo y el agente recibe un navegador que puede usar (sitio propio, scroll a un punto, evaluar). Spec:
@@ -103,9 +103,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     buscar `recovered:` en los resultados). Abierto: el servidor
     de la página no vuelve solo tras Update (hay que pulsar Start); textos intermedios en inglés a un pedido en español.
     Abierto: dos proyectos con build y el mismo puerto guardado; el agente puede mirar el del otro.
-  - [ ] **NORTE.2.18 — Inspección profunda: cinco pedidos reales, OrchestOS frente a Claude Code solo.** (GO de Carlos,
-    12-21) Mide tiempo, tokens y calidad paso a paso; cada paso se queda con evidencia, se corrige o se borra. Spec:
-    `docs/specs/NORTE.2.18.md`.
   - [ ] **NORTE.2.19 — Instrucciones: objetivo, hechos y límites; el método lo elige el agente.** (GO de Carlos 12-21;
     después de la página nueva de NORTE.2.18.) Regla: el texto da el objetivo, los hechos y los límites. Lo que nunca debe
     pasar (publicar sin permiso, leer claves) lo impide el código, porque una frase se puede ignorar. Hacer: quitar

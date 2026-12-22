@@ -240,6 +240,15 @@ function expireApproval(runId: string, approvalId: string): boolean {
   }
 }
 
+/** Task id of a Dev chat turn's run (run id = turn id); a task's `activeApprovalRun` never matches it. */
+export const chatApprovalTaskId = (turnId: string) => `chat-turn:${turnId}`
+
+/** What the turn in progress is waiting on; empty once it is answered or the turn ends. */
+export function chatTurnApprovals(turnId: string): PendingApproval[] {
+  const run = getApprovalRun(turnId)
+  return run?.active && run.task_id === chatApprovalTaskId(turnId) ? pendingApprovals(turnId) : []
+}
+
 export function createApprovalRun(
   runId: string,
   taskId: string,

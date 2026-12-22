@@ -20,6 +20,8 @@ type Input = {
     projectId: string | null | undefined
     byRun: Record<string, PendingApproval[]>
   } | null
+  /** Permissions each chat turn in progress is waiting on, by session. */
+  turnApprovals?: ReadonlyMap<string, string[]>
   onSessions: (threads: ChatThread[]) => void
   onOpen: (thread: ChatThread) => void
 }
@@ -107,6 +109,7 @@ export function useAttentionNotifications(input: Input) {
             : [`${task.runId ?? task.id}:pending`]
         })
         if (thread.status === 'waiting_approval' && !pending.length) approvals.push('waiting')
+        approvals.push(...(input.turnApprovals?.get(thread.id) ?? []))
         return {
           id: thread.id,
           title: thread.title,

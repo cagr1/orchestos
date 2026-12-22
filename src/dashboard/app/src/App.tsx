@@ -499,6 +499,15 @@ export default function App() {
     }
     return { runningSessionIds, delegatingSessionIds }
   }, [currentProjectId, projectActivity, scopedDelegatingIds, scopedRunningIds])
+  const turnApprovals = useMemo(
+    () =>
+      new Map(
+        projectActivity.flatMap((session) =>
+          session.approvals?.length ? [[session.id, session.approvals] as const] : [],
+        ),
+      ),
+    [projectActivity],
+  )
   const previousRunningSessionIds = useRef(runningSessionIds)
   const [unseenSessionIds, setUnseenSessionIds] = useState<ReadonlySet<string>>(() => {
     try {
@@ -1576,6 +1585,7 @@ export default function App() {
       ...(threadTasks && threadTasks.projectId !== currentProject?.id ? [threadTasks] : []),
     ],
     approvals,
+    turnApprovals,
     onSessions: (sessions) => {
       // Un turno retomado tras recargar puede terminar sin que lo vea el timeline: recargar sus mensajes aquí.
       for (const thread of threadsRef.current) {
@@ -1601,9 +1611,10 @@ export default function App() {
     onOpen: (thread) => {
       if (
         thread.projectId &&
-        devTabs[thread.projectId]?.tabs.some(
-          (tab) => tab.type === 'session' && tab.id === thread.id,
-        )
+        (turnApprovals.has(thread.id) ||
+          devTabs[thread.projectId]?.tabs.some(
+            (tab) => tab.type === 'session' && tab.id === thread.id,
+          ))
       ) {
         void handleSelectAgent(thread.id, thread.projectId)
       } else {
@@ -2622,6 +2633,7 @@ export default function App() {
       [...failedSessionIds.current].filter((id) => !seenFailureIds.has(id)),
     ),
     unseenSessionIds,
+    approvalSessionIds: new Set(turnApprovals.keys()),
   }
 
   return (

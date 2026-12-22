@@ -11,6 +11,7 @@ export type AgentStatusSets = {
   delegatingSessionIds: ReadonlySet<string>
   failedSessionIds: ReadonlySet<string>
   unseenSessionIds: ReadonlySet<string>
+  approvalSessionIds?: ReadonlySet<string>
 }
 
 export function agentIndicator(
@@ -18,7 +19,7 @@ export function agentIndicator(
   status: string | undefined,
   sessions: AgentStatusSets,
 ): AgentIndicator {
-  if (status === 'waiting_approval') return 'approval'
+  if (status === 'waiting_approval' || sessions.approvalSessionIds?.has(id)) return 'approval'
   if (sessions.failedSessionIds.has(id)) return 'failed'
   if (sessions.runningSessionIds.has(id))
     return sessions.delegatingSessionIds.has(id) ? 'delegating' : 'working'

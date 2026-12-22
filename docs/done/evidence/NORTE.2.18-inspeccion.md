@@ -55,6 +55,17 @@ cambio; la corrida de 47 s miró la página dos veces y afinó un tamaño. Pedid
   reconstruyó cada web desde su diff y las comparó el cerebro, sabiendo el lado: número en el mismo dorado y 77 → 96 px en
   las cinco; brillo medio de la foto 118 → 150 y 142 (A), 151 y 150 (B).
 
-## Falta
-Tarjeta de aprobación en el chat para publicar; duración por paso en A; que `compare-live.mjs` capture las secciones que
-aparecen al bajar.
+## Publicar desde el chat pide permiso (2.18.d, 12-22)
+Dev, Auto-edit, Claude: `git push`, `vercel deploy` y similares detienen el turno y muestran el comando con Approve / Reject;
+10 min sin respuesta, Stop o perder el turno lo deniegan. La terminal Dev sigue sin publicar.
+- **En vivo, Claude real (Haiku) y remoto local vacío:** Approve publica; Reject y Stop no. La tarjeta aparece a los ~3 s.
+- **Sol (`qa`) halló dos huecos, cerrados:** con la pestaña cerrada, el aviso abría Chat, sin botones (en vivo: abre Dev y
+  Approve publica); al perder el turno, el permiso quedaba abierto (test en rojo y verde).
+- **Límite:** quien abre la página con el permiso ya pendiente ve el icono y la tarjeta, no una notificación.
+
+## Captura de la comparación (12-22)
+`compare-live.mjs` recorre la página antes de capturar: en `prueba6c` se ven las secciones que aparecen al bajar, a 1280 y
+390 px. Una sección fija animada con el scroll sale en un solo fotograma.
+
+## Sin arreglar
+Los pasos de A no separan herramienta de modelo.
