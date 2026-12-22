@@ -120,7 +120,7 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     (`docs/done/evidence/NORTE.2.20-causa.md`). Hecho 12-22: los anchos se cargan a la vez; mediana 5,58 s, máximo 8,13 s; pedido 1 en
     21–23 s (`docs/done/evidence/NORTE.2.20-arreglo.md`). Pedido 4: 40–45 s contra
     29–32 s, sin igualar. La revisión: 5 de 42 capturas corrigieron algo; propuesta en `docs/done/evidence/NORTE.2.20-vale-la-revision.md`.
-    Aplicada 12-22: comprobación por código e imagen según riesgo; pedido 3 iguala, pedido 4 en 35–39 s. Falta: igualar el pedido 4. Los 5 s no eran meta de Carlos: la meta es igualar a Claude Code solo.
+    Aplicada 12-22: comprobación por código e imagen según riesgo; pedido 3 iguala, pedido 4 en 35–39 s. Pedido 4 repetido: 44 s contra 33 s; la diferencia es la captura, espera decisión de Carlos. Los 5 s no eran meta de Carlos: la meta es igualar a Claude Code solo.
 
 ### 6. Después de NORTE.2 (congelados hasta entonces)
 

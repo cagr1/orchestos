@@ -67,3 +67,20 @@ errata, texto encimado) los detectó la imagen en la prueba anterior; no se repi
 
 La segunda corrida del pedido 3 se repitió: el navegador del comparador se colgó mientras corrían otras pruebas. Los tiempos son previos a los
 tres arreglos de la revisión de Codex en los pedidos 1 y 3 (primera): texto recortado a propósito, enlace con hijo pulsable y plazo vencido.
+
+## Pedido 4: dónde se va el tiempo (12-22, corridas `2026-12-31`)
+| | Corridas | Mediana |
+|---|---|---|
+| OrchestOS (con el arreglo de encuadre probado abajo) | 43, 44, 46 s | 44 s |
+| Claude Code solo | 25, 33, 70 s | 33 s |
+
+- **La captura tarda 6,3–6,6 s**, más la respuesta posterior. En estas tres corridas OrchestOS además abrió la foto nueva: la miró dos veces.
+- Claude Code solo abre la foto nueva (< 0,1 s) y en 2 de 3 corridas no ve la página. En la de 70 s intentó una captura y no tuvo permiso para abrirla.
+- **La página se congela al cargar:** tres tramos de ~1,25 s. Sin `js/main.js` la captura aislada baja de 4,6–6,8 a 4,4–4,7 s; sin las fuentes de red,
+  5,3–5,6 s. La comprobación por código cuesta ~20 ms aquí.
+- **Probado y retirado:** no esperar los 3 s del encuadre cuando la cabecera fija tapa un borde. Captura aislada antes 5,5–5,9 s, después
+  5,6–7,6 s: sin ganancia, porque la espera coincide con el congelamiento. `qa` halló además que no esperaba una cabecera que se oculta sola.
+- **Propuesta, falta la decisión de Carlos:** si solo se reemplaza el archivo de una foto, mirar la foto nueva y no capturar la página. Se pierde
+  ver cómo queda dentro de la sección.
+- El commit no pedido de `2026-12-30/3-A-1`: ningún texto de OrchestOS lo pide; la sesión carga las reglas globales de Carlos ("un commit por
+  ítem"). Es la causa probable, no comprobada.
