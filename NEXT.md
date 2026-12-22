@@ -7,7 +7,9 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 ## Rumbo
 **Alcance (Carlos, 12-16): nada nuevo hasta cerrar `PLAN.md`.** Solo entra lo que nace de un ítem en curso o una regresión;
 lo demás → `IDEAS.md` sin ID. **Objetivo:** igualar a Claude Code. **Prioridad (12-17):** los errores de las pruebas.
-Cerrado 12-22: páginas comprobadas a la vez, 28 → 15 s (`87c241a4`); cuatro herramientas fuera del contexto (`b874d71f`).
+Cerrado 12-22: una página en un estilo existente la hace el orquestador, 234 → 55 s (`95997794`); Back, Forward y Reload del Browser
+(`95d59dff`); investigación del Browser (`cc29835a`); `cost-report` en el vault (`7146d04`). La web de prueba buena es `prueba6c`, ya
+registrada; `historia.html` y su enlace siguen sin commit allí. Carlos aprobó los cuatro ítems del Browser (etapa 4).
 **Principio NAT (12-18):** guiar con meta verificable, no apretar (`docs/done/evidence/DIAG-harness-macro-astra.md`).
 
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
@@ -17,24 +19,18 @@ Cerrado 12-22: páginas comprobadas a la vez, 28 → 15 s (`87c241a4`); cuatro h
    pedidos ≤ 1,5 ×). Queda: publicar desde el chat en Auto-edit se deniega en vez de preguntar; `compare-live.mjs` no captura
    las secciones que aparecen al bajar. `docs/done/evidence/NORTE.2.18-inspeccion.md` § Falta. No borrar
    `base-prueba6b.bundle`.
-2. **Back y Forward del Browser (cerrado 12-22, regresión):** `ui:gate browser-history` 15/15. `cost-report` corregido y commiteado
-   en el vault (`7146d04`).
-3. **NORTE.2.19:** podar las instrucciones a los agentes por grupos y repetir los cinco pedidos (`PLAN.md`).
-4. **NORTE.2.16, lo que falta:** el servidor no vuelve tras Update; textos en inglés; ~10 pasadas de captura; dos proyectos
+2. **NORTE.2.19:** podar las instrucciones a los agentes por grupos y repetir los cinco pedidos (`PLAN.md`).
+3. **NORTE.2.16, lo que falta:** el servidor no vuelve tras Update; textos en inglés; ~10 pasadas de captura; dos proyectos
    con el mismo puerto; buscar `recovered:`.
-5. **USO.93: una corrida limpia** con dos tareas encadenadas (`docs/done/evidence/PRUEBA6-resultado.md`). Propuesta: los datos
+4. **USO.93: una corrida limpia** con dos tareas encadenadas (`docs/done/evidence/PRUEBA6-resultado.md`). Propuesta: los datos
    reales de la web. Si Carlos repite la web desde cero, primero su desglose (`PRUEBA6-pedido.md`; referencia 34 min).
    Abierto: criterio visual sin web "unverified"; Files no se refresca al integrar; `ui-gate ver2-live` sin corrida
    completa; contexto sin medir en `agentic` y Codex app-server; franja vacía si Codex solo edita.
-6. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
-7. **Etapa 3:** VER.5 (D1 a, D2 a, D3 **b**) → VER.4 → VER.6 + LRN.2. **Etapa 4:** UX.3 → USO.107 + USO.66. **Etapa 5:**
+5. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
+6. **Etapa 3:** VER.5 (D1 a, D2 a, D3 **b**) → VER.4 → VER.6 + LRN.2. **Etapa 4:** USO.110 → USO.111 → USO.107 → USO.112 → UX.3 → USO.66. **Etapa 5:**
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes
-- GO para adelantar USO.107: faltan `preview_hover` y `preview_type`; `preview_scroll` está y se usa, y el ancho ya se elige en
-  `preview_navigate`/`preview_screenshot`.
-- GO para pasar a `PLAN.md` "todos los servidores en el botón del pie" y "dibujar sobre la página" (`IDEAS.md`, Carlos 12-22).
-  Diseño y orden: `docs/reference/browser-anotar-y-servidores-2026-12-22.md`.
 - ¿Borrar 4 worktrees del 12-17/18 ya integrados? `nat-codex-manual-roots`, `nat-reparto-capacidad`,
   `ver-juez-imagenes`, `ver-rol-orquestador`.
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.

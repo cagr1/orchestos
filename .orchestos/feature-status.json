@@ -52,10 +52,18 @@
       "closedDate": null
     },
     {
-      "id": "UX.3",
+      "id": "USO.110",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "4. Lo más difícil",
-      "title": "Dictado en Chat y Dev",
+      "title": "El selector del Browser alcanza todas las capas",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.111",
+      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
+      "block": "4. Lo más difícil",
+      "title": "El botón del pie muestra los servidores de todos los proyectos",
       "status": "open",
       "closedDate": null
     },
@@ -63,7 +71,23 @@
       "id": "USO.107",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "4. Lo más difícil",
-      "title": "El agente opera el navegador para verificar",
+      "title": "El agente pasa el cursor y escribe en el navegador",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.112",
+      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
+      "block": "4. Lo más difícil",
+      "title": "Dibujar sobre la página y mandarlo al agente",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "UX.3",
+      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
+      "block": "4. Lo más difícil",
+      "title": "Dictado en Chat y Dev",
       "status": "open",
       "closedDate": null
     },

@@ -35,13 +35,6 @@ Code, harness liviano). Detalle de cada una (`#N`): `docs/done/ideas-2026-07.md`
 - **Lenguaje visual del proyecto** — un `DESIGN.md` (tipografía, espaciado, estados) que el agente usa al crear una web
   desde cero y que el juez visual compara. Impeccable ya está destilada en `skills/frontend-design.yaml`; falta el
   `DESIGN.md` por proyecto (referencias: awesome-design-md, official-design-md). (#52)
-- **Dibujar sobre la página en el Browser** (Carlos, 12-22) — lápiz, formas y texto sobre la página, enviados al agente como
-  captura con lo marcado. Cubre lo que el selector no alcanza: figuras decorativas, `canvas`, capas sin clic (la franja que
-  baja en la web de prueba). Carlos lo vio en Claude Desktop; sin verificar.
-  Investigado: `docs/reference/browser-anotar-y-servidores-2026-12-22.md`.
-- **Todos los servidores en el botón del pie** (Carlos, 12-22) — hoy solo salen los del proyecto abierto
-  (`src/dashboard/dev-processes.ts`, `listDevProcesses`). Agrupar por proyecto, con Open, Logs y Stop en cada uno.
-  Investigado: `docs/reference/browser-anotar-y-servidores-2026-12-22.md`.
 - **Servidores huérfanos** — tras un cierre brusco, reconocer al arrancar los servidores que OrchestOS levantó y ofrecer
   cerrarlos por proyecto. Tomar al cerrar USO.105.1. (#74)
 

@@ -57,17 +57,25 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 4. Lo más difícil
 
+- [ ] **USO.110 — El selector del Browser alcanza todas las capas.** (GO de Carlos 12-22, excepción al alcance; los cuatro del Browser van
+  en este orden) Anular `pointer-events` al apuntar, saltar capas vacías a pantalla completa y flechas ↑/↓ para cambiar de capa
+  (`src/preview/picker.ts`). Diseño: `docs/reference/browser-anotar-y-servidores-2026-12-22.md` § 1. Gate en vivo: seleccionar la línea dorada de
+  `prueba6c`, bajo `div.grain`.
+- [ ] **USO.111 — El botón del pie muestra los servidores de todos los proyectos.** (GO 12-22) Agrupados por proyecto, el actual primero;
+  Open, Logs y Stop por fila; Open de otro proyecto cambia a él. Solo los que lanzó OrchestOS (`listDevProcesses`,
+  `DevServersEntry.tsx`). Diseño: el mismo documento § 2. Gate en vivo: dos proyectos con servidor; Stop para solo el suyo.
+- [ ] **USO.107 — El agente pasa el cursor y escribe en el navegador.** (Carlos 12-15; GO 12-22) `preview_scroll` ya está y el ancho va en
+  `preview_navigate`/`preview_screenshot`. Faltan `preview_hover` (selector o texto) y `preview_type` (selector, texto, Enter opcional), con la
+  forma de `preview_click` y solo en el preview local. Plantillas, tests, registro en Claude/Codex/API. Diseño: § 3. Gate en
+  vivo: un menú que abre con hover y un formulario enviado. USO.66 (mismo navegador para agente y usuario) queda aparte.
+- [ ] **USO.112 — Dibujar sobre la página y mandarlo al agente.** (GO 12-22) Lápiz, flecha, rectángulo, texto y borrador sobre la página viva;
+  el agente recibe imagen con trazos, elementos debajo, texto, URL, ancho y scroll. Primer paso, antes de construir: comprobar
+  que la captura de Playwright en el servidor coincide con lo que ve el usuario (scroll animado, menú abierto, sesión). Diseño: § 1.
 - [ ] **UX.3 — Dictado en Chat y Dev.** (`docs/specs/UX.md` § 04; `IDEAS.md` #8) Decisiones de Carlos 12-15:
   transcripción local con whisper.cpp (sin enviar audio afuera; "Setup" si falta el motor, detrás de un
   `ToolchainProbe`) y onda con el acento del tema, no colores nuevos. Micrófono junto a enviar; Listening + m:ss +
   onda por energía real + cancelar/confirmar; inserta texto editable, nunca envía solo; Escape conserva el borrador.
   Primer paso: muestra real en macOS y Windows antes de fijar modelo. Gate del spec con micrófono físico.
-- [ ] **USO.107 — El agente opera el navegador para verificar.** (Carlos, 12-15; GO con USO.66 el 12-16) El Preview (Playwright) solo tiene
-  navigate/screenshot/console/click. Agregar `preview_scroll` (rueda real, por píxeles o hasta un elemento: Lenis y
-  GSAP ScrollTrigger solo reaccionan a eventos reales), `preview_hover` (elemento o coordenadas), `preview_type`
-  (campo + Enter opcional) y `preview_resize` (móvil/tablet/escritorio). Plantillas, tests, registro en Claude/Codex/
-  API; gate en vivo: bajar hasta una animación de la réplica y verla activa en la captura. GO de Carlos pendiente.
-  Incluye USO.66: el agente y el Preview deben ver el mismo navegador; se resuelven juntos (cruce resuelto 12-16).
 - [ ] **USO.66 — Preview muestra la página que maneja el agente.** (2026-11-30, sale de USO.65 punto 3) `preview_*`
   (`src/mcp/preview.ts:55`) lanza Chromium headless propio; Preview es un iframe aparte. Primero, prueba de
   viabilidad: Chromium con `--remote-debugging-port`, endpoint guardado junto a la URL del preview, el dashboard se
