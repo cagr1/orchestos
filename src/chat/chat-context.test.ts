@@ -599,7 +599,9 @@ test('VER.7: writable Dev delegates with create_task; read-only Dev keeps task g
     const policy = resolveTurnPolicy({ agent, surface: 'dev', devApprovalMode: 'full' })
     const writable = buildChatSystemPrompt({ ...input, policy })
     expect(writable).toContain('You are the orchestrator: plan, edit, delegate and verify.')
-    expect(writable).toContain('Adjust existing files yourself, even across several')
+    expect(writable).toContain(
+      'one page in an existing style, adjusting existing files, even across several',
+    )
     expect(writable).toContain('with your own shell')
     expect(writable).toContain('preview_*')
     expect(writable).not.toContain('only when the user explicitly asks for a task')
@@ -656,7 +658,9 @@ test('USO.95: the edit-mode prompt promises a shell only when the turn offers on
   expect(autoEdit).toContain('it has network access')
   expect(autoEdit).not.toContain('You have no shell')
   for (const prompt of [noShell, withShell]) {
-    expect(prompt).toContain('Adjust existing files yourself, even across several')
+    expect(prompt).toContain(
+      'one page in an existing style, adjusting existing files, even across several',
+    )
     expect(prompt).toContain('create a task only for the image')
     expect(prompt).toContain(
       'preview_screenshot call with its selector shows mobile, desktop, and errors',

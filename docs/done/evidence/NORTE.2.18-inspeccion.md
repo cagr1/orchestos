@@ -5,10 +5,10 @@ ambos: `claude-opus-5-5`, medium. El ejecutor de lo delegado varió entre corrid
 
 | Pedido | A | B | Umbral 1,5 × B |
 |---|---|---|---|
-| 1 retoque | 47, 68 s → **23, 22 s** tras 2.18.a | 22, 14, 26 s | cumple |
-| 2 página nueva | 271, 196 s → **61, 49 s** con la variante (sin integrar) | 63, 84 s | no; cumple con la variante |
+| 1 retoque | 47, 68 s → **23, 22 s** tras 2.18.a; 28, 47, 25 s con la variante | 22, 14, 26 s | cumple |
+| 2 página nueva | 271, 196 s → **61, 49 s** con la variante (integrada 12-22) | 63, 84 s | cumple |
 | 3 error del menú | 26, 28 s | 30, 33 s | cumple |
-| 4 aclarar la foto | 270, 155, 275 s → **45, 48 s** tras 2.18.b | 32, 29 s | al borde (1,53 ×) |
+| 4 aclarar la foto | 270, 155, 275 s → **45, 48 s** tras 2.18.b; 47, 39 s con la variante | 32, 29 s | cumple (1,4 ×) |
 | 5 pregunta | 27, 30 s | 30, 28 s | cumple |
 
 ## Hallazgos
@@ -46,6 +46,15 @@ escribe). Cambio, en `src/prompts/chat/dev-orchestrator.md`:
 - después: `a feature or several pages, long or parallel work, generating an image from scratch. Do yourself what takes about
   as long to explain as to do: one page in an existing style, adjusting existing files, even across several`
 
+## Integrada 12-22: los pedidos 1 y 4 no empeoran
+Crudo en `2026-12-24/` (clave del ciego: `mapa-ciego.json`). Pedido 1: mediana 28 s (1,3 ×), sin delegar y con el mismo
+cambio; la corrida de 47 s miró la página dos veces y afinó un tamaño. Pedido 4: 43 s (1,4 ×).
+- **Página nueva, a ciegas (Astra; cumplimiento/calidad):** directa 10/8 y 10/8,5; delegada 3/2 (grave: el cargador tapa la
+  página en la captura; no se comprobó si es permanente) y 9/8; Claude Code solo 9/8 y 10/9.
+- **Pedidos 1 y 4:** el ciego no pudo ordenarlos: las capturas no activan las secciones que aparecen al bajar. Se
+  reconstruyó cada web desde su diff y las comparó el cerebro, sabiendo el lado: número en el mismo dorado y 77 → 96 px en
+  las cinco; brillo medio de la foto 118 → 150 y 142 (A), 151 y 150 (B).
+
 ## Falta
-Integrar la variante si los pedidos 1 y 4 no empeoran; tarjeta de aprobación en el chat para publicar; puntuación a ciegas;
-duración por paso en A.
+Tarjeta de aprobación en el chat para publicar; duración por paso en A; que `compare-live.mjs` capture las secciones que
+aparecen al bajar.

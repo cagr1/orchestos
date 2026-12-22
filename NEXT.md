@@ -13,13 +13,12 @@ Cerrado 12-22: páginas comprobadas a la vez, 28 → 15 s (`87c241a4`); cuatro h
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **NORTE.2.18: una página en un estilo existente la hace el orquestador** (Carlos 12-22: lo primero). 234 → 55 s. Texto
-   exacto y cifras: `docs/done/evidence/NORTE.2.18-inspeccion.md` § Variante. Aplicarlo, actualizar
-   `chat-prompt-equivalence.test.ts` y `src/mcp/preview.test.ts`, repetir los pedidos 1 y 4 (`bun scripts/norte/compare.mjs
-   --only 1,4 --side A --date <nueva>`; `report.mjs <nueva> 2026-12-21`) y puntuar a ciegas. Se integra solo si no empeoran.
-   Menor: publicar desde el chat en Auto-edit se deniega en vez de preguntar. No borrar `base-prueba6b.bundle`.
-2. **`cost-report` cobra la relectura de caché a 0,1×**; en Opus y Sonnet 5.5/5.6 es 0,05× y en Fable 5.1/5.2, 0,025×
-   (`method/bin/cost-report`, función `cost`, en el vault). Corregirlo: infla el gasto del cerebro.
+1. **NORTE.2.18, lo que falta:** la página en un estilo existente ya la hace el orquestador (integrado 12-22; los cinco
+   pedidos ≤ 1,5 ×). Queda: publicar desde el chat en Auto-edit se deniega en vez de preguntar; `compare-live.mjs` no captura
+   las secciones que aparecen al bajar. `docs/done/evidence/NORTE.2.18-inspeccion.md` § Falta. No borrar
+   `base-prueba6b.bundle`.
+2. **`cost-report`:** corregido en el vault (caché por modelo; cerebro 7 días 301 → 194 USD), **sin commit**: otra sesión tenía
+   el candado. Falta commitear `method/bin/cost-report` allí.
 3. **NORTE.2.19:** podar las instrucciones a los agentes por grupos y repetir los cinco pedidos (`PLAN.md`).
 4. **NORTE.2.16, lo que falta:** el servidor no vuelve tras Update; textos en inglés; ~10 pasadas de captura; dos proyectos
    con el mismo puerto; buscar `recovered:`.
