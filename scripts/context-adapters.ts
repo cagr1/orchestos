@@ -19,8 +19,8 @@
  * Los dos adaptadores calculan de forma **distinta** y devuelven lo **mismo**;
  * ahí está el valor del registro:
  *   - `claude`: suma `input + cache_creation + cache_read` del último evento con
- *     `message.usage`; la ventana sale del catálogo y de la configuración de
- *     Claude Code, porque su transcript no la trae.
+ *     `message.usage`, y resuelve la ventana contra el catálogo de modelos,
+ *     porque su transcript no la trae.
  *   - `codex`:  lee `payload.info.last_token_usage.total_tokens` y la ventana
  *     publicada en `payload.info.model_context_window`, del propio transcript.
  */
@@ -28,7 +28,6 @@ import { Database } from 'bun:sqlite'
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { claudeEffectiveWindow } from '../src/run/executors/claude-window.ts'
 import {
   type BudgetThresholds,
   budgetStatus,
@@ -156,13 +155,7 @@ export const claudeAdapter: ContextAdapter = {
     // Sin ventana publicada no se avisa: un porcentaje sobre una ventana
     // inventada es peor que el silencio (mismo criterio que H.7.1).
     if (!window) return null
-    return {
-      used: usage.used,
-      window: claudeEffectiveWindow(usage.model ?? '', window, {
-        projectRoot: usage.cwd ?? process.cwd(),
-      }),
-      model: usage.model,
-    }
+    return { used: usage.used, window, model: usage.model }
   },
 }
 

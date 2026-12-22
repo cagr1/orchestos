@@ -597,11 +597,7 @@ describe('runClaudeChat (CC.1)', () => {
 
   // CX.6 — corrida real 2026-10-17 (haiku, 2 herramientas): el contexto es el de la ÚLTIMA llamada
   // (2+22222+482), no el acumulado del `result` (44930).
-  it('CX.6 — contexto real = última llamada assistant; ventana = donde el CLI compacta', async () => {
-    const saved = process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW
-    const savedHome = process.env.HOME
-    process.env.HOME = '/nonexistent-claude-home'
-    process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = '500k'
+  it('CX.6 — contexto real = última llamada assistant; ventana = modelUsage del CLI', async () => {
     const call = (cr: number, cw: number, o: number) => ({
       type: 'assistant',
       message: {
@@ -630,14 +626,9 @@ describe('runClaudeChat (CC.1)', () => {
       }),
     )
     overrideBunSpawn(makeMockProc(stdout))
-    const result = await runClaudeChat('/tmp/p', 'sys', 'msg', 5000).finally(() => {
-      process.env.HOME = savedHome
-      if (saved === undefined) delete process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW
-      else process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = saved
-    })
+    const result = await runClaudeChat('/tmp/p', 'sys', 'msg', 5000)
     expect(result.contextUsed).toBe(22706)
-    // La variable no llega al proceso hijo: no cambia su ventana.
-    expect(result.contextWindow).toBe(400_000)
+    expect(result.contextWindow).toBe(1000000)
     expect(result.cacheReadTokens).toBe(31089)
   })
 

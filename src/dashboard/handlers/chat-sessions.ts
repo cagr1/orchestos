@@ -51,10 +51,8 @@ import {
 import { chatTurnApprovals } from '../../run/approvals.ts'
 import { runOneCheck } from '../../run/checks.ts'
 import { cliChatAdapterFor } from '../../run/executors/chat-adapters.ts'
-import { claudeEffectiveWindow } from '../../run/executors/claude-window.ts'
 import { KNOWN_CLIS } from '../../run/executors/cli-registry.ts'
 import { runCodexChatCommand } from '../../run/executors/codex.ts'
-import { cliChildEnv } from '../../run/path-policy.ts'
 import type { StorageOptions } from '../../storage/scan.ts'
 import { removeChatTranscripts } from '../../storage/transcripts.ts'
 import { getLiveText } from '../chat-live.ts'
@@ -543,8 +541,7 @@ export function handleApiChatSessionTimeline(url: URL): Response {
 export async function handleApiChatSessionContext(url: URL): Promise<Response> {
   const id = sessionIdFromUrl(url)
   if (!id) return errorResponse('Invalid session id', 400)
-  const session = getChatSession(id)
-  if (!session) return errorResponse('Chat session not found', 404)
+  if (!getChatSession(id)) return errorResponse('Chat session not found', 404)
   const empty = { used: null, window: null, pct: null, model: null, source: null, engine: null }
   const turn = [...listChatTurns(id)].reverse().find((candidate) => candidate.run_id)
   if (!turn?.run_id) return jsonResponse(empty)
@@ -554,7 +551,6 @@ export async function handleApiChatSessionContext(url: URL): Promise<Response> {
   const runModel = cleanContextModel(run.model)
   const model = requestedModel || runModel
   const engine = run.provider || null
-  const projectRoot = session.project_id ? getProjectById(session.project_id)?.path : undefined
   // CX.6 — medido por el CLI (última llamada) solo si el modelo pedido es el que corrió el run.
   if (
     run.context_used_tokens != null &&
@@ -562,8 +558,7 @@ export async function handleApiChatSessionContext(url: URL): Promise<Response> {
     run.context_window_tokens > 0 &&
     (!requestedModel || requestedModel === runModel)
   ) {
-    const used = run.context_used_tokens
-    const window = effectiveWindow(engine, runModel, run.context_window_tokens, projectRoot)
+    const { context_used_tokens: used, context_window_tokens: window } = run
     return jsonResponse({
       used,
       window,
@@ -576,7 +571,7 @@ export async function handleApiChatSessionContext(url: URL): Promise<Response> {
   // CX.6.1 — lo medido se conserva; la ventana se estima si el CLI no la dio o el modelo pedido es otro.
   if (run.context_used_tokens != null) {
     const used = run.context_used_tokens
-    const window = await windowFor(engine, model, projectRoot)
+    const window = await windowFor(engine, model)
     return jsonResponse({
       used,
       window,
@@ -587,7 +582,7 @@ export async function handleApiChatSessionContext(url: URL): Promise<Response> {
     })
   }
   const used = run.input_tokens + run.cache_read_tokens + run.cache_write_tokens + run.output_tokens
-  const window = await windowFor(engine, model, projectRoot)
+  const window = await windowFor(engine, model)
   return jsonResponse({
     used,
     window,
@@ -598,27 +593,12 @@ export async function handleApiChatSessionContext(url: URL): Promise<Response> {
   })
 }
 
-async function windowFor(
-  engine: string | null,
-  model: string,
-  projectRoot: string | undefined,
-): Promise<number | null> {
-  const window =
+async function windowFor(engine: string | null, model: string): Promise<number | null> {
+  return (
     (engine
       ? getLatestMeasuredContextWindow(engine, (m) => cleanContextModel(m) === model)
       : null) ?? (await contextWindowFor(model))
-  return window === null ? null : effectiveWindow(engine, model, window, projectRoot)
-}
-
-function effectiveWindow(
-  engine: string | null,
-  model: string,
-  window: number,
-  projectRoot: string | undefined,
-): number {
-  return engine === 'claude'
-    ? claudeEffectiveWindow(model, window, { env: cliChildEnv('claude'), projectRoot })
-    : window
+  )
 }
 
 function cleanContextModel(model: string): string {

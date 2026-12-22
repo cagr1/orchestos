@@ -10,7 +10,6 @@ import {
 export interface TranscriptUsage {
   used: number
   model: string | null
-  cwd?: string
 }
 
 export interface BudgetThresholds {
@@ -24,7 +23,7 @@ export interface BudgetStatus {
 }
 
 /**
- * Solo porcentaje de la ventana real de cada modelo, sin topes en tokens (Carlos, 2026-12-22).
+ * Solo porcentaje de la capacidad del modelo (1 M en Opus 5.6), nunca del auto-compact ni en tokens (Carlos, 2026-12-22).
  * H.7.2b (2026-09-03): `critical` bajó de 75 a 65 por decisión de Carlos. El
  * autocompact de Claude Code dispara a ~78% y `autoCompact: false` es ignorado
  * (anthropics/claude-code#18264), así que 75 dejaba 3 puntos de margen — un
@@ -55,7 +54,6 @@ export function readTranscriptUsage(transcriptPath: string): TranscriptUsage | n
           nonNegativeNumber(fieldAt(usage, 'cache_creation_input_tokens')) +
           nonNegativeNumber(fieldAt(usage, 'cache_read_input_tokens')),
         model: stringAt(message, 'model') ?? stringAt(parsed, 'model'),
-        cwd: stringAt(parsed, 'cwd') ?? undefined,
       }
     } catch {
       // Claude puede dejar el último JSON truncado mientras escribe el transcript.

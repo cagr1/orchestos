@@ -2,7 +2,6 @@ import { homedir } from 'node:os'
 import { safeTimeoutMs } from '../../boundary/config-limits.ts'
 import { check, parseJson, z } from '../../boundary/index.ts'
 import { spawnCli, terminateTree } from '../process-tree.ts'
-import { type ClaudeWindowOptions, claudeEffectiveWindow } from './claude-window.ts'
 import { whichCli } from './cli-discovery.ts'
 import { CliFailure, claudeFailureKind, cliFailureNotice } from './cli-failure.ts'
 import { correctionPrompt } from './retry-prompt.ts'
@@ -194,11 +193,10 @@ interface LastAssistantUsage {
   model?: string
 }
 
-/** CX.6 — contexto real = input + cache_read + cache_creation de la última llamada; ventana = donde el CLI compacta. */
+/** CX.6 — contexto real = input + cache_read + cache_creation de la última llamada; ventana = la que reporta el CLI. */
 export function claudeContextMeasure(
   last: LastAssistantUsage | undefined,
   modelUsage: ClaudeCodeJson['modelUsage'],
-  options?: ClaudeWindowOptions,
 ): { contextUsed: number | null; contextWindow: number | null } {
   if (!last) return { contextUsed: null, contextWindow: null }
   const windows = Object.entries(modelUsage ?? {}).flatMap(([key, value]) =>
@@ -207,10 +205,8 @@ export function claudeContextMeasure(
       : [],
   )
   const match = windows.find((w) => w.key === last.model)
-  const reported =
-    match?.window ?? (windows.length ? Math.max(...windows.map((w) => w.window)) : null)
   const window =
-    reported === null ? null : claudeEffectiveWindow(last.model ?? '', reported, options)
+    match?.window ?? (windows.length ? Math.max(...windows.map((w) => w.window)) : null)
   return { contextUsed: window === null ? null : last.used, contextWindow: window }
 }
 
@@ -875,10 +871,7 @@ export async function runClaudeChat(
     effort,
     filesRead: successfulReadPaths(audit),
     readAudit: audit,
-    ...claudeContextMeasure(lastAssistant, parsed.modelUsage, {
-      env: cliChildEnv('claude'),
-      projectRoot: cwd,
-    }),
+    ...claudeContextMeasure(lastAssistant, parsed.modelUsage),
   }
 }
 
@@ -1041,10 +1034,7 @@ export const externalEngine: ExecutorEngine = {
       cacheReadTokens,
       cacheWriteTokens,
       outputTokens,
-      ...claudeContextMeasure(lastAssistant, parsed.modelUsage, {
-        env,
-        projectRoot: ctx.effectiveRoot,
-      }),
+      ...claudeContextMeasure(lastAssistant, parsed.modelUsage),
       finalText: typeof parsed.result === 'string' ? parsed.result : undefined,
       usd,
       iterations,
