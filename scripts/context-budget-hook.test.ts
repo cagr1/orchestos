@@ -44,6 +44,15 @@ function runHook(root: string, sessionId: string, transcriptPath: string) {
   }
 }
 
+function codexAt(root: string, used: number): string {
+  const path = join(root, `uso-${used}.jsonl`)
+  writeFileSync(
+    path,
+    `${JSON.stringify({ payload: { type: 'token_count', model: 'gpt-5.6-codex', info: { last_token_usage: { total_tokens: used }, model_context_window: 1000 } } })}\n`,
+  )
+  return path
+}
+
 afterEach(() => {
   for (const workspace of workspaces.splice(0)) rmSync(workspace, { recursive: true, force: true })
 })
@@ -51,7 +60,7 @@ afterEach(() => {
 describe('context-budget hook', () => {
   test('nivel ok no imprime nada y sale con éxito', () => {
     const root = createHookWorkspace()
-    const result = runHook(root, 'ok-session', join(fixtures, 'codex-39-9.jsonl'))
+    const result = runHook(root, 'ok-session', codexAt(root, 299))
 
     expect(result).toMatchObject({ exitCode: 0, stdout: '', stderr: '' })
     expect(existsSync(join(root, '.orchestos', 'handoff.md'))).toBe(false)
@@ -77,7 +86,7 @@ describe('context-budget hook', () => {
     expect(result.exitCode, result.stderr).toBe(0)
     expect(result.stdout.trim().split('\n')).toHaveLength(2)
     expect(result.stdout).toContain('400 tokens, 40% de la ventana de gpt-5.6-codex (1,000).')
-    expect(result.stdout).toContain('/clear')
+    expect(result.stdout).toContain('/exit')
     expect(result.stdout).not.toContain('abre uno nuevo')
     const handoff = join(root, '.orchestos', 'handoff.md')
     expect(existsSync(handoff)).toBe(true)
@@ -95,6 +104,12 @@ describe('context-budget hook', () => {
 
     expect(repeated).toMatchObject({ exitCode: 0, stdout: '', stderr: '' })
     expect(readFileSync(handoff, 'utf8')).toBe(first)
+  })
+
+  test('avisa una vez al 30 % y otra al 40 %', () => {
+    const root = createHookWorkspace()
+    const lines = [300, 350, 400, 450].map((used) => runHook(root, 's', codexAt(root, used)).stdout)
+    expect(lines.map((out) => out !== '')).toEqual([true, false, true, false])
   })
 
   test('critical repite el aviso para una misma sesión', () => {

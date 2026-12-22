@@ -32,7 +32,7 @@ export interface BudgetStatus {
  * Los umbrales por CLI viven en `context-adapters.ts`; esto es el piso común.
  */
 export const DEFAULT_BUDGET_THRESHOLDS: BudgetThresholds = {
-  warn: 40,
+  warn: 30,
   critical: 65,
 }
 

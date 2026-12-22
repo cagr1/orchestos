@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const STATE_PATH = resolve(ROOT, '.orchestos/context-budget.json')
 const HOOK_TIMEOUT_MS = 4_500
+const SECOND_WARNING_PCT = 40
 
 function main(inputText) {
   const input = parseJson(inputText)
@@ -24,15 +25,12 @@ function main(inputText) {
 
   if (budget.level !== 'warn' && budget.level !== 'critical') return
 
-  // BUG-H.7.3-a (hallado por el gate 🔍 del 2026-09-03): `printWarning` estaba
-  // fuera de este guard y por eso avisaba en CADA turno desde el 60%, dejando a
-  // `critical` sin comportamiento propio y gastando contexto por turno — el mal
-  // exacto que este hook existe para evitar (AGENTS.md § Ciclo de un ítem). `warn`
-  // avisa una sola vez por sesión; solo `critical`
-  // repite en cada turno.
-  const firstTimeThisSession = readState()?.sessionId !== sessionId
-  if (firstTimeThisSession && !writeHandoff(transcriptPath, sessionId)) return
-  if (firstTimeThisSession || budget.level === 'critical') printWarning(budget)
+  // Un aviso por umbral y sesión (30 % y 40 %, Carlos 2026-12-22); solo `critical` repite en cada turno.
+  const step = budget.pct >= SECOND_WARNING_PCT ? 2 : 1
+  const state = readState()
+  const warned = state?.sessionId === sessionId ? (state.step ?? 1) : 0
+  if (step > warned && !writeHandoff(transcriptPath, sessionId, step)) return
+  if (step > warned || budget.level === 'critical') printWarning(budget)
 }
 
 function parseJson(value) {
@@ -62,13 +60,13 @@ function isBudget(value) {
   )
 }
 
-function writeHandoff(transcriptPath, sessionId) {
+function writeHandoff(transcriptPath, sessionId, step) {
   if (!runBunCommand(['agent:handoff', '--', '--transcript', transcriptPath])) return false
   try {
     mkdirSync(dirname(STATE_PATH), { recursive: true })
     writeFileSync(
       STATE_PATH,
-      JSON.stringify({ ...readState(), sessionId, firedAt: new Date().toISOString() }),
+      JSON.stringify({ ...readState(), sessionId, step, firedAt: new Date().toISOString() }),
     )
     return true
   } catch {
@@ -119,7 +117,7 @@ function printWarning(budget) {
     `Contexto ${budget.level === 'critical' ? 'crítico' : 'alto'}: ${used} tokens, ${pct} de la ventana de ${model} (${window}).${handoff}`,
   )
   console.log(
-    'Sugiere /cut (cierra el ítem, deja NEXT.md, commitea y sube); después el usuario hace /clear.',
+    'Sugiere /cut (cierra el ítem, deja NEXT.md, commitea y sube); después el usuario hace /exit y abre sesión nueva.',
   )
 }
 

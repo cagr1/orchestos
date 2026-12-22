@@ -121,21 +121,21 @@ describe('context budget', () => {
   })
 
   test('classifies configurable warning and critical thresholds', () => {
-    expect(budgetStatus({ used: 39, window: 100 })).toEqual({ pct: 39, level: 'ok' })
-    expect(budgetStatus({ used: 40, window: 100 })).toEqual({ pct: 40, level: 'warn' })
+    expect(budgetStatus({ used: 29, window: 100 }).level).toBe('ok')
+    expect(budgetStatus({ used: 30, window: 100 })).toEqual({ pct: 30, level: 'warn' })
     expect(budgetStatus({ used: 75, window: 100 })).toEqual({ pct: 75, level: 'critical' })
     expect(budgetStatus({ used: 50, window: 100, thresholds: { warn: 50, critical: 80 } })).toEqual(
       { pct: 50, level: 'warn' },
     )
   })
 
-  test('solo cuenta el porcentaje: 399_999 / 1_000_000 no avisa y 160_000 / 400_000 sí', () => {
-    expect(budgetStatus({ used: 399_999, window: 1_000_000 }).level).toBe('ok')
-    expect(budgetStatus({ used: 160_000, window: 400_000 })).toEqual({ pct: 40, level: 'warn' })
+  test('solo cuenta el porcentaje: 299_999 / 1_000_000 no avisa y 120_000 / 400_000 sí', () => {
+    expect(budgetStatus({ used: 299_999, window: 1_000_000 }).level).toBe('ok')
+    expect(budgetStatus({ used: 120_000, window: 400_000 })).toEqual({ pct: 30, level: 'warn' })
   })
 
-  test('80_000 / 200_000 avisa por porcentaje y 79_999 / 200_000 queda ok', () => {
-    expect(budgetStatus({ used: 80_000, window: 200_000 })).toEqual({ pct: 40, level: 'warn' })
-    expect(budgetStatus({ used: 79_999, window: 200_000 })).toEqual({ pct: 39.9995, level: 'ok' })
+  test('60_000 / 200_000 avisa por porcentaje y 59_999 / 200_000 queda ok', () => {
+    expect(budgetStatus({ used: 60_000, window: 200_000 })).toEqual({ pct: 30, level: 'warn' })
+    expect(budgetStatus({ used: 59_999, window: 200_000 })).toEqual({ pct: 29.9995, level: 'ok' })
   })
 })

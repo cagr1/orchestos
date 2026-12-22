@@ -196,11 +196,11 @@ describe('context adapters', () => {
     })
   })
 
-  test('clasifica los bordes exactos del umbral warn al 40%', async () => {
-    await expect(readContextBudget(fixture('codex-39-9.jsonl'))).resolves.toMatchObject({
+  test('clasifica los bordes exactos del umbral warn al 30%', async () => {
+    await expect(readContextBudget(fixture('codex-29-9.jsonl'))).resolves.toMatchObject({
       level: 'ok',
     })
-    expect((await readContextBudget(fixture('codex-39-9.jsonl')))?.pct).toBeCloseTo(39.9)
+    expect((await readContextBudget(fixture('codex-29-9.jsonl')))?.pct).toBeCloseTo(29.9)
     await expect(readContextBudget(fixture('codex-40.jsonl'))).resolves.toMatchObject({
       level: 'warn',
     })

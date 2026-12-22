@@ -811,5 +811,6 @@ falso el comentario que lo explicaba: revisar comentarios reescritos.
 
 Versión anterior íntegra: `git show 7b8e8460:AGENTS.md` y `git show 7b8e8460:CLAUDE.md`. Se quitaron las copias de las
 reglas globales, "Memoria evolutiva" y los topes que puso un agente (20/40 líneas en texto, ≤ 60 líneas de `NEXT.md`). La
-velocidad deja de ser gate: `report.mjs` informa y no falla. El aviso de contexto pasa a ser solo porcentaje (40 % y 65 %)
+velocidad deja de ser gate: `report.mjs` informa y no falla. El aviso de contexto pasa a ser solo porcentaje (30 % y 40 %;
+desde 65 %, cada turno)
 de la ventana real de cada modelo; antes, 160 000 tokens fijos en Claude.
