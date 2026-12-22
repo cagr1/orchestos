@@ -320,3 +320,9 @@ Movidos desde `PLAN.md` el 2026-12-13.
     `docs/done/specs/NORTE.2.18.md`.
     Cerrado 12-22: los cinco pedidos ≤ 1,5 × Claude Code solo; publicar desde Dev en Auto-edit pide permiso. Sin arreglar:
     los pasos de A no separan herramienta de modelo. Evidencia: `docs/done/evidence/NORTE.2.18-inspeccion.md`.
+  - [x] **NORTE.2.20 — La comprobación visual no cuesta más de lo que aporta.** (Carlos 12-22: "en qué o dónde se pierde ese tiempo")
+    Los anchos se cargan a la vez (de ~9 a 5,6 s); comprobación por código; imagen solo según riesgo; al cambiar solo una foto se abre la foto,
+    sin captura. Pedidos 1 (21–29 s), 3 (32–33 s) y 4 (35–36 s) cerca de Claude Code solo (14–26, 30–33 y 33 s de mediana). El título
+    pedía ≤ 5 s por captura: no se cumplió y no era meta de Carlos.
+    Evidencia: `docs/done/evidence/NORTE.2.20-{causa,arreglo,vale-la-revision}.md`.
+    Cerrado 12-22. Revisó qa. Ejecutado por: claude-opus-5-6.

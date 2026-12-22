@@ -100,7 +100,7 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   mensaje final dice qué se comprobó y qué no; (7) un retoque señalado funciona sin romper lo demás; (8) ese retoque se deshace desde
   el dashboard; (9) a Carlos le gusta. Máximo tres rondas de corrección del agente. Si un punto falla: se arregla la causa y se corre de
   cero, sin añadir puntos. El tiempo se anota. Referencia: 34 min y tres intervenciones (`docs/done/evidence/PRUEBA6-resultado.md`).
-  Hijos NORTE.2.1–2.15, 2.17 y 2.18 cerrados: [docs/done/bloque-NORTE.md](docs/done/bloque-NORTE.md) (movidos 12-16).
+  Hijos NORTE.2.1–2.15, 2.17, 2.18 y 2.20 cerrados: [docs/done/bloque-NORTE.md](docs/done/bloque-NORTE.md) (movidos 12-16).
   - [ ] **NORTE.2.16 — Señalar algo y verlo cambiado en menos de 2 minutos.** (Carlos, 12-21: "mucho tiempo para
     cambios pequeños") Tres retoques marcados tardaron 21 min; el código estaba a los 75 s. El orquestador hace los
     retoques él mismo y el agente recibe un navegador que puede usar (sitio propio, scroll a un punto, evaluar). Spec:
@@ -122,12 +122,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     lo impida.
     Hecho 12-22: `chat`, `tools` y `shared`; los cinco pedidos ≤ 1,5 × (`docs/done/evidence/NORTE.2.19-poda.md`). Falta `task`,
     `run` y `gen`: los cinco pedidos no los usan; primero, un pedido que delegue, medido antes y después.
-  - [ ] **NORTE.2.20 — La comprobación visual baja de 9 a ≤ 5 s.** (Carlos 12-22: "en qué o dónde se pierde ese tiempo") Causa medida: casi
-    toda la brecha con Claude Code solo es `preview_screenshot`, que carga la página dos veces en serie y espera quietud exacta
-    (`docs/done/evidence/NORTE.2.20-causa.md`). Hecho 12-22: los anchos se cargan a la vez; mediana 5,58 s, máximo 8,13 s; pedido 1 en
-    21–23 s (`docs/done/evidence/NORTE.2.20-arreglo.md`). Pedido 4: 40–45 s contra
-    29–32 s, sin igualar. La revisión: 5 de 42 capturas corrigieron algo; propuesta en `docs/done/evidence/NORTE.2.20-vale-la-revision.md`.
-    Aplicada 12-22: comprobación por código e imagen según riesgo; pedido 3 iguala, pedido 4 en 35–39 s. Pedido 4 repetido: 44 s contra 33 s; la diferencia es la captura, espera decisión de Carlos. Los 5 s no eran meta de Carlos: la meta es igualar a Claude Code solo.
 
 ### 6. Después de NORTE.2 (congelados hasta entonces)
 

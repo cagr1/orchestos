@@ -18,10 +18,7 @@ La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 **El plan sigue completo y en su orden (Carlos, 12-22).** NORTE.2 es la prueba final, con su lista en `PLAN.md`; no salta ni aplaza nada.
-1. **NORTE.2.20, lo que falta** (`docs/done/evidence/NORTE.2.20-vale-la-revision.md` § Pedido 4): causa hallada, la captura de la página
-   (6,3–6,6 s) tras haber mirado ya la foto; 44 s contra 33 s. **Espera la decisión de Carlos**: al reemplazar solo una foto, mirar la foto y no
-   capturar la página. Con el sí: `src/prompts/shared/preview-intermediate.md` y repetir el pedido 4 en los dos lados.
-   Luego **NORTE.2.19, lo que falta:** `chat`, `tools` y `shared` podados (`docs/done/evidence/NORTE.2.19-poda.md`). Para `task`, `run` y
+1. **NORTE.2.19, lo que falta:** `chat`, `tools` y `shared` podados (`docs/done/evidence/NORTE.2.19-poda.md`). Para `task`, `run` y
    `gen`: añadir a `scripts/norte/compare.mjs` un pedido que delegue, medir antes, podar, medir después. No borrar
    `base-prueba6b.bundle`.
 2. **NORTE.2.16, lo que falta:** el servidor no vuelve tras Update; textos en inglés; ~10 pasadas de captura; dos proyectos
@@ -36,6 +33,7 @@ La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes
+- USO.112 (dibujar): ¿sumar elipse y ~3 colores a lápiz, flecha, rectángulo, texto y borrador? Recomendado: sí; resaltador, no.
 - ¿Borrar 4 worktrees del 12-17/18 ya integrados? `nat-codex-manual-roots`, `nat-reparto-capacidad`,
   `ver-juez-imagenes`, `ver-rol-orquestador`.
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` junto a USO.107 (Browser).

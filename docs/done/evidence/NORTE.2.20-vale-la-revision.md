@@ -84,3 +84,8 @@ tres arreglos de la revisión de Codex en los pedidos 1 y 3 (primera): texto rec
   ver cómo queda dentro de la sección.
 - El commit no pedido de `2026-12-30/3-A-1`: ningún texto de OrchestOS lo pide; la sesión carga las reglas globales de Carlos ("un commit por
   ítem"). Es la causa probable, no comprobada.
+
+### Aplicado con el GO de Carlos (corridas `2027-01-01`, solo el lado de OrchestOS)
+Al cambiar solo un archivo de imagen: abrirlo, comprobar que la página apunta a él y terminar, sin captura.
+**35, 35 y 36 s**, antes 43–46 s; Claude Code solo, 25, 33 y 70 s (`2026-12-31`). Ninguna corrida capturó y las tres abrieron la foto nueva.
+En la tercera aclaró otra foto oscura, la de la ventana (`fotos/ventana-logo.jpeg`), y lo dijo al final; las demás corridas de hoy, la del póster.
