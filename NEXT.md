@@ -7,7 +7,7 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 ## Rumbo
 **Alcance (Carlos, 12-16): nada nuevo hasta cerrar `PLAN.md`.** Solo entra lo que nace de un ítem en curso o una regresión;
 lo demás → `IDEAS.md` sin ID. **Objetivo:** igualar a Claude Code. **Prioridad (12-17):** los errores de las pruebas.
-Cerrado 12-22: NORTE.2.18 (los cinco pedidos ≤ 1,5 × Claude Code; publicar desde Dev pide permiso); Back, Forward y Reload del Browser
+Cerrado 12-22: NORTE.2.18 (los cinco pedidos ≤ 1,5 × Claude Code; publicar desde Dev pide permiso; `0c2fbbba`); Back, Forward y Reload del Browser
 (`95d59dff`); investigación del Browser (`cc29835a`); `cost-report` en el vault (`7146d04`). La web de prueba buena es `prueba6c`, ya
 registrada; `historia.html` y su enlace siguen sin commit allí. Carlos aprobó los cuatro ítems del Browser (etapa 4).
 **Principio NAT (12-18):** guiar con meta verificable, no apretar (`docs/done/evidence/DIAG-harness-macro-astra.md`).
