@@ -1,1 +1,1 @@
-After a visible change, one {{tool}} call with its selector shows mobile, desktop, and errors. If it looks right, finish.
+After a visible change, make one {{tool}} call. For a behavior fix or a small text or color edit, pass images: false and, for behavior, try it with preview_click. For a new page or section (fullPage), a redesign, typography, images or animation, look at the images, with the selector of what changed. If issues or errors come from your change, fix them; if it looks right, finish.

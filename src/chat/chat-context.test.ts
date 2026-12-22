@@ -645,7 +645,7 @@ test('USO.95: the edit-mode prompt promises a shell only when the turn offers on
   expect(autoEdit).not.toContain('You have no shell')
   for (const prompt of [noShell, withShell]) {
     expect(prompt).toContain(
-      'preview_screenshot call with its selector shows mobile, desktop, and errors',
+      'preview_screenshot call. For a behavior fix or a small text or color edit, pass images: false',
     )
     expect(prompt).toContain('Check delegated results yourself before reporting')
   }

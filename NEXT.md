@@ -17,9 +17,9 @@ La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **NORTE.2.20: respondido con datos** (`docs/done/evidence/NORTE.2.20-vale-la-revision.md`): 5 de 42 capturas corrigieron algo. **Espera
-   el GO de Carlos**: comprobación por código siempre (~1 s), imagen solo según riesgo. Con GO: spec y aplicarla; luego repetir los pedidos 1,
-   3 y 4 y los fallos plantados. Pedido 4 hoy: 40–45 s contra 29–32 s de Claude Code solo. La meta es igualarlo.
+1. **NORTE.2.20, lo que falta** (`docs/done/evidence/NORTE.2.20-vale-la-revision.md`): la comprobación por código ya está aplicada; el pedido 4
+   va en 35–39 s contra 29–32 s de Claude Code solo. Ver en qué pasos previos a la captura se va la diferencia. Correr el comparador sin otras
+   pruebas a la vez: su navegador se cuelga.
    Luego **NORTE.2.19, lo que falta:** `chat`, `tools` y `shared` podados (`docs/done/evidence/NORTE.2.19-poda.md`). Para `task`, `run` y
    `gen`: añadir a `scripts/norte/compare.mjs` un pedido que delegue, medir antes, podar, medir después. No borrar
    `base-prueba6b.bundle`.

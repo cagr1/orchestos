@@ -12,6 +12,8 @@ import evaluateText from '../prompts/tools/preview_evaluate.md' with { type: 'te
 import navigateText from '../prompts/tools/preview_navigate.md' with { type: 'text' }
 import screenshotText from '../prompts/tools/preview_screenshot.md' with { type: 'text' }
 import scrollText from '../prompts/tools/preview_scroll.md' with { type: 'text' }
+import { previewIssues } from './preview-issues.ts'
+import { restoreFixedLayers, stretchFixedLayers } from './preview-layers.ts'
 import { framePreviewSelector } from './preview-screenshot.ts'
 import { scrollPreview } from './preview-scroll.ts'
 import { PreviewSite } from './preview-site.ts'
@@ -54,6 +56,7 @@ export function previewToolDefinitions(previewExternal = true) {
         type: 'object',
         properties: {
           fullPage: { type: 'boolean' },
+          images: { type: 'boolean' },
           url: { type: 'string' },
           selector: { type: 'string', minLength: 1 },
           widths: {
@@ -440,6 +443,7 @@ export class PreviewSession {
     const timer = setTimeout(() => limit.reject(new Error('Preview screenshot timed out')), 6_000)
     let bytes: Buffer
     try {
+      if (fullPage) await Promise.race([stretchFixedLayers(tab.page), limit.promise])
       bytes = await Promise.race([
         tab.page.screenshot({ type: 'jpeg', quality: 80, fullPage, timeout: 5_000 }),
         limit.promise,
@@ -451,6 +455,8 @@ export class PreviewSession {
       throw error
     } finally {
       clearTimeout(timer)
+      if (fullPage && !tab.stuck)
+        await Promise.race([restoreFixedLayers(tab.page).catch(() => {}), Bun.sleep(500)])
     }
     signal.throwIfAborted()
     this.assertAllowed(tab)
@@ -482,6 +488,7 @@ export class PreviewSession {
       z
         .object({
           fullPage: z.boolean().optional(),
+          images: z.boolean().optional(),
           url: z.string().optional(),
           selector: z.string().min(1).optional(),
           widths: z.array(z.number().int().min(320).max(1920)).min(1).max(3).optional(),
@@ -494,8 +501,8 @@ export class PreviewSession {
       input ?? {},
     )
     if (!args.ok) throw new Error(args.error)
-    const { fullPage = false, url, selector, widths } = args.data
-    if (url === undefined && selector === undefined && widths === undefined) {
+    const { fullPage = false, images = true, url, selector, widths } = args.data
+    if (images && url === undefined && selector === undefined && widths === undefined) {
       if (!this.tab?.navigated) await this.navigate(signal)
       const tab = await this.open(signal)
       try {
@@ -573,9 +580,17 @@ export class PreviewSession {
                   this.assertAllowed(current)
                 })
               : { visible: true, clipped: false }
-            const { image, marker } = await this.capture(current, fullPage, widthSignal)
-            const report = { width, url: current.page.url(), ...frame, errors: current.errors }
-            return { report, image, marker }
+            const issues = await previewIssues(current.page, this.projectSiteOrigin, widthSignal)
+            this.assertAllowed(current)
+            const shot = images ? await this.capture(current, fullPage, widthSignal) : undefined
+            const report = {
+              width,
+              url: current.page.url(),
+              ...frame,
+              issues,
+              errors: current.errors,
+            }
+            return { report, checked: true, shot }
           })(),
           limit.promise,
         ])
@@ -588,7 +603,11 @@ export class PreviewSession {
               .replace(/^evaluate: Error: /, '')
         if (main && (deadline.signal.aborted || tab?.stuck)) reset = true
         const errors = [...(tab?.errors ?? []), message]
-        return { report: { width, url: loadedUrl, visible: false, clipped: false, errors } }
+        return {
+          report: { width, url: loadedUrl, visible: false, clipped: false, errors },
+          checked: false,
+          shot: undefined,
+        }
       } finally {
         clearTimeout(timer)
       }
@@ -606,12 +625,15 @@ export class PreviewSession {
     const markers = []
     for (const result of results) {
       content.push({ type: 'text' as const, text: JSON.stringify(result.report) })
-      if ('image' in result) {
-        content.push(result.image)
-        markers.push(result.marker)
+      if (result.shot) {
+        content.push(result.shot.image)
+        markers.push(result.shot.marker)
       }
     }
-    return { content: [...content, ...markers], isError: markers.length === 0 }
+    return {
+      content: [...content, ...markers],
+      isError: !results.some((result) => result.checked),
+    }
   }
 
   /** sessionStorage es de cada pestaña: sin copiarlo, un ancho saldría sin la sesión iniciada. */
@@ -640,7 +662,7 @@ export class PreviewSession {
       name === 'preview_screenshot' &&
       typeof input === 'object' &&
       input !== null &&
-      ('url' in input || 'selector' in input || 'widths' in input)
+      ('url' in input || 'selector' in input || 'widths' in input || 'images' in input)
     const seconds = batchScreenshot
       ? 130
       : mayNavigate

@@ -56,7 +56,7 @@ class FixturePage extends EventEmitter {
   }
   async addInitScript() {}
   async evaluate(): Promise<unknown> {
-    return undefined
+    return { issues: [], links: [] }
   }
   context() {
     return this.fixtureContext as unknown as BrowserContext
@@ -687,6 +687,7 @@ test('screenshot reloads the current route by width, isolates errors, and keeps 
         url,
         visible: true,
         clipped: false,
+        issues: [],
         errors: [`pageerror: console at ${width}`],
       })),
     )
@@ -698,9 +699,20 @@ test('screenshot reloads the current route by width, isolates errors, and keeps 
     expect(partial.isError).toBe(false)
     expect(screenshotReports(partial)).toEqual([
       { width: 400, url, visible: false, clipped: false, errors: ['mobile failed'] },
-      { width: 1280, url, visible: true, clipped: false, errors: ['pageerror: console at 1280'] },
+      {
+        width: 1280,
+        url,
+        visible: true,
+        clipped: false,
+        issues: [],
+        errors: ['pageerror: console at 1280'],
+      },
     ])
     expect(partial.content.filter((part) => part.type === 'image')).toHaveLength(1)
+    const report = await session.call('preview_screenshot', { images: false })
+    expect(report.isError).toBe(false)
+    expect(screenshotReports(report)).toHaveLength(2)
+    expect(report.content.filter((part) => part.type === 'image')).toHaveLength(0)
     expect((await session.call('preview_screenshot', { widths: [400] })).isError).toBe(true)
     const invalid = await session.call('preview_screenshot', { fullPage: true, selector: '#scene' })
     expect(invalid.isError).toBe(true)
@@ -751,7 +763,7 @@ test('widths load together, and a blocked width leaves the other one intact', as
         clipped: false,
         errors: ['The agent can open localhost URLs and public sites only'],
       },
-      { width: 1280, url, visible: true, clipped: false, errors: [] },
+      { width: 1280, url, visible: true, clipped: false, issues: [], errors: [] },
     ])
     expect(extras.map((extra) => extra.closed)).toEqual([true])
     expect(page.closed).toBe(false)

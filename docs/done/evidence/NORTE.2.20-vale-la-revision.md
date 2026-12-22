@@ -49,3 +49,21 @@ Crudo y scripts: `~/.orchestos/e2e/compare/2026-12-22-plantados/`.
    completa en las nuevas, con las capas fijas resueltas.
 3. **Quitar:** la captura obligatoria en arreglos de función (el menú se prueba tocándolo) y en cambios chicos de texto o color.
 4. **Meta:** mismo tiempo que Claude Code solo en cada pedido, con los 10 fallos plantados detectados y cero alarmas en la página limpia.
+
+## Aplicado con el GO de Carlos (12-22)
+- `preview_screenshot` añade `issues` por ancho (`src/mcp/preview-issues.ts`); `images: false` da solo el informe. La captura sin argumentos
+  no lo incluye. La regla de texto encimado se quitó por sus falsas alarmas: ese fallo queda para la imagen.
+- El texto del chat y de las tareas pide imagen solo en lo visual nuevo; un arreglo de función se prueba tocándolo.
+- En página completa, las capas fijas ya no dejan un corte falso (`src/mcp/preview-layers.ts`).
+
+**Fallos plantados:** los 7 medibles, detectados; nada en la página limpia ni en la portada. 1,1–2,7 s; portada 4,6 s. Los otros 3 (estilo,
+errata, texto encimado) los detectó la imagen en la prueba anterior; no se repitió con el modelo tras el cambio.
+
+| Pedido (`2026-12-30`, 2 corridas) | Antes | Ahora | Claude Code solo |
+|---|---|---|---|
+| 1 | 21–23 s | 21 y 29 s | 14–26 s |
+| 3 | 33–36 s | 32 y 33 s | 30–33 s |
+| 4 | 40–45 s | 35 y 39 s | 29–32 s: **sin igualar** |
+
+La segunda corrida del pedido 3 se repitió: el navegador del comparador se colgó mientras corrían otras pruebas. Los tiempos son previos a los
+tres arreglos de la revisión de Codex en los pedidos 1 y 3 (primera): texto recortado a propósito, enlace con hijo pulsable y plazo vencido.

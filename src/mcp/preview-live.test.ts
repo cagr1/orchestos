@@ -157,3 +157,76 @@ test('NORTE.2.16 builds once per session and rebuilds after a source edit', asyn
     rmSync(root, { recursive: true, force: true })
   }
 }, 30_000)
+
+const issuesStyle = `<!doctype html><title>Issues</title><style>
+body { margin: 0; background: #eeebd6; color: #1e3a1f; font: 16px/1.4 sans-serif; }
+.pale { color: #d8d4bc; }
+.wide { width: 460px; }
+.dead { pointer-events: none; }
+.track { overflow: hidden; } .track p { width: 900px; }
+.away { position: absolute; left: -9999px; }
+.photo { position: relative; background: #111; height: 60px; }
+.over { position: absolute; top: 0; margin: 0; color: #fff; }
+.faded { opacity: 0; color: #eeebd6; }
+.veil { position: fixed; inset: 0; pointer-events: none; background: #f00; opacity: .5; }
+.tall { height: 2000px; }
+.cut { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dead span { pointer-events: auto; }
+</style>`
+
+test.skipIf(process.env.ORCHESTOS_PREVIEW_LIVE !== '1')(
+  'NORTE.2.20 reports measurable faults without images and stays quiet on a clean page',
+  async () => {
+    const root = mkdtempSync(join(tmpdir(), 'preview-issues-'))
+    const pages = {
+      'index.html': `<p>Readable</p><a href="/index.html">Home</a>
+<div class="track"><p>A carousel wider than the screen on purpose, so none of this long line is a fault at all, really</p></div>
+<p class="away">Skip link</p><div class="photo"><p class="over">On a photo</p></div><p class="faded">Not yet</p>
+<p class="cut">${'A long line shortened with dots on purpose. '.repeat(40)}</p><a class="dead" href="/index.html"><span>Works</span></a>`,
+      'bad.html': `<p class="pale">Pale</p><p class="wide">This paragraph is wider than a phone screen so it gets cut off there</p>
+<a class="dead" href="/index.html">Menu</a><a href="/missing.html">Gone</a><img src="/nope.jpg">`,
+      'layer.html': '<div class="veil"></div><div class="tall">Tall</div>',
+    }
+    for (const [name, body] of Object.entries(pages))
+      writeFileSync(join(root, name), issuesStyle + body)
+    const session = new PreviewSession(join(root, '.preview'), undefined, { root, task: true })
+    const check = async (input: object) => {
+      const result = await session.call('preview_screenshot', input)
+      expect(result.isError).toBe(false)
+      return {
+        images: result.content.filter((part) => part.type === 'image').length,
+        issues: result.content.flatMap((part) =>
+          part.type === 'text' && part.text.startsWith('{')
+            ? [(JSON.parse(part.text).issues as string[]).join('\n')]
+            : [],
+        ),
+      }
+    }
+    try {
+      expect(await check({ url: '/index.html', images: false })).toEqual({
+        images: 0,
+        issues: ['', ''],
+      })
+      const [mobile, desktop] = (await check({ url: '/bad.html', images: false })).issues
+      for (const issues of [mobile, desktop]) {
+        expect(issues).toContain('Hard to read (contrast 1.2:1): p.pale')
+        expect(issues).toContain('Cannot be clicked (pointer-events: none): a.dead "Menu"')
+        expect(issues).toContain('Broken link: /missing.html')
+        expect(issues).toContain('Broken image: /nope.jpg')
+      }
+      expect(mobile).toContain('Text runs off the screen: p.wide')
+      expect(desktop).not.toContain('Text runs off')
+
+      expect((await check({ url: '/layer.html', fullPage: true, widths: [400] })).images).toBe(1)
+      const layer = await session.call('preview_evaluate', {
+        expression:
+          "[document.querySelector('.veil').hasAttribute('data-preview-stretched'), document.querySelector('.veil').style.length, document.querySelector('.veil').offsetHeight === innerHeight]",
+      })
+      expect(layer.content[0]).toMatchObject({ text: '[false,0,true]' })
+    } finally {
+      await session.close()
+      rmSync(root, { recursive: true, force: true })
+    }
+  },
+  30_000,
+)
