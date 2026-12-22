@@ -241,89 +241,88 @@ test('a pathless DOM criterion passes on any task page when the task has several
 })
 
 function fakeBrowser(pageScreens = 1, taskFixture = false) {
-  const events = new Map<string, (...args: any[]) => void>()
   const requests: string[] = []
-  let position = 0
   let scrolls = 0
-  let width = 0
   let closed = 0
-  let body = ''
-  const page = {
-    on(event: string, listener: (...args: any[]) => void) {
-      events.set(event, listener)
-    },
-    async goto(url: string) {
-      if (taskFixture) {
-        body = await (await fetch(url)).text()
-        const message = body.match(/console\.error\('([^']+)'\)/)?.[1]
-        if (message) events.get('console')?.({ type: () => 'error', text: () => message })
-        return
-      }
-      events.get('console')?.({ type: () => 'error', text: () => 'fixture error' })
-      events.get('pageerror')?.(new Error('fixture exception'))
-      events.get('response')?.({ url: () => `${url}/bad.jpg`, status: () => 404 })
-      events.get('response')?.({ url: () => 'https://external.test/bad.jpg', status: () => 404 })
-      for (const errorText of ['net::ERR_FAILED', 'net::ERR_ABORTED']) {
-        events.get('requestfailed')?.({
-          url: () => `${url}/failed.jpg`,
-          failure: () => ({ errorText }),
-        })
-      }
-    },
-    async waitForLoadState() {
-      throw new Error('networkidle timeout')
-    },
-    async waitForTimeout() {},
-    async screenshot() {
-      return Buffer.from('screenshot')
-    },
-    locator(selector: string) {
-      return {
-        first: () => ({
-          async waitFor() {
-            if (selector !== 'button[aria-expanded]' || !body.includes('aria-expanded='))
-              throw Object.assign(new Error('not visible'), { name: 'TimeoutError' })
-          },
-        }),
-      }
-    },
-    async evaluate(fn: () => unknown, distance?: number) {
-      if (distance !== undefined) {
-        position++
-        scrolls++
-        return undefined
-      }
-      if (String(fn).includes('scrollY')) return position >= pageScreens - 1
-      return {
-        brokenImages: ['/broken.jpg'],
-        images: 7,
-        links: ['/about', '/about#more', '#only', 'https://external.test/'],
-        anchors: ['#nope'],
-        scrollWidth: width + 100,
-        innerWidth: width,
-        blank: true,
-      }
-    },
-    request: {
-      async get(url: string) {
-        requests.push(url)
-        if (taskFixture) {
-          const response = await fetch(url)
-          const content = await response.text()
-          return { status: () => response.status, text: async () => content, async dispose() {} }
-        }
-        return { status: () => 404, async dispose() {} }
+  const createPage = (width: number) => {
+    const events = new Map<string, (...args: any[]) => void>()
+    let position = 0
+    let body = ''
+    return {
+      on(event: string, listener: (...args: any[]) => void) {
+        events.set(event, listener)
       },
-    },
-    async close() {
-      closed++
-    },
+      async goto(url: string) {
+        if (taskFixture) {
+          body = await (await fetch(url)).text()
+          const message = body.match(/console\.error\('([^']+)'\)/)?.[1]
+          if (message) events.get('console')?.({ type: () => 'error', text: () => message })
+          return
+        }
+        events.get('console')?.({ type: () => 'error', text: () => 'fixture error' })
+        events.get('pageerror')?.(new Error('fixture exception'))
+        events.get('response')?.({ url: () => `${url}/bad.jpg`, status: () => 404 })
+        events.get('response')?.({ url: () => 'https://external.test/bad.jpg', status: () => 404 })
+        for (const errorText of ['net::ERR_FAILED', 'net::ERR_ABORTED']) {
+          events.get('requestfailed')?.({
+            url: () => `${url}/failed.jpg`,
+            failure: () => ({ errorText }),
+          })
+        }
+      },
+      async waitForLoadState() {
+        throw new Error('networkidle timeout')
+      },
+      async waitForTimeout() {},
+      async screenshot() {
+        return Buffer.from('screenshot')
+      },
+      locator(selector: string) {
+        return {
+          first: () => ({
+            async waitFor() {
+              if (selector !== 'button[aria-expanded]' || !body.includes('aria-expanded='))
+                throw Object.assign(new Error('not visible'), { name: 'TimeoutError' })
+            },
+          }),
+        }
+      },
+      async evaluate(fn: () => unknown, distance?: number) {
+        if (distance !== undefined) {
+          position++
+          scrolls++
+          return undefined
+        }
+        if (String(fn).includes('scrollY')) return position >= pageScreens - 1
+        return {
+          brokenImages: ['/broken.jpg'],
+          images: 7,
+          links: ['/about', '/about#more', '#only', 'https://external.test/'],
+          anchors: ['#nope'],
+          scrollWidth: width + 100,
+          innerWidth: width,
+          blank: true,
+        }
+      },
+      request: {
+        async get(url: string) {
+          requests.push(url)
+          if (taskFixture) {
+            const response = await fetch(url)
+            const content = await response.text()
+            return { status: () => response.status, text: async () => content, async dispose() {} }
+          }
+          return { status: () => 404, async dispose() {} }
+        },
+      },
+      async close() {
+        closed++
+      },
+    }
   }
   const browser: WebBrowser = {
     async newPage(viewport) {
-      position = 0
-      width = viewport.width
-      return page as unknown as Page
+      return createPage(viewport.width) as unknown as Page
     },
     async close() {
       closed++
@@ -331,6 +330,52 @@ function fakeBrowser(pageScreens = 1, taskFixture = false) {
   }
   return { browser, requests, closed: () => closed, scrolls: () => scrolls }
 }
+
+test('inspections run in parallel and one replacement browser serves every hang', async () => {
+  let launches = 0
+  const createBrowser = async (): Promise<WebBrowser> => {
+    const attempt = ++launches
+    const { browser } = fakeBrowser()
+    let open = 0
+    let release = () => {}
+    const together = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    return {
+      async newPage(viewport) {
+        const page = await browser.newPage(viewport)
+        // The first browser answers only once the four inspections are open at the same time.
+        if (attempt > 1) return page
+        if (++open === 4) release()
+        await together
+        return viewport.width === 1280
+          ? Object.assign(page, { screenshot: () => new Promise<Buffer>(() => {}) })
+          : page
+      },
+      close: () => browser.close(),
+    }
+  }
+  const recovered: string[] = []
+  const result = await inspect(
+    'http://127.0.0.1:1234',
+    root(),
+    await createBrowser(),
+    ['/a.html', '/b.html'],
+    {
+      timeoutMs: 100,
+      replaceBrowser: createBrowser,
+      recovered: (location) => recovered.push(location),
+    },
+  )
+  expect(launches).toBe(2)
+  expect(recovered).toEqual(Array(2).fill('1280px / stuck at screenshot 1'))
+  expect(result.shots.map((path) => basename(path))).toEqual([
+    'a-390-01.png',
+    'a-1280-01.png',
+    'b-390-01.png',
+    'b-1280-01.png',
+  ])
+})
 
 test('inspect traverses both viewports, records findings, checks unique same-origin paths only on desktop', async () => {
   const fake = fakeBrowser()
@@ -350,6 +395,88 @@ test('inspect traverses both viewports, records findings, checks unique same-ori
   expect(text).toContain('390px blank page')
   expect(text).toContain('horizontal overflow')
   expect(fake.closed()).toBe(2)
+})
+
+const inspectPages = (
+  patch: (attempt: number, width: number, page: Page) => void,
+  pages: string[],
+  pageScreens = 1,
+) => {
+  let launches = 0
+  const createBrowser = async (): Promise<WebBrowser> => {
+    const attempt = ++launches
+    const { browser } = fakeBrowser(pageScreens)
+    return {
+      async newPage(viewport) {
+        const page = await browser.newPage(viewport)
+        patch(attempt, viewport.width, page)
+        return page
+      },
+      close: () => browser.close(),
+    }
+  }
+  return createBrowser().then((browser) =>
+    inspect('http://127.0.0.1:1234', root(), browser, pages, {
+      timeoutMs: 500,
+      replaceBrowser: createBrowser,
+    }),
+  )
+}
+const hang = () => new Promise<Buffer>(() => {})
+
+test('a failure of the replaced browser does not spoil the recovery', async () => {
+  const result = await inspectPages(
+    (attempt, width, page) => {
+      if (attempt > 1) return
+      if (width === 1280) throw new Error('browser crashed')
+      Object.assign(page, { screenshot: hang })
+    },
+    ['/a.html'],
+  )
+  expect(result.viewports.map((view) => view.width)).toEqual([390, 1280])
+})
+
+test('a browser failure is reported without waiting for the other inspections', async () => {
+  const started = performance.now()
+  const run = inspectPages(
+    (_, width, page) => {
+      if (width === 390) throw new Error('browser crashed')
+      Object.assign(page, { screenshot: hang })
+    },
+    ['/a.html'],
+  )
+  await expect(run).rejects.toThrow('browser crashed')
+  expect(performance.now() - started).toBeLessThan(400)
+})
+
+test('a page that fails before its first shot leaves its share to the next one', async () => {
+  const result = await inspectPages(
+    (_, __, page) => {
+      const goto = page.goto.bind(page)
+      Object.assign(page, {
+        goto: (url: string) =>
+          url.endsWith('/a.html') ? Promise.reject(new Error('goto failed')) : goto(url),
+      })
+    },
+    ['/a.html', '/b.html'],
+    12,
+  )
+  expect(result.shots).toHaveLength(24)
+})
+
+test('no shot is requested once the twelve are taken', async () => {
+  let requested = 0
+  const pages = Array.from({ length: 13 }, (_, index) => `/p${index}.html`)
+  const result = await inspectPages((_, __, page) => {
+    Object.assign(page, {
+      screenshot: async () => {
+        requested++
+        return Buffer.from('screenshot')
+      },
+    })
+  }, pages)
+  expect(requested).toBe(24)
+  expect(result.viewports).toHaveLength(26)
 })
 
 test('verifyWeb uses injected browser and always closes it', async () => {

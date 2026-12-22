@@ -206,6 +206,10 @@ function keepErrors(found: string[], error: unknown): unknown {
     : error
 }
 
+/** Shots per width across all pages. */
+const MAX_SHOTS = 12
+const PARALLEL_INSPECTIONS = 4
+
 export async function inspect(
   url: string,
   outDir: string,
@@ -218,7 +222,12 @@ export async function inspect(
   const routes = pages?.length ? [...new Set(pages)] : [null]
   const prefixes = new Set<string>()
   const shotCounts = new Map<number, number>()
-  for (const [index, route] of routes.entries()) {
+  // The later pages keep at least one shot each.
+  const shotLimit = (index: number, width: number) => {
+    const available = MAX_SHOTS - (shotCounts.get(width) ?? 0)
+    return Math.min(available, Math.max(1, available - (routes.length - index - 1)))
+  }
+  const jobs = routes.flatMap((route, index) => {
     const target = new URL(route ?? url, url)
     if (target.origin !== new URL(url).origin) throw new Error(`Invalid page route: ${route}`)
     const label = route === null || route === '/' ? '' : route
@@ -232,38 +241,62 @@ export async function inspect(
     let prefix = slug ? `${slug}-` : ''
     while (prefixes.has(prefix)) prefix = `${index + 1}-${prefix}`
     prefixes.add(prefix)
-    for (const viewport of [
+    return [
       { width: 390, height: 844 },
       { width: 1280, height: 800 },
-    ]) {
-      const { width } = viewport
-      const used = shotCounts.get(width) ?? 0
-      const available = 12 - used
-      const limit = Math.min(available, Math.max(1, available - (routes.length - index - 1)))
-      const run = () =>
-        inspectViewport(route === null ? url : target.href, browser, viewport, label, limit, policy)
+    ].map((viewport) => ({
+      index,
+      prefix,
+      viewport,
+      run: (on: WebBrowser) =>
+        inspectViewport(
+          route === null ? url : target.href,
+          on,
+          viewport,
+          label,
+          shotLimit(index, viewport.width),
+          policy,
+        ),
+    }))
+  })
+  for (let start = 0; start < jobs.length; start += PARALLEL_INSPECTIONS) {
+    const batch = jobs.slice(start, start + PARALLEL_INSPECTIONS)
+    const shared = browser
+    const running = batch.map((job) => job.run(shared))
+    const settled = Promise.allSettled(running)
+    for (const [position, { index, prefix, viewport, run }] of batch.entries()) {
       let result: Awaited<ReturnType<typeof run>>
       try {
-        result = await run()
+        result = await (running[position] as (typeof running)[number])
       } catch (error) {
-        if (!(error instanceof InspectionTimeout) || !policy.replaceBrowser)
+        const hung = error instanceof InspectionTimeout
+        // Once the shared browser was replaced, whatever else it broke deserves the same second try.
+        if (!policy.replaceBrowser || (!hung && browser === shared))
           throw keepErrors(findings.errors, error)
         try {
-          browser = await policy.replaceBrowser(error)
-          result = await run()
+          if (browser === shared) {
+            // Closing it earlier would spoil the inspections that are still healthy.
+            await settled
+            browser = await policy.replaceBrowser(error as InspectionTimeout)
+          }
+          result = await run(browser)
         } catch (again) {
           throw keepErrors(findings.errors, again)
         }
-        policy.recovered?.(error.location)
+        if (hung) policy.recovered?.(error.location)
       }
+      const { width } = viewport
+      // Pages of one batch start with the same count; the exact share is settled here, in page order.
+      const screenshots = result.screenshots.slice(0, shotLimit(index, width))
       findings.errors.push(...result.errors)
-      if (result.measured) findings.viewports.push(result.measured)
-      for (const [index, screenshot] of result.screenshots.entries()) {
-        const path = join(outDir, `${prefix}${width}-${String(index + 1).padStart(2, '0')}.png`)
+      if (result.measured)
+        findings.viewports.push({ ...result.measured, screens: screenshots.length })
+      for (const [shot, screenshot] of screenshots.entries()) {
+        const path = join(outDir, `${prefix}${width}-${String(shot + 1).padStart(2, '0')}.png`)
         writeFileSync(path, screenshot)
         findings.shots.push(path)
       }
-      shotCounts.set(width, used + result.screenshots.length)
+      shotCounts.set(width, (shotCounts.get(width) ?? 0) + screenshots.length)
     }
   }
   return findings
