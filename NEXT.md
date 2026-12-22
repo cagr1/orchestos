@@ -17,16 +17,9 @@ La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **PRIMERO — responder a Carlos con datos e investigación (12-22), antes de escribir código:** ¿la revisión de OrchestOS vale el tiempo
-   que cuesta? Su hipótesis: Claude Code solo confía en su respuesta; nosotros revisamos, tardamos más y aun así a veces sale mal.
-   - Datos: con lo guardado en `~/.orchestos/e2e/compare/`, cuántas capturas encontraron un fallo que luego se corrigió y cuántas solo
-     confirmaron; tiempo de cada una. Calidad de A y B a ciegas (hoy el comparador no mide calidad).
-   - Prueba propuesta: fallos visuales plantados (contraste, desborde, menú roto, estilo pobre); medir cuáles detecta la captura actual.
-   - Investigación: cómo verifican Claude Code, Cursor y Codex, y qué dicen los estudios de autoverificación. Fuentes citadas.
-   - Cierre: opinión con recomendación: qué revisar siempre, qué según riesgo, qué quitar; y una meta nacida de Claude Code solo.
-   Los topes de 5 y 8 s los puso un agente sin base externa: no son meta de Carlos. La meta es igualar a Claude Code solo.
-   **NORTE.2.20, lo que falta** (`docs/done/evidence/NORTE.2.20-arreglo.md`): `bun scripts/norte/compare.mjs --side A --only 4 --date 2026-12-29`;
-   Claude Code solo, 31 s. El comparador ya no se detiene por cupo.
+1. **NORTE.2.20: respondido con datos** (`docs/done/evidence/NORTE.2.20-vale-la-revision.md`): 5 de 42 capturas corrigieron algo. **Espera
+   el GO de Carlos**: comprobación por código siempre (~1 s), imagen solo según riesgo. Con GO: spec y aplicarla; luego repetir los pedidos 1,
+   3 y 4 y los fallos plantados. Pedido 4 hoy: 40–45 s contra 29–32 s de Claude Code solo. La meta es igualarlo.
    Luego **NORTE.2.19, lo que falta:** `chat`, `tools` y `shared` podados (`docs/done/evidence/NORTE.2.19-poda.md`). Para `task`, `run` y
    `gen`: añadir a `scripts/norte/compare.mjs` un pedido que delegue, medir antes, podar, medir después. No borrar
    `base-prueba6b.bundle`.
