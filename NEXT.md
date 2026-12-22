@@ -8,8 +8,8 @@ y git. Lo lee el arranque (`bun run next`). Sin trampas: una que se repite se vu
 **Alcance (Carlos, 12-16): nada nuevo hasta cerrar `PLAN.md`.** Solo entra lo que nace de un ítem en curso o una regresión;
 lo demás → `IDEAS.md` sin ID. **Objetivo:** igualar a Claude Code. **Prioridad (12-17):** los errores de las pruebas.
 Cerrado 12-22: NORTE.2.18 (`0c2fbbba`); Back, Forward y Reload del Browser (`95d59dff`); NORTE.2.19 en parte: `chat`, `tools` y `shared`
-podados, los cinco pedidos ≤ 1,5 × (`9cb9d5cb`, CI verde); NORTE.2.20 en parte: captura
-de ~9 a 5,6 s y pedido 1 en 21–23 s, como Claude Code solo (22 s) (`2c32079b`); el comparador ya no se detiene por cupo.
+podados, los cinco pedidos ≤ 1,5 × (`9cb9d5cb`, CI verde); **NORTE.2.20 cerrado** (`99477a7f`, CI verde): imagen
+solo según riesgo, pedido 4 en 35–36 s contra 33 s. Investigación de verificación al día en `docs/specs/VER-rumbo.md` § 6; el comparador ya no se detiene por cupo.
 La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace siguen sin commit allí. Carlos adelantó los cuatro
 ítems del Browser: van tras NORTE.2.16. Al llegar a la etapa 3, proponerle qué ítems borrar o pasar a `IDEAS.md`, con motivo.
 **Principio NAT (12-18):** guiar con meta verificable, no apretar (`docs/done/evidence/DIAG-harness-macro-astra.md`).
@@ -33,6 +33,8 @@ La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes
+- Lista de la prueba final (`PLAN.md`, NORTE.2): falta el sí de Carlos y qué web se pide; no urge.
+- Opus 5.6 no está en `modelSettings` de `~/.claude/settings.json`: compacta cerca de 400K. Carlos no lo quiere: `/autocompact 1000k`.
 - USO.112 (dibujar): ¿sumar elipse y ~3 colores a lápiz, flecha, rectángulo, texto y borrador? Recomendado: sí; resaltador, no.
 - ¿Borrar 4 worktrees del 12-17/18 ya integrados? `nat-codex-manual-roots`, `nat-reparto-capacidad`,
   `ver-juez-imagenes`, `ver-rol-orquestador`.
