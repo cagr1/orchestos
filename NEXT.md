@@ -17,8 +17,8 @@ Cerrado 12-22: páginas comprobadas a la vez, 28 → 15 s (`87c241a4`); cuatro h
    pedidos ≤ 1,5 ×). Queda: publicar desde el chat en Auto-edit se deniega en vez de preguntar; `compare-live.mjs` no captura
    las secciones que aparecen al bajar. `docs/done/evidence/NORTE.2.18-inspeccion.md` § Falta. No borrar
    `base-prueba6b.bundle`.
-2. **`cost-report`:** corregido en el vault (caché por modelo; cerebro 7 días 301 → 194 USD), **sin commit**: otra sesión tenía
-   el candado. Falta commitear `method/bin/cost-report` allí.
+2. **Back y Forward del Browser (cerrado 12-22, regresión):** `ui:gate browser-history` 15/15. `cost-report` corregido y commiteado
+   en el vault (`7146d04`).
 3. **NORTE.2.19:** podar las instrucciones a los agentes por grupos y repetir los cinco pedidos (`PLAN.md`).
 4. **NORTE.2.16, lo que falta:** el servidor no vuelve tras Update; textos en inglés; ~10 pasadas de captura; dos proyectos
    con el mismo puerto; buscar `recovered:`.
@@ -31,6 +31,9 @@ Cerrado 12-22: páginas comprobadas a la vez, 28 → 15 s (`87c241a4`); cuatro h
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes
+- GO para adelantar USO.107: faltan `preview_hover` y `preview_type`; `preview_scroll` está y se usa, y el ancho ya se elige en
+  `preview_navigate`/`preview_screenshot`.
+- GO para pasar a `PLAN.md` "todos los servidores en el botón del pie" y "dibujar sobre la página" (`IDEAS.md`, Carlos 12-22).
 - ¿Borrar 4 worktrees del 12-17/18 ya integrados? `nat-codex-manual-roots`, `nat-reparto-capacidad`,
   `ver-juez-imagenes`, `ver-rol-orquestador`.
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.

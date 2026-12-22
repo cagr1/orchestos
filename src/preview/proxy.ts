@@ -214,10 +214,9 @@ export async function startPreviewProxy(
   }
 }
 
-const proxies = new Map<
-  string,
-  { target: string; external: boolean; proxy: Awaited<ReturnType<typeof startPreviewProxy>> }
->()
+// One proxy per site: the browser history of a preview points at the ports of the sites it left.
+const MAX_PROJECT_PROXIES = 8
+const proxies = new Map<string, Map<string, Awaited<ReturnType<typeof startPreviewProxy>>>>()
 // Serialize replacements so simultaneous requests cannot orphan a listening proxy.
 let pending = Promise.resolve()
 export function projectPreviewProxy(
@@ -227,12 +226,18 @@ export function projectPreviewProxy(
 ): Promise<string> {
   const next = pending.then(async () => {
     const normalized = previewTarget(target, external)
-    const current = proxies.get(projectId)
-    if (current?.target === normalized && current.external === external) return current.proxy.url
-    current?.proxy.stop()
-    proxies.delete(projectId)
-    const proxy = await startPreviewProxy(normalized, { external })
-    proxies.set(projectId, { target: normalized, external, proxy })
+    const sites = proxies.get(projectId) ?? new Map()
+    proxies.set(projectId, sites)
+    const site = `${external} ${new URL(normalized).origin}`
+    const proxy = sites.get(site) ?? (await startPreviewProxy(normalized, { external }))
+    // Reinserting keeps the least recently opened site first.
+    sites.delete(site)
+    sites.set(site, proxy)
+    for (const [oldest, stale] of sites) {
+      if (sites.size <= MAX_PROJECT_PROXIES) break
+      stale.stop()
+      sites.delete(oldest)
+    }
     return proxy.url
   })
   pending = next.then(
@@ -242,8 +247,14 @@ export function projectPreviewProxy(
   return next
 }
 
+export async function stopProjectPreviewProxies(projectId: string): Promise<void> {
+  await pending
+  for (const proxy of proxies.get(projectId)?.values() ?? []) proxy.stop()
+  proxies.delete(projectId)
+}
+
 export async function stopPreviewProxies(): Promise<void> {
   await pending
-  for (const { proxy } of proxies.values()) proxy.stop()
+  for (const sites of proxies.values()) for (const proxy of sites.values()) proxy.stop()
   proxies.clear()
 }

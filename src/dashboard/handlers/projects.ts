@@ -19,6 +19,7 @@ import {
   type ProjectRow as StoredProjectRow,
   updateProjectSettings,
 } from '../../db/projects.ts'
+import { stopProjectPreviewProxies } from '../../preview/proxy.ts'
 import { ensureProject } from '../../projects/ensure.ts'
 import { excludeRuntimeArtifacts } from '../../run/git-exclude.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
@@ -176,12 +177,14 @@ export function handleApiProjectDelete(url: URL): Response {
   const id = decodeURIComponent(url.pathname.slice('/api/projects/'.length))
   if (!id || id.length > 128) return errorResponse('Invalid project id', 400)
   if (!getProjectById(id)) return errorResponse('Project not found', 404)
+  void stopProjectPreviewProxies(id)
   return deleteProject(id) ? jsonResponse({ ok: true }) : errorResponse('Project not found', 404)
 }
 
 export function handleApiProjectPurge(url: URL): Response {
   const id = decodeURIComponent(url.pathname.slice('/api/projects/'.length, -'/purge'.length))
   if (!id || id.length > 128) return errorResponse('Invalid project id', 400)
+  void stopProjectPreviewProxies(id)
   return purgeProject(id) ? jsonResponse({ ok: true }) : errorResponse('Project not found', 404)
 }
 

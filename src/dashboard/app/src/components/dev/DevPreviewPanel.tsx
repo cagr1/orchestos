@@ -216,6 +216,10 @@ export function DevPreviewPanel({
   const stoppedServer = useRef<PreviewServer | null>(null)
   const processesPath = `/api/dev-processes?project=${encodeURIComponent(projectId)}`
   const [proxy, setProxy] = useState<{ target: string; url: string } | null>(null)
+  // The page loads without the proxy only when there is none: both copies would enter its history.
+  const [direct, setDirect] = useState<string | null>(null)
+  const proxySites = useRef(new Map<string, string>())
+  const reportedOrigin = useRef<string | null>(null)
   const [unreachable, setUnreachable] = useState<{ target: string; address: string } | null>(null)
   const [proxyRetry, setProxyRetry] = useState(0)
   const redirected = useRef<string | null>(null)
@@ -267,6 +271,26 @@ export function DevPreviewPanel({
   const afterLoads = useRef(new Set<() => void>())
   const proxyUrl = proxy?.target === url ? proxy.url : null
   const unavailable = unreachable?.target === url ? unreachable : null
+  const frameUrl = proxyUrl ?? (url && direct === url && localPreviewUrl(url) ? url : null)
+  const arrivedUrl = useRef<string | null>(null)
+  const replaceEntry = useRef(false)
+  // The page reloads itself, so it keeps its address and history; without a listener the frame is remounted.
+  const reload = useCallback(() => {
+    const origin = proxyUrl && new URL(proxyUrl).origin
+    if (origin && reportedOrigin.current === origin)
+      iframe.current?.contentWindow?.postMessage({ type: 'orchestos:nav', step: 0 }, origin)
+    else setRevision((value) => value + 1)
+  }, [proxyUrl])
+  // Not a src prop: every src change adds a history entry, even an empty one or the page Back just reached.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a remounted frame loads its page again.
+  useEffect(() => {
+    if (!frameUrl || !iframe.current) return
+    const replace = replaceEntry.current
+    replaceEntry.current = false
+    if (arrivedUrl.current === frameUrl) arrivedUrl.current = null
+    else if (replace) iframe.current.contentWindow?.location.replace(frameUrl)
+    else iframe.current.src = frameUrl
+  }, [frameUrl, revision, unavailable])
   const retryPreview = () => {
     if (!unavailable) return
     setUnreachable(null)
@@ -350,14 +374,14 @@ export function DevPreviewPanel({
       cleanups.add(finish)
       afterLoads.current.add(loaded)
       window.addEventListener('message', shot)
-      setRevision((value) => value + 1)
+      reload()
     }
     window.addEventListener('orchestos-preview-after', receive)
     return () => {
       window.removeEventListener('orchestos-preview-after', receive)
       for (const finish of cleanups) finish()
     }
-  }, [projectId, active, proxyUrl])
+  }, [projectId, active, proxyUrl, reload])
   // The page keeps a tint only on what is still in the tray.
   useEffect(() => {
     if (proxyUrl)
@@ -391,6 +415,7 @@ export function DevPreviewPanel({
       return
     }
     setProxy(null)
+    setDirect(null)
     setUnreachable(null)
     if (!url) return
     const controller = new AbortController()
@@ -406,6 +431,7 @@ export function DevPreviewPanel({
             response.headers.get('x-orchestos-preview-unavailable') === '1'
           )
             setUnreachable({ target: url, address: url })
+          else if (!controller.signal.aborted) setDirect(url)
           return
         }
         const result = (await response.json()) as { url: string; target?: string }
@@ -422,17 +448,34 @@ export function DevPreviewPanel({
             setInput(address)
             localStorage.setItem(previewUrlKey(projectId), address)
           }
+          proxySites.current.set(proxied.origin, target.origin)
           setProxy({ target: address, url: proxied.href })
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!controller.signal.aborted) setDirect(url)
+      })
     return () => controller.abort()
   }, [url, projectId, proxyRetry])
   useEffect(() => {
     if (!proxyUrl || !url) return
     const origin = new URL(proxyUrl).origin
     const receive = (event: MessageEvent) => {
-      if (event.origin !== origin || event.source !== iframe.current?.contentWindow) return
+      if (event.source !== iframe.current?.contentWindow) return
+      if (event.origin !== origin) {
+        // Back or Forward reached another site; a page still leaving reports before the new one does.
+        const site = proxySites.current.get(event.origin)
+        if (!site || reportedOrigin.current !== origin) return
+        const address = previewLocation(event, event.origin, site, iframe.current?.contentWindow)
+        if (!address) return
+        redirected.current = address
+        arrivedUrl.current = event.data.href
+        reportedOrigin.current = event.origin
+        setProxy({ target: address, url: event.data.href })
+        navigate(address)
+        if (event.data.unavailable === true) setUnreachable({ target: address, address })
+        return
+      }
       const retarget = previewRetarget(
         event,
         proxyUrl,
@@ -442,11 +485,14 @@ export function DevPreviewPanel({
       if (retarget) {
         if (retargetHops.current >= 5) return
         retargetHops.current++
+        // The redirecting page would send Back forward again.
+        replaceEntry.current = true
         navigate(retarget)
         return
       }
       const location = previewLocation(event, proxyUrl, url, iframe.current?.contentWindow ?? null)
       if (location) {
+        reportedOrigin.current = origin
         currentAddress.current = location
         if (document.activeElement !== addressInput.current) setInput(location)
         if (event.data.unavailable === true) {
@@ -903,7 +949,7 @@ export function DevPreviewPanel({
             disabled={!url || !!unavailable}
             onClick={() => {
               pickerMode(false)
-              setRevision((value) => value + 1)
+              reload()
             }}
             className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface disabled:opacity-50"
           >
@@ -1167,7 +1213,6 @@ export function DevPreviewPanel({
                 ? undefined
                 : 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads'
             }
-            src={proxyUrl ?? (localPreviewUrl(url) ? url : undefined)}
             className="shrink-0 mx-auto border-0 bg-white"
             style={
               viewport && 'width' in viewport

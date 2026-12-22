@@ -348,7 +348,7 @@ if (typeof window !== 'undefined' && window.parent !== window) {
       return
     }
     // The page is cross-origin to the dashboard: only it can move through its own history.
-    if (event.data?.type === 'orchestos:nav' && (event.data.step === -1 || event.data.step === 1)) {
+    if (event.data?.type === 'orchestos:nav' && [-1, 0, 1].includes(event.data.step)) {
       history.go(event.data.step)
       return
     }

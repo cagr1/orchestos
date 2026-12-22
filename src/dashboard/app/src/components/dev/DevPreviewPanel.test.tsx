@@ -195,12 +195,14 @@ function preview(options: Scenario): {
       return nodes.filter((node) => 'data-server-row' in node.props);
     }
     function snapshot() {
+      const address = nodes.find((node) => 'data-dev-browser-address' in node.props)?.props.value;
       return {
-        url: nodes.find((node) => node.type === 'iframe')?.props.src,
+        // Effects run once here, so the proxy never resolves: an open frame counts as showing its address.
+        url: nodes.some((node) => node.type === 'iframe') ? address : undefined,
         text: text(nodes.find((node) => node.type === 'footer')),
         statusClass: nodes.find((node) => node.props.id === 'dev-preview-server-status')?.props.className ?? '',
         unavailable: text(nodes.find((node) => node.props.role === 'status')),
-        address: nodes.find((node) => 'data-dev-browser-address' in node.props)?.props.value,
+        address,
         toolbar: text(nodes.find((node) => node.props.role === 'toolbar')),
         rows: serverRows().map(text),
         runningDot: nodes.some((node) => node.props.className?.includes('bg-app-success')),
