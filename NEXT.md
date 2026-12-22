@@ -7,15 +7,18 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 ## Rumbo
 **Alcance (Carlos, 12-16): nada nuevo hasta cerrar `PLAN.md`.** Solo entra lo que nace de un ítem en curso o una regresión;
 lo demás → `IDEAS.md` sin ID. **Objetivo:** igualar a Claude Code. **Prioridad (12-17):** los errores de las pruebas.
-Cerrado 12-22: NORTE.2.18 (los cinco pedidos ≤ 1,5 × Claude Code; publicar desde Dev pide permiso; `0c2fbbba`); Back, Forward y Reload del Browser
-(`95d59dff`); investigación del Browser (`cc29835a`); `cost-report` en el vault (`7146d04`). La web de prueba buena es `prueba6c`, ya
-registrada; `historia.html` y su enlace siguen sin commit allí. Carlos aprobó los cuatro ítems del Browser y los adelantó (12-22): van tras NORTE.2.16.
+Cerrado 12-22: NORTE.2.18 (`0c2fbbba`); Back, Forward y Reload del Browser (`95d59dff`); NORTE.2.19 en parte: `chat`, `tools` y `shared`
+podados, los cinco pedidos ≤ 1,5 × (`9cb9d5cb`, CI verde); causa de la brecha con Claude Code solo medida (NORTE.2.20, arreglo pendiente).
+La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace siguen sin commit allí. Carlos adelantó los cuatro
+ítems del Browser: van tras NORTE.2.16. Al llegar a la etapa 3, proponerle qué ítems borrar o pasar a `IDEAS.md`, con motivo.
 **Principio NAT (12-18):** guiar con meta verificable, no apretar (`docs/done/evidence/DIAG-harness-macro-astra.md`).
 
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **NORTE.2.19, lo que falta:** `chat`, `tools` y `shared` podados (`docs/done/evidence/NORTE.2.19-poda.md`). Para `task`, `run` y
+1. **NORTE.2.20 (Carlos, 12-22):** causa medida (`docs/done/evidence/NORTE.2.20-causa.md`); aplicar `docs/specs/NORTE.2.20.md`, empezando por
+   la corrida paralela de 15,9 s.
+   Luego **NORTE.2.19, lo que falta:** `chat`, `tools` y `shared` podados (`docs/done/evidence/NORTE.2.19-poda.md`). Para `task`, `run` y
    `gen`: añadir a `scripts/norte/compare.mjs` un pedido que delegue, medir antes, podar, medir después. No borrar
    `base-prueba6b.bundle`.
 2. **NORTE.2.16, lo que falta:** el servidor no vuelve tras Update; textos en inglés; ~10 pasadas de captura; dos proyectos
@@ -32,7 +35,7 @@ registrada; `historia.html` y su enlace siguen sin commit allí. Carlos aprobó 
 ## Decisiones pendientes
 - ¿Borrar 4 worktrees del 12-17/18 ya integrados? `nat-codex-manual-roots`, `nat-reparto-capacidad`,
   `ver-juez-imagenes`, `ver-rol-orquestador`.
-- GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.
+- GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` junto a USO.107 (Browser).
 - ¿Borrar los rastros de prueba 12-17/18? Mensajes "PRUEBA-DESAPARECE" (chat general y prueba1), 2 sesiones
   "Prueba de OrchestOS (USO.93.1)", tareas `chat-7a5c66af`/`chat-cd32d858` y en prueba1 `notes/live-check*.md`,
   `notes/{followup,verifier}-check.md` y `notes/integration-check*.md`.

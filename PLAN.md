@@ -115,6 +115,9 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     lo impida.
     Hecho 12-22: `chat`, `tools` y `shared`; los cinco pedidos ≤ 1,5 × (`docs/done/evidence/NORTE.2.19-poda.md`). Falta `task`,
     `run` y `gen`: los cinco pedidos no los usan; primero, un pedido que delegue, medido antes y después.
+  - [ ] **NORTE.2.20 — La comprobación visual baja de 9 a ≤ 5 s.** (Carlos 12-22: "en qué o dónde se pierde ese tiempo") Causa medida: casi
+    toda la brecha con Claude Code solo es `preview_screenshot`, que carga la página dos veces en serie y espera quietud exacta
+    (`docs/done/evidence/NORTE.2.20-causa.md`). Falta el arreglo: `docs/specs/NORTE.2.20.md`.
 
 ### 6. Después de NORTE.2 (congelados hasta entonces)
 
