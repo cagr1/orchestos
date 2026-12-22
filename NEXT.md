@@ -34,6 +34,7 @@ Cerrado 12-22: páginas comprobadas a la vez, 28 → 15 s (`87c241a4`); cuatro h
 - GO para adelantar USO.107: faltan `preview_hover` y `preview_type`; `preview_scroll` está y se usa, y el ancho ya se elige en
   `preview_navigate`/`preview_screenshot`.
 - GO para pasar a `PLAN.md` "todos los servidores en el botón del pie" y "dibujar sobre la página" (`IDEAS.md`, Carlos 12-22).
+  Diseño y orden: `docs/reference/browser-anotar-y-servidores-2026-12-22.md`.
 - ¿Borrar 4 worktrees del 12-17/18 ya integrados? `nat-codex-manual-roots`, `nat-reparto-capacidad`,
   `ver-juez-imagenes`, `ver-rol-orquestador`.
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` etapa 4, junto a USO.107.
