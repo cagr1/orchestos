@@ -107,4 +107,4 @@ Detalle, enlaces y límites: `MemoriesMD/outputs/2026-12-22-verificar-agentes-fu
 - **Corrige el cierre de §2:** ya hay datos de errores que se escapan. En 84.589 cambios públicos se corrigió o revirtió en 28 días el 13,7 % de los
   de agentes y el 7,0 % de los humanos; el tamaño explica casi toda la diferencia (Khare, 12-17).
 - **Regla:** una segunda verificación solo si puede encontrar algo que la primera no. La profundidad la decide el riesgo; máximo tres rondas.
-- **Línea de llegada:** `docs/specs/NORTE.2-lista.md`.
+- **Prueba final del plan:** NORTE.2, con su lista en `PLAN.md`.

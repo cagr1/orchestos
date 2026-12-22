@@ -17,8 +17,7 @@ La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-**Meta fijada (GO de Carlos, 12-22): NORTE.2, una web desde cero sin intervenir, contra `docs/specs/NORTE.2-lista.md`.** Falta que apruebe
-la lista y dé el pedido; luego se corre. Los puntos 1–4 y 6 esperan: de ahí solo se toma lo que impida cumplirla.
+**El plan sigue completo y en su orden (Carlos, 12-22).** NORTE.2 es la prueba final, con su lista en `PLAN.md`; no salta ni aplaza nada.
 1. **NORTE.2.20, lo que falta** (`docs/done/evidence/NORTE.2.20-vale-la-revision.md` § Pedido 4): causa hallada, la captura de la página
    (6,3–6,6 s) tras haber mirado ya la foto; 44 s contra 33 s. **Espera la decisión de Carlos**: al reemplazar solo una foto, mirar la foto y no
    capturar la página. Con el sí: `src/prompts/shared/preview-intermediate.md` y repetir el pedido 4 en los dos lados.
