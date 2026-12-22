@@ -3,7 +3,6 @@ import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { quotaBlockers, readClaudeQuota } from './run.mjs'
 
 export const requests = [
   'el numero grande de cada paso casi no se ve porque solo tiene borde, ponlo relleno con el mismo dorado de la linea y un poco mas grande',
@@ -69,13 +68,11 @@ async function archivePartial(dir, output) {
 export async function compare({
   output,
   options,
-  readQuota,
   execute,
   signal = new AbortController().signal,
   tempRoot = tmpdir(),
 }) {
   await mkdir(output, { recursive: true })
-  const checkQuota = () => quotaBlockers({ reading: readQuota(), now: new Date() }, 30)
   for (const request of options.only) {
     for (const side of options.sides) {
       const durations = []
@@ -85,30 +82,16 @@ export async function compare({
         const dir = path.join(output, `${request}-${side}-${attempt}`)
         let result = await readResult(dir)
         if (!result?.complete) {
-          let blockers = checkQuota()
-          if (blockers.length) return { paused: blockers }
           await archivePartial(dir, output)
           await mkdir(dir)
           const temp = await mkdtemp(path.join(tempRoot, 'orchestos-compare-'))
-          const controller = new AbortController()
-          const runSignal = AbortSignal.any([signal, controller.signal])
-          const quotaTimer = setInterval(() => {
-            try {
-              blockers = checkQuota()
-            } catch (error) {
-              blockers = [error.message]
-            }
-            if (blockers.length) controller.abort(new Error(blockers.join('\n')))
-          }, 60_000)
           try {
-            result = await execute({ request, side, attempt, dir, temp, signal: runSignal })
+            result = await execute({ request, side, attempt, dir, temp, signal })
           } finally {
-            clearInterval(quotaTimer)
             await rm(temp, { recursive: true, force: true })
           }
           await writeFile(path.join(dir, 'result.tmp'), json(result))
           await rename(path.join(dir, 'result.tmp'), path.join(dir, 'result.json'))
-          if (blockers.length) return { paused: blockers }
           signal.throwIfAborted()
           if (!result.complete) throw new Error(`${dir}: ${result.error ?? 'corrida incompleta'}`)
         }
@@ -123,7 +106,6 @@ export async function compare({
       }
     }
   }
-  return { paused: [] }
 }
 
 async function main() {
@@ -142,17 +124,13 @@ async function main() {
     await writeFile(path.join(lock, 'pid'), `${process.pid}\n`)
     const { execute } = await import('./compare-live.mjs')
     const output = path.join(root, options.date)
-    const { paused } = await compare({
+    await compare({
       output,
       options,
-      readQuota: readClaudeQuota,
       execute,
       signal: controller.signal,
     })
-    if (paused.length) {
-      process.stderr.write(`Pausado: ${paused.join('; ')}\nReanudar con --date ${options.date}\n`)
-      process.exitCode = 1
-    } else process.stdout.write(`${output}\n`)
+    process.stdout.write(`${output}\n`)
   } finally {
     process.off('SIGINT', interrupt)
     process.off('SIGTERM', interrupt)

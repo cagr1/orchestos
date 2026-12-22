@@ -8,12 +8,7 @@ import { compare, gapsBetween, parseArgs } from './compare.mjs'
 import { captureFresh, claudeMetrics, soloArgs } from './compare-live.mjs'
 import { stop } from './run.mjs'
 
-const quota = (remainingPct: number) => ({
-  observedAt: new Date().toISOString(),
-  windows: [{ id: 'five_hour', remainingPct }],
-})
-
-test('repite por lado si la segunda duración supera el 50 %, corta por cuota y reanuda en serie', async () => {
+test('repite por lado si la segunda duración supera el 50 %, se interrumpe y reanuda en serie', async () => {
   const temp = await mkdtemp(path.join(tmpdir(), 'compare-test-'))
   try {
     const output = path.join(temp, 'output')
@@ -21,11 +16,10 @@ test('repite por lado si la segunda duración supera el 50 %, corta por cuota y 
     const calls: string[] = []
     const clones: string[] = []
     let active = false
-    let remaining = 30
+    const interrupted = new AbortController()
     const input = {
       output,
       options,
-      readQuota: () => quota(remaining),
       tempRoot: temp,
       execute: async (run: { side: string; attempt: number; temp: string; dir: string }) => {
         expect(active).toBe(false)
@@ -34,23 +28,22 @@ test('repite por lado si la segunda duración supera el 50 %, corta por cuota y 
         clones.push(run.temp)
         await mkdir(path.join(run.temp, 'clone'))
         await writeFile(path.join(run.dir, 'steps.json'), '[]')
-        if (run.side === 'A' && run.attempt === 1) remaining = 29
+        if (run.side === 'A' && run.attempt === 1) interrupted.abort(new Error('interrumpida'))
         active = false
         return { complete: true, elapsed_ms: run.side === 'A' && run.attempt === 2 ? 1501 : 1000 }
       },
     }
 
-    expect((await compare(input)).paused).toEqual(['Claude 5 h quota: 29% left (< 30%)'])
+    await expect(compare({ ...input, signal: interrupted.signal })).rejects.toThrow('interrumpida')
     expect(calls).toEqual(['A1'])
     expect(JSON.parse(await readFile(path.join(output, '5-A-1/result.json'), 'utf8'))).toEqual({
       complete: true,
       elapsed_ms: 1000,
     })
 
-    remaining = 30
-    expect(await compare(input)).toEqual({ paused: [] })
+    await compare(input)
     expect(calls).toEqual(['A1', 'A2', 'A3', 'B1', 'B2'])
-    expect(await compare(input)).toEqual({ paused: [] })
+    await compare(input)
     expect(calls).toHaveLength(5)
     for (const clone of clones)
       await expect(access(clone)).rejects.toMatchObject({ code: 'ENOENT' })
@@ -64,7 +57,7 @@ test('conserva la evidencia parcial y elimina el clon si un agente falla', async
   try {
     const output = path.join(temp, 'output')
     const options = parseArgs(['--only', '5', '--side', 'B', '--runs', '1'])
-    const input = { output, options, readQuota: () => quota(50), tempRoot: temp }
+    const input = { output, options, tempRoot: temp }
     await expect(
       compare({
         ...input,
@@ -76,14 +69,12 @@ test('conserva la evidencia parcial y elimina el clon si un agente falla', async
     ).rejects.toThrow('simulado')
     expect(await readdir(temp)).toEqual(['output'])
 
-    expect(
-      await compare({
-        ...input,
-        async execute() {
-          return { complete: true, elapsed_ms: 42 }
-        },
-      }),
-    ).toEqual({ paused: [] })
+    await compare({
+      ...input,
+      async execute() {
+        return { complete: true, elapsed_ms: 42 }
+      },
+    })
     const archive = (await readdir(output)).find((name) => name.startsWith('.interrumpida-'))
     expect(archive).toBeDefined()
     expect(await readFile(path.join(output, String(archive), '5-B-1/partial.log'), 'utf8')).toBe(

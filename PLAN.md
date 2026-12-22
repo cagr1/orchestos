@@ -118,8 +118,8 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   - [ ] **NORTE.2.20 — La comprobación visual baja de 9 a ≤ 5 s.** (Carlos 12-22: "en qué o dónde se pierde ese tiempo") Causa medida: casi
     toda la brecha con Claude Code solo es `preview_screenshot`, que carga la página dos veces en serie y espera quietud exacta
     (`docs/done/evidence/NORTE.2.20-causa.md`). Hecho 12-22: los anchos se cargan a la vez; mediana 5,58 s, máximo 8,13 s; pedido 1 en
-    21–23 s (`docs/done/evidence/NORTE.2.20-arreglo.md`). Falta: el pedido 4 (≤ 41 s), sin medir por cupo, y decidir la meta de 5 s: el
-    propio sitio gasta casi todo lo que queda.
+    21–23 s (`docs/done/evidence/NORTE.2.20-arreglo.md`). Falta: medir el pedido 4 y
+    responder si la revisión vale su tiempo (`NEXT.md`, punto 1). Los 5 s no eran meta de Carlos: la meta es igualar a Claude Code solo.
 
 ### 6. Después de NORTE.2 (congelados hasta entonces)
 

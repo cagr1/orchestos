@@ -26,24 +26,6 @@ const terminal = new Set(['done', 'failed_permanent', 'paused'])
 // 04e635b + orchestos.config.yaml (roles de Carlos): sin la config, el chat ejecuta todo (USO.78) y NORTE no prueba
 // el método.
 const BASE_COMMIT = '494caa5'
-const QUOTA_MAX_AGE_MS = 15 * 60_000
-const QUOTA_MIN_REMAINING_PCT = 60
-
-/** @param {{reading: {windows: Array<{id: string, remainingPct: number, observedAt?: string}>, observedAt: string} | null, now: Date}} input */
-export function quotaBlockers({ reading, now }, minimum = QUOTA_MIN_REMAINING_PCT) {
-  const blockers = []
-  const fiveHour = reading?.windows.find((window) => window.id === 'five_hour')
-  if (!fiveHour) blockers.push('Claude 5 h quota: no reading')
-  else {
-    const age = now.getTime() - Date.parse(fiveHour.observedAt ?? reading.observedAt)
-    if (!(age <= QUOTA_MAX_AGE_MS))
-      blockers.push(`Claude 5 h quota: reading is ${Math.round(age / 60_000)} min old`)
-    if (!Number.isFinite(fiveHour.remainingPct)) blockers.push('Claude 5 h quota: invalid reading')
-    else if (fiveHour.remainingPct < minimum)
-      blockers.push(`Claude 5 h quota: ${fiveHour.remainingPct}% left (< ${minimum}%)`)
-  }
-  return blockers
-}
 
 const label = (role) => (role ? `${role.agent}/${role.model}` : 'none')
 
@@ -371,18 +353,11 @@ async function main() {
     } else throw new Error(`Unknown argument: ${args[i]}`)
   }
 
-  // Una corrida sin cupo muere a mitad y no cuenta (corridas 6 y 9); el dry-run no llama a ningún LLM.
+  // Solo informa: gastar el cupo lo decide el usuario.
   if (!dryRun) {
-    const quota = readClaudeQuota()
-    const blockers = quotaBlockers({ reading: quota, now: new Date() })
-    if (blockers.length) {
-      process.stderr.write(`NORTE not started:\n${blockers.map((b) => `- ${b}`).join('\n')}\n`)
-      process.exitCode = 1
-      return
-    }
-    process.stdout.write(
-      `Claude quota: ${quota.windows.map((w) => `${w.id} ${w.remainingPct}% left`).join(', ')}\n`,
-    )
+    const windows = readClaudeQuota()?.windows ?? []
+    const left = windows.map((w) => `${w.id} ${w.remainingPct}% left`).join(', ')
+    process.stdout.write(`Claude quota: ${left || 'no reading'}\n`)
   }
 
   const started = Date.now()

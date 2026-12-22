@@ -15,6 +15,7 @@ Evidencia: `docs/done/evidence/NORTE.2.20-causa.md`.
 Rueda real del ratón (una escena fija no responde a `scrollTo`), bloqueo de URLs, recarga por ancho, `fullPage`, `verify_web`.
 
 ## Verificación
+Los números de abajo los puso un agente sin base externa (Carlos, 12-22). La meta es igualar a Claude Code solo.
 - 10 llamadas en el sitio de `base-prueba6b.bundle` (`c1e8d3b`), selector `.step__num`: mediana ≤ 5 s, ninguna > 8 s, capturas con el
   elemento visible y sin recortar en los dos anchos.
 - Tests: errores de un ancho no aparecen en el otro; un ancho que falla no tumba al otro; URL prohibida sigue bloqueada en ambos.

@@ -8,7 +8,8 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 **Alcance (Carlos, 12-16): nada nuevo hasta cerrar `PLAN.md`.** Solo entra lo que nace de un ítem en curso o una regresión;
 lo demás → `IDEAS.md` sin ID. **Objetivo:** igualar a Claude Code. **Prioridad (12-17):** los errores de las pruebas.
 Cerrado 12-22: NORTE.2.18 (`0c2fbbba`); Back, Forward y Reload del Browser (`95d59dff`); NORTE.2.19 en parte: `chat`, `tools` y `shared`
-podados, los cinco pedidos ≤ 1,5 × (`9cb9d5cb`, CI verde); causa de la brecha con Claude Code solo medida (NORTE.2.20, arreglo pendiente).
+podados, los cinco pedidos ≤ 1,5 × (`9cb9d5cb`, CI verde); NORTE.2.20 en parte: captura
+de ~9 a 5,6 s y pedido 1 en 21–23 s, como Claude Code solo (22 s) (`2c32079b`); el comparador ya no se detiene por cupo.
 La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace siguen sin commit allí. Carlos adelantó los cuatro
 ítems del Browser: van tras NORTE.2.16. Al llegar a la etapa 3, proponerle qué ítems borrar o pasar a `IDEAS.md`, con motivo.
 **Principio NAT (12-18):** guiar con meta verificable, no apretar (`docs/done/evidence/DIAG-harness-macro-astra.md`).
@@ -16,8 +17,16 @@ La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **NORTE.2.20 (Carlos, 12-22), lo que falta:** código hecho (`docs/done/evidence/NORTE.2.20-arreglo.md`). Con más del 30 % del cupo de 5 h:
-   `bun scripts/norte/compare.mjs --side A --only 4 --date 2026-12-29`, meta ≤ 41 s. Si cumple y Carlos acepta la meta, cerrar y borrar el spec.
+1. **PRIMERO — responder a Carlos con datos e investigación (12-22), antes de escribir código:** ¿la revisión de OrchestOS vale el tiempo
+   que cuesta? Su hipótesis: Claude Code solo confía en su respuesta; nosotros revisamos, tardamos más y aun así a veces sale mal.
+   - Datos: con lo guardado en `~/.orchestos/e2e/compare/`, cuántas capturas encontraron un fallo que luego se corrigió y cuántas solo
+     confirmaron; tiempo de cada una. Calidad de A y B a ciegas (hoy el comparador no mide calidad).
+   - Prueba propuesta: fallos visuales plantados (contraste, desborde, menú roto, estilo pobre); medir cuáles detecta la captura actual.
+   - Investigación: cómo verifican Claude Code, Cursor y Codex, y qué dicen los estudios de autoverificación. Fuentes citadas.
+   - Cierre: opinión con recomendación: qué revisar siempre, qué según riesgo, qué quitar; y una meta nacida de Claude Code solo.
+   Los topes de 5 y 8 s los puso un agente sin base externa: no son meta de Carlos. La meta es igualar a Claude Code solo.
+   **NORTE.2.20, lo que falta** (`docs/done/evidence/NORTE.2.20-arreglo.md`): `bun scripts/norte/compare.mjs --side A --only 4 --date 2026-12-29`;
+   Claude Code solo, 31 s. El comparador ya no se detiene por cupo.
    Luego **NORTE.2.19, lo que falta:** `chat`, `tools` y `shared` podados (`docs/done/evidence/NORTE.2.19-poda.md`). Para `task`, `run` y
    `gen`: añadir a `scripts/norte/compare.mjs` un pedido que delegue, medir antes, podar, medir después. No borrar
    `base-prueba6b.bundle`.
@@ -33,8 +42,6 @@ La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes
-- NORTE.2.20: ¿aceptar ~5,6 s de mediana en lugar de ≤ 5 s? Recomendación: sí; bajar más exige no esperar a que la página cargue o se
-  asiente, y eso da capturas falsas.
 - ¿Borrar 4 worktrees del 12-17/18 ya integrados? `nat-codex-manual-roots`, `nat-reparto-capacidad`,
   `ver-juez-imagenes`, `ver-rol-orquestador`.
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` junto a USO.107 (Browser).
