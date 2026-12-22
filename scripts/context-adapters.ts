@@ -19,8 +19,8 @@
  * Los dos adaptadores calculan de forma **distinta** y devuelven lo **mismo**;
  * ahí está el valor del registro:
  *   - `claude`: suma `input + cache_creation + cache_read` del último evento con
- *     `message.usage`, y resuelve la ventana contra el catálogo de modelos,
- *     porque su transcript no la trae.
+ *     `message.usage`; la ventana sale del catálogo y de la configuración de
+ *     Claude Code, porque su transcript no la trae.
  *   - `codex`:  lee `payload.info.last_token_usage.total_tokens` y la ventana
  *     publicada en `payload.info.model_context_window`, del propio transcript.
  */
@@ -28,6 +28,7 @@ import { Database } from 'bun:sqlite'
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { claudeEffectiveWindow } from '../src/run/executors/claude-window.ts'
 import {
   type BudgetThresholds,
   budgetStatus,
@@ -147,8 +148,7 @@ export const DEFAULT_THRESHOLDS: BudgetThresholds = DEFAULT_BUDGET_THRESHOLDS
  */
 export const claudeAdapter: ContextAdapter = {
   id: 'claude',
-  // Claude Code compacta sobre 400 K aunque el catálogo publique 1 M: 40 % y 65 % de lo que de verdad cabe.
-  thresholds: { ...DEFAULT_THRESHOLDS, warnTokens: 160_000, criticalTokens: 260_000 },
+  thresholds: DEFAULT_THRESHOLDS,
   async read(transcriptPath) {
     const usage = readTranscriptUsage(transcriptPath)
     if (!usage) return null
@@ -156,7 +156,13 @@ export const claudeAdapter: ContextAdapter = {
     // Sin ventana publicada no se avisa: un porcentaje sobre una ventana
     // inventada es peor que el silencio (mismo criterio que H.7.1).
     if (!window) return null
-    return { used: usage.used, window, model: usage.model }
+    return {
+      used: usage.used,
+      window: claudeEffectiveWindow(usage.model ?? '', window, {
+        projectRoot: usage.cwd ?? process.cwd(),
+      }),
+      model: usage.model,
+    }
   },
 }
 

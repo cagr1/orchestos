@@ -57,5 +57,4 @@ if (import.meta.main) {
     console.log(
       `${ok ? '✓' : '✗'} pedido ${request}: OrchestOS ${a_s ?? '—'} s · solo ${b_s ?? '—'} s · ${ratio?.toFixed(1) ?? '—'}×`,
     )
-  process.exit(rows.every((row) => row.ok) ? 0 : 1)
 }

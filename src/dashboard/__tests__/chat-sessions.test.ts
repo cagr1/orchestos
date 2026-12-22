@@ -294,6 +294,33 @@ describe('CC.2 — chat sessions backend', () => {
     expect(result.running).toEqual([true, false, false, false, false, false, false, false])
   })
 
+  it('la ventana de Claude sale de la configuración del proyecto de la sesión', async () => {
+    const result = await runIsolated(`
+      const { runMigrations } = await import('./src/db/migrate.ts')
+      const { db } = await import('./src/db/sqlite.ts')
+      const fs = await import('node:fs')
+      const { getProject, upsertProject } = await import('./src/db/projects.ts')
+      const sessions = await import('./src/db/chat-sessions.ts')
+      const turns = await import('./src/db/chat-turns.ts')
+      const { handleApiChatSessionContext } = await import('./src/dashboard/handlers/chat-sessions.ts')
+      runMigrations()
+      const root = process.env.ORCHESTOS_HOME + '/window-project'
+      fs.mkdirSync(root + '/.claude', { recursive: true })
+      upsertProject(root, {}, '')
+      const projectId = getProject(root).id
+      const session = sessions.createChatSession({ projectId, agent: 'claude' })
+      const turn = turns.beginTurn({ sessionId: session.id, projectId, requestKey: 'w', inputFingerprint: 'w', owner: 'test' })
+      db.run('INSERT INTO runs (id, prompt, task_class, model, provider, status, context_used_tokens, context_window_tokens, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', ['w', 'test', 'chat', 'claude-opus-5-6', 'claude', 'done', 200000, 1000000, new Date().toISOString()])
+      db.run('UPDATE chat_turns SET run_id = ? WHERE id = ?', ['w', turn.turn.id])
+      const read = async () => (await (await handleApiChatSessionContext(new URL('http://localhost/api/chat/sessions/' + session.id + '/context'))).json())
+      const auto = await read()
+      fs.writeFileSync(root + '/.claude/settings.local.json', JSON.stringify({ autoCompactWindow: 1000000 }))
+      process.stdout.write(JSON.stringify({ auto, fixed: await read() }))
+    `)
+    expect(result.auto).toMatchObject({ window: 400_000, pct: 50 })
+    expect(result.fixed).toMatchObject({ window: 1_000_000, pct: 20 })
+  })
+
   it('reports thread context from the last run and selected catalog model', async () => {
     const result = await runIsolated(`
       const { runMigrations } = await import('./src/db/migrate.ts')
@@ -362,8 +389,8 @@ describe('CC.2 — chat sessions backend', () => {
     })
     expect(result.measured).toEqual({
       used: 22706,
-      window: 1000000,
-      pct: (22706 / 1000000) * 100,
+      window: 400000,
+      pct: (22706 / 400000) * 100,
       model: 'claude-haiku-5-5',
       source: 'measured',
       engine: 'claude',

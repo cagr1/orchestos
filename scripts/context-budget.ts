@@ -10,13 +10,12 @@ import {
 export interface TranscriptUsage {
   used: number
   model: string | null
+  cwd?: string
 }
 
 export interface BudgetThresholds {
   warn: number
   critical: number
-  warnTokens?: number
-  criticalTokens?: number
 }
 
 export interface BudgetStatus {
@@ -25,8 +24,7 @@ export interface BudgetStatus {
 }
 
 /**
- * AT.16 (2026-10-11): avisar desde 40% o 250 K tokens, lo que ocurra primero,
- * porque cada turno relee el historial y el porcentaje oculta el costo absoluto.
+ * Solo porcentaje de la ventana real de cada modelo, sin topes en tokens (Carlos, 2026-12-22).
  * H.7.2b (2026-09-03): `critical` bajó de 75 a 65 por decisión de Carlos. El
  * autocompact de Claude Code dispara a ~78% y `autoCompact: false` es ignorado
  * (anthropics/claude-code#18264), así que 75 dejaba 3 puntos de margen — un
@@ -36,8 +34,6 @@ export interface BudgetStatus {
 export const DEFAULT_BUDGET_THRESHOLDS: BudgetThresholds = {
   warn: 40,
   critical: 65,
-  warnTokens: 250_000,
-  criticalTokens: 400_000,
 }
 
 /** Lee el último uso real del transcript; líneas parcialmente escritas se ignoran. */
@@ -59,6 +55,7 @@ export function readTranscriptUsage(transcriptPath: string): TranscriptUsage | n
           nonNegativeNumber(fieldAt(usage, 'cache_creation_input_tokens')) +
           nonNegativeNumber(fieldAt(usage, 'cache_read_input_tokens')),
         model: stringAt(message, 'model') ?? stringAt(parsed, 'model'),
+        cwd: stringAt(parsed, 'cwd') ?? undefined,
       }
     } catch {
       // Claude puede dejar el último JSON truncado mientras escribe el transcript.
@@ -131,28 +128,9 @@ export function budgetStatus(input: {
   ) {
     throw new Error('invalid budget thresholds')
   }
-  for (const threshold of [thresholds.warnTokens, thresholds.criticalTokens]) {
-    if (threshold !== undefined && (!Number.isFinite(threshold) || threshold < 0)) {
-      throw new Error('invalid budget thresholds')
-    }
-  }
-  if (
-    thresholds.warnTokens !== undefined &&
-    thresholds.criticalTokens !== undefined &&
-    thresholds.criticalTokens < thresholds.warnTokens
-  ) {
-    throw new Error('invalid budget thresholds')
-  }
 
   const pct = (input.used / input.window) * 100
-  const level =
-    pct >= thresholds.critical ||
-    (thresholds.criticalTokens !== undefined && input.used >= thresholds.criticalTokens)
-      ? 'critical'
-      : pct >= thresholds.warn ||
-          (thresholds.warnTokens !== undefined && input.used >= thresholds.warnTokens)
-        ? 'warn'
-        : 'ok'
+  const level = pct >= thresholds.critical ? 'critical' : pct >= thresholds.warn ? 'warn' : 'ok'
   return {
     pct,
     level,

@@ -22,9 +22,6 @@ Nunca `git config user.email|user.name` (ni `--local`/`--global`) salvo pedido e
   `git push --no-verify origin HEAD:master`, sin pedirlo (Carlos, 2026-11-13: los tests van
   después, ver `AGENTS.md` § Gates y tests). Fuera de eso, sin `--no-verify`; nunca `--force`; no crear ni borrar
   ramas remotas sin confirmación.
-- **Memoria evolutiva**: toda mejora de proceso, hallazgo o regla se persiste en el mismo turno: `PLAN.md` (cadenas
-  activas y evidencia), `AGENTS.md`/`CLAUDE.md` (reglas), `CONTEXT.md` (arquitectura/estado). Al cambiar una regla,
-  su versión anterior va al histórico.
 - **Plan antes de cambios grandes**: si toca varios módulos o redefine un comportamiento central, plan corto (alcance,
   pasos, qué queda fuera) y GO de Carlos. Fixes de un archivo/función no lo necesitan.
 

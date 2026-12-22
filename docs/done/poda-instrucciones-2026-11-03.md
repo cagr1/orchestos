@@ -806,3 +806,10 @@ falso el comentario que lo explicaba: revisar comentarios reescritos.
   el test de UI.53); mirar `git status --short` por `??` antes de commitear.
 - Trampa: los ejecutores Codex corren `test:coverage`/`ui:gate` dentro del sandbox y fallan con `EADDRINUSE`/`EPERM`
   (abren puertos); el spec debe decir "fuera del sandbox" o el ejecutor para por baseline rojo.
+
+## 2026-12-22 — auditoría de reglas (GO de Carlos)
+
+Versión anterior íntegra: `git show 7b8e8460:AGENTS.md` y `git show 7b8e8460:CLAUDE.md`. Se quitaron las copias de las
+reglas globales, "Memoria evolutiva" y los topes que puso un agente (20/40 líneas en texto, ≤ 60 líneas de `NEXT.md`). La
+velocidad deja de ser gate: `report.mjs` informa y no falla. El aviso de contexto pasa a ser solo porcentaje (40 % y 65 %)
+de la ventana real de cada modelo; antes, 160 000 tokens fijos en Claude.

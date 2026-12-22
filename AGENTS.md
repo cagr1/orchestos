@@ -29,16 +29,14 @@ o se cambie se mide con esta regla:
 - Antes de abrir un ítem, comprobar que el ID no exista (`grep -n "\*\*<ID> —" PLAN.md docs/done/`).
 - No tomar un ítem que ya lleva otra sesión, aunque su avance esté en otra rama o en un commit sin integrar: avisar.
 - No improvisar contenido de un archivo de gobierno (reglas, plan, spec): sin fuente, mejor vacío y decirlo.
-- Un control que se puede computar (script, hook, test) reemplaza al que depende de que un LLM se acuerde.
 
 ## Git
 
 - Identidad: nunca `git config user.email|user.name` ni `--local`/`--global` salvo pedido explícito. Correcta:
   `cagr1` / `cagr_14@hotmail.com`.
 - Sin `--no-verify` en commits, sin `push --force`, sin crear ni borrar ramas remotas sin confirmación.
-- **Una sesión, un worktree** (Carlos, 2026-12-13; `git config agent.worktreeOnly true`): toda sesión que escribe
-  abre el suyo (`claude -w <nombre>`, `codex --worktree`, `EnterWorktree`) y corre `bun install` antes de testear. El
-  árbol principal no se edita: lo usa el dashboard 4242 y avanza con `git pull --ff-only`.
+- **Una sesión, un worktree** (regla global): `bun install` antes de testear. El árbol principal no se edita: lo usa el
+  dashboard 4242 y avanza con `git pull --ff-only`.
 - Integrar tras cada commit: `git pull --rebase origin master` (conflicto en `PLAN.md` → resolver y
   `bun run plan:reconcile`), luego `git push --no-verify origin HEAD:master` sin esperar el pre-push; los tests van
   después (Carlos, 2026-11-13).
@@ -55,10 +53,7 @@ o se cambie se mide con esta regla:
   se verifica, qué hacer si falta un dato), delega, verifica con comandos propios y cierra. No escribe código de
   producto (`src/`, `tests/`, `scripts/`, `.claude/hooks/`) salvo **fixes chicos**: si el spec saldría más largo
   que el diff o el archivo ya está en contexto, lo edita él con `Edit` y `qa` (otro proveedor) revisa el diff. Sí
-  escribe `PLAN.md`, `NEXT.md`, `AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`, `docs/`. En Claude Code,
-  `.claude/hooks/brain-no-code.js` avisa (no bloquea) pasadas 20 líneas por edición o 40 en la sesión; en Codex rige este texto.
-- Delegar por tamaño o por capacidad que falta, no por costumbre: si explicarlo cuesta más que hacerlo, se hace. El
-  ejecutor es otro modelo que recibe solo el spec; qué modelo hace cada rol es configuración del operador.
+  escribe `PLAN.md`, `NEXT.md`, `AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`, `docs/`.
 - Ejecutor: implementa y corre sus tests; no commitea ni toca `PLAN.md`/`NEXT.md`. Su reporte y su `exit 0` no son
   evidencia: el cerebro lee el diff completo, corre `bun run typecheck` (dos tsconfig), audita los `step()` de cada
   flujo y revisa `.orchestos/active-item.json` (scope estrecho → borrarlo al cerrar).
@@ -103,11 +98,12 @@ o se cambie se mide con esta regla:
 - **Los tests sirven al producto.** CI (`tsc` + lint + `test:coverage`) es la puerta. Un test que se rompe por un cambio
   intencional y no protegía nada se borra o se reescribe. Tras push de código: `test:fast` en segundo plano y
   `gh run list --workflow CI` antes del siguiente ítem. Mutación y ui-gates nocturnos, fuera hasta NORTE.1 3/3.
-- **La velocidad es un gate.** Antes de cerrar una etapa de `PLAN.md`, o un cambio del chat, las tareas o sus prompts:
-  `bun scripts/norte/compare.mjs --side A --date <hoy>` y `bun scripts/norte/report.mjs <hoy> 2026-12-21` (exit 1 si un
-  pedido pasa de 1,5 × Claude Code solo). El lado B se repite solo si cambia el modelo.
-- **Cada prueba corre una vez.** Ejecutor: tests del ítem y su flujo nuevo. Cerebro: el flujo nuevo y los que cubren los
-  archivos tocados. Al cambiar un comportamiento, grep de los tests y flujos que lo asumen. Un flujo que falla una vez y
+- **La velocidad se mide y se informa** (meta: igualar a Claude Code solo). Antes de cerrar una etapa de `PLAN.md`, o un
+  cambio del chat, las tareas o sus prompts: `bun scripts/norte/compare.mjs --side A --date <hoy>` y
+  `bun scripts/norte/report.mjs <hoy> 2026-12-21`; señala lo que pasa de 1,5 ×, sin fallar. El lado B se repite solo si
+  cambia el modelo.
+- El cerebro corre el flujo nuevo y los que cubren los archivos tocados. Al cambiar un comportamiento, grep de los
+  tests y flujos que lo asumen. Un flujo que falla una vez y
   pasa al repetir abre ítem con su evidencia.
 - Al trabajar: `bun run test:changed` (~8 s). Suite local: `bun run test:fast` (~60 s). `bun run test:coverage` (~6 min) solo
   al cerrar un cambio de marco (hooks, gates, harness, arnés), una vez; CI lo corre en cada push. Nunca `bun test` a secas
@@ -128,9 +124,7 @@ o se cambie se mide con esta regla:
 
 ## Un árbol, un escritor
 
-- `bun run writer-lock status|check` (estado / puedo escribir). Codex interactivo reclama antes de editar con
-  `bun run writer-lock claim <nombre>`. El pre-commit rechaza el commit si el candado es de otro. Candado de una
-  sesión cerrada: `bun run writer-lock release`; vence solo tras 45 min sin escrituras.
+- `bun run writer-lock status|check|release`. Codex interactivo reclama antes de editar: `bun run writer-lock claim <nombre>`.
 
 ## Invariantes de arquitectura
 
