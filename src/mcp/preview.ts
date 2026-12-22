@@ -12,6 +12,7 @@ import evaluateText from '../prompts/tools/preview_evaluate.md' with { type: 'te
 import navigateText from '../prompts/tools/preview_navigate.md' with { type: 'text' }
 import screenshotText from '../prompts/tools/preview_screenshot.md' with { type: 'text' }
 import scrollText from '../prompts/tools/preview_scroll.md' with { type: 'text' }
+import { framePreviewSelector } from './preview-screenshot.ts'
 import { scrollPreview } from './preview-scroll.ts'
 import { PreviewSite } from './preview-site.ts'
 
@@ -51,7 +52,17 @@ export function previewToolDefinitions(previewExternal = true) {
       description: toolText(screenshotText, 'description'),
       inputSchema: {
         type: 'object',
-        properties: { fullPage: { type: 'boolean' } },
+        properties: {
+          fullPage: { type: 'boolean' },
+          url: { type: 'string' },
+          selector: { type: 'string', minLength: 1 },
+          widths: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 3,
+            items: { type: 'integer', minimum: 320, maximum: 1920 },
+          },
+        },
         additionalProperties: false,
       },
     },
@@ -132,6 +143,7 @@ export class PreviewSession {
   private blocked = false
   private navigated = false
   private connectionRefused = false
+  private projectSiteOrigin?: string
   private readonly site?: PreviewSite
   private operation?: AbortController
 
@@ -218,19 +230,27 @@ export class PreviewSession {
         )
       })
     })
+    const record = (message: string) => {
+      if (this.page === page) this.record(message)
+    }
     page.on('console', (message) => {
       if (message.type() === 'error' || message.type() === 'warning')
-        this.record(`${message.type()}: ${message.text()}`)
+        record(`${message.type()}: ${message.text()}`)
     })
-    page.on('pageerror', (error) => this.record(`pageerror: ${error.message}`))
+    page.on('pageerror', (error) => record(`pageerror: ${error.message}`))
     page.on('requestfailed', (request) =>
-      this.record(`requestfailed: ${request.url()} ${request.failure()?.errorText ?? ''}`),
+      record(`requestfailed: ${request.url()} ${request.failure()?.errorText ?? ''}`),
     )
     page.on('response', (response) => {
-      if (response.status() >= 400) this.record(`HTTP ${response.status()}: ${response.url()}`)
+      if (response.status() >= 400) record(`HTTP ${response.status()}: ${response.url()}`)
     })
     page.on('request', (request) => {
-      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) this.errors = []
+      if (
+        this.page === page &&
+        request.isNavigationRequest() &&
+        request.frame() === page.mainFrame()
+      )
+        this.errors = []
     })
     return page
   }
@@ -239,7 +259,13 @@ export class PreviewSession {
     if (this.blocked || !allowedPreviewUrl(page.url())) throw new Error(ALLOWED_URLS_ONLY)
   }
 
-  private async navigate(signal: AbortSignal, input?: string, width = 1280) {
+  private async navigate(
+    signal: AbortSignal,
+    input?: string,
+    width = 1280,
+    reload = false,
+    saveUrl = true,
+  ) {
     const route = input?.trim()
     if (route && /^[/][\\/]/.test(route)) throw new Error(ALLOWED_URLS_ONLY)
     const isRoute = route?.startsWith('/') ?? false
@@ -254,6 +280,11 @@ export class PreviewSession {
       if (resolved.origin !== new URL(local).origin) throw new Error(ALLOWED_URLS_ONLY)
       return resolved.href
     }
+    const siteUrl = async () => {
+      const base = await this.site?.url(signal)
+      if (base) this.projectSiteOrigin = new URL(base).origin
+      return base
+    }
     if (useProject) {
       let saved: string | undefined
       // La URL guardada es un puerto que puede estar muerto o servir otro proyecto: un sitio estático no la necesita.
@@ -264,7 +295,7 @@ export class PreviewSession {
           if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
         }
       }
-      const base = saved?.trim() || (await this.site?.url(signal))
+      const base = saved?.trim() || (await siteUrl())
       if (!base) throw new Error(NO_PREVIEW_URL)
       fallback = !!saved?.trim() && !!this.site
       value = projectUrl(base)
@@ -285,10 +316,11 @@ export class PreviewSession {
       await page
         .waitForURL((current) => current.protocol === 'chrome-error:', { timeout: 2_000 })
         .catch(() => {})
+    signal.throwIfAborted()
     this.errors = []
     this.blocked = false
     this.navigated = false
-    if (!useProject && localUrl && !this.options.task) {
+    if (saveUrl && !useProject && localUrl && !this.options.task) {
       await mkdir(this.dir, { recursive: true })
       await writeFile(join(this.dir, 'url'), `${localUrl}\n`)
     }
@@ -299,6 +331,11 @@ export class PreviewSession {
       try {
         this.connectionRefused = false
         response = await page.goto(url, { timeout: 30_000 })
+        signal.throwIfAborted()
+        if (reload && !response) {
+          this.assertAllowed(page)
+          response = await page.reload({ timeout: 30_000 })
+        }
         break
       } catch (error) {
         const refused =
@@ -308,7 +345,9 @@ export class PreviewSession {
         if (Date.now() + 500 < deadline) await Bun.sleep(500)
         else if (fallback && this.site) {
           fallback = false
-          url = projectUrl(await this.site.url(signal))
+          const base = await siteUrl()
+          if (!base) throw new Error(NO_PREVIEW_URL)
+          url = projectUrl(base)
           deadline = Date.now() + 5_000
         } else throw new Error(toolText(navigateText, 'nothing running', { url }))
       }
@@ -319,6 +358,158 @@ export class PreviewSession {
     this.assertAllowed(page)
     this.navigated = true
     return { title, url: page.url(), status: response?.status() ?? null }
+  }
+
+  private async capture(page: Page, fullPage: boolean, signal: AbortSignal) {
+    this.assertAllowed(page)
+    const limit = Promise.withResolvers<never>()
+    const timer = setTimeout(() => limit.reject(new Error('Preview screenshot timed out')), 6_000)
+    let bytes: Buffer
+    try {
+      bytes = await Promise.race([
+        page.screenshot({ type: 'jpeg', quality: 80, fullPage, timeout: 5_000 }),
+        limit.promise,
+      ])
+    } catch (error) {
+      // A stalled screenshot can leave Playwright's screenshot queue stuck.
+      if (
+        !signal.aborted &&
+        this.page === page &&
+        error instanceof Error &&
+        error.message === 'Preview screenshot timed out'
+      )
+        await this.resetBrowser().catch(() => {})
+      throw error
+    } finally {
+      clearTimeout(timer)
+    }
+    signal.throwIfAborted()
+    this.assertAllowed(page)
+    const shots = join(this.dir, 'shots')
+    await mkdir(shots, { recursive: true })
+    let stamp = Date.now()
+    let name: string
+    while (true) {
+      name = `${new Date(stamp).toISOString().replace(/[-:]/g, '').replace('T', '-').replace('.', '-').replace('Z', '')}.jpg`
+      try {
+        await writeFile(join(shots, name), bytes, { flag: 'wx' })
+        break
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+        stamp++
+      }
+    }
+    const files = (await readdir(shots)).filter(validPreviewShotName).sort()
+    for (const old of files.slice(0, Math.max(0, files.length - 50)))
+      await rm(join(shots, old), { force: true })
+    return {
+      image: { type: 'image' as const, data: bytes.toString('base64'), mimeType: 'image/jpeg' },
+      marker: { type: 'text' as const, text: toolText(screenshotText, 'response', { name }) },
+    }
+  }
+
+  private async screenshot(input: unknown, signal: AbortSignal) {
+    const args = check(
+      z
+        .object({
+          fullPage: z.boolean().optional(),
+          url: z.string().optional(),
+          selector: z.string().min(1).optional(),
+          widths: z.array(z.number().int().min(320).max(1920)).min(1).max(3).optional(),
+        })
+        .strict()
+        .refine(
+          ({ fullPage, selector }) => !fullPage || !selector,
+          'fullPage cannot be combined with selector',
+        ),
+      input ?? {},
+    )
+    if (!args.ok) throw new Error(args.error)
+    const { fullPage = false, url, selector, widths } = args.data
+    if (url === undefined && selector === undefined && widths === undefined) {
+      if (!this.navigated) await this.navigate(signal)
+      const { image, marker } = await this.capture(await this.open(signal), fullPage, signal)
+      return { content: [image, marker], isError: false }
+    }
+
+    let destination = url
+    let currentUrl: string | undefined
+    if (destination === undefined && this.navigated && this.page) {
+      this.assertAllowed(this.page)
+      const current = new URL(this.page.url())
+      currentUrl = current.href
+      destination =
+        current.origin === this.projectSiteOrigin
+          ? `/.${current.pathname}${current.search}${current.hash}`
+          : current.href
+    }
+    const content = []
+    const markers = []
+    for (const width of widths ?? [390, 1280]) {
+      signal.throwIfAborted()
+      let loadedUrl = currentUrl ?? null
+      this.errors = []
+      const deadline = new AbortController()
+      const widthSignal = AbortSignal.any([signal, deadline.signal])
+      const limit = Promise.withResolvers<never>()
+      const timer = setTimeout(() => {
+        const error = new Error('Preview width timed out')
+        deadline.abort(error)
+        limit.reject(error)
+      }, 105_000)
+      try {
+        const { page, frame, image, marker } = await Promise.race([
+          (async () => {
+            const navigation = await this.navigate(
+              widthSignal,
+              destination,
+              width,
+              true,
+              url !== undefined,
+            )
+            loadedUrl = navigation.url
+            const page = await this.open(widthSignal)
+            const frame = selector
+              ? await framePreviewSelector(page, selector, () => {
+                  widthSignal.throwIfAborted()
+                  this.assertAllowed(page)
+                })
+              : { visible: true, clipped: false }
+            return { page, frame, ...(await this.capture(page, fullPage, widthSignal)) }
+          })(),
+          limit.promise,
+        ])
+        content.push(
+          {
+            type: 'text' as const,
+            text: JSON.stringify({ width, url: page.url(), ...frame, errors: this.errors }),
+          },
+          image,
+        )
+        markers.push(marker)
+      } catch (error) {
+        signal.throwIfAborted()
+        const message = this.blocked
+          ? ALLOWED_URLS_ONLY
+          : (error instanceof Error ? error.message : String(error))
+              .replace(/\n\s+at [\s\S]*$/, '')
+              .replace(/^evaluate: Error: /, '')
+        content.push({
+          type: 'text' as const,
+          text: JSON.stringify({
+            width,
+            url: loadedUrl,
+            visible: false,
+            clipped: false,
+            errors: [...this.errors, message],
+          }),
+        })
+        if (deadline.signal.aborted) await this.resetBrowser().catch(() => {})
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+    return { content: [...content, ...markers], isError: markers.length === 0 }
   }
 
   async call(name: string, input: unknown) {
@@ -333,13 +524,20 @@ export class PreviewSession {
     const mayNavigate =
       name === 'preview_navigate' ||
       (!this.navigated && !['preview_evaluate', 'preview_console'].includes(name))
-    const seconds = mayNavigate
-      ? 110
-      : name === 'preview_scroll'
-        ? 30
-        : name === 'preview_click'
-          ? 12
-          : 10
+    const batchScreenshot =
+      name === 'preview_screenshot' &&
+      typeof input === 'object' &&
+      input !== null &&
+      ('url' in input || 'selector' in input || 'widths' in input)
+    const seconds = batchScreenshot
+      ? 130
+      : mayNavigate
+        ? 110
+        : name === 'preview_scroll'
+          ? 30
+          : name === 'preview_click'
+            ? 12
+            : 10
     const timer = setTimeout(
       () => operation.abort(new Error(`Preview timed out after ${seconds} seconds`)),
       seconds * 1000,
@@ -427,33 +625,7 @@ export class PreviewSession {
           this.assertAllowed(page)
         })
       }
-      if (name === 'preview_screenshot') {
-        const args = check(z.object({ fullPage: z.boolean().optional() }).strict(), input ?? {})
-        if (!args.ok) throw new Error(args.error)
-        if (!this.navigated) await this.navigate(signal)
-        const page = await this.open(signal)
-        this.assertAllowed(page)
-        const bytes = await page.screenshot({
-          type: 'png',
-          fullPage: args.data.fullPage ?? false,
-          timeout: 5_000,
-        })
-        signal.throwIfAborted()
-        this.assertAllowed(page)
-        const shots = join(this.dir, 'shots')
-        await mkdir(shots, { recursive: true })
-        const name = `${new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').replace('.', '-').replace('Z', '')}.png`
-        await writeFile(join(shots, name), bytes)
-        const files = (await readdir(shots)).filter(validPreviewShotName).sort()
-        for (const old of files.slice(0, Math.max(0, files.length - 50))) await rm(join(shots, old))
-        return {
-          content: [
-            { type: 'image' as const, data: bytes.toString('base64'), mimeType: 'image/png' },
-            { type: 'text' as const, text: toolText(screenshotText, 'response', { name }) },
-          ],
-          isError: false,
-        }
-      }
+      if (name === 'preview_screenshot') return await this.screenshot(input, signal)
       const args = check(
         z
           .object({ selector: z.string().min(1).optional(), text: z.string().min(1).optional() })

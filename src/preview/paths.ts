@@ -8,5 +8,5 @@ export function previewDir(projectId: string): string {
 }
 
 export function validPreviewShotName(name: string): boolean {
-  return /^[\w.-]+\.png$/.test(name) && !name.includes('..')
+  return /^[\w.-]+\.(?:jpg|png)$/.test(name) && !name.includes('..')
 }

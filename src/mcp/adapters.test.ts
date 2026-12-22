@@ -88,6 +88,15 @@ test('Preview directory reaches MCP commands, adapters and offer identity', () =
   expect(mcpOfferKey(offer)).not.toBe(mcpOfferKey({ ...offer, previewDir: undefined }))
 })
 
+test('the task prompt names the screenshot tool instead of leaking a template placeholder', () => {
+  const text = withVerifyWebLine('fix it', {
+    tools: ['preview_screenshot', 'preview_scroll', 'verify_web'],
+    root: '/tmp',
+  })
+  expect(text).toContain('one `preview_screenshot` call')
+  expect(text).not.toContain('{{')
+})
+
 test('VER.1.2 withVerifyWebLine adds the instruction only when verify_web is offered, also on resume prompts', () => {
   const offer = { tools: ['verify_web'], root: '/web', previewDir: '/p' }
   expect(withVerifyWebLine('fix it', offer)).toBe(`fix it\n\n${VERIFY_WEB_PROMPT_LINE}\n`)

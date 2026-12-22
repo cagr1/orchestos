@@ -425,9 +425,10 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
         })
       : ''
   const previewText = input.offeredTools?.includes('preview_screenshot')
-    ? ` ${prompt(previewTemplateText, { tool: `${toolPrefix}preview_screenshot` })}${
-        input.offeredTools.includes('preview_scroll') ? ` ${prompt(previewIntermediate)}` : ''
-      }`
+    ? ` ${prompt(
+        input.offeredTools.includes('preview_scroll') ? previewIntermediate : previewTemplateText,
+        { tool: `${toolPrefix}preview_screenshot` },
+      )}`
     : ''
   const responseGuidance = input.cut
     ? prompt(cutResponseText)

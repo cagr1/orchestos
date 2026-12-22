@@ -75,7 +75,9 @@ export async function handleApiPreviewShot(projectId: string, name: string): Pro
     return errorResponse('Preview not found', 404)
   try {
     const bytes = await readFile(join(previewDir(projectId), 'shots', name))
-    return new Response(bytes, { headers: { 'Content-Type': 'image/png' } })
+    return new Response(bytes, {
+      headers: { 'Content-Type': name.endsWith('.jpg') ? 'image/jpeg' : 'image/png' },
+    })
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT')
       return errorResponse('Preview not found', 404)
@@ -89,7 +91,7 @@ export async function handleApiVerifyShot(
   projectId: string | null,
 ): Promise<Response> {
   const notFound = () => errorResponse('Screenshot not found', 404)
-  if (!validPreviewShotName(name)) return notFound()
+  if (!name.endsWith('.png') || !validPreviewShotName(name)) return notFound()
   const run = getRun(runId)
   if (!run || run.project_id !== projectId) return notFound()
   const path = recordedVerifyShots(run).find((shot) => basename(shot) === name)

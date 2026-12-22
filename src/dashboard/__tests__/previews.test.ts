@@ -3,8 +3,11 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { orchestosDir } from '../../config/orchestos-home.ts'
+import { deleteProject, getProject, upsertProject } from '../../db/projects.ts'
 import { getRun } from '../../db/runs.ts'
 import { db } from '../../db/sqlite.ts'
+import { buildProfile } from '../../detect/profile.ts'
+import { previewDir } from '../../preview/paths.ts'
 import * as previews from '../handlers/previews.ts'
 import { runRecordToRow } from '../handlers/runs.ts'
 
@@ -45,6 +48,32 @@ test('VER.3.2 serves only recorded PNGs inside the run verification directory', 
     db.run('DELETE FROM runs WHERE id = ?', [runId])
     rmSync(join(orchestosDir(), 'verify', 'local', taskId), { recursive: true, force: true })
     rmSync(outside, { recursive: true, force: true })
+  }
+})
+
+test('project Preview serves new JPEGs and legacy PNGs with their media types', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'preview-shots-'))
+  upsertProject(root, await buildProfile(root), '')
+  const project = getProject(root)
+  if (!project) throw new Error('Missing project fixture')
+  const dir = previewDir(project.id)
+  try {
+    mkdirSync(join(dir, 'shots'), { recursive: true })
+    for (const [extension, mime] of [
+      ['jpg', 'image/jpeg'],
+      ['png', 'image/png'],
+    ] as const) {
+      const name = `shot.${extension}`
+      writeFileSync(join(dir, 'shots', name), name)
+      const response = await previews.handleApiPreviewShot(project.id, name)
+      expect(response.status).toBe(200)
+      expect(response.headers.get('content-type')).toBe(mime)
+      expect(await response.text()).toBe(name)
+    }
+  } finally {
+    deleteProject(project.id)
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true })
   }
 })
 

@@ -652,7 +652,11 @@ test('USO.95: the edit-mode prompt promises a shell only when the turn offers on
       'Make adjustments to existing work yourself, even across several files',
     )
     expect(prompt).toContain('create a task only for the image')
-    expect(prompt).toContain('capture scroll progress with preview_scroll')
+    expect(prompt).toContain(
+      'preview_screenshot call with its selector shows mobile, desktop, and errors',
+    )
+    expect(prompt).toContain('Skip screenshots for nonvisual changes')
+    expect(prompt).toContain('Check delegated results yourself before reporting')
     expect(prompt).toContain('Use verify_web as the final web check when it is offered')
   }
 })
@@ -682,5 +686,5 @@ test('USO.102: the shell network sentence matches each engine', () => {
   expect(codex).toContain('You can read the web with web search.')
   expect(codex).not.toContain('WebFetch')
   for (const agent of ['claude', 'codex'])
-    expect(full(agent)).toContain('opens external sites read-only')
+    expect(full(agent)).toContain('preview_navigate for read-only external references')
 })

@@ -38,46 +38,14 @@ export async function scrollPreview(
   const content = []
   for (const progress of points) {
     assertAllowed()
-    const before = await read()
-    const delta = Math.round(before.start + progress * (before.end - before.start) - before.y)
-    await page.mouse.move(before.x, before.centerY)
-    if (delta) await page.mouse.wheel(0, delta)
-    const limit = Promise.withResolvers<void>()
-    const timer = setTimeout(limit.resolve, 3_000)
-    let retries = 2
-    let last = before
-    let settled = false
-    let reached = false
-    let still = 0
-    try {
-      while (!settled) {
-        const current = await Promise.race([Bun.sleep(100).then(read), limit.promise])
-        if (!current) break
-        const same =
-          current.y === last.y &&
-          current.transforms.length === last.transforms.length &&
-          current.transforms.every((transform, index) => transform === last.transforms[index])
-        still = same ? still + 1 : 0
-        last = current
-        const target = current.start + progress * (current.end - current.start)
-        const missing = Math.round(target - current.y)
-        // Lenis puede tardar en arrancar o repartir la rueda: quieto lejos del punto no es haber llegado.
-        reached = Math.abs(missing) <= 2
-        if (still >= 2 && reached) settled = true
-        else if (still >= 4) {
-          if (retries === 0) settled = true
-          else {
-            retries--
-            still = 0
-            await page.mouse.wheel(0, missing)
-          }
-        }
-      }
-    } finally {
-      clearTimeout(timer)
-    }
+    const { last, reached, settled } = await settleWheel(
+      page,
+      read,
+      (state) => state.start + progress * (state.end - state.start),
+      assertAllowed,
+    )
     assertAllowed()
-    const bytes = await page.screenshot({ type: 'png', timeout: 2_000 })
+    const bytes = await page.screenshot({ type: 'jpeg', quality: 80, timeout: 2_000 })
     assertAllowed()
     const actual = last.end <= last.start ? 0 : (last.y - last.start) / (last.end - last.start)
     content.push(
@@ -90,8 +58,64 @@ export async function scrollPreview(
             : { warning: toolText(scrollText, reached ? 'unsettled' : 'not reached') }),
         }),
       },
-      { type: 'image' as const, data: bytes.toString('base64'), mimeType: 'image/png' },
+      { type: 'image' as const, data: bytes.toString('base64'), mimeType: 'image/jpeg' },
     )
   }
   return { content, isError: false }
+}
+
+interface WheelState {
+  y: number
+  x: number
+  centerY: number
+  transforms: string[]
+}
+
+export async function settleWheel<T extends WheelState>(
+  page: Page,
+  read: () => Promise<T>,
+  target: (state: T) => number,
+  assertAllowed: () => void,
+  ready: (state: T) => boolean = () => true,
+) {
+  const before = await read()
+  assertAllowed()
+  const delta = Math.round(target(before) - before.y)
+  await page.mouse.move(before.x, before.centerY)
+  if (delta) await page.mouse.wheel(0, delta)
+  const limit = Promise.withResolvers<void>()
+  const timer = setTimeout(limit.resolve, 3_000)
+  let retries = 2
+  let last = before
+  let settled = false
+  let reached = false
+  let still = 0
+  try {
+    while (!settled) {
+      assertAllowed()
+      const current = await Promise.race([Bun.sleep(100).then(read), limit.promise])
+      if (!current) break
+      const same =
+        current.y === last.y &&
+        current.transforms.length === last.transforms.length &&
+        current.transforms.every((transform, index) => transform === last.transforms[index])
+      still = same ? still + 1 : 0
+      last = current
+      const missing = Math.round(target(current) - current.y)
+      reached = Math.abs(missing) <= 2
+      if (still >= 2 && reached && ready(current)) settled = true
+      // Lenis can start late or smooth the wheel input.
+      else if (still >= 4 && !reached) {
+        if (retries === 0) settled = true
+        else {
+          retries--
+          still = 0
+          await page.mouse.wheel(0, missing)
+        }
+      }
+    }
+  } finally {
+    clearTimeout(timer)
+  }
+  return { last, reached, settled }
 }

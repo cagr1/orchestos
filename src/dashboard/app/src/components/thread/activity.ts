@@ -31,7 +31,7 @@ export function toolCategory(tool: string | null): ToolCategory {
 }
 
 export function previewShotName(output: string | null): string | null {
-  const name = output?.match(/preview-shot:([\w.-]+\.png)(?=$|[\s"}\],])/u)?.[1]
+  const name = output?.match(/preview-shot:([\w.-]+\.(?:jpg|png))(?=$|[\s"}\],])/u)?.[1]
   return name && !name.includes('..') ? name : null
 }
 

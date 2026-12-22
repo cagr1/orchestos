@@ -20,10 +20,10 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 0b. **Primero, si Carlos ya repitió la web desde cero** (proyecto nuevo, brief `docs/done/evidence/PRUEBA6-pedido.md`):
    desglose por paso desde los registros. Referencia: 34 min con tres intervenciones. No medir nada mientras él prueba.
-0c. **NORTE.2.18, inspección profunda (GO 12-21).** `docs/specs/NORTE.2.18.md`; resultados en
-   `docs/done/evidence/NORTE.2.18-inspeccion.md`. Seguir: `bun scripts/norte/compare.mjs --date 2026-12-21` (reanuda; antes,
-   mirar la cuota semanal: 47 % el 12-21) → puntuación a ciegas → fichas → arreglos. Base de las corridas:
-   `~/.orchestos/e2e/compare/base-prueba6b.bundle` (no borrar).
+0c. **NORTE.2.18, inspección profunda.** Corridas completas; tabla y hallazgos en
+   `docs/done/evidence/NORTE.2.18-inspeccion.md`. Retoque resuelto (68 → 22 s). Sigue: lo delegado (pedidos 2 y 4, 3 a 9 ×
+   más lento) → puntuación a ciegas. Repetir: `bun scripts/norte/compare.mjs --only 2,4 --side A --date <nueva>`.
+   Base: `~/.orchestos/e2e/compare/base-prueba6b.bundle` (no borrar).
 0d. **NORTE.2.16, lo que falta:** el servidor de la página no vuelve solo tras Update; textos intermedios en inglés;
    ~10 pasadas de captura por pedido; dos proyectos con build y el mismo puerto; buscar `recovered:` (cuelgue).
 1. **USO.93: una corrida limpia.** Prueba6 (12-21) entregó la web, pero con tres intervenciones; los 4
@@ -35,8 +35,8 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
    - Pendiente: `node scripts/ui-gate/run.mjs ver2-live` (actualizado en NAT.5.3, sin corrida completa).
    - Monitor de contexto sin medir en `agentic` multironda y Codex app-server (`tool-call.ts:746`,
      `codex-app-server.ts:1400`); franja de 93.1 vacía si Codex solo edita.
-2. Pendiente fuera del repo: `delegate` encuadra a `astra` como ejecutor ("no invoques codex/claude"); el cambio
-   (prompt de cerebro par) va en `MemoriesMD/method/bin/delegate` cuando se libere su candado.
+2. **El 2027-01-03 acaba la promo 2x de Anthropic:** avisar a Carlos y volver al reparto de modelos anotado en
+   `~/.agent-method/roster.conf` (`delegate` también lo recuerda desde ese día).
 3. **Etapa 3:** VER.5 (GO 12-17: D1 a, D2 a,
    D3 **b**) → VER.4 → VER.6 + LRN.2. VER.5.4 en PLAN.
 4. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).

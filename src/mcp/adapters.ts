@@ -112,7 +112,9 @@ export const VERIFY_WEB_PROMPT_LINE = toolText(verifyWebText, 'prompt', {
 export function withVerifyWebLine(text: string, offer: McpOffer | undefined): string {
   if (!offer?.tools.includes('verify_web')) return text
   const hasScroll = offer.tools.includes('preview_scroll')
-  const preview = hasScroll ? `${previewIntermediate.trim()}\n` : ''
+  const preview = hasScroll
+    ? `${render(previewIntermediate.trim(), { tool: '`preview_screenshot`' })}\n`
+    : ''
   const reference = hasScroll && offer.compareUserReference ? `${previewReference.trim()}\n` : ''
   return `${text}\n\n${preview}${reference}${VERIFY_WEB_PROMPT_LINE}\n`
 }

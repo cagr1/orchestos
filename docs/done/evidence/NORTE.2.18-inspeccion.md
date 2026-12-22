@@ -1,24 +1,27 @@
 # NORTE.2.18 — Inspección: OrchestOS (A) frente a Claude Code solo (B)
 
-En curso. Crudo: `~/.orchestos/e2e/compare/2026-12-21/` (ensayos en `…-ensayo/`). Modelo de ambos: `claude-opus-5-5`, medium.
+Corridas completas 12-21. Crudo: `~/.orchestos/e2e/compare/2026-12-21/` (repetición del 1: `2026-12-22/`). Orquestador de
+ambos: `claude-opus-5-5`, medium. El ejecutor de lo delegado varió entre corridas (Sonnet 5.6, DeepSeek, Sol).
 
-| Pedido | Lado | Tiempo | Primer cambio | Costo | Caché escrita | Caché leída |
-|---|---|---|---|---|---|---|
-| 5 pregunta, corrida 1 | A | 27,2 s | – | 0,353 USD | 37 013 | 69 351 |
-| 5 pregunta, corrida 1 | B | 29,6 s | – | 0,282 USD | 26 094 | 124 446 |
-| 3 error, ensayo | A | 29,3 s | 15,1 s | 0,243 USD | 22 152 | 185 062 |
-| 3 error, ensayo | B | 20,8 s | 15,1 s | 0,223 USD | 20 900 | 147 534 |
+| Pedido | A | B | Umbral 1,5 × B |
+|---|---|---|---|
+| 1 retoque | 47, 68 s → **23, 22 s** tras 2.18.a | 22, 14, 26 s | cumple |
+| 2 página nueva | 271, 196 s | 63, 84 s | no |
+| 3 error del menú | 26, 28 s | 30, 33 s | cumple |
+| 4 aclarar la foto | 270, 155, 275 s | 32, 29 s | no |
+| 5 pregunta | 27, 30 s | 30, 28 s | cumple |
 
-El ensayo del 3 no cuenta: el fallo sembrado quedaba sin commitear y `git diff` lo mostraba. Corregido.
-
-## Indicios (una corrida por lado)
-- Ensayo 3: mismo arreglo. A lo comprobó tocando el menú a 390 px; B dijo que no lo probó. Los 8,5 s de más son esa prueba.
-- Pedido 5: A cargó ~11 000 tokens más de contexto nuevo sin mejor respuesta. Por ver: instrucciones, herramientas o archivos.
-- Sin huecos, tareas ni intervenciones en A.
-
-## Instrumento
-Corregido antes de medir: B heredaba los recortes de OrchestOS (sin Bash, subagentes ni MCP). La cuota semanal no se vigila.
-Costo: el pedido 5 completo bajó ~2 puntos la ventana de 5 h; el 3, ~2.
+## Hallazgos
+- **Retoque (cerrado, 2.18.a).** El cambio estaba a los 9–10 s; el resto eran 5–10 llamadas para revisar.
+  `preview_screenshot` con `selector` devuelve celular, escritorio y errores en una. Costo: 0,30–0,32 → 0,15–0,20 USD.
+- **Delegado (abierto: 2 y 4).** El ejecutor se comprueba, corre el juez y el orquestador vuelve a abrir la página. En
+  2-A-2, 38,9 s de comprobaciones a juez, 33,8 s hasta el orquestador y 16,8 s de turno final. El juez ya es condicional
+  (`src/run/harness.ts:1748`); el turno final no recibe capturas ni detalle (`src/dashboard/handlers/task-report.ts:213`).
+  Quitar juez y turno final no basta para llegar a 1,5 × (Astra).
+- **Atasco del navegador.** Reproducido con Playwright bajo Bun en capturas de página completa a 1280 px (~2 MB): 4 de 22;
+  en Node, 0 de 20; capturas de pantalla, 0 de 16. Candidato a causa de NORTE.2.16, sin confirmar. Las herramientas del
+  agente usan ya JPEG del tamaño de la pantalla; `fullPage` sigue expuesto, con corte a los 6 s.
+- **Instrumento:** los pasos de A no traen duración; no se puede separar herramienta de modelo.
 
 ## Falta
-Pedido 5 corrida 2; pedidos 1, 2, 3 y 4 completos; puntuación a ciegas; ficha por paso; arreglos.
+Pedidos 2 y 4 dentro del umbral; puntuación a ciegas; duración por paso en A.

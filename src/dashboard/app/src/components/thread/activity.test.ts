@@ -407,6 +407,7 @@ test('Preview tool labels and safe screenshot markers', () => {
     }
   }
   expect(previewShotName('preview-shot:20261119-143000-001.png')).toBe('20261119-143000-001.png')
+  expect(previewShotName('preview-shot:20261119-143000-001.jpg')).toBe('20261119-143000-001.jpg')
   expect(
     previewShotName(JSON.stringify({ content: [{ type: 'text', text: 'preview-shot:shot.png' }] })),
   ).toBe('shot.png')

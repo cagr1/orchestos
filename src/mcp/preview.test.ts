@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { BrowserContext, Page, Route } from 'playwright'
+import { validPreviewShotName } from '../preview/paths.ts'
 import { NO_PREVIEW_URL, PREVIEW_TOOLS, PreviewSession } from './preview.ts'
 import { runMcpServer } from './server.ts'
 
@@ -24,8 +25,12 @@ class FixtureContext extends EventEmitter {
 
 class FixturePage extends EventEmitter {
   current = 'about:blank'
+  viewport = { width: 1280, height: 800 }
   viewportSize() {
-    return { width: 1280, height: 800 }
+    return this.viewport
+  }
+  async setViewportSize(viewport: { width: number; height: number }) {
+    this.viewport = viewport
   }
   fixtureContext = new FixtureContext()
   redirects = new Map<string, string>()
@@ -96,7 +101,7 @@ class FixturePage extends EventEmitter {
   }
   async screenshot(options: { fullPage: boolean }) {
     this.fullPage = options.fullPage
-    return Buffer.from('png fixture')
+    return Buffer.from('jpeg fixture')
   }
   locator(selector: string) {
     return {
@@ -159,15 +164,15 @@ test('Preview browser is lazy, injectable, bounded and closed on stdin end', asy
     expect(shot.isError).toBe(false)
     expect(shot.content[0]).toMatchObject({
       type: 'image',
-      data: Buffer.from('png fixture').toString('base64'),
-      mimeType: 'image/png',
+      data: Buffer.from('jpeg fixture').toString('base64'),
+      mimeType: 'image/jpeg',
     })
     const marker = shot.content.find((part) => part.type === 'text')
     if (marker?.type !== 'text') throw new Error('missing screenshot marker')
-    expect(marker.text).toMatch(/^preview-shot:\d{8}-\d{6}-\d{3}\.png$/)
+    expect(marker.text).toMatch(/^preview-shot:\d{8}-\d{6}-\d{3}\.jpg$/)
     expect(
       readFileSync(join(dir, 'shots', marker.text.slice('preview-shot:'.length)), 'utf8'),
-    ).toBe('png fixture')
+    ).toBe('jpeg fixture')
     expect(readdirSync(join(dir, 'shots'))).toHaveLength(50)
     expect(page.fullPage).toBe(true)
     expect(launched).toBe(1)
@@ -244,8 +249,8 @@ test('Preview can navigate to, capture and read the console of a public referenc
       content: [
         {
           type: 'image',
-          data: Buffer.from('png fixture').toString('base64'),
-          mimeType: 'image/png',
+          data: Buffer.from('jpeg fixture').toString('base64'),
+          mimeType: 'image/jpeg',
         },
         { type: 'text', text: expect.stringMatching(/^preview-shot:/) },
       ],
@@ -494,8 +499,8 @@ test('Preview scrolls a public reference and restricts arbitrary evaluation to l
         { type: 'text', text: JSON.stringify({ progress }) },
         {
           type: 'image',
-          data: Buffer.from('png fixture').toString('base64'),
-          mimeType: 'image/png',
+          data: Buffer.from('jpeg fixture').toString('base64'),
+          mimeType: 'image/jpeg',
         },
       ]),
     )
@@ -624,3 +629,203 @@ test('NORTE.2.16 a project with its own dev server keeps the saved URL', async (
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+function screenshotReports(result: Awaited<ReturnType<PreviewSession['call']>>) {
+  return result.content.flatMap((part) =>
+    part.type === 'text' && part.text.startsWith('{') ? [JSON.parse(part.text)] : [],
+  )
+}
+
+test('screenshot reloads the current route by width, isolates errors, and keeps partial results', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'preview-widths-'))
+  const page = new FixturePage()
+  const goto = page.goto.bind(page)
+  const loads: number[] = []
+  page.goto = async (url) => {
+    const { width } = page.viewport
+    loads.push(width)
+    if (width === 400) throw new Error('mobile failed')
+    const response = await goto(url)
+    page.emit('pageerror', new Error(`console at ${width}`))
+    return response
+  }
+  const session = new PreviewSession(dir, async () => ({
+    page: page as unknown as Page,
+    browser: { close: async () => {} },
+  }))
+  const url = 'http://localhost:3000/menu?lang=en#lunch'
+  try {
+    const first = await session.call('preview_screenshot', { url })
+    expect(first.isError).toBe(false)
+    expect(screenshotReports(first)).toEqual(
+      [390, 1280].map((width) => ({
+        width,
+        url,
+        visible: true,
+        clipped: false,
+        errors: [`pageerror: console at ${width}`],
+      })),
+    )
+    expect(first.content.filter((part) => part.type === 'image')).toHaveLength(2)
+    expect((await session.call('preview_screenshot', {})).isError).toBe(false)
+    expect(loads).toEqual([390, 1280])
+    const partial = await session.call('preview_screenshot', { widths: [400, 1280] })
+    expect(partial.isError).toBe(false)
+    expect(screenshotReports(partial)).toEqual([
+      { width: 400, url, visible: false, clipped: false, errors: ['mobile failed'] },
+      { width: 1280, url, visible: true, clipped: false, errors: ['pageerror: console at 1280'] },
+    ])
+    expect(partial.content.filter((part) => part.type === 'image')).toHaveLength(1)
+    expect((await session.call('preview_screenshot', { widths: [400] })).isError).toBe(true)
+    const invalid = await session.call('preview_screenshot', { fullPage: true, selector: '#scene' })
+    expect(invalid.isError).toBe(true)
+    expect(invalid.content[0]).toMatchObject({ text: expect.stringMatching(/fullPage.*selector/) })
+    for (const widths of [[], [390, 1280, 500, 800], [319], [1921], [390.5]]) {
+      expect((await session.call('preview_screenshot', { widths })).isError).toBe(true)
+    }
+  } finally {
+    await session.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('Preview shot names accept JPEG and legacy PNG', () => {
+  expect(validPreviewShotName('shot.jpg')).toBe(true)
+  expect(validPreviewShotName('shot.png')).toBe(true)
+  expect(validPreviewShotName('../shot.jpg')).toBe(false)
+})
+
+test('selector screenshots wait for coverage to clear and stop at the first complete pin position', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'preview-wheel-'))
+  let y = 0
+  let reads = 0
+  const deltas: number[] = []
+  const page = Object.assign(new FixturePage(), {
+    evaluate: async (_read: unknown, selector: string) => {
+      if (selector === '#missing') throw new Error('No element matches #missing')
+      const pinned = selector === '#pinned'
+      const opacity = pinned && y < 400 ? 0 : 1
+      const clear = ++reads < 5 || opacity === 0 ? 0 : 5
+      return {
+        y,
+        x: 640,
+        centerY: 400,
+        start: pinned ? 200 : 100,
+        end: pinned ? 1200 : 100,
+        pinned,
+        visible: clear > 0,
+        clipped: clear < 5,
+        opacity,
+        coverage: 1,
+        clear,
+        score: (clear / 5) * opacity,
+        matches: 1,
+        transforms: [String(clear)],
+      }
+    },
+    mouse: {
+      move: async () => {},
+      wheel: async (_x: number, delta: number) => {
+        deltas.push(delta)
+        y += delta
+      },
+    },
+  })
+  const session = new PreviewSession(dir, async () => ({
+    page: page as unknown as Page,
+    browser: { close: async () => {} },
+  }))
+  try {
+    const ordinary = await session.call('preview_screenshot', {
+      url: 'http://localhost:3000/',
+      selector: '#ordinary',
+      widths: [1280],
+    })
+    expect(screenshotReports(ordinary)).toMatchObject([
+      { visible: true, clipped: false, matches: 1 },
+    ])
+    expect(reads).toBeGreaterThan(5)
+    const pinned = await session.call('preview_screenshot', { selector: '#pinned', widths: [1280] })
+    expect(screenshotReports(pinned)).toMatchObject([
+      { visible: true, clipped: false, progress: 0.2 },
+    ])
+    expect(deltas).toEqual([100, 100, 200])
+    const missing = await session.call('preview_screenshot', {
+      selector: '#missing',
+      widths: [1280],
+    })
+    expect(missing.isError).toBe(true)
+    expect(screenshotReports(missing)[0].errors).toEqual(['No element matches #missing'])
+  } finally {
+    await session.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('screenshot reloads saved CSS, waits for a curtain and finds a visible pinned scene', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'preview-scene-'))
+  const root = join(dir, 'site')
+  mkdirSync(root)
+  writeFileSync(
+    join(root, 'index.html'),
+    `
+    <link rel="stylesheet" href="/scene.css">
+    <div id="curtain" style="position:fixed;inset:0;background:white;z-index:2"></div>
+    <div style="height:1000px"></div>
+    <div id="ordinary">Ordinary</div>
+    <button id="pill" style="border-radius:99px;padding:20px 60px">Pill</button>
+    <div class="pin-spacer" style="height:2000px">
+      <div id="pinned" style="position:sticky;top:100px;opacity:0">Pinned</div>
+    </div>
+    <script>
+      setTimeout(() => document.querySelector('#curtain').remove(), 600)
+      addEventListener('scroll', () => {
+        document.querySelector('#pinned').style.opacity = scrollY > 1300 && scrollY < 2000 ? 1 : 0
+      })
+    </script>
+  `,
+  )
+  const css = join(root, 'scene.css')
+  writeFileSync(css, '#ordinary { color: red }')
+  const session = new PreviewSession(dir, undefined, { root, task: true })
+  try {
+    const initial = await session.call('preview_navigate', { url: '/index.html?edit=yes#scene' })
+    if (initial.isError) throw new Error(JSON.stringify(initial.content))
+    writeFileSync(css, '#ordinary { color: blue }')
+    const ordinary = await session.call('preview_screenshot', {
+      selector: '#ordinary',
+      widths: [390],
+    })
+    expect(screenshotReports(ordinary)).toMatchObject([
+      {
+        width: 390,
+        url: expect.stringContaining('/index.html?edit=yes#scene'),
+        visible: true,
+        clipped: false,
+        matches: 1,
+      },
+    ])
+    expect(
+      (
+        await session.call('preview_evaluate', {
+          expression: "getComputedStyle(document.querySelector('#ordinary')).color",
+        })
+      ).content,
+    ).toEqual([{ type: 'text', text: '"rgb(0, 0, 255)"' }])
+    const pill = await session.call('preview_screenshot', { selector: '#pill', widths: [390] })
+    expect(screenshotReports(pill)).toMatchObject([{ visible: true, clipped: false }])
+    const pinned = await session.call('preview_screenshot', { selector: '#pinned', widths: [1280] })
+    expect(screenshotReports(pinned)).toMatchObject([
+      { visible: true, clipped: false, progress: expect.any(Number) },
+    ])
+    const missing = await session.call('preview_screenshot', {
+      selector: '#missing',
+      widths: [390],
+    })
+    expect(missing.isError).toBe(true)
+    expect(screenshotReports(missing)[0].errors).toContain('No element matches #missing')
+  } finally {
+    await session.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+}, 25_000)
