@@ -98,6 +98,13 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   - [ ] **NORTE.2.18 — Inspección profunda: cinco pedidos reales, OrchestOS frente a Claude Code solo.** (GO de Carlos,
     12-21) Mide tiempo, tokens y calidad paso a paso; cada paso se queda con evidencia, se corrige o se borra. Spec:
     `docs/specs/NORTE.2.18.md`.
+  - [ ] **NORTE.2.19 — Instrucciones: objetivo, hechos y límites; el método lo elige el agente.** (GO de Carlos 12-21;
+    después de la página nueva de NORTE.2.18.) Regla: el texto da el objetivo, los hechos y los límites. Lo que nunca debe
+    pasar (publicar sin permiso, leer claves) lo impide el código, porque una frase se puede ignorar. Hacer: quitar
+    instrucciones de `src/prompts/` por grupos (`chat`, `task`, `tools`, `run`, `gen`; 196 archivos, ~6 500 palabras) y
+    repetir los cinco pedidos (`scripts/norte/compare.mjs` + `report.mjs`) tras cada grupo. Si nada empeora en tiempo ni
+    calidad, se borran; si empeora, vuelve solo lo que lo causó. Una frase que protege algo no se quita hasta que el código
+    lo impida.
 
 ### 6. Después de NORTE.2 (congelados hasta entonces)
 

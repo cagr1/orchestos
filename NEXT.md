@@ -9,8 +9,9 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
 alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
 **Objetivo (12-15): igualar a Claude Code.** **Prioridad (Carlos 12-17): cerrar los errores de las pruebas.**
-Cerrado 12-21: NORTE.2.17 (`6eef237f`), bloque NAT (`docs/done/bloque-NAT.md`). En curso, integrado: NORTE.2.16
-(`6748e3ec`, `b7723bd4`, `c89437e6`) y el instrumento de NORTE.2.18 (`c1723423`, `b7ff2031`).
+Cerrado 12-21: NORTE.2.17 (`6eef237f`), bloque NAT. Integrado en NORTE.2.18: revisión visual en una llamada
+(`3d9e6c66`), aviso de contexto y velocidad como gate (`6ec0c986`), terminal del orquestador (`67758292`). Sigue abierto
+NORTE.2.16 (`c89437e6`): el atasco del navegador se reprodujo bajo Bun con capturas de página completa.
 Excel/texto/PDF los escribe cualquier agente por código (probado en vivo con Claude: `.xlsx` con fórmulas); la
 verificación solo comprueba que existan salvo criterio ejecutable. **Principio NAT (Carlos 12-18, GO):** guiar a los agentes con meta verificable, no
 apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`docs/done/evidence/DIAG-harness-macro-astra.md`).
@@ -27,6 +28,8 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
    --date <nueva>` y `bun scripts/norte/report.mjs <nueva> 2026-12-21`. Pendiente menor: publicar desde el chat en
    Auto-edit se deniega en vez de preguntar (falta la tarjeta).
    Base: `~/.orchestos/e2e/compare/base-prueba6b.bundle` (no borrar).
+0c2. **NORTE.2.19, tras la página nueva:** podar las instrucciones a los agentes por grupos y repetir los cinco pedidos;
+   si nada empeora, se borran. Regla y pasos en `PLAN.md`.
 0d. **NORTE.2.16, lo que falta:** el servidor de la página no vuelve solo tras Update; textos intermedios en inglés;
    ~10 pasadas de captura por pedido; dos proyectos con build y el mismo puerto; buscar `recovered:` (cuelgue).
 1. **USO.93: una corrida limpia.** Prueba6 (12-21) entregó la web, pero con tres intervenciones; los 4
@@ -71,7 +74,7 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
   hardcodeado en quién ejecutó; Memory mecánica, sin LLM. Agentes sin tope de reloj: inactividad 90 s aviso / 5 min recupera.
 
 ## Entorno
-- Dashboard 4242: log en `/tmp/orchestos-dash.log`; Bun no recarga: tras cambios, `bun run build:app` y reiniciar.
+- Dashboard 4242: log en `/tmp/dashboard-4242.log`; Bun no recarga: tras cambios, `bun run build:app` y reiniciar.
 - La Cosecha: `~/Projects/projects/la-cosecha-orchestos` (NORTE clona `494caa5` = `04e635b` + config); prompt y build.log en
   `~/.orchestos/e2e/la-cosecha/` (fuera del repo: es público y el prompt es de un cliente).
 - `dist` de NORTE 5, 7 y 8 en `~/.orchestos/e2e/norte1/{2026-12-06T00-17,2026-12-07T14-19,2026-12-07T16-49/web}/`.
