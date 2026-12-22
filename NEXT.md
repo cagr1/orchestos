@@ -5,49 +5,31 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 `docs/reference/gotchas.md` (PROC.1). Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`.
 
 ## Rumbo
-**Regla de alcance (Carlos, 12-16): nada nuevo hasta cerrar `PLAN.md`.** Solo entra lo que nace de un ítem en
-curso: se corrige dentro de él, se cierra y se poda. Una regresión de algo que ya funcionaba se corrige igual (no es
-alcance nuevo). Ideas, UI, seguridad o herramientas nuevas → `IDEAS.md` sin ID; el cerebro lo recuerda si se propone.
-**Objetivo (12-15): igualar a Claude Code.** **Prioridad (Carlos 12-17): cerrar los errores de las pruebas.**
-Cerrado 12-21: NORTE.2.17 (`6eef237f`), bloque NAT. Integrado en NORTE.2.18: revisión visual en una llamada
-(`3d9e6c66`), aviso de contexto y velocidad como gate (`6ec0c986`), terminal del orquestador (`67758292`). Sigue abierto
-NORTE.2.16 (`c89437e6`): el atasco del navegador se reprodujo bajo Bun con capturas de página completa.
-Excel/texto/PDF los escribe cualquier agente por código (probado en vivo con Claude: `.xlsx` con fórmulas); la
-verificación solo comprueba que existan salvo criterio ejecutable. **Principio NAT (Carlos 12-18, GO):** guiar a los agentes con meta verificable, no
-apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`docs/done/evidence/DIAG-harness-macro-astra.md`).
+**Alcance (Carlos, 12-16): nada nuevo hasta cerrar `PLAN.md`.** Solo entra lo que nace de un ítem en curso o una regresión;
+lo demás → `IDEAS.md` sin ID. **Objetivo:** igualar a Claude Code. **Prioridad (12-17):** los errores de las pruebas.
+Cerrado 12-22: páginas comprobadas a la vez, 28 → 15 s (`87c241a4`); cuatro herramientas fuera del contexto (`b874d71f`).
+**Principio NAT (12-18):** guiar con meta verificable, no apretar (`docs/done/evidence/DIAG-harness-macro-astra.md`).
 
-## Orden — el de `PLAN.md` § Orden, etapa por etapa; todo en `/effort medium`
-0. Toda sesión abre su worktree (`claude -w <nombre>`, `codex --worktree`) y corre `bun install`; integra con
+## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
+0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-0b. **Primero, si Carlos ya repitió la web desde cero** (proyecto nuevo, brief `docs/done/evidence/PRUEBA6-pedido.md`):
-   desglose por paso desde los registros. Referencia: 34 min con tres intervenciones. No medir nada mientras él prueba.
-0c. **NORTE.2.18, inspección profunda.** Corridas completas; tabla y hallazgos en
-   `docs/done/evidence/NORTE.2.18-inspeccion.md`. Retoque: 58 → 23 s. Foto: 270 → 47 s. **Sigue: el pedido 2 (página nueva, 3,2 × más
-   lento)**: medir las esperas entre comprobaciones, juez y orquestador (~70 s) y recortarlas; que el turno final reciba
-   la evidencia (`task-report.ts:213`). Luego puntuación a ciegas. Medir: `bun scripts/norte/compare.mjs --only 2 --side A
-   --date <nueva>` y `bun scripts/norte/report.mjs <nueva> 2026-12-21`. Pendiente menor: publicar desde el chat en
-   Auto-edit se deniega en vez de preguntar (falta la tarjeta).
-   Base: `~/.orchestos/e2e/compare/base-prueba6b.bundle` (no borrar).
-0c2. **NORTE.2.19, tras la página nueva:** podar las instrucciones a los agentes por grupos y repetir los cinco pedidos;
-   si nada empeora, se borran. Regla y pasos en `PLAN.md`.
-0d. **NORTE.2.16, lo que falta:** el servidor de la página no vuelve solo tras Update; textos intermedios en inglés;
-   ~10 pasadas de captura por pedido; dos proyectos con build y el mismo puerto; buscar `recovered:` (cuelgue).
-1. **USO.93: una corrida limpia.** Prueba6 (12-21) entregó la web, pero con tres intervenciones; los 4
-   fallos están corregidos (`docs/done/evidence/PRUEBA6-resultado.md`). Falta una corrida con dos tareas encadenadas que
-   termine sola. Propuesta: los datos reales de la web (precios, dirección, horario), que hoy son inventados.
-   - A observar: tarjeta "Queued" → corriendo con su franja; el orquestador abre la web en su turno automático.
-   - Abierto: el mismo modelo revisó las imágenes que hizo; el criterio visual sin web queda "unverified"; el panel
-     Files no se refresca al integrar una tarea.
-   - Pendiente: `node scripts/ui-gate/run.mjs ver2-live` (actualizado en NAT.5.3, sin corrida completa).
-   - Monitor de contexto sin medir en `agentic` multironda y Codex app-server (`tool-call.ts:746`,
-     `codex-app-server.ts:1400`); franja de 93.1 vacía si Codex solo edita.
-2. **El 2027-01-03 acaba la promo 2x de Anthropic:** avisar a Carlos y volver al reparto de modelos anotado en
-   `~/.agent-method/roster.conf` (`delegate` también lo recuerda desde ese día).
-3. **Etapa 3:** VER.5 (GO 12-17: D1 a, D2 a,
-   D3 **b**) → VER.4 → VER.6 + LRN.2. VER.5.4 en PLAN.
-4. **Etapa 4:** UX.3 (dictado) → USO.107 + USO.66 (GO 12-16).
-5. **Etapa 5:** NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados, revisados contra el norte.
-6. **Windows** (USO.91 y WIN.*): cuando Carlos tenga la máquina; no bloquea.
+1. **NORTE.2.18: una página en un estilo existente la hace el orquestador** (Carlos 12-22: lo primero). 234 → 55 s. Texto
+   exacto y cifras: `docs/done/evidence/NORTE.2.18-inspeccion.md` § Variante. Aplicarlo, actualizar
+   `chat-prompt-equivalence.test.ts` y `src/mcp/preview.test.ts`, repetir los pedidos 1 y 4 (`bun scripts/norte/compare.mjs
+   --only 1,4 --side A --date <nueva>`; `report.mjs <nueva> 2026-12-21`) y puntuar a ciegas. Se integra solo si no empeoran.
+   Menor: publicar desde el chat en Auto-edit se deniega en vez de preguntar. No borrar `base-prueba6b.bundle`.
+2. **`cost-report` cobra la relectura de caché a 0,1×**; en Opus y Sonnet 5.5/5.6 es 0,05× y en Fable 5.1/5.2, 0,025×
+   (`method/bin/cost-report`, función `cost`, en el vault). Corregirlo: infla el gasto del cerebro.
+3. **NORTE.2.19:** podar las instrucciones a los agentes por grupos y repetir los cinco pedidos (`PLAN.md`).
+4. **NORTE.2.16, lo que falta:** el servidor no vuelve tras Update; textos en inglés; ~10 pasadas de captura; dos proyectos
+   con el mismo puerto; buscar `recovered:`.
+5. **USO.93: una corrida limpia** con dos tareas encadenadas (`docs/done/evidence/PRUEBA6-resultado.md`). Propuesta: los datos
+   reales de la web. Si Carlos repite la web desde cero, primero su desglose (`PRUEBA6-pedido.md`; referencia 34 min).
+   Abierto: criterio visual sin web "unverified"; Files no se refresca al integrar; `ui-gate ver2-live` sin corrida
+   completa; contexto sin medir en `agentic` y Codex app-server; franja vacía si Codex solo edita.
+6. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
+7. **Etapa 3:** VER.5 (D1 a, D2 a, D3 **b**) → VER.4 → VER.6 + LRN.2. **Etapa 4:** UX.3 → USO.107 + USO.66. **Etapa 5:**
+   NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes
 - ¿Borrar 4 worktrees del 12-17/18 ya integrados? `nat-codex-manual-roots`, `nat-reparto-capacidad`,

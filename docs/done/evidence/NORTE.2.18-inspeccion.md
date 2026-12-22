@@ -6,7 +6,7 @@ ambos: `claude-opus-5-5`, medium. El ejecutor de lo delegado varió entre corrid
 | Pedido | A | B | Umbral 1,5 × B |
 |---|---|---|---|
 | 1 retoque | 47, 68 s → **23, 22 s** tras 2.18.a | 22, 14, 26 s | cumple |
-| 2 página nueva | 271, 196 s | 63, 84 s | no |
+| 2 página nueva | 271, 196 s → **61, 49 s** con la variante (sin integrar) | 63, 84 s | no; cumple con la variante |
 | 3 error del menú | 26, 28 s | 30, 33 s | cumple |
 | 4 aclarar la foto | 270, 155, 275 s → **45, 48 s** tras 2.18.b | 32, 29 s | al borde (1,53 ×) |
 | 5 pregunta | 27, 30 s | 30, 28 s | cumple |
@@ -27,5 +27,25 @@ ambos: `claude-opus-5-5`, medium. El ejecutor de lo delegado varió entre corrid
   agente usan ya JPEG del tamaño de la pantalla; `fullPage` sigue expuesto, con corte a los 6 s.
 - **Instrumento:** los pasos de A no traen duración; no se puede separar herramienta de modelo.
 
+- **Comprobación web en serie (cerrado, 2.18.c, `87c241a4`).** Cuatro vistas independientes, una tras otra: 28 → 15 s en
+  local con las mismas 24 capturas. Lo que queda es el loader de la página y el desplazamiento.
+
+## Variante medida 12-22: una página en un estilo existente la hace el orquestador
+Crudo en `2026-12-23/`; resultado visible en `~/Projects/projects/prueba6c` (corrida 2, sin commit).
+
+| Media de 2 corridas | Tiempo | Opus | Total |
+|---|---|---|---|
+| Delegado | 234 s | 0,39 USD | 1,03 (Sonnet) / 0,46 USD (DeepSeek gratis) |
+| Directo | 55 s | 0,51 USD | 0,51 USD |
+
+Título, tres párrafos y enlace del pie correctos en ambas; falta el indicador "Abierto · hasta 21h00" de la cabecera.
+Coinciden Cursor, Claude Code y Anthropic (cambio puntual o si importa la espera → agente principal) y Cognition (uno solo
+escribe). Cambio, en `src/prompts/chat/dev-orchestrator.md`:
+- antes: `a new page or feature, long or parallel work, generating an image from scratch. Adjust existing files yourself,
+  even across several`
+- después: `a feature or several pages, long or parallel work, generating an image from scratch. Do yourself what takes about
+  as long to explain as to do: one page in an existing style, adjusting existing files, even across several`
+
 ## Falta
-Pedido 2 dentro del umbral; tarjeta de aprobación en el chat para publicar; puntuación a ciegas; duración por paso en A.
+Integrar la variante si los pedidos 1 y 4 no empeoran; tarjeta de aprobación en el chat para publicar; puntuación a ciegas;
+duración por paso en A.
