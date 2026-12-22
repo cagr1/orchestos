@@ -21,8 +21,11 @@ apretarlos; el CLI corre como nativo y cada diferencia justifica qué protege (`
 0b. **Primero, si Carlos ya repitió la web desde cero** (proyecto nuevo, brief `docs/done/evidence/PRUEBA6-pedido.md`):
    desglose por paso desde los registros. Referencia: 34 min con tres intervenciones. No medir nada mientras él prueba.
 0c. **NORTE.2.18, inspección profunda.** Corridas completas; tabla y hallazgos en
-   `docs/done/evidence/NORTE.2.18-inspeccion.md`. Retoque resuelto (68 → 22 s). Sigue: lo delegado (pedidos 2 y 4, 3 a 9 ×
-   más lento) → puntuación a ciegas. Repetir: `bun scripts/norte/compare.mjs --only 2,4 --side A --date <nueva>`.
+   `docs/done/evidence/NORTE.2.18-inspeccion.md`. Retoque: 58 → 23 s. Foto: 270 → 47 s. **Sigue: el pedido 2 (página nueva, 3,2 × más
+   lento)**: medir las esperas entre comprobaciones, juez y orquestador (~70 s) y recortarlas; que el turno final reciba
+   la evidencia (`task-report.ts:213`). Luego puntuación a ciegas. Medir: `bun scripts/norte/compare.mjs --only 2 --side A
+   --date <nueva>` y `bun scripts/norte/report.mjs <nueva> 2026-12-21`. Pendiente menor: publicar desde el chat en
+   Auto-edit se deniega en vez de preguntar (falta la tarjeta).
    Base: `~/.orchestos/e2e/compare/base-prueba6b.bundle` (no borrar).
 0d. **NORTE.2.16, lo que falta:** el servidor de la página no vuelve solo tras Update; textos intermedios en inglés;
    ~10 pasadas de captura por pedido; dos proyectos con build y el mismo puerto; buscar `recovered:` (cuelgue).

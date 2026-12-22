@@ -99,6 +99,8 @@ export interface McpOffer {
   /** Preview puede correr el build del proyecto: solo un turno que edita. */
   previewBuild?: boolean
   compareUserReference?: boolean
+  /** `approve_action` without an approval run: decides by this mode and denies what would ask. */
+  approvalMode?: 'auto-edit'
 }
 
 /** Solo los motores que reciben la oferta (Claude, Codex) añaden esta línea a su prompt. */
@@ -185,6 +187,7 @@ export function orchestosMcpServerCommand(offer: McpOffer): {
       ...(offer.taskApproval ? ['--task-approval', offer.taskApproval] : []),
       ...(offer.previewExternal === false ? ['--preview-external', 'false'] : []),
       ...(offer.previewBuild ? ['--preview-build', 'true'] : []),
+      ...(offer.approvalMode ? ['--approval-mode', offer.approvalMode] : []),
     ],
   }
 }

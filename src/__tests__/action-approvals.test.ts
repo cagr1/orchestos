@@ -75,9 +75,14 @@ for (const mode of ['full', 'auto-edit', 'supervised'] as const) {
 test('auto-edit runs project commands and asks before irreversible commands', () => {
   for (const command of [
     'git push origin main',
+    'git -C site push origin main',
     'npm publish',
+    'npm --tag beta publish',
     'gh pr merge 3',
     'vercel deploy --prod',
+    'vercel deploy',
+    'npx vercel',
+    'netlify deploy',
   ]) {
     expect(isIrreversibleCommand(command)).toBe(true)
     expect(
@@ -89,7 +94,13 @@ test('auto-edit runs project commands and asks before irreversible commands', ()
     ).toBe('ask')
   }
   expect(isIrreversibleCommand(undefined)).toBe(false)
-  for (const command of ['npm install', 'bun run build', 'npx vitest run']) {
+  for (const command of [
+    'npm install',
+    'vercel dev',
+    'git log --grep push',
+    'bun run build',
+    'npx vitest run',
+  ]) {
     expect(isIrreversibleCommand(command)).toBe(false)
     expect(
       decideApproval(
@@ -375,4 +386,12 @@ test('Codex warns for missing changes and for every file without a diff', () => 
     )
     expect(request.withinProject).toBe(true)
   }
+})
+
+test('the Dev terminal refuses to publish before reaching the dashboard', async () => {
+  const { runInTerminal } = await import('../mcp/run-in-terminal.ts')
+  const result = await runInTerminal({ command: 'npm publish' })
+  expect(result.isError).toBe(true)
+  expect(result.text).toStartWith('Not run')
+  expect((await runInTerminal({ command: 'npm run dev' })).text).toBe('Dashboard project required')
 })

@@ -8,6 +8,8 @@ export interface TurnPolicy {
   editFiles: boolean
   shell: 'none' | 'readonly' | 'own'
   commandNetwork: boolean
+  /** The shell runs unprompted except what a task in this approval mode would ask about. */
+  commandApproval?: 'auto-edit'
   webTools: boolean
   previewExternal: boolean
   taskApproval: 'user' | 'auto'
@@ -99,7 +101,9 @@ export function resolveTurnPolicy(input: {
   const claudeTools = claude ? [...claudeReadTools] : []
   const claudeAllowedTools: string[] = []
   if (claude && editFiles) claudeTools.push(...(general ? ['Write', 'Edit'] : ['Edit', 'Write']))
-  const commandNetwork = editFiles && (cut || fullDev)
+  // Codex keeps its own offline sandbox in Auto-edit; Claude has no shell unless it is granted here.
+  const guardedShell = claude && editFiles && writableDev && devApprovalMode === 'auto-edit'
+  const commandNetwork = editFiles && (cut || fullDev || guardedShell)
   if (claude && commandNetwork) claudeTools.push('Bash')
   if (claude && webTools) {
     claudeTools.push(...claudeWebTools)
@@ -120,6 +124,7 @@ export function resolveTurnPolicy(input: {
     editFiles,
     shell: commandNetwork || (codex && editFiles) ? 'own' : codex ? 'readonly' : 'none',
     commandNetwork,
+    ...(guardedShell ? { commandApproval: 'auto-edit' as const } : {}),
     webTools,
     previewExternal: !general,
     taskApproval: taskApprovalFor(input.permissionMode),

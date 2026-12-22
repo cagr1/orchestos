@@ -20,7 +20,7 @@ test('NORTE.2.3: Dev Claude tools follow each message approval mode', () => {
       mode === 'full'
         ? 'Read,Glob,Grep,Edit,Write,Bash,WebSearch,WebFetch'
         : mode === 'auto-edit'
-          ? 'Read,Glob,Grep,Edit,Write,WebSearch,WebFetch'
+          ? 'Read,Glob,Grep,Edit,Write,Bash,WebSearch,WebFetch'
           : 'Read,Glob,Grep',
     )
     // USO.102 — `-p` deniega las herramientas web sin aprobación previa.

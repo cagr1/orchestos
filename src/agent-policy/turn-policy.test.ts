@@ -6,7 +6,11 @@ import { handleMcpMessage } from '../mcp/server.ts'
 import { buildAgenticSystem } from '../run/executors/agentic.ts'
 import { buildCodexArgs } from '../run/executors/codex.ts'
 import { codexTurnSandbox } from '../run/executors/codex-app-server.ts'
-import { buildClaudeArgs, buildClaudeChatArgs } from '../run/executors/external.ts'
+import {
+  buildClaudeArgs,
+  buildClaudeChatArgs,
+  CLAUDE_TASK_SETTINGS,
+} from '../run/executors/external.ts'
 import { OPENCODE_TASK_AUTO_FLAG } from '../run/executors/opencode.ts'
 import { taskScopeLines } from '../run/executors/task-prompt.ts'
 import { resolveTaskPolicy, resolveTurnPolicy } from './turn-policy.ts'
@@ -181,13 +185,88 @@ test('USO.109 applies the same web, network and edit policy to Claude and Codex'
     for (const devApprovalMode of modes) {
       const claude = resolveTurnPolicy({ agent: 'claude', surface, devApprovalMode })
       const codex = resolveTurnPolicy({ agent: 'codex', surface, devApprovalMode })
+      // In Auto-edit Claude gets the guarded shell its CLI needs; Codex keeps its offline one.
+      const guarded = surface === 'dev' && devApprovalMode === 'auto-edit'
       expect([codex.webTools, codex.commandNetwork, codex.editFiles]).toEqual([
         claude.webTools,
-        claude.commandNetwork,
+        guarded ? false : claude.commandNetwork,
         claude.editFiles,
       ])
       if (claude.commandNetwork) expect(codex.shell).toBe(claude.shell)
       if (surface === 'dev' && devApprovalMode === 'auto-edit') expect(codex.webTools).toBe(true)
     }
+  }
+})
+
+test('NORTE.2.18 Claude gets a shell in Dev Auto-edit, and no other mode or surface changes', () => {
+  const read = ['Read', 'Glob', 'Grep']
+  const edit = [...read, 'Edit', 'Write']
+  const web = ['WebSearch', 'WebFetch']
+  const expected = {
+    chat: [read, read, read, read],
+    dev: [read, read, [...edit, 'Bash', ...web], [...edit, 'Bash', ...web]],
+    general: Array(4).fill([...read, 'Write', 'Edit', ...web]),
+    cut: Array(4).fill([...edit, 'Bash']),
+  }
+  for (const surface of surfaces) {
+    expect(
+      modes.map(
+        (devApprovalMode) =>
+          resolveTurnPolicy({ agent: 'claude', surface, devApprovalMode }).claudeTools,
+      ),
+    ).toEqual(expected[surface])
+  }
+})
+
+test('NORTE.2.18 Auto-edit launches a sandboxed shell that asks before publishing', () => {
+  const chatArgs = (devApprovalMode: 'auto-edit' | 'full') =>
+    buildClaudeChatArgs(
+      'p',
+      undefined,
+      undefined,
+      '/project',
+      undefined,
+      undefined,
+      undefined,
+      false,
+      false,
+      devApprovalMode,
+    )
+  const args = chatArgs('auto-edit')
+  const settings = JSON.parse(flagValue(args, '--settings')!)
+  expect(settings.sandbox).toEqual(JSON.parse(CLAUDE_TASK_SETTINGS).sandbox)
+  expect(settings.sandbox.filesystem.denyRead).toContain('~/.ssh')
+  expect(settings.hooks.PreToolUse[0].matcher).toBe('Bash')
+  expect(settings.hooks.PreToolUse[0].hooks[0].command).toContain('claude-task-pre-tool.cjs')
+  expect(flagValue(args, '--permission-mode')).toBe('acceptEdits')
+  expect(flagValue(args, '--allowedTools')).toBe('WebSearch,WebFetch')
+  expect(flagValue(args, '--permission-prompt-tool')).toBe('mcp__orchestos__approve_action')
+  const server = JSON.parse(flagValue(args, '--mcp-config')!).mcpServers.orchestos.args
+  expect(server[server.indexOf('--approval-mode') + 1]).toBe('auto-edit')
+  expect(server).not.toContain('--approval-run')
+
+  const full = chatArgs('full')
+  expect(flagValue(full, '--settings')).toBe(CLAUDE_TASK_SETTINGS)
+  expect(full).not.toContain('--permission-prompt-tool')
+  expect(flagValue(full, '--allowedTools')).toBe('Bash,WebSearch,WebFetch')
+})
+
+test('NORTE.2.18 without an approval channel ordinary commands pass and publishing is denied', async () => {
+  const decide = async (command: string) => {
+    const reply = (await handleMcpMessage(
+      {
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'approve_action', arguments: { tool_name: 'Bash', input: { command } } },
+      },
+      { tools: ['approve_action'], root: process.cwd(), approvalMode: 'auto-edit' },
+    )) as { result: { content: { text: string }[] } }
+    return JSON.parse(reply.result.content[0]!.text)
+  }
+  expect((await decide('sips -s format jpeg a.png --out a.jpg')).behavior).toBe('allow')
+  for (const command of ['git push origin main', 'npm publish', 'vercel deploy --prod']) {
+    const denied = await decide(command)
+    expect(denied.behavior).toBe('deny')
+    expect(denied.message).toContain('Not run')
   }
 })

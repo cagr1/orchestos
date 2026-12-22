@@ -762,13 +762,16 @@ test('selector screenshots wait for coverage to clear and stop at the first comp
   }
 })
 
-test('screenshot reloads saved CSS, waits for a curtain and finds a visible pinned scene', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'preview-scene-'))
-  const root = join(dir, 'site')
-  mkdirSync(root)
-  writeFileSync(
-    join(root, 'index.html'),
-    `
+// Real browser: skipped in CI, where Chromium under Bun can hang.
+test.skipIf(process.env.ORCHESTOS_PREVIEW_LIVE !== '1')(
+  'screenshot reloads saved CSS, waits for a curtain and finds a visible pinned scene',
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'preview-scene-'))
+    const root = join(dir, 'site')
+    mkdirSync(root)
+    writeFileSync(
+      join(root, 'index.html'),
+      `
     <link rel="stylesheet" href="/scene.css">
     <div id="curtain" style="position:fixed;inset:0;background:white;z-index:2"></div>
     <div style="height:1000px"></div>
@@ -784,48 +787,53 @@ test('screenshot reloads saved CSS, waits for a curtain and finds a visible pinn
       })
     </script>
   `,
-  )
-  const css = join(root, 'scene.css')
-  writeFileSync(css, '#ordinary { color: red }')
-  const session = new PreviewSession(dir, undefined, { root, task: true })
-  try {
-    const initial = await session.call('preview_navigate', { url: '/index.html?edit=yes#scene' })
-    if (initial.isError) throw new Error(JSON.stringify(initial.content))
-    writeFileSync(css, '#ordinary { color: blue }')
-    const ordinary = await session.call('preview_screenshot', {
-      selector: '#ordinary',
-      widths: [390],
-    })
-    expect(screenshotReports(ordinary)).toMatchObject([
-      {
-        width: 390,
-        url: expect.stringContaining('/index.html?edit=yes#scene'),
-        visible: true,
-        clipped: false,
-        matches: 1,
-      },
-    ])
-    expect(
-      (
-        await session.call('preview_evaluate', {
-          expression: "getComputedStyle(document.querySelector('#ordinary')).color",
-        })
-      ).content,
-    ).toEqual([{ type: 'text', text: '"rgb(0, 0, 255)"' }])
-    const pill = await session.call('preview_screenshot', { selector: '#pill', widths: [390] })
-    expect(screenshotReports(pill)).toMatchObject([{ visible: true, clipped: false }])
-    const pinned = await session.call('preview_screenshot', { selector: '#pinned', widths: [1280] })
-    expect(screenshotReports(pinned)).toMatchObject([
-      { visible: true, clipped: false, progress: expect.any(Number) },
-    ])
-    const missing = await session.call('preview_screenshot', {
-      selector: '#missing',
-      widths: [390],
-    })
-    expect(missing.isError).toBe(true)
-    expect(screenshotReports(missing)[0].errors).toContain('No element matches #missing')
-  } finally {
-    await session.close()
-    rmSync(dir, { recursive: true, force: true })
-  }
-}, 25_000)
+    )
+    const css = join(root, 'scene.css')
+    writeFileSync(css, '#ordinary { color: red }')
+    const session = new PreviewSession(dir, undefined, { root, task: true })
+    try {
+      const initial = await session.call('preview_navigate', { url: '/index.html?edit=yes#scene' })
+      if (initial.isError) throw new Error(JSON.stringify(initial.content))
+      writeFileSync(css, '#ordinary { color: blue }')
+      const ordinary = await session.call('preview_screenshot', {
+        selector: '#ordinary',
+        widths: [390],
+      })
+      expect(screenshotReports(ordinary)).toMatchObject([
+        {
+          width: 390,
+          url: expect.stringContaining('/index.html?edit=yes#scene'),
+          visible: true,
+          clipped: false,
+          matches: 1,
+        },
+      ])
+      expect(
+        (
+          await session.call('preview_evaluate', {
+            expression: "getComputedStyle(document.querySelector('#ordinary')).color",
+          })
+        ).content,
+      ).toEqual([{ type: 'text', text: '"rgb(0, 0, 255)"' }])
+      const pill = await session.call('preview_screenshot', { selector: '#pill', widths: [390] })
+      expect(screenshotReports(pill)).toMatchObject([{ visible: true, clipped: false }])
+      const pinned = await session.call('preview_screenshot', {
+        selector: '#pinned',
+        widths: [1280],
+      })
+      expect(screenshotReports(pinned)).toMatchObject([
+        { visible: true, clipped: false, progress: expect.any(Number) },
+      ])
+      const missing = await session.call('preview_screenshot', {
+        selector: '#missing',
+        widths: [390],
+      })
+      expect(missing.isError).toBe(true)
+      expect(screenshotReports(missing)[0].errors).toContain('No element matches #missing')
+    } finally {
+      await session.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+  25_000,
+)

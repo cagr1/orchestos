@@ -81,6 +81,19 @@ const claudeTaskSettings = {
 
 export const CLAUDE_TASK_SETTINGS = JSON.stringify(claudeTaskSettings)
 
+/** `ask` from the hook outranks the user's own allow rules, so the permission tool decides. */
+function claudeAskingSettings(matcher: string): string {
+  const command = [process.execPath, join(import.meta.dir, 'claude-task-pre-tool.cjs')]
+    .map((arg) => `'${arg.replaceAll("'", "'\\''")}'`)
+    .join(' ')
+  return JSON.stringify({
+    ...claudeTaskSettings,
+    hooks: { PreToolUse: [{ matcher, hooks: [{ type: 'command', command }] }] },
+  })
+}
+
+const CLAUDE_PERMISSION_TOOL = 'mcp__orchestos__approve_action'
+
 function claudeSubagentBlockArgs(): string[] {
   const capability = KNOWN_CLIS.find((cli) => cli.id === 'claude')?.subagentBlock
   return capability && capability !== 'not-guaranteed' ? capability.args : []
@@ -296,16 +309,8 @@ export function buildClaudeArgs(
   if (effort) args.push('--effort', effort)
   if (blockSubagents) args.push(...claudeSubagentBlockArgs())
   if (taskSettings) {
-    let settings = CLAUDE_TASK_SETTINGS
-    if (approvals && approvals.mode !== 'full') {
-      const command = [process.execPath, join(import.meta.dir, 'claude-task-pre-tool.cjs')]
-        .map((arg) => `'${arg.replaceAll("'", "'\\''")}'`)
-        .join(' ')
-      settings = JSON.stringify({
-        ...claudeTaskSettings,
-        hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command }] }] },
-      })
-    }
+    const settings =
+      approvals && approvals.mode !== 'full' ? claudeAskingSettings('*') : CLAUDE_TASK_SETTINGS
     args.push('--settings', settings, '--add-dir', homedir())
   }
   if (approvals && approvals.mode !== 'full') {
@@ -315,7 +320,7 @@ export function buildClaudeArgs(
       '--permission-mode',
       'manual',
       '--permission-prompt-tool',
-      'mcp__orchestos__approve_action',
+      CLAUDE_PERMISSION_TOOL,
       '--mcp-config',
       JSON.stringify({
         mcpServers: {
@@ -654,7 +659,11 @@ export function buildClaudeChatArgs(
     projectRoot,
   ]
   if (policy.editFiles) args.push('--add-dir', homedir())
-  if (policy.claudeTools.includes('Bash')) args.push('--settings', CLAUDE_TASK_SETTINGS)
+  const asks = policy.commandApproval
+  if (policy.claudeTools.includes('Bash'))
+    args.push('--settings', asks ? claudeAskingSettings('Bash') : CLAUDE_TASK_SETTINGS)
+  // The chat has no approval card: its permission tool allows what the mode allows and denies the rest.
+  if (asks) args.push('--permission-prompt-tool', CLAUDE_PERMISSION_TOOL)
   // `-p` denies tools that need a prompt: acceptEdits covers Write/Edit, not web tools (probed 2.1.325).
   if (policy.editFiles && policy.claudeAllowedTools.includes('WebFetch'))
     args.push('--permission-mode', 'acceptEdits')
@@ -664,7 +673,18 @@ export function buildClaudeChatArgs(
   if (attachmentsDir && !generalChat) args.push('--add-dir', attachmentsDir)
   if (resumeSessionId) args.push('--resume', resumeSessionId)
   // AT.20/AT.21 — va en cada invocación, también al retomar con --resume.
-  if (mcpOffer?.tools.length) args.push(...claudeMcpArgs(mcpOffer))
+  const offered = mcpOffer?.tools ?? []
+  if (asks) {
+    const server = claudeMcpArgs({
+      root: projectRoot,
+      ...mcpOffer,
+      tools: [...offered, 'approve_action'],
+      approvalMode: asks,
+    })
+    // The permission tool is the CLI's to call, not one more auto-approved tool for the model.
+    const allowed = server.slice(3).filter((tool) => tool !== CLAUDE_PERMISSION_TOOL)
+    args.push(...server.slice(0, 2), ...(allowed.length ? ['--allowedTools', ...allowed] : []))
+  } else if (mcpOffer?.tools.length) args.push(...claudeMcpArgs(mcpOffer))
   const cliModel = orchestosModelToCliModel(model)
   if (cliModel) args.push('--model', cliModel)
   if (effort) args.push('--effort', effort)

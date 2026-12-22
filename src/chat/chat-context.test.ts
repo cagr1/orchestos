@@ -599,9 +599,7 @@ test('VER.7: writable Dev delegates with create_task; read-only Dev keeps task g
     const policy = resolveTurnPolicy({ agent, surface: 'dev', devApprovalMode: 'full' })
     const writable = buildChatSystemPrompt({ ...input, policy })
     expect(writable).toContain('You are the orchestrator: plan, edit, delegate and verify.')
-    expect(writable).toContain(
-      'Make adjustments to existing work yourself, even across several files',
-    )
+    expect(writable).toContain('Adjust existing files yourself, even across several')
     expect(writable).toContain('with your own shell')
     expect(writable).toContain('preview_*')
     expect(writable).not.toContain('only when the user explicitly asks for a task')
@@ -632,7 +630,10 @@ test('USO.95: the edit-mode prompt promises a shell only when the turn offers on
   }
   const noShell = buildChatSystemPrompt({
     ...input,
-    policy: resolveTurnPolicy({ agent: 'claude', surface: 'dev', devApprovalMode: 'auto-edit' }),
+    policy: {
+      ...resolveTurnPolicy({ agent: 'claude', surface: 'dev', devApprovalMode: 'auto-edit' }),
+      shell: 'none',
+    },
   })
   expect(noShell).not.toContain('your own shell')
   expect(noShell).not.toContain('project tests are not available')
@@ -647,10 +648,15 @@ test('USO.95: the edit-mode prompt promises a shell only when the turn offers on
   expect(withShell).not.toContain('no network')
   expect(withShell).toContain('WebFetch and WebSearch')
   expect(withShell).not.toContain('project tests are not available')
+  // NORTE.2.18: Claude runs commands in Auto-edit, so its prompt must not deny it.
+  const autoEdit = buildChatSystemPrompt({
+    ...input,
+    policy: resolveTurnPolicy({ agent: 'claude', surface: 'dev', devApprovalMode: 'auto-edit' }),
+  })
+  expect(autoEdit).toContain('it has network access')
+  expect(autoEdit).not.toContain('You have no shell')
   for (const prompt of [noShell, withShell]) {
-    expect(prompt).toContain(
-      'Make adjustments to existing work yourself, even across several files',
-    )
+    expect(prompt).toContain('Adjust existing files yourself, even across several')
     expect(prompt).toContain('create a task only for the image')
     expect(prompt).toContain(
       'preview_screenshot call with its selector shows mobile, desktop, and errors',

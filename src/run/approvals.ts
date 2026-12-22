@@ -38,13 +38,22 @@ export function approvalPathWithin(projectRoot: string, path: string, cwd = proj
   }
 }
 
+/** Matches options between the program and its action too: `git -C dir push`, `npm --tag beta publish`. */
+const publishes = (program: string, action: string) =>
+  new RegExp(
+    `\\b${program}(?:\\s+-[^\\s;&|]+(?:\\s+(?!${action}\\b)[^\\s;&|-][^\\s;&|]*)?)*\\s+${action}\\b`,
+  )
+
 export function isIrreversibleCommand(command: string | undefined): boolean {
   if (command === undefined) return false
   return (
-    /\bgit\s+push\b/.test(command) ||
-    /\b(npm|pnpm|yarn|bun)\s+publish\b/.test(command) ||
-    /\bgh\s+(release\s+create|pr\s+merge|repo\s+delete)\b/.test(command) ||
-    /\b(vercel|netlify)\b[^\n]*--prod\b/.test(command)
+    publishes('git', 'push').test(command) ||
+    publishes('(?:npm|pnpm|yarn|bun)', '(?:npm\\s+)?publish').test(command) ||
+    publishes('gh', '(?:release\\s+create|pr\\s+merge|repo\\s+delete)').test(command) ||
+    publishes('(?:vercel|netlify)', 'deploy').test(command) ||
+    /\b(vercel|netlify)\b[^\n]*--prod\b/.test(command) ||
+    // `vercel` alone deploys.
+    /\bvercel\s*(?:$|[;&|]|--yes\b)/.test(command)
   )
 }
 

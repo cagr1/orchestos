@@ -1,5 +1,7 @@
 import { check, z } from '../boundary/index.ts'
 import { loadOrCreateDashboardToken } from '../dashboard/auth-token.ts'
+import { toolText } from '../prompts/tool-text.ts'
+import approveActionText from '../prompts/tools/approve_action.md' with { type: 'text' }
 
 export const RUN_IN_TERMINAL_TOOL = 'run_in_terminal'
 export const RUN_IN_TERMINAL_RESPONSE =
@@ -21,6 +23,11 @@ export function parseTerminalCommand(input: unknown) {
 export async function runInTerminal(input: unknown, port?: number, project?: string) {
   const args = parseTerminalCommand(input)
   if (!args.ok) return { text: args.error, isError: true }
+  // The terminal belongs to the dev server and has no approval step: publishing never goes through it.
+  // Loaded here: approvals open SQLite, and listing tools must not.
+  const { isIrreversibleCommand } = await import('../run/approvals.ts')
+  if (isIrreversibleCommand(args.data.command))
+    return { text: toolText(approveActionText, 'no approval channel'), isError: true }
   if (!port || !project) return { text: 'Dashboard project required', isError: true }
   try {
     const dashboardToken = loadOrCreateDashboardToken()

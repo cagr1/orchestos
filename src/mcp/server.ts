@@ -512,7 +512,6 @@ export async function handleMcpMessage(
       if (name === APPROVE_ACTION_TOOL) {
         const args = message.params?.arguments
         if (
-          !options.approvalRun ||
           !options.approvalMode ||
           !args ||
           typeof args.tool_name !== 'string' ||
@@ -524,19 +523,28 @@ export async function handleMcpMessage(
             JSON.stringify({ behavior: 'deny', message: toolText(approveActionText, 'rejected') }),
             false,
           )
-        const [{ approvalAdapterFor }, { claudeApprovalRequest }] = await Promise.all([
-          import('../run/approvals.ts'),
-          import('../run/executors/claude-approval.ts'),
-        ])
-        const decision = await approvalAdapterFor(
-          options.approvalRun,
-          options.approvalMode,
-        ).requestApproval(claudeApprovalRequest(args, options.root))
+        const [{ approvalAdapterFor, decideApproval }, { claudeApprovalRequest }] =
+          await Promise.all([
+            import('../run/approvals.ts'),
+            import('../run/executors/claude-approval.ts'),
+          ])
+        const request = claudeApprovalRequest(args, options.root)
+        const approved = options.approvalRun
+          ? (await approvalAdapterFor(options.approvalRun, options.approvalMode).requestApproval(
+              request,
+            )) === 'approve'
+          : decideApproval(options.approvalMode, request, new Set()) === 'auto-approve'
         return text(
           JSON.stringify(
-            decision === 'approve'
+            approved
               ? { behavior: 'allow', updatedInput: args.input }
-              : { behavior: 'deny', message: toolText(approveActionText, 'rejected') },
+              : {
+                  behavior: 'deny',
+                  message: toolText(
+                    approveActionText,
+                    options.approvalRun ? 'rejected' : 'no approval channel',
+                  ),
+                },
           ),
           false,
         )
