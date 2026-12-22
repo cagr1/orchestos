@@ -4,6 +4,38 @@
   "note": "Derivado, no editar a mano — bun run plan:status regenera.",
   "items": [
     {
+      "id": "USO.110",
+      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
+      "block": "Browser — antes de la etapa 3, tras NORTE.2.19 y NORTE.2.16 (Carlos, 2026-12-22)",
+      "title": "El selector del Browser alcanza todas las capas",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.111",
+      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
+      "block": "Browser — antes de la etapa 3, tras NORTE.2.19 y NORTE.2.16 (Carlos, 2026-12-22)",
+      "title": "El botón del pie muestra los servidores de todos los proyectos",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.107",
+      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
+      "block": "Browser — antes de la etapa 3, tras NORTE.2.19 y NORTE.2.16 (Carlos, 2026-12-22)",
+      "title": "El agente pasa el cursor y escribe en el navegador",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "USO.112",
+      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
+      "block": "Browser — antes de la etapa 3, tras NORTE.2.19 y NORTE.2.16 (Carlos, 2026-12-22)",
+      "title": "Dibujar sobre la página y mandarlo al agente",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "USO.93",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "3. Tarea y verificador",
@@ -48,38 +80,6 @@
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "3. Tarea y verificador",
       "title": "Una lección probada se gradúa a check, no solo a `AGENTS.md`",
-      "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "USO.110",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "4. Lo más difícil",
-      "title": "El selector del Browser alcanza todas las capas",
-      "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "USO.111",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "4. Lo más difícil",
-      "title": "El botón del pie muestra los servidores de todos los proyectos",
-      "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "USO.107",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "4. Lo más difícil",
-      "title": "El agente pasa el cursor y escribe en el navegador",
-      "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "USO.112",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "4. Lo más difícil",
-      "title": "Dibujar sobre la página y mandarlo al agente",
       "status": "open",
       "closedDate": null
     },

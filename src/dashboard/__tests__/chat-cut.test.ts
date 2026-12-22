@@ -116,7 +116,7 @@ test('Dev cut persists the command, expands only the CLI prompt and appends repo
             assert.equal(response.status, 200, JSON.stringify(await response.json()))
             const input = inputs.at(-1)
             assert.equal(input.devApprovalMode, session === dev ? approvalMode ?? 'auto-edit' : undefined)
-            assert.equal(input.system.includes('adjusting existing files'), session === dev && approvalMode !== 'supervised')
+            assert.equal(input.system.includes('or hand work to another agent with create_task'), session === dev && approvalMode !== 'supervised')
             assert.equal(input.mcpOffer?.tools.includes('create_task') ?? false, session === dev)
           }
         }

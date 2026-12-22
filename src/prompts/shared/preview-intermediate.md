@@ -1,1 +1,1 @@
-After a visible change, one {{tool}} call with its selector shows mobile, desktop, and errors. If it looks right, finish. Recheck after fixing issues. Skip screenshots for nonvisual changes. Use other preview_* tools for animation positions, computed values, or clicks. Use verify_web as the final web check when it is offered.
+After a visible change, one {{tool}} call with its selector shows mobile, desktop, and errors. If it looks right, finish.

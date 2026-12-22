@@ -432,8 +432,8 @@ describe('USO.39 prompt por caso', () => {
       expect(prompt).not.toContain('create_task')
       expect(prompt).not.toContain('every task writes ONLY')
       expect(prompt).toContain('Project state:')
-      expect(prompt).toContain('propose_lesson')
-      expect(prompt.indexOf('propose_lesson')).toBeLessThan(prompt.indexOf('Project state:'))
+      expect(prompt).toContain('run_readonly')
+      expect(prompt.indexOf('run_readonly')).toBeLessThan(prompt.indexOf('Project state:'))
     }
   })
 
@@ -484,15 +484,6 @@ describe('chat lessons', () => {
     expect(prompt.indexOf('Memory (')).toBeLessThan(prompt.indexOf('## Lessons'))
     expect(prompt.indexOf('## Lessons')).toBeLessThan(prompt.indexOf('Specs ('))
   })
-  it('asks to propose lessons only when the tool is offered', () => {
-    const line = 'When the user corrects you, call `propose_lesson` with what to do next time.'
-    expect(
-      buildChatSystemPrompt({ autoTaskInstruction: '', offeredTools: ['propose_lesson'] }),
-    ).toContain(line)
-    expect(
-      buildChatSystemPrompt({ autoTaskInstruction: '', offeredTools: ['create_task'] }),
-    ).not.toContain(line)
-  })
 })
 
 it('MSG.1 sessions are offered only with message_session, capped at eight with short titles', () => {
@@ -508,10 +499,8 @@ it('MSG.1 sessions are offered only with message_session, capped at eight with s
   }
   const without = buildChatSystemPrompt(input)
   expect(without).not.toContain('Sessions in this project')
-  expect(without).not.toContain('call `message_session`')
   const offered = buildChatSystemPrompt({ ...input, offeredTools: ['message_session'] })
   expect(offered).toContain('Sessions in this project (other than this one):')
-  expect(offered).toContain('call `message_session` with its id')
   expect(offered).toContain(`sibling-7 | ${'t'.repeat(60)} | codex |`)
   expect(offered).not.toContain('sibling-8')
   expect(offered).not.toContain('t'.repeat(61))
@@ -598,10 +587,7 @@ test('VER.7: writable Dev delegates with create_task; read-only Dev keeps task g
     }
     const policy = resolveTurnPolicy({ agent, surface: 'dev', devApprovalMode: 'full' })
     const writable = buildChatSystemPrompt({ ...input, policy })
-    expect(writable).toContain('You are the orchestrator: plan, edit, delegate and verify.')
-    expect(writable).toContain(
-      'one page in an existing style, adjusting existing files, even across several',
-    )
+    expect(writable).toContain('or hand work to another agent with create_task')
     expect(writable).toContain('with your own shell')
     expect(writable).toContain('preview_*')
     expect(writable).not.toContain('only when the user explicitly asks for a task')
@@ -659,15 +645,9 @@ test('USO.95: the edit-mode prompt promises a shell only when the turn offers on
   expect(autoEdit).not.toContain('You have no shell')
   for (const prompt of [noShell, withShell]) {
     expect(prompt).toContain(
-      'one page in an existing style, adjusting existing files, even across several',
-    )
-    expect(prompt).toContain('create a task only for the image')
-    expect(prompt).toContain(
       'preview_screenshot call with its selector shows mobile, desktop, and errors',
     )
-    expect(prompt).toContain('Skip screenshots for nonvisual changes')
     expect(prompt).toContain('Check delegated results yourself before reporting')
-    expect(prompt).toContain('Use verify_web as the final web check when it is offered')
   }
 })
 
@@ -679,7 +659,7 @@ test('VER.7: without create_task, writable Dev still edits directly', () => {
     policy: resolveTurnPolicy({ agent: 'claude', surface: 'dev', devApprovalMode: 'full' }),
   })
   expect(prompt).toContain('Edit project files directly to fulfill the user request.')
-  expect(prompt).not.toContain('You are the orchestrator')
+  expect(prompt).not.toContain('hand work to another agent')
   expect(prompt).toContain('Use create_task only when the user explicitly asks for a task')
 })
 
@@ -695,6 +675,4 @@ test('USO.102: the shell network sentence matches each engine', () => {
   expect(codex).toContain('it has network access')
   expect(codex).toContain('You can read the web with web search.')
   expect(codex).not.toContain('WebFetch')
-  for (const agent of ['claude', 'codex'])
-    expect(full(agent)).toContain('preview_navigate for read-only external references')
 })

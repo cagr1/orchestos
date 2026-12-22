@@ -13,7 +13,6 @@ import devOrchestratorText from '../prompts/chat/dev-orchestrator.md' with { typ
 import devOrchestratorResponseText from '../prompts/chat/dev-orchestrator-response.md' with {
   type: 'text',
 }
-import devPreviewText from '../prompts/chat/dev-preview.md' with { type: 'text' }
 import devResponseText from '../prompts/chat/dev-response.md' with { type: 'text' }
 import documentsText from '../prompts/chat/documents.md' with { type: 'text' }
 import documentsOfflineText from '../prompts/chat/documents-offline.md' with { type: 'text' }
@@ -338,17 +337,12 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     toolLines.push(
       'When the user asks to create or modify project files, call `open_in_dev` to offer the button to switch to Dev.',
     )
-  if (input.offeredTools?.includes('propose_lesson'))
-    toolLines.push('When the user corrects you, call `propose_lesson` with what to do next time.')
   if (input.offeredTools?.includes('message_session')) {
     toolLines.push('Sessions in this project (other than this one):')
     for (const session of (input.sessions ?? []).slice(0, 8))
       toolLines.push(
         `  - ${session.id} | ${session.title.slice(0, 60)} | ${session.agent} | ${localDate(new Date(session.updatedAt), tz)}`,
       )
-    toolLines.push(
-      'When the user asks you to pass something to another session, call `message_session` with its id.',
-    )
   }
   if (input.specs?.length) {
     lines.push(`\nSpecs (${input.specs.length}):`)
@@ -384,7 +378,6 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
       webTools: policy.webTools
         ? ` ${prompt(webToolsText, { tools: claudeFileTools ? 'WebFetch and WebSearch' : 'web search' })}`
         : '',
-      preview: policy.previewExternal ? ` ${prompt(devPreviewText)}` : '',
     })
   } else if (input.offeredTools?.includes('run_in_terminal')) {
     const shell =

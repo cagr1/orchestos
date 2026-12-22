@@ -9,22 +9,24 @@ y git. Lo lee el arranque (`bun run next`). ≤ 60 líneas y sin trampas: una qu
 lo demás → `IDEAS.md` sin ID. **Objetivo:** igualar a Claude Code. **Prioridad (12-17):** los errores de las pruebas.
 Cerrado 12-22: NORTE.2.18 (los cinco pedidos ≤ 1,5 × Claude Code; publicar desde Dev pide permiso; `0c2fbbba`); Back, Forward y Reload del Browser
 (`95d59dff`); investigación del Browser (`cc29835a`); `cost-report` en el vault (`7146d04`). La web de prueba buena es `prueba6c`, ya
-registrada; `historia.html` y su enlace siguen sin commit allí. Carlos aprobó los cuatro ítems del Browser (etapa 4).
+registrada; `historia.html` y su enlace siguen sin commit allí. Carlos aprobó los cuatro ítems del Browser y los adelantó (12-22): van tras NORTE.2.16.
 **Principio NAT (12-18):** guiar con meta verificable, no apretar (`docs/done/evidence/DIAG-harness-macro-astra.md`).
 
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-1. **NORTE.2.19:** podar las instrucciones a los agentes por grupos y repetir los cinco pedidos (`PLAN.md`). No borrar
+1. **NORTE.2.19, lo que falta:** `chat`, `tools` y `shared` podados (`docs/done/evidence/NORTE.2.19-poda.md`). Para `task`, `run` y
+   `gen`: añadir a `scripts/norte/compare.mjs` un pedido que delegue, medir antes, podar, medir después. No borrar
    `base-prueba6b.bundle`.
 2. **NORTE.2.16, lo que falta:** el servidor no vuelve tras Update; textos en inglés; ~10 pasadas de captura; dos proyectos
    con el mismo puerto; buscar `recovered:`.
-3. **USO.93: una corrida limpia** con dos tareas encadenadas (`docs/done/evidence/PRUEBA6-resultado.md`). Propuesta: los datos
+3. **Browser (Carlos, 12-22, adelantado):** USO.110 → USO.111 → USO.107 → USO.112.
+4. **USO.93: una corrida limpia** con dos tareas encadenadas (`docs/done/evidence/PRUEBA6-resultado.md`). Propuesta: los datos
    reales de la web. Si Carlos repite la web desde cero, primero su desglose (`PRUEBA6-pedido.md`; referencia 34 min).
    Abierto: criterio visual sin web "unverified"; Files no se refresca al integrar; `ui-gate ver2-live` sin corrida
    completa; contexto sin medir en `agentic` y Codex app-server; franja vacía si Codex solo edita.
-4. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
-5. **Etapa 3:** VER.5 (D1 a, D2 a, D3 **b**) → VER.4 → VER.6 + LRN.2. **Etapa 4:** USO.110 → USO.111 → USO.107 → USO.112 → UX.3 → USO.66. **Etapa 5:**
+5. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
+6. **Etapa 3:** VER.5 (D1 a, D2 a, D3 **b**) → VER.4 → VER.6 + LRN.2. **Etapa 4:** UX.3 → USO.66. **Etapa 5:**
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes
