@@ -14,9 +14,17 @@ import { join } from 'node:path'
 import type { BrowserContext, Page, Route } from 'playwright'
 import { validPreviewShotName } from '../preview/paths.ts'
 import { NO_PREVIEW_URL, PREVIEW_TOOLS, PreviewSession } from './preview.ts'
+import { nearlyStill } from './preview-scroll.ts'
 import { runMcpServer } from './server.ts'
 
 class FixtureContext extends EventEmitter {
+  extra?: () => FixturePage
+  async newPage() {
+    const page = this.extra?.() ?? new FixturePage()
+    page.fixtureContext = this
+    this.emit('page', page)
+    return page
+  }
   routeHandler?: (route: Route) => Promise<void>
   async route(_pattern: string, handler: (route: Route) => Promise<void>) {
     this.routeHandler = handler
@@ -39,6 +47,17 @@ class FixturePage extends EventEmitter {
   continued: string[] = []
   popup?: FixturePage
   closed = false
+  openedBy: FixturePage | null = null
+  async opener() {
+    return this.openedBy
+  }
+  page() {
+    return this
+  }
+  async addInitScript() {}
+  async evaluate(): Promise<unknown> {
+    return undefined
+  }
   context() {
     return this.fixtureContext as unknown as BrowserContext
   }
@@ -55,7 +74,7 @@ class FixturePage extends EventEmitter {
     let aborted = false
     let redirected: string | undefined
     await this.fixtureContext.routeHandler?.({
-      request: () => ({ resourceType: () => type, url: () => url }),
+      request: () => ({ resourceType: () => type, url: () => url, frame: () => this }),
       abort: async () => {
         aborted = true
       },
@@ -638,17 +657,22 @@ function screenshotReports(result: Awaited<ReturnType<PreviewSession['call']>>) 
 
 test('screenshot reloads the current route by width, isolates errors, and keeps partial results', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'preview-widths-'))
-  const page = new FixturePage()
-  const goto = page.goto.bind(page)
   const loads: number[] = []
-  page.goto = async (url) => {
-    const { width } = page.viewport
-    loads.push(width)
-    if (width === 400) throw new Error('mobile failed')
-    const response = await goto(url)
-    page.emit('pageerror', new Error(`console at ${width}`))
-    return response
+  const widthPage = () => {
+    const page = new FixturePage()
+    const goto = page.goto.bind(page)
+    page.goto = async (url) => {
+      const { width } = page.viewport
+      loads.push(width)
+      if (width === 400) throw new Error('mobile failed')
+      const response = await goto(url)
+      page.emit('pageerror', new Error(`console at ${width}`))
+      return response
+    }
+    return page
   }
+  const page = widthPage()
+  page.fixtureContext.extra = widthPage
   const session = new PreviewSession(dir, async () => ({
     page: page as unknown as Page,
     browser: { close: async () => {} },
@@ -668,7 +692,8 @@ test('screenshot reloads the current route by width, isolates errors, and keeps 
     )
     expect(first.content.filter((part) => part.type === 'image')).toHaveLength(2)
     expect((await session.call('preview_screenshot', {})).isError).toBe(false)
-    expect(loads).toEqual([390, 1280])
+    expect(loads.toSorted((left, right) => left - right)).toEqual([390, 1280])
+    expect(page.viewport.width).toBe(1280)
     const partial = await session.call('preview_screenshot', { widths: [400, 1280] })
     expect(partial.isError).toBe(false)
     expect(screenshotReports(partial)).toEqual([
@@ -687,6 +712,147 @@ test('screenshot reloads the current route by width, isolates errors, and keeps 
     await session.close()
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('widths load together, and a blocked width leaves the other one intact', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'preview-parallel-'))
+  const url = 'http://localhost:3000/'
+  const both = Promise.withResolvers<void>()
+  const extras: FixturePage[] = []
+  let loading = 0
+  const together = (page: FixturePage) => {
+    const goto = page.goto.bind(page)
+    page.goto = async (target) => {
+      if (++loading === 2) both.resolve()
+      await both.promise
+      return goto(target)
+    }
+    return page
+  }
+  const page = together(new FixturePage())
+  page.fixtureContext.extra = () => {
+    const extra = together(new FixturePage())
+    extra.redirects.set(url, 'http://192.168.0.1/private')
+    extras.push(extra)
+    return extra
+  }
+  const session = new PreviewSession(dir, async () => ({
+    page: page as unknown as Page,
+    browser: { close: async () => {} },
+  }))
+  try {
+    const result = await session.call('preview_screenshot', { url })
+    expect(result.isError).toBe(false)
+    expect(screenshotReports(result)).toEqual([
+      {
+        width: 390,
+        url: null,
+        visible: false,
+        clipped: false,
+        errors: ['The agent can open localhost URLs and public sites only'],
+      },
+      { width: 1280, url, visible: true, clipped: false, errors: [] },
+    ])
+    expect(extras.map((extra) => extra.closed)).toEqual([true])
+    expect(page.closed).toBe(false)
+    page.redirects.set(url, 'http://192.168.0.1/private')
+    const blocked = await session.call('preview_screenshot', { url })
+    expect(blocked.isError).toBe(true)
+    expect(screenshotReports(blocked).map(({ errors }) => errors)).toEqual([
+      ['The agent can open localhost URLs and public sites only'],
+      ['The agent can open localhost URLs and public sites only'],
+    ])
+  } finally {
+    await session.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a popup blocked before it has a page only fails the width that opened it', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'preview-popup-'))
+  const url = 'http://localhost:3000/'
+  const forbidden = 'http://192.168.0.1/private'
+  const page = new FixturePage()
+  page.fixtureContext.extra = () => {
+    const extra = new FixturePage()
+    const goto = extra.goto.bind(extra)
+    extra.goto = async (target) => {
+      const response = await goto(target)
+      const popup = new FixturePage()
+      popup.openedBy = extra
+      popup.current = forbidden
+      popup.fixtureContext = extra.fixtureContext
+      popup.page = () => {
+        throw new Error('Frame for this navigation request is not available')
+      }
+      await expect(popup.request(forbidden)).rejects.toThrow('aborted')
+      extra.fixtureContext.emit('page', popup)
+      return response
+    }
+    return extra
+  }
+  const session = new PreviewSession(dir, async () => ({
+    page: page as unknown as Page,
+    browser: { close: async () => {} },
+  }))
+  try {
+    const result = await session.call('preview_screenshot', { url })
+    expect(screenshotReports(result).map(({ visible }) => visible)).toEqual([false, true])
+  } finally {
+    await session.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a retry after closing does not inherit the cancelled build', async () => {
+  const first = Promise.withResolvers<string>()
+  const started = Promise.withResolvers<void>()
+  let calls = 0
+  const session = new PreviewSession(
+    '/unused',
+    async () => {
+      throw new Error('browser reached')
+    },
+    { task: true },
+  )
+  Object.assign(session, {
+    site: {
+      url: async () => {
+        if (++calls > 1) return 'http://localhost:3000/'
+        started.resolve()
+        return first.promise
+      },
+      close() {},
+    },
+  })
+  const cancelled = session.call('preview_navigate', {})
+  await started.promise
+  await session.close()
+  await cancelled
+  const retry = session.call('preview_navigate', {})
+  first.reject(new Error('first build aborted'))
+  expect((await retry).content).toEqual([{ type: 'text', text: 'browser reached' }])
+  expect(calls).toBe(2)
+})
+
+test('the page is still within 1 px, but not while it fades, grows or drifts', () => {
+  const state = (y: number, transform = 'none', opacity = '1') => ({
+    y,
+    x: 0,
+    centerY: 0,
+    pixels: [10, y],
+    transforms: [opacity, transform],
+  })
+  expect(nearlyStill(state(100), state(101))).toBe(true)
+  expect(nearlyStill(state(100), state(101.5))).toBe(false)
+  expect(nearlyStill(state(0, 'none', '0.9'), state(0, 'none', '0.95'))).toBe(false)
+  const matrix = (scale: number, x: number) => state(0, `matrix(${scale}, 0, 0, ${scale}, ${x}, 0)`)
+  expect(nearlyStill(matrix(1, 20), matrix(1.005, 20.8))).toBe(true)
+  expect(nearlyStill(matrix(1, 20), matrix(1.05, 20))).toBe(false)
+  expect(nearlyStill(matrix(1, 20), matrix(1, 22))).toBe(false)
+  expect(nearlyStill(state(0), matrix(1, 0))).toBe(false)
+  const scaled = (scale: number) => state(0, `matrix(1, 0, 0, 1, 0, 0) none none ${scale}`)
+  expect(nearlyStill(scaled(1), scaled(1.6))).toBe(false)
 })
 
 test('Preview shot names accept JPEG and legacy PNG', () => {

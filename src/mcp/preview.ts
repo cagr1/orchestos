@@ -1,6 +1,6 @@
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { APIResponse, Browser, Page, Response as PageResponse } from 'playwright'
+import type { APIResponse, Browser, Page, Response as PageResponse, Request } from 'playwright'
 import { check, z } from '../boundary/index.ts'
 import { launchBrowser as launchSystemBrowser } from '../browser/launch.ts'
 import { localPreviewUrl, referenceUrl } from '../preview/local-url.ts'
@@ -125,10 +125,12 @@ const launchBrowser: PreviewBrowserFactory = async () => {
     )
   }
   try {
-    const page = await browser.newPage({
+    // `browser.newPage` crea un contexto de una sola página; aquí cada ancho abre la suya.
+    const context = await browser.newContext({
       viewport: { width: 1280, height: 800 },
       serviceWorkers: 'block',
     })
+    const page = await context.newPage()
     return { browser, page }
   } catch (error) {
     void browser.close().catch(() => {})
@@ -136,13 +138,27 @@ const launchBrowser: PreviewBrowserFactory = async () => {
   }
 }
 
+interface PreviewTab {
+  page: Page
+  errors: string[]
+  blocked: boolean
+  navigated: boolean
+  connectionRefused: boolean
+  stuck: boolean
+}
+
+function record(tab: PreviewTab, message: string) {
+  if (tab.errors.length < 100) tab.errors.push(message.slice(0, 500))
+}
+
 export class PreviewSession {
   private browser?: Pick<Browser, 'close'>
-  private page?: Page
-  private errors: string[] = []
-  private blocked = false
-  private navigated = false
-  private connectionRefused = false
+  private tab?: PreviewTab
+  private tabs = new Map<Page, PreviewTab>()
+  private opening?: Promise<PreviewTab>
+  private openingPages = 0
+  private unclaimedPages: Page[] = []
+  private siteUrl?: Promise<string>
   private projectSiteOrigin?: string
   private readonly site?: PreviewSite
   private operation?: AbortController
@@ -155,19 +171,70 @@ export class PreviewSession {
     if (options.root) this.site = new PreviewSite(options.root, options.build)
   }
 
-  private record(message: string) {
-    if (this.errors.length < 100) this.errors.push(message.slice(0, 500))
+  private open(signal: AbortSignal): Promise<PreviewTab> {
+    if (this.tab) return Promise.resolve(this.tab)
+    const opening = (this.opening ??= this.launch(signal).finally(() => {
+      if (this.opening === opening) this.opening = undefined
+    }))
+    return opening
   }
 
-  private async open(signal: AbortSignal): Promise<Page> {
-    if (this.page) return this.page
+  private async openExtra(signal: AbortSignal): Promise<PreviewTab> {
+    const { page: main } = await this.open(signal)
+    this.openingPages++
+    let page: Page | undefined
+    try {
+      page = await main.context().newPage()
+      return this.watch(page)
+    } finally {
+      this.openingPages--
+      const unclaimed = this.unclaimedPages.filter((other) => other !== page)
+      this.unclaimedPages = this.openingPages ? unclaimed : []
+      if (!this.openingPages)
+        for (const other of unclaimed) if (!this.tabs.has(other)) this.closePopup(other)
+    }
+  }
+
+  private closePopup(popup: Page) {
+    void (async () => {
+      const opener = await popup.opener()
+      const tab = (opener && this.tabs.get(opener)) ?? this.tab
+      try {
+        if (tab && !allowedPreviewUrl(popup.url())) tab.blocked = true
+        await popup.close()
+      } catch (error) {
+        if (tab)
+          record(
+            tab,
+            toolText(consoleText, 'page close', {
+              error: error instanceof Error ? error.message : String(error),
+            }),
+          )
+      }
+    })()
+  }
+
+  /** Sin página todavía, el primer documento de un popup se atribuye en `closePopup`, que conoce su origen. */
+  private async requester(request: Request): Promise<PreviewTab | undefined> {
+    let page: Page
+    try {
+      page = request.frame().page()
+    } catch {
+      return undefined
+    }
+    const opener = this.tabs.has(page) ? page : await page.opener()
+    return opener ? this.tabs.get(opener) : undefined
+  }
+
+  private async launch(signal: AbortSignal): Promise<PreviewTab> {
     const { browser, page } = await this.factory()
     if (signal.aborted) {
       void browser.close().catch(() => {})
       signal.throwIfAborted()
     }
     this.browser = browser
-    this.page = page
+    const main = this.watch(page)
+    this.tab = main
     const context = page.context()
     await context.route('**', async (route) => {
       const request = route.request()
@@ -175,8 +242,9 @@ export class PreviewSession {
         await route.continue()
         return
       }
+      const tab = await this.requester(request)
       if (!allowedPreviewUrl(request.url())) {
-        this.blocked = true
+        if (tab) tab.blocked = true
         await route.abort()
         return
       }
@@ -189,7 +257,7 @@ export class PreviewSession {
           response = await route.fetch({ url: current, maxRedirects: 0, timeout: 5_000 })
         } catch (error) {
           if (/ERR_CONNECTION_REFUSED|ECONNREFUSED|Connection refused/i.test(String(error))) {
-            this.connectionRefused = true
+            if (tab) tab.connectionRefused = true
             await route.abort()
             return
           }
@@ -199,7 +267,8 @@ export class PreviewSession {
             await route.continue()
             return
           }
-          this.record(
+          record(
+            tab ?? main,
             toolText(consoleText, 'document fetch', {
               error: error instanceof Error ? error.message : String(error),
             }),
@@ -216,47 +285,46 @@ export class PreviewSession {
         current = new URL(location, current).href
         if (!allowedPreviewUrl(current)) break
       }
-      this.blocked = true
+      if (tab) tab.blocked = true
       await route.abort()
     })
     context.on('page', (popup) => {
-      if (popup === page) return
-      if (!allowedPreviewUrl(popup.url())) this.blocked = true
-      void popup.close().catch((error: unknown) => {
-        this.record(
-          toolText(consoleText, 'page close', {
-            error: error instanceof Error ? error.message : String(error),
-          }),
-        )
-      })
+      if (this.tabs.has(popup)) return
+      if (this.openingPages) this.unclaimedPages.push(popup)
+      else this.closePopup(popup)
     })
-    const record = (message: string) => {
-      if (this.page === page) this.record(message)
-    }
-    page.on('console', (message) => {
-      if (message.type() === 'error' || message.type() === 'warning')
-        record(`${message.type()}: ${message.text()}`)
-    })
-    page.on('pageerror', (error) => record(`pageerror: ${error.message}`))
-    page.on('requestfailed', (request) =>
-      record(`requestfailed: ${request.url()} ${request.failure()?.errorText ?? ''}`),
-    )
-    page.on('response', (response) => {
-      if (response.status() >= 400) record(`HTTP ${response.status()}: ${response.url()}`)
-    })
-    page.on('request', (request) => {
-      if (
-        this.page === page &&
-        request.isNavigationRequest() &&
-        request.frame() === page.mainFrame()
-      )
-        this.errors = []
-    })
-    return page
+    return main
   }
 
-  private assertAllowed(page: Page) {
-    if (this.blocked || !allowedPreviewUrl(page.url())) throw new Error(ALLOWED_URLS_ONLY)
+  private watch(page: Page): PreviewTab {
+    const tab: PreviewTab = {
+      page,
+      errors: [],
+      blocked: false,
+      navigated: false,
+      connectionRefused: false,
+      stuck: false,
+    }
+    this.tabs.set(page, tab)
+    page.on('console', (message) => {
+      if (message.type() === 'error' || message.type() === 'warning')
+        record(tab, `${message.type()}: ${message.text()}`)
+    })
+    page.on('pageerror', (error) => record(tab, `pageerror: ${error.message}`))
+    page.on('requestfailed', (request) =>
+      record(tab, `requestfailed: ${request.url()} ${request.failure()?.errorText ?? ''}`),
+    )
+    page.on('response', (response) => {
+      if (response.status() >= 400) record(tab, `HTTP ${response.status()}: ${response.url()}`)
+    })
+    page.on('request', (request) => {
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) tab.errors = []
+    })
+    return tab
+  }
+
+  private assertAllowed(tab: PreviewTab) {
+    if (tab.blocked || !allowedPreviewUrl(tab.page.url())) throw new Error(ALLOWED_URLS_ONLY)
   }
 
   private async navigate(
@@ -265,6 +333,7 @@ export class PreviewSession {
     width = 1280,
     reload = false,
     saveUrl = true,
+    openTab = () => this.open(signal),
   ) {
     const route = input?.trim()
     if (route && /^[/][\\/]/.test(route)) throw new Error(ALLOWED_URLS_ONLY)
@@ -281,7 +350,11 @@ export class PreviewSession {
       return resolved.href
     }
     const siteUrl = async () => {
-      const base = await this.site?.url(signal)
+      // Dos anchos a la vez comparten la compilación del proyecto.
+      const pending = (this.siteUrl ??= this.site?.url(signal).finally(() => {
+        if (this.siteUrl === pending) this.siteUrl = undefined
+      }))
+      const base = await pending
       if (base) this.projectSiteOrigin = new URL(base).origin
       return base
     }
@@ -305,21 +378,22 @@ export class PreviewSession {
     let url = localUrl ?? referenceUrl(value)
     if (!url) throw new Error(ALLOWED_URLS_ONLY)
     signal.throwIfAborted()
-    const page = await this.open(signal)
+    const tab = await openTab()
+    const { page } = tab
     const height = width <= 480 ? 844 : 800
     const viewport = page.viewportSize()
     if (viewport?.width !== width || viewport.height !== height)
       await page.setViewportSize({ width, height })
     // Un documento abortado deja a Chromium navegando a chrome-error:// un instante después;
     // sin esperarla, la siguiente navegación se interrumpe.
-    if (this.blocked)
+    if (tab.blocked)
       await page
         .waitForURL((current) => current.protocol === 'chrome-error:', { timeout: 2_000 })
         .catch(() => {})
     signal.throwIfAborted()
-    this.errors = []
-    this.blocked = false
-    this.navigated = false
+    tab.errors = []
+    tab.blocked = false
+    tab.navigated = false
     if (saveUrl && !useProject && localUrl && !this.options.task) {
       await mkdir(this.dir, { recursive: true })
       await writeFile(join(this.dir, 'url'), `${localUrl}\n`)
@@ -329,19 +403,19 @@ export class PreviewSession {
     while (true) {
       signal.throwIfAborted()
       try {
-        this.connectionRefused = false
+        tab.connectionRefused = false
         response = await page.goto(url, { timeout: 30_000 })
         signal.throwIfAborted()
         if (reload && !response) {
-          this.assertAllowed(page)
+          this.assertAllowed(tab)
           response = await page.reload({ timeout: 30_000 })
         }
         break
       } catch (error) {
         const refused =
-          this.connectionRefused ||
+          tab.connectionRefused ||
           /ERR_CONNECTION_REFUSED|ECONNREFUSED|Connection refused/i.test(String(error))
-        if (this.blocked || !refused) throw error
+        if (tab.blocked || !refused) throw error
         if (Date.now() + 500 < deadline) await Bun.sleep(500)
         else if (fallback && this.site) {
           fallback = false
@@ -352,39 +426,34 @@ export class PreviewSession {
         } else throw new Error(toolText(navigateText, 'nothing running', { url }))
       }
     }
-    this.assertAllowed(page)
+    this.assertAllowed(tab)
     const title = await page.title()
     signal.throwIfAborted()
-    this.assertAllowed(page)
-    this.navigated = true
+    this.assertAllowed(tab)
+    tab.navigated = true
     return { title, url: page.url(), status: response?.status() ?? null }
   }
 
-  private async capture(page: Page, fullPage: boolean, signal: AbortSignal) {
-    this.assertAllowed(page)
+  private async capture(tab: PreviewTab, fullPage: boolean, signal: AbortSignal) {
+    this.assertAllowed(tab)
     const limit = Promise.withResolvers<never>()
     const timer = setTimeout(() => limit.reject(new Error('Preview screenshot timed out')), 6_000)
     let bytes: Buffer
     try {
       bytes = await Promise.race([
-        page.screenshot({ type: 'jpeg', quality: 80, fullPage, timeout: 5_000 }),
+        tab.page.screenshot({ type: 'jpeg', quality: 80, fullPage, timeout: 5_000 }),
         limit.promise,
       ])
     } catch (error) {
       // A stalled screenshot can leave Playwright's screenshot queue stuck.
-      if (
-        !signal.aborted &&
-        this.page === page &&
-        error instanceof Error &&
-        error.message === 'Preview screenshot timed out'
-      )
-        await this.resetBrowser().catch(() => {})
+      if (error instanceof Error && error.message === 'Preview screenshot timed out')
+        tab.stuck = true
       throw error
     } finally {
       clearTimeout(timer)
     }
     signal.throwIfAborted()
-    this.assertAllowed(page)
+    this.assertAllowed(tab)
     const shots = join(this.dir, 'shots')
     await mkdir(shots, { recursive: true })
     let stamp = Date.now()
@@ -427,28 +496,37 @@ export class PreviewSession {
     if (!args.ok) throw new Error(args.error)
     const { fullPage = false, url, selector, widths } = args.data
     if (url === undefined && selector === undefined && widths === undefined) {
-      if (!this.navigated) await this.navigate(signal)
-      const { image, marker } = await this.capture(await this.open(signal), fullPage, signal)
-      return { content: [image, marker], isError: false }
+      if (!this.tab?.navigated) await this.navigate(signal)
+      const tab = await this.open(signal)
+      try {
+        const { image, marker } = await this.capture(tab, fullPage, signal)
+        return { content: [image, marker], isError: false }
+      } catch (error) {
+        if (tab.stuck && !signal.aborted && this.tab === tab)
+          await this.resetBrowser().catch(() => {})
+        throw error
+      }
     }
 
     let destination = url
     let currentUrl: string | undefined
-    if (destination === undefined && this.navigated && this.page) {
-      this.assertAllowed(this.page)
-      const current = new URL(this.page.url())
+    if (destination === undefined && this.tab?.navigated) {
+      this.assertAllowed(this.tab)
+      const current = new URL(this.tab.page.url())
       currentUrl = current.href
       destination =
         current.origin === this.projectSiteOrigin
           ? `/.${current.pathname}${current.search}${current.hash}`
           : current.href
     }
-    const content = []
-    const markers = []
-    for (const width of widths ?? [390, 1280]) {
-      signal.throwIfAborted()
+    const storage = await this.sessionStorage()
+    const targets = widths ?? [390, 1280]
+    const extras: PreviewTab[] = []
+    let reset = false
+    const captureWidth = async (width: number, main: boolean) => {
       let loadedUrl = currentUrl ?? null
-      this.errors = []
+      let tab: PreviewTab | undefined
+      if (main && this.tab) this.tab.errors = []
       const deadline = new AbortController()
       const widthSignal = AbortSignal.any([signal, deadline.signal])
       const limit = Promise.withResolvers<never>()
@@ -457,8 +535,27 @@ export class PreviewSession {
         deadline.abort(error)
         limit.reject(error)
       }, 105_000)
+      const openTab = async () => {
+        if (main) tab = await this.open(signal)
+        else {
+          tab = await this.openExtra(signal)
+          // Una página que abre tras vencer su plazo ya no la cierra la limpieza del final.
+          if (widthSignal.aborted) {
+            this.tabs.delete(tab.page)
+            void tab.page.close().catch(() => {})
+            widthSignal.throwIfAborted()
+          }
+          extras.push(tab)
+          if (storage)
+            await tab.page.addInitScript(({ origin, entries }) => {
+              if (location.origin === origin && sessionStorage.length === 0)
+                for (const [key, value] of entries) sessionStorage.setItem(key, value)
+            }, storage)
+        }
+        return tab
+      }
       try {
-        const { page, frame, image, marker } = await Promise.race([
+        return await Promise.race([
           (async () => {
             const navigation = await this.navigate(
               widthSignal,
@@ -466,50 +563,65 @@ export class PreviewSession {
               width,
               true,
               url !== undefined,
+              openTab,
             )
             loadedUrl = navigation.url
-            const page = await this.open(widthSignal)
+            const current = tab as PreviewTab
             const frame = selector
-              ? await framePreviewSelector(page, selector, () => {
+              ? await framePreviewSelector(current.page, selector, () => {
                   widthSignal.throwIfAborted()
-                  this.assertAllowed(page)
+                  this.assertAllowed(current)
                 })
               : { visible: true, clipped: false }
-            return { page, frame, ...(await this.capture(page, fullPage, widthSignal)) }
+            const { image, marker } = await this.capture(current, fullPage, widthSignal)
+            const report = { width, url: current.page.url(), ...frame, errors: current.errors }
+            return { report, image, marker }
           })(),
           limit.promise,
         ])
-        content.push(
-          {
-            type: 'text' as const,
-            text: JSON.stringify({ width, url: page.url(), ...frame, errors: this.errors }),
-          },
-          image,
-        )
-        markers.push(marker)
       } catch (error) {
         signal.throwIfAborted()
-        const message = this.blocked
+        const message = tab?.blocked
           ? ALLOWED_URLS_ONLY
           : (error instanceof Error ? error.message : String(error))
               .replace(/\n\s+at [\s\S]*$/, '')
               .replace(/^evaluate: Error: /, '')
-        content.push({
-          type: 'text' as const,
-          text: JSON.stringify({
-            width,
-            url: loadedUrl,
-            visible: false,
-            clipped: false,
-            errors: [...this.errors, message],
-          }),
-        })
-        if (deadline.signal.aborted) await this.resetBrowser().catch(() => {})
+        if (main && (deadline.signal.aborted || tab?.stuck)) reset = true
+        const errors = [...(tab?.errors ?? []), message]
+        return { report: { width, url: loadedUrl, visible: false, clipped: false, errors } }
       } finally {
         clearTimeout(timer)
       }
     }
+    const results = await Promise.all(
+      targets.map((width, index) => captureWidth(width, index === targets.length - 1)),
+    )
+    for (const { page } of extras) {
+      this.tabs.delete(page)
+      void page.close().catch(() => {})
+    }
+    // Al final: cerrar el navegador antes tumbaría los otros anchos.
+    if (reset) await this.resetBrowser().catch(() => {})
+    const content = []
+    const markers = []
+    for (const result of results) {
+      content.push({ type: 'text' as const, text: JSON.stringify(result.report) })
+      if ('image' in result) {
+        content.push(result.image)
+        markers.push(result.marker)
+      }
+    }
     return { content: [...content, ...markers], isError: markers.length === 0 }
+  }
+
+  /** sessionStorage es de cada pestaña: sin copiarlo, un ancho saldría sin la sesión iniciada. */
+  private async sessionStorage() {
+    const tab = this.tab
+    if (!tab?.navigated) return
+    const read = tab.page
+      .evaluate(() => ({ origin: location.origin, entries: Object.entries(sessionStorage) }))
+      .catch(() => undefined)
+    return await Promise.race([read, Bun.sleep(1_000)])
   }
 
   async call(name: string, input: unknown) {
@@ -523,7 +635,7 @@ export class PreviewSession {
     const { signal } = operation
     const mayNavigate =
       name === 'preview_navigate' ||
-      (!this.navigated && !['preview_evaluate', 'preview_console'].includes(name))
+      (!this.tab?.navigated && !['preview_evaluate', 'preview_console'].includes(name))
     const batchScreenshot =
       name === 'preview_screenshot' &&
       typeof input === 'object' &&
@@ -585,15 +697,16 @@ export class PreviewSession {
       if (name === 'preview_console') {
         const args = check(z.object({}).strict(), input ?? {})
         if (!args.ok) throw new Error(args.error)
-        if (this.navigated && this.page) this.assertAllowed(this.page)
-        return text(this.errors.join('\n') || toolText(consoleText, 'no errors'))
+        if (this.tab?.navigated) this.assertAllowed(this.tab)
+        return text(this.tab?.errors.join('\n') || toolText(consoleText, 'no errors'))
       }
       if (name === 'preview_evaluate') {
         const args = check(z.object({ expression: z.string().min(1) }).strict(), input ?? {})
         if (!args.ok) throw new Error(args.error)
-        const page = this.page
-        if (!this.navigated || !page) throw new Error(NO_PREVIEW_URL)
-        this.assertAllowed(page)
+        const tab = this.tab
+        if (!tab?.navigated) throw new Error(NO_PREVIEW_URL)
+        const { page } = tab
+        this.assertAllowed(tab)
         if (!localPreviewUrl(page.url())) throw new Error(toolText(evaluateText, 'localhost only'))
         const result = await page.evaluate(
           async ({ expression, origin }) => {
@@ -604,7 +717,7 @@ export class PreviewSession {
           },
           { expression: args.data.expression, origin: new URL(page.url()).origin },
         )
-        this.assertAllowed(page)
+        this.assertAllowed(tab)
         return text(result)
       }
       if (name === 'preview_scroll') {
@@ -618,11 +731,12 @@ export class PreviewSession {
           input ?? {},
         )
         if (!args.ok) throw new Error(args.error)
-        if (!this.navigated) await this.navigate(signal)
-        const page = await this.open(signal)
+        if (!this.tab?.navigated) await this.navigate(signal)
+        const tab = await this.open(signal)
+        const { page } = tab
         return await scrollPreview(page, args.data.progress, args.data.selector, () => {
           signal.throwIfAborted()
-          this.assertAllowed(page)
+          this.assertAllowed(tab)
         })
       }
       if (name === 'preview_screenshot') return await this.screenshot(input, signal)
@@ -637,11 +751,12 @@ export class PreviewSession {
         input ?? {},
       )
       if (!args.ok) throw new Error(args.error)
-      if (!this.navigated) await this.navigate(signal)
-      const page = await this.open(signal)
-      this.assertAllowed(page)
+      if (!this.tab?.navigated) await this.navigate(signal)
+      const tab = await this.open(signal)
+      const { page } = tab
+      this.assertAllowed(tab)
       if (!localPreviewUrl(page.url())) throw new Error(toolText(clickText, 'localhost only'))
-      this.blocked = false
+      tab.blocked = false
       const target =
         args.data.selector !== undefined
           ? page.locator(args.data.selector)
@@ -652,11 +767,15 @@ export class PreviewSession {
       } catch (error) {
         if (!(error instanceof Error) || error.name !== 'TimeoutError') throw error
       }
-      this.assertAllowed(page)
+      this.assertAllowed(tab)
       return text(page.url())
     } catch (error) {
       return text(
-        this.blocked ? ALLOWED_URLS_ONLY : error instanceof Error ? error.message : String(error),
+        this.tab?.blocked
+          ? ALLOWED_URLS_ONLY
+          : error instanceof Error
+            ? error.message
+            : String(error),
         true,
       )
     }
@@ -665,9 +784,10 @@ export class PreviewSession {
   private async resetBrowser() {
     const browser = this.browser
     this.browser = undefined
-    this.page = undefined
-    this.navigated = false
-    this.blocked = false
+    this.tab = undefined
+    this.tabs.clear()
+    this.opening = undefined
+    this.siteUrl = undefined
     if (!browser) return
     let timer: ReturnType<typeof setTimeout> | undefined
     try {

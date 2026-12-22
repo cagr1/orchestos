@@ -68,7 +68,35 @@ interface WheelState {
   y: number
   x: number
   centerY: number
+  pixels?: number[]
   transforms: string[]
+}
+
+const NUMBER = /-?\d*\.?\d+(?:e[-+]?\d+)?/gi
+
+/** Lenis tarda ~0,5 s en los últimos 2 px: se tolera 1 px de posición y 0,01 de escala u opacidad. */
+function nearTransform(left: string, right: string): boolean {
+  if (left === right) return true
+  if (left.replace(NUMBER, '#') !== right.replace(NUMBER, '#')) return false
+  const values = right.match(NUMBER) ?? []
+  // matrix(a, b, c, d, x, y): solo x e y son píxeles; detrás pueden venir translate, rotate y scale.
+  const matrix = left.startsWith('matrix(')
+  return (left.match(NUMBER) ?? []).every(
+    (value, index) =>
+      Math.abs(Number(value) - Number(values[index])) <=
+      (matrix && (index === 4 || index === 5) ? 1 : 0.01),
+  )
+}
+
+export function nearlyStill(left: WheelState, right: WheelState): boolean {
+  const leftPixels = [left.y, ...(left.pixels ?? [])]
+  const rightPixels = [right.y, ...(right.pixels ?? [])]
+  return (
+    leftPixels.length === rightPixels.length &&
+    leftPixels.every((value, index) => Math.abs(value - (rightPixels[index] ?? NaN)) <= 1) &&
+    left.transforms.length === right.transforms.length &&
+    left.transforms.every((value, index) => nearTransform(value, right.transforms[index] ?? ''))
+  )
 }
 
 export async function settleWheel<T extends WheelState>(
@@ -87,6 +115,8 @@ export async function settleWheel<T extends WheelState>(
   const timer = setTimeout(limit.resolve, 3_000)
   let retries = 2
   let last = before
+  // Se compara con el inicio del tramo quieto: una deriva lenta no se acumula sin verse.
+  let anchor = before
   let settled = false
   let reached = false
   let still = 0
@@ -95,11 +125,11 @@ export async function settleWheel<T extends WheelState>(
       assertAllowed()
       const current = await Promise.race([Bun.sleep(100).then(read), limit.promise])
       if (!current) break
-      const same =
-        current.y === last.y &&
-        current.transforms.length === last.transforms.length &&
-        current.transforms.every((transform, index) => transform === last.transforms[index])
-      still = same ? still + 1 : 0
+      if (nearlyStill(anchor, current)) still++
+      else {
+        still = 0
+        anchor = current
+      }
       last = current
       const missing = Math.round(target(current) - current.y)
       reached = Math.abs(missing) <= 2

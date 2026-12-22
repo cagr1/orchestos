@@ -87,9 +87,8 @@ export async function framePreviewSelector(
         clear,
         score: coverage * opacity * (clear / 5),
         matches: elements.length,
-        transforms: [
-          [rect.x, rect.y, rect.width, rect.height, opacity, style.transform, clear].join(' '),
-        ],
+        pixels: [rect.x, rect.y, rect.width, rect.height],
+        transforms: [String(opacity), style.transform, String(clear)],
       }
     }, selector)
 

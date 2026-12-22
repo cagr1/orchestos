@@ -117,7 +117,9 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     `run` y `gen`: los cinco pedidos no los usan; primero, un pedido que delegue, medido antes y después.
   - [ ] **NORTE.2.20 — La comprobación visual baja de 9 a ≤ 5 s.** (Carlos 12-22: "en qué o dónde se pierde ese tiempo") Causa medida: casi
     toda la brecha con Claude Code solo es `preview_screenshot`, que carga la página dos veces en serie y espera quietud exacta
-    (`docs/done/evidence/NORTE.2.20-causa.md`). Falta el arreglo: `docs/specs/NORTE.2.20.md`.
+    (`docs/done/evidence/NORTE.2.20-causa.md`). Hecho 12-22: los anchos se cargan a la vez; mediana 5,58 s, máximo 8,13 s; pedido 1 en
+    21–23 s (`docs/done/evidence/NORTE.2.20-arreglo.md`). Falta: el pedido 4 (≤ 41 s), sin medir por cupo, y decidir la meta de 5 s: el
+    propio sitio gasta casi todo lo que queda.
 
 ### 6. Después de NORTE.2 (congelados hasta entonces)
 
