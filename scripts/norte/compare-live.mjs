@@ -86,6 +86,40 @@ export function staticSite(root) {
   })
 }
 
+/** `newPage`, `page.close` y `browser.close` no tienen límite propio: un navegador atascado colgaría toda la corrida. */
+export async function bounded(name, work, ms = 90_000) {
+  let timer
+  try {
+    return await Promise.race([
+      work,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`Navegador atascado en ${name} (${ms} ms)`)), ms)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Reintenta una vez con un navegador nuevo; `onError` recibe cada fallo, también el recuperado. */
+export async function captureFresh(launch, name, work, onError, ms = 90_000) {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    let browser
+    try {
+      browser = await bounded(`${name}: abrir`, launch(), ms)
+      return await bounded(name, work(browser), ms)
+    } catch (error) {
+      onError(error, attempt)
+    } finally {
+      if (browser)
+        await bounded(`${name}: cerrar`, browser.close(), Math.min(ms, 10_000)).catch((error) =>
+          onError(error, attempt),
+        )
+    }
+  }
+  return null
+}
+
 export async function capture(browser, url, width, dir, name) {
   const page = await browser.newPage({ viewport: { width, height: 900 } })
   try {
@@ -582,14 +616,17 @@ export async function execute({ request, side, attempt, dir, temp, signal }) {
     server = staticSite(root)
     if (server.port === 4242) throw new Error('Puerto reservado')
     browser = await chromium.launch({ headless: true })
-    if (request === 3) await seedMenu(root, browser, server.url)
+    if (request === 3) await bounded('sembrar el fallo', seedMenu(root, browser, server.url))
     if (request === 2) {
       const reference = path.join(path.dirname(dir), 'referencia-1280.png')
       try {
         await readFile(reference)
       } catch (error) {
         if (error.code !== 'ENOENT') throw error
-        const image = await capture(browser, server.url, 1280, cwd, 'referencia')
+        const image = await bounded(
+          'captura de referencia',
+          capture(browser, server.url, 1280, cwd, 'referencia'),
+        )
         await writeFile(reference, await readFile(path.join(cwd, image)), { flag: 'wx' })
       }
       ctx.reference = path.join(cwd, 'referencia.png')
@@ -648,20 +685,23 @@ export async function execute({ request, side, attempt, dir, temp, signal }) {
         const pages = request === 2 ? ['/', '/historia.html'] : ['/']
         for (const route of pages) {
           for (const width of [390, 1280]) {
-            try {
-              const name = route === '/' ? 'web' : 'historia'
-              result.screenshots.push(
-                await capture(browser, new URL(route, server.url).href, width, dir, name),
-              )
-            } catch (error) {
-              result.capture_errors.push({ route, width, error: error.message })
-            }
+            const name = route === '/' ? 'web' : 'historia'
+            const shot = await captureFresh(
+              () => chromium.launch({ headless: true }),
+              `captura ${route} ${width}`,
+              (fresh) => capture(fresh, new URL(route, server.url).href, width, dir, name),
+              (error, attempt) =>
+                result.capture_errors.push({ route, width, attempt, error: error.message }),
+            )
+            if (shot) result.screenshots.push(shot)
           }
         }
       }
     } finally {
       try {
-        await browser?.close()
+        if (browser) await bounded('cerrar el navegador', browser.close(), 10_000)
+      } catch (error) {
+        result.capture_errors.push({ route: null, width: null, error: error.message })
       } finally {
         await server?.stop(true)
       }

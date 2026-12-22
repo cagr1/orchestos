@@ -5,7 +5,7 @@ import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:f
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { compare, gapsBetween, parseArgs } from './compare.mjs'
-import { claudeMetrics, soloArgs } from './compare-live.mjs'
+import { captureFresh, claudeMetrics, soloArgs } from './compare-live.mjs'
 import { stop } from './run.mjs'
 
 const quota = (remainingPct: number) => ({
@@ -139,4 +139,24 @@ test('Claude Code solo corre sin los recortes de OrchestOS', () => {
   for (const flag of ['--tools', '--disallowedTools', '--strict-mcp-config', '--settings'])
     expect(args).not.toContain(flag)
   expect(args[args.indexOf('--allowedTools') + 1]).toContain('Bash')
+})
+
+test('un navegador que no responde se corta, se nombra y se reintenta con otro', async () => {
+  const never = new Promise<never>(() => {})
+  const errors: string[] = []
+  let opened = 0
+  const launch = async () => ({ id: ++opened, close: () => (opened === 1 ? never : null) })
+  const shot = await captureFresh(
+    launch as never,
+    'captura /',
+    (browser: { id: number }) => (browser.id === 1 ? never : Promise.resolve('web-390.png')),
+    (error: Error) => errors.push(error.message),
+    20,
+  )
+  expect(shot).toBe('web-390.png')
+  expect(opened).toBe(2)
+  expect(errors).toEqual([
+    'Navegador atascado en captura / (20 ms)',
+    'Navegador atascado en captura /: cerrar (20 ms)',
+  ])
 })
