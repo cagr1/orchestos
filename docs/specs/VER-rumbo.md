@@ -97,3 +97,14 @@ verificables; lo subjetivo se muestra como "juicio", nunca como "verificado".
 - **VER.5** medir: fallos sembrados en NORTE (recall) y registro de escapes.
 - **VER.6** el escape se vuelve escenario (reemplaza la lección en texto de `graduate.ts`).
 - **PROC.3** hooks del proceso que bloquean trabajo normal: cada uno con su evidencia, se quita o pasa a aviso.
+
+## 6. Actualización 2026-12-22 — fuentes de octubre a diciembre
+
+Detalle, enlaces y límites: `MemoriesMD/outputs/2026-12-22-verificar-agentes-fuentes-actuales.md`.
+
+- **Matiza el patrón 3 (§2):** un revisor independiente mejora el acierto entre 3,9 y 9,5 puntos por 1,00–1,25 veces el costo (arXiv 2610.34577).
+  Aporta sobre lo ejecutable; no lo sustituye.
+- **Corrige el cierre de §2:** ya hay datos de errores que se escapan. En 84.589 cambios públicos se corrigió o revirtió en 28 días el 13,7 % de los
+  de agentes y el 7,0 % de los humanos; el tamaño explica casi toda la diferencia (Khare, 12-17).
+- **Regla:** una segunda verificación solo si puede encontrar algo que la primera no. La profundidad la decide el riesgo; máximo tres rondas.
+- **Línea de llegada:** `docs/specs/NORTE.2-lista.md`.

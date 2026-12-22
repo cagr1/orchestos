@@ -93,6 +93,7 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 - [ ] **NORTE.2 — Una web desde cero, codo a codo.** Sesión real con Carlos, proyecto nuevo (no copia): primera
   versión en < 15 min; cada vuelta señalar → cambio visible en < 2 min. Se mide en vivo; NORTE.1 queda retirado.
+  **Es la línea de llegada (GO de Carlos 12-22)**: se cierra con `docs/specs/NORTE.2-lista.md`; el tiempo se anota y no decide.
   Hijos NORTE.2.1–2.15, 2.17 y 2.18 cerrados: [docs/done/bloque-NORTE.md](docs/done/bloque-NORTE.md) (movidos 12-16).
   - [ ] **NORTE.2.16 — Señalar algo y verlo cambiado en menos de 2 minutos.** (Carlos, 12-21: "mucho tiempo para
     cambios pequeños") Tres retoques marcados tardaron 21 min; el código estaba a los 75 s. El orquestador hace los
