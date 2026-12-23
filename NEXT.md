@@ -8,7 +8,7 @@ y git. Lo lee el arranque (`bun run next`). Sin trampas: una que se repite se vu
 **Alcance (Carlos, 12-16): nada nuevo hasta cerrar `PLAN.md`.** Solo entra lo que nace de un ítem en curso o una regresión;
 lo demás → `IDEAS.md` sin ID. **Objetivo:** igualar a Claude Code. **Prioridad (12-17):** los errores de las pruebas.
 Cerrado 12-23: PROC.7 (`58dbd8ef`), bloqueo de cierre activo (`74929231`), los tres fallos de NORTE.2.16 (`12b6490b`), VER.5.5 (`aa6fa801`,
-`30aa2146`), USO.107 (`2057afc2`), USO.111 (`0178aacd`), USO.112 (`03f65cf8`), VER.5.4 (`3d2d5b7e`), USO.93 (`164ed967`), VER.5 (`79f7de15`). Falta que Carlos pulse Update en el 4242 para verlo (a mano se perdería su servidor de `prueba6c`). Investigación de verificación: `docs/specs/VER-rumbo.md` § 6.
+`30aa2146`), USO.107 (`2057afc2`), USO.111 (`0178aacd`), USO.112 (`03f65cf8`), VER.5.4 (`3d2d5b7e`), USO.93 (`164ed967`), VER.5 (`79f7de15`), VER.5.6 (`07a972a3`). Falta que Carlos pulse Update en el 4242 para verlo (a mano se perdería su servidor de `prueba6c`). Investigación de verificación: `docs/specs/VER-rumbo.md` § 6.
 La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace siguen sin commit allí. Al llegar a
 la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con motivo.
 **Tiempos aparcados (Carlos, 12-23):** no se abre trabajo para bajar tiempos hasta que él lo pida; tampoco reescribir en Rust o Go.
@@ -36,9 +36,8 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes
-- **Reparto entre 3 agentes (propuesto 12-23, falta el go de Carlos; nadie avisado aún):** VER.4 → VER.6 → LRN.2 para la sesión "Uso 112 y
-  otros items GO"; VER.5.6 para "Dependencias entre ítems de plan.md"; UX.3 en una sesión nueva. El go aprueba también el spec de VER.4.
-  VER.4 y VER.5.6 pueden coincidir en el código que ejecuta tareas: que se avisen antes de empezar.
+- **Reparto entre agentes (propuesto 12-23, falta el go de Carlos):** VER.4 → VER.6 → LRN.2 en una sesión y UX.3 en otra; no comparten código.
+  El go aprueba también el spec de VER.4.
 - Lista de la prueba final (`PLAN.md`, NORTE.2): falta el sí de Carlos y qué web se pide; no urge.
 - ¿Borrar 6 worktrees ya integrados? `uso-107` y `ver-5-5-sin-revisar` (12-23) y, del 12-17/18, `nat-codex-manual-roots`, `nat-reparto-capacidad`,
   `ver-juez-imagenes`, `ver-rol-orquestador`.
