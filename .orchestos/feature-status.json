@@ -12,6 +12,14 @@
       "closedDate": null
     },
     {
+      "id": "VER.5.7",
+      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
+      "block": "3. Tarea y verificador",
+      "title": "Cerrar lo que VER.5 dejó sin comprobar",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "VER.4",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "3. Tarea y verificador",

@@ -28,6 +28,13 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 3. Tarea y verificador
 
+- [ ] **VER.5.7 — Cerrar lo que VER.5 dejó sin comprobar.** (Carlos, 12-23: nada se salta; bloquea VER.4) (a) La línea base de `seed.mjs` no es
+  estable: `prueba1` falló una vez con tres mediciones a la vez y pasó a solas; `recall.json` cortó el motivo. Guardar el motivo completo, hallar la
+  causa y que la carga no decida: 3 corridas a solas y 3 en paralelo, mismo resultado. Repetir después la cifra 4/10. (b) `prueba1` (1/1) y
+  `prueba5` (0/0) casi no dan qué sembrar: medir una web con tareas y criterios que tenga imagen, enlace, botón y texto. (c) NORTE completo con
+  la siembra al final: `result.json` con `recall` de una corrida real que apruebe; consume cupo y unos 30 min. (d) Tras `Undo`, repetir la misma
+  queja en la sesión no se registró (visto una vez): el agente cree que ya la reportó. Reproducir 3 veces, corregir y probar con agente real
+  (`scripts/live/ver5-escapes.mjs`).
 - [ ] **VER.4 — Escenarios ocultos: el agente no ve con qué se le juzga.** (`VER-rumbo.md` §2, patrones 4–5: StrongDM,
   Anthropic) Antes de teclear, un rol distinto del ejecutor escribe escenarios de usuario (Playwright) desde el prompt
   y los guarda en `.orchestos/scenarios/<tarea>/`, fuera del worktree y del prompt del ejecutor; corren tras VER.3. El

@@ -170,7 +170,7 @@ Movidos desde `PLAN.md` el 2026-12-13.
   (migración 55), con aviso y `Undo` en el chat, y la cifra por proyecto sale en Usage.
   **Primera cifra: 4 de 10.** prueba6c 2/3, Prueba4 2/4, web de NORTE 8 0/3 (con `npm ci`, sin tareas). Caza imagen y enlace rotos en HTML plano y el texto con criterio; no caza
   botones sin efecto (0/2), un `<h1>` cambiado sin criterio (0/2) ni una imagen en Vite (0/1) o en una variante de `srcset` (0/1). Muestra chica: orienta, no es la meta del 2 %.
-  Sin medir: prueba5 (sus tareas no dejan nada que sembrar) y prueba1 (ya falla sin sembrar). NORTE completo con la siembra no se corrió; solo su test.
+  Sin medir: prueba5 (sus tareas no dejan nada que sembrar) y prueba1 (su línea base falló una vez, con tres mediciones a la vez, y pasó a solas: inestable, VER.5.7). NORTE completo con la siembra no se corrió; solo su test (VER.5.7).
   Gate en vivo: dashboard y navegador reales con Claude; un pedido nuevo cuenta 0, la queja 1, `Undo` vuelve a 0 y quita el aviso — `docs/done/evidence/VER.5-live.json`
   Límite: tras `Undo`, repetir la misma queja en esa sesión puede no registrarse otra vez (visto una vez).
   Texto visible: `Escapes` y `Undo`, título de tarjeta y acción de texto como sus vecinas.
