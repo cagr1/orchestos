@@ -59,11 +59,24 @@ export function proofKinds(root: string): Set<CriterionKind> {
   return kinds
 }
 
+/** Los checks se lanzan sin shell (`splitCommand`): una sustitución, tubería o redirección llegaría como texto. */
+function needsShell(cmd: string): boolean {
+  for (const [part, double, single] of cmd.matchAll(/"([^"]*)"|'([^']*)'|[^\s]+/g)) {
+    if (single !== undefined) continue
+    if (/\$[({]|\$[A-Z_]{2,}|`/.test(part)) return true
+    if (double === undefined && /[|<>;]|&&/.test(part)) return true
+  }
+  return false
+}
+
 /** Error para el agente con el primer criterio que el proyecto no puede probar; `null` si todos pueden. */
 export function unprovableCriterion(root: string, criteria: Criterion[]): string | null {
   const kinds = proofKinds(root)
   for (const criterion of criteria) {
-    if (typeof criterion === 'string' || kinds.has(criterion.kind)) continue
+    if (typeof criterion === 'string') continue
+    if (criterion.kind === 'command' && needsShell(criterion.cmd))
+      return `Commands run without a shell, so this one can never pass: ${criterion.cmd}. Use one plain command, \`sh -c '…'\`, or \`file\` with \`contains\``
+    if (kinds.has(criterion.kind)) continue
     const label = `${criterion.kind} "${criterionTarget(criterion) || criterionText(criterion)}"`
     return `This project is not a web app: use \`command\`, \`file\` or \`judgment\` for ${label}`
   }

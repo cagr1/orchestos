@@ -1343,7 +1343,7 @@ async function handleApiChat(
         if (persistedNotices.has(key)) return
         persistedNotices.add(key)
       }
-      collectTaskProposal(taskProposalFromStep(step), step.toolUseId)
+      collectTaskProposal(taskProposalFromStep(step, root), step.toolUseId)
       runTaskProposal ??= runTaskProposalFromStep(step)
       collectLessonProposal(lessonProposalFromStep(step))
       collectSessionMessage(messageSessionProposalFromStep(step))
@@ -1596,6 +1596,7 @@ async function handleApiChat(
                   root,
                   {
                     id,
+                    title: proposal.args.title,
                     description: proposal.args.description,
                     output,
                     depends_on: previous ? [previous.id] : [],
@@ -2354,6 +2355,7 @@ async function handleApiChat(
                   chatAgent,
                 }),
               policy.taskApproval,
+              root,
             )
           : null
         const runTaskTool = offeredTools.includes(RUN_TASK_TOOL)

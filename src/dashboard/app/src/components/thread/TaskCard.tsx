@@ -26,8 +26,7 @@ import {
   type TaskCardData,
   type TaskCardReport,
   type TaskCardState,
-  taskDetail,
-  taskName,
+  taskHeading,
 } from './taskCards'
 import { useTaskLiveActivity } from './useTaskLiveActivity'
 
@@ -207,8 +206,8 @@ export function TaskCard({
       ? (card.retryReason ?? last?.summary)?.replace(/\s+/g, ' ').trim()
       : undefined
   const earlier = card.reports.slice(0, -1)
-  const name = taskName(card.description)
-  const detail = taskDetail(card.description)
+  const { name, detail } = taskHeading(card)
+  const unreviewed = card.state === 'done' && !!last?.unreviewed
   const attempt = attemptLine(last)
   const dirtyFiles = card.state === 'pending' ? (last?.dirtyFiles ?? []) : []
   const uncommittedCount = dirtyFiles.length || (last?.excludedFiles ?? 0)
@@ -322,18 +321,28 @@ export function TaskCard({
       )}
       {detail && <p className="line-clamp-3 text-xs text-app-muted">{detail}</p>}
       <div className="flex items-center gap-2 text-xs">
-        <span className={cn('h-2 w-2 flex-shrink-0 rounded-full', DOT[card.state])} />
+        <span
+          className={cn(
+            'h-2 w-2 flex-shrink-0 rounded-full',
+            unreviewed ? 'bg-app-warning' : DOT[card.state],
+          )}
+        />
         <span
           data-task-state-label
           className={cn(
             'font-medium',
-            activityLabel ? 'text-app-muted tabular-nums' : TEXT[card.state],
+            activityLabel
+              ? 'text-app-muted tabular-nums'
+              : unreviewed
+                ? 'text-app-warning'
+                : TEXT[card.state],
             !activityLabel &&
               card.state === 'running' &&
               'shimmer-text motion-reduce:animate-none!',
           )}
         >
-          {activityLabel ?? (interrupted ? 'Interrupted' : LABEL[card.state])}
+          {activityLabel ??
+            (interrupted ? 'Interrupted' : unreviewed ? 'Done · not reviewed' : LABEL[card.state])}
         </span>
         {attempt && <span className="text-app-muted">{attempt}</span>}
       </div>

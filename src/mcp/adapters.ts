@@ -252,8 +252,9 @@ export type TaskProposal =
   | { ok: true; args: CreateTaskArgs }
   | { ok: false; error: string; input?: unknown }
 
-function withInput(input: unknown): TaskProposal {
-  const parsed = parseCreateTaskArgs(input)
+/** Con `root` aplica los mismos rechazos que el servidor MCP: sin él, una propuesta rechazada volvería a contar. */
+function withInput(input: unknown, root?: string): TaskProposal {
+  const parsed = parseCreateTaskArgs(input, root)
   return parsed.ok ? parsed : { ...parsed, input }
 }
 
@@ -275,7 +276,7 @@ export function correctsProposal(rejected: TaskProposal, next: TaskProposal): bo
 }
 
 /** Reconoce una llamada a `create_task` en un paso normalizado de cualquier CLI. */
-export function taskProposalFromStep(step: ExecutorStepEvent): TaskProposal | null {
+export function taskProposalFromStep(step: ExecutorStepEvent, root?: string): TaskProposal | null {
   if (step.type !== 'tool_use' || step.label !== CREATE_TASK_STEP_LABEL) return null
   let input: unknown
   try {
@@ -283,7 +284,7 @@ export function taskProposalFromStep(step: ExecutorStepEvent): TaskProposal | nu
   } catch {
     return { ok: false, error: 'create_task arguments were not valid JSON' }
   }
-  return withInput(input)
+  return withInput(input, root)
 }
 
 function apiError(message: string): string {
@@ -295,6 +296,7 @@ export function createTaskApiTool(
   onProposal: (proposal: TaskProposal) => void,
   blocker?: (args: CreateTaskArgs) => string | null,
   taskApproval: TurnPolicy['taskApproval'] = 'auto',
+  root?: string,
 ): {
   tool: ToolDef
   execute: ToolExecutor
@@ -306,7 +308,7 @@ export function createTaskApiTool(
       input_schema: CREATE_TASK_SCHEMA as unknown as ToolDef['input_schema'],
     },
     execute: async (_name, input) => {
-      const parsed = withInput(input)
+      const parsed = withInput(input, root)
       const blocked = parsed.ok ? blocker?.(parsed.args) : null
       if (parsed.ok && blocked) {
         onProposal({ ok: false, error: blocked, input })

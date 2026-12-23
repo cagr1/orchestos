@@ -79,3 +79,23 @@ describe('unprovableCriterion', () => {
     expect(unprovableCriterion(project({}), ['texto libre', file, dom])).toBeNull()
   })
 })
+
+test('un comando que solo funciona con shell se rechaza al crear la tarea', () => {
+  const root = project({})
+  const error = (cmd: string) => unprovableCriterion(root, [{ kind: 'command', text: 'ok', cmd }])
+  for (const cmd of [
+    `test "$(tr -d '\\n' < hello.txt)" = "HOLA"`,
+    'cat a.txt | grep HOLA',
+    'bun test && bun run lint',
+    'bun run build > out.txt',
+    'test -d "$HOME"',
+  ])
+    expect(error(cmd)).toContain('without a shell')
+  for (const cmd of [
+    'bun test',
+    'grep -q "a && b" a.txt',
+    `node -e "if (1 > 2) process.exit(1); process.exit(0)"`,
+    `sh -c 'test "$(cat a.txt)" = HOLA'`,
+  ])
+    expect(error(cmd)).toBeNull()
+})

@@ -320,6 +320,24 @@ export function listRunsWithoutProjectId(limit = 20): RunRecord[] {
     .all(safeLimit)
 }
 
+/**
+ * Terminó sin revisor y sin ningún criterio comprobado. `skipped` también cubre los criterios que probó el código:
+ * esos sí cuentan como revisión.
+ */
+export function runUnreviewed(
+  run: Pick<RunRecord, 'status' | 'qa_verdict' | 'qa_criteria_json'>,
+): boolean {
+  if (run.status !== 'done' || (run.qa_verdict && run.qa_verdict !== 'skipped')) return false
+  try {
+    const criteria: unknown = JSON.parse(run.qa_criteria_json ?? '[]')
+    return !(
+      Array.isArray(criteria) && criteria.some((item) => item?.pass === true && !item.unverified)
+    )
+  } catch {
+    return true
+  }
+}
+
 export function getRun(id: string): RunRecord | null {
   return db.query<RunRecord, string>('SELECT * FROM runs WHERE id = ?').get(id) ?? null
 }

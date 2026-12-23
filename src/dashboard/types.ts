@@ -131,6 +131,7 @@ export interface ChatMessageRow {
     model?: string
     summary?: string
     review?: { sameModel: boolean; reviewer?: string; alternative?: { id: string; label: string } }
+    unreviewed?: boolean
     excludedFiles?: number
   }
   createdAt: string
@@ -310,6 +311,7 @@ export interface TaskRow {
   launch: { id: string; startedAt: string; settled: TaskLaunchSettled } | null
   phaseSkills: string[]
   id: string
+  title: string | null
   description: string
   status: string // 'pending' | 'running' | 'done' | 'failed' | 'failed_permanent' | 'blocked'
   retryReason: string | null

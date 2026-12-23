@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { ChatMessage } from '../../types/orchestos'
 import { Button } from '../ui/button'
 import { TaskCard } from './TaskCard'
-import { buildTaskCards, type TaskCardData } from './taskCards'
+import { buildTaskCards, type TaskCardData, taskHeading } from './taskCards'
 
 const base: TaskCardData = {
   taskId: 'task',
@@ -167,4 +167,55 @@ test('without a model in the status line, the receipt names who ran', () => {
   expect(renderToStaticMarkup(createElement(TaskCard, { card }))).toContain(
     'No Executor role · Codex',
   )
+})
+
+test('a done task nobody reviewed does not look like a reviewed one', () => {
+  const html = (unreviewed?: boolean) => {
+    const message: ChatMessage = {
+      id: 'review',
+      timestamp: '2026-12-23T00:00:00Z',
+      role: 'assistant',
+      content: 'result',
+      taskId: 'task',
+      taskReport: { outcome: 'done', summary: 'ok', unreviewed },
+    }
+    const card = buildTaskCards([message]).byTask.get('task')!
+    return renderToStaticMarkup(createElement(TaskCard, { card }))
+  }
+  expect(html(true)).toContain('Done · not reviewed')
+  expect(html(true)).not.toContain('bg-app-success')
+  expect(html()).not.toContain('not reviewed')
+  expect(html()).toContain('bg-app-success')
+})
+
+test('the card is named after the title given to create_task and keeps the description below', () => {
+  const task = {
+    id: 'task',
+    title: 'Fix the header',
+    description: 'Move the logo to the left.',
+    status: 'done' as const,
+    depends_on: [],
+  }
+  const message: ChatMessage = {
+    id: 'named',
+    timestamp: '2026-12-23T00:00:00Z',
+    role: 'assistant',
+    content: 'On it.',
+    taskId: 'task',
+    taskDescription: task.description,
+  }
+  const card = buildTaskCards([message], {}, [task]).byTask.get('task')!
+  const html = renderToStaticMarkup(createElement(TaskCard, { card }))
+  expect(html).toContain('Fix the header')
+  expect(html.split('Move the logo to the left.')).toHaveLength(2)
+})
+
+test('a given title is shown as written and is not repeated below', () => {
+  expect(taskHeading({ title: 'Fix user_id', description: 'Rename it.' })).toEqual({
+    name: 'Fix user_id',
+    detail: 'Rename it.',
+  })
+  expect(
+    taskHeading({ title: 'Fix header', description: '**Fix header**\nMove the logo left.' }),
+  ).toEqual({ name: 'Fix header', detail: 'Move the logo left.' })
 })

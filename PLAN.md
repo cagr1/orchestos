@@ -26,16 +26,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   2026-12-30, `bun run method:report`: si 1 de cada 10 cierres o más fue falsa alarma, se corrige o vuelve a `warn` (`scripts/closure-gate.ts`).
   El 2027-01-20 se revisa la cifra de fallos escapados: si no baja, el bloqueo se quita.
 
-### Huecos del producto — tras NORTE.2.16, antes del Browser (Carlos, 2026-12-23: "es muy importante para mí saber que esté funcionando bien")
-
-- [ ] **VER.5.5 — Una tarea sin revisar no se ve igual que una revisada.** (Carlos 12-23; hueco visto al cerrar PROC.7) Una tarea sin criterios
-  acaba en `Done` con `qaVerdict: skipped` y la tarjeta del chat no lo dice; Plan sí ("Sin QA", `PlanBoardView.tsx:32`). Alcance:
-  (1) la tarjeta distingue revisada de sin revisar, con el estilo de sus vecinas; (2) `create_task` pide al menos un criterio comprobable
-  cuando la tarea cambia algo que se puede comprobar; sin él la tarea corre igual y queda como sin revisar, nunca se bloquea;
-  (3) la tarjeta muestra el título dado a `create_task`, no el inicio de la descripción (`TaskDetailPanel.tsx:35` cae a la descripción: falta ver
-  dónde se pierde el título). Gate en vivo: dos tareas reales, con y sin criterios, y captura de ambas tarjetas; base
-  `scripts/live/norte2.19-arreglos.mjs`. La cifra de fallos escapados dentro del producto es VER.5 (b).
-
 ### Browser — antes de la etapa 3, tras NORTE.2.16 (Carlos, 2026-12-22)
 
 - [ ] **USO.110 — El selector del Browser alcanza todas las capas.** (GO de Carlos 12-22, excepción al alcance; los cuatro del Browser van

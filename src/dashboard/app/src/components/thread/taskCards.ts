@@ -16,6 +16,7 @@ export interface TaskCardReport {
   dirtyFiles: string[]
   excludedFiles?: number
   review?: NonNullable<ChatMessage['taskReport']>['review']
+  unreviewed?: boolean
   executor?: NonNullable<ChatMessage['taskReport']>['executor']
   runId?: string | null
   approvalMode?: 'supervised' | 'auto-edit' | 'full'
@@ -28,6 +29,8 @@ export interface TaskCardData {
   resume?: TaskItem['resume']
   taskId: string
   anchorId: string
+  /** Nombre dado a `create_task`; las tareas antiguas no lo tienen. */
+  title?: string
   /** Descripción completa de la tarea ('' si no se conoce). */
   description: string
   reports: TaskCardReport[]
@@ -67,7 +70,7 @@ function stripCreatedNotice(content: string, taskId: string): string {
 export function buildTaskCards(
   messages: ChatMessage[],
   busyMessageIds: Record<string, boolean> = {},
-  tasks: readonly Pick<TaskItem, 'id' | 'depends_on' | 'description' | 'status'>[] = [],
+  tasks: readonly Pick<TaskItem, 'id' | 'title' | 'depends_on' | 'description' | 'status'>[] = [],
 ): TaskCards {
   const byTask = new Map<string, TaskCardData>()
   const hidden = new Set<string>()
@@ -97,6 +100,7 @@ export function buildTaskCards(
       content: message.content,
       dirtyFiles: message.taskReport.dirtyFiles ?? [],
       review: message.taskReport.review,
+      unreviewed: message.taskReport.unreviewed,
       executor: message.taskReport.executor,
       excludedFiles: message.taskReport.excludedFiles,
       runId: message.taskReport.runId,
@@ -158,6 +162,7 @@ export function buildTaskCards(
     byTask.set(taskId, {
       taskId,
       anchorId: anchor.id,
+      title: taskById.get(taskId)?.title,
       description,
       reports: list,
       state,
@@ -167,6 +172,14 @@ export function buildTaskCards(
     })
   }
   return { byTask, hidden }
+}
+
+/** Nombre y texto de la tarjeta: el título dado se muestra tal cual y no se repite debajo. */
+export function taskHeading(card: { title?: string; description: string }) {
+  if (!card.title) return { name: taskName(card.description), detail: taskDetail(card.description) }
+  const [first = '', ...rest] = card.description.trim().split('\n')
+  const repeated = taskName(first, Infinity) === taskName(card.title, Infinity)
+  return { name: card.title, detail: (repeated ? rest.join('\n') : card.description).trim() }
 }
 
 /** Primera línea sin markdown, cortada a `max` caracteres con `…`. */

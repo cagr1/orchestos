@@ -92,6 +92,8 @@ export interface TaskReportData {
     reviewer?: string
     alternative?: { id: string; label: string }
   }
+  /** Terminó sin revisor y sin ningún criterio comprobado. */
+  unreviewed?: boolean
   /** Archivos sin commit que el run dejó fuera de su copia y siguen sucios. */
   excludedFiles?: number
 }
@@ -222,6 +224,7 @@ function parseTaskReport(value: string | null): TaskReportData | undefined {
           : undefined,
       approvalCli: text(raw.approvalCli),
       review: parseReview(raw.review),
+      unreviewed: raw.unreviewed === true ? true : undefined,
       executor: parseExecutor(raw.executor),
       excludedFiles: count(raw.excludedFiles),
     }

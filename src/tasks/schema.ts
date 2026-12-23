@@ -155,6 +155,8 @@ export interface TaskUserRequest {
 
 export interface Task {
   id: string // kebab-case, unique within file
+  /** Nombre corto dado al crearla; sin él, la UI usa la primera línea de la descripción. */
+  title?: string
   description: string
   user_request?: TaskUserRequest
   skill?: string // skill id from skills/
@@ -215,6 +217,7 @@ export function validateTask(t: unknown, index: number): Task {
 
   return {
     id: task.id as string,
+    ...(typeof task.title === 'string' && task.title.trim() ? { title: task.title.trim() } : {}),
     description: task.description as string,
     ...(task.user_request === undefined
       ? {}

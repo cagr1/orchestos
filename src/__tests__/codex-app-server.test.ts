@@ -1398,7 +1398,7 @@ describe('Codex app-server', () => {
       onStep: (step) => steps.push(step),
     })
     expect(calls.find((x) => x.method === 'thread/start').params.config).toEqual(threadConfig)
-    expect(steps.map(taskProposalFromStep).filter(Boolean)).toEqual([
+    expect(steps.map((step) => taskProposalFromStep(step)).filter(Boolean)).toEqual([
       {
         ok: true,
         args: {

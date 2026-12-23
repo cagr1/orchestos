@@ -4,6 +4,7 @@ export interface TaskRowResponse {
   resume?: TaskItem['resume']
   launch: TaskItem['launch']
   id: string
+  title: string | null
   description: string
   status: TaskStatus
   retryReason: string | null
@@ -35,6 +36,7 @@ function mapTask(row: TaskRowResponse): TaskItem {
   return {
     id: row.id,
     launch: row.launch ?? null,
+    ...(row.title ? { title: row.title } : {}),
     description: row.description,
     status: row.status,
     output: row.output,

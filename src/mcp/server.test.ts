@@ -525,7 +525,7 @@ describe('adaptadores MCP — líneas de stream reales', () => {
       join(import.meta.dir, '__fixtures__', 'claude-create-task-assistant.json'),
     ).json()
     const proposals = claudeEventToStep(line)
-      .map(taskProposalFromStep)
+      .map((step) => taskProposalFromStep(step))
       .filter((p) => p !== null)
     expect(proposals).toEqual([
       {
@@ -538,6 +538,25 @@ describe('adaptadores MCP — líneas de stream reales', () => {
         },
       },
     ])
+  })
+
+  test('lo que el servidor rechazó por el proyecto no vuelve a contar como propuesta válida', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'orchestos-mcp-shell-'))
+    const input = {
+      ...validArgs,
+      acceptance_criteria: [{ kind: 'command', text: 'ok', cmd: 'cat a.txt | grep HOLA' }],
+    }
+    try {
+      const label = 'mcp__orchestos__create_task'
+      const step = { type: 'tool_use' as const, label, detail: JSON.stringify(input) }
+      expect(taskProposalFromStep(step, root)).toMatchObject({ ok: false, input })
+      const proposals: unknown[] = []
+      const api = createTaskApiTool((p) => proposals.push(p), undefined, 'auto', root)
+      expect(await api.execute('create_task', input)).toContain('without a shell')
+      expect(proposals).toMatchObject([{ ok: false }])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 
   test('claude: argumentos inválidos se reportan, no se descartan', () => {
@@ -579,7 +598,7 @@ describe('AT.20 ronda 2', () => {
       ).text()
     ).trim()
     const proposals = codexEventToStep(JSON.parse(line))
-      .map(taskProposalFromStep)
+      .map((step) => taskProposalFromStep(step))
       .filter((p) => p !== null)
     expect(proposals).toEqual([
       {

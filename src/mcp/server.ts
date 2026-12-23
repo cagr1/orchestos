@@ -234,7 +234,7 @@ export const CREATE_TASK_SCHEMA = {
         ],
       },
       description:
-        'Give each criterion its proof: `file` (path and optional text), `command` (exit code), `http` (route of the served site), `dom` (selector on the served page), `visual` (judged on screenshots), `judgment` (only what none of these can show). Plain strings count as `judgment`.',
+        'Include at least one whenever the result can be checked; without any the task still runs, but it ends as not reviewed. Give each criterion its proof: `file` (path and optional text), `command` (exit code), `http` (route of the served site), `dom` (selector on the served page), `visual` (judged on screenshots), `judgment` (only what none of these can show). Plain strings count as `judgment`.',
     },
   },
   required: ['title', 'description', 'outputs'],

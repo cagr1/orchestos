@@ -240,6 +240,7 @@ function buildTaskRow(
     launch: launch
       ? { id: launch.id, startedAt: launch.started_at, settled: taskLaunchSettled(launch) }
       : null,
+    title: t.title ?? null,
     description: t.description,
     status: t.status,
     retryReason: t.retry_reason ?? null,
@@ -361,6 +362,7 @@ function inferExecutorFromModel(modelId: string | undefined): string {
 
 interface CreateTaskParams {
   id?: string
+  title?: string
   description: string
   output?: string[]
   depends_on?: string[]
@@ -467,6 +469,7 @@ function createTaskRecord(
       }
       const newTask: Record<string, unknown> = {
         id: finalId,
+        ...(params.title?.trim() ? { title: params.title.trim() } : {}),
         description,
         output,
         status: 'pending',

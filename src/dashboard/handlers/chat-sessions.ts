@@ -24,6 +24,7 @@ import {
   listChatSessions,
   restoreChatSession,
   rewindToUserMessage,
+  type TaskReportData,
   updateChatSession,
 } from '../../db/chat-sessions.ts'
 import { listChatTurnSteps } from '../../db/chat-turn-steps.ts'
@@ -40,7 +41,7 @@ import {
 import { insertConsoleCommand, listConsoleCommands } from '../../db/console-commands.ts'
 import { getProjectById } from '../../db/projects.ts'
 import { getRunSteps } from '../../db/run-steps.ts'
-import { getLatestMeasuredContextWindow, getRun } from '../../db/runs.ts'
+import { getLatestMeasuredContextWindow, getRun, runUnreviewed } from '../../db/runs.ts'
 import {
   approveSessionMessage,
   discardSessionMessage,
@@ -111,6 +112,14 @@ function toSessionRow(row: ChatSessionRecord): ChatSessionRow {
   }
 }
 
+/** Los reportes guardados antes de `unreviewed` lo toman de su run. */
+function withReviewState(report: TaskReportData): TaskReportData {
+  if (report.unreviewed || report.review || report.outcome !== 'done' || !report.runId)
+    return report
+  const run = getRun(report.runId)
+  return run && runUnreviewed(run) ? { ...report, unreviewed: true } : report
+}
+
 function toMessageRow(row: ChatMessageRecord): ChatMessageRow {
   const documents =
     row.role === 'assistant' && row.turn_id
@@ -144,7 +153,7 @@ function toMessageRow(row: ChatMessageRecord): ChatMessageRow {
     turnId: row.turn_id,
     ...(row.stopped ? { stopped: true } : {}),
     ...(row.cutReport ? { cutReport: row.cutReport } : {}),
-    ...(row.taskReport ? { taskReport: row.taskReport } : {}),
+    ...(row.taskReport ? { taskReport: withReviewState(row.taskReport) } : {}),
     createdAt: row.created_at,
   }
 }

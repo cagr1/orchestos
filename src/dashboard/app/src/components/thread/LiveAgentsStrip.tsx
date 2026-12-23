@@ -79,7 +79,10 @@ export function LiveAgentsStrip({
           key={JSON.stringify([projectId, task.id, task.launch?.id])}
           task={task}
           projectId={projectId}
-          name={taskName(byTask.get(task.id)?.description ?? '') || task.id}
+          name={
+            taskName(byTask.get(task.id)?.title ?? byTask.get(task.id)?.description ?? '') ||
+            task.id
+          }
           onOpenTask={onOpenTask}
         />
       ))}

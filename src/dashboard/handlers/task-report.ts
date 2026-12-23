@@ -2,7 +2,7 @@ import { parseJson, z } from '../../boundary/index.ts'
 import { loadOrcheConfig } from '../../config/load.ts'
 import { insertChatFollowup } from '../../db/chat-followups.ts'
 import { appendTaskReport, getChatSession, type TaskReportData } from '../../db/chat-sessions.ts'
-import { listRunsByTaskId } from '../../db/runs.ts'
+import { listRunsByTaskId, runUnreviewed } from '../../db/runs.ts'
 import { db } from '../../db/sqlite.ts'
 import { settleTaskLaunch, type TaskLaunchSettled } from '../../db/task-launches.ts'
 import { deleteTaskRunWatch, type TaskRunWatchRow } from '../../db/task-run-watch.ts'
@@ -190,6 +190,7 @@ function buildTaskReportData(
   const verifiedDone = status === 'done' && run?.status === 'done'
   const outcome = status === 'done' && !verifiedDone ? (run?.status ?? 'pending') : status
   const review = reviewNote(root, run)
+  const unreviewed = verifiedDone && runUnreviewed(run)
   const executor = executorNote(run)
   const excludedFiles = stillExcluded(root, run)
   // A run that failed before routing records provider/model as 'unknown': nothing ran, so the
@@ -242,6 +243,7 @@ function buildTaskReportData(
       ...(executed ? { provider: executed.provider, model: executed.model } : {}),
       ...(run ? { runId: run.id } : {}),
       ...(review ? { review } : {}),
+      ...(unreviewed ? { unreviewed } : {}),
       ...(executor ? { executor } : {}),
       ...(excludedFiles ? { excludedFiles } : {}),
       summary: summary || 'No run was recorded.',

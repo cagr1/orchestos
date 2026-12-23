@@ -294,6 +294,7 @@ export interface ChatMessage {
       reviewer?: string
       alternative?: { id: string; label: string }
     }
+    unreviewed?: boolean
     executor?: {
       ran: string
       configured?: string

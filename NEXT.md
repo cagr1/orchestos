@@ -20,7 +20,7 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
 1. **2026-12-30, PROC.7.1:** revisar falsas alarmas del bloqueo con `bun run method:report`.
 2. **NORTE.2.16, fallos cerrados (12-23)**, vistos en vivo. Sigue abierto y aparcado por ser tiempo: las ~10 pasadas de captura y medir los
    2 minutos. No borrar `base-prueba6b.bundle`: lo usa `scripts/norte/compare.mjs`.
-3. **SIGUE: VER.5.5 (Carlos, 12-23):** una tarea `Done` sin revisar debe verse distinta; pedir criterios; título de la tarjeta. Luego, **Browser:** USO.110 → USO.111 → USO.107 → USO.112.
+3. VER.5.5 cerrado (12-23). **SIGUE, Browser:** USO.110 → USO.111 → USO.107 → USO.112.
 4. **USO.93: una corrida limpia** con dos tareas encadenadas (`docs/done/evidence/PRUEBA6-resultado.md`). Propuesta: los datos
    reales de la web. Si Carlos repite la web desde cero, primero su desglose (`PRUEBA6-pedido.md`; referencia 34 min).
    Abierto: criterio visual sin web "unverified"; Files no se refresca al integrar; `ui-gate ver2-live` sin corrida

@@ -9,6 +9,7 @@ import { insertRun } from '../../db/runs.ts'
 import { db } from '../../db/sqlite.ts'
 import { DIRTY_TREE_REASON_PREFIX } from '../../run/sandbox-policy.ts'
 import { tasksPath as taskFilePath } from '../../tasks/loader.ts'
+import { handleApiChatSessionMessages } from './chat-sessions.ts'
 import { reportTaskOutcome } from './task-report.ts'
 import { INTERRUPTED_REASON } from './task-run-reconcile.ts'
 
@@ -89,6 +90,50 @@ function addRun(
 }
 
 describe('reportTaskOutcome', () => {
+  it('marks a done task as unreviewed only when no reviewer and no proven criterion backs it', () => {
+    const proven = [{ text: 'File exists', pass: true }]
+    const unproven = [{ text: 'Looks right', pass: true, unverified: true }]
+    for (const [verdict, criteria, expected] of [
+      ['skipped', null, true],
+      [null, null, true],
+      ['skipped', unproven, true],
+      ['skipped', proven, undefined],
+      ['pass', null, undefined],
+    ] as const) {
+      const { root, session, taskId, projectId } = setup('done')
+      const runId = addRun(taskId, 'Built', projectId)
+      db.run('UPDATE runs SET qa_verdict = ?, qa_criteria_json = ? WHERE id = ?', [
+        verdict,
+        criteria && JSON.stringify(criteria),
+        runId,
+      ])
+      reportTaskOutcome(root, session.id, taskId, projectId)
+      expect(listChatMessages(session.id)[0]?.taskReport?.unreviewed).toBe(expected)
+    }
+  })
+
+  it('a report saved before the flag existed takes its review state from the run', async () => {
+    for (const [verdict, expected] of [
+      ['skipped', true],
+      ['pass', undefined],
+    ] as const) {
+      const { root, session, taskId, projectId } = setup('done')
+      addRun(taskId, 'Built', projectId, 'done', 'unit-provider', { qa_verdict: verdict })
+      reportTaskOutcome(root, session.id, taskId, projectId)
+      db.run(
+        "UPDATE chat_messages SET task_report = json_remove(task_report, '$.unreviewed') WHERE session_id = ?",
+        [session.id],
+      )
+      expect(listChatMessages(session.id)[0]?.taskReport?.unreviewed).toBeUndefined()
+      const response = await handleApiChatSessionMessages(
+        new URL(`http://localhost/api/chat/sessions/${session.id}/messages`),
+      )
+      const body = await response.json()
+      const rows = Array.isArray(body) ? body : body.messages
+      expect(rows[0].taskReport.unreviewed).toBe(expected)
+    }
+  })
+
   it('adds the unverified criterion count to a verified done headline', () => {
     const { root, session, taskId, projectId } = setup('done')
     const runId = addRun(taskId, 'External facts documented', projectId)

@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "ver.5.5-live",
+  "command": "bun scripts/live/ver5.5-sin-revisar.mjs",
+  "exitCode": 0,
+  "startedAt": "2026-12-23T14:52:57.485Z",
+  "finishedAt": "2026-12-23T14:53:59.819Z",
+  "head": "f4cc2c749313e33cb86eb2f6ffb07f698db35ba6",
+  "runsExported": 2
+}

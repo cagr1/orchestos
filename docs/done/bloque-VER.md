@@ -144,3 +144,13 @@ Movidos desde `PLAN.md` el 2026-12-13.
   correcta; el recorte falla con motivo cierto ("polígono tosco… visto sobre el tablero"). Suite relevante 2124/0.
   Hallazgo aparte: Codex no tiene herramienta de segmentación; su último intento dejó `hero-fg.png` opaco (el juez
   lo detectó). Ejecutado por: claude-opus-5-5 + codex gpt-6-luna (`png-flatten.ts`).
+- [x] **VER.5.5 — Una tarea sin revisar no se ve igual que una revisada.** (Cerrado 2026-12-23) La tarjeta dice `Done · not reviewed` en
+  ámbar cuando no hubo revisor ni criterio comprobado (`runUnreviewed`, `src/db/runs.ts`); lo que probó el código cuenta como revisado y los
+  reportes antiguos lo toman de su run. `create_task` pide al menos un criterio si el resultado se puede comprobar; sin él corre igual.
+  El título se perdía al guardar la tarea: ahora vive en `tasks.yaml` y nombra la tarjeta.
+  Hallado en vivo y corregido: un criterio `command` que necesita shell nunca podía pasar (3 intentos y pausa); se rechaza al crear con el
+  motivo. Y una propuesta rechazada por el servidor MCP volvía a contar como válida en el dashboard y tiraba todas las tareas del turno.
+  Gate en vivo: dashboard real con Playwright, dos tareas reales, con y sin criterios, y captura de ambas tarjetas:
+  `docs/done/evidence/VER.5.5-live.json`, `scripts/live/ver5.5-sin-revisar.mjs`. `qa`: dos rondas, 8 hallazgos, 7 corregidos; queda que
+  `a|b` sin comillas se rechaza aunque correría (el mensaje dice cómo escribirlo).
+  Ejecutado por: claude-opus-5-6 · Spec: docs/specs/VER.5.5.md

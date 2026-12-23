@@ -171,6 +171,7 @@ it('creates ordered chains per turn, deduplicates tool calls, validates all and 
         const payload = await response.json()
         assert.equal(response.status, 200, JSON.stringify(payload))
         const tasks = loadTasks(root).tasks
+        for (const task of tasks) assert.equal('Build ' + task.title?.toLowerCase(), task.description.toLowerCase().replace('build', 'Build'))
         if (scenario === 'creation-failure' || scenario === 'all-ignored') {
           assert.equal(tasks.length, scenario === 'creation-failure' ? 1 : 0)
           if (scenario === 'creation-failure') {
