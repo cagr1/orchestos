@@ -43,16 +43,14 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   asserts borrados → aviso en su sesión (parte de VER.2). Spec: `docs/specs/VER.4.md` (Carlos, 12-23: tras la
   cifra de VER.5; un escenario fallido solo se muestra). VER.4.1 cerrado 12-23 (Carlos: adelantarlo a VER.5.7). Quedan VER.4.2 (el rol
   que los escribe) y VER.4.3 (tarjeta); su medida espera la cifra de VER.5.7.
-- [ ] **VER.6 — El escape se vuelve escenario, no lección en texto.** (`VER-rumbo.md` §3; patrón 9) Hoy
-  `src/instincts/graduate.ts` escribe la lección como línea en `AGENTS.md` (6 instintos, 2 verificados). Un escape de
-  VER.5 genera un escenario de VER.4 que se queda en el proyecto y corre en cada tarea siguiente; la línea en texto
-  queda solo para lo que no se puede ejecutar.
-  Incluye LRN.2: graduar un escape a check o escenario es el mismo mecanismo (cruce resuelto 12-16).
-- [ ] **LRN.2 — Una lección probada se gradúa a check, no solo a `AGENTS.md`.** (Carlos, 2026-11-17; mismo principio
-  que CHK.1, aplicado al producto) LRN.1 gradúa lecciones a texto de `AGENTS.md`
-  (`docs/specs/LRN-1-opinion-fable.md:79`). Agregar un segundo destino: si la firma del fallo es detectable en el diff
-  o en un test, la graduación propone un test o regla de lint en el repo del usuario, con aprobación humana igual que
-  hoy. Va después de LRN.1 F2 (necesita firmas reales). Spec antes de código. Con la esencia del 2026-12-01: el check graduado guía (su fallo vuelve al agente en sesión), se puede desactivar y lleva su origen; nunca veta trabajo.
+- [ ] **VER.6 — Un fallo que se escapó lo caza una prueba la próxima vez.** (`VER-rumbo.md` §3, patrón 9; Carlos 12-23: fusionado con LRN.2 y
+  empezar ya, sin esperar a VER.4.2) Hoy un fallo repetido solo deja una línea de texto en `AGENTS.md`, que el agente puede ignorar.
+  - [ ] **VER.6.1 — La queja se vuelve escenario.** El agente del chat que llama a `report_escape` escribe el recorrido en esa misma llamada; queda en
+    el proyecto, corre en cada tarea siguiente y se ve en la tarjeta. Un fallo solo se muestra (D2 de `docs/specs/VER.4.md`). Spec: `docs/specs/VER.6.1.md`.
+  - [ ] **VER.6.2 — La lección repetida se vuelve test o lint (antes LRN.2).** (Carlos, 2026-11-17) Si la firma del fallo se detecta en el diff o en un
+    test, la graduación (`src/instincts/graduate.ts`) propone un test o regla de lint en el repo del usuario, con su aprobación. Guía, no veta: el
+    fallo vuelve al agente en sesión, se puede desactivar y lleva su origen. La línea en texto queda para lo que no se puede ejecutar. Condición:
+    suficientes firmas reales repetidas (LRN.1 F2). Spec antes de código.
 
 ### 4. Lo más difícil
 

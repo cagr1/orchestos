@@ -31,15 +31,7 @@
       "id": "VER.6",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "3. Tarea y verificador",
-      "title": "El escape se vuelve escenario, no lección en texto",
-      "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "LRN.2",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "3. Tarea y verificador",
-      "title": "Una lección probada se gradúa a check, no solo a `AGENTS.md`",
+      "title": "Un fallo que se escapó lo caza una prueba la próxima vez",
       "status": "open",
       "closedDate": null
     },
