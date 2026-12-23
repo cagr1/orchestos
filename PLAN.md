@@ -20,6 +20,12 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ## Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo
 
+### Método — antes de NORTE.2.16 (Carlos, 2026-12-23, excepción al alcance)
+
+- [ ] **PROC.7 — El método se cumple por código y se sabe si mejora.** (GO de Carlos 12-23.) Primero el número de fallos que se escapan,
+  con noviembre y diciembre como punto de partida; luego, un ítem no se cierra sin evidencia de haberlo visto funcionar.
+  Spec: `docs/specs/PROC.7.md`.
+
 ### Browser — antes de la etapa 3, tras NORTE.2.16 (Carlos, 2026-12-22)
 
 - [ ] **USO.110 — El selector del Browser alcanza todas las capas.** (GO de Carlos 12-22, excepción al alcance; los cuatro del Browser van
