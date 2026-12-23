@@ -113,12 +113,16 @@ test('project Preview URLs and shots persist locally and reject invalid input', 
       expect(gone.headers.get('x-orchestos-preview-unavailable')).toBe('1')
       expect(await gone.json()).toEqual({ error: 'unreachable' })
       expect((await proxy('http://localhost:5173', 'missing')).status).toBe(404)
-      const first = await (await proxy('http://localhost:5173')).json()
-      expect(await (await proxy('http://localhost:5173')).json()).toEqual(first)
+      // A developer's own server may be using any well-known port.
+      const reserved = Bun.serve({ port: 0, fetch: () => new Response() })
+      const closed = 'http://localhost:' + reserved.port
+      await reserved.stop(true)
+      const first = await (await proxy(closed)).json()
+      expect(await (await proxy(closed)).json()).toEqual(first)
       const second = await (await proxy('http://localhost:5174')).json()
       expect(second.url).not.toBe(first.url)
       // Back returns to the site left behind: its proxy survives until eight others are opened.
-      expect(await (await proxy('http://localhost:5173/other')).json()).toEqual(first)
+      expect(await (await proxy(closed + '/other')).json()).toEqual(first)
       expect((await fetch(first.url)).status).toBe(502)
       for (let port = 5175; port < 5182; port++) await proxy('http://localhost:' + port)
       await expect(fetch(second.url)).rejects.toThrow()
