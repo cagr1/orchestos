@@ -3,6 +3,12 @@
 Rol: `criterio` (decide la forma de las mutaciones y el registro); lo mecánico (tests, migración, textos) a `mecanico`.
 Rumbo: `docs/specs/VER-rumbo.md` §4 (métricas 2 y 3). GO de Carlos 12-17: D1 (a), D2 (a); D3 (a) desde el 12-23.
 
+## Al día 2026-12-23 (manda sobre lo de abajo)
+
+- Se ejecuta en dos partes a la vez, sin archivos en común: `VER.5-recall.md` (a) y `VER.5-escapes.md` (b).
+- La migración es la **55**: la 54 ya es `chat-followups`.
+- Recall: hace falta **línea base** (sin mutar). D3: el panel de uso (`UsageDashboard.tsx`) es global; una fila por proyecto.
+
 ## Por qué
 
 Hoy no hay cifra de cuánto se le escapa al verificador. Sin ella, VER.4 y VER.6 entran a ciegas. Dos números:
