@@ -19,7 +19,7 @@ La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 **El plan sigue completo y en su orden (Carlos, 12-22).** NORTE.2 es la prueba final, con su lista en `PLAN.md`; no salta ni aplaza nada.
-1. **PROC.7 cerrado (12-23).** `bun run method:report` da el número; el cierre sin evidencia avisa. **2026-12-30: PROC.7.1**, decidir si bloquea.
+1. **PROC.7 cerrado (12-23).** `bun run method:report` da el número; el cierre sin evidencia se bloquea. **2026-12-30: PROC.7.1**, revisar falsas alarmas.
 2. **NORTE.2.16, solo los fallos:** primero, el servidor no vuelve tras Update; luego, textos en inglés a un pedido en español, y
    dos proyectos con el mismo puerto. De paso, buscar `recovered:`. Aparcado por ser tiempo: las ~10 pasadas de captura y la
    medición de los 2 minutos. No borrar `base-prueba6b.bundle`: lo usa `scripts/norte/compare.mjs`.
@@ -34,7 +34,6 @@ La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace
 
 ## Decisiones pendientes
 - Lista de la prueba final (`PLAN.md`, NORTE.2): falta el sí de Carlos y qué web se pide; no urge.
-- Opus 5.6 no está en `modelSettings` de `~/.claude/settings.json`: compacta cerca de 400K. Carlos no lo quiere: `/autocompact 1000k`.
 - USO.112 (dibujar): ¿sumar elipse y ~3 colores a lápiz, flecha, rectángulo, texto y borrador? Recomendado: sí; resaltador, no.
 - ¿Borrar 4 worktrees del 12-17/18 ya integrados? `nat-codex-manual-roots`, `nat-reparto-capacidad`,
   `ver-juez-imagenes`, `ver-rol-orquestador`.

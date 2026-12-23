@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { onlyCommentChanges } from './agent-governance.ts'
 import { type Closure, evidenceSectionFromIndex, stagedClosures } from './plan-gate.ts'
 
-export const CLOSURE_GATE_MODE: 'warn' | 'block' = 'warn'
+export const CLOSURE_GATE_MODE: 'warn' | 'block' = 'block'
 
 export type ClosureStatus = 'visto' | 'declarado' | 'sin evidencia'
 
