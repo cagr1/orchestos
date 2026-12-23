@@ -30,7 +30,7 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
    chat; criterio visual sin web "unverified"; `ui-gate ver2-live` sin corrida completa; contexto sin medir en `agentic` y Codex
    app-server; franja vacía si Codex solo edita.
 5. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
-6. **Etapa 3:** VER.5 (D1 a, D2 a, D3 **a**, Carlos 12-23) → VER.4 → VER.6 + LRN.2. **Etapa 4:** UX.3 → USO.66. **Etapa 5:**
+6. **Etapa 3:** VER.5 cerrado 12-23 (recall 4/10: no caza botones muertos ni textos sin criterio) → SIGUE VER.4 → VER.6 + LRN.2. **Etapa 4:** UX.3 → USO.66. **Etapa 5:**
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes

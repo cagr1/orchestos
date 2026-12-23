@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execFileSync, spawn } from 'node:child_process'
+import { execFile, execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { closeSync, openSync } from 'node:fs'
 import {
@@ -17,7 +17,8 @@ import net from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { promisify } from 'node:util'
 import { chromium } from 'playwright'
 import { removeSessionsUnder } from '../../src/storage/transcripts.ts'
 import { knownTurnIds, run } from '../ui-gate/lib.mjs'
@@ -142,6 +143,28 @@ export function verdictFor({
   if (build.ok && web.length !== 2) failures.push(`${web.length}/2 web checks`)
   failures.push(...webFailures(web))
   return { verdict: aborted ? 'aborted' : failures.length ? 'fail' : 'pass', reasons: failures }
+}
+
+/** La siembra solo mide: un fallo suyo se anota y nunca cambia el veredicto ni el código de salida. */
+/** @param {(file: string, args: string[], options: object) => Promise<unknown>} [exec] */
+export async function addRecall(result, root, output, exec = promisify(execFile)) {
+  const seeder = fileURLToPath(new URL('./seed.mjs', import.meta.url))
+  let failure
+  try {
+    // Un informe anterior pasaría por el de esta corrida si la siembra falla antes de escribir.
+    await rm(path.join(output, 'recall.json'), { force: true })
+    await exec('bun', [seeder, root, '--out', output], { maxBuffer: 32 * 1024 * 1024 })
+  } catch (error) {
+    // Con la línea base rota sale 1 y aun así deja recall.json.
+    failure = error
+  }
+  try {
+    const report = JSON.parse(await readFile(path.join(output, 'recall.json'), 'utf8'))
+    const { mutations, project, ...summary } = report
+    result.recall = summary
+  } catch (error) {
+    result.recall = { error: (failure ?? error).message.slice(0, 2000) }
+  }
 }
 
 export function summarize(result, resultPath) {
@@ -630,6 +653,8 @@ async function main() {
     if (dryRun && result.dry_run && !result.aborted && !result.reasons.length) {
       result.verdict = 'dry-run'
     } else Object.assign(result, verdictFor(result))
+    if (temp && result.verdict === 'pass')
+      await addRecall(result, path.join(temp, 'la-cosecha-orchestos'), output)
     // Un fallo conserva el proyecto (tasks.yaml, worktrees) para diagnosticarlo.
     if (temp && ['pass', 'dry-run'].includes(result.verdict)) {
       try {

@@ -15,6 +15,8 @@ export interface CliNotice {
   kind: CliNoticeKind
   message: string
   detail?: string
+  /** The record this notice announces: the user can take it back. */
+  escape?: { id: string; projectId: string }
 }
 
 export function classifyCliFailure(text: string): CliNoticeKind {

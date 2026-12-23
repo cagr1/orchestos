@@ -163,3 +163,16 @@ Movidos desde `PLAN.md` el 2026-12-13.
   `qa` (gpt-6.2-sol): 4 hallazgos, 2 corregidos con test rojo→verde. Sin cambio, ya ocurrían sin reanudar: un `run` que sale con error tras un paso
   completo cuenta como hecho, y un primer intento fallido no informa su gasto. Descartado: sesión borrada entre la comprobación y el uso.
   Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6
+
+- [x] **VER.5 — Medir: recall del verificador y escapes.** (Cerrado 2026-12-23; D1 a, D2 a, D3 a) (a) `scripts/norte/seed.mjs <proyecto>` rompe copias a propósito y
+  cuenta lo que caza la escalera sin LLM; NORTE lo llama al aprobar. Antes mide sin romper nada: un proyecto ya roto da `recall: null`. Solo siembra en lo que
+  hicieron las tareas y lo que un usuario notaría; un fallo de entorno queda fuera. (b) `report_escape`: una queja sobre una tarea `done` se registra
+  (migración 55), con aviso y `Undo` en el chat, y la cifra por proyecto sale en Usage.
+  **Primera cifra: 4 de 10.** prueba6c 2/3, Prueba4 2/4, web de NORTE 8 0/3 (con `npm ci`, sin tareas). Caza imagen y enlace rotos en HTML plano y el texto con criterio; no caza
+  botones sin efecto (0/2), un `<h1>` cambiado sin criterio (0/2) ni una imagen en Vite (0/1) o en una variante de `srcset` (0/1). Muestra chica: orienta, no es la meta del 2 %.
+  Sin medir: prueba5 (sus tareas no dejan nada que sembrar) y prueba1 (ya falla sin sembrar). NORTE completo con la siembra no se corrió; solo su test.
+  Gate en vivo: dashboard y navegador reales con Claude; un pedido nuevo cuenta 0, la queja 1, `Undo` vuelve a 0 y quita el aviso — `docs/done/evidence/VER.5-live.json`
+  Límite: tras `Undo`, repetir la misma queja en esa sesión puede no registrarse otra vez (visto una vez).
+  Texto visible: `Escapes` y `Undo`, título de tarjeta y acción de texto como sus vecinas.
+  Ejecutado por: claude-sonnet-5-6 (criterio, dos partes) + claude-opus-5-6 · qa (Codex): 6 hallazgos, 3 corregidos con test, 2 aceptados (`route` rompe el enlace, no el
+  archivo; texto partido por etiquetas queda `skipped`), 1 falso.

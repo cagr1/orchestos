@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "ver.5",
+  "command": "bun scripts/live/ver5-escapes.mjs",
+  "exitCode": 0,
+  "startedAt": "2026-12-23T16:20:48.908Z",
+  "finishedAt": "2026-12-23T16:21:18.972Z",
+  "head": "276d196f490a2622dcbfce1ab11581623721ffe3",
+  "runsExported": 0
+}

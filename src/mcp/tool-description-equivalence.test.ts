@@ -16,6 +16,7 @@ import {
   orchestosMcpServerCommand,
   previewApiTools,
   proposeLessonApiTool,
+  reportEscapeApiTool,
   runInTerminalApiTool,
   runReadonlyApiTool,
   runTaskApiTool,
@@ -61,6 +62,7 @@ for (const [agent, devApprovalMode, manual] of [
         'run_in_terminal',
         'verify_project',
         'propose_lesson',
+        'report_escape',
         'message_session',
       ],
       root: '/project',
@@ -97,6 +99,7 @@ test('project API tool descriptions', () => {
     runInTerminalApiTool('project', '/project').tool,
     ...previewApiTools(new PreviewSession('/preview'), previewExternal).map(({ tool }) => tool),
     proposeLessonApiTool(nothing).tool,
+    reportEscapeApiTool(nothing).tool,
     messageSessionApiTool(nothing).tool,
   ])
 })

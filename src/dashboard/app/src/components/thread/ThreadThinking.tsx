@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { undoEscape } from '@/api/chat'
 import {
   ThinkingStep,
   ThinkingSteps,
@@ -15,6 +17,31 @@ interface ThreadThinkingProps {
   notices?: CliNotice[]
 }
 
+function EscapeNotice({ notice }: { notice: CliNotice & Required<Pick<CliNotice, 'escape'>> }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'undone' | 'failed'>('idle')
+  if (state === 'undone') return <s>{notice.message}</s>
+  return (
+    <>
+      <span>{notice.message}</span>
+      <button
+        type="button"
+        disabled={state === 'busy'}
+        className="ml-2 text-xs underline hover:text-foreground disabled:opacity-50"
+        onClick={() => {
+          setState('busy')
+          void undoEscape(notice.escape).then(
+            () => setState('undone'),
+            () => setState('failed'),
+          )
+        }}
+      >
+        Undo
+      </button>
+      {state === 'failed' && <span className="ml-2 text-xs text-app-error">Not undone</span>}
+    </>
+  )
+}
+
 export function ThreadThinking({
   active,
   label,
@@ -28,12 +55,16 @@ export function ThreadThinking({
   const visibleNotices = notices.filter((notice) => notice.kind !== 'no-response')
   const noticeLines = visibleNotices.map((notice, index) => (
     <div
-      key={`${notice.kind}-${index}`}
+      key={notice.escape?.id ?? `${notice.kind}-${index}`}
       data-thread-notice={notice.kind}
       className="border-l-2 border-primary/60 pl-3 py-1 text-sm text-muted-foreground"
       role="status"
     >
-      <span>{notice.message}</span>
+      {notice.escape ? (
+        <EscapeNotice notice={{ ...notice, escape: notice.escape }} />
+      ) : (
+        <span>{notice.message}</span>
+      )}
       {notice.detail && (
         <details className="mt-1">
           <summary className="cursor-pointer text-xs">Details</summary>

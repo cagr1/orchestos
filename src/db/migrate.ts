@@ -1700,6 +1700,29 @@ export const FUTURE_MIGRATIONS: readonly SchemaMigrationStep[] = [
         throw new Error('Migration 54 did not create chat_followups')
     },
   },
+  {
+    version: 55,
+    name: 'escapes',
+    precondition: () => {},
+    apply: (database) => {
+      database.exec(`
+        CREATE TABLE escapes (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL,
+          task_id TEXT NOT NULL,
+          run_id TEXT,
+          created_at TEXT NOT NULL,
+          source TEXT NOT NULL,
+          note TEXT NOT NULL
+        );
+        CREATE INDEX idx_escapes_project ON escapes(project_id, task_id);
+      `)
+    },
+    postcondition: (database) => {
+      if (!database.query("SELECT name FROM sqlite_master WHERE name = 'escapes'").get())
+        throw new Error('Migration 55 did not create escapes')
+    },
+  },
 ]
 
 function appliedVersions(database: Database): Set<number> {

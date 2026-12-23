@@ -92,7 +92,7 @@ async function runIsolated(
             ? JSON.parse(env.FAKE_LESSONS).map((input: unknown, index: number) => ({
                 type: 'tool_use',
                 id: `lesson-${index}`,
-                name: 'mcp__orchestos__propose_lesson',
+                name: env.FAKE_LESSON_TOOL ?? 'mcp__orchestos__propose_lesson',
                 input,
               }))
             : [
@@ -1678,6 +1678,34 @@ describe('LRN.1b chat lesson proposals', () => {
     expect(String(result.args)).not.toContain('open_in_dev')
     expect(String(result.args)).toContain('propose_lesson')
     expect(String(result.args)).toContain('- When existing trigger: existing lesson')
+  }, 15000)
+  it('records a reported escape once per turn with a notice', async () => {
+    const result = await runIsolated(
+      setup +
+        String.raw`
+      mkdirSync(join(root, '.orchestos'), { recursive: true })
+      writeFileSync(join(root, '.orchestos', 'tasks.yaml'), 'version: 1\nproject: test\ntasks:\n  - { id: done-task, title: Done task, description: Done, executor: openrouter, input: [], output: [a.txt], depends_on: [], status: done, retry_count: 0 }\n')
+      const session = createChatSession({ projectId: 'lesson-project', agent: 'claude', mode: 'chat' })
+      const response = await send(session, 'escape-key')
+      const payload = await response.json()
+      const escapes = db.query('SELECT task_id, note FROM escapes').all()
+      const notices = db.query("SELECT * FROM chat_turn_steps").all().map(row => JSON.stringify(row)).filter(row => row.includes('Escape recorded: Done task'))
+      process.stdout.write(JSON.stringify({ status: response.status, payload, escapes, notices: notices.length, args: readFileSync(join(home, 'fake-claude-args.txt'), 'utf8') }))
+      db.close()
+    `,
+      {
+        FAKE_LESSON_TOOL: 'mcp__orchestos__report_escape',
+        FAKE_LESSONS: JSON.stringify([
+          { task_id: 'done-task', note: 'broken' },
+          { task_id: 'done-task', note: 'still broken' },
+          { task_id: 'missing', note: 'broken' },
+        ]),
+      },
+    )
+    expect(result.status, JSON.stringify(result.payload)).toBe(200)
+    expect(result.escapes).toEqual([{ task_id: 'done-task', note: 'broken' }])
+    expect(result.notices).toBe(1)
+    expect(String(result.args)).toContain('report_escape')
   }, 15000)
   it('general chat does not offer or persist proposals', async () => {
     const result = await runIsolated(

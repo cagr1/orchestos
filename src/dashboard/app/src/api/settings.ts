@@ -96,6 +96,7 @@ export interface UsageHourRow {
 }
 
 export interface UsageResponse {
+  escapes?: Array<{ projectId: string; name: string; escaped: number; done: number }>
   byHour: UsageHourRow[]
   byDayModel: UsageRow[]
   totalUsd: number

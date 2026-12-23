@@ -47,6 +47,7 @@ import {
   reserveTurnTask,
   turnSettled,
 } from '../../db/chat-turns.ts'
+import { recordEscape } from '../../db/escapes.ts'
 import type { MemoryEntry } from '../../db/memory.ts'
 import { insertRun, listContextRuns } from '../../db/runs.ts'
 import {
@@ -61,6 +62,7 @@ import { insertInstinct, listApplicable, recordInjected } from '../../instincts/
 import {
   correctsProposal,
   createTaskApiTool,
+  escapeReportFromStep,
   getTaskStatusApiTool,
   lessonProposalFromStep,
   listTasksApiTool,
@@ -69,6 +71,7 @@ import {
   messageSessionProposalFromStep,
   previewApiTools,
   proposeLessonApiTool,
+  reportEscapeApiTool,
   runInTerminalApiTool,
   runReadonlyApiTool,
   runTaskApiTool,
@@ -82,10 +85,12 @@ import { RUN_IN_TERMINAL_TOOL } from '../../mcp/run-in-terminal.ts'
 import { SEARCH_MEMORY_TOOL, searchMemory } from '../../mcp/search-memory.ts'
 import {
   CREATE_TASK_TOOL,
+  type EscapeReport,
   type LessonProposal,
   MESSAGE_SESSION_TOOL,
   OPEN_IN_DEV_TOOL,
   PROPOSE_LESSON_TOOL,
+  REPORT_ESCAPE_TOOL,
   RUN_TASK_TOOL,
   type RunTaskProposal,
   type SessionMessageProposal,
@@ -1320,6 +1325,11 @@ async function handleApiChat(
       if (hasProjectContext && project.id && proposal?.ok && lessonProposals.length < 3)
         lessonProposals.push(proposal)
     }
+    const escapeReports = new Map<string, string>()
+    const collectEscapeReport = (report: EscapeReport | null): void => {
+      if (hasProjectContext && project.id && report?.ok && !escapeReports.has(report.task_id))
+        escapeReports.set(report.task_id, report.note)
+    }
     let sessionMessageProposal: Extract<SessionMessageProposal, { ok: true }> | null = null
     const messageNotices: string[] = []
     const collectSessionMessage = (proposal: SessionMessageProposal | null): void => {
@@ -1355,6 +1365,7 @@ async function handleApiChat(
       collectTaskProposal(taskProposalFromStep(step, root), step.toolUseId)
       runTaskProposal ??= runTaskProposalFromStep(step)
       collectLessonProposal(lessonProposalFromStep(step))
+      collectEscapeReport(escapeReportFromStep(step))
       collectSessionMessage(messageSessionProposalFromStep(step))
       if (!activeTurnId || !session) return
       trackChatTurnSubagent(session.id, activeTurnId, step)
@@ -1819,7 +1830,7 @@ async function handleApiChat(
       ...(memoryOffered ? [SEARCH_MEMORY_TOOL.name] : []),
       ...(previewOffered ? [...PREVIEW_TOOLS, RUN_IN_TERMINAL_TOOL] : []),
       ...(verifyOffered ? [VERIFY_PROJECT_TOOL] : []),
-      ...(readonlyOffered && project.id ? [PROPOSE_LESSON_TOOL] : []),
+      ...(readonlyOffered && project.id ? [PROPOSE_LESSON_TOOL, REPORT_ESCAPE_TOOL] : []),
       ...(readonlyOffered && project.id && session && siblings.length
         ? [MESSAGE_SESSION_TOOL]
         : []),
@@ -2149,6 +2160,32 @@ async function handleApiChat(
             activeTurnId,
           )
         }
+        if (projectId) {
+          for (const [taskId, note] of escapeReports) {
+            try {
+              const escaped = recordEscape({
+                projectId,
+                root,
+                taskId,
+                note: redactSensitive(note),
+                source: 'chat',
+              })
+              if (!escaped) continue
+              const label = `Escape recorded: ${escaped.title}`
+              persistChatStep({
+                type: 'notice',
+                label,
+                notice: {
+                  kind: 'unknown',
+                  message: label,
+                  escape: { id: escaped.id, projectId },
+                },
+              })
+            } catch (error) {
+              console.warn('Could not record escape', error)
+            }
+          }
+        }
         if (hasProjectContext) {
           for (const proposal of lessonProposals) {
             try {
@@ -2377,6 +2414,9 @@ async function handleApiChat(
         const lessonTool = offeredTools.includes(PROPOSE_LESSON_TOOL)
           ? proposeLessonApiTool(collectLessonProposal)
           : null
+        const escapeTool = offeredTools.includes(REPORT_ESCAPE_TOOL)
+          ? reportEscapeApiTool(collectEscapeReport)
+          : null
         const sessionMessageTool = offeredTools.includes(MESSAGE_SESSION_TOOL)
           ? messageSessionApiTool(collectSessionMessage)
           : null
@@ -2401,6 +2441,7 @@ async function handleApiChat(
             ...(terminalTool ? [terminalTool.tool] : []),
             ...previewTools.map((entry) => entry.tool),
             ...(lessonTool ? [lessonTool.tool] : []),
+            ...(escapeTool ? [escapeTool.tool] : []),
             ...(sessionMessageTool ? [sessionMessageTool.tool] : []),
           ],
           executeTool: createToolRouter({
@@ -2427,6 +2468,7 @@ async function handleApiChat(
                   [readonlyTool.tool.name]: readonlyTool.execute,
                   [listTasksTool.tool.name]: listTasksTool.execute,
                   [getTaskStatusTool.tool.name]: getTaskStatusTool.execute,
+                  ...(escapeTool ? { [escapeTool.tool.name]: escapeTool.execute } : {}),
                   ...(lessonTool ? { [lessonTool.tool.name]: lessonTool.execute } : {}),
                   ...(sessionMessageTool
                     ? { [sessionMessageTool.tool.name]: sessionMessageTool.execute }

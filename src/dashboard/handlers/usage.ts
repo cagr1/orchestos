@@ -1,10 +1,11 @@
 import { catalogModelIdFor } from '../../../scripts/context-budget.ts'
+import { deleteEscape, escapeStats } from '../../db/escapes.ts'
 import { listProjects } from '../../db/projects.ts'
 import { db } from '../../db/sqlite.ts'
 import { knownCostWithCache } from '../../router/pricing.ts'
 import { readCliTranscriptUsage } from '../../usage/cli-transcripts.ts'
 import type { UsageRow as DayUsageRow, UsageHourRow } from '../app/src/api/settings.ts'
-import { jsonResponse } from '../http.ts'
+import { errorResponse, jsonResponse } from '../http.ts'
 
 type UsageRow = {
   date: string
@@ -160,6 +161,7 @@ export async function handleApiUsage(agentHome?: string): Promise<Response> {
     const cliRows = byDayModel.filter((row) => row.source === 'cli')
 
     return jsonResponse({
+      escapes: escapeStats(),
       byDayModel,
       byHour,
       totalUsd: byDayModel.reduce((total, row) => total + (row.usd ?? 0), 0),
@@ -209,4 +211,10 @@ export async function handleApiUsage(agentHome?: string): Promise<Response> {
       totalRuns: 0,
     })
   }
+}
+
+export function handleApiEscapeDelete(id: string, projectId: string): Response {
+  return deleteEscape(id, projectId)
+    ? jsonResponse({ ok: true })
+    : errorResponse('Escape not found', 404)
 }

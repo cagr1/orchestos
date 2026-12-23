@@ -19,6 +19,10 @@ exports[`claude Dev auto-edit tool descriptions 1`] = `
     "name": "propose_lesson",
   },
   {
+    "description": "Report a finished task that does not work. Call it when the user says something from a done task is broken or missing. Not for new requests or changes of taste.",
+    "name": "report_escape",
+  },
+  {
     "description": "Propose a message for another session of this project (listed under Sessions). The user approves it before it is delivered; it does not start a turn there.",
     "name": "message_session",
   },
@@ -90,6 +94,10 @@ exports[`codex Dev full tool descriptions 1`] = `
   {
     "description": "Propose a lesson OrchestOS should remember for future chats and tasks in this project. Call it when the user corrects you or a mistake and its fix become clear. The user approves it before it applies.",
     "name": "propose_lesson",
+  },
+  {
+    "description": "Report a finished task that does not work. Call it when the user says something from a done task is broken or missing. Not for new requests or changes of taste.",
+    "name": "report_escape",
   },
   {
     "description": "Start or restart a task of this project that is pending, failed or paused. OrchestOS launches it after your reply; you will not see the result in this turn.",
@@ -235,6 +243,10 @@ exports[`project API tool descriptions 1`] = `
   {
     "description": "Propose a lesson OrchestOS should remember for future chats and tasks in this project. Call it when the user corrects you or a mistake and its fix become clear. The user approves it before it applies.",
     "name": "propose_lesson",
+  },
+  {
+    "description": "Report a finished task that does not work. Call it when the user says something from a done task is broken or missing. Not for new requests or changes of taste.",
+    "name": "report_escape",
   },
   {
     "description": "Propose a message for another session of this project (listed under Sessions). The user approves it before it is delivered; it does not start a turn there.",

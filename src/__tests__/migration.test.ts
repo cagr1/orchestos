@@ -655,6 +655,7 @@ describe('SQLite migrations', () => {
         { version: 52, name: 'phase-steps' },
         { version: 53, name: 'run-integrity' },
         { version: 54, name: 'chat-followups' },
+        { version: 55, name: 'escapes' },
       ])
       expect(result.runsColumns).toEqual(
         expect.arrayContaining([
@@ -881,6 +882,7 @@ describe('SQLite migrations', () => {
         { version: 52, name: 'phase-steps' },
         { version: 53, name: 'run-integrity' },
         { version: 54, name: 'chat-followups' },
+        { version: 55, name: 'escapes' },
       ])
       expect(result.legacyTaskIdDefault).toBeNull()
     } finally {
@@ -954,7 +956,7 @@ describe('SQLite migrations', () => {
       expect(first.afterFirst.message).toBe('preserve this message')
       expect(first.afterFirst.v4).toBe('run-files-read')
       expect(first.afterFirst.v9Count).toBe(1)
-      expect(first.afterSecond).toEqual({ v9Count: 1, schemaCount: 54 })
+      expect(first.afterSecond).toEqual({ v9Count: 1, schemaCount: 55 })
     } finally {
       rmSync(home, { recursive: true, force: true })
     }
@@ -1031,7 +1033,33 @@ describe('SQLite migrations', () => {
 
       expect(result.runCount).toBe(1)
       expect(result.ftsTriggers).toBe(3)
-      expect(result.schemaCount).toBe(54)
+      expect(result.schemaCount).toBe(55)
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
+
+  it('migration 55 adds escapes once and preserves data', async () => {
+    const home = tempHome()
+    try {
+      const result = await runMigrationProcess(
+        home,
+        `
+        const { runMigrations } = await import('./src/db/migrate.ts')
+        const { db } = await import('./src/db/sqlite.ts')
+        runMigrations()
+        db.exec("DELETE FROM schema_migrations WHERE version = 55; DROP TABLE escapes;")
+        db.exec("INSERT INTO runs (id, prompt, task_class, model, provider, status, created_at) VALUES ('kept', 'p', 'chat', 'm', 'x', 'done', '2026-01-01')")
+        runMigrations()
+        runMigrations()
+        const runCount = db.query('SELECT COUNT(*) AS count FROM runs').get().count
+        const tables = db.query("SELECT name FROM sqlite_master WHERE name = 'escapes'").all().map((row) => row.name)
+        const schemaCount = db.query('SELECT COUNT(*) AS count FROM schema_migrations WHERE version = 55').get().count
+        process.stdout.write(JSON.stringify({ runCount, tables, schemaCount }))
+        db.close()
+      `,
+      )
+      expect(result).toEqual({ runCount: 1, tables: ['escapes'], schemaCount: 1 })
     } finally {
       rmSync(home, { recursive: true, force: true })
     }
@@ -1047,7 +1075,7 @@ describe('SQLite migrations', () => {
         const { db } = await import('./src/db/sqlite.ts')
         runMigrations()
         const step = {
-          version: 55,
+          version: 56,
           name: 'migration-test-probe',
           precondition(database) {
             if (database.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'runs'").get() === null) {
@@ -1072,8 +1100,8 @@ describe('SQLite migrations', () => {
       `,
       )
 
-      expect(result.evidence).toHaveLength(55)
-      expect(result.evidence?.[54]).toMatchObject({ version: 55, name: 'migration-test-probe' })
+      expect(result.evidence).toHaveLength(56)
+      expect(result.evidence?.[55]).toMatchObject({ version: 56, name: 'migration-test-probe' })
       expect(result.evidence?.[9]?.applied_at).toEqual(expect.any(String))
       expect(result.probeCount).toBe(1)
     } finally {
@@ -1092,7 +1120,7 @@ describe('SQLite migrations', () => {
         const { db } = await import('./src/db/sqlite.ts')
         runMigrations()
         const failedStep = {
-          version: 55,
+          version: 56,
           name: 'migration-test-failure',
           precondition() {},
           apply(database) {
@@ -1107,7 +1135,7 @@ describe('SQLite migrations', () => {
         db.close()
         const reopened = new Database(process.env.ORCHESTOS_HOME + '/.orchestos/db.sqlite')
         const failedTableCount = reopened.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = 'migration_partial'").get().count
-        const failedVersionCount = reopened.query('SELECT COUNT(*) AS count FROM schema_migrations WHERE version = 55').get().count
+        const failedVersionCount = reopened.query('SELECT COUNT(*) AS count FROM schema_migrations WHERE version = 56').get().count
         process.stdout.write(JSON.stringify({ failedTableCount, failedVersionCount }))
         reopened.close()
       `,
@@ -1130,7 +1158,7 @@ describe('SQLite migrations', () => {
         const { db } = await import('./src/db/sqlite.ts')
         runMigrations()
         const preconditionFailure = {
-          version: 55,
+          version: 56,
           name: 'migration-test-precondition-failure',
           precondition() { throw new Error('injected precondition failure') },
           apply(database) { database.exec('CREATE TABLE migration_precondition_partial (id INTEGER PRIMARY KEY)') },
@@ -1140,7 +1168,7 @@ describe('SQLite migrations', () => {
         const preconditionTableCount = db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = 'migration_precondition_partial'").get().count
 
         const postconditionFailure = {
-          version: 55,
+          version: 56,
           name: 'migration-test-postcondition-failure',
           precondition() {},
           apply(database) { database.exec('CREATE TABLE migration_postcondition_partial (id INTEGER PRIMARY KEY)') },
@@ -1150,7 +1178,7 @@ describe('SQLite migrations', () => {
         const postconditionTableCount = db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = 'migration_postcondition_partial'").get().count
 
         const recoveryStep = {
-          version: 55,
+          version: 56,
           name: 'migration-test-recovery',
           precondition() {},
           apply(database) { database.exec('CREATE TABLE migration_recovery (id INTEGER PRIMARY KEY)') },
@@ -1160,7 +1188,7 @@ describe('SQLite migrations', () => {
         }
         applyMigrationSteps([...FUTURE_MIGRATIONS, recoveryStep])
         const recoveryCount = db.query("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = 'migration_recovery'").get().count
-        const recoveryVersionCount = db.query('SELECT COUNT(*) AS count FROM schema_migrations WHERE version = 55').get().count
+        const recoveryVersionCount = db.query('SELECT COUNT(*) AS count FROM schema_migrations WHERE version = 56').get().count
         process.stdout.write(JSON.stringify({ preconditionTableCount, postconditionTableCount, recoveryCount, recoveryVersionCount }))
         db.close()
       `,

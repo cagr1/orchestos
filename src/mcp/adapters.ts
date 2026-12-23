@@ -9,6 +9,7 @@ import previewReference from '../prompts/task/preview-reference.md' with { type:
 import { toolText } from '../prompts/tool-text.ts'
 import mcpText from '../prompts/tools/mcp.md' with { type: 'text' }
 import proposeLessonText from '../prompts/tools/propose_lesson.md' with { type: 'text' }
+import reportEscapeText from '../prompts/tools/report_escape.md' with { type: 'text' }
 import verifyWebText from '../prompts/tools/verify_web.md' with { type: 'text' }
 import { PREVIEW_TOOLS, type PreviewSession, previewToolDefinitions } from './preview.ts'
 import { parseTerminalCommand, RUN_IN_TERMINAL_DEFINITION } from './run-in-terminal.ts'
@@ -43,6 +44,7 @@ import {
   type CreateTaskArgs,
   createTaskDescription,
   createTaskResponse,
+  type EscapeReport,
   type LessonProposal,
   MCP_SERVER_NAME,
   MESSAGE_SESSION_DESCRIPTION,
@@ -60,7 +62,12 @@ import {
   parseCreateTaskArgs,
   parseMessageSessionArgs,
   parseProposeLessonArgs,
+  parseReportEscapeArgs,
   parseRunTaskArgs,
+  REPORT_ESCAPE_DESCRIPTION,
+  REPORT_ESCAPE_RESPONSE,
+  REPORT_ESCAPE_SCHEMA,
+  REPORT_ESCAPE_TOOL,
   RUN_TASK_DESCRIPTION,
   RUN_TASK_RESPONSE,
   RUN_TASK_SCHEMA,
@@ -82,6 +89,8 @@ export const CREATE_TASK_STEP_LABEL = `mcp__${MCP_SERVER_NAME}__${CREATE_TASK_TO
 export const RUN_READONLY_STEP_LABEL = `mcp__${MCP_SERVER_NAME}__${RUN_READONLY_TOOL}`
 
 export const PROPOSE_LESSON_STEP_LABEL = `mcp__${MCP_SERVER_NAME}__${PROPOSE_LESSON_TOOL}`
+
+export const REPORT_ESCAPE_STEP_LABEL = `mcp__${MCP_SERVER_NAME}__${REPORT_ESCAPE_TOOL}`
 
 const SERVER_PATH = join(import.meta.dir, 'server.ts')
 
@@ -386,6 +395,32 @@ export function proposeLessonApiTool(onProposal: (proposal: LessonProposal) => v
       const parsed = parseProposeLessonArgs(input)
       onProposal(parsed)
       return parsed.ok ? PROPOSE_LESSON_RESPONSE : apiError(parsed.error)
+    },
+  }
+}
+
+export function escapeReportFromStep(step: ExecutorStepEvent): EscapeReport | null {
+  if (step.type !== 'tool_use' || step.label !== REPORT_ESCAPE_STEP_LABEL) return null
+  const parsed = parseJson(z.unknown(), step.detail ?? '')
+  return parsed.ok
+    ? parseReportEscapeArgs(parsed.data)
+    : { ok: false, error: toolText(reportEscapeText, 'invalid JSON') }
+}
+
+export function reportEscapeApiTool(onReport: (report: EscapeReport) => void): {
+  tool: ToolDef
+  execute: ToolExecutor
+} {
+  return {
+    tool: {
+      name: REPORT_ESCAPE_TOOL,
+      description: REPORT_ESCAPE_DESCRIPTION,
+      input_schema: REPORT_ESCAPE_SCHEMA as unknown as ToolDef['input_schema'],
+    },
+    execute: async (_name, input) => {
+      const parsed = parseReportEscapeArgs(input)
+      onReport(parsed)
+      return parsed.ok ? REPORT_ESCAPE_RESPONSE : apiError(parsed.error)
     },
   }
 }

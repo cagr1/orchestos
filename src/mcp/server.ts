@@ -12,6 +12,7 @@ import mcpText from '../prompts/tools/mcp.md' with { type: 'text' }
 import messageSessionText from '../prompts/tools/message_session.md' with { type: 'text' }
 import openInDevText from '../prompts/tools/open_in_dev.md' with { type: 'text' }
 import proposeLessonText from '../prompts/tools/propose_lesson.md' with { type: 'text' }
+import reportEscapeText from '../prompts/tools/report_escape.md' with { type: 'text' }
 import runTaskText from '../prompts/tools/run_task.md' with { type: 'text' }
 import verifyWebText from '../prompts/tools/verify_web.md' with { type: 'text' }
 import { ensureGitForEmptyProject } from '../run/auto-git-init.ts'
@@ -135,6 +136,34 @@ export function parseProposeLessonArgs(input: unknown): LessonProposal {
         trigger: z.string().trim().min(1).max(500),
         action: z.string().trim().min(1).max(500),
         why: z.string().trim().min(1).max(1000),
+      })
+      .strict(),
+    input,
+  )
+  return parsed.ok ? { ok: true, ...parsed.data } : { ok: false, error: parsed.error }
+}
+
+export const REPORT_ESCAPE_TOOL = 'report_escape'
+export const REPORT_ESCAPE_DESCRIPTION = toolText(reportEscapeText, 'description')
+export const REPORT_ESCAPE_RESPONSE = toolText(reportEscapeText, 'response')
+export const REPORT_ESCAPE_SCHEMA = {
+  type: 'object',
+  properties: {
+    task_id: { type: 'string', minLength: 1, maxLength: 100 },
+    note: { type: 'string', minLength: 1, maxLength: 1000 },
+  },
+  required: ['task_id', 'note'],
+  additionalProperties: false,
+} as const
+export type EscapeReport =
+  | { ok: true; task_id: string; note: string }
+  | { ok: false; error: string }
+export function parseReportEscapeArgs(input: unknown): EscapeReport {
+  const parsed = check(
+    z
+      .object({
+        task_id: z.string().trim().min(1).max(100),
+        note: z.string().trim().min(1).max(1000),
       })
       .strict(),
     input,
@@ -399,6 +428,15 @@ export async function handleMcpMessage(
                 },
               ]
             : []),
+          ...(options.tools.includes(REPORT_ESCAPE_TOOL)
+            ? [
+                {
+                  name: REPORT_ESCAPE_TOOL,
+                  description: REPORT_ESCAPE_DESCRIPTION,
+                  inputSchema: REPORT_ESCAPE_SCHEMA,
+                },
+              ]
+            : []),
           ...(options.tools.includes(RUN_TASK_TOOL)
             ? [
                 {
@@ -596,6 +634,10 @@ export async function handleMcpMessage(
       if (name === PROPOSE_LESSON_TOOL) {
         const parsed = parseProposeLessonArgs(message.params?.arguments)
         return parsed.ok ? text(PROPOSE_LESSON_RESPONSE, false) : text(parsed.error, true)
+      }
+      if (name === REPORT_ESCAPE_TOOL) {
+        const parsed = parseReportEscapeArgs(message.params?.arguments)
+        return parsed.ok ? text(REPORT_ESCAPE_RESPONSE, false) : text(parsed.error, true)
       }
       const parsed = parseCreateTaskArgs(message.params?.arguments, options.root)
       if (!parsed.ok) return text(parsed.error, true)

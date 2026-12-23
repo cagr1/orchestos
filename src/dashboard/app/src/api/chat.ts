@@ -881,3 +881,12 @@ export function runCliCommand(
     isOkResponse,
   )
 }
+
+export async function undoEscape({ id, projectId }: { id: string; projectId: string }) {
+  const response = await fetch(`/api/escapes/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: { 'x-orchestos-project-id': projectId },
+  })
+  // Already gone (undone in another window) is what the user asked for.
+  if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`)
+}

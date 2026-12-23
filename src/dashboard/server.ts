@@ -203,7 +203,7 @@ import {
   handleApiTasksSteps,
   handleApiTasksStop,
 } from './handlers/tasks.ts'
-import { handleApiUsage } from './handlers/usage.ts'
+import { handleApiEscapeDelete, handleApiUsage } from './handlers/usage.ts'
 import { handleApiVerification } from './handlers/verification.ts'
 import { errorResponse, isSameOrigin, jsonResponse, serveStatic, withApiNoStore } from './http.ts'
 import { ownsRow, requestScope } from './ownership.ts'
@@ -299,6 +299,15 @@ export async function route(
   if (method === 'POST' && url.pathname === '/api/storage/clean') return handleApiStorageClean(req)
   if (method === 'PUT' && url.pathname === '/api/storage/retention')
     return handleApiStorageRetention(req)
+  const escapeMatch = url.pathname.match(/^\/api\/escapes\/([^/]+)$/)
+  if (method === 'DELETE' && escapeMatch)
+    return withDashboardProject(
+      req,
+      (project) => handleApiEscapeDelete(String(escapeMatch[1]), String(project.id)),
+      {
+        requireProject: true,
+      },
+    )
   if (method === 'GET' && url.pathname === '/api/usage') {
     return handleApiUsage()
   }

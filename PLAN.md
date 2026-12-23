@@ -31,11 +31,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 - [ ] **VER.5.6 — Codex con aprobaciones reanuda su sesión al reintentar.** (nace de VER.5.4, 12-23) Sin aprobaciones ya reanuda
   (`codex.ts`, `codex exec resume`); con aprobaciones, `CodexAppServer.taskTurn` abre siempre un hilo nuevo y rehace contexto. Usar `thread/resume`
   (el chat ya lo hace en `codex-app-server.ts`), con la política de aprobación actual, sin recontar tokens y con el prompt completo si el hilo ya no existe.
-- [ ] **VER.5 — Medir: recall del verificador y escapes.** (`VER-rumbo.md` §4) (a) NORTE siembra fallos conocidos
-  sobre un resultado aprobado (borrar una imagen, romper una ruta, quitar un handler, cambiar un texto pedido) y cuenta
-  cuántos caza la verificación: ese recall es la cifra. (b) Un "no funciona / falta X" del usuario tras `done` se
-  registra contra el run (columna o tabla `escapes`) y se cuenta escapes / tareas `done`. Meta: ≤ 2 % sobre criterios
-  verificables. Sin esta cifra, ninguna capa nueva entra (cada capa entra cuando el escape medido muestra su hueco).
 - [ ] **VER.4 — Escenarios ocultos: el agente no ve con qué se le juzga.** (`VER-rumbo.md` §2, patrones 4–5: StrongDM,
   Anthropic) Antes de teclear, un rol distinto del ejecutor escribe escenarios de usuario (Playwright) desde el prompt
   y los guarda en `.orchestos/scenarios/<tarea>/`, fuera del worktree y del prompt del ejecutor; corren tras VER.3. El

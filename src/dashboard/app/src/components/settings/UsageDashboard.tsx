@@ -342,6 +342,35 @@ function AnnualActivity({
   )
 }
 
+const escapeRatio = (escaped: number, done: number) =>
+  `${escaped}/${done} · ${Number(((escaped / done) * 100).toFixed(1))}%`
+
+export function EscapesCard({ rows }: { rows: NonNullable<UsageResponse['escapes']> }) {
+  const projects = rows.filter((row) => row.done > 0)
+  if (!projects.length) return null
+  const escaped = projects.reduce((sum, row) => sum + row.escaped, 0)
+  const done = projects.reduce((sum, row) => sum + row.done, 0)
+  return (
+    <SettingsGroup>
+      <div data-settings-anchor="usage-escapes" className="space-y-4 p-4">
+        <div className="flex justify-between gap-2">
+          <h2 className="text-sm font-medium text-app">Escapes</h2>
+          {projects.length > 1 && (
+            <span className="text-xs tabular-nums text-app">{escapeRatio(escaped, done)}</span>
+          )}
+        </div>
+        <ul className="space-y-2 text-xs tabular-nums text-app-muted">
+          {projects.map((row) => (
+            <li key={row.projectId} className="break-all">
+              <span className="text-app">{row.name}</span> · {escapeRatio(row.escaped, row.done)}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </SettingsGroup>
+  )
+}
+
 export function UsageDashboard({
   usage,
   loading,
@@ -687,6 +716,7 @@ export function UsageDashboard({
         </>
       )}
       <AnnualActivity usage={usage} agent={agent} now={now} es={es} />
+      <EscapesCard rows={usage.escapes ?? []} />
       {current.length > 0 && (
         <div className="grid items-start gap-4 xl:grid-cols-2">
           <SettingsGroup>
