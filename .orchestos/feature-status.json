@@ -28,6 +28,14 @@
       "closedDate": null
     },
     {
+      "id": "USO.113",
+      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
+      "block": "4. Lo más difícil",
+      "title": "Pestañas en el Browser y partes de varias páginas en un mensaje",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "NORTE.2",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "5. En vivo con Carlos",

@@ -29,6 +29,8 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
    desglose (`PRUEBA6-pedido.md`; referencia 34 min). Abierto: al recrear una tarea pausada, la vieja y la que dependía de ella quedan en el
    chat; criterio visual sin web "unverified"; `ui-gate ver2-live` sin corrida completa; contexto sin medir en `agentic` y Codex
    app-server; franja vacía si Codex solo edita; sin ver en vivo que una tarea recreada conserva el permiso (solo test).
+   **SIGUE: USO.113** (GO de Carlos 12-23), pestañas en el Browser como Claude Desktop y partes de varias páginas en un mensaje. Sin código aún.
+   Spec: `docs/specs/USO.113.md`; worktree `.claude/worktrees/uso-113`. Primer paso: capturas de Claude Desktop. Va en paralelo con VER.4.2.
 5. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
 6. **Etapa 3:** VER.5 cerrado 12-23 (recall 4/10: no caza botones muertos ni textos sin criterio) → VER.5.7 cerrado 12-23 (recall 5/16) → **EN CURSO VER.4.2**: código hecho y revisado; falta la medida y verlo en vivo (`docs/specs/VER.4.md` § Estado de VER.4.2) (VER.4.1 cerrado 12-23)
    (spec y decisiones de Carlos en `docs/specs/VER.4.md`; la condición, tener esta cifra, ya se cumple) → VER.6.2 (antes LRN.2; VER.6.1 cerrado 12-23). VER.5.4 y VER.5.6 cerrados 12-23. Visto
@@ -44,7 +46,6 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
 - Vistos en VER.5.7 y sin ítem: un enlace simbólico hacia fuera del proyecto termina la tarea con "unexpected"; Settings a veces se cierra solo con el chat recién abierto. En VER.6.1: el aviso
   "OrchestOS … available" tapa el botón de cerrar del panel de la tarea.
 - **Reparto entre agentes (propuesto 12-23, falta el go de Carlos):** VER.4 → VER.6 (incluye LRN.2) en una sesión (UX.3 y USO.66 cerrados). VER.4: ver sus decisiones en el spec.
-- (Carlos, 12-23: puede esperar) GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md`.
 - (Carlos, 12-23: puede esperar) GO para pasar "notas de versión" (`IDEAS.md`) a `PLAN.md`; recomendación: tras el lote de arreglos.
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.2 lo toca)

@@ -16,9 +16,9 @@ Code, harness liviano). Detalle de cada una (`#N`): `docs/done/ideas-2026-07.md`
   Claude y Codex por carpeta (`src/usage/cli-transcripts-reader.ts`), también los de sesiones directas (sin probar en
   vivo). Objetivo: saber con cifras cuánto sube el nivel el sistema (Carlos, 2026-12-16).
 
-- **Pestañas en el panel derecho** — como Claude Desktop: un (+) abre otra instancia de Browser, Terminal o Archivos
-  en el mismo panel (varias a la vez, cada una con su estado), más Changes con +/− y atajos. Extiende el selector de
-  UX.1; iOS Simulator queda para cuando el producto madure (Carlos, 2026-12-16).
+- **Pestañas de Terminal y Archivos en el panel derecho** — como Claude Desktop: un (+) abre otra instancia, cada una
+  con su estado, más Changes con +/− y atajos. Las del Browser ya están en `PLAN.md` (USO.113); iOS Simulator queda
+  para cuando el producto madure (Carlos, 2026-12-16).
 
 - **Compartir el resultado verificado por link** — un link que abre la web de la tarea con sus capturas y cada
   criterio con su evidencia, para mandarlo a un cliente. Frente a Raycast Agents (PR, CI, equipos, nube) es lo único

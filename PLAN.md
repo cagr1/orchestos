@@ -45,6 +45,9 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 4. Lo más difícil
 
+- [ ] **USO.113 — Pestañas en el Browser y partes de varias páginas en un mensaje.** (GO de Carlos, 12-23, excepción al alcance: "tal cual" Claude
+  Desktop) Varias páginas abiertas, señalar una parte de cada una y mandarlas juntas al agente. Spec: `docs/specs/USO.113.md`.
+
 ### 5. En vivo con Carlos
 
 - [ ] **NORTE.2 — Una web desde cero, codo a codo.** Sesión real con Carlos, proyecto nuevo (no copia): primera
