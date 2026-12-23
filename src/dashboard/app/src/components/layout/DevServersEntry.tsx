@@ -8,14 +8,26 @@ export interface DevServer {
   code: number | null
   url?: string
   port?: number
+  project?: string
 }
 export interface DevServersProps {
   entries: DevServer[]
   projectId: string
+  projects: { id: string; name: string }[]
   onOpen: (server: DevServer) => void
   onLogs: (server: DevServer) => void
 }
-export function DevServersEntry({ entries, projectId, onOpen, onLogs }: DevServersProps) {
+export function groupServers(
+  entries: DevServer[],
+  projectId: string,
+  projects: DevServersProps['projects'],
+) {
+  return [...projects]
+    .sort((a, b) => Number(b.id === projectId) - Number(a.id === projectId))
+    .map(({ id, name }) => ({ id, name, servers: entries.filter((entry) => entry.project === id) }))
+    .filter((group) => group.servers.length)
+}
+export function DevServersEntry({ entries, projectId, projects, onOpen, onLogs }: DevServersProps) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState<DevServer[]>([])
   const root = useRef<HTMLDivElement>(null)
@@ -46,10 +58,16 @@ export function DevServersEntry({ entries, projectId, onOpen, onLogs }: DevServe
     },
     [],
   )
-  const running = entries.filter(
-    (entry) => entry.code === null && !busy.some((row) => row.id === entry.id),
+  const isBusy = (server: DevServer) => busy.some((row) => row.id === server.id)
+  const groups = groupServers(
+    [...entries.filter((entry) => entry.code === null && !isBusy(entry)), ...busy],
+    projectId,
+    projects,
   )
-  if (!running.length && !busy.length) return null
+  const shown = groups.flatMap((group) => group.servers)
+  const running = shown.filter((server) => !isBusy(server))
+  const headed = groups.length > 1 || groups[0]?.id !== projectId
+  if (!shown.length) return null
   const label = [
     running.length
       ? `${running.length} ${running.length === 1 ? 'server' : 'servers'}${
@@ -61,14 +79,14 @@ export function DevServersEntry({ entries, projectId, onOpen, onLogs }: DevServe
             : ''
         }`
       : '',
-    ...busy.map((row) => `:${row.port} busy`),
+    ...shown.filter(isBusy).map((row) => `:${row.port} busy`),
   ]
     .filter(Boolean)
     .join(' · ')
   async function stop(server: DevServer) {
     const current = generation.current
     const response = await fetch(
-      `/api/dev-processes/${encodeURIComponent(server.id)}/stop?project=${encodeURIComponent(projectId)}`,
+      `/api/dev-processes/${encodeURIComponent(server.id)}/stop?project=${encodeURIComponent(server.project ?? projectId)}`,
       { method: 'POST' },
     )
     if (!response.ok) return
@@ -87,59 +105,69 @@ export function DevServersEntry({ entries, projectId, onOpen, onLogs }: DevServe
         className="flex items-center gap-1.5 py-0.5 px-1 rounded-control transition-colors hover:bg-app-surface/60 text-app-muted hover:text-app"
       >
         <Server className="w-3.5 h-3.5" />
-        {running.length + busy.length}
+        {shown.length}
       </button>
       {open && (
-        <div className="absolute right-0 bottom-full mb-1.5 w-64 p-3 rounded-control bg-app-surface border border-app shadow-2xl z-50 text-app animate-in fade-in zoom-in-95 duration-100">
-          {running.map((server) => (
-            <div key={server.id} className="flex items-center gap-1">
-              <span className="min-w-0 flex-1 truncate font-mono text-xs">{server.command}</span>
-              {server.port !== undefined && <span>:{server.port}</span>}
-              <Tooltip content="Open">
-                <button
-                  type="button"
-                  aria-label="Open"
-                  disabled={!server.url}
-                  onClick={() => {
-                    onOpen(server)
-                    close()
-                  }}
-                  className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface/60 transition-colors disabled:opacity-50"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </button>
-              </Tooltip>
-              <Tooltip content="Logs">
-                <button
-                  type="button"
-                  aria-label="Logs"
-                  onClick={() => {
-                    onLogs(server)
-                    close()
-                  }}
-                  className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface/60 transition-colors disabled:opacity-50"
-                >
-                  <ScrollText className="w-3.5 h-3.5" />
-                </button>
-              </Tooltip>
-              <Tooltip content="Stop">
-                <button
-                  type="button"
-                  aria-label="Stop"
-                  onClick={() => {
-                    void stop(server).catch(() => {})
-                  }}
-                  className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface/60 transition-colors disabled:opacity-50"
-                >
-                  <Square className="w-3.5 h-3.5" />
-                </button>
-              </Tooltip>
-            </div>
-          ))}
-          {busy.map((server) => (
-            <div key={server.id} className="flex items-center gap-1">
-              <span className="min-w-0 flex-1 truncate font-mono text-xs">{server.command}</span>
-              <span className="text-app-error">:{server.port} still busy</span>
+        <div className="absolute right-0 bottom-full mb-1.5 w-64 p-3 rounded-control bg-app-surface border border-app shadow-2xl z-50 max-h-80 overflow-y-auto space-y-2 text-app animate-in fade-in zoom-in-95 duration-100">
+          {groups.map((group) => (
+            <div key={group.id} data-server-project={group.id}>
+              {headed && <div className="truncate text-app-muted text-xs">{group.name}</div>}
+              {group.servers.map((server) =>
+                isBusy(server) ? (
+                  <div key={server.id} className="flex items-center gap-1">
+                    <span className="min-w-0 flex-1 truncate font-mono text-xs">
+                      {server.command}
+                    </span>
+                    <span className="text-app-error">:{server.port} still busy</span>
+                  </div>
+                ) : (
+                  <div key={server.id} className="flex items-center gap-1">
+                    <span className="min-w-0 flex-1 truncate font-mono text-xs">
+                      {server.command}
+                    </span>
+                    {server.port !== undefined && <span>:{server.port}</span>}
+                    <Tooltip content="Open">
+                      <button
+                        type="button"
+                        aria-label="Open"
+                        disabled={!server.url}
+                        onClick={() => {
+                          onOpen(server)
+                          close()
+                        }}
+                        className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface/60 transition-colors disabled:opacity-50"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </button>
+                    </Tooltip>
+                    <Tooltip content="Logs">
+                      <button
+                        type="button"
+                        aria-label="Logs"
+                        onClick={() => {
+                          onLogs(server)
+                          close()
+                        }}
+                        className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface/60 transition-colors disabled:opacity-50"
+                      >
+                        <ScrollText className="w-3.5 h-3.5" />
+                      </button>
+                    </Tooltip>
+                    <Tooltip content="Stop">
+                      <button
+                        type="button"
+                        aria-label="Stop"
+                        onClick={() => {
+                          void stop(server).catch(() => {})
+                        }}
+                        className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface/60 transition-colors disabled:opacity-50"
+                      >
+                        <Square className="w-3.5 h-3.5" />
+                      </button>
+                    </Tooltip>
+                  </div>
+                ),
+              )}
             </div>
           ))}
         </div>

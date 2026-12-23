@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "uso.111",
+  "command": "node scripts/ui-gate/run.mjs uso111-servers",
+  "exitCode": 0,
+  "startedAt": "2026-12-23T15:45:11.794Z",
+  "finishedAt": "2026-12-23T15:45:18.696Z",
+  "head": "a2c8c227c075fd6b34f938fe3dbade9df4b03daa",
+  "runsExported": 0
+}

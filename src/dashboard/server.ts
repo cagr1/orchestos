@@ -20,6 +20,7 @@ import {
   devPortOwner,
   devProcessInfo,
   getDevProcess,
+  listAllDevServers,
   listDevProcesses,
   projectServerCandidates,
   restartDevProcess,
@@ -565,11 +566,16 @@ export async function route(
 
   if (
     url.pathname === '/api/dev-processes' ||
+    url.pathname === '/api/dev-processes/all' ||
     url.pathname === '/api/dev-processes/command' ||
     url.pathname === '/api/dev-processes/owner' ||
     /^\/api\/dev-processes\/[^/]+\/(stop|restart)$/.test(url.pathname)
   ) {
     try {
+      if (url.pathname === '/api/dev-processes/all') {
+        if (method !== 'GET') return errorResponse('Method not allowed', 405)
+        return Response.json(listAllDevServers())
+      }
       const scope = requestScope(req)
       if (scope.kind === 'none' || !scope.id) return errorResponse('project required', 400)
       if (url.pathname === '/api/dev-processes/owner') {

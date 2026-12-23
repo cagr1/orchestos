@@ -28,9 +28,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### Browser — antes de la etapa 3, tras NORTE.2.16 (Carlos, 2026-12-22)
 
-- [ ] **USO.111 — El botón del pie muestra los servidores de todos los proyectos.** (GO 12-22) Agrupados por proyecto, el actual primero;
-  Open, Logs y Stop por fila; Open de otro proyecto cambia a él. Solo los que lanzó OrchestOS (`listDevProcesses`,
-  `DevServersEntry.tsx`). Diseño: el mismo documento § 2. Gate en vivo: dos proyectos con servidor; Stop para solo el suyo.
 - [ ] **USO.112 — Dibujar sobre la página y mandarlo al agente.** (GO 12-22) Lápiz, flecha, rectángulo, texto y borrador sobre la página viva;
   el agente recibe imagen con trazos, elementos debajo, texto, URL, ancho y scroll. Primer paso, antes de construir: comprobar
   que la captura de Playwright en el servidor coincide con lo que ve el usuario (scroll animado, menú abierto, sesión). Diseño: § 1.

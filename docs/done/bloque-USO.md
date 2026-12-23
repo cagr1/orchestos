@@ -1468,3 +1468,10 @@ Movidos desde `PLAN.md` el 2026-12-15.
   Sin delegación: el cerebro lo hizo con el archivo ya en contexto; ejecutado por Claude Opus 5.6, revisión qa (Codex): 5 hallazgos, 4 corregidos
   (Enter tras salir de localhost, acción tras abort y etiqueta ajena, con test rojo→verde; texto de recarga impreciso). Sin cambio: 110 s en la
   primera llamada, que abre la página, igual que `preview_click`.
+
+- [x] **USO.111 — El botón del pie muestra los servidores de todos los proyectos.** (GO 12-22) Agrupados por proyecto, el actual primero;
+  Open, Logs y Stop por fila; Open de otro proyecto cambia a él. Solo los que lanzó OrchestOS (`listDevProcesses`,
+  `DevServersEntry.tsx`). Diseño: el mismo documento § 2. Gate en vivo: dos proyectos con servidor; Stop para solo el suyo.
+  Gate en vivo: dos proyectos con servidor en el dashboard real; Stop paró solo el suyo
+  — `docs/done/evidence/USO.111-live.json`
+  Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 · Spec: docs/specs/USO.111.md

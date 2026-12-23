@@ -949,17 +949,28 @@ export default function App() {
     handleOpenTerminal()
   }
 
-  const [devServers, setDevServers] = useState<{ projectId: string; entries: DevServer[] }>({
-    projectId: '',
-    entries: [],
-  })
+  const [allDevServers, setAllDevServers] = useState<DevServer[]>([])
   const [previewRevisions, setPreviewRevisions] = useState<Record<string, number>>({})
   useEffect(() => {
     if (mode !== 'dev' || !currentProjectId) return
     let disposed = false
     const seen = new Set<string>()
     let restored = false
+    let asked = 0
+    let shown = 0
     const refresh = async () => {
+      const turn = ++asked
+      // Aparte: si falla, las pestañas del proyecto actual se refrescan igual.
+      void fetch('/api/dev-processes/all')
+        .then(async (response) => {
+          if (!response.ok) return
+          const servers = (await response.json()) as DevServer[]
+          // Una respuesta atrasada haría reaparecer un servidor detenido.
+          if (disposed || turn < shown) return
+          shown = turn
+          setAllDevServers(servers)
+        })
+        .catch(() => {})
       try {
         const response = await fetch(
           `/api/dev-processes?project=${encodeURIComponent(currentProjectId)}`,
@@ -967,7 +978,6 @@ export default function App() {
         if (!response.ok) return
         const entries = (await response.json()) as (DevServer & { origin?: 'preview' | 'agent' })[]
         if (disposed) return
-        setDevServers({ projectId: currentProjectId, entries })
         const fresh = entries.filter(
           (entry) => (restored || entry.code === null) && !seen.has(entry.id),
         )
@@ -1042,10 +1052,16 @@ export default function App() {
     devBrowserPanel.current?.querySelector<HTMLInputElement>('[data-dev-browser-address]')?.focus()
   }
   const handleServerLogs = (server: DevServer) => {
-    if (!showCodeTools || !currentProjectId) return
+    const projectId = server.project
+    if (!showCodeTools || !currentProjectId || !projectId) return
     flushSync(() => {
-      if (browserOnly) handleDevLayoutChangeWithoutFocus('split')
-      updateDevTabs(currentProjectId, (state) => ({
+      if (projectId !== currentProjectId) {
+        handleSelectProject(projectId)
+        if (devBrowserLayouts[projectId] === 'browser')
+          setDevBrowserLayouts((layouts) => ({ ...layouts, [projectId]: 'split' }))
+        if (geometry.compact) setRightWorkspaces((opened) => ({ ...opened, [projectId]: false }))
+      } else if (browserOnly) handleDevLayoutChangeWithoutFocus('split')
+      updateDevTabs(projectId, (state) => ({
         tabs: state.tabs.some((tab) => tab.id === server.id)
           ? state.tabs
           : [...state.tabs, { type: 'process', id: server.id, command: server.command }],
@@ -3362,19 +3378,24 @@ export default function App() {
             mode === 'dev' && currentProjectId
               ? {
                   projectId: currentProjectId,
-                  entries: devServers.projectId === currentProjectId ? devServers.entries : [],
+                  entries: allDevServers,
+                  projects: projects.map(({ id, name }) => ({ id, name })),
                   onOpen: (server) => {
-                    if (!server.url) return
-                    if (!rightWorkspaceOpen) rememberRightPanelFocus()
-                    localStorage.setItem(previewUrlKey(currentProjectId), server.url)
-                    void savePreviewUrl(currentProjectId, server.url)
+                    const projectId = server.project
+                    if (!server.url || !projectId) return
+                    if (projectId === currentProjectId && !rightWorkspaceOpen)
+                      rememberRightPanelFocus()
+                    localStorage.setItem(previewUrlKey(projectId), server.url)
+                    // Antes de guardar: después pisaría un cambio de proyecto posterior.
+                    if (projectId !== currentProjectId) handleSelectProject(projectId)
+                    void savePreviewUrl(projectId, server.url)
                       .then(() => {
                         setPreviewRevisions((revisions) => ({
                           ...revisions,
-                          [currentProjectId]: (revisions[currentProjectId] ?? 0) + 1,
+                          [projectId]: (revisions[projectId] ?? 0) + 1,
                         }))
-                        setDevTools((selected) => ({ ...selected, [currentProjectId]: 'browser' }))
-                        setRightWorkspaces((opened) => ({ ...opened, [currentProjectId]: true }))
+                        setDevTools((selected) => ({ ...selected, [projectId]: 'browser' }))
+                        setRightWorkspaces((opened) => ({ ...opened, [projectId]: true }))
                       })
                       .catch(() => {})
                   },

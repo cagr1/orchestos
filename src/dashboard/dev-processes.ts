@@ -54,6 +54,12 @@ export function devProcessInfo(process: Managed) {
 export function listDevProcesses(project: string) {
   return [...processes.values()].filter((entry) => entry.project === project).map(devProcessInfo)
 }
+/** Los servidores vivos de todos los proyectos, para el botón del pie: sin `root`. */
+export function listAllDevServers() {
+  return [...processes.values()]
+    .filter((entry) => entry.code === null)
+    .map((entry) => ({ ...devProcessInfo(entry), project: entry.project }))
+}
 /** Los servidores vivos, con el comando tal como se pidió: lo que Update vuelve a lanzar. */
 export function liveDevServers() {
   return [...processes.values()]

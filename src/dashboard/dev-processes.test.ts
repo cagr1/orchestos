@@ -15,6 +15,7 @@ import {
   devProcessInfo,
   devStartWait,
   getDevProcess,
+  listAllDevServers,
   listDevProcesses,
   projectDevCommand,
   projectServerCandidates,
@@ -718,4 +719,38 @@ test('USO.105.1 qa: Restart right after Stop starts the server again', async () 
   await Promise.all([stopDevProcess(entry, async () => true), restartDevProcess(entry)])
   expect(entry.generation).toBe((generation ?? 0) + 1)
   expect(entry.code).toBeNull()
+})
+
+test('USO.111 the all-projects route lists live servers without root and keeps Stop scoped', async () => {
+  fixture()
+  const { server } = startServer(0)
+  servers.push(server)
+  const base = `http://127.0.0.1:${server.port}/api/dev-processes`
+  const headers = { 'x-orchestos-token': loadOrCreateDashboardToken() }
+  const projectRoot = () => {
+    const root = mkdtempSync(join(tmpdir(), 'uso111-'))
+    roots.push(root)
+    return root
+  }
+  const first = await startDevProcess('uso111-a', projectRoot(), { command: 'sleep 30' })
+  const second = await startDevProcess('uso111-b', projectRoot(), { command: 'sleep 30' })
+
+  const listed = await (await fetch(`${base}/all`, { headers })).json()
+  expect(listed).toMatchObject([
+    { id: first.entry.id, project: 'uso111-a', code: null },
+    { id: second.entry.id, project: 'uso111-b', code: null },
+  ])
+  expect(JSON.stringify(listed)).not.toContain('"root"')
+  expect((await fetch(`${base}/all`, { method: 'POST', headers })).status).toBe(405)
+  expect(
+    (
+      await fetch(`${base}/${second.entry.id}/stop?project=uso63-process`, {
+        method: 'POST',
+        headers,
+      })
+    ).status,
+  ).toBe(404)
+
+  await stopDevProcess(first.entry)
+  expect(listAllDevServers().map(({ project }) => project)).toEqual(['uso111-b'])
 })
