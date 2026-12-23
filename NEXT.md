@@ -7,9 +7,9 @@ y git. Lo lee el arranque (`bun run next`). Sin trampas: una que se repite se vu
 ## Rumbo
 **Alcance (Carlos, 12-16): nada nuevo hasta cerrar `PLAN.md`.** Solo entra lo que nace de un ítem en curso o una regresión;
 lo demás → `IDEAS.md` sin ID. **Objetivo:** igualar a Claude Code. **Prioridad (12-17):** los errores de las pruebas.
-Cerrado 12-23: PROC.7 y los tres fallos de NORTE.2.16. Investigación de verificación: `docs/specs/VER-rumbo.md` § 6.
-La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace siguen sin commit allí. Carlos adelantó los cuatro
-ítems del Browser: van tras NORTE.2.16. Al llegar a la etapa 3, proponerle qué ítems borrar o pasar a `IDEAS.md`, con motivo.
+Cerrado 12-23: PROC.7 (`58dbd8ef`), bloqueo de cierre activo (`74929231`), los tres fallos de NORTE.2.16 (`12b6490b`); CI verde. Investigación de verificación: `docs/specs/VER-rumbo.md` § 6.
+La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace siguen sin commit allí. Al llegar a
+la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con motivo.
 **Tiempos aparcados (Carlos, 12-23):** no se abre trabajo para bajar tiempos hasta que él lo pida; tampoco reescribir en Rust o Go.
 **Principio NAT (12-18):** guiar con meta verificable, no apretar (`docs/done/evidence/DIAG-harness-macro-astra.md`).
 
@@ -17,11 +17,10 @@ La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 **El plan sigue completo y en su orden (Carlos, 12-22).** NORTE.2 es la prueba final, con su lista en `PLAN.md`; no salta ni aplaza nada.
-1. **PROC.7 cerrado (12-23).** `bun run method:report` da el número; el cierre sin evidencia se bloquea. **2026-12-30: PROC.7.1**, revisar falsas alarmas.
+1. **2026-12-30, PROC.7.1:** revisar falsas alarmas del bloqueo con `bun run method:report`.
 2. **NORTE.2.16, fallos cerrados (12-23)**, vistos en vivo. Sigue abierto y aparcado por ser tiempo: las ~10 pasadas de captura y medir los
    2 minutos. No borrar `base-prueba6b.bundle`: lo usa `scripts/norte/compare.mjs`.
-3. **SIGUE: VER.5.5 (Carlos, 12-23), antes del Browser:** una tarea `Done` sin revisar debe verse distinta; pedir criterios; título de la tarjeta.
-   Luego, **Browser (Carlos, 12-22, adelantado):** USO.110 → USO.111 → USO.107 → USO.112.
+3. **SIGUE: VER.5.5 (Carlos, 12-23):** una tarea `Done` sin revisar debe verse distinta; pedir criterios; título de la tarjeta. Luego, **Browser:** USO.110 → USO.111 → USO.107 → USO.112.
 4. **USO.93: una corrida limpia** con dos tareas encadenadas (`docs/done/evidence/PRUEBA6-resultado.md`). Propuesta: los datos
    reales de la web. Si Carlos repite la web desde cero, primero su desglose (`PRUEBA6-pedido.md`; referencia 34 min).
    Abierto: criterio visual sin web "unverified"; Files no se refresca al integrar; `ui-gate ver2-live` sin corrida
