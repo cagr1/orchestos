@@ -1993,7 +1993,7 @@ export function ComposerSubmitButton({
         disabled={canStop ? stopping : busy || sendDisabled}
         className={`p-1.5 rounded-control flex items-center justify-center transition-all ${
           canStop || hasDraft
-            ? 'bg-app-accent text-white hover:opacity-90 shadow-2xs'
+            ? 'bg-app-accent text-app-bg hover:opacity-90 shadow-2xs'
             : 'text-app-muted/40 cursor-not-allowed'
         }`}
         aria-label={canStop ? (stopping ? 'Stopping response' : 'Stop response') : 'Send message'}

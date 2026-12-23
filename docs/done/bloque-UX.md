@@ -49,3 +49,9 @@
   whisper-cli y el modelo>`). Micrófono físico: Carlos, 12-23 ("me entendió bien", "mejoró mucho").
   Texto visible: Dictate, Listening, Transcribing, Setup, Engine, Model, Install, Installing, Install failed, Retry, Mic blocked, No mic, Mic lost,
   Mic failed, No speech, Busy, Too long, Engine failed, Dictation, Español, English, Auto.
+
+
+- [x] **UX.4 — El icono de enviar se ve en todos los temas.** (Cerrado 2026-12-23; pedido de Carlos) El icono era blanco fijo y en Carbon el acento es casi
+  blanco (`#f4f4f5`): desaparecía; en Graphite apenas se leía. `ComposerSubmitButton` usa `text-app-bg`, como los demás botones de acento; vale también para Stop.
+  Gate en vivo: dashboard real en navegador (`ui:gate` temporal), contraste medido: OrchestOS 9,1, Graphite 7,4, Carbon 18,1, Light 3,9 —
+  `docs/done/evidence/UX.4/enviar-4-temas.png`. Sin delegación: una clase; ejecutado por claude-opus-5-6
