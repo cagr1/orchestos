@@ -217,6 +217,81 @@ export function previewLocationMessage(href: string, status: unknown) {
   return { type: 'orchestos:location', href, ok: typeof status === 'number' && status < 400 }
 }
 
+export interface LayerShape {
+  rect: { x: number; y: number; width: number; height: number }
+  position: string
+  backgroundImage: string
+  text: string
+  /** The element is, or contains, an image, video, control or link. */
+  hasContent: boolean
+}
+
+/** A full-screen overlay with nothing in it (grain, tint, an SVG hit outside its strokes) hides what the user points at. */
+export function isEmptyLayer(
+  { rect, position, backgroundImage, text, hasContent }: LayerShape,
+  view: { width: number; height: number },
+): boolean {
+  if (position !== 'fixed' && position !== 'absolute') return false
+  // An absolute photo is the hero's background; a fixed one is a texture over the whole page.
+  if (position === 'absolute' && backgroundImage.includes('url(')) return false
+  const covers =
+    rect.x <= 0 &&
+    rect.y <= 0 &&
+    rect.x + rect.width >= view.width &&
+    rect.y + rect.height >= view.height
+  return covers && !hasContent && !text.trim()
+}
+
+/** A page that draws its own cursor keeps it under the pointer: it would be picked every time. */
+export function isPageCursor(
+  fixedRect: { width: number; height: number } | null,
+  ignoresMouse: () => boolean,
+  followsPointer: () => boolean,
+): boolean {
+  return (
+    !!fixedRect &&
+    fixedRect.width <= 160 &&
+    fixedRect.height <= 160 &&
+    ignoresMouse() &&
+    followsPointer()
+  )
+}
+
+export type Sighting = { left: number; top: number; x: number; y: number; follows?: boolean }
+
+/** Unknown counts as following; standing still while the pointer travels proves it does not. */
+export function sightLayer(before: Sighting | undefined, now: Omit<Sighting, 'follows'>): Sighting {
+  if (!before) return now
+  if (before.follows || before.left !== now.left || before.top !== now.top)
+    return { ...now, follows: true }
+  if (Math.hypot(now.x - before.x, now.y - before.y) > 8) return { ...before, follows: false }
+  return before
+}
+
+export type LayerChoice<T> = { base: T; chosen: T }
+
+/** `stack` goes from the top layer down. A layer chosen with the arrows survives small mouse moves. */
+export function chooseLayer<T>(
+  stack: readonly T[],
+  isEmpty: (el: T) => boolean,
+  previous: LayerChoice<T> | null = null,
+): LayerChoice<T> | null {
+  const base = stack.find((el) => !isEmpty(el)) ?? stack[0]
+  if (base === undefined) return null
+  return previous?.base === base && stack.includes(previous.chosen)
+    ? previous
+    : { base, chosen: base }
+}
+
+export function stepLayer<T>(
+  stack: readonly T[],
+  choice: LayerChoice<T>,
+  step: 1 | -1,
+): LayerChoice<T> {
+  const chosen = stack[stack.indexOf(choice.chosen) + step]
+  return chosen === undefined ? choice : { ...choice, chosen }
+}
+
 if (typeof window !== 'undefined' && window.parent !== window) {
   const reportLocation = () =>
     window.parent.postMessage(
@@ -238,14 +313,19 @@ if (typeof window !== 'undefined' && window.parent !== window) {
   window.addEventListener('load', reportLocation)
   reportLocation()
   let on = false
-  let hovered: Element | null = null
+  let layer: LayerChoice<Element> | null = null
+  let pointer: { x: number; y: number } | null = null
+  // Decorative layers opt out of the mouse; while selecting, every painted element answers.
+  const reachAll = document.createElement('style')
+  // The unused ids only add specificity, to win over the page's own !important.
+  reachAll.textContent = '*:not(#o#o#o){pointer-events:auto!important}'
   const box = document.createElement('div')
   const label = document.createElement('span')
   let captures = 0
   // Like Figma: hover is a blue outline, a picked element keeps a blue tint until it is sent or removed.
   const blue = '#0d99ff'
-  box.style.cssText = `position:fixed;pointer-events:none;border:1.5px solid ${blue};z-index:2147483647;display:none;box-sizing:border-box`
-  label.style.cssText = `position:absolute;left:-1.5px;bottom:100%;margin-bottom:2px;background:${blue};color:white;font:500 11px/16px system-ui,sans-serif;padding:0 5px;border-radius:3px;white-space:nowrap;pointer-events:none`
+  box.style.cssText = `position:fixed;pointer-events:none!important;border:1.5px solid ${blue};z-index:2147483647;display:none;box-sizing:border-box`
+  label.style.cssText = `position:absolute;left:-1.5px;bottom:100%;margin-bottom:2px;background:${blue};color:white;font:500 11px/16px system-ui,sans-serif;padding:0 5px;border-radius:3px;white-space:nowrap;pointer-events:none!important`
   box.append(label)
   const marks = new Map<string, { el: Element; mark: HTMLDivElement }>()
   const observeMarks = new MutationObserver(() => {
@@ -274,7 +354,7 @@ if (typeof window !== 'undefined' && window.parent !== window) {
     if (!marks.size)
       observeMarks.observe(document.documentElement, { childList: true, subtree: true })
     const mark = document.createElement('div')
-    mark.style.cssText = `position:fixed;pointer-events:none;border:2px solid ${blue};background:rgba(13,153,255,0.14);z-index:2147483646;box-sizing:border-box`
+    mark.style.cssText = `position:fixed;pointer-events:none!important;border:2px solid ${blue};background:rgba(13,153,255,0.14);z-index:2147483646;box-sizing:border-box`
     place(mark, el)
     document.documentElement.append(mark)
     marks.get(id)?.mark.remove()
@@ -284,16 +364,93 @@ if (typeof window !== 'undefined' && window.parent !== window) {
   window.addEventListener('resize', placeMarks)
   const setOn = (value: boolean) => {
     on = value
-    hovered = null
+    layer = null
+    pointer = null
     box.style.display = 'none'
-    if (on && !box.isConnected) document.documentElement.append(box)
+    if (on) document.documentElement.append(reachAll, box)
+    else reachAll.remove()
+  }
+  const ignoresMouse = (el: Element) => {
+    reachAll.disabled = true
+    try {
+      return getComputedStyle(el).pointerEvents === 'none'
+    } finally {
+      reachAll.disabled = false
+    }
+  }
+  const fixedAncestor = (el: Element) => {
+    for (let node: Element | null = el; node; node = node.parentElement)
+      if (getComputedStyle(node).position === 'fixed') return node
+    return null
+  }
+  const sightings = new WeakMap<Element, Sighting>()
+  const followsPointer = (el: Element) => {
+    if (!pointer) return false
+    const { left, top } = el.getBoundingClientRect()
+    const sighting = sightLayer(sightings.get(el), { left, top, ...pointer })
+    sightings.set(el, sighting)
+    return sighting.follows !== false
+  }
+  const isEmpty = (el: Element) => {
+    const fixed = fixedAncestor(el)
+    if (
+      fixed &&
+      isPageCursor(
+        fixed.getBoundingClientRect(),
+        () => ignoresMouse(el),
+        () => followsPointer(fixed),
+      )
+    )
+      return true
+    const style = getComputedStyle(el)
+    const content = 'img,picture,video,canvas,iframe,object,embed,input,textarea,select,button,a'
+    return isEmptyLayer(
+      {
+        rect: el.getBoundingClientRect(),
+        position: style.position,
+        backgroundImage: style.backgroundImage,
+        text: el.textContent ?? '',
+        hasContent: el.matches(content) || el.querySelector(content) !== null,
+      },
+      {
+        width: document.documentElement.clientWidth,
+        height: document.documentElement.clientHeight,
+      },
+    )
+  }
+  const showLayer = (stack: Element[]) => {
+    if (!layer) {
+      box.style.display = 'none'
+      return
+    }
+    const el = layer.chosen
+    box.style.display = 'block'
+    const rect = place(box, el)
+    // Near the top edge the label goes below the element instead of being cut off.
+    const below = rect.y < 20
+    // A layer as tall as the page has no room on either side: the label goes inside it.
+    const inside = below && rect.y + rect.height > window.innerHeight - 20
+    label.style.bottom = below ? 'auto' : '100%'
+    label.style.top = inside ? `${Math.max(0, -rect.y)}px` : below ? '100%' : 'auto'
+    label.style.left = inside ? `${Math.max(0, -rect.x)}px` : '-1.5px'
+    label.style.marginTop = below && !inside ? '2px' : '0'
+    const name = el.tagName.toLowerCase() + (el.classList[0] ? `.${el.classList[0]}` : '')
+    label.textContent =
+      stack.length > 1 ? `${name} ↑↓ ${stack.indexOf(el) + 1}/${stack.length}` : name
+  }
+  const pointAt = (x: number, y: number) => {
+    pointer = { x, y }
+    const stack = document.elementsFromPoint(x, y)
+    layer = chooseLayer(stack, isEmpty, layer)
+    showLayer(stack)
+    return layer?.chosen ?? null
   }
   window.addEventListener('message', (event) => {
     if (event.source !== window.parent) return
     if (event.data?.type === 'orchestos:zoom' && validPreviewZoom(event.data.factor)) {
       document.documentElement.style.zoom = String(event.data.factor)
       placeMarks()
-      if (hovered) place(box, hovered)
+      if (layer) place(box, layer.chosen)
       return
     }
     if (event.data?.type === 'orchestos:hard-reload') {
@@ -358,16 +515,7 @@ if (typeof window !== 'undefined' && window.parent !== window) {
   window.addEventListener(
     'mousemove',
     (event) => {
-      if (!on || !(event.target instanceof Element)) return
-      hovered = event.target
-      box.style.display = 'block'
-      const rect = place(box, hovered)
-      // Near the top edge the label goes below the element instead of being cut off.
-      label.style.bottom = rect.y < 20 ? 'auto' : '100%'
-      label.style.top = rect.y < 20 ? '100%' : 'auto'
-      label.style.marginTop = rect.y < 20 ? '2px' : '0'
-      label.textContent =
-        hovered.tagName.toLowerCase() + (hovered.classList[0] ? `.${hovered.classList[0]}` : '')
+      if (on) pointAt(event.clientX, event.clientY)
     },
     true,
   )
@@ -388,11 +536,16 @@ if (typeof window !== 'undefined' && window.parent !== window) {
         }
         return
       }
-      if (!on || !(event.target instanceof Element)) return
+      if (!on) return
       event.preventDefault()
       event.stopPropagation()
       event.stopImmediatePropagation()
-      const target = event.target
+      // Enter on a focused control also clicks, without coordinates.
+      const target =
+        event.detail === 0 && event.target instanceof Element
+          ? event.target
+          : pointAt(event.clientX, event.clientY)
+      if (!target) return
       void pickWithScreenshot(
         target as unknown as PickElement,
         getComputedStyle(target),
@@ -418,9 +571,18 @@ if (typeof window !== 'undefined' && window.parent !== window) {
   window.addEventListener(
     'keydown',
     (event) => {
-      if (on && event.key === 'Escape') {
+      if (!on) return
+      if (event.key === 'Escape') {
         setOn(false)
         window.parent.postMessage({ type: 'orchestos:picker-off' }, '*')
+      } else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && pointer) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        const stack = document.elementsFromPoint(pointer.x, pointer.y)
+        // The page may have scrolled under a still pointer.
+        layer = chooseLayer(stack, isEmpty, layer)
+        if (layer) layer = stepLayer(stack, layer, event.key === 'ArrowDown' ? 1 : -1)
+        showLayer(stack)
       }
     },
     true,

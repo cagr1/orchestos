@@ -402,6 +402,8 @@ export function DevPreviewPanel({
           { type: 'orchestos:picker', on },
           new URL(proxyUrl).origin,
         )
+      // The arrows and Esc belong to the page while selecting.
+      if (on) iframe.current?.focus()
     },
     [proxyUrl],
   )

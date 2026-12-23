@@ -71,7 +71,7 @@ export async function startPreviewProxy(
       }
       if (req.method === 'GET' && incoming.pathname === '/__orchestos/picker.js')
         return new Response(await pickerScript(), {
-          headers: { 'content-type': 'text/javascript' },
+          headers: { 'content-type': 'text/javascript; charset=utf-8' },
         })
       const headers = new Headers(req.headers)
       headers.delete('host')

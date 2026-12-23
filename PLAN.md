@@ -28,10 +28,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### Browser — antes de la etapa 3, tras NORTE.2.16 (Carlos, 2026-12-22)
 
-- [ ] **USO.110 — El selector del Browser alcanza todas las capas.** (GO de Carlos 12-22, excepción al alcance; los cuatro del Browser van
-  en este orden) Anular `pointer-events` al apuntar, saltar capas vacías a pantalla completa y flechas ↑/↓ para cambiar de capa
-  (`src/preview/picker.ts`). Diseño: `docs/reference/browser-anotar-y-servidores-2026-12-22.md` § 1. Gate en vivo: seleccionar la línea dorada de
-  `prueba6c`, bajo `div.grain`.
 - [ ] **USO.111 — El botón del pie muestra los servidores de todos los proyectos.** (GO 12-22) Agrupados por proyecto, el actual primero;
   Open, Logs y Stop por fila; Open de otro proyecto cambia a él. Solo los que lanzó OrchestOS (`listDevProcesses`,
   `DevServersEntry.tsx`). Diseño: el mismo documento § 2. Gate en vivo: dos proyectos con servidor; Stop para solo el suyo.

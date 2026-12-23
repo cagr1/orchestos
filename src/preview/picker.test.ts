@@ -2,10 +2,16 @@ import { expect, test } from 'bun:test'
 import {
   backdropColor,
   captureSelectors,
+  chooseLayer,
   elementPayload,
+  isEmptyLayer,
+  isPageCursor,
+  type LayerShape,
   type PickElement,
   pickWithScreenshot,
   previewLocationMessage,
+  sightLayer,
+  stepLayer,
   uniqueSelector,
   upstreamLinkTarget,
   validPreviewZoom,
@@ -184,4 +190,62 @@ test('VIS.6.3 location messages are ok only for a document served below 400', ()
   expect(previewLocationMessage(href, 200)).toEqual({ type: 'orchestos:location', href, ok: true })
   for (const status of [404, 500, undefined, '200', null])
     expect(previewLocationMessage(href, status).ok).toBe(false)
+})
+
+test('only full-screen overlays without content are skipped', () => {
+  const view = { width: 1000, height: 700 }
+  const grain: LayerShape = {
+    rect: { x: 0, y: 0, width: 1000, height: 700 },
+    position: 'fixed',
+    backgroundImage: 'url("noise.svg")',
+    text: ' ',
+    hasContent: false,
+  }
+  expect(isEmptyLayer(grain, view)).toBe(true)
+  expect(isEmptyLayer({ ...grain, text: 'Accept cookies' }, view)).toBe(false)
+  expect(isEmptyLayer({ ...grain, hasContent: true }, view)).toBe(false)
+  expect(isEmptyLayer({ ...grain, position: 'static' }, view)).toBe(false)
+  expect(isEmptyLayer({ ...grain, position: 'absolute' }, view)).toBe(false)
+  expect(isEmptyLayer({ ...grain, position: 'absolute', backgroundImage: 'none' }, view)).toBe(true)
+  expect(isEmptyLayer({ ...grain, rect: { x: 0, y: 0, width: 1000, height: 60 } }, view)).toBe(
+    false,
+  )
+})
+
+test('only a small fixed element that ignores the mouse is the cursor of the page', () => {
+  const cursor = { width: 16, height: 16 }
+  const yes = () => true
+  const no = () => false
+  expect(isPageCursor(cursor, yes, yes)).toBe(true)
+  expect(isPageCursor(cursor, no, yes)).toBe(false)
+  expect(isPageCursor(cursor, yes, no)).toBe(false)
+  expect(isPageCursor({ width: 1000, height: 60 }, yes, yes)).toBe(false)
+  expect(isPageCursor(null, yes, yes)).toBe(false)
+})
+
+test('a layer that stays put while the pointer travels does not follow it', () => {
+  const first = sightLayer(undefined, { left: 0, top: 0, x: 5, y: 5 })
+  expect(first.follows).toBeUndefined()
+  expect(sightLayer(first, { left: 0, top: 0, x: 7, y: 5 }).follows).toBeUndefined()
+  expect(sightLayer(first, { left: 0, top: 0, x: 30, y: 5 }).follows).toBe(false)
+  const moved = sightLayer(first, { left: 2, top: 0, x: 7, y: 5 })
+  expect(moved.follows).toBe(true)
+  expect(sightLayer(moved, { left: 2, top: 0, x: 30, y: 5 }).follows).toBe(true)
+})
+
+test('the pointer lands under empty layers and the arrows reach every layer', () => {
+  const stack = ['grain', 'line', 'section', 'html']
+  const isEmpty = (el: string) => el === 'grain'
+  const start = chooseLayer(stack, isEmpty)
+  if (!start) throw new Error('No layer chosen')
+  expect(start.chosen).toBe('line')
+  expect(stepLayer(stack, start, -1).chosen).toBe('grain')
+  const lower = stepLayer(stack, start, 1)
+  expect(lower.chosen).toBe('section')
+  expect(chooseLayer(stack, isEmpty, lower)?.chosen).toBe('section')
+  expect(chooseLayer(['title', 'section', 'html'], isEmpty, lower)?.chosen).toBe('title')
+  const last = { base: 'line', chosen: 'html' }
+  expect(stepLayer(stack, last, 1)).toEqual(last)
+  expect(chooseLayer(['grain'], isEmpty)?.chosen).toBe('grain')
+  expect(chooseLayer([], isEmpty)).toBeNull()
 })

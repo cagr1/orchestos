@@ -1449,3 +1449,11 @@ Movidos desde `PLAN.md` el 2026-12-15.
   (409 con motivo, resultado en History; `cbd38838`, `docs/done/evidence/USO.93.4-bordes/`); setup que cambia
   versionados y derivado sin seguimiento no se reproducen (tests de guarda); Apply en modo foto sin commit es la
   decisión NORTE.2.8. VER.5.3 en `bloque-VER.md`. Ejecutado por: Codex (criterio) + Claude Opus 5.5.
+
+- [x] **USO.110 — El selector del Browser alcanza todas las capas.** (GO de Carlos 12-22, excepción al alcance; los cuatro del Browser van
+  en este orden) Anular `pointer-events` al apuntar, saltar capas vacías a pantalla completa y flechas ↑/↓ para cambiar de capa
+  (`src/preview/picker.ts`). Diseño: `docs/reference/browser-anotar-y-servidores-2026-12-22.md` § 1. Gate en vivo: seleccionar la línea dorada de
+  `prueba6c`, bajo `div.grain`.
+  Gate en vivo: línea dorada de prueba6c elegida bajo div.grain, en el dashboard real
+  — `docs/done/evidence/USO.110-live.json`
+  Sin delegación: el cerebro lo hizo con el archivo ya en contexto; qa revisó el diff

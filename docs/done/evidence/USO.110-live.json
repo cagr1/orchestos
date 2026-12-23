@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "uso.110",
+  "command": "node scripts/ui-gate/run.mjs browser-pick-layers",
+  "exitCode": 0,
+  "startedAt": "2026-12-23T15:16:30.691Z",
+  "finishedAt": "2026-12-23T15:16:45.902Z",
+  "head": "92a14bf6565ddd9dce6fb54cd3dfe8be60eb9953",
+  "runsExported": 0
+}
