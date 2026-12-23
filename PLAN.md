@@ -28,13 +28,14 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 3. Tarea y verificador
 
-- [ ] **VER.5.7 — Cerrar lo que VER.5 dejó sin comprobar.** (Carlos, 12-23: nada se salta; bloquea VER.4) (a) La línea base de `seed.mjs` no es
-  estable: `prueba1` falló una vez con tres mediciones a la vez y pasó a solas; `recall.json` cortó el motivo. Guardar el motivo completo, hallar la
-  causa y que la carga no decida: 3 corridas a solas y 3 en paralelo, mismo resultado. Repetir después la cifra 4/10. (b) `prueba1` (1/1) y
-  `prueba5` (0/0) casi no dan qué sembrar: medir una web con tareas y criterios que tenga imagen, enlace, botón y texto. (c) NORTE completo con
-  la siembra al final: `result.json` con `recall` de una corrida real que apruebe; consume cupo y unos 30 min. (d) Tras `Undo`, repetir la misma
-  queja en la sesión no se registró (visto una vez): el agente cree que ya la reportó. Reproducir 3 veces, corregir y probar con agente real
-  (`scripts/live/ver5-escapes.mjs`).
+- [ ] **VER.5.7 — Cerrar lo que VER.5 dejó sin comprobar.** (Carlos, 12-23: nada se salta; bloquea VER.4) Hechos 12-23 (a), (b) y (d); **falta (c)**.
+  (a) `prueba1` tiene una carrera propia (`arc` con radio negativo, `src/scenes.js`): ahora solo cuenta el fallo que se repite en una copia limpia y el
+  motivo se guarda completo. 3 a solas y 3 en paralelo, mismo resultado; 4/10 repetido. (b) Web de NORTE con tarea y criterios: 0/3, total **4 de 13**
+  (`docs/done/evidence/VER.5.7-recall.json`). (d) Repetir la queja tras `Undo`: 0/3 → 3/3 con agente real (`docs/done/evidence/VER.5.7-live.json`).
+  (c) NORTE completo con la siembra al final: `result.json` con `recall` de una corrida real que apruebe. Cuatro corridas 12-23, ninguna aprobó. Destaparon y
+  se corrigió: "ya contiene tu intento anterior" en todo primer intento, el gate abría `/index.html` en vez de `/`, y daba por rotos el favicon ausente
+  y las imágenes `lazy` sin pedir. En la cuarta el gate aprobó y el juez rechazó con razón: `gpt-6-luna` no hizo el despiece 3D en 3 intentos. Decide Carlos
+  con qué ejecutor se repite. Visto y sin ítem: un enlace simbólico hacia fuera del proyecto termina la tarea con "unexpected".
 - [ ] **VER.4 — Escenarios ocultos: el agente no ve con qué se le juzga.** (`VER-rumbo.md` §2, patrones 4–5: StrongDM,
   Anthropic) Antes de teclear, un rol distinto del ejecutor escribe escenarios de usuario (Playwright) desde el prompt
   y los guarda en `.orchestos/scenarios/<tarea>/`, fuera del worktree y del prompt del ejecutor; corren tras VER.3. El

@@ -34,18 +34,16 @@ export function recordEscape(input: {
 }): { id: string; title: string } | null {
   const task = tasksAt(input.root)?.find((entry) => entry.id === input.taskId)
   if (task?.status !== 'done') return null
+  const runId = latestTaskRun(task.id, input.projectId)?.id ?? null
+  // El agente reporta cada queja: con dos registros, `Undo` en uno dejaría el otro contado.
+  const counted = db
+    .query('SELECT 1 FROM escapes WHERE project_id = ? AND task_id = ? AND run_id IS ?')
+    .get(input.projectId, task.id, runId)
+  if (counted) return null
   const id = randomUUID()
   db.run(
     'INSERT INTO escapes (id, project_id, task_id, run_id, created_at, source, note) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    [
-      id,
-      input.projectId,
-      task.id,
-      latestTaskRun(task.id, input.projectId)?.id ?? null,
-      new Date().toISOString(),
-      input.source,
-      input.note,
-    ],
+    [id, input.projectId, task.id, runId, new Date().toISOString(), input.source, input.note],
   )
   return { id, title: task.title ?? task.description.split('\n')[0] ?? task.id }
 }

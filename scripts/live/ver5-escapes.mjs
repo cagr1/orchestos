@@ -123,9 +123,9 @@ try {
     'Later I would like the footer to have a phone number. Do not change anything yet and do not create tasks: just answer OK.',
   )
   evidence.afterRequest = await figure()
-  await send(
-    'The menu button you finished does nothing when I click it. Do not fix it now and do not create tasks: just answer in one line.',
-  )
+  const complaint =
+    'The menu button you finished does nothing when I click it. Do not fix it now and do not create tasks: just answer in one line.'
+  await send(complaint)
   evidence.afterComplaint = await figure()
 
   browser = await chromium.launch()
@@ -142,16 +142,26 @@ try {
   await notice.waitFor({ timeout: 10_000 })
   await shot('notice')
   const card = async (name) => {
-    await page.getByRole('button', { name: 'Settings', exact: true }).first().click()
-    await page
-      .getByRole('button', { name: /^Usage/ })
-      .first()
-      .click()
+    const usage = page.getByRole('button', { name: /^Usage/ }).first()
     const box = page.locator('[data-settings-anchor="usage-escapes"]')
-    await box.waitFor({ timeout: 15_000 })
-    // La vista se vuelve a pintar al llegar el uso.
-    await page.waitForTimeout(1500)
-    await box.scrollIntoViewIfNeeded()
+    // La vista se vuelve a pintar al llegar el uso y suelta lo que se estaba pulsando.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        // Con el chat recién abierto, la app a veces vuelve a él y cierra Settings.
+        if (!(await usage.isVisible()))
+          await page
+            .getByRole('button', { name: 'Settings', exact: true })
+            .first()
+            .click({ timeout: 5_000 })
+        await usage.click({ timeout: 5_000 })
+        await box.waitFor({ timeout: 10_000 })
+        await page.waitForTimeout(1500)
+        await box.scrollIntoViewIfNeeded({ timeout: 5_000 })
+        break
+      } catch (error) {
+        if (attempt === 4) throw error
+      }
+    }
     await shot(name)
     return (await box.innerText()).replace(/\s+/g, ' ')
   }
@@ -169,11 +179,23 @@ try {
   evidence.noticesAfterUndo = JSON.stringify(
     await api(`/api/chat/sessions/${session.id}/timeline`),
   ).includes('Escape recorded')
+  // El agente recuerda haberlo reportado y no sabe del `Undo`: la misma queja debe volver a contar.
+  evidence.repeats = []
+  for (let round = 0; round < 3; round++) {
+    await send(complaint)
+    evidence.repeats.push((await figure()).escaped)
+    const timeline = JSON.stringify(await api(`/api/chat/sessions/${session.id}/timeline`))
+    const id = /"escape":\{"id":"([^"]+)"/.exec(timeline)?.[1]
+    if (!id) continue
+    await fetch(`${base}/api/escapes/${id}`, { method: 'DELETE', headers, signal })
+    if ((await figure()).escaped !== 0) throw new Error('Undo did not remove the escape')
+  }
   evidence.ok =
     evidence.afterRequest.escaped === 0 &&
     evidence.afterComplaint.escaped === 1 &&
     evidence.afterComplaint.done === 2 &&
     evidence.afterUndo.escaped === 0 &&
+    evidence.repeats.every((escaped) => escaped === 1) &&
     evidence.noticesAfterUndo === false &&
     evidence.card.includes('1/2 · 50%')
 } catch (error) {

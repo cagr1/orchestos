@@ -328,13 +328,16 @@ export async function runLadder(root, tasks, outDir) {
       checks.set(JSON.stringify([check.cmd, check.cwd, check.expect_exit]), check)
     const web = detectWeb(root)
     const pages = web.kind === 'static' ? servedTaskWebPages(task.output, web.dir, root) : undefined
+    const criteria = webCriteria(task.acceptance_criteria, pages)
+    // Sin HTML propio ni criterios todas miran la portada: con el mismo comando se comprueba una vez.
+    const landing = !criteria.length && !task.output.some((file) => /\.html?$/i.test(file))
     for (const check of webVerifyChecksFor(
       root,
       outDir,
       base.some((entry) => /\brun build$/.test(entry.cmd)),
-      webCriteria(task.acceptance_criteria, pages),
+      criteria,
       pages,
-      web.kind === 'build' ? task.output : undefined,
+      web.kind === 'build' && !landing ? task.output : undefined,
     ))
       webChecks.set(check.cmd, { ...check, task: task.id })
     for (const criterion of resolveFileCriteria(task.acceptance_criteria, root)) {
@@ -351,17 +354,49 @@ export async function runLadder(root, tasks, outDir) {
     const environment = environmentFailure(result)
     if (!environment && result.exitCode === (check.expect_exit ?? 0)) continue
     const output = `${result.stdout}\n${result.stderr}`.replaceAll(root, '.').trim()
-    let by = check.cmd.replaceAll(root, '.')
+    let by = `${check.cwd ? `${check.cwd}: ` : ''}${check.cmd.replaceAll(root, '.')}`
+    let findings
     if (check.cmd.includes('verify-web.ts')) {
       const criteria = [...output.matchAll(/^CRITERION (\d+) FAIL (\w+ "[^"\n]*")/gm)].map(
         (match) => `${check.task} criterion ${match[1]} ${match[2]}`,
       )
-      const error = /^ERROR .*/m.exec(output)?.[0]
+      const errors = [...output.matchAll(/^ERROR .*/gm)].map((match) => match[0])
+      const error = errors[0]
+      findings = [...criteria, ...errors]
       by = criteria.length ? criteria.join('; ') : `verify-web${error ? `: ${error}` : ''}`
     }
-    failures.push({ by, reason: environment ?? output.slice(-600), environment })
+    failures.push({ by, reason: environment ?? output, environment, findings })
   }
   return failures
+}
+
+/** Las medidas cambian entre dos corridas del mismo fallo (`radius (-2.24)`, `×3`); el nombre de un archivo, no. */
+const signature = (text) =>
+  text.replace(/ \(×\d+\)$/, '').replace(/(?<=[\s(])-?\d+\.\d+(?=[\s),;.]|$)/g, '#')
+const signatures = (failure) =>
+  (failure.findings?.length ? failure.findings : [failure.by]).map(signature)
+
+/**
+ * Solo cuenta el fallo que se repite: una web con una carrera propia falla según la carga de la
+ * máquina, y eso haría roto un proyecto sano o cazado un fallo que nadie vio. `run` parte de una
+ * copia limpia: lo que el primer intento deje escrito cambiaría el segundo.
+ */
+export async function confirmedFailures(run) {
+  const first = await run()
+  if (!first.length) return { failures: [], intermittent: [] }
+  const second = await run()
+  // Un reintento que muere por el entorno no confirma nada: queda como error, no como cazado.
+  const environment = second.filter((failure) => failure.environment)
+  const seen = new Set(second.filter((failure) => !failure.environment).flatMap(signatures))
+  const repeats = (failure) => signatures(failure).some((entry) => seen.has(entry))
+  if (environment.length && !first.some(repeats)) return { failures: environment, intermittent: [] }
+  return {
+    failures: first.filter(repeats).map((failure) => {
+      const same = failure.findings?.filter((entry) => seen.has(signature(entry)))
+      return same?.length && !failure.environment ? { ...failure, by: same.join('; ') } : failure
+    }),
+    intermittent: first.filter((failure) => !repeats(failure)),
+  }
 }
 
 export async function loadDoneTasks(projectDir, tasksFile) {
@@ -397,6 +432,9 @@ async function inCopy(projectDir, use) {
   }
 }
 
+/** No hay dónde sembrar ese fallo. */
+class Skipped extends Error {}
+
 /**
  * @param {string} projectDir
  * @param {{ tasksFile?: string, out?: string, ladder?: typeof runLadder }} [options]
@@ -413,11 +451,23 @@ export async function seed(projectDir, { tasksFile, out, ladder = runLadder } = 
     skipped: 0,
     errors: 0,
     recall: null,
+    intermittent: [],
     mutations: [],
+  }
+  /** @param {(root: string) => Promise<unknown>} [prepare] */
+  const measure = async (prepare) => {
+    const { failures, intermittent } = await confirmedFailures(() =>
+      inCopy(project, async (root, outDir) => {
+        await prepare?.(root)
+        return ladder(root, tasks, outDir)
+      }),
+    )
+    report.intermittent.push(...intermittent.map(({ by, reason }) => ({ by, reason })))
+    return failures
   }
   let broken
   try {
-    const failures = await inCopy(project, (root, outDir) => ladder(root, tasks, outDir))
+    const failures = await measure()
     if (failures.length)
       broken = failures.map((failure) => `${failure.by}: ${failure.reason}`).join('\n')
   } catch (error) {
@@ -429,21 +479,19 @@ export async function seed(projectDir, { tasksFile, out, ladder = runLadder } = 
     for (const kind of KINDS) {
       const entry = { kind, target: null, status: 'error', by: null, reason: null }
       try {
-        await inCopy(project, async (root, outDir) => {
-          const applied = await mutate(root, kind, hash, tasks)
-          if (applied.skipped) {
-            Object.assign(entry, { status: 'skipped', reason: applied.skipped })
-            return
-          }
-          entry.target = applied.target
-          const failures = await ladder(root, tasks, outDir)
-          const caught = failures.find((failure) => !failure.environment)
-          const failure = caught ?? failures[0]
-          entry.status = caught ? 'caught' : failure ? 'error' : 'missed'
-          if (failure) Object.assign(entry, { by: failure.by, reason: failure.reason })
+        let applied
+        const failures = await measure(async (root) => {
+          applied = await mutate(root, kind, hash, tasks)
+          if (applied.skipped) throw new Skipped(applied.skipped)
         })
+        entry.target = applied.target
+        const caught = failures.find((failure) => !failure.environment)
+        const failure = caught ?? failures[0]
+        entry.status = caught ? 'caught' : failure ? 'error' : 'missed'
+        if (failure) Object.assign(entry, { by: failure.by, reason: failure.reason })
       } catch (error) {
-        Object.assign(entry, { status: 'error', reason: error.message })
+        const status = error instanceof Skipped ? 'skipped' : 'error'
+        Object.assign(entry, { status, reason: error.message })
       }
       report.mutations.push(entry)
     }

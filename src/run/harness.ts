@@ -360,6 +360,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
   let worktree: Worktree | null = null
   let retained = false
   let verifyFirst = false
+  let continuesAttempt = false
   let keepVerifyFirst = () => {}
   const failureStatus = (
     status: TaskResult['status'],
@@ -497,8 +498,12 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       worktree = createdWorktree
       effectiveRoot = worktree.path
       retained = true
-      const fork = verifyRequested && resumed ? worktreeForkPoint(worktree.path) : null
-      verifyFirst = !!fork && listWorktreeChanges(worktree.path, fork).length > 0
+      const fork = resumed ? worktreeForkPoint(worktree.path) : null
+      const changes = fork ? listWorktreeChanges(worktree.path, fork) : []
+      // Lo que dejó el script de preparación no es trabajo del agente.
+      const prepared = new Set(changes.length ? worktreeSetupArtifacts(worktree.path) : [])
+      continuesAttempt = !!resumed && (!fork || changes.some(({ path }) => !prepared.has(path)))
+      verifyFirst = !!verifyRequested && changes.length > 0
       if (!verifyFirst) {
         t.resume = {
           worktree: worktree.path,
@@ -724,7 +729,8 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     )
     ctx.prompt = {
       system,
-      userContent: t.resume
+      // `t.resume` se llena también con un worktree nuevo, para recuperarlo: no dice que haya un intento.
+      userContent: continuesAttempt
         ? `${userContent}${resumeNote()}`
         : t.saved_attempt
           ? `${userContent}${savedAttemptNote(t.saved_attempt, t.retry_reason ?? '')}`

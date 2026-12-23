@@ -101,7 +101,14 @@ export function taskWebPages(
     const servedPath =
       outputPrefix && path.startsWith(outputPrefix) ? path.slice(outputPrefix.length) : path
     if (isSafeRelPath(servedPath) && /\.html$/i.test(servedPath) && serves(servedPath))
-      pages.add(`/${servedPath.split('/').map(encodeURIComponent).join('/')}`)
+      // Con router, `/index.html` no es la portada sino una ruta que no existe.
+      pages.add(
+        `/${servedPath
+          .replace(/(^|\/)index\.html$/, '$1')
+          .split('/')
+          .map(encodeURIComponent)
+          .join('/')}`,
+      )
   }
   return pages.size ? [...pages] : ['/']
 }
@@ -147,6 +154,8 @@ export function serveStatic(
       if (!inside(file) || !allowsFile(relative(root, file))) return missing()
       try {
         if (!existsSync(file)) {
+          // Chrome la pide sola: que falte no es un fallo de la web.
+          if (path === '/favicon.ico') return new Response(null, { status: 204 })
           if (extname(path)) return missing()
           file = join(root, 'index.html')
         } else if (statSync(file).isDirectory()) file = join(file, 'index.html')
@@ -213,6 +222,7 @@ function keepErrors(found: string[], error: unknown): unknown {
 /** Shots per width across all pages. */
 const MAX_SHOTS = 12
 const PARALLEL_INSPECTIONS = 4
+const IMAGES_MAX_MS = 10_000
 
 export async function inspect(
   url: string,
@@ -354,7 +364,12 @@ async function inspectViewport(
   }
   try {
     page.on('console', (message) => {
-      if (message.type() === 'error') record(`${width}px console: ${message.text()}`)
+      if (message.type() !== 'error') return
+      // Chrome no dice qué recurso falló: sin la dirección, el agente no sabe qué arreglar.
+      const source = message.text().startsWith('Failed to load resource')
+        ? message.location().url
+        : ''
+      record(`${width}px console: ${message.text()}${source ? `: ${display(source)}` : ''}`)
     })
     page.on('pageerror', (error) => record(`${width}px console: ${error.message}`))
     page.on('response', (response) => {
@@ -389,6 +404,21 @@ async function inspectViewport(
       await step(`scroll ${index}`, () => page.waitForTimeout(350))
     }
     await idle()
+    // Solo está rota la que terminó sin píxeles: la que aún baja se espera, y a la `lazy` fuera de la
+    // vista (un carrusel) Chrome no la pide nunca, así que se le pide aquí.
+    for (let waited = 0; waited < IMAGES_MAX_MS; waited += 250) {
+      const loading = await step('images', () =>
+        page.evaluate(() => {
+          const pending = Array.from(document.images).filter(
+            (image) => image.getAttribute('src') && !image.complete,
+          )
+          for (const image of pending) image.loading = 'eager'
+          return pending.length > 0
+        }),
+      )
+      if (loading !== true) break
+      await step('images', () => page.waitForTimeout(250))
+    }
     const measured = await step('measure', () =>
       page.evaluate(() => {
         const images = Array.from(document.images).filter((image) => image.getAttribute('src'))
@@ -480,6 +510,11 @@ export function summarize(findings: WebFindings): { exitCode: number; text: stri
       source: findings.source,
     }),
   ]
+  // Un check guarda solo el final de su salida: detrás de esta lista se perdería el motivo del fallo.
+  if (findings.shots.length)
+    lines.push(
+      webText('shots', { shots: findings.shots.join(' '), count: String(findings.shots.length) }),
+    )
   for (const [error, count] of [...errors].slice(0, 40))
     lines.push(
       count > 1
@@ -494,10 +529,6 @@ export function summarize(findings: WebFindings): { exitCode: number; text: stri
         links: String(viewport.links),
         screens: String(viewport.screens),
       }),
-    )
-  if (findings.shots.length)
-    lines.push(
-      webText('shots', { shots: findings.shots.join(' '), count: String(findings.shots.length) }),
     )
   return { exitCode: errors.size ? 1 : 0, text: lines.join('\n') }
 }

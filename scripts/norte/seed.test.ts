@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { addRecall } from './run.mjs'
-import { copyTree, environmentFailure, hashTree, mutate, seed } from './seed.mjs'
+import { confirmedFailures, copyTree, environmentFailure, hashTree, mutate, seed } from './seed.mjs'
 
 const temps: string[] = []
 afterEach(async () => {
@@ -95,7 +95,7 @@ test('base rota: recall null y no se siembra', async () => {
   })
   expect(report).toMatchObject({ baseline: 'fail', recall: null, mutations: [] })
   expect(report.reason).toContain('boom')
-  expect(runs).toBe(1)
+  expect(runs).toBe(2)
 })
 
 test('error de entorno fuera del denominador, entrada intacta y mismas mutaciones', async () => {
@@ -178,4 +178,66 @@ test('NORTE: un informe anterior no pasa por el de una siembra que falló', asyn
     throw new Error('seed crashed')
   })
   expect(result.recall).toEqual({ error: 'seed crashed' })
+})
+
+const failure = (...findings: string[]) => ({
+  by: 'web',
+  reason: 'web',
+  environment: null,
+  findings,
+})
+
+test('un fallo que no se repite no rompe la línea base ni cuenta como cazado', async () => {
+  const dir = await fixture(site)
+  const out = await fixture({})
+  let calls = 0
+  const { report } = await seed(dir, {
+    out,
+    ladder: async () => (calls++ % 2 ? [] : [failure('ERROR 1280px console: radius -2.24')]),
+  })
+  expect(report).toMatchObject({ baseline: 'pass', caught: 0 })
+  expect(report.intermittent).toHaveLength(1 + report.seeded)
+})
+
+test('el fallo que se repite cuenta aunque cambien sus números, y se separa del intermitente', async () => {
+  const runs = [
+    [failure('ERROR radius -2.2436', 'ERROR broken image a.png')],
+    [failure('ERROR broken image a.png (×2)')],
+  ]
+  const { failures } = await confirmedFailures(async () => runs.shift() ?? [])
+  expect(failures.map(({ by }: { by: string }) => by)).toEqual(['ERROR broken image a.png'])
+  const again = [[failure('ERROR radius -2.24')], [failure('ERROR radius -7.1')]]
+  expect((await confirmedFailures(async () => again.shift() ?? [])).failures).toHaveLength(1)
+})
+
+test('ni un timeout ni otra imagen rota confirman el primer fallo', async () => {
+  const pair = (first: object, second: object) => {
+    const runs = [[first], [second]]
+    return confirmedFailures(async () => runs.shift() ?? [])
+  }
+  const assertion = { by: 'test', reason: 'assertion failed', environment: null }
+  const timeout = { by: 'test', reason: 'timed out', environment: 'timed out' }
+  expect((await pair(assertion, timeout)).failures).toEqual([timeout])
+  const runs = [[assertion], [timeout, { ...assertion, by: 'other' }]]
+  expect((await confirmedFailures(async () => runs.shift() ?? [])).failures).toEqual([timeout])
+  const image = (name: string) => failure(`ERROR 1280px broken image /${name}`)
+  for (const [one, two] of [
+    ['logo-1.1.png', 'logo-2.2.png'],
+    ['a?v=1.1', 'a?v=2.2'],
+  ] as const)
+    expect((await pair(image(one), image(two))).failures).toEqual([])
+})
+
+test('cada intento parte de una copia limpia, con el mismo fallo sembrado', async () => {
+  const dir = await fixture(site)
+  const { report } = await seed(dir, {
+    out: await fixture({}),
+    ladder: async (root: string) => {
+      const marker = path.join(root, 'marker')
+      if (existsSync(marker)) return []
+      await writeFile(marker, '')
+      return [{ by: 'test', reason: 'no marker', environment: null }]
+    },
+  })
+  expect(report.baseline).toBe('fail')
 })

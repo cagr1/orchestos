@@ -733,3 +733,28 @@ test('waitForVisibleContent espera a que el texto visible aparezca y se estabili
   await waitForVisibleContent(ready.page, { pollMs: 10 })
   expect(ready.calls()).toBe(2)
 })
+
+test('el motivo va detrás de la lista de capturas: un check solo guarda el final de su salida', () => {
+  const { text } = summarize({ ...findings(['1280px blank page']), shots: ['/tmp/1280-01.png'] })
+  expect(text.indexOf('ERROR 1280px blank page')).toBeGreaterThan(text.indexOf('1280-01.png'))
+})
+
+test('la portada se abre en / y no en /index.html, que con router es una ruta inexistente', () => {
+  const pages = taskWebPages(
+    ['index.html', 'docs/index.html', 'faq.html', 'myindex.html'],
+    () => true,
+  )
+  expect(pages).toEqual(['/', '/docs/', '/faq.html', '/myindex.html'])
+})
+
+test('una web sin favicon.ico no da error por la petición propia del navegador', async () => {
+  const dir = root()
+  writeFileSync(join(dir, 'index.html'), 'hello')
+  const server = serveStatic(dir)
+  try {
+    expect((await fetch(`${server.url}/favicon.ico`)).status).toBe(204)
+    expect((await fetch(`${server.url}/logo.ico`)).status).toBe(404)
+  } finally {
+    server.stop()
+  }
+})

@@ -19,7 +19,7 @@ exports[`claude Dev auto-edit tool descriptions 1`] = `
     "name": "propose_lesson",
   },
   {
-    "description": "Report a finished task that does not work. Call it when the user says something from a done task is broken or missing. Not for new requests or changes of taste.",
+    "description": "Report a finished task that does not work. Call it when the user says something from a done task is broken or missing, every time they say it, even if you already reported it: they may have undone that report. Not for new requests or changes of taste.",
     "name": "report_escape",
   },
   {
@@ -96,7 +96,7 @@ exports[`codex Dev full tool descriptions 1`] = `
     "name": "propose_lesson",
   },
   {
-    "description": "Report a finished task that does not work. Call it when the user says something from a done task is broken or missing. Not for new requests or changes of taste.",
+    "description": "Report a finished task that does not work. Call it when the user says something from a done task is broken or missing, every time they say it, even if you already reported it: they may have undone that report. Not for new requests or changes of taste.",
     "name": "report_escape",
   },
   {
@@ -245,7 +245,7 @@ exports[`project API tool descriptions 1`] = `
     "name": "propose_lesson",
   },
   {
-    "description": "Report a finished task that does not work. Call it when the user says something from a done task is broken or missing. Not for new requests or changes of taste.",
+    "description": "Report a finished task that does not work. Call it when the user says something from a done task is broken or missing, every time they say it, even if you already reported it: they may have undone that report. Not for new requests or changes of taste.",
     "name": "report_escape",
   },
   {

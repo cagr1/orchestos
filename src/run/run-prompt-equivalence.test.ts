@@ -283,10 +283,10 @@ test('resumen y mensajes de verify-web', async () => {
       "exitCode": 1,
       "text": 
     "verify-web: FAIL — dist/ served at 390 and 1280 px
+    shots: a.png b.png (2)
     ERROR boom line (×2)
     ERROR other
-    OK 390px: 1 images, 2 links, 3 screens
-    shots: a.png b.png (2)"
+    OK 390px: 1 images, 2 links, 3 screens"
     ,
     }
   `)

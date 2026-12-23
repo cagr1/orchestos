@@ -1,0 +1,357 @@
+{
+  "note": "q-*: seis a la vez con NORTE en marcha; n-solo*: a solas; q-n8: web de NORTE 8; w4: web de NORTE 2026-12-23T17-28, copia con su tarea marcada done",
+  "runs": [
+    {
+      "run": "q-a",
+      "web": "prueba1",
+      "baseline": "pass",
+      "caught": 1,
+      "seeded": 1,
+      "skipped": 3,
+      "errors": 0,
+      "recall": 1,
+      "mutations": [
+        {
+          "kind": "image",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "route",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "handler",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "text",
+          "target": "\"OK\" in notes/integration-check-4.md",
+          "status": "caught"
+        }
+      ]
+    },
+    {
+      "run": "q-b",
+      "web": "prueba1",
+      "baseline": "pass",
+      "caught": 1,
+      "seeded": 1,
+      "skipped": 3,
+      "errors": 0,
+      "recall": 1,
+      "mutations": [
+        {
+          "kind": "image",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "route",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "handler",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "text",
+          "target": "\"OK\" in notes/integration-check-4.md",
+          "status": "caught"
+        }
+      ]
+    },
+    {
+      "run": "q-c",
+      "web": "prueba1",
+      "baseline": "pass",
+      "caught": 1,
+      "seeded": 1,
+      "skipped": 3,
+      "errors": 0,
+      "recall": 1,
+      "mutations": [
+        {
+          "kind": "image",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "route",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "handler",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "text",
+          "target": "\"OK\" in notes/integration-check-4.md",
+          "status": "caught"
+        }
+      ]
+    },
+    {
+      "run": "n-solo1",
+      "web": "prueba1",
+      "baseline": "pass",
+      "caught": 1,
+      "seeded": 1,
+      "skipped": 3,
+      "errors": 0,
+      "recall": 1,
+      "mutations": [
+        {
+          "kind": "image",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "route",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "handler",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "text",
+          "target": "\"OK\" in notes/integration-check-4.md",
+          "status": "caught"
+        }
+      ]
+    },
+    {
+      "run": "n-solo2",
+      "web": "prueba1",
+      "baseline": "pass",
+      "caught": 1,
+      "seeded": 1,
+      "skipped": 3,
+      "errors": 0,
+      "recall": 1,
+      "mutations": [
+        {
+          "kind": "image",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "route",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "handler",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "text",
+          "target": "\"OK\" in notes/integration-check-4.md",
+          "status": "caught"
+        }
+      ]
+    },
+    {
+      "run": "n-solo3",
+      "web": "prueba1",
+      "baseline": "pass",
+      "caught": 1,
+      "seeded": 1,
+      "skipped": 3,
+      "errors": 0,
+      "recall": 1,
+      "mutations": [
+        {
+          "kind": "image",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "route",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "handler",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "text",
+          "target": "\"OK\" in notes/integration-check-4.md",
+          "status": "caught"
+        }
+      ]
+    },
+    {
+      "run": "q-p6c",
+      "web": "prueba6c",
+      "baseline": "pass",
+      "caught": 2,
+      "seeded": 3,
+      "skipped": 1,
+      "errors": 0,
+      "recall": 0.6666666666666666,
+      "mutations": [
+        {
+          "kind": "image",
+          "target": "assets/img/verde-entero.png",
+          "status": "caught"
+        },
+        {
+          "kind": "route",
+          "target": "historia.html: index.html",
+          "status": "caught"
+        },
+        {
+          "kind": "handler",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "text",
+          "target": "index.html: <h1> \"FELICIDAD\"",
+          "status": "missed"
+        }
+      ]
+    },
+    {
+      "run": "q-p4",
+      "web": "Prueba4",
+      "baseline": "pass",
+      "caught": 2,
+      "seeded": 4,
+      "skipped": 0,
+      "errors": 0,
+      "recall": 0.5,
+      "mutations": [
+        {
+          "kind": "image",
+          "target": "assets/929a35_6a8811b50a9b9169f08a5537_Lease_Capacity_For_Your_Network-p-1600.avif",
+          "status": "missed"
+        },
+        {
+          "kind": "route",
+          "target": "faq.html: faq.html",
+          "status": "caught"
+        },
+        {
+          "kind": "handler",
+          "target": "index.html:1021 addEventListener('mouseup')",
+          "status": "missed"
+        },
+        {
+          "kind": "text",
+          "target": "\"s-footer\" in faq.html",
+          "status": "caught"
+        }
+      ]
+    },
+    {
+      "run": "q-n8",
+      "web": "web",
+      "baseline": "pass",
+      "caught": 0,
+      "seeded": 3,
+      "skipped": 1,
+      "errors": 0,
+      "recall": 0,
+      "mutations": [
+        {
+          "kind": "image",
+          "target": "public/imagenes/p/motoguadana-3d.webp",
+          "status": "missed"
+        },
+        {
+          "kind": "route",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "handler",
+          "target": "src/components/Pedido.tsx:98 onClick",
+          "status": "missed"
+        },
+        {
+          "kind": "text",
+          "target": "src/pages/NoEncontrado.tsx: <h1> \"Esta página no existe.\"",
+          "status": "missed"
+        }
+      ]
+    },
+    {
+      "run": "w4/r1",
+      "web": "p",
+      "baseline": "pass",
+      "caught": 0,
+      "seeded": 3,
+      "skipped": 1,
+      "errors": 0,
+      "recall": 0,
+      "mutations": [
+        {
+          "kind": "image",
+          "target": "public/imagenes/ilus/paisaje-loja.webp",
+          "status": "missed"
+        },
+        {
+          "kind": "route",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "handler",
+          "target": "src/App.tsx:6 onClick",
+          "status": "missed"
+        },
+        {
+          "kind": "text",
+          "target": "src/App.tsx: <h1> \"No encontramos esa página.\"",
+          "status": "missed"
+        }
+      ]
+    },
+    {
+      "run": "w4/r2",
+      "web": "p",
+      "baseline": "pass",
+      "caught": 0,
+      "seeded": 3,
+      "skipped": 1,
+      "errors": 0,
+      "recall": 0,
+      "mutations": [
+        {
+          "kind": "image",
+          "target": "public/imagenes/ilus/paisaje-loja.webp",
+          "status": "missed"
+        },
+        {
+          "kind": "route",
+          "target": null,
+          "status": "skipped"
+        },
+        {
+          "kind": "handler",
+          "target": "src/App.tsx:6 onClick",
+          "status": "missed"
+        },
+        {
+          "kind": "text",
+          "target": "src/App.tsx: <h1> \"No encontramos esa página.\"",
+          "status": "missed"
+        }
+      ]
+    }
+  ]
+}
