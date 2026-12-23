@@ -7,7 +7,8 @@ y git. Lo lee el arranque (`bun run next`). Sin trampas: una que se repite se vu
 ## Rumbo
 **Alcance (Carlos, 12-16): nada nuevo hasta cerrar `PLAN.md`.** Solo entra lo que nace de un ítem en curso o una regresión;
 lo demás → `IDEAS.md` sin ID. **Objetivo:** igualar a Claude Code. **Prioridad (12-17):** los errores de las pruebas.
-Cerrado 12-23: PROC.7 (`58dbd8ef`), bloqueo de cierre activo (`74929231`), los tres fallos de NORTE.2.16 (`12b6490b`); CI verde. Investigación de verificación: `docs/specs/VER-rumbo.md` § 6.
+Cerrado 12-23: PROC.7 (`58dbd8ef`), bloqueo de cierre activo (`74929231`), los tres fallos de NORTE.2.16 (`12b6490b`), VER.5.5 (`aa6fa801`,
+`30aa2146`); CI verde. Falta que Carlos pulse Update en el 4242 para verlo (a mano se perdería su servidor de `prueba6c`). Investigación de verificación: `docs/specs/VER-rumbo.md` § 6.
 La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace siguen sin commit allí. Al llegar a
 la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con motivo.
 **Tiempos aparcados (Carlos, 12-23):** no se abre trabajo para bajar tiempos hasta que él lo pida; tampoco reescribir en Rust o Go.
@@ -20,7 +21,7 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
 1. **2026-12-30, PROC.7.1:** revisar falsas alarmas del bloqueo con `bun run method:report`.
 2. **NORTE.2.16, fallos cerrados (12-23)**, vistos en vivo. Sigue abierto y aparcado por ser tiempo: las ~10 pasadas de captura y medir los
    2 minutos. No borrar `base-prueba6b.bundle`: lo usa `scripts/norte/compare.mjs`.
-3. VER.5.5 cerrado (12-23). **SIGUE, Browser:** USO.110 → USO.111 → USO.107 → USO.112.
+3. **SIGUE, Browser:** USO.110 → USO.111 → USO.107 → USO.112.
 4. **USO.93: una corrida limpia** con dos tareas encadenadas (`docs/done/evidence/PRUEBA6-resultado.md`). Propuesta: los datos
    reales de la web. Si Carlos repite la web desde cero, primero su desglose (`PRUEBA6-pedido.md`; referencia 34 min).
    Abierto: criterio visual sin web "unverified"; Files no se refresca al integrar; `ui-gate ver2-live` sin corrida
@@ -32,7 +33,7 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
 ## Decisiones pendientes
 - Lista de la prueba final (`PLAN.md`, NORTE.2): falta el sí de Carlos y qué web se pide; no urge.
 - USO.112 (dibujar): ¿sumar elipse y ~3 colores a lápiz, flecha, rectángulo, texto y borrador? Recomendado: sí; resaltador, no.
-- ¿Borrar 4 worktrees del 12-17/18 ya integrados? `nat-codex-manual-roots`, `nat-reparto-capacidad`,
+- ¿Borrar 5 worktrees ya integrados? `ver-5-5-sin-revisar` (12-23) y, del 12-17/18, `nat-codex-manual-roots`, `nat-reparto-capacidad`,
   `ver-juez-imagenes`, `ver-rol-orquestador`.
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` junto a USO.107 (Browser).
 - ¿Borrar los rastros de prueba 12-17/18? Mensajes "PRUEBA-DESAPARECE" (chat general y prueba1), 2 sesiones
