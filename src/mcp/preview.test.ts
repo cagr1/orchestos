@@ -65,6 +65,9 @@ class FixturePage extends EventEmitter {
     this.closed = true
   }
   clicked?: { selector?: string; text?: string; timeout: number }
+  hovered?: { selector?: string; text?: string; timeout: number }
+  typed: unknown[] = []
+  redirectOnFill?: string
   destination?: string
   fullPage?: boolean
   async route(_pattern: string, handler: (route: Route) => Promise<void>) {
@@ -129,6 +132,17 @@ class FixturePage extends EventEmitter {
         if (this.popup) this.fixtureContext.emit('page', this.popup)
         if (this.destination) await this.goto(this.destination)
       },
+      hover: async ({ timeout }: { timeout: number }) => {
+        this.hovered = { selector, timeout }
+      },
+      fill: async (value: string, { timeout }: { timeout: number }) => {
+        this.typed.push({ selector, value, timeout })
+        if (this.redirectOnFill) this.current = this.redirectOnFill
+      },
+      press: async (key: string, { timeout }: { timeout: number }) => {
+        this.typed.push({ selector, key, timeout })
+        if (this.destination) await this.goto(this.destination)
+      },
     }
   }
   getByText(text: string, options: { exact: boolean }) {
@@ -138,6 +152,9 @@ class FixturePage extends EventEmitter {
         click: async ({ timeout }: { timeout: number }) => {
           this.clicked = { text, timeout }
           if (this.destination) await this.goto(this.destination)
+        },
+        hover: async ({ timeout }: { timeout: number }) => {
+          this.hovered = { text, timeout }
         },
       }),
     }
@@ -247,6 +264,71 @@ test('Preview browser is lazy, injectable, bounded and closed on stdin end', asy
   }
 })
 
+test('USO.107 hover and type act on the local page and reject bad input or destinations', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'preview-interact-'))
+  const page = new FixturePage()
+  const session = new PreviewSession(dir, async () => ({
+    page: page as unknown as Page,
+    browser: { close: async () => {} },
+  }))
+  const failed = async (name: string, input: unknown) => (await session.call(name, input)).isError
+  try {
+    writeFileSync(join(dir, 'url'), 'http://localhost:3000/\n')
+    expect(await failed('preview_hover', {})).toBe(true)
+    expect(await failed('preview_hover', { selector: 'a', text: 'Menu' })).toBe(true)
+    expect(await failed('preview_type', { selector: '#q' })).toBe(true)
+    expect(await failed('preview_type', { selector: '', text: 'corn' })).toBe(true)
+    expect(page.current).toBe('about:blank')
+
+    expect(await session.call('preview_hover', { text: 'Menu' })).toEqual({
+      isError: false,
+      content: [{ type: 'text', text: 'http://localhost:3000/' }],
+    })
+    expect(page.hovered).toEqual({ text: 'Menu', timeout: 5000 })
+    expect(await failed('preview_hover', { selector: 'nav' })).toBe(false)
+    expect(page.hovered).toEqual({ selector: 'nav', timeout: 5000 })
+    expect(page.clicked).toBeUndefined()
+
+    expect(await failed('preview_type', { selector: '#q', text: '' })).toBe(false)
+    expect(page.typed).toEqual([{ selector: '#q', value: '', timeout: 5000 }])
+    page.typed = []
+    page.destination = 'http://localhost:3000/results'
+    expect(
+      await session.call('preview_type', { selector: '#q', text: 'corn', submit: true }),
+    ).toEqual({ isError: false, content: [{ type: 'text', text: page.destination }] })
+    expect(page.typed).toEqual([
+      { selector: '#q', value: 'corn', timeout: 5000 },
+      { selector: '#q', key: 'Enter', timeout: 5000 },
+    ])
+    page.destination = 'http://192.168.0.1'
+    expect(await failed('preview_type', { selector: '#q', text: 'corn', submit: true })).toBe(true)
+    expect(page.url()).toBe('http://localhost:3000/results')
+
+    page.typed = []
+    page.destination = undefined
+    page.redirectOnFill = 'https://example.com/'
+    await session.call('preview_navigate', {})
+    expect(
+      await session.call('preview_type', { selector: '#q', text: 'corn', submit: true }),
+    ).toMatchObject({
+      isError: true,
+      content: [{ text: 'preview_type works only on localhost pages' }],
+    })
+    expect(page.typed).toEqual([{ selector: '#q', value: 'corn', timeout: 5000 }])
+
+    page.redirectOnFill = undefined
+    await session.call('preview_navigate', {})
+    page.hovered = undefined
+    const pending = session.call('preview_hover', { selector: 'nav' })
+    await session.close()
+    expect((await pending).isError).toBe(true)
+    expect(page.hovered).toBeUndefined()
+  } finally {
+    await session.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('Preview can navigate to, capture and read the console of a public reference', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'preview-reference-'))
   const page = new FixturePage()
@@ -284,6 +366,16 @@ test('Preview can navigate to, capture and read the console of a public referenc
       content: [{ text: 'preview_click works only on localhost pages' }],
     })
     expect(page.clicked).toBeUndefined()
+    expect(await session.call('preview_hover', { selector: 'a' })).toMatchObject({
+      isError: true,
+      content: [{ text: 'preview_hover works only on localhost pages' }],
+    })
+    expect(page.hovered).toBeUndefined()
+    expect(await session.call('preview_type', { selector: '#q', text: 'corn' })).toMatchObject({
+      isError: true,
+      content: [{ text: 'preview_type works only on localhost pages' }],
+    })
+    expect(page.typed).toEqual([])
   } finally {
     await session.close()
     rmSync(dir, { recursive: true, force: true })

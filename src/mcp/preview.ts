@@ -10,9 +10,11 @@ import { toolText } from '../prompts/tool-text.ts'
 import clickText from '../prompts/tools/preview_click.md' with { type: 'text' }
 import consoleText from '../prompts/tools/preview_console.md' with { type: 'text' }
 import evaluateText from '../prompts/tools/preview_evaluate.md' with { type: 'text' }
+import hoverText from '../prompts/tools/preview_hover.md' with { type: 'text' }
 import navigateText from '../prompts/tools/preview_navigate.md' with { type: 'text' }
 import screenshotText from '../prompts/tools/preview_screenshot.md' with { type: 'text' }
 import scrollText from '../prompts/tools/preview_scroll.md' with { type: 'text' }
+import typeText from '../prompts/tools/preview_type.md' with { type: 'text' }
 import { previewIssues } from './preview-issues.ts'
 import { restoreFixedLayers, stretchFixedLayers } from './preview-layers.ts'
 import { framePreviewSelector } from './preview-screenshot.ts'
@@ -24,6 +26,8 @@ export const PREVIEW_TOOLS = [
   'preview_screenshot',
   'preview_console',
   'preview_click',
+  'preview_hover',
+  'preview_type',
   'preview_scroll',
   'preview_evaluate',
 ] as const
@@ -81,6 +85,29 @@ export function previewToolDefinitions(previewExternal = true) {
       inputSchema: {
         type: 'object',
         properties: { selector: { type: 'string' }, text: { type: 'string' } },
+        additionalProperties: false,
+      },
+    },
+    {
+      name: 'preview_hover',
+      description: toolText(hoverText, 'description'),
+      inputSchema: {
+        type: 'object',
+        properties: { selector: { type: 'string' }, text: { type: 'string' } },
+        additionalProperties: false,
+      },
+    },
+    {
+      name: 'preview_type',
+      description: toolText(typeText, 'description'),
+      inputSchema: {
+        type: 'object',
+        properties: {
+          selector: { type: 'string', minLength: 1 },
+          text: { type: 'string' },
+          submit: { type: 'boolean' },
+        },
+        required: ['selector', 'text'],
         additionalProperties: false,
       },
     },
@@ -688,9 +715,11 @@ export class PreviewSession {
         ? 110
         : name === 'preview_scroll'
           ? 30
-          : name === 'preview_click'
-            ? 12
-            : 10
+          : name === 'preview_type'
+            ? 17
+            : name === 'preview_click' || name === 'preview_hover'
+              ? 12
+              : 10
     const timer = setTimeout(
       () => operation.abort(new Error(`Preview timed out after ${seconds} seconds`)),
       seconds * 1000,
@@ -781,35 +810,56 @@ export class PreviewSession {
         })
       }
       if (name === 'preview_screenshot') return await this.screenshot(input, signal)
+      if (name === 'preview_type') {
+        const args = check(
+          z
+            .object({
+              selector: z.string().min(1),
+              text: z.string(),
+              submit: z.boolean().optional(),
+            })
+            .strict(),
+          input ?? {},
+        )
+        if (!args.ok) throw new Error(args.error)
+        const { selector, text: value, submit } = args.data
+        return text(
+          await this.interact(
+            signal,
+            toolText(typeText, 'localhost only'),
+            async (page, assertLocal) => {
+              const field = page.locator(selector)
+              await field.fill(value, { timeout: 5000 })
+              if (!submit) return
+              assertLocal()
+              await field.press('Enter', { timeout: 5000 })
+            },
+          ),
+        )
+      }
+      const hover = name === 'preview_hover'
+      const template = hover ? hoverText : clickText
       const args = check(
         z
           .object({ selector: z.string().min(1).optional(), text: z.string().min(1).optional() })
           .strict()
           .refine(
             (value) => (value.selector !== undefined) !== (value.text !== undefined),
-            toolText(clickText, 'target'),
+            toolText(template, 'target'),
           ),
         input ?? {},
       )
       if (!args.ok) throw new Error(args.error)
-      if (!this.tab?.navigated) await this.navigate(signal)
-      const tab = await this.open(signal)
-      const { page } = tab
-      this.assertAllowed(tab)
-      if (!localPreviewUrl(page.url())) throw new Error(toolText(clickText, 'localhost only'))
-      tab.blocked = false
-      const target =
-        args.data.selector !== undefined
-          ? page.locator(args.data.selector)
-          : page.getByText(args.data.text ?? '', { exact: false }).first()
-      await target.click({ timeout: 5000 })
-      try {
-        await page.waitForLoadState('networkidle', { timeout: 5000 })
-      } catch (error) {
-        if (!(error instanceof Error) || error.name !== 'TimeoutError') throw error
-      }
-      this.assertAllowed(tab)
-      return text(page.url())
+      const { selector, text: label } = args.data
+      return text(
+        await this.interact(signal, toolText(template, 'localhost only'), async (page) => {
+          const target =
+            selector !== undefined
+              ? page.locator(selector)
+              : page.getByText(label ?? '', { exact: false }).first()
+          await (hover ? target.hover({ timeout: 5000 }) : target.click({ timeout: 5000 }))
+        }),
+      )
     } catch (error) {
       return text(
         this.tab?.blocked
@@ -820,6 +870,32 @@ export class PreviewSession {
         true,
       )
     }
+  }
+
+  /** Acts on the open local page and returns its URL once the network is quiet. */
+  private async interact(
+    signal: AbortSignal,
+    localhostOnly: string,
+    act: (page: Page, assertLocal: () => void) => Promise<void>,
+  ): Promise<string> {
+    if (!this.tab?.navigated) await this.navigate(signal)
+    const tab = await this.open(signal)
+    const { page } = tab
+    const assertLocal = () => {
+      signal.throwIfAborted()
+      this.assertAllowed(tab)
+      if (!localPreviewUrl(page.url())) throw new Error(localhostOnly)
+    }
+    assertLocal()
+    tab.blocked = false
+    await act(page, assertLocal)
+    try {
+      await page.waitForLoadState('networkidle', { timeout: 5000 })
+    } catch (error) {
+      if (!(error instanceof Error) || error.name !== 'TimeoutError') throw error
+    }
+    this.assertAllowed(tab)
+    return page.url()
   }
 
   private async resetBrowser() {

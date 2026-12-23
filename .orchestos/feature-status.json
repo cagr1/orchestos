@@ -20,14 +20,6 @@
       "closedDate": null
     },
     {
-      "id": "USO.107",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "Browser — antes de la etapa 3, tras NORTE.2.16 (Carlos, 2026-12-22)",
-      "title": "El agente pasa el cursor y escribe en el navegador",
-      "status": "open",
-      "closedDate": null
-    },
-    {
       "id": "USO.112",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "Browser — antes de la etapa 3, tras NORTE.2.16 (Carlos, 2026-12-22)",

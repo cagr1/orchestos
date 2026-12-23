@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "uso.107",
+  "command": "bun test src/mcp/preview-live.test.ts -t USO.107",
+  "exitCode": 0,
+  "startedAt": "2026-12-23T15:38:06.852Z",
+  "finishedAt": "2026-12-23T15:38:09.668Z",
+  "head": "a2c8c227c075fd6b34f938fe3dbade9df4b03daa",
+  "runsExported": 0
+}

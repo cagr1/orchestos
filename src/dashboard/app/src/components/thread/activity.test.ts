@@ -398,7 +398,16 @@ test('Open in Dev button is offered only by a tool step, for CLI and API turns',
 })
 
 test('Preview tool labels and safe screenshot markers', () => {
-  for (const name of ['screenshot', 'console', 'click', 'navigate']) {
+  for (const name of [
+    'screenshot',
+    'console',
+    'click',
+    'navigate',
+    'scroll',
+    'evaluate',
+    'hover',
+    'type',
+  ]) {
     for (const prefix of ['', 'mcp__orchestos__']) {
       expect(
         toolLabel(step(1, 'tool_use', { tool: `${prefix}preview_${name}`, detail: '{}' })),
@@ -406,6 +415,9 @@ test('Preview tool labels and safe screenshot markers', () => {
       expect(toolCategory(`${prefix}preview_${name}`)).toBe('web')
     }
   }
+  expect(
+    toolLabel(step(1, 'tool_use', { tool: 'mcp__other__preview_export', target: 'Report' })),
+  ).toBe('Report')
   expect(previewShotName('preview-shot:20261119-143000-001.png')).toBe('20261119-143000-001.png')
   expect(previewShotName('preview-shot:20261119-143000-001.jpg')).toBe('20261119-143000-001.jpg')
   expect(

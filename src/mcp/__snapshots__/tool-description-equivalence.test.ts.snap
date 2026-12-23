@@ -55,6 +55,14 @@ exports[`claude Dev auto-edit tool descriptions 1`] = `
     "name": "preview_click",
   },
   {
+    "description": "Move the mouse over a selector or matching text in the local app Preview and leave it there. To see the open menu or hover state, call preview_screenshot without arguments: url, selector, widths and images: false reload the page.",
+    "name": "preview_hover",
+  },
+  {
+    "description": "Replace the value of the field matching a selector in the local app Preview. submit: true then presses Enter. To see the result, call preview_screenshot without arguments: url, selector, widths and images: false reload the page.",
+    "name": "preview_type",
+  },
+  {
     "description": "Scroll the page or a selected scene with the mouse wheel. Pass one to six progress values from 0 to 1. A pinned scene uses its pin spacer's range. Returns a screenshot and actual progress at each point.",
     "name": "preview_scroll",
   },
@@ -122,6 +130,14 @@ exports[`codex Dev full tool descriptions 1`] = `
   {
     "description": "Click a selector or matching text in the local app Preview.",
     "name": "preview_click",
+  },
+  {
+    "description": "Move the mouse over a selector or matching text in the local app Preview and leave it there. To see the open menu or hover state, call preview_screenshot without arguments: url, selector, widths and images: false reload the page.",
+    "name": "preview_hover",
+  },
+  {
+    "description": "Replace the value of the field matching a selector in the local app Preview. submit: true then presses Enter. To see the result, call preview_screenshot without arguments: url, selector, widths and images: false reload the page.",
+    "name": "preview_type",
   },
   {
     "description": "Scroll the page or a selected scene with the mouse wheel. Pass one to six progress values from 0 to 1. A pinned scene uses its pin spacer's range. Returns a screenshot and actual progress at each point.",
@@ -199,6 +215,14 @@ exports[`project API tool descriptions 1`] = `
   {
     "description": "Click a selector or matching text in the local app Preview.",
     "name": "preview_click",
+  },
+  {
+    "description": "Move the mouse over a selector or matching text in the local app Preview and leave it there. To see the open menu or hover state, call preview_screenshot without arguments: url, selector, widths and images: false reload the page.",
+    "name": "preview_hover",
+  },
+  {
+    "description": "Replace the value of the field matching a selector in the local app Preview. submit: true then presses Enter. To see the result, call preview_screenshot without arguments: url, selector, widths and images: false reload the page.",
+    "name": "preview_type",
   },
   {
     "description": "Scroll the page or a selected scene with the mouse wheel. Pass one to six progress values from 0 to 1. A pinned scene uses its pin spacer's range. Returns a screenshot and actual progress at each point.",

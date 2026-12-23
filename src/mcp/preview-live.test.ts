@@ -123,6 +123,52 @@ tick()
   30_000,
 )
 
+test.skipIf(process.env.ORCHESTOS_PREVIEW_LIVE !== '1')(
+  'USO.107 a hover menu stays open for the capture and a typed form is submitted',
+  async () => {
+    const root = mkdtempSync(join(tmpdir(), 'preview-interact-'))
+    writeFileSync(
+      join(root, 'index.html'),
+      `<!doctype html><title>Shop</title><style>nav ul{display:none}nav:hover ul{display:block}</style>
+<nav><span>Products</span><ul><li>Corn</li></ul></nav>
+<form action="/"><input id="q" name="q" value="old"></form><output></output>
+<script>document.querySelector('output').textContent = new URLSearchParams(location.search).get('q')</script>`,
+    )
+    const session = new PreviewSession(join(root, '.preview'), undefined, { root, task: true })
+    const read = async (expression: string) =>
+      (await session.call('preview_evaluate', { expression })).content[0]
+    const menu = "getComputedStyle(document.querySelector('nav ul')).display"
+    try {
+      await session.call('preview_navigate', {})
+      expect(await read(menu)).toEqual({ type: 'text', text: '"none"' })
+      expect((await session.call('preview_hover', { text: 'Products' })).isError).toBe(false)
+      expect(await read(menu)).toEqual({ type: 'text', text: '"block"' })
+      const shot = await session.call('preview_screenshot', {})
+      expect(shot.content[0]?.type).toBe('image')
+      expect(await read(menu)).toEqual({ type: 'text', text: '"block"' })
+
+      const typed = await session.call('preview_type', { selector: '#q', text: 'corn seed' })
+      expect(typed.isError).toBe(false)
+      expect(await read("document.querySelector('#q').value")).toMatchObject({
+        text: '"corn seed"',
+      })
+      const sent = await session.call('preview_type', {
+        selector: '#q',
+        text: 'bean',
+        submit: true,
+      })
+      expect(sent.content[0]).toMatchObject({ text: expect.stringMatching(/\?q=bean$/) })
+      expect(await read("document.querySelector('output').textContent")).toMatchObject({
+        text: '"bean"',
+      })
+    } finally {
+      await session.close()
+      rmSync(root, { recursive: true, force: true })
+    }
+  },
+  30_000,
+)
+
 test('NORTE.2.16 builds once per session and rebuilds after a source edit', async () => {
   const root = mkdtempSync(join(tmpdir(), 'preview-build-'))
   const site = new PreviewSite(root, true)

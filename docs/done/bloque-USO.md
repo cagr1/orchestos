@@ -1457,3 +1457,14 @@ Movidos desde `PLAN.md` el 2026-12-15.
   Gate en vivo: línea dorada de prueba6c elegida bajo div.grain, en el dashboard real
   — `docs/done/evidence/USO.110-live.json`
   Sin delegación: el cerebro lo hizo con el archivo ya en contexto; qa revisó el diff
+
+- [x] **USO.107 — El agente pasa el cursor y escribe en el navegador.** (Carlos 12-15; GO 12-22) `preview_hover` (selector o texto) y
+  `preview_type` (selector, texto, `submit` pulsa Enter), solo en el preview local y por el mismo camino que `preview_click`
+  (`src/mcp/preview.ts`, `interact`). El menú queda abierto para `preview_screenshot` sin argumentos; con argumentos la página se recarga y
+  la descripción lo dice. Los pasos de `scroll`, `evaluate`, `hover` y `type` salen en el hilo como "Preview …", no como JSON.
+  Gate en vivo: navegador Chromium real, menú que abre con hover y formulario enviado — `docs/done/evidence/USO.107-live.json`. Además,
+  `claude -p` y `codex exec` reales con el servidor MCP: ambos leyeron el dato oculto del menú y el código tras enviar. La API usa las mismas
+  definiciones (`previewApiTools`), sin corrida en vivo; la etiqueta del hilo, solo con test.
+  Sin delegación: el cerebro lo hizo con el archivo ya en contexto; ejecutado por Claude Opus 5.6, revisión qa (Codex): 5 hallazgos, 4 corregidos
+  (Enter tras salir de localhost, acción tras abort y etiqueta ajena, con test rojo→verde; texto de recarga impreciso). Sin cambio: 110 s en la
+  primera llamada, que abre la página, igual que `preview_click`.

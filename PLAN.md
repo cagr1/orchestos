@@ -31,10 +31,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 - [ ] **USO.111 — El botón del pie muestra los servidores de todos los proyectos.** (GO 12-22) Agrupados por proyecto, el actual primero;
   Open, Logs y Stop por fila; Open de otro proyecto cambia a él. Solo los que lanzó OrchestOS (`listDevProcesses`,
   `DevServersEntry.tsx`). Diseño: el mismo documento § 2. Gate en vivo: dos proyectos con servidor; Stop para solo el suyo.
-- [ ] **USO.107 — El agente pasa el cursor y escribe en el navegador.** (Carlos 12-15; GO 12-22) `preview_scroll` ya está y el ancho va en
-  `preview_navigate`/`preview_screenshot`. Faltan `preview_hover` (selector o texto) y `preview_type` (selector, texto, Enter opcional), con la
-  forma de `preview_click` y solo en el preview local. Plantillas, tests, registro en Claude/Codex/API. Diseño: § 3. Gate en
-  vivo: un menú que abre con hover y un formulario enviado. USO.66 (mismo navegador para agente y usuario) queda aparte.
 - [ ] **USO.112 — Dibujar sobre la página y mandarlo al agente.** (GO 12-22) Lápiz, flecha, rectángulo, texto y borrador sobre la página viva;
   el agente recibe imagen con trazos, elementos debajo, texto, URL, ancho y scroll. Primer paso, antes de construir: comprobar
   que la captura de Playwright en el servidor coincide con lo que ve el usuario (scroll animado, menú abierto, sesión). Diseño: § 1.

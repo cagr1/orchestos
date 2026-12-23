@@ -36,7 +36,9 @@ export function previewShotName(output: string | null): string | null {
 }
 
 export function toolLabel(step: TimelineStep): string {
-  const preview = step.tool?.match(/(?:^|__)preview_(screenshot|console|click|navigate)$/)?.[1]
+  const preview = step.tool?.match(
+    /(?:^|__)preview_(screenshot|console|click|navigate|scroll|evaluate|hover|type)$/,
+  )?.[1]
   if (preview) return `Preview ${preview}`
   if (toolCategory(step.tool) === 'commands' && step.detail) {
     const shell = step.detail.match(/^\/bin\/(?:z|ba)?sh -lc (['"])([\s\S]*)\1$/)
