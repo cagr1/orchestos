@@ -42,6 +42,7 @@
   texto editable en el cursor, nunca envía; Setup instala motor y modelo por clic; Settings → Chat → Dictation.
   `POST /api/dictation/prepare` abre el motor al hablar y se cierra al terminar, cancelar o recargar: ~0,35 s tras ✓ en M5,
   ~430 MB solo al hablar, 0 después. Sin voz no se llama al motor (en silencio whisper inventa texto).
+  Ejecutado por: claude-sonnet-5-6 (servidor e interfaz), claude-opus-5-6 (motor y arreglos); qa: gpt-6.2-sol.
   Commits `654638cd`, `0637fa3a`. Windows: descarga, `tar.exe` y transcripción en CI (run 51385878554, ~8 s sin GPU); el
   botón Install no se ha corrido allí. Sin medir en un equipo de 8 GB.
   Gate en vivo: navegador (Playwright) con motor real, `ui:gate dictation` 42/42 (`ORCHESTOS_GATE_WHISPER=<carpeta con
