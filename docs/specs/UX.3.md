@@ -7,6 +7,7 @@ Producto: `docs/specs/UX.md` § 04 y las decisiones de Carlos en `PLAN.md` (UX.3
 - `base` falla palabras; `small` y `small-q5_1` (190 MB) aciertan casi todo en 0,5–1 s; `large-v3-turbo-q5_0` tarda 1,2–2 s y no mejora.
 - Modelo: `ggml-small-q5_1.bin`, sha256 `ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb`.
 - **En silencio todos inventan texto** ("¡Suscríbete!"): sin voz no se llama al motor.
+- Windows (CI, sin GPU): `small-q5_1` 8,2 s, `small` 6,2 s, `large-v3-turbo-q5_0` 37 s; las tres aciertan la frase.
 - `-f -` lee el WAV de stdin; el texto solo sale por stdout con `-otxt -of -`.
 
 ## Contrato (fijo; lo usan las dos partes)
@@ -44,4 +45,4 @@ Envío, cola, adjuntos y comandos del composer; `src/verify`, `src/run`, `script
 ## Se verifica
 - Ejecutor: `bun run typecheck`, Biome y sus tests.
 - Cerebro: `ui:gate dictation` con el WAV `scripts/ui-gate/fixtures/dictation/factura-es.wav` como micrófono de Chromium y el motor real: inserta "número de factura", cero envíos, Escape conserva el borrador, silencio, permiso
-  denegado, cambio de sesión y pistas `ended`, en Chat y Dev. Windows: `.github/workflows/dictation-probe.yml` (se borra al cerrar). Micrófono físico: Carlos.
+  denegado, cambio de sesión y pistas `ended`, en Chat y Dev. Windows: hecho, run 51385878554 (la sonda ya se borró). Micrófono físico: Carlos.

@@ -68,6 +68,11 @@ import {
   type DashboardBuildHandler,
 } from './handlers/dashboard-build.ts'
 import {
+  handleApiDictationGet,
+  handleApiDictationInstall,
+  handleApiDictationPost,
+} from './handlers/dictation.ts'
+import {
   handleApiExplorerFile,
   handleApiExplorerSearch,
   handleApiExplorerTree,
@@ -886,6 +891,11 @@ export async function route(
   if (method === 'POST' && url.pathname === '/api/system/browser/install') {
     return handleApiBrowserInstall()
   }
+  if (method === 'GET' && url.pathname === '/api/dictation') return handleApiDictationGet()
+  if (method === 'POST' && url.pathname === '/api/dictation') return handleApiDictationPost(req)
+  if (method === 'POST' && url.pathname === '/api/dictation/install') {
+    return handleApiDictationInstall()
+  }
   if (method === 'POST' && url.pathname === '/api/system/reset') {
     return withDashboardProject(
       req,
@@ -1025,6 +1035,7 @@ export function startServer(
         (/^\/api\/providers\/[^/]+\/update$/.test(url.pathname) ||
           url.pathname === '/api/dashboard/update' ||
           url.pathname === '/api/chat' ||
+          url.pathname === '/api/dictation' ||
           url.pathname === '/api/verification')
       )
         server.timeout(req, 0)

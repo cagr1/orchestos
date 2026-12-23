@@ -59,7 +59,9 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   transcripción local con whisper.cpp (sin enviar audio afuera; "Setup" si falta el motor, detrás de un
   `ToolchainProbe`) y onda con el acento del tema, no colores nuevos. Micrófono junto a enviar; Listening + m:ss +
   onda por energía real + cancelar/confirmar; inserta texto editable, nunca envía solo; Escape conserva el borrador.
-  Primer paso: muestra real en macOS y Windows antes de fijar modelo. Gate del spec con micrófono físico.
+  Hecho 12-23: whisper.cpp con `ggml-small-q5_1` (190 MB; muestra real en macOS ~0,6 s y en Windows ~8 s sin GPU, run
+  51385878554), Setup con Install, Settings → Chat → Dictation. **Falta para cerrar:** Carlos pulsa Install y dicta con
+  su micrófono en Chat y en Dev. Spec: `docs/specs/UX.3.md`; gate `ui:gate dictation` (`ORCHESTOS_GATE_WHISPER=<carpeta>`).
 - [ ] **USO.66 — Preview muestra la página que maneja el agente.** (2026-11-30, sale de USO.65 punto 3) `preview_*`
   (`src/mcp/preview.ts:55`) lanza Chromium headless propio; Preview es un iframe aparte. Primero, prueba de
   viabilidad: Chromium con `--remote-debugging-port`, endpoint guardado junto a la URL del preview, el dashboard se

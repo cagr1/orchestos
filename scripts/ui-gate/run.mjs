@@ -218,7 +218,7 @@ async function runFlow(name, base, port) {
     }
 
     const flow = await import(`${pathToFileURL(sourcePath).href}?run=${process.pid}-${Date.now()}`)
-    browser = await chromium.launch()
+    browser = await chromium.launch(flow.launchOptions)
     page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
     const expectedHttpErrors = []
     const unexpectedErrors = []

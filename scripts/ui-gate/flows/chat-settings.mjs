@@ -74,8 +74,8 @@ export default async function chatSettings({ page, api, step, shot, visible, hid
     page.getByRole('button', { name: /^(Back to app|Volver a la app)$/ }).click()
   await settings()
   await step(
-    'Settings Chat shows its five rows',
-    (await page.locator('[data-settings-page] [data-settings-row]').count()) === 5,
+    'Settings Chat shows its six rows',
+    (await page.locator('[data-settings-page] [data-settings-row]').count()) === 6,
   )
   const modLabel = await page.evaluate(() =>
     /Mac/.test(navigator.platform) ? '⌘ Enter' : 'Ctrl Enter',

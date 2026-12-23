@@ -39,6 +39,7 @@ test('defaults match the specified chat behavior', () => {
     closeRunningTab: 'ask',
     confirmDelete: true,
     confirmArchive: true,
+    dictationLanguage: 'es',
   })
 })
 

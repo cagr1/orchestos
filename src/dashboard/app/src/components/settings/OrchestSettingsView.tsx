@@ -2568,6 +2568,18 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   ]}
                 />
               </SettingsRow>
+              <SettingsRow data-settings-anchor="chat-dictation" label="Dictation">
+                <SettingsSegmented
+                  value={chatSettings.dictationLanguage}
+                  onChange={(dictationLanguage) => writeChatSettings({ dictationLanguage })}
+                  ariaLabel="Dictation"
+                  options={[
+                    { value: 'es', label: 'Español' },
+                    { value: 'en', label: 'English' },
+                    { value: 'auto', label: 'Auto' },
+                  ]}
+                />
+              </SettingsRow>
               <SettingsRow
                 data-settings-anchor="chat-close-running"
                 label="Closing a working agent's tab"

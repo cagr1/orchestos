@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Hand,
   Loader2,
+  Mic,
   Paperclip,
   PenLine,
   RotateCw,
@@ -56,11 +57,13 @@ import {
   writeComposerEffort,
 } from '../../lib/composer-drafts'
 import { consumeComposerFiles, subscribeComposerFiles } from '../../lib/composer-pending-files'
+import { useDictation } from '../../lib/use-dictation'
 import type { ApprovalMode, ChatAttachment } from '../../types/orchestos'
 import { Button } from '../ui/button'
 import { FileThumbnail } from '../ui/file-thumbnail'
 import { ActionMenuButton } from './ActionMenuButton'
 import { ContextRing } from './ContextRing'
+import { DictationBar } from './DictationBar'
 import { ProviderLogo } from './ProviderLogos'
 
 export function fileReferenceToken(text: string, cursor: number) {
@@ -624,6 +627,20 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
+  const { dictation, state: dictationState } = useDictation({
+    scope: JSON.stringify([queueThread, projectId]),
+    draft: () => readComposerDraft(queueThread),
+    setDraft: setInputText,
+    textarea: textareaRef,
+  })
+  const dictating =
+    dictationState.status === 'requesting' ||
+    dictationState.status === 'listening' ||
+    dictationState.status === 'transcribing'
+  useEffect(() => {
+    if (isShellMode) dictation.cancel()
+  }, [isShellMode, dictation])
+
   useEffect(() => {
     let disposed = false
     void Promise.all([
@@ -815,7 +832,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
       ) === 'send'
     ) {
       e.preventDefault()
-      handleSend()
+      if (!dictating) handleSend()
     } else if (e.key === 'Escape') {
       setShowSlashMenu(false)
       setShowDropdown(false)
@@ -1122,9 +1139,13 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: un envío pendiente no viaja a otro hilo
   useEffect(() => setSendPending(null), [queueThread])
+  // Un envío en espera de una subida mandaría también lo dictado.
+  useEffect(() => {
+    if (dictating) setSendPending(null)
+  }, [dictating])
 
   useEffect(() => {
-    if (!sendPending) return
+    if (!sendPending || dictating) return
     if (sendPending.selectionId !== sendContext?.selectionId) {
       setSendPending(null)
       return
@@ -1577,6 +1598,8 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
           </div>
         )}
 
+        <DictationBar dictation={dictation} state={dictationState} />
+
         {/* Text Input Row with optional Shell Chip */}
         <div className="flex items-start gap-1.5">
           {isShellMode && (
@@ -1625,7 +1648,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
         </div>
 
         {/* Bottom Bar inside Composer */}
-        <div className="flex items-center justify-between pt-2 mt-1 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-y-1 pt-2 mt-1 text-xs">
           {/* Left: Attachment + CLI Selector + Model/Effort Dropdown */}
           <div className="flex min-w-0 items-center gap-1">
             {/* Attachment paperclip */}
@@ -1877,7 +1900,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
           </div>
 
           {/* Right: Context Ring + Send Button */}
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             {context?.pct != null && !Number.isNaN(context.pct) && (
               <ContextRing
                 percent={context.pct}
@@ -1885,14 +1908,36 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                 maxTokens={context.window ?? undefined}
               />
             )}
-            <ComposerSubmitButton
-              busy={busy}
-              onStop={onStop}
-              stopping={stopping}
-              onSend={handleSend}
-              hasDraft={hasDraft}
-              sendDisabled={!hasDraft || (!isShellMode && !modelsReady) || orchestratorLoading}
-            />
+            {!isShellMode && (!dictating || dictationState.status === 'requesting') && (
+              <Tooltip content="Dictate">
+                <button
+                  type="button"
+                  aria-label="Dictate"
+                  onClick={() =>
+                    dictationState.status === 'requesting'
+                      ? dictation.cancel()
+                      : void dictation.start()
+                  }
+                  className="p-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-elevated/60 transition-colors"
+                >
+                  {dictationState.status === 'requesting' ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Mic className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </Tooltip>
+            )}
+            {(!dictating || (busy && onStop)) && (
+              <ComposerSubmitButton
+                busy={busy}
+                onStop={onStop}
+                stopping={stopping}
+                onSend={handleSend}
+                hasDraft={hasDraft}
+                sendDisabled={!hasDraft || (!isShellMode && !modelsReady) || orchestratorLoading}
+              />
+            )}
           </div>
         </div>
         <ComposerCommandStatus

@@ -6,6 +6,7 @@ export type ChatSettings = {
   closeRunningTab: 'ask' | 'stop' | 'keep'
   confirmDelete: boolean
   confirmArchive: boolean
+  dictationLanguage: 'es' | 'en' | 'auto'
 }
 
 export const DEFAULT_CHAT_SETTINGS: ChatSettings = {
@@ -14,6 +15,7 @@ export const DEFAULT_CHAT_SETTINGS: ChatSettings = {
   closeRunningTab: 'ask',
   confirmDelete: true,
   confirmArchive: true,
+  dictationLanguage: 'es',
 }
 
 const STORAGE_KEY = 'orchestos-chat'
@@ -38,6 +40,10 @@ function parseSettings(raw: string | null): ChatSettings {
           : 'ask',
       confirmDelete: typeof record.confirmDelete === 'boolean' ? record.confirmDelete : true,
       confirmArchive: typeof record.confirmArchive === 'boolean' ? record.confirmArchive : true,
+      dictationLanguage:
+        record.dictationLanguage === 'en' || record.dictationLanguage === 'auto'
+          ? record.dictationLanguage
+          : 'es',
     }
   } catch {
     return { ...DEFAULT_CHAT_SETTINGS }
