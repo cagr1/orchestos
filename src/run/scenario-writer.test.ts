@@ -13,7 +13,7 @@ const task = {
 }
 const scenario = {
   title: 'Menu opens',
-  quote: 'The menu button opens',
+  quote: 'The menu button opens the list of dishes',
   steps: [
     { action: 'goto', path: '/' },
     { action: 'click', role: 'button', name: 'Menu' },
@@ -53,6 +53,25 @@ it('keeps valid scenarios, drops an invented quote, and asks from an empty folde
   expect(calls[0]?.entries).toEqual([])
   expect(calls[0]?.text).toContain(task.description)
   expect(existsSync(calls[0]!.cwd)).toBe(false)
+})
+
+it('drops a scenario that expects something its own quote does not say', async () => {
+  const guess = { ...scenario, title: 'Guess', quote: 'The menu button opens' }
+  const filler = 'The page has a long history section with photos. '.repeat(4)
+  const long = `${task.description}. ${filler}`
+  const block = { ...scenario, title: 'Block', quote: long.trim() }
+  const unlinked = {
+    ...scenario,
+    title: 'Unlinked',
+    quote: 'opens the list of dishes',
+  }
+  const { client } = role(async () => JSON.stringify([guess, block, unlinked, scenario]))
+  const taken = await requestScenarios({
+    projectId: PROJECT,
+    task: { ...task, description: long },
+    client,
+  }).take()
+  expect(taken.scenarios.map(({ title }) => title)).toEqual(['Menu opens'])
 })
 
 it('a retry reuses them without a call or a second charge; a new request asks again', async () => {

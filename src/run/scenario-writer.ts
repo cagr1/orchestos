@@ -67,6 +67,25 @@ export function taskScenariosPath(projectId: string, taskId: string): string {
   )
 }
 
+const flat = (value: string) => value.normalize('NFC').replace(/\s+/g, ' ').toLowerCase()
+
+/** Una frase: con un bloque entero del pedido como cita, cualquier texto quedaría dentro. */
+const MAX_QUOTE = 160
+
+/** La cita tiene que unir el botón con su efecto: si falta uno de los dos, el rol adivina a dónde lleva. */
+export function quoteLinksEffect({ quote, steps }: Scenario): boolean {
+  const cited = flat(quote).trim()
+  if (cited.length > MAX_QUOTE) return false
+  const says = (value: string | undefined) =>
+    value === undefined || cited.includes(flat(value).trim())
+  return steps.every((step, index) => {
+    if (step.action === 'click')
+      return steps[index + 1]?.action !== 'expect' || says('text' in step ? step.text : step.name)
+    if (step.action !== 'expect') return true
+    return says('text' in step ? step.text : 'name' in step ? step.name : undefined)
+  })
+}
+
 function readStored(path: string, request: string): Stored | null {
   try {
     const parsed = parseJson(storedSchema, readFileSync(path, 'utf8'))
@@ -115,7 +134,10 @@ export function requestScenarios({
       )
       const raw = parseJson(z.array(z.unknown()), reply.text)
       const { scenarios } = parseScenarios(raw.ok ? raw.data : [], request, files)
-      const clean = parseJson(scenarioListSchema, redactSensitive(JSON.stringify(scenarios)))
+      const clean = parseJson(
+        scenarioListSchema,
+        redactSensitive(JSON.stringify(scenarios.filter(quoteLinksEffect))),
+      )
       store(path, {
         request: key,
         scenarios: clean.ok ? clean.data : [],

@@ -47,3 +47,8 @@ Pruebas: sitio estático en worktree sin URL; la URL guardada del usuario no se 
 con salida larga; cierre del servidor. Rojo antes, verde después. `bunx tsc --noEmit`, Biome, `bun test ./src/mcp
 ./src/verify ./src/chat ./src/run/run-prompt-equivalence.test.ts`. Si el sandbox impide abrir Chromium, dilo: el cerebro
 corre esa parte.
+
+## Pista del cuelgue (12-23, visto en VER.4.2)
+`recovered: 390px / stuck at close` reapareció al llamar `verifyWeb` muchas veces en un mismo proceso Bun (11 pasadas, en serie y de tres en tres): el
+navegador ya no existe y el proceso espera sin CPU. No probado aún: que sea la misma causa en el servidor MCP, que también es un proceso largo.
+Con un proceso por pasada (`scripts/verify-web.ts`) no apareció.

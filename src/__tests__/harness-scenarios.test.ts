@@ -20,7 +20,7 @@ const ROLE_TITLE = 'Okapi site shows its title'
 const ROLE_SCENARIO = {
   title: ROLE_TITLE,
   quote: 'Build the site',
-  steps: [{ action: 'expect', text: 'Site' }],
+  steps: [{ action: 'expect', text: 'site' }],
 }
 const originalFetch = globalThis.fetch
 const originalKey = process.env.OPENROUTER_API_KEY
