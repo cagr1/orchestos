@@ -193,3 +193,14 @@ Movidos desde `PLAN.md` el 2026-12-13.
   Límites: WebSockets a otro origen no se bloquean; un `fetch` propio sin servidor deja `unverified` aunque sea ajeno al paso.
   Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 · qa (gpt-6.2-sol): 5 hallazgos, 3 corregidos con test rojo→verde, 2 descartados (cierre extra
   de hasta 2 s, dentro del total; el `unverified` por petición ajena es la regla "ante la duda").
+
+- [x] **VER.5.7 — Cerrar lo que VER.5 dejó sin comprobar.** (Cerrado 2026-12-23) (a) `prueba1` tiene una carrera propia (`arc` con radio negativo,
+  `src/scenes.js`): ahora solo cuenta el fallo que se repite en una copia limpia y el motivo se guarda completo. 3 a solas y 3 en paralelo, mismo resultado;
+  el 4 de 10 se repitió. (b) Web de NORTE con tarea y criterios: 0/3 (`docs/done/evidence/VER.5.7-recall.json`). (c) NORTE completo aprobado con la siembra al
+  final: 11 min, primer intento, sin intervenciones, 1/3 (`docs/done/evidence/VER.5.7-norte.json`). **Cifra al día: 5 de 16**; botones y `<h1>` sin criterio
+  siguen sin cazarse. (d) Repetir la queja tras `Undo`: 0/3 → 3/3 con agente real (`docs/done/evidence/VER.5.7-live.json`).
+  Errores del producto que salieron en (c), corregidos: "ya contiene tu intento anterior" en todo primer intento en worktree; el gate abría `/index.html` y no
+  `/`; daba por rotos el favicon ausente y las imágenes `lazy` sin pedir; el motivo se cortaba antes de llegar al agente.
+  NORTE con `gpt-6-luna` falló 4 de 4 (dos paradas sin construir, sin despiece 3D); aprobó con `gpt-6.2-sol`, elegido por Carlos para esa corrida
+  (`--executor-model`). El juez aprobó leyendo código: no probó el 3D en el navegador.
+  Ejecutado por: claude-opus-5-6 · qa (Codex): dos rondas, 11 hallazgos, 11 corregidos

@@ -1,0 +1,42 @@
+{
+  "started_at": "2026-12-23T17:41:09.991Z",
+  "minutes": 11.28515,
+  "executor_configured": "codex/gpt-6.2-sol",
+  "verdict": "pass",
+  "tasks": [
+    {
+      "id": "chat-d6d5e6a4-4236-41db-be0c-d68a89dbdbf8",
+      "status": "done",
+      "retryCount": 0,
+      "qaVerdict": "pass"
+    }
+  ],
+  "interventions": [],
+  "build": {
+    "ok": true
+  },
+  "web": [
+    {
+      "width": 390,
+      "brokenImages": [],
+      "failedRequests": [],
+      "pageErrors": []
+    },
+    {
+      "width": 1280,
+      "brokenImages": [],
+      "failedRequests": [],
+      "pageErrors": []
+    }
+  ],
+  "cost_usd": 1.3046607,
+  "recall": {
+    "baseline": "pass",
+    "seeded": 3,
+    "caught": 1,
+    "skipped": 1,
+    "errors": 0,
+    "recall": 0.3333333333333333,
+    "intermittent": []
+  }
+}

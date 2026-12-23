@@ -368,9 +368,13 @@ async function main() {
   // MAX_RUN_MS permite 2 h; NORTE deja 10 min para el turno de chat y QA.
   let timeoutMin = 130
   let dryRun = false
+  let executorModel
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--dry-run') dryRun = true
-    else if (args[i] === '--timeout-min') {
+    else if (args[i] === '--executor-model') {
+      executorModel = args[++i]
+      if (!/^[\w./-]+$/.test(executorModel ?? '')) throw new Error('Invalid --executor-model')
+    } else if (args[i] === '--timeout-min') {
       timeoutMin = Number(args[++i])
       if (!Number.isFinite(timeoutMin) || timeoutMin <= 0) throw new Error('Invalid --timeout-min')
     } else throw new Error(`Unknown argument: ${args[i]}`)
@@ -445,7 +449,20 @@ async function main() {
     run('git', ['checkout', '-B', 'main', BASE_COMMIT], root)
     if (!(await exists(path.join(root, 'orchestos.config.yaml'))))
       throw new Error(`No orchestos.config.yaml at ${BASE_COMMIT}`)
+    if (executorModel) {
+      const config = path.join(root, 'orchestos.config.yaml')
+      const text = await readFile(config, 'utf8')
+      await writeFile(
+        config,
+        text.replace(/(\n {2}executor:\n {4}agent: .*\n {4}model: ).*/, `$1${executorModel}`),
+      )
+      // Sin commit, el árbol sucio frena la primera tarea.
+      const identity = ['-c', 'user.name=norte', '-c', 'user.email=norte@example.invalid']
+      run('git', [...identity, 'commit', '--no-verify', '-qam', 'executor for this run'], root)
+    }
     result.roles = readProjectRoles(root)
+    if (executorModel && result.roles.executor?.model !== executorModel)
+      throw new Error('--executor-model did not reach the config')
     result.executor_configured = label(result.roles.executor)
     const cost = expectedCost(
       await previousResults(path.dirname(output)),
