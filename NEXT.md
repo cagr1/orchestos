@@ -8,7 +8,7 @@ y git. Lo lee el arranque (`bun run next`). Sin trampas: una que se repite se vu
 **Alcance (Carlos, 12-16): nada nuevo hasta cerrar `PLAN.md`.** Solo entra lo que nace de un ítem en curso o una regresión;
 lo demás → `IDEAS.md` sin ID. **Objetivo:** igualar a Claude Code. **Prioridad (12-17):** los errores de las pruebas.
 Cerrado 12-23: PROC.7 (`58dbd8ef`), bloqueo de cierre activo (`74929231`), los tres fallos de NORTE.2.16 (`12b6490b`), VER.5.5 (`aa6fa801`,
-`30aa2146`), USO.107 (`2057afc2`), USO.111 (`0178aacd`), USO.112 (`03f65cf8`), VER.5.4 (`3d2d5b7e`), USO.93 (`164ed967`), VER.5 (`79f7de15`), VER.5.6 (`07a972a3`). Falta que Carlos pulse Update en el 4242 para verlo (a mano se perdería su servidor de `prueba6c`). Investigación de verificación: `docs/specs/VER-rumbo.md` § 6.
+`30aa2146`), USO.107 (`2057afc2`), USO.111 (`0178aacd`), USO.112 (`03f65cf8`), VER.5.4 (`3d2d5b7e`), USO.93 (`164ed967`), VER.5 (`79f7de15`), VER.5.6 (`07a972a3`), VER.5.7 (`9f8dd352`, `e0cec4b6`), USO.66 (`913e81e1`). El 4242 ya corre con todo. Investigación de verificación: `docs/specs/VER-rumbo.md` § 6.
 La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace siguen sin commit allí. Al llegar a
 la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con motivo.
 **Tiempos aparcados (Carlos, 12-23):** no se abre trabajo para bajar tiempos hasta que él lo pida; tampoco reescribir en Rust o Go.
@@ -32,7 +32,7 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
 5. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
 6. **Etapa 3:** VER.5 cerrado 12-23 (recall 4/10: no caza botones muertos ni textos sin criterio) → VER.5.7 cerrado 12-23 (recall 5/16) → **EN CURSO VER.4.2**: código hecho y revisado; falta la medida y verlo en vivo (`docs/specs/VER.4.md` § Estado de VER.4.2) (VER.4.1 cerrado 12-23)
    (spec y decisiones de Carlos en `docs/specs/VER.4.md`; la condición, tener esta cifra, ya se cumple) → VER.6.2 (antes LRN.2; VER.6.1 cerrado 12-23). VER.5.4 y VER.5.6 cerrados 12-23. Visto
-   allí y sin ítem: un `opencode run` que sale con error tras un paso completo cuenta como hecho, y un primer intento fallido no informa su gasto. **Etapa 4:** UX.3 cerrado 12-23 (`654638cd`, `0637fa3a`, `2c1e8959`) → USO.66 cerrado 12-23 (falta verlo con Codex). **Etapa 5:**
+   allí y sin ítem: un `opencode run` que sale con error tras un paso completo cuenta como hecho, y un primer intento fallido no informa su gasto. **Etapa 4:** UX.3 cerrado 12-23 (`654638cd`, `0637fa3a`, `2c1e8959`) → USO.66 cerrado 12-23. **Etapa 5:**
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes
@@ -43,7 +43,7 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
   NORTE se queda como está (`gpt-6-luna` falló 4 de 4; `gpt-6.2-sol` aprobó a la primera). Que un cambio pedido después tarde es otro problema: NORTE.2.16.
 - Vistos en VER.5.7 y sin ítem: un enlace simbólico hacia fuera del proyecto termina la tarea con "unexpected"; Settings a veces se cierra solo con el chat recién abierto. En VER.6.1: el aviso
   "OrchestOS … available" tapa el botón de cerrar del panel de la tarea.
-- **Reparto entre agentes (propuesto 12-23, falta el go de Carlos):** VER.4 → VER.6 (incluye LRN.2) en una sesión; USO.66 en otra (UX.3 cerrado). VER.4: ver sus decisiones en el spec.
+- **Reparto entre agentes (propuesto 12-23, falta el go de Carlos):** VER.4 → VER.6 (incluye LRN.2) en una sesión (UX.3 y USO.66 cerrados). VER.4: ver sus decisiones en el spec.
 - (Carlos, 12-23: puede esperar) GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md`.
 - (Carlos, 12-23: puede esperar) GO para pasar "notas de versión" (`IDEAS.md`) a `PLAN.md`; recomendación: tras el lote de arreglos.
 
@@ -53,6 +53,7 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
 - SEC.2: Codex, modo Manual, Linux, Windows; OpenCode y CLI propios sin sandbox de archivos.
 - USO.70.3: Codex, OpenCode, motor API; contexto, rondas, 3 intentos y error del juez (cupo de Claude: visto en NORTE 6).
 - VER.3.2 con juez Codex leyendo capturas.
+- USO.66 (vista `Live` del Browser) con Codex, OpenCode y motor API; Atrás, Adelante y Recargar actúan sobre la página tapada del usuario.
 - UX.2a con turno real de agente y vista Dev; VER.3.1b Install real y estado Missing; USO.99 con agente real.
 - Gate `model-routing` desfasado desde MET.1.3 (12-08): espera 4 tarjetas y su navegación a Settings › Model routing
   quedó vieja (cae en la página del proyecto). No es regresión de producto.
