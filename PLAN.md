@@ -40,7 +40,8 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   y los guarda en `.orchestos/scenarios/<tarea>/`, fuera del worktree y del prompt del ejecutor; corren tras VER.3. El
   ejecutor ve el requisito en prosa, no el script. Diff que toca tests, checks o config de lint, `.skip`/`.only` o
   asserts borrados → aviso en su sesión (parte de VER.2). Spec: `docs/specs/VER.4.md` (Carlos, 12-23: tras la
-  cifra de VER.5; un escenario fallido solo se muestra).
+  cifra de VER.5; un escenario fallido solo se muestra). VER.4.1 cerrado 12-23 (Carlos: adelantarlo a VER.5.7). Quedan VER.4.2 (el rol
+  que los escribe) y VER.4.3 (tarjeta); su medida espera la cifra de VER.5.7.
 - [ ] **VER.6 — El escape se vuelve escenario, no lección en texto.** (`VER-rumbo.md` §3; patrón 9) Hoy
   `src/instincts/graduate.ts` escribe la lección como línea en `AGENTS.md` (6 instintos, 2 verificados). Un escape de
   VER.5 genera un escenario de VER.4 que se queda en el proyecto y corre en cada tarea siguiente; la línea en texto

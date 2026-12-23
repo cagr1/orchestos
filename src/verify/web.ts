@@ -9,6 +9,10 @@ import { criterionLine, criterionTarget, withDefaultWebPath } from '../run/crite
 import { isSafeRelPath, normalizeRelPath, resolveProjectPath } from '../run/path-policy.ts'
 import { spawnTree, terminateTree } from '../run/process-tree.ts'
 import type { WebCriterion } from '../tasks/schema.ts'
+import { waitForVisibleContent, walkPage } from './page-wait.ts'
+import { runScenarios, type Scenario, type ScenarioResult } from './scenarios.ts'
+
+export { waitForVisibleContent }
 
 type WebProject =
   | { kind: 'build'; pm: string; command: string[] }
@@ -504,67 +508,6 @@ export interface WebCriterionInput {
   criterion: WebCriterion
 }
 
-/**
- * Un loader de entrada tapa la página varios segundos: capturarla antes le muestra al juez solo la animación.
- * Dos formas vistas (Exosat, 12-17): `visibility: hidden` en el contenido (`innerText` lo excluye) y una capa
- * `position: fixed` que cubre la vista. Se espera a texto visible estable y sin esa capa en el centro.
- */
-export async function waitForVisibleContent(
-  page: Pick<Page, 'evaluate' | 'waitForTimeout'>,
-  {
-    pollMs = 500,
-    maxMs = 15_000,
-    signal,
-  }: { pollMs?: number; maxMs?: number; signal?: AbortSignal } = {},
-): Promise<void> {
-  let previous: string | null = null
-  for (let waited = 0; waited <= maxMs; waited += pollMs) {
-    signal?.throwIfAborted()
-    // Una navegación del propio loader destruye el contexto: se vuelve a leer en la siguiente vuelta.
-    const state = await page
-      .evaluate(() => {
-        let covered = false
-        for (
-          let node = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
-          node && node !== document.body;
-          node = node.parentElement
-        ) {
-          const box = node.getBoundingClientRect()
-          if (
-            getComputedStyle(node).position === 'fixed' &&
-            box.width >= innerWidth * 0.9 &&
-            box.height >= innerHeight * 0.9
-          )
-            covered = true
-        }
-        return { text: document.body?.innerText.trim() ?? '', covered }
-      })
-      .catch(() => undefined)
-    signal?.throwIfAborted()
-    if (state !== undefined && typeof (state as { text?: unknown } | null)?.text !== 'string')
-      return
-    if (state) {
-      const { text, covered } = state as { text: string; covered: boolean }
-      if (!covered && text.length > 0 && text === previous) return
-      previous = covered ? null : text
-    }
-    await page.waitForTimeout(pollMs)
-  }
-}
-
-async function walkPage(page: Page, height: number): Promise<void> {
-  await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {})
-  for (let step = 0; step < 60; step++) {
-    const end = await page.evaluate(
-      () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1,
-    )
-    if (end) break
-    await page.evaluate((distance) => window.scrollBy(0, distance), height * 0.85)
-    await page.waitForTimeout(350)
-  }
-  await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {})
-}
-
 function firstLine(error: unknown): string {
   return (error instanceof Error ? error.message : String(error)).split('\n')[0] ?? ''
 }
@@ -725,7 +668,7 @@ export async function buildWeb(
   }
 }
 
-export async function verifyWeb(options: {
+interface VerifyWebOptions {
   root: string
   outDir: string
   build: boolean
@@ -737,7 +680,34 @@ export async function verifyWeb(options: {
   browserTimeoutMs?: number
   inspectionTimeoutMs?: number
   browserCloseTimeoutMs?: number
-}): Promise<{ exitCode: number; text: string }> {
+  /** Informativos: nunca cambian `exitCode` ni `text`. */
+  scenarios?: Scenario[]
+  onScenarios?: (results: ScenarioResult[]) => void
+}
+
+export async function verifyWeb(
+  options: VerifyWebOptions,
+): Promise<{ exitCode: number; text: string }> {
+  const scenarios = options.scenarios ?? []
+  let reported = false
+  const report = (results: ScenarioResult[]) => {
+    reported = true
+    try {
+      options.onScenarios?.(results)
+    } catch {}
+  }
+  const result = await verifyPage(options, report)
+  if (!reported && scenarios.length) {
+    const detail = result.text.split('\n')[0] ?? ''
+    report(scenarios.map(({ title }) => ({ title, status: 'unverified', detail })))
+  }
+  return result
+}
+
+async function verifyPage(
+  options: VerifyWebOptions,
+  report: (results: ScenarioResult[]) => void,
+): Promise<{ exitCode: number; text: string }> {
   const { root, outDir, build, browserTimeoutMs = 300_000, browserCloseTimeoutMs = 5_000 } = options
   const criteria = options.criteria ?? []
   const project = detectWeb(root)
@@ -848,15 +818,27 @@ export async function verifyWeb(options: {
     })
     findings.source = `${relative(root, dir) || '.'}/`
     const summary = summarize(findings)
-    if (criteria.length === 0) return withRecoveries(summary)
-    const judged = await within(
-      evaluateCriteria(server.url, browser, withDefaultWebPath(criteria, pages), pages),
-      remainingMs(),
-    )
-    return withRecoveries({
-      exitCode: summary.exitCode || judged.failed ? 1 : 0,
-      text: [summary.text, ...judged.lines].join('\n'),
-    })
+    let verdict = summary
+    if (criteria.length) {
+      const judged = await within(
+        evaluateCriteria(server.url, browser, withDefaultWebPath(criteria, pages), pages),
+        remainingMs(),
+      )
+      verdict = {
+        exitCode: summary.exitCode || judged.failed ? 1 : 0,
+        text: [summary.text, ...judged.lines].join('\n'),
+      }
+    }
+    if (options.scenarios?.length)
+      report(
+        await runScenarios(server.url, browser, options.scenarios, {
+          outDir,
+          pages,
+          // El cierre del navegador conserva su margen.
+          remainingMs: () => Math.max(0, remainingMs() - browserCloseTimeoutMs),
+        }),
+      )
+    return withRecoveries(verdict)
   } catch (error) {
     return withRecoveries(
       error instanceof BrowserUnavailable

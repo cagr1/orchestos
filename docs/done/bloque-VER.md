@@ -184,3 +184,12 @@ Movidos desde `PLAN.md` el 2026-12-13.
   Gate en vivo: Codex real, cinco casos, con aprobaciones y sin ellas — `docs/done/evidence/VER.5.6-live.json`.
   `qa` (gpt-6.2-sol): dos rondas, 4 hallazgos, 3 corregidos con test rojo→verde; descartado: reanudar sin el registro de la sesión, que Codex no permite.
   Sin delegación: el cerebro lo hizo con el archivo ya en contexto; ejecutado por claude-opus-5-6
+
+- [x] **VER.4.1 — Escenarios: forma, validación y ejecución, sin modelo.** (Cerrado 2026-12-23; hijo de VER.4; Carlos lo adelantó a VER.5.7) `src/verify/scenarios.ts`
+  valida recorridos como datos (cita literal del pedido, 4 de 8 pasos) y los corre en el navegador de `verify-web`: `pass`, `fail` con captura o
+  `unverified`. No cambian el resultado ni salen por stdout, que vuelve al ejecutor. Aún nadie los escribe: VER.4.2.
+  Gate en vivo: navegador real (Chrome), `bun scripts/live/ver4-scenarios.ts`: 7 casos sanos × 5 rondas sin falsas alarmas, 3 fallos sembrados → `fail`, 4
+  dudosos → `unverified`. Sobre copias de `prueba6c` por el CLI, antes de los arreglos de `qa`: 15/15 sanos y 2/2 enlaces muertos cazados.
+  Límites: WebSockets a otro origen no se bloquean; un `fetch` propio sin servidor deja `unverified` aunque sea ajeno al paso.
+  Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 · qa (gpt-6.2-sol): 5 hallazgos, 3 corregidos con test rojo→verde, 2 descartados (cierre extra
+  de hasta 2 s, dentro del total; el `unverified` por petición ajena es la regla "ante la duda").

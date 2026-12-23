@@ -1,6 +1,8 @@
-import { mkdirSync, readdirSync, unlinkSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { parseArgs } from 'node:util'
+import { parseJson } from '../src/boundary/index.ts'
+import { type ScenarioResult, scenarioListSchema } from '../src/verify/scenarios.ts'
 import { verifyWeb } from '../src/verify/web.ts'
 
 const { values } = parseArgs({
@@ -11,11 +13,12 @@ const { values } = parseArgs({
     criteria: { type: 'string' },
     pages: { type: 'string' },
     'page-outputs': { type: 'string' },
+    scenarios: { type: 'string' },
   },
 })
 if (!values.root || !values.out || !isAbsolute(values.root) || !isAbsolute(values.out)) {
   console.error(
-    'Usage: bun scripts/verify-web.ts --root <abs> --out <abs> [--no-build] [--criteria <json>] [--pages <b64:json>] [--page-outputs <b64:json>]',
+    'Usage: bun scripts/verify-web.ts --root <abs> --out <abs> [--no-build] [--criteria <json>] [--pages <b64:json>] [--page-outputs <b64:json>] [--scenarios <file.json>]',
   )
   process.exit(1)
 }
@@ -30,7 +33,25 @@ mkdirSync(values.out, { recursive: true })
 for (const file of readdirSync(values.out, { withFileTypes: true })) {
   if (file.isFile() && file.name.endsWith('.png')) unlinkSync(join(values.out, file.name))
 }
+// Sin salida por consola: la de este script vuelve al ejecutor cuando el check falla.
+const out = values.out
+function writeScenarios(results: ScenarioResult[]) {
+  try {
+    writeFileSync(join(out, 'scenarios.json'), JSON.stringify(results, null, 2))
+  } catch {}
+}
+function readScenarios(path: string) {
+  try {
+    const parsed = parseJson(scenarioListSchema, readFileSync(path, 'utf8'))
+    if (parsed.ok) return parsed.data
+  } catch {}
+  return []
+}
+const scenarios = values.scenarios ? readScenarios(values.scenarios) : undefined
+if (scenarios) writeScenarios([])
 const result = await verifyWeb({
+  scenarios,
+  onScenarios: writeScenarios,
   root: values.root,
   outDir: values.out,
   build: !values['no-build'],

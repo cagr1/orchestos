@@ -37,6 +37,10 @@ que esta capa cubre hoy ~5 % de las corridas. La regla de `PLAN.md` (VER.5) dice
 ## Partes
 VER.4.1 forma, validación y ejecución (sin modelo) → VER.4.2 el rol que los escribe, en paralelo → VER.4.3 tarjeta y registro.
 
+**VER.4.1 hecha (12-23):** `src/verify/scenarios.ts`; `verify-web --scenarios <archivo>` deja `<out>/scenarios.json` y calla en stdout.
+**Para VER.4.2:** el comando de un check fallido vuelve al ejecutor (`src/run/checks.ts`), y con él la ruta de `--scenarios`: quitarla de ese texto. El
+rol debe saber que una ruta de `goto` sin citar en el pedido se descarta y que un `expect` ya visible antes del clic no prueba nada.
+
 ## Verificación
 - Tests: cita inexistente descartada; elemento ausente → `unverified`; expectativa incumplida → `fail`; sin Revisor o sin web → ninguna llamada.
 - En vivo: `prueba6c` con un fallo sembrado que los criterios no ven (menú que no abre en 390) → `fail` con captura; la versión sana, 0 falsas alarmas
