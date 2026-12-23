@@ -36,8 +36,7 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes
-- **Reparto entre agentes (propuesto 12-23, falta el go de Carlos):** VER.4 → VER.6 → LRN.2 en una sesión y UX.3 en otra; no comparten código.
-  El go aprueba también el spec de VER.4.
+- **Reparto entre agentes (propuesto 12-23, falta el go de Carlos):** VER.4 → VER.6 → LRN.2 en una sesión y UX.3 en otra; no comparten código. VER.4: ver sus decisiones en el spec.
 - Lista de la prueba final (`PLAN.md`, NORTE.2): falta el sí de Carlos y qué web se pide; no urge.
 - ¿Borrar 6 worktrees ya integrados? `uso-107` y `ver-5-5-sin-revisar` (12-23) y, del 12-17/18, `nat-codex-manual-roots`, `nat-reparto-capacidad`,
   `ver-juez-imagenes`, `ver-rol-orquestador`.
