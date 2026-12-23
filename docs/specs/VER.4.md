@@ -52,7 +52,9 @@ rol debe saber que una ruta de `goto` sin citar en el pedido se descarta y que u
   - Un reintento que arranca con la primera llamada aún viva pide otra, y la última respuesta pisa el gasto de la primera. Raro (el rol tarda más
     que el ejecutor); arreglo: marca de "en curso" en el archivo.
   - La tarjeta no dice qué paso falló ni enlaza su captura → VER.4.3.
-- **Falta:** la medida con `scripts/live/ver42-recall.mjs` (Revisor real sobre la última web de NORTE: 5 pasadas sanas y un `onClick` anulado cada
+- **Medida 12-23:** primera versión del prompt, 1 de 2 escenarios con falsa alarma (adivinaba a dónde lleva un botón). Ajustado: 1 escenario, 0 falsas
+  alarmas en 5 pasadas, caza 1 de 6 botones anulados (sin escenarios, 0 de 6). Una sola ronda. Pocos escenarios: el rol no toca menú, filtros ni cerrar.
+- **Para repetirla:** `scripts/live/ver42-recall.mjs` (Revisor real sobre la última web de NORTE: 5 pasadas sanas y un `onClick` anulado cada
   vez). Uso: `bun scripts/live/ver42-recall.mjs --site ~/.orchestos/e2e/norte1/2026-12-23T17-41/dist --request ~/.orchestos/e2e/la-cosecha/prompt.txt
   --out /tmp/ver42.json --rounds 3`. Ese pedido es de un cliente: al repo van solo cifras, nunca citas ni escenarios.
 - **Después:** una tarea real de punta a punta en el dashboard, con el fallo del menú en 390. Si la medida no sube o hay falsas alarmas, se ajusta el
