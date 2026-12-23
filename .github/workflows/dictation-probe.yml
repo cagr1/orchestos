@@ -12,7 +12,7 @@ jobs:
         run: |
           curl -sfL -o w.zip https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip
           echo "ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b  w.zip" | sha256sum -c
-          mkdir w && tar -xf w.zip -C w 2>/dev/null || unzip -q w.zip -d w
+          mkdir w && /c/Windows/System32/tar.exe -xf w.zip -C w
           find w -type f | head -40
           for m in small-q5_1 small large-v3-turbo-q5_0; do curl -sfL -o ggml-$m.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$m.bin & done; wait
           cat > probe.ts <<'TS'
