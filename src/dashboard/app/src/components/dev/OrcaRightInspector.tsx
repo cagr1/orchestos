@@ -43,6 +43,34 @@ export function attachExplorerChildren(
   )
 }
 
+/** Replaces one folder's listing (`''` is the root) and keeps what its subfolders already loaded. */
+export function refreshExplorerLevel(
+  tree: FileNode[],
+  path: string,
+  listing: FileNode[],
+): FileNode[] {
+  const merge = (current: FileNode[]) => {
+    const loaded = new Map(current.map((node) => [node.path, node.children]))
+    const next = listing.map((node) => {
+      const children = node.isDir ? loaded.get(node.path) : undefined
+      return children ? { ...node, children } : node
+    })
+    // The same reference when nothing changed: polling must not repaint the tree.
+    return JSON.stringify(next) === JSON.stringify(current) ? current : next
+  }
+  if (!path) return merge(tree)
+  let changed = false
+  const next = tree.map((node) => {
+    if (!node.children || (node.path !== path && !path.startsWith(`${node.path}/`))) return node
+    const children =
+      node.path === path ? merge(node.children) : refreshExplorerLevel(node.children, path, listing)
+    if (children === node.children) return node
+    changed = true
+    return { ...node, children }
+  })
+  return changed ? next : tree
+}
+
 export function allExplorerFolders(nodes: FileNode[]): Record<string, boolean> {
   return Object.fromEntries(
     nodes.flatMap((node) => [
@@ -203,6 +231,8 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
     void getExplorerTree('', projectId)
       .then((tree) => {
         if (request !== treeRequest.current || projectId !== currentProjectId.current) return
+        // A poll that started before this answer is older than it.
+        treeRequest.current++
         setFileTree(tree)
         setTreeError(null)
         setFolderErrors({})
@@ -218,6 +248,43 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
   useEffect(() => {
     loadTree()
   }, [loadTree])
+
+  const openFolders = useRef<string[]>([])
+  openFolders.current = Object.keys(expandedFolders).filter((path) => expandedFolders[path])
+  useEffect(() => {
+    if (!activeProject || activeTab !== 'files') return
+    let cancelled = false
+    let busy = false
+    const poll = async () => {
+      if (busy || document.visibilityState !== 'visible') return
+      busy = true
+      const request = treeRequest.current
+      try {
+        await Promise.all(
+          ['', ...openFolders.current].map(async (path) => {
+            // A folder deleted meanwhile disappears with its parent's listing.
+            const listing = await getExplorerTree(path, projectId).catch(() => null)
+            if (!listing || cancelled || request !== treeRequest.current) return
+            setFileTree((prev) => refreshExplorerLevel(prev, path, listing))
+            if (!path) setTreeError(null)
+            // Without its error, a folder that exists again loads as usual.
+            setFolderErrors((prev) =>
+              Object.hasOwn(prev, path)
+                ? Object.fromEntries(Object.entries(prev).filter(([key]) => key !== path))
+                : prev,
+            )
+          }),
+        )
+      } finally {
+        busy = false
+      }
+    }
+    const timer = window.setInterval(() => void poll(), 4000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [activeProject, activeTab, projectId])
 
   useEffect(() => {
     const projectId = currentProject.id

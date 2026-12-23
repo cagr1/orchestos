@@ -89,10 +89,13 @@ test('un comando que solo funciona con shell se rechaza al crear la tarea', () =
     'bun test && bun run lint',
     'bun run build > out.txt',
     'test -d "$HOME"',
+    "! grep -q 'Bolón de queso' index.html",
   ])
     expect(error(cmd)).toContain('without a shell')
+  expect(error('! grep -q old a.txt')).toContain('expect_exit: 1')
   for (const cmd of [
     'bun test',
+    'test ! -f old.html',
     'grep -q "a && b" a.txt',
     `node -e "if (1 > 2) process.exit(1); process.exit(0)"`,
     `sh -c 'test "$(cat a.txt)" = HOLA'`,

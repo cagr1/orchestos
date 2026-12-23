@@ -235,6 +235,7 @@ it('creates ordered chains per turn, deduplicates tool calls, validates all and 
             })
             for (const prompt of [executor, reviewer]) {
               assert.ok(prompt.includes('User request, verbatim'))
+              assert.ok(prompt.includes('Do only that part'))
               assert.ok(prompt.includes(message))
               assert.ok(prompt.includes(path))
             }
@@ -242,11 +243,13 @@ it('creates ordered chains per turn, deduplicates tool calls, validates all and 
           for (const i of [1, 2]) {
             const automatic = await handleApiChat(new Request(chatUrl, { method: 'POST', body: JSON.stringify({
               sessionId: session.id, requestKey: 'followup:fixture:' + i, message: 'Automatic task report ' + i,
-            }) }), undefined, { origin: 'task-event', isCurrent: () => true })
+              approvalMode: 'supervised',
+            }) }), undefined, { origin: 'task-event', isCurrent: () => true, taskApprovalMode: ['auto-edit', 'supervised'][i - 1] })
             assert.equal(automatic.status, 200, await automatic.text())
             const automaticTasks = loadTasks(root).tasks.slice(i * count)
             assert.equal(automaticTasks.length, count)
             assert.ok(automaticTasks.every(task => task.user_request.text === message))
+            assert.ok(automaticTasks.every(task => task.approvalMode === ['auto-edit', 'supervised'][i - 1]), 'follow-up tasks keep the approval of the finished task')
           }
           const [first, second, third] = tasks.map(task => task.user_request.images[0])
           assert.equal(tasksHandler.handleApiTasksDelete(new URL('http://localhost/api/tasks/' + ids[0]), root).status, 200)

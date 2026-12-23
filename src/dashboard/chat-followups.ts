@@ -106,6 +106,8 @@ export function createChatFollowupDispatcher(chat: ChatHandler, port = 80) {
       undefined,
       {
         origin: 'task-event',
+        taskApprovalMode:
+          tasks.find(({ id }) => id === event.task_id)?.approvalMode ?? 'supervised',
         isCurrent: () =>
           currentTasks(event) !== null && !getChatSession(event.session_id)?.archived_at,
       },

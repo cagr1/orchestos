@@ -8,6 +8,7 @@ import {
   buildChangesTree,
   foldersToLoad,
   OrcaRightInspector,
+  refreshExplorerLevel,
 } from './OrcaRightInspector'
 
 describe('OrcaRightInspector file tree', () => {
@@ -69,6 +70,31 @@ describe('OrcaRightInspector file tree', () => {
     const refreshedRoot: FileNode[] = [{ name: 'docs', path: 'docs', isDir: true }]
 
     expect(attachExplorerChildren(refreshedRoot, 'src', [])).toEqual(refreshedRoot)
+  })
+
+  test('refreshes a level: adds and removes entries, keeps loaded subfolders and skips no-ops', () => {
+    const file = (path: string): FileNode => ({
+      name: path.split('/').at(-1) ?? path,
+      path,
+      isDir: false,
+    })
+    const dir = (path: string, children?: FileNode[]): FileNode => ({
+      ...file(path),
+      isDir: true,
+      ...(children ? { children } : {}),
+    })
+    const tree = [dir('js', [dir('js/lib', [file('js/lib/a.js')])]), file('old.html')]
+
+    const root = refreshExplorerLevel(tree, '', [dir('js'), file('carta.html')])
+    expect(root).toEqual([tree[0]!, file('carta.html')])
+    const nested = refreshExplorerLevel(root, 'js', [dir('js/lib'), file('js/menu-data.js')])
+    expect(nested[0]?.children).toEqual([
+      dir('js/lib', [file('js/lib/a.js')]),
+      file('js/menu-data.js'),
+    ])
+    expect(refreshExplorerLevel(nested, '', [dir('js'), file('carta.html')])).toBe(nested)
+    expect(refreshExplorerLevel(nested, 'js/lib', [file('js/lib/a.js')])).toBe(nested)
+    expect(refreshExplorerLevel(nested, 'gone', [file('gone/x')])).toBe(nested)
   })
 
   test('loads expanded nested folders as their parent children arrive', () => {

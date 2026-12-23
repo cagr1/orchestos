@@ -61,6 +61,7 @@ export function proofKinds(root: string): Set<CriterionKind> {
 
 /** Los checks se lanzan sin shell (`splitCommand`): una sustitución, tubería o redirección llegaría como texto. */
 function needsShell(cmd: string): boolean {
+  if (/^\s*!/.test(cmd)) return true
   for (const [part, double, single] of cmd.matchAll(/"([^"]*)"|'([^']*)'|[^\s]+/g)) {
     if (single !== undefined) continue
     if (/\$[({]|\$[A-Z_]{2,}|`/.test(part)) return true
@@ -75,7 +76,7 @@ export function unprovableCriterion(root: string, criteria: Criterion[]): string
   for (const criterion of criteria) {
     if (typeof criterion === 'string') continue
     if (criterion.kind === 'command' && needsShell(criterion.cmd))
-      return `Commands run without a shell, so this one can never pass: ${criterion.cmd}. Use one plain command, \`sh -c '…'\`, or \`file\` with \`contains\``
+      return `Commands run without a shell, so this one can never pass: ${criterion.cmd}. Use one plain command (with \`expect_exit: 1\` instead of a leading \`!\`), \`sh -c '…'\`, or \`file\` with \`contains\``
     if (kinds.has(criterion.kind)) continue
     const label = `${criterion.kind} "${criterionTarget(criterion) || criterionText(criterion)}"`
     return `This project is not a web app: use \`command\`, \`file\` or \`judgment\` for ${label}`

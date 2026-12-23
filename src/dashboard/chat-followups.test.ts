@@ -21,10 +21,10 @@ afterEach(() => {
 function fixture() {
   const root = mkdtempSync(`${tmpdir()}/orchestos-followup-`)
   const session = createChatSession({ agent: 'api' })
-  const write = (status: string) =>
+  const write = (status: string, approvalMode?: string) =>
     writeFileSync(
       tasksPath(root),
-      `version: 1\nproject: fixture\ntasks:\n  - id: proof\n    description: Proof\n    executor: openrouter\n    input: []\n    output: [out.txt]\n    depends_on: []\n    status: ${status}\n`,
+      `version: 1\nproject: fixture\ntasks:\n  - id: proof\n    description: Proof\n    executor: openrouter\n    input: []\n    output: [out.txt]\n    depends_on: []\n    status: ${status}\n${approvalMode ? `    approvalMode: ${approvalMode}\n` : ''}`,
     )
   write('failed')
   fixtures.push(() => {
@@ -297,4 +297,23 @@ it('gives the automatic turn the dashboard port its tools need', async () => {
     return Response.json({ turnId: 'turn' })
   }, 4242)()
   expect(new URL(url).port).toBe('4242')
+})
+
+it('keeps the turn supervised and hands its new tasks the approval of the finished task', async () => {
+  for (const [granted, expected] of [
+    ['auto-edit', 'auto-edit'],
+    ['full', 'full'],
+    ['supervised', 'supervised'],
+    [undefined, 'supervised'],
+  ] as const) {
+    const { seed, write } = fixture()
+    write('failed', granted)
+    seed()
+    const seen: unknown[] = []
+    await createChatFollowupDispatcher(async (request, _project, taskEvent) => {
+      seen.push((await request.json()).approvalMode, taskEvent?.taskApprovalMode)
+      return Response.json({ turnId: 'turn' })
+    })()
+    expect(seen).toEqual(['supervised', expected])
+  }
 })

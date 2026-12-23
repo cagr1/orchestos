@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "uso.93",
+  "command": "node scripts/ui-gate/run.mjs explorer-project-switch",
+  "exitCode": 0,
+  "startedAt": "2026-12-23T16:00:02.789Z",
+  "finishedAt": "2026-12-23T16:00:28.622Z",
+  "head": "0178aacd37ba8557e0bdafd1b8c27a0de230f115",
+  "runsExported": 0
+}

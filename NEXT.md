@@ -25,10 +25,10 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
    antes: busca la terminal en el centro y desde UX.1b abre a la derecha; el producto va bien, hay que actualizar el flujo. (Gate de
    USO.110: `ui:gate browser-pick-layers`; con
    `ORCHESTOS_GATE_SITE=<carpeta>` corre sobre una web real).
-4. **USO.93: una corrida limpia** con dos tareas encadenadas (`docs/done/evidence/PRUEBA6-resultado.md`). Propuesta: los datos
-   reales de la web. Si Carlos repite la web desde cero, primero su desglose (`PRUEBA6-pedido.md`; referencia 34 min).
-   Abierto: criterio visual sin web "unverified"; Files no se refresca al integrar; `ui-gate ver2-live` sin corrida
-   completa; contexto sin medir en `agentic` y Codex app-server; franja vacía si Codex solo edita.
+4. **USO.93 cerrado 12-23** (corrida limpia: `docs/done/evidence/USO.93-corrida-live.json`). Si Carlos repite la web desde cero, primero su
+   desglose (`PRUEBA6-pedido.md`; referencia 34 min). Abierto: al recrear una tarea pausada, la vieja y la que dependía de ella quedan en el
+   chat; criterio visual sin web "unverified"; `ui-gate ver2-live` sin corrida completa; contexto sin medir en `agentic` y Codex
+   app-server; franja vacía si Codex solo edita.
 5. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
 6. **Etapa 3:** VER.5 (D1 a, D2 a, D3 **a**, Carlos 12-23) → VER.4 → VER.6 + LRN.2. **Etapa 4:** UX.3 → USO.66. **Etapa 5:**
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.

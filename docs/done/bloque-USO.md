@@ -1488,3 +1488,15 @@ Movidos desde `PLAN.md` el 2026-12-15.
   `snapshot.ts` solo lo prueba el gate, sin test unitario.
   Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 · qa (Codex): 7 hallazgos, 5 corregidos (trazo perdido al enviar, foto grande rodeada,
   rueda en listas internas, forma del mensaje, gate), 1 intencional (un ancla no borra el dibujo), 1 no aplica.
+
+- [x] **USO.93 — El usuario ve quién trabaja y el orquestador siempre vuelve con respuesta.** (Carlos 12-17) 93.1 a 93.4 ya estaban; faltaba una
+  corrida de dos tareas encadenadas sin intervención. Hecha el 12-23 en 364 s: las dos a la primera, el orquestador volvió tras cada una y la
+  web quedó bien (`docs/done/evidence/USO.93-corrida-live.json`). Las corridas previas destaparon cuatro fallos, corregidos con test:
+  la tarea 1 hacía el trabajo de la 2 (`src/prompts/task/user-request.md`); Files no mostraba lo integrado (`OrcaRightInspector.tsx`, relee cada
+  4 s); un criterio `! comando` pausaba la tarea (`proof-kinds.ts` lo rechaza al proponerla); las tareas recreadas en el turno automático nacían
+  `supervised` y esperaban permiso (heredan el de la tarea terminada; el turno sigue `supervised`, `chat-followups.ts`).
+  Gate en vivo: navegador Playwright, `explorer-project-switch` 11/11 — `docs/done/evidence/USO.93-live.json`. Sin verse en vivo: la herencia
+  del permiso (solo test; la corrida final no pausó). Límite: al buscar por nombre, un archivo nuevo en una carpeta que abrió la búsqueda
+  pide Refresh.
+  Sin delegación: diagnóstico sobre corridas en vivo, con el código en contexto; ejecutado por Claude Opus 5.6. Revisión qa (Codex): 5 hallazgos
+  en el refresco y la plantilla, 4 corregidos; permisos, sin hallazgos salvo uno bajo (ejecutable llamado `!x`), sin cambio.

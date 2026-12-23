@@ -67,6 +67,17 @@ export default async function explorerProjectSwitch({
       (await file('__proto__/inner.txt').isVisible()) &&
       (await page.getByRole('alert').count()) === 0,
   )
+  writeFileSync(join(a.path, 'carta.html'), 'new')
+  writeFileSync(join(a.path, 'shared', 'menu-data.js'), 'new')
+  await file('carta.html').waitFor({ timeout: 10_000 })
+  await file('shared/menu-data.js').waitFor({ timeout: 10_000 })
+  rmSync(join(a.path, 'carta.html'))
+  await file('carta.html').waitFor({ state: 'detached', timeout: 10_000 })
+  await step(
+    'files written or removed on disk show up without reloading and keep folders open',
+    (await file('shared/project-a-child.txt').isVisible()) &&
+      (await file('constructor/inner.txt').isVisible()),
+  )
   await search.fill('project-a')
   await select(b)
   await file('project-b.txt').waitFor()
@@ -93,6 +104,12 @@ export default async function explorerProjectSwitch({
   )
   await select(b)
 
+  // The listing from before the deletion: otherwise the poll may remove the row before the click.
+  const rootTree = /\/api\/explorer\/tree\?path=$/
+  const stale = await api('/api/explorer/tree?path=', {
+    headers: { 'x-orchestos-project-id': b.id },
+  })
+  await page.route(rootTree, (route) => route.fulfill({ json: stale.data }))
   rmSync(join(b.path, 'vanishing'), { recursive: true })
   expectHttpError(/\/api\/explorer\/tree\?path=vanishing$/)
   await folder('vanishing').click()
@@ -105,6 +122,15 @@ export default async function explorerProjectSwitch({
       (await childError.locator('..').getByRole('button', { name: 'vanishing' }).count()) === 1,
   )
   await shot('child-error')
+  await page.unroute(rootTree)
+  await folder('vanishing').waitFor({ state: 'detached', timeout: 10_000 })
+  mkdirSync(join(b.path, 'vanishing'))
+  writeFileSync(join(b.path, 'vanishing', 'back.txt'), 'back')
+  await file('vanishing/back.txt').waitFor({ timeout: 15_000 })
+  await step(
+    'a deleted folder leaves the tree and loads again once recreated',
+    (await childError.count()) === 0,
+  )
 
   expectHttpError(/\/api\//)
   rmSync(b.path, { recursive: true })

@@ -26,20 +26,8 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   2026-12-30, `bun run method:report`: si 1 de cada 10 cierres o más fue falsa alarma, se corrige o vuelve a `warn` (`scripts/closure-gate.ts`).
   El 2027-01-20 se revisa la cifra de fallos escapados: si no baja, el bloqueo se quita.
 
-### Browser — antes de la etapa 3, tras NORTE.2.16 (Carlos, 2026-12-22)
-
-
 ### 3. Tarea y verificador
 
-- [ ] **USO.93 — El usuario ve quién trabaja y el orquestador siempre vuelve con respuesta.** (Carlos 12-17, sube
-  al frente) Hoy la tarea es una caja negra: el turno acaba en "Run requested", nadie vuelve a invocar al orquestador
-  y los colores de rol no llegan al chat. Plan: `docs/specs/USO.93-orquestacion-visible.md` (GO 12-17). Hecho: 93.1 franja en vivo con color al pie del
-  chat (`docs/done/evidence/USO.93.1-live.json`); 93.2 el orquestador vuelve solo al chat cuando la tarea termina, se
-  pausa o falla (`docs/done/evidence/USO.93.2-followup-live.json`); 93.3 un fallo del verificador pausa sin cobrar
-  intento (`docs/done/evidence/USO.93.3-live.json`); 93.4 lo aprobado entra solo si la base sigue vigente (re-check)
-  y no pisa cambios sin guardar (pausa sin cobrar + Apply; `docs/done/evidence/USO.93.4-integracion-live.json`).
-  Prueba6 (12-21): la web cumple, el flujo no pasó solo; 4 fallos corregidos
-  (`docs/done/evidence/PRUEBA6-resultado.md`). Falta: una corrida con dos tareas que termine sin intervención.
 - [ ] **VER.5.6 — Codex con aprobaciones reanuda su sesión al reintentar.** (nace de VER.5.4, 12-23) Sin aprobaciones ya reanuda
   (`codex.ts`, `codex exec resume`); con aprobaciones, `CodexAppServer.taskTurn` abre siempre un hilo nuevo y rehace contexto. Usar `thread/resume`
   (el chat ya lo hace en `codex-app-server.ts`), con la política de aprobación actual, sin recontar tokens y con el prompt completo si el hilo ya no existe.

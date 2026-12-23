@@ -2,7 +2,11 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
-import { resolveTurnPolicy, taskApprovalFor } from '../../agent-policy/turn-policy.ts'
+import {
+  type DevApprovalMode,
+  resolveTurnPolicy,
+  taskApprovalFor,
+} from '../../agent-policy/turn-policy.ts'
 import { badRequest, parseJson, readBody, z } from '../../boundary/index.ts'
 import { writeChatImages } from '../../chat/attachment-files.ts'
 import { buildChatSystemPrompt, rejectedSessionTasks } from '../../chat/chat-context.ts'
@@ -968,7 +972,12 @@ export function pickAutoSkill(
 async function handleApiChat(
   req: Request,
   _fallbackProject?: DashboardProjectContext,
-  taskEvent?: { origin: 'task-event'; isCurrent: () => boolean },
+  taskEvent?: {
+    origin: 'task-event'
+    isCurrent: () => boolean
+    /** Approval the user gave the finished task; the tasks this turn creates inherit it, the turn does not. */
+    taskApprovalMode?: DevApprovalMode
+  },
 ): Promise<Response> {
   const turnStartedAt = Date.now()
   const parsed = await readBody(
@@ -1603,7 +1612,7 @@ async function handleApiChat(
                     acceptance_criteria: proposal.args.acceptance_criteria,
                     ...(proposal.args.level ? { executor_level: proposal.args.level } : {}),
                     ...(proposal.args.needs?.length ? { needs: proposal.args.needs } : {}),
-                    approvalMode,
+                    approvalMode: taskEvent?.taskApprovalMode ?? approvalMode,
                     task_class: classification?.taskClass,
                     ...ruleFields,
                     ...(chatAssignment

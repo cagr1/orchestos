@@ -1,0 +1,104 @@
+{
+  "item": "USO.93",
+  "date": "2026-12-23",
+  "gate": "dashboard del worktree con ORCHESTOS_HOME temporal, clon de prueba6c, agentes reales (Opus 5.5, OpenCode DeepSeek, Codex revisor)",
+  "interventions": 0,
+  "seconds": 364,
+  "log": [
+    {
+      "s": 3,
+      "port": 52825,
+      "session": "3774f8a5-94d7-47fe-8701-8508bd08a590"
+    },
+    {
+      "s": 8,
+      "tasks": [],
+      "turns": ["running"]
+    },
+    {
+      "s": 83,
+      "tasks": [
+        ["chat-aa4db094-2df2-44b3-a681-23c130e2314e", "running", 0, null, true, []],
+        [
+          "chat-aa4db094-2df2-44b3-a681-23c130e2314e-2",
+          "pending",
+          0,
+          null,
+          false,
+          ["chat-aa4db094-2df2-44b3-a681-23c130e2314e"]
+        ]
+      ],
+      "turns": ["completed"]
+    },
+    {
+      "s": 214,
+      "tasks": [
+        ["chat-aa4db094-2df2-44b3-a681-23c130e2314e", "done", 0, "pass", false, []],
+        [
+          "chat-aa4db094-2df2-44b3-a681-23c130e2314e-2",
+          "running",
+          0,
+          null,
+          true,
+          ["chat-aa4db094-2df2-44b3-a681-23c130e2314e"]
+        ]
+      ],
+      "turns": ["completed", "running"]
+    },
+    {
+      "s": 229,
+      "tasks": [
+        ["chat-aa4db094-2df2-44b3-a681-23c130e2314e", "done", 0, "pass", false, []],
+        [
+          "chat-aa4db094-2df2-44b3-a681-23c130e2314e-2",
+          "running",
+          0,
+          null,
+          true,
+          ["chat-aa4db094-2df2-44b3-a681-23c130e2314e"]
+        ]
+      ],
+      "turns": ["completed", "completed"]
+    },
+    {
+      "s": 344,
+      "tasks": [
+        ["chat-aa4db094-2df2-44b3-a681-23c130e2314e", "done", 0, "pass", false, []],
+        [
+          "chat-aa4db094-2df2-44b3-a681-23c130e2314e-2",
+          "done",
+          0,
+          "pass",
+          false,
+          ["chat-aa4db094-2df2-44b3-a681-23c130e2314e"]
+        ]
+      ],
+      "turns": ["completed", "completed", "running"]
+    },
+    {
+      "s": 364,
+      "tasks": [
+        ["chat-aa4db094-2df2-44b3-a681-23c130e2314e", "done", 0, "pass", false, []],
+        [
+          "chat-aa4db094-2df2-44b3-a681-23c130e2314e-2",
+          "done",
+          0,
+          "pass",
+          false,
+          ["chat-aa4db094-2df2-44b3-a681-23c130e2314e"]
+        ]
+      ],
+      "turns": ["completed", "completed", "completed"]
+    },
+    {
+      "s": 384,
+      "end": true
+    }
+  ],
+  "web_check": "menú idéntico al original y carta.html con los 4 platos a 1280 y 390 px; sin errores ni desborde",
+  "previous_runs": [
+    "1: terminó en 384 s sin intervención; la tarea 1 invadió la 2 y Files no se refrescó",
+    "2: detenida para cambiar el texto de la plantilla",
+    "3: criterio con `!` pausó; el orquestador recreó las tareas en supervised y quedó esperando permiso"
+  ]
+}
