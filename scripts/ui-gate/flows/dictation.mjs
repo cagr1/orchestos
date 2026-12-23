@@ -1,5 +1,6 @@
 // UX.3 — dictado con el motor real. El micrófono es un WAV que Chromium reproduce como dispositivo.
 // ORCHESTOS_GATE_WHISPER = carpeta con `whisper-cli` y `ggml-small-q5_1.bin`.
+import { spawnSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -32,6 +33,7 @@ export default async function dictation({
   hidden,
   cleanup,
   databasePath,
+  dashboardPid,
   expectHttpError,
 }) {
   const engine = process.env.ORCHESTOS_GATE_WHISPER
@@ -106,6 +108,15 @@ export default async function dictation({
   const confirm = page.getByRole('button', { name: /^(Confirm|Finish)( dictation)?$/ }).first()
   const send = page.getByRole('button', { name: 'Send message', exact: true })
 
+  const engines = () =>
+    spawnSync('pgrep', ['-P', String(dashboardPid()), '-f', 'ggml-small'], { encoding: 'utf8' })
+      .stdout.split('\n')
+      .filter(Boolean).length
+  const enginesReach = async (count) => {
+    for (let i = 0; i < 30 && engines() !== count; i++) await page.waitForTimeout(100)
+    return engines() === count
+  }
+
   const dictatePhrase = async (label) => {
     await input.fill('Borrador ')
     await input.press('End')
@@ -114,6 +125,8 @@ export default async function dictation({
     await step(`${label}: send hidden`, !(await send.isVisible()))
     await page.waitForTimeout(2500)
     await shot(`${label}-listening`)
+    await step(`${label}: one engine while speaking`, await enginesReach(1), String(engines()))
+    const confirmed = Date.now()
     await confirm.click()
     await step(`${label}: Transcribing`, await visible(page.getByText('Transcribing'), 3000))
     const inserted = await page
@@ -126,6 +139,8 @@ export default async function dictation({
         () => true,
         () => false,
       )
+    note(`${label}: text after ${Date.now() - confirmed} ms`)
+    await step(`${label}: engine closed after`, await enginesReach(0), String(engines()))
     await step(`${label}: text inserted`, inserted, await input.inputValue())
     await step(`${label}: draft kept`, (await input.inputValue()).startsWith('Borrador '))
     await step(`${label}: tracks ended`, await released())
@@ -162,6 +177,11 @@ export default async function dictation({
   await step('Escape cancels', await hidden(listening, 3000))
   await step('Escape keeps draft', (await input.inputValue()) === 'No me borres')
   await step('Escape ends tracks', await released())
+  await dictate.click()
+  await visible(listening)
+  await step('engine open before cancel', await enginesReach(1), String(engines()))
+  await page.keyboard.press('Escape')
+  await step('cancel closes the engine', await enginesReach(0), String(engines()))
 
   expectHttpError(/\/api\/dictation/)
   await mic('silence')
@@ -241,7 +261,12 @@ export default async function dictation({
     })
     if (!created.ok) throw new Error(JSON.stringify(created))
   }
+  await input.fill('')
+  await dictate.click()
+  await visible(listening)
+  await step('engine open before reload', await enginesReach(1), String(engines()))
   await page.reload({ waitUntil: 'domcontentloaded' })
+  await step('reload closes the engine', await enginesReach(0), String(engines()))
   await page.getByRole('button', { name: 'Dev', exact: true }).click()
   if (!(await visible(page.getByText('Sesion A'), 3000)))
     await page.getByRole('button', { name: basename(root), exact: true }).click()

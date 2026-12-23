@@ -31,9 +31,22 @@ export async function installDictation(signal?: AbortSignal) {
   )
 }
 
-export async function transcribeDictation(wav: Blob, language: string, signal?: AbortSignal) {
+/** Sigue pendiente mientras el motor espere el audio; abortarla lo cierra. */
+export async function prepareDictation(language: string, id: string, signal?: AbortSignal) {
+  await fetch(`/api/dictation/prepare?lang=${encodeURIComponent(language)}&id=${id}`, {
+    method: 'POST',
+    signal,
+  })
+}
+
+export async function transcribeDictation(
+  wav: Blob,
+  language: string,
+  id: string,
+  signal?: AbortSignal,
+) {
   return json<{ text: string }>(
-    await fetch(`/api/dictation?lang=${encodeURIComponent(language)}`, {
+    await fetch(`/api/dictation?lang=${encodeURIComponent(language)}&id=${id}`, {
       method: 'POST',
       headers: { 'Content-Type': 'audio/wav' },
       body: wav,

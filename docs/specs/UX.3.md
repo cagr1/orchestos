@@ -16,6 +16,11 @@ Producto: `docs/specs/UX.md` § 04 y las decisiones de Carlos en `PLAN.md` (UX.3
   429 otra transcripción en curso, 503 falta motor o modelo, 500 fallo o tope de 60 s.
 - `POST /api/dictation/install` → el estado de `install`.
 
+## Motor abierto mientras se habla (12-23, pedido de Carlos: rápido sin castigar 8 GB de RAM)
+`POST /api/dictation/prepare?lang=&id=` abre `whisper-cli` al empezar a escuchar: carga el modelo y espera el audio por stdin. La respuesta queda pendiente; abortarla (Escape, cambio de
+sesión, recarga, pestaña cerrada) mata el motor. `POST /api/dictation` usa el abierto con su mismo `id` o, si no hay, abre uno. Uno como máximo (429 si otro dictado está transcribiendo: ese abrirá el suyo al confirmar); tope 6 min; termina al entregar el texto.
+Medido en M5: espera tras ✓ de 0,52–0,66 s a 0,33–0,37 s; ~430 MB solo mientras se habla, pico ~560 MB (igual que antes) y 0 después. Descartado: motor residente 5 min (440 MB retenidos).
+
 ## Parte A — servidor
 Nuevos `src/dictation/{engine,install,wav}.ts` con sus tests, `src/dashboard/handlers/dictation.ts`, rutas en `src/dashboard/server.ts` junto a `/api/system/browser/install`.
 1. `engine.ts`: motor = `whisper-cli` en PATH o en `<orchestosHome()>/.orchestos/whisper/`; modelo en esa misma carpeta. Disponibilidad por `ToolchainProbe` inyectable (`src/detect/roadmap-profile.ts`); ningún test

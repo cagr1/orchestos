@@ -38,54 +38,70 @@ export function findEngine(
 }
 
 export interface EngineProcess {
+  send: (wav: Uint8Array) => void
   stdout: Promise<string>
   exited: Promise<number>
   kill: () => void
 }
 
-export type EngineSpawn = (command: string[], stdin: Uint8Array) => EngineProcess
+export type EngineSpawn = (command: string[]) => EngineProcess
 
-const spawnEngine: EngineSpawn = (command, stdin) => {
+const spawnEngine: EngineSpawn = (command) => {
   // stderr se descarta: puede llevar texto dictado.
   const proc = Bun.spawn(command, {
     env: process.env,
-    stdin,
+    stdin: 'pipe',
     stdout: 'pipe',
     stderr: 'ignore',
   })
   return {
+    send: (wav) => {
+      proc.stdin.write(wav)
+      proc.stdin.end()
+    },
     stdout: new Response(proc.stdout).text(),
     exited: proc.exited,
     kill: () => proc.kill('SIGKILL'),
   }
 }
 
-export interface TranscribeOptions {
+export interface EngineOptions {
   engine: string
   model: string
   language: DictationLanguage
-  wav: Uint8Array
-  signal?: AbortSignal
   spawn?: EngineSpawn
+}
+
+/** Carga el modelo y espera el audio por stdin: abierto al empezar a hablar, la carga no se nota. */
+export function openEngine({ engine, model, language, spawn }: EngineOptions): EngineProcess {
+  return (spawn ?? spawnEngine)([
+    engine,
+    ...['-m', model, '-l', language, '-nt', '-np', '-sns'],
+    ...['-otxt', '-of', '-', '-f', '-'],
+  ])
+}
+
+export interface TranscribeOptions {
+  signal?: AbortSignal
   timeoutMs?: number
 }
 
-export async function transcribe(options: TranscribeOptions): Promise<string> {
-  const { engine, model, language, wav, signal } = options
+export async function transcribe(
+  proc: EngineProcess,
+  wav: Uint8Array,
+  options: TranscribeOptions = {},
+): Promise<string> {
+  const { signal } = options
   const timeout = AbortSignal.timeout(options.timeoutMs ?? TIMEOUT_MS)
   const stop = signal ? AbortSignal.any([signal, timeout]) : timeout
-  if (stop.aborted) throw new Error('Transcription aborted')
-  const proc = (options.spawn ?? spawnEngine)(
-    [
-      engine,
-      ...['-m', model, '-l', language, '-nt', '-np', '-sns'],
-      ...['-otxt', '-of', '-', '-f', '-'],
-    ],
-    wav,
-  )
   const kill = () => proc.kill()
+  if (stop.aborted) {
+    kill()
+    throw new Error('Transcription aborted')
+  }
   stop.addEventListener('abort', kill, { once: true })
   try {
+    proc.send(wav)
     const [out, code] = await Promise.all([proc.stdout, proc.exited])
     if (timeout.aborted) throw new Error('Transcription timed out')
     if (signal?.aborted) throw new Error('Transcription aborted')

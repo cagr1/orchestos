@@ -4,6 +4,7 @@ import {
   type DictationStatus,
   getDictationStatus,
   installDictation,
+  prepareDictation,
   transcribeDictation,
 } from '../api/dictation'
 import { readChatSettings } from './chat-settings'
@@ -49,6 +50,7 @@ export type DictationDeps = {
   visible: () => boolean
   getStatus: typeof getDictationStatus
   install: typeof installDictation
+  prepare: typeof prepareDictation
   transcribe: typeof transcribeDictation
   open: typeof openCapture
   language: () => string
@@ -64,6 +66,7 @@ export function createDictation(deps: () => DictationDeps) {
   let timer: ReturnType<typeof setTimeout> | undefined
   let anchor: DictationAnchor = { draft: '', start: 0, end: 0 }
   let level = 0
+  let id = ''
   const listeners = new Set<() => void>()
   const set = (next: DictationState) => {
     state = next
@@ -111,7 +114,7 @@ export function createDictation(deps: () => DictationDeps) {
     if (!wav) return
     set({ status: 'transcribing' })
     try {
-      const { text } = await deps().transcribe(wav, deps().language(), request?.signal)
+      const { text } = await deps().transcribe(wav, deps().language(), id, request?.signal)
       if (attempt !== token) return
       if (!text.trim()) return fail('No speech')
       reset()
@@ -133,6 +136,7 @@ export function createDictation(deps: () => DictationDeps) {
     reset({ status: 'requesting' })
     const attempt = token
     anchor = deps().anchor()
+    id = Math.random().toString(36).slice(2)
     request = new AbortController()
     try {
       const info = await deps().getStatus(request.signal)
@@ -157,7 +161,11 @@ export function createDictation(deps: () => DictationDeps) {
         },
       })
       if (attempt !== token) opened.stop()
-      else capture = opened
+      else {
+        capture = opened
+        // Si falla, la transcripción abre el motor ella misma.
+        deps().prepare(deps().language(), id, request?.signal).catch(() => {})
+      }
     } catch (error) {
       if (attempt === token) fail(captureError(error))
     }
@@ -238,6 +246,7 @@ export function useDictation(options: {
       visible: () => !!latest.current.textarea.current?.getClientRects().length,
       getStatus: getDictationStatus,
       install: installDictation,
+      prepare: prepareDictation,
       transcribe: transcribeDictation,
       open: openCapture,
       language: () => readChatSettings().dictationLanguage,

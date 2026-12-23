@@ -71,6 +71,7 @@ import {
   handleApiDictationGet,
   handleApiDictationInstall,
   handleApiDictationPost,
+  handleApiDictationPrepare,
 } from './handlers/dictation.ts'
 import {
   handleApiExplorerFile,
@@ -893,6 +894,8 @@ export async function route(
   }
   if (method === 'GET' && url.pathname === '/api/dictation') return handleApiDictationGet()
   if (method === 'POST' && url.pathname === '/api/dictation') return handleApiDictationPost(req)
+  if (method === 'POST' && url.pathname === '/api/dictation/prepare')
+    return handleApiDictationPrepare(req)
   if (method === 'POST' && url.pathname === '/api/dictation/install') {
     return handleApiDictationInstall()
   }
@@ -1036,6 +1039,7 @@ export function startServer(
           url.pathname === '/api/dashboard/update' ||
           url.pathname === '/api/chat' ||
           url.pathname === '/api/dictation' ||
+          url.pathname === '/api/dictation/prepare' ||
           url.pathname === '/api/verification')
       )
         server.timeout(req, 0)

@@ -20,6 +20,7 @@ function setup(overrides: Partial<DictationDeps> = {}) {
     visible: () => true,
     getStatus: async () => ready,
     install: async () => ({ state: 'running' }),
+    prepare: async () => {},
     transcribe: async () => ({ text: ' hola ' }),
     open: async (value) => {
       log.opens++
@@ -84,7 +85,7 @@ test('a late transcription is aborted and ignored', async () => {
   let answer = (_: { text: string }) => {}
   let signal: AbortSignal | undefined
   const t = setup({
-    transcribe: (_wav, _lang, value) => {
+    transcribe: (_wav, _lang, _id, value) => {
       signal = value
       return new Promise((resolve) => {
         answer = resolve
@@ -151,4 +152,29 @@ test('insertion keeps the saved selection, or uses the cursor if the draft chang
   expect(placeDictation(anchor, { draft: 'otro', start: 4, end: 4 }, 'texto').value).toBe(
     'otro texto',
   )
+})
+
+test('the engine opens with the mic and cancel aborts it', async () => {
+  let signal: AbortSignal | undefined
+  let opened = ''
+  let used = ''
+  const t = setup({
+    prepare: async (_language, id, value) => {
+      opened = id
+      signal = value
+    },
+    transcribe: async (_wav, _language, id) => {
+      used = id
+      return { text: 'hola' }
+    },
+  })
+  await t.dictation.start()
+  t.audio()
+  await t.dictation.confirm()
+  expect(used).toBe(opened)
+  expect(used).not.toBe('')
+  await t.dictation.start()
+  expect(signal?.aborted).toBe(false)
+  t.dictation.cancel()
+  expect(signal?.aborted).toBe(true)
 })

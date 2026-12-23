@@ -2,14 +2,15 @@ import { describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type EngineSpawn, findEngine, transcribe } from './engine.ts'
+import { type EngineSpawn, findEngine, openEngine, transcribe } from './engine.ts'
 
 const base = {
   engine: 'whisper-cli',
   model: 'm.bin',
   language: 'es' as const,
-  wav: new Uint8Array(),
 }
+const wav = new Uint8Array([1, 2])
+const send = () => {}
 
 function hanging() {
   const calls = { killed: 0 }
@@ -19,6 +20,7 @@ function hanging() {
       exit = resolve
     })
     return {
+      send,
       stdout: exited.then(() => 'tarde'),
       exited,
       kill: () => {
@@ -46,42 +48,54 @@ describe('motor de dictado', () => {
 
   test('pasa argumentos sin shell y audio por stdin; limpia la salida', async () => {
     let seen: string[] = []
-    const text = await transcribe({
+    let sent: Uint8Array | undefined
+    const proc = openEngine({
       ...base,
       spawn: (command) => {
         seen = command
         return {
+          send: (audio) => {
+            sent = audio
+          },
           stdout: Promise.resolve(' número de\n factura [BLANK_AUDIO]\n'),
           exited: Promise.resolve(0),
           kill: () => {},
         }
       },
     })
+    expect(sent).toBeUndefined()
+    const text = await transcribe(proc, wav)
+    expect(sent).toBe(wav)
     expect(text).toBe('número de factura')
     expect(seen.join(' ')).toBe('whisper-cli -m m.bin -l es -nt -np -sns -otxt -of - -f -')
   })
 
   test('un fallo no expone la salida del motor', async () => {
     const spawn: EngineSpawn = () => ({
+      send,
       stdout: Promise.resolve('secreto'),
       exited: Promise.resolve(1),
       kill: () => {},
     })
-    await expect(transcribe({ ...base, spawn })).rejects.toThrow(/^Transcription failed$/)
+    await expect(transcribe(openEngine({ ...base, spawn }), wav)).rejects.toThrow(
+      /^Transcription failed$/,
+    )
   })
 
   test('abortar o pasar el tope mata el proceso', async () => {
     const aborted = hanging()
     const controller = new AbortController()
-    const pending = transcribe({ ...base, spawn: aborted.spawn, signal: controller.signal })
+    const pending = transcribe(openEngine({ ...base, spawn: aborted.spawn }), wav, {
+      signal: controller.signal,
+    })
     controller.abort()
     await expect(pending).rejects.toThrow('aborted')
     expect(aborted.calls.killed).toBe(1)
 
     const slow = hanging()
-    await expect(transcribe({ ...base, spawn: slow.spawn, timeoutMs: 5 })).rejects.toThrow(
-      'timed out',
-    )
+    await expect(
+      transcribe(openEngine({ ...base, spawn: slow.spawn }), wav, { timeoutMs: 5 }),
+    ).rejects.toThrow('timed out')
     expect(slow.calls.killed).toBe(1)
   })
 })
