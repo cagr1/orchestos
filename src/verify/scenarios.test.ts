@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
@@ -176,20 +176,19 @@ test('pass: el clic produce lo esperado', async () => {
 
 test('fail con captura, y la carpeta se vacía al empezar', async () => {
   const out = root()
-  mkdirSync(join(out, 'scenarios'))
-  writeFileSync(join(out, 'scenarios', 'old.png'), 'x')
+  writeFileSync(join(out, 'scenario-4-1.png'), 'x')
   const result = await run({ seen: { Open: 1 } }, [click('Open'), see('Menu')], out)
   expect(result).toMatchObject({ status: 'fail', step: 2 })
-  expect(result.shot).toBe(join(out, 'scenarios', '1-2.png'))
+  expect(result.shot).toBe(join(out, 'scenario-1-2.png'))
   expect(existsSync(result.shot as string)).toBe(true)
-  expect(existsSync(join(out, 'scenarios', 'old.png'))).toBe(false)
+  expect(existsSync(join(out, 'scenario-4-1.png'))).toBe(false)
 })
 
 test('count es "al menos"', async () => {
   const at = (count: number) =>
     run({ seen: { Dish: 3 } }, [{ action: 'expect', count, text: 'Dish' }])
   expect((await at(2)).status).toBe('pass')
-  expect((await at(4)).status).toBe('fail')
+  expect(await at(4)).toMatchObject({ status: 'fail', detail: '4 × "Dish" not found' })
 })
 
 test('unverified: ya se cumplía antes del clic', async () => {

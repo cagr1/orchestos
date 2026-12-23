@@ -2,10 +2,16 @@ import { expect, it } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { handleApiEscapeDelete, handleApiUsage } from '../dashboard/handlers/usage.ts'
+import { runRecordToRow } from '../dashboard/handlers/runs.ts'
+import {
+  handleApiEscapeDelete,
+  handleApiEscapeScenarioDelete,
+  handleApiUsage,
+} from '../dashboard/handlers/usage.ts'
 import { insertChatTurnStep, listChatTurnSteps } from './chat-turn-steps.ts'
-import { deleteEscape, escapeStats, recordEscape } from './escapes.ts'
+import { deleteEscape, escapeScenarios, escapeStats, recordEscape } from './escapes.ts'
 import { getProject, purgeProject, upsertProject } from './projects.ts'
+import type { RunRecord } from './runs.ts'
 import { db } from './sqlite.ts'
 
 const task = (id: string, status: string, kind: string) => `
@@ -53,6 +59,7 @@ it('records only done tasks of the project, counts each task once, undoes and pu
       taskId,
       note: 'broken',
       source: 'chat',
+      message: 'broken',
     })
   try {
     for (const taskId of ['open', 'z', 'missing']) expect(record(taskId)).toBeNull()
@@ -95,6 +102,7 @@ it('undoing an escape takes its chat notice with it', () => {
       taskId: 'a',
       note: 'broken',
       source: 'chat',
+      message: 'broken',
     })
     if (!escaped) throw new Error('escape was not recorded')
     const turn = { sessionId, turnId: 'turn' }
@@ -114,5 +122,74 @@ it('undoing an escape takes its chat notice with it', () => {
     db.run('PRAGMA foreign_keys = ON')
     purgeProject(one.id)
     rmSync(one.root, { recursive: true, force: true })
+  }
+})
+
+it('keeps the complaint without a bad scenario; Undo and Remove drop it, only in its project', () => {
+  const one = project(task('a', 'done', file) + task('b', 'done', file))
+  const other = project(task('z', 'done', file))
+  const message = 'The history page shows nothing'
+  const scenario = {
+    title: 'History opens',
+    quote: 'history page shows',
+    steps: [
+      { action: 'goto', path: '/out.txt' },
+      { action: 'expect', text: 'History' },
+    ],
+  }
+  const record = (taskId: string, value: unknown) =>
+    recordEscape({
+      projectId: one.id,
+      root: one.root,
+      taskId,
+      note: 'broken',
+      source: 'chat',
+      message,
+      scenario: value,
+    })
+  try {
+    const bad = record('a', { ...scenario, quote: 'never said this' })
+    expect(bad?.title).toBe('Title a')
+    expect(bad?.scenario).toBeUndefined()
+    expect(escapeScenarios(one.id)).toEqual([])
+
+    const good = record('b', scenario)
+    expect(good?.scenario).toBe('History opens')
+    expect(escapeScenarios(one.id).map((row) => row.escapeId)).toEqual([String(good?.id)])
+    expect(escapeScenarios(other.id)).toEqual([])
+    expect(handleApiEscapeScenarioDelete(String(good?.id), other.id).status).toBe(404)
+    expect(escapeScenarios(one.id)).toHaveLength(1)
+    // Una corrida ya guardada deja de mostrarlo al quitarlo.
+    const shown = () =>
+      runRecordToRow({
+        project_id: one.id,
+        checks_json: JSON.stringify([
+          {
+            scenarios: [
+              { escapeId: good?.id, title: 'History opens', status: 'fail', detail: 'not found' },
+            ],
+          },
+        ]),
+      } as RunRecord).scenarios
+    expect(shown()).toHaveLength(1)
+    expect(handleApiEscapeScenarioDelete(String(good?.id), one.id).status).toBe(200)
+    expect(shown()).toEqual([])
+    expect(escapeScenarios(one.id)).toEqual([])
+    expect(count(one.id)).toBe(2)
+
+    deleteEscape(String(good?.id), one.id)
+    // Sin `goto` empezaría en la página de la tarea que lo corra después.
+    const { steps, ...rest } = scenario
+    const homeless = record('b', { ...rest, steps: steps.slice(1) })
+    expect(escapeScenarios(one.id)[0]?.scenario.steps[0]).toEqual({ action: 'goto', path: '/' })
+    deleteEscape(String(homeless?.id), one.id)
+    const again = record('b', scenario)
+    deleteEscape(String(again?.id), one.id)
+    expect(escapeScenarios(one.id)).toEqual([])
+  } finally {
+    for (const entry of [one, other]) {
+      purgeProject(entry.id)
+      rmSync(entry.root, { recursive: true, force: true })
+    }
   }
 })

@@ -31,13 +31,14 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
    app-server; franja vacía si Codex solo edita; sin ver en vivo que una tarea recreada conserva el permiso (solo test).
 5. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
 6. **Etapa 3:** VER.5 cerrado 12-23 (recall 4/10: no caza botones muertos ni textos sin criterio) → VER.5.7 cerrado 12-23 (recall 5/16) → **SIGUE VER.4.2** (VER.4.1 cerrado 12-23, adelantado por Carlos)
-   (spec y decisiones de Carlos en `docs/specs/VER.4.md`; la condición, tener esta cifra, ya se cumple) → VER.6 (incluye LRN.2). VER.5.4 y VER.5.6 cerrados 12-23. Visto
+   (spec y decisiones de Carlos en `docs/specs/VER.4.md`; la condición, tener esta cifra, ya se cumple) → VER.6.2 (antes LRN.2; VER.6.1 cerrado 12-23). VER.5.4 y VER.5.6 cerrados 12-23. Visto
    allí y sin ítem: un `opencode run` que sale con error tras un paso completo cuenta como hecho, y un primer intento fallido no informa su gasto. **Etapa 4:** UX.3 cerrado 12-23 → **USO.66**. **Etapa 5:**
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes
 - **Ejecutor de NORTE:** `gpt-6-luna` falló 4 de 4 (12-23); `gpt-6.2-sol` aprobó a la primera. ¿Cambia el de la config de NORTE?
-- Vistos en VER.5.7 y sin ítem: un enlace simbólico hacia fuera del proyecto termina la tarea con "unexpected"; Settings a veces se cierra solo con el chat recién abierto.
+- Vistos en VER.5.7 y sin ítem: un enlace simbólico hacia fuera del proyecto termina la tarea con "unexpected"; Settings a veces se cierra solo con el chat recién abierto. En VER.6.1: el aviso
+  "OrchestOS … available" tapa el botón de cerrar del panel de la tarea.
 - **Reparto entre agentes (propuesto 12-23, falta el go de Carlos):** VER.4 → VER.6 (incluye LRN.2) en una sesión; UX.3, en otra, ya cerrado. VER.4: ver sus decisiones en el spec.
 - Lista de la prueba final (`PLAN.md`, NORTE.2): falta el sí de Carlos y qué web se pide; no urge.
 - ¿Borrar 6 worktrees ya integrados? `uso-107` y `ver-5-5-sin-revisar` (12-23) y, del 12-17/18, `nat-codex-manual-roots`, `nat-reparto-capacidad`,

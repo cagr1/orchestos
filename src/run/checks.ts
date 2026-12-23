@@ -4,6 +4,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path'
 import { parseJson, z } from '../boundary/index.ts'
 import { checkStreamHeader, checkText } from '../prompts/run-text.ts'
 import type { Check, WebCriterion } from '../tasks/schema.ts'
+import type { ScenarioOutcome } from '../verify/scenarios.ts'
 import { detectWeb } from '../verify/web.ts'
 import { classifyCheckFailure } from './check-failure.ts'
 import { jsSyntaxCheckForHtmlFile, jsSyntaxCheckForJsFile } from './html-script-check.ts'
@@ -206,6 +207,8 @@ export function defaultChecksFor(output: string[], effectiveRoot: string): Check
 export interface CheckResult {
   cmd: string
   verifyShots?: string[]
+  /** Solo para mostrar: nunca entra en texto para un modelo. */
+  scenarios?: ScenarioOutcome[]
   /** Versión observada del ejecutable antes del check, cuando se puede consultar. */
   version?: string
   exitCode: number

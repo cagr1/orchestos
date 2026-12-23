@@ -146,17 +146,59 @@ export function parseProposeLessonArgs(input: unknown): LessonProposal {
 export const REPORT_ESCAPE_TOOL = 'report_escape'
 export const REPORT_ESCAPE_DESCRIPTION = toolText(reportEscapeText, 'description')
 export const REPORT_ESCAPE_RESPONSE = toolText(reportEscapeText, 'response')
+const scenarioText = { type: 'string', minLength: 1 }
+const scenarioCount = { type: 'integer', minimum: 1 }
+function scenarioStep(action: string, fields: Record<string, object>, optional: string[] = []) {
+  return {
+    type: 'object',
+    properties: {
+      action: { type: 'string', enum: [action] },
+      ...fields,
+      ...Object.fromEntries(optional.map((name) => [name, scenarioText])),
+    },
+    required: ['action', ...Object.keys(fields)],
+    additionalProperties: false,
+  }
+}
 export const REPORT_ESCAPE_SCHEMA = {
   type: 'object',
   properties: {
     task_id: { type: 'string', minLength: 1, maxLength: 100 },
     note: { type: 'string', minLength: 1, maxLength: 1000 },
+    scenario: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', minLength: 1 },
+        quote: { type: 'string' },
+        width: { type: 'integer', enum: [390, 1280] },
+        steps: {
+          type: 'array',
+          maxItems: 8,
+          items: {
+            anyOf: [
+              scenarioStep('goto', { path: scenarioText }),
+              scenarioStep('click', { text: scenarioText }),
+              scenarioStep('click', { role: scenarioText, name: scenarioText }),
+              scenarioStep('fill', { label: scenarioText, value: { type: 'string' } }),
+              scenarioStep('press', { key: scenarioText }),
+              scenarioStep('expect', { text: scenarioText }),
+              scenarioStep('expect', { role: scenarioText, name: scenarioText }),
+              scenarioStep('expect', { url: scenarioText }),
+              scenarioStep('expect', { count: scenarioCount, text: scenarioText }),
+              scenarioStep('expect', { count: scenarioCount, role: scenarioText }, ['name']),
+            ],
+          },
+        },
+      },
+      required: ['title', 'quote', 'steps'],
+      additionalProperties: false,
+    },
   },
   required: ['task_id', 'note'],
   additionalProperties: false,
 } as const
 export type EscapeReport =
-  | { ok: true; task_id: string; note: string }
+  | { ok: true; task_id: string; note: string; scenario?: unknown }
   | { ok: false; error: string }
 export function parseReportEscapeArgs(input: unknown): EscapeReport {
   const parsed = check(
@@ -164,6 +206,8 @@ export function parseReportEscapeArgs(input: unknown): EscapeReport {
       .object({
         task_id: z.string().trim().min(1).max(100),
         note: z.string().trim().min(1).max(1000),
+        // Se valida al registrar: un escenario malo nunca pierde la queja.
+        scenario: z.unknown().optional(),
       })
       .strict(),
     input,

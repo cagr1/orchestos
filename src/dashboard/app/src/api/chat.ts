@@ -882,6 +882,15 @@ export function runCliCommand(
   )
 }
 
+export async function removeEscapeScenario({ id, projectId }: { id: string; projectId: string }) {
+  const response = await fetch(`/api/escapes/${encodeURIComponent(id)}/scenario`, {
+    method: 'DELETE',
+    headers: { 'x-orchestos-project-id': projectId },
+  })
+  // The complaint was already undone: the scenario is gone with it.
+  if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`)
+}
+
 export async function undoEscape({ id, projectId }: { id: string; projectId: string }) {
   const response = await fetch(`/api/escapes/${encodeURIComponent(id)}`, {
     method: 'DELETE',

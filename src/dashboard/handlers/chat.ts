@@ -1325,10 +1325,10 @@ async function handleApiChat(
       if (hasProjectContext && project.id && proposal?.ok && lessonProposals.length < 3)
         lessonProposals.push(proposal)
     }
-    const escapeReports = new Map<string, string>()
+    const escapeReports = new Map<string, { note: string; scenario?: unknown }>()
     const collectEscapeReport = (report: EscapeReport | null): void => {
       if (hasProjectContext && project.id && report?.ok && !escapeReports.has(report.task_id))
-        escapeReports.set(report.task_id, report.note)
+        escapeReports.set(report.task_id, { note: report.note, scenario: report.scenario })
     }
     let sessionMessageProposal: Extract<SessionMessageProposal, { ok: true }> | null = null
     const messageNotices: string[] = []
@@ -2161,7 +2161,7 @@ async function handleApiChat(
           )
         }
         if (projectId) {
-          for (const [taskId, note] of escapeReports) {
+          for (const [taskId, { note, scenario }] of escapeReports) {
             try {
               const escaped = recordEscape({
                 projectId,
@@ -2169,9 +2169,11 @@ async function handleApiChat(
                 taskId,
                 note: redactSensitive(note),
                 source: 'chat',
+                scenario,
+                message,
               })
               if (!escaped) continue
-              const label = `Escape recorded: ${escaped.title}`
+              const label = `Escape recorded: ${escaped.title}${escaped.scenario ? ` · Scenario added: ${escaped.scenario}` : ''}`
               persistChatStep({
                 type: 'notice',
                 label,

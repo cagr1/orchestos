@@ -96,6 +96,7 @@ export interface RunItem {
   id: string
   taskId: string
   taskDescription: string
+  projectId?: string | null
   status: 'done' | 'blocked' | 'failed'
   failureKind: RunFailureKind | null
   qaVerdict: QaVerdict
@@ -117,6 +118,12 @@ export interface RunItem {
   deterministicChecks: DeterministicCheck[]
   qaEvaluation: QaEvaluationItem[]
   screenshots?: Array<{ name: string; url: string }>
+  scenarios?: Array<{
+    escapeId: string
+    title: string
+    status: 'pass' | 'fail' | 'unverified'
+    detail: string
+  }>
   filesAttempted: string[]
   filesAuthorized: string[]
   filesBlocked: string[]

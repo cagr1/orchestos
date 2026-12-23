@@ -209,7 +209,11 @@ import {
   handleApiTasksSteps,
   handleApiTasksStop,
 } from './handlers/tasks.ts'
-import { handleApiEscapeDelete, handleApiUsage } from './handlers/usage.ts'
+import {
+  handleApiEscapeDelete,
+  handleApiEscapeScenarioDelete,
+  handleApiUsage,
+} from './handlers/usage.ts'
 import { handleApiVerification } from './handlers/verification.ts'
 import { errorResponse, isSameOrigin, jsonResponse, serveStatic, withApiNoStore } from './http.ts'
 import { ownsRow, requestScope } from './ownership.ts'
@@ -310,6 +314,15 @@ export async function route(
     return withDashboardProject(
       req,
       (project) => handleApiEscapeDelete(String(escapeMatch[1]), String(project.id)),
+      {
+        requireProject: true,
+      },
+    )
+  const scenarioMatch = url.pathname.match(/^\/api\/escapes\/([^/]+)\/scenario$/)
+  if (method === 'DELETE' && scenarioMatch)
+    return withDashboardProject(
+      req,
+      (project) => handleApiEscapeScenarioDelete(String(scenarioMatch[1]), String(project.id)),
       {
         requireProject: true,
       },

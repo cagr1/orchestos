@@ -1,4 +1,11 @@
-import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { parseJson } from '../src/boundary/index.ts'
@@ -13,12 +20,11 @@ const { values } = parseArgs({
     criteria: { type: 'string' },
     pages: { type: 'string' },
     'page-outputs': { type: 'string' },
-    scenarios: { type: 'string' },
   },
 })
 if (!values.root || !values.out || !isAbsolute(values.root) || !isAbsolute(values.out)) {
   console.error(
-    'Usage: bun scripts/verify-web.ts --root <abs> --out <abs> [--no-build] [--criteria <json>] [--pages <b64:json>] [--page-outputs <b64:json>] [--scenarios <file.json>]',
+    'Usage: bun scripts/verify-web.ts --root <abs> --out <abs> [--no-build] [--criteria <json>] [--pages <b64:json>] [--page-outputs <b64:json>]',
   )
   process.exit(1)
 }
@@ -47,7 +53,9 @@ function readScenarios(path: string) {
   } catch {}
   return []
 }
-const scenarios = values.scenarios ? readScenarios(values.scenarios) : undefined
+// Por archivo y no por argumento: el comando de un check fallido vuelve al ejecutor.
+const input = join(out, 'scenarios.input.json')
+const scenarios = existsSync(input) ? readScenarios(input) : undefined
 if (scenarios) writeScenarios([])
 const result = await verifyWeb({
   scenarios,

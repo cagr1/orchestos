@@ -1723,6 +1723,19 @@ export const FUTURE_MIGRATIONS: readonly SchemaMigrationStep[] = [
         throw new Error('Migration 55 did not create escapes')
     },
   },
+  {
+    version: 56,
+    name: 'escape-scenarios',
+    precondition: () => {},
+    apply: (database) => {
+      database.exec('ALTER TABLE escapes ADD COLUMN scenario_json TEXT')
+    },
+    postcondition: (database) => {
+      const columns = database.query<{ name: string }, []>('PRAGMA table_info(escapes)').all()
+      if (!columns.some((column) => column.name === 'scenario_json'))
+        throw new Error('Migration 56 did not add escapes.scenario_json')
+    },
+  },
 ]
 
 function appliedVersions(database: Database): Set<number> {

@@ -204,3 +204,14 @@ Movidos desde `PLAN.md` el 2026-12-13.
   NORTE con `gpt-6-luna` falló 4 de 4 (dos paradas sin construir, sin despiece 3D); aprobó con `gpt-6.2-sol`, elegido por Carlos para esa corrida
   (`--executor-model`). El juez aprobó leyendo código: no probó el 3D en el navegador.
   Ejecutado por: claude-opus-5-6 · qa (Codex): dos rondas, 11 hallazgos, 11 corregidos
+
+- [x] **VER.6.1 — La queja se vuelve escenario.** (Cerrado 2026-12-23; hijo de VER.6, pedido de Carlos) El agente del chat que registra una queja (`report_escape`)
+  escribe en esa llamada el recorrido que la comprueba. Se valida, se guarda con la queja (migración 56) y corre en cada tarea siguiente con verificación
+  web, hasta 8 por proyecto. Sale en el panel de la tarea con su captura; no cambia el resultado ni llega al ejecutor ni al juez. `Undo` borra queja y
+  escenario; `Remove`, solo el escenario. De paso: las capturas del panel ya no se deforman.
+  Gate en vivo: dashboard, navegador y Claude reales, `scripts/live/ver6-queja-escenario.mjs`: queja → tarea con el botón roto `Failed` → tarea con el botón
+  arreglado `Passed` → `Remove` — `docs/done/evidence/VER.6.1-live.json`, `VER.6.1-fallido.png`. Con la primera instrucción el agente escribió el escenario
+  1 de 3 veces; al pedirle leer antes la página, en todas las corridas siguientes (8 de 8).
+  Límites: solo probado con Claude; una segunda queja sobre la misma corrida no añade escenario; uno con un secreto se descarta y la queja queda.
+  Texto visible: Scenarios, Passed, Failed, Unchecked, Remove, Not removed, Scenario added — etiquetas de una o dos palabras, estilo de los criterios vecinos.
+  Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 · qa (gpt-6.2-sol): 4 hallazgos, 3 corregidos, 1 aceptado (el secreto)

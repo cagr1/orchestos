@@ -34,7 +34,7 @@ function RunScreenshot({ name, url }: { name: string; url: string }) {
 export function RunScreenshots({ screenshots }: Pick<RunItem, 'screenshots'>) {
   if (!screenshots?.length) return null
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-start gap-2">
       {screenshots.map(({ name, url }) => (
         <RunScreenshot key={url} name={name} url={url} />
       ))}

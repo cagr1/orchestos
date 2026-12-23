@@ -37,8 +37,9 @@ que esta capa cubre hoy ~5 % de las corridas. La regla de `PLAN.md` (VER.5) dice
 ## Partes
 VER.4.1 forma, validación y ejecución (sin modelo) → VER.4.2 el rol que los escribe, en paralelo → VER.4.3 tarjeta y registro.
 
-**VER.4.1 hecha (12-23):** `src/verify/scenarios.ts`; `verify-web --scenarios <archivo>` deja `<out>/scenarios.json` y calla en stdout.
-**Para VER.4.2:** el comando de un check fallido vuelve al ejecutor (`src/run/checks.ts`), y con él la ruta de `--scenarios`: quitarla de ese texto. El
+**VER.4.1 y VER.6.1 hechas (12-23):** `src/verify/scenarios.ts`; `verify-web` lee `<out>/scenarios.input.json` y deja `<out>/scenarios.json`, sin stdout ni
+argumento, porque el comando de un check fallido vuelve al ejecutor. El harness ya escribe los de las quejas (`writeScenarioInput`) y el panel los muestra.
+**Para VER.4.2:** sumar ahí los del rol, que hoy exigen `escapeId`. El
 rol debe saber que una ruta de `goto` sin citar en el pedido se descarta y que un `expect` ya visible antes del clic no prueba nada.
 
 ## Verificación

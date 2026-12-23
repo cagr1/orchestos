@@ -16,6 +16,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { type ReactNode, useEffect, useLayoutEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { spring } from '@/lib/springs'
+import { removeEscapeScenario } from '../../api/chat'
 import { getRun } from '../../api/runs'
 import type { RunItem, TaskItem } from '../../types/orchestos'
 import { statusLabel } from '../common/StatusBadge'
@@ -54,6 +55,74 @@ function Property({
       </div>
       <div className="min-w-0 flex-1 break-words text-[13px] text-app">{children}</div>
     </div>
+  )
+}
+
+const SCENARIO_LABELS = { pass: 'Passed', fail: 'Failed', unverified: 'Unchecked' }
+
+function ScenarioLine({
+  scenario,
+  projectId,
+}: {
+  scenario: NonNullable<RunItem['scenarios']>[number]
+  projectId?: string | null
+}) {
+  const [state, setState] = useState<'idle' | 'busy' | 'removed' | 'failed'>('idle')
+  if (state === 'removed')
+    return (
+      <li>
+        <s>{scenario.title}</s>
+      </li>
+    )
+  return (
+    <li>
+      {scenario.title}
+      <span className="ml-2 text-xs text-app-muted">{SCENARIO_LABELS[scenario.status]}</span>
+      {projectId ? (
+        <button
+          type="button"
+          disabled={state === 'busy'}
+          className="ml-2 text-xs underline hover:text-foreground disabled:opacity-50"
+          onClick={() => {
+            setState('busy')
+            void removeEscapeScenario({ id: scenario.escapeId, projectId }).then(
+              () => setState('removed'),
+              () => setState('failed'),
+            )
+          }}
+        >
+          Remove
+        </button>
+      ) : null}
+      {state === 'failed' && <span className="ml-2 text-xs text-app-error">Not removed</span>}
+      {scenario.status === 'fail' ? (
+        <p className="truncate text-xs text-app-muted" title={scenario.detail}>
+          {scenario.detail}
+        </p>
+      ) : null}
+    </li>
+  )
+}
+
+function Scenarios({
+  scenarios,
+  projectId,
+}: {
+  scenarios: NonNullable<RunItem['scenarios']>
+  projectId?: string | null
+}) {
+  const passed = scenarios.filter((scenario) => scenario.status === 'pass').length
+  return (
+    <section>
+      <h3 className="mb-1 text-[12.5px] text-app-muted">
+        Scenarios {passed}/{scenarios.length}
+      </h3>
+      <ul className="list-disc space-y-1 pl-4 text-[13px] text-app">
+        {scenarios.map((scenario) => (
+          <ScenarioLine key={scenario.escapeId} scenario={scenario} projectId={projectId} />
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -227,6 +296,13 @@ export function TaskDetailPanel({
               ))}
             </ul>
           </section>
+        ) : null}
+        {latestRun?.scenarios?.length ? (
+          <Scenarios
+            key={latestRun.id}
+            scenarios={latestRun.scenarios}
+            projectId={latestRun.projectId}
+          />
         ) : null}
         <RunScreenshots screenshots={latestRun?.screenshots} />
       </div>

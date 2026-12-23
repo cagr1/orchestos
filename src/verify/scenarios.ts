@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import type { Locator, Page } from 'playwright'
 import { check, z } from '../boundary/index.ts'
@@ -135,6 +135,17 @@ export interface ScenarioResult {
   shot?: string
 }
 
+/** Lo que la corrida guarda de un escenario; `shot` es un nombre de archivo. */
+export const scenarioOutcomeSchema = z.object({
+  escapeId: text,
+  title: text,
+  status: z.enum(['pass', 'fail', 'unverified']),
+  step: count.optional(),
+  detail: z.string(),
+  shot: text.optional(),
+})
+export type ScenarioOutcome = z.infer<typeof scenarioOutcomeSchema>
+
 export interface DroppedScenario {
   title: string
   reason: string
@@ -143,6 +154,8 @@ export interface DroppedScenario {
 const MAX_SCENARIOS = 4
 const MAX_STEPS = 8
 const MIN_QUOTE = 8
+
+export const isScenarioShot = (name: string) => /^scenario-\d-\d\.png$/.test(name)
 
 const normalize = (value: string) => value.normalize('NFC').replace(/\s+/g, ' ').trim()
 
@@ -230,8 +243,10 @@ async function within<T>(work: Promise<T>, ms: number): Promise<T> {
 }
 
 function describe(step: Expect): string {
-  const { action: _, ...wanted } = step
-  return JSON.stringify(wanted)
+  if ('url' in step) return `Address "${step.url}"`
+  const what =
+    'text' in step ? `"${step.text}"` : `${step.role}${step.name ? ` "${step.name}"` : ''}`
+  return 'count' in step ? `${step.count} × ${what}` : what
 }
 
 const route = (page: Page) => {
@@ -274,7 +289,7 @@ interface Run {
   browser: WebBrowser
   scenario: Scenario
   number: number
-  dir: string
+  outDir: string
   start: string
   findMs: number
   endsAt: number
@@ -451,12 +466,12 @@ async function playScenario(run: Run, keep: (page: Page) => void): Promise<Scena
         title,
         status: 'fail',
         step: index + 1,
-        detail: `expected ${describe(step)} not found`,
+        detail: `${describe(step)} not found`,
       }
       signal.throwIfAborted()
       try {
-        mkdirSync(run.dir, { recursive: true })
-        const shot = join(run.dir, `${run.number}-${index + 1}.png`)
+        mkdirSync(run.outDir, { recursive: true })
+        const shot = join(run.outDir, `scenario-${run.number}-${index + 1}.png`)
         writeFileSync(shot, screenshot)
         result.shot = shot
       } catch {}
@@ -482,9 +497,9 @@ export async function runScenarios(
     totalMs = 120_000,
   }: RunScenariosOptions,
 ): Promise<ScenarioResult[]> {
-  const dir = join(outDir, 'scenarios')
   try {
-    rmSync(dir, { recursive: true, force: true })
+    for (const name of readdirSync(outDir))
+      if (isScenarioShot(name)) rmSync(join(outDir, name), { force: true })
   } catch {}
   const totalEndsAt = performance.now() + totalMs
   const left = () => Math.floor(Math.min(totalEndsAt - performance.now(), remainingMs()))
@@ -509,7 +524,7 @@ export async function runScenarios(
         browser,
         scenario,
         number: index + 1,
-        dir,
+        outDir,
         start: (pages?.length === 1 ? pages[0] : undefined) ?? '/',
         findMs,
         endsAt: performance.now() + budget,

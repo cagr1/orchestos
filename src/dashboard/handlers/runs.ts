@@ -1,4 +1,6 @@
 import { basename } from 'node:path'
+import { check } from '../../boundary/index.ts'
+import { scenarioEscapeIds } from '../../db/escapes.ts'
 import {
   deleteRun,
   getRun,
@@ -18,6 +20,7 @@ import { parseReadAudit } from '../../run/read-audit.ts'
 import { git } from '../../run/sandbox.ts'
 import { listDirtyFiles } from '../../run/sandbox-policy.ts'
 import { type CostBreakdownEntry, parseCostBreakdownJson } from '../../run/transcript-parser.ts'
+import { type ScenarioOutcome, scenarioOutcomeSchema } from '../../verify/scenarios.ts'
 import { recordedVerifyShots } from '../../verify/shots.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
 import type {
@@ -100,6 +103,19 @@ function deriveEngineFromBreakdown(breakdown: CostBreakdownEntry[]): {
   return { engine: null, iterations: null }
 }
 
+/** Los que el usuario quitó ya no se muestran: si no, `Remove` parecería no haber hecho nada al recargar. */
+function recordedScenarios(run: RunRecord): ScenarioOutcome[] {
+  const outcomes = parseJsonArray<{ scenarios?: unknown }>(run.checks_json ?? null)
+    .flatMap((check) => (Array.isArray(check?.scenarios) ? check.scenarios : []))
+    .flatMap((entry) => {
+      const parsed = check(scenarioOutcomeSchema, entry)
+      return parsed.ok ? [parsed.data] : []
+    })
+  if (!outcomes.length || !run.project_id) return []
+  const kept = scenarioEscapeIds(run.project_id)
+  return outcomes.filter(({ escapeId }) => kept.has(escapeId))
+}
+
 export function runRecordToRow(r: RunRecord): RunRow {
   const breakdown = parseCostBreakdownJson(r.cost_breakdown_json)
   const costSource = r.usd_unknown ? 'unknown' : (breakdown[0]?.source ?? 'estimated')
@@ -119,6 +135,7 @@ export function runRecordToRow(r: RunRecord): RunRow {
       elapsedMs: number
       timedOut?: boolean
     }>(r.checks_json),
+    scenarios: recordedScenarios(r),
     status: r.status,
     failureKind: r.failure_kind,
     qaVerdict: r.qa_verdict as 'pass' | 'fail' | 'skipped' | null,

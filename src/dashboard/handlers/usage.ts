@@ -1,5 +1,5 @@
 import { catalogModelIdFor } from '../../../scripts/context-budget.ts'
-import { deleteEscape, escapeStats } from '../../db/escapes.ts'
+import { deleteEscape, escapeStats, removeEscapeScenario } from '../../db/escapes.ts'
 import { listProjects } from '../../db/projects.ts'
 import { db } from '../../db/sqlite.ts'
 import { knownCostWithCache } from '../../router/pricing.ts'
@@ -215,6 +215,12 @@ export async function handleApiUsage(agentHome?: string): Promise<Response> {
 
 export function handleApiEscapeDelete(id: string, projectId: string): Response {
   return deleteEscape(id, projectId)
+    ? jsonResponse({ ok: true })
+    : errorResponse('Escape not found', 404)
+}
+
+export function handleApiEscapeScenarioDelete(id: string, projectId: string): Response {
+  return removeEscapeScenario(id, projectId)
     ? jsonResponse({ ok: true })
     : errorResponse('Escape not found', 404)
 }

@@ -1,9 +1,10 @@
 /** VER.4.1: escenarios sobre un navegador real y HTML propio. `bun scripts/live/ver4-scenarios.ts` */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { launchBrowser } from '../../src/browser/launch.ts'
 import {
+  isScenarioShot,
   runScenarios,
   type Scenario,
   type ScenarioResult,
@@ -124,7 +125,10 @@ try {
       const [result] = await runScenarios(server.url, on, [scenario], {
         outDir: join(dir, `out-${index}`),
       })
-      const ok = result?.status === expected
+      const shot = result?.shot
+      const ok =
+        result?.status === expected &&
+        (expected !== 'fail' || (!!shot && existsSync(shot) && isScenarioShot(basename(shot))))
       if (!ok) wrong++
       console.log(
         `${ok ? 'ok ' : 'BAD'} ${label} ${scenario.title}: ${result?.status} (${result?.detail})`,

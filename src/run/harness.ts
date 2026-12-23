@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
 import { hasMagic } from 'glob'
 import { parseJson, z } from '../boundary/index.ts'
 import { BROWSER_UNAVAILABLE_EXIT } from '../browser/launch.ts'
@@ -14,6 +14,7 @@ import { orchestosDir } from '../config/orchestos-home.ts'
 import type { OrcheConfig, RoleAssignment } from '../config/schema.ts'
 import { readUserProfile } from '../config/user-profile.ts'
 import { estimateTokens } from '../context/compress.ts'
+import { escapeScenarios } from '../db/escapes.ts'
 import { getProject } from '../db/projects.ts'
 import { clearRunSteps, insertRunStep } from '../db/run-steps.ts'
 import { insertRun, listRunsByTaskId, type RunFailureKind } from '../db/runs.ts'
@@ -44,6 +45,7 @@ import { loadSpec } from '../spec/store.ts'
 import { tasksExist, updateTaskStatus } from '../tasks/loader.ts'
 import type { Check, Task } from '../tasks/schema.ts'
 import { writeImagePreviews } from '../verify/image-previews.ts'
+import { isScenarioShot, type ScenarioOutcome, scenarioOutcomeSchema } from '../verify/scenarios.ts'
 import { resolveVerifyPath, verifyTaskDir } from '../verify/shots.ts'
 import { detectWeb, servedTaskWebPages } from '../verify/web.ts'
 import { createApprovalRun, finishApprovalRun, watchPendingApprovals } from './approvals.ts'
@@ -1510,6 +1512,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       ...integrationChecksFor(ctx.task, ctx.effectiveRoot, baseChecks),
       ...webChecks,
     ]
+    const scenarios = webChecks.length ? writeScenarioInput(runProjectId, outDir, log) : []
     let screenshots: string[] = []
     let checksResults: CheckResult[] = []
     let resolvedCriteria = fileResolved
@@ -1534,7 +1537,10 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
             .map((entry) => entry.name)
             .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
           result.verifyShots = names.map((name) => join(attemptDir, name))
-          screenshots = names.map((name) => join(dir, name))
+          // Las capturas de escenarios no llegan al juez.
+          screenshots = names.filter((name) => !isScenarioShot(name)).map((name) => join(dir, name))
+          const outcomes = readScenarioOutcomes(dir, scenarios, log)
+          if (outcomes) result.scenarios = outcomes
         }
       }
       resolvedCriteria = resolveCriteria(ctx.task.acceptance_criteria, fileResolved, checksResults)
@@ -2282,5 +2288,45 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         mergeWorktreeBack(worktree, 'discard')
       } catch {}
     }
+  }
+}
+
+/** Escribe los escenarios del proyecto para `verify-web`; devuelve sus quejas en el mismo orden. */
+function writeScenarioInput(projectId: string | null, outDir: string, log: RunLogger): string[] {
+  if (!projectId) return []
+  try {
+    const stored = escapeScenarios(projectId)
+    if (!stored.length) return []
+    mkdirSync(outDir, { recursive: true })
+    writeFileSync(
+      join(outDir, 'scenarios.input.json'),
+      JSON.stringify(stored.map(({ scenario }) => scenario)),
+    )
+    return stored.map(({ escapeId }) => escapeId)
+  } catch (error) {
+    log.info(`Scenarios not written: ${error instanceof Error ? error.message : String(error)}`)
+    return []
+  }
+}
+
+function readScenarioOutcomes(
+  dir: string,
+  escapeIds: string[],
+  log: RunLogger,
+): ScenarioOutcome[] | undefined {
+  if (!escapeIds.length) return undefined
+  try {
+    const parsed = parseJson(
+      z.array(scenarioOutcomeSchema.omit({ escapeId: true })),
+      readFileSync(join(dir, 'scenarios.json'), 'utf8'),
+    )
+    if (!parsed.ok || !parsed.data.length) return undefined
+    return parsed.data.flatMap(({ shot, ...result }, index) => {
+      const escapeId = escapeIds[index]
+      return escapeId ? [{ ...result, escapeId, ...(shot ? { shot: basename(shot) } : {}) }] : []
+    })
+  } catch (error) {
+    log.info(`Scenarios not read: ${error instanceof Error ? error.message : String(error)}`)
+    return undefined
   }
 }
