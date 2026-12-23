@@ -7,20 +7,22 @@ y git. Lo lee el arranque (`bun run next`). Sin trampas: una que se repite se vu
 ## Rumbo
 **Alcance (Carlos, 12-16): nada nuevo hasta cerrar `PLAN.md`.** Solo entra lo que nace de un ítem en curso o una regresión;
 lo demás → `IDEAS.md` sin ID. **Objetivo:** igualar a Claude Code. **Prioridad (12-17):** los errores de las pruebas.
-Cerrado 12-22: NORTE.2.18 (`0c2fbbba`); Back, Forward y Reload del Browser (`95d59dff`); **NORTE.2.19 cerrado**: textos
-podados, los seis pedidos ≤ 1,5 × (`docs/done/evidence/NORTE.2.19-poda.md`); **NORTE.2.20 cerrado** (`99477a7f`, CI verde): imagen
+Cerrado 12-22: NORTE.2.18 (`0c2fbbba`); Back, Forward y Reload del Browser (`95d59dff`); **NORTE.2.19 cerrado** (`2eeb1143`, CI verde):
+textos podados, los seis pedidos ≤ 1,5 × (`docs/done/evidence/NORTE.2.19-poda.md`); **NORTE.2.20 cerrado** (`99477a7f`, CI verde): imagen
 solo según riesgo, pedido 4 en 35–36 s contra 33 s. Investigación de verificación al día en `docs/specs/VER-rumbo.md` § 6; el comparador ya no se detiene por cupo.
 La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace siguen sin commit allí. Carlos adelantó los cuatro
 ítems del Browser: van tras NORTE.2.16. Al llegar a la etapa 3, proponerle qué ítems borrar o pasar a `IDEAS.md`, con motivo.
+**Tiempos aparcados (Carlos, 12-23):** no se abre trabajo para bajar tiempos hasta que él lo pida; tampoco reescribir en Rust o Go.
 **Principio NAT (12-18):** guiar con meta verificable, no apretar (`docs/done/evidence/DIAG-harness-macro-astra.md`).
 
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 **El plan sigue completo y en su orden (Carlos, 12-22).** NORTE.2 es la prueba final, con su lista en `PLAN.md`; no salta ni aplaza nada.
-1. **NORTE.2.16, lo que falta:** el servidor no vuelve tras Update; textos en inglés; ~10 pasadas de captura; dos proyectos
-   con el mismo puerto; buscar `recovered:`. No borrar
-   `base-prueba6b.bundle`: lo usa `scripts/norte/compare.mjs`.
+1. **NORTE.2.16, solo los fallos:** primero, el servidor no vuelve tras Update; luego, textos en inglés a un pedido en español, y
+   dos proyectos con el mismo puerto. De paso, buscar `recovered:`. Aparcado por ser tiempo: las ~10 pasadas de captura y la
+   medición de los 2 minutos. No borrar `base-prueba6b.bundle`: lo usa `scripts/norte/compare.mjs`.
+   Sin ver en vivo, comprobar al pasar: `create_task` corregido en el turno y OpenCode escribiendo en su carpeta temporal.
 2. **Browser (Carlos, 12-22, adelantado):** USO.110 → USO.111 → USO.107 → USO.112.
 3. **USO.93: una corrida limpia** con dos tareas encadenadas (`docs/done/evidence/PRUEBA6-resultado.md`). Propuesta: los datos
    reales de la web. Si Carlos repite la web desde cero, primero su desglose (`PRUEBA6-pedido.md`; referencia 34 min).
