@@ -32,7 +32,7 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
 5. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
 6. **Etapa 3:** VER.5 cerrado 12-23 (recall 4/10: no caza botones muertos ni textos sin criterio) → VER.5.7 cerrado 12-23 (recall 5/16) → **EN CURSO VER.4.2**: código hecho y revisado; falta la medida y verlo en vivo (`docs/specs/VER.4.md` § Estado de VER.4.2) (VER.4.1 cerrado 12-23)
    (spec y decisiones de Carlos en `docs/specs/VER.4.md`; la condición, tener esta cifra, ya se cumple) → VER.6.2 (antes LRN.2; VER.6.1 cerrado 12-23). VER.5.4 y VER.5.6 cerrados 12-23. Visto
-   allí y sin ítem: un `opencode run` que sale con error tras un paso completo cuenta como hecho, y un primer intento fallido no informa su gasto. **Etapa 4:** UX.3 cerrado 12-23 (`654638cd`, `0637fa3a`, `2c1e8959`) → **SIGUE USO.66** en la sesión que cerró UX.3; antes de diseñar, mirar afuera (Chrome DevTools MCP, Playwright MCP, T3, Orca). **Etapa 5:**
+   allí y sin ítem: un `opencode run` que sale con error tras un paso completo cuenta como hecho, y un primer intento fallido no informa su gasto. **Etapa 4:** UX.3 cerrado 12-23 (`654638cd`, `0637fa3a`, `2c1e8959`) → **EN CURSO USO.66** en el worktree `uso-66` (spec `docs/specs/USO.66.md`). **Etapa 5:**
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes
@@ -43,7 +43,7 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
   NORTE se queda como está (`gpt-6-luna` falló 4 de 4; `gpt-6.2-sol` aprobó a la primera). Que un cambio pedido después tarde es otro problema: NORTE.2.16.
 - Vistos en VER.5.7 y sin ítem: un enlace simbólico hacia fuera del proyecto termina la tarea con "unexpected"; Settings a veces se cierra solo con el chat recién abierto. En VER.6.1: el aviso
   "OrchestOS … available" tapa el botón de cerrar del panel de la tarea.
-- **Reparto entre agentes (propuesto 12-23, falta el go de Carlos):** VER.4 → VER.6 (incluye LRN.2) en una sesión; UX.3, en otra, ya cerrado. VER.4: ver sus decisiones en el spec.
+- **Reparto entre agentes (propuesto 12-23, falta el go de Carlos):** VER.4 → VER.6 (incluye LRN.2) en una sesión; USO.66 en otra (UX.3 cerrado). VER.4: ver sus decisiones en el spec.
 - (Carlos, 12-23: puede esperar) GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md`.
 - (Carlos, 12-23: puede esperar) GO para pasar "notas de versión" (`IDEAS.md`) a `PLAN.md`; recomendación: tras el lote de arreglos.
 
