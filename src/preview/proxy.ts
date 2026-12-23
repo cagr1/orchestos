@@ -247,6 +247,12 @@ export function projectPreviewProxy(
   return next
 }
 
+export function isProjectPreviewProxy(projectId: string, address: string): boolean {
+  if (!URL.canParse(address)) return false
+  const { origin } = new URL(address)
+  return [...(proxies.get(projectId)?.values() ?? [])].some((proxy) => proxy.url === origin)
+}
+
 export async function stopProjectPreviewProxies(projectId: string): Promise<void> {
   await pending
   for (const proxy of proxies.get(projectId)?.values() ?? []) proxy.stop()

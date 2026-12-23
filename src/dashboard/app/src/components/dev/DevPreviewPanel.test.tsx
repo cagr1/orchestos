@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test'
+import { renderToStaticMarkup } from 'react-dom/server'
 import type { Candidate } from '../../../../dev-server-candidate'
-import { previewShot } from './DevPreviewPanel'
+import { deliverDrawing, drawResult, previewShot } from './DevPreviewPanel'
+import { DrawToolbar } from './DrawToolbar'
 
 test('preview screenshots require the iframe origin, source, PNG prefix and size limit', () => {
   const source = {} as Window
@@ -697,4 +699,70 @@ test('VIS.6.3: Open server stays hidden inside the server origin and in Follow s
     manual: 'http://localhost:4000/',
   })
   expect(away.controls).toContainEqual({ name: 'Open server', disabled: false })
+})
+
+const drawMessage = {
+  type: 'orchestos:draw-result',
+  requestId: 'draw-1',
+  url: 'http://127.0.0.1:6000/shop?q=1',
+  snapshot: { html: '<html></html>', width: 800, height: 600, scale: 1, scroll: { x: 0, y: 0 } },
+  marks: [{ tool: 'pen', color: '#ff3b30', elements: [] }],
+}
+
+test('USO.112: a drawing result of the wrong shape is ignored', () => {
+  expect(drawResult(drawMessage)?.requestId).toBe('draw-1')
+  for (const data of [
+    null,
+    { ...drawMessage, url: 'nope' },
+    { ...drawMessage, snapshot: { ...drawMessage.snapshot, width: '800' } },
+    { ...drawMessage, marks: [{ tool: 'pen', color: '#ff3b30', elements: [{}] }] },
+    { ...drawMessage, marks: [{ tool: 'pen', color: '#000000', elements: [] }] },
+    { ...drawMessage, marks: [{ tool: 'eraser', color: '#ff3b30', elements: [] }] },
+  ])
+    expect(drawResult(data)).toBeNull()
+})
+
+test('USO.112: the block carries the real address and goes out without a failed image', async () => {
+  const result = drawResult(drawMessage)
+  if (!result) throw new Error('invalid fixture')
+  const posted: string[] = []
+  const sent = await deliverDrawing(result, 'http://localhost:5173/', 'Fix', async (page) => {
+    posted.push(page.url)
+    return new Blob(['png'])
+  })
+  expect(posted).toEqual([drawMessage.url])
+  expect(sent.images.map((file) => file.name)).toEqual(['drawing.png'])
+  expect(sent.block).toContain('**URL:** http://localhost:5173/shop?q=1')
+  const failed = await deliverDrawing(result, 'http://localhost:5173/', 'Fix', async () => {
+    throw new Error('502')
+  })
+  expect(failed.images).toEqual([])
+  expect(failed.block).toContain('**Feedback:** Fix')
+  expect(failed.block).not.toContain('drawing.png')
+})
+
+test('USO.112: the drawing bar names its tools and colours and marks the chosen ones', () => {
+  const none = () => {}
+  const markup = renderToStaticMarkup(
+    <DrawToolbar
+      tool="arrow"
+      color="#0d99ff"
+      count={0}
+      canUndo={false}
+      busy={false}
+      note=""
+      menu={null}
+      addToChat={null}
+      onTool={none}
+      onColor={none}
+      onUndo={none}
+      onClear={none}
+      onNote={none}
+    />,
+  )
+  for (const name of ['Pen', 'Arrow', 'Rectangle', 'Ellipse', 'Text', 'Eraser', 'red', 'yellow'])
+    expect(markup).toContain(`aria-label="${name}"`)
+  expect(markup).toContain('aria-label="Arrow" aria-pressed="true"')
+  expect(markup).toContain('aria-label="blue" aria-pressed="true"')
+  expect(markup).toContain('aria-label="What to change"')
 })

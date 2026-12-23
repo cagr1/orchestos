@@ -3,9 +3,10 @@ import { basename, join } from 'node:path'
 import { readBody, z } from '../../boundary/index.ts'
 import { getProjectById } from '../../db/projects.ts'
 import { getRun } from '../../db/runs.ts'
+import { captureSnapshot, type SnapshotCapture } from '../../preview/capture.ts'
 import { localPreviewUrl, urlPort } from '../../preview/local-url.ts'
 import { previewDir, validPreviewShotName } from '../../preview/paths.ts'
-import { projectPreviewProxy } from '../../preview/proxy.ts'
+import { isProjectPreviewProxy, projectPreviewProxy } from '../../preview/proxy.ts'
 import { recordedVerifyShots, verifyShotFile } from '../../verify/shots.ts'
 import { devPortOwner } from '../dev-processes.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
@@ -73,6 +74,37 @@ export async function handleApiPreviewUrl(req: Request, projectId: string): Prom
     await writeFile(path, `${url}\n`)
   } else await rm(path, { force: true })
   return jsonResponse({ url })
+}
+
+const pageSnapshot = z.object({
+  url: z.string(),
+  html: z.string().max(20 * 1024 * 1024),
+  width: z.number().int().min(1).max(4_000),
+  height: z.number().int().min(1).max(4_000),
+  scale: z.number().min(0.5).max(2),
+  scroll: z.object({ x: z.number(), y: z.number() }),
+})
+
+/** The page with the user's drawing on it, as an image for the agent. */
+export async function handleApiPreviewCapture(
+  req: Request,
+  projectId: string,
+  capture: SnapshotCapture = captureSnapshot,
+): Promise<Response> {
+  const project = getProjectById(projectId)
+  if (!project || project.removed_at) return errorResponse('Project not found', 404)
+  const body = await readBody(pageSnapshot, req)
+  if (!body.ok) return errorResponse('Invalid page snapshot', 400)
+  const { url, ...snapshot } = body.data
+  // Only an address this dashboard is already showing to the user.
+  if (!isProjectPreviewProxy(projectId, url)) return errorResponse('Preview is not open', 409)
+  try {
+    return new Response(Buffer.from(await capture(url, snapshot)), {
+      headers: { 'Content-Type': 'image/png' },
+    })
+  } catch (error) {
+    return errorResponse(error instanceof Error ? error.message : String(error), 502)
+  }
 }
 
 export async function handleApiPreviewShot(projectId: string, name: string): Promise<Response> {

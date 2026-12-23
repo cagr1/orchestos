@@ -21,7 +21,7 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
 1. **2026-12-30, PROC.7.1:** revisar falsas alarmas del bloqueo con `bun run method:report`.
 2. **NORTE.2.16, fallos cerrados (12-23)**, vistos en vivo. Sigue abierto y aparcado por ser tiempo: las ~10 pasadas de captura y medir los
    2 minutos. No borrar `base-prueba6b.bundle`: lo usa `scripts/norte/compare.mjs`.
-3. **SIGUE, Browser:** USO.112 (en curso en otra sesión). USO.107, USO.110 y USO.111 cerrados 12-23. `ui:gate vis6-server` falla desde
+3. **Browser, cerrado 12-23:** USO.107, USO.110, USO.111 y USO.112 (gate: `ui:gate browser-draw`). `ui:gate vis6-server` falla desde
    antes: busca la terminal en el centro y desde UX.1b abre a la derecha; el producto va bien, hay que actualizar el flujo. (Gate de
    USO.110: `ui:gate browser-pick-layers`; con
    `ORCHESTOS_GATE_SITE=<carpeta>` corre sobre una web real).
@@ -35,7 +35,6 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
 
 ## Decisiones pendientes
 - Lista de la prueba final (`PLAN.md`, NORTE.2): falta el sí de Carlos y qué web se pide; no urge.
-- USO.112 (dibujar): ¿sumar elipse y ~3 colores a lápiz, flecha, rectángulo, texto y borrador? Recomendado: sí; resaltador, no.
 - ¿Borrar 5 worktrees ya integrados? `ver-5-5-sin-revisar` (12-23) y, del 12-17/18, `nat-codex-manual-roots`, `nat-reparto-capacidad`,
   `ver-juez-imagenes`, `ver-rol-orquestador`.
 - GO para pasar "pestañas en el panel derecho" (`IDEAS.md`) a `PLAN.md` junto a USO.107 (Browser).

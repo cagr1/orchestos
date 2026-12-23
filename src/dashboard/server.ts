@@ -102,6 +102,7 @@ import {
 } from './handlers/plan.ts'
 import { handleApiPlanDoc } from './handlers/plan-doc.ts'
 import {
+  handleApiPreviewCapture,
   handleApiPreviewProxy,
   handleApiPreviewShot,
   handleApiPreviewUrl,
@@ -633,6 +634,9 @@ export async function route(
   const previewUrlMatch = url.pathname.match(/^\/api\/projects\/([^/]+)\/preview-url$/)
   if ((method === 'GET' || method === 'PUT') && previewUrlMatch)
     return handleApiPreviewUrl(req, decodeURIComponent(previewUrlMatch[1] ?? ''))
+  const previewCaptureMatch = url.pathname.match(/^\/api\/projects\/([^/]+)\/preview-capture$/)
+  if (method === 'POST' && previewCaptureMatch)
+    return handleApiPreviewCapture(req, decodeURIComponent(previewCaptureMatch[1] ?? ''))
   const previewShotMatch = url.pathname.match(/^\/api\/projects\/([^/]+)\/previews\/([^/]+)$/)
   if (method === 'GET' && previewShotMatch)
     return handleApiPreviewShot(

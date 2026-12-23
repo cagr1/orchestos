@@ -1,4 +1,6 @@
+import type { DrawResult } from '../../../../../preview/draw'
 import type { ElementPayload } from '../../../../../preview/picker'
+import { drawColorNames } from './DrawToolbar'
 
 export type SelectedElement = { element: ElementPayload; feedback: string; dataUrl?: string }
 
@@ -64,4 +66,38 @@ export function designFeedbackBlock(selections: SelectedElement[]): string {
         `### ${index + 1}. ${element.tag} "${element.text.slice(0, 40)}"\n**Selector:** \`${element.selector}\`\n**Text:** "${element.text}"\n${dataUrl ? `**Screenshot:** element-${index + 1}.png (attached)\n` : ''}**Feedback:** ${feedback.trim() || '(none)'}\n**HTML:**\n\`\`\`html\n${element.html.slice(0, 600)}\n\`\`\``,
     )
     .join('\n\n')}`
+}
+
+/** `url` is the real address of the page, not the proxy's. */
+export function drawingBlock({
+  url,
+  snapshot,
+  marks,
+  feedback,
+  image,
+}: {
+  url: string
+  snapshot: DrawResult['snapshot']
+  marks: DrawResult['marks']
+  feedback: string
+  image: boolean
+}): string {
+  const head = [
+    `## Design feedback: ${new URL(url).pathname}\n`,
+    `**URL:** ${url}`,
+    `**Viewport:** ${snapshot.width}×${snapshot.height} · scroll ${Math.round(snapshot.scroll.y)}`,
+    ...(image ? ['**Screenshot:** drawing.png (attached)'] : []),
+    `**Feedback:** ${feedback.trim() || '(none)'}`,
+  ].join('\n')
+  const strokes = marks.map(({ tool, color, text, elements }, index) =>
+    [
+      `### ${index + 1}. ${tool} · ${drawColorNames[color]}`,
+      ...(text ? [`**Text:** "${text}"`] : []),
+      ...elements.map(
+        ({ selector, html }) =>
+          `**Selector:** \`${selector}\`\n**HTML:**\n\`\`\`html\n${html.slice(0, 600)}\n\`\`\``,
+      ),
+    ].join('\n'),
+  )
+  return [head, ...strokes].join('\n\n')
 }

@@ -1475,3 +1475,16 @@ Movidos desde `PLAN.md` el 2026-12-15.
   Gate en vivo: dos proyectos con servidor en el dashboard real; Stop paró solo el suyo
   — `docs/done/evidence/USO.111-live.json`
   Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 · Spec: docs/specs/USO.111.md
+
+- [x] **USO.112 — Dibujar sobre la página y mandarlo al agente.** (GO 12-22) Lápiz, flecha, rectángulo, elipse, texto y borrador, en tres colores, sobre la
+  página viva; el agente recibe la imagen con trazos, los elementos señalados, texto, URL, ancho y scroll. Elipse y colores: recomendación
+  pendiente aplicada con el GO de Carlos (12-23).
+  Primer paso, medido: recargar la página en el servidor difiere 4–7 % de lo que ve el usuario (menú abierto, sesión, escena a medias); pintar una
+  copia del DOM vivo (`src/preview/snapshot.ts` → `capture.ts`), 0–0,1 %. Se usa la copia; los trazos viven en el DOM y salen en ella.
+  Gate en vivo, navegador real (`ui:gate browser-draw`): 17/17 con el fixture y 14/14 sobre `prueba6c`, imagen a ≤ 1,1 % de la pantalla con su
+  animación en pausa — `docs/done/evidence/USO.112-live.json`
+  Texto visible: `Draw` solo en el menú del panel angosto, donde cada fila lleva nombre; `What to change` es el mismo campo de la bandeja de selecciones.
+  Límites: los trazos siguen el scroll de la página, no el de una lista interna; imágenes tras sesión del servidor pueden faltar en la copia;
+  `snapshot.ts` solo lo prueba el gate, sin test unitario.
+  Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 · qa (Codex): 7 hallazgos, 5 corregidos (trazo perdido al enviar, foto grande rodeada,
+  rueda en listas internas, forma del mensaje, gate), 1 intencional (un ancla no borra el dibujo), 1 no aplica.

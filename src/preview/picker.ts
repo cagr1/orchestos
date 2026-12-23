@@ -1,4 +1,5 @@
 import { domToPng } from 'modern-screenshot'
+import { createDrawing } from './draw.ts'
 
 export interface PickElement {
   id: string
@@ -293,7 +294,15 @@ export function stepLayer<T>(
 }
 
 if (typeof window !== 'undefined' && window.parent !== window) {
-  const reportLocation = () =>
+  let resetDrawing = () => {}
+  let drawnPath = location.pathname + location.search
+  const reportLocation = () => {
+    // An anchor keeps the page; another path or query does not.
+    const path = location.pathname + location.search
+    if (path !== drawnPath) {
+      drawnPath = path
+      resetDrawing()
+    }
     window.parent.postMessage(
       previewLocationMessage(
         location.href,
@@ -301,6 +310,7 @@ if (typeof window !== 'undefined' && window.parent !== window) {
       ),
       '*',
     )
+  }
   for (const method of ['pushState', 'replaceState'] as const) {
     const original = history[method]
     history[method] = function (...args: Parameters<History[typeof method]>) {
@@ -367,8 +377,10 @@ if (typeof window !== 'undefined' && window.parent !== window) {
     layer = null
     pointer = null
     box.style.display = 'none'
-    if (on) document.documentElement.append(reachAll, box)
-    else reachAll.remove()
+    if (on) {
+      drawing.stop()
+      document.documentElement.append(reachAll, box)
+    } else reachAll.remove()
   }
   const ignoresMouse = (el: Element) => {
     reachAll.disabled = true
@@ -445,8 +457,27 @@ if (typeof window !== 'undefined' && window.parent !== window) {
     showLayer(stack)
     return layer?.chosen ?? null
   }
+  // Its listeners go first: while drawing, the pointer and Esc reach neither the page nor the picker.
+  const drawing = createDrawing({
+    post: (message) => window.parent.postMessage(message, '*'),
+    stackAt: (x, y) => {
+      const attached = reachAll.isConnected
+      if (!attached) document.documentElement.append(reachAll)
+      try {
+        return document.elementsFromPoint(x, y)
+      } finally {
+        if (!attached) reachAll.remove()
+      }
+    },
+    pickLayer: (stack) => chooseLayer(stack, isEmpty)?.base ?? null,
+    isEmpty: (el) => isEmpty(el),
+    payload: elementPayload,
+    onStart: () => setOn(false),
+  })
+  resetDrawing = drawing.reset
   window.addEventListener('message', (event) => {
     if (event.source !== window.parent) return
+    if (drawing.receive(event.data)) return
     if (event.data?.type === 'orchestos:zoom' && validPreviewZoom(event.data.factor)) {
       document.documentElement.style.zoom = String(event.data.factor)
       placeMarks()

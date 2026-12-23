@@ -8,6 +8,7 @@ import { getRun } from '../../db/runs.ts'
 import { db } from '../../db/sqlite.ts'
 import { buildProfile } from '../../detect/profile.ts'
 import { previewDir } from '../../preview/paths.ts'
+import { projectPreviewProxy, stopProjectPreviewProxies } from '../../preview/proxy.ts'
 import * as previews from '../handlers/previews.ts'
 import { runRecordToRow } from '../handlers/runs.ts'
 
@@ -167,5 +168,54 @@ test('project Preview URLs and shots persist locally and reject invalid input', 
     expect(code, `${stdout}\n${stderr}`).toBe(0)
   } finally {
     rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('USO.112 captures only a page this project has open', async () => {
+  const roots = [0, 1].map(() => mkdtempSync(join(tmpdir(), 'preview-capture-')))
+  const ids: string[] = []
+  for (const root of roots) {
+    upsertProject(root, await buildProfile(root), '')
+    const project = getProject(root)
+    if (!project) throw new Error('Missing project fixture')
+    ids.push(project.id)
+  }
+  const [own, other] = ids as [string, string]
+  const page = { html: '<p>x</p>', width: 640, height: 480, scale: 1, scroll: { x: 0, y: 5 } }
+  const received: unknown[] = []
+  const send = (projectId: string, body: unknown, capture?: () => Promise<Uint8Array>) =>
+    previews.handleApiPreviewCapture(
+      new Request('http://dashboard/', { method: 'POST', body: JSON.stringify(body) }),
+      projectId,
+      capture ??
+        (async (url, snapshot) => {
+          received.push([url, snapshot])
+          return new Uint8Array([7])
+        }),
+    )
+  try {
+    const url = `${await projectPreviewProxy(own, 'http://localhost:1/')}/menu`
+    const foreign = `${await projectPreviewProxy(other, 'http://localhost:1/')}/`
+    expect((await send('missing', { url, ...page })).status).toBe(404)
+    expect((await send(own, { url, ...page, width: 0 })).status).toBe(400)
+    expect((await send(own, { url, ...page, scale: 9 })).status).toBe(400)
+    for (const address of [foreign, 'http://localhost:1/', 'file:///etc/passwd', 'nope'])
+      expect((await send(own, { url: address, ...page })).status).toBe(409)
+    expect(received).toEqual([])
+    const response = await send(own, { url, ...page })
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('image/png')
+    expect([...(await response.bytes())]).toEqual([7])
+    expect(received).toEqual([[url, page]])
+    const failed = await send(own, { url, ...page }, async () => {
+      throw new Error('no browser')
+    })
+    expect(failed.status).toBe(502)
+  } finally {
+    for (const id of ids) {
+      await stopProjectPreviewProxies(id)
+      deleteProject(id)
+    }
+    for (const root of roots) rmSync(root, { recursive: true, force: true })
   }
 })

@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "uso.112",
+  "command": "node scripts/ui-gate/run.mjs browser-draw",
+  "exitCode": 0,
+  "startedAt": "2026-12-23T15:57:13.526Z",
+  "finishedAt": "2026-12-23T15:57:33.658Z",
+  "head": "0178aacd37ba8557e0bdafd1b8c27a0de230f115",
+  "runsExported": 0
+}

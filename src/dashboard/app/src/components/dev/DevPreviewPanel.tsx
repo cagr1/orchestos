@@ -2,13 +2,13 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  ChevronDown,
   Copy,
   ExternalLink,
   History,
   LoaderCircle,
   MoreHorizontal,
   MousePointerClick,
+  Pencil,
   Play,
   RotateCw,
   Server,
@@ -23,8 +23,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { getPreviewUrl, savePreviewUrl } from '@/api/projects'
-import { ProviderLogo } from '@/components/common/ProviderLogos'
+import { capturePreview, getPreviewUrl, savePreviewUrl } from '@/api/projects'
 import type { DevServer } from '@/components/layout/DevServersEntry'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -34,13 +33,23 @@ import {
   useBrowserSettings,
   writeBrowserSettings,
 } from '@/lib/browser-settings'
+import {
+  type DrawColor,
+  type DrawResult,
+  type DrawTool,
+  drawColors,
+  drawTools,
+} from '../../../../../preview/draw'
 import { localPreviewUrl } from '../../../../../preview/local-url'
 import type { ElementPayload } from '../../../../../preview/picker'
 import type { Candidate } from '../../../../dev-server-candidate'
+import { useAddToChatGroup } from './AddToChatGroup'
 import { type AddToChatTarget, addToChatTarget } from './add-to-chat-target'
+import { DrawToolbar } from './DrawToolbar'
 import {
   type BrowserPick,
   designFeedbackBlock,
+  drawingBlock,
   type PreviewAfterShot,
   type SelectedElement,
   selectionImage,
@@ -103,6 +112,68 @@ export function previewShot(
   return {
     id: (type === 'orchestos:pick-shot' ? data.id : data.requestId) as string,
     dataUrl: data.dataUrl as string,
+  }
+}
+
+/** The page is not trusted: only a result of this exact shape is used. */
+export function drawResult(data: unknown): DrawResult | null {
+  const result = data as DrawResult | null | undefined
+  const snapshot = result?.snapshot
+  if (
+    typeof result?.requestId !== 'string' ||
+    typeof result.url !== 'string' ||
+    !URL.canParse(result.url) ||
+    !snapshot ||
+    typeof snapshot.html !== 'string' ||
+    ![
+      snapshot.width,
+      snapshot.height,
+      snapshot.scale,
+      snapshot.scroll?.x,
+      snapshot.scroll?.y,
+    ].every(Number.isFinite) ||
+    !Array.isArray(result.marks) ||
+    !result.marks.every(
+      (mark) =>
+        drawTools.includes(mark?.tool) &&
+        (mark.tool as DrawTool) !== 'eraser' &&
+        drawColors.includes(mark.color) &&
+        (mark.text === undefined || typeof mark.text === 'string') &&
+        Array.isArray(mark.elements) &&
+        mark.elements.every(
+          (element) => typeof element?.selector === 'string' && typeof element.html === 'string',
+        ),
+    )
+  )
+    return null
+  return result
+}
+
+/** The block goes out even when the image cannot be painted. */
+export async function deliverDrawing(
+  result: DrawResult,
+  realUrl: string,
+  feedback: string,
+  capture: (page: { url: string } & DrawResult['snapshot']) => Promise<Blob>,
+): Promise<{ block: string; images: File[] }> {
+  const images = await capture({ url: result.url, ...result.snapshot }).then(
+    (blob) => [new File([blob], 'drawing.png', { type: 'image/png' })],
+    () => [],
+  )
+  const address = new URL(result.url)
+  const real = new URL(realUrl)
+  address.protocol = real.protocol
+  address.host = real.host
+  address.port = real.port
+  return {
+    block: drawingBlock({
+      url: address.href,
+      snapshot: result.snapshot,
+      marks: result.marks,
+      feedback,
+      image: images.length > 0,
+    }),
+    images,
   }
 }
 
@@ -241,32 +312,16 @@ export function DevPreviewPanel({
   const captures = useRef(new Map<string, (dataUrl?: string) => void>())
   const pickCallbacks = useRef({ onBrowserPick, onBrowserPickMissing })
   pickCallbacks.current = { onBrowserPick, onBrowserPickMissing }
-  const [targetsOpen, setTargetsOpen] = useState(false)
-  const targetPicker = useRef<HTMLDivElement>(null)
-  const targetToggle = useRef<HTMLButtonElement>(null)
-  const targetId = addToChatTarget(targets, activeTargetId)
-  useEffect(() => {
-    if (!targetsOpen) return
-    const outside = (event: PointerEvent) => {
-      if (
-        !targetPicker.current?.contains(event.target as Node) &&
-        !targetToggle.current?.contains(event.target as Node)
-      )
-        setTargetsOpen(false)
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setTargetsOpen(false)
-    }
-    const onBlur = () => setTargetsOpen(false)
-    document.addEventListener('pointerdown', outside)
-    document.addEventListener('keydown', onKeyDown)
-    window.addEventListener('blur', onBlur)
-    return () => {
-      document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('blur', onBlur)
-    }
-  }, [targetsOpen])
+  const [drawing, setDrawing] = useState(false)
+  const [drawTool, setDrawTool] = useState<DrawTool>('pen')
+  const [drawColor, setDrawColor] = useState<DrawColor>(drawColors[0])
+  const [drawn, setDrawn] = useState({ count: 0, canUndo: false })
+  const [note, setNote] = useState('')
+  const [sendingDrawing, setSendingDrawing] = useState(false)
+  const [drawError, setDrawError] = useState<string | null>(null)
+  const drawRequest = useRef<{ id: string; resolve: (result: DrawResult | null) => void } | null>(
+    null,
+  )
   const iframe = useRef<HTMLIFrameElement>(null)
   const afterLoads = useRef(new Set<() => void>())
   const proxyUrl = proxy?.target === url ? proxy.url : null
@@ -393,10 +448,35 @@ export function DevPreviewPanel({
         new URL(proxyUrl).origin,
       )
   }, [selections, proxyUrl, browserPickId])
+  const postDraw = (message: Record<string, unknown>) => {
+    if (proxyUrl) iframe.current?.contentWindow?.postMessage(message, new URL(proxyUrl).origin)
+  }
+  const drawMode = (on: boolean, tool = drawTool, color = drawColor) => {
+    setDrawing(on)
+    setDrawTool(tool)
+    setDrawColor(color)
+    setDrawError(null)
+    if (on) {
+      selectingRef.current = false
+      setSelecting(false)
+    }
+    postDraw({ type: 'orchestos:draw', on, tool, color })
+    // Esc and undo belong to the page while drawing.
+    if (on) iframe.current?.focus()
+  }
+  const resetDrawing = useCallback(() => {
+    setDrawing(false)
+    setDrawn({ count: 0, canUndo: false })
+    setNote('')
+    setDrawError(null)
+    drawRequest.current?.resolve(null)
+  }, [])
   const pickerMode = useCallback(
     (on: boolean) => {
       selectingRef.current = on
       setSelecting(on)
+      // The page leaves drawing on its own when selection starts.
+      if (on) setDrawing(false)
       if (proxyUrl)
         iframe.current?.contentWindow?.postMessage(
           { type: 'orchestos:picker', on },
@@ -411,6 +491,7 @@ export function DevPreviewPanel({
   useEffect(() => {
     selectingRef.current = false
     setSelecting(false)
+    resetDrawing()
     // The proxy for a redirect target was opened by the request that discovered it.
     if (url && redirected.current === url) {
       redirected.current = null
@@ -458,7 +539,7 @@ export function DevPreviewPanel({
         if (!controller.signal.aborted) setDirect(url)
       })
     return () => controller.abort()
-  }, [url, projectId, proxyRetry])
+  }, [url, projectId, proxyRetry, resetDrawing])
   useEffect(() => {
     if (!proxyUrl || !url) return
     const origin = new URL(proxyUrl).origin
@@ -518,6 +599,22 @@ export function DevPreviewPanel({
       if (event.data?.type === 'orchestos:picker-off') {
         selectingRef.current = false
         setSelecting(false)
+      }
+      if (event.data?.type === 'orchestos:draw-state') {
+        const { count, canUndo } = event.data
+        if (Number.isInteger(count) && count >= 0 && typeof canUndo === 'boolean')
+          setDrawn({ count, canUndo })
+        return
+      }
+      if (event.data?.type === 'orchestos:draw-off') {
+        setDrawing(false)
+        return
+      }
+      if (event.data?.type === 'orchestos:draw-result') {
+        const result = drawResult(event.data)
+        if (result && result.requestId === drawRequest.current?.id)
+          drawRequest.current.resolve(result)
+        return
       }
       if (!previewPickAllowed(event, selectingRef.current)) return
       const element = event.data.element as ElementPayload
@@ -819,10 +916,52 @@ export function DevPreviewPanel({
       dataUrl ? [selectionImage(dataUrl, index)] : [],
     )
     onAddToChat(designFeedbackBlock(selections), images, destination)
-    setTargetsOpen(false)
     setSelections([])
     pickerMode(false)
   }
+  const sendDrawing = async (chosen?: string) => {
+    const destination = addToChatTarget(targets, activeTargetId, chosen)
+    if (!destination || !onAddToChat || !proxyUrl || !url || drawRequest.current) return
+    setSendingDrawing(true)
+    setDrawError(null)
+    const id = crypto.randomUUID()
+    const result = await new Promise<DrawResult | null>((resolve) => {
+      const finish = (value: DrawResult | null) => {
+        clearTimeout(timer)
+        drawRequest.current = null
+        resolve(value)
+      }
+      const timer = setTimeout(finish, 5_000, null)
+      drawRequest.current = { id, resolve: finish }
+      postDraw({ type: 'orchestos:draw-finish', requestId: id })
+    })
+    if (!result) {
+      setDrawError('No drawing received')
+      setSendingDrawing(false)
+      return
+    }
+    // A stroke added while the image is painted would be cleared without being sent.
+    drawMode(false)
+    const sent = await deliverDrawing(result, url, note, (page) => capturePreview(projectId, page))
+    onAddToChat(sent.block, sent.images, destination)
+    postDraw({ type: 'orchestos:draw-clear' })
+    setNote('')
+    setSendingDrawing(false)
+    if (!sent.images.length) setDrawError('Image unavailable')
+  }
+  const selectionChat = useAddToChatGroup({
+    targets,
+    activeTargetId,
+    canSend: !!onAddToChat,
+    onSend: addToChat,
+  })
+  const drawingChat = useAddToChatGroup({
+    targets,
+    activeTargetId,
+    canSend: !!onAddToChat && drawn.count > 0 && !!proxyUrl,
+    busy: sendingDrawing,
+    onSend: (chosen) => void sendDrawing(chosen),
+  })
 
   const rowKeys = (event: ReactKeyboardEvent<HTMLDivElement>, popup: boolean) => {
     if (event.key === 'Escape' && popup) {
@@ -1014,6 +1153,18 @@ export function DevPreviewPanel({
             <MousePointerClick className="w-3.5 h-3.5" />
           </button>
         </Tooltip>
+        <Tooltip content="Draw">
+          <button
+            type="button"
+            aria-label="Draw"
+            aria-pressed={drawing}
+            disabled={!proxyUrl || !!unavailable || sendingDrawing}
+            onClick={() => drawMode(!drawing)}
+            className={`inline-flex items-center p-1 rounded-control hover:bg-app-surface disabled:opacity-50 @max-[280px]:hidden ${drawing ? 'text-app-accent' : 'text-app-muted hover:text-app'}`}
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+        </Tooltip>
         <div className="relative">
           <Tooltip content="Browser options">
             <button
@@ -1060,6 +1211,18 @@ export function DevPreviewPanel({
                 }}
               >
                 <MousePointerClick className="w-3.5 h-3.5" /> Select element
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!proxyUrl || !!unavailable || sendingDrawing}
+                className="hidden w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated disabled:opacity-50 @max-[280px]:flex"
+                onClick={() => {
+                  drawMode(!drawing)
+                  setOptionsOpen(false)
+                }}
+              >
+                <Pencil className="w-3.5 h-3.5" /> Draw
               </button>
               <button
                 type="button"
@@ -1207,6 +1370,7 @@ export function DevPreviewPanel({
               const loaded = () => {
                 selectingRef.current = false
                 setSelecting(false)
+                resetDrawing()
                 if (browserPickId) pickCallbacks.current.onBrowserPickMissing?.(browserPickId)
                 for (const afterLoad of afterLoads.current) afterLoad()
                 if (proxyUrl) {
@@ -1358,90 +1522,74 @@ export function DevPreviewPanel({
           </div>
         )}
       </footer>
-      {selections.length > 0 && (
-        <div className="absolute bottom-12 right-3 left-3 max-w-[420px] ml-auto text-xs">
-          {targetsOpen && targets.length > 1 && (
-            <div
-              ref={targetPicker}
-              role="menu"
-              className="absolute bottom-full right-0 mb-1.5 max-h-60 overflow-auto min-w-40 rounded-control bg-app-surface border border-app shadow-2xl p-3 z-50"
-            >
-              {targets.map((target) => (
-                <button
-                  key={target.id}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => addToChat(target.id)}
-                  className="flex w-full items-center gap-2 rounded-control p-1 text-left hover:bg-app-elevated"
-                >
-                  <ProviderLogo id={target.agent} size={14} />
-                  <span className="flex-1">{target.name}</span>
-                  {target.id === activeTargetId && <Check size={14} />}
-                </button>
-              ))}
+      {(selections.length > 0 || drawing || drawn.count > 0 || drawError) && (
+        <div className="absolute bottom-12 right-3 left-3 max-w-[420px] ml-auto space-y-2 text-xs">
+          {selections.length > 0 && (
+            <div className="relative">
+              {selectionChat.menu}
+              <div className="max-h-60 overflow-auto rounded-control bg-app-surface border border-app shadow-2xl p-3 space-y-2">
+                {selections.map(({ element, feedback, id, dataUrl }, index) => (
+                  <div key={id} className="flex items-center gap-2">
+                    {dataUrl && (
+                      <img
+                        src={dataUrl}
+                        alt=""
+                        className="h-8 max-w-16 rounded-control object-contain"
+                      />
+                    )}
+                    <span className="min-w-0 flex-1 truncate">{`<${element.tag}> ${element.text.slice(0, 40)}`}</span>
+                    <input
+                      aria-label={`Feedback ${index + 1}`}
+                      placeholder="What to change"
+                      value={feedback}
+                      className="min-w-0 flex-1 rounded-control border border-app bg-app-bg px-2 py-1 outline-none focus:border-app-accent"
+                      onChange={(event) =>
+                        setSelections((items) =>
+                          items.map((item, i) =>
+                            i === index ? { ...item, feedback: event.target.value } : item,
+                          ),
+                        )
+                      }
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Remove element ${index + 1}`}
+                      className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated"
+                      onClick={() => setSelections((items) => items.filter((_, i) => i !== index))}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ))}
+                {selectionChat.group}
+              </div>
             </div>
           )}
-          <div className="max-h-60 overflow-auto rounded-control bg-app-surface border border-app shadow-2xl p-3 space-y-2">
-            {selections.map(({ element, feedback, id, dataUrl }, index) => (
-              <div key={id} className="flex items-center gap-2">
-                {dataUrl && (
-                  <img
-                    src={dataUrl}
-                    alt=""
-                    className="h-8 max-w-16 rounded-control object-contain"
-                  />
-                )}
-                <span className="min-w-0 flex-1 truncate">{`<${element.tag}> ${element.text.slice(0, 40)}`}</span>
-                <input
-                  aria-label={`Feedback ${index + 1}`}
-                  placeholder="What to change"
-                  value={feedback}
-                  className="min-w-0 flex-1 rounded-control border border-app bg-app-bg px-2 py-1 outline-none focus:border-app-accent"
-                  onChange={(event) =>
-                    setSelections((items) =>
-                      items.map((item, i) =>
-                        i === index ? { ...item, feedback: event.target.value } : item,
-                      ),
-                    )
-                  }
-                />
-                <button
-                  type="button"
-                  aria-label={`Remove element ${index + 1}`}
-                  className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated"
-                  onClick={() => setSelections((items) => items.filter((_, i) => i !== index))}
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            ))}
-            <div className="inline-flex items-center">
-              <Tooltip content={targetId && onAddToChat ? 'Add to chat' : 'Open a session'}>
-                <button
-                  type="button"
-                  disabled={!targetId || !onAddToChat}
-                  className={`rounded-control border border-app px-2 py-1 hover:bg-app-elevated disabled:opacity-50 ${targets.length > 1 ? 'rounded-r-none' : ''}`}
-                  onClick={() => addToChat()}
-                >
-                  Add to chat
-                </button>
-              </Tooltip>
-              {targets.length > 1 && (
-                <button
-                  type="button"
-                  ref={targetToggle}
-                  aria-label="Choose agent"
-                  aria-haspopup="menu"
-                  aria-expanded={targetsOpen}
-                  disabled={!onAddToChat}
-                  onClick={() => setTargetsOpen((open) => !open)}
-                  className="rounded-control rounded-l-none border border-l-0 border-app px-1 py-1 hover:bg-app-elevated disabled:opacity-50"
-                >
-                  <ChevronDown size={16} />
-                </button>
-              )}
-            </div>
-          </div>
+          {(drawing || drawn.count > 0) && (
+            <DrawToolbar
+              tool={drawTool}
+              color={drawColor}
+              count={drawn.count}
+              canUndo={drawn.canUndo}
+              busy={sendingDrawing}
+              note={note}
+              menu={drawingChat.menu}
+              addToChat={drawingChat.group}
+              onTool={(tool) => drawMode(true, tool)}
+              onColor={(color) => drawMode(true, drawTool, color)}
+              onUndo={() => postDraw({ type: 'orchestos:draw-undo' })}
+              onClear={() => postDraw({ type: 'orchestos:draw-clear' })}
+              onNote={setNote}
+            />
+          )}
+          {drawError && (
+            <p
+              role="alert"
+              className="ml-auto w-fit rounded-control border border-app bg-app-surface px-2 py-1 text-app-error"
+            >
+              {drawError}
+            </p>
+          )}
         </div>
       )}
     </section>

@@ -1,3 +1,4 @@
+import type { PageSnapshot } from '../../../../preview/snapshot'
 import type { AgentSession, ProjectItem } from '../types/orchestos'
 import { getConfig } from './settings'
 
@@ -222,4 +223,19 @@ export async function savePreviewUrl(projectId: string, url: string): Promise<vo
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url }),
   })
+}
+
+/** Paints the page snapshot, drawing included, as a PNG. */
+export async function capturePreview(
+  projectId: string,
+  page: { url: string } & PageSnapshot,
+): Promise<Blob> {
+  const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/preview-capture`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(page),
+    signal: AbortSignal.timeout(45_000),
+  })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return await response.blob()
 }

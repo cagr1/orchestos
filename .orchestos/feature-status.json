@@ -12,14 +12,6 @@
       "closedDate": null
     },
     {
-      "id": "USO.112",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "Browser — antes de la etapa 3, tras NORTE.2.16 (Carlos, 2026-12-22)",
-      "title": "Dibujar sobre la página y mandarlo al agente",
-      "status": "open",
-      "closedDate": null
-    },
-    {
       "id": "USO.93",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "3. Tarea y verificador",
