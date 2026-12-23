@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'bun:test'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { continueTurnPrompt } from '../prompts/run-text.ts'
 import {
   type ApprovalAdapter,
+  type ApprovalMode,
   approvalEvents,
   createApprovalRun,
   decideApproval,
@@ -160,6 +162,42 @@ describe('OpenCode permission mapping', () => {
         false,
       )
       expect(opencodeApprovalRequest(permission(tool, []), cwd).withinProject).toBe(false)
+    }
+  })
+  it('su carpeta temporal no pregunta en auto-edit, ni concede permiso sobre el proyecto', () => {
+    const decide = (mode: ApprovalMode, ...files: string[]) =>
+      decideApproval(
+        mode,
+        opencodeApprovalRequest(permission('write', files), join(cwd, 'proyecto-ajeno')),
+        new Set(),
+      )
+    const own = join(tmpdir(), 'opencode', 'verify.js')
+    expect(decide('auto-edit', own)).toBe('auto-approve')
+    expect(decide('supervised', own)).toBe('ask')
+    expect(opencodeApprovalRequest(permission('write', [own]), join(cwd, 'x')).withinProject).toBe(
+      false,
+    )
+    for (const file of ['otra/v.js', 'opencode/../fuera.js', 'opencode-falso/v.js'])
+      expect(decide('auto-edit', `${tmpdir()}/${file}`)).toBe('ask')
+    expect(decide('auto-edit', own, '/outside.txt')).toBe('ask')
+  })
+  it('una carpeta temporal enlazada o inválida pregunta en vez de fallar', () => {
+    const temp = mkdtempSync(join(tmpdir(), 'opencode-temp-'))
+    const previous = process.env.TMPDIR
+    const scratch = (dir: string) => {
+      process.env.TMPDIR = dir
+      return opencodeApprovalRequest(permission('write', [join(dir, 'opencode/v.js')]), cwd).scratch
+    }
+    try {
+      expect(scratch(temp)).toBe(true)
+      mkdirSync(join(temp, 'hermana'))
+      symlinkSync(join(temp, 'hermana'), join(temp, 'opencode'))
+      expect(scratch(temp)).toBeUndefined()
+      expect(scratch('/dev/null/no-existe')).toBeUndefined()
+    } finally {
+      if (previous === undefined) delete process.env.TMPDIR
+      else process.env.TMPDIR = previous
+      rmSync(temp, { recursive: true, force: true })
     }
   })
   it('uses the complete bash command, including compound commands, as identity', () => {

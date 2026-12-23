@@ -55,6 +55,7 @@ import { db } from '../../db/sqlite.ts'
 import { AUTO_DEFAULTS } from '../../instincts/schema.ts'
 import { insertInstinct, listApplicable, recordInjected } from '../../instincts/store.ts'
 import {
+  correctsProposal,
   createTaskApiTool,
   getTaskStatusApiTool,
   lessonProposalFromStep,
@@ -1293,6 +1294,11 @@ async function handleApiChat(
     const collectTaskProposal = (proposal: TaskProposal | null, toolUseId?: string): void => {
       if (!proposal || (toolUseId && taskToolUseIds.has(toolUseId))) return
       if (toolUseId) taskToolUseIds.add(toolUseId)
+      const corrected = taskProposals.findIndex((rejected) => correctsProposal(rejected, proposal))
+      if (corrected >= 0) {
+        taskProposals[corrected] = proposal
+        return
+      }
       if (taskProposals.length >= MAX_TASKS_PER_TURN) {
         taskLimitReached = true
         return

@@ -1,3 +1,6 @@
+import { existsSync, realpathSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve, sep } from 'node:path'
 import { type ApprovalRequest, approvalPathWithin } from '../approvals.ts'
 
 export interface OpencodePermission {
@@ -28,6 +31,21 @@ const nativeActions = new Set([
   'external_directory',
 ])
 
+/** OpenCode le dice al modelo que deje aquí sus scripts de prueba: preguntar por cada uno para la tarea. */
+function inOpencodeTemp(file: string): boolean {
+  try {
+    const temp = realpathSync(tmpdir())
+    const own = join(temp, 'opencode')
+    if (![own, join(tmpdir(), 'opencode')].some((dir) => resolve(file).startsWith(dir + sep)))
+      return false
+    if (!existsSync(own)) return approvalPathWithin(temp, file)
+    // Si la carpeta es un enlace, otro proceso eligió el destino.
+    return realpathSync(own) === own && approvalPathWithin(own, file)
+  } catch {
+    return false
+  }
+}
+
 /** OpenCode's pattern grants are broader than our exact command grants. */
 export function opencodeApprovalRequest(
   input: OpencodePermission,
@@ -45,6 +63,7 @@ export function opencodeApprovalRequest(
       .filter((patch): patch is string => typeof patch === 'string' && patch.trim().length > 0)
     return {
       kind: 'edit',
+      ...(files.length > 0 && files.every(inOpencodeTemp) ? { scratch: true } : {}),
       detail: {
         files,
         diff:

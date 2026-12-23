@@ -5,7 +5,7 @@ import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:f
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { compare, gapsBetween, parseArgs } from './compare.mjs'
-import { captureFresh, claudeMetrics, soloArgs } from './compare-live.mjs'
+import { captureFresh, claudeMetrics, pinExecutor, soloArgs } from './compare-live.mjs'
 import { stop } from './run.mjs'
 
 test('repite por lado si la segunda duración supera el 50 %, se interrumpe y reanuda en serie', async () => {
@@ -108,7 +108,7 @@ test('mantiene null para los campos ausentes y conserva un cero informado por Cl
     output_tokens: null,
     cost_usd: null,
   })
-  expect(() => parseArgs(['--only', '1,6'])).toThrow('Argumento inválido')
+  expect(() => parseArgs(['--only', '1,7'])).toThrow('Argumento inválido')
   expect(() => parseArgs(['--runs'])).toThrow('Argumento inválido')
 })
 
@@ -150,4 +150,14 @@ test('un navegador que no responde se corta, se nombra y se reintenta con otro',
     'Navegador atascado en captura / (20 ms)',
     'Navegador atascado en captura /: cerrar (20 ms)',
   ])
+})
+
+test('el pedido que delega usa el mismo ejecutor aunque el orquestador cambie de nivel', () => {
+  const role = (name: string, model: string) =>
+    `  ${name}:\n    agent: claude\n    model: ${model}\n`
+  const tail = role('executor_judgment', 'criterio') + role('reviewer', 'qa')
+  expect(pinExecutor(`roles:\n${role('executor', 'mecanico')}${tail}`)).toBe(
+    `roles:\n${role('executor', 'criterio')}${tail}`,
+  )
+  expect(() => pinExecutor('roles:\n')).toThrow('No se pudo fijar el ejecutor')
 })

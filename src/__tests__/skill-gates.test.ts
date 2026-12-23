@@ -79,7 +79,7 @@ describe('runQA — inyección de gates en el prompt', () => {
 
     expect(systems[0]).toContain('GATE: Security Review')
     expect(systems[0]).toContain('OWASP')
-    expect(systems[0]).toContain('was NOT chosen by you')
+    expect(systems[0]).toContain('This gate is mandatory')
   })
 
   test('qa-structured NO se duplica en el prompt aunque esté en gateSkills — su contenido ya es el branch hasCriteria', async () => {

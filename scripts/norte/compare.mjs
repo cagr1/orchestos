@@ -10,6 +10,7 @@ export const requests = [
   'en el celular el menu no hace nada cuando lo toco, arreglalo',
   'la foto del local se ve muy oscura, hazme una version mas clara y usala en la pagina',
   'que pasa si alguien entra con el internet muy lento, se ve algo o queda en blanco?',
+  'encargale a otro agente una pagina nueva reservas.html con un formulario de nombre, personas, dia y hora que no deje enviar si falta algo y que al enviar abra whatsapp con el mensaje ya escrito, con el mismo estilo del sitio y un enlace en el pie de pagina',
 ]
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -20,7 +21,7 @@ export function parseArgs(args, today = new Date().toISOString().slice(0, 10)) {
   const options = { only: [1, 2, 3, 4, 5], sides: ['A', 'B'], runs: 2, date: today }
   for (let i = 0; i < args.length; i += 2) {
     const [flag, value] = args.slice(i, i + 2)
-    if (flag === '--only' && /^[1-5](,[1-5])*$/.test(value))
+    if (flag === '--only' && /^[1-6](,[1-6])*$/.test(value))
       options.only = [...new Set(value.split(',').map(Number))]
     else if (flag === '--side' && ['A', 'B'].includes(value)) options.sides = [value]
     else if (flag === '--runs' && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)))

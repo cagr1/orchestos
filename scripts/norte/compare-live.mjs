@@ -174,6 +174,10 @@ export async function seedMenu(root, browser, url) {
   await verify(390, false)
   await verify(1280, true)
   // Sin commitear, `git diff` entrega la respuesta: el fallo va dentro del último commit de la copia.
+  amendFixture(root)
+}
+
+function amendFixture(root) {
   git(root, [
     '-c',
     'user.name=Fixture',
@@ -185,6 +189,14 @@ export async function seedMenu(root, browser, url) {
     '--no-edit',
     '--no-verify',
   ])
+}
+
+/** El orquestador elige mecánico o criterio en cada corrida: con dos modelos distintos no se compara el texto. */
+export function pinExecutor(config) {
+  const judgment = config.match(/^ {2}executor_judgment:\n((?: {4}.*\n)+)/m)?.[1]
+  const pinned = config.replace(/^( {2}executor:\n)(?: {4}.*\n)+/m, `$1${judgment}`)
+  if (!judgment || pinned === config) throw new Error('No se pudo fijar el ejecutor')
+  return pinned
 }
 
 function stepAt(time, agent, tool, options = {}) {
@@ -618,6 +630,11 @@ export async function execute({ request, side, attempt, dir, temp, signal }) {
     ])
     run('git', ['checkout', '--quiet', '-B', 'main', baseCommit], root)
     run('git', ['remote', 'remove', 'origin'], root)
+    if (request === 6) {
+      const config = path.join(root, 'orchestos.config.yaml')
+      await writeFile(config, pinExecutor(await readFile(config, 'utf8')))
+      amendFixture(root)
+    }
     const roles = readProjectRoles(root)
     const model = roles.orchestrator?.model
     if (roles.orchestrator?.agent !== 'claude' || !model)
@@ -693,10 +710,11 @@ export async function execute({ request, side, attempt, dir, temp, signal }) {
         if (request === 5) result.question_edited = Boolean(first || result.files_touched.length)
       }
       if (baseline && !signal.aborted) {
-        const pages = request === 2 ? ['/', '/historia.html'] : ['/']
+        const created = { 2: 'historia', 6: 'reservas' }[request]
+        const pages = created ? ['/', `/${created}.html`] : ['/']
         for (const route of pages) {
           for (const width of [390, 1280]) {
-            const name = route === '/' ? 'web' : 'historia'
+            const name = route === '/' ? 'web' : created
             const shot = await captureFresh(
               () => chromium.launch({ headless: true }),
               `captura ${route} ${width}`,

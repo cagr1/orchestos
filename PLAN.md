@@ -20,7 +20,7 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ## Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo
 
-### Browser — antes de la etapa 3, tras NORTE.2.19 y NORTE.2.16 (Carlos, 2026-12-22)
+### Browser — antes de la etapa 3, tras NORTE.2.16 (Carlos, 2026-12-22)
 
 - [ ] **USO.110 — El selector del Browser alcanza todas las capas.** (GO de Carlos 12-22, excepción al alcance; los cuatro del Browser van
   en este orden) Anular `pointer-events` al apuntar, saltar capas vacías a pantalla completa y flechas ↑/↓ para cambiar de capa
@@ -113,15 +113,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     buscar `recovered:` en los resultados). Abierto: el servidor
     de la página no vuelve solo tras Update (hay que pulsar Start); textos intermedios en inglés a un pedido en español.
     Abierto: dos proyectos con build y el mismo puerto guardado; el agente puede mirar el del otro.
-  - [ ] **NORTE.2.19 — Instrucciones: objetivo, hechos y límites; el método lo elige el agente.** (GO de Carlos 12-21;
-    después de la página nueva de NORTE.2.18.) Regla: el texto da el objetivo, los hechos y los límites. Lo que nunca debe
-    pasar (publicar sin permiso, leer claves) lo impide el código, porque una frase se puede ignorar. Hacer: quitar
-    instrucciones de `src/prompts/` por grupos (`chat`, `task`, `tools`, `run`, `gen`; 196 archivos, ~6 500 palabras) y
-    repetir los cinco pedidos (`scripts/norte/compare.mjs` + `report.mjs`) tras cada grupo. Si nada empeora en tiempo ni
-    calidad, se borran; si empeora, vuelve solo lo que lo causó. Una frase que protege algo no se quita hasta que el código
-    lo impida.
-    Hecho 12-22: `chat`, `tools` y `shared`; los cinco pedidos ≤ 1,5 × (`docs/done/evidence/NORTE.2.19-poda.md`). Falta `task`,
-    `run` y `gen`: los cinco pedidos no los usan; primero, un pedido que delegue, medido antes y después.
 
 ### 6. Después de NORTE.2 (congelados hasta entonces)
 

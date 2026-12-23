@@ -482,7 +482,7 @@ test('run pattern analysis prompts match the original', () => {
       m-a: 3 runs
       m-b: 2 runs
 
-    Identify patterns and suggest fixes. Separate symptoms from causes in OrchestOS or agent work. Cite run ids in cause."
+    Identify patterns and suggest fixes."
   `)
   expect(buildAnalyzePrompt({ ...groups, failReasons: [] } as never)).toMatchInlineSnapshot(`
     "Run history summary (last 5 runs):
@@ -496,7 +496,7 @@ test('run pattern analysis prompts match the original', () => {
       m-a: 3 runs
       m-b: 2 runs
 
-    Identify patterns and suggest fixes. Separate symptoms from causes in OrchestOS or agent work. Cite run ids in cause."
+    Identify patterns and suggest fixes."
   `)
 })
 

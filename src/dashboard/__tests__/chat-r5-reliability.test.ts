@@ -290,6 +290,29 @@ it('shows invalid create_task arguments as an error and leaves tasks and runs un
   expect(result.taskRuns).toBe(0)
 })
 
+it('una llamada a create_task corregida crea la tarea; la rechazada no la anula', async () => {
+  const result = await isolated(`
+    const good = { title: 'Fixed', description: 'Modify existing fixture', outputs: ['existing.txt'] }
+    const bad = { ...good, outputs: [] }
+    const { loadTasks } = await import('./src/tasks/loader.ts')
+    useTaskTool([{ ...bad, title: ' Fixed ' }, good])
+    const corrected = await (await request('corrected')).json()
+    const created = loadTasks(root).tasks.length
+    useTaskTool([good, bad])
+    const pending = await (await request('uncorrected')).json()
+    useTaskTool([{ ...bad, title: 'Other' }, good])
+    const distinct = await (await request('distinct')).json()
+    console.log(JSON.stringify({ corrected, pending, distinct, created, total: loadTasks(root).tasks.length }))
+  `)
+  expect(result.corrected.autoTask.error).toBeUndefined()
+  expect(result.corrected.text).not.toContain('Could not auto-create')
+  expect(result.created).toBe(1)
+  // La última palabra del agente fue inválida, o la inválida era otra tarea: se avisa y no se crea a medias.
+  for (const turn of [result.pending, result.distinct])
+    expect(turn.autoTask).toEqual({ error: 'create_task: `outputs` must name at least one file' })
+  expect(result.total).toBe(1)
+})
+
 it('rejects createTaskRecord without touching tasks.yaml when output is empty', async () => {
   const result = await isolated(`
     const before = readFileSync(taskFilePath(root), 'utf8')

@@ -8,4 +8,4 @@ Run history summary (last {{total}} runs):
 Top models used:
 {{models}}
 
-Identify patterns and suggest fixes. Separate symptoms from causes in OrchestOS or agent work. Cite run ids in cause.
+Identify patterns and suggest fixes.

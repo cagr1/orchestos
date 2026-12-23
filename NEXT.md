@@ -7,8 +7,8 @@ y git. Lo lee el arranque (`bun run next`). Sin trampas: una que se repite se vu
 ## Rumbo
 **Alcance (Carlos, 12-16): nada nuevo hasta cerrar `PLAN.md`.** Solo entra lo que nace de un ítem en curso o una regresión;
 lo demás → `IDEAS.md` sin ID. **Objetivo:** igualar a Claude Code. **Prioridad (12-17):** los errores de las pruebas.
-Cerrado 12-22: NORTE.2.18 (`0c2fbbba`); Back, Forward y Reload del Browser (`95d59dff`); NORTE.2.19 en parte: `chat`, `tools` y `shared`
-podados, los cinco pedidos ≤ 1,5 × (`9cb9d5cb`, CI verde); **NORTE.2.20 cerrado** (`99477a7f`, CI verde): imagen
+Cerrado 12-22: NORTE.2.18 (`0c2fbbba`); Back, Forward y Reload del Browser (`95d59dff`); **NORTE.2.19 cerrado**: textos
+podados, los seis pedidos ≤ 1,5 × (`docs/done/evidence/NORTE.2.19-poda.md`); **NORTE.2.20 cerrado** (`99477a7f`, CI verde): imagen
 solo según riesgo, pedido 4 en 35–36 s contra 33 s. Investigación de verificación al día en `docs/specs/VER-rumbo.md` § 6; el comparador ya no se detiene por cupo.
 La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace siguen sin commit allí. Carlos adelantó los cuatro
 ítems del Browser: van tras NORTE.2.16. Al llegar a la etapa 3, proponerle qué ítems borrar o pasar a `IDEAS.md`, con motivo.
@@ -18,18 +18,16 @@ La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 **El plan sigue completo y en su orden (Carlos, 12-22).** NORTE.2 es la prueba final, con su lista en `PLAN.md`; no salta ni aplaza nada.
-1. **NORTE.2.19, lo que falta:** `chat`, `tools` y `shared` podados (`docs/done/evidence/NORTE.2.19-poda.md`). Para `task`, `run` y
-   `gen`: añadir a `scripts/norte/compare.mjs` un pedido que delegue, medir antes, podar, medir después. No borrar
-   `base-prueba6b.bundle`.
-2. **NORTE.2.16, lo que falta:** el servidor no vuelve tras Update; textos en inglés; ~10 pasadas de captura; dos proyectos
-   con el mismo puerto; buscar `recovered:`.
-3. **Browser (Carlos, 12-22, adelantado):** USO.110 → USO.111 → USO.107 → USO.112.
-4. **USO.93: una corrida limpia** con dos tareas encadenadas (`docs/done/evidence/PRUEBA6-resultado.md`). Propuesta: los datos
+1. **NORTE.2.16, lo que falta:** el servidor no vuelve tras Update; textos en inglés; ~10 pasadas de captura; dos proyectos
+   con el mismo puerto; buscar `recovered:`. No borrar
+   `base-prueba6b.bundle`: lo usa `scripts/norte/compare.mjs`.
+2. **Browser (Carlos, 12-22, adelantado):** USO.110 → USO.111 → USO.107 → USO.112.
+3. **USO.93: una corrida limpia** con dos tareas encadenadas (`docs/done/evidence/PRUEBA6-resultado.md`). Propuesta: los datos
    reales de la web. Si Carlos repite la web desde cero, primero su desglose (`PRUEBA6-pedido.md`; referencia 34 min).
    Abierto: criterio visual sin web "unverified"; Files no se refresca al integrar; `ui-gate ver2-live` sin corrida
    completa; contexto sin medir en `agentic` y Codex app-server; franja vacía si Codex solo edita.
-5. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
-6. **Etapa 3:** VER.5 (D1 a, D2 a, D3 **b**) → VER.4 → VER.6 + LRN.2. **Etapa 4:** UX.3 → USO.66. **Etapa 5:**
+4. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
+5. **Etapa 3:** VER.5 (D1 a, D2 a, D3 **b**) → VER.4 → VER.6 + LRN.2. **Etapa 4:** UX.3 → USO.66. **Etapa 5:**
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes

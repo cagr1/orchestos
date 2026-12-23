@@ -25,9 +25,32 @@ mejore. Calidad revisada por el cerebro en diffs y respuestas, sabiendo el lado;
 2–4 y 0–2) y la mediana pasó de 31 a 39 s. Causa probable, no probada.
 
 ## Sin medir
-Los cinco pedidos no delegan, no citan un sitio de referencia, no corrigen al agente ni escriben a otra sesión. Tampoco usan
-`task`, `run` ni `gen`: esos grupos no se tocaron.
+Los cinco pedidos no delegan, no citan un sitio de referencia, no corrigen al agente ni escriben a otra sesión.
 
 ## Instrumento
 El navegador del comparador se atascó 2 veces a los 90 s (sembrar el fallo; captura de referencia), antes del agente. Se
 reanuda con el mismo comando.
+
+## Segunda parte: `task`, `run` y `gen`, con un pedido que delega (12-22)
+
+Pedido 6: "encargale a otro agente una pagina nueva reservas.html…". Ejecutor fijo, Sonnet 5.6: si no, el orquestador elige
+DeepSeek o Sonnet en cada corrida y la comparación no vale. Crudo: `2027-01-04` (control), `2027-01-03` (podado),
+`2027-01-02` (`6-B-*`, Claude Code solo; sus `6-A-*` usaron DeepSeek: 246 y 228 s, fuera de la comparación).
+
+| Control | Podado | Claude Code solo | Podado / solo |
+|---|---|---|---|
+| 179, 207 s | 194, 211 s | 141, 261, 157 s | 1,3 × |
+
+Control y podado se cruzan: no hay empeoramiento visible; dos corridas por lado no prueban más. Todas pasaron la revisión y
+funcionan. Claude Code solo carga las reglas globales del usuario y también delegó; en su corrida de 261 s dejó la página en otra rama.
+
+**Salió:** "no seas conservador" (`task/cli-scope.md`), el paso a paso con un sitio de referencia (`task/preview-reference.md`;
+queda abrirlo y comparar), la insistencia en no saltarse un gate (`run/qa-gate.md`; sigue siendo obligatorio) y una frase
+repetida (`gen/patterns-user.md`). Medido solo lo primero; el pedido 6 no usa los otros tres.
+**Se queda:** los formatos que lee un parser, los mensajes de error y las herramientas del ejecutor por API, sin medir.
+
+## Fallos que destapó
+- **Tarea perdida:** `create_task` rechazado y corregido en el mismo turno no creaba la tarea. Ahora su corrección
+  (mismo título o archivos) reemplaza a la rechazada (`src/dashboard/handlers/chat.ts`). Probado con el handler real y un CLI simulado, no en vivo.
+- **10 min parada:** OpenCode pedía permiso para escribir en su carpeta temporal. En `auto-edit` ya no pregunta; en `supervised`
+  sí, y no concede nada sobre el proyecto (`src/run/executors/opencode-approval.ts`). Probado con tests, no en vivo.

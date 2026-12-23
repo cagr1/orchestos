@@ -326,3 +326,7 @@ Movidos desde `PLAN.md` el 2026-12-13.
     pedía ≤ 5 s por captura: no se cumplió y no era meta de Carlos.
     Evidencia: `docs/done/evidence/NORTE.2.20-{causa,arreglo,vale-la-revision}.md`.
     Cerrado 12-22. Revisó qa. Ejecutado por: claude-opus-5-6.
+  - [x] **NORTE.2.19 — Instrucciones: objetivo, hechos y límites; el método lo elige el agente.** (GO de Carlos 12-21; cerrado 12-22)
+    Los cinco grupos de `src/prompts/` revisados. Los seis pedidos quedan ≤ 1,5 × Claude Code solo. En `run` y `gen` casi todo es
+    formato de un parser. El pedido que delega destapó dos fallos, corregidos: `create_task` corregido se descartaba, y OpenCode
+    esperaba 10 min por escribir en su carpeta temporal. Evidencia: `docs/done/evidence/NORTE.2.19-poda.md`.

@@ -245,7 +245,31 @@ export function codexExecMcpArgs(offer: McpOffer): string[] {
   ]
 }
 
-export type TaskProposal = { ok: true; args: CreateTaskArgs } | { ok: false; error: string }
+export type TaskProposal =
+  | { ok: true; args: CreateTaskArgs }
+  | { ok: false; error: string; input?: unknown }
+
+function withInput(input: unknown): TaskProposal {
+  const parsed = parseCreateTaskArgs(input)
+  return parsed.ok ? parsed : { ...parsed, input }
+}
+
+/** Misma tarea reintentada: comparte título o archivos. Una tarea distinta no tapa el error de otra. */
+export function correctsProposal(rejected: TaskProposal, next: TaskProposal): boolean {
+  if (rejected.ok) return false
+  const before = (rejected.input ?? {}) as Partial<CreateTaskArgs>
+  const after = (next.ok ? next.args : (next.input ?? {})) as Partial<CreateTaskArgs>
+  const title = (args: Partial<CreateTaskArgs>) =>
+    typeof args.title === 'string' ? args.title.trim() || undefined : undefined
+  const same = (a: unknown, b: unknown) =>
+    a !== undefined && JSON.stringify(a) === JSON.stringify(b)
+  return (
+    same(title(before), title(after)) ||
+    (Array.isArray(before.outputs) &&
+      before.outputs.length > 0 &&
+      same(before.outputs, after.outputs))
+  )
+}
 
 /** Reconoce una llamada a `create_task` en un paso normalizado de cualquier CLI. */
 export function taskProposalFromStep(step: ExecutorStepEvent): TaskProposal | null {
@@ -256,7 +280,7 @@ export function taskProposalFromStep(step: ExecutorStepEvent): TaskProposal | nu
   } catch {
     return { ok: false, error: 'create_task arguments were not valid JSON' }
   }
-  return parseCreateTaskArgs(input)
+  return withInput(input)
 }
 
 function apiError(message: string): string {
@@ -279,10 +303,10 @@ export function createTaskApiTool(
       input_schema: CREATE_TASK_SCHEMA as unknown as ToolDef['input_schema'],
     },
     execute: async (_name, input) => {
-      const parsed = parseCreateTaskArgs(input)
+      const parsed = withInput(input)
       const blocked = parsed.ok ? blocker?.(parsed.args) : null
       if (parsed.ok && blocked) {
-        onProposal({ ok: false, error: blocked })
+        onProposal({ ok: false, error: blocked, input })
         return apiError(taskNotCreated(blocked))
       }
       onProposal(parsed)

@@ -680,7 +680,7 @@ describe('AT.20 ronda 2', () => {
       () => 'Missing roles',
     )
     const response = await api.execute('create_task', validArgs)
-    expect(proposals).toEqual([{ ok: false, error: 'Missing roles' }])
+    expect(proposals).toMatchObject([{ ok: false, error: 'Missing roles' }])
     expect(response).toBe('[Error: Task not created: Missing roles]')
   })
 })

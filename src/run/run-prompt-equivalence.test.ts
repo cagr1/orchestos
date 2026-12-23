@@ -95,7 +95,7 @@ test('QA con criterios, gate, alcance y borrados', async () => {
     If a "Mechanical scope check (git, not the executor)" block is present, it is authoritative for which paths changed: for criteria about which files were modified, cite it with file "<scope-check>" and a literal excerpt of that block.
     If the checks block says that no mechanical verification ran, be maximally skeptical: a pass can only rely on reading the files.
     ## GATE: Security gate
-    This gate is mandatory — it was NOT chosen by you, it activated because the task matched its trigger conditions. Apply it in addition to everything else below; do not skip it because the rest of the review already looks fine.
+    This gate is mandatory. Apply it in addition to everything else below.
     Check secrets.
 
     ## When to use

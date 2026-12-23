@@ -15,6 +15,8 @@ export interface ApprovalRequest {
   readOnly?: boolean
   commandKey?: string
   withinProject?: boolean
+  /** Every file is in the agent's own temp folder; never grants anything about the project. */
+  scratch?: boolean
 }
 export interface ApprovalAdapter {
   readonly runId: string
@@ -71,6 +73,8 @@ export function decideApproval(
   )
     return 'auto-approve'
   if (request.kind === 'command' && request.readOnly === true) return 'auto-approve'
+  if (request.kind === 'edit' && request.scratch === true && mode === 'auto-edit')
+    return 'auto-approve'
   if (request.kind === 'edit')
     return request.withinProject === true && (mode === 'auto-edit' || alwaysGranted.has('edit'))
       ? 'auto-approve'

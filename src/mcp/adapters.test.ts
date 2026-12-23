@@ -44,7 +44,7 @@ test('VER.1.2 task MCP offer requires web and sanitizes the task directory', () 
       'When the user cites a reference site',
     )
     expect(withVerifyWebLine('fix it', withRequest)).toContain(
-      'open it with preview_navigate and scroll through the relevant scene with preview_scroll before editing',
+      'compare your result with it at the same scroll positions',
     )
   } finally {
     rmSync(root, { recursive: true, force: true })

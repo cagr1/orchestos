@@ -18,7 +18,8 @@ export function report(aRuns, bRuns) {
       .filter((run) => run.request === request && run.side === side && run.complete)
       .map((run) => run.elapsed_ms)
       .filter(Number.isFinite)
-  return [1, 2, 3, 4, 5].map((request) => {
+  const delegated = [...aRuns, ...bRuns].some((run) => run.request === 6)
+  return [1, 2, 3, 4, 5, ...(delegated ? [6] : [])].map((request) => {
     const a = times(aRuns, request, 'A')
     const b = times(bRuns, request, 'B')
     const ratio = a.length && b.length ? median(a) / median(b) : null
@@ -34,7 +35,7 @@ export function report(aRuns, bRuns) {
 
 export function readRuns(dir) {
   return readdirSync(dir)
-    .filter((name) => /^[1-5]-[AB]-\d+$/.test(name))
+    .filter((name) => /^[1-6]-[AB]-\d+$/.test(name))
     .flatMap((name) => {
       try {
         return [JSON.parse(readFileSync(path.join(dir, name, 'result.json'), 'utf8'))]

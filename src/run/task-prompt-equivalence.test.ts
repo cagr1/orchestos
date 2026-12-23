@@ -45,8 +45,6 @@ test('Claude CLI task prompt matches the original', () => {
 
     Run the project's build and tests and fix what fails.
 
-    Your work is preserved and a human reviews the diff, so you do not need to be conservative.
-
     Read-only git commands (status, diff, log, show) are allowed. Never run commit, reset, checkout, rebase, push or other git writes: OrchestOS handles them.
 
     Never modify .git/, .orchestos/ or orchestos.config.yaml. At the end, report what you changed, which checks you ran and their results, and what you could not verify."
@@ -69,8 +67,6 @@ test('Codex CLI task prompt matches the original', () => {
     Files expected to change: src/a.ts, src/b.ts. These are a guide, not a limit: edit any file the task needs and leave already correct files alone.
 
     Run the project's build and tests and fix what fails.
-
-    Your work is preserved and a human reviews the diff, so you do not need to be conservative.
 
     Read-only git commands (status, diff, log, show) are allowed. Never run commit, reset, checkout, rebase, push or other git writes: OrchestOS handles them.
 
@@ -97,8 +93,6 @@ test('OpenCode task prompt matches the original', () => {
     Files expected to change: src/a.ts, src/b.ts. These are a guide, not a limit: edit any file the task needs and leave already correct files alone.
 
     Run the project's build and tests and fix what fails.
-
-    Your work is preserved and a human reviews the diff, so you do not need to be conservative.
 
     Read-only git commands (status, diff, log, show) are allowed. Never run commit, reset, checkout, rebase, push or other git writes: OrchestOS handles them.
 
