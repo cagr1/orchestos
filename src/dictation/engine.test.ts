@@ -67,7 +67,9 @@ describe('motor de dictado', () => {
     const text = await transcribe(proc, wav)
     expect(sent).toBe(wav)
     expect(text).toBe('número de factura')
-    expect(seen.join(' ')).toBe('whisper-cli -m m.bin -l es -nt -np -sns -otxt -of - -f -')
+    expect(seen.join(' ')).toBe(
+      'whisper-cli -m m.bin -l es -nt -np -sns -bs 1 -bo 1 -otxt -of - -f -',
+    )
   })
 
   test('un fallo no expone la salida del motor', async () => {

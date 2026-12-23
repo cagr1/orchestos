@@ -77,6 +77,8 @@ export function openEngine({ engine, model, language, spawn }: EngineOptions): E
   return (spawn ?? spawnEngine)([
     engine,
     ...['-m', model, '-l', language, '-nt', '-np', '-sns'],
+    // Sin búsqueda en haz: 560 → 443 MB de pico con el mismo texto en las muestras.
+    ...['-bs', '1', '-bo', '1'],
     ...['-otxt', '-of', '-', '-f', '-'],
   ])
 }
