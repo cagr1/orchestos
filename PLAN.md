@@ -33,9 +33,8 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   y los guarda en `.orchestos/scenarios/<tarea>/`, fuera del worktree y del prompt del ejecutor; corren tras VER.3. El
   ejecutor ve el requisito en prosa, no el script. Diff que toca tests, checks o config de lint, `.skip`/`.only` o
   asserts borrados → aviso en su sesión (parte de VER.2). Spec: `docs/specs/VER.4.md` (Carlos, 12-23: tras la
-  cifra de VER.5; un escenario fallido solo se muestra). VER.4.1 cerrado 12-23 (Carlos: adelantarlo a VER.5.7). Quedan VER.4.2 (el rol
-  que los escribe) y VER.4.3 (tarjeta); la tarjeta ya muestra escenarios desde VER.6.1. Su medida parte de 5 de 16 (VER.5.7).
-  - [ ] **VER.4.2 — El Revisor escribe los escenarios, en paralelo con el ejecutor.** Spec: `docs/specs/VER.4.md`.
+  cifra de VER.5; un escenario fallido solo se muestra). VER.4.1 cerrado 12-23 (Carlos: adelantarlo a VER.5.7). Queda
+  VER.4.3 (tarjeta); la tarjeta ya muestra escenarios desde VER.6.1. Su medida parte de 5 de 16 (VER.5.7).
 - [ ] **VER.6 — Un fallo que se escapó lo caza una prueba la próxima vez.** (`VER-rumbo.md` §3, patrón 9; Carlos 12-23: fusionado con LRN.2 y
   empezar ya, sin esperar a VER.4.2) VER.6.1 (la queja se vuelve escenario) cerrado 12-23. Hoy un fallo repetido solo deja una línea de texto en `AGENTS.md`, que el agente puede ignorar.
   - [ ] **VER.6.2 — La lección repetida se vuelve test o lint (antes LRN.2).** (Carlos, 2026-11-17) Si la firma del fallo se detecta en el diff o en un

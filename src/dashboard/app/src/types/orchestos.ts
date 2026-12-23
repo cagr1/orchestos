@@ -124,6 +124,7 @@ export interface RunItem {
     status: 'pass' | 'fail' | 'unverified'
     detail: string
   }>
+  deadClicks?: Array<{ page: string; width: number; label: string }>
   filesAttempted: string[]
   filesAuthorized: string[]
   filesBlocked: string[]

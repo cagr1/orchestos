@@ -3,6 +3,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
@@ -57,9 +58,18 @@ function readScenarios(path: string) {
 const input = join(out, 'scenarios.input.json')
 const scenarios = existsSync(input) ? readScenarios(input) : undefined
 if (scenarios) writeScenarios([])
+const clicks = join(out, 'clicks.json')
+try {
+  rmSync(clicks, { recursive: true, force: true })
+} catch {}
 const result = await verifyWeb({
   scenarios,
   onScenarios: writeScenarios,
+  onClicks: (report) => {
+    try {
+      writeFileSync(clicks, JSON.stringify(report, null, 2))
+    } catch {}
+  },
   root: values.root,
   outDir: values.out,
   build: !values['no-build'],

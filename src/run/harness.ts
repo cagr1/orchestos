@@ -44,6 +44,7 @@ import { loadInstalledSkill, resolveGates } from '../skills/catalog.ts'
 import { loadSpec } from '../spec/store.ts'
 import { tasksExist, updateTaskStatus } from '../tasks/loader.ts'
 import type { Check, Task } from '../tasks/schema.ts'
+import { type DeadClick, deadClickSchema, isClickShot } from '../verify/dead-clicks.ts'
 import { writeImagePreviews } from '../verify/image-previews.ts'
 import {
   isScenarioShot,
@@ -1584,10 +1585,14 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
             .map((entry) => entry.name)
             .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
           result.verifyShots = names.map((name) => join(attemptDir, name))
-          // Las capturas de escenarios no llegan al juez.
-          screenshots = names.filter((name) => !isScenarioShot(name)).map((name) => join(dir, name))
+          // Las capturas de escenarios y de botones no llegan al juez.
+          screenshots = names
+            .filter((name) => !isScenarioShot(name) && !isClickShot(name))
+            .map((name) => join(dir, name))
           const outcomes = readScenarioOutcomes(dir, scenarios, log)
           if (outcomes) result.scenarios = outcomes
+          const deadClicks = readDeadClicks(dir, log)
+          if (deadClicks.length) result.deadClicks = deadClicks
         }
       }
       resolvedCriteria = resolveCriteria(ctx.task.acceptance_criteria, fileResolved, checksResults)
@@ -2362,6 +2367,21 @@ function writeScenarioInput(
     return all.map(({ escapeId }) => ({ escapeId }))
   } catch (error) {
     log.info(`Scenarios not written: ${error instanceof Error ? error.message : String(error)}`)
+    return []
+  }
+}
+
+function readDeadClicks(dir: string, log: RunLogger): DeadClick[] {
+  const file = join(dir, 'clicks.json')
+  if (!existsSync(file)) return []
+  try {
+    const parsed = parseJson(
+      z.object({ dead: z.array(deadClickSchema) }),
+      readFileSync(file, 'utf8'),
+    )
+    return parsed.ok ? parsed.data.dead : []
+  } catch (error) {
+    log.info(`Clicks not read: ${error instanceof Error ? error.message : String(error)}`)
     return []
   }
 }

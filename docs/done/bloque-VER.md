@@ -215,3 +215,10 @@ Movidos desde `PLAN.md` el 2026-12-13.
   Límites: solo probado con Claude; una segunda queja sobre la misma corrida no añade escenario; uno con un secreto se descarta y la queja queda.
   Texto visible: Scenarios, Passed, Failed, Unchecked, Remove, Not removed, Scenario added — etiquetas de una o dos palabras, estilo de los criterios vecinos.
   Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 · qa (gpt-6.2-sol): 4 hallazgos, 3 corregidos, 1 aceptado (el secreto)
+- [x] **VER.4.2 — El Revisor escribe los escenarios, en paralelo con el ejecutor.** (Cerrado 2026-12-23; hijo de VER.4) Incluye el clic en cada botón
+  sin LLM (`src/verify/dead-clicks.ts`): el panel de la tarea lista los botones que no responden. No cambia el resultado ni llega a un modelo.
+  Medida: 0 falsas alarmas en 10 pasadas sanas de dos webs; caza 4 de 6 y 4 de 12 botones anulados (los escenarios solos, 1 de 6).
+  Gate en vivo: dashboard, navegador, ejecutor y Revisor reales, `scripts/live/ver42-boton-muerto.mjs`: la tarea termina bien, el escenario pasa y sale
+  `Dead buttons · Menu` — `docs/done/evidence/VER.4.2-live.json`, `VER.4.2-boton-muerto.png`.
+  Límites: `docs/specs/VER.4.md` § Clic en cada botón. Texto visible: Dead buttons, Unnamed — etiquetas de una o dos palabras, estilo de Scenarios.
+  Ejecutado por: claude-opus-5-6 + gpt-6-luna (tests) · qa (gpt-6.2-sol): 9 hallazgos, 7 corregidos, 1 a VER.4.3, 1 aceptado (tope de iguales)

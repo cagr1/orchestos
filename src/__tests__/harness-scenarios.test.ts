@@ -96,6 +96,13 @@ for (const webExit of [0, 1]) {
             ROLE_SCENARIO,
           ])
           writeFileSync(join(out, '1280-01.png'), 'page')
+          writeFileSync(join(out, 'click-1.png'), 'dead click')
+          writeFileSync(
+            join(out, 'clicks.json'),
+            JSON.stringify({
+              dead: [{ page: '/', width: 390, label: 'Quokka', shot: 'click-1.png' }],
+            }),
+          )
           writeFileSync(join(out, 'scenario-1-1.png'), 'scenario')
           writeFileSync(
             join(out, 'scenarios.json'),
@@ -153,6 +160,7 @@ for (const webExit of [0, 1]) {
       expect(`${result.retryReason ?? ''}${result.qaReason ?? ''}`).not.toContain(TITLE)
       const stored = JSON.parse(getRun(result.runId)!.checks_json!) as Array<{
         scenarios?: unknown
+        deadClicks?: unknown
       }>
       expect(stored.at(-1)?.scenarios).toEqual([
         {
@@ -165,7 +173,11 @@ for (const webExit of [0, 1]) {
         },
         { title: ROLE_TITLE, status: 'pass', detail: 'ok' },
       ])
+      expect(stored.at(-1)?.deadClicks).toEqual([
+        { page: '/', width: 390, label: 'Quokka', shot: 'click-1.png' },
+      ])
       expect(prompts.join('')).not.toContain(TITLE)
+      expect([...prompts, ...roleCalls].join('')).not.toContain('Quokka')
       expect(roleCalls).toHaveLength(1)
       const executorCtx = engine.mock.calls[0]![0]
       expect(JSON.stringify([prompts, executorCtx.prompt, result.retryReason])).not.toContain(

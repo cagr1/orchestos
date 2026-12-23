@@ -42,7 +42,7 @@ argumento, porque el comando de un check fallido vuelve al ejecutor. El harness 
 **Para VER.4.2:** sumar ahí los del rol, que hoy exigen `escapeId`. El
 rol debe saber que una ruta de `goto` sin citar en el pedido se descarta y que un `expect` ya visible antes del clic no prueba nada.
 
-## Estado de VER.4.2 (12-23) — código hecho, medida pendiente
+## Estado de VER.4.2 — cerrado 12-23
 - **Hecho:** `src/run/scenario-writer.ts` pide los escenarios al Revisor al arrancar el ejecutor, desde una carpeta vacía y solo con el pedido y los
   archivos de salida; `harness.ts` los recoge antes de `verify-web` (espera máxima 60 s) y los suma a los de las quejas. Sin `escapeId` = del Revisor.
   Prompts: `src/prompts/run/scenarios-{system,user}.md`. Se guardan en `~/.orchestos/scenarios/<proyecto>/<tarea>.json`; un reintento con el mismo
@@ -59,23 +59,18 @@ rol debe saber que una ruta de `goto` sin citar en el pedido se descarta y que u
 - **Para repetirla:** `scripts/live/ver42-recall.mjs` (Revisor real sobre la última web de NORTE: 5 pasadas sanas y un `onClick` anulado cada
   vez). Uso: `bun scripts/live/ver42-recall.mjs --site ~/.orchestos/e2e/norte1/2026-12-23T17-41/dist --request ~/.orchestos/e2e/la-cosecha/prompt.txt
   --out /tmp/ver42.json --rounds 3`. Ese pedido es de un cliente: al repo van solo cifras, nunca citas ni escenarios.
-- **Después:** una tarea real de punta a punta en el dashboard, con el fallo del menú en 390. Si la medida no sube o hay falsas alarmas, se ajusta el
-  prompt o se quita la capa.
+- **En vivo:** tarea real en el dashboard con Revisor: su escenario pasa y el botón Menu sin efecto sale en el panel.
 
-## Clic en cada botón, sin LLM (go de Carlos, 12-23) — probar y medir antes de ampliar el Revisor
-**Qué:** tras los escenarios, `verify-web` pulsa cada botón visible y habilitado, uno por carga limpia, a 390 y 1280. Si nada responde, la tarjeta lo muestra
-con su captura; no cambia el resultado ni vuelve al ejecutor (D2 a). Ataca el 0 de 4 en `handler` de `seed.mjs`.
-**Referencias leídas:**
-- PostHog, `packages/browser/src/entrypoints/dead-clicks-autocapture.ts`: da por vivo un clic si hay cambio en el DOM (< 2500 ms), scroll o selección
-  (< 100 ms), o cambio de visibilidad (pestaña nueva); ignora clics con tecla modificadora. Mixpanel espera 500 ms.
-- `github.com/cj-vana/buttonmash` (MIT, 5 estrellas, Playwright): mismo recorrido; no sale del origen, salta controles destructivos, rechaza diálogos y no
-  ofrece lo que un usuario no alcanza. Se toman sus reglas, no la dependencia: es muy joven.
-- `gremlins.js`: clics al azar y solo registra en consola. Descartado: no repetible.
-- Skill `verify` atribuida a Boris Cherny (captura en X; original sin comprobar) y https://claude.com/blog/building-verification-loops-in-claude-code-with-skills:
-  usar la app de verdad e intentar romperla. Es el paso siguiente (Revisor que explora la web hecha), solo si este se queda corto.
-**Señales de vida propuestas:** DOM, URL, red, scroll, foco, diálogo, descarga, pestaña nueva, audio o vídeo. Ante la duda, no se avisa. Fuera: envíos y nombres
-destructivos (borrar, pagar, salir). No cubre arrastres (`mouseup` de Prueba4) ni un botón que hace algo equivocado.
-**Meta:** más de 1 de 6 botones anulados de `ver42-recall.mjs` y 0 falsas alarmas en 5 pasadas sanas de dos webs. Si no, se quita.
+## Clic en cada botón, sin LLM — hecho 12-23
+`src/verify/dead-clicks.ts`, tras los escenarios y solo si la página ya pasó lo demás. Pulsa cada botón visible en una carga limpia, a 390 y 1280; el panel
+de la tarea lista los que no responden ("Dead buttons"). No cambia el resultado ni llega a un modelo. Referencias: PostHog `dead-clicks-autocapture.ts`
+(qué cuenta como respuesta) y `cj-vana/buttonmash` (qué no pulsar).
+- **Medida (dos webs de NORTE, 5 pasadas sanas cada una):** 0 falsas alarmas; caza 4 de 6 y 4 de 12 botones anulados (los escenarios solos, 1 de 6).
+  Los que faltan están tras otro estado (dentro del pedido, de un diálogo o del catálogo). Suma 10 s en una web y 32 s en la otra; tope 60 s.
+- **Ante la duda calla:** un botón "anterior" o un filtro ya elegido se repite tras pulsar a su vecino; si algo se anima solo en su sección, no se avisa.
+- **No cubre:** enlaces, envíos de formulario, arrastres, nombres destructivos, ni un botón que hace algo equivocado. De varios iguales prueba uno.
+- **Repetir:** `bun scripts/live/ver42-clicks.mjs --trap` (página trampa) o `--site <dist>`; dashboard: `scripts/live/ver42-boton-muerto.mjs`.
+- **Para VER.4.3:** unir cada botón y cada escenario fallido con su captura; hoy salen juntas en la galería.
 
 ## Verificación
 - Tests: cita inexistente descartada; elemento ausente → `unverified`; expectativa incumplida → `fail`; sin Revisor o sin web → ninguna llamada.

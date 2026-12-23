@@ -1,0 +1,19 @@
+<!doctype html><html lang="es"><body style="margin:0"><style>#pf{display:none}#css:focus+#pf{display:block}.on{font-weight:bold}.bar{width:9px;height:9px;background:red}section{min-height:300px;padding:20px}button:active{color:red}button:hover{background:#eee}</style>
+<main><h1>Página trampa con varios botones de prueba</h1>
+<section><button type="button" id="m">DEAD console</button><button type="button">DEAD nada</button><button type="button" id="n">vivo menú</button><div id="menu" hidden>Menú</div></section>
+<section><div><button type="button" class="f on">vivo Todos</button><button type="button" class="f">vivo Panes</button></div><ul id="l"><li>a</li></ul></section>
+<section><button type="button" id="up">vivo arriba</button><button type="button" id="copy">vivo copiar</button><button type="button" id="slow">vivo lento</button><button type="button" id="store">vivo guarda</button></section>
+<section><div class="bar" id="bar"></div><button type="button" id="pause">vivo pausa</button></section>
+<section><button type="button" id="far">DEAD con animación en otra sección</button></section>
+<section><details><summary>vivo detalle</summary>texto</details><button type="button" popovertarget="p">vivo popover</button><div id="p" popover>hola</div><canvas id="c" width="50" height="50"></canvas><button type="button" id="cv">vivo lienzo</button></section>
+<section><form><button type="submit">envío</button></form><div><button type="button" id="near">DEAD con vecino prohibido</button><button type="button" id="del">Eliminar</button></div><button type="button" disabled>apagado</button><input type="checkbox" id="k"><button type="button" id="ck">vivo casilla</button><button type="button" id="fo">vivo foco</button><button type="button" id="tab">vivo pestaña</button><button type="button" id="al">vivo alerta</button></section><section><button type="button" id="css">vivo por foco</button><p id="pf">solo con foco</p></section></main>
+<script>
+const $=i=>document.getElementById(i);
+$('m').onclick=()=>console.log('todo');$('n').onclick=()=>{$('menu').hidden=!$('menu').hidden};
+let f='vivo Todos';const bs=[...document.querySelectorAll('.f')];bs.forEach(b=>b.onclick=()=>{if(f===b.innerText)return;f=b.innerText;$('l').innerHTML='<li>'+f+'</li>'});
+$('up').onclick=()=>window.scrollTo(0,0);$('copy').onclick=()=>navigator.clipboard.writeText('x');$('slow').onclick=()=>setTimeout(()=>{$('menu').hidden=!$('menu').hidden},1500);
+$('store').onclick=()=>localStorage.setItem('a','b');
+let run=true,t=0;(function loop(){if(run){$('bar').style.transform='translateX('+(t++%200)+'px)'}requestAnimationFrame(loop)})();$('pause').onclick=()=>{run=!run};
+$('cv').onclick=()=>{const x=$('c').getContext('2d');x.fillStyle='red';x.fillRect(0,0,50,50)};
+$('ck').onclick=()=>{$('k').checked=!$('k').checked};$('fo').onclick=()=>$('k').focus();$('tab').onclick=()=>open('about:blank');let gone=false;$('del').onclick=()=>{gone=true};$('near').onclick=()=>{if(gone)$('menu').hidden=!$('menu').hidden};$('al').onclick=()=>alert(1);
+</script></body></html>

@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "ver.4.2",
+  "command": "bun scripts/live/ver42-boton-muerto.mjs",
+  "exitCode": 0,
+  "startedAt": "2026-12-23T22:55:16.255Z",
+  "finishedAt": "2026-12-23T22:55:41.357Z",
+  "head": "87eb6b0b6d535d9de85c563db92b9cf848637639",
+  "runsExported": 1
+}

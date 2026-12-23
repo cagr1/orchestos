@@ -20,6 +20,7 @@ import { parseReadAudit } from '../../run/read-audit.ts'
 import { git } from '../../run/sandbox.ts'
 import { listDirtyFiles } from '../../run/sandbox-policy.ts'
 import { type CostBreakdownEntry, parseCostBreakdownJson } from '../../run/transcript-parser.ts'
+import { type DeadClick, deadClickSchema } from '../../verify/dead-clicks.ts'
 import { type ScenarioOutcome, scenarioOutcomeSchema } from '../../verify/scenarios.ts'
 import { recordedVerifyShots } from '../../verify/shots.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
@@ -116,6 +117,15 @@ function recordedScenarios(run: RunRecord): ScenarioOutcome[] {
   return outcomes.filter(({ escapeId }) => !escapeId || kept.has(escapeId))
 }
 
+function recordedDeadClicks(run: RunRecord): DeadClick[] {
+  return parseJsonArray<{ deadClicks?: unknown }>(run.checks_json ?? null)
+    .flatMap((entry) => (Array.isArray(entry?.deadClicks) ? entry.deadClicks : []))
+    .flatMap((entry) => {
+      const parsed = check(deadClickSchema, entry)
+      return parsed.ok ? [parsed.data] : []
+    })
+}
+
 export function runRecordToRow(r: RunRecord): RunRow {
   const breakdown = parseCostBreakdownJson(r.cost_breakdown_json)
   const costSource = r.usd_unknown ? 'unknown' : (breakdown[0]?.source ?? 'estimated')
@@ -136,6 +146,7 @@ export function runRecordToRow(r: RunRecord): RunRow {
       timedOut?: boolean
     }>(r.checks_json),
     scenarios: recordedScenarios(r),
+    deadClicks: recordedDeadClicks(r),
     status: r.status,
     failureKind: r.failure_kind,
     qaVerdict: r.qa_verdict as 'pass' | 'fail' | 'skipped' | null,

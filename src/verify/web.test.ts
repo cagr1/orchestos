@@ -58,6 +58,33 @@ test('verifyWeb captures both task pages within the viewport budget and reports 
   }
 })
 
+test('verifyWeb reports clicks only when inspection passes', async () => {
+  const dir = root()
+  writeFileSync(join(dir, 'index.html'), '<h1>Page</h1>')
+  const reports: unknown[] = []
+  const options = {
+    root: dir,
+    outDir: root(),
+    build: false,
+    browser: fakeBrowser(1, false, true).browser,
+    onClicks: (report: unknown) => {
+      reports.push(report)
+    },
+  }
+  await verifyWeb(options)
+  expect(reports).toHaveLength(1)
+  const broken = await verifyWeb({
+    ...options,
+    onClicks: () => {
+      throw new Error('report lost')
+    },
+  })
+  expect(broken.exitCode).toBe(0)
+  expect(broken.text).not.toContain('report lost')
+  await verifyWeb({ ...options, browser: fakeBrowser(1, false).browser })
+  expect(reports).toHaveLength(1)
+})
+
 test('a pathless DOM criterion runs on the sole task page', async () => {
   const pages = ['/faq.html']
   const result = await verifyWeb({
@@ -240,7 +267,7 @@ test('a pathless DOM criterion passes on any task page when the task has several
   expect(result.text).toContain('(/index.html, /faq.html)')
 })
 
-function fakeBrowser(pageScreens = 1, taskFixture = false) {
+function fakeBrowser(pageScreens = 1, taskFixture = false, clean = false) {
   const requests: string[] = []
   let scrolls = 0
   let closed = 0
@@ -259,15 +286,20 @@ function fakeBrowser(pageScreens = 1, taskFixture = false) {
           if (message) events.get('console')?.({ type: () => 'error', text: () => message })
           return
         }
-        events.get('console')?.({ type: () => 'error', text: () => 'fixture error' })
-        events.get('pageerror')?.(new Error('fixture exception'))
-        events.get('response')?.({ url: () => `${url}/bad.jpg`, status: () => 404 })
-        events.get('response')?.({ url: () => 'https://external.test/bad.jpg', status: () => 404 })
-        for (const errorText of ['net::ERR_FAILED', 'net::ERR_ABORTED']) {
-          events.get('requestfailed')?.({
-            url: () => `${url}/failed.jpg`,
-            failure: () => ({ errorText }),
+        if (!clean) {
+          events.get('console')?.({ type: () => 'error', text: () => 'fixture error' })
+          events.get('pageerror')?.(new Error('fixture exception'))
+          events.get('response')?.({ url: () => `${url}/bad.jpg`, status: () => 404 })
+          events.get('response')?.({
+            url: () => 'https://external.test/bad.jpg',
+            status: () => 404,
           })
+          for (const errorText of ['net::ERR_FAILED', 'net::ERR_ABORTED']) {
+            events.get('requestfailed')?.({
+              url: () => `${url}/failed.jpg`,
+              failure: () => ({ errorText }),
+            })
+          }
         }
       },
       async waitForLoadState() {
@@ -295,13 +327,13 @@ function fakeBrowser(pageScreens = 1, taskFixture = false) {
         }
         if (String(fn).includes('scrollY')) return position >= pageScreens - 1
         return {
-          brokenImages: ['/broken.jpg'],
+          brokenImages: clean ? [] : ['/broken.jpg'],
           images: 7,
-          links: ['/about', '/about#more', '#only', 'https://external.test/'],
-          anchors: ['#nope'],
-          scrollWidth: width + 100,
+          links: clean ? [] : ['/about', '/about#more', '#only', 'https://external.test/'],
+          anchors: clean ? [] : ['#nope'],
+          scrollWidth: clean ? width : width + 100,
           innerWidth: width,
-          blank: true,
+          blank: !clean,
         }
       },
       request: {

@@ -131,6 +131,33 @@ function Scenarios({
   )
 }
 
+function DeadClicks({ clicks }: { clicks: NonNullable<RunItem['deadClicks']> }) {
+  const buttons = new Map<string, { label: string; page: string; widths: number[] }>()
+  for (const { label, page, width } of clicks) {
+    const key = `${page}|${label}`
+    const button = buttons.get(key) ?? { label, page, widths: [] }
+    button.widths.push(width)
+    buttons.set(key, button)
+  }
+  return (
+    <section>
+      <h3 className="mb-1 text-[12.5px] text-app-muted">Dead buttons</h3>
+      <ul className="list-disc space-y-1 pl-4 text-[13px] text-app">
+        {[...buttons].map(([key, { label, page, widths }]) => (
+          <li key={key}>
+            {label || 'Unnamed'}
+            <span className="ml-2 text-xs text-app-muted">
+              {[...(page === '/' ? [] : [page]), ...widths.map((width) => `${width}px`)].join(
+                ' · ',
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export function TaskDetailPanel({
   task,
   projectId,
@@ -309,6 +336,7 @@ export function TaskDetailPanel({
             projectId={latestRun.projectId}
           />
         ) : null}
+        {latestRun?.deadClicks?.length ? <DeadClicks clicks={latestRun.deadClicks} /> : null}
         <RunScreenshots screenshots={latestRun?.screenshots} />
       </div>
     </motion.aside>

@@ -26,6 +26,7 @@ interface RunRow {
   qaModel?: string | null
   screenshots?: string[]
   scenarios?: RunItem['scenarios']
+  deadClicks?: RunItem['deadClicks']
   qaCriteria?: Array<{
     text: string
     pass: boolean
@@ -138,6 +139,7 @@ export function mapRunRow(row: RunRow): RunItem {
     qaEvaluation,
     projectId: row.projectId,
     scenarios: row.scenarios,
+    deadClicks: row.deadClicks,
     screenshots: row.screenshots?.map((name) => ({
       name,
       url: `/api/runs/${encodeURIComponent(row.id)}/screenshots/${encodeURIComponent(name)}?project=${encodeURIComponent(row.projectId ?? 'none')}`,

@@ -2,6 +2,7 @@ import type { BrowserInstallState } from '../browser/install.ts'
 import type { BrowserStatus } from '../browser/launch.ts'
 import type { RunFailureKind } from '../db/runs.ts'
 import type { TaskLaunchSettled } from '../db/task-launches.ts'
+import type { DeadClick } from '../verify/dead-clicks.ts'
 import type { ScenarioOutcome } from '../verify/scenarios.ts'
 import type { CutReport } from './cut-check.ts'
 /**
@@ -216,6 +217,7 @@ export interface FileDiffEntry {
 
 export interface RunRow {
   scenarios?: ScenarioOutcome[]
+  deadClicks?: DeadClick[]
   projectId: string | null
   prompt: string
   allowedOutputs: string[]

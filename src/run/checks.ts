@@ -4,6 +4,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path'
 import { parseJson, z } from '../boundary/index.ts'
 import { checkStreamHeader, checkText } from '../prompts/run-text.ts'
 import type { Check, WebCriterion } from '../tasks/schema.ts'
+import type { DeadClick } from '../verify/dead-clicks.ts'
 import type { ScenarioOutcome } from '../verify/scenarios.ts'
 import { detectWeb } from '../verify/web.ts'
 import { classifyCheckFailure } from './check-failure.ts'
@@ -209,6 +210,8 @@ export interface CheckResult {
   verifyShots?: string[]
   /** Solo para mostrar: nunca entra en texto para un modelo. */
   scenarios?: ScenarioOutcome[]
+  /** Solo para mostrar, como `scenarios`. */
+  deadClicks?: DeadClick[]
   /** Versión observada del ejecutable antes del check, cuando se puede consultar. */
   version?: string
   exitCode: number

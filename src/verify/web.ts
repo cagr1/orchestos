@@ -9,6 +9,7 @@ import { criterionLine, criterionTarget, withDefaultWebPath } from '../run/crite
 import { isSafeRelPath, normalizeRelPath, resolveProjectPath } from '../run/path-policy.ts'
 import { spawnTree, terminateTree } from '../run/process-tree.ts'
 import type { WebCriterion } from '../tasks/schema.ts'
+import { type ClickReport, findDeadClicks } from './dead-clicks.ts'
 import { waitForVisibleContent, walkPage } from './page-wait.ts'
 import { runScenarios, type Scenario, type ScenarioResult } from './scenarios.ts'
 
@@ -714,6 +715,8 @@ interface VerifyWebOptions {
   /** Informativos: nunca cambian `exitCode` ni `text`. */
   scenarios?: Scenario[]
   onScenarios?: (results: ScenarioResult[]) => void
+  /** Informativo: pulsa cada botón solo si la página ya pasó lo demás. */
+  onClicks?: (report: ClickReport) => void
 }
 
 export async function verifyWeb(
@@ -869,6 +872,16 @@ async function verifyPage(
           remainingMs: () => Math.max(0, remainingMs() - browserCloseTimeoutMs),
         }),
       )
+    if (options.onClicks && verdict.exitCode === 0) {
+      const clicks = await findDeadClicks(server.url, browser, {
+        outDir,
+        pages,
+        remainingMs: () => Math.max(0, remainingMs() - browserCloseTimeoutMs),
+      })
+      try {
+        options.onClicks(clicks)
+      } catch {}
+    }
     return withRecoveries(verdict)
   } catch (error) {
     return withRecoveries(
