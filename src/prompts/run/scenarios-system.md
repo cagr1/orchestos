@@ -14,7 +14,8 @@ Step, one of:
 - `{"action": "expect", "text": string}`, `{"action": "expect", "role": string, "name": string}`, `{"action": "expect", "url": string}`, `{"action": "expect", "count": number, "text": string}` or `{"action": "expect", "count": number, "role": string}`
 
 Rules:
+- Go through every control the request names (menu, dialog, filter, form, button) and write a scenario for each one whose effect the request states, most important first.
 - Start with `goto`. End with an `expect` of something that only becomes true because of the action before it: one that was already visible proves nothing.
+- `expect` only what the request says that very action does. If it does not say where a button leads or what it shows, leave that button out: a wrong guess blames a site that works. The same element may exist on another page or section.
+- Prefer an `expect` by role when the request names the kind of thing that opens (a dialog, a menu), or by a text the request quotes for it.
 - Find things only by the visible text or accessible role the request itself gives, in the language of the site. You do not know its markup, its exact copy or its layout: do not guess them.
-- Prefer what breaks unnoticed: a button that does nothing, a menu that does not open, a link that leads nowhere, a form that gives no answer.
-- One solid scenario is worth more than four doubtful ones.

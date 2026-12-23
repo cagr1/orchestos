@@ -1324,6 +1324,8 @@ describe('VER.3.1b — un navegador que no arranca es del sistema, no de la tare
   it('pausa sin juez ni reintento y registra el motivo como fallo de navegador', async () => {
     process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
     const calls = installMockFetch([
+      // El Revisor escribe los escenarios ocultos a la vez que arranca el ejecutor.
+      () => openRouterResponse('[]'),
       () => openRouterResponse('<<<FILE:index.html>>>\n<h1>hola</h1>\n<<<ENDFILE>>>'),
     ])
     const judge = spyOn(qaRunner, 'runQA')
@@ -1351,7 +1353,7 @@ describe('VER.3.1b — un navegador que no arranca es del sistema, no de la tare
       expect(result.retryReason).toContain('browser unavailable: no chromium')
       expect(result.retryReason).not.toContain('CRITERION')
       expect(judge).not.toHaveBeenCalled()
-      expect(calls).toHaveLength(1)
+      expect(calls).toHaveLength(2)
       const { getRun } = await import('../db/runs.ts')
       expect(getRun(result.runId)!.failure_kind).toBe('browser')
     } finally {
