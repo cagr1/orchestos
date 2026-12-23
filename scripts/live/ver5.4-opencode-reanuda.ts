@@ -1,12 +1,22 @@
 // En vivo, VER.5.4: con el OpenCode real, el reintento sigue en la misma sesión (recuerda lo que la corrección no repite), no
 // vuelve a contar sus tokens, pide aprobaciones aunque la sesión naciera sin ellas y, si la sesión ya no existe, recibe la tarea completa.
+// Con el argumento `codex`, lo mismo con el Codex real (VER.5.6).
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runMigrations } from '../../src/db/migrate.ts'
 import type { ApprovalAdapter, ApprovalMode } from '../../src/run/approvals.ts'
+import { codexEngine } from '../../src/run/executors/codex.ts'
 import { opencodeEngine } from '../../src/run/executors/opencode.ts'
 import type { RunContext } from '../../src/run/middleware.ts'
 import { createWorktree, git } from '../../src/run/sandbox.ts'
@@ -17,7 +27,24 @@ if (!process.env.ORCHESTOS_HOME?.includes('orchestos-evidence-'))
 // gate:evidence lee la base del hogar temporal al terminar.
 runMigrations()
 
-const model = process.env.OPENCODE_LIVE_MODEL ?? 'opencode/deepseek-v4.1-flash-free'
+const codex = process.argv[2] === 'codex'
+const engine = codex ? codexEngine : opencodeEngine
+const model = codex ? 'gpt-6-luna' : 'opencode/deepseek-v4.1-flash-free'
+
+/** Tokens acumulados de una sesión de Codex, según su propio registro. */
+function codexTotals(session: string) {
+  const sessions = join(homedir(), '.codex', 'sessions')
+  const file = readdirSync(sessions, { recursive: true })
+    .map(String)
+    .find((name) => name.endsWith(`${session}.jsonl`))
+  if (!file) throw new Error(`Codex no guardó la sesión ${session}`)
+  const totals = readFileSync(join(sessions, file), 'utf8')
+    .split('\n')
+    .filter((line) => line.includes('"total_token_usage"'))
+    .map((line) => JSON.parse(line).payload.info.total_token_usage)
+    .at(-1)
+  return { input: totals.input_tokens as number, output: totals.output_tokens as number }
+}
 
 function fixture() {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'ver54-live-')))
@@ -58,7 +85,7 @@ function fixture() {
       opts: {},
       taskClass: 'implement',
       model,
-      providerName: 'opencode',
+      providerName: codex ? 'codex' : 'opencode',
       provider: null,
       task,
       skillInstructions: '',
@@ -71,18 +98,19 @@ function fixture() {
       instinctBlock: '',
       prompt: {
         system: '',
-        userContent: `The code word is ${word}. Create the file first.txt containing only the text ONE. Do not write the code word anywhere yet.`,
+        userContent: `The code word is ${word}. Create the file first.txt containing only the text ONE. The code word is for a later step.`,
       },
       contextWarnings: [],
     } as unknown as RunContext
-    return opencodeEngine.run(context, {
+    return engine.run(context, {
       approvals,
       signal: AbortSignal.timeout(4 * 60_000),
-    } as Parameters<typeof opencodeEngine.run>[1])
+    } as Parameters<typeof engine.run>[1])
   }
   const read = (name: string) =>
     existsSync(join(worktree.path, name)) ? readFileSync(join(worktree.path, name), 'utf8') : ''
   const totals = (session: string) => {
+    if (codex) return codexTotals(session)
     const file = join(root, 'export.json')
     execFileSync(
       'sh',
@@ -101,7 +129,10 @@ function fixture() {
     for (const session of new Set(sessions))
       if (session)
         try {
-          execFileSync('opencode', ['session', 'delete', session, '--standalone'], {
+          const [binary, ...args] = codex
+            ? (['codex', 'delete', '--force', session] as const)
+            : (['opencode', 'session', 'delete', session, '--standalone'] as const)
+          execFileSync(binary, args, {
             cwd: worktree.path,
             stdio: 'pipe',
           })
@@ -134,13 +165,15 @@ async function resumes(name: string, first: ApprovalMode, second: ApprovalMode) 
         !!start &&
         !!total &&
         total.output - start.output === b.outputTokens &&
-        total.input - start.input === b.inputTokens,
+        // Codex informa la entrada sin caché; su registro, con ella.
+        (codex || total.input - start.input === b.inputTokens),
       asks: second === 'full' || f.asked.length > before,
     }
     return {
       name,
       ok: Object.values(checks).every(Boolean),
       checks,
+      said: b.finalText?.slice(0, 300),
       tokens: {
         first: [a.inputTokens, a.outputTokens],
         second: [b.inputTokens, b.outputTokens],
@@ -155,7 +188,7 @@ async function resumes(name: string, first: ApprovalMode, second: ApprovalMode) 
 
 async function missing(name: string, mode: ApprovalMode) {
   const f = fixture()
-  const gone = 'ses_doesnotexist000000000000'
+  const gone = codex ? randomUUID() : 'ses_doesnotexist000000000000'
   let session: string | undefined
   try {
     const a = await f.run(mode, gone, 'first.txt is missing.')
@@ -173,8 +206,9 @@ async function missing(name: string, mode: ApprovalMode) {
 const results = await Promise.all(
   [
     resumes('run → run', 'full', 'full'),
-    resumes('run → servidor con aprobaciones', 'full', 'auto-edit'),
-    resumes('servidor → servidor', 'auto-edit', 'auto-edit'),
+    // Codex edita sin preguntar en auto-edit: solo el modo supervisado muestra que la política sigue viva.
+    resumes('run → servidor con aprobaciones', 'full', codex ? 'supervised' : 'auto-edit'),
+    resumes('servidor → servidor', 'auto-edit', codex ? 'supervised' : 'auto-edit'),
     missing('run, sesión borrada', 'full'),
     missing('servidor, sesión borrada', 'auto-edit'),
   ].map((run) => run.catch((error) => ({ ok: false, error: String(error?.stack ?? error) }))),

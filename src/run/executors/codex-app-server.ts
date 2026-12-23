@@ -102,6 +102,8 @@ type TurnState = {
   diagnostics: TurnDiagnostics
   finish: (error?: Error) => void
   onTurnId?: () => void
+  /** The agent started a tool: repeating the task in another thread would repeat its work. */
+  worked?: boolean
 }
 
 type TaskApprovalThread = {
@@ -136,6 +138,14 @@ class CodexAppServerError extends Error {
   ) {
     super(message)
   }
+}
+
+const NO_USAGE: RecoveryUsage = {
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+  usd: null,
 }
 
 class ThreadOpenIdleError extends AgentIdleError {}
@@ -572,6 +582,8 @@ export class CodexAppServer {
       return
     if (!isRoot) thread.turnId ??= params.turnId
     const item = params.item
+    if (method === 'item/started' && !['userMessage', 'agentMessage'].includes(item?.type))
+      turn.worked = true
     if (method === 'item/started' && item?.type === 'fileChange' && typeof item.id === 'string') {
       thread.items.set(item.id, item)
     }
@@ -1400,7 +1412,7 @@ export class CodexAppServer {
     }
   }
 
-  /** Fresh task thread, persisted like a native one: Codex only tells the model where it saved a generated image in a non-ephemeral thread. */
+  /** Task thread, resumed on a retry and persisted like a native one: Codex only tells the model where it saved a generated image in a non-ephemeral thread. */
   async taskTurn(
     input: TurnOptions & {
       cwd: string
@@ -1409,13 +1421,30 @@ export class CodexAppServer {
       effort?: string
       approvals: ApprovalAdapter
       threadConfig?: ThreadConfig
+      /** Hilo de una corrida anterior: recibe solo la corrección. */
+      resume?: { sessionId: string; prompt: string }
     },
   ) {
     const retired = new Set<string>()
     this.handlesTaskApprovals = true
     const approvalPolicy = input.approvals.mode === 'auto-edit' ? 'on-request' : 'untrusted'
+    // The legacy sandbox fields would replace the task server's named permission profile.
+    const threadParams = {
+      cwd: input.cwd,
+      approvalPolicy,
+      approvalsReviewer: 'user',
+      model: input.model,
+      ...(input.threadConfig ? { config: input.threadConfig } : {}),
+    }
+    let resumed = false
+    let began = false
+    const onStep: TurnOptions['onStep'] = (step) => {
+      if (step.type === 'tool_use' || step.type === 'text' || step.type === 'reasoning')
+        began = true
+      input.onStep?.(step)
+    }
     const result = await recoverAgentTurn({
-      initial: { prompt: input.prompt },
+      initial: input.resume ? { ...input.resume } : { prompt: input.prompt },
       freshPrompt: () => input.prompt,
       signal: input.signal,
       attempt: async ({ prompt, sessionId }) => {
@@ -1423,18 +1452,29 @@ export class CodexAppServer {
           await this.ensureReady()
           input.signal?.throwIfAborted()
           let threadId = sessionId
+          const previousRun = !!input.resume && sessionId === input.resume.sessionId
+          if (previousRun && !resumed) {
+            try {
+              await this.openThread(
+                'thread/resume',
+                { ...threadParams, threadId, excludeTurns: true },
+                input,
+              )
+              resumed = true
+            } catch (error) {
+              input.signal?.throwIfAborted()
+              // The correction alone means nothing in another thread: start over with the whole task.
+              return {
+                kind: 'expired' as const,
+                error: error instanceof Error ? error : new Error(String(error)),
+                usage: { ...NO_USAGE },
+              }
+            }
+          }
           if (!threadId) {
-            // The legacy sandbox fields would replace the task server's named permission profile.
             const started = await this.openThread(
               'thread/start',
-              {
-                cwd: input.cwd,
-                approvalPolicy,
-                approvalsReviewer: 'user',
-                model: input.model,
-                ephemeral: false,
-                ...(input.threadConfig ? { config: input.threadConfig } : {}),
-              },
+              { ...threadParams, ephemeral: false },
               input,
             )
             threadId = started?.thread?.id
@@ -1448,7 +1488,7 @@ export class CodexAppServer {
             retired,
             text: '',
             diagnostics: turnDiagnostics(),
-            onStep: input.onStep,
+            onStep,
             finish: () => {},
           }
           const rootThread = { rootId: threadId, items: new Map() }
@@ -1456,7 +1496,7 @@ export class CodexAppServer {
           this.taskThreads.set(threadId, rootThread)
           this.taskApprovals.set(threadId, { adapter: input.approvals, cwd: input.cwd, threads })
           try {
-            return await this.runTurnAttempt(
+            const attempt = await this.runTurnAttempt(
               threadId,
               {
                 input: [{ type: 'text', text: prompt }],
@@ -1469,6 +1509,21 @@ export class CodexAppServer {
               state,
               input,
             )
+            began ||= !!state.worked || !!state.text
+            if (!previousRun || input.signal?.aborted) return attempt
+            if (began)
+              return attempt.kind === 'expired' ? { ...attempt, kind: 'failed' as const } : attempt
+            // Nothing came out of the old thread, or it never took the correction.
+            const unsent = attempt.kind === 'idle' && !attempt.sessionId
+            if (attempt.kind !== 'failed' && !unsent) return attempt
+            return {
+              kind: 'expired' as const,
+              error:
+                attempt.kind === 'failed'
+                  ? attempt.error
+                  : new CodexAppServerError('Codex did not take the correction'),
+              usage: attempt.usage,
+            }
           } finally {
             for (const id of threads.keys()) this.taskThreads.delete(id)
             this.taskApprovals.delete(threadId)

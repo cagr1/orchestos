@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "ver.5.6",
+  "command": "bun scripts/live/ver5.4-opencode-reanuda.ts codex",
+  "exitCode": 0,
+  "startedAt": "2026-12-23T16:25:39.079Z",
+  "finishedAt": "2026-12-23T16:26:07.974Z",
+  "head": "567173f2ae9eb1fa4b5bceb2646531504aa7fc0e",
+  "runsExported": 0
+}

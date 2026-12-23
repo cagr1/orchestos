@@ -176,3 +176,11 @@ Movidos desde `PLAN.md` el 2026-12-13.
   Texto visible: `Escapes` y `Undo`, título de tarjeta y acción de texto como sus vecinas.
   Ejecutado por: claude-sonnet-5-6 (criterio, dos partes) + claude-opus-5-6 · qa (Codex): 6 hallazgos, 3 corregidos con test, 2 aceptados (`route` rompe el enlace, no el
   archivo; texto partido por etiquetas queda `skipped`), 1 falso.
+
+- [x] **VER.5.6 — Codex con aprobaciones reanuda su sesión al reintentar.** (Cerrado 2026-12-23; nace de VER.5.4) `CodexAppServer.taskTurn` hace
+  `thread/resume` con la política de aprobación actual y manda solo la corrección; si el hilo no sirve antes de que el agente empiece, va la tarea
+  completa en uno nuevo. Además, `codex exec resume` informa el acumulado de la sesión y se cobraba dos veces en cada reintento: ahora se resta lo ya
+  gastado (`codexExecMeter`), también en el chat tras una inactividad.
+  Gate en vivo: Codex real, cinco casos, con aprobaciones y sin ellas — `docs/done/evidence/VER.5.6-live.json`.
+  `qa` (gpt-6.2-sol): dos rondas, 4 hallazgos, 3 corregidos con test rojo→verde; descartado: reanudar sin el registro de la sesión, que Codex no permite.
+  Sin delegación: el cerebro lo hizo con el archivo ya en contexto; ejecutado por claude-opus-5-6

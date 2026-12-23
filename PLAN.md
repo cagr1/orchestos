@@ -28,14 +28,12 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 3. Tarea y verificador
 
-- [ ] **VER.5.6 — Codex con aprobaciones reanuda su sesión al reintentar.** (nace de VER.5.4, 12-23) Sin aprobaciones ya reanuda
-  (`codex.ts`, `codex exec resume`); con aprobaciones, `CodexAppServer.taskTurn` abre siempre un hilo nuevo y rehace contexto. Usar `thread/resume`
-  (el chat ya lo hace en `codex-app-server.ts`), con la política de aprobación actual, sin recontar tokens y con el prompt completo si el hilo ya no existe.
 - [ ] **VER.4 — Escenarios ocultos: el agente no ve con qué se le juzga.** (`VER-rumbo.md` §2, patrones 4–5: StrongDM,
   Anthropic) Antes de teclear, un rol distinto del ejecutor escribe escenarios de usuario (Playwright) desde el prompt
   y los guarda en `.orchestos/scenarios/<tarea>/`, fuera del worktree y del prompt del ejecutor; corren tras VER.3. El
   ejecutor ve el requisito en prosa, no el script. Diff que toca tests, checks o config de lint, `.skip`/`.only` o
-  asserts borrados → aviso en su sesión (parte de VER.2). Spec tras VER.1 y VER.3.
+  asserts borrados → aviso en su sesión (parte de VER.2). Spec: `docs/specs/VER.4.md` (Carlos, 12-23: tras la
+  cifra de VER.5; un escenario fallido solo se muestra).
 - [ ] **VER.6 — El escape se vuelve escenario, no lección en texto.** (`VER-rumbo.md` §3; patrón 9) Hoy
   `src/instincts/graduate.ts` escribe la lección como línea en `AGENTS.md` (6 instintos, 2 verificados). Un escape de
   VER.5 genera un escenario de VER.4 que se queda en el proyecto y corre en cada tarea siguiente; la línea en texto

@@ -324,3 +324,150 @@ test('CLI exits with a pending action: turn rejects and pending resolves reject'
       .all(f.id),
   ).toHaveLength(1)
 })
+
+/** Un app-server falso con un hilo anterior `old`; `fail` decide qué paso de ese hilo no funciona. */
+function resumedTask(
+  fail?: 'resume' | 'silent' | 'after-work' | 'after-command' | 'expires-after-work',
+  resume = true,
+) {
+  const child = new EventEmitter() as any
+  child.stdin = new PassThrough()
+  child.stdout = new PassThrough()
+  child.stderr = new PassThrough()
+  child.kill = () => {
+    child.emit('exit', 0, null)
+    return true
+  }
+  const calls: any[] = []
+  const emit = (message: unknown) => child.stdout.write(`${JSON.stringify(message)}\n`)
+  child.stdin.on('data', (data: Buffer) => {
+    for (const line of String(data).split('\n').filter(Boolean)) {
+      const request = JSON.parse(line)
+      calls.push(request)
+      const reply = (result: unknown) => emit({ id: request.id, result })
+      const usage = (turnId: string, inputTokens: number) =>
+        emit({
+          method: 'thread/tokenUsage/updated',
+          params: {
+            threadId: request.params.threadId,
+            turnId,
+            tokenUsage: { last: { inputTokens, outputTokens: 1 } },
+          },
+        })
+      if (request.method === 'initialize') reply({})
+      if (request.method === 'thread/start') reply({ thread: { id: 'new' } })
+      if (request.method === 'thread/resume') {
+        if (fail === 'resume') {
+          emit({ id: request.id, error: { code: -32600, message: 'cannot load this thread' } })
+          continue
+        }
+        // Codex puede repetir el último uso del hilo al reabrirlo.
+        usage('old-turn', 900)
+        reply({ thread: { id: 'old' } })
+      }
+      if (request.method !== 'turn/start') continue
+      const { threadId } = request.params
+      reply({ turn: { id: 'turn' } })
+      const failed = threadId === 'old' && !!fail
+      if (failed && fail === 'after-command')
+        emit({
+          method: 'item/started',
+          params: {
+            threadId,
+            turnId: 'turn',
+            item: { id: 'c', type: 'commandExecution', command: 'ls' },
+          },
+        })
+      if (!failed || fail === 'after-work' || fail === 'expires-after-work')
+        emit({
+          method: 'item/agentMessage/delta',
+          params: { threadId, turnId: 'turn', itemId: 'message', delta: 'working' },
+        })
+      usage('turn', 10)
+      emit({
+        method: 'turn/completed',
+        params: {
+          threadId,
+          turn: failed
+            ? {
+                id: 'turn',
+                status: 'failed',
+                error: {
+                  message: fail === 'expires-after-work' ? 'thread expired' : 'model error',
+                },
+              }
+            : { id: 'turn', status: 'completed' },
+        },
+      })
+    }
+  })
+  const server = new CodexAppServer({
+    binary: 'fake',
+    env: {},
+    store: { get: () => ({ threadId: null, contextHash: null }), set: () => {} },
+    spawnProcess: () => child,
+  })
+  const run = server
+    .taskTurn({
+      cwd: '/tmp',
+      prompt: 'contract',
+      model: 'gpt-6-sol',
+      idleOptions: { recoverMs: 2000 },
+      approvals: { runId: 'ver56', mode: 'auto-edit', requestApproval: async () => 'approve' },
+      ...(resume ? { resume: { sessionId: 'old', prompt: 'correction' } } : {}),
+    })
+    .finally(() => server.kill())
+  const sent = () =>
+    calls
+      .filter((call) => call.method === 'turn/start')
+      .map((call) => [call.params.threadId, call.params.input[0].text])
+  return { run, calls, sent }
+}
+
+test('VER.5.6: a retry with approvals resumes its thread, keeps the policy and counts only its own tokens', async () => {
+  const task = resumedTask()
+  const result = await task.run
+  expect(task.sent()).toEqual([['old', 'correction']])
+  expect(task.calls.some((call) => call.method === 'thread/start')).toBe(false)
+  expect(task.calls.find((call) => call.method === 'thread/resume').params).toMatchObject({
+    threadId: 'old',
+    excludeTurns: true,
+    approvalPolicy: 'on-request',
+    approvalsReviewer: 'user',
+  })
+  expect(result).toMatchObject({ threadId: 'old', inputTokens: 10, outputTokens: 1 })
+})
+
+test.each([
+  ['resume', [['new', 'contract']]],
+  [
+    'silent',
+    [
+      ['old', 'correction'],
+      ['new', 'contract'],
+    ],
+  ],
+] as const)(
+  'VER.5.6: an unusable thread (%s) gets the whole task in a new one',
+  async (fail, sent) => {
+    const task = resumedTask(fail)
+    expect((await task.run).threadId).toBe('new')
+    expect(task.sent()).toEqual(sent.map((entry) => [...entry]))
+  },
+)
+
+test.each(['after-work', 'after-command', 'expires-after-work'] as const)(
+  'VER.5.6: a failure once the agent started (%s) does not repeat the task',
+  async (fail) => {
+    const task = resumedTask(fail)
+    await expect(task.run).rejects.toThrow(/model error|thread expired/)
+    expect(task.sent()).toEqual([['old', 'correction']])
+  },
+)
+
+test('VER.5.6: without a previous session the task starts a thread as before', async () => {
+  const task = resumedTask(undefined, false)
+  await task.run
+  expect(task.calls.some((call) => call.method === 'thread/resume')).toBe(false)
+  expect(task.sent()).toEqual([['new', 'contract']])
+})

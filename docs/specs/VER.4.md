@@ -1,6 +1,6 @@
 # VER.4 — Escenarios ocultos: el agente no ve con qué se le juzga
 
-Estado: propuesta; espera el GO de Carlos en D1 y D2. Rumbo: `docs/specs/VER-rumbo.md` §2 (patrones 4 y 5) y §4. Aplica INS-2026-042 (el hueco
+Estado: decidido (Carlos, 12-23): D1 **a**, tras la cifra de VER.5; D2 **a**, solo se muestra. Rumbo: `docs/specs/VER-rumbo.md` §2 (patrones 4 y 5) y §4. Aplica INS-2026-042 (el hueco
 del verificador no se cobra al ejecutor) e INS-2026-011 (lo que no se comprobó se dice).
 
 ## Por qué
@@ -9,6 +9,9 @@ usuario ("abre el menú, entra a Carta, ve tres platos") que escribe otro rol so
 
 **Tamaño real (DB, 30 días al 12-23):** 13 de 248 corridas pasaron por el navegador. Es la única superficie donde un recorrido se puede ejecutar, así
 que esta capa cubre hoy ~5 % de las corridas. La regla de `PLAN.md` (VER.5) dice que ninguna capa entra sin la cifra de fallos que se escapan.
+
+**Cifra de VER.5 (12-23, `79f7de15`):** la verificación caza 4 de 10 fallos sembrados; se le escapan botones sin efecto (0/2) y textos sin criterio
+(0/2). Un recorrido que pulsa el botón es justo lo que falta. Muestra chica: repetir con `bun scripts/norte/seed.mjs <proyecto>`.
 
 ## Diseño
 1. **Forma: datos, no código.** `Scenario = { title, quote, steps[] }`; pasos `goto(path)`, `click(text|role+name)`, `fill(label, value)`, `press(key)`,

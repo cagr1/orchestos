@@ -1,4 +1,4 @@
-import { check, z } from '../../boundary/index.ts'
+import { check, parseJson, z } from '../../boundary/index.ts'
 import { spawnCli, terminateTree } from '../process-tree.ts'
 import { whichCli } from './cli-discovery.ts'
 import { correctionPrompt } from './retry-prompt.ts'
@@ -36,7 +36,7 @@ import { taskScopeLines } from './task-prompt.ts'
  *     no se puede tarifar contra un default que OrchestOS no controla.
  */
 
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { codexAdapter } from '../../../scripts/context-adapters.ts'
@@ -408,12 +408,63 @@ export function parseCodexStream(stdout: string): CodexStreamResult {
   return parsed
 }
 
+const tokenCount = z.number().catch(0)
+const rolloutUsageSchema = z.object({
+  payload: z.object({
+    info: z.object({
+      total_token_usage: z.object({
+        input_tokens: tokenCount,
+        cached_input_tokens: tokenCount,
+        cache_write_input_tokens: tokenCount,
+        output_tokens: tokenCount,
+      }),
+    }),
+  }),
+})
+type CodexTokens = Omit<RecoveryUsage, 'usd' | 'usagePartial'>
+
+/** Lo que una sesión lleva gastado, según el último total de su rollout. */
+export function codexSessionUsage(codexHome: string, threadId: string): CodexTokens | null {
+  try {
+    const path = findCodexRollout(join(codexHome, 'sessions'), threadId)
+    if (!path) return null
+    for (const line of readFileSync(path, 'utf8').split('\n').reverse()) {
+      if (!line.includes('"total_token_usage"')) continue
+      const parsed = parseJson(rolloutUsageSchema, line)
+      if (!parsed.ok) continue
+      const total = parsed.data.payload.info.total_token_usage
+      return {
+        inputTokens: Math.max(0, total.input_tokens - total.cached_input_tokens),
+        cacheReadTokens: total.cached_input_tokens,
+        cacheWriteTokens: total.cache_write_input_tokens,
+        outputTokens: total.output_tokens,
+      }
+    }
+  } catch {}
+  return null
+}
+
+/** `codex exec resume` informa el acumulado de la sesión: sin restar, el reintento cobra otra vez lo anterior. */
+export function sinceSessionStart(tokens: CodexTokens, before: CodexTokens | null): CodexTokens {
+  const added = (key: keyof CodexTokens) => Math.max(0, tokens[key] - (before?.[key] ?? 0))
+  return {
+    inputTokens: added('inputTokens'),
+    cacheReadTokens: added('cacheReadTokens'),
+    cacheWriteTokens: added('cacheWriteTokens'),
+    outputTokens: added('outputTokens'),
+  }
+}
+
 function codexExecUsage(
   summary: ReturnType<typeof codexStreamSummary>,
   pricingId?: string,
+  before: CodexTokens | null = null,
 ): RecoveryUsage | undefined {
   if (!summary.hasUsage) return undefined
-  const { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens } = summary.parsed
+  const { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens } = sinceSessionStart(
+    summary.parsed,
+    before,
+  )
   const usd = pricingId
     ? knownCostWithCache(pricingId, {
         input: inputTokens,
@@ -423,6 +474,27 @@ function codexExecUsage(
       })
     : null
   return { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, usd }
+}
+
+/** Uso de cada intento: resta lo que esa misma sesión ya había informado o gastado antes de la corrida. */
+function codexExecMeter(
+  pricingId?: string,
+  start?: { sessionId: string; spent: CodexTokens | null },
+) {
+  let session = start?.sessionId
+  let spent = start?.spent ?? null
+  return (summary: ReturnType<typeof codexStreamSummary>, sessionId?: string) => {
+    const usage = codexExecUsage(
+      summary,
+      pricingId,
+      sessionId !== undefined && sessionId === session ? spent : null,
+    )
+    if (usage) {
+      session = summary.parsed.threadId ?? sessionId
+      spent = summary.parsed
+    }
+    return usage
+  }
 }
 
 // -- chat (CC.1-D1, 2026-08-19) -----------------------------------------------
@@ -606,6 +678,7 @@ async function runCodexChatExec(
   const env = cliChildEnv('codex')
   const catalogId = model ? codexPricingId(model) : undefined
   const pricingId = catalogId && getCatalog()?.has(catalogId) ? catalogId : undefined
+  const measure = codexExecMeter(pricingId)
   const result = await recoverAgentTurn({
     initial: { prompt },
     freshPrompt: () => prompt,
@@ -636,7 +709,7 @@ async function runCodexChatExec(
         )
       }
       const summary = codexStreamSummary(ran.stdout)
-      const usage = codexExecUsage(summary, pricingId)
+      const usage = measure(summary, sessionId)
       if (ran.idleExpired) return { kind: 'idle', sessionId: summary.parsed.threadId, usage }
       if (!summary.completed) {
         const error = ran.timedOut
@@ -884,6 +957,8 @@ export const codexEngine: ExecutorEngine = {
     let execUsage: RecoveryUsage | undefined
     let appServerUsage: RecoveryUsage | undefined
     const approvalMode = ctx.task.approvalMode ?? 'full'
+    const previousSession = ctx.task.resume?.session_id
+    const correction = () => withVerifyWebLine(correctionPrompt(ctx.task), mcpOffer)
     if (approvalMode !== 'full') {
       if (!opts.approvals) throw new ExecutorCodexError('Task approval adapter is required')
       const server = new CodexAppServer({
@@ -897,6 +972,9 @@ export const codexEngine: ExecutorEngine = {
         const result = await server.taskTurn({
           cwd: ctx.effectiveRoot,
           prompt,
+          resume: previousSession
+            ? { sessionId: previousSession, prompt: correction() }
+            : undefined,
           model: codexModel,
           effort: ctx.cliEffort,
           approvals: opts.approvals,
@@ -918,11 +996,22 @@ export const codexEngine: ExecutorEngine = {
         server.kill()
       }
     } else {
-      const sessionId = ctx.task.resume?.session_id
+      const measure = codexExecMeter(
+        pricingId,
+        previousSession
+          ? {
+              sessionId: previousSession,
+              spent: codexSessionUsage(
+                env.CODEX_HOME ?? join(homedir(), '.codex'),
+                previousSession,
+              ),
+            }
+          : undefined,
+      )
       const result = await recoverAgentTurn({
         initial: {
-          sessionId,
-          prompt: sessionId ? withVerifyWebLine(correctionPrompt(ctx.task), mcpOffer) : prompt,
+          sessionId: previousSession,
+          prompt: previousSession ? correction() : prompt,
         },
         freshPrompt: () => prompt,
         signal: opts.signal,
@@ -953,7 +1042,7 @@ export const codexEngine: ExecutorEngine = {
             throw error
           }
           const summary = codexStreamSummary(ran.stdout)
-          const usage = codexExecUsage(summary, pricingId)
+          const usage = measure(summary, sessionId)
           if (ran.idleExpired) return { kind: 'idle', sessionId: summary.parsed.threadId, usage }
           if (!summary.completed) {
             const error = summary.errorMessage

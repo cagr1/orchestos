@@ -22,11 +22,13 @@ import {
   buildCodexResumeArgs,
   CODEX_CHAT_EFFORT_LEVELS,
   codexEngine,
+  codexSessionUsage,
   ExecutorCodexError,
   orchestosModelToCodexModel,
   parseCodexStream,
   readCodexRolloutContext,
   runCodexChat,
+  sinceSessionStart,
 } from '../run/executors/codex.ts'
 import type { RunContext } from '../run/middleware.ts'
 import { createWorktree, git, type Worktree } from '../run/sandbox.ts'
@@ -637,7 +639,19 @@ describe('G.4.2b — codexEngine (codex subprocess)', () => {
           : jsonl(thread, draft, ...(['resume', 'pause'].includes(mode) ? [completed] : [])),
         true,
       )
-      const success = cliRecoveryProcess(jsonl(thread, finished, completed))
+      // Un `exec resume` informa el acumulado de la sesión, no lo de su turno.
+      const total = {
+        type: 'turn.completed',
+        usage: {
+          input_tokens: 44,
+          cached_input_tokens: 14,
+          cache_write_input_tokens: 6,
+          output_tokens: 10,
+        },
+      }
+      const success = cliRecoveryProcess(
+        jsonl(thread, finished, mode === 'resume' ? total : completed),
+      )
       const second =
         mode === 'pause'
           ? cliRecoveryProcess(jsonl(thread), true)
@@ -844,4 +858,53 @@ describe('USO.61-B — codex resume arguments', () => {
     expect(args).not.toContain('--color')
     expect(buildCodexResumeArgs('session-61')).not.toContain('-m')
   })
+})
+
+it('VER.5.6: a resumed exec session is charged only for what the retry added', () => {
+  const home = mkdtempSync(join(tmpdir(), 'codex-usage-'))
+  const line = (input: number, output: number) =>
+    JSON.stringify({
+      type: 'event_msg',
+      payload: {
+        type: 'token_count',
+        info: {
+          total_token_usage: {
+            input_tokens: input,
+            cached_input_tokens: 40,
+            output_tokens: output,
+          },
+        },
+      },
+    })
+  try {
+    const dir = join(home, 'sessions', '2026', '12', '23')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(
+      join(dir, 'rollout-x-thread-1.jsonl'),
+      `${line(50, 5)}\nnot json\n${line(100, 416)}\n`,
+    )
+    const before = codexSessionUsage(home, 'thread-1')
+    expect(before).toEqual({
+      inputTokens: 60,
+      cacheReadTokens: 40,
+      cacheWriteTokens: 0,
+      outputTokens: 416,
+    })
+    const cumulative = {
+      inputTokens: 90,
+      cacheReadTokens: 70,
+      cacheWriteTokens: 0,
+      outputTokens: 579,
+    }
+    expect(sinceSessionStart(cumulative, before)).toEqual({
+      inputTokens: 30,
+      cacheReadTokens: 30,
+      cacheWriteTokens: 0,
+      outputTokens: 163,
+    })
+    expect(codexSessionUsage(home, 'missing')).toBeNull()
+    expect(sinceSessionStart(cumulative, null)).toEqual(cumulative)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
 })
