@@ -154,3 +154,12 @@ Movidos desde `PLAN.md` el 2026-12-13.
   `docs/done/evidence/VER.5.5-live.json`, `scripts/live/ver5.5-sin-revisar.mjs`. `qa`: dos rondas, 8 hallazgos, 7 corregidos; queda que
   `a|b` sin comillas se rechaza aunque correría (el mensaje dice cómo escribirlo).
   Ejecutado por: claude-opus-5-6 · Spec: docs/specs/VER.5.5.md
+
+- [x] **VER.5.4 — OpenCode reanuda su sesión al reintentar.** (Cerrado 2026-12-23) El reintento sigue en la misma sesión y recibe solo la
+  corrección, en las dos rutas (`opencode run` y el servidor con aprobaciones). `run --session` crea la sesión si no existe: se comprueba antes con
+  `session export` y, si falta, va la tarea completa. El servidor vuelve a poner permisos y modelo antes del prompt, así una sesión creada sin
+  aprobaciones no se las salta, y no recuenta tokens ni pasos anteriores.
+  Gate en vivo: OpenCode real, cinco casos; el reintento recuerda una palabra que la corrección no repite — `docs/done/evidence/VER.5.4-live.json`.
+  `qa` (gpt-6.2-sol): 4 hallazgos, 2 corregidos con test rojo→verde. Sin cambio, ya ocurrían sin reanudar: un `run` que sale con error tras un paso
+  completo cuenta como hecho, y un primer intento fallido no informa su gasto. Descartado: sesión borrada entre la comprobación y el uso.
+  Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6

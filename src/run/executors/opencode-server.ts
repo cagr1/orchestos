@@ -108,6 +108,19 @@ interface ServerInput {
   onStep?: (event: ExecutorStepEvent) => void
   signal?: AbortSignal
   resetText?: () => void
+  /** Sesión de una corrida anterior: se le manda solo la corrección. */
+  resume?: { sessionId: string; prompt: string }
+}
+
+interface RunState {
+  usedApprovalContinuation: boolean
+  adopted: boolean
+  /** La corrección ya salió hacia la sesión previa. */
+  prompted: boolean
+  /** El agente produjo texto, razonamiento o herramientas en esta corrida. */
+  began: boolean
+  /** Mensajes de corridas anteriores (`sesión:mensaje`): ni uso ni pasos. */
+  foreign: Set<string>
 }
 
 /** Injectable process and HTTP probes: tests never start the real CLI. */
@@ -136,10 +149,16 @@ export async function runOpencodeServer(input: ServerInput, probe = defaultProbe
   const env = { ...(input.env ?? cliChildEnv('opencode')), OPENCODE_SERVER_PASSWORD: password }
   const authorization = `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`
   const accounted = new Set<string>()
-  const recovery = { usedApprovalContinuation: false }
+  const recovery: RunState = {
+    usedApprovalContinuation: false,
+    adopted: false,
+    prompted: false,
+    began: false,
+    foreign: new Set(),
+  }
   try {
     const result = await recoverAgentTurn({
-      initial: { prompt: input.prompt },
+      initial: input.resume ? { ...input.resume } : { prompt: input.prompt },
       freshPrompt: () => input.prompt,
       signal: input.signal,
       resetText: input.resetText,
@@ -176,7 +195,7 @@ async function runServerAttempt(
   env: Record<string, string>,
   authorization: string,
   accounted: Set<string>,
-  recovery: { usedApprovalContinuation: boolean },
+  recovery: RunState,
   sessionId?: string,
 ) {
   const controller = new AbortController()
@@ -200,6 +219,7 @@ async function runServerAttempt(
   const samples: SessionMessage[] = []
   let incomplete = false
   const resuming = sessionId !== undefined
+  const previousRun = resuming && sessionId === input.resume?.sessionId
   try {
     controller.signal.throwIfAborted()
     proc = probe.spawn(input.binary, input.cwd, { ...env })
@@ -235,13 +255,18 @@ async function runServerAttempt(
     void consume(proc.stdout).catch((error) => controller.abort(error))
     void consume(proc.stderr).catch((error) => controller.abort(error))
     const base = await bounded(address)
-    const apiBody = async <T>(path: string, body?: unknown, missingOk = false): Promise<T> => {
+    const apiBody = async <T>(
+      path: string,
+      body?: unknown,
+      missingOk = false,
+      method = body === undefined ? 'GET' : 'POST',
+    ): Promise<T> => {
       controller.signal.throwIfAborted()
       const response = await bounded(
         probe.fetch(
           `${base}${path}${path.includes('?') ? '&' : '?'}directory=${encodeURIComponent(input.cwd)}`,
           {
-            method: body === undefined ? 'GET' : 'POST',
+            method,
             headers: { 'Content-Type': 'application/json', Authorization: authorization },
             ...(body === undefined ? {} : { body: JSON.stringify(body) }),
             signal: controller.signal,
@@ -260,29 +285,30 @@ async function runServerAttempt(
       ((await apiBody<ConfigEntry[]>('/api/config', undefined, true)) ?? []).flatMap(
         (entry) => entry.info?.permissions ?? [],
       )
+    const permissions = async () => [
+      { action: '*', resource: '*', effect: 'ask' },
+      ...['read', 'glob', 'grep', 'list'].map((action) => ({
+        action,
+        resource: '*',
+        effect: 'allow',
+      })),
+      ...(await userRules()),
+    ]
+    const model =
+      input.model && slash > 0
+        ? {
+            providerID: input.model.slice(0, slash),
+            id: input.model.slice(slash + 1),
+            ...(input.variant ? { variant: input.variant } : {}),
+          }
+        : undefined
     const id =
       sessionId ??
       (
         await api<{ id: string }>('/api/session', {
           title: `OrchestOS ${input.approvals.runId}`,
-          permissions: [
-            { action: '*', resource: '*', effect: 'ask' },
-            ...['read', 'glob', 'grep', 'list'].map((action) => ({
-              action,
-              resource: '*',
-              effect: 'allow',
-            })),
-            ...(await userRules()),
-          ],
-          ...(input.model && slash > 0
-            ? {
-                model: {
-                  providerID: input.model.slice(0, slash),
-                  id: input.model.slice(slash + 1),
-                  ...(input.variant ? { variant: input.variant } : {}),
-                },
-              }
-            : {}),
+          permissions: await permissions(),
+          ...(model ? { model } : {}),
         })
       )?.id
     if (typeof id !== 'string' || !id) throw new Error('OpenCode returned no session id')
@@ -338,12 +364,12 @@ async function runServerAttempt(
       for (const message of messages) {
         if (message.type !== 'assistant' || !message.time?.completed) continue
         const key = `${session}:${message.id}`
-        if (accounted.has(key)) continue
+        if (accounted.has(key) || recovery.foreign.has(key)) continue
         accounted.add(key)
         samples.push(message)
       }
     }
-    const readMessages = async (session = id): Promise<SessionMessage[]> => {
+    const readMessages = async (session = id, onPage = measure): Promise<SessionMessage[]> => {
       const messages = new Map<string, SessionMessage>()
       let query = 'order=asc&limit=200'
       while (true) {
@@ -351,20 +377,51 @@ async function runServerAttempt(
           data: SessionMessage[]
           cursor?: { next?: string }
         }>(`${sessionPath(session)}/message?${query}`)
-        measure(session, page.data)
+        onPage(session, page.data)
         for (const message of page.data) messages.set(message.id, message)
         if (page.data.length < 200) return [...messages.values()]
         if (!page.cursor?.next) throw new Error('OpenCode message page returned no next cursor')
         query = `cursor=${encodeURIComponent(page.cursor.next)}&limit=200`
       }
     }
+    const adopting = previousRun && !recovery.adopted
+    if (adopting) {
+      const found = await apiBody<{ data: { id: string } } | undefined>(path, undefined, true)
+      if (!found)
+        return {
+          kind: 'expired' as const,
+          error: new Error(`OpenCode session not found: ${id}`),
+          usage: {
+            inputTokens: 0,
+            outputTokens: 0,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+            usd: null,
+          },
+        }
+      if (found.data?.id !== id)
+        throw new Error(`OpenCode returned a different session for ${path}`)
+      // La sesión guarda sus permisos: una creada con `run --auto` no trae el `ask`.
+      await apiBody(path, { permissions: await permissions() }, false, 'PATCH')
+      if (model) await apiBody(`${path}/model`, { model })
+    } else if (resuming && (await api<{ id: string }>(path))?.id !== id)
+      throw new Error(`OpenCode returned a different session for ${path}`)
     // El historial existe antes del nuevo POST. Sus mensajes pueden aportar
     // uso pendiente, pero solo el intento nuevo puede cerrar el turno.
-    if (resuming && (await api<{ id: string }>(path))?.id !== id)
-      throw new Error(`OpenCode returned a different session for ${path}`)
-    const history = resuming ? await readMessages() : []
+    const disown = (session: string, messages: SessionMessage[]) => {
+      for (const message of messages) recovery.foreign.add(`${session}:${message.id}`)
+    }
+    const history = resuming ? await readMessages(id, adopting ? disown : measure) : []
+    if (adopting) {
+      await discoverDescendants()
+      for (const session of descendants) await readMessages(session, disown)
+      recovery.adopted = true
+    }
     const previous = new Set(history.map((message) => message.id))
-    await api(`${path}/prompt`, { text: input.prompt })
+    // Un reintento por inactividad anterior al envío todavía debe la corrección.
+    const prompt = (previousRun && !recovery.prompted && input.resume?.prompt) || input.prompt
+    if (previousRun) recovery.prompted = true
+    await api(`${path}/prompt`, { text: prompt })
     const replied = new Set<string>()
     const emitted = new Set<string>()
     let interruptedMessages: SessionMessage[] = []
@@ -375,6 +432,7 @@ async function runServerAttempt(
       for (const permission of await api<OpencodePermission[]>('/api/permission/request')) {
         const key = `${permission.sessionID}:${permission.id}`
         if (replied.has(key) || !(await belongsToTask(permission.sessionID))) continue
+        recovery.began = true
         const request = opencodeApprovalRequest(permission, input.cwd)
         const decision = await idle.awaitingApproval(() =>
           bounded(
@@ -403,13 +461,28 @@ async function runServerAttempt(
       const history = await readMessages()
       const messages = history.filter((message) => !previous.has(message.id))
       const assistants = messages.filter((message) => message.type === 'assistant')
+      const produced = (messages: SessionMessage[]) =>
+        messages.some(
+          (message) =>
+            message.type === 'assistant' &&
+            message.content?.some((part) => part.type === 'tool' || !!part.text),
+        )
+      // Antes de leer descendientes: si esa lectura falla, el trabajo ya empezó igual.
+      recovery.began ||= produced(assistants)
       const last = assistants.at(-1)
       const ready = !busy && !!last?.time?.completed
       const knownDescendants = descendants.size
       // An already finished child might never appear in an active or permission poll.
       if (ready) await discoverDescendants()
       const taskMessages = new Map([[id, assistants]])
-      for (const session of descendants) taskMessages.set(session, await readMessages(session))
+      for (const session of descendants)
+        taskMessages.set(
+          session,
+          (await readMessages(session)).filter(
+            (message) => !recovery.foreign.has(`${session}:${message.id}`),
+          ),
+        )
+      recovery.began ||= [...taskMessages.values()].some(produced)
       incomplete = [...taskMessages.values()].some((messages) =>
         messages.some((message) => message.type === 'assistant' && !message.time?.completed),
       )
@@ -512,8 +585,9 @@ async function runServerAttempt(
     const usage = measureOpencodeUsage(samples)
     if (usage && incomplete) usage.usagePartial = true
     if (error instanceof AgentIdleError) return { kind: 'idle' as const, sessionId, usage }
+    const unusable = previousRun && !recovery.began && !input.signal?.aborted
     return {
-      kind: 'failed' as const,
+      kind: unusable ? ('expired' as const) : ('failed' as const),
       error: error instanceof Error ? error : new Error(String(error)),
       usage,
     }

@@ -1099,3 +1099,134 @@ it('accounts for a nested child that finished between active polls', async () =>
   expect(result.usage.inputTokens).toBe(40)
   expect(result.text).toBe('done')
 })
+
+describe('VER.5.4 — el servidor reanuda la sesión anterior', () => {
+  const old = (id: string) => ({ ...messages[0]!, id, cost: 5, tokens: { input: 900, output: 90 } })
+
+  /** `ses_old` con un mensaje previo en la raíz y otro en un descendiente. */
+  function resumed(
+    options: {
+      missing?: boolean
+      patchFails?: boolean
+      idleOnce?: boolean
+      childFails?: boolean
+    } = {},
+  ) {
+    const f = fixture()
+    // Cada intento arranca su propio servidor, con su contraseña.
+    let server = fixture()
+    f.probe.spawn = (...args) => {
+      server = fixture()
+      return server.probe.spawn(...args)
+    }
+    const requests: Array<{ method: string; path: string; body?: any }> = []
+    let prompted = false
+    let idle = options.idleOnce
+    const clock = idleTestClock()
+    f.probe.waitForPoll = async () => {
+      if (idle) clock.expire()
+    }
+    f.probe.fetch = async (url, init) => {
+      const { pathname: path, searchParams } = new URL(String(url))
+      const method = init?.method ?? 'GET'
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined
+      requests.push({ method, path, body })
+      if (path === '/api/session/ses_old')
+        return options.missing
+          ? new Response('SessionNotFoundError', { status: 404 })
+          : method === 'PATCH'
+            ? new Response(null, { status: options.patchFails ? 500 : 204 })
+            : Response.json({ data: { id: 'ses_old' } })
+      if (path === '/api/session/ses_old/model') return new Response(null, { status: 204 })
+      if (path === '/api/session' && searchParams.get('parentID') === 'ses_old')
+        return Response.json({ data: [{ id: 'ses_child', parentID: 'ses_old' }] })
+      if (path === '/api/session/ses_child/message' && prompted && options.childFails)
+        return new Response(null, { status: 500 })
+      if (path === '/api/session/ses_child/message')
+        return Response.json({ data: [old('msg_child')] })
+      if (path === '/api/session/ses_old/prompt') prompted = true
+      if (path === '/api/session/ses_old/message') {
+        if (!prompted) return Response.json({ data: [old('msg_old')] })
+        if (idle) {
+          // El turno queda a medias hasta que vence la inactividad y llega la continuación.
+          if (requests.filter((r) => r.path.endsWith('/prompt')).length < 2)
+            return Response.json({
+              data: [old('msg_old'), { ...messages[0]!, id: 'msg_half', time: {} }],
+            })
+          idle = false
+        }
+        return Response.json({
+          data: [
+            old('msg_old'),
+            ...(options.idleOnce ? [{ ...messages[0]!, id: 'msg_half' }] : []),
+            messages[0]!,
+          ],
+        })
+      }
+      return server.probe.fetch(url, init)
+    }
+    const input = {
+      ...f.input,
+      prompt: 'contract',
+      idleOptions: clock.idleOptions,
+      resume: { sessionId: 'ses_old', prompt: 'correction' },
+    }
+    const sent = () => requests.filter((r) => r.path.endsWith('/prompt'))
+    const created = () => requests.filter((r) => r.path === '/api/session' && r.method === 'POST')
+    return { probe: f.probe, input, requests, sent, created }
+  }
+
+  it('no crea sesión, fija permisos y modelo antes del prompt y no cobra lo anterior', async () => {
+    const f = resumed()
+    const result = await runOpencodeServer(f.input, f.probe)
+    expect(f.created()).toHaveLength(0)
+    const index = (method: string, suffix: string) =>
+      f.requests.findIndex((r) => r.method === method && r.path.endsWith(suffix))
+    const patch = index('PATCH', '/ses_old')
+    expect(f.requests[patch]!.body.permissions[0]).toEqual({
+      action: '*',
+      resource: '*',
+      effect: 'ask',
+    })
+    expect(f.requests[index('POST', '/model')]!.body).toEqual({
+      model: { providerID: 'openrouter', id: 'provider/model', variant: 'high' },
+    })
+    expect(patch).toBeLessThan(index('POST', '/prompt'))
+    expect(index('POST', '/model')).toBeLessThan(index('POST', '/prompt'))
+    expect(f.sent().map((r) => r.body.text)).toEqual(['correction'])
+    expect(result.sessionId).toBe('ses_old')
+    expect(result.steps).toBe(1)
+    expect(result.usage).toMatchObject({ inputTokens: 20, outputTokens: 3, usd: 0.03 })
+    expect(result.usage.usagePartial).toBeUndefined()
+    expect(result.stdout.split('\n').filter((line) => line.includes('step_finish'))).toHaveLength(1)
+  })
+
+  it.each([
+    ['404', { missing: true }],
+    ['PATCH fallido', { patchFails: true }],
+  ])('%s: la sesión previa no recibe prompt y se abre una nueva', async (_, options) => {
+    const f = resumed(options)
+    const result = await runOpencodeServer(f.input, f.probe)
+    expect(f.created()).toHaveLength(1)
+    expect(f.sent().map((r) => [r.path, r.body.text])).toEqual([
+      ['/api/session/ses_1/prompt', 'contract'],
+    ])
+    expect(result.sessionId).toBe('ses_1')
+  })
+
+  it('un fallo después de que el agente respondió no repite la tarea en otra sesión', async () => {
+    const f = resumed({ childFails: true })
+    await expect(runOpencodeServer(f.input, f.probe)).rejects.toThrow('HTTP 500')
+    expect(f.created()).toHaveLength(0)
+    expect(f.sent().map((r) => r.body.text)).toEqual(['correction'])
+  })
+
+  it('tras inactividad continúa sin re-adoptar y sin perder uso', async () => {
+    const f = resumed({ idleOnce: true })
+    const result = await runOpencodeServer(f.input, f.probe)
+    expect(f.requests.filter((r) => r.method === 'PATCH')).toHaveLength(1)
+    expect(f.sent().map((r) => r.body.text)).toEqual(['correction', continueTurnPrompt()])
+    expect(result.steps).toBe(2)
+    expect(result.usage).toMatchObject({ inputTokens: 40, outputTokens: 6 })
+  })
+})

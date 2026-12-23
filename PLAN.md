@@ -40,9 +40,9 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   y no pisa cambios sin guardar (pausa sin cobrar + Apply; `docs/done/evidence/USO.93.4-integracion-live.json`).
   Prueba6 (12-21): la web cumple, el flujo no pasó solo; 4 fallos corregidos
   (`docs/done/evidence/PRUEBA6-resultado.md`). Falta: una corrida con dos tareas que termine sin intervención.
-- [ ] **VER.5.4 — OpenCode reanuda su sesión al reintentar.** (hallazgo qa 12-17) Con `resume.session_id`, las dos
-  rutas de OpenCode (`opencode run` y el servidor con aprobaciones) abren una sesión nueva: el agente rehace contexto
-  y gasta tokens. Codex y Claude ya reanudan.
+- [ ] **VER.5.6 — Codex con aprobaciones reanuda su sesión al reintentar.** (nace de VER.5.4, 12-23) Sin aprobaciones ya reanuda
+  (`codex.ts`, `codex exec resume`); con aprobaciones, `CodexAppServer.taskTurn` abre siempre un hilo nuevo y rehace contexto. Usar `thread/resume`
+  (el chat ya lo hace en `codex-app-server.ts`), con la política de aprobación actual, sin recontar tokens y con el prompt completo si el hilo ya no existe.
 - [ ] **VER.5 — Medir: recall del verificador y escapes.** (`VER-rumbo.md` §4) (a) NORTE siembra fallos conocidos
   sobre un resultado aprobado (borrar una imagen, romper una ruta, quitar un handler, cambiar un texto pedido) y cuenta
   cuántos caza la verificación: ese recall es la cifra. (b) Un "no funciona / falta X" del usuario tras `done` se

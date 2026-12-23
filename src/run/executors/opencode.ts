@@ -52,6 +52,7 @@ import {
 } from './agent-recovery.ts'
 import { runOpencodeServer } from './opencode-server.ts'
 import { measureOpencodeUsage } from './opencode-usage.ts'
+import { correctionPrompt } from './retry-prompt.ts'
 import { startRunTimers } from './run-timers.ts'
 import { type ExecutorStepEvent, opencodeEventToStep } from './step-event.ts'
 import { buildCliTaskPrompt } from './task-prompt.ts'
@@ -96,9 +97,10 @@ function buildOpencodeArgs(prompt: string, model?: string, variant?: string): st
 
 /** Mismo motivo que buildClaudeArgsDisplay en external.ts — placeholder en vez
  * del prompt real completo (puede tener miles de chars) para "info de proceso". */
-function buildOpencodeArgsDisplay(model?: string, variant?: string): string[] {
+function buildOpencodeArgsDisplay(model?: string, variant?: string, sessionId?: string): string[] {
   const args = ['run', '<contract>', '--format', 'json', '--standalone', OPENCODE_TASK_AUTO_FLAG]
   if (model) args.push('--model', variant ? `${model}#${variant}` : model)
+  if (sessionId) args.push('--session', sessionId)
   return args
 }
 
@@ -180,6 +182,38 @@ interface OpenCodeRunOptions {
   idleOptions?: AgentIdleOptions
   signal?: AbortSignal
   resetText?: () => void
+  /** Sesión de una corrida anterior: se le manda solo la corrección. */
+  resume?: { sessionId: string; prompt: string }
+}
+
+/** `run --session` crea la sesión si no existe, y el agente recibiría la corrección sin la tarea. */
+async function opencodeSessionExists(
+  cwd: string,
+  sessionId: string,
+  { task, signal, env = cliChildEnv('opencode') }: OpenCodeRunOptions,
+): Promise<boolean> {
+  const command = [OPENCODE_BINARY, 'session', 'export', sessionId, '--standalone']
+  const proc = spawnCli(task ? opencodeTaskCommand(command, env) : command, {
+    cwd,
+    env,
+    stdout: 'ignore',
+    stderr: 'ignore',
+  })
+  let termination: Promise<number> | undefined
+  const cancel = () => {
+    termination ??= terminateTree(proc)
+  }
+  signal?.addEventListener('abort', cancel, { once: true })
+  if (signal?.aborted) cancel()
+  // Sin respuesta, la tarea sigue en una sesión nueva en vez de quedarse esperando.
+  const timer = setTimeout(cancel, 30_000)
+  try {
+    return (await proc.exited) === 0
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', cancel)
+    await termination
+  }
 }
 
 async function runOpencodeAttempt(
@@ -310,30 +344,68 @@ async function runOpencode(
   options: OpenCodeRunOptions,
 ) {
   let steps = 0
+  const { resume } = options
+  let checked = false
+  let began = false
+  const onStep = (step: ExecutorStepEvent) => {
+    if (step.type === 'tool_use' || step.type === 'text' || step.type === 'reasoning') began = true
+    options.onStep?.(step)
+  }
   const result = await recoverAgentTurn({
-    initial: { prompt },
+    initial: resume ? { ...resume } : { prompt },
     freshPrompt: () => prompt,
     signal: options.signal,
     resetText: options.resetText,
     async attempt({ prompt: text, sessionId }) {
       const args = buildArgs(text)
       if (sessionId) args.push('--session', sessionId)
+      const previous = !!resume && sessionId === resume.sessionId
       let ran: Awaited<ReturnType<typeof runOpencodeAttempt>>
       try {
-        ran = await runOpencodeAttempt(cwd, args, options)
+        if (previous && !checked) {
+          if (!(await opencodeSessionExists(cwd, resume.sessionId, options)))
+            return {
+              kind: 'expired',
+              error: new ExecutorOpencodeError(`opencode session not found: ${sessionId}`),
+              usage: {
+                inputTokens: 0,
+                outputTokens: 0,
+                cacheReadTokens: 0,
+                cacheWriteTokens: 0,
+                usd: null,
+              },
+            }
+          checked = true
+          options.signal?.throwIfAborted()
+        }
+        ran = await runOpencodeAttempt(cwd, args, { ...options, onStep })
       } catch (error) {
-        throw new ExecutorOpencodeError(`failed to spawn opencode: ${(error as Error).message}`)
+        options.signal?.throwIfAborted()
+        const failure = new ExecutorOpencodeError(
+          `failed to spawn opencode: ${(error as Error).message}`,
+        )
+        if (previous && !began) return { kind: 'expired', error: failure }
+        throw failure
       }
       const { usage, idleExpired, timedOut, exitCode, failureDetail } = ran
       steps += ran.steps
       if (idleExpired) return { kind: 'idle', sessionId: ran.sessionId, usage }
       if (
         sessionId &&
+        !ran.steps &&
         exitCode !== 0 &&
         /\bsession\b[^\n]*(?:not found|does not exist|expired)\b/i.test(failureDetail)
       ) {
         return { kind: 'expired', error: new ExecutorOpencodeError(failureDetail), usage }
       }
+      if (previous && !began && (exitCode !== 0 || !ran.steps))
+        return {
+          kind: 'expired',
+          error: new ExecutorOpencodeError(
+            failureDetail || 'opencode could not resume the session',
+          ),
+          usage,
+        }
       if (!ran.steps) {
         const message = timedOut
           ? `opencode timed out after ${options.timeoutMs}ms with no parseable output`
@@ -441,8 +513,12 @@ export const opencodeEngine: ExecutorEngine = {
       throw new ExecutorOpencodeError(`OpenCode no reconoce el modelo solicitado: ${ctx.model}`)
     }
     const variant = await supportedVariant(model, ctx.cliEffort)
+    const resumeSessionId = ctx.task.resume?.session_id
 
     const options = {
+      resume: resumeSessionId
+        ? { sessionId: resumeSessionId, prompt: correctionPrompt(ctx.task) }
+        : undefined,
       onStep: opts.onStep,
       idleOptions: opts.idleOptions,
       signal: opts.signal,
@@ -492,7 +568,11 @@ export const opencodeEngine: ExecutorEngine = {
           binary: OPENCODE_BINARY,
           args: approvals
             ? ['serve', '--port', '0', '--hostname', '127.0.0.1']
-            : buildOpencodeArgsDisplay(model, variant),
+            : buildOpencodeArgsDisplay(
+                model,
+                variant,
+                sessionId === resumeSessionId ? resumeSessionId : undefined,
+              ),
         },
       ],
       log: [`opencode: ${files.length} file(s) changed in worktree`],

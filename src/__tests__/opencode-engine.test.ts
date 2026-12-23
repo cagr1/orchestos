@@ -21,6 +21,7 @@ import {
   orchestosModelToOpencodeModel,
   runOpencodeChat,
 } from '../run/executors/opencode.ts'
+import { correctionPrompt } from '../run/executors/retry-prompt.ts'
 import type { RunContext } from '../run/middleware.ts'
 import { createWorktree, git, type Worktree } from '../run/sandbox.ts'
 import type { Task } from '../tasks/schema.ts'
@@ -680,5 +681,76 @@ describe('AUD.14 — malformed OpenCode metrics', () => {
     expect(result.inputTokens).toBe(4)
     expect(result.outputTokens).toBe(2)
     expect(result.iterations).toBe(2)
+  })
+})
+
+describe('VER.5.4 — opencode run reanuda la sesión anterior', () => {
+  const answer = ndjson(
+    { type: 'text', sessionID: 'ses_old', part: { type: 'text', text: 'listo' } },
+    stepFinish(0.001, 5, 1),
+  )
+
+  function spawnSequence(...runs: Array<{ stdout?: string; stderr?: string; exit?: number }>) {
+    Bun.spawn = ((cmd: string[], opts?: { cwd?: string }) => {
+      spawnCalls.push({ cmd: cmd.slice(), cwd: opts?.cwd ?? '' })
+      const { stdout = '', stderr = '', exit = 0 } = runs.shift() ?? {}
+      return {
+        ...makeMockProc(stdout),
+        stderr: new Response(stderr).body,
+        exited: Promise.resolve(exit),
+      }
+    }) as any
+  }
+
+  async function run(name: string) {
+    const root = makeGitRepo()
+    const wt = createWorktree(name, 'main', root)
+    trackWorktree(wt)
+    const task = baseTask({
+      retry_reason: 'falta el test',
+      resume: { session_id: 'ses_old' } as Task['resume'],
+    })
+    const outcome = await opencodeEngine.run(buildCtx(wt, task), {
+      maxTokens: 1024,
+      maxIterations: 1,
+      timeoutMs: 5000,
+    })
+    const commands = spawnCalls.map((call) => call.cmd.slice(call.cmd.indexOf('opencode') + 1))
+    return { outcome, commands, task }
+  }
+
+  it('comprueba que existe y manda solo la corrección con --session', async () => {
+    spawnSequence({}, { stdout: answer })
+    const { outcome, commands, task } = await run('ver54-resume')
+    expect(commands[0]).toEqual(['session', 'export', 'ses_old', '--standalone'])
+    expect(commands).toHaveLength(2)
+    expect(commands[1]![1]).toBe(correctionPrompt(task))
+    expect(commands[1]!.slice(-2)).toEqual(['--session', 'ses_old'])
+    expect(outcome.cliSessionId).toBe('ses_old')
+    expect(outcome.costByIteration[0]!.args!.slice(-2)).toEqual(['--session', 'ses_old'])
+  })
+
+  it('sesión inexistente: sesión nueva con el prompt completo', async () => {
+    spawnSequence({ exit: 1 }, { stdout: ndjson(stepFinish(0.001, 5, 1)) })
+    const { outcome, commands } = await run('ver54-missing')
+    expect(commands).toHaveLength(2)
+    expect(commands[1]).not.toContain('--session')
+    expect(commands[1]![1]).toContain('Task: G.5 opencode engine test')
+    expect(outcome.inputTokens).toBe(5)
+    expect(outcome.costByIteration[0]!.args).not.toContain('--session')
+  })
+
+  it('un error de sesión con trabajo ya hecho no repite la tarea', async () => {
+    spawnSequence({}, { stdout: answer, stderr: 'tool: session not found', exit: 1 }, {})
+    const { commands } = await run('ver54-began')
+    expect(commands).toHaveLength(2)
+  })
+
+  it('falla sin producir nada: sesión nueva', async () => {
+    spawnSequence({}, { exit: 1 }, { stdout: ndjson(stepFinish(0.001, 5, 1)) })
+    const { commands } = await run('ver54-broken')
+    expect(commands).toHaveLength(3)
+    expect(commands[2]).not.toContain('--session')
+    expect(commands[2]![1]).toContain('Task: G.5 opencode engine test')
   })
 })
