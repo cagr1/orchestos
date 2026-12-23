@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { parseJson, z } from '../boundary/index.ts'
 import type { CliNoticeKind } from '../run/executors/cli-failure.ts'
 import { redactSensitive } from '../security/secrets.ts'
 import { db } from './sqlite.ts'
@@ -320,6 +321,10 @@ export function listRunsWithoutProjectId(limit = 20): RunRecord[] {
     .all(safeLimit)
 }
 
+const ReviewedCriteriaSchema = z.array(
+  z.object({ pass: z.boolean().optional(), unverified: z.boolean().optional() }),
+)
+
 /**
  * Terminó sin revisor y sin ningún criterio comprobado. `skipped` también cubre los criterios que probó el código:
  * esos sí cuentan como revisión.
@@ -328,14 +333,8 @@ export function runUnreviewed(
   run: Pick<RunRecord, 'status' | 'qa_verdict' | 'qa_criteria_json'>,
 ): boolean {
   if (run.status !== 'done' || (run.qa_verdict && run.qa_verdict !== 'skipped')) return false
-  try {
-    const criteria: unknown = JSON.parse(run.qa_criteria_json ?? '[]')
-    return !(
-      Array.isArray(criteria) && criteria.some((item) => item?.pass === true && !item.unverified)
-    )
-  } catch {
-    return true
-  }
+  const criteria = parseJson(ReviewedCriteriaSchema, run.qa_criteria_json ?? '[]')
+  return !criteria.ok || !criteria.data.some((item) => item.pass === true && !item.unverified)
 }
 
 export function getRun(id: string): RunRecord | null {
