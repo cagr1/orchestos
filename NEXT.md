@@ -23,7 +23,7 @@ La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace
 2. **NORTE.2.16, solo los fallos:** primero, el servidor no vuelve tras Update; luego, textos en inglés a un pedido en español, y
    dos proyectos con el mismo puerto. De paso, buscar `recovered:`. Aparcado por ser tiempo: las ~10 pasadas de captura y la
    medición de los 2 minutos. No borrar `base-prueba6b.bundle`: lo usa `scripts/norte/compare.mjs`.
-3. **VER.5.4 (Carlos, 12-23), antes del Browser:** una tarea `Done` sin revisar debe verse distinta; pedir criterios; título de la tarjeta.
+3. **VER.5.5 (Carlos, 12-23), antes del Browser:** una tarea `Done` sin revisar debe verse distinta; pedir criterios; título de la tarjeta.
    Luego, **Browser (Carlos, 12-22, adelantado):** USO.110 → USO.111 → USO.107 → USO.112.
 4. **USO.93: una corrida limpia** con dos tareas encadenadas (`docs/done/evidence/PRUEBA6-resultado.md`). Propuesta: los datos
    reales de la web. Si Carlos repite la web desde cero, primero su desglose (`PRUEBA6-pedido.md`; referencia 34 min).

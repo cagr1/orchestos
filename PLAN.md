@@ -28,7 +28,7 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### Huecos del producto — tras NORTE.2.16, antes del Browser (Carlos, 2026-12-23: "es muy importante para mí saber que esté funcionando bien")
 
-- [ ] **VER.5.4 — Una tarea sin revisar no se ve igual que una revisada.** (Carlos 12-23; hueco visto al cerrar PROC.7) Una tarea sin criterios
+- [ ] **VER.5.5 — Una tarea sin revisar no se ve igual que una revisada.** (Carlos 12-23; hueco visto al cerrar PROC.7) Una tarea sin criterios
   acaba en `Done` con `qaVerdict: skipped` y la tarjeta del chat no lo dice; Plan sí ("Sin QA", `PlanBoardView.tsx:32`). Alcance:
   (1) la tarjeta distingue revisada de sin revisar, con el estilo de sus vecinas; (2) `create_task` pide al menos un criterio comprobable
   cuando la tarea cambia algo que se puede comprobar; sin él la tarea corre igual y queda como sin revisar, nunca se bloquea;
