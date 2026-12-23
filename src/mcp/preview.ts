@@ -3,6 +3,7 @@ import { basename, join } from 'node:path'
 import type { APIResponse, Browser, Page, Response as PageResponse, Request } from 'playwright'
 import { check, z } from '../boundary/index.ts'
 import { launchBrowser as launchSystemBrowser } from '../browser/launch.ts'
+import { type LiveSocketFactory, type LiveSource, openLiveSource } from '../preview/live-source.ts'
 import { localPreviewUrl, referenceUrl, urlPort } from '../preview/local-url.ts'
 import { validPreviewShotName } from '../preview/paths.ts'
 import { previewPortOwner } from '../preview/port-owner.ts'
@@ -193,6 +194,7 @@ export class PreviewSession {
   private projectSiteOrigin?: string
   private readonly site?: PreviewSite
   private operation?: AbortController
+  private live?: LiveSource
 
   constructor(
     private dir: string,
@@ -203,6 +205,10 @@ export class PreviewSession {
       build?: boolean
       /** Puerto del dashboard que sabe de quién es cada servidor de desarrollo. */
       ownerPort?: number
+      /** Sesión Dev cuyo navegador se puede mirar desde el dashboard en `ownerPort`. */
+      session?: string
+      liveSocket?: LiveSocketFactory
+      liveIdleMs?: number
     } = {},
   ) {
     if (options.root) this.site = new PreviewSite(options.root, options.build)
@@ -272,6 +278,15 @@ export class PreviewSession {
     this.browser = browser
     const main = this.watch(page)
     this.tab = main
+    const { ownerPort, session, liveSocket, liveIdleMs } = this.options
+    if (ownerPort && session)
+      this.live = openLiveSource(page, {
+        port: ownerPort,
+        project: basename(this.dir),
+        session,
+        socket: liveSocket,
+        idleMs: liveIdleMs,
+      })
     const context = page.context()
     await context.route('**', async (route) => {
       const request = route.request()
@@ -700,6 +715,7 @@ export class PreviewSession {
       }
     const operation = new AbortController()
     this.operation = operation
+    this.live?.using(true)
     const { signal } = operation
     const mayNavigate =
       name === 'preview_navigate' ||
@@ -741,6 +757,7 @@ export class PreviewSession {
       }
     } finally {
       clearTimeout(timer)
+      this.live?.using(false)
       this.operation = undefined
     }
   }
@@ -899,6 +916,8 @@ export class PreviewSession {
   }
 
   private async resetBrowser() {
+    this.live?.close()
+    this.live = undefined
     const browser = this.browser
     this.browser = undefined
     this.tab = undefined

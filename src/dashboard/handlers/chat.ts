@@ -1863,6 +1863,7 @@ async function handleApiChat(
                   ...(canEdit ? { previewBuild: true } : {}),
                   dashboardPort: Number(new URL(req.url).port),
                   ...(verifyOffered && session ? { session: session.id } : {}),
+                  ...(session ? { previewSession: session.id } : {}),
                 }
               : {}),
           }
@@ -2384,6 +2385,7 @@ async function handleApiChat(
                 root,
                 build: canEdit,
                 ownerPort: Number(new URL(req.url).port),
+                session: session?.id,
               })
             : null
         const previewTools = apiPreviewSession

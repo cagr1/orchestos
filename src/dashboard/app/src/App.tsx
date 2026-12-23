@@ -3173,6 +3173,13 @@ export default function App() {
                             <DevPreviewPanel
                               key={previewRevisions[project.id] ?? 0}
                               projectId={project.id}
+                              liveSessionId={
+                                selectedProject &&
+                                activeAgentId &&
+                                runningSessionIds.has(activeAgentId)
+                                  ? activeAgentId
+                                  : null
+                              }
                               onOpenSettings={() => handleOpenSettings('browser')}
                               onOpenTerminal={selectedProject ? handleOpenTerminal : undefined}
                               onServerLogs={handleServerLogs}

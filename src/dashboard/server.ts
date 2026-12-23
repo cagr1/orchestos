@@ -217,6 +217,7 @@ import {
 import { handleApiVerification } from './handlers/verification.ts'
 import { errorResponse, isSameOrigin, jsonResponse, serveStatic, withApiNoStore } from './http.ts'
 import { ownsRow, requestScope } from './ownership.ts'
+import { type LiveRole, PreviewLiveRegistry } from './preview-live.ts'
 import {
   type DashboardProjectContext,
   DashboardProjectError,
@@ -997,9 +998,36 @@ type TerminalSocketData = {
   cwd: string
   cols: number
   rows: number
-  kind: 'opencode' | 'shell' | 'process'
+  kind: 'opencode' | 'shell' | 'process' | 'preview-live'
   project?: string
   processId?: string
+  live?: { session: string; role: LiveRole }
+}
+
+/** El visor es la página (Origin propio); la fuente es un proceso (sin Origin, token en cabecera). */
+function previewLiveUpgrade(req: Request, port: number): TerminalSocketData | Response {
+  if (req.method !== 'GET') return errorResponse('Method not allowed', 405)
+  const url = new URL(req.url)
+  const role = url.searchParams.get('role')
+  if (role !== 'source' && role !== 'viewer') return errorResponse('Unknown live role', 400)
+  const origin = req.headers.get('origin')
+  const allowed =
+    role === 'viewer'
+      ? !!origin && isSameOrigin(req, port)
+      : !origin && !!req.headers.get('x-orchestos-token')
+  if (!allowed) return errorResponse('Forbidden', 403)
+  const project = req.headers.get('x-orchestos-project-id') ?? url.searchParams.get('project') ?? ''
+  const session = url.searchParams.get('session') ?? ''
+  if (!project || getChatSession(session)?.project_id !== project)
+    return errorResponse('Chat session not found', 404)
+  return {
+    cwd: '',
+    cols: 0,
+    rows: 0,
+    kind: 'preview-live',
+    project,
+    live: { session, role },
+  }
 }
 
 function hasActiveTaskRuns(): boolean {
@@ -1032,6 +1060,7 @@ export function startServer(
   const dashboardToken = loadOrCreateDashboardToken()
   const terminalSessions = new WeakMap<object, ReturnType<typeof createTerminalSession>>()
   const processSubscriptions = new WeakMap<object, () => void>()
+  const previewLive = new PreviewLiveRegistry()
   const server = Bun.serve<TerminalSocketData>({
     port,
     hostname: '127.0.0.1',
@@ -1056,6 +1085,13 @@ export function startServer(
           url.pathname === '/api/verification')
       )
         server.timeout(req, 0)
+      if (url.pathname === '/api/preview-live') {
+        const live = previewLiveUpgrade(req, server.port ?? port)
+        if (live instanceof Response) return live
+        return server.upgrade(req, { data: live })
+          ? undefined
+          : errorResponse('WebSocket upgrade failed', 400)
+      }
       if (url.pathname !== '/api/terminal')
         return withUiBundleWarning(
           await withPageToken(
@@ -1100,6 +1136,10 @@ export function startServer(
     },
     websocket: {
       open(ws) {
+        if (ws.data.live) {
+          previewLive.join(ws.data.project ?? '', ws.data.live.session, ws.data.live.role, ws)
+          return
+        }
         try {
           if (ws.data.kind === 'process') {
             const entry = getDevProcess(ws.data.project ?? '', ws.data.processId ?? '')
@@ -1139,6 +1179,10 @@ export function startServer(
         }
       },
       message(ws, message) {
+        if (ws.data.live) {
+          previewLive.publish(ws.data.project ?? '', ws.data.live.session, ws, message)
+          return
+        }
         if (typeof message !== 'string') return
         let payload: unknown
         try {
@@ -1168,6 +1212,7 @@ export function startServer(
         }
       },
       close(ws) {
+        if (ws.data.live) previewLive.leave(ws.data.project ?? '', ws.data.live.session, ws)
         processSubscriptions.get(ws)?.()
         processSubscriptions.delete(ws)
         void terminalSessions.get(ws)?.close()

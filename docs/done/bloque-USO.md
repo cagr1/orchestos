@@ -1500,3 +1500,13 @@ Movidos desde `PLAN.md` el 2026-12-15.
   pide Refresh.
   Sin delegación: diagnóstico sobre corridas en vivo, con el código en contexto; ejecutado por Claude Opus 5.6. Revisión qa (Codex): 5 hallazgos
   en el refresco y la plantilla, 4 corregidos; permisos, sin hallazgos salvo uno bajo (ejecutable llamado `!x`), sin cambio.
+
+- [x] **USO.66 — Preview muestra la página que maneja el agente.** (Cerrado 2026-12-23; sale de USO.65 punto 3) Con Browser abierto, el panel pasa a la página
+  del agente mientras la usa y devuelve la del usuario 10 s después de su último uso, con su scroll y estado intactos. Solo mirar, sin video; no abre el panel.
+  Emite solo si alguien mira, por un WebSocket con token hacia el dashboard; nada a disco y sin `--remote-debugging-port`. Las tareas no emiten.
+  Evaluados y descartados: Playwright MCP (~5.460 tokens, 25 herramientas) y Chrome DevTools MCP (~9.570, 38) contra el nuestro (~815, 8); ninguno trae la vista en vivo.
+  Gate en vivo: Claude real en Dev; aparece 42 ms tras abrir la página, 13 fotogramas de su scroll, scroll del usuario intacto. Con visor, navegar tarda lo mismo (7 ms)
+  y capturar pasa de 11 a 14 ms de mediana — `docs/done/evidence/USO.66-live.json`
+  Límites: probado en vivo solo con Claude, no con Codex, OpenCode ni motor API; Atrás, Adelante y Recargar siguen actuando sobre la página tapada del usuario.
+  Texto visible: `Live`, estado de una palabra junto a la dirección: sin él no se sabría de quién es la página.
+  Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 (retorno a los 10 s, primer fotograma, teclado) · qa (Codex): 1 hallazgo, corregido

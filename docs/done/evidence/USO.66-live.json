@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "uso.66",
+  "command": "bun scripts/live/uso66-vista-viva.mjs",
+  "exitCode": 0,
+  "startedAt": "2026-12-23T22:04:01.316Z",
+  "finishedAt": "2026-12-23T22:04:27.426Z",
+  "head": "9846a0bb7af023c71d779b9452ae644efe2506d9",
+  "runsExported": 0
+}

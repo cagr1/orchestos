@@ -340,6 +340,9 @@ export function buildClaudeArgs(
               ...(mcpOffer?.previewDir && mcpOffer.dashboardPort
                 ? ['--preview-owner', String(mcpOffer.dashboardPort)]
                 : []),
+              ...(mcpOffer?.previewDir && mcpOffer.dashboardPort && mcpOffer.previewSession
+                ? ['--preview-session', mcpOffer.previewSession]
+                : []),
             ],
           },
         },

@@ -103,6 +103,8 @@ export interface McpOffer {
   previewDir?: string
   /** Sesión Dev cuyo turno autoriza `verify_project`. */
   session?: string
+  /** Sesión Dev que puede mirar en vivo el navegador de Preview. No autoriza nada. */
+  previewSession?: string
   taskApproval?: TurnPolicy['taskApproval']
   previewExternal?: boolean
   /** Preview puede correr el build del proyecto: solo un turno que edita. */
@@ -197,6 +199,9 @@ export function orchestosMcpServerCommand(offer: McpOffer): {
       ...(offer.previewDir ? ['--preview-dir', offer.previewDir] : []),
       ...(offer.previewDir && offer.dashboardPort
         ? ['--preview-owner', String(offer.dashboardPort)]
+        : []),
+      ...(offer.previewDir && offer.dashboardPort && offer.previewSession
+        ? ['--preview-session', offer.previewSession]
         : []),
       ...(offer.taskApproval ? ['--task-approval', offer.taskApproval] : []),
       ...(offer.previewExternal === false ? ['--preview-external', 'false'] : []),

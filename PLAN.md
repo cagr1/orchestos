@@ -45,10 +45,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 4. Lo más difícil
 
-- [ ] **USO.66 — Preview muestra la página que maneja el agente.** (2026-11-30, sale de USO.65 punto 3; GO de Carlos 12-23) Con Browser abierto, el
-  panel pasa a la página del agente mientras la usa y vuelve a la del usuario al terminar. Solo mirar, sin video. Evaluados y descartados Playwright MCP y
-  Chrome DevTools MCP: 7 y 12 veces más contexto, y ninguno trae la vista en vivo. Spec: `docs/specs/USO.66.md`.
-
 ### 5. En vivo con Carlos
 
 - [ ] **NORTE.2 — Una web desde cero, codo a codo.** Sesión real con Carlos, proyecto nuevo (no copia): primera

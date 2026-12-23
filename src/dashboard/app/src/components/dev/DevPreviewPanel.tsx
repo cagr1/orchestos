@@ -44,6 +44,7 @@ import { localPreviewUrl } from '../../../../../preview/local-url'
 import type { ElementPayload } from '../../../../../preview/picker'
 import type { Candidate } from '../../../../dev-server-candidate'
 import { useAddToChatGroup } from './AddToChatGroup'
+import { AgentLiveView } from './AgentLiveView'
 import { type AddToChatTarget, addToChatTarget } from './add-to-chat-target'
 import { DrawToolbar } from './DrawToolbar'
 import {
@@ -190,6 +191,7 @@ export function DevPreviewPanel({
   browserPickId,
   onBrowserPick,
   onBrowserPickMissing,
+  liveSessionId,
 }: {
   projectId: string
   active?: boolean
@@ -203,6 +205,8 @@ export function DevPreviewPanel({
   browserPickId?: string
   onBrowserPick?: (pick: BrowserPick) => void
   onBrowserPickMissing?: (id: string) => void
+  /** Sesión Dev cuyo navegador se muestra mientras trabaja. */
+  liveSessionId?: string | null
 }) {
   const browserSettings = useBrowserSettings()
   const projectBrowser = useBrowserSettings(projectId)
@@ -909,6 +913,16 @@ export function DevPreviewPanel({
           ? Play
           : Terminal
 
+  const [live, setLive] = useState<{ url: string } | null>(null)
+  const showLive = (next: { url: string } | null) => {
+    if (next && !live) {
+      if (selecting) pickerMode(false)
+      if (drawing) drawMode(false)
+      iframe.current?.blur()
+    }
+    setLive(next)
+  }
+
   const addToChat = (chosen?: string) => {
     const destination = addToChatTarget(targets, activeTargetId, chosen)
     if (!destination || !onAddToChat) return
@@ -1119,7 +1133,8 @@ export function DevPreviewPanel({
             data-dev-browser-address
             type="text"
             placeholder="http://localhost:3000"
-            value={input}
+            value={live ? live.url : input}
+            readOnly={!!live}
             aria-invalid={invalid}
             className="w-full min-w-0 rounded-control border border-app bg-app-bg px-2 py-1 text-app outline-none focus:border-app-accent"
             onChange={(event) => {
@@ -1127,7 +1142,7 @@ export function DevPreviewPanel({
               setInput(event.target.value)
             }}
             onKeyDown={(event) => {
-              if (event.key !== 'Enter') return
+              if (live || event.key !== 'Enter') return
               const next = normalizePreviewUrl(input)
               setInvalid(!next)
               if (!next) return
@@ -1141,12 +1156,18 @@ export function DevPreviewPanel({
             </p>
           )}
         </div>
+        {live && (
+          <span className="flex shrink-0 items-center gap-1 text-app-muted">
+            <span aria-hidden className="size-1.5 rounded-full bg-app-success" />
+            Live
+          </span>
+        )}
         <Tooltip content="Select element">
           <button
             type="button"
             aria-label="Select element"
             aria-pressed={selecting}
-            disabled={!proxyUrl || !!unavailable}
+            disabled={!proxyUrl || !!unavailable || !!live}
             onClick={() => pickerMode(!selecting)}
             className={`inline-flex items-center p-1 rounded-control hover:bg-app-surface disabled:opacity-50 @max-[280px]:hidden ${selecting ? 'text-app-accent' : 'text-app-muted hover:text-app'}`}
           >
@@ -1158,7 +1179,7 @@ export function DevPreviewPanel({
             type="button"
             aria-label="Draw"
             aria-pressed={drawing}
-            disabled={!proxyUrl || !!unavailable || sendingDrawing}
+            disabled={!proxyUrl || !!unavailable || sendingDrawing || !!live}
             onClick={() => drawMode(!drawing)}
             className={`inline-flex items-center p-1 rounded-control hover:bg-app-surface disabled:opacity-50 @max-[280px]:hidden ${drawing ? 'text-app-accent' : 'text-app-muted hover:text-app'}`}
           >
@@ -1203,7 +1224,7 @@ export function DevPreviewPanel({
               <button
                 type="button"
                 role="menuitem"
-                disabled={!proxyUrl || !!unavailable}
+                disabled={!proxyUrl || !!unavailable || !!live}
                 className="hidden w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated disabled:opacity-50 @max-[280px]:flex"
                 onClick={() => {
                   pickerMode(!selecting)
@@ -1215,7 +1236,7 @@ export function DevPreviewPanel({
               <button
                 type="button"
                 role="menuitem"
-                disabled={!proxyUrl || !!unavailable || sendingDrawing}
+                disabled={!proxyUrl || !!unavailable || sendingDrawing || !!live}
                 className="hidden w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated disabled:opacity-50 @max-[280px]:flex"
                 onClick={() => {
                   drawMode(!drawing)
@@ -1334,97 +1355,107 @@ export function DevPreviewPanel({
           )}
         </div>
       </header>
-      {unavailable ? (
-        <div className="flex flex-1 min-h-0 flex-col items-center justify-center gap-3 bg-app-bg p-3">
-          <span role="status" className="text-sm text-app-muted">
-            Unavailable
-          </span>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              size="compact"
-              variant="secondary"
-              disabled={starting}
-              onClick={retryPreview}
-            >
-              Retry
-            </Button>
-            {unavailableStart && (
+      <div className="relative flex flex-1 min-h-0 min-w-0 flex-col">
+        {unavailable ? (
+          <div className="flex flex-1 min-h-0 flex-col items-center justify-center gap-3 bg-app-bg p-3">
+            <span role="status" className="text-sm text-app-muted">
+              Unavailable
+            </span>
+            <div className="flex items-center gap-2">
               <Button
                 type="button"
                 size="compact"
-                disabled={starting || pending !== null}
-                onClick={() => void actOnServer('start', undefined, retryPreview)}
+                variant="secondary"
+                disabled={starting}
+                onClick={retryPreview}
               >
-                Start
+                Retry
               </Button>
+              {unavailableStart && (
+                <Button
+                  type="button"
+                  size="compact"
+                  disabled={starting || pending !== null}
+                  onClick={() => void actOnServer('start', undefined, retryPreview)}
+                >
+                  Start
+                </Button>
+              )}
+            </div>
+          </div>
+        ) : url ? (
+          <div inert={!!live} className="flex flex-1 min-h-0 overflow-auto bg-app-bg">
+            <iframe
+              ref={(frame) => {
+                iframe.current = frame
+                if (!frame) return
+                const loaded = () => {
+                  selectingRef.current = false
+                  setSelecting(false)
+                  resetDrawing()
+                  if (browserPickId) pickCallbacks.current.onBrowserPickMissing?.(browserPickId)
+                  for (const afterLoad of afterLoads.current) afterLoad()
+                  if (proxyUrl) {
+                    frame.contentWindow?.postMessage(
+                      { type: 'orchestos:picker', on: false },
+                      new URL(proxyUrl).origin,
+                    )
+                    frame.contentWindow?.postMessage(
+                      { type: 'orchestos:zoom', factor: options.zoom / 100 },
+                      new URL(proxyUrl).origin,
+                    )
+                  }
+                }
+                frame.addEventListener('load', loaded)
+                return () => frame.removeEventListener('load', loaded)
+              }}
+              key={revision}
+              title="Preview"
+              // Without top-navigation a frame-busting script cannot take over the dashboard.
+              sandbox={
+                localPreviewUrl(url)
+                  ? undefined
+                  : 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads'
+              }
+              className="shrink-0 mx-auto border-0 bg-white"
+              style={
+                viewport && 'width' in viewport
+                  ? { width: viewport.width, height: viewport.height }
+                  : { width: '100%', height: '100%' }
+              }
+            />
+          </div>
+        ) : (
+          <div className="flex flex-1 min-h-0 items-center justify-center">
+            {(candidates.length > 0 || showRecents) && (
+              // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the vertical toolbar moves focus between rows.
+              <div
+                role="toolbar"
+                aria-orientation="vertical"
+                aria-label={candidates.length > 0 ? 'Servers and sites' : 'Recent sites'}
+                className="max-h-full w-full max-w-sm overflow-y-auto p-3"
+                onKeyDown={(event) => rowKeys(event, false)}
+              >
+                {candidates.length > 0 && (
+                  <>
+                    <h2 className="px-2 py-1 text-xs text-app-muted">Servers</h2>
+                    {serverRows()}
+                  </>
+                )}
+                {showRecents && recentRows(false)}
+              </div>
             )}
           </div>
-        </div>
-      ) : url ? (
-        <div className="flex flex-1 min-h-0 overflow-auto bg-app-bg">
-          <iframe
-            ref={(frame) => {
-              iframe.current = frame
-              if (!frame) return
-              const loaded = () => {
-                selectingRef.current = false
-                setSelecting(false)
-                resetDrawing()
-                if (browserPickId) pickCallbacks.current.onBrowserPickMissing?.(browserPickId)
-                for (const afterLoad of afterLoads.current) afterLoad()
-                if (proxyUrl) {
-                  frame.contentWindow?.postMessage(
-                    { type: 'orchestos:picker', on: false },
-                    new URL(proxyUrl).origin,
-                  )
-                  frame.contentWindow?.postMessage(
-                    { type: 'orchestos:zoom', factor: options.zoom / 100 },
-                    new URL(proxyUrl).origin,
-                  )
-                }
-              }
-              frame.addEventListener('load', loaded)
-              return () => frame.removeEventListener('load', loaded)
-            }}
-            key={revision}
-            title="Preview"
-            // Without top-navigation a frame-busting script cannot take over the dashboard.
-            sandbox={
-              localPreviewUrl(url)
-                ? undefined
-                : 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads'
-            }
-            className="shrink-0 mx-auto border-0 bg-white"
-            style={
-              viewport && 'width' in viewport
-                ? { width: viewport.width, height: viewport.height }
-                : { width: '100%', height: '100%' }
-            }
+        )}
+        {active && liveSessionId && (
+          <AgentLiveView
+            key={`${projectId}:${liveSessionId}`}
+            projectId={projectId}
+            sessionId={liveSessionId}
+            onLive={showLive}
           />
-        </div>
-      ) : (
-        <div className="flex flex-1 min-h-0 items-center justify-center">
-          {(candidates.length > 0 || showRecents) && (
-            // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the vertical toolbar moves focus between rows.
-            <div
-              role="toolbar"
-              aria-orientation="vertical"
-              aria-label={candidates.length > 0 ? 'Servers and sites' : 'Recent sites'}
-              className="max-h-full w-full max-w-sm overflow-y-auto p-3"
-              onKeyDown={(event) => rowKeys(event, false)}
-            >
-              {candidates.length > 0 && (
-                <>
-                  <h2 className="px-2 py-1 text-xs text-app-muted">Servers</h2>
-                  {serverRows()}
-                </>
-              )}
-              {showRecents && recentRows(false)}
-            </div>
-          )}
-        </div>
-      )}
+        )}
+      </div>
       <footer className="relative flex h-9 shrink-0 items-center gap-1.5 border-t border-app px-2 text-xs">
         {(!unavailableStart || running) && (
           <Tooltip content={action}>
@@ -1565,7 +1596,7 @@ export function DevPreviewPanel({
               </div>
             </div>
           )}
-          {(drawing || drawn.count > 0) && (
+          {!live && (drawing || drawn.count > 0) && (
             <DrawToolbar
               tool={drawTool}
               color={drawColor}

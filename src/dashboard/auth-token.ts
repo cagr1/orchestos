@@ -48,7 +48,7 @@ export function guardRequest(req: Request, port: number, token: string): Respons
   const url = new URL(req.url)
   if (!url.pathname.startsWith('/api/')) return null
   const websocket =
-    url.pathname === '/api/terminal' &&
+    (url.pathname === '/api/terminal' || url.pathname === '/api/preview-live') &&
     req.method === 'GET' &&
     req.headers.get('upgrade')?.toLowerCase() === 'websocket'
   const supplied =
