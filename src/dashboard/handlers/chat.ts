@@ -2331,7 +2331,11 @@ async function handleApiChat(
             : null
         const apiPreviewSession =
           previewOffered && project.id
-            ? new PreviewSession(previewDir(project.id), undefined, { root, build: canEdit })
+            ? new PreviewSession(previewDir(project.id), undefined, {
+                root,
+                build: canEdit,
+                ownerPort: Number(new URL(req.url).port),
+              })
             : null
         const previewTools = apiPreviewSession
           ? previewApiTools(apiPreviewSession, policy.previewExternal)

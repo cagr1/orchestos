@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "norte.2.16",
+  "command": "bun scripts/live/norte2.16-fallos.mjs",
+  "exitCode": 0,
+  "startedAt": "2026-12-23T14:11:27.757Z",
+  "finishedAt": "2026-12-23T14:12:01.547Z",
+  "head": "5a672e2a53b4368a4e51bca656434848e2980aff",
+  "runsExported": 0
+}

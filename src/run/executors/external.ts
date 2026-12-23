@@ -337,6 +337,9 @@ export function buildClaudeArgs(
               '--root',
               projectRoot,
               ...(mcpOffer?.previewDir ? ['--preview-dir', mcpOffer.previewDir] : []),
+              ...(mcpOffer?.previewDir && mcpOffer.dashboardPort
+                ? ['--preview-owner', String(mcpOffer.dashboardPort)]
+                : []),
             ],
           },
         },

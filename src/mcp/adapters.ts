@@ -186,6 +186,9 @@ export function orchestosMcpServerCommand(offer: McpOffer): {
         : []),
       ...(offer.session ? ['--session', offer.session] : []),
       ...(offer.previewDir ? ['--preview-dir', offer.previewDir] : []),
+      ...(offer.previewDir && offer.dashboardPort
+        ? ['--preview-owner', String(offer.dashboardPort)]
+        : []),
       ...(offer.taskApproval ? ['--task-approval', offer.taskApproval] : []),
       ...(offer.previewExternal === false ? ['--preview-external', 'false'] : []),
       ...(offer.previewBuild ? ['--preview-build', 'true'] : []),

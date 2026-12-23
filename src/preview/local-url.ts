@@ -19,6 +19,12 @@ export function localPreviewUrl(input: string): string | null {
   }
 }
 
+/** `URL.port` queda vacío con el puerto por defecto del esquema. */
+export function urlPort(value: string): number {
+  const { port, protocol } = new URL(value)
+  return Number(port) || (protocol === 'https:' ? 443 : 80)
+}
+
 export function referenceUrl(input: string): string | null {
   const value = input.trim()
   // Sin esquema ("www.exosat.com") se lee como https, igual que la barra de un navegador.

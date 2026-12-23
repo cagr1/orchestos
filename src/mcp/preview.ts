@@ -1,10 +1,11 @@
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import type { APIResponse, Browser, Page, Response as PageResponse, Request } from 'playwright'
 import { check, z } from '../boundary/index.ts'
 import { launchBrowser as launchSystemBrowser } from '../browser/launch.ts'
-import { localPreviewUrl, referenceUrl } from '../preview/local-url.ts'
+import { localPreviewUrl, referenceUrl, urlPort } from '../preview/local-url.ts'
 import { validPreviewShotName } from '../preview/paths.ts'
+import { previewPortOwner } from '../preview/port-owner.ts'
 import { toolText } from '../prompts/tool-text.ts'
 import clickText from '../prompts/tools/preview_click.md' with { type: 'text' }
 import consoleText from '../prompts/tools/preview_console.md' with { type: 'text' }
@@ -169,7 +170,13 @@ export class PreviewSession {
   constructor(
     private dir: string,
     private factory: PreviewBrowserFactory = launchBrowser,
-    private options: { root?: string; task?: boolean; build?: boolean } = {},
+    private options: {
+      root?: string
+      task?: boolean
+      build?: boolean
+      /** Puerto del dashboard que sabe de quién es cada servidor de desarrollo. */
+      ownerPort?: number
+    } = {},
   ) {
     if (options.root) this.site = new PreviewSite(options.root, options.build)
   }
@@ -371,9 +378,21 @@ export class PreviewSession {
           if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
         }
       }
-      const base = saved?.trim() || (await siteUrl())
+      let known = saved?.trim()
+      if (!this.options.task && !this.site?.isStatic && this.options.ownerPort) {
+        const local = known ? localPreviewUrl(known) : null
+        const owner = await previewPortOwner(
+          this.options.ownerPort,
+          basename(this.dir),
+          local ? urlPort(local) : undefined,
+          signal,
+        )
+        if (owner?.url) known = owner.url
+        else if (owner?.foreign) known = undefined
+      }
+      const base = known || (await siteUrl())
       if (!base) throw new Error(NO_PREVIEW_URL)
-      fallback = !!saved?.trim() && !!this.site
+      fallback = !!known && !!this.site
       value = projectUrl(base)
     }
     if (!value) throw new Error(NO_PREVIEW_URL)

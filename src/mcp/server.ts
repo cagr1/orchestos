@@ -317,6 +317,7 @@ export interface McpServerOptions {
   project?: string
   session?: string
   previewDir?: string
+  previewOwnerPort?: number
   previewSession?: PreviewSession
   previewBuild?: boolean
   verifyWeb?: typeof verifyWeb
@@ -506,6 +507,7 @@ export async function handleMcpMessage(
           root: options.root,
           task: options.tools.includes('verify_web'),
           build: options.previewBuild || options.tools.includes('verify_web'),
+          ownerPort: options.previewOwnerPort,
         })
         return result(await options.previewSession.call(name, message.params?.arguments))
       }
@@ -671,6 +673,7 @@ export function parseServerArgs(argv: string[]): McpServerOptions {
     tools,
     root: value('--root') ?? process.cwd(),
     previewDir: value('--preview-dir'),
+    previewOwnerPort: Number(value('--preview-owner')) || undefined,
     dashboardPort: value('--dashboard-port') ? Number(value('--dashboard-port')) : undefined,
     project: value('--project'),
     session: value('--session'),

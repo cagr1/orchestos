@@ -17,6 +17,7 @@ import { guardRequest, loadOrCreateDashboardToken, withPageToken } from './auth-
 import { scheduleChatFollowups, startChatFollowups } from './chat-followups.ts'
 import {
   describeDevStart,
+  devPortOwner,
   devProcessInfo,
   getDevProcess,
   listDevProcesses,
@@ -27,6 +28,7 @@ import {
   stopDevProcesses,
   subscribeDevProcess,
 } from './dev-processes.ts'
+import { restoreDevServers, shutdownForUpdate } from './dev-restart.ts'
 import {
   handleApiChat,
   handleApiChatCliCommands,
@@ -209,7 +211,7 @@ import {
   isGeneralScopeRequest,
 } from './project-context.ts'
 import { launchDashboardRestart } from './restart.ts'
-import { installShutdownSignals, SHUTDOWN_GRACE_MS } from './shutdown-signals.ts'
+import { installShutdownSignals } from './shutdown-signals.ts'
 import { createTerminalSession, resolveShellCommand, stopTerminalSessions } from './terminal.ts'
 import { DEFAULT_PORT } from './types.ts'
 import { ensureFreshUiBundle, uiBundleWarning, withUiBundleWarning } from './ui-bundle.ts'
@@ -564,11 +566,17 @@ export async function route(
   if (
     url.pathname === '/api/dev-processes' ||
     url.pathname === '/api/dev-processes/command' ||
+    url.pathname === '/api/dev-processes/owner' ||
     /^\/api\/dev-processes\/[^/]+\/(stop|restart)$/.test(url.pathname)
   ) {
     try {
       const scope = requestScope(req)
       if (scope.kind === 'none' || !scope.id) return errorResponse('project required', 400)
+      if (url.pathname === '/api/dev-processes/owner') {
+        if (method !== 'GET') return errorResponse('Method not allowed', 405)
+        const port = Number(url.searchParams.get('port')) || undefined
+        return Response.json(devPortOwner(scope.id, port))
+      }
       if (url.pathname === '/api/dev-processes/command') {
         if (method !== 'GET') return errorResponse('Method not allowed', 405)
         const candidates = projectServerCandidates(scope.root)
@@ -974,15 +982,7 @@ export function startServer(
     hasActiveChatTurns,
     hasActiveTaskRuns,
     launchRestart: () => launchDashboardRestart(packageRoot, server.port ?? port),
-    shutdown: () => {
-      const force = setTimeout(() => process.exit(0), SHUTDOWN_GRACE_MS)
-      void cleanUp(false)
-        .catch((error) => console.error('[dashboard] Restart cleanup failed', error))
-        .finally(() => {
-          clearTimeout(force)
-          process.exit(0)
-        })
-    },
+    shutdown: () => shutdownForUpdate(() => cleanUp(false)),
   })
   const dashboardToken = loadOrCreateDashboardToken()
   const terminalSessions = new WeakMap<object, ReturnType<typeof createTerminalSession>>()
@@ -1178,6 +1178,9 @@ export function startServer(
     await Promise.all([server.stop(closeActiveConnections), childrenStopped])
   }
   uninstallSignals = installShutdownSignals(() => cleanUp(true))
+  void restoreDevServers().catch((error) =>
+    console.error('[dashboard] Could not restore dev servers', error),
+  )
   const url = `http://localhost:${server.port}`
   console.log(`[dashboard] Server running at ${url}`)
   return { server, url, checkForDashboardUpdates: () => void dashboardBuild.start() }

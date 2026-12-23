@@ -126,9 +126,10 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     de la sesión supervisora. No cumple aún: recortar las ~10 pasadas de captura.
     Retoques pequeños (`b7723bd4`): 37 s y 48 s en total, misma conversación; antes, 7 min por la URL guardada muerta.
     `verify_web`: un cuelgue se corta a los 60 s por inspección, dice el paso y se reintenta solo (causa aún desconocida:
-    buscar `recovered:` en los resultados). Abierto: el servidor
-    de la página no vuelve solo tras Update (hay que pulsar Start); textos intermedios en inglés a un pedido en español.
-    Abierto: dos proyectos con build y el mismo puerto guardado; el agente puede mirar el del otro.
+    buscar `recovered:` en los resultados).
+    Hecho 12-23: tras Update los servidores vuelven solos al mismo puerto; el agente no abre el sitio de otro proyecto por un puerto
+    guardado (si el servidor lo lanzó OrchestOS); las notas entre herramientas van en el idioma del usuario. En vivo, con un Update real:
+    `docs/done/evidence/NORTE.2.16-fallos-live.json`. `recovered:` no ha vuelto a aparecer. Queda solo el tiempo, aparcado.
 
 ### 6. Después de NORTE.2 (congelados hasta entonces)
 

@@ -208,9 +208,12 @@ export async function projectBranches(projectId: string, signal?: AbortSignal): 
 }
 
 /** USO.21 — URL de Preview guardada en el servidor para que el agente la abra. */
-export async function getPreviewUrl(projectId: string, signal?: AbortSignal): Promise<unknown> {
+export async function getPreviewUrl(
+  projectId: string,
+  signal?: AbortSignal,
+): Promise<{ url?: unknown; foreign?: unknown }> {
   const path = `/api/projects/${encodeURIComponent(projectId)}/preview-url`
-  return (await request<{ url?: unknown }>(path, {}, signal)).url
+  return await request<{ url?: unknown; foreign?: unknown }>(path, {}, signal)
 }
 
 export async function savePreviewUrl(projectId: string, url: string): Promise<void> {

@@ -564,11 +564,21 @@ export function DevPreviewPanel({
   const followVersion = useRef(0)
   const lastLive = useRef<PreviewServer | null>(null)
   const waiting = useRef<{ id: string; pid?: number; since: number } | null>(null)
+  // A page loaded before its server was up (Update restores it late) has to load again.
+  const seenDown = useRef(false)
   useEffect(() => {
     const controller = new AbortController()
     void getPreviewUrl(projectId, controller.signal)
-      .then((stored) => {
+      .then(({ url: stored, foreign }) => {
         if (controller.signal.aborted || editVersion.current || lastLive.current) return
+        if (typeof foreign === 'string' && currentAddress.current) {
+          const address = normalizePreviewUrl(currentAddress.current)
+          if (address && new URL(address).origin === new URL(foreign).origin) {
+            setUrl('')
+            setInput('')
+            localStorage.removeItem(previewUrlKey(projectId))
+          }
+        }
         const next = typeof stored === 'string' ? normalizePreviewUrl(stored) : null
         if (!next) return
         setUrl(next)
@@ -622,6 +632,7 @@ export function DevPreviewPanel({
         request.current.pending = false
         setPending(null)
 
+        if (!(next?.code === null && next.url)) seenDown.current = true
         if (next?.code === null && next.url) {
           const previous = lastLive.current
           const address = next.url
@@ -649,7 +660,12 @@ export function DevPreviewPanel({
               (readBrowserSettings(projectId).onLaunch === 'follow' &&
                 editVersion.current === followVersion.current)
             ) {
-              if (previous && currentAddress.current === address) setRevision((value) => value + 1)
+              if ((previous || seenDown.current) && currentAddress.current === address) {
+                setUnreachable(null)
+                // The dashboard may have restarted too, and its proxy address with it.
+                setProxyRetry((value) => value + 1)
+                setRevision((value) => value + 1)
+              }
               setUrl(address)
               setInput(address)
               setInvalid(false)

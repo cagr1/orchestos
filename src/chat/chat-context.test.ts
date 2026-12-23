@@ -93,8 +93,8 @@ test('NAT.4.1 cut keeps the full state even with tools, and API without tools ke
     cut: true,
     offeredTools: [...statusTools, 'search_memory'],
   })
-  expect(Bun.hash(api).toString(16)).toBe('41a064f28ad33f4f')
-  expect(Bun.hash(cut).toString(16)).toBe('a903a9910661fef')
+  expect(Bun.hash(api).toString(16)).toBe('1912b68f931a08df')
+  expect(Bun.hash(cut).toString(16)).toBe('d443482af13bac7b')
 })
 
 test('NAT.4.1 a change to the latest run resends its section and changes the context hash', () => {

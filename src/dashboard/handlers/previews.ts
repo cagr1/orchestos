@@ -3,10 +3,11 @@ import { basename, join } from 'node:path'
 import { readBody, z } from '../../boundary/index.ts'
 import { getProjectById } from '../../db/projects.ts'
 import { getRun } from '../../db/runs.ts'
-import { localPreviewUrl } from '../../preview/local-url.ts'
+import { localPreviewUrl, urlPort } from '../../preview/local-url.ts'
 import { previewDir, validPreviewShotName } from '../../preview/paths.ts'
 import { projectPreviewProxy } from '../../preview/proxy.ts'
 import { recordedVerifyShots, verifyShotFile } from '../../verify/shots.ts'
+import { devPortOwner } from '../dev-processes.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
 
 export async function handleApiPreviewProxy(req: Request, projectId: string): Promise<Response> {
@@ -51,7 +52,12 @@ export async function handleApiPreviewUrl(req: Request, projectId: string): Prom
   const path = join(dir, 'url')
   if (req.method === 'GET') {
     try {
-      return jsonResponse({ url: localPreviewUrl(await readFile(path, 'utf8')) })
+      const saved = localPreviewUrl(await readFile(path, 'utf8'))
+      const port = saved ? urlPort(saved) : undefined
+      // El puerto pasó a otro proyecto: la pestaña Browser tampoco abre lo guardado.
+      return devPortOwner(projectId, port).foreign
+        ? jsonResponse({ url: null, foreign: saved })
+        : jsonResponse({ url: saved })
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return jsonResponse({ url: null })
       throw error

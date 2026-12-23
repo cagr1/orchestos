@@ -1,7 +1,7 @@
 # VER.5 — Medir: recall del verificador y escapes
 
 Rol: `criterio` (decide la forma de las mutaciones y el registro); lo mecánico (tests, migración, textos) a `mecanico`.
-Rumbo: `docs/specs/VER-rumbo.md` §4 (métricas 2 y 3). GO de Carlos 12-17: D1 (a), D2 (a), D3 (b).
+Rumbo: `docs/specs/VER-rumbo.md` §4 (métricas 2 y 3). GO de Carlos 12-17: D1 (a), D2 (a); D3 (a) desde el 12-23.
 
 ## Por qué
 

@@ -54,6 +54,30 @@ export function devProcessInfo(process: Managed) {
 export function listDevProcesses(project: string) {
   return [...processes.values()].filter((entry) => entry.project === project).map(devProcessInfo)
 }
+/** Los servidores vivos, con el comando tal como se pidió: lo que Update vuelve a lanzar. */
+export function liveDevServers() {
+  return [...processes.values()]
+    .filter((entry) => entry.code === null)
+    .map((entry) => ({
+      project: entry.project,
+      root: entry.root,
+      command: entry.requestedCommand ?? entry.command,
+      origin: entry.origin,
+      port: devProcessInfo(entry).port ?? entry.port,
+    }))
+}
+/** De quién es un puerto, sin exponer nada del otro proyecto: la URL propia y si el puerto es ajeno. */
+export function devPortOwner(project: string, port?: number) {
+  const live = [...processes.values()].filter((entry) => entry.code === null)
+  return {
+    url: live.find((entry) => entry.project === project && entry.url)?.url ?? null,
+    foreign:
+      port !== undefined &&
+      live.some(
+        (entry) => entry.project !== project && (devProcessInfo(entry).port ?? entry.port) === port,
+      ),
+  }
+}
 export function getDevProcess(project: string, id: string) {
   const entry = processes.get(id)
   return entry?.project === project ? entry : undefined
@@ -286,11 +310,14 @@ export function startDevProcess(
   root: string,
   input: unknown,
   origin?: DevProcessOrigin,
+  preferredPort?: number,
 ) {
   const args = parseTerminalCommand(input)
   if (!args.ok) return Promise.reject(new Error(args.error))
   // Browser y agente pueden pedirlo a la vez: en serie, o el segundo arranque dejaría huérfano al primero.
-  return enqueue(project, () => startServer(project, root, args.data.command, origin))
+  return enqueue(project, () =>
+    startServer(project, root, args.data.command, origin, preferredPort),
+  )
 }
 function enqueue<T>(project: string, work: () => Promise<T>): Promise<T> {
   const run = (starting.get(project) ?? Promise.resolve()).then(work)
@@ -306,6 +333,7 @@ async function startServer(
   root: string,
   command: string,
   origin?: DevProcessOrigin,
+  preferredPort?: number,
 ) {
   command = withDependencies(root, command)
   const current = [...processes.values()].find((entry) => entry.project === project)
@@ -313,7 +341,11 @@ async function startServer(
   // comando tal como se pidió antes de moverle el puerto.
   const same = (candidate?: string) =>
     candidate !== undefined && withoutInstall(candidate) === withoutInstall(command)
-  if (current?.code === null && (same(current.command) || same(current.requestedCommand)))
+  // Con `preferredPort` es una restauración: si el usuario ya arrancó algo, manda lo suyo.
+  if (
+    current?.code === null &&
+    (preferredPort !== undefined || same(current.command) || same(current.requestedCommand))
+  )
     return { entry: current, text: renderDevAlreadyRunning() }
   if (current) {
     const previous = current.session
@@ -323,7 +355,7 @@ async function startServer(
   return withPortLock(async () => {
     let assigned: Awaited<ReturnType<typeof assignPort>>
     try {
-      assigned = await assignPort(project, command)
+      assigned = await assignPort(project, command, preferredPort)
     } catch (error) {
       // El proceso anterior ya se cerró: la entrada no puede seguir figurando activa.
       if (current) exited(current, 1)
@@ -490,14 +522,16 @@ export const devPortProbe = { inUse: portInUse }
  * Cada proyecto recibe un puerto que nadie usa: dos servidores pueden ocupar el mismo número si uno escucha en IPv4
  * y otro en IPv6, y `localhost` abría el del otro proyecto. El puerto fijo del comando se respeta si está libre.
  */
-async function assignPort(project: string, command: string) {
+async function assignPort(project: string, command: string, preferred?: number) {
   const requested = commandPort(command)
   const reserved = new Set(
     [...processes.values()]
       .filter((entry) => entry.project !== project && entry.code === null)
       .flatMap((entry) => [entry.port, devProcessInfo(entry).port]),
   )
-  let port = requested ?? DEFAULT_DEV_PORT
+  const keep =
+    preferred !== undefined && !reserved.has(preferred) && !(await devPortProbe.inUse(preferred))
+  let port = keep ? preferred : (requested ?? DEFAULT_DEV_PORT)
   const last = Math.min(port + 200, 65535)
   while (reserved.has(port) || (await devPortProbe.inUse(port))) {
     if (port >= last) throw new Error('No free port for the dev server')
