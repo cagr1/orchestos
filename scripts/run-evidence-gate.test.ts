@@ -1,6 +1,6 @@
 import { Database } from 'bun:sqlite'
 import { afterEach, describe, expect, it } from 'bun:test'
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -134,6 +134,32 @@ describe('CC.0-D6 — exportRunEvidence', () => {
 })
 
 describe('CC.0-D6 — gate:evidence lifecycle', () => {
+  it('con out escribe el comprobante también si el hijo falla', () => {
+    const out = join(temp('orchestos-evidence-receipt-'), 'nested', 'receipt.json')
+    const command = ['bun', '-e', 'process.exit(3)']
+    const exitCode = runEvidenceGate({
+      label: 'PROC.7',
+      command,
+      evidenceHome: temp('orchestos-evidence-home-'),
+      cwd: process.cwd(),
+      out,
+    })
+    const text = readFileSync(out, 'utf8')
+
+    expect(exitCode).toBe(3)
+    expect(text.endsWith('}\n')).toBe(true)
+    expect(JSON.parse(text)).toEqual({
+      producedBy: 'gate:evidence',
+      label: 'proc.7',
+      command: command.join(' '),
+      exitCode: 3,
+      startedAt: expect.any(String),
+      finishedAt: expect.any(String),
+      head: expect.stringMatching(/^[0-9a-f]{40}$/),
+      runsExported: 0,
+    })
+  })
+
   it('pasa al comando hijo el home aislado como home de evidencia del ui:gate', () => {
     const evidenceHome = temp('orchestos-evidence-env-')
     const script = `

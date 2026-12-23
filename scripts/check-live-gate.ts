@@ -1,41 +1,16 @@
-import {
-  citedEvidenceFiles,
-  onlyCommentChanges,
-  requiresLiveGate,
-  runCommand,
-} from './agent-governance.ts'
-import { evidenceSectionFromIndex, stagedClosures } from './plan-gate.ts'
-
-const LIVE_GATE_PHRASE = /Gate en vivo:.*(?:navegador|browser|Playwright)/i
-
-function hasArchivedLiveGateEvidence(
-  root: string,
-  stagedPaths: string[],
-  stagedBlobPaths: string[],
-): boolean {
-  const staged = new Set(stagedPaths)
-  const blobs = new Set(stagedBlobPaths)
-  const closed = stagedClosures(root)
-  return (
-    closed.length > 0 &&
-    closed.every(({ text, evidenceHref }) => {
-      const hasEvidence = (section: string) =>
-        LIVE_GATE_PHRASE.test(section) &&
-        citedEvidenceFiles(
-          section
-            .split('\n')
-            .map((line) => `+${line}`)
-            .join('\n'),
-        ).some((path) => staged.has(path) && blobs.has(path))
-      return (
-        hasEvidence(text) ||
-        Boolean(evidenceHref && hasEvidence(evidenceSectionFromIndex(evidenceHref, root).section))
-      )
-    })
-  )
-}
+import { onlyCommentChanges, requiresLiveGate, runCommand } from './agent-governance.ts'
+import { stagedClosures } from './plan-gate.ts'
 
 export function main(root = process.cwd()): number {
+  try {
+    if (stagedClosures(root).length > 0) {
+      console.log('✓ Gate en vivo: lo decide closure-gate')
+      return 0
+    }
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    return 1
+  }
   const names = runCommand(['git', 'diff', '--cached', '--name-only', '--diff-filter=ACMR'], root)
   if (names.exitCode !== 0) {
     console.error(names.stderr.trim())
@@ -73,29 +48,11 @@ export function main(root = process.cwd()): number {
     return 0
   }
 
-  const stagedBlobPaths = paths.filter(
-    (path) =>
-      runCommand(['git', 'cat-file', '-e', `:${path}`], root).exitCode === 0 &&
-      runCommand(['git', 'cat-file', '-t', `:${path}`], root).stdout.trim() === 'blob',
+  console.error('✗ Cambio de dashboard/config sin cierre archivado con evidencia.')
+  console.error(
+    '  Poda el ítem de PLAN.md y añade su entrada [x] en docs/done/ en el mismo commit.',
   )
-  let archived = false
-  try {
-    archived = hasArchivedLiveGateEvidence(root, paths, stagedBlobPaths)
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error))
-  }
-  if (!archived) {
-    console.error('✗ Cambio de dashboard/config sin cierre archivado con evidencia.')
-    console.error(
-      '  Poda el ítem de PLAN.md y añade su entrada [x] en docs/done/ en el mismo commit.',
-    )
-    console.error(
-      '  Incluye Gate en vivo: con navegador, browser o Playwright y cita entre backticks un archivo de evidencia staged.',
-    )
-    return 1
-  }
-  console.log('✓ Gate en vivo documentado para dashboard/config')
-  return 0
+  return 1
 }
 
 if (import.meta.main) process.exit(main())

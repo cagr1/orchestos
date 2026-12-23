@@ -2,7 +2,7 @@
 // singleton, so this file runs each scenario in a real temp git repo in a subprocess — an
 // in-process chdir() would leak across every other test file sharing this bun test process.
 import { expect, it } from 'bun:test'
-import { closedLinesInPlan, closedPlanItemIds } from './plan-gate.ts'
+import { closedLinesInPlan, closedPlanItemIds, closedSegment } from './plan-gate.ts'
 
 async function runScenario(script: string): Promise<{ code: number; out: string; err: string }> {
   const child = Bun.spawn([process.execPath, '-e', script], {
@@ -319,4 +319,27 @@ it('accepts text after Spec in an inline executor declaration', async () => {
   )
   expect(code, err).toBe(0)
   expect(JSON.parse(out).threw).toBeNull()
+})
+
+it('recognizes an indented child closure', () => {
+  const diff = [
+    'diff --git a/PLAN.md b/PLAN.md',
+    '--- a/PLAN.md',
+    '+++ b/PLAN.md',
+    '@@ -2 +1,0 @@',
+    '-  - [ ] **F.1.1 — Child.**',
+    'diff --git a/docs/done/bloque-F.md b/docs/done/bloque-F.md',
+    '--- a/docs/done/bloque-F.md',
+    '+++ b/docs/done/bloque-F.md',
+    '@@ -0,0 +1 @@',
+    '+  - [x] **F.1.1 — Child.**',
+  ].join('\n')
+  expect(closedPlanItemIds(diff)).toEqual(['F.1.1'])
+})
+
+it('a parent does not inherit the evidence of its nested child', () => {
+  const archive =
+    '- [x] **F.1 — Parent.**\n  Body.\n  - [x] **F.1.1 — Child.**\n    No visto en vivo: solo el hijo\n'
+  expect(closedSegment(archive, 1, 'F.1', 'x.md').text).toBe('- [x] **F.1 — Parent.**\n  Body.\n')
+  expect(closedSegment(archive, 3, 'F.1.1', 'x.md').text).toContain('solo el hijo')
 })

@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "norte.2.19",
+  "command": "bun scripts/live/norte2.19-arreglos.mjs",
+  "exitCode": 0,
+  "startedAt": "2026-12-23T12:01:21.872Z",
+  "finishedAt": "2026-12-23T12:02:20.874Z",
+  "head": "5b019985457f07f4f8a476415ed634c711d3c0af",
+  "runsExported": 1
+}

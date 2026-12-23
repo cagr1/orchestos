@@ -8,9 +8,9 @@
  * temporary home is deliberately preserved so evidence is not destroyed.
  */
 import { Database } from 'bun:sqlite'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { removeSessionsUnder } from '../src/storage/transcripts.ts'
 
 export interface ExportResult {
@@ -24,6 +24,8 @@ export interface GateOptions {
   command: string[]
   evidenceHome?: string
   cwd?: string
+  /** Comprobante JSON, relativo a `cwd`. */
+  out?: string
 }
 
 const REQUIRED_COLUMNS = ['id', 'project_id', 'task_class'] as const
@@ -142,6 +144,7 @@ export function runEvidenceGate(options: GateOptions): number {
   console.log(`[gate:evidence] durable home: ${evidenceHome}`)
   try {
     if (tempHome === evidenceHome) throw new Error('isolated and durable homes must be different')
+    const startedAt = new Date().toISOString()
     const child = Bun.spawnSync({
       cmd: options.command,
       cwd,
@@ -164,6 +167,23 @@ export function runEvidenceGate(options: GateOptions): number {
     console.log(
       `[gate:evidence] evidence: ${result.exported} exported, ${result.duplicates} duplicate(s)`,
     )
+    if (options.out) {
+      try {
+        writeReceipt(resolve(cwd, options.out), cwd, {
+          label,
+          // Texto y no lista: Biome parte o junta una lista según su ancho y rompería el lint.
+          command: options.command.join(' '),
+          exitCode: child.exitCode,
+          startedAt,
+          finishedAt: new Date().toISOString(),
+          runsExported: result.exported,
+        })
+      } catch (error) {
+        console.error('[gate:evidence] receipt not written')
+        console.error(error instanceof Error ? error.message : String(error))
+        return 1
+      }
+    }
     return child.exitCode
   } catch (error) {
     console.error(`[gate:evidence] export failed; evidence preserved at ${tempHome}`)
@@ -182,16 +202,46 @@ export function runEvidenceGate(options: GateOptions): number {
   }
 }
 
+function writeReceipt(
+  path: string,
+  cwd: string,
+  run: {
+    label: string
+    command: string
+    exitCode: number
+    startedAt: string
+    finishedAt: string
+    runsExported: number
+  },
+): void {
+  const head = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd, stdout: 'pipe', stderr: 'pipe' })
+  if (head.exitCode !== 0) throw new Error(head.stderr.toString().trim())
+  const { runsExported, ...rest } = run
+  const receipt = {
+    producedBy: 'gate:evidence',
+    ...rest,
+    head: head.stdout.toString().trim(),
+    runsExported,
+  }
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, `${JSON.stringify(receipt, null, 2)}\n`)
+}
+
 function parseCliArgs(args: string[]): GateOptions {
   const separator = args.indexOf('--')
   const optionArgs = separator >= 0 ? args.slice(0, separator) : []
   const command = separator >= 0 ? args.slice(separator + 1) : []
   const labelIndex = optionArgs.indexOf('--label')
   if (labelIndex < 0 || !optionArgs[labelIndex + 1]) {
-    throw new Error('usage: bun run gate:evidence -- --label <gate-id> -- <command> [args...]')
+    throw new Error(
+      'usage: bun run gate:evidence -- --label <gate-id> [--out <receipt.json>] -- <command> [args...]',
+    )
   }
   const evidenceHomeIndex = optionArgs.indexOf('--evidence-home')
+  const outIndex = optionArgs.indexOf('--out')
+  if (outIndex >= 0 && !optionArgs[outIndex + 1]) throw new Error('--out needs a path')
   return {
+    out: outIndex >= 0 ? optionArgs[outIndex + 1] : undefined,
     label: optionArgs[labelIndex + 1]!,
     command,
     evidenceHome: evidenceHomeIndex >= 0 ? optionArgs[evidenceHomeIndex + 1] : undefined,

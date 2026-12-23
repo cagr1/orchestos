@@ -53,4 +53,4 @@ repetida (`gen/patterns-user.md`). Medido solo lo primero; el pedido 6 no usa lo
 - **Tarea perdida:** `create_task` rechazado y corregido en el mismo turno no creaba la tarea. Ahora su corrección
   (mismo título o archivos) reemplaza a la rechazada (`src/dashboard/handlers/chat.ts`). Probado con el handler real y un CLI simulado, no en vivo.
 - **10 min parada:** OpenCode pedía permiso para escribir en su carpeta temporal. En `auto-edit` ya no pregunta; en `supervised`
-  sí, y no concede nada sobre el proyecto (`src/run/executors/opencode-approval.ts`). Probado con tests, no en vivo.
+  sí, y no concede nada sobre el proyecto (`src/run/executors/opencode-approval.ts`). Visto en vivo el 12-23: `docs/done/evidence/NORTE.2.19-live.json`.

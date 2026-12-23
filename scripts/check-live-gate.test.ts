@@ -3,7 +3,7 @@
 
 import { afterEach, expect, it } from 'bun:test'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { onlyCommentChanges } from './agent-governance.ts'
@@ -91,21 +91,6 @@ it('does not exempt new dashboard files containing only comments', () => {
   expect(main(root)).toBe(1)
 })
 
-it('passes when a pruned item carries its own evidence in docs/done', () => {
-  const root = makeRepo()
-  baseCommit(root)
-  write(root, 'src/dashboard/app/src/App.tsx', 'export default function App() { return null }\n')
-  write(root, 'PLAN.md', '## Sprint fixture\n### Block fixture\n')
-  write(
-    root,
-    'docs/done/bloque-F.md',
-    '- [x] **F.1 — Item fixture.**\n  Gate en vivo: verificado con Playwright `scripts/f1-evidence.json`.\n',
-  )
-  write(root, 'scripts/f1-evidence.json', '{}\n')
-  git(root, ['add', '-A'])
-  expect(main(root)).toBe(0)
-})
-
 it('fails when a dashboard change ships with no [x] and no live-gate evidence', () => {
   const root = makeRepo()
   baseCommit(root)
@@ -114,71 +99,12 @@ it('fails when a dashboard change ships with no [x] and no live-gate evidence', 
   expect(main(root)).toBe(1)
 })
 
-it('passes when evidence for the closed item lives in docs/done/ behind an evidencia link', () => {
+it('leaves a staged closure to closure-gate', () => {
   const root = makeRepo()
   baseCommit(root)
   write(root, 'src/dashboard/app/src/App.tsx', 'export default function App() { return null }\n')
   write(root, 'PLAN.md', '## Sprint fixture\n### Block fixture\n')
-  write(
-    root,
-    'docs/done/bloque-F.md',
-    '- [x] **F.1 — Item fixture.** → [evidencia](docs/done/bloque-F.md#bloque-f-f-1)\n\n<a id="bloque-f-f-1"></a>\nGate en vivo: verificado con Playwright (navegador real) — `scripts/f1-evidence.json`.\n',
-  )
-  write(root, 'scripts/f1-evidence.json', '{}\n')
+  write(root, 'docs/done/bloque-F.md', '- [x] **F.1 — Item fixture.**\n')
   git(root, ['add', '-A'])
-  git(root, ['rm', '--cached', 'docs/specs/F.1.md'])
-  unlinkSync(join(root, 'docs/specs/F.1.md'))
-  expect(main(root)).toBe(0)
-})
-
-it('fails when the archived section has the phrase but the cited evidence file is not staged', () => {
-  const root = makeRepo()
-  baseCommit(root)
-  write(root, 'src/dashboard/app/src/App.tsx', 'export default function App() { return null }\n')
-  write(root, 'PLAN.md', '## Sprint fixture\n### Block fixture\n')
-  write(
-    root,
-    'docs/done/bloque-F.md',
-    '- [x] **F.1 — Item fixture.** → [evidencia](docs/done/bloque-F.md#bloque-f-f-1)\n\n<a id="bloque-f-f-1"></a>\nGate en vivo: verificado con Playwright (navegador real) — `scripts/f1-evidence.json`.\n',
-  )
-  // scripts/f1-evidence.json is never written or staged.
-  git(root, ['add', 'PLAN.md', 'docs/done/bloque-F.md', 'src/dashboard/app/src/App.tsx'])
-  git(root, ['rm', '--cached', 'docs/specs/F.1.md'])
-  unlinkSync(join(root, 'docs/specs/F.1.md'))
-  expect(main(root)).toBe(1)
-})
-
-it('fails when the archived section is missing the browser/Playwright phrase entirely', () => {
-  const root = makeRepo()
-  baseCommit(root)
-  write(root, 'src/dashboard/app/src/App.tsx', 'export default function App() { return null }\n')
-  write(root, 'PLAN.md', '## Sprint fixture\n### Block fixture\n')
-  write(root, 'docs/done/bloque-F.md', '- [x] **F.1 — Item fixture.**\n  Tests unitarios verdes.\n')
-  write(root, 'scripts/f1-evidence.json', '{}\n')
-  git(root, ['add', '-A'])
-  git(root, ['rm', '--cached', 'docs/specs/F.1.md'])
-  unlinkSync(join(root, 'docs/specs/F.1.md'))
-  expect(main(root)).toBe(1)
-})
-
-it('requires staged evidence for every archived closing item, with citations on following lines', () => {
-  const root = makeRepo()
-  baseCommit(root)
-  write(root, 'PLAN.md', '- [ ] **F.1 — First.**\n- [ ] **F.2 — Second.**\n')
-  git(root, ['add', 'PLAN.md'])
-  git(root, ['commit', '-m', 'open both items'])
-  write(root, 'src/dashboard/app/src/App.tsx', 'export default function App() { return null }\n')
-  write(root, 'PLAN.md', '# Plan\n')
-  write(
-    root,
-    'docs/done/bloque-F.md',
-    '- [x] **F.1 — First.**\n  Gate en vivo: navegador real.\n  `scripts/f1-evidence.json`\n' +
-      '- [x] **F.2 — Second.**\n  Gate en vivo: Playwright real.\n  `scripts/f2-evidence.json`\n',
-  )
-  write(root, 'scripts/f1-evidence.json', '{}\n')
-  git(root, ['add', '-A'])
-  expect(main(root)).toBe(1)
-  write(root, 'scripts/f2-evidence.json', '{}\n')
-  git(root, ['add', 'scripts/f2-evidence.json'])
   expect(main(root)).toBe(0)
 })

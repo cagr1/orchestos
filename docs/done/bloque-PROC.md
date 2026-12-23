@@ -116,3 +116,16 @@ Movidos desde `PLAN.md` el 2026-12-15.
   `chat-adapters.ts` (96) + `task-engines.ts` (77). Test de particiones 11/0.
 
   Poda 12-16 (auditoría `analizar` Codex, commits verificados por Opus): Obsoleto: PROC.1 retiró shards, Stryker y el workflow de mutación (`889bf8db`).
+
+- [x] **PROC.7 — El método se cumple por código y se sabe si mejora.** (GO de Carlos 12-23) `bun run method:report` da por mes los fallos
+  escapados por 10 cierres, CI rojo y re-delegaciones, con la lista de casos. Punto de partida: noviembre 0,8 (18 de 224), diciembre parcial
+  0,9 (17 de 179); CI rojo 2,5 % y 6,4 %. Es un piso: 85 arreglos más no se pueden atribuir a un ítem. Los 307 arreglos desde noviembre están en
+  `docs/method-escapes.jsonl`; en una muestra ciega de 10, dos revisores coincidieron en 5 y las diferencias fueron siempre con "duda".
+  Re-delegaciones: 9 de 60 specs, solo desde el 12-14 (antes no hay registro); ahora `delegate` anota cada envío. Paradas evitables: se quitó,
+  porque los transcripts de Claude anteriores al 11-23 ya no existen y no se puede separar con fiabilidad.
+  El cierre de un ítem con código de producto sin comprobante de `gate:evidence --out` ni `No visto en vivo: <motivo>` avisa; con
+  `ORCHESTOS_CLOSURE_GATE=block` falla (probado en rojo y verde en un clon). Sigue en PROC.7.1.
+  Primer caso, NORTE.2.19 visto en el dashboard con CLIs reales: `create_task` rechazado y corregido deja una sola tarea, y OpenCode escribe en su
+  carpeta temporal sin pedir permiso: `docs/done/evidence/NORTE.2.19-live.json`, `scripts/live/norte2.19-arreglos.mjs`.
+  qa: 8 hallazgos, 5 corregidos; descartados el generador que empieza por `*`, los subdirectorios de `docs/done/` y los trailers en párrafo propio.
+  Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 · Spec: docs/specs/PROC.7.md

@@ -2,16 +2,11 @@ import type { Database } from 'bun:sqlite'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { posix } from 'node:path'
-import {
-  findUnparsedPlanItemLines,
-  parsePlanDocumentSegments,
-  parsePlanFeatureStatus,
-  parsePlanItemSources,
-} from './plan-status.ts'
+import { findUnparsedPlanItemLines, parsePlanFeatureStatus } from './plan-status.ts'
 import { configureWorktreePlanHome } from './plan-worktree-home.ts'
 
 function git(args: string[], cwd?: string): string {
-  return execFileSync('git', args, { encoding: 'utf8', cwd })
+  return execFileSync('git', args, { encoding: 'utf8', cwd, maxBuffer: 256 * 1024 * 1024 })
 }
 
 function stagedBlob(path: string, cwd?: string): string {
@@ -39,6 +34,7 @@ function sectionFor(text: string, path: string, anchor: string): string {
 export function evidenceSectionFromIndex(
   href: string,
   cwd?: string,
+  read: (path: string) => string = (path) => stagedBlob(path, cwd),
 ): { path: string; section: string } {
   const split = href.indexOf('#')
   if (split <= 0 || split === href.length - 1)
@@ -54,7 +50,7 @@ export function evidenceSectionFromIndex(
     /^[a-z][a-z0-9+.-]*:/i.test(path)
   )
     throw new Error(`Evidence link must stay under docs/done/: ${href}`)
-  return { path, section: sectionFor(stagedBlob(path, cwd), path, anchor) }
+  return { path, section: sectionFor(read(path), path, anchor) }
 }
 
 function sectionAtHead(path: string, anchor: string, cwd?: string): string {
@@ -133,7 +129,7 @@ export function closedLinesInPlan(plan: string): string[] {
   })
 }
 
-function closedPlanEntries(diff: string): Map<string, { path: string; line: number }> {
+export function closedPlanEntries(diff: string): Map<string, { path: string; line: number }> {
   const deletedOpen = new Set<string>()
   const addedOpen = new Set<string>()
   const addedDone = new Map<string, { path: string; line: number }>()
@@ -151,10 +147,11 @@ function closedPlanEntries(diff: string): Map<string, { path: string; line: numb
       if (entry === '--- a/PLAN.md') oldPlan = true
       archive = entry.match(/^\+\+\+ b\/(docs\/done\/[^/]+\.md)\t?$/)?.[1] ?? archive
     } else {
-      const id = entry.match(/^[+-]- \[[ x]\] \*\*([A-Za-z0-9][A-Za-z0-9.'-]*) — /)?.[1]
-      if (id && oldPlan && entry.startsWith('-- [ ]')) deletedOpen.add(id)
-      if (id && oldPlan && entry.startsWith('+- [ ]')) addedOpen.add(id)
-      if (id && archive && entry.startsWith('+- [x]')) addedDone.set(id, { path: archive, line })
+      const item = entry.match(/^([+-])[ \t]*- \[([ x])\] \*\*([A-Za-z0-9][A-Za-z0-9.'-]*) — /)
+      const [, sign, mark, id] = item ?? []
+      if (id && oldPlan && sign === '-' && mark === ' ') deletedOpen.add(id)
+      if (id && oldPlan && sign === '+' && mark === ' ') addedOpen.add(id)
+      if (id && archive && sign === '+' && mark === 'x') addedDone.set(id, { path: archive, line })
       if (entry.startsWith('+') || entry.startsWith(' ')) line += 1
     }
   }
@@ -165,37 +162,47 @@ export function closedPlanItemIds(diff: string): string[] {
   return [...closedPlanEntries(diff).keys()]
 }
 
-export function stagedClosures(
-  cwd?: string,
-): { id: string; text: string; evidenceHref: string | null }[] {
-  const diff = git(
-    [
-      '-c',
-      'core.quotePath=false',
-      'diff',
-      '--cached',
-      '--no-renames',
-      '--no-ext-diff',
-      '--no-textconv',
-      '--src-prefix=a/',
-      '--dst-prefix=b/',
-      '-U0',
-      '--',
-      'PLAN.md',
-      ':(glob)docs/done/*.md',
-    ],
-    cwd,
+export interface Closure {
+  id: string
+  text: string
+  evidenceHref: string | null
+}
+
+const ITEM_LINE = /^[ \t]*- \[[ x]\] \*\*[A-Za-z0-9][A-Za-z0-9.'-]* — /
+
+/** El ítem acaba en el siguiente ítem, hijo incluido, o en texto de igual o menor sangría: no hereda la evidencia de un hijo. */
+export function closedSegment(content: string, line: number, id: string, path: string): Closure {
+  const [first = '', ...rest] = content.split('\n').slice(line - 1)
+  const opening = first.match(/^([ \t]*)- \[x\] \*\*([A-Za-z0-9][A-Za-z0-9.'-]*) — /)
+  if (opening?.[2] !== id) throw new Error(`Closed item ${id} is missing from staged ${path}`)
+  const indent = opening[1]?.length ?? 0
+  const end = rest.findIndex(
+    (next) => ITEM_LINE.test(next) || (next.trim() !== '' && next.search(/\S/) <= indent),
   )
-  return [...closedPlanEntries(diff)].map(([id, { path, line }]) => {
-    const tail = stagedBlob(path, cwd)
-      .split('\n')
-      .slice(line - 1)
-      .join('\n')
-    const segment = parsePlanDocumentSegments(tail)[0]
-    if (segment?.itemId !== id) throw new Error(`Closed item ${id} is missing from staged ${path}`)
-    const evidenceHref = parsePlanItemSources(segment.text)[0]?.evidenceHref ?? null
-    return { id, text: segment.text, evidenceHref }
-  })
+  const body = rest.slice(0, end === -1 ? rest.length : end)
+  const text = `${[first, ...body].join('\n').trimEnd()}\n`
+  return { id, text, evidenceHref: first.match(/→ \[evidencia\]\(([^)]+)\)/)?.[1] ?? null }
+}
+
+/** Argumentos comunes a `git diff` y `git show` para que `closedPlanEntries` lea el resultado. */
+export const CLOSURE_DIFF_ARGS = [
+  '--no-renames',
+  '--no-ext-diff',
+  '--no-color',
+  '--no-textconv',
+  '--src-prefix=a/',
+  '--dst-prefix=b/',
+  '-U0',
+  '--',
+  'PLAN.md',
+  ':(glob)docs/done/*.md',
+]
+
+export function stagedClosures(cwd?: string): Closure[] {
+  const diff = git(['-c', 'core.quotePath=false', 'diff', '--cached', ...CLOSURE_DIFF_ARGS], cwd)
+  return [...closedPlanEntries(diff)].map(([id, { path, line }]) =>
+    closedSegment(stagedBlob(path, cwd), line, id, path),
+  )
 }
 
 export function parentsWithAllChildrenDone(
@@ -280,9 +287,23 @@ export function checkProvenance(): void {
 }
 
 if (import.meta.main) {
+  const fail = (error: unknown) => {
+    console.error(`✗ plan gate: ${error instanceof Error ? error.message : String(error)}`)
+    process.exit(1)
+  }
   try {
     checkClosedLines()
-    if (Bun.argv.includes('--closed-only')) process.exit(0)
+    if (Bun.argv.includes('--closed-only')) {
+      // Sin await: closure-gate importa este módulo y esperarlo aquí no terminaría nunca.
+      import('./closure-gate.ts').then(({ main }) => process.exit(main()), fail)
+    } else {
+      await checkPlan()
+    }
+  } catch (error) {
+    fail(error)
+  }
+
+  async function checkPlan(): Promise<void> {
     configureWorktreePlanHome()
     const { runMigrations } = await import('../src/db/migrate.ts')
     const { db } = await import('../src/db/sqlite.ts')
@@ -297,8 +318,5 @@ if (import.meta.main) {
       console.warn(
         `⚠ plan gate: ${parent} abierto con todos sus hijos podados (${children.join(', ')}): cerrar el padre`,
       )
-  } catch (error) {
-    console.error(`✗ plan gate: ${error instanceof Error ? error.message : String(error)}`)
-    process.exit(1)
   }
 }

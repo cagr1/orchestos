@@ -22,9 +22,9 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### Método — antes de NORTE.2.16 (Carlos, 2026-12-23, excepción al alcance)
 
-- [ ] **PROC.7 — El método se cumple por código y se sabe si mejora.** (GO de Carlos 12-23.) Primero el número de fallos que se escapan,
-  con noviembre y diciembre como punto de partida; luego, un ítem no se cierra sin evidencia de haberlo visto funcionar.
-  Spec: `docs/specs/PROC.7.md`.
+- [ ] **PROC.7.1 — Decidir si el aviso de cierre pasa a bloquear.** (hijo de PROC.7; toca el 2026-12-30) `bun run method:report` lista los cierres
+  desde el 12-23 como `visto`, `declarado` o `sin evidencia`. Con menos de 1 falsa alarma de cada 10 → `CLOSURE_GATE_MODE = 'block'`
+  (`scripts/closure-gate.ts`); si no, se corrige o se quita. El 2027-01-20 se revisa la cifra de fallos escapados: si no baja, se quita.
 
 ### Browser — antes de la etapa 3, tras NORTE.2.16 (Carlos, 2026-12-22)
 

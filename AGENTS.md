@@ -66,7 +66,9 @@ o se cambie se mide con esta regla:
 - Ronda de corrección = spec propio (`docs/specs/<ID>-rN.md`), no un anexo. Ítem ya cerrado: reabrir (volver a
   `PLAN.md` como `[ ]` + reconcile) antes de delegar.
 - Cierre = un commit: código + ítem podado de `PLAN.md` + entrada `[x]` en `docs/done/bloque-<PREFIJO>.md` con evidencia + `Ejecutado por: … · Spec: docs/specs/<ID>.md` (la línea termina en
-  la ruta) + `Gate en vivo:` citando un `.json`/`.log` staged si toca dashboard/config + borrado del spec. El spec no se
+  la ruta) + borrado del spec. Si toca `src/` o `skills/`: comprobante de `bun run gate:evidence -- --label <id> --out docs/done/evidence/<ID>-live.json
+  -- <comando>` citado entre backticks, o `No visto en vivo: <motivo>` (`scripts/closure-gate.ts`). Un arreglo de algo ya cerrado lleva en el
+  commit `Reabre: <ID>` (o `no`) y `Encontrado por: <Carlos|CI|agente>`: los cuenta `bun run method:report`. El spec no se
   commitea aparte (`scripts/plan-gate.ts` acepta uno nunca commiteado).
 - Evidencia de ejecutor: solo `docs/done/evidence/<ID>-live.json`; las carpetas `<ID>/` con logs que deje el ejecutor se
   borran antes del commit.

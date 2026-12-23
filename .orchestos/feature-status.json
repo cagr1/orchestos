@@ -4,10 +4,10 @@
   "note": "Derivado, no editar a mano — bun run plan:status regenera.",
   "items": [
     {
-      "id": "PROC.7",
+      "id": "PROC.7.1",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "Método — antes de NORTE.2.16 (Carlos, 2026-12-23, excepción al alcance)",
-      "title": "El método se cumple por código y se sabe si mejora",
+      "title": "Decidir si el aviso de cierre pasa a bloquear",
       "status": "open",
       "closedDate": null
     },

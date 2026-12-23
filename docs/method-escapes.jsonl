@@ -1,0 +1,307 @@
+{"sha": "5b5efdea", "escape": "si", "item": "UI.8.6", "found": "sin dato", "why": "El modo de permisos parpadeaba al re-ejecutarse el efecto."}
+{"sha": "882b978c", "escape": "duda", "item": null, "found": "sin dato", "why": "También fallaba en Dev; origen anterior a UI.41."}
+{"sha": "9e63f1f5", "escape": "duda", "item": null, "found": "agente", "why": "Lecturas durante borrado; ítem causante no identificado."}
+{"sha": "7ceebbb5", "escape": "no", "item": null, "found": "agente", "why": "Solo timeout de tests."}
+{"sha": "be9f0e5b", "escape": "duda", "item": "UI.45", "found": "sin dato", "why": "Feature que además arregla cierre espurio del menú."}
+{"sha": "8a5ad6a0", "escape": "no", "item": null, "found": "agente", "why": "Daemon nuevo de OpenCode; solo el gate."}
+{"sha": "8348a128", "escape": "no", "item": null, "found": "agente", "why": "OpenCode 2.2.5 volvió lento auth list."}
+{"sha": "8d6cdb6a", "escape": "no", "item": null, "found": "agente", "why": "Solo test."}
+{"sha": "15677a59", "escape": "no", "item": null, "found": "sin dato", "why": "Cambio de OpenCode 2.2.5."}
+{"sha": "14e3c6e4", "escape": "no", "item": null, "found": "agente", "why": "Solo mock de test."}
+{"sha": "5fdd64b4", "escape": "no", "item": null, "found": "sin dato", "why": "OpenCode quitó --variant."}
+{"sha": "086d60c4", "escape": "no", "item": null, "found": "sin dato", "why": "OpenCode cambió su API."}
+{"sha": "daa4b8e4", "escape": "no", "item": null, "found": "sin dato", "why": "Cambio del comportamiento de primer arranque."}
+{"sha": "8ec9b071", "escape": "no", "item": null, "found": "sin dato", "why": "Shards de mutación, herramienta del método."}
+{"sha": "1fba1673", "escape": "no", "item": null, "found": "sin dato", "why": "Funcionalidad nueva."}
+{"sha": "9692bf2c", "escape": "no", "item": null, "found": "agente", "why": "Test y script de README, herramienta del método."}
+{"sha": "77975857", "escape": "si", "item": "CHAT.3", "found": "agente", "why": "El paso notice de CHAT.3 tumbaba la corrida."}
+{"sha": "eec3bc8a", "escape": "no", "item": null, "found": "Carlos", "why": "Limpieza pedida de carpetas de gates."}
+{"sha": "fe602898", "escape": "si", "item": "MR.1.d4", "found": "Carlos", "why": "Texto en vivo duplicado tras una herramienta."}
+{"sha": "0e6fdac7", "escape": "no", "item": null, "found": "agente", "why": "Solo pre-push."}
+{"sha": "aafee2ce", "escape": "si", "item": "UI.64", "found": "agente", "why": "Menú del clip pisaba el composer."}
+{"sha": "4d7d6e62", "escape": "no", "item": null, "found": "agente", "why": "Solo gates."}
+{"sha": "f4d4a63e", "escape": "no", "item": null, "found": "CI", "why": "Workflow de README sync."}
+{"sha": "52a2c013", "escape": "no", "item": null, "found": "Carlos", "why": "Ajuste pedido de UI."}
+{"sha": "09f3e9c1", "escape": "si", "item": "UI.60", "found": "Carlos", "why": "Las pestañas nuevas quedaban fuera de vista."}
+{"sha": "5394184b", "escape": "no", "item": null, "found": "Carlos", "why": "Ajuste pedido; el resto es gate."}
+{"sha": "85379e95", "escape": "no", "item": null, "found": "sin dato", "why": "Revert de fuga causada por herramientas del método."}
+{"sha": "f149cba9", "escape": "si", "item": "SK.2", "found": "CI", "why": "Orden de skills dependía del sistema de archivos."}
+{"sha": "85f09c44", "escape": "no", "item": null, "found": "sin dato", "why": "Solo pre-push."}
+{"sha": "59150637", "escape": "no", "item": null, "found": "sin dato", "why": "Funcionalidad nueva."}
+{"sha": "7ad5c745", "escape": "no", "item": null, "found": "agente", "why": "Solo gate."}
+{"sha": "4631c4fd", "escape": "si", "item": "ADE.4", "found": "agente", "why": "Replace solo alcanzable con ratón; arregla otros detalles."}
+{"sha": "971b3c04", "escape": "no", "item": null, "found": "sin dato", "why": "Corrida nocturna, herramienta del método."}
+{"sha": "333e1f86", "escape": "no", "item": null, "found": "sin dato", "why": "Herramienta del plan."}
+{"sha": "678c23e5", "escape": "no", "item": null, "found": "sin dato", "why": "Deuda de lint sin fallo observado."}
+{"sha": "27c3378f", "escape": "no", "item": null, "found": "sin dato", "why": "Mejora de accesibilidad por lint."}
+{"sha": "62c2bf34", "escape": "duda", "item": null, "found": "agente", "why": "Fallaba antes de CI.75; origen no identificado."}
+{"sha": "fea82903", "escape": "si", "item": "ADE.4", "found": "agente", "why": "Escape se perdía al abrir el overlay."}
+{"sha": "e18c568d", "escape": "no", "item": null, "found": "sin dato", "why": "Corrida nocturna, herramienta del método."}
+{"sha": "abca71d0", "escape": "no", "item": null, "found": "agente", "why": "Solo gates desalineados."}
+{"sha": "0136aefe", "escape": "si", "item": "ADE.9", "found": "agente", "why": "Terminal desbordaba su panel al 125 %."}
+{"sha": "7c9269d4", "escape": "duda", "item": null, "found": "sin dato", "why": "Hueco de auditoría sin ítem causante claro."}
+{"sha": "938e7c24", "escape": "duda", "item": null, "found": "sin dato", "why": "Caso específico del repo sin ítem de origen."}
+{"sha": "6bccb6d4", "escape": "duda", "item": null, "found": "sin dato", "why": "Ítem que omitió la fila no identificado."}
+{"sha": "dcae3e80", "escape": "duda", "item": null, "found": "sin dato", "why": "Entre mejora y fallo; sin ítem de origen."}
+{"sha": "0bf10ba9", "escape": "no", "item": null, "found": "CI", "why": "Fallo de red del runner."}
+{"sha": "c2dc112d", "escape": "duda", "item": null, "found": "agente", "why": "Auditoría; validador sin ítem de origen."}
+{"sha": "911265ea", "escape": "no", "item": null, "found": "sin dato", "why": "Hook del método."}
+{"sha": "8de4fd61", "escape": "no", "item": null, "found": "sin dato", "why": "Puerta y gate nuevos."}
+{"sha": "1b06897b", "escape": "duda", "item": null, "found": "sin dato", "why": "Varios casos sin ítem causante claro."}
+{"sha": "01b3648a", "escape": "duda", "item": null, "found": "sin dato", "why": "Aislamiento de varios orígenes."}
+{"sha": "c9c0fac6", "escape": "si", "item": "AUD.19", "found": "agente", "why": "Regresión: GET sin proyecto impedía arrancar ui-gates."}
+{"sha": "08df6053", "escape": "duda", "item": null, "found": "sin dato", "why": "Endurecimiento de seguridad sin ítem de origen."}
+{"sha": "26358263", "escape": "duda", "item": null, "found": "sin dato", "why": "Varios fallos sin ítem de origen."}
+{"sha": "adb93357", "escape": "duda", "item": null, "found": "sin dato", "why": "Varios fallos sin ítem de origen."}
+{"sha": "8f9e0fe2", "escape": "duda", "item": null, "found": "sin dato", "why": "Varios fallos sin ítem de origen."}
+{"sha": "556238cc", "escape": "duda", "item": null, "found": "sin dato", "why": "Varios fallos sin ítem de origen."}
+{"sha": "681b74ef", "escape": "no", "item": null, "found": "sin dato", "why": "Gates y herramientas del método."}
+{"sha": "18b99a66", "escape": "duda", "item": null, "found": "sin dato", "why": "Validación faltante sin ítem de origen."}
+{"sha": "1afab0dc", "escape": "duda", "item": null, "found": "sin dato", "why": "Validación faltante sin ítem de origen."}
+{"sha": "e963f4e8", "escape": "duda", "item": null, "found": "sin dato", "why": "Validación faltante sin ítem de origen."}
+{"sha": "b4e350fa", "escape": "duda", "item": null, "found": "sin dato", "why": "Validación faltante sin ítem de origen."}
+{"sha": "58c67af0", "escape": "duda", "item": null, "found": "sin dato", "why": "Archivar no detenía turno; origen no identificado."}
+{"sha": "6d5e420e", "escape": "duda", "item": null, "found": "sin dato", "why": "Visibilidad de CLI no se guardaba; origen incierto."}
+{"sha": "78b53643", "escape": "si", "item": "AUD.7", "found": "Carlos", "why": "El dashboard no abría sin token en la URL."}
+{"sha": "a6122e4e", "escape": "no", "item": null, "found": "sin dato", "why": "Funcionalidad nueva."}
+{"sha": "a49474fd", "escape": "no", "item": null, "found": "sin dato", "why": "Funcionalidad nueva."}
+{"sha": "8e11385d", "escape": "duda", "item": null, "found": "Carlos", "why": "Mezcla de fallos y ajustes sin origen claro."}
+{"sha": "705e205a", "escape": "no", "item": null, "found": "Carlos", "why": "Cambio de criterio visual sobre USO.3."}
+{"sha": "6b1e0805", "escape": "no", "item": null, "found": "Carlos", "why": "Ajuste visual pedido."}
+{"sha": "0cb8f2f9", "escape": "duda", "item": null, "found": "Carlos", "why": "Thought repetía respuesta; ítem de origen no identificado."}
+{"sha": "0b5cc0dd", "escape": "no", "item": null, "found": "sin dato", "why": "Funcionalidad nueva."}
+{"sha": "7d2ecc20", "escape": "si", "item": "ACT.1", "found": "agente", "why": "Restaura data-tool-step quitado; la carga tiene otro origen."}
+{"sha": "3d79153b", "escape": "duda", "item": null, "found": "agente", "why": "Caída por transcript borrado; origen no identificado."}
+{"sha": "7f330150", "escape": "no", "item": null, "found": "Carlos", "why": "Funcionalidad nueva."}
+{"sha": "ce7686b1", "escape": "duda", "item": null, "found": "Carlos", "why": "Borrador se perdía; ítem de origen no identificado."}
+{"sha": "911b0302", "escape": "no", "item": null, "found": "sin dato", "why": "Funcionalidad nueva."}
+{"sha": "089e9ba7", "escape": "duda", "item": null, "found": "Carlos", "why": "No se identifica el ítem que entregó el tema"}
+{"sha": "ecd7bbd5", "escape": "si", "item": "USO.10", "found": "agente", "why": "USO.10 rompió notificaciones y resume del Chat"}
+{"sha": "d834f2b0", "escape": "no", "item": null, "found": "CI", "why": "Instalador anterior al sistema de ítems actual"}
+{"sha": "a0882d84", "escape": "no", "item": null, "found": "CI", "why": "Adaptación a Windows, plataforma aún sin soporte"}
+{"sha": "81c49c9d", "escape": "no", "item": null, "found": "CI", "why": "Cierre de WIN.2, ajuste de tests"}
+{"sha": "36531977", "escape": "no", "item": null, "found": "CI", "why": "Port de la terminal a Windows"}
+{"sha": "ef88ae9f", "escape": "no", "item": null, "found": "CI", "why": "Port de rutas a Windows"}
+{"sha": "8c228123", "escape": "no", "item": null, "found": "CI", "why": "Port del shell de solo lectura a Windows"}
+{"sha": "8e209446", "escape": "no", "item": null, "found": "CI", "why": "Solo herramientas de mutación"}
+{"sha": "ea967305", "escape": "no", "item": null, "found": "sin dato", "why": "Solo herramienta del método"}
+{"sha": "101e4a51", "escape": "no", "item": null, "found": "Carlos", "why": "Config de repo y pre-commit en Windows"}
+{"sha": "53f226cb", "escape": "no", "item": null, "found": "Carlos", "why": "Port del selector nativo a Windows"}
+{"sha": "b5a3c1ff", "escape": "no", "item": null, "found": "Carlos", "why": "Port del reconcile a Windows"}
+{"sha": "610def85", "escape": "no", "item": null, "found": "Carlos", "why": "Port de Codex a Windows"}
+{"sha": "187ce3b3", "escape": "si", "item": "AUD.22", "found": "Carlos", "why": "detached de AUD.22 abría ventana en Windows"}
+{"sha": "5aaa123e", "escape": "si", "item": "WIN.8", "found": "Carlos", "why": "WIN.8 dejaba el selector detrás del navegador"}
+{"sha": "9f69626b", "escape": "duda", "item": null, "found": "Carlos", "why": "No se sabe qué ítem entregó el chat local"}
+{"sha": "19c43f50", "escape": "duda", "item": null, "found": "agente", "why": "Herencia de sesión sin ítem causante claro"}
+{"sha": "eb11d6c7", "escape": "no", "item": null, "found": "agente", "why": "Port del setup de worktrees a Windows"}
+{"sha": "228384ab", "escape": "duda", "item": null, "found": "agente", "why": "Rutas con espacios, ítem causante no identificado"}
+{"sha": "357808e4", "escape": "duda", "item": null, "found": "Carlos", "why": "Hora y copia sin ítem causante claro"}
+{"sha": "0bc21da7", "escape": "duda", "item": null, "found": "Carlos", "why": "Fallos ocultos sin ítem causante claro"}
+{"sha": "52c93ccb", "escape": "no", "item": null, "found": "CI", "why": "Solo herramientas de mutación y fixtures"}
+{"sha": "d39a62b1", "escape": "no", "item": null, "found": "sin dato", "why": "Poda y checks, sin fallo de ítem cerrado"}
+{"sha": "da045cb3", "escape": "duda", "item": null, "found": "agente", "why": "Fallo previo a CMD.1, causante no identificado"}
+{"sha": "c3dd7e68", "escape": "no", "item": null, "found": "CI", "why": "Solo config de shards"}
+{"sha": "47d76fd8", "escape": "si", "item": "CMD.1", "found": "sin dato", "why": "CMD.1 separaba rutas con / y fallaba en Windows"}
+{"sha": "70667b7f", "escape": "no", "item": null, "found": "sin dato", "why": "WIN.6 seguía abierto"}
+{"sha": "69873e64", "escape": "no", "item": null, "found": "sin dato", "why": "Solo tests"}
+{"sha": "7369fbcd", "escape": "no", "item": null, "found": "CI", "why": "Solo herramientas de mutación"}
+{"sha": "f4be44fd", "escape": "no", "item": null, "found": "Carlos", "why": "Ajuste visual pedido"}
+{"sha": "2b8d1968", "escape": "no", "item": null, "found": "Carlos", "why": "Cambio de diseño pedido"}
+{"sha": "f8ae0945", "escape": "duda", "item": null, "found": "Carlos", "why": "Resize sin SIGWINCH, ítem causante no identificado"}
+{"sha": "77f72eed", "escape": "no", "item": null, "found": "Carlos", "why": "Ajuste visual pedido"}
+{"sha": "5b7c0e9a", "escape": "si", "item": "USO.14", "found": "sin dato", "why": "Tooltips contiguos quedaban pegados; resto es ajuste pedido"}
+{"sha": "8a69bff3", "escape": "no", "item": null, "found": "sin dato", "why": "OpenCode 2.3 cambió la API de plugins"}
+{"sha": "f8d75e7f", "escape": "si", "item": "USO.27", "found": "Carlos", "why": "Panel de uso no respetaba el tema"}
+{"sha": "bfa7ca13", "escape": "si", "item": "USO.27", "found": "Carlos", "why": "Mapa día×hora crecía sin tope"}
+{"sha": "c0dd0245", "escape": "si", "item": "USO.27", "found": "Carlos", "why": "Tabla mostraba placeholders como modelos"}
+{"sha": "7e8204e8", "escape": "duda", "item": null, "found": "agente", "why": "Origen de la ventana de catálogo no atribuible"}
+{"sha": "6730e560", "escape": "si", "item": "USO.27", "found": "Carlos", "why": "Gráficos con escalas engañosas; además regresión de USO.30"}
+{"sha": "1233be00", "escape": "no", "item": null, "found": "CI", "why": "Solo herramientas de mutación"}
+{"sha": "5eec1623", "escape": "no", "item": null, "found": "Carlos", "why": "Mejora tomada de IDEAS"}
+{"sha": "118cf2a9", "escape": "no", "item": null, "found": "Carlos", "why": "Mejora tomada de IDEAS"}
+{"sha": "e5b06565", "escape": "duda", "item": null, "found": "Carlos", "why": "Ítem que introdujo la lectura de cupo desconocido"}
+{"sha": "24100cab", "escape": "no", "item": null, "found": "CI", "why": "Revert de herramienta de mutación"}
+{"sha": "1c46a9c4", "escape": "duda", "item": null, "found": "Carlos", "why": "Causa en cli-discovery, ítem no identificado"}
+{"sha": "58d7682a", "escape": "duda", "item": null, "found": "Carlos", "why": "Prompt acumulado por varios ítems"}
+{"sha": "25fd127e", "escape": "duda", "item": null, "found": "Carlos", "why": "Bundle viejo sin ítem causante claro"}
+{"sha": "3fd873c9", "escape": "duda", "item": null, "found": "Carlos", "why": "Varias causas sin ítem único"}
+{"sha": "de30231f", "escape": "si", "item": "ACT.1", "found": "Carlos", "why": "Copy perdía texto previo a la última herramienta"}
+{"sha": "6c5b332d", "escape": "duda", "item": null, "found": "Carlos", "why": "Effort fijo sin ítem causante identificado"}
+{"sha": "29f4cda8", "escape": "si", "item": "USO.44", "found": "Carlos", "why": "USO.44 pisaba el effort elegido a mano"}
+{"sha": "a0efbcd5", "escape": "duda", "item": null, "found": "Carlos", "why": "Falta de reintento en --id sin ítem claro"}
+{"sha": "b3d6d5c5", "escape": "duda", "item": null, "found": "agente", "why": "Carrera en App.tsx sin ítem causante claro"}
+{"sha": "bf5d7f83", "escape": "no", "item": null, "found": "sin dato", "why": "Solo gate"}
+{"sha": "76e07be8", "escape": "no", "item": null, "found": "sin dato", "why": "Cambio de criterio sobre revertir"}
+{"sha": "8fe5b1c9", "escape": "si", "item": "USO.14", "found": "agente", "why": "Tooltip de USO.14 tapaba la X"}
+{"sha": "8ad60c34", "escape": "no", "item": null, "found": "agente", "why": "Solo gates"}
+{"sha": "767f0527", "escape": "si", "item": "USO.10", "found": "agente", "why": "USO.10 dejó Dev sin Remember"}
+{"sha": "8032bad7", "escape": "no", "item": null, "found": "sin dato", "why": "Solo gates"}
+{"sha": "4475a25b", "escape": "duda", "item": null, "found": "agente", "why": "Presentación a QA sin ítem causante claro"}
+{"sha": "6c7c0387", "escape": "duda", "item": null, "found": "agente", "why": "404 de búsqueda sin ítem causante claro"}
+{"sha": "3bce9ef0", "escape": "no", "item": null, "found": "sin dato", "why": "Mejora de disco desde IDEAS"}
+{"sha": "92d27af9", "escape": "no", "item": null, "found": "Carlos", "why": "Cambio de criterio: git init automático"}
+{"sha": "d93a022a", "escape": "si", "item": "USO.52", "found": "Carlos", "why": "QA no veía outputs preservados; hay otras causas"}
+{"sha": "5ecce5b9", "escape": "no", "item": null, "found": "Carlos", "why": "Cambio de criterio sobre outputs"}
+{"sha": "6db7615c", "escape": "no", "item": null, "found": "Carlos", "why": "Cambio de criterio, USO.61 abierto"}
+{"sha": "7fe4e9d2", "escape": "no", "item": null, "found": "Carlos", "why": "Fallo de USO.61-B con USO.61 aún abierto"}
+{"sha": "7e1305c2", "escape": "si", "item": "USO.64", "found": "CI", "why": "Botón sin type dejó CI rojo"}
+{"sha": "1ac2798b", "escape": "duda", "item": null, "found": "Carlos", "why": "PTY sin terminal de control, causante no probado"}
+{"sha": "63f1de15", "escape": "no", "item": null, "found": "sin dato", "why": "Cambio de logo"}
+{"sha": "138de933", "escape": "no", "item": null, "found": "sin dato", "why": "Cambio de comportamiento planificado"}
+{"sha": "c8c3d734", "escape": "duda", "item": null, "found": "Carlos", "why": "Caché y árbol sin ítem causante claro"}
+{"sha": "02050698", "escape": "si", "item": "USO.73", "found": "agente", "why": "Stop podía pisar done; textos en español"}
+{"sha": "a4262390", "escape": "no", "item": null, "found": "Carlos", "why": "Cambio de criterio: roles opcionales"}
+{"sha": "a486d6b5", "escape": "duda", "item": null, "found": "sin dato", "why": "Ítem que creó agent-home no identificado"}
+{"sha": "85fbea22", "escape": "no", "item": null, "found": "sin dato", "why": "poda y refactor acordados"}
+{"sha": "889bf8db", "escape": "no", "item": null, "found": "sin dato", "why": "herramientas del método"}
+{"sha": "971838bd", "escape": "duda", "item": null, "found": "Carlos", "why": "sin ítem causante; derivado de USO.83 (bloque-USO.md:877)"}
+{"sha": "d548fe74", "escape": "no", "item": null, "found": "Carlos", "why": "ajuste del aviso del método"}
+{"sha": "ba7c661d", "escape": "no", "item": null, "found": "sin dato", "why": "hook de git, herramienta del método"}
+{"sha": "ab49ee96", "escape": "duda", "item": null, "found": "agente", "why": "no consta qué ítem introdujo la retención"}
+{"sha": "98f636f4", "escape": "no", "item": null, "found": "CI", "why": "solo toca fixtures de tests (causados por USO.86)"}
+{"sha": "aded8790", "escape": "no", "item": null, "found": "sin dato", "why": "método y tests"}
+{"sha": "004f6654", "escape": "duda", "item": null, "found": "agente", "why": "tope de reloj sin ítem causante claro"}
+{"sha": "a88e3391", "escape": "no", "item": null, "found": "sin dato", "why": "NORTE.1 seguía abierto"}
+{"sha": "46b6d21a", "escape": "no", "item": null, "found": "agente", "why": "script de prueba con NORTE.1 abierto"}
+{"sha": "e8e51574", "escape": "no", "item": null, "found": "agente", "why": "cambio de criterio de Auto-edit"}
+{"sha": "eddc7c74", "escape": "no", "item": null, "found": "agente", "why": "script de prueba con NORTE.1 abierto"}
+{"sha": "ede554b6", "escape": "no", "item": null, "found": "agente", "why": "script de prueba con NORTE.1 abierto"}
+{"sha": "d1b054a2", "escape": "no", "item": null, "found": "sin dato", "why": "aviso del método"}
+{"sha": "4e14fedf", "escape": "no", "item": null, "found": "sin dato", "why": "hook del método"}
+{"sha": "330083b9", "escape": "no", "item": null, "found": "sin dato", "why": "hooks del método"}
+{"sha": "97592ee5", "escape": "duda", "item": null, "found": "agente", "why": "cuelgue por servidor en segundo plano, sin ítem claro"}
+{"sha": "5efe531b", "escape": "no", "item": null, "found": "sin dato", "why": "mejora del script NORTE"}
+{"sha": "d1bd376d", "escape": "no", "item": null, "found": "sin dato", "why": "función nueva"}
+{"sha": "ba1eaed6", "escape": "no", "item": null, "found": "Carlos", "why": "cambio de criterio"}
+{"sha": "7a8b2723", "escape": "si", "item": "AUD.22", "found": "agente", "why": "killTree de grupos de AUD.22 fallaba con zombis"}
+{"sha": "a39691ab", "escape": "no", "item": null, "found": "sin dato", "why": "función nueva"}
+{"sha": "060627a3", "escape": "duda", "item": null, "found": "sin dato", "why": "lector de cupo sin ítem atribuible"}
+{"sha": "4bef306c", "escape": "no", "item": null, "found": "sin dato", "why": "función nueva"}
+{"sha": "c92f0944", "escape": "no", "item": null, "found": "Carlos", "why": "ajuste visual pedido"}
+{"sha": "fe6ba769", "escape": "no", "item": null, "found": "Carlos", "why": "ajuste pedido sobre el aviso"}
+{"sha": "b3dbb3d6", "escape": "no", "item": null, "found": "sin dato", "why": "retoque del mismo lote abierto"}
+{"sha": "cef81ffb", "escape": "no", "item": null, "found": "Carlos", "why": "ajustes pedidos (USO.89)"}
+{"sha": "d6aec1b4", "escape": "duda", "item": null, "found": "Carlos", "why": "acento erróneo sin ítem causante"}
+{"sha": "09526210", "escape": "no", "item": null, "found": "Carlos", "why": "ajuste de diseño pedido"}
+{"sha": "e91ca567", "escape": "no", "item": null, "found": "Carlos", "why": "cambio de criterio sobre USO.74"}
+{"sha": "f29f9f86", "escape": "no", "item": null, "found": "Carlos", "why": "extiende Edit a Dev"}
+{"sha": "71bb8e2d", "escape": "duda", "item": null, "found": "Carlos", "why": "línea residual sin ítem causante claro"}
+{"sha": "ef64a4f9", "escape": "no", "item": null, "found": "Carlos", "why": "ajuste visual pedido"}
+{"sha": "208a8035", "escape": "no", "item": null, "found": "Carlos", "why": "ajuste visual pedido"}
+{"sha": "210b816f", "escape": "no", "item": null, "found": "Carlos", "why": "ajuste visual pedido"}
+{"sha": "30bb01be", "escape": "no", "item": null, "found": "Carlos", "why": "ajuste visual pedido"}
+{"sha": "e35d2543", "escape": "no", "item": null, "found": "Carlos", "why": "ajuste visual pedido"}
+{"sha": "062fb147", "escape": "no", "item": null, "found": "Carlos", "why": "ajustes visuales pedidos"}
+{"sha": "f972457e", "escape": "no", "item": null, "found": "sin dato", "why": "función nueva"}
+{"sha": "9841409c", "escape": "no", "item": null, "found": "sin dato", "why": "función nueva"}
+{"sha": "a8eb9caa", "escape": "no", "item": null, "found": "sin dato", "why": "solo presupuesto de lint"}
+{"sha": "90bf9aee", "escape": "no", "item": null, "found": "Carlos", "why": "ajuste pedido"}
+{"sha": "e4f957d3", "escape": "no", "item": null, "found": "Carlos", "why": "ajuste pedido"}
+{"sha": "724ebe6d", "escape": "no", "item": null, "found": "sin dato", "why": "función nueva"}
+{"sha": "ca4547f1", "escape": "no", "item": null, "found": "Carlos", "why": "ajuste pedido"}
+{"sha": "71a6464e", "escape": "duda", "item": null, "found": "CI", "why": "tooltip tapa clics; ítem causante no identificado"}
+{"sha": "7edd08e1", "escape": "no", "item": null, "found": "sin dato", "why": "función nueva"}
+{"sha": "ab7e6411", "escape": "no", "item": null, "found": "sin dato", "why": "función nueva"}
+{"sha": "c668e252", "escape": "duda", "item": null, "found": "sin dato", "why": "commit sin descripción del fallo"}
+{"sha": "5a54b0cb", "escape": "duda", "item": null, "found": "sin dato", "why": "no consta quién bloqueó la selección"}
+{"sha": "bf8edbc5", "escape": "duda", "item": null, "found": "sin dato", "why": "sin ítem causante identificado"}
+{"sha": "984c9b7b", "escape": "no", "item": null, "found": "sin dato", "why": "mejora para proyectos vacíos"}
+{"sha": "a9c037b9", "escape": "si", "item": "VIS.1", "found": "agente", "why": "Preview no arrancaba al aparecer el script dev"}
+{"sha": "7547703e", "escape": "duda", "item": null, "found": "agente", "why": "no consta qué ítem fijó los 2 min"}
+{"sha": "44d783c2", "escape": "duda", "item": null, "found": "agente", "why": "envío perdido sin ítem causante identificado"}
+{"sha": "ffc9cf8c", "escape": "si", "item": "VER.1.1", "found": "agente", "why": "verify-web servía JSX crudo sin script build"}
+{"sha": "18bc0cd4", "escape": "duda", "item": null, "found": "agente", "why": "entorno MCP sin token; ítem causante incierto"}
+{"sha": "dc2492f6", "escape": "si", "item": "NORTE.2.10", "found": "CI", "why": "su cambio dejó CI rojo"}
+{"sha": "1430c6c2", "escape": "duda", "item": null, "found": "agente", "why": "cruce entre VIS.1 y USO.63, sin atribución única"}
+{"sha": "513c2b13", "escape": "duda", "item": null, "found": "agente", "why": "VIS.1 o NORTE.2.12; no se puede separar"}
+{"sha": "a90dfd8b", "escape": "no", "item": null, "found": "Carlos", "why": "cambio de criterio"}
+{"sha": "10380da6", "escape": "duda", "item": null, "found": "sin dato", "why": "entorno de Orca; no consta fallo de CLI.2"}
+{"sha": "1e30f14f", "escape": "no", "item": null, "found": "agente", "why": "herramienta del método"}
+{"sha": "26533dde", "escape": "no", "item": null, "found": "CI", "why": "solo test"}
+{"sha": "b3c3535d", "escape": "no", "item": null, "found": "Carlos", "why": "mejora pedida"}
+{"sha": "dc8366e4", "escape": "no", "item": null, "found": "Carlos", "why": "ajuste visual tras feedback"}
+{"sha": "bb541178", "escape": "no", "item": null, "found": "Carlos", "why": "ajuste de tamaño pedido"}
+{"sha": "efc5ef09", "escape": "no", "item": null, "found": "sin dato", "why": "solo gate"}
+{"sha": "50907756", "escape": "no", "item": null, "found": "CI", "why": "lint de una maqueta"}
+{"sha": "34be01f6", "escape": "no", "item": null, "found": "sin dato", "why": "mejora acordada VIS.6.1"}
+{"sha": "2fa252f5", "escape": "duda", "item": null, "found": "Carlos", "why": "ítem que escribió el prompt no identificado"}
+{"sha": "c0c49573", "escape": "si", "item": "USO.95", "found": "agente", "why": "quedó una línea del prompt contradictoria"}
+{"sha": "73cd043d", "escape": "no", "item": null, "found": "sin dato", "why": "lote del ítem USO.93 abierto"}
+{"sha": "74db41bd", "escape": "no", "item": null, "found": "Carlos", "why": "instalación de terceros rota; mejora del mensaje"}
+{"sha": "c618f177", "escape": "si", "item": "USO.78", "found": "sin dato", "why": "hijo USO.78.1 corrige la tarjeta de USO.78"}
+{"sha": "28912160", "escape": "no", "item": null, "found": "Carlos", "why": "Carencia nueva atendida por PROC.5, sin ítem causante"}
+{"sha": "3f48884b", "escape": "si", "item": "USO.96", "found": "agente", "why": "QA cruzada halló defectos en USO.96 ya cerrado"}
+{"sha": "3e9a59a5", "escape": "no", "item": null, "found": "sin dato", "why": "Ajuste visual dentro de USO.93 aún abierto"}
+{"sha": "c5ed41ee", "escape": "duda", "item": null, "found": "agente", "why": "Fallo intermitente visto en gate, sin ítem causante identificado"}
+{"sha": "52f239a1", "escape": "no", "item": null, "found": "sin dato", "why": "Función nueva"}
+{"sha": "07384b92", "escape": "no", "item": null, "found": "sin dato", "why": "Parte del propio USO.92, aún abierto"}
+{"sha": "6f405733", "escape": "no", "item": null, "found": "sin dato", "why": "Solo toca el gate de UI"}
+{"sha": "c359bd71", "escape": "si", "item": "NORTE.2.14", "found": "agente", "why": "NORTE.2.14 mandó instalar a una shell sin red"}
+{"sha": "3040d69c", "escape": "no", "item": null, "found": "CI", "why": "Solo tests"}
+{"sha": "45e79f47", "escape": "si", "item": "ACT.1", "found": "Carlos", "why": "La vista de actividad mostraba \"Thought\" vacíos"}
+{"sha": "a5225d79", "escape": "no", "item": null, "found": "Carlos", "why": "Mejora de frescura del cupo"}
+{"sha": "f862ee4e", "escape": "duda", "item": null, "found": "sin dato", "why": "Sin texto que distinga fallo de ajuste visual"}
+{"sha": "8c4124a5", "escape": "no", "item": null, "found": "CI", "why": "Solo tests que no borraban temporales"}
+{"sha": "3f4b4ff2", "escape": "si", "item": "NORTE.2.12", "found": "Carlos", "why": "NORTE.2.12 prometió no mostrar puertos de otro proyecto"}
+{"sha": "115cbeed", "escape": "duda", "item": null, "found": "agente", "why": "Cursor por seq hallado en QA; origen no atribuible"}
+{"sha": "6ac553a9", "escape": "si", "item": "USO.105", "found": "agente", "why": "Seis defectos de USO.105 cerrado, hallados por QA"}
+{"sha": "b978c213", "escape": "si", "item": "PROC.6", "found": "sin dato", "why": "PROC.6 dejó sin disparar el aviso de versión"}
+{"sha": "c4f2795d", "escape": "no", "item": null, "found": "sin dato", "why": "Cambio de criterio planificado en USO.70.4"}
+{"sha": "b7689ce8", "escape": "no", "item": null, "found": "CI", "why": "Solo toca el gate de UI"}
+{"sha": "5f546c09", "escape": "no", "item": null, "found": "Carlos", "why": "Función nueva"}
+{"sha": "606448b1", "escape": "duda", "item": null, "found": "Carlos", "why": "Solo coinciden líneas con UX.1b; causa no probada"}
+{"sha": "c517aaf3", "escape": "no", "item": null, "found": "agente", "why": "Hallazgos QA antes de cerrar USO.80"}
+{"sha": "5a5c99da", "escape": "si", "item": "CHAT.3", "found": "CI", "why": "Carrera en el aviso de reintento de Codex"}
+{"sha": "d69ca4d1", "escape": "no", "item": null, "found": "sin dato", "why": "OpenCode 2.5.1 devuelve catálogo vacío"}
+{"sha": "e8b49303", "escape": "duda", "item": null, "found": "sin dato", "why": "Fallo real sin ítem causante identificado"}
+{"sha": "43635f6c", "escape": "no", "item": null, "found": "Carlos", "why": "Cambio de criterio pedido sobre USO.108"}
+{"sha": "2e2880df", "escape": "no", "item": null, "found": "Carlos", "why": "Herramientas y papeleo del método"}
+{"sha": "52c75eba", "escape": "no", "item": null, "found": "Carlos", "why": "Ajuste pedido de paneles"}
+{"sha": "f08c5c93", "escape": "duda", "item": null, "found": "sin dato", "why": "Modelo OpenCode sin resolver; ítem causante no identificado"}
+{"sha": "a0b3a8b7", "escape": "si", "item": "VER.3.1", "found": "sin dato", "why": "Criterios dom no esperaban el loader de entrada"}
+{"sha": "9e2c8716", "escape": "si", "item": "VER.3.1", "found": "sin dato", "why": "El verificador no miraba las páginas de la tarea"}
+{"sha": "3e454a1e", "escape": "no", "item": null, "found": "sin dato", "why": "Comportamiento nuevo de reintento"}
+{"sha": "7edeef0f", "escape": "duda", "item": null, "found": "sin dato", "why": "Juez fallaba con imágenes; origen no atribuible"}
+{"sha": "ecede1da", "escape": "duda", "item": null, "found": "sin dato", "why": "Dos fallos sin ítem causante identificado"}
+{"sha": "b56efd39", "escape": "si", "item": "USO.108", "found": "sin dato", "why": "Update fallaba con acentos en el log"}
+{"sha": "6dcde0d5", "escape": "no", "item": null, "found": "sin dato", "why": "Función nueva"}
+{"sha": "92197541", "escape": "no", "item": null, "found": "sin dato", "why": "Cambio de criterio sobre intentos"}
+{"sha": "cb81cf0e", "escape": "no", "item": null, "found": "sin dato", "why": "Función nueva de integración"}
+{"sha": "4082a57a", "escape": "duda", "item": null, "found": "sin dato", "why": "Hilo efímero; ítem causante no identificado"}
+{"sha": "84d15666", "escape": "si", "item": "NORTE.2.8", "found": "sin dato", "why": "La foto fallaba con .orchestos ignorado"}
+{"sha": "dfd1e18c", "escape": "no", "item": null, "found": "sin dato", "why": "Función nueva"}
+{"sha": "a6f77ce7", "escape": "no", "item": null, "found": "sin dato", "why": "Arreglo previo al cierre de USO.109"}
+{"sha": "cb5d7f60", "escape": "no", "item": null, "found": "sin dato", "why": "Comportamiento nuevo del propio VER.5.3"}
+{"sha": "57652a7b", "escape": "duda", "item": null, "found": "sin dato", "why": "Tarjeta inventaba motor; origen no identificado"}
+{"sha": "f9028bf7", "escape": "si", "item": "USO.49", "found": "agente", "why": "Run reiniciaba intentos no agotados; hallazgo de QA"}
+{"sha": "6a8934a1", "escape": "duda", "item": null, "found": "sin dato", "why": "Respuesta ambigua; ítem causante no probado"}
+{"sha": "13c3ce02", "escape": "duda", "item": null, "found": "sin dato", "why": "Mezcla fallo propio y auto-update de tercero"}
+{"sha": "4dc3762f", "escape": "si", "item": "VER.5.3", "found": "CI", "why": "Detección ampliada marcó identificadores como secretos"}
+{"sha": "cbd38838", "escape": "duda", "item": null, "found": "agente", "why": "Borde de Apply; no claro si precede a USO.93.4"}
+{"sha": "c626b9fe", "escape": "no", "item": null, "found": "agente", "why": "Cambio de criterio tras auditoría, NAT.5.1"}
+{"sha": "32465b10", "escape": "no", "item": null, "found": "sin dato", "why": "Mejora de retención"}
+{"sha": "abe0ca82", "escape": "duda", "item": null, "found": "sin dato", "why": "Rechazo abortaba la tarea; origen no identificado"}
+{"sha": "3d59fcb4", "escape": "no", "item": null, "found": "sin dato", "why": "Cambios de criterio de NAT.5.3"}
+{"sha": "fbd3d86f", "escape": "duda", "item": null, "found": "sin dato", "why": "Veredicto no parseable; ítem causante no identificado"}
+{"sha": "900b7a97", "escape": "duda", "item": null, "found": "sin dato", "why": "Probable MET.1.4, sin prueba en texto o datos"}
+{"sha": "1178b2f8", "escape": "si", "item": "VER.1.1", "found": "sin dato", "why": "El verificador web no cortaba un navegador colgado"}
+{"sha": "20f3b289", "escape": "si", "item": "USO.93.2", "found": "sin dato", "why": "El turno automático no llevaba el puerto"}
+{"sha": "6748e3ec", "escape": "no", "item": null, "found": "sin dato", "why": "Función nueva"}
+{"sha": "6eef237f", "escape": "no", "item": null, "found": "Carlos", "why": "Mejora pedida"}
+{"sha": "b7723bd4", "escape": "no", "item": null, "found": "sin dato", "why": "NORTE.2.16 seguía abierto"}
+{"sha": "c89437e6", "escape": "duda", "item": null, "found": "sin dato", "why": "Cuelgue de causa desconocida"}
+{"sha": "c1723423", "escape": "no", "item": null, "found": "sin dato", "why": "Instrumento nuevo del método"}
+{"sha": "63c2f014", "escape": "no", "item": null, "found": "sin dato", "why": "Solo el instrumento de comparación"}
+{"sha": "3d9e6c66", "escape": "no", "item": null, "found": "sin dato", "why": "Mejora de velocidad"}
+{"sha": "67758292", "escape": "no", "item": null, "found": "sin dato", "why": "Mejora dentro de NORTE.2.18"}
+{"sha": "c1cdecbf", "escape": "no", "item": null, "found": "sin dato", "why": "Solo herramienta de comparación"}
+{"sha": "87c241a4", "escape": "no", "item": null, "found": "sin dato", "why": "Mejora de rendimiento"}
+{"sha": "95997794", "escape": "no", "item": null, "found": "sin dato", "why": "Mejora de rendimiento"}
+{"sha": "95d59dff", "escape": "si", "item": "VIS.4.2", "found": "sin dato", "why": "Atrás/adelante del Browser no funcionaba"}
+{"sha": "0c2fbbba", "escape": "no", "item": null, "found": "sin dato", "why": "Función nueva"}
+{"sha": "2c32079b", "escape": "no", "item": null, "found": "sin dato", "why": "Mejora de rendimiento"}
+{"sha": "69bc7547", "escape": "no", "item": null, "found": "Carlos", "why": "Herramienta del método, cambio de criterio"}
+{"sha": "e1f096db", "escape": "duda", "item": null, "found": "sin dato", "why": "Ventana de contexto; ítem causante no probado"}
+{"sha": "caa3804c", "escape": "no", "item": null, "found": "sin dato", "why": "Hook del método"}
+{"sha": "30966291", "escape": "duda", "item": null, "found": "Carlos", "why": "Corrige e1f096db, etiquetado USO.93 ya cerrado"}
+{"sha": "2eeb1143", "escape": "no", "item": null, "found": "agente", "why": "Poda planificada; fallos destapados sin ítem causante"}

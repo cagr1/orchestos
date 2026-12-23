@@ -19,8 +19,7 @@ La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 **El plan sigue completo y en su orden (Carlos, 12-22).** NORTE.2 es la prueba final, con su lista en `PLAN.md`; no salta ni aplaza nada.
-1. **PROC.7, lo primero (Carlos, 12-23):** `docs/specs/PROC.7.md`. Paso 1, el número con su punto de partida; paso 2, el bloqueo de
-   cierre sin verlo en vivo. Sin preguntas intermedias: se le muestra el número y el bloqueo fallando.
+1. **PROC.7 cerrado (12-23).** `bun run method:report` da el número; el cierre sin evidencia avisa. **2026-12-30: PROC.7.1**, decidir si bloquea.
 2. **NORTE.2.16, solo los fallos:** primero, el servidor no vuelve tras Update; luego, textos en inglés a un pedido en español, y
    dos proyectos con el mismo puerto. De paso, buscar `recovered:`. Aparcado por ser tiempo: las ~10 pasadas de captura y la
    medición de los 2 minutos. No borrar `base-prueba6b.bundle`: lo usa `scripts/norte/compare.mjs`.
