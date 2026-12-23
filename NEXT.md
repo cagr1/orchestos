@@ -36,6 +36,9 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes
+- **Investigar afuera primero, obligado por `delegate` (propuesto 12-23, falta el go de Carlos):** sin línea `Referencias:` con URLs o archivos leídos (o
+  "ninguna" y qué se buscó), `delegate criterio` rechaza el spec, como ya hace con `Criterio:`. Motivo: la regla escrita se incumplió 08-17, 12-10 y 12-23.
+- **VER.4, clic en cada botón sin LLM:** go de Carlos 12-23; diseño y referencias en `docs/specs/VER.4.md`. Lo toma la sesión de VER.4.2.
 - **Pruebas de páginas: las hace Carlos (12-23).** El agente no corre NORTE ni construye webs de prueba por su cuenta; el criterio es de él. El ejecutor de
   NORTE se queda como está (`gpt-6-luna` falló 4 de 4; `gpt-6.2-sol` aprobó a la primera). Que un cambio pedido después tarde es otro problema: NORTE.2.16.
 - Vistos en VER.5.7 y sin ítem: un enlace simbólico hacia fuera del proyecto termina la tarea con "unexpected"; Settings a veces se cierra solo con el chat recién abierto. En VER.6.1: el aviso

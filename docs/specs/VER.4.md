@@ -62,6 +62,21 @@ rol debe saber que una ruta de `goto` sin citar en el pedido se descarta y que u
 - **Después:** una tarea real de punta a punta en el dashboard, con el fallo del menú en 390. Si la medida no sube o hay falsas alarmas, se ajusta el
   prompt o se quita la capa.
 
+## Clic en cada botón, sin LLM (go de Carlos, 12-23) — probar y medir antes de ampliar el Revisor
+**Qué:** tras los escenarios, `verify-web` pulsa cada botón visible y habilitado, uno por carga limpia, a 390 y 1280. Si nada responde, la tarjeta lo muestra
+con su captura; no cambia el resultado ni vuelve al ejecutor (D2 a). Ataca el 0 de 4 en `handler` de `seed.mjs`.
+**Referencias leídas:**
+- PostHog, `packages/browser/src/entrypoints/dead-clicks-autocapture.ts`: da por vivo un clic si hay cambio en el DOM (< 2500 ms), scroll o selección
+  (< 100 ms), o cambio de visibilidad (pestaña nueva); ignora clics con tecla modificadora. Mixpanel espera 500 ms.
+- `github.com/cj-vana/buttonmash` (MIT, 5 estrellas, Playwright): mismo recorrido; no sale del origen, salta controles destructivos, rechaza diálogos y no
+  ofrece lo que un usuario no alcanza. Se toman sus reglas, no la dependencia: es muy joven.
+- `gremlins.js`: clics al azar y solo registra en consola. Descartado: no repetible.
+- Skill `verify` atribuida a Boris Cherny (captura en X; original sin comprobar) y https://claude.com/blog/building-verification-loops-in-claude-code-with-skills:
+  usar la app de verdad e intentar romperla. Es el paso siguiente (Revisor que explora la web hecha), solo si este se queda corto.
+**Señales de vida propuestas:** DOM, URL, red, scroll, foco, diálogo, descarga, pestaña nueva, audio o vídeo. Ante la duda, no se avisa. Fuera: envíos y nombres
+destructivos (borrar, pagar, salir). No cubre arrastres (`mouseup` de Prueba4) ni un botón que hace algo equivocado.
+**Meta:** más de 1 de 6 botones anulados de `ver42-recall.mjs` y 0 falsas alarmas en 5 pasadas sanas de dos webs. Si no, se quita.
+
 ## Verificación
 - Tests: cita inexistente descartada; elemento ausente → `unverified`; expectativa incumplida → `fail`; sin Revisor o sin web → ninguna llamada.
 - En vivo: `prueba6c` con un fallo sembrado que los criterios no ven (menú que no abre en 390) → `fail` con captura; la versión sana, 0 falsas alarmas
