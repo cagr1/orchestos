@@ -31,6 +31,7 @@ Code, harness liviano). Detalle de cada una (`#N`): `docs/done/ideas-2026-07.md`
 - **El agente pregunta a mitad de turno** — si le falta una decisión, pregunta en el hilo con opciones y sigue el mismo
   intento con la respuesta; también para cerrar lo abierto antes de ejecutar (planificación por preguntas). Claude
   Code lo tiene; OrchestOS no. (#7, #76)
+- **Dictado: texto en vivo mientras se habla** — como Claude Code y Orca; medir antes si baja la precisión en español.
 - **App de escritorio: el dictado viene instalado** (Carlos, 12-23) — al empaquetar (Electron o Tauri), `whisper-cli` y
   `ggml-small-q5_1.bin` (190 MB) van dentro del instalador; el micrófono funciona al abrir, sin "Setup" ni Homebrew. En
   macOS hace falta además el permiso de micrófono de la app. El botón Install queda solo para la versión web actual.

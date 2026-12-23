@@ -37,3 +37,14 @@
   Hecho 12-16: `thread/ActivityGlyph.tsx`, un SVG por verbo con `motion`, quieto con movimiento reducido y al terminar.
   310 tests, `chat-streaming` 27/27, `chat-timeout` 7/7; siluetas, fotogramas y vídeo en `docs/done/evidence/UX.2b/`.
   USO.80 sigue abierto aparte (pide spec, prototipo y GO).
+- [x] **UX.3 — Dictado en Chat y Dev.** (`docs/specs/UX.md` § 04; cerrado 2026-12-23) Local con whisper.cpp y
+  `ggml-small-q5_1` (190 MB; `tiny` y `base` cambian el sentido en español). Micrófono junto a enviar, onda por energía real,
+  texto editable en el cursor, nunca envía; Setup instala motor y modelo por clic; Settings → Chat → Dictation.
+  `POST /api/dictation/prepare` abre el motor al hablar y se cierra al terminar, cancelar o recargar: ~0,35 s tras ✓ en M5,
+  ~430 MB solo al hablar, 0 después. Sin voz no se llama al motor (en silencio whisper inventa texto).
+  Commits `654638cd`, `0637fa3a`. Windows: descarga, `tar.exe` y transcripción en CI (run 51385878554, ~8 s sin GPU); el
+  botón Install no se ha corrido allí. Sin medir en un equipo de 8 GB.
+  Gate en vivo: navegador (Playwright) con motor real, `ui:gate dictation` 42/42 (`ORCHESTOS_GATE_WHISPER=<carpeta con
+  whisper-cli y el modelo>`). Micrófono físico: Carlos, 12-23 ("me entendió bien", "mejoró mucho").
+  Texto visible: Dictate, Listening, Transcribing, Setup, Engine, Model, Install, Installing, Install failed, Retry, Mic blocked, No mic, Mic lost,
+  Mic failed, No speech, Busy, Too long, Engine failed, Dictation, Español, English, Auto.
