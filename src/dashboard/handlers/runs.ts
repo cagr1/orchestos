@@ -111,9 +111,9 @@ function recordedScenarios(run: RunRecord): ScenarioOutcome[] {
       const parsed = check(scenarioOutcomeSchema, entry)
       return parsed.ok ? [parsed.data] : []
     })
-  if (!outcomes.length || !run.project_id) return []
-  const kept = scenarioEscapeIds(run.project_id)
-  return outcomes.filter(({ escapeId }) => kept.has(escapeId))
+  if (!outcomes.some(({ escapeId }) => escapeId)) return outcomes
+  const kept = run.project_id ? scenarioEscapeIds(run.project_id) : new Set<string>()
+  return outcomes.filter(({ escapeId }) => !escapeId || kept.has(escapeId))
 }
 
 export function runRecordToRow(r: RunRecord): RunRow {

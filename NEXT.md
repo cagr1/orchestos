@@ -30,7 +30,7 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
    chat; criterio visual sin web "unverified"; `ui-gate ver2-live` sin corrida completa; contexto sin medir en `agentic` y Codex
    app-server; franja vacía si Codex solo edita; sin ver en vivo que una tarea recreada conserva el permiso (solo test).
 5. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
-6. **Etapa 3:** VER.5 cerrado 12-23 (recall 4/10: no caza botones muertos ni textos sin criterio) → VER.5.7 cerrado 12-23 (recall 5/16) → **SIGUE VER.4.2** (VER.4.1 cerrado 12-23, adelantado por Carlos)
+6. **Etapa 3:** VER.5 cerrado 12-23 (recall 4/10: no caza botones muertos ni textos sin criterio) → VER.5.7 cerrado 12-23 (recall 5/16) → **EN CURSO VER.4.2**: código hecho y revisado; falta la medida y verlo en vivo (`docs/specs/VER.4.md` § Estado de VER.4.2) (VER.4.1 cerrado 12-23)
    (spec y decisiones de Carlos en `docs/specs/VER.4.md`; la condición, tener esta cifra, ya se cumple) → VER.6.2 (antes LRN.2; VER.6.1 cerrado 12-23). VER.5.4 y VER.5.6 cerrados 12-23. Visto
    allí y sin ítem: un `opencode run` que sale con error tras un paso completo cuenta como hecho, y un primer intento fallido no informa su gasto. **Etapa 4:** UX.3 cerrado 12-23 → **USO.66**. **Etapa 5:**
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.

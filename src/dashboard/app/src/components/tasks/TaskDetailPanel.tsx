@@ -68,6 +68,7 @@ function ScenarioLine({
   projectId?: string | null
 }) {
   const [state, setState] = useState<'idle' | 'busy' | 'removed' | 'failed'>('idle')
+  const { escapeId } = scenario
   if (state === 'removed')
     return (
       <li>
@@ -78,14 +79,14 @@ function ScenarioLine({
     <li>
       {scenario.title}
       <span className="ml-2 text-xs text-app-muted">{SCENARIO_LABELS[scenario.status]}</span>
-      {projectId ? (
+      {projectId && escapeId ? (
         <button
           type="button"
           disabled={state === 'busy'}
           className="ml-2 text-xs underline hover:text-foreground disabled:opacity-50"
           onClick={() => {
             setState('busy')
-            void removeEscapeScenario({ id: scenario.escapeId, projectId }).then(
+            void removeEscapeScenario({ id: escapeId, projectId }).then(
               () => setState('removed'),
               () => setState('failed'),
             )
@@ -118,8 +119,12 @@ function Scenarios({
         Scenarios {passed}/{scenarios.length}
       </h3>
       <ul className="list-disc space-y-1 pl-4 text-[13px] text-app">
-        {scenarios.map((scenario) => (
-          <ScenarioLine key={scenario.escapeId} scenario={scenario} projectId={projectId} />
+        {scenarios.map((scenario, index) => (
+          <ScenarioLine
+            key={scenario.escapeId ?? `task-${index}`}
+            scenario={scenario}
+            projectId={projectId}
+          />
         ))}
       </ul>
     </section>

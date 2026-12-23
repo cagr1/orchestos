@@ -45,7 +45,12 @@ import { loadSpec } from '../spec/store.ts'
 import { tasksExist, updateTaskStatus } from '../tasks/loader.ts'
 import type { Check, Task } from '../tasks/schema.ts'
 import { writeImagePreviews } from '../verify/image-previews.ts'
-import { isScenarioShot, type ScenarioOutcome, scenarioOutcomeSchema } from '../verify/scenarios.ts'
+import {
+  isScenarioShot,
+  type Scenario,
+  type ScenarioOutcome,
+  scenarioOutcomeSchema,
+} from '../verify/scenarios.ts'
 import { resolveVerifyPath, verifyTaskDir } from '../verify/shots.ts'
 import { detectWeb, servedTaskWebPages } from '../verify/web.ts'
 import { createApprovalRun, finishApprovalRun, watchPendingApprovals } from './approvals.ts'
@@ -136,6 +141,7 @@ import {
   rebaseWorktreeForChecks,
 } from './sandbox.ts'
 import { listDirtyFiles, resolveSandboxMode, type SandboxMode } from './sandbox-policy.ts'
+import { requestScenarios, type TaskScenarios, writesScenarios } from './scenario-writer.ts'
 import { costBreakdownToJson } from './transcript-parser.ts'
 
 // -- public types --------------------------------------------------------------
@@ -809,7 +815,18 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     let cost: number
     let parsed: LLMFileResponse
     let elapsed: number
+    let taskScenarios: TaskScenarios | undefined
     try {
+      const reviewer = effectiveConfig.roles.reviewer
+      if (
+        writesScenarios(ctx.task, effectiveRoot, reviewer, { agent: routeAgent, model: ctx.model })
+      )
+        taskScenarios = requestScenarios({
+          projectId: runProjectId ?? 'local',
+          task: ctx.task,
+          storedOnly: verifyFirst,
+          client: (cwd, timeoutMs) => roleClient(effectiveConfig, 'reviewer', { cwd, timeoutMs }),
+        })
       clearRunSteps(ctx.task.id, runProjectId)
       let runOutcome: ExecutorOutcome
       if (verifyFirst) {
@@ -1011,7 +1028,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
         contextWarnings: ctx.contextWarnings,
       }
     }
-    const breakdownJson = outcome ? costBreakdownToJson(outcome.costByIteration) : null
+    let breakdownJson = outcome ? costBreakdownToJson(outcome.costByIteration) : null
 
     const declaredOutputs = ctx.task.output
     const forkPoint = worktree ? worktreeForkPoint(worktree.path) : null
@@ -1512,14 +1529,44 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       ...integrationChecksFor(ctx.task, ctx.effectiveRoot, baseChecks),
       ...webChecks,
     ]
-    const scenarios = webChecks.length ? writeScenarioInput(runProjectId, outDir, log) : []
+    // A file criterion the verifier could not read must not hide a real failure in the other checks.
+    const fileBlocks = fileFailure && !fileFailure.verifierFailure
+    const runsWeb = webChecks.length > 0 && !fileBlocks
+    const written = runsWeb ? await taskScenarios?.take() : undefined
+    if (written?.error) log.info(`Scenarios not written by the reviewer: ${written.error}`)
+    if (written?.usage && outcome) {
+      const { usage } = written
+      const known = usage.usd ?? knownCost(usage.model, usage.inputTokens, usage.outputTokens)
+      outcome = {
+        ...outcome,
+        costByIteration: [
+          ...outcome.costByIteration,
+          {
+            label: 'scenarios',
+            model: usage.model,
+            inputTokens: usage.inputTokens,
+            outputTokens: usage.outputTokens,
+            costUsd: known ?? 0,
+            ...(known === null ? { source: 'unknown' as const } : {}),
+          },
+        ],
+      }
+      breakdownJson = costBreakdownToJson(outcome.costByIteration)
+      cost += known ?? 0
+      llmResponse = {
+        ...llmResponse,
+        inputTokens: llmResponse.inputTokens + usage.inputTokens,
+        outputTokens: llmResponse.outputTokens + usage.outputTokens,
+      }
+    }
+    const scenarios = runsWeb
+      ? writeScenarioInput(runProjectId, written?.scenarios ?? [], outDir, log)
+      : []
     let screenshots: string[] = []
     let checksResults: CheckResult[] = []
     let resolvedCriteria = fileResolved
     if (fileFailure || effectiveChecks.length > 0) {
       if (!verifyFirst) emitPhase('checks', routeAgent, ctx.model)
-      // A file criterion the verifier could not read must not hide a real failure in the other checks.
-      const fileBlocks = fileFailure && !fileFailure.verifierFailure
       checksResults = fileBlocks
         ? [fileFailure]
         : [
@@ -1528,7 +1575,7 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
               ? await runChecks(effectiveChecks, ctx.effectiveRoot, log)
               : []),
           ]
-      if (!fileBlocks && webChecks.length) {
+      if (runsWeb) {
         const result = checksResults.at(-1)
         const dir = resolveVerifyPath(attemptDir)
         if (result && dir) {
@@ -2291,18 +2338,28 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
   }
 }
 
-/** Escribe los escenarios del proyecto para `verify-web`; devuelve sus quejas en el mismo orden. */
-function writeScenarioInput(projectId: string | null, outDir: string, log: RunLogger): string[] {
-  if (!projectId) return []
+/** Sin `escapeId` lo escribió el Revisor. */
+type ScenarioOrigin = { escapeId?: string }
+
+/** Escribe los escenarios de la tarea y del proyecto para `verify-web`; devuelve su origen en el mismo orden. */
+function writeScenarioInput(
+  projectId: string | null,
+  written: Scenario[],
+  outDir: string,
+  log: RunLogger,
+): ScenarioOrigin[] {
   try {
-    const stored = escapeScenarios(projectId)
-    if (!stored.length) return []
+    const all: Array<ScenarioOrigin & { scenario: Scenario }> = [
+      ...(projectId ? escapeScenarios(projectId) : []),
+      ...written.map((scenario) => ({ scenario })),
+    ]
+    if (!all.length) return []
     mkdirSync(outDir, { recursive: true })
     writeFileSync(
       join(outDir, 'scenarios.input.json'),
-      JSON.stringify(stored.map(({ scenario }) => scenario)),
+      JSON.stringify(all.map(({ scenario }) => scenario)),
     )
-    return stored.map(({ escapeId }) => escapeId)
+    return all.map(({ escapeId }) => ({ escapeId }))
   } catch (error) {
     log.info(`Scenarios not written: ${error instanceof Error ? error.message : String(error)}`)
     return []
@@ -2311,10 +2368,10 @@ function writeScenarioInput(projectId: string | null, outDir: string, log: RunLo
 
 function readScenarioOutcomes(
   dir: string,
-  escapeIds: string[],
+  origins: ScenarioOrigin[],
   log: RunLogger,
 ): ScenarioOutcome[] | undefined {
-  if (!escapeIds.length) return undefined
+  if (!origins.length) return undefined
   try {
     const parsed = parseJson(
       z.array(scenarioOutcomeSchema.omit({ escapeId: true })),
@@ -2322,8 +2379,8 @@ function readScenarioOutcomes(
     )
     if (!parsed.ok || !parsed.data.length) return undefined
     return parsed.data.flatMap(({ shot, ...result }, index) => {
-      const escapeId = escapeIds[index]
-      return escapeId ? [{ ...result, escapeId, ...(shot ? { shot: basename(shot) } : {}) }] : []
+      const origin = origins[index]
+      return origin ? [{ ...result, ...origin, ...(shot ? { shot: basename(shot) } : {}) }] : []
     })
   } catch (error) {
     log.info(`Scenarios not read: ${error instanceof Error ? error.message : String(error)}`)

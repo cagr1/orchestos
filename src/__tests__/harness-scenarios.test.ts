@@ -12,9 +12,16 @@ import { singleShotEngine } from '../run/executors/single-shot.ts'
 import { runTask } from '../run/harness.ts'
 import { RunLogger } from '../run/logger.ts'
 import * as qaRunner from '../run/qa.ts'
+import { taskScenariosPath } from '../run/scenario-writer.ts'
 
 const TASK_ID = 'ver-6-1-scenarios'
 const TITLE = 'Zebra history opens'
+const ROLE_TITLE = 'Okapi site shows its title'
+const ROLE_SCENARIO = {
+  title: ROLE_TITLE,
+  quote: 'Build the site',
+  steps: [{ action: 'expect', text: 'Site' }],
+}
 const originalFetch = globalThis.fetch
 const originalKey = process.env.OPENROUTER_API_KEY
 
@@ -42,8 +49,21 @@ for (const webExit of [0, 1]) {
       [`escape-${webExit}`, projectId, JSON.stringify(scenario)],
     )
     const prompts: string[] = []
+    const roleCalls: string[] = []
     globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
-      prompts.push(String(init?.body))
+      const body = String(init?.body)
+      if (body.includes('acceptance scenarios')) {
+        roleCalls.push(body)
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: JSON.stringify([ROLE_SCENARIO]) } }],
+            usage: { prompt_tokens: 100, completion_tokens: 20 },
+            model: 'mock/reviewer',
+          }),
+          { headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      prompts.push(body)
       const content = JSON.stringify({
         verdict: 'pass',
         reason: 'ok',
@@ -73,6 +93,7 @@ for (const webExit of [0, 1]) {
           const out = /--out\s+'?([^'\s]+)/.exec(cmd)?.[1] ?? ''
           expect(JSON.parse(readFileSync(join(out, 'scenarios.input.json'), 'utf8'))).toEqual([
             scenario,
+            ROLE_SCENARIO,
           ])
           writeFileSync(join(out, '1280-01.png'), 'page')
           writeFileSync(join(out, 'scenario-1-1.png'), 'scenario')
@@ -86,6 +107,7 @@ for (const webExit of [0, 1]) {
                 detail: 'not found',
                 shot: join(out, 'scenario-1-1.png'),
               },
+              { title: ROLE_TITLE, status: 'pass', detail: 'ok' },
             ]),
           )
         }
@@ -141,8 +163,16 @@ for (const webExit of [0, 1]) {
           detail: 'not found',
           shot: 'scenario-1-1.png',
         },
+        { title: ROLE_TITLE, status: 'pass', detail: 'ok' },
       ])
       expect(prompts.join('')).not.toContain(TITLE)
+      expect(roleCalls).toHaveLength(1)
+      const executorCtx = engine.mock.calls[0]![0]
+      expect(JSON.stringify([prompts, executorCtx.prompt, result.retryReason])).not.toContain(
+        ROLE_TITLE,
+      )
+      expect(getRun(result.runId)!.cost_breakdown_json).toContain('"scenarios"')
+      expect(getRun(result.runId)!.input_tokens).toBeGreaterThanOrEqual(101)
       if (!webExit) {
         const shots = qa.mock.calls[0]![0].screenshots ?? []
         expect(shots.map((path) => existsSync(path) && path.split('/').at(-1))).toEqual([
@@ -154,6 +184,7 @@ for (const webExit of [0, 1]) {
       checks.mockRestore()
       engine.mockRestore()
       purgeProject(projectId)
+      rmSync(taskScenariosPath(projectId, TASK_ID), { force: true })
       rmSync(dir, { recursive: true, force: true })
     }
   })

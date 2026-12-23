@@ -42,6 +42,22 @@ argumento, porque el comando de un check fallido vuelve al ejecutor. El harness 
 **Para VER.4.2:** sumar ahí los del rol, que hoy exigen `escapeId`. El
 rol debe saber que una ruta de `goto` sin citar en el pedido se descarta y que un `expect` ya visible antes del clic no prueba nada.
 
+## Estado de VER.4.2 (12-23) — código hecho, medida pendiente
+- **Hecho:** `src/run/scenario-writer.ts` pide los escenarios al Revisor al arrancar el ejecutor, desde una carpeta vacía y solo con el pedido y los
+  archivos de salida; `harness.ts` los recoge antes de `verify-web` (espera máxima 60 s) y los suma a los de las quejas. Sin `escapeId` = del Revisor.
+  Prompts: `src/prompts/run/scenarios-{system,user}.md`. Se guardan en `~/.orchestos/scenarios/<proyecto>/<tarea>.json`; un reintento con el mismo
+  pedido los reutiliza. Gasto: línea `scenarios` en el desglose de la corrida.
+- **Llamada solo si** hay Revisor asignado, con agente o modelo distinto del ejecutor, y el proyecto o la tarea es web. Con `verify_first`, solo los guardados.
+- **qa (Codex), 5 hallazgos:** corregidos con test tres: carpeta temporal rota, gasto cobrado dos veces y nombre de archivo aceptado como cita. Quedan:
+  - Un reintento que arranca con la primera llamada aún viva pide otra, y la última respuesta pisa el gasto de la primera. Raro (el rol tarda más
+    que el ejecutor); arreglo: marca de "en curso" en el archivo.
+  - La tarjeta no dice qué paso falló ni enlaza su captura → VER.4.3.
+- **Falta:** la medida con `scripts/live/ver42-recall.mjs` (Revisor real sobre la última web de NORTE: 5 pasadas sanas y un `onClick` anulado cada
+  vez). Uso: `bun scripts/live/ver42-recall.mjs --site ~/.orchestos/e2e/norte1/2026-12-23T17-41/dist --request ~/.orchestos/e2e/la-cosecha/prompt.txt
+  --out /tmp/ver42.json --rounds 3`. Ese pedido es de un cliente: al repo van solo cifras, nunca citas ni escenarios.
+- **Después:** una tarea real de punta a punta en el dashboard, con el fallo del menú en 390. Si la medida no sube o hay falsas alarmas, se ajusta el
+  prompt o se quita la capa.
+
 ## Verificación
 - Tests: cita inexistente descartada; elemento ausente → `unverified`; expectativa incumplida → `fail`; sin Revisor o sin web → ninguna llamada.
 - En vivo: `prueba6c` con un fallo sembrado que los criterios no ven (menú que no abre en 390) → `fail` con captura; la versión sana, 0 falsas alarmas

@@ -119,7 +119,7 @@ export interface RunItem {
   qaEvaluation: QaEvaluationItem[]
   screenshots?: Array<{ name: string; url: string }>
   scenarios?: Array<{
-    escapeId: string
+    escapeId?: string
     title: string
     status: 'pass' | 'fail' | 'unverified'
     detail: string

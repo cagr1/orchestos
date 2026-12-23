@@ -20,6 +20,8 @@ import qaSystemPlain from './run/qa-system-plain.md' with { type: 'text' }
 import qaUser from './run/qa-user.md' with { type: 'text' }
 import roadmap from './run/roadmap.md' with { type: 'text' }
 import roadmapGuidance from './run/roadmap-guidance.md' with { type: 'text' }
+import scenariosSystem from './run/scenarios-system.md' with { type: 'text' }
+import scenariosUser from './run/scenarios-user.md' with { type: 'text' }
 import toolCall from './run/tool-call.md' with { type: 'text' }
 import web from './run/web.md' with { type: 'text' }
 import { toolText } from './tool-text.ts'
@@ -75,6 +77,11 @@ export const qaUserContent = (vars: {
   deleted: string
   files: string
 }): string => file(qaUser, vars)
+
+// Escenarios ocultos (VER.4.2)
+export const scenariosSystemText = (): string => file(scenariosSystem)
+export const scenariosUserText = (request: string, files: string): string =>
+  file(scenariosUser, { request, files })
 
 // Memory judge
 export const judgeSystemText = (): string => file(judgeSystem)

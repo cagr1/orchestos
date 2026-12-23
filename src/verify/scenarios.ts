@@ -137,7 +137,8 @@ export interface ScenarioResult {
 
 /** Lo que la corrida guarda de un escenario; `shot` es un nombre de archivo. */
 export const scenarioOutcomeSchema = z.object({
-  escapeId: text,
+  /** Solo los que nacen de una queja; los del Revisor viven con su tarea. */
+  escapeId: text.optional(),
   title: text,
   status: z.enum(['pass', 'fail', 'unverified']),
   step: count.optional(),
@@ -155,7 +156,7 @@ const MAX_SCENARIOS = 4
 const MAX_STEPS = 8
 const MIN_QUOTE = 8
 
-export const isScenarioShot = (name: string) => /^scenario-\d-\d\.png$/.test(name)
+export const isScenarioShot = (name: string) => /^scenario-\d{1,2}-\d\.png$/.test(name)
 
 const normalize = (value: string) => value.normalize('NFC').replace(/\s+/g, ' ').trim()
 
@@ -165,7 +166,7 @@ function isLocalRoute(path: string): boolean {
   return new URL(path, 'http://local.invalid').origin === 'http://local.invalid'
 }
 
-function dropReason(scenario: Scenario, request: string): string | null {
+function dropReason(scenario: Scenario, request: string, files: string): string | null {
   if (scenario.steps.length > MAX_STEPS) return `more than ${MAX_STEPS} steps`
   if (!checksSomething(scenario)) return 'no expect step'
   const quote = normalize(scenario.quote)
@@ -174,7 +175,7 @@ function dropReason(scenario: Scenario, request: string): string | null {
   for (const step of scenario.steps) {
     if (step.action !== 'goto') continue
     if (!isLocalRoute(step.path)) return `goto is not a local route: ${step.path}`
-    if (step.path !== '/' && !request.includes(step.path))
+    if (step.path !== '/' && !request.includes(step.path) && !files.includes(step.path))
       return `goto route is not in the request: ${step.path}`
   }
   return null
@@ -183,6 +184,8 @@ function dropReason(scenario: Scenario, request: string): string | null {
 export function parseScenarios(
   raw: unknown,
   request: string,
+  /** Rutas que la tarea escribe: valen para `goto`, no como cita. */
+  files = '',
 ): { scenarios: Scenario[]; dropped: DroppedScenario[] } {
   const scenarios: Scenario[] = []
   const dropped: DroppedScenario[] = []
@@ -200,7 +203,7 @@ export function parseScenarios(
       dropped.push({ title, reason: `invalid shape: ${parsed.error}` })
       continue
     }
-    const reason = dropReason(parsed.data, request)
+    const reason = dropReason(parsed.data, request, files)
     if (reason) dropped.push({ title, reason })
     else scenarios.push(parsed.data)
   }
