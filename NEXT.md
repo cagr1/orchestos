@@ -9,8 +9,9 @@ y git. Lo lee el arranque (`bun run next`). Sin trampas: una que se repite se vu
 lo demás → `IDEAS.md` sin ID. **Objetivo:** igualar a Claude Code. **Prioridad (12-17):** los errores de las pruebas.
 Cerrado 12-23: PROC.7 (`58dbd8ef`), bloqueo de cierre activo (`74929231`), los tres fallos de NORTE.2.16 (`12b6490b`), VER.5.5 (`aa6fa801`,
 `30aa2146`), USO.107 (`2057afc2`), USO.111 (`0178aacd`), USO.112 (`03f65cf8`), VER.5.4 (`3d2d5b7e`), USO.93 (`164ed967`), VER.5 (`79f7de15`), VER.5.6 (`07a972a3`), VER.5.7 (`9f8dd352`, `e0cec4b6`), USO.66 (`913e81e1`).
-Cerrado 12-24: VER.4.3 y su padre VER.4 (`1724d902`); USO.113 (`a93c4232`), pestañas en el Browser. CI verde en `5a3e0d18`. El 4242 se reinició en `a93c4232`: falta recompilar
-y reiniciar para tener `2952329e` y `5a3e0d18`. Investigación de verificación: `docs/specs/VER-rumbo.md` § 6.
+Cerrado 12-24: VER.4.3 y VER.4 (`1724d902`), fallos anotados en VER.4–VER.6 (`6c11e2b3`, `2a0099bb`, `6674285f`, `2952329e`), USO.113 (`a93c4232`) y su
+rediseño con Carlos: una sola fila arriba a la derecha (`b8e1cc60`, `a0cb3d67`, `784bd583`), ancho mínimo de Files (`aacaf809`), Terminal sin pestaña
+central (`558baf1c`, CI verde). El 4242 toma lo nuevo con Update; refrescar no basta. Investigación de verificación: `docs/specs/VER-rumbo.md` § 6.
 La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace siguen sin commit allí. Al llegar a
 la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con motivo.
 **Tiempos aparcados (Carlos, 12-23):** no se abre trabajo para bajar tiempos hasta que él lo pida; tampoco reescribir en Rust o Go.
@@ -30,20 +31,23 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
    desglose (`PRUEBA6-pedido.md`; referencia 34 min). Abierto: al recrear una tarea pausada, la vieja y la que dependía de ella quedan en el
    chat; criterio visual sin web "unverified"; `ui-gate ver2-live` sin corrida completa; contexto sin medir en `agentic` y Codex
    app-server; franja vacía si Codex solo edita; sin ver en vivo que una tarea recreada conserva el permiso (solo test).
+   **SIGUE: terminal fija abajo** (Carlos, 12-24: anotada para la próxima sesión; excepción al alcance). Un botón en Terminal la pasa abajo, a lo
+   ancho del chat y del lado derecho, y otro clic la devuelve. Abajo queda fija mientras se usa Browser, Files, Diff o History; alto ajustable; recuerda
+   sitio y alto; mover no reinicia el PTY. Primero: ítem en `PLAN.md` y spec corto, mirando VS Code. Tocar: panel de Terminal en `App.tsx`
+   (`openTerminals`, `rightTool`), `DevToolTabs.tsx`, `layout/dev-geometry.ts`. Gate: `ui:gate dev-terminal`. Después, NORTE.2 con Carlos.
 5. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
 6. **Etapa 3:** VER.5 cerrado 12-23 (recall 4/10: no caza botones muertos ni textos sin criterio) → VER.5.7 cerrado 12-23 (recall 5/16) → VER.4.2 cerrado 12-23 (botones muertos: 4 de 6 y 4 de 12, 0 falsas alarmas) → VER.4.3 y VER.4 cerrados 12-24 (cada fallo con su captura) →
    VER.6.2 (antes LRN.2) medido 12-24: espera datos, sin firmas reales repetidas; se remide tras NORTE.2 (VER.6.1 cerrado 12-23). VER.5.4 y VER.5.6 cerrados 12-23. **Etapa 4:** UX.3 cerrado 12-23 (`654638cd`, `0637fa3a`, `2c1e8959`) → USO.66 cerrado 12-23. **Etapa 5:**
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes
-- **USO.113, estilo de las pestañas:** falta que Carlos mande una captura del Browser de Claude Desktop con varias abiertas; hoy copian las de sesión.
+- **Aviso "OrchestOS … available":** tapa señalar, dibujar y opciones del Browser hasta cerrarlo. Propuesto a Carlos: abajo a la izquierda, sobre la
+  barra lateral. Falta su sí.
 - **Investigar afuera primero, obligado por `delegate` (propuesto 12-23, falta el go de Carlos):** sin línea `Referencias:` con URLs o archivos leídos (o
   "ninguna" y qué se buscó), `delegate criterio` rechaza el spec, como ya hace con `Criterio:`. Motivo: la regla escrita se incumplió 08-17, 12-10 y 12-23.
 - **Pruebas de páginas: las hace Carlos (12-23).** El agente no corre NORTE ni construye webs de prueba por su cuenta; el criterio es de él. El ejecutor de
   NORTE se queda como está (`gpt-6-luna` falló 4 de 4; `gpt-6.2-sol` aprobó a la primera). Que un cambio pedido después tarde es otro problema: NORTE.2.16.
 - Visto en VER.4.2 y sin ítem: una portada fijada (`position: fixed`) hace esperar 15 s por carga a `waitForVisibleContent` (tiempo, aparcado).
-- **No queda ítem que un agente pueda tomar solo (12-24):** sigue NORTE.2, con Carlos. Los fallos anotados en VER.4–VER.6 están
-  corregidos: `6c11e2b3` (OpenCode), `2a0099bb` (capturas y aviso), `6674285f` (enlace simbólico) y Settings que se cerraba solo.
 - (Carlos, 12-23: puede esperar) GO para pasar "notas de versión" (`IDEAS.md`) a `PLAN.md`; recomendación: tras el lote de arreglos.
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.2 lo toca)
