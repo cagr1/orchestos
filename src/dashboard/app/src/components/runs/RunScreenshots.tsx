@@ -7,7 +7,15 @@ function RunScreenshot({ name, url }: { name: string; url: string }) {
   const [open, setOpen] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
-    if (open) dialog.current?.showModal()
+    const element = dialog.current
+    if (!open || !element) return
+    // Escape cierra la captura, no el panel que la contiene.
+    const keepPanel = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') event.stopPropagation()
+    }
+    element.addEventListener('keydown', keepPanel)
+    element.showModal()
+    return () => element.removeEventListener('keydown', keepPanel)
   }, [open])
   useEffect(() => {
     const controller = new AbortController()
@@ -46,10 +54,6 @@ function RunScreenshot({ name, url }: { name: string; url: string }) {
           ref={dialog}
           aria-label={name}
           onClose={() => setOpen(false)}
-          onKeyDown={(event) => {
-            // Escape cierra la captura, no el panel que la contiene.
-            if (event.key === 'Escape') event.stopPropagation()
-          }}
           className="m-auto max-h-[94vh] max-w-[94vw] overflow-auto rounded-control border border-app bg-app-surface p-0 backdrop:bg-black/60"
         >
           <button

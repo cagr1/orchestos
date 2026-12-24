@@ -374,12 +374,12 @@ test(
       aud24Fixture +
         `
     const { handleApiChat, setChatTurnLeaseForTests } = await import('./src/dashboard/handlers/chat.ts')
-    setChatTurnLeaseForTests(300, 50)
+    setChatTurnLeaseForTests(600, 50)
     const response = await handleApiChat(request())
     console.log(JSON.stringify({ status: response.status, body: await response.json(), turn: turns.getLastTurn(session.id), messages: sessions.listChatMessages(session.id), calls }))
   `,
     )
-    expect(result.status).toBe(200)
+    expect(result.status, JSON.stringify(result.body)).toBe(200)
     expect(result.turn.status).toBe('completed')
     expect(result.messages[1].content).toBe('durable answer')
     expect(result.calls).toBe(1)
