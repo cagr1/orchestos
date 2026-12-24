@@ -74,7 +74,7 @@ function preview(options: Scenario): {
   runningDot: boolean
   rowExit: string
   logs: string[]
-  separatorClass: string
+  hints: string[]
   lists: number
   posts: unknown[]
   saved: string[]
@@ -231,7 +231,7 @@ function preview(options: Scenario): {
         rows: serverRows().map(text),
         runningDot: nodes.some((node) => node.props.className?.includes('bg-app-success')),
         rowExit: text(nodes.find((node) => node.props.className === 'shrink-0 text-app-error')),
-        separatorClass: nodes.find((node) => node.type === 'span' && text(node).endsWith(' · '))?.props.className ?? '',
+        hints: nodes.map((node) => node.props.content).filter((content) => typeof content === 'string'),
         lists,
         controls: nodes.filter(controlName).map((node) => ({
           name: controlName(node), disabled: !!node.props.disabled,
@@ -335,7 +335,7 @@ test('Preview reports a process exit before a URL', () => {
     next: [{ command: 'npm run dev', code: 1 }],
     waitFor: 'Dev server exited (1)',
   })
-  expect(result.text).toContain('Dev server exited (1) · npm run dev')
+  expect(result.text).toBe('Dev server exited (1)')
   expect(result.statusClass).toContain('text-app-error')
   expect(result.controls).toContainEqual({ name: 'Start server', disabled: false })
   expect(result.controls).toContainEqual({
@@ -364,10 +364,11 @@ test('NORTE.2.13: Preview adopts the agent server after the agent replaced its o
 test('NORTE.2.14: opening the Browser offers Start with the detected command and starts nothing', () => {
   const result = preview({
     command: 'npm install && npm run dev',
-    waitFor: 'npm install && npm run dev',
+    waitFor: 'Start server',
   })
   expect(result.posts).toEqual([])
-  expect(result.text).not.toContain('Starting')
+  expect(result.text).toBe('')
+  expect(result.hints).toContain('Start server · npm install && npm run dev')
 })
 
 test('NORTE.2.14 qa: the Browser follows the agent when it replaces a server already shown', () => {
@@ -504,7 +505,7 @@ test('a live server without a URL reports Starting and offers Stop for that proc
     waitFor: 'Starting',
   })
   expect(result.controls).toContainEqual({ name: 'Stop server', disabled: false })
-  expect(result.text).toContain('Starting · npm run dev')
+  expect(result.text).toBe('Starting')
   expect(result.statusClass).not.toContain('text-app-error')
   expect(result.controls).toContainEqual({
     name: 'Open server terminal: Starting · npm run dev',
@@ -580,11 +581,11 @@ test('Stop targets the managed process and preserves the page URL', () => {
     command: 'npm install && npm run dev',
     entries: [entry],
     stop: true,
-    waitFor: 'Stopped · npm install && npm run dev',
+    waitFor: 'Stopped',
   })
   expect(result.posts).toEqual(['/api/dev-processes/fixture/stop'])
   expect(result.url).toBe(entry.url)
-  expect(result.text).toContain('Stopped · npm install && npm run dev')
+  expect(result.text).toBe('Stopped')
   expect(result.statusClass).not.toContain('text-app-error')
   expect(result.controls).toContainEqual({
     name: 'Open server terminal: Stopped · npm install && npm run dev',
@@ -602,16 +603,17 @@ test('Stop remains neutral when the agent replaced the displayed PID before Stop
     waitFor: 'Start server',
   })
   expect(result.posts).toEqual(['/api/dev-processes/fixture/stop'])
-  expect(result.text).toContain('Stopped · npm run dev')
+  expect(result.text).toBe('Stopped')
   expect(result.statusClass).not.toContain('text-app-error')
 })
 
-test('the footer preserves separator spacing without repeating its accessible description', () => {
+test('UX.6: the footer keeps the command out of sight; Stop names the port', () => {
   const result = preview({
-    entries: [{ command: 'bun server.ts', code: null, url: 'http://localhost:5173/' }],
+    entries: [{ command: 'bun server.ts', code: null, url: 'http://localhost:5173/', port: 5173 }],
     waitFor: 'Running',
   })
-  expect(result.separatorClass.split(' ')).toContain('whitespace-pre')
+  expect(result.text).toBe('Running')
+  expect(result.hints).toContain('Stop server · :5173')
   expect(result.controls).toContainEqual({
     name: 'Open server terminal: Running · bun server.ts',
     disabled: false,
@@ -626,7 +628,7 @@ test('a rejected Start shows the reason and allows retry', () => {
     waitFor: 'Permission denied',
   })
   expect(result.posts).toHaveLength(1)
-  expect(result.text).toContain('Permission denied · npm run dev')
+  expect(result.text).toBe('Permission denied')
   expect(result.statusClass).toContain('text-app-error')
   expect(result.controls).toContainEqual({ name: 'Start server', disabled: false })
 })

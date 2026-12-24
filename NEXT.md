@@ -23,8 +23,7 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
 1. **2026-12-30, PROC.7.1:** revisar falsas alarmas del bloqueo con `bun run method:report`.
 2. **NORTE.2.16, fallos cerrados (12-23)**, vistos en vivo. Sigue abierto y aparcado por ser tiempo: las ~10 pasadas de captura y medir los
    2 minutos. No borrar `base-prueba6b.bundle`: lo usa `scripts/norte/compare.mjs`.
-3. **Browser, cerrado 12-23:** USO.107, USO.110, USO.111 y USO.112 (gate: `ui:gate browser-draw`). `ui:gate vis6-server` falla desde
-   antes: busca la terminal en el centro y desde UX.1b abre a la derecha; el producto va bien, hay que actualizar el flujo. (Gate de
+3. **Browser, cerrado 12-23:** USO.107, USO.110, USO.111 y USO.112 (gate: `ui:gate browser-draw`). `vis6-server` al día (UX.6). (Gate de
    USO.110: `ui:gate browser-pick-layers`; con
    `ORCHESTOS_GATE_SITE=<carpeta>` corre sobre una web real).
 4. **USO.93 cerrado 12-23** (corrida limpia: `docs/done/evidence/USO.93-corrida-live.json`). Si Carlos repite la web desde cero, primero su

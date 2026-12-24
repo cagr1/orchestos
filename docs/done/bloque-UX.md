@@ -62,3 +62,10 @@
   El diff de respaldo (binario o archivo sin contenido completo) sigue igual: solo trae los bloques del patch.
   Gate en vivo: `ui:gate diff-view` 23/23 (rojo con el código anterior), `editor-languages` 40/40 en 4 temas, `appearance` 23/23, `dev-session-tabs` 65/65 —
   `docs/done/evidence/UX.5-live.json`. Conservar la posición al cambiar el archivo: sin prueba propia. Sin revisor de otro proveedor. Ejecutado por: claude-opus-5-6
+
+- [x] **UX.6 — El pie del Browser no muestra el comando del servidor.** (Cerrado 2026-12-24; pedido de Carlos) `DevPreviewPanel.tsx`: queda el botón y, si hay algo
+  que decir, una palabra de estado (Running, Stopped, un error). El comando pasa al tooltip: "Start server · <comando>", con su instalación; parar dice
+  "Stop server · :<puerto>". Hallado al verificar y corregido: desde USO.111 pulsar el estado no abría el log del servidor, porque la lista por
+  proyecto no trae `project` y `handleServerLogs` salía sin hacer nada (`App.tsx`).
+  Gate en vivo: `ui:gate vis6-server` 12/12, puesto al día con el panel derecho (fallaba desde UX.1b), `vis6-recents` 16/16, `browser-tabs` 23/23,
+  `ux1c-unavailable` 4/4 — `docs/done/evidence/UX.6-live.json`. Sin revisor de otro proveedor. Ejecutado por: claude-opus-5-6

@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "ux.6",
+  "command": "bun run ui:gate vis6-server",
+  "exitCode": 0,
+  "startedAt": "2026-12-24T15:52:27.837Z",
+  "finishedAt": "2026-12-24T15:52:47.722Z",
+  "head": "784bd5832c7a916602107efb929fb2c6cb40b4e3",
+  "runsExported": 0
+}

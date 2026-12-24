@@ -91,12 +91,12 @@ export default async function vis6Server({ page, api, step, visible, hidden, cle
   const terminalFocused = () =>
     page.evaluate(() => {
       const active = document.activeElement
-      return (
-        active?.matches('.xterm-helper-textarea') &&
-        !!active.closest('#dev-work-panel') &&
-        !active.closest('[hidden]')
-      )
+      return active?.matches('.xterm-helper-textarea') && !active.closest('[hidden]')
     })
+  const showBrowser = async () => {
+    await page.locator('#dev-tool-tab-browser').click()
+    await panel.locator('[data-dev-browser-address]').focus()
+  }
   if (!(await panel.isVisible())) await toggle.click()
   await button('Open terminal').click()
   await step(
@@ -106,28 +106,42 @@ export default async function vis6Server({ page, api, step, visible, hidden, cle
       (await list(project)).length === 0 &&
       posts.length === 0,
   )
-  await panel.locator('[data-dev-browser-address]').focus()
+  await showBrowser()
   await button('Open terminal').click()
   await step('La terminal ya montada recupera el foco desde el pie', await terminalFocused())
+  await showBrowser()
   writeFileSync(
     join(root, 'package.json'),
     JSON.stringify({ name: 'vis6-fixture', scripts: { dev: 'bun server.ts vis6-preview' } }),
   )
   writeFileSync(join(root, 'bun.lock'), '{}')
   const start = button('Start server')
-  const install = footer.getByText('bun install &&', { exact: true })
+  const hint = async (control, text) => {
+    await control.hover()
+    const shown = await visible(page.getByRole('tooltip').filter({ hasText: text }).first())
+    await page.mouse.move(0, 0)
+    return shown
+  }
+  const noCommand = async () => !/bun (install|run|server)/.test(await footer.innerText())
   await step(
     'Detecta el comando sin recargar y avisa de la instalación',
-    (await visible(start)) && (await visible(install)) && posts.length === 0,
+    (await visible(start)) &&
+      (await hint(start, /^Start server · bun install && bun run dev$/)) &&
+      (await noCommand()) &&
+      posts.length === 0,
   )
   await shot('ready-install')
   mkdirSync(join(root, 'node_modules'))
-  await footer.getByText('bun run dev', { exact: true }).waitFor()
-  await step('La detección retira el prefijo de instalación', await hidden(install))
+  let bare = false
+  for (let i = 0; i < 20 && !bare; i++) {
+    bare = await hint(start, /^Start server · bun run dev$/)
+    if (!bare) await page.waitForTimeout(500)
+  }
+  await step('La detección retira el prefijo de instalación', bare)
   await start.dblclick()
   await step(
     'El arranque muestra progreso',
-    await visible(footer.getByText('Starting ·', { exact: true })),
+    await visible(footer.getByText('Starting', { exact: true })),
   )
   await step(
     'El doble clic emite un POST y carga la web real',
@@ -148,7 +162,8 @@ export default async function vis6Server({ page, api, step, visible, hidden, cle
       second?.id === initial.id &&
       second?.pid !== initial.pid &&
       (await visible(previewPage.getByRole('heading', { name: 'vis6-replacement' }))) &&
-      (await visible(footer.getByText('bun server.ts vis6-replacement', { exact: true }))) &&
+      (await noCommand()) &&
+      (await hint(button('Stop server'), /^Stop server · :\d+$/)) &&
       (await list(project)).length === 1,
   )
   const logs = footer.getByRole('button', { name: /^Open server terminal:/ })
@@ -160,17 +175,19 @@ export default async function vis6Server({ page, api, step, visible, hidden, cle
       .getByRole('tab', { name: 'bun server.ts vis6-replacement' })
       .getAttribute('aria-selected')) === 'true' && (await terminalFocused()),
   )
-  await panel.locator('[data-dev-browser-address]').focus()
+  await showBrowser()
   await logs.click()
   await step('El log ya montado recupera el foco desde el pie', await terminalFocused())
+  await showBrowser()
   await shot('running')
-  await page.getByRole('button', { name: 'Close tab Browser', exact: true }).click()
+  const side = page.getByRole('button', { name: 'Toggle right panel', exact: true })
+  await side.click()
   const whileClosed = (await list(project)).find((server) => server.id === initial.id)
   await step(
     'Cerrar Browser conserva el mismo proceso',
     (await hidden(panel)) && whileClosed?.code === null && whileClosed.pid === second?.pid,
   )
-  await toggle.click()
+  await side.click()
   const otherStart = await agentStart(other, 'vis6-other')
   const otherServer = (await list(other)).find((server) => server.code === null)
   await step('El segundo proyecto tiene su propio proceso', otherStart.ok && !!otherServer?.url)
@@ -178,8 +195,8 @@ export default async function vis6Server({ page, api, step, visible, hidden, cle
   await button('Stop server').click()
   await step(
     'Stop termina solo el proceso del proyecto activo',
-    (await visible(footer.getByText('Stopped ·', { exact: true }))) &&
-      (await visible(footer.getByText('bun run dev', { exact: true }))) &&
+    (await visible(footer.getByText('Stopped', { exact: true }))) &&
+      (await noCommand()) &&
       !(await footer.locator('#dev-preview-server-status').getAttribute('class'))
         .split(/\s+/)
         .includes('text-app-error') &&

@@ -3245,7 +3245,9 @@ export default function App() {
                               }
                               onOpenSettings={() => handleOpenSettings('browser')}
                               onOpenTerminal={selectedProject ? handleOpenTerminal : undefined}
-                              onServerLogs={handleServerLogs}
+                              onServerLogs={(server) =>
+                                handleServerLogs({ ...server, project: project.id })
+                              }
                               active={visible && rightTool === 'browser'}
                               tabsSlot={browserTabsSlot}
                               targets={selectedProject ? browserTargets : []}

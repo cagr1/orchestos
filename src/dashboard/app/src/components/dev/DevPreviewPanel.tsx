@@ -515,29 +515,18 @@ export function DevPreviewPanel({
               : 'Stopped'
             : null)
   const serverCommand = (running ? server.command : command) ?? ''
-  const install = serverCommand.match(/^\S+ install && /)?.[0]
   const serverDescription = [status, serverCommand].filter(Boolean).join(' · ')
-  const serverLabel = (
-    <>
-      {status && (
-        <span className="shrink-0 whitespace-pre">
-          {status}
-          {serverCommand && ' · '}
-        </span>
-      )}
-      {serverCommand && (
-        <code className="flex min-w-0 whitespace-pre">
-          {install && <span className="shrink-0">{install}</span>}
-          <span className="truncate">{serverCommand.slice(install?.length ?? 0)}</span>
-        </code>
-      )}
-    </>
-  )
   const action = running
     ? 'Stop server'
     : starting || serverCommand
       ? 'Start server'
       : 'Open terminal'
+  const actionHint = [
+    action,
+    running ? server.port && `:${server.port}` : action === 'Start server' && serverCommand,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const ActionIcon =
     pending || (starting && !running)
       ? LoaderCircle
@@ -919,11 +908,11 @@ export function DevPreviewPanel({
       </div>
       <footer className="relative flex h-9 shrink-0 items-center gap-1.5 border-t border-app px-2 text-xs">
         {(!unavailableStart || running) && (
-          <Tooltip content={action}>
+          <Tooltip content={actionHint}>
             <Button
               type="button"
               aria-label={action}
-              aria-describedby={serverCommand ? 'dev-preview-server-status' : undefined}
+              aria-describedby={status ? 'dev-preview-server-status' : undefined}
               size="icon-compact"
               variant="ghost"
               className={`shrink-0 ${action === 'Start server' ? 'text-app-accent' : ''}`}
@@ -940,7 +929,7 @@ export function DevPreviewPanel({
             </Button>
           </Tooltip>
         )}
-        {(status || serverCommand) && (
+        {status && (
           <span
             id="dev-preview-server-status"
             className={`flex min-w-0 items-center whitespace-nowrap ${
@@ -955,14 +944,14 @@ export function DevPreviewPanel({
                   className="flex h-7 min-w-0 items-center rounded-control text-left hover:underline focus-visible:outline-app-accent"
                   onClick={() => onServerLogs(server)}
                 >
-                  {serverLabel}
+                  {status}
                 </button>
               ) : (
                 <button
                   type="button"
                   className="flex min-w-0 items-center text-left focus-visible:outline-app-accent"
                 >
-                  {serverLabel}
+                  {status}
                 </button>
               )}
             </Tooltip>
