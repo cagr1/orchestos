@@ -8,7 +8,8 @@ y git. Lo lee el arranque (`bun run next`). Sin trampas: una que se repite se vu
 **Alcance (Carlos, 12-16): nada nuevo hasta cerrar `PLAN.md`.** Solo entra lo que nace de un ítem en curso o una regresión;
 lo demás → `IDEAS.md` sin ID. **Objetivo:** igualar a Claude Code. **Prioridad (12-17):** los errores de las pruebas.
 Cerrado 12-23: PROC.7 (`58dbd8ef`), bloqueo de cierre activo (`74929231`), los tres fallos de NORTE.2.16 (`12b6490b`), VER.5.5 (`aa6fa801`,
-`30aa2146`), USO.107 (`2057afc2`), USO.111 (`0178aacd`), USO.112 (`03f65cf8`), VER.5.4 (`3d2d5b7e`), USO.93 (`164ed967`), VER.5 (`79f7de15`), VER.5.6 (`07a972a3`), VER.5.7 (`9f8dd352`, `e0cec4b6`), USO.66 (`913e81e1`). El 4242 ya corre con todo. Investigación de verificación: `docs/specs/VER-rumbo.md` § 6.
+`30aa2146`), USO.107 (`2057afc2`), USO.111 (`0178aacd`), USO.112 (`03f65cf8`), VER.5.4 (`3d2d5b7e`), USO.93 (`164ed967`), VER.5 (`79f7de15`), VER.5.6 (`07a972a3`), VER.5.7 (`9f8dd352`, `e0cec4b6`), USO.66 (`913e81e1`).
+Cerrado 12-24: VER.4.3 y su padre VER.4 (`1724d902`). El 4242 ya corre con todo. Investigación de verificación: `docs/specs/VER-rumbo.md` § 6.
 La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace siguen sin commit allí. Al llegar a
 la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con motivo.
 **Tiempos aparcados (Carlos, 12-23):** no se abre trabajo para bajar tiempos hasta que él lo pida; tampoco reescribir en Rust o Go.
@@ -42,6 +43,7 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
   "ninguna" y qué se buscó), `delegate criterio` rechaza el spec, como ya hace con `Criterio:`. Motivo: la regla escrita se incumplió 08-17, 12-10 y 12-23.
 - **Pruebas de páginas: las hace Carlos (12-23).** El agente no corre NORTE ni construye webs de prueba por su cuenta; el criterio es de él. El ejecutor de
   NORTE se queda como está (`gpt-6-luna` falló 4 de 4; `gpt-6.2-sol` aprobó a la primera). Que un cambio pedido después tarde es otro problema: NORTE.2.16.
+- Visto en VER.4.3 y sin ítem: las capturas del panel de la tarea salen a 240 px y no se amplían; las de 1280 casi no se leen.
 - Vistos en VER.5.7 y sin ítem: un enlace simbólico hacia fuera del proyecto termina la tarea con "unexpected"; Settings a veces se cierra solo con el chat recién abierto. En VER.6.1: el aviso
   "OrchestOS … available" tapa el botón de cerrar del panel de la tarea. En VER.4.2: una portada fijada
   (`position: fixed`) hace esperar 15 s por carga a `waitForVisibleContent` (tiempo, aparcado).
