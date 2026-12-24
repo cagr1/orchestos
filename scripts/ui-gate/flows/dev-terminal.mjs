@@ -176,6 +176,80 @@ export default async function devTerminal({ page, api, step, visible, cleanup, s
     'ocultar y mostrar el lado derecho conserva la terminal y su salida',
     (await visible(panel)) && !sockets.at(-1).closed && (await waitEcho(marker)),
   )
+  const dock = page.locator('[data-dev-terminal]')
+  const moveSockets = sockets.length
+  await page.getByRole('button', { name: 'Move to bottom', exact: true }).click()
+  const fullWidth = () =>
+    dock.evaluate((el) => {
+      const area = el.parentElement.getBoundingClientRect()
+      const rect = el.getBoundingClientRect()
+      return (
+        Math.abs(rect.width - area.width) < 2 &&
+        Math.abs(rect.bottom - area.bottom) < 2 &&
+        rect.height < area.height / 2
+      )
+    })
+  await step(
+    'Terminal pasa abajo, a lo ancho del chat y del lado derecho',
+    (await dock.getAttribute('data-dev-terminal')) === 'bottom' && (await fullWidth()),
+  )
+  await page.keyboard.type('echo uso115-abajo')
+  await page.keyboard.press('Enter')
+  await step(
+    'mover conserva el PTY, su salida y el foco',
+    sockets.length === moveSockets &&
+      !sockets.at(-1).closed &&
+      (await waitEcho('uso115-abajo')) &&
+      (await waitEcho(marker)),
+  )
+  for (const name of ['Browser', 'Files', 'Diff', 'History']) {
+    const tab = page.getByRole('tab', { name, exact: true })
+    await tab.click()
+    await step(
+      `abajo sigue a la vista con ${name}`,
+      (await visible(panel)) && (await tab.getAttribute('aria-selected')) === 'true',
+    )
+    await shot(`dev-terminal-bottom-${name.toLowerCase()}`)
+  }
+  const handle = page.getByRole('separator', { name: 'Resize terminal' })
+  const before = await dock.boundingBox()
+  await page.mouse.move(before.x + 300, before.y)
+  await page.mouse.down()
+  await page.mouse.move(before.x + 300, before.y - 80, { steps: 5 })
+  await page.mouse.up()
+  const dragged = await dock.boundingBox()
+  await step(
+    'arrastrar el borde cambia el alto',
+    (await visible(handle)) && Math.abs(dragged.height - before.height - 80) < 3,
+    `${before.height} -> ${dragged.height}`,
+  )
+  await toggle.click()
+  await step('su icono la oculta', !(await panel.isVisible()))
+  await toggle.click()
+  await step(
+    'y la vuelve a mostrar viva',
+    (await visible(panel)) && sockets.length === moveSockets && !sockets.at(-1).closed,
+  )
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Dev', exact: true }).click()
+  await panel.waitFor()
+  await step(
+    'al recargar recuerda sitio y alto',
+    (await fullWidth()) && Math.abs((await dock.boundingBox()).height - dragged.height) < 3,
+  )
+  await page.waitForTimeout(2_000)
+  const backSockets = sockets.length
+  await page.getByRole('button', { name: 'Move to right', exact: true }).click()
+  await page.keyboard.type('echo uso115-derecha')
+  await page.keyboard.press('Enter')
+  await step(
+    'vuelve a la derecha con el mismo PTY',
+    (await dock.getAttribute('data-dev-terminal')) === 'right' &&
+      (await toggle.getAttribute('aria-selected')) === 'true' &&
+      sockets.length === backSockets &&
+      (await waitEcho('uso115-derecha')),
+  )
+  await shot('dev-terminal-right-again')
   const beforeReload = sockets.length
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Dev', exact: true }).click()

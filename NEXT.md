@@ -32,10 +32,7 @@ Cerrado 12-24: USO.114, página de inicio del Browser como la de Orca (gates: `u
    desglose (`PRUEBA6-pedido.md`; referencia 34 min). Abierto: al recrear una tarea pausada, la vieja y la que dependía de ella quedan en el
    chat; criterio visual sin web "unverified"; `ui-gate ver2-live` sin corrida completa; contexto sin medir en `agentic` y Codex
    app-server; franja vacía si Codex solo edita; sin ver en vivo que una tarea recreada conserva el permiso (solo test).
-   **SIGUE: terminal fija abajo** (Carlos, 12-24: anotada para la próxima sesión; excepción al alcance). Un botón en Terminal la pasa abajo, a lo
-   ancho del chat y del lado derecho, y otro clic la devuelve. Abajo queda fija mientras se usa Browser, Files, Diff o History; alto ajustable; recuerda
-   sitio y alto; mover no reinicia el PTY. Primero: ítem en `PLAN.md` y spec corto, mirando VS Code. Tocar: panel de Terminal en `App.tsx`
-   (`openTerminals`, `rightTool`), `DevToolTabs.tsx`, `layout/dev-geometry.ts`. Gate: `ui:gate dev-terminal`. Después, NORTE.2 con Carlos.
+   **USO.115 cerrado 12-24:** terminal fija abajo. **SIGUE: NORTE.2 con Carlos**; falta su sí a la lista de 9 puntos de `PLAN.md`.
 5. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
 6. **Etapa 3:** VER.5 cerrado 12-23 (recall 4/10: no caza botones muertos ni textos sin criterio) → VER.5.7 cerrado 12-23 (recall 5/16) → VER.4.2 cerrado 12-23 (botones muertos: 4 de 6 y 4 de 12, 0 falsas alarmas) → VER.4.3 y VER.4 cerrados 12-24 (cada fallo con su captura) →
    VER.6.2 (antes LRN.2) medido 12-24: espera datos, sin firmas reales repetidas; se remide tras NORTE.2 (VER.6.1 cerrado 12-23). VER.5.4 y VER.5.6 cerrados 12-23. **Etapa 4:** UX.3 cerrado 12-23 (`654638cd`, `0637fa3a`, `2c1e8959`) → USO.66 cerrado 12-23. **Etapa 5:**

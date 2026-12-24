@@ -1555,3 +1555,11 @@ Movidos desde `PLAN.md` el 2026-12-15.
   `scripts/ui-gate/run.mjs` ya no corre con Bun: el ejecutor lo hizo una vez y dejó 3 proyectos temporales en la base real, marcados como quitados.
   Texto visible: `This project`, `N running in other projects`, `Suggested`, `Remove <título>` — nombran las secciones; sin ellos no se sabe de quién es cada sitio.
   Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 (diseño, fixes de qa y prueba en vivo) · qa (Codex): 9 hallazgos, 5 corregidos, 4 descartados
+
+- [x] **USO.115 — Terminal fija abajo.** (Cerrado 2026-12-24; pedido de Carlos, excepción al alcance) Como el panel de VS Code: un botón en Terminal la
+  pasa abajo, a lo ancho del chat y del lado derecho, y otro la devuelve. Sigue a la vista con Browser, Files, Diff e History; su icono la muestra u
+  oculta; alto ajustable. Recuerda sitio, alto y en qué proyectos estaba abierta. Mover conserva el PTY, su salida y el foco.
+  Gate en vivo: navegador real, `ui:gate dev-terminal` 30/30 y diez flujos vecinos — `docs/done/evidence/USO.115-live.json`, `docs/done/evidence/USO.115-abajo.png`.
+  Límite: que la terminal de otro proyecto siga abierta al mover esta se probó solo con test, no en vivo.
+  Texto visible: `Terminal`, `Move to bottom`, `Move to right` — nombran el panel y sus dos botones.
+  Ejecutado por: claude-opus-5-6 · qa (Codex): 1 hallazgo, corregido · Spec: docs/specs/USO.115.md

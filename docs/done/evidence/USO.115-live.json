@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "uso.115",
+  "command": "node scripts/ui-gate/run.mjs dev-terminal ux1b-tools",
+  "exitCode": 0,
+  "startedAt": "2026-12-24T17:13:54.632Z",
+  "finishedAt": "2026-12-24T17:14:26.372Z",
+  "head": "ebd6fcb0829de6adfd1b8e460575ce7e7c1931fd",
+  "runsExported": 0
+}
