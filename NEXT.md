@@ -16,7 +16,8 @@ La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace
 la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con motivo.
 **Tiempos aparcados (Carlos, 12-23):** no se abre trabajo para bajar tiempos hasta que él lo pida; tampoco reescribir en Rust o Go.
 **Principio NAT (12-18):** guiar con meta verificable, no apretar (`docs/done/evidence/DIAG-harness-macro-astra.md`).
-Cerrado 12-24: USO.114, página de inicio del Browser como la de Orca (gates: `ui:gate browser-start` y `scripts/live/uso114-inicio.mjs`).
+Cerrado 12-24: USO.114, inicio del Browser como el de Orca (`8894951f`); USO.115, terminal fija abajo (`69c9ca02`); USO.116, ventana real del anillo de
+contexto (`603333dc`); USO.117, chat con menos texto y más vida (`a43bc2e3`; Carlos aún no lo ha visto con un turno suyo en vivo).
 
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
@@ -32,7 +33,7 @@ Cerrado 12-24: USO.114, página de inicio del Browser como la de Orca (gates: `u
    desglose (`PRUEBA6-pedido.md`; referencia 34 min). Abierto: al recrear una tarea pausada, la vieja y la que dependía de ella quedan en el
    chat; criterio visual sin web "unverified"; `ui-gate ver2-live` sin corrida completa; contexto sin medir en `agentic` y Codex
    app-server; franja vacía si Codex solo edita; sin ver en vivo que una tarea recreada conserva el permiso (solo test).
-   **USO.115 cerrado 12-24:** terminal fija abajo. **USO.117 cerrado 12-24:** chat con menos texto y más vida. **SIGUE: NORTE.2 con Carlos**; falta su sí a la lista de 9 puntos de `PLAN.md`.
+   **SIGUE: NORTE.2 con Carlos.** Falta su sí a la lista de 9 puntos de `PLAN.md` y qué web pide; proyecto nuevo y vacío en el 4242.
 5. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
 6. **Etapa 3:** VER.5 cerrado 12-23 (recall 4/10: no caza botones muertos ni textos sin criterio) → VER.5.7 cerrado 12-23 (recall 5/16) → VER.4.2 cerrado 12-23 (botones muertos: 4 de 6 y 4 de 12, 0 falsas alarmas) → VER.4.3 y VER.4 cerrados 12-24 (cada fallo con su captura) →
    VER.6.2 (antes LRN.2) medido 12-24: espera datos, sin firmas reales repetidas; se remide tras NORTE.2 (VER.6.1 cerrado 12-23). VER.5.4 y VER.5.6 cerrados 12-23. **Etapa 4:** UX.3 cerrado 12-23 (`654638cd`, `0637fa3a`, `2c1e8959`) → USO.66 cerrado 12-23. **Etapa 5:**
@@ -51,6 +52,7 @@ Cerrado 12-24: USO.114, página de inicio del Browser como la de Orca (gates: `u
 - (Carlos, 12-23: puede esperar) GO para pasar "notas de versión" (`IDEAS.md`) a `PLAN.md`; recomendación: tras el lote de arreglos.
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.2 lo toca)
+- USO.117: movimiento reducido. USO.115: que la terminal de otro proyecto siga abierta al mover esta (solo test).
 - USO.113: servidor real que arranca o se reinicia con varias pestañas, y "Reselect" entre pestañas.
 - USO.88 (cierre tras `result` con hijo en segundo plano): la corrida 9 murió por cupo antes de probarlo.
 - USO.72/73/74, USO.70.5 y LRN.3: cerrados por Sonnet sin agente real; Opus (12-03) los vio "no del todo bien".
