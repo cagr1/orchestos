@@ -226,6 +226,7 @@ export default async function chatRetryReport({ page, api, step, shot, visible, 
   )
   const failedReport = page.locator(`[data-task-id="${taskId}"][data-task-state="paused"]`)
   const reportVisible = await visible(failedReport, 60_000)
+  if (reportVisible) await failedReport.locator('[data-task-details] > summary').click()
   const failedText = (await failedReport.innerText().catch(() => 'report not visible')).trim()
   await step(
     'failed attempt report visible without reload',

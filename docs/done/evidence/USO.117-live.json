@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "uso.117",
+  "command": "node scripts/ui-gate/run.mjs thread-states turn-blocks chat-notices",
+  "exitCode": 0,
+  "startedAt": "2026-12-24T18:32:49.497Z",
+  "finishedAt": "2026-12-24T18:33:28.200Z",
+  "head": "5fb3fb71d769b66ea0591f4072cd2289a5f62ab4",
+  "runsExported": 0
+}

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 export function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(
-    () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+    () => globalThis.window?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
   )
   useEffect(() => {
     const query = window.matchMedia?.('(prefers-reduced-motion: reduce)')

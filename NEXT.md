@@ -32,13 +32,15 @@ Cerrado 12-24: USO.114, página de inicio del Browser como la de Orca (gates: `u
    desglose (`PRUEBA6-pedido.md`; referencia 34 min). Abierto: al recrear una tarea pausada, la vieja y la que dependía de ella quedan en el
    chat; criterio visual sin web "unverified"; `ui-gate ver2-live` sin corrida completa; contexto sin medir en `agentic` y Codex
    app-server; franja vacía si Codex solo edita; sin ver en vivo que una tarea recreada conserva el permiso (solo test).
-   **USO.115 cerrado 12-24:** terminal fija abajo. **SIGUE: NORTE.2 con Carlos**; falta su sí a la lista de 9 puntos de `PLAN.md`.
+   **USO.115 cerrado 12-24:** terminal fija abajo. **USO.117 cerrado 12-24:** chat con menos texto y más vida. **SIGUE: NORTE.2 con Carlos**; falta su sí a la lista de 9 puntos de `PLAN.md`.
 5. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
 6. **Etapa 3:** VER.5 cerrado 12-23 (recall 4/10: no caza botones muertos ni textos sin criterio) → VER.5.7 cerrado 12-23 (recall 5/16) → VER.4.2 cerrado 12-23 (botones muertos: 4 de 6 y 4 de 12, 0 falsas alarmas) → VER.4.3 y VER.4 cerrados 12-24 (cada fallo con su captura) →
    VER.6.2 (antes LRN.2) medido 12-24: espera datos, sin firmas reales repetidas; se remide tras NORTE.2 (VER.6.1 cerrado 12-23). VER.5.4 y VER.5.6 cerrados 12-23. **Etapa 4:** UX.3 cerrado 12-23 (`654638cd`, `0637fa3a`, `2c1e8959`) → USO.66 cerrado 12-23. **Etapa 5:**
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes
+- **Gates que ya fallaban en master (visto en USO.117, sin ítem):** `uso80-phases`, `restart-mid-run`, `chat-retry-report`, `aud25-ui`, `chat-task-undo`, `task-stop`.
+- **App de escritorio:** Carlos la quiere; propuesto paso 1 (Electron, solo su Mac) después de NORTE.2. Falta su sí para levantar la exclusión de `PLAN.md`.
 - **Aviso "OrchestOS … available":** tapa señalar, dibujar y opciones del Browser hasta cerrarlo. Propuesto a Carlos: abajo a la izquierda, sobre la
   barra lateral. Falta su sí.
 - **Investigar afuera primero, obligado por `delegate` (propuesto 12-23, falta el go de Carlos):** sin línea `Referencias:` con URLs o archivos leídos (o

@@ -31,7 +31,7 @@ const step = (seq: number, createdAt: string) => ({
 
 test('finished turns render their blocks without an entrance', () => {
   const html = renderToStaticMarkup(
-    createElement(TurnActivity, { steps: [step(1, new Date().toISOString())] }),
+    createElement(TurnActivity, { steps: [step(1, new Date().toISOString())], defaultOpen: true }),
   )
   expect(html).toContain('data-block-enter="static"')
   expect(html).not.toContain('opacity:0')
@@ -40,12 +40,20 @@ test('finished turns render their blocks without an entrance', () => {
 test('a resumed turn does not replay its steps even when they are recent', () => {
   const live = { elapsed: '1 s' }
   const resumed = renderToStaticMarkup(
-    createElement(TurnActivity, { steps: [step(1, '2026-01-01T00:00:00Z')], live }),
+    createElement(TurnActivity, {
+      steps: [step(1, '2026-01-01T00:00:00Z')],
+      live,
+      defaultOpen: true,
+    }),
   )
   expect(resumed).toContain('data-block-enter="static"')
   expect(resumed).not.toContain('opacity:0')
   const fresh = renderToStaticMarkup(
-    createElement(TurnActivity, { steps: [step(1, new Date().toISOString())], live }),
+    createElement(TurnActivity, {
+      steps: [step(1, new Date().toISOString())],
+      live,
+      defaultOpen: true,
+    }),
   )
   expect(fresh).toContain('data-block-enter="static"')
   expect(fresh).not.toContain('opacity:0')
@@ -73,12 +81,16 @@ test('streamed text replaces Thinking and the elapsed time stays outside the liv
     { ...base, seq: 3, type: 'reasoning' as const, tool: null, detail: null },
   ]
   const html = renderToStaticMarkup(
-    createElement(TurnActivity, { steps, live: { elapsed: '2 s', hasLiveText: true } }),
+    createElement(TurnActivity, {
+      steps,
+      live: { elapsed: '2 s', hasLiveText: true },
+      defaultOpen: true,
+    }),
   )
   expect(html).toContain('Thought')
   expect(html).not.toContain('data-state="open"')
   expect(html).not.toContain('Thinking')
-  expect(html).toMatch(/aria-live="polite"[^>]*>Writing<\/span>/)
+  expect(html).toMatch(/aria-live="polite"[^>]*><span[^>]*>Writing<\/span>/)
   expect(html).toContain('tabular-nums">2 s</span>')
 })
 
@@ -117,4 +129,74 @@ test('el glifo solo aparece mientras el turno está activo', () => {
   )
   expect(live).toContain('data-glyph')
   expect(live).not.toContain('data-animated')
+})
+
+const narrated = [
+  {
+    ...step(1, '2026-01-01T00:00:00Z'),
+    type: 'text' as const,
+    tool: null,
+    detail: 'Voy a leer. Leo a.',
+  },
+  step(2, '2026-01-01T00:00:00Z'),
+]
+
+test('la narración en curso se pinta una sola vez, con la actividad plegada o abierta', () => {
+  const live = { elapsed: '1 s' }
+  const closed = renderToStaticMarkup(createElement(TurnActivity, { steps: narrated, live }))
+  expect(closed).toContain('data-turn-narration="" ')
+  expect(closed.split('Leo a.').length).toBe(2)
+  expect(closed).not.toContain('Voy a leer.')
+  expect(closed).not.toContain('data-thread-tools')
+  const open = renderToStaticMarkup(
+    createElement(TurnActivity, { steps: narrated, live, defaultOpen: true }),
+  )
+  expect(open).not.toContain('data-turn-narration')
+})
+
+test('un turno sin texto final deja la última narración como respuesta, fuera de la fila', () => {
+  const html = renderToStaticMarkup(
+    createElement(TurnActivity, { steps: narrated, answerMissing: true }),
+  )
+  expect(html).toContain('data-turn-fallback')
+  expect(html).toContain('Leo a.')
+  expect(html).toContain('Activity')
+  expect(html).not.toContain('data-turn-details')
+})
+
+test('doce capturas son una miniatura', () => {
+  const shots = Array.from({ length: 12 }, (_, index) => ({
+    ...step(index + 1, '2026-01-01T00:00:00Z'),
+    tool: 'preview_screenshot',
+    output: `preview-shot:${index}.png`,
+  }))
+  const html = renderToStaticMarkup(createElement(TurnActivity, { steps: shots, projectId: 'p' }))
+  expect(html.split('data-turn-shots').length).toBe(2)
+})
+
+test('el verbo cuenta el grupo en curso y la fila sin actividad reciente queda quieta', () => {
+  const steps = [1, 2, 3].map((seq) => ({ ...step(seq, '2026-01-01T00:00:00Z'), ok: null }))
+  const html = renderToStaticMarkup(
+    createElement(TurnActivity, { steps, live: { elapsed: '1 s' } }),
+  )
+  expect(html).toContain('Reading 3 files')
+  expect(html).not.toContain('data-pulse')
+})
+
+test('un turno sin herramientas ni razonamiento no pinta fila', () => {
+  const html = renderToStaticMarkup(createElement(TurnActivity, { steps: [], workedMs: 1000 }))
+  expect(html).not.toContain('data-turn-toggle')
+  expect(html).not.toContain('Worked for')
+})
+
+test('el verbo no toma el conteo de otra herramienta del grupo', () => {
+  const steps = [
+    { ...step(1, '2026-01-01T00:00:00Z'), ok: null },
+    { ...step(2, '2026-01-01T00:00:00Z'), tool: 'WebFetch' },
+    { ...step(3, '2026-01-01T00:00:00Z'), tool: 'WebFetch' },
+  ]
+  const html = renderToStaticMarkup(
+    createElement(TurnActivity, { steps, live: { elapsed: '1 s' } }),
+  )
+  expect(html).not.toContain('2 pages')
 })

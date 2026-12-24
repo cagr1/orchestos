@@ -35,6 +35,7 @@ import {
   noteLocalSend,
   noteStreamed,
 } from '../thread/entrance'
+import { FileLinksScope } from '../thread/FileLinksScope'
 import { ProjectGitNotice } from '../thread/ProjectGitNotice'
 import { SessionMessageCard } from '../thread/SessionMessageCard'
 import { StoppedResponse } from '../thread/StoppedResponse'
@@ -420,97 +421,207 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
   }
 
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="flex-1 flex flex-col h-full text-app overflow-hidden relative">
-        {/* Scrollable messages container */}
-        <div
-          ref={scrollContainerRef}
-          className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 [mask-image:linear-gradient(to_bottom,transparent,#000_32px)]"
-        >
-          <div ref={contentRef}>
-            {messages.length === 0 ? (
-              <ThreadEmpty title={projectName || 'Chat'}>
-                {profile?.codes === null && (
-                  <div className="mt-4 rounded-card border border-app bg-app-surface p-4 space-y-3">
-                    <p className="text-sm font-medium text-app">Do you write code?</p>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        size="compact"
-                        disabled={profile.saving}
-                        onClick={() => void profile.save(true)}
-                      >
-                        I write code
-                      </Button>
-                      <Button
-                        size="compact"
-                        variant="secondary"
-                        disabled={profile.saving}
-                        onClick={() => void profile.save(false)}
-                      >
-                        I don't write code
-                      </Button>
+    <FileLinksScope projectId={thread?.projectId}>
+      <MotionConfig reducedMotion="user">
+        <div className="flex-1 flex flex-col h-full text-app overflow-hidden relative">
+          {/* Scrollable messages container */}
+          <div
+            ref={scrollContainerRef}
+            className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 [mask-image:linear-gradient(to_bottom,transparent,#000_32px)]"
+          >
+            <div ref={contentRef}>
+              {messages.length === 0 ? (
+                <ThreadEmpty title={projectName || 'Chat'}>
+                  {profile?.codes === null && (
+                    <div className="mt-4 rounded-card border border-app bg-app-surface p-4 space-y-3">
+                      <p className="text-sm font-medium text-app">Do you write code?</p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="compact"
+                          disabled={profile.saving}
+                          onClick={() => void profile.save(true)}
+                        >
+                          I write code
+                        </Button>
+                        <Button
+                          size="compact"
+                          variant="secondary"
+                          disabled={profile.saving}
+                          onClick={() => void profile.save(false)}
+                        >
+                          I don't write code
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                )}
-                {profile?.error && (
-                  <p role="alert" className="mt-2 text-sm text-rose-400">
-                    {profile?.error}
-                  </p>
-                )}
-              </ThreadEmpty>
-            ) : (
-              <div
-                data-ff
-                data-thread-root
-                className="max-w-3xl lg:max-w-4xl mx-auto flex flex-col gap-2"
-              >
-                {messages
-                  .filter((msg) => msg.origin !== 'task-event' && !taskCards.hidden.has(msg.id))
-                  .map((msg) => {
-                    const isUser = msg.role === 'user'
+                  )}
+                  {profile?.error && (
+                    <p role="alert" className="mt-2 text-sm text-rose-400">
+                      {profile?.error}
+                    </p>
+                  )}
+                </ThreadEmpty>
+              ) : (
+                <div
+                  data-ff
+                  data-thread-root
+                  className="max-w-3xl lg:max-w-4xl mx-auto flex flex-col gap-2"
+                >
+                  {messages
+                    .filter((msg) => msg.origin !== 'task-event' && !taskCards.hidden.has(msg.id))
+                    .map((msg) => {
+                      const isUser = msg.role === 'user'
 
-                    if (isUser) {
+                      if (isUser) {
+                        return (
+                          <ChatMessage
+                            key={msg.id}
+                            from="user"
+                            time={msg.timestamp}
+                            {...sentMotionProps(entranceOf(msg.id))}
+                            data-entered={entranceOf(msg.id)}
+                            layout={false}
+                            className="max-w-2xl select-text"
+                            actions={
+                              <>
+                                <Tooltip content="Copy">
+                                  <button
+                                    type="button"
+                                    onClick={() => void copyMessage(msg.id, msg.content)}
+                                    className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
+                                    aria-label="Copy"
+                                  >
+                                    <IconSwap
+                                      active={copiedMessageId === msg.id}
+                                      on={<Check className="w-3 h-3" />}
+                                      off={<Copy className="w-3 h-3" />}
+                                    />
+                                  </button>
+                                </Tooltip>
+                                {projectExists && (
+                                  <button
+                                    type="button"
+                                    disabled={working || rewinding}
+                                    onClick={() =>
+                                      sessionId &&
+                                      setEditing({
+                                        sessionId,
+                                        messageId: Number(msg.id),
+                                        text: msg.content,
+                                      })
+                                    }
+                                    className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
+                                  >
+                                    Edit
+                                  </button>
+                                )}
+                                {thread?.projectId && projectExists && (
+                                  <Tooltip content="Remember">
+                                    <button
+                                      type="button"
+                                      aria-label="Remember"
+                                      className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
+                                      onClick={() =>
+                                        setRememberMessage({
+                                          id: msg.id,
+                                          content: msg.content,
+                                          sessionId: thread.id,
+                                        })
+                                      }
+                                    >
+                                      <BookmarkPlus className="w-3 h-3" />
+                                    </button>
+                                  </Tooltip>
+                                )}
+                              </>
+                            }
+                          >
+                            {/* Attachments if any */}
+                            {msg.attachments && msg.attachments.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 mb-2">
+                                {msg.attachments.map((att) =>
+                                  att.file ? (
+                                    att.name ? (
+                                      <Tooltip content={att.name} key={att.id}>
+                                        <div data-attachment-name={att.name}>
+                                          <FileThumbnail file={att.file} size={64} />
+                                        </div>
+                                      </Tooltip>
+                                    ) : (
+                                      <div key={att.id} data-attachment-name={att.name}>
+                                        <FileThumbnail file={att.file} size={64} />
+                                      </div>
+                                    )
+                                  ) : (
+                                    <div
+                                      key={att.id}
+                                      data-attachment-name={att.name}
+                                      className="flex items-center gap-1.5 px-2 py-0.5 rounded-control bg-app-bg border border-app text-[11px] text-app font-mono"
+                                    >
+                                      <FileText className="w-3 h-3 text-app-accent" />
+                                      <span>{att.name}</span>
+                                    </div>
+                                  ),
+                                )}
+                              </div>
+                            )}
+
+                            {editing?.sessionId === sessionId &&
+                            editing.messageId === Number(msg.id) ? (
+                              <InlineMessageEditor
+                                value={editing.text}
+                                onChange={(text) => setEditing({ ...editing, text })}
+                                onCancel={() => setEditing(null)}
+                                onSend={() => void editMessage()}
+                                sendDisabled={!editing.text.trim() || working || rewinding}
+                              />
+                            ) : (
+                              msg.content
+                            )}
+                          </ChatMessage>
+                        )
+                      }
+
+                      // Assistant message
+                      const card = taskCards.byTask.get(msg.taskId ?? '')
+                      const showCard = card?.anchorId === msg.id ? card : undefined
+                      const visibleAnswer =
+                        !showCard || showCard.showAnchorText
+                          ? answerText(
+                              showCard ? showCard.anchorText : msg.content,
+                              msg.steps ?? [],
+                            )
+                          : ''
+                      const copyText = showCard
+                        ? visibleAnswer
+                        : answerCopyText(msg.content, visibleAnswer)
                       return (
                         <ChatMessage
                           key={msg.id}
-                          from="user"
+                          from="assistant"
+                          data-turn-id={msg.turnId}
+                          data-settled={msg.turnId ? msg.settled?.outcome : undefined}
                           time={msg.timestamp}
-                          {...sentMotionProps(entranceOf(msg.id))}
+                          {...motionProps(entranceOf(msg.id))}
                           data-entered={entranceOf(msg.id)}
                           layout={false}
-                          className="max-w-2xl select-text"
+                          className="max-w-full w-full select-text"
                           actions={
                             <>
-                              <Tooltip content="Copy">
-                                <button
-                                  type="button"
-                                  onClick={() => void copyMessage(msg.id, msg.content)}
-                                  className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
-                                  aria-label="Copy"
-                                >
-                                  <IconSwap
-                                    active={copiedMessageId === msg.id}
-                                    on={<Check className="w-3 h-3" />}
-                                    off={<Copy className="w-3 h-3" />}
-                                  />
-                                </button>
-                              </Tooltip>
-                              {projectExists && (
-                                <button
-                                  type="button"
-                                  disabled={working || rewinding}
-                                  onClick={() =>
-                                    sessionId &&
-                                    setEditing({
-                                      sessionId,
-                                      messageId: Number(msg.id),
-                                      text: msg.content,
-                                    })
-                                  }
-                                  className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
-                                >
-                                  Edit
-                                </button>
+                              {visibleAnswer && (
+                                <Tooltip content="Copy">
+                                  <button
+                                    type="button"
+                                    onClick={() => void copyMessage(msg.id, copyText)}
+                                    className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
+                                    aria-label="Copy"
+                                  >
+                                    <IconSwap
+                                      active={copiedMessageId === msg.id}
+                                      on={<Check className="w-3 h-3" />}
+                                      off={<Copy className="w-3 h-3" />}
+                                    />
+                                  </button>
+                                </Tooltip>
                               )}
                               {thread?.projectId && projectExists && (
                                 <Tooltip content="Remember">
@@ -533,354 +644,252 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                             </>
                           }
                         >
-                          {/* Attachments if any */}
-                          {msg.attachments && msg.attachments.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 mb-2">
-                              {msg.attachments.map((att) =>
-                                att.file ? (
-                                  att.name ? (
-                                    <Tooltip content={att.name} key={att.id}>
-                                      <div data-attachment-name={att.name}>
-                                        <FileThumbnail file={att.file} size={64} />
-                                      </div>
-                                    </Tooltip>
-                                  ) : (
-                                    <div key={att.id} data-attachment-name={att.name}>
-                                      <FileThumbnail file={att.file} size={64} />
-                                    </div>
-                                  )
-                                ) : (
-                                  <div
-                                    key={att.id}
-                                    data-attachment-name={att.name}
-                                    className="flex items-center gap-1.5 px-2 py-0.5 rounded-control bg-app-bg border border-app text-[11px] text-app font-mono"
-                                  >
-                                    <FileText className="w-3 h-3 text-app-accent" />
-                                    <span>{att.name}</span>
-                                  </div>
-                                ),
-                              )}
+                          {((msg.steps?.length ?? 0) > 0 || msg.workedMs !== undefined) && (
+                            <div className="mb-3 whitespace-normal">
+                              <TurnActivity
+                                steps={msg.steps ?? []}
+                                projectId={thread?.projectId}
+                                projectPath={projectPath}
+                                workedMs={msg.workedMs}
+                                answerMissing={
+                                  !visibleAnswer && (!showCard || showCard.showAnchorText)
+                                }
+                                failed={Boolean(msg.settled && msg.settled.outcome !== 'completed')}
+                                fresh={entranceOf(msg.id) !== 'static'}
+                              />
                             </div>
                           )}
-
-                          {editing?.sessionId === sessionId &&
-                          editing.messageId === Number(msg.id) ? (
-                            <InlineMessageEditor
-                              value={editing.text}
-                              onChange={(text) => setEditing({ ...editing, text })}
-                              onCancel={() => setEditing(null)}
-                              onSend={() => void editMessage()}
-                              sendDisabled={!editing.text.trim() || working || rewinding}
+                          {(msg.notices?.length ?? 0) > 0 && (
+                            <ThreadThinking
+                              active={false}
+                              label=""
+                              steps={[]}
+                              notices={msg.notices}
                             />
-                          ) : (
-                            msg.content
+                          )}
+                          {visibleAnswer && (
+                            <ThreadMarkdown text={visibleAnswer} streaming={false} />
+                          )}
+                          {msg.documents && msg.documents.length > 0 && thread && (
+                            <div className="flex flex-wrap gap-2 mt-3">
+                              {msg.documents.map((file) => (
+                                <div
+                                  key={file.path}
+                                  className="flex items-center gap-3 p-3 rounded-control border border-app bg-app-bg"
+                                >
+                                  <FileText className="w-4 h-4 text-app-accent" />
+                                  <div className="min-w-0">
+                                    <div className="text-sm text-app truncate">{file.name}</div>
+                                    <div className="text-xs text-app-muted">
+                                      {file.size.toLocaleString()} B
+                                    </div>
+                                  </div>
+                                  <Button
+                                    size="compact"
+                                    variant="secondary"
+                                    onClick={() => {
+                                      setDocumentError(null)
+                                      void downloadChatDocument(
+                                        thread.id,
+                                        file.path,
+                                        file.name,
+                                      ).catch((error: unknown) => {
+                                        setDocumentError(
+                                          error instanceof Error ? error.message : String(error),
+                                        )
+                                      })
+                                    }}
+                                  >
+                                    Download
+                                  </Button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          {onOpenDev && turnOffersOpenDev(msg.steps) && (
+                            <Button size="compact" variant="secondary" onClick={onOpenDev}>
+                              Open in Dev
+                            </Button>
+                          )}
+                          <StoppedResponse stopped={msg.stopped} />
+                          {msg.sessionMessage && (
+                            <SessionMessageCard
+                              key={msg.sessionMessage.id}
+                              message={msg.sessionMessage}
+                            />
+                          )}
+                          {showCard && (
+                            <TaskCard
+                              codes={profile?.codes}
+                              card={showCard}
+                              activeRunId={tasks.find((task) => task.id === showCard.taskId)?.runId}
+                              approvals={
+                                approvals[
+                                  tasks.find((task) => task.id === showCard.taskId)?.runId ?? ''
+                                ] ?? []
+                              }
+                              projectId={thread?.projectId}
+                              error={
+                                taskActionErrors[showCard.taskId] ??
+                                reportActionErrors[showCard.actionKey]
+                              }
+                              busy={Boolean(busyReportActions[showCard.actionKey])}
+                              onApprove={() =>
+                                void Promise.resolve(onApproveHeldTask?.(showCard.taskId)).catch(
+                                  (error: unknown) =>
+                                    setTaskActionErrors((prev) => ({
+                                      ...prev,
+                                      [showCard.taskId]:
+                                        error instanceof Error ? error.message : String(error),
+                                    })),
+                                )
+                              }
+                              onReject={() =>
+                                void Promise.resolve(onRejectHeldTask?.(showCard.taskId)).catch(
+                                  (error: unknown) =>
+                                    setTaskActionErrors((prev) => ({
+                                      ...prev,
+                                      [showCard.taskId]:
+                                        error instanceof Error ? error.message : String(error),
+                                    })),
+                                )
+                              }
+                              onViewEvidence={(runId) =>
+                                runReportAction(showCard.actionKey, () => onViewEvidence?.(runId))
+                              }
+                              onApply={() =>
+                                runReportAction(showCard.actionKey, () =>
+                                  onApplyTask?.(showCard.taskId),
+                                )
+                              }
+                              onRetry={() =>
+                                runReportAction(showCard.actionKey, () =>
+                                  onRetryTask?.(showCard.taskId),
+                                )
+                              }
+                              onCommit={(files) =>
+                                runReportAction(showCard.actionKey, () =>
+                                  onCommitRunTask?.(showCard.taskId, files),
+                                )
+                              }
+                            />
                           )}
                         </ChatMessage>
                       )
-                    }
-
-                    // Assistant message
-                    const card = taskCards.byTask.get(msg.taskId ?? '')
-                    const showCard = card?.anchorId === msg.id ? card : undefined
-                    const visibleAnswer =
-                      !showCard || showCard.showAnchorText
-                        ? answerText(showCard ? showCard.anchorText : msg.content, msg.steps ?? [])
-                        : ''
-                    const copyText = showCard
-                      ? visibleAnswer
-                      : answerCopyText(msg.content, visibleAnswer)
-                    return (
-                      <ChatMessage
-                        key={msg.id}
-                        from="assistant"
-                        data-turn-id={msg.turnId}
-                        data-settled={msg.turnId ? msg.settled?.outcome : undefined}
-                        time={msg.timestamp}
-                        {...motionProps(entranceOf(msg.id))}
-                        data-entered={entranceOf(msg.id)}
-                        layout={false}
-                        className="max-w-full w-full select-text"
-                        actions={
-                          <>
-                            {visibleAnswer && (
-                              <Tooltip content="Copy">
-                                <button
-                                  type="button"
-                                  onClick={() => void copyMessage(msg.id, copyText)}
-                                  className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
-                                  aria-label="Copy"
-                                >
-                                  <IconSwap
-                                    active={copiedMessageId === msg.id}
-                                    on={<Check className="w-3 h-3" />}
-                                    off={<Copy className="w-3 h-3" />}
-                                  />
-                                </button>
-                              </Tooltip>
-                            )}
-                            {thread?.projectId && projectExists && (
-                              <Tooltip content="Remember">
-                                <button
-                                  type="button"
-                                  aria-label="Remember"
-                                  className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
-                                  onClick={() =>
-                                    setRememberMessage({
-                                      id: msg.id,
-                                      content: msg.content,
-                                      sessionId: thread.id,
-                                    })
-                                  }
-                                >
-                                  <BookmarkPlus className="w-3 h-3" />
-                                </button>
-                              </Tooltip>
-                            )}
-                          </>
-                        }
+                    })}
+                  {working && !liveTurn?.settled && (
+                    <div key={sessionId}>
+                      <TurnActivity
+                        projectId={thread?.projectId}
+                        projectPath={projectPath}
+                        steps={liveTurn?.steps ?? []}
+                        live={{
+                          elapsed: formatElapsed(
+                            nowMs - (liveTurn ? parseDbTime(liveTurn.createdAt) : workStartedAt),
+                          ),
+                          hasLiveText: Boolean(liveAnswer.trim()),
+                          textLength: liveAnswer.length,
+                        }}
                       >
-                        {((msg.steps?.length ?? 0) > 0 || msg.workedMs !== undefined) && (
-                          <div className="mb-3 whitespace-normal">
-                            <TurnActivity
-                              steps={msg.steps ?? []}
-                              projectId={thread?.projectId}
-                              projectPath={projectPath}
-                              workedMs={msg.workedMs}
-                            />
-                          </div>
+                        {liveAnswer && (
+                          <ChatMessage
+                            from="assistant"
+                            {...motionProps(liveMode.current ?? 'static')}
+                            data-entered={liveMode.current ?? 'static'}
+                            layout={false}
+                            className="max-w-full w-full select-text"
+                          >
+                            <ThreadMarkdown text={liveAnswer} streaming />
+                          </ChatMessage>
                         )}
-                        {(msg.notices?.length ?? 0) > 0 && (
-                          <ThreadThinking
-                            active={false}
-                            label=""
-                            steps={[]}
-                            notices={msg.notices}
-                          />
-                        )}
-                        {visibleAnswer && <ThreadMarkdown text={visibleAnswer} streaming={false} />}
-                        {msg.documents && msg.documents.length > 0 && thread && (
-                          <div className="flex flex-wrap gap-2 mt-3">
-                            {msg.documents.map((file) => (
-                              <div
-                                key={file.path}
-                                className="flex items-center gap-3 p-3 rounded-control border border-app bg-app-bg"
-                              >
-                                <FileText className="w-4 h-4 text-app-accent" />
-                                <div className="min-w-0">
-                                  <div className="text-sm text-app truncate">{file.name}</div>
-                                  <div className="text-xs text-app-muted">
-                                    {file.size.toLocaleString()} B
-                                  </div>
-                                </div>
-                                <Button
-                                  size="compact"
-                                  variant="secondary"
-                                  onClick={() => {
-                                    setDocumentError(null)
-                                    void downloadChatDocument(
-                                      thread.id,
-                                      file.path,
-                                      file.name,
-                                    ).catch((error: unknown) => {
-                                      setDocumentError(
-                                        error instanceof Error ? error.message : String(error),
-                                      )
-                                    })
-                                  }}
-                                >
-                                  Download
-                                </Button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        {onOpenDev && turnOffersOpenDev(msg.steps) && (
-                          <Button size="compact" variant="secondary" onClick={onOpenDev}>
-                            Open in Dev
-                          </Button>
-                        )}
-                        <StoppedResponse stopped={msg.stopped} />
-                        {msg.sessionMessage && (
-                          <SessionMessageCard
-                            key={msg.sessionMessage.id}
-                            message={msg.sessionMessage}
-                          />
-                        )}
-                        {showCard && (
-                          <TaskCard
-                            codes={profile?.codes}
-                            card={{
-                              ...showCard,
-                              resume: tasks.find((task) => task.id === showCard.taskId)?.resume,
-                              state:
-                                tasks.find((task) => task.id === showCard.taskId)?.status === 'done'
-                                  ? 'done'
-                                  : tasks.find((task) => task.id === showCard.taskId)?.status ===
-                                      'running'
-                                    ? 'running'
-                                    : showCard.state,
-                            }}
-                            activeRunId={tasks.find((task) => task.id === showCard.taskId)?.runId}
-                            approvals={
-                              approvals[
-                                tasks.find((task) => task.id === showCard.taskId)?.runId ?? ''
-                              ] ?? []
-                            }
-                            projectId={thread?.projectId}
-                            error={
-                              taskActionErrors[showCard.taskId] ??
-                              reportActionErrors[showCard.actionKey]
-                            }
-                            busy={Boolean(busyReportActions[showCard.actionKey])}
-                            onApprove={() =>
-                              void Promise.resolve(onApproveHeldTask?.(showCard.taskId)).catch(
-                                (error: unknown) =>
-                                  setTaskActionErrors((prev) => ({
-                                    ...prev,
-                                    [showCard.taskId]:
-                                      error instanceof Error ? error.message : String(error),
-                                  })),
-                              )
-                            }
-                            onReject={() =>
-                              void Promise.resolve(onRejectHeldTask?.(showCard.taskId)).catch(
-                                (error: unknown) =>
-                                  setTaskActionErrors((prev) => ({
-                                    ...prev,
-                                    [showCard.taskId]:
-                                      error instanceof Error ? error.message : String(error),
-                                  })),
-                              )
-                            }
-                            onViewEvidence={(runId) =>
-                              runReportAction(showCard.actionKey, () => onViewEvidence?.(runId))
-                            }
-                            onApply={() =>
-                              runReportAction(showCard.actionKey, () =>
-                                onApplyTask?.(showCard.taskId),
-                              )
-                            }
-                            onRetry={() =>
-                              runReportAction(showCard.actionKey, () =>
-                                onRetryTask?.(showCard.taskId),
-                              )
-                            }
-                            onCommit={(files) =>
-                              runReportAction(showCard.actionKey, () =>
-                                onCommitRunTask?.(showCard.taskId, files),
-                              )
-                            }
-                          />
-                        )}
-                      </ChatMessage>
-                    )
-                  })}
-                {working && !liveTurn?.settled && (
-                  <div key={sessionId}>
-                    <TurnActivity
-                      projectId={thread?.projectId}
-                      projectPath={projectPath}
-                      steps={liveTurn?.steps ?? []}
-                      live={{
-                        elapsed: formatElapsed(
-                          nowMs - (liveTurn ? parseDbTime(liveTurn.createdAt) : workStartedAt),
-                        ),
-                        hasLiveText: Boolean(liveAnswer.trim()),
-                      }}
-                    >
-                      {liveAnswer && (
-                        <ChatMessage
-                          from="assistant"
-                          {...motionProps(liveMode.current ?? 'static')}
-                          data-entered={liveMode.current ?? 'static'}
-                          layout={false}
-                          className="max-w-full w-full select-text"
-                        >
-                          <ThreadMarkdown text={liveAnswer} streaming />
-                        </ChatMessage>
+                      </TurnActivity>
+                      {liveTurn?.steps.some(
+                        (step) => step.notice && step.notice.kind !== 'no-response',
+                      ) && (
+                        <ThreadThinking
+                          active={false}
+                          label=""
+                          steps={[]}
+                          notices={liveTurn.steps.flatMap((step) =>
+                            step.notice ? [step.notice] : [],
+                          )}
+                        />
                       )}
-                    </TurnActivity>
-                    {liveTurn?.steps.some(
-                      (step) => step.notice && step.notice.kind !== 'no-response',
-                    ) && (
-                      <ThreadThinking
-                        active={false}
-                        label=""
-                        steps={[]}
-                        notices={liveTurn.steps.flatMap((step) =>
-                          step.notice ? [step.notice] : [],
-                        )}
-                      />
-                    )}
-                  </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            {sendError && (
+              <div className="mx-auto max-w-3xl text-sm text-app-error" role="alert">
+                {sendError}
+                {sendNotice?.detail && (
+                  <details className="mt-2 text-muted-foreground">
+                    <summary className="cursor-pointer text-xs">Details</summary>
+                    <pre className="whitespace-pre-wrap break-words text-xs">
+                      {sendNotice.detail}
+                    </pre>
+                  </details>
                 )}
               </div>
             )}
           </div>
-          {sendError && (
-            <div className="mx-auto max-w-3xl text-sm text-app-error" role="alert">
-              {sendError}
-              {sendNotice?.detail && (
-                <details className="mt-2 text-muted-foreground">
-                  <summary className="cursor-pointer text-xs">Details</summary>
-                  <pre className="whitespace-pre-wrap break-words text-xs">{sendNotice.detail}</pre>
-                </details>
-              )}
+
+          {thread?.projectId && projectExists && (
+            <ProjectGitNotice
+              key={`${thread.projectId}:${sessionId}`}
+              projectId={thread.projectId}
+            />
+          )}
+          {/* Shared Composer (Nothing under composer: no status line) */}
+          {documentError && (
+            <div role="alert" className="px-3 text-sm text-app-muted">
+              {documentError}
             </div>
           )}
-        </div>
-
-        {thread?.projectId && projectExists && (
-          <ProjectGitNotice key={`${thread.projectId}:${sessionId}`} projectId={thread.projectId} />
-        )}
-        {/* Shared Composer (Nothing under composer: no status line) */}
-        {documentError && (
-          <div role="alert" className="px-3 text-sm text-app-muted">
-            {documentError}
+          <div
+            ref={composerRegionRef}
+            data-composer-region
+            data-permission-mode={thread?.projectId ? permissions?.mode : undefined}
+            className="p-3 flex-shrink-0"
+          >
+            <div className="max-w-3xl lg:max-w-4xl mx-auto">
+              <AgentComposer
+                mode={mode}
+                language={language}
+                onSendMessage={handleSendFromComposer}
+                hasProject={!!thread?.projectId}
+                projectId={thread?.projectId ?? undefined}
+                contextSessionId={sessionId}
+                defaultModel={initialModel}
+                defaultEffort={initialEffort}
+                defaultCli={cliId}
+                orchestratorLoading={
+                  orchestrator === undefined || (!thread && defaultAgent === undefined)
+                }
+                busy={working || rewinding}
+                onStop={stop.onStop}
+                stopping={stop.stopping}
+                onSlashCommand={onSlashCommand}
+                onSelectionChange={(_cli, model) => setComposerModel(model)}
+              />
+            </div>
           </div>
-        )}
-        <div
-          ref={composerRegionRef}
-          data-composer-region
-          data-permission-mode={thread?.projectId ? permissions?.mode : undefined}
-          className="p-3 flex-shrink-0"
-        >
-          <div className="max-w-3xl lg:max-w-4xl mx-auto">
-            <AgentComposer
-              mode={mode}
-              language={language}
-              onSendMessage={handleSendFromComposer}
-              hasProject={!!thread?.projectId}
-              projectId={thread?.projectId ?? undefined}
-              contextSessionId={sessionId}
-              defaultModel={initialModel}
-              defaultEffort={initialEffort}
-              defaultCli={cliId}
-              orchestratorLoading={
-                orchestrator === undefined || (!thread && defaultAgent === undefined)
-              }
-              busy={working || rewinding}
-              onStop={stop.onStop}
-              stopping={stop.stopping}
-              onSlashCommand={onSlashCommand}
-              onSelectionChange={(_cli, model) => setComposerModel(model)}
+        </div>
+        {rememberMessage &&
+          rememberMessage.sessionId === sessionId &&
+          thread?.projectId &&
+          sessionId && (
+            <RememberDialog
+              key={`${sessionId}:${rememberMessage.id}`}
+              projectId={thread.projectId}
+              sessionId={sessionId}
+              messageId={rememberMessage.id}
+              content={rememberMessage.content}
+              onClose={() => setRememberMessage(null)}
             />
-          </div>
-        </div>
-      </div>
-      {rememberMessage &&
-        rememberMessage.sessionId === sessionId &&
-        thread?.projectId &&
-        sessionId && (
-          <RememberDialog
-            key={`${sessionId}:${rememberMessage.id}`}
-            projectId={thread.projectId}
-            sessionId={sessionId}
-            messageId={rememberMessage.id}
-            content={rememberMessage.content}
-            onClose={() => setRememberMessage(null)}
-          />
-        )}
-    </MotionConfig>
+          )}
+      </MotionConfig>
+    </FileLinksScope>
   )
 }

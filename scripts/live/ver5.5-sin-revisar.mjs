@@ -152,11 +152,9 @@ try {
     const task = tasks.find((item) => item.title === title)
     const label = page.locator('[data-task-state-label]')
     for (let index = 0; index < (await label.count()); index++) {
-      const box = label
-        .nth(index)
-        .locator('xpath=ancestor::*[.//button[@aria-label="Copy task id"]][1]')
+      const box = label.nth(index).locator('xpath=ancestor::*[@data-task-card][1]')
+      if ((await box.locator('[data-task-name]').innerText()).trim() !== title) continue
       const text = await box.innerText()
-      if (text.split('\n')[0].trim() !== title) continue
       await box.scrollIntoViewIfNeeded()
       await box.screenshot({ path: path.join(shots, `ver55-${task?.id ?? index}.png`) })
       return { title, state: await label.nth(index).innerText(), text: text.slice(0, 400) }

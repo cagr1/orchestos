@@ -89,6 +89,7 @@ const ChatMessage = forwardRef<HTMLDivElement, ChatMessageProps>(
               isUser
                 ? cn(
                     shape.bg,
+                    "wrap-anywhere",
                     compact ? "px-3" : "px-3.5",
                     // `text-pretty` is reserved for settled user bubbles. On the
                     // assistant reply it's left off on purpose: `text-wrap: pretty`

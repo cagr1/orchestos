@@ -1572,3 +1572,17 @@ Movidos desde `PLAN.md` el 2026-12-15.
   Límites: `ui:gate shell-look` se corta antes del anillo por el fallo ya conocido del separador; si Codex cambia una ventana, un chat viejo la corrige en su turno siguiente.
   Texto visible: `Model max` — sin él no se sabe qué es la segunda cifra.
   Ejecutado por: claude-opus-5-6 · qa (Codex): 3 hallazgos, 1 corregido, 2 descartados (se corrigen solos con la respuesta o el turno siguiente)
+
+- [x] **USO.117 — El chat dice qué pasa con el pedido, con menos texto y más vida.** (Cerrado 2026-12-24; GO de Carlos ese día, excepción al alcance)
+  Referencias leídas en código: T3 y Orca; documentación de Claude Code Desktop; segunda opinión de Astra 6.3. Hijos USO.117.1–.5.
+  Estado: una tarea sin confirmar no sale en marcha y una que espera a otra fallida dice `Blocked by`. Turno: toda la actividad en una fila que se abre;
+  en vivo, verbo con conteo y la última frase. En Dev la narración salía dos veces si el turno creaba una tarea. Tarjeta: fallo en lenguaje normal, lo
+  técnico en `Details`; copiar entrega el pedido o el error, no el id. Capturas: una miniatura con contador y galería. Rutas existentes y webs, enlaces.
+  Movimiento: pulso solo con actividad en los últimos 10 s, ✓ o ! al terminar, apertura de 180 ms; nada con movimiento reducido.
+  Gate en vivo: navegador real sobre una copia de los chats de Carlos: el texto visible de prueba6 baja de 16 590 a 3 594 caracteres; copiar, galería y
+  abrir archivo comprobados — `docs/done/evidence/USO.117-antes.png`, `USO.117-despues.png`, `docs/done/evidence/USO.117-live.json`.
+  `ui:gate`: thread-states 311/311, chat-turn-details 35/35, chat-streaming 27/27, dev-session-tabs 65/65, turn-blocks, chat-notices.
+  Límites: el movimiento reducido no tiene test propio; un archivo nuevo tarda hasta 15 s en volverse enlace; la línea junto al compositor no se hizo porque
+  `LiveAgentsStrip` ya lista las tareas en marcha.
+  Texto visible: `Details`, `Activity`, `Checking…`, `Waiting for`, `Blocked by`, `Full access` y una frase por tipo de fallo — sustituyen texto más largo.
+  Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 (specs y correcciones) · qa (Codex): 9 hallazgos, 5 corregidos, 4 descartados · Spec: docs/specs/USO.117-a.md

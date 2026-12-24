@@ -283,3 +283,38 @@ export function turnOffersOpenDev(steps: TimelineStep[] = []): boolean {
       (step.tool === 'open_in_dev' || step.tool === 'mcp__orchestos__open_in_dev'),
   )
 }
+
+const countNouns: Record<ToolCategory, string> = {
+  commands: 'commands',
+  edits: 'files',
+  reads: 'files',
+  searches: 'times',
+  web: 'pages',
+  other: 'tools',
+}
+
+/** «3 files» cuando el grupo en curso lleva más de una herramienta del mismo tipo. */
+export function currentGroupCount(
+  segments: readonly ActivitySegment[],
+  verb: string,
+): string | undefined {
+  const group = segments.at(-1)
+  const last = group?.kind === 'tools' ? group.items.at(-1) : undefined
+  if (group?.kind !== 'tools' || !last) return undefined
+  const category = toolCategory(last.tool)
+  // El verbo sale de la herramienta pendiente, que puede no ser la última del grupo.
+  if (activityVerbs[category] !== verb && !(verb === 'Browsing' && category === 'web'))
+    return undefined
+  const count = group.summary[category]
+  return count > 1 ? `${count} ${countNouns[category]}` : undefined
+}
+
+export function lastSentence(text: string): string {
+  return (
+    text
+      .split(/(?<=[.!?])\s+|\n+/)
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .at(-1) ?? ''
+  )
+}

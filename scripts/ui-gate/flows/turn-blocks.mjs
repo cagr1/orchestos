@@ -40,6 +40,10 @@ async function installBlockObserver(page) {
       for (const record of records) {
         for (const node of record.addedNodes) {
           if (!(node instanceof Element)) continue
+          // USO.117 — los bloques viven en la fila plegada del turno en curso: se abre al aparecer.
+          document
+            .querySelector('[data-thread-working] [data-turn-toggle][aria-expanded="false"]')
+            ?.click()
           if (node.matches(sent)) noteSend(node)
           for (const inner of node.querySelectorAll(sent)) noteSend(inner)
           if (node.hasAttribute('data-block-enter')) note(node)

@@ -21,7 +21,7 @@ const STATES = [
   'task-held',
   'task-running',
   'task-failed',
-  'task-blocked',
+  'task-pending',
   'task-done',
 ]
 
@@ -227,13 +227,13 @@ export default async function threadStates({ page, base, step, shot, visible, co
       // USO.49: failed cards offer Retry.
       'task-failed': {
         state: 'failed',
-        label: 'Failed',
+        label: "The task didn't finish.",
         actions: ['Retry'],
         earlier: 1,
       },
-      'task-blocked': {
-        state: 'blocked',
-        label: 'Uncommitted changes',
+      'task-pending': {
+        state: 'pending',
+        label: 'Pending',
         actions: ['Commit & Run'],
         earlier: 0,
       },
@@ -263,6 +263,8 @@ export default async function threadStates({ page, base, step, shot, visible, co
         Boolean(taskId) && !cardText.includes(taskId),
         `${themeName}: ${id} innerText has no task id`,
       )
+      const details = card.locator('[data-task-details]')
+      await details.locator(':scope > summary').click()
       const copy = card.getByRole('button', { name: 'Copy task id' })
       // Foco de teclado: Radix abre el tooltip sin depender de la trayectoria del puntero entre tarjetas.
       await copy.focus()

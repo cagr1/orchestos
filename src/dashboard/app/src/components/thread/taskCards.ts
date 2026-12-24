@@ -1,7 +1,16 @@
 import type { PendingApproval } from '../../api/runs'
+import { failureSentence } from '../../lib/failureKind'
 import type { ChatMessage, ChatThread, ProjectItem, TaskItem } from '../../types/orchestos'
 
-export type TaskCardState = 'paused' | 'held' | 'queued' | 'running' | 'failed' | 'pending' | 'done'
+export type TaskCardState =
+  | 'paused'
+  | 'held'
+  | 'queued'
+  | 'running'
+  | 'failed'
+  | 'pending'
+  | 'done'
+  | 'unknown'
 
 export interface TaskCardReport {
   diagnosis?: NonNullable<ChatMessage['taskReport']>['diagnosis']
@@ -27,6 +36,10 @@ export interface TaskCardReport {
 export interface TaskCardData {
   retryReason?: string | null
   resume?: TaskItem['resume']
+  failureKind?: TaskItem['failureKind']
+  /** Inicio del intento en curso, tal como lo guarda el servidor. */
+  startedAt?: string | null
+  waitingFor?: { name: string; blocked: boolean }
   taskId: string
   anchorId: string
   /** Nombre dado a `create_task`; las tareas antiguas no lo tienen. */
@@ -70,7 +83,10 @@ function stripCreatedNotice(content: string, taskId: string): string {
 export function buildTaskCards(
   messages: ChatMessage[],
   busyMessageIds: Record<string, boolean> = {},
-  tasks: readonly Pick<TaskItem, 'id' | 'title' | 'depends_on' | 'description' | 'status'>[] = [],
+  tasks: readonly (Pick<TaskItem, 'id' | 'title' | 'depends_on' | 'description' | 'status'> &
+    Partial<
+      Pick<TaskItem, 'resume' | 'retryReason' | 'failureKind' | 'launch' | 'lastRunAt'>
+    >)[] = [],
 ): TaskCards {
   const byTask = new Map<string, TaskCardData>()
   const hidden = new Set<string>()
@@ -87,10 +103,7 @@ export function buildTaskCards(
       state: reportState(message.taskReport, message.content),
       attempt: message.taskReport.attempt,
       maxAttempts: message.taskReport.maxAttempts,
-      model:
-        message.taskReport.provider && message.taskReport.model
-          ? `${message.taskReport.provider}/${message.taskReport.model}`
-          : undefined,
+      model: modelName(message.taskReport.provider, message.taskReport.model),
       summary: message.taskReport.summary,
       diagnosis: message.taskReport.diagnosis,
       interrupted: message.taskReport.interrupted,
@@ -154,15 +167,23 @@ export function buildTaskCards(
       child?.description ??
       stripCreatedNotice(anchor.proposedTask?.description ?? anchor.taskDescription ?? '', taskId)
     const actionKey = last?.messageId ?? (child ? `task:${taskId}` : anchor.id)
+    const task = taskById.get(taskId)
+    const held = !child && anchor.taskHeld && anchor.proposedTask
     let state: TaskCardState
     if (busyMessageIds[actionKey]) state = 'running'
+    else if (task?.status === 'running' || task?.status === 'done' || task?.status === 'paused')
+      state = task.status
     else if (last) state = last.state
-    else if (child) state = child.status === 'pending' ? 'queued' : 'running'
-    else state = anchor.taskHeld && anchor.proposedTask ? 'held' : 'running'
+    else if (held && (!task || task.status === 'pending')) state = 'held'
+    else state = task ? STATUS_STATE[task.status] : 'unknown'
     byTask.set(taskId, {
       taskId,
       anchorId: anchor.id,
-      title: taskById.get(taskId)?.title,
+      title: task?.title,
+      resume: task?.resume,
+      retryReason: task?.retryReason,
+      failureKind: task?.failureKind,
+      startedAt: (task?.launch?.settled === null ? task.launch.startedAt : null) ?? task?.lastRunAt,
       description,
       reports: list,
       state,
@@ -171,7 +192,76 @@ export function buildTaskCards(
       showAnchorText: anchorText !== '' && anchorText !== description.trim(),
     })
   }
+  for (const card of byTask.values()) {
+    if (card.state !== 'queued') continue
+    for (const id of taskById.get(card.taskId)?.depends_on ?? []) {
+      const dependency = taskById.get(id)
+      if (!dependency || dependency.status === 'done') continue
+      const name = taskName(dependency.title || dependency.description)
+      card.waitingFor = {
+        // Dos tareas con el mismo nombre: repetirlo se leería como que se espera a sí misma.
+        name: name === taskHeading(card).name ? 'the previous task' : name,
+        blocked:
+          dependency.status === 'failed' ||
+          dependency.status === 'failed_permanent' ||
+          dependency.status === 'paused' ||
+          byTask.get(id)?.state === 'held',
+      }
+      // Una dependencia que ya no avanza explica más que la primera de la lista.
+      if (card.waitingFor.blocked) break
+    }
+  }
   return { byTask, hidden }
+}
+
+const STATUS_STATE: Record<TaskItem['status'], TaskCardState> = {
+  pending: 'queued',
+  running: 'running',
+  done: 'done',
+  failed: 'failed',
+  failed_permanent: 'failed',
+  paused: 'paused',
+  blocked: 'pending',
+}
+
+function modelName(provider?: string, model?: string): string | undefined {
+  if (!provider || !model || provider === 'unknown' || model === 'unknown') return undefined
+  return `${provider}/${model}`
+}
+
+/** Reportes viejos sin `summary`: la cita del reporte, sin el titular que repite el id. */
+export function reportText(report: TaskCardReport, taskId: string): string {
+  const quote = report.content
+    .split('\n')
+    .filter((line) => line.startsWith('>'))
+    .map((line) => line.replace(/^>\s?/, ''))
+    .join('\n')
+  return (
+    quote || report.content.replace(new RegExp(`^[✓✗]\\s*Task\\s*\`?${taskId}\`?\\s*`), '').trim()
+  )
+}
+
+/** Frase llana y causa cruda de una tarea que no terminó. */
+export function taskFailure(card: TaskCardData): { sentence: string; cause: string } {
+  const last = card.reports.at(-1)
+  const cause = (
+    last?.diagnosis?.cause ||
+    card.retryReason ||
+    last?.summary ||
+    (last ? reportText(last, card.taskId) : '')
+  )
+    .replaceAll('unknown/unknown', '')
+    .trim()
+  return { sentence: failureSentence(last?.diagnosis?.kind ?? card.failureKind, cause), cause }
+}
+
+/** Lo que copia el botón Copy del mensaje que lleva la tarjeta. */
+export function taskCopyText(card: TaskCardData): string {
+  if (card.state === 'failed' && !card.reports.at(-1)?.interrupted) {
+    const { sentence, cause } = taskFailure(card)
+    return [sentence, cause].filter(Boolean).join('\n')
+  }
+  return card.description.trim() || taskHeading(card).name
 }
 
 /** Nombre y texto de la tarjeta: el título dado se muestra tal cual y no se repite debajo. */

@@ -72,6 +72,16 @@ async function taskStatusDetail(projectRoot, task) {
   return retryReason ? `status=${status}; retry_reason=${retryReason}` : `status=${status}`
 }
 
+// USO.117 — la actividad del turno va tras una fila plegada.
+async function openActivity(page) {
+  const closed = page.locator('[data-turn-toggle][aria-expanded="false"]')
+  await closed
+    .first()
+    .waitFor({ timeout: 30_000 })
+    .catch(() => {})
+  while ((await closed.count()) > 0) await closed.first().click()
+}
+
 export default async function chatTurnDetails({
   page,
   api,
@@ -226,6 +236,7 @@ export default async function chatTurnDetails({
       ? `${toolExecution.length} backend tool step(s) observed`
       : `modelo no usó herramienta en 3 intentos; última respuesta: ${lastToolReply}`,
   )
+  await openActivity(page)
   await step(
     'tool block with command success',
     Boolean(toolExecution) && (await visible(tools, 180_000)),
@@ -363,7 +374,7 @@ export default async function chatTurnDetails({
     'held task card carries the id (copy button, no text)',
     Boolean(
       heldCard &&
-        (await visible(heldCard.getByRole('button', { name: 'Copy task id' }))) &&
+        (await visible(heldCard.getByRole('button', { name: 'Copy', exact: true }))) &&
         !(await heldCard.innerText()).includes(heldTask.id),
     ),
     heldTask?.id ?? 'no pending task',
@@ -429,7 +440,7 @@ export default async function chatTurnDetails({
         (await visible(
           page
             .locator(`[data-task-id="${secondTask.id}"]`)
-            .getByRole('button', { name: 'Copy task id' }),
+            .getByRole('button', { name: 'Copy', exact: true }),
         )),
     ),
     secondTask?.id ?? 'no pending task',
@@ -498,6 +509,7 @@ export default async function chatTurnDetails({
   )
   if (await reloadedThread.isVisible()) {
     await reloadedThread.click()
+    await openActivity(page)
     await step(
       'reload: tool block visible in selected chat',
       await visible(page.locator('[data-thread-tools]').first()),

@@ -34,6 +34,7 @@ import { AgentComposer, type CliId } from '../common/AgentComposer'
 import { ApprovalRequests } from '../thread/ApprovalRequests'
 import { answerCopyText, answerText } from '../thread/activity'
 import { CutReportCard, cutContinuation } from '../thread/CutReportCard'
+import { FileLinksScope } from '../thread/FileLinksScope'
 import { LiveAgentsStrip } from '../thread/LiveAgentsStrip'
 import { ProjectGitNotice } from '../thread/ProjectGitNotice'
 import { RoleChoiceCard } from '../thread/RoleChoiceCard'
@@ -731,7 +732,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
       ? ''
       : card
         ? card.showAnchorText
-          ? card.anchorText
+          ? answerText(card.anchorText, steps)
           : ''
         : rawAssistantMessage
     const assistantCopy = assistantCopyTarget(
@@ -843,150 +844,161 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
 
         {/* AGENT TURN: FLAT 32px TOOL ROWS (no card borders) */}
         {hasRealTurn && (
-          <div className="space-y-1">
-            <TurnActivity
-              projectId={activeAgent ? activeAgent.projectId : activeProject.id}
-              projectPath={
-                !activeAgent || activeAgent.projectId === activeProject.id
-                  ? activeProject.path
-                  : undefined
-              }
-              steps={exchange.steps}
-              workedMs={exchange.turn ? workedMs(exchange.turn) : undefined}
-              live={
-                exchange.turn?.status === 'pending' ||
-                (!exchange.turn && exchange.optimistic && isWorking)
-                  ? {
-                      elapsed: formatElapsed(
-                        nowMs -
-                          (exchange.turn
-                            ? parseDbTime(exchange.turn.createdAt)
-                            : (pendingUserMessage?.sentAt ?? nowMs)),
-                      ),
-                      hasLiveText: Boolean(rawAssistantMessage.trim()),
-                    }
-                  : undefined
-              }
-            />
+          <FileLinksScope projectId={activeAgent ? activeAgent.projectId : activeProject.id}>
+            <div className="space-y-1">
+              <TurnActivity
+                projectId={activeAgent ? activeAgent.projectId : activeProject.id}
+                projectPath={
+                  !activeAgent || activeAgent.projectId === activeProject.id
+                    ? activeProject.path
+                    : undefined
+                }
+                steps={exchange.steps}
+                answerMissing={
+                  Boolean(exchange.assistantMessage) &&
+                  !visibleAssistantMessage &&
+                  !taskCards.hidden.has(String(exchange.assistantMessage?.id))
+                }
+                failed={Boolean(
+                  exchange.turn && !['pending', 'completed'].includes(exchange.turn.status),
+                )}
+                workedMs={exchange.turn ? workedMs(exchange.turn) : undefined}
+                live={
+                  exchange.turn?.status === 'pending' ||
+                  (!exchange.turn && exchange.optimistic && isWorking)
+                    ? {
+                        elapsed: formatElapsed(
+                          nowMs -
+                            (exchange.turn
+                              ? parseDbTime(exchange.turn.createdAt)
+                              : (pendingUserMessage?.sentAt ?? nowMs)),
+                        ),
+                        hasLiveText: Boolean(rawAssistantMessage.trim()),
+                        textLength: rawAssistantMessage.length,
+                      }
+                    : undefined
+                }
+              />
 
-            {/* 5. Failing Bash: command output and exit state */}
-            {failedCommands.map((failedCommand) => {
-              const failingBashOutput = [
-                failedCommand.cmd,
-                failedCommand.stdout,
-                failedCommand.stderr,
-              ]
-                .filter(Boolean)
-                .join('\n')
-              return (
-                <div key={failedCommand.id} className="text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setIsFailingBashExpanded(!isFailingBashExpanded)}
-                    className="h-8 w-full flex items-center justify-between px-2 rounded-control hover:bg-app-surface/60 transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Terminal className="w-3.5 h-3.5 text-app-muted flex-shrink-0" />
-                      <span className="font-mono text-app-muted text-xs">Bash</span>
-                      <span className="font-mono text-app text-xs truncate">
-                        {failedCommand?.cmd}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <X className="w-3.5 h-3.5 text-rose-500" />
-                      {isFailingBashExpanded ? (
-                        <ChevronDown className="w-3.5 h-3.5 text-app-muted" />
-                      ) : (
-                        <ChevronRight className="w-3.5 h-3.5 text-app-muted" />
-                      )}
-                    </div>
-                  </button>
+              {/* 5. Failing Bash: command output and exit state */}
+              {failedCommands.map((failedCommand) => {
+                const failingBashOutput = [
+                  failedCommand.cmd,
+                  failedCommand.stdout,
+                  failedCommand.stderr,
+                ]
+                  .filter(Boolean)
+                  .join('\n')
+                return (
+                  <div key={failedCommand.id} className="text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setIsFailingBashExpanded(!isFailingBashExpanded)}
+                      className="h-8 w-full flex items-center justify-between px-2 rounded-control hover:bg-app-surface/60 transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Terminal className="w-3.5 h-3.5 text-app-muted flex-shrink-0" />
+                        <span className="font-mono text-app-muted text-xs">Bash</span>
+                        <span className="font-mono text-app text-xs truncate">
+                          {failedCommand?.cmd}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <X className="w-3.5 h-3.5 text-rose-500" />
+                        {isFailingBashExpanded ? (
+                          <ChevronDown className="w-3.5 h-3.5 text-app-muted" />
+                        ) : (
+                          <ChevronRight className="w-3.5 h-3.5 text-app-muted" />
+                        )}
+                      </div>
+                    </button>
 
-                  {/* Expanded Bash -> mono output, max height, scroll, copy icon */}
-                  {isFailingBashExpanded && (
-                    <div className="mt-1 mb-2 ml-5 relative rounded-control border border-app bg-[#0c1017] p-3 font-mono text-[11px]">
-                      <Tooltip content="Copy output">
-                        <button
-                          type="button"
-                          onClick={() => handleCopyBash(failingBashOutput, 'fail')}
-                          className="absolute top-2 right-2 p-1 rounded-control text-app-muted hover:text-app bg-app-surface/40 hover:bg-app-surface transition-colors"
-                          aria-label="Copy output"
-                        >
-                          <IconSwap
-                            active={copiedFail}
-                            on={<Check className="w-3.5 h-3.5 text-emerald-400" />}
-                            off={<Copy className="w-3.5 h-3.5" />}
-                          />
-                        </button>
-                      </Tooltip>
-                      <pre className="text-rose-300 leading-relaxed overflow-x-auto max-h-48 whitespace-pre">
-                        {failingBashOutput}
-                      </pre>
-                    </div>
-                  )}
-                </div>
-              )
-            })}
+                    {/* Expanded Bash -> mono output, max height, scroll, copy icon */}
+                    {isFailingBashExpanded && (
+                      <div className="mt-1 mb-2 ml-5 relative rounded-control border border-app bg-[#0c1017] p-3 font-mono text-[11px]">
+                        <Tooltip content="Copy output">
+                          <button
+                            type="button"
+                            onClick={() => handleCopyBash(failingBashOutput, 'fail')}
+                            className="absolute top-2 right-2 p-1 rounded-control text-app-muted hover:text-app bg-app-surface/40 hover:bg-app-surface transition-colors"
+                            aria-label="Copy output"
+                          >
+                            <IconSwap
+                              active={copiedFail}
+                              on={<Check className="w-3.5 h-3.5 text-emerald-400" />}
+                              off={<Copy className="w-3.5 h-3.5" />}
+                            />
+                          </button>
+                        </Tooltip>
+                        <pre className="text-rose-300 leading-relaxed overflow-x-auto max-h-48 whitespace-pre">
+                          {failingBashOutput}
+                        </pre>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
 
-            {/* 6. Passing Bash: command output and exit state */}
-            {passedCommands.map((passedCommand) => {
-              const passingBashOutput = [
-                passedCommand.cmd,
-                passedCommand.stdout,
-                passedCommand.stderr,
-              ]
-                .filter(Boolean)
-                .join('\n')
-              return (
-                <div key={passedCommand.id} className="text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setIsPassingBashExpanded(!isPassingBashExpanded)}
-                    className="h-8 w-full flex items-center justify-between px-2 rounded-control hover:bg-app-surface/60 transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Terminal className="w-3.5 h-3.5 text-app-muted flex-shrink-0" />
-                      <span className="font-mono text-app-muted text-xs">Bash</span>
-                      <span className="font-mono text-app text-xs truncate">
-                        {passedCommand?.cmd}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <Check className="w-3.5 h-3.5 text-emerald-400" />
-                      {isPassingBashExpanded ? (
-                        <ChevronDown className="w-3.5 h-3.5 text-app-muted" />
-                      ) : (
-                        <ChevronRight className="w-3.5 h-3.5 text-app-muted" />
-                      )}
-                    </div>
-                  </button>
+              {/* 6. Passing Bash: command output and exit state */}
+              {passedCommands.map((passedCommand) => {
+                const passingBashOutput = [
+                  passedCommand.cmd,
+                  passedCommand.stdout,
+                  passedCommand.stderr,
+                ]
+                  .filter(Boolean)
+                  .join('\n')
+                return (
+                  <div key={passedCommand.id} className="text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setIsPassingBashExpanded(!isPassingBashExpanded)}
+                      className="h-8 w-full flex items-center justify-between px-2 rounded-control hover:bg-app-surface/60 transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Terminal className="w-3.5 h-3.5 text-app-muted flex-shrink-0" />
+                        <span className="font-mono text-app-muted text-xs">Bash</span>
+                        <span className="font-mono text-app text-xs truncate">
+                          {passedCommand?.cmd}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        {isPassingBashExpanded ? (
+                          <ChevronDown className="w-3.5 h-3.5 text-app-muted" />
+                        ) : (
+                          <ChevronRight className="w-3.5 h-3.5 text-app-muted" />
+                        )}
+                      </div>
+                    </button>
 
-                  {/* Expanded Bash -> mono output, max height, scroll, copy icon */}
-                  {isPassingBashExpanded && (
-                    <div className="mt-1 mb-2 ml-5 relative rounded-control border border-app bg-[#0c1017] p-3 font-mono text-[11px]">
-                      <Tooltip content="Copy output">
-                        <button
-                          type="button"
-                          onClick={() => handleCopyBash(passingBashOutput, 'pass')}
-                          className="absolute top-2 right-2 p-1 rounded-control text-app-muted hover:text-app bg-app-surface/40 hover:bg-app-surface transition-colors"
-                          aria-label="Copy output"
-                        >
-                          <IconSwap
-                            active={copiedPass}
-                            on={<Check className="w-3.5 h-3.5 text-emerald-400" />}
-                            off={<Copy className="w-3.5 h-3.5" />}
-                          />
-                        </button>
-                      </Tooltip>
-                      <pre className="text-emerald-300 leading-relaxed overflow-x-auto max-h-48 whitespace-pre">
-                        {passingBashOutput}
-                      </pre>
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
+                    {/* Expanded Bash -> mono output, max height, scroll, copy icon */}
+                    {isPassingBashExpanded && (
+                      <div className="mt-1 mb-2 ml-5 relative rounded-control border border-app bg-[#0c1017] p-3 font-mono text-[11px]">
+                        <Tooltip content="Copy output">
+                          <button
+                            type="button"
+                            onClick={() => handleCopyBash(passingBashOutput, 'pass')}
+                            className="absolute top-2 right-2 p-1 rounded-control text-app-muted hover:text-app bg-app-surface/40 hover:bg-app-surface transition-colors"
+                            aria-label="Copy output"
+                          >
+                            <IconSwap
+                              active={copiedPass}
+                              on={<Check className="w-3.5 h-3.5 text-emerald-400" />}
+                              off={<Copy className="w-3.5 h-3.5" />}
+                            />
+                          </button>
+                        </Tooltip>
+                        <pre className="text-emerald-300 leading-relaxed overflow-x-auto max-h-48 whitespace-pre">
+                          {passingBashOutput}
+                        </pre>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </FileLinksScope>
         )}
 
         {turnApprovals.length > 0 && (
@@ -1162,17 +1174,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                   <TaskCard
                     codes={codes}
                     offerReviewer={!(roleChoiceShown && tasks[0]?.id === card.taskId)}
-                    card={{
-                      ...card,
-                      resume: task?.resume,
-                      retryReason: task?.retryReason,
-                      state:
-                        task?.status === 'running' ||
-                        task?.status === 'done' ||
-                        task?.status === 'paused'
-                          ? task.status
-                          : card.state,
-                    }}
+                    card={card}
                     activeRunId={task?.runId}
                     approvals={approvals[task?.runId ?? ''] ?? []}
                     projectId={activeProject.id}

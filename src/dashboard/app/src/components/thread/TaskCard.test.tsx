@@ -183,9 +183,9 @@ test('a done task nobody reviewed does not look like a reviewed one', () => {
     return renderToStaticMarkup(createElement(TaskCard, { card }))
   }
   expect(html(true)).toContain('Done · not reviewed')
-  expect(html(true)).not.toContain('bg-app-success')
+  expect(html(true)).not.toContain('text-app-success')
   expect(html()).not.toContain('not reviewed')
-  expect(html()).toContain('bg-app-success')
+  expect(html()).toContain('text-app-success')
 })
 
 test('the card is named after the title given to create_task and keeps the description below', () => {
@@ -218,4 +218,24 @@ test('a given title is shown as written and is not repeated below', () => {
   expect(
     taskHeading({ title: 'Fix header', description: '**Fix header**\nMove the logo left.' }),
   ).toEqual({ name: 'Fix header', detail: 'Move the logo left.' })
+})
+
+test('every action stays outside Details in its state', () => {
+  const actions = {
+    held: ['Approve &amp; Run', 'Reject'],
+    pending: ['Run', 'Commit &amp; Run'],
+    running: ['Stop'],
+    failed: ['Retry'],
+    paused: ['Resume'],
+  } as const
+  const report = { messageId: '1', content: 'x', summary: 'x', dirtyFiles: ['a.ts'] }
+  for (const [state, labels] of Object.entries(actions)) {
+    const card = { ...base, state, reports: [{ ...report, state }] } as TaskCardData
+    const closed = renderToStaticMarkup(createElement(TaskCard, { card })).replace(
+      /<details[\s\S]*<\/details>/,
+      '',
+    )
+    for (const label of labels)
+      expect([state, label, closed.includes(`${label}</`)]).toEqual([state, label, true])
+  }
 })

@@ -1,5 +1,5 @@
-import { Check, Copy, RotateCw, Undo2, X } from 'lucide-react'
-import { motion, useReducedMotion } from 'motion/react'
+import { Check, CircleAlert, Copy, RotateCw, Undo2, X } from 'lucide-react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { stopProjectTask } from '@/api/chat'
 import { getRun, type PendingApproval, revertRun } from '@/api/runs'
@@ -13,21 +13,28 @@ import {
 } from '@/components/ui/thinking-steps'
 import { Tooltip } from '@/components/ui/tooltip'
 import { failureKindLabels } from '@/lib/failureKind'
+import { roleColor, roleColorVar } from '@/lib/roleColors'
 import { cn } from '@/lib/utils'
 import type { RunItem } from '@/types/orchestos'
 import { StatusBadge } from '../common/StatusBadge'
+import { ActivityGlyph } from './ActivityGlyph'
 import { ApprovalRequests, TaskDiff } from './ApprovalRequests'
 import { agentActivityLabel } from './agentActivity'
+import { liveAgentLabel } from './LiveAgentsStrip'
 import { PhaseRow } from './PhaseRow'
 import { agentDisplayName, phaseRowItems } from './phaseItems'
 import { ThreadMarkdown } from './ThreadMarkdown'
 import {
   approvalModeNotice,
+  reportText,
   type TaskCardData,
   type TaskCardReport,
   type TaskCardState,
+  taskCopyText,
+  taskFailure,
   taskHeading,
 } from './taskCards'
+import { formatElapsed, parseDbTime } from './thinking'
 import { useTaskLiveActivity } from './useTaskLiveActivity'
 
 const LABEL: Record<TaskCardState, string> = {
@@ -38,6 +45,7 @@ const LABEL: Record<TaskCardState, string> = {
   failed: 'Failed',
   pending: 'Pending',
   done: 'Done',
+  unknown: 'Checking…',
 }
 
 const DOT: Record<TaskCardState, string> = {
@@ -48,6 +56,7 @@ const DOT: Record<TaskCardState, string> = {
   failed: 'bg-app-error',
   pending: 'bg-app-muted',
   done: 'bg-app-success',
+  unknown: 'bg-app-muted',
 }
 
 const TEXT: Record<TaskCardState, string> = {
@@ -58,6 +67,7 @@ const TEXT: Record<TaskCardState, string> = {
   failed: 'text-app-error',
   pending: 'text-app-muted',
   done: 'text-app-success',
+  unknown: 'text-app-muted',
 }
 
 function attemptLine(report?: TaskCardReport): string | null {
@@ -76,18 +86,6 @@ function earlierLine(report: TaskCardReport): string {
   return [LABEL[report.state], attemptLine(report), detail?.replace(/^>\s*/, '')]
     .filter(Boolean)
     .join(' · ')
-}
-
-/** Reportes viejos sin `summary`: la cita del reporte, sin el titular que repite el id. */
-function reportText(report: TaskCardReport, taskId: string): string {
-  const quote = report.content
-    .split('\n')
-    .filter((line) => line.startsWith('>'))
-    .map((line) => line.replace(/^>\s?/, ''))
-    .join('\n')
-  return (
-    quote || report.content.replace(new RegExp(`^[✓✗]\\s*Task\\s*\`?${taskId}\`?\\s*`), '').trim()
-  )
 }
 
 const integrityLabels: Record<string, string> = {
@@ -187,26 +185,54 @@ export function TaskCard({
   }
   const [reviewerSet, setReviewerSet] = useState(false)
   const [reviewerError, setReviewerError] = useState('')
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<'task' | 'id' | null>(null)
   const reduced = useReducedMotion()
   const last = card.reports.at(-1)
   const interrupted = card.state === 'failed' && last?.interrupted === true
   const diagnosis = card.state === 'failed' && !interrupted ? last?.diagnosis : undefined
   const evidenceRunId =
     diagnosis?.runId ?? (card.state === 'paused' ? last?.diagnosis?.runId : undefined)
-  const normalizedCause = diagnosis?.cause?.replace(/\s+/g, ' ').trim()
-  const redundantError =
-    (normalizedCause && error?.replace(/\s+/g, ' ').includes(normalizedCause)) ||
-    (card.state === 'paused' &&
-      error
-        ?.replace(/\s+/g, ' ')
-        .includes((card.retryReason ?? last?.summary ?? '').replace(/\s+/g, ' ').trim()))
+  const failure = card.state === 'failed' || card.state === 'paused' ? taskFailure(card) : null
+  const pauseKind =
+    card.state === 'paused' ? (last?.diagnosis?.kind ?? card.failureKind) : undefined
   const pauseReason =
     card.state === 'paused'
       ? (card.retryReason ?? last?.summary)?.replace(/\s+/g, ' ').trim()
       : undefined
+  const sentence =
+    card.state === 'failed' && !interrupted
+      ? failure?.sentence
+      : pauseKind || failure?.cause.includes('Cannot snapshot working tree')
+        ? failure?.sentence
+        : undefined
+  // Sin una frase llana, una tarea en pausa conserva su motivo en una línea.
+  const visibleReason = sentence ? undefined : pauseReason
+  const redundantError = !!visibleReason && !!error?.replace(/\s+/g, ' ').includes(visibleReason)
+  const rawCause = diagnosis?.cause?.replaceAll('unknown/unknown', '').trim()
+  const report =
+    last && !diagnosis && !interrupted && !visibleReason
+      ? (last.summary ?? reportText(last, card.taskId)).replaceAll('unknown/unknown', '')
+      : ''
+  const executorNotice = last?.executor
+    ? last.executor.reason === 'no-executor-role'
+      ? `No Executor role${last.model ? '' : ` · ${last.executor.ran}`}`
+      : last.executor.reason === 'no-judgment-level'
+        ? `No Judgment level${last.model ? '' : ` · ${last.executor.ran}`}`
+        : `Configured ${last.executor.configured}`
+    : undefined
+  const phase = card.state === 'running' && phases.length ? liveAgentLabel(phases) : null
+  const startedMs =
+    card.state === 'running' && card.startedAt ? parseDbTime(card.startedAt) : Number.NaN
+  const elapsed = now && Number.isFinite(startedMs) ? formatElapsed(now - startedMs) : undefined
+  const recent = card.state === 'running' && !!activity && now - activity.lastActivity < 10_000
+  const liveLine =
+    card.state === 'running'
+      ? [phaseItems ? undefined : phase?.label, activityLabel].filter(Boolean).join(' · ') ||
+        undefined
+      : undefined
+  const fullAccess = approvalModeNotice(last)
   const earlier = card.reports.slice(0, -1)
-  const { name, detail } = taskHeading(card)
+  const { name } = taskHeading(card)
   const unreviewed = card.state === 'done' && !!last?.unreviewed
   const attempt = attemptLine(last)
   const dirtyFiles = card.state === 'pending' ? (last?.dirtyFiles ?? []) : []
@@ -276,75 +302,123 @@ export function TaskCard({
     }
   }
 
-  const copyId = async () => {
-    await navigator.clipboard.writeText(card.taskId)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1500)
+  const copy = async (what: 'task' | 'id') => {
+    await navigator.clipboard.writeText(what === 'id' ? card.taskId : taskCopyText(card))
+    setCopied(what)
+    window.setTimeout(() => setCopied(null), 1500)
   }
+
+  const stateLabel =
+    liveLine ??
+    (card.waitingFor
+      ? `${card.waitingFor.blocked ? 'Blocked by' : 'Waiting for'} ${card.waitingFor.name}`
+      : interrupted
+        ? 'Interrupted'
+        : sentence
+          ? sentence
+          : unreviewed
+            ? 'Done · not reviewed'
+            : LABEL[card.state])
+  const resumable = card.state === 'failed' || card.state === 'paused'
 
   return (
     <div
+      data-task-card
       data-task-id={card.taskId}
       data-task-state={card.state}
       className="mt-3 flex flex-col gap-2 whitespace-normal rounded-card border border-app bg-app-surface p-4"
     >
-      <div className="flex items-start justify-between gap-3">
-        <span data-task-name className="text-sm font-semibold text-app">
+      <div className="flex items-center gap-2">
+        <span
+          data-task-name
+          title={name}
+          className="min-w-0 flex-1 truncate text-sm font-semibold text-app"
+        >
           {name}
         </span>
-        {card.taskId ? (
-          <Tooltip content={card.taskId}>
-            <Button
-              variant="ghost"
-              size="compact"
-              aria-label="Copy task id"
-              leadingIcon={copied ? Check : Copy}
-              onClick={() => void copyId()}
-            >
-              {null}
-            </Button>
+        {fullAccess && (
+          <Tooltip content={fullAccess}>
+            <span className="shrink-0 text-xs text-app-muted">Full access</span>
           </Tooltip>
-        ) : (
+        )}
+        <Tooltip content="Copy">
           <Button
             variant="ghost"
             size="compact"
-            aria-label="Copy task id"
-            leadingIcon={copied ? Check : Copy}
-            onClick={() => void copyId()}
+            aria-label="Copy"
+            leadingIcon={copied === 'task' ? Check : Copy}
+            onClick={() => void copy('task')}
           >
             {null}
           </Button>
+        </Tooltip>
+        {card.state === 'running' && (
+          <Button variant="secondary" disabled={busy} onClick={() => void stop()}>
+            Stop
+          </Button>
+        )}
+        {resumable && (
+          <Button variant="primary" leadingIcon={RotateCw} disabled={busy} onClick={onRetry}>
+            {interrupted || card.state === 'paused' || card.resume ? 'Resume' : 'Retry'}
+          </Button>
+        )}
+        {resumable && card.resume && (
+          <Button variant="secondary" leadingIcon={Check} disabled={busy} onClick={onApply}>
+            Apply
+          </Button>
         )}
       </div>
-      {approvalModeNotice(last) && (
-        <p className="text-xs text-app-muted">{approvalModeNotice(last)}</p>
-      )}
-      {detail && <p className="line-clamp-3 text-xs text-app-muted">{detail}</p>}
       <div className="flex items-center gap-2 text-xs">
-        <span
-          className={cn(
-            'h-2 w-2 flex-shrink-0 rounded-full',
-            unreviewed ? 'bg-app-warning' : DOT[card.state],
+        {!['running', 'done', 'failed'].includes(card.state) && (
+          <span
+            aria-hidden="true"
+            className={cn(
+              'h-2 w-2 flex-shrink-0 rounded-full',
+              unreviewed || card.waitingFor?.blocked ? 'bg-app-warning' : DOT[card.state],
+            )}
+          />
+        )}
+        {card.state === 'running' && (
+          <ActivityGlyph verb="Working" animate={reduced === false && recent} />
+        )}
+        <AnimatePresence initial={false}>
+          {(card.state === 'done' || card.state === 'failed') && (
+            <motion.span
+              key={card.state}
+              data-task-result={card.state}
+              initial={reduced ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.15, ease: 'easeOut' }}
+              className={cn('flex shrink-0', unreviewed ? 'text-app-warning' : TEXT[card.state])}
+            >
+              {card.state === 'done' && !unreviewed ? (
+                <Check aria-hidden="true" className="size-3.5" />
+              ) : (
+                <CircleAlert aria-hidden="true" className="size-3.5" />
+              )}
+            </motion.span>
           )}
-        />
-        <span
+        </AnimatePresence>
+        <motion.span
+          animate={{ opacity: recent && reduced === false ? [1, 0.55, 1] : 1 }}
+          transition={
+            recent && reduced === false
+              ? { duration: 1.6, ease: 'easeInOut', repeat: Infinity }
+              : { duration: 0.12 }
+          }
+          data-pulse={recent && reduced === false ? '' : undefined}
           data-task-state-label
+          style={
+            phase?.role ? { color: roleColorVar(roleColor(phase.role, roleColors)) } : undefined
+          }
           className={cn(
-            'font-medium',
-            activityLabel
-              ? 'text-app-muted tabular-nums'
-              : unreviewed
-                ? 'text-app-warning'
-                : TEXT[card.state],
-            !activityLabel &&
-              card.state === 'running' &&
-              'shimmer-text motion-reduce:animate-none!',
+            'truncate font-medium tabular-nums',
+            unreviewed || card.waitingFor?.blocked ? 'text-app-warning' : TEXT[card.state],
           )}
         >
-          {activityLabel ??
-            (interrupted ? 'Interrupted' : unreviewed ? 'Done · not reviewed' : LABEL[card.state])}
-        </span>
-        {attempt && <span className="text-app-muted">{attempt}</span>}
+          {stateLabel}
+        </motion.span>
+        {elapsed && <span className="text-app-muted tabular-nums">{elapsed}</span>}
       </div>
       {phaseItems && <PhaseRow items={phaseItems} />}
       <motion.div
@@ -352,86 +426,12 @@ export function TaskCard({
         initial={reduced ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: reduced ? 0 : 0.15 }}
-        className="flex flex-col gap-2"
+        className="flex flex-col gap-2 empty:hidden"
       >
         {interrupted && (
           <p className="text-xs text-app-muted">The task runner stopped before it finished</p>
         )}
-        {diagnosis && (
-          <div data-task-diagnosis className="space-y-2 text-xs text-app-muted">
-            {diagnosis.kind && (
-              <span data-failure-kind={diagnosis.kind}>
-                <StatusBadge status="failed" label={failureKindLabels[diagnosis.kind]} />
-              </span>
-            )}
-            {diagnosis.cause && (
-              <p className="whitespace-pre-wrap break-words text-app-error">
-                {diagnosis.failedCheck ? diagnosis.cause.split('\n')[0] : diagnosis.cause}
-              </p>
-            )}
-            {diagnosis.failedCheck && (
-              <div className="space-y-1">
-                {!diagnosis.cause && (
-                  <div className="font-mono break-words text-app">
-                    {diagnosis.failedCheck.command}
-                  </div>
-                )}
-                {diagnosis.failedCheck.output &&
-                  (diagnosis.failedCheck.output.split('\n').length > 12 ? (
-                    <details>
-                      <summary className="cursor-pointer">Check output</summary>
-                      <pre className="p-3 bg-app-bg font-mono text-xs overflow-x-auto whitespace-pre-wrap break-words">
-                        {diagnosis.failedCheck.output}
-                      </pre>
-                    </details>
-                  ) : (
-                    <pre className="p-3 bg-app-bg font-mono text-xs overflow-x-auto whitespace-pre-wrap break-words">
-                      {diagnosis.failedCheck.output}
-                    </pre>
-                  ))}
-              </div>
-            )}
-            {diagnosis.qaReasons?.map((reason) => (
-              <p key={reason} className="whitespace-pre-wrap break-words">
-                QA: {reason}
-              </p>
-            ))}
-            {diagnosis.executorReport && (
-              <div>
-                <p>Executor report (not verified)</p>
-                <pre className="font-mono whitespace-pre-wrap break-words">
-                  {diagnosis.executorReport}
-                </pre>
-              </div>
-            )}
-            {evidenceRunId && onViewEvidence && (
-              <Button variant="ghost" disabled={busy} onClick={() => onViewEvidence(evidenceRunId)}>
-                View evidence
-              </Button>
-            )}
-          </div>
-        )}
-        {pauseReason && <p className="truncate text-xs text-app-muted">{pauseReason}</p>}
-        {last &&
-          card.state !== 'paused' &&
-          !interrupted &&
-          !diagnosis &&
-          (last.summary ? (
-            <p className="text-xs text-app-muted">{last.summary}</p>
-          ) : (
-            <div className="text-xs text-app-muted">
-              <ThreadMarkdown text={reportText(last, card.taskId)} streaming={false} />
-            </div>
-          ))}
-        {last?.executor && (
-          <p className="text-xs text-app-muted">
-            {last.executor.reason === 'no-executor-role'
-              ? `No Executor role${last.model ? '' : ` · ${last.executor.ran}`}`
-              : last.executor.reason === 'no-judgment-level'
-                ? `No Judgment level${last.model ? '' : ` · ${last.executor.ran}`}`
-                : `Configured ${last.executor.configured}`}
-          </p>
-        )}
+        {visibleReason && <p className="truncate text-xs text-app-muted">{visibleReason}</p>}
         {card.state === 'done' && last?.review && !reviewerSet && (
           <div className="flex items-center gap-2 text-xs text-app-muted">
             <span>
@@ -513,13 +513,6 @@ export function TaskCard({
           projectId={projectId}
           allowAlways
         />
-        {card.state === 'running' && (
-          <div className="flex items-center gap-2 pt-1">
-            <Button variant="secondary" disabled={busy} onClick={() => void stop()}>
-              Stop
-            </Button>
-          </div>
-        )}
         {stopError && (
           <div role="alert" className="text-xs text-app-error">
             {stopError}
@@ -547,42 +540,106 @@ export function TaskCard({
             )}
           </div>
         )}
-        {(interrupted || card.state === 'failed' || card.state === 'paused') && (
-          <div className="flex items-center gap-2 pt-1">
-            <Button variant="primary" leadingIcon={RotateCw} disabled={busy} onClick={onRetry}>
-              {interrupted || card.state === 'paused' || card.resume ? 'Resume' : 'Retry'}
-            </Button>
-            {(card.state === 'failed' || card.state === 'paused') && card.resume && (
-              <Button variant="secondary" leadingIcon={Check} disabled={busy} onClick={onApply}>
-                Apply
-              </Button>
-            )}
-            {card.state === 'paused' && evidenceRunId && onViewEvidence && (
-              <Button variant="ghost" disabled={busy} onClick={() => onViewEvidence(evidenceRunId)}>
-                View evidence
-              </Button>
-            )}
-          </div>
-        )}
       </motion.div>
-      {earlier.length > 0 && (
-        <ThinkingSteps defaultOpen={false} className="-mx-3" data-task-earlier>
-          <ThinkingStepsHeader>
-            {earlier.length} earlier {earlier.length === 1 ? 'attempt' : 'attempts'}
-          </ThinkingStepsHeader>
-          <ThinkingStepsContent className="[&_span]:whitespace-pre-wrap [&_span]:break-words [&_span]:font-normal [&_span]:text-muted-foreground">
-            {earlier.map((report, idx) => (
-              <ThinkingStep
-                key={report.messageId}
-                label={earlierLine(report)}
-                status="complete"
-                showIcon={false}
-                isLast={idx === earlier.length - 1}
-              />
+      <details data-task-details>
+        <summary className="cursor-pointer text-xs text-app-muted">Details</summary>
+        <div className="mt-2 space-y-2 text-xs text-app-muted">
+          {card.description && (
+            <p className="whitespace-pre-wrap break-words">{card.description}</p>
+          )}
+          {attempt && <p>{attempt}</p>}
+          {report &&
+            (last?.summary ? (
+              <p className="whitespace-pre-wrap break-words">{report}</p>
+            ) : (
+              <ThreadMarkdown text={report} streaming={false} />
             ))}
-          </ThinkingStepsContent>
-        </ThinkingSteps>
-      )}
+          {pauseReason &&
+            !visibleReason &&
+            !rawCause?.replace(/\s+/g, ' ').includes(pauseReason) &&
+            !report && <p className="whitespace-pre-wrap break-words">{pauseReason}</p>}
+          {failure?.cause &&
+            card.state === 'failed' &&
+            !diagnosis?.cause &&
+            !report &&
+            !interrupted && <p className="whitespace-pre-wrap break-words">{failure.cause}</p>}
+          {diagnosis && (
+            <div data-task-diagnosis className="space-y-2">
+              {diagnosis.kind && (
+                <span data-failure-kind={diagnosis.kind}>
+                  <StatusBadge status="failed" label={failureKindLabels[diagnosis.kind]} />
+                </span>
+              )}
+              {rawCause && <p className="whitespace-pre-wrap break-words">{rawCause}</p>}
+              {diagnosis.failedCheck && (
+                <div className="space-y-1">
+                  <div className="font-mono break-words text-app">
+                    {diagnosis.failedCheck.command}
+                  </div>
+                  {diagnosis.failedCheck.output && (
+                    <pre className="max-h-64 overflow-auto p-3 bg-app-bg font-mono text-xs whitespace-pre-wrap break-words">
+                      {diagnosis.failedCheck.output}
+                    </pre>
+                  )}
+                </div>
+              )}
+              {diagnosis.qaReasons?.map((reason) => (
+                <p key={reason} className="whitespace-pre-wrap break-words">
+                  QA: {reason}
+                </p>
+              ))}
+              {diagnosis.executorReport && (
+                <div>
+                  <p>Executor report (not verified)</p>
+                  <pre className="font-mono whitespace-pre-wrap break-words">
+                    {diagnosis.executorReport}
+                  </pre>
+                </div>
+              )}
+            </div>
+          )}
+          {executorNotice && <p>{executorNotice}</p>}
+          {evidenceRunId && onViewEvidence && (
+            <Button variant="ghost" disabled={busy} onClick={() => onViewEvidence(evidenceRunId)}>
+              View evidence
+            </Button>
+          )}
+          {earlier.length > 0 && (
+            <ThinkingSteps defaultOpen={false} className="-mx-3" data-task-earlier>
+              <ThinkingStepsHeader>
+                {earlier.length} earlier {earlier.length === 1 ? 'attempt' : 'attempts'}
+              </ThinkingStepsHeader>
+              <ThinkingStepsContent className="[&_span]:whitespace-pre-wrap [&_span]:break-words [&_span]:font-normal [&_span]:text-muted-foreground">
+                {earlier.map((item, idx) => (
+                  <ThinkingStep
+                    key={item.messageId}
+                    label={earlierLine(item)}
+                    status="complete"
+                    showIcon={false}
+                    isLast={idx === earlier.length - 1}
+                  />
+                ))}
+              </ThinkingStepsContent>
+            </ThinkingSteps>
+          )}
+          {card.taskId && (
+            <div className="flex items-center gap-2">
+              <span className="font-mono break-all">{card.taskId}</span>
+              <Tooltip content={card.taskId}>
+                <Button
+                  variant="ghost"
+                  size="compact"
+                  aria-label="Copy task id"
+                  leadingIcon={copied === 'id' ? Check : Copy}
+                  onClick={() => void copy('id')}
+                >
+                  {null}
+                </Button>
+              </Tooltip>
+            </div>
+          )}
+        </div>
+      </details>
     </div>
   )
 }

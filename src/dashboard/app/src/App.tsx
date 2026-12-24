@@ -170,6 +170,7 @@ import {
   type ProjectSubTab,
   type SettingsSection,
 } from './components/settings/OrchestSettingsView'
+import { FileLinksContext } from './components/thread/fileLinks'
 import {
   buildTaskCards,
   projectsWithApprovals,
@@ -2780,898 +2781,923 @@ export default function App() {
       }}
       className="h-screen w-screen flex flex-col bg-app-bg text-app font-sans overflow-hidden"
     >
-      <TooltipProvider>
-        <DashboardUpdatesEntry language={language} />
-        {confirmation && (
-          <ConfirmDialog
-            title={confirmation.kind === 'delete' ? 'Delete this chat?' : 'Archive this agent?'}
-            body={
-              confirmation.kind === 'archive'
-                ? 'It moves to History; you can restore it.'
-                : undefined
-            }
-            confirmLabel={confirmation.kind === 'delete' ? 'Delete' : 'Archive'}
-            onCancel={() => setConfirmation(null)}
-            onConfirm={(dontAskAgain) => {
-              if (dontAskAgain)
-                writeChatSettings(
-                  confirmation.kind === 'delete'
-                    ? { confirmDelete: false }
-                    : { confirmArchive: false },
-                )
-              setConfirmation(null)
-              void confirmation.action()
-            }}
-          />
-        )}
-        {closeRunning && (
-          <ConfirmDialog
-            title="Stop this agent?"
-            body="It's still working. Keep it running and find it in the sidebar."
-            confirmLabel="Stop and close"
-            secondaryLabel="Keep running"
-            onCancel={() => setCloseRunning(null)}
-            onConfirm={(dontAskAgain) => {
-              if (dontAskAgain) writeChatSettings({ closeRunningTab: 'stop' })
-              void stopActiveChatSession(closeRunning.id, closeRunning.projectId)
-              updateDevTabs(closeRunning.projectId, (tabs) =>
-                closeSessionTab(tabs, closeRunning.id),
-              )
-              setCloseRunning(null)
-            }}
-            onSecondary={(dontAskAgain) => {
-              if (dontAskAgain) writeChatSettings({ closeRunningTab: 'keep' })
-              updateDevTabs(closeRunning.projectId, (tabs) =>
-                closeSessionTab(tabs, closeRunning.id),
-              )
-              setCloseRunning(null)
-            }}
-          />
-        )}
-        {projectError && (
-          <div
-            role="alert"
-            className="fixed right-4 top-12 z-[60] max-w-sm rounded-control border border-app-error/60 bg-app-surface px-3 py-2 text-xs text-app shadow-2xl"
-          >
-            {projectError}
-          </div>
-        )}
-        {/* Top Shell Header */}
-        <ShellHeader
-          onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
-          onToggleLeftSidebar={mode === 'settings' ? undefined : toggleNavigation}
-          navOpen={navOpen}
-          navAligned={geometry.nav > 0}
-          navResize={mode === 'dev' ? geometry.navResize : undefined}
-          panelSurface={mode !== 'settings'}
-          rightResize={mode === 'dev' ? geometry.rightResize : undefined}
-          rightTabs={rightVisible && rightTool === 'browser'}
-          rightSurface={mode === 'dev' && rightVisible && rightTool === 'terminal'}
-          rightTools={
-            mode === 'dev' &&
-            currentProject && (
-              <DevToolTabs
-                language={language}
-                selected={rightVisible ? rightItem : null}
-                codeTools={showCodeTools}
-                layout={compactBrowser ? 'browser' : devLayout}
-                compact={geometry.compact}
-                terminalBelow={terminalBelow ? terminalBelowOpen : null}
-                tabsSlotRef={setBrowserTabsSlot}
-                onSelect={selectDevTool}
-                onActivate={(tool) => {
-                  if (tool === 'terminal' && terminalBelowOpen) return hideTerminalBelow()
-                  flushSync(() => selectDevTool(tool))
-                  if (tool === 'browser') focusDevBrowser()
-                  else if (tool === 'terminal') focusRightTerminal()
-                }}
-                onLayoutChange={handleDevLayoutChange}
-                onToggleSide={toggleRightSide}
-                onTerminalBelow={moveTerminalBelow}
-              />
-            )
-          }
-        />
-
-        {/* Main App Workspace Layout */}
-        <div data-shell-workspace className="relative min-h-0 flex-1 flex overflow-hidden">
-          {/* Left Sidebar: ONLY shown in Chat and Dev modes (Hidden in Settings for full-screen mode, Requirement 7) */}
-          <SlidePane
-            side="left"
-            open={navOpen}
-            toggles={0}
-            className={
-              navOverlay
-                ? 'absolute inset-y-0 left-0 z-20 w-[var(--nav-overlay-width)] shadow-2xl'
-                : undefined
-            }
-          >
-            <ShellSidebar
-              width={navOverlay ? '100%' : 'var(--nav-width)'}
-              resize={geometry.navResize}
-              newChatSignal={newChatSignal}
-              mode={mode}
-              onChangeMode={(next) => {
-                setOverlayNavOpen(false)
-                handleModeChange(next)
+      <FileLinksContext.Provider
+        value={
+          showCodeTools && currentProject
+            ? {
+                projectId: currentProject.id,
+                projectPath: currentProject.path,
+                open: (path) => {
+                  if (mode !== 'dev') handleModeChange('dev')
+                  handleOpenFile(path, { pin: true })
+                },
+              }
+            : null
+        }
+      >
+        <TooltipProvider>
+          <DashboardUpdatesEntry language={language} />
+          {confirmation && (
+            <ConfirmDialog
+              title={confirmation.kind === 'delete' ? 'Delete this chat?' : 'Archive this agent?'}
+              body={
+                confirmation.kind === 'archive'
+                  ? 'It moves to History; you can restore it.'
+                  : undefined
+              }
+              confirmLabel={confirmation.kind === 'delete' ? 'Delete' : 'Archive'}
+              onCancel={() => setConfirmation(null)}
+              onConfirm={(dontAskAgain) => {
+                if (dontAskAgain)
+                  writeChatSettings(
+                    confirmation.kind === 'delete'
+                      ? { confirmDelete: false }
+                      : { confirmArchive: false },
+                  )
+                setConfirmation(null)
+                void confirmation.action()
               }}
-              threads={threadsWithApprovals(threads, [
-                { projectId: currentProject?.id, tasks },
-                { projectId: activeThread?.projectId, tasks: activeThreadTasks },
-              ])}
-              agentStatuses={agentStatuses}
-              sessionProjectIds={sessionProjectIds.current}
-              activeThreadId={activeThreadId}
-              onSelectThread={setActiveThreadId}
-              onNewChat={handleNewChat}
-              onDeleteChat={handleDeleteChat}
-              projects={sidebarProjects}
-              activeProjectId={activeProjectId}
-              onSelectProject={(id) => {
-                setOverlayNavOpen(false)
-                handleSelectProject(id)
-              }}
-              onNewProject={(action) => {
-                void handleNewProject(action)
-              }}
-              onOpenAgentSettings={() => handleOpenSettings('providers')}
-              onOpenSettings={() => handleOpenSettings(undefined, 'tasks')}
-              onOpenProjectSettings={handleOpenProjectSettings}
-              activeAgentId={activeAgentId}
-              onSelectAgent={handleSelectAgent}
-              onCloseAgent={handleCloseAgent}
-              onStopAgent={handleStopAgent}
-              onDeleteProject={handleDeleteProject}
-              onCreateAgentInProject={handleCreateAgentInProject}
             />
-          </SlidePane>
+          )}
+          {closeRunning && (
+            <ConfirmDialog
+              title="Stop this agent?"
+              body="It's still working. Keep it running and find it in the sidebar."
+              confirmLabel="Stop and close"
+              secondaryLabel="Keep running"
+              onCancel={() => setCloseRunning(null)}
+              onConfirm={(dontAskAgain) => {
+                if (dontAskAgain) writeChatSettings({ closeRunningTab: 'stop' })
+                void stopActiveChatSession(closeRunning.id, closeRunning.projectId)
+                updateDevTabs(closeRunning.projectId, (tabs) =>
+                  closeSessionTab(tabs, closeRunning.id),
+                )
+                setCloseRunning(null)
+              }}
+              onSecondary={(dontAskAgain) => {
+                if (dontAskAgain) writeChatSettings({ closeRunningTab: 'keep' })
+                updateDevTabs(closeRunning.projectId, (tabs) =>
+                  closeSessionTab(tabs, closeRunning.id),
+                )
+                setCloseRunning(null)
+              }}
+            />
+          )}
+          {projectError && (
+            <div
+              role="alert"
+              className="fixed right-4 top-12 z-[60] max-w-sm rounded-control border border-app-error/60 bg-app-surface px-3 py-2 text-xs text-app shadow-2xl"
+            >
+              {projectError}
+            </div>
+          )}
+          {/* Top Shell Header */}
+          <ShellHeader
+            onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+            onToggleLeftSidebar={mode === 'settings' ? undefined : toggleNavigation}
+            navOpen={navOpen}
+            navAligned={geometry.nav > 0}
+            navResize={mode === 'dev' ? geometry.navResize : undefined}
+            panelSurface={mode !== 'settings'}
+            rightResize={mode === 'dev' ? geometry.rightResize : undefined}
+            rightTabs={rightVisible && rightTool === 'browser'}
+            rightSurface={mode === 'dev' && rightVisible && rightTool === 'terminal'}
+            rightTools={
+              mode === 'dev' &&
+              currentProject && (
+                <DevToolTabs
+                  language={language}
+                  selected={rightVisible ? rightItem : null}
+                  codeTools={showCodeTools}
+                  layout={compactBrowser ? 'browser' : devLayout}
+                  compact={geometry.compact}
+                  terminalBelow={terminalBelow ? terminalBelowOpen : null}
+                  tabsSlotRef={setBrowserTabsSlot}
+                  onSelect={selectDevTool}
+                  onActivate={(tool) => {
+                    if (tool === 'terminal' && terminalBelowOpen) return hideTerminalBelow()
+                    flushSync(() => selectDevTool(tool))
+                    if (tool === 'browser') focusDevBrowser()
+                    else if (tool === 'terminal') focusRightTerminal()
+                  }}
+                  onLayoutChange={handleDevLayoutChange}
+                  onToggleSide={toggleRightSide}
+                  onTerminalBelow={moveTerminalBelow}
+                />
+              )
+            }
+          />
 
-          {/* Panel: everything right of the sidebar, a lighter surface under the header */}
-          <div
-            className={`flex-1 min-w-0 flex overflow-hidden ${mode === 'settings' ? '' : 'bg-app-surface'}`}
-          >
-            {/* Center Canvas / Views */}
-            <div className="flex-1 min-w-0 flex overflow-hidden">
-              {/* VIEW 1: CHAT */}
-              {mode === 'chat' &&
-                (!activeThread?.projectId || !deletingProjectIds.has(activeThread.projectId)) && (
-                  <OrchestChatView
-                    profile={profile}
-                    language={language}
-                    mode={mode}
-                    thread={activeThread}
-                    tasks={[]}
-                    approvals={{}}
-                    projectName={
-                      projects.find((project) => project.id === activeThread?.projectId)?.name
-                    }
-                    projectPath={
-                      projects.find((project) => project.id === activeThread?.projectId)?.path
-                    }
-                    projectExists={
-                      !activeThread?.projectId ||
-                      (!deletingProjectIds.has(activeThread.projectId) &&
-                        projects.some((project) => project.id === activeThread.projectId))
-                    }
-                    onTurnSettled={() => {
-                      if (activeThread)
-                        return settleChatTurn(activeThread.id, activeThread.projectId).catch(
-                          () => {},
-                        )
-                    }}
-                    onSendMessage={handleSendMessage}
-                    onApproveHeldTask={handleApproveHeldTask}
-                    onViewEvidence={async (runId) => {
-                      if (!activeThread?.projectId) return
-                      const evidence = await getRun(runId, activeThread.projectId)
-                      setRuns((current) => [evidence, ...current.filter((run) => run.id !== runId)])
-                      setEvidenceRunId(runId)
-                      handleOpenSettings(`project_${activeThread.projectId}`, 'runs')
-                    }}
-                    onRetryTask={handleApproveHeldTask}
-                    onApplyTask={handleApplyTask}
-                    onCommitRunTask={handleCommitRunTask}
-                    onRejectHeldTask={handleRejectHeldTask}
-                    sessionStatus={sessionStatus}
-                    onSlashCommand={handleSlashCommand}
-                    onOpenDev={() => handleModeChange('dev')}
-                  />
-                )}
+          {/* Main App Workspace Layout */}
+          <div data-shell-workspace className="relative min-h-0 flex-1 flex overflow-hidden">
+            {/* Left Sidebar: ONLY shown in Chat and Dev modes (Hidden in Settings for full-screen mode, Requirement 7) */}
+            <SlidePane
+              side="left"
+              open={navOpen}
+              toggles={0}
+              className={
+                navOverlay
+                  ? 'absolute inset-y-0 left-0 z-20 w-[var(--nav-overlay-width)] shadow-2xl'
+                  : undefined
+              }
+            >
+              <ShellSidebar
+                width={navOverlay ? '100%' : 'var(--nav-width)'}
+                resize={geometry.navResize}
+                newChatSignal={newChatSignal}
+                mode={mode}
+                onChangeMode={(next) => {
+                  setOverlayNavOpen(false)
+                  handleModeChange(next)
+                }}
+                threads={threadsWithApprovals(threads, [
+                  { projectId: currentProject?.id, tasks },
+                  { projectId: activeThread?.projectId, tasks: activeThreadTasks },
+                ])}
+                agentStatuses={agentStatuses}
+                sessionProjectIds={sessionProjectIds.current}
+                activeThreadId={activeThreadId}
+                onSelectThread={setActiveThreadId}
+                onNewChat={handleNewChat}
+                onDeleteChat={handleDeleteChat}
+                projects={sidebarProjects}
+                activeProjectId={activeProjectId}
+                onSelectProject={(id) => {
+                  setOverlayNavOpen(false)
+                  handleSelectProject(id)
+                }}
+                onNewProject={(action) => {
+                  void handleNewProject(action)
+                }}
+                onOpenAgentSettings={() => handleOpenSettings('providers')}
+                onOpenSettings={() => handleOpenSettings(undefined, 'tasks')}
+                onOpenProjectSettings={handleOpenProjectSettings}
+                activeAgentId={activeAgentId}
+                onSelectAgent={handleSelectAgent}
+                onCloseAgent={handleCloseAgent}
+                onStopAgent={handleStopAgent}
+                onDeleteProject={handleDeleteProject}
+                onCreateAgentInProject={handleCreateAgentInProject}
+              />
+            </SlidePane>
 
-              {/* VIEW 2: DEV WORKSPACE */}
-              {devMounted && (
-                <div
-                  className={
-                    mode === 'settings'
-                      ? 'hidden'
-                      : 'relative flex min-w-0 flex-1 flex-col overflow-hidden'
-                  }
-                >
+            {/* Panel: everything right of the sidebar, a lighter surface under the header */}
+            <div
+              className={`flex-1 min-w-0 flex overflow-hidden ${mode === 'settings' ? '' : 'bg-app-surface'}`}
+            >
+              {/* Center Canvas / Views */}
+              <div className="flex-1 min-w-0 flex overflow-hidden">
+                {/* VIEW 1: CHAT */}
+                {mode === 'chat' &&
+                  (!activeThread?.projectId || !deletingProjectIds.has(activeThread.projectId)) && (
+                    <OrchestChatView
+                      profile={profile}
+                      language={language}
+                      mode={mode}
+                      thread={activeThread}
+                      tasks={[]}
+                      approvals={{}}
+                      projectName={
+                        projects.find((project) => project.id === activeThread?.projectId)?.name
+                      }
+                      projectPath={
+                        projects.find((project) => project.id === activeThread?.projectId)?.path
+                      }
+                      projectExists={
+                        !activeThread?.projectId ||
+                        (!deletingProjectIds.has(activeThread.projectId) &&
+                          projects.some((project) => project.id === activeThread.projectId))
+                      }
+                      onTurnSettled={() => {
+                        if (activeThread)
+                          return settleChatTurn(activeThread.id, activeThread.projectId).catch(
+                            () => {},
+                          )
+                      }}
+                      onSendMessage={handleSendMessage}
+                      onApproveHeldTask={handleApproveHeldTask}
+                      onViewEvidence={async (runId) => {
+                        if (!activeThread?.projectId) return
+                        const evidence = await getRun(runId, activeThread.projectId)
+                        setRuns((current) => [
+                          evidence,
+                          ...current.filter((run) => run.id !== runId),
+                        ])
+                        setEvidenceRunId(runId)
+                        handleOpenSettings(`project_${activeThread.projectId}`, 'runs')
+                      }}
+                      onRetryTask={handleApproveHeldTask}
+                      onApplyTask={handleApplyTask}
+                      onCommitRunTask={handleCommitRunTask}
+                      onRejectHeldTask={handleRejectHeldTask}
+                      sessionStatus={sessionStatus}
+                      onSlashCommand={handleSlashCommand}
+                      onOpenDev={() => handleModeChange('dev')}
+                    />
+                  )}
+
+                {/* VIEW 2: DEV WORKSPACE */}
+                {devMounted && (
                   <div
-                    data-dev-browser-workspace
-                    className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden"
+                    className={
+                      mode === 'settings'
+                        ? 'hidden'
+                        : 'relative flex min-w-0 flex-1 flex-col overflow-hidden'
+                    }
                   >
                     <div
-                      ref={devWorkPanel}
-                      id="dev-work-panel"
-                      {...(activeDevTab && {
-                        role: 'tabpanel',
-                        'aria-labelledby': devWorkTabId(activeDevTab.id),
-                      })}
-                      tabIndex={-1}
-                      className={`w-[var(--thread-width)] shrink-0 flex flex-col ${browserOnly ? '' : 'overflow-hidden'}`}
+                      data-dev-browser-workspace
+                      className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden"
                     >
-                      <DevSessionTabs
-                        visible={mode === 'dev'}
-                        onOpenSettings={() => handleOpenSettings('providers')}
-                        onOpenTerminal={showCodeTools ? handleOpenTerminal : undefined}
-                        agents={
-                          sidebarProjects.find((project) => project.id === currentProject?.id)
-                            ?.agents ?? []
-                        }
-                        state={activeDevTabs}
-                        agentStatuses={agentStatuses}
-                        dirtyFileTabs={dirtyFileTabs}
-                        projectId={activeProjectId}
-                        onSelect={(id) => {
-                          flushSync(() => {
-                            if (compactBrowser) {
-                              handleDevLayoutChangeWithoutFocus('split')
-                            } else if (browserOnly) {
-                              if (browserTargets.some((target) => target.id === id))
-                                setBrowserEditorOpen(true)
-                              else handleDevLayoutChangeWithoutFocus('split')
-                            }
-                            selectDevTab(id)
-                          })
-                          if (!focusDevEditor()) devWorkPanel.current?.focus()
-                        }}
-                        onPin={(request) =>
-                          updateDevTabs(activeProjectId, (tabs) => openPathTab(tabs, request))
-                        }
-                        onClose={(id) => closeDevTab(activeProjectId, id)}
-                        onNew={(action) => {
-                          if (browserOnly) handleDevLayoutChangeWithoutFocus('split')
-                          if (action.kind === 'create-session') {
-                            handleCreateAgentInProject(
-                              activeProjectId,
-                              action.agent,
-                              '',
-                              'OpenCode',
-                            )
-                          } else {
-                            updateDevTabs(activeProjectId, (tabs) =>
-                              openNewTab(tabs, undefined, action.agent),
-                            )
-                          }
-                        }}
-                      />
-                      {browserOnly && !compactBrowser && (
-                        <div className="flex flex-col items-center gap-2 pt-3">
-                          <Tooltip content="Open composer">
-                            <button
-                              type="button"
-                              data-dev-composer-toggle
-                              aria-label="Open composer"
-                              aria-expanded={browserEditorOpen && !!targetId}
-                              disabled={!targetId}
-                              onClick={openBrowserEditor}
-                              className="grid size-8 place-items-center rounded-control hover:bg-app-hover disabled:opacity-50"
-                            >
-                              <MessageSquare aria-hidden size={16} />
-                            </button>
-                          </Tooltip>
-                          {activeAgent &&
-                            (() => {
-                              const session = sidebarProjects
-                                .find(({ id }) => id === activeProjectId)
-                                ?.agents.find(({ id }) => id === activeAgent.id)
-                              const held = activeThread?.messages.some(
-                                (message) => message.taskHeld && message.proposedTask,
-                              )
-                              const indicator = agentIndicator(
-                                activeAgent.id,
-                                held ? 'waiting_approval' : session?.status,
-                                agentStatuses,
-                              )
-                              const label =
-                                indicator === 'approval' ? 'Review approval' : 'Open session'
-                              return (
-                                <Tooltip content={label}>
-                                  <button
-                                    type="button"
-                                    aria-label={label}
-                                    onClick={() => handleDevLayoutChange('split')}
-                                    className="grid size-8 place-items-center rounded-control hover:bg-app-hover"
-                                  >
-                                    <AgentStatusIcon
-                                      indicator={indicator}
-                                      icon={<PanelLeftOpen aria-hidden size={16} />}
-                                    />
-                                  </button>
-                                </Tooltip>
-                              )
-                            })()}
-                        </div>
-                      )}
                       <div
-                        hidden={
-                          browserOnly ||
-                          (activeDevTab?.type !== 'diff' && activeDevTab?.type !== 'file')
-                        }
-                        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+                        ref={devWorkPanel}
+                        id="dev-work-panel"
+                        {...(activeDevTab && {
+                          role: 'tabpanel',
+                          'aria-labelledby': devWorkTabId(activeDevTab.id),
+                        })}
+                        tabIndex={-1}
+                        className={`w-[var(--thread-width)] shrink-0 flex flex-col ${browserOnly ? '' : 'overflow-hidden'}`}
                       >
-                        {activeDevTab?.type === 'diff' ? (
-                          <DevDiffPanel
-                            key={`${activeProjectId}:${activeDevTab.path}`}
-                            projectId={activeProjectId}
-                            path={activeDevTab.path}
-                            revision={diffRevision}
-                            onOpenFile={handleOpenFile}
-                          />
-                        ) : activeDevTab?.type === 'file' ? (
-                          <DevFilePanel
-                            key={activeProjectId}
-                            projectId={activeProjectId}
-                            projectPath={projects.find((p) => p.id === activeProjectId)?.path}
-                            path={activeDevTab.path}
-                            onClose={(path) => closeDevTab(activeProjectId, `file:${path}`)}
-                          />
-                        ) : null}
-                      </div>
-                      {activeDevTab &&
-                      activeDevTab.type !== 'diff' &&
-                      activeDevTab.type !== 'file' &&
-                      activeDevTab.type !== 'process' &&
-                      activeAgent?.agent !== 'opencode' &&
-                      currentProject &&
-                      !deletingProjectIds.has(currentProject.id) ? (
-                        <OrchestDevWorkspace
-                          codes={codes}
-                          language={language}
-                          mode={mode === 'settings' ? 'dev' : mode}
-                          key={
-                            (activeDevTab && devTabKeys.current.get(activeDevTab.id)) ??
-                            activeDevTab?.id ??
-                            activeProjectId
+                        <DevSessionTabs
+                          visible={mode === 'dev'}
+                          onOpenSettings={() => handleOpenSettings('providers')}
+                          onOpenTerminal={showCodeTools ? handleOpenTerminal : undefined}
+                          agents={
+                            sidebarProjects.find((project) => project.id === currentProject?.id)
+                              ?.agents ?? []
                           }
-                          activeProject={currentProject}
-                          activeAgent={activeAgent}
-                          obscured={mode === 'settings'}
-                          browserComposer={
-                            browserOnly
-                              ? browserEditorOpen && activeAgent
-                                ? composerPlacement
-                                : 'hidden'
-                              : undefined
-                          }
-                          onCollapseComposer={() => {
-                            setBrowserEditorOpen(false)
-                            devWorkPanel.current
-                              ?.querySelector<HTMLButtonElement>('[data-dev-composer-toggle]')
-                              ?.focus()
+                          state={activeDevTabs}
+                          agentStatuses={agentStatuses}
+                          dirtyFileTabs={dirtyFileTabs}
+                          projectId={activeProjectId}
+                          onSelect={(id) => {
+                            flushSync(() => {
+                              if (compactBrowser) {
+                                handleDevLayoutChangeWithoutFocus('split')
+                              } else if (browserOnly) {
+                                if (browserTargets.some((target) => target.id === id))
+                                  setBrowserEditorOpen(true)
+                                else handleDevLayoutChangeWithoutFocus('split')
+                              }
+                              selectDevTab(id)
+                            })
+                            if (!focusDevEditor()) devWorkPanel.current?.focus()
                           }}
-                          messageContext={messageContext}
-                          browserSelection={
-                            stagedPicks.length > 0 && (
-                              <div
-                                className="flex max-h-32 flex-col gap-1 overflow-auto text-xs"
-                                data-browser-selection
-                              >
-                                {stagedPicks.map((pick, index) => (
-                                  <div key={pick.element.id} className="flex items-center gap-2">
-                                    <BrowserSelectionPreview
-                                      pick={pick}
-                                      domain={pickDomain(pick)}
-                                    />
-                                    {pick.missing && !pick.queued && !pick.closed && (
-                                      <button
-                                        type="button"
-                                        className="shrink-0 underline"
-                                        onClick={() => {
-                                          reselectId.current = pick.element.id
-                                          if (!browserOnly) handleDevLayoutChange('browser')
-                                          if (pick.tabId)
-                                            flushSync(() =>
-                                              announcePreviewTab({
-                                                projectId: activeProjectId,
-                                                tabId: pick.tabId as string,
-                                              }),
-                                            )
-                                          clickSelectElement()
-                                        }}
-                                      >
-                                        Reselect
-                                      </button>
-                                    )}
-                                    <button
-                                      type="button"
-                                      aria-label={
-                                        stagedPicks.length > 1
-                                          ? `Remove selection ${index + 1}`
-                                          : 'Remove selection'
-                                      }
-                                      className="ml-auto shrink-0 p-1 hover:bg-app-hover rounded-control"
-                                      disabled={pick.queued}
-                                      onClick={() =>
-                                        updateBrowserPicks((list) =>
-                                          removePicks(list, [pick.element.id]),
-                                        )
-                                      }
-                                    >
-                                      <X aria-hidden size={14} />
-                                    </button>
-                                  </div>
-                                ))}
-                              </div>
-                            )
+                          onPin={(request) =>
+                            updateDevTabs(activeProjectId, (tabs) => openPathTab(tabs, request))
                           }
-                          messages={activeThread?.messages ?? []}
-                          tasks={activeThreadTasks}
-                          approvals={
-                            approvals?.projectId === activeThread?.projectId ? approvals?.byRun : {}
-                          }
-                          onApproveHeldTask={handleApproveHeldTask}
-                          onRejectHeldTask={handleRejectHeldTask}
-                          onRetryTask={handleApproveHeldTask}
-                          onApplyTask={handleApplyTask}
-                          onCommitRunTask={handleCommitRunTask}
-                          onViewEvidence={async (runId) => {
-                            if (!activeThread?.projectId) return
-                            const evidence = await getRun(runId, activeThread.projectId)
-                            setRuns((current) => [
-                              evidence,
-                              ...current.filter((run) => run.id !== runId),
-                            ])
-                            setEvidenceRunId(runId)
-                            handleOpenSettings(`project_${activeThread.projectId}`, 'runs')
-                          }}
-                          newSessionAgent={
-                            activeDevTab.type === 'new' ? activeDevTab.agent : undefined
-                          }
-                          onCloseAgent={handleCloseAgent}
-                          onSendMessage={handleDevSendMessage}
-                          onTimelinePending={handleDevTimelinePending}
-                          onRunCommand={handleRunCommand}
-                          sessionStatus={sessionStatus}
-                          onSlashCommand={handleSlashCommand}
-                          onContinueSession={(message) => {
-                            if (!activeAgent) return
-                            handleCreateAgentInProject(
-                              currentProject.id,
-                              activeAgent.agent ?? '',
-                              activeAgent.model,
-                              'New conversation',
-                              message,
-                              activeAgent.effort,
-                            )
+                          onClose={(id) => closeDevTab(activeProjectId, id)}
+                          onNew={(action) => {
+                            if (browserOnly) handleDevLayoutChangeWithoutFocus('split')
+                            if (action.kind === 'create-session') {
+                              handleCreateAgentInProject(
+                                activeProjectId,
+                                action.agent,
+                                '',
+                                'OpenCode',
+                              )
+                            } else {
+                              updateDevTabs(activeProjectId, (tabs) =>
+                                openNewTab(tabs, undefined, action.agent),
+                              )
+                            }
                           }}
                         />
-                      ) : null}
-                      {currentProject &&
-                        activeDevTabs.tabs.map((tab) => {
-                          const isProcess = tab.type === 'process'
-                          if (
-                            !isProcess &&
-                            !(
-                              tab.type === 'session' &&
-                              currentProject.agents.some(
-                                (agent) => agent.id === tab.id && agent.agent === 'opencode',
-                              )
-                            )
-                          )
-                            return null
-                          return (
-                            <div
-                              key={tab.id}
-                              hidden={browserOnly || tab.id !== activeDevTabs.activeId}
-                              className="flex-1 min-h-0 min-w-0 overflow-hidden"
-                            >
-                              <OpenCodeTerminal
-                                projectId={currentProject.id}
-                                kind={isProcess ? 'process' : 'opencode'}
-                                processId={isProcess ? tab.id : undefined}
-                              />
-                            </div>
-                          )
-                        })}
-                    </div>
-                    {Array.from(devProjectIds, (id) => {
-                      const project = projects.find((candidate) => candidate.id === id)
-                      if (!project) return null
-                      const selectedProject = project.id === currentProjectId
-                      const visible = selectedProject && rightVisible
-                      return (
+                        {browserOnly && !compactBrowser && (
+                          <div className="flex flex-col items-center gap-2 pt-3">
+                            <Tooltip content="Open composer">
+                              <button
+                                type="button"
+                                data-dev-composer-toggle
+                                aria-label="Open composer"
+                                aria-expanded={browserEditorOpen && !!targetId}
+                                disabled={!targetId}
+                                onClick={openBrowserEditor}
+                                className="grid size-8 place-items-center rounded-control hover:bg-app-hover disabled:opacity-50"
+                              >
+                                <MessageSquare aria-hidden size={16} />
+                              </button>
+                            </Tooltip>
+                            {activeAgent &&
+                              (() => {
+                                const session = sidebarProjects
+                                  .find(({ id }) => id === activeProjectId)
+                                  ?.agents.find(({ id }) => id === activeAgent.id)
+                                const held = activeThread?.messages.some(
+                                  (message) => message.taskHeld && message.proposedTask,
+                                )
+                                const indicator = agentIndicator(
+                                  activeAgent.id,
+                                  held ? 'waiting_approval' : session?.status,
+                                  agentStatuses,
+                                )
+                                const label =
+                                  indicator === 'approval' ? 'Review approval' : 'Open session'
+                                return (
+                                  <Tooltip content={label}>
+                                    <button
+                                      type="button"
+                                      aria-label={label}
+                                      onClick={() => handleDevLayoutChange('split')}
+                                      className="grid size-8 place-items-center rounded-control hover:bg-app-hover"
+                                    >
+                                      <AgentStatusIcon
+                                        indicator={indicator}
+                                        icon={<PanelLeftOpen aria-hidden size={16} />}
+                                      />
+                                    </button>
+                                  </Tooltip>
+                                )
+                              })()}
+                          </div>
+                        )}
                         <div
-                          key={project.id}
-                          hidden={!visible}
-                          className="h-full w-[var(--dev-right-width)] shrink-0 bg-app-bg"
+                          hidden={
+                            browserOnly ||
+                            (activeDevTab?.type !== 'diff' && activeDevTab?.type !== 'file')
+                          }
+                          className="flex min-h-0 flex-1 flex-col overflow-hidden"
                         >
-                          <div
-                            ref={selectedProject ? devBrowserPanel : undefined}
-                            id={selectedProject ? 'dev-tool-panel-browser' : undefined}
-                            role="tabpanel"
-                            aria-labelledby={selectedProject ? 'dev-tool-tab-browser' : undefined}
-                            hidden={!visible || rightTool !== 'browser'}
-                            className="h-full w-full"
-                            style={
-                              selectedProject && browserOnly
-                                ? ({
-                                    paddingTop: composerSpace || undefined,
-                                    '--browser-composer-cover': `${composerCover}px`,
-                                  } as React.CSSProperties)
+                          {activeDevTab?.type === 'diff' ? (
+                            <DevDiffPanel
+                              key={`${activeProjectId}:${activeDevTab.path}`}
+                              projectId={activeProjectId}
+                              path={activeDevTab.path}
+                              revision={diffRevision}
+                              onOpenFile={handleOpenFile}
+                            />
+                          ) : activeDevTab?.type === 'file' ? (
+                            <DevFilePanel
+                              key={activeProjectId}
+                              projectId={activeProjectId}
+                              projectPath={projects.find((p) => p.id === activeProjectId)?.path}
+                              path={activeDevTab.path}
+                              onClose={(path) => closeDevTab(activeProjectId, `file:${path}`)}
+                            />
+                          ) : null}
+                        </div>
+                        {activeDevTab &&
+                        activeDevTab.type !== 'diff' &&
+                        activeDevTab.type !== 'file' &&
+                        activeDevTab.type !== 'process' &&
+                        activeAgent?.agent !== 'opencode' &&
+                        currentProject &&
+                        !deletingProjectIds.has(currentProject.id) ? (
+                          <OrchestDevWorkspace
+                            codes={codes}
+                            language={language}
+                            mode={mode === 'settings' ? 'dev' : mode}
+                            key={
+                              (activeDevTab && devTabKeys.current.get(activeDevTab.id)) ??
+                              activeDevTab?.id ??
+                              activeProjectId
+                            }
+                            activeProject={currentProject}
+                            activeAgent={activeAgent}
+                            obscured={mode === 'settings'}
+                            browserComposer={
+                              browserOnly
+                                ? browserEditorOpen && activeAgent
+                                  ? composerPlacement
+                                  : 'hidden'
                                 : undefined
                             }
-                            data-dev-preview={selectedProject ? '' : undefined}
+                            onCollapseComposer={() => {
+                              setBrowserEditorOpen(false)
+                              devWorkPanel.current
+                                ?.querySelector<HTMLButtonElement>('[data-dev-composer-toggle]')
+                                ?.focus()
+                            }}
+                            messageContext={messageContext}
+                            browserSelection={
+                              stagedPicks.length > 0 && (
+                                <div
+                                  className="flex max-h-32 flex-col gap-1 overflow-auto text-xs"
+                                  data-browser-selection
+                                >
+                                  {stagedPicks.map((pick, index) => (
+                                    <div key={pick.element.id} className="flex items-center gap-2">
+                                      <BrowserSelectionPreview
+                                        pick={pick}
+                                        domain={pickDomain(pick)}
+                                      />
+                                      {pick.missing && !pick.queued && !pick.closed && (
+                                        <button
+                                          type="button"
+                                          className="shrink-0 underline"
+                                          onClick={() => {
+                                            reselectId.current = pick.element.id
+                                            if (!browserOnly) handleDevLayoutChange('browser')
+                                            if (pick.tabId)
+                                              flushSync(() =>
+                                                announcePreviewTab({
+                                                  projectId: activeProjectId,
+                                                  tabId: pick.tabId as string,
+                                                }),
+                                              )
+                                            clickSelectElement()
+                                          }}
+                                        >
+                                          Reselect
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        aria-label={
+                                          stagedPicks.length > 1
+                                            ? `Remove selection ${index + 1}`
+                                            : 'Remove selection'
+                                        }
+                                        className="ml-auto shrink-0 p-1 hover:bg-app-hover rounded-control"
+                                        disabled={pick.queued}
+                                        onClick={() =>
+                                          updateBrowserPicks((list) =>
+                                            removePicks(list, [pick.element.id]),
+                                          )
+                                        }
+                                      >
+                                        <X aria-hidden size={14} />
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              )
+                            }
+                            messages={activeThread?.messages ?? []}
+                            tasks={activeThreadTasks}
+                            approvals={
+                              approvals?.projectId === activeThread?.projectId
+                                ? approvals?.byRun
+                                : {}
+                            }
+                            onApproveHeldTask={handleApproveHeldTask}
+                            onRejectHeldTask={handleRejectHeldTask}
+                            onRetryTask={handleApproveHeldTask}
+                            onApplyTask={handleApplyTask}
+                            onCommitRunTask={handleCommitRunTask}
+                            onViewEvidence={async (runId) => {
+                              if (!activeThread?.projectId) return
+                              const evidence = await getRun(runId, activeThread.projectId)
+                              setRuns((current) => [
+                                evidence,
+                                ...current.filter((run) => run.id !== runId),
+                              ])
+                              setEvidenceRunId(runId)
+                              handleOpenSettings(`project_${activeThread.projectId}`, 'runs')
+                            }}
+                            newSessionAgent={
+                              activeDevTab.type === 'new' ? activeDevTab.agent : undefined
+                            }
+                            onCloseAgent={handleCloseAgent}
+                            onSendMessage={handleDevSendMessage}
+                            onTimelinePending={handleDevTimelinePending}
+                            onRunCommand={handleRunCommand}
+                            sessionStatus={sessionStatus}
+                            onSlashCommand={handleSlashCommand}
+                            onContinueSession={(message) => {
+                              if (!activeAgent) return
+                              handleCreateAgentInProject(
+                                currentProject.id,
+                                activeAgent.agent ?? '',
+                                activeAgent.model,
+                                'New conversation',
+                                message,
+                                activeAgent.effort,
+                              )
+                            }}
+                          />
+                        ) : null}
+                        {currentProject &&
+                          activeDevTabs.tabs.map((tab) => {
+                            const isProcess = tab.type === 'process'
+                            if (
+                              !isProcess &&
+                              !(
+                                tab.type === 'session' &&
+                                currentProject.agents.some(
+                                  (agent) => agent.id === tab.id && agent.agent === 'opencode',
+                                )
+                              )
+                            )
+                              return null
+                            return (
+                              <div
+                                key={tab.id}
+                                hidden={browserOnly || tab.id !== activeDevTabs.activeId}
+                                className="flex-1 min-h-0 min-w-0 overflow-hidden"
+                              >
+                                <OpenCodeTerminal
+                                  projectId={currentProject.id}
+                                  kind={isProcess ? 'process' : 'opencode'}
+                                  processId={isProcess ? tab.id : undefined}
+                                />
+                              </div>
+                            )
+                          })}
+                      </div>
+                      {Array.from(devProjectIds, (id) => {
+                        const project = projects.find((candidate) => candidate.id === id)
+                        if (!project) return null
+                        const selectedProject = project.id === currentProjectId
+                        const visible = selectedProject && rightVisible
+                        return (
+                          <div
+                            key={project.id}
+                            hidden={!visible}
+                            className="h-full w-[var(--dev-right-width)] shrink-0 bg-app-bg"
                           >
-                            <ResizableAside
-                              side="right"
-                              width="100%"
-                              resize={
-                                visible && rightTool === 'browser'
-                                  ? geometry.rightResize
-                                  : undefined
-                              }
-                              className="h-full flex flex-col"
-                            >
-                              <DevPreviewPanel
-                                projectId={project.id}
-                                liveSessionId={
-                                  selectedProject &&
-                                  activeAgentId &&
-                                  runningSessionIds.has(activeAgentId)
-                                    ? activeAgentId
-                                    : null
-                                }
-                                onOpenSettings={() => handleOpenSettings('browser')}
-                                onOpenTerminal={selectedProject ? handleOpenTerminal : undefined}
-                                onServerLogs={(server) =>
-                                  handleServerLogs({ ...server, project: project.id })
-                                }
-                                active={visible && rightTool === 'browser'}
-                                tabsSlot={browserTabsSlot}
-                                targets={selectedProject ? browserTargets : []}
-                                activeTargetId={selectedProject ? targetId : null}
-                                browserPickIds={(selectedProject
-                                  ? projectPicks
-                                  : (browserPicks[project.id] ?? [])
-                                ).map((pick) => pick.element.id)}
-                                onBrowserPick={
-                                  selectedProject && browserOnly
-                                    ? (pick) => {
-                                        const replaceId = reselectId.current
-                                        reselectId.current = undefined
-                                        updateBrowserPicks((list) => addPick(list, pick, replaceId))
-                                        if (targetId) openBrowserEditor()
-                                        else setBrowserEditorOpen(true)
-                                      }
-                                    : undefined
-                                }
-                                onBrowserPickMissing={(id) =>
-                                  selectedProject &&
-                                  updateBrowserPicks((list) =>
-                                    markMissing(list, (pick) => pick.element.id === id),
-                                  )
-                                }
-                                onBrowserPageLoad={(url, tabId) =>
-                                  selectedProject &&
-                                  updateBrowserPicks((list) =>
-                                    markMissing(
-                                      list,
-                                      (pick) =>
-                                        pick.tabId === tabId && samePage(pick.element.url, url),
-                                    ),
-                                  )
-                                }
-                                onBrowserTabClosed={(tabId) =>
-                                  selectedProject &&
-                                  updateBrowserPicks((list) =>
-                                    list.map((pick) =>
-                                      pick.tabId === tabId ? { ...pick, closed: true } : pick,
-                                    ),
-                                  )
-                                }
-                                onAddToChat={(block, images, targetId) => {
-                                  const draft = readComposerDraft(targetId)
-                                  writeComposerDraft(
-                                    targetId,
-                                    draft ? `${draft}\n\n${block}` : block,
-                                  )
-                                  queueComposerFiles(targetId, images)
-                                  if (browserOnly) setBrowserEditorOpen(true)
-                                  if (targetId !== activeDevTabs.activeId) selectDevTab(targetId)
-                                  requestAnimationFrame(focusDevEditor)
-                                }}
-                              />
-                            </ResizableAside>
-                          </div>
-                          {showCodeTools && (
                             <div
+                              ref={selectedProject ? devBrowserPanel : undefined}
+                              id={selectedProject ? 'dev-tool-panel-browser' : undefined}
                               role="tabpanel"
-                              id={selectedProject ? 'dev-tool-panel-files' : undefined}
-                              data-dev-inspector={selectedProject ? '' : undefined}
-                              aria-labelledby={
-                                selectedProject
-                                  ? `dev-tool-tab-${inspectorSections[project.id] ?? 'files'}`
+                              aria-labelledby={selectedProject ? 'dev-tool-tab-browser' : undefined}
+                              hidden={!visible || rightTool !== 'browser'}
+                              className="h-full w-full"
+                              style={
+                                selectedProject && browserOnly
+                                  ? ({
+                                      paddingTop: composerSpace || undefined,
+                                      '--browser-composer-cover': `${composerCover}px`,
+                                    } as React.CSSProperties)
                                   : undefined
                               }
-                              hidden={!visible || rightTool !== 'files'}
-                              className="h-full"
+                              data-dev-preview={selectedProject ? '' : undefined}
                             >
-                              <OrcaRightInspector
-                                activeProject={selectedProject}
-                                section={inspectorSections[project.id] ?? 'files'}
+                              <ResizableAside
+                                side="right"
+                                width="100%"
                                 resize={
-                                  visible && rightTool === 'files'
+                                  visible && rightTool === 'browser'
                                     ? geometry.rightResize
                                     : undefined
                                 }
-                                codes={codes}
-                                currentProject={project}
-                                projects={projects}
-                                activeFilePath={
-                                  activeDevTab?.type === 'file' ? activeDevTab.path : null
-                                }
-                                activeDiffPath={
-                                  activeDevTab?.type === 'diff' ? activeDevTab.path : null
-                                }
-                                onOpenDiff={(request) => {
-                                  if (browserOnly) handleDevLayoutChangeWithoutFocus('split')
-                                  updateDevTabs(activeProjectId, (tabs) =>
-                                    openPathTab(tabs, request),
-                                  )
-                                }}
-                                onDiffRefresh={() => setDiffRevision((value) => value + 1)}
-                                onOpenFile={handleOpenFile}
-                                historySessions={historySessions}
-                                onRestoreAgentToSidebar={handleRestoreAgent}
-                                onDeleteHistorySession={handleDeleteHistorySession}
-                              />
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                  {terminalBelowOpen && (
-                    <div className="shrink-0" style={{ height: terminalDock.height }} />
-                  )}
-                  {/* Fuera de la columna derecha: moverla cambia su CSS, no su padre, y el PTY sigue. */}
-                  {showCodeTools &&
-                    Array.from(devProjectIds, (id) => {
-                      if (!projects.some((project) => project.id === id)) return null
-                      const selectedProject = id === currentProjectId
-                      const visible = selectedProject && terminalVisible
-                      return (
-                        <div
-                          key={id}
-                          {...(!terminalBelow && {
-                            role: 'tabpanel',
-                            'aria-labelledby': selectedProject
-                              ? 'dev-tool-tab-terminal'
-                              : undefined,
-                          })}
-                          id={selectedProject ? 'dev-tool-panel-terminal' : undefined}
-                          hidden={!visible}
-                          data-dev-terminal={
-                            selectedProject ? (terminalBelow ? 'bottom' : 'right') : undefined
-                          }
-                          className={`absolute right-0 bottom-0 ${terminalBelow ? 'left-0' : 'top-0 w-[var(--dev-right-width)]'}`}
-                          style={terminalBelow ? { height: terminalDock.height } : undefined}
-                        >
-                          {visible && terminalBelow && (
-                            <ResizeSeparator side="bottom" control={terminalDock.resize} />
-                          )}
-                          <ResizableAside
-                            side="right"
-                            width="100%"
-                            resize={visible && !terminalBelow ? geometry.rightResize : undefined}
-                            className="flex h-full flex-col bg-app-surface"
-                          >
-                            {terminalBelow && (
-                              <div className="flex h-9 shrink-0 items-center justify-between pr-2 pl-4 text-xs text-app-muted">
-                                Terminal
-                                <Tooltip
-                                  content={
-                                    language === 'es' ? 'Pasar a la derecha' : 'Move to right'
+                                className="h-full flex flex-col"
+                              >
+                                <DevPreviewPanel
+                                  projectId={project.id}
+                                  liveSessionId={
+                                    selectedProject &&
+                                    activeAgentId &&
+                                    runningSessionIds.has(activeAgentId)
+                                      ? activeAgentId
+                                      : null
                                   }
-                                >
-                                  <button
-                                    type="button"
-                                    aria-label={
-                                      language === 'es' ? 'Pasar a la derecha' : 'Move to right'
-                                    }
-                                    onClick={moveTerminalRight}
-                                    className="grid size-[30px] shrink-0 place-items-center rounded-control hover:bg-app-hover hover:text-app"
-                                  >
-                                    <PanelRight aria-hidden size={17} />
-                                  </button>
-                                </Tooltip>
-                              </div>
-                            )}
-                            <div className="min-h-0 flex-1">
-                              {(openTerminals.has(id) || visible) && (
-                                <OpenCodeTerminal
-                                  projectId={id}
-                                  kind="shell"
-                                  focusOnMount={false}
-                                  pendingInput={terminalInputs.filter(
-                                    (input) => input.projectId === id,
-                                  )}
-                                  onInputConsumed={(inputId) =>
-                                    setTerminalInputs((pending) =>
-                                      pending.filter((input) => input.id !== inputId),
+                                  onOpenSettings={() => handleOpenSettings('browser')}
+                                  onOpenTerminal={selectedProject ? handleOpenTerminal : undefined}
+                                  onServerLogs={(server) =>
+                                    handleServerLogs({ ...server, project: project.id })
+                                  }
+                                  active={visible && rightTool === 'browser'}
+                                  tabsSlot={browserTabsSlot}
+                                  targets={selectedProject ? browserTargets : []}
+                                  activeTargetId={selectedProject ? targetId : null}
+                                  browserPickIds={(selectedProject
+                                    ? projectPicks
+                                    : (browserPicks[project.id] ?? [])
+                                  ).map((pick) => pick.element.id)}
+                                  onBrowserPick={
+                                    selectedProject && browserOnly
+                                      ? (pick) => {
+                                          const replaceId = reselectId.current
+                                          reselectId.current = undefined
+                                          updateBrowserPicks((list) =>
+                                            addPick(list, pick, replaceId),
+                                          )
+                                          if (targetId) openBrowserEditor()
+                                          else setBrowserEditorOpen(true)
+                                        }
+                                      : undefined
+                                  }
+                                  onBrowserPickMissing={(id) =>
+                                    selectedProject &&
+                                    updateBrowserPicks((list) =>
+                                      markMissing(list, (pick) => pick.element.id === id),
                                     )
                                   }
+                                  onBrowserPageLoad={(url, tabId) =>
+                                    selectedProject &&
+                                    updateBrowserPicks((list) =>
+                                      markMissing(
+                                        list,
+                                        (pick) =>
+                                          pick.tabId === tabId && samePage(pick.element.url, url),
+                                      ),
+                                    )
+                                  }
+                                  onBrowserTabClosed={(tabId) =>
+                                    selectedProject &&
+                                    updateBrowserPicks((list) =>
+                                      list.map((pick) =>
+                                        pick.tabId === tabId ? { ...pick, closed: true } : pick,
+                                      ),
+                                    )
+                                  }
+                                  onAddToChat={(block, images, targetId) => {
+                                    const draft = readComposerDraft(targetId)
+                                    writeComposerDraft(
+                                      targetId,
+                                      draft ? `${draft}\n\n${block}` : block,
+                                    )
+                                    queueComposerFiles(targetId, images)
+                                    if (browserOnly) setBrowserEditorOpen(true)
+                                    if (targetId !== activeDevTabs.activeId) selectDevTab(targetId)
+                                    requestAnimationFrame(focusDevEditor)
+                                  }}
                                 />
-                              )}
+                              </ResizableAside>
                             </div>
-                          </ResizableAside>
-                        </div>
-                      )
-                    })}
-                </div>
-              )}
+                            {showCodeTools && (
+                              <div
+                                role="tabpanel"
+                                id={selectedProject ? 'dev-tool-panel-files' : undefined}
+                                data-dev-inspector={selectedProject ? '' : undefined}
+                                aria-labelledby={
+                                  selectedProject
+                                    ? `dev-tool-tab-${inspectorSections[project.id] ?? 'files'}`
+                                    : undefined
+                                }
+                                hidden={!visible || rightTool !== 'files'}
+                                className="h-full"
+                              >
+                                <OrcaRightInspector
+                                  activeProject={selectedProject}
+                                  section={inspectorSections[project.id] ?? 'files'}
+                                  resize={
+                                    visible && rightTool === 'files'
+                                      ? geometry.rightResize
+                                      : undefined
+                                  }
+                                  codes={codes}
+                                  currentProject={project}
+                                  projects={projects}
+                                  activeFilePath={
+                                    activeDevTab?.type === 'file' ? activeDevTab.path : null
+                                  }
+                                  activeDiffPath={
+                                    activeDevTab?.type === 'diff' ? activeDevTab.path : null
+                                  }
+                                  onOpenDiff={(request) => {
+                                    if (browserOnly) handleDevLayoutChangeWithoutFocus('split')
+                                    updateDevTabs(activeProjectId, (tabs) =>
+                                      openPathTab(tabs, request),
+                                    )
+                                  }}
+                                  onDiffRefresh={() => setDiffRevision((value) => value + 1)}
+                                  onOpenFile={handleOpenFile}
+                                  historySessions={historySessions}
+                                  onRestoreAgentToSidebar={handleRestoreAgent}
+                                  onDeleteHistorySession={handleDeleteHistorySession}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                    {terminalBelowOpen && (
+                      <div className="shrink-0" style={{ height: terminalDock.height }} />
+                    )}
+                    {/* Fuera de la columna derecha: moverla cambia su CSS, no su padre, y el PTY sigue. */}
+                    {showCodeTools &&
+                      Array.from(devProjectIds, (id) => {
+                        if (!projects.some((project) => project.id === id)) return null
+                        const selectedProject = id === currentProjectId
+                        const visible = selectedProject && terminalVisible
+                        return (
+                          <div
+                            key={id}
+                            {...(!terminalBelow && {
+                              role: 'tabpanel',
+                              'aria-labelledby': selectedProject
+                                ? 'dev-tool-tab-terminal'
+                                : undefined,
+                            })}
+                            id={selectedProject ? 'dev-tool-panel-terminal' : undefined}
+                            hidden={!visible}
+                            data-dev-terminal={
+                              selectedProject ? (terminalBelow ? 'bottom' : 'right') : undefined
+                            }
+                            className={`absolute right-0 bottom-0 ${terminalBelow ? 'left-0' : 'top-0 w-[var(--dev-right-width)]'}`}
+                            style={terminalBelow ? { height: terminalDock.height } : undefined}
+                          >
+                            {visible && terminalBelow && (
+                              <ResizeSeparator side="bottom" control={terminalDock.resize} />
+                            )}
+                            <ResizableAside
+                              side="right"
+                              width="100%"
+                              resize={visible && !terminalBelow ? geometry.rightResize : undefined}
+                              className="flex h-full flex-col bg-app-surface"
+                            >
+                              {terminalBelow && (
+                                <div className="flex h-9 shrink-0 items-center justify-between pr-2 pl-4 text-xs text-app-muted">
+                                  Terminal
+                                  <Tooltip
+                                    content={
+                                      language === 'es' ? 'Pasar a la derecha' : 'Move to right'
+                                    }
+                                  >
+                                    <button
+                                      type="button"
+                                      aria-label={
+                                        language === 'es' ? 'Pasar a la derecha' : 'Move to right'
+                                      }
+                                      onClick={moveTerminalRight}
+                                      className="grid size-[30px] shrink-0 place-items-center rounded-control hover:bg-app-hover hover:text-app"
+                                    >
+                                      <PanelRight aria-hidden size={17} />
+                                    </button>
+                                  </Tooltip>
+                                </div>
+                              )}
+                              <div className="min-h-0 flex-1">
+                                {(openTerminals.has(id) || visible) && (
+                                  <OpenCodeTerminal
+                                    projectId={id}
+                                    kind="shell"
+                                    focusOnMount={false}
+                                    pendingInput={terminalInputs.filter(
+                                      (input) => input.projectId === id,
+                                    )}
+                                    onInputConsumed={(inputId) =>
+                                      setTerminalInputs((pending) =>
+                                        pending.filter((input) => input.id !== inputId),
+                                      )
+                                    }
+                                  />
+                                )}
+                              </div>
+                            </ResizableAside>
+                          </div>
+                        )
+                      })}
+                  </div>
+                )}
 
-              {/* VIEW 3: SETTINGS (Full screen mode without sidebar, hosts project tasks, runs, specs, etc.) */}
-              {mode === 'settings' && (
-                <OrchestSettingsView
-                  key={`${settingsSection}:${settingsProjectTab}`}
-                  settingsSearchSignal={settingsSearchSignal}
-                  onBackToApp={() => {
-                    flushSync(() => setMode(previousMode || 'dev'))
-                    if (previousMode === 'dev') {
-                      const previous = settingsReturnFocus.current
-                      if (settingsSection === 'browser') {
-                        devBrowserPanel.current
-                          ?.querySelector<HTMLButtonElement>('[aria-label="Browser options"]')
-                          ?.focus()
-                      } else if (previous?.isConnected) previous.focus()
-                      else if (!focusDevEditor()) devWorkPanel.current?.focus()
+                {/* VIEW 3: SETTINGS (Full screen mode without sidebar, hosts project tasks, runs, specs, etc.) */}
+                {mode === 'settings' && (
+                  <OrchestSettingsView
+                    key={`${settingsSection}:${settingsProjectTab}`}
+                    settingsSearchSignal={settingsSearchSignal}
+                    onBackToApp={() => {
+                      flushSync(() => setMode(previousMode || 'dev'))
+                      if (previousMode === 'dev') {
+                        const previous = settingsReturnFocus.current
+                        if (settingsSection === 'browser') {
+                          devBrowserPanel.current
+                            ?.querySelector<HTMLButtonElement>('[aria-label="Browser options"]')
+                            ?.focus()
+                        } else if (previous?.isConnected) previous.focus()
+                        else if (!focusDevEditor()) devWorkPanel.current?.focus()
+                      }
+                    }}
+                    projects={projects}
+                    onProjectUpdated={(updated) =>
+                      setProjects((rows) =>
+                        rows.map((project) =>
+                          project.id === updated.id
+                            ? { ...project, ...updated, agents: project.agents }
+                            : project,
+                        ),
+                      )
                     }
-                  }}
-                  projects={projects}
-                  onProjectUpdated={(updated) =>
-                    setProjects((rows) =>
-                      rows.map((project) =>
-                        project.id === updated.id
-                          ? { ...project, ...updated, agents: project.agents }
-                          : project,
-                      ),
-                    )
-                  }
-                  activeProjectId={activeProjectId}
-                  onSelectProject={handleSelectProject}
-                  onAddProject={(action) => {
-                    void handleNewProject(action)
-                  }}
-                  currentTheme={theme}
-                  onSelectTheme={setTheme}
-                  language={language}
-                  onSelectLanguage={setLanguage}
-                  initialSection={settingsSection}
-                  initialProjectTab={settingsProjectTab}
-                  initialRunId={evidenceRunId}
-                  tasks={tasks}
-                  taskError={taskRunError?.message || taskError}
-                  onOpenTaskRouting={
-                    taskRunError?.code === 'role_unassigned'
-                      ? () => handleOpenSettings('model_routing')
-                      : undefined
-                  }
-                  runs={runs}
-                  projectContext={projectContext}
-                  specs={specs}
-                  memories={memories}
-                  skills={skills}
-                  instincts={instincts}
-                  onApproveSpec={handleApproveSpec}
-                  onDraftSpec={handleDraftSpec}
-                  onLintSpec={handleLintSpec}
-                  onResolveConflict={handleResolveConflict}
-                  onCompileSkill={handleCompileSkill}
-                  onAddLibrarySkill={handleAddLibrarySkill}
-                  onEnableLibrarySkill={handleEnableLibrarySkill}
-                  onSetLibrarySkillPhases={handleSetLibrarySkillPhases}
-                  onApproveInstinct={handleApproveInstinct}
-                  onRejectInstinct={handleRejectInstinct}
-                  onSetInstinctStatus={handleSetInstinctStatus}
-                  onPreviewGraduation={handlePreviewGraduation}
-                  onGraduateInstinct={handleGraduateInstinct}
-                  onAddInstinct={handleAddInstinct}
-                  onUpdateInstinct={handleUpdateInstinct}
-                  onRunTask={(id) => void handleRunTask(id)}
-                  onExplainTask={handleExplainTask}
-                  projectTabsLoading={projectTabsLoading}
-                  projectTabsError={projectTabsError}
-                  onPurgeProjectData={handlePurgeProjectData}
-                  onResetOrchestos={handleResetOrchestos}
-                  onOpenChat={() => setMode('chat')}
-                  onRunNextTask={() => void handleRunNextTask()}
-                  canRunNextTask={Boolean(getRunnableTask(tasks)) && !runningTaskId}
-                  taskRunBusy={Boolean(runningTaskId)}
-                />
-              )}
+                    activeProjectId={activeProjectId}
+                    onSelectProject={handleSelectProject}
+                    onAddProject={(action) => {
+                      void handleNewProject(action)
+                    }}
+                    currentTheme={theme}
+                    onSelectTheme={setTheme}
+                    language={language}
+                    onSelectLanguage={setLanguage}
+                    initialSection={settingsSection}
+                    initialProjectTab={settingsProjectTab}
+                    initialRunId={evidenceRunId}
+                    tasks={tasks}
+                    taskError={taskRunError?.message || taskError}
+                    onOpenTaskRouting={
+                      taskRunError?.code === 'role_unassigned'
+                        ? () => handleOpenSettings('model_routing')
+                        : undefined
+                    }
+                    runs={runs}
+                    projectContext={projectContext}
+                    specs={specs}
+                    memories={memories}
+                    skills={skills}
+                    instincts={instincts}
+                    onApproveSpec={handleApproveSpec}
+                    onDraftSpec={handleDraftSpec}
+                    onLintSpec={handleLintSpec}
+                    onResolveConflict={handleResolveConflict}
+                    onCompileSkill={handleCompileSkill}
+                    onAddLibrarySkill={handleAddLibrarySkill}
+                    onEnableLibrarySkill={handleEnableLibrarySkill}
+                    onSetLibrarySkillPhases={handleSetLibrarySkillPhases}
+                    onApproveInstinct={handleApproveInstinct}
+                    onRejectInstinct={handleRejectInstinct}
+                    onSetInstinctStatus={handleSetInstinctStatus}
+                    onPreviewGraduation={handlePreviewGraduation}
+                    onGraduateInstinct={handleGraduateInstinct}
+                    onAddInstinct={handleAddInstinct}
+                    onUpdateInstinct={handleUpdateInstinct}
+                    onRunTask={(id) => void handleRunTask(id)}
+                    onExplainTask={handleExplainTask}
+                    projectTabsLoading={projectTabsLoading}
+                    projectTabsError={projectTabsError}
+                    onPurgeProjectData={handlePurgeProjectData}
+                    onResetOrchestos={handleResetOrchestos}
+                    onOpenChat={() => setMode('chat')}
+                    onRunNextTask={() => void handleRunNextTask()}
+                    canRunNextTask={Boolean(getRunnableTask(tasks)) && !runningTaskId}
+                    taskRunBusy={Boolean(runningTaskId)}
+                  />
+                )}
+              </div>
             </div>
           </div>
-        </div>
-        <ShellStatusBar
-          servers={
-            mode === 'dev' && currentProjectId
-              ? {
-                  projectId: currentProjectId,
-                  entries: allDevServers,
-                  projects: projects.map(({ id, name }) => ({ id, name })),
-                  onOpen: (server) => {
-                    const projectId = server.project
-                    if (!server.url || !projectId) return
-                    if (projectId === currentProjectId && !rightWorkspaceOpen)
-                      rememberRightPanelFocus()
-                    showServerTab(projectId, server.url)
-                    // Antes de guardar: después pisaría un cambio de proyecto posterior.
-                    if (projectId !== currentProjectId) handleSelectProject(projectId)
-                    void savePreviewUrl(projectId, server.url)
-                      .then(() => {
-                        setDevTools((selected) => ({ ...selected, [projectId]: 'browser' }))
-                        setRightWorkspaces((opened) => ({ ...opened, [projectId]: true }))
-                      })
-                      .catch(() => {})
-                  },
-                  onLogs: handleServerLogs,
-                }
-              : undefined
-          }
-          status={sessionStatus}
-          refreshing={refreshingUsage}
-          onRefresh={() => void refreshUsage()}
-        />
-        {showCloneProject && (
-          <CloneProjectDialog
-            projectPath={currentProject?.path}
-            onClose={() => setShowCloneProject(false)}
-            onCloned={async (project) => {
-              setProjects(await listProjects())
-              setActiveProjectId(project.id)
+          <ShellStatusBar
+            servers={
+              mode === 'dev' && currentProjectId
+                ? {
+                    projectId: currentProjectId,
+                    entries: allDevServers,
+                    projects: projects.map(({ id, name }) => ({ id, name })),
+                    onOpen: (server) => {
+                      const projectId = server.project
+                      if (!server.url || !projectId) return
+                      if (projectId === currentProjectId && !rightWorkspaceOpen)
+                        rememberRightPanelFocus()
+                      showServerTab(projectId, server.url)
+                      // Antes de guardar: después pisaría un cambio de proyecto posterior.
+                      if (projectId !== currentProjectId) handleSelectProject(projectId)
+                      void savePreviewUrl(projectId, server.url)
+                        .then(() => {
+                          setDevTools((selected) => ({ ...selected, [projectId]: 'browser' }))
+                          setRightWorkspaces((opened) => ({ ...opened, [projectId]: true }))
+                        })
+                        .catch(() => {})
+                    },
+                    onLogs: handleServerLogs,
+                  }
+                : undefined
+            }
+            status={sessionStatus}
+            refreshing={refreshingUsage}
+            onRefresh={() => void refreshUsage()}
+          />
+          {showCloneProject && (
+            <CloneProjectDialog
+              projectPath={currentProject?.path}
+              onClose={() => setShowCloneProject(false)}
+              onCloned={async (project) => {
+                setProjects(await listProjects())
+                setActiveProjectId(project.id)
+              }}
+            />
+          )}
+          <DiscardChangesModal
+            isOpen={!!discardTab}
+            fileName={discardTab?.path.split('/').pop() ?? ''}
+            onClose={() => setDiscardTab(null)}
+            onConfirm={() => {
+              if (!discardTab) return
+              drop(discardTab.projectId, discardTab.path)
+              updateDevTabs(discardTab.projectId, (tabs) =>
+                closeSessionTab(tabs, `file:${discardTab.path}`),
+              )
             }}
           />
-        )}
-        <DiscardChangesModal
-          isOpen={!!discardTab}
-          fileName={discardTab?.path.split('/').pop() ?? ''}
-          onClose={() => setDiscardTab(null)}
-          onConfirm={() => {
-            if (!discardTab) return
-            drop(discardTab.projectId, discardTab.path)
-            updateDevTabs(discardTab.projectId, (tabs) =>
-              closeSessionTab(tabs, `file:${discardTab.path}`),
-            )
-          }}
-        />
-        {showCodeTools && isGoToFileOpen && currentProject && (
-          <GoToFileDialog
-            projectId={currentProject.id}
-            onClose={() => setIsGoToFileOpen(false)}
-            onOpenFile={(path) => {
-              // Entering Dev must not restore tabs over the selected file.
-              handleModeChange('dev')
-              handleOpenFile(path, { pin: true })
-              setIsGoToFileOpen(false)
+          {showCodeTools && isGoToFileOpen && currentProject && (
+            <GoToFileDialog
+              projectId={currentProject.id}
+              onClose={() => setIsGoToFileOpen(false)}
+              onOpenFile={(path) => {
+                // Entering Dev must not restore tabs over the selected file.
+                handleModeChange('dev')
+                handleOpenFile(path, { pin: true })
+                setIsGoToFileOpen(false)
+              }}
+            />
+          )}
+          {/* Global Command Palette (⌘K) with fully functional handlers */}
+          <CommandPalette
+            isOpen={isCommandPaletteOpen}
+            isSettings={mode === 'settings'}
+            onClose={() => setIsCommandPaletteOpen(false)}
+            onCommand={executeCommand}
+            onSelectTab={handleCommandPaletteSelectTab}
+            onRunNextTask={() => {
+              handleOpenSettings(
+                currentProject ? `project_${currentProject.id}` : 'general',
+                'tasks',
+              )
+              void handleRunNextTask()
             }}
           />
-        )}
-        {/* Global Command Palette (⌘K) with fully functional handlers */}
-        <CommandPalette
-          isOpen={isCommandPaletteOpen}
-          isSettings={mode === 'settings'}
-          onClose={() => setIsCommandPaletteOpen(false)}
-          onCommand={executeCommand}
-          onSelectTab={handleCommandPaletteSelectTab}
-          onRunNextTask={() => {
-            handleOpenSettings(currentProject ? `project_${currentProject.id}` : 'general', 'tasks')
-            void handleRunNextTask()
-          }}
-        />
-      </TooltipProvider>
+        </TooltipProvider>
+      </FileLinksContext.Provider>
     </div>
   )
 }

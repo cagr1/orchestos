@@ -11,6 +11,7 @@ import {
   interleaveReportCards,
   orderedReportCards,
   projectsWithApprovals,
+  taskCopyText,
   taskDetail,
   taskName,
   taskWorktreeRelativePath,
@@ -36,6 +37,54 @@ describe('buildTaskCards', () => {
     depends_on: string[],
     status: TaskItem['status'] = 'pending',
   ) => ({ id, depends_on, status, description: 'Publish the report' })
+
+  test('una dependencia fallida o retenida bloquea; en marcha solo se espera', () => {
+    const messages = [msg('1', { taskId: 't', taskDescription: 'Draft the report' })]
+    const render = (status: TaskItem['status']) => {
+      const tasks = [
+        { ...chainedTask('t', [], status), title: 'Draft the report' },
+        chainedTask('t-2', ['t']),
+      ]
+      const card = buildTaskCards(messages, {}, tasks).byTask.get('t-2')!
+      return renderToStaticMarkup(createElement(TaskCard, { card }))
+    }
+    expect(render('running')).toContain('>Waiting for Draft the report<')
+    for (const status of ['failed', 'failed_permanent', 'paused'] as const) {
+      expect(render(status)).toContain('>Blocked by Draft the report<')
+      expect(render(status)).toContain('text-app-warning')
+    }
+    const behindHeld = buildTaskCards([held('1', 't')], {}, [
+      chainedTask('t', []),
+      chainedTask('t-2', ['t']),
+    ])
+    expect(behindHeld.byTask.get('t-2')?.waitingFor).toEqual({
+      name: 'the previous task',
+      blocked: true,
+    })
+  })
+
+  test('el fallo de Git cerrado no muestra la causa cruda; copiar sí la lleva', () => {
+    const cause = 'Cannot snapshot working tree: fatal: bad\nhint: run git gc'
+    const card = buildTaskCards([
+      held('1', 't'),
+      report('2', 't', {
+        outcome: 'failed',
+        provider: 'unknown',
+        model: 'unknown',
+        diagnosis: { kind: 'unexpected', cause },
+      }),
+    ]).byTask.get('t')!
+    const html = renderToStaticMarkup(createElement(TaskCard, { card }))
+    const closed = html.replace(/<details[\s\S]*<\/details>/, '')
+    expect(closed).toContain('save a copy of your project.')
+    expect(closed).toContain('>Retry<')
+    expect(closed).not.toContain('hint:')
+    expect(html).not.toContain('unknown/unknown')
+    expect(taskCopyText(card)).toBe(`Couldn't save a copy of your project.\n${cause}`)
+    const done = { ...card, state: 'done' as const }
+    expect(taskCopyText({ ...done, description: 'Do it\nwell' })).toBe('Do it\nwell')
+    expect(taskCopyText({ ...done, description: '', title: 'Named' })).toBe('Named')
+  })
 
   test('una tarea encadenada pasa de la cola a la franja y recibe su reporte en el ancla original', () => {
     const messages = [msg('1', { taskId: 't', taskDescription: 'Draft the report' })]
@@ -100,9 +149,16 @@ describe('buildTaskCards', () => {
     expect(cards.hidden.size).toBe(0)
   })
 
-  test('lanzado sin reporte es running', () => {
+  test('lanzado sin reporte: el estado sale de la tarea; sin ella, unknown', () => {
     const launched = msg('1', { taskId: 't', taskHeld: false, content: 'Plan' })
-    expect(buildTaskCards([launched]).byTask.get('t')?.state).toBe('running')
+    const card = buildTaskCards([launched]).byTask.get('t')!
+    expect(card.state).toBe('unknown')
+    const html = renderToStaticMarkup(createElement(TaskCard, { card }))
+    expect(html).toContain('>Checking…<')
+    expect(html).not.toContain('>Stop<')
+    expect(html).not.toContain('shimmer')
+    const running = buildTaskCards([launched], {}, [chainedTask('t', [], 'running')])
+    expect(running.byTask.get('t')?.state).toBe('running')
   })
 
   test('failed → retry → done: una tarjeta, reportes ocultos', () => {
