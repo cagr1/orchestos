@@ -16,6 +16,7 @@ La web de prueba buena es `prueba6c`, ya registrada; `historia.html` y su enlace
 la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con motivo.
 **Tiempos aparcados (Carlos, 12-23):** no se abre trabajo para bajar tiempos hasta que él lo pida; tampoco reescribir en Rust o Go.
 **Principio NAT (12-18):** guiar con meta verificable, no apretar (`docs/done/evidence/DIAG-harness-macro-astra.md`).
+Cerrado 12-24: USO.114, página de inicio del Browser como la de Orca (gates: `ui:gate browser-start` y `scripts/live/uso114-inicio.mjs`).
 
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
