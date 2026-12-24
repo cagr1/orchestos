@@ -846,7 +846,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
   const sendContext = isShellMode ? undefined : messageContext
   // Derivado, no guardado: el aviso se va solo al quitar un archivo o la selección.
   const limitError =
-    limitBlocked && overAttachmentLimit(attachments, !!sendContext)
+    limitBlocked && overAttachmentLimit(attachments, sendContext?.attachmentCount ?? 0)
       ? `Up to ${MAX_CHAT_ATTACHMENTS} attachments per message`
       : null
   const shownAttachError = attachError ?? limitError
@@ -857,7 +857,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
 
   const handleSend = async () => {
     if (orchestratorLoading || !hasDraft) return
-    if (overAttachmentLimit(attachments, !!sendContext)) {
+    if (overAttachmentLimit(attachments, sendContext?.attachmentCount ?? 0)) {
       setLimitBlocked(true)
       return
     }
@@ -975,11 +975,11 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
       if (message.context) {
         try {
           const prepared = await message.context.prepare()
-          if (prepared.file) {
-            if (attachments.length >= MAX_CHAT_ATTACHMENTS)
-              throw new Error(`Up to ${MAX_CHAT_ATTACHMENTS} attachments per message`)
-            const { fileId } = await uploadChatFile(prepared.file)
-            attachments.push({ ...attachmentFromFile(prepared.file), status: 'ready', fileId })
+          if (attachments.length + prepared.files.length > MAX_CHAT_ATTACHMENTS)
+            throw new Error(`Up to ${MAX_CHAT_ATTACHMENTS} attachments per message`)
+          for (const file of prepared.files) {
+            const { fileId } = await uploadChatFile(file)
+            attachments.push({ ...attachmentFromFile(file), status: 'ready', fileId })
           }
           content = content ? `${content}\n\n${prepared.content}` : prepared.content
         } catch (error) {
@@ -1075,7 +1075,10 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
 
   const addFiles = (files: File[]) => {
     if (files.length === 0) return
-    const room = Math.max(0, MAX_CHAT_ATTACHMENTS - attachments.length - Number(!!messageContext))
+    const room = Math.max(
+      0,
+      MAX_CHAT_ATTACHMENTS - attachments.length - (messageContext?.attachmentCount ?? 0),
+    )
     const accepted = files.slice(0, room)
     setAttachError(
       files.length > accepted.length
@@ -2008,13 +2011,13 @@ export function ComposerSubmitButton({
   )
 }
 
-/** Una selección del Browser ocupa un adjunto más: con cinco archivos listos ya no cabe. */
+/** Cada parte señalada en el Browser ocupa un adjunto. */
 export function overAttachmentLimit(
   attachments: ReadonlyArray<{ status?: string }>,
-  hasContext: boolean,
+  parts: number,
 ): boolean {
   return (
-    hasContext &&
-    attachments.filter((item) => item.status !== 'error').length >= MAX_CHAT_ATTACHMENTS
+    parts > 0 &&
+    attachments.filter((item) => item.status !== 'error').length + parts > MAX_CHAT_ATTACHMENTS
   )
 }

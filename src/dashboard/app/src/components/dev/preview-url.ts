@@ -127,3 +127,35 @@ export function previewRetarget(
     return null
   }
 }
+
+/** A link or `window.open` of this page asking for a tab: only its own frame, only http(s). */
+export function previewOpenTab(
+  event: MessageEvent,
+  proxyUrl: string,
+  realUrl: string,
+  source: Window | null,
+): string | null {
+  try {
+    if (
+      !source ||
+      event.source !== source ||
+      event.origin !== new URL(proxyUrl).origin ||
+      event.data?.type !== 'orchestos:open-tab' ||
+      typeof event.data.href !== 'string'
+    )
+      return null
+    const next = new URL(event.data.href)
+    if (next.protocol !== 'http:' && next.protocol !== 'https:') return null
+    const real = new URL(realUrl)
+    // A local page's link still carries the proxy's address.
+    if (next.origin === event.origin) {
+      next.protocol = real.protocol
+      next.host = real.host
+      next.port = real.port
+    }
+    // A public site may not open this machine or its network; a local app may.
+    return privateHost(next) && !privateHost(real) ? null : next.href
+  } catch {
+    return null
+  }
+}

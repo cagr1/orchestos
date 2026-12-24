@@ -7,6 +7,8 @@ import {
   isEmptyLayer,
   isPageCursor,
   type LayerShape,
+  opensAsTab,
+  openTabMessage,
   type PickElement,
   pickWithScreenshot,
   previewLocationMessage,
@@ -176,6 +178,9 @@ test('absolute upstream links stay inside the proxy unless selecting or opening 
   expect(upstreamLinkTarget(link('https://github.com/a/b?c=1#d'), upstream, proxy, false)).toBe(
     'http://127.0.0.1:4000/a/b?c=1#d',
   )
+  expect(upstreamLinkTarget(link('https://github.com//a'), upstream, proxy, false)).toBe(
+    `${proxy}//a`,
+  )
   expect(upstreamLinkTarget(link('https://github.com/a'), upstream, proxy, true)).toBeNull()
   expect(
     upstreamLinkTarget(link('https://github.com/a', '_blank'), upstream, proxy, false),
@@ -248,4 +253,31 @@ test('the pointer lands under empty layers and the arrows reach every layer', ()
   expect(stepLayer(stack, last, 1)).toEqual(last)
   expect(chooseLayer(['grain'], isEmpty)?.chosen).toBe('grain')
   expect(chooseLayer([], isEmpty)).toBeNull()
+})
+
+test('open-tab needs a gesture and http(s), and gives a proxy link its real origin', () => {
+  const proxy = 'http://127.0.0.1:6000'
+  expect(openTabMessage(`${proxy}/a?b=1#c`, 'https://shop.test', proxy, true)).toEqual({
+    type: 'orchestos:open-tab',
+    href: 'https://shop.test/a?b=1#c',
+  })
+  expect(openTabMessage('https://docs.test/', undefined, proxy, true)?.href).toBe(
+    'https://docs.test/',
+  )
+  expect(openTabMessage(`${proxy}//assets/logo`, 'https://shop.test', proxy, true)?.href).toBe(
+    'https://shop.test//assets/logo',
+  )
+  expect(openTabMessage('https://docs.test/', undefined, proxy, false)).toBeNull()
+  for (const href of ['mailto:a@b.test', 'javascript:alert(1)'])
+    expect(openTabMessage(href, undefined, proxy, true)).toBeNull()
+})
+
+test('window.open with window features or a named target stays a real window', () => {
+  const url = 'https://docs.test/'
+  for (const features of [undefined, '', 'noopener', 'noopener,noreferrer'])
+    expect(opensAsTab(url, '_blank', features)).toBe(true)
+  expect(opensAsTab(url, undefined, undefined)).toBe(true)
+  expect(opensAsTab(url, '_blank', 'width=500,height=600')).toBe(false)
+  expect(opensAsTab(url, 'login', undefined)).toBe(false)
+  expect(opensAsTab('', '_blank', undefined)).toBe(false)
 })

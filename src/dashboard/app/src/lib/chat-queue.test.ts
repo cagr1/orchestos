@@ -55,7 +55,8 @@ function visualMessage(id: string, onCancel = () => {}): QueuedMessage {
     context: {
       preview: id,
       selectionId: id,
-      prepare: async () => ({ content: id, file: new File([id], `${id}.png`) }),
+      attachmentCount: 1,
+      prepare: async () => ({ content: id, files: [new File([id], `${id}.png`)] }),
       onQueued: () => {},
       onResult: () => {},
       onCancel,
@@ -82,7 +83,7 @@ test('a failed visual send keeps its text and capture together in its source thr
     expect(retry?.content).toBe('Edit x')
     expect(retry?.context).toBe(x.context)
     const prepared = await retry?.context?.prepare()
-    expect(await prepared?.file?.text()).toBe('x')
+    expect(await prepared?.files[0]?.text()).toBe('x')
     expect(takeQueuedChatMessage(source, x.id)).toEqual(retry)
     expect(readChatQueue(source)).toEqual([y])
   } finally {

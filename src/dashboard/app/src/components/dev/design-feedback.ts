@@ -5,6 +5,7 @@ import { drawColorNames } from './DrawToolbar'
 export type SelectedElement = { element: ElementPayload; feedback: string; dataUrl?: string }
 
 export type BrowserPick = {
+  tabId?: string
   element: ElementPayload
   capture: Promise<string | undefined>
 }
@@ -18,10 +19,31 @@ export function selectionImage(dataUrl: string, index: number): File {
 
 export type PreviewAfterShot = { selector: string; dataUrl: string | null }
 
-export function feedbackSelectors(content: string): string[] {
+export type FeedbackTarget = { selector: string; url: string }
+
+export function samePage(a: string, b: string): boolean {
+  try {
+    const [first, second] = [new URL(a), new URL(b)]
+    return first.origin === second.origin && first.pathname === second.pathname
+  } catch {
+    return false
+  }
+}
+
+export function siteCount(urls: string[]): number {
+  return new Set(urls.map((url) => new URL(url).host)).size
+}
+
+export function feedbackSelectors(content: string): FeedbackTarget[] {
   const block = content.match(/^## Design feedback[^\n]*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m)
   if (!block) return []
-  return Array.from(block[1].matchAll(/^\*\*Selector:\*\* `([^\n]+)`$/gm), (match) => match[1])
+  let url = ''
+  const targets: FeedbackTarget[] = []
+  for (const [, field, value] of block[1].matchAll(/^\*\*(URL|Selector):\*\* (.+)$/gm)) {
+    if (field === 'URL') url = value
+    else if (/^`.+`$/.test(value)) targets.push({ selector: value.slice(1, -1), url })
+  }
+  return targets
 }
 
 export function feedbackAfterTurn(
@@ -31,7 +53,7 @@ export function feedbackAfterTurn(
   content: string,
   steps: { added: number | null; removed: number | null; tool: string | null }[],
   requested: ReadonlySet<string>,
-): string[] {
+): FeedbackTarget[] {
   if (!wasPending || pending || requested.has(turnId)) return []
   if (
     !steps.some(
@@ -52,7 +74,7 @@ export function feedbackAfterTask(
   key: string,
   content: string,
   requested: ReadonlySet<string>,
-): string[] {
+): FeedbackTarget[] {
   if (status !== 'done' || !previousStatus || previousStatus === 'done' || requested.has(key))
     return []
   return feedbackSelectors(content)
@@ -60,10 +82,15 @@ export function feedbackAfterTask(
 
 export function designFeedbackBlock(selections: SelectedElement[]): string {
   const url = selections[0]?.element.url ?? ''
-  return `## Design feedback: ${new URL(url).pathname}\n\n**URL:** ${url}\n\n${selections
+  const pages = new Set(selections.map(({ element }) => element.url)).size
+  const head =
+    pages > 1
+      ? `## Design feedback: ${pages} pages`
+      : `## Design feedback: ${new URL(url).pathname}\n\n**URL:** ${url}`
+  return `${head}\n\n${selections
     .map(
       ({ element, feedback, dataUrl }, index) =>
-        `### ${index + 1}. ${element.tag} "${element.text.slice(0, 40)}"\n**Selector:** \`${element.selector}\`\n**Text:** "${element.text}"\n${dataUrl ? `**Screenshot:** element-${index + 1}.png (attached)\n` : ''}**Feedback:** ${feedback.trim() || '(none)'}\n**HTML:**\n\`\`\`html\n${element.html.slice(0, 600)}\n\`\`\``,
+        `### ${index + 1}. ${element.tag} "${element.text.slice(0, 40)}"\n${pages > 1 ? `**URL:** ${element.url}\n` : ''}**Selector:** \`${element.selector}\`\n**Text:** "${element.text}"\n${dataUrl ? `**Screenshot:** element-${index + 1}.png (attached)\n` : ''}**Feedback:** ${feedback.trim() || '(none)'}\n**HTML:**\n\`\`\`html\n${element.html.slice(0, 600)}\n\`\`\``,
     )
     .join('\n\n')}`
 }

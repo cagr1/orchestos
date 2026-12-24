@@ -122,10 +122,10 @@ test('project Preview URLs and shots persist locally and reject invalid input', 
       expect(await (await proxy(closed)).json()).toEqual(first)
       const second = await (await proxy('http://localhost:5174')).json()
       expect(second.url).not.toBe(first.url)
-      // Back returns to the site left behind: its proxy survives until eight others are opened.
+      // Back returns to the site left behind: its proxy survives until twenty-four others are opened.
       expect(await (await proxy(closed + '/other')).json()).toEqual(first)
       expect((await fetch(first.url)).status).toBe(502)
-      for (let port = 5175; port < 5182; port++) await proxy('http://localhost:' + port)
+      for (let port = 5175; port < 5198; port++) await proxy('http://localhost:' + port)
       await expect(fetch(second.url)).rejects.toThrow()
       expect((await fetch(first.url)).status).toBe(502)
       await stopPreviewProxies()

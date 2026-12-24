@@ -1510,3 +1510,14 @@ Movidos desde `PLAN.md` el 2026-12-15.
   Límites: probado en vivo solo con Claude, no con Codex, OpenCode ni motor API; Atrás, Adelante y Recargar siguen actuando sobre la página tapada del usuario.
   Texto visible: `Live`, estado de una palabra junto a la dirección: sin él no se sabría de quién es la página.
   Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 (retorno a los 10 s, primer fotograma, teclado) · qa (Codex): 1 hallazgo, corregido
+
+- [x] **USO.113 — Pestañas en el Browser y partes de varias páginas en un mensaje.** (Cerrado 2026-12-24; GO de Carlos 12-23, "tal cual" Claude
+  Desktop) Hasta 8 pestañas por proyecto, que vuelven al recargar; cambiar no recarga ni pierde scroll ni formulario; `_blank` y `window.open`
+  abren pestaña. Un servidor usa su propia pestaña y nunca cambia la URL de otra. Las partes señaladas se acumulan y van en un mensaje, cada una con su página.
+  `Mod+Shift+S` señala, también con el foco dentro de la página. Tope de proxies por proyecto: de 8 a 24.
+  Gate en vivo: example.com, wikipedia.org e iana.org en pestañas, una parte de cada una y un turno de Claude real que nombra las tres con su
+  URL — `docs/done/evidence/USO.113-live.json`; capturas `USO.113-dark.png` y `USO.113-light.png`. `ui:gate browser-tabs` 13/13.
+  Límites: 5 adjuntos por mensaje, así que con 6 partes se bloquea con aviso; sin captura de la barra de Claude Desktop, el estilo es el de las
+  pestañas de sesión; servidor real con varias pestañas y "Reselect" entre pestañas, solo en tests o sin ver en vivo; `Mod+Shift+B` no se añade (en Chrome es la barra de marcadores).
+  Texto visible: `New tab`, `Close tab`, `New browser tab`, `Select element`, `N pages` (en el mensaje) — nombres de controles y de una pestaña vacía; un ícono solo no los distingue.
+  Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 (fixes de qa y prueba en vivo) · qa (Codex): 9 hallazgos, 7 corregidos, 2 descartados

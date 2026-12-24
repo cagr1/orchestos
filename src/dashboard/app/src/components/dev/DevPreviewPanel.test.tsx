@@ -89,15 +89,18 @@ function preview(options: Scenario): {
     import { mock } from 'bun:test';
     import * as React from 'react';
     const options = ${JSON.stringify(options)};
-    const slots = [], effects = [], cleanups = [];
+    let slots = [], effects = [], cleanups = [];
     let cursor = 0, initial = true, dirty = false;
+    // The page of each tab keeps its own hook slots, as React would.
+    const pages = new Map();
     mock.module('react', () => ({
       ...React,
       useState(value) {
         const index = cursor++;
-        if (initial) slots[index] = typeof value === 'function' ? value() : value;
-        return [slots[index], (next) => {
-          slots[index] = typeof next === 'function' ? next(slots[index]) : next;
+        const own = slots;
+        if (initial) own[index] = typeof value === 'function' ? value() : value;
+        return [own[index], (next) => {
+          own[index] = typeof next === 'function' ? next(own[index]) : next;
           dirty = true;
         }];
       },
@@ -114,6 +117,7 @@ function preview(options: Scenario): {
     globalThis.localStorage = {
       getItem: (key) => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value),
+      removeItem: (key) => storage.delete(key),
     };
     const posts = [], saved = [], logs = [];
     let started = false, stopped = false, lists = 0;
@@ -173,6 +177,12 @@ function preview(options: Scenario): {
       function visit(node) {
         React.Children.forEach(node, (child) => {
           if (React.isValidElement(child)) {
+            if (child.type?.name === 'PreviewPage') {
+              const tree = renderPage(child);
+              // Hidden tabs keep running, but the user neither reads nor presses them.
+              if (child.props.active) visit(tree);
+              return;
+            }
             nodes.push(child);
             visit(child.props.children);
           }
@@ -180,6 +190,18 @@ function preview(options: Scenario): {
       }
       visit(tree);
       initial = false;
+    }
+    function renderPage(element) {
+      const outer = { slots, cursor, initial };
+      const known = pages.get(element.key);
+      const page = known ?? { slots: [] };
+      pages.set(element.key, page);
+      slots = page.slots;
+      cursor = 0;
+      initial = !known;
+      const tree = element.type(element.props);
+      ({ slots, cursor, initial } = outer);
+      return tree;
     }
     function text(node) {
       if (typeof node === 'string' || typeof node === 'number') return String(node);
@@ -469,6 +491,8 @@ test('a manually entered URL wins while a dev process is starting', () => {
     later: [{ command: 'npm run dev', code: null, url: 'http://localhost:5173/' }],
   })
   expect(result.url).toBe('http://localhost:4000/')
+  // The server gets its own tab behind it.
+  expect(result.controls.filter(({ name }) => name === 'Close tab')).toHaveLength(2)
   expect(result.text).toContain('Running')
   expect(result.lists).toBeGreaterThan(3)
 })
@@ -765,4 +789,35 @@ test('USO.112: the drawing bar names its tools and colours and marks the chosen 
   expect(markup).toContain('aria-label="Arrow" aria-pressed="true"')
   expect(markup).toContain('aria-label="blue" aria-pressed="true"')
   expect(markup).toContain('aria-label="What to change"')
+})
+
+test('USO.113: a server that starts opens its own tab and leaves the shown page alone', () => {
+  const saved = JSON.stringify({ tabs: [{ id: 'a', url: 'https://example.test/' }], active: 'a' })
+  const result = preview({
+    start: true,
+    command: 'npm run dev',
+    storage: { 'orchestos-preview-tabs:vis1': saved },
+    next: [{ command: 'npm run dev', code: null, url: 'http://localhost:5173/' }],
+    waitFor: 'http://localhost:5173/',
+  })
+  expect(result.url).toBe('http://localhost:5173/')
+  expect(result.controls.filter(({ name }) => name === 'Close tab')).toHaveLength(2)
+})
+
+test('USO.113: a server that moves changes its own tab while another one is shown', () => {
+  const saved = JSON.stringify({
+    tabs: [
+      { id: 'a', url: 'https://example.test/' },
+      { id: 'b', url: 'http://localhost:5173/about' },
+    ],
+    active: 'a',
+  })
+  const result = preview({
+    storage: { 'orchestos-preview-tabs:vis1': saved },
+    entries: [{ command: 'npm run dev', code: null, url: 'http://localhost:5173/' }],
+    later: [{ command: 'npm run dev', code: null, url: 'http://localhost:5174/' }],
+    waitFor: 'Running',
+  })
+  expect(result.url).toBe('https://example.test/')
+  expect(result.saved).not.toContain('https://example.test/')
 })

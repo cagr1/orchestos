@@ -1,6 +1,11 @@
 import { afterEach, expect, test } from 'bun:test'
 import { Script } from 'node:vm'
-import { startPreviewProxy } from './proxy'
+import {
+  isProjectPreviewProxy,
+  projectPreviewProxy,
+  startPreviewProxy,
+  stopProjectPreviewProxies,
+} from './proxy'
 
 const stops: (() => void)[] = []
 afterEach(() => {
@@ -300,5 +305,20 @@ test('VIS.6.3 proxy tells the picker the document status so only successful page
   for (const status of [200, 404, 500]) {
     const html = await (await fetch(new URL(`/${status}`, proxy.url))).text()
     expect(html).toContain(`<script>window.__orchestosStatus=${status};</script>`)
+  }
+})
+
+test('USO.113: a ninth site does not close the proxy of the first one', async () => {
+  const sites = Array.from({ length: 9 }, (_, i) =>
+    Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response(`site ${i}`) }),
+  )
+  try {
+    const addresses: string[] = []
+    for (const site of sites)
+      addresses.push(await projectPreviewProxy('nine', `http://127.0.0.1:${site.port}/`))
+    for (const address of addresses) expect(isProjectPreviewProxy('nine', address)).toBe(true)
+  } finally {
+    stopProjectPreviewProxies('nine')
+    for (const site of sites) site.stop(true)
   }
 })

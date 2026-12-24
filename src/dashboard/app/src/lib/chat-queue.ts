@@ -4,7 +4,8 @@ import type { ApprovalMode, ChatAttachment } from '../types/orchestos'
 export type ComposerMessageContext = {
   selectionId: string
   preview: ReactNode
-  prepare: () => Promise<{ content: string; file?: File }>
+  attachmentCount: number
+  prepare: () => Promise<{ content: string; files: File[] }>
   onQueued: () => void
   onResult: (accepted: boolean, emptyDraft: boolean) => void
   onCancel: () => void

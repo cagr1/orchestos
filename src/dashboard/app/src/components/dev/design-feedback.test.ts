@@ -6,7 +6,40 @@ import {
   feedbackAfterTask,
   feedbackAfterTurn,
   feedbackSelectors,
+  samePage,
 } from './design-feedback'
+
+const selectorsOf = (content: string) => feedbackSelectors(content).map(({ selector }) => selector)
+const at = (...selectors: string[]) => selectors.map((selector) => ({ selector, url: '' }))
+
+test('parts from several pages each carry their URL, and so do their selectors', () => {
+  const element: ElementPayload = {
+    id: 'a',
+    url: 'http://localhost:5173/',
+    tag: 'h1',
+    text: 'Hi',
+    selector: '#a',
+    html: '<h1></h1>',
+    styles: {},
+    rect: { x: 0, y: 0, width: 1, height: 1 },
+  }
+  const urls = ['http://localhost:5173/', 'https://one.test/x', 'https://two.test/y']
+  const block = designFeedbackBlock(
+    urls.map((url, index) => ({
+      element: { ...element, url, selector: `#s${index}` },
+      feedback: '',
+    })),
+  )
+  expect(block).toStartWith(
+    '## Design feedback: 3 pages\n\n### 1. h1 "Hi"\n**URL:** http://localhost:5173/\n**Selector:** `#s0`',
+  )
+  expect(block).toContain('### 3. h1 "Hi"\n**URL:** https://two.test/y\n')
+  expect(feedbackSelectors(block)).toEqual(
+    urls.map((url, index) => ({ selector: `#s${index}`, url })),
+  )
+  expect(samePage('https://one.test/x?q=1', 'https://one.test/x')).toBe(true)
+  expect(samePage('https://one.test/x', 'https://two.test/x')).toBe(false)
+})
 
 test('feedback numbers elements and includes the real URL and empty feedback', () => {
   const element: ElementPayload = {
@@ -33,8 +66,8 @@ test('feedback numbers elements and includes the real URL and empty feedback', (
     { element, feedback: '' },
     { element, feedback: '', dataUrl: 'data:image/png;base64,YQ==' },
   ])
-  expect(feedbackSelectors(withShot)).toEqual(['#title', '#title'])
-  expect(feedbackSelectors(`Please update this.\n\n${withShot}`)).toEqual(['#title', '#title'])
+  expect(selectorsOf(withShot)).toEqual(['#title', '#title'])
+  expect(selectorsOf(`Please update this.\n\n${withShot}`)).toEqual(['#title', '#title'])
   expect(withShot.match(/\*\*Screenshot:\*\*/g)).toHaveLength(1)
   expect(withShot).toContain(
     '**Text:** "Hello"\n**Screenshot:** element-2.png (attached)\n**Feedback:**',
@@ -44,7 +77,7 @@ test('feedback numbers elements and includes the real URL and empty feedback', (
 test('only selectors in the design feedback block are returned in order', () => {
   expect(feedbackSelectors('**Selector:** `#outside`')).toEqual([])
   expect(
-    feedbackSelectors(
+    selectorsOf(
       '**Selector:** `#outside`\n## Design feedback: /\n**Selector:** `#first`\n**Selector:** `main > h1`\n## Other\n**Selector:** `#outside`',
     ),
   ).toEqual(['#first', 'main > h1'])
@@ -56,20 +89,20 @@ test('after capture requires the pending transition, design feedback, edits and 
   const edits = [{ tool: 'Edit', added: null, removed: null }]
   const decide = (wasPending = true, pending = false, message = content, steps = edits) =>
     feedbackAfterTurn(wasPending, pending, 'turn-1', message, steps, requested)
-  expect(decide()).toEqual(['h1'])
+  expect(decide()).toEqual(at('h1'))
   expect(decide(false)).toEqual([])
   expect(decide(true, true)).toEqual([])
   expect(decide(true, false, 'Hello')).toEqual([])
   expect(decide(true, false, content, [])).toEqual([])
   expect(decide(true, false, content, [{ tool: 'Read', added: null, removed: null }])).toEqual([])
-  expect(decide(true, false, content, [{ tool: 'Write', added: null, removed: null }])).toEqual([
-    'h1',
-  ])
+  expect(decide(true, false, content, [{ tool: 'Write', added: null, removed: null }])).toEqual(
+    at('h1'),
+  )
   for (const step of [
     { tool: 'apply_patch', added: 1, removed: 0 },
     { tool: null, added: 0, removed: 1 },
   ])
-    expect(feedbackAfterTurn(true, false, 'turn-1', content, [step], requested)).toEqual(['h1'])
+    expect(feedbackAfterTurn(true, false, 'turn-1', content, [step], requested)).toEqual(at('h1'))
   requested.add('turn-1')
   expect(decide()).toEqual([])
 })
@@ -77,7 +110,7 @@ test('after capture requires the pending transition, design feedback, edits and 
 test('a pointed element is captured again when the task its turn created is integrated', () => {
   const content = '## Design feedback: /\n\n### 1. h1 "Hi"\n**Selector:** `h1`\n'
   const requested = new Set<string>()
-  expect(feedbackAfterTask('running', 'done', 'task:a', content, requested)).toEqual(['h1'])
+  expect(feedbackAfterTask('running', 'done', 'task:a', content, requested)).toEqual(at('h1'))
   // Already done when first seen (reload, old session): no capture.
   expect(feedbackAfterTask(undefined, 'done', 'task:a', content, requested)).toEqual([])
   expect(feedbackAfterTask('done', 'done', 'task:a', content, requested)).toEqual([])
@@ -114,6 +147,8 @@ test('a drawing block keeps selectors readable and names the image only when the
   expect(block).toContain('### 1. arrow · red\n**Selector:** `#buy`')
   expect(block).toContain('### 2. text · blue\n**Text:** "Bigger"')
   expect(block).not.toContain('x'.repeat(600))
-  expect(feedbackSelectors(block)).toEqual(['#buy'])
+  expect(feedbackSelectors(block)).toEqual([
+    { selector: '#buy', url: 'http://localhost:5173/shop' },
+  ])
   expect(drawingBlock({ ...drawing, image: false })).not.toContain('drawing.png')
 })

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { BrowserPick } from './design-feedback'
 
-export function BrowserSelectionPreview({ pick }: { pick: BrowserPick }) {
+export function BrowserSelectionPreview({ pick, domain }: { pick: BrowserPick; domain?: string }) {
   const [shot, setShot] = useState<string>()
   useEffect(() => {
     let current = true
@@ -17,6 +17,7 @@ export function BrowserSelectionPreview({ pick }: { pick: BrowserPick }) {
     <>
       {shot && <img src={shot} alt="" className="h-8 max-w-16 rounded-control object-contain" />}
       <span className="min-w-0 truncate">{`<${pick.element.tag}> ${pick.element.text}`}</span>
+      {domain && <span className="shrink-0 text-app-muted">{domain}</span>}
     </>
   )
 }

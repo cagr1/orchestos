@@ -91,6 +91,15 @@ import type { ProjectAddAction } from './components/common/ProjectAddButton'
 import { ResizableAside } from './components/common/ResizableAside'
 import { addToChatTarget } from './components/dev/add-to-chat-target'
 import { BrowserSelectionPreview } from './components/dev/BrowserSelectionPreview'
+import {
+  addPick,
+  cancelPicks,
+  markMissing,
+  queuePicks,
+  removePicks,
+  type StagedPick,
+  visiblePicks,
+} from './components/dev/browser-picks'
 import { DevDiffPanel } from './components/dev/DevDiffPanel'
 import { DevFilePanel } from './components/dev/DevFilePanel'
 import { DevPreviewPanel } from './components/dev/DevPreviewPanel'
@@ -98,9 +107,10 @@ import { DevSessionTabs } from './components/dev/DevSessionTabs'
 import { DevToolTabs } from './components/dev/DevToolTabs'
 import { DiscardChangesModal } from './components/dev/DiscardChangesModal'
 import {
-  type BrowserPick,
   designFeedbackBlock,
+  samePage,
   selectionImage,
+  siteCount,
 } from './components/dev/design-feedback'
 import {
   type BrowserComposerPlacement,
@@ -128,7 +138,7 @@ import { GoToFileDialog } from './components/dev/GoToFileDialog'
 import { OpenCodeTerminal } from './components/dev/OpenCodeTerminal'
 import { type HistorySession, OrcaRightInspector } from './components/dev/OrcaRightInspector'
 import { OrchestDevWorkspace } from './components/dev/OrchestDevWorkspace'
-import { previewUrlKey } from './components/dev/preview-url'
+import { announcePreviewTab, showServerTab } from './components/dev/preview-tabs'
 import {
   closeSessionTab,
   convertNewTab,
@@ -296,9 +306,8 @@ export default function App() {
     setInspectors((current) => ({ ...current, [activeProjectId]: open }))
   const toggleInspector = () => setInspectorOpen(!isRightInspectorOpen)
   const [previewTargets, setPreviewTargets] = useState<Record<string, string>>({})
-  const [browserPicks, setBrowserPicks] = useState<
-    Record<string, BrowserPick & { missing?: boolean; queued?: boolean; threadId?: string }>
-  >({})
+  const [browserPicks, setBrowserPicks] = useState<Record<string, StagedPick[]>>({})
+  const reselectId = useRef<string | undefined>(undefined)
   const [browserEditors, setBrowserEditors] = useState<Record<string, boolean>>({})
   const browserEditorOpen =
     browserOnly && rightTool === 'browser' && !!browserEditors[activeProjectId]
@@ -349,9 +358,7 @@ export default function App() {
   const activeDevTabs = visibleSessionTabs(devTabs[activeProjectId] ?? emptySessionTabs(), codes)
   const activeDevTab = activeDevTabs.tabs.find((tab) => tab.id === activeDevTabs.activeId)
   const activeAgentId = activeDevTab?.type === 'session' ? activeDevTab.id : null
-  const projectPick = browserPicks[activeProjectId]
-  const browserPick =
-    projectPick?.threadId && projectPick.threadId !== activeAgentId ? undefined : projectPick
+  const projectPicks = visiblePicks(browserPicks[activeProjectId] ?? [], activeAgentId)
   const handleOpenFile = (path: string, { pin }: { pin: boolean }) => {
     if (!showCodeTools) return
     if (browserOnly) handleDevLayoutChangeWithoutFocus('split')
@@ -950,7 +957,6 @@ export default function App() {
   }
 
   const [allDevServers, setAllDevServers] = useState<DevServer[]>([])
-  const [previewRevisions, setPreviewRevisions] = useState<Record<string, number>>({})
   useEffect(() => {
     if (mode !== 'dev' || !currentProjectId) return
     let disposed = false
@@ -1049,7 +1055,17 @@ export default function App() {
     return !!editor
   }
   const focusDevBrowser = () => {
-    devBrowserPanel.current?.querySelector<HTMLInputElement>('[data-dev-browser-address]')?.focus()
+    devBrowserPanel.current
+      ?.querySelector<HTMLInputElement>('[data-preview-active] [data-dev-browser-address]')
+      ?.focus()
+  }
+  const clickSelectElement = () => {
+    const picker = devBrowserPanel.current?.querySelector<HTMLButtonElement>(
+      '[data-preview-active] [aria-label="Select element"]',
+    )
+    picker?.focus()
+    picker?.click()
+    return !!picker && !picker.disabled
   }
   const handleServerLogs = (server: DevServer) => {
     const projectId = server.project
@@ -2435,50 +2451,59 @@ export default function App() {
     })
     if (!focusDevEditor()) devWorkPanel.current?.focus()
   }
-  const updateBrowserPick = (
-    matches: (pick: NonNullable<typeof browserPick>) => boolean,
-    update: (pick: NonNullable<typeof browserPick>) => NonNullable<typeof browserPick> | undefined,
-  ) =>
-    setBrowserPicks((picks) => {
-      const pick = picks[activeProjectId]
-      if (!pick || !matches(pick)) return picks
-      const next = { ...picks }
-      const updated = update(pick)
-      if (updated) next[activeProjectId] = updated
-      else delete next[activeProjectId]
-      return next
-    })
-  const stagedPick = activeAgentId && activeAgentId === targetId ? browserPick : undefined
-  const visibleBrowserComposer = useRef({ projectId: activeProjectId, activeAgentId, stagedPick })
+  const updateBrowserPicks = (update: (list: StagedPick[]) => StagedPick[]) =>
+    setBrowserPicks((picks) => ({
+      ...picks,
+      [activeProjectId]: update(picks[activeProjectId] ?? []),
+    }))
+  const stagedPicks = activeAgentId && activeAgentId === targetId ? projectPicks : []
+  const pickDomain = (pick: StagedPick) =>
+    siteCount(stagedPicks.map((item) => item.element.url)) > 1
+      ? new URL(pick.element.url).host
+      : undefined
+  const visibleBrowserComposer = useRef({
+    projectId: activeProjectId,
+    activeAgentId,
+    pickIds: [] as string[],
+  })
   visibleBrowserComposer.current = {
     projectId: activeProjectId,
     activeAgentId,
-    stagedPick: mode === 'dev' && browserEditorOpen ? stagedPick : undefined,
+    pickIds: mode === 'dev' && browserEditorOpen ? stagedPicks.map((pick) => pick.element.id) : [],
   }
+  const unsentPicks = stagedPicks.filter((pick) => !pick.queued)
+  const unsentIds = unsentPicks.map((pick) => pick.element.id)
   const messageContext: ComposerMessageContext | undefined =
-    activeAgentId && stagedPick && !stagedPick.queued
+    activeAgentId && unsentPicks.length
       ? {
-          preview: <BrowserSelectionPreview pick={stagedPick} />,
-          selectionId: stagedPick.element.id,
+          preview: (
+            <div className="flex max-h-32 min-w-0 flex-col gap-1 overflow-auto">
+              {unsentPicks.map((pick) => (
+                <div key={pick.element.id} className="flex items-center gap-2">
+                  <BrowserSelectionPreview pick={pick} domain={pickDomain(pick)} />
+                </div>
+              ))}
+            </div>
+          ),
+          selectionId: unsentIds.join(' '),
+          attachmentCount: unsentPicks.length,
           prepare: async () => {
-            const dataUrl = await stagedPick.capture
+            const shots = await Promise.all(unsentPicks.map((pick) => pick.capture))
             return {
-              content: designFeedbackBlock([
-                { element: stagedPick.element, feedback: '', dataUrl },
-              ]),
-              file: dataUrl ? selectionImage(dataUrl, 0) : undefined,
+              content: designFeedbackBlock(
+                unsentPicks.map((pick, index) => ({
+                  element: pick.element,
+                  feedback: '',
+                  dataUrl: shots[index],
+                })),
+              ),
+              files: shots.flatMap((dataUrl, index) =>
+                dataUrl ? [selectionImage(dataUrl, index)] : [],
+              ),
             }
           },
-          onQueued: () =>
-            updateBrowserPick(
-              (pick) => pick.capture === stagedPick.capture,
-              (pick) => ({ ...pick, queued: true, threadId: activeAgentId }),
-            ),
-          onCancel: () =>
-            updateBrowserPick(
-              (pick) => pick.capture === stagedPick.capture,
-              (pick) => ({ ...pick, queued: false }),
-            ),
+          onQueued: () => updateBrowserPicks((list) => queuePicks(list, unsentIds, activeAgentId)),
+          onCancel: () => updateBrowserPicks((list) => cancelPicks(list, unsentIds)),
           onResult: (accepted, emptyDraft) => {
             const visible = visibleBrowserComposer.current
             if (
@@ -2486,24 +2511,22 @@ export default function App() {
               emptyDraft &&
               visible.projectId === activeProjectId &&
               visible.activeAgentId === activeAgentId &&
-              visible.stagedPick?.capture === stagedPick.capture
+              visible.pickIds.length &&
+              visible.pickIds.every((id) => unsentIds.includes(id))
             ) {
               setBrowserEditorOpen(false)
             }
-            updateBrowserPick(
-              (pick) => pick.capture === stagedPick.capture,
-              () => undefined,
-            )
+            updateBrowserPicks((list) => removePicks(list, unsentIds))
           },
         }
       : undefined
 
-  const selectedRect = browserPick?.element.rect
+  const selectedRect = projectPicks.at(-1)?.element.rect
   const composerSessionId = browserEditorOpen ? activeAgentId : null
   useLayoutEffect(() => {
     const panel = devBrowserPanel.current
     const composer = devWorkPanel.current?.querySelector<HTMLElement>('[data-composer-region]')
-    const frame = panel?.querySelector('iframe')
+    const frame = panel?.querySelector<HTMLIFrameElement>('[data-preview-active] iframe')
     if (mode !== 'dev' || !composerSessionId || !panel || !composer || !frame) {
       setComposerPlacement('bottom')
       setComposerSpace(0)
@@ -2523,10 +2546,12 @@ export default function App() {
     observer.observe(panel)
     return () => observer.disconnect()
   }, [mode, composerSessionId, selectedRect])
-  const stagedPickId = stagedPick?.element.id
+  const stagedPickId = stagedPicks.at(-1)?.element.id
   useEffect(() => {
     if (!composerSpace || !stagedPickId) return
-    const frame = devBrowserPanel.current?.querySelector('iframe')
+    const frame = devBrowserPanel.current?.querySelector<HTMLIFrameElement>(
+      '[data-preview-active] iframe',
+    )
     if (!frame?.src) return
     frame.contentWindow?.postMessage(
       { type: 'orchestos:picker-reveal', id: stagedPickId },
@@ -2580,6 +2605,8 @@ export default function App() {
         if (!canToggleInspector) return false
         toggleInspector()
         break
+      case 'select-element':
+        return clickSelectElement()
       case 'new-terminal':
         if (!showCodeTools) return false
         handleOpenTerminal()
@@ -3029,40 +3056,53 @@ export default function App() {
                         }}
                         messageContext={messageContext}
                         browserSelection={
-                          stagedPick && (
-                            <div className="flex items-center gap-2 text-xs" data-browser-selection>
-                              <BrowserSelectionPreview pick={stagedPick} />
-                              {stagedPick.missing && (
-                                <button
-                                  type="button"
-                                  className="shrink-0 underline"
-                                  onClick={() => {
-                                    if (!browserOnly) handleDevLayoutChange('browser')
-                                    const picker =
-                                      devBrowserPanel.current?.querySelector<HTMLButtonElement>(
-                                        '[aria-label="Select element"]',
+                          stagedPicks.length > 0 && (
+                            <div
+                              className="flex max-h-32 flex-col gap-1 overflow-auto text-xs"
+                              data-browser-selection
+                            >
+                              {stagedPicks.map((pick, index) => (
+                                <div key={pick.element.id} className="flex items-center gap-2">
+                                  <BrowserSelectionPreview pick={pick} domain={pickDomain(pick)} />
+                                  {pick.missing && !pick.queued && !pick.closed && (
+                                    <button
+                                      type="button"
+                                      className="shrink-0 underline"
+                                      onClick={() => {
+                                        reselectId.current = pick.element.id
+                                        if (!browserOnly) handleDevLayoutChange('browser')
+                                        if (pick.tabId)
+                                          flushSync(() =>
+                                            announcePreviewTab({
+                                              projectId: activeProjectId,
+                                              tabId: pick.tabId as string,
+                                            }),
+                                          )
+                                        clickSelectElement()
+                                      }}
+                                    >
+                                      Reselect
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    aria-label={
+                                      stagedPicks.length > 1
+                                        ? `Remove selection ${index + 1}`
+                                        : 'Remove selection'
+                                    }
+                                    className="ml-auto shrink-0 p-1 hover:bg-app-hover rounded-control"
+                                    disabled={pick.queued}
+                                    onClick={() =>
+                                      updateBrowserPicks((list) =>
+                                        removePicks(list, [pick.element.id]),
                                       )
-                                    picker?.focus()
-                                    picker?.click()
-                                  }}
-                                >
-                                  Reselect
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                aria-label="Remove selection"
-                                className="ml-auto shrink-0 p-1 hover:bg-app-hover rounded-control"
-                                disabled={stagedPick.queued}
-                                onClick={() =>
-                                  updateBrowserPick(
-                                    (pick) => pick.capture === stagedPick.capture,
-                                    () => undefined,
-                                  )
-                                }
-                              >
-                                <X aria-hidden size={14} />
-                              </button>
+                                    }
+                                  >
+                                    <X aria-hidden size={14} />
+                                  </button>
+                                </div>
+                              ))}
                             </div>
                           )
                         }
@@ -3171,7 +3211,6 @@ export default function App() {
                             className="h-full flex flex-col"
                           >
                             <DevPreviewPanel
-                              key={previewRevisions[project.id] ?? 0}
                               projectId={project.id}
                               liveSessionId={
                                 selectedProject &&
@@ -3186,18 +3225,16 @@ export default function App() {
                               active={visible && rightTool === 'browser'}
                               targets={selectedProject ? browserTargets : []}
                               activeTargetId={selectedProject ? targetId : null}
-                              browserPickId={
-                                selectedProject
-                                  ? browserPick?.element.id
-                                  : browserPicks[project.id]?.element.id
-                              }
+                              browserPickIds={(selectedProject
+                                ? projectPicks
+                                : (browserPicks[project.id] ?? [])
+                              ).map((pick) => pick.element.id)}
                               onBrowserPick={
                                 selectedProject && browserOnly
                                   ? (pick) => {
-                                      setBrowserPicks((picks) => ({
-                                        ...picks,
-                                        [activeProjectId]: pick,
-                                      }))
+                                      const replaceId = reselectId.current
+                                      reselectId.current = undefined
+                                      updateBrowserPicks((list) => addPick(list, pick, replaceId))
                                       if (targetId) openBrowserEditor()
                                       else setBrowserEditorOpen(true)
                                     }
@@ -3205,9 +3242,26 @@ export default function App() {
                               }
                               onBrowserPickMissing={(id) =>
                                 selectedProject &&
-                                updateBrowserPick(
-                                  (pick) => pick.element.id === id,
-                                  (pick) => ({ ...pick, missing: true }),
+                                updateBrowserPicks((list) =>
+                                  markMissing(list, (pick) => pick.element.id === id),
+                                )
+                              }
+                              onBrowserPageLoad={(url, tabId) =>
+                                selectedProject &&
+                                updateBrowserPicks((list) =>
+                                  markMissing(
+                                    list,
+                                    (pick) =>
+                                      pick.tabId === tabId && samePage(pick.element.url, url),
+                                  ),
+                                )
+                              }
+                              onBrowserTabClosed={(tabId) =>
+                                selectedProject &&
+                                updateBrowserPicks((list) =>
+                                  list.map((pick) =>
+                                    pick.tabId === tabId ? { ...pick, closed: true } : pick,
+                                  ),
                                 )
                               }
                               onAddToChat={(block, images, targetId) => {
@@ -3392,15 +3446,11 @@ export default function App() {
                     if (!server.url || !projectId) return
                     if (projectId === currentProjectId && !rightWorkspaceOpen)
                       rememberRightPanelFocus()
-                    localStorage.setItem(previewUrlKey(projectId), server.url)
+                    showServerTab(projectId, server.url)
                     // Antes de guardar: después pisaría un cambio de proyecto posterior.
                     if (projectId !== currentProjectId) handleSelectProject(projectId)
                     void savePreviewUrl(projectId, server.url)
                       .then(() => {
-                        setPreviewRevisions((revisions) => ({
-                          ...revisions,
-                          [projectId]: (revisions[projectId] ?? 0) + 1,
-                        }))
                         setDevTools((selected) => ({ ...selected, [projectId]: 'browser' }))
                         setRightWorkspaces((opened) => ({ ...opened, [projectId]: true }))
                       })

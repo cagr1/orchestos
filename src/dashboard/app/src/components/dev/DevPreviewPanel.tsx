@@ -1,21 +1,4 @@
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Copy,
-  ExternalLink,
-  History,
-  LoaderCircle,
-  MoreHorizontal,
-  MousePointerClick,
-  Pencil,
-  Play,
-  RotateCw,
-  Server,
-  Square,
-  Terminal,
-  X,
-} from 'lucide-react'
+import { History, LoaderCircle, Play, Plus, Server, Square, Terminal, X } from 'lucide-react'
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   useCallback,
@@ -23,49 +6,52 @@ import {
   useRef,
   useState,
 } from 'react'
-import { capturePreview, getPreviewUrl, savePreviewUrl } from '@/api/projects'
+import { getPreviewUrl, savePreviewUrl } from '@/api/projects'
 import type { DevServer } from '@/components/layout/DevServersEntry'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import {
   readBrowserSettings,
-  recordRecentSite,
   useBrowserSettings,
   writeBrowserSettings,
 } from '@/lib/browser-settings'
-import {
-  type DrawColor,
-  type DrawResult,
-  type DrawTool,
-  drawColors,
-  drawTools,
-} from '../../../../../preview/draw'
 import { localPreviewUrl } from '../../../../../preview/local-url'
 import type { ElementPayload } from '../../../../../preview/picker'
 import type { Candidate } from '../../../../dev-server-candidate'
 import { useAddToChatGroup } from './AddToChatGroup'
 import { AgentLiveView } from './AgentLiveView'
 import { type AddToChatTarget, addToChatTarget } from './add-to-chat-target'
-import { DrawToolbar } from './DrawToolbar'
+import { SelectedTabOutline } from './DevSessionTabs'
 import {
   type BrowserPick,
   designFeedbackBlock,
-  drawingBlock,
+  type FeedbackTarget,
   type PreviewAfterShot,
   type SelectedElement,
+  samePage,
   selectionImage,
+  siteCount,
 } from './design-feedback'
+import { PreviewPage, type PreviewPageApi } from './PreviewPage'
 import {
-  normalizePreviewUrl,
-  previewLocation,
-  previewOptionsKey,
-  previewPickAllowed,
-  previewRetarget,
-  previewUrlKey,
-  previewViewports,
-  readPreviewOptions,
-  stepPreviewZoom,
-} from './preview-url'
+  activateTab,
+  activeTab,
+  closeTab,
+  MAX_PREVIEW_TABS,
+  navigateTab,
+  openTab,
+  originTab,
+  PREVIEW_TABS_EVENT,
+  type PreviewTabs,
+  type PreviewTabsEvent,
+  readPreviewTabs,
+  serverTarget,
+  updateTab,
+  writePreviewTabs,
+} from './preview-tabs'
+import { normalizePreviewUrl } from './preview-url'
+
+export { deliverDrawing, drawResult, previewShot } from './PreviewPage'
 
 const originOf = (address: string) => {
   try {
@@ -92,92 +78,6 @@ function serverCandidate(candidates: Candidate[], server: PreviewServer | null) 
   )
 }
 
-export function previewShot(
-  event: MessageEvent,
-  origin: string,
-  source: Window | null,
-  type = 'orchestos:pick-shot',
-) {
-  const data = event.data
-  if (
-    event.origin !== origin ||
-    !source ||
-    event.source !== source ||
-    data?.type !== type ||
-    typeof (type === 'orchestos:pick-shot' ? data.id : data.requestId) !== 'string' ||
-    typeof data.dataUrl !== 'string' ||
-    !data.dataUrl.startsWith('data:image/png;base64,') ||
-    data.dataUrl.length > 4 * 1024 * 1024
-  )
-    return null
-  return {
-    id: (type === 'orchestos:pick-shot' ? data.id : data.requestId) as string,
-    dataUrl: data.dataUrl as string,
-  }
-}
-
-/** The page is not trusted: only a result of this exact shape is used. */
-export function drawResult(data: unknown): DrawResult | null {
-  const result = data as DrawResult | null | undefined
-  const snapshot = result?.snapshot
-  if (
-    typeof result?.requestId !== 'string' ||
-    typeof result.url !== 'string' ||
-    !URL.canParse(result.url) ||
-    !snapshot ||
-    typeof snapshot.html !== 'string' ||
-    ![
-      snapshot.width,
-      snapshot.height,
-      snapshot.scale,
-      snapshot.scroll?.x,
-      snapshot.scroll?.y,
-    ].every(Number.isFinite) ||
-    !Array.isArray(result.marks) ||
-    !result.marks.every(
-      (mark) =>
-        drawTools.includes(mark?.tool) &&
-        (mark.tool as DrawTool) !== 'eraser' &&
-        drawColors.includes(mark.color) &&
-        (mark.text === undefined || typeof mark.text === 'string') &&
-        Array.isArray(mark.elements) &&
-        mark.elements.every(
-          (element) => typeof element?.selector === 'string' && typeof element.html === 'string',
-        ),
-    )
-  )
-    return null
-  return result
-}
-
-/** The block goes out even when the image cannot be painted. */
-export async function deliverDrawing(
-  result: DrawResult,
-  realUrl: string,
-  feedback: string,
-  capture: (page: { url: string } & DrawResult['snapshot']) => Promise<Blob>,
-): Promise<{ block: string; images: File[] }> {
-  const images = await capture({ url: result.url, ...result.snapshot }).then(
-    (blob) => [new File([blob], 'drawing.png', { type: 'image/png' })],
-    () => [],
-  )
-  const address = new URL(result.url)
-  const real = new URL(realUrl)
-  address.protocol = real.protocol
-  address.host = real.host
-  address.port = real.port
-  return {
-    block: drawingBlock({
-      url: address.href,
-      snapshot: result.snapshot,
-      marks: result.marks,
-      feedback,
-      image: images.length > 0,
-    }),
-    images,
-  }
-}
-
 export function DevPreviewPanel({
   projectId,
   active = true,
@@ -188,9 +88,11 @@ export function DevPreviewPanel({
   onOpenTerminal,
   onServerLogs,
   onOpenSettings,
-  browserPickId,
+  browserPickIds,
   onBrowserPick,
   onBrowserPickMissing,
+  onBrowserPageLoad,
+  onBrowserTabClosed,
   liveSessionId,
 }: {
   projectId: string
@@ -202,9 +104,12 @@ export function DevPreviewPanel({
   onOpenTerminal?: () => void
   onServerLogs?: (server: DevServer) => void
   onOpenSettings?: () => void
-  browserPickId?: string
+  browserPickIds?: string[]
   onBrowserPick?: (pick: BrowserPick) => void
   onBrowserPickMissing?: (id: string) => void
+  /** The frame loaded this page again: its marks are gone. */
+  onBrowserPageLoad?: (url: string, tabId: string) => void
+  onBrowserTabClosed?: (tabId: string) => void
   /** Sesión Dev cuyo navegador se muestra mientras trabaja. */
   liveSessionId?: string | null
 }) {
@@ -230,51 +135,43 @@ export function DevPreviewPanel({
     document.addEventListener('pointerdown', outside)
     return () => document.removeEventListener('pointerdown', outside)
   }, [recentsOpen])
-  const [url, setUrl] = useState(() =>
-    normalizePreviewUrl(localStorage.getItem(previewUrlKey(projectId)) ?? ''),
+  const [tabs, setTabs] = useState(() => readPreviewTabs(projectId))
+  const tabsRef = useRef(tabs)
+  const update = useCallback(
+    (change: (state: PreviewTabs) => PreviewTabs) => {
+      const next = change(tabsRef.current)
+      if (next === tabsRef.current) return
+      tabsRef.current = next
+      writePreviewTabs(projectId, next)
+      setTabs(next)
+    },
+    [projectId],
   )
-  const [input, setInput] = useState(url ?? '')
-  const addressInput = useRef<HTMLInputElement>(null)
-  const [options, setOptions] = useState(() => readPreviewOptions(projectId))
-  const [optionsOpen, setOptionsOpen] = useState(false)
-  const optionsMenu = useRef<HTMLDivElement>(null)
-  const optionsToggle = useRef<HTMLButtonElement>(null)
-  const viewport = previewViewports.find((preset) => preset.name === options.viewport)
-  const currentAddress = useRef(url ?? '')
-  // Redirect chains are short; a page bouncing the panel around is not followed past this.
-  const retargetHops = useRef(0)
-  useEffect(() => {
-    setOptions(readPreviewOptions(projectId))
-    setOptionsOpen(false)
-  }, [projectId])
-  const changeOptions = (next: typeof options) => {
-    setOptions(next)
-    localStorage.setItem(previewOptionsKey(projectId), JSON.stringify(next))
-  }
-  useEffect(() => {
-    if (!optionsOpen) return
-    const outside = (event: PointerEvent) => {
-      if (
-        !optionsMenu.current?.contains(event.target as Node) &&
-        !optionsToggle.current?.contains(event.target as Node)
-      )
-        setOptionsOpen(false)
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOptionsOpen(false)
-    }
-    const onBlur = () => setOptionsOpen(false)
-    document.addEventListener('pointerdown', outside)
-    document.addEventListener('keydown', onKeyDown)
-    window.addEventListener('blur', onBlur)
-    return () => {
-      document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('blur', onBlur)
-    }
-  }, [optionsOpen])
-  const [invalid, setInvalid] = useState(false)
-  const [revision, setRevision] = useState(0)
+  const current = activeTab(tabs)
+  const url = current.url
+  // A restored tab loads its page the first time it is shown, and keeps it from then on.
+  const visited = useRef(new Set<string>())
+  visited.current.add(current.id)
+  const apis = useRef(new Map<string, PreviewPageApi>())
+  const focusNew = useRef<string | null>(null)
+  const editVersion = useRef(0)
+  const save = useCallback(
+    (address: string) => {
+      if (localPreviewUrl(address)) void savePreviewUrl(projectId, address).catch(() => {})
+    },
+    [projectId],
+  )
+  /** Puts an address in one tab, mounted or not. */
+  const go = useCallback(
+    (id: string, address: string) => {
+      update((state) => navigateTab(state, id, address))
+      apis.current.get(id)?.open(address)
+    },
+    [update],
+  )
+  const [down, setDown] = useState<string[]>([])
+  const [selections, setSelections] = useState<(SelectedElement & { id: string })[]>([])
+  const captures = useRef(new Map<string, (dataUrl?: string) => void>())
   const [server, setServer] = useState<PreviewServer | null>(null)
   const [command, setCommand] = useState<string | null>(null)
   const [candidates, setCandidates] = useState<Candidate[]>([])
@@ -290,408 +187,154 @@ export function DevPreviewPanel({
   })
   const stoppedServer = useRef<PreviewServer | null>(null)
   const processesPath = `/api/dev-processes?project=${encodeURIComponent(projectId)}`
-  const [proxy, setProxy] = useState<{ target: string; url: string } | null>(null)
-  // The page loads without the proxy only when there is none: both copies would enter its history.
-  const [direct, setDirect] = useState<string | null>(null)
-  const proxySites = useRef(new Map<string, string>())
-  const reportedOrigin = useRef<string | null>(null)
-  const [unreachable, setUnreachable] = useState<{ target: string; address: string } | null>(null)
-  const [proxyRetry, setProxyRetry] = useState(0)
-  const redirected = useRef<string | null>(null)
-  const editVersion = useRef(0)
-  const navigate = useCallback(
-    (next: string) => {
-      setUrl(next)
-      setInput(next)
-      currentAddress.current = next
-      editVersion.current++
-      localStorage.setItem(previewUrlKey(projectId), next)
-      void savePreviewUrl(projectId, next).catch(() => {})
-    },
-    [projectId],
-  )
-  const [selecting, setSelecting] = useState(false)
-  const selectingRef = useRef(false)
-  const [selections, setSelections] = useState<(SelectedElement & { id: string })[]>([])
-  const captures = useRef(new Map<string, (dataUrl?: string) => void>())
-  const pickCallbacks = useRef({ onBrowserPick, onBrowserPickMissing })
-  pickCallbacks.current = { onBrowserPick, onBrowserPickMissing }
-  const [drawing, setDrawing] = useState(false)
-  const [drawTool, setDrawTool] = useState<DrawTool>('pen')
-  const [drawColor, setDrawColor] = useState<DrawColor>(drawColors[0])
-  const [drawn, setDrawn] = useState({ count: 0, canUndo: false })
-  const [note, setNote] = useState('')
-  const [sendingDrawing, setSendingDrawing] = useState(false)
-  const [drawError, setDrawError] = useState<string | null>(null)
-  const drawRequest = useRef<{ id: string; resolve: (result: DrawResult | null) => void } | null>(
-    null,
-  )
-  const iframe = useRef<HTMLIFrameElement>(null)
-  const afterLoads = useRef(new Set<() => void>())
-  const proxyUrl = proxy?.target === url ? proxy.url : null
-  const unavailable = unreachable?.target === url ? unreachable : null
-  const frameUrl = proxyUrl ?? (url && direct === url && localPreviewUrl(url) ? url : null)
-  const arrivedUrl = useRef<string | null>(null)
-  const replaceEntry = useRef(false)
-  // The page reloads itself, so it keeps its address and history; without a listener the frame is remounted.
-  const reload = useCallback(() => {
-    const origin = proxyUrl && new URL(proxyUrl).origin
-    if (origin && reportedOrigin.current === origin)
-      iframe.current?.contentWindow?.postMessage({ type: 'orchestos:nav', step: 0 }, origin)
-    else setRevision((value) => value + 1)
-  }, [proxyUrl])
-  // Not a src prop: every src change adds a history entry, even an empty one or the page Back just reached.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a remounted frame loads its page again.
-  useEffect(() => {
-    if (!frameUrl || !iframe.current) return
-    const replace = replaceEntry.current
-    replaceEntry.current = false
-    if (arrivedUrl.current === frameUrl) arrivedUrl.current = null
-    else if (replace) iframe.current.contentWindow?.location.replace(frameUrl)
-    else iframe.current.src = frameUrl
-  }, [frameUrl, revision, unavailable])
-  const retryPreview = () => {
-    if (!unavailable) return
-    setUnreachable(null)
-    if (unavailable.address !== url) navigate(unavailable.address)
-    else if (!proxyUrl) setProxyRetry((value) => value + 1)
+  const openPageTab = (address: string) => {
+    if (tabsRef.current.tabs.length >= MAX_PREVIEW_TABS) window.open(address, '_blank', 'noopener')
+    else update((state) => openTab(state, address))
+  }
+  const closePageTab = (id: string) => {
+    visited.current.delete(id)
+    setDown((ids) => ids.filter((entry) => entry !== id))
+    update((state) => closeTab(state, id))
+    onBrowserTabClosed?.(id)
+  }
+  const addPageTab = () => {
+    update((state) => openTab(state))
+    focusNew.current = tabsRef.current.active
   }
   useEffect(() => {
-    currentAddress.current = url ?? ''
-  }, [url])
-  useEffect(() => {
-    if (proxyUrl)
-      iframe.current?.contentWindow?.postMessage(
-        { type: 'orchestos:zoom', factor: options.zoom / 100 },
-        new URL(proxyUrl).origin,
-      )
-  }, [options.zoom, proxyUrl])
+    if (typeof window === 'undefined') return
+    const receive = (event: Event) => {
+      const detail = (event as CustomEvent<PreviewTabsEvent>).detail
+      if (detail?.projectId !== projectId) return
+      const next = readPreviewTabs(projectId)
+      tabsRef.current = next
+      setTabs(next)
+      if (detail.url === undefined) return
+      editVersion.current++
+      const page = apis.current.get(detail.tabId)
+      if (page?.address() === detail.url) page.serverBack()
+      else page?.open(detail.url)
+    }
+    window.addEventListener(PREVIEW_TABS_EVENT, receive)
+    return () => window.removeEventListener(PREVIEW_TABS_EVENT, receive)
+  }, [projectId])
   useEffect(() => {
     if (typeof window === 'undefined') return
-    const cleanups = new Set<() => void>()
     const receive = (event: Event) => {
       const detail = (event as CustomEvent).detail
       if (
         detail?.projectId !== projectId ||
         typeof detail.requestId !== 'string' ||
         !Array.isArray(detail.selectors) ||
-        !detail.selectors.every((selector: unknown) => typeof selector === 'string')
+        !detail.selectors.every(
+          (target: FeedbackTarget) =>
+            typeof target?.selector === 'string' && typeof target.url === 'string',
+        )
       )
         return
-      const { requestId, selectors } = detail as { requestId: string; selectors: string[] }
+      const { requestId, selectors: targets } = detail as {
+        requestId: string
+        selectors: FeedbackTarget[]
+      }
       const reply = (shots: PreviewAfterShot[]) =>
         window.dispatchEvent(
           new CustomEvent('orchestos-preview-after-result', { detail: { requestId, shots } }),
         )
-      if (!active || !proxyUrl) {
+      const state = tabsRef.current
+      const pages = [activeTab(state), ...state.tabs]
+        .map((tab) => apis.current.get(tab.id))
+        .filter((page): page is PreviewPageApi => !!page?.ready())
+      if (!active || !pages.length) {
         reply([])
         return
       }
-      const origin = new URL(proxyUrl).origin
-      const shots = new Map<string, string | null>()
-      let delay: ReturnType<typeof setTimeout> | undefined
-      let sent = false
-      const finish = () => {
-        clearTimeout(timeout)
-        clearTimeout(delay)
-        afterLoads.current.delete(loaded)
-        window.removeEventListener('message', shot)
-        cleanups.delete(finish)
-        reply(selectors.map((selector) => ({ selector, dataUrl: shots.get(selector) ?? null })))
-      }
-      const shot = (event: MessageEvent) => {
-        if (
-          !sent ||
-          event.origin !== origin ||
-          event.source !== iframe.current?.contentWindow ||
-          event.data?.type !== 'orchestos:capture-shot' ||
-          event.data.requestId !== requestId ||
-          !selectors.includes(event.data.selector)
-        )
-          return
-        const valid = previewShot(
-          event,
-          origin,
-          iframe.current?.contentWindow ?? null,
-          'orchestos:capture-shot',
-        )
-        if (!valid && event.data.dataUrl !== null) return
-        shots.set(event.data.selector, valid?.dataUrl ?? null)
-        if (selectors.every((selector) => shots.has(selector))) finish()
-      }
-      const loaded = () => {
-        afterLoads.current.delete(loaded)
-        delay = setTimeout(() => {
-          sent = true
-          iframe.current?.contentWindow?.postMessage(
-            { type: 'orchestos:capture', requestId, selectors },
-            origin,
-          )
-        }, 600)
-      }
-      const timeout = setTimeout(finish, 10_000)
-      cleanups.add(finish)
-      afterLoads.current.add(loaded)
-      window.addEventListener('message', shot)
-      reload()
+      // A selector from another page would capture the wrong element.
+      const owners = targets.map((target) =>
+        pages.find((page) => !target.url || samePage(target.url, page.address())),
+      )
+      const captured = new Map(
+        [...new Set(owners)].flatMap((page) =>
+          page
+            ? [
+                [
+                  page,
+                  page.capture(
+                    requestId,
+                    targets
+                      .filter((_, index) => owners[index] === page)
+                      .map(({ selector }) => selector),
+                  ),
+                ] as const,
+              ]
+            : [],
+        ),
+      )
+      void Promise.all(
+        targets.map(async ({ selector }, index) => {
+          const page = owners[index]
+          const shots = page && (await captured.get(page))
+          return { selector, dataUrl: shots?.get(selector) || null }
+        }),
+      ).then(reply)
     }
     window.addEventListener('orchestos-preview-after', receive)
-    return () => {
-      window.removeEventListener('orchestos-preview-after', receive)
-      for (const finish of cleanups) finish()
-    }
-  }, [projectId, active, proxyUrl, reload])
-  // The page keeps a tint only on what is still in the tray.
-  useEffect(() => {
-    if (proxyUrl)
-      iframe.current?.contentWindow?.postMessage(
-        {
-          type: 'orchestos:picker-selected',
-          ids: [...selections.map(({ id }) => id), ...(browserPickId ? [browserPickId] : [])],
-        },
-        new URL(proxyUrl).origin,
-      )
-  }, [selections, proxyUrl, browserPickId])
-  const postDraw = (message: Record<string, unknown>) => {
-    if (proxyUrl) iframe.current?.contentWindow?.postMessage(message, new URL(proxyUrl).origin)
-  }
-  const drawMode = (on: boolean, tool = drawTool, color = drawColor) => {
-    setDrawing(on)
-    setDrawTool(tool)
-    setDrawColor(color)
-    setDrawError(null)
-    if (on) {
-      selectingRef.current = false
-      setSelecting(false)
-    }
-    postDraw({ type: 'orchestos:draw', on, tool, color })
-    // Esc and undo belong to the page while drawing.
-    if (on) iframe.current?.focus()
-  }
-  const resetDrawing = useCallback(() => {
-    setDrawing(false)
-    setDrawn({ count: 0, canUndo: false })
-    setNote('')
-    setDrawError(null)
-    drawRequest.current?.resolve(null)
-  }, [])
-  const pickerMode = useCallback(
-    (on: boolean) => {
-      selectingRef.current = on
-      setSelecting(on)
-      // The page leaves drawing on its own when selection starts.
-      if (on) setDrawing(false)
-      if (proxyUrl)
-        iframe.current?.contentWindow?.postMessage(
-          { type: 'orchestos:picker', on },
-          new URL(proxyUrl).origin,
-        )
-      // The arrows and Esc belong to the page while selecting.
-      if (on) iframe.current?.focus()
-    },
-    [proxyUrl],
-  )
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry reopens a failed proxy for the same URL.
-  useEffect(() => {
-    selectingRef.current = false
-    setSelecting(false)
-    resetDrawing()
-    // The proxy for a redirect target was opened by the request that discovered it.
-    if (url && redirected.current === url) {
-      redirected.current = null
-      return
-    }
-    setProxy(null)
-    setDirect(null)
-    setUnreachable(null)
-    if (!url) return
-    const controller = new AbortController()
-    void fetch(
-      `/api/projects/${encodeURIComponent(projectId)}/preview-proxy?target=${encodeURIComponent(url)}`,
-      { signal: controller.signal },
-    )
-      .then(async (response) => {
-        if (!response.ok) {
-          if (
-            !controller.signal.aborted &&
-            response.status === 502 &&
-            response.headers.get('x-orchestos-preview-unavailable') === '1'
-          )
-            setUnreachable({ target: url, address: url })
-          else if (!controller.signal.aborted) setDirect(url)
-          return
-        }
-        const result = (await response.json()) as { url: string; target?: string }
-        if (!controller.signal.aborted) {
-          const address = result.target ?? url
-          const target = new URL(address)
-          const proxied = new URL(result.url)
-          proxied.pathname = target.pathname
-          proxied.search = target.search
-          proxied.hash = target.hash
-          if (address !== url) {
-            redirected.current = address
-            setUrl(address)
-            setInput(address)
-            localStorage.setItem(previewUrlKey(projectId), address)
-          }
-          proxySites.current.set(proxied.origin, target.origin)
-          setProxy({ target: address, url: proxied.href })
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setDirect(url)
-      })
-    return () => controller.abort()
-  }, [url, projectId, proxyRetry, resetDrawing])
-  useEffect(() => {
-    if (!proxyUrl || !url) return
-    const origin = new URL(proxyUrl).origin
-    const receive = (event: MessageEvent) => {
-      if (event.source !== iframe.current?.contentWindow) return
-      if (event.origin !== origin) {
-        // Back or Forward reached another site; a page still leaving reports before the new one does.
-        const site = proxySites.current.get(event.origin)
-        if (!site || reportedOrigin.current !== origin) return
-        const address = previewLocation(event, event.origin, site, iframe.current?.contentWindow)
-        if (!address) return
-        redirected.current = address
-        arrivedUrl.current = event.data.href
-        reportedOrigin.current = event.origin
-        setProxy({ target: address, url: event.data.href })
-        navigate(address)
-        if (event.data.unavailable === true) setUnreachable({ target: address, address })
-        return
-      }
-      const retarget = previewRetarget(
-        event,
-        proxyUrl,
-        currentAddress.current,
-        iframe.current?.contentWindow ?? null,
-      )
-      if (retarget) {
-        if (retargetHops.current >= 5) return
-        retargetHops.current++
-        // The redirecting page would send Back forward again.
-        replaceEntry.current = true
-        navigate(retarget)
-        return
-      }
-      const location = previewLocation(event, proxyUrl, url, iframe.current?.contentWindow ?? null)
-      if (location) {
-        reportedOrigin.current = origin
-        currentAddress.current = location
-        if (document.activeElement !== addressInput.current) setInput(location)
-        if (event.data.unavailable === true) {
-          setUnreachable({ target: url, address: location })
-          pickerMode(false)
-        } else recordRecentSite(projectId, location, event.data.ok, [origin])
-        return
-      }
-      const shot = previewShot(event, origin, iframe.current?.contentWindow ?? null)
-      if (shot) {
-        captures.current.get(shot.id)?.(shot.dataUrl)
-        setSelections((items) =>
-          items.map((item) => (item.id === shot.id ? { ...item, dataUrl: shot.dataUrl } : item)),
-        )
-        return
-      }
-      if (event.data?.type === 'orchestos:pick-missing' && typeof event.data.id === 'string') {
-        pickCallbacks.current.onBrowserPickMissing?.(event.data.id)
-        return
-      }
-      if (event.data?.type === 'orchestos:picker-off') {
-        selectingRef.current = false
-        setSelecting(false)
-      }
-      if (event.data?.type === 'orchestos:draw-state') {
-        const { count, canUndo } = event.data
-        if (Number.isInteger(count) && count >= 0 && typeof canUndo === 'boolean')
-          setDrawn({ count, canUndo })
-        return
-      }
-      if (event.data?.type === 'orchestos:draw-off') {
-        setDrawing(false)
-        return
-      }
-      if (event.data?.type === 'orchestos:draw-result') {
-        const result = drawResult(event.data)
-        if (result && result.requestId === drawRequest.current?.id)
-          drawRequest.current.resolve(result)
-        return
-      }
-      if (!previewPickAllowed(event, selectingRef.current)) return
-      const element = event.data.element as ElementPayload
-      if (
-        !element ||
-        typeof element.id !== 'string' ||
-        typeof element.url !== 'string' ||
-        typeof element.tag !== 'string' ||
-        typeof element.selector !== 'string' ||
-        typeof element.text !== 'string' ||
-        typeof element.html !== 'string' ||
-        !element.styles ||
-        typeof element.styles !== 'object'
-      )
-        return
-      try {
-        const pickedUrl = new URL(element.url)
-        const real = new URL(url)
-        pickedUrl.protocol = real.protocol
-        pickedUrl.host = real.host
-        pickedUrl.port = real.port
-        const picked = { ...element, url: pickedUrl.href }
-        const receivePick = pickCallbacks.current.onBrowserPick
-        if (receivePick) {
-          const capture = new Promise<string | undefined>((resolve) => {
-            const finish = (dataUrl?: string) => {
-              window.clearTimeout(timer)
-              captures.current.delete(element.id)
-              resolve(dataUrl)
-            }
-            const timer = window.setTimeout(finish, 4200)
-            captures.current.set(element.id, finish)
-          })
-          pickerMode(false)
-          receivePick({ element: picked, capture })
-        } else {
-          setSelections((items) => [...items, { id: element.id, element: picked, feedback: '' }])
-        }
-      } catch {
-        /* Ignore malformed URLs sent by the preview. */
-      }
-    }
-    window.addEventListener('message', receive)
-    return () => window.removeEventListener('message', receive)
-  }, [proxyUrl, url, navigate, projectId, pickerMode])
+    return () => window.removeEventListener('orchestos-preview-after', receive)
+  }, [projectId, active])
   const followVersion = useRef(0)
   const lastLive = useRef<PreviewServer | null>(null)
   const waiting = useRef<{ id: string; pid?: number; since: number } | null>(null)
   // A page loaded before its server was up (Update restores it late) has to load again.
   const seenDown = useRef(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read once per project.
   useEffect(() => {
     const controller = new AbortController()
     void getPreviewUrl(projectId, controller.signal)
       .then(({ url: stored, foreign }) => {
-        if (controller.signal.aborted || editVersion.current || lastLive.current) return
-        if (typeof foreign === 'string' && currentAddress.current) {
-          const address = normalizePreviewUrl(currentAddress.current)
-          if (address && new URL(address).origin === new URL(foreign).origin) {
-            setUrl('')
-            setInput('')
-            localStorage.removeItem(previewUrlKey(projectId))
-          }
+        if (controller.signal.aborted || editVersion.current) return
+        const origin = typeof foreign === 'string' ? originOf(foreign) : null
+        if (origin && origin !== originOf(lastLive.current?.url ?? '')) {
+          const stale = tabsRef.current.tabs.filter((tab) => originOf(tab.url) === origin)
+          if (tabsRef.current.tabs.length === 1) for (const tab of stale) go(tab.id, '')
+          else for (const tab of stale) closePageTab(tab.id)
         }
         const next = typeof stored === 'string' ? normalizePreviewUrl(stored) : null
-        if (!next) return
-        setUrl(next)
-        setInput(next)
-        localStorage.setItem(previewUrlKey(projectId), next)
+        if (!next || lastLive.current) return
+        const target = activeTab(tabsRef.current)
+        if (!target.url && !originTab(tabsRef.current, [next])) go(target.id, next)
       })
       .catch(() => {})
     return () => controller.abort()
   }, [projectId])
 
+  /** A server started or came back: its page goes to its own tab, never over another one. */
+  const follow = (address: string, previous: PreviewServer | null, requested: boolean) => {
+    const state = tabsRef.current
+    const match = originTab(state, [previous?.url, address])
+    const following = readBrowserSettings(projectId).onLaunch === 'follow'
+    if (match) {
+      if (!following) return
+      if (match.url === address) {
+        if (previous || seenDown.current) apis.current.get(match.id)?.serverBack()
+      } else if (previous || requested || waiting.current) go(match.id, address)
+      // Seen for the first time: the tab keeps the page it was on.
+      else return save(address)
+      if (requested) update((tabs) => activateTab(tabs, match.id))
+    } else {
+      const empty = !activeTab(state).url
+      if (!empty && !following) return
+      const found = serverTarget(state, [address])
+      if (!found) return
+      update(() => found.state)
+      go(found.id, address)
+      // An address typed meanwhile stays in front.
+      const edited = !empty && editVersion.current !== followVersion.current
+      update((tabs) => activateTab(tabs, edited ? state.active : found.id))
+    }
+    setDown((ids) => (ids.length ? [] : ids))
+    save(address)
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: follow reads refs.
   useEffect(() => {
     if (!active) return
     const controller = new AbortController()
@@ -706,7 +349,7 @@ export function DevPreviewPanel({
         const entries = (await response.json()) as PreviewServer[]
         const next = entries.at(-1) ?? null
         const detected =
-          next?.code !== null || !currentAddress.current
+          next?.code !== null || !activeTab(tabsRef.current).url
             ? await fetch(`/api/dev-processes/command?project=${encodeURIComponent(projectId)}`, {
                 signal,
               })
@@ -742,7 +385,7 @@ export function DevPreviewPanel({
           const requestedStart = request.current.command !== null
           const retry = request.current.retry
           const keepChooser =
-            !currentAddress.current &&
+            !activeTab(tabsRef.current).url &&
             !requestedStart &&
             next.origin !== 'agent' &&
             !!serverCandidate(detectedCandidates, next)
@@ -757,24 +400,9 @@ export function DevPreviewPanel({
               waiting.current)
           ) {
             setServerError(null)
-            if (retry && editVersion.current === followVersion.current) retry()
-            else if (
-              !currentAddress.current ||
-              (readBrowserSettings(projectId).onLaunch === 'follow' &&
-                editVersion.current === followVersion.current)
-            ) {
-              if ((previous || seenDown.current) && currentAddress.current === address) {
-                setUnreachable(null)
-                // The dashboard may have restarted too, and its proxy address with it.
-                setProxyRetry((value) => value + 1)
-                setRevision((value) => value + 1)
-              }
-              setUrl(address)
-              setInput(address)
-              setInvalid(false)
-              localStorage.setItem(previewUrlKey(projectId), address)
-              void savePreviewUrl(projectId, address).catch(() => {})
-            }
+            const edited = editVersion.current !== followVersion.current
+            if (retry && !edited) retry()
+            else follow(address, previous, requestedStart)
           }
         }
         if (next?.code === null && !next.url) {
@@ -798,7 +426,6 @@ export function DevPreviewPanel({
       clearTimeout(timer)
     }
   }, [active, pollIntervalMs, processesPath, projectId])
-
   const running = server?.code === null
   const actOnServer = async (
     action: 'start' | 'stop',
@@ -855,8 +482,9 @@ export function DevPreviewPanel({
 
   const starting = pending === 'start' || (running && !server.url && !urlTimedOut)
   const unavailableStart =
-    !!unavailable && ((!running && !!command) || (starting && request.current.retry !== null))
-  const address = running && server.port ? normalizePreviewUrl(input) : null
+    down.includes(current.id) &&
+    ((!running && !!command) || (starting && request.current.retry !== null))
+  const address = running && server.port ? url || null : null
   const port =
     running && server.port && (!address || Number(new URL(address).port) !== server.port)
       ? server.port
@@ -914,14 +542,6 @@ export function DevPreviewPanel({
           : Terminal
 
   const [live, setLive] = useState<{ url: string } | null>(null)
-  const showLive = (next: { url: string } | null) => {
-    if (next && !live) {
-      if (selecting) pickerMode(false)
-      if (drawing) drawMode(false)
-      iframe.current?.blur()
-    }
-    setLive(next)
-  }
 
   const addToChat = (chosen?: string) => {
     const destination = addToChatTarget(targets, activeTargetId, chosen)
@@ -931,37 +551,6 @@ export function DevPreviewPanel({
     )
     onAddToChat(designFeedbackBlock(selections), images, destination)
     setSelections([])
-    pickerMode(false)
-  }
-  const sendDrawing = async (chosen?: string) => {
-    const destination = addToChatTarget(targets, activeTargetId, chosen)
-    if (!destination || !onAddToChat || !proxyUrl || !url || drawRequest.current) return
-    setSendingDrawing(true)
-    setDrawError(null)
-    const id = crypto.randomUUID()
-    const result = await new Promise<DrawResult | null>((resolve) => {
-      const finish = (value: DrawResult | null) => {
-        clearTimeout(timer)
-        drawRequest.current = null
-        resolve(value)
-      }
-      const timer = setTimeout(finish, 5_000, null)
-      drawRequest.current = { id, resolve: finish }
-      postDraw({ type: 'orchestos:draw-finish', requestId: id })
-    })
-    if (!result) {
-      setDrawError('No drawing received')
-      setSendingDrawing(false)
-      return
-    }
-    // A stroke added while the image is painted would be cleared without being sent.
-    drawMode(false)
-    const sent = await deliverDrawing(result, url, note, (page) => capturePreview(projectId, page))
-    onAddToChat(sent.block, sent.images, destination)
-    postDraw({ type: 'orchestos:draw-clear' })
-    setNote('')
-    setSendingDrawing(false)
-    if (!sent.images.length) setDrawError('Image unavailable')
   }
   const selectionChat = useAddToChatGroup({
     targets,
@@ -969,13 +558,17 @@ export function DevPreviewPanel({
     canSend: !!onAddToChat,
     onSend: addToChat,
   })
-  const drawingChat = useAddToChatGroup({
-    targets,
-    activeTargetId,
-    canSend: !!onAddToChat && drawn.count > 0 && !!proxyUrl,
-    busy: sendingDrawing,
-    onSend: (chosen) => void sendDrawing(chosen),
-  })
+
+  const showServerUrl = (address: string) => {
+    const found = serverTarget(tabsRef.current, [address], 'active')
+    if (!found) return
+    update(() => activateTab(found.state, found.id))
+    const page = apis.current.get(found.id)
+    editVersion.current++
+    update((state) => navigateTab(state, found.id, address))
+    page?.open(address)
+    save(address)
+  }
 
   const rowKeys = (event: ReactKeyboardEvent<HTMLDivElement>, popup: boolean) => {
     if (event.key === 'Escape' && popup) {
@@ -1004,7 +597,7 @@ export function DevPreviewPanel({
           data-recent-site
           className="flex-1 truncate px-2 py-2 text-left text-xs text-app focus-visible:outline-app-accent"
           onClick={() => {
-            navigate(`${site}/`)
+            apis.current.get(current.id)?.navigate(`${site}/`)
             if (popup) closeRecents()
           }}
         >
@@ -1022,7 +615,7 @@ export function DevPreviewPanel({
             if (popup && sites.length > 0) recentsToggle.current?.focus()
             else {
               setRecentsOpen(false)
-              addressInput.current?.focus()
+              apis.current.get(current.id)?.focusAddress()
             }
           }}
         >
@@ -1052,7 +645,7 @@ export function DevPreviewPanel({
             data-server-row
             className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left text-xs text-app focus-visible:outline-app-accent"
             onClick={() => {
-              if (live && process.url) navigate(process.url)
+              if (live && process.url) showServerUrl(process.url)
               else if (exited && process) onServerLogs?.(process)
               else if (!live) void actOnServer('start', candidate)
             }}
@@ -1084,376 +677,241 @@ export function DevPreviewPanel({
     })
 
   const showRecents = browserSettings.recentSites && projectBrowser.sites.length > 0
-  const addressActions = [
-    { label: 'Back', Icon: ArrowLeft, step: -1 },
-    { label: 'Forward', Icon: ArrowRight, step: 1 },
-  ]
-  const moveInHistory = (step: number) => {
-    pickerMode(false)
-    if (proxyUrl)
-      iframe.current?.contentWindow?.postMessage(
-        { type: 'orchestos:nav', step },
-        new URL(proxyUrl).origin,
-      )
+  const emptyPage = (
+    <div className="flex flex-1 min-h-0 items-center justify-center">
+      {(candidates.length > 0 || showRecents) && (
+        // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the vertical toolbar moves focus between rows.
+        <div
+          role="toolbar"
+          aria-orientation="vertical"
+          aria-label={candidates.length > 0 ? 'Servers and sites' : 'Recent sites'}
+          className="max-h-full w-full max-w-sm overflow-y-auto p-3"
+          onKeyDown={(event) => rowKeys(event, false)}
+        >
+          {candidates.length > 0 && (
+            <>
+              <h2 className="px-2 py-1 text-xs text-app-muted">Servers</h2>
+              {serverRows()}
+            </>
+          )}
+          {showRecents && recentRows(false)}
+        </div>
+      )}
+    </div>
+  )
+
+  const tray = selections.length > 0 && (
+    <div className="relative">
+      {selectionChat.menu}
+      <div className="max-h-60 overflow-auto rounded-control bg-app-surface border border-app shadow-2xl p-3 space-y-2">
+        {selections.map(({ element, feedback, id, dataUrl }, index) => (
+          <div key={id} className="flex items-center gap-2">
+            {dataUrl && (
+              <img src={dataUrl} alt="" className="h-8 max-w-16 rounded-control object-contain" />
+            )}
+            <span className="min-w-0 flex-1 truncate">{`<${element.tag}> ${element.text.slice(0, 40)}`}</span>
+            {siteCount(selections.map((item) => item.element.url)) > 1 && (
+              <span className="shrink-0 text-app-muted">{new URL(element.url).host}</span>
+            )}
+            <input
+              aria-label={`Feedback ${index + 1}`}
+              placeholder="What to change"
+              value={feedback}
+              className="min-w-0 flex-1 rounded-control border border-app bg-app-bg px-2 py-1 outline-none focus:border-app-accent"
+              onChange={(event) =>
+                setSelections((items) =>
+                  items.map((item, i) =>
+                    i === index ? { ...item, feedback: event.target.value } : item,
+                  ),
+                )
+              }
+            />
+            <button
+              type="button"
+              aria-label={`Remove element ${index + 1}`}
+              className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated"
+              onClick={() => setSelections((items) => items.filter((_, i) => i !== index))}
+            >
+              <X size={14} />
+            </button>
+          </div>
+        ))}
+        {selectionChat.group}
+      </div>
+    </div>
+  )
+
+  const tabKeys = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+    const step = event.key === 'ArrowRight' ? 1 : -1
+    const next =
+      buttons[
+        (buttons.indexOf(event.target as HTMLButtonElement) + step + buttons.length) %
+          buttons.length
+      ]
+    next?.focus()
+    next?.click()
   }
+  const tabBar = (
+    <div className="flex h-10 min-w-0 shrink-0 items-center gap-1 bg-app-bg px-2 py-1">
+      <div
+        role="tablist"
+        aria-label="Browser tabs"
+        onKeyDown={tabKeys}
+        onWheel={(event) => {
+          if (Math.abs(event.deltaY) > Math.abs(event.deltaX))
+            event.currentTarget.scrollLeft += event.deltaY
+        }}
+        className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {tabs.tabs.map((tab) => {
+          const selected = tab.id === current.id
+          const title = tab.title || (tab.url ? new URL(tab.url).host : 'New tab')
+          return (
+            <div
+              key={tab.id}
+              className={`group relative flex w-48 min-w-28 shrink items-center rounded-lg ${selected ? 'bg-app-surface text-app' : 'text-app-muted hover:bg-app-hover hover:text-app'}`}
+            >
+              <button
+                type="button"
+                role="tab"
+                data-preview-tab={tab.id}
+                aria-selected={selected}
+                tabIndex={selected ? 0 : -1}
+                title={tab.url || undefined}
+                onMouseDown={(event) => {
+                  if (event.button === 1) event.preventDefault()
+                }}
+                onAuxClick={(event) => {
+                  if (event.button === 1) closePageTab(tab.id)
+                }}
+                onClick={(event) => {
+                  update((state) => activateTab(state, tab.id))
+                  event.currentTarget.scrollIntoView?.({ inline: 'nearest', block: 'nearest' })
+                }}
+                className="flex min-w-0 flex-1 items-center px-3 py-1.5 pr-8 text-left text-xs whitespace-nowrap"
+              >
+                <span className="min-w-0 flex-1 truncate">{title}</span>
+              </button>
+              {selected && <SelectedTabOutline />}
+              <button
+                type="button"
+                aria-label="Close tab"
+                onClick={() => closePageTab(tab.id)}
+                className="absolute right-1 rounded-control p-1 text-app-muted opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-app-hover hover:text-app focus:opacity-100"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          )
+        })}
+      </div>
+      <button
+        type="button"
+        aria-label="New browser tab"
+        disabled={tabs.tabs.length >= MAX_PREVIEW_TABS}
+        onClick={addPageTab}
+        className="shrink-0 rounded-lg p-2 text-app-muted hover:bg-app-hover hover:text-app disabled:opacity-50"
+      >
+        <Plus size={16} />
+      </button>
+    </div>
+  )
+  const marked = [...selections.map(({ id }) => id), ...(browserPickIds ?? [])].join(' ')
 
   return (
     <section className="@container relative flex flex-1 min-h-0 min-w-0 flex-col">
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-app px-3 py-2 text-xs">
-        {addressActions.map(({ label, Icon, step }) => (
-          <Tooltip key={label} content={label}>
-            <button
-              type="button"
-              aria-label={label}
-              disabled={!proxyUrl || !!unavailable}
-              onClick={() => moveInHistory(step)}
-              className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface disabled:opacity-50 @max-[280px]:hidden"
-            >
-              <Icon className="w-3.5 h-3.5" />
-            </button>
-          </Tooltip>
-        ))}
-        <Tooltip content="Reload">
-          <button
-            type="button"
-            aria-label="Reload"
-            disabled={!url || !!unavailable}
-            onClick={() => {
-              pickerMode(false)
-              reload()
-            }}
-            className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface disabled:opacity-50"
-          >
-            <RotateCw className="w-3.5 h-3.5" />
-          </button>
-        </Tooltip>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <input
-            ref={addressInput}
-            data-dev-browser-address
-            type="text"
-            placeholder="http://localhost:3000"
-            value={live ? live.url : input}
-            readOnly={!!live}
-            aria-invalid={invalid}
-            className="w-full min-w-0 rounded-control border border-app bg-app-bg px-2 py-1 text-app outline-none focus:border-app-accent"
-            onChange={(event) => {
-              editVersion.current++
-              setInput(event.target.value)
-            }}
-            onKeyDown={(event) => {
-              if (live || event.key !== 'Enter') return
-              const next = normalizePreviewUrl(input)
-              setInvalid(!next)
-              if (!next) return
-              retargetHops.current = 0
-              navigate(next)
-            }}
-          />
-          {invalid && (
-            <p role="alert" className="text-app-error">
-              Enter an http:// or https:// URL
-            </p>
-          )}
-        </div>
-        {live && (
-          <span className="flex shrink-0 items-center gap-1 text-app-muted">
-            <span aria-hidden className="size-1.5 rounded-full bg-app-success" />
-            Live
-          </span>
-        )}
-        <Tooltip content="Select element">
-          <button
-            type="button"
-            aria-label="Select element"
-            aria-pressed={selecting}
-            disabled={!proxyUrl || !!unavailable || !!live}
-            onClick={() => pickerMode(!selecting)}
-            className={`inline-flex items-center p-1 rounded-control hover:bg-app-surface disabled:opacity-50 @max-[280px]:hidden ${selecting ? 'text-app-accent' : 'text-app-muted hover:text-app'}`}
-          >
-            <MousePointerClick className="w-3.5 h-3.5" />
-          </button>
-        </Tooltip>
-        <Tooltip content="Draw">
-          <button
-            type="button"
-            aria-label="Draw"
-            aria-pressed={drawing}
-            disabled={!proxyUrl || !!unavailable || sendingDrawing || !!live}
-            onClick={() => drawMode(!drawing)}
-            className={`inline-flex items-center p-1 rounded-control hover:bg-app-surface disabled:opacity-50 @max-[280px]:hidden ${drawing ? 'text-app-accent' : 'text-app-muted hover:text-app'}`}
-          >
-            <Pencil className="w-3.5 h-3.5" />
-          </button>
-        </Tooltip>
-        <div className="relative">
-          <Tooltip content="Browser options">
-            <button
-              ref={optionsToggle}
-              type="button"
-              aria-label="Browser options"
-              aria-haspopup="menu"
-              aria-expanded={optionsOpen}
-              onClick={() => setOptionsOpen((open) => !open)}
-              className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface"
-            >
-              <MoreHorizontal className="w-3.5 h-3.5" />
-            </button>
-          </Tooltip>
-          {optionsOpen && (
-            <div
-              ref={optionsMenu}
-              role="menu"
-              className="absolute right-0 top-full mt-1.5 min-w-48 rounded-control bg-app-surface border border-app shadow-2xl p-1 z-50 text-xs"
-            >
-              {addressActions.map(({ label, Icon, step }) => (
-                <button
-                  key={label}
-                  type="button"
-                  role="menuitem"
-                  disabled={!proxyUrl || !!unavailable}
-                  className="hidden w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated disabled:opacity-50 @max-[280px]:flex"
-                  onClick={() => {
-                    moveInHistory(step)
-                    setOptionsOpen(false)
-                  }}
-                >
-                  <Icon className="w-3.5 h-3.5" /> {label}
-                </button>
-              ))}
-              <button
-                type="button"
-                role="menuitem"
-                disabled={!proxyUrl || !!unavailable || !!live}
-                className="hidden w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated disabled:opacity-50 @max-[280px]:flex"
-                onClick={() => {
-                  pickerMode(!selecting)
-                  setOptionsOpen(false)
-                }}
-              >
-                <MousePointerClick className="w-3.5 h-3.5" /> Select element
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                disabled={!proxyUrl || !!unavailable || sendingDrawing || !!live}
-                className="hidden w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated disabled:opacity-50 @max-[280px]:flex"
-                onClick={() => {
-                  drawMode(!drawing)
-                  setOptionsOpen(false)
-                }}
-              >
-                <Pencil className="w-3.5 h-3.5" /> Draw
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="w-full rounded-control px-2 py-1 text-left hover:bg-app-elevated"
-                onClick={() => {
-                  setOptionsOpen(false)
-                  onOpenSettings?.()
-                }}
-              >
-                Browser settings
-              </button>
-              <div className="flex w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated">
-                <span className="mr-auto">Zoom</span>
-                <button
-                  type="button"
-                  aria-label="Zoom out"
-                  disabled={options.zoom === 50}
-                  className="px-1 disabled:opacity-50"
-                  onClick={() =>
-                    changeOptions({ ...options, zoom: stepPreviewZoom(options.zoom, -1) })
-                  }
-                >
-                  −
-                </button>
-                <button
-                  type="button"
-                  aria-label="Reset zoom"
-                  onClick={() => changeOptions({ ...options, zoom: 100 })}
-                >
-                  {options.zoom}%
-                </button>
-                <button
-                  type="button"
-                  aria-label="Zoom in"
-                  disabled={options.zoom === 200}
-                  className="px-1 disabled:opacity-50"
-                  onClick={() =>
-                    changeOptions({ ...options, zoom: stepPreviewZoom(options.zoom, 1) })
-                  }
-                >
-                  +
-                </button>
-              </div>
-              <div className="my-1 border-t border-app" />
-              <div className="px-2 py-1 text-app-muted">Viewport</div>
-              {previewViewports.map((preset) => (
-                <button
-                  key={preset.name}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={options.viewport === preset.name}
-                  className="flex w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated"
-                  onClick={() => changeOptions({ ...options, viewport: preset.name })}
-                >
-                  <span className="w-3.5">
-                    {options.viewport === preset.name && <Check className="w-3.5 h-3.5" />}
-                  </span>
-                  {preset.name}
-                  {'width' in preset && (
-                    <span className="ml-auto text-app-muted">
-                      {preset.width}×{preset.height}
-                    </span>
-                  )}
-                </button>
-              ))}
-              <div className="my-1 border-t border-app" />
-              <button
-                type="button"
-                role="menuitem"
-                disabled={!proxyUrl || !!unavailable}
-                className="flex w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated disabled:opacity-50"
-                onClick={() => {
-                  if (proxyUrl)
-                    iframe.current?.contentWindow?.postMessage(
-                      { type: 'orchestos:hard-reload' },
-                      new URL(proxyUrl).origin,
-                    )
-                  setOptionsOpen(false)
-                }}
-              >
-                <RotateCw className="w-3.5 h-3.5" /> Hard reload
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                disabled={!url}
-                className="flex w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated disabled:opacity-50"
-                onClick={() => {
-                  void navigator.clipboard.writeText(currentAddress.current)
-                  setOptionsOpen(false)
-                }}
-              >
-                <Copy className="w-3.5 h-3.5" /> Copy URL
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                disabled={!url}
-                className="flex w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated disabled:opacity-50"
-                onClick={() => {
-                  window.open(currentAddress.current, '_blank', 'noopener')
-                  setOptionsOpen(false)
-                }}
-              >
-                <ExternalLink className="w-3.5 h-3.5" /> Open in browser
-              </button>
-            </div>
-          )}
-        </div>
-      </header>
-      <div className="relative flex flex-1 min-h-0 min-w-0 flex-col">
-        {unavailable ? (
-          <div className="flex flex-1 min-h-0 flex-col items-center justify-center gap-3 bg-app-bg p-3">
-            <span role="status" className="text-sm text-app-muted">
-              Unavailable
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                size="compact"
-                variant="secondary"
-                disabled={starting}
-                onClick={retryPreview}
-              >
-                Retry
-              </Button>
-              {unavailableStart && (
-                <Button
-                  type="button"
-                  size="compact"
-                  disabled={starting || pending !== null}
-                  onClick={() => void actOnServer('start', undefined, retryPreview)}
-                >
-                  Start
-                </Button>
-              )}
-            </div>
-          </div>
-        ) : url ? (
-          <div inert={!!live} className="flex flex-1 min-h-0 overflow-auto bg-app-bg">
-            <iframe
-              ref={(frame) => {
-                iframe.current = frame
-                if (!frame) return
-                const loaded = () => {
-                  selectingRef.current = false
-                  setSelecting(false)
-                  resetDrawing()
-                  if (browserPickId) pickCallbacks.current.onBrowserPickMissing?.(browserPickId)
-                  for (const afterLoad of afterLoads.current) afterLoad()
-                  if (proxyUrl) {
-                    frame.contentWindow?.postMessage(
-                      { type: 'orchestos:picker', on: false },
-                      new URL(proxyUrl).origin,
-                    )
-                    frame.contentWindow?.postMessage(
-                      { type: 'orchestos:zoom', factor: options.zoom / 100 },
-                      new URL(proxyUrl).origin,
-                    )
-                  }
+      {tabBar}
+      <div className="grid flex-1 min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
+        {tabs.tabs
+          .filter((tab) => visited.current.has(tab.id))
+          .map((tab) => {
+            const shown = tab.id === current.id
+            const unreachable = down.includes(tab.id)
+            return (
+              <PreviewPage
+                key={tab.id}
+                projectId={projectId}
+                tab={tab}
+                active={shown}
+                live={shown ? live : null}
+                autoFocus={focusNew.current === tab.id}
+                starting={starting}
+                canStart={
+                  unreachable &&
+                  ((!running && !!command) || (!!starting && request.current.retry !== null))
                 }
-                frame.addEventListener('load', loaded)
-                return () => frame.removeEventListener('load', loaded)
-              }}
-              key={revision}
-              title="Preview"
-              // Without top-navigation a frame-busting script cannot take over the dashboard.
-              sandbox={
-                localPreviewUrl(url)
-                  ? undefined
-                  : 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads'
-              }
-              className="shrink-0 mx-auto border-0 bg-white"
-              style={
-                viewport && 'width' in viewport
-                  ? { width: viewport.width, height: viewport.height }
-                  : { width: '100%', height: '100%' }
-              }
+                startDisabled={!!starting || pending !== null}
+                empty={emptyPage}
+                tray={shown ? tray : null}
+                markedIds={marked}
+                captures={captures.current}
+                browserPickIds={browserPickIds}
+                apis={apis.current}
+                onNavigate={(address) => {
+                  editVersion.current++
+                  update((state) => navigateTab(state, tab.id, address))
+                  save(address)
+                }}
+                onLocation={(address, title) =>
+                  update((state) => {
+                    const known = state.tabs.find((item) => item.id === tab.id)
+                    if (!known) return state
+                    const name = title ?? (known.url === address ? known.title : undefined)
+                    return known.url === address && known.title === (name || undefined)
+                      ? state
+                      : updateTab(state, tab.id, { url: address, title: name || undefined })
+                  })
+                }
+                onEdit={() => {
+                  editVersion.current++
+                }}
+                onOptions={(patch) => update((state) => updateTab(state, tab.id, patch))}
+                onUnreachable={(isDown) =>
+                  setDown((ids) =>
+                    ids.includes(tab.id) === isDown
+                      ? ids
+                      : isDown
+                        ? [...ids, tab.id]
+                        : ids.filter((id) => id !== tab.id),
+                  )
+                }
+                onStart={(retry) => void actOnServer('start', undefined, retry)}
+                onOpenTab={openPageTab}
+                onSelection={(element: ElementPayload) =>
+                  setSelections((items) => [...items, { id: element.id, element, feedback: '' }])
+                }
+                onShot={(id, dataUrl) =>
+                  setSelections((items) =>
+                    items.map((item) => (item.id === id ? { ...item, dataUrl } : item)),
+                  )
+                }
+                onBrowserPick={
+                  onBrowserPick && ((pick) => onBrowserPick({ ...pick, tabId: tab.id }))
+                }
+                onBrowserPickMissing={onBrowserPickMissing}
+                onBrowserPageLoad={
+                  onBrowserPageLoad && ((address) => onBrowserPageLoad(address, tab.id))
+                }
+                onOpenSettings={onOpenSettings}
+                addToChat={onAddToChat}
+                targets={targets}
+                activeTargetId={activeTargetId}
+                canSend={!!onAddToChat}
+              />
+            )
+          })}
+        {active && liveSessionId && (
+          <div className="pointer-events-none relative col-start-1 row-start-2">
+            <AgentLiveView
+              key={`${projectId}:${liveSessionId}`}
+              projectId={projectId}
+              sessionId={liveSessionId}
+              onLive={setLive}
             />
           </div>
-        ) : (
-          <div className="flex flex-1 min-h-0 items-center justify-center">
-            {(candidates.length > 0 || showRecents) && (
-              // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the vertical toolbar moves focus between rows.
-              <div
-                role="toolbar"
-                aria-orientation="vertical"
-                aria-label={candidates.length > 0 ? 'Servers and sites' : 'Recent sites'}
-                className="max-h-full w-full max-w-sm overflow-y-auto p-3"
-                onKeyDown={(event) => rowKeys(event, false)}
-              >
-                {candidates.length > 0 && (
-                  <>
-                    <h2 className="px-2 py-1 text-xs text-app-muted">Servers</h2>
-                    {serverRows()}
-                  </>
-                )}
-                {showRecents && recentRows(false)}
-              </div>
-            )}
-          </div>
-        )}
-        {active && liveSessionId && (
-          <AgentLiveView
-            key={`${projectId}:${liveSessionId}`}
-            projectId={projectId}
-            sessionId={liveSessionId}
-            onLive={showLive}
-          />
         )}
       </div>
       <footer className="relative flex h-9 shrink-0 items-center gap-1.5 border-t border-app px-2 text-xs">
@@ -1510,14 +968,14 @@ export function DevPreviewPanel({
         {running &&
           server.url &&
           projectBrowser.onLaunch === 'keep' &&
-          originOf(currentAddress.current) !== originOf(server.url) && (
+          originOf(url) !== originOf(server.url) && (
             <Tooltip content="Open server">
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-compact"
                 aria-label="Open server"
-                onClick={() => navigate(server.url as string)}
+                onClick={() => showServerUrl(server.url as string)}
               >
                 <Server aria-hidden />
               </Button>
@@ -1553,76 +1011,6 @@ export function DevPreviewPanel({
           </div>
         )}
       </footer>
-      {(selections.length > 0 || drawing || drawn.count > 0 || drawError) && (
-        <div className="absolute bottom-12 right-3 left-3 max-w-[420px] ml-auto space-y-2 text-xs">
-          {selections.length > 0 && (
-            <div className="relative">
-              {selectionChat.menu}
-              <div className="max-h-60 overflow-auto rounded-control bg-app-surface border border-app shadow-2xl p-3 space-y-2">
-                {selections.map(({ element, feedback, id, dataUrl }, index) => (
-                  <div key={id} className="flex items-center gap-2">
-                    {dataUrl && (
-                      <img
-                        src={dataUrl}
-                        alt=""
-                        className="h-8 max-w-16 rounded-control object-contain"
-                      />
-                    )}
-                    <span className="min-w-0 flex-1 truncate">{`<${element.tag}> ${element.text.slice(0, 40)}`}</span>
-                    <input
-                      aria-label={`Feedback ${index + 1}`}
-                      placeholder="What to change"
-                      value={feedback}
-                      className="min-w-0 flex-1 rounded-control border border-app bg-app-bg px-2 py-1 outline-none focus:border-app-accent"
-                      onChange={(event) =>
-                        setSelections((items) =>
-                          items.map((item, i) =>
-                            i === index ? { ...item, feedback: event.target.value } : item,
-                          ),
-                        )
-                      }
-                    />
-                    <button
-                      type="button"
-                      aria-label={`Remove element ${index + 1}`}
-                      className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated"
-                      onClick={() => setSelections((items) => items.filter((_, i) => i !== index))}
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                ))}
-                {selectionChat.group}
-              </div>
-            </div>
-          )}
-          {!live && (drawing || drawn.count > 0) && (
-            <DrawToolbar
-              tool={drawTool}
-              color={drawColor}
-              count={drawn.count}
-              canUndo={drawn.canUndo}
-              busy={sendingDrawing}
-              note={note}
-              menu={drawingChat.menu}
-              addToChat={drawingChat.group}
-              onTool={(tool) => drawMode(true, tool)}
-              onColor={(color) => drawMode(true, drawTool, color)}
-              onUndo={() => postDraw({ type: 'orchestos:draw-undo' })}
-              onClear={() => postDraw({ type: 'orchestos:draw-clear' })}
-              onNote={setNote}
-            />
-          )}
-          {drawError && (
-            <p
-              role="alert"
-              className="ml-auto w-fit rounded-control border border-app bg-app-surface px-2 py-1 text-app-error"
-            >
-              {drawError}
-            </p>
-          )}
-        </div>
-      )}
     </section>
   )
 }

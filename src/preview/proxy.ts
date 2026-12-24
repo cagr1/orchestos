@@ -215,7 +215,7 @@ export async function startPreviewProxy(
 }
 
 // One proxy per site: the browser history of a preview points at the ports of the sites it left.
-const MAX_PROJECT_PROXIES = 8
+const MAX_PROJECT_PROXIES = 24
 const proxies = new Map<string, Map<string, Awaited<ReturnType<typeof startPreviewProxy>>>>()
 // Serialize replacements so simultaneous requests cannot orphan a listening proxy.
 let pending = Promise.resolve()

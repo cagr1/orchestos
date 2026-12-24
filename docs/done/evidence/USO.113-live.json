@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "uso.113",
+  "command": "bun scripts/live/uso113-pestanas.mjs",
+  "exitCode": 0,
+  "startedAt": "2026-12-24T14:36:04.107Z",
+  "finishedAt": "2026-12-24T14:36:30.017Z",
+  "head": "1eeb4d34e2098988c9387a8694a7202ce30dae89",
+  "runsExported": 0
+}

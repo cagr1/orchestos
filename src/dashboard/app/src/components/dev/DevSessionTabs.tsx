@@ -15,7 +15,7 @@ import type { OpenPathRequest } from './file-tabs'
 import { devSessionAction } from './new-session-agent'
 import type { SessionTabs } from './session-tabs'
 
-function SelectedTabOutline({ active = false }: { active?: boolean }) {
+export function SelectedTabOutline({ active = false }: { active?: boolean }) {
   const reducedMotion = useReducedMotion()
   return (
     <span

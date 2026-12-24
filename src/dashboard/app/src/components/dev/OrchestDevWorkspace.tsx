@@ -46,7 +46,12 @@ import { TurnActivity } from '../thread/TurnActivity'
 import { buildTaskCards, interleaveReportCards } from '../thread/taskCards'
 import { formatElapsed, parseDbTime, workedMs } from '../thread/thinking'
 import { assistantCopyTarget } from './copy-target'
-import { feedbackAfterTask, feedbackAfterTurn, type PreviewAfterShot } from './design-feedback'
+import {
+  type FeedbackTarget,
+  feedbackAfterTask,
+  feedbackAfterTurn,
+  type PreviewAfterShot,
+} from './design-feedback'
 import type { BrowserComposerPlacement } from './dev-browser'
 import { resolveNewSessionAgent } from './new-session-agent'
 
@@ -92,7 +97,7 @@ interface OrchestDevWorkspaceProps {
 const readingPositions = new Map<string, number>()
 const browserComposerPosition = {
   hidden: '',
-  top: 'top-14',
+  top: 'top-24',
   reserved: 'top-4',
   bottom: 'bottom-12',
 }
@@ -114,7 +119,7 @@ function requestPreviewAfter(
   requests: Map<string, string>,
   projectId: string | null | undefined,
   content: string,
-  selectors: string[],
+  selectors: FeedbackTarget[],
 ) {
   const requestId = crypto.randomUUID()
   requests.set(requestId, content)

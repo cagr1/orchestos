@@ -108,6 +108,7 @@ export const KEYBINDINGS = [
     chord('KeyB', { primary: true, alt: true }),
     'App',
   ),
+  command('select-element', 'Select element', chord('KeyS', { primary: true, shift: true }), 'Dev'),
   command('new-terminal', 'New terminal', chord('Backquote', { ctrl: true }), 'Dev'),
   command('close-tab', 'Close tab', chord('KeyW', { alt: true }), 'Dev'),
   command('next-tab', 'Next tab', chord('BracketRight', { alt: true }), 'Dev'),

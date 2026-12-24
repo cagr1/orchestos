@@ -619,8 +619,9 @@ test('NORTE.2.7 a failed upload cancels the pending send; an older failed chip d
 
 test('VIS.6.4: the attachment limit counts the Browser selection and clears once something is removed', () => {
   const five = Array.from({ length: 5 }, () => ({ status: 'ready' }))
-  expect(overAttachmentLimit(five, true)).toBe(true)
-  expect(overAttachmentLimit(five.slice(1), true)).toBe(false)
-  expect(overAttachmentLimit(five, false)).toBe(false)
-  expect(overAttachmentLimit([...five.slice(1), { status: 'error' }], true)).toBe(false)
+  expect(overAttachmentLimit(five, 1)).toBe(true)
+  expect(overAttachmentLimit(five.slice(1), 1)).toBe(false)
+  expect(overAttachmentLimit(five.slice(1), 2)).toBe(true)
+  expect(overAttachmentLimit(five, 0)).toBe(false)
+  expect(overAttachmentLimit([...five.slice(1), { status: 'error' }], 1)).toBe(false)
 })

@@ -1,0 +1,217 @@
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
+import { run } from '../lib.mjs'
+
+const fixture = (name, extra) => `<!doctype html><head><title>Site ${name}</title>
+<style>body{margin:0;height:2400px;font:16px system-ui}main{padding:40px}</style></head><body><main>
+<h1>Heading ${name}</h1><input id="field">
+<p><a id="blank" target="_blank" href="/linked">Blank link</a></p>
+<p><button id="opener" onclick="window.open('${extra}')">Open</button></p></main></body>`
+
+function serve(name, extra = '/opened') {
+  const hits = { count: 0 }
+  return new Promise((done) => {
+    const server = createServer((req, res) => {
+      if (req.url === '/') hits.count++
+      res.setHeader('content-type', 'text/html')
+      res.end(fixture(name, extra))
+    }).listen(0, '127.0.0.1', () =>
+      done({ server, hits, origin: `http://localhost:${server.address().port}` }),
+    )
+  })
+}
+
+/** Pestañas del Browser: cambiar no recarga, y un mensaje junta una parte de cada una. */
+export default async function browserTabs({ page, api, step, cleanup, shot }) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'orchestos-tabs-')))
+  const sites = await Promise.all(['A', 'B', 'C'].map((name) => serve(name)))
+  let project
+  cleanup(async () => {
+    for (const { server } of sites) {
+      server.closeAllConnections()
+      server.close()
+    }
+    if (project)
+      await api(`/api/projects/${encodeURIComponent(project.id)}/purge`, { method: 'POST' })
+    rmSync(root, { recursive: true, force: true })
+  })
+  run('git', ['init', '-q'], root)
+  const author = ['-c', 'user.name=gate', '-c', 'user.email=gate@test.invalid']
+  run('git', [...author, 'commit', '-q', '--allow-empty', '-m', 'fixture'], root)
+  run('bun', ['run', join(process.cwd(), 'src/cli.ts'), 'init', root], process.cwd())
+  project = (await api('/api/projects')).data.find((item) => item.path === root)
+  if (!project) throw new Error('fixture was not registered')
+  const seeded = await api('/api/chat/sessions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-orchestos-project-id': project.id },
+    body: JSON.stringify({ agent: 'claude', projectId: project.id, title: 'Tabs' }),
+  })
+  if (!seeded.ok || !seeded.data.id) throw new Error(`create session: ${JSON.stringify(seeded)}`)
+  await page.evaluate((last) => localStorage.setItem('orchestos-last-dev', JSON.stringify(last)), {
+    projectId: project.id,
+    sessionId: seeded.data.id,
+  })
+
+  const panel = page.locator('[data-dev-preview]')
+  const openBrowser = async () => {
+    await page.getByRole('button', { name: 'Dev', exact: true }).click()
+    await page.getByRole('button', { name: basename(root), exact: true }).click()
+    if (!(await panel.isVisible())) await page.locator('[data-preview-toggle]').click()
+  }
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openBrowser()
+
+  const active = panel.locator('[data-preview-active]')
+  const frame = active.frameLocator('iframe[title="Preview"]')
+  const tabs = panel.locator('[data-preview-tab]')
+  const plus = panel.getByRole('button', { name: 'New browser tab', exact: true })
+  const load = async (site, name) => {
+    const address = active.locator('[data-dev-browser-address]')
+    await address.fill(`${site.origin}/`)
+    await address.press('Enter')
+    await frame.getByRole('heading', { name: `Heading ${name}` }).waitFor({ timeout: 10_000 })
+  }
+  await load(sites[0], 'A')
+  await frame.locator('#field').fill('typed')
+  await frame.locator('body').evaluate(() => scrollTo(0, 500))
+  await plus.click()
+  await step(
+    'La pestaña nueva deja el foco en la dirección',
+    await active
+      .locator('[data-dev-browser-address]')
+      .evaluate((el) => el === document.activeElement),
+  )
+  await load(sites[1], 'B')
+  await plus.click()
+  await load(sites[2], 'C')
+  await page.waitForTimeout(500)
+  const titles = await tabs.allInnerTexts()
+  await step(
+    'Tres pestañas con su título',
+    titles.join('|') === 'Site A|Site B|Site C',
+    titles.join('|'),
+  )
+  await shot('three-tabs')
+
+  const loads = sites[0].hits.count
+  await tabs.nth(0).click()
+  await page.waitForTimeout(800)
+  const kept = await frame.locator('body').evaluate(() => ({
+    y: scrollY,
+    value: document.querySelector('#field').value,
+  }))
+  await step(
+    'Volver a la primera no recarga ni pierde scroll ni formulario',
+    sites[0].hits.count === loads && kept.y === 500 && kept.value === 'typed',
+    `${loads}->${sites[0].hits.count} ${JSON.stringify(kept)}`,
+  )
+  await frame.locator('body').evaluate(() => scrollTo(0, 0))
+
+  await frame.locator('#field').click()
+  const primary = process.platform === 'darwin' ? 'Meta' : 'Control'
+  const select = active.getByRole('button', { name: 'Select element', exact: true })
+  await page.keyboard.press(`${primary}+Shift+KeyS`)
+  await page.waitForTimeout(300)
+  const on = await select.getAttribute('aria-pressed')
+  await page.keyboard.press(`${primary}+Shift+KeyS`)
+  await page.waitForTimeout(300)
+  await step(
+    'El atajo enciende y apaga la selección con el foco en la página',
+    on === 'true' && (await select.getAttribute('aria-pressed')) === 'false',
+    String(on),
+  )
+
+  const pickEach = async () => {
+    for (const [index, name] of ['A', 'B', 'C'].entries()) {
+      await tabs.nth(index).click()
+      await page.waitForTimeout(300)
+      await active.getByRole('button', { name: 'Select element', exact: true }).click()
+      await frame.getByRole('heading', { name: `Heading ${name}` }).click()
+      await page.waitForTimeout(1_200)
+    }
+  }
+  const named = (text) => sites.every(({ origin }) => text.includes(`${origin}/`))
+
+  // Chat and Browser side by side.
+  await pickEach()
+  await shot('split-tray')
+  const rows = await panel.getByRole('button', { name: /^Remove element/ }).count()
+  await step('Dividido: una parte de cada pestaña en la bandeja', rows === 3, String(rows))
+  await panel.getByRole('button', { name: 'Add to chat', exact: true }).click()
+  const textarea = page.locator('[data-composer-region] textarea').first()
+  await page.waitForTimeout(500)
+  const draft = await textarea.inputValue()
+  await step('Dividido: un bloque con las tres URL', named(draft), draft.slice(0, 200))
+  await textarea.fill('')
+  // Five attachments fit in a message: the split draft must not stay for the next one.
+  const attached = page.getByRole('button', { name: 'Remove attachment' })
+  while (await attached.count()) await attached.first().click()
+
+  // Browser expanded.
+  await page.getByRole('button', { name: 'Expand', exact: true }).click()
+  await page.waitForTimeout(500)
+  await pickEach()
+  const chips = page.locator('[data-browser-selection] > div')
+  await step(
+    'Ampliado: tres partes junto al mensaje',
+    (await chips.count()) === 3,
+    String(await chips.count()),
+  )
+  await shot('expanded-picks')
+  const sent = []
+  await page.route('**/api/**', async (route) => {
+    const body = route.request().postData() ?? ''
+    if (route.request().method() !== 'POST' || !named(body)) return route.fallback()
+    sent.push(body)
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
+  })
+  const composer = page.locator('[data-composer-region] textarea').first()
+  await composer.fill('Join them')
+  await composer.press('Enter')
+  await page.waitForTimeout(3_000)
+  await step('Ampliado: un solo mensaje con las tres URL', sent.length === 1, String(sent.length))
+  await page.unroute('**/api/**')
+  await page.getByRole('button', { name: 'Split layout', exact: true }).click()
+
+  await tabs.nth(0).click()
+  await frame.locator('#blank').click()
+  await page.waitForTimeout(1_500)
+  const address = () => active.locator('[data-dev-browser-address]').inputValue()
+  await step(
+    '_blank abre pestaña a la derecha con la URL real',
+    (await tabs.count()) === 4 && (await address()) === `${sites[0].origin}/linked`,
+    `${await tabs.count()} ${await address()}`,
+  )
+  await tabs.nth(0).click()
+  await frame.locator('#opener').click()
+  await page.waitForTimeout(1_500)
+  await step(
+    'window.open abre pestaña',
+    (await tabs.count()) === 5 && (await address()) === `${sites[0].origin}/opened`,
+    `${await tabs.count()} ${await address()}`,
+  )
+  await tabs.nth(1).click({ button: 'middle' })
+  await step('El clic central cierra', (await tabs.count()) === 4, String(await tabs.count()))
+
+  await tabs.nth(2).click()
+  const before = sites.map(({ hits }) => hits.count)
+  const shown = await address()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await openBrowser()
+  await page.waitForTimeout(2_000)
+  await step(
+    'Al recargar vuelven las pestañas y la activa',
+    (await tabs.count()) === 4 && (await address()) === shown,
+    `${await tabs.count()} ${await address()}`,
+  )
+  const frames = await panel.locator('iframe[title="Preview"]').count()
+  await step(
+    'Solo la activa carga su página',
+    frames === 1,
+    `${frames} iframes; ${before.join(',')}`,
+  )
+  await shot('restored')
+}

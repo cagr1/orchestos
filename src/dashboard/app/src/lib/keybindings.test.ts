@@ -65,6 +65,7 @@ const physical: Record<string, [string, string]> = {
   'new-chat': ['n', 'KeyN'],
   'toggle-sidebar': ['b', 'KeyB'],
   'toggle-right-panel': ['b', 'KeyB'],
+  'select-element': ['s', 'KeyS'],
   'new-terminal': ['`', 'Backquote'],
   'close-tab': ['w', 'KeyW'],
   'next-tab': [']', 'BracketRight'],
@@ -106,9 +107,9 @@ test('terminal allows Command+K on Mac and keeps Ctrl+K', () => {
 })
 
 test('17 unique commands, unique chords within each context', () => {
-  expect(KEYBINDINGS).toHaveLength(17)
-  expect(new Set(KEYBINDINGS.map((entry) => entry.id)).size).toBe(17)
-  expect(new Set(KEYBINDINGS.map((entry) => `${entry.when}:${entry.keys.join('+')}`)).size).toBe(17)
+  expect(KEYBINDINGS).toHaveLength(18)
+  expect(new Set(KEYBINDINGS.map((entry) => entry.id)).size).toBe(18)
+  expect(new Set(KEYBINDINGS.map((entry) => `${entry.when}:${entry.keys.join('+')}`)).size).toBe(18)
 })
 
 for (const host of ['MacIntel', 'Linux x86_64', 'Win32']) {
@@ -122,10 +123,11 @@ for (const host of ['MacIntel', 'Linux x86_64', 'Win32']) {
         altKey: binding.keys.includes('Alt') || binding.keys.includes('⌥'),
         metaKey: binding.keys.includes('⌘'),
         ctrlKey: binding.keys.includes('Ctrl'),
+        shiftKey: binding.keys.includes('Shift') || binding.keys.includes('⇧'),
       })
       expect(binding.match(shortcut)).toBe(true)
       expect(matchesKeybinding(shortcut, binding.id)).toBe(true)
-      expect(binding.match({ ...shortcut, shiftKey: true })).toBe(binding.id === 'zoom-in')
+      expect(binding.match({ ...shortcut, shiftKey: !shortcut.shiftKey })).toBe(binding.id === 'zoom-in')
       expect(binding.match({ ...shortcut, metaKey: !shortcut.metaKey })).toBe(false)
       expect(binding.match({ ...shortcut, ctrlKey: !shortcut.ctrlKey })).toBe(false)
       expect(binding.match({ ...shortcut, altKey: !shortcut.altKey })).toBe(false)

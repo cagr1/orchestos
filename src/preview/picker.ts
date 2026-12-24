@@ -207,15 +207,51 @@ export function upstreamLinkTarget(
   try {
     const url = new URL(link.href)
     return url.origin === upstream
-      ? new URL(url.pathname + url.search + url.hash, proxyOrigin).href
+      ? new URL(proxyOrigin + url.pathname + url.search + url.hash).href
       : null
   } catch {
     return null
   }
 }
 
-export function previewLocationMessage(href: string, status: unknown) {
-  return { type: 'orchestos:location', href, ok: typeof status === 'number' && status < 400 }
+export function previewLocationMessage(href: string, status: unknown, title?: string) {
+  return {
+    type: 'orchestos:location',
+    href,
+    ok: typeof status === 'number' && status < 400,
+    ...(title && { title }),
+  }
+}
+
+/** The address a new tab should show: a link into the proxy is given back as the real site. */
+export function openTabMessage(
+  href: string,
+  upstream: unknown,
+  proxyOrigin: string,
+  gesture: boolean,
+) {
+  if (!gesture) return null
+  try {
+    let url = new URL(href, proxyOrigin)
+    if (url.origin === proxyOrigin && typeof upstream === 'string')
+      url = new URL(new URL(upstream).origin + url.pathname + url.search + url.hash)
+    return url.protocol === 'http:' || url.protocol === 'https:'
+      ? { type: 'orchestos:open-tab', href: url.href }
+      : null
+  } catch {
+    return null
+  }
+}
+
+/** `window.open` with window features is a sign-in popup: it has to stay a real window. */
+export function opensAsTab(url: unknown, target: unknown, features: unknown): boolean {
+  return (
+    !!url &&
+    (!target || target === '_blank') &&
+    String(features ?? '')
+      .split(',')
+      .every((feature) => /^\s*(noopener|noreferrer)?(=\w+)?\s*$/.test(feature))
+  )
 }
 
 export interface LayerShape {
@@ -307,6 +343,7 @@ if (typeof window !== 'undefined' && window.parent !== window) {
       previewLocationMessage(
         location.href,
         (window as { __orchestosStatus?: unknown }).__orchestosStatus,
+        document.title,
       ),
       '*',
     )
@@ -322,6 +359,32 @@ if (typeof window !== 'undefined' && window.parent !== window) {
   window.addEventListener('hashchange', reportLocation)
   window.addEventListener('load', reportLocation)
   reportLocation()
+  // A single-page app renames the page after it moved.
+  window.addEventListener('load', () => {
+    let title = document.title
+    new MutationObserver(() => {
+      if (document.title === title) return
+      title = document.title
+      reportLocation()
+    }).observe(document.head, { childList: true, subtree: true, characterData: true })
+  })
+  const openInTab = (href: string) => {
+    const message = openTabMessage(
+      href,
+      (window as { __orchestosUpstream?: unknown }).__orchestosUpstream,
+      location.origin,
+      !!navigator.userActivation?.isActive,
+    )
+    if (message) window.parent.postMessage(message, '*')
+    return !!message
+  }
+  const nativeOpen = window.open
+  window.open = (...args: Parameters<Window['open']>) => {
+    const [url, target, features] = args
+    if (opensAsTab(url, target, features) && openInTab(new URL(String(url), document.baseURI).href))
+      return null
+    return nativeOpen.apply(window, args)
+  }
   let on = false
   let layer: LayerChoice<Element> | null = null
   let pointer: { x: number; y: number } | null = null
@@ -599,6 +662,27 @@ if (typeof window !== 'undefined' && window.parent !== window) {
     },
     true,
   )
+  // The dashboard never sees keys pressed inside the page.
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      const primary = /Mac/.test(navigator.platform) ? event.metaKey : event.ctrlKey
+      if (!primary || !event.shiftKey || event.altKey || event.code !== 'KeyS') return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (!event.repeat) window.parent.postMessage({ type: 'orchestos:picker-toggle' }, '*')
+    },
+    true,
+  )
+  // In the bubble phase: a page that handles the click itself has already cancelled it.
+  window.addEventListener('click', (event) => {
+    if (on || event.defaultPrevented || event.button !== 0) return
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    const link = (event.target as Element | null)?.closest?.(
+      'a[href][target="_blank"]:not([download])',
+    ) as HTMLAnchorElement | null
+    if (link && openInTab(link.href)) event.preventDefault()
+  })
   window.addEventListener(
     'keydown',
     (event) => {

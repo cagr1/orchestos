@@ -65,7 +65,7 @@ export default async function vis6Recents({ page, api, step, visible, hidden, cl
   const panel = page.locator('[data-dev-preview]')
   const footer = panel.locator('footer')
   const address = panel.locator('[data-dev-browser-address]')
-  const frame = panel.frameLocator('iframe[title="Preview"]')
+  const frame = panel.frameLocator('[data-preview-active] iframe[title="Preview"]')
   const toggle = footer.getByRole('button', { name: 'Recent sites', exact: true })
   const menu = footer.getByRole('menu', { name: 'Recent sites' })
   const canvasList = panel.locator('div[aria-label="Recent sites"]:not([role="menu"])')
@@ -155,7 +155,7 @@ export default async function vis6Recents({ page, api, step, visible, hidden, cl
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url: null }),
   })
-  await page.evaluate((key) => localStorage.removeItem(key), `orchestos-preview-url:${project.id}`)
+  await page.evaluate((key) => localStorage.removeItem(key), `orchestos-preview-tabs:${project.id}`)
   await page.reload({ waitUntil: 'domcontentloaded' })
   await openBrowser()
   await step(
