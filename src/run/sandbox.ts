@@ -476,7 +476,11 @@ function prepareWorktreeCommit(
     if (untracked.exitCode !== 0) throw new Error(`Cannot list excluded files: ${untracked.stderr}`)
     const paths = untracked.stdout.split('\0').filter(Boolean)
     for (const path of paths) {
-      const source = resolveProjectPath(worktree.path, path, 'read')
+      // Un enlace se copia como enlace, sin seguirlo: puede apuntar fuera del proyecto.
+      const listed = join(worktree.path, path)
+      const source = lstatSync(listed).isSymbolicLink()
+        ? listed
+        : resolveProjectPath(worktree.path, path, 'read')
       const target = resolveProjectPath(destination, `untracked/${path}`, 'write')
       mkdirSync(dirname(target), { recursive: true })
       cpSync(source, target, { dereference: false, verbatimSymlinks: true })

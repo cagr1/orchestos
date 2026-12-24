@@ -1,12 +1,15 @@
 import { describe, expect, it, spyOn } from 'bun:test'
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -565,5 +568,36 @@ it('USO.70.1 saves excluded tracked binary patch and untracked files before a su
   } finally {
     worktree.cleanup()
     rmSync(root, { recursive: true, force: true })
+  }
+})
+
+it('un enlace no declarado hacia fuera del proyecto se guarda como enlace y no tumba la tarea', () => {
+  const root = fixture()
+  git(['config', 'user.name', 'fixture'], root)
+  git(['config', 'user.email', 'fixture@example.invalid'], root)
+  const outside = realpathSync(mkdtempSync(join(tmpdir(), 'orchestos-outside-')))
+  const worktree = createWorktree('outside-link', 'main', root)
+  try {
+    writeFileSync(join(outside, 'private.txt'), 'private')
+    mkdirSync(join(worktree.path, 'assets'))
+    symlinkSync(join(outside, 'private.txt'), join(worktree.path, 'assets', 'file'))
+    mkdirSync(join(worktree.path, 'spaced '))
+    writeFileSync(join(worktree.path, 'spaced ', 'note.txt'), 'kept')
+    symlinkSync(outside, join(worktree.path, 'folder'))
+    symlinkSync(join(outside, 'missing'), join(worktree.path, 'broken'))
+    writeFileSync(join(worktree.path, 'out.txt'), 'allowed')
+    const saved = join(root, '.orchestos', 'attempts', worktree.branch, 'untracked')
+    expect(mergeWorktreeBack(worktree, 'commit', undefined, ['out.txt'])).toBeTruthy()
+    expect(readFileSync(join(root, 'out.txt'), 'utf8')).toBe('allowed')
+    expect(existsSync(join(root, 'folder'))).toBe(false)
+    for (const path of ['assets/file', 'folder', 'broken'])
+      expect(lstatSync(join(saved, path)).isSymbolicLink()).toBe(true)
+    expect(readFileSync(join(saved, 'spaced ', 'note.txt'), 'utf8')).toBe('kept')
+    expect(readlinkSync(join(saved, 'folder'))).toBe(outside)
+    expect(readFileSync(join(outside, 'private.txt'), 'utf8')).toBe('private')
+  } finally {
+    worktree.cleanup()
+    rmSync(root, { recursive: true, force: true })
+    rmSync(outside, { recursive: true, force: true })
   }
 })
