@@ -236,6 +236,7 @@ export default function App() {
   })
   const [mode, setMode] = useState<AppMode>('chat')
   const [previousMode, setPreviousMode] = useState<AppMode>('chat')
+  const [browserTabsSlot, setBrowserTabsSlot] = useState<HTMLElement | null>(null)
   const modeRef = useRef(mode)
   modeRef.current = mode
   // Tras esperar la red solo se cambia de vista si el usuario sigue donde estaba.
@@ -2769,6 +2770,7 @@ export default function App() {
           navResize={mode === 'dev' ? geometry.navResize : undefined}
           panelSurface={mode !== 'settings'}
           rightResize={mode === 'dev' ? geometry.rightResize : undefined}
+          rightTabs={rightVisible && rightTool === 'browser'}
           rightTools={
             mode === 'dev' &&
             currentProject && (
@@ -2778,6 +2780,7 @@ export default function App() {
                 codeTools={showCodeTools}
                 layout={compactBrowser ? 'browser' : devLayout}
                 compact={geometry.compact}
+                tabsSlotRef={setBrowserTabsSlot}
                 onSelect={selectDevTool}
                 onActivate={(tool) => {
                   flushSync(() => selectDevTool(tool))
@@ -3236,6 +3239,7 @@ export default function App() {
                               onOpenTerminal={selectedProject ? handleOpenTerminal : undefined}
                               onServerLogs={handleServerLogs}
                               active={visible && rightTool === 'browser'}
+                              tabsSlot={browserTabsSlot}
                               targets={selectedProject ? browserTargets : []}
                               activeTargetId={selectedProject ? targetId : null}
                               browserPickIds={(selectedProject

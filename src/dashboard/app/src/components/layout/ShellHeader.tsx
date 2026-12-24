@@ -38,6 +38,8 @@ interface ShellHeaderProps {
   /** The panel's surface reaches the top: tabs and right controls sit on it, one body with the panel. */
   panelSurface?: boolean
   rightResize?: ResizeControl
+  /** The Browser's page tabs share this row; without a fixed width they take what the session tabs leave. */
+  rightTabs?: boolean
   rightTools?: React.ReactNode
 }
 
@@ -51,10 +53,11 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
   navResize,
   panelSurface = false,
   rightResize,
+  rightTabs = false,
   rightTools,
 }) => {
   const toggles = (
-    <div className="flex w-full items-center gap-1">
+    <div className="flex h-full w-full min-w-0 items-center gap-1">
       {rightTools}
       {onToggleRightInspector && (
         <Tooltip content="Toggle Right Workspace Panel">
@@ -124,7 +127,7 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
 
       {/* Dev session tabs are portaled here: one strip with the panel below, like a browser. */}
       <div
-        className={`flex h-full min-w-0 flex-1 items-center ${panelSurface ? `bg-app-surface ${navCollapsed ? '' : 'rounded-tl-[10px]'}` : ''}`}
+        className={`flex h-full min-w-0 items-center ${rightTabs && !rightResize ? 'max-w-[45%]' : 'flex-1'} ${panelSurface ? `bg-app-surface ${navCollapsed ? '' : 'rounded-tl-[10px]'}` : ''}`}
       >
         <div id="shell-header-tabs" className="flex h-full min-w-0 flex-1 items-center" />
       </div>
@@ -136,7 +139,7 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
         />
       )}
       <div
-        className={`relative flex h-full shrink-0 items-center px-2 ${!rightResize && panelSurface ? 'bg-app-surface' : 'bg-app-bg'}`}
+        className={`relative flex h-full items-center px-2 ${rightTabs && !rightResize ? 'min-w-0 flex-1' : 'shrink-0'} ${!rightResize && panelSurface && !rightTabs ? 'bg-app-surface' : 'bg-app-bg'}`}
         style={rightResize ? { width: 'var(--dev-right-width)' } : undefined}
       >
         {rightResize && <ResizeSeparator side="right" control={rightResize} />}

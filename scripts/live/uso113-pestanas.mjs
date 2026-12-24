@@ -98,9 +98,9 @@ try {
   await page.getByRole('button', { name: 'Expand', exact: true }).click()
   const active = panel.locator('[data-preview-active]')
   const frame = active.frameLocator('iframe[title="Preview"]')
-  const tabs = panel.locator('[data-preview-tab]')
+  const tabs = page.locator('[data-preview-tab]')
   for (const [index, site] of sites.entries()) {
-    if (index) await panel.getByRole('button', { name: 'New browser tab', exact: true }).click()
+    if (index) await page.getByRole('button', { name: 'New browser tab', exact: true }).click()
     const address = active.locator('[data-dev-browser-address]')
     await address.fill(site.url)
     await address.press('Enter')

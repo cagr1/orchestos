@@ -1521,3 +1521,8 @@ Movidos desde `PLAN.md` el 2026-12-15.
   pestañas de sesión; servidor real con varias pestañas y "Reselect" entre pestañas, solo en tests o sin ver en vivo; `Mod+Shift+B` no se añade (en Chrome es la barra de marcadores).
   Texto visible: `New tab`, `Close tab`, `New browser tab`, `Select element`, `N pages` (en el mensaje) — nombres de controles y de una pestaña vacía; un ícono solo no los distingue.
   Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 (fixes de qa y prueba en vivo) · qa (Codex): 9 hallazgos, 7 corregidos, 2 descartados
+  Rediseño 12-24 (pedido de Carlos): las pestañas del Browser suben a la fila superior y Browser, Terminal y Archivos van al borde derecho; se gana
+  una fila (40 px). Abrir el panel no mueve el icono pulsado. Fuera el contorno azul, su animación y la sombra de la pestaña elegida, y el subrayado de
+  las herramientas: la selección es solo fondo. Reglas usadas: `smmd999/product-design-rules` (7.1, 7.3, 8.1, 8.2); no se cambian iconos ni letra.
+  Gate en vivo: navegador real, `ui:gate browser-tabs` 17/17 y siete flujos vecinos; tres sitios públicos y un turno de Claude real; capturas de arriba.
+  Ejecutado por: claude-opus-5-6 · sin qa: solo presentación

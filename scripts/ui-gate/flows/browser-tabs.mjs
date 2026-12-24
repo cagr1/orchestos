@@ -66,8 +66,8 @@ export default async function browserTabs({ page, api, step, cleanup, shot }) {
 
   const active = panel.locator('[data-preview-active]')
   const frame = active.frameLocator('iframe[title="Preview"]')
-  const tabs = panel.locator('[data-preview-tab]')
-  const plus = panel.getByRole('button', { name: 'New browser tab', exact: true })
+  const tabs = page.locator('[data-shell-header] [data-preview-tab]')
+  const plus = page.getByRole('button', { name: 'New browser tab', exact: true })
   const load = async (site, name) => {
     const address = active.locator('[data-dev-browser-address]')
     await address.fill(`${site.origin}/`)
@@ -95,6 +95,71 @@ export default async function browserTabs({ page, api, step, cleanup, shot }) {
     titles.join('|'),
   )
   await shot('three-tabs')
+
+  const row = () =>
+    page.evaluate(() => {
+      const box = (selector) => document.querySelector(selector).getBoundingClientRect()
+      const header = box('[data-shell-header]')
+      const all = [...document.querySelectorAll('[data-shell-header] [data-preview-tab]')]
+      return {
+        inRow: all.every((el) => el.getBoundingClientRect().bottom <= header.bottom),
+        right: innerWidth - box('[role="tablist"][aria-label="Dev tools"]').right,
+        address: box('[data-preview-active] [data-dev-browser-address]').top - header.bottom,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      }
+    })
+  const globe = async () => (await page.locator('[data-preview-toggle]').boundingBox()).x
+  const oneRow = async (name) => {
+    const now = await row()
+    await step(
+      `${name}: pestañas y herramientas en una fila, herramientas al borde derecho`,
+      now.inRow && now.right <= 12 && now.address <= 16 && now.overflow <= 0,
+      JSON.stringify(now),
+    )
+  }
+  await oneRow('Vista dividida')
+  const opened = await globe()
+  await page.getByRole('button', { name: 'Close right panel', exact: true }).click()
+  await page.waitForTimeout(400)
+  await shot('closed')
+  const closed = await globe()
+  await page.locator('[data-preview-toggle]').click()
+  await step(
+    'Abrir el panel no mueve el icono del Browser',
+    Math.abs(opened - closed) < 1,
+    `${closed}->${opened}`,
+  )
+  await page.locator('[data-terminal-toggle]').click()
+  await page.waitForTimeout(400)
+  await shot('terminal')
+  await page.locator('[data-preview-toggle]').click()
+  await page.getByRole('button', { name: 'Expand', exact: true }).click()
+  await page.waitForTimeout(400)
+  await oneRow('Ampliado')
+  await shot('expanded')
+  await page.getByRole('button', { name: 'Split layout', exact: true }).click()
+  await page.waitForTimeout(400)
+  while (await plus.isEnabled()) await plus.click()
+  await page.waitForTimeout(300)
+  const crowded = await page.evaluate(() => {
+    const strip = document.querySelector('[role="tablist"][aria-label="Browser tabs"]')
+    const tab = strip.querySelector('[aria-selected="true"]').getBoundingClientRect()
+    const box = strip.getBoundingClientRect()
+    return { left: tab.left - box.left, right: box.right - tab.right }
+  })
+  await step(
+    'Con ocho pestañas la elegida queda a la vista',
+    (await tabs.count()) === 8 && crowded.left >= -1 && crowded.right >= -1,
+    JSON.stringify(crowded),
+  )
+  await shot('eight-tabs')
+  while ((await tabs.count()) > 3)
+    await page
+      .locator('[data-shell-header]')
+      .getByRole('button', { name: 'Close tab', exact: true })
+      .last()
+      .click()
+  await tabs.nth(2).click()
 
   const loads = sites[0].hits.count
   await tabs.nth(0).click()

@@ -1,5 +1,5 @@
 import { Folder, Globe, Maximize2, PanelsLeftRight, SquareTerminal, X } from 'lucide-react'
-import type { KeyboardEvent } from 'react'
+import type { KeyboardEvent, Ref } from 'react'
 import { Tooltip, TooltipProvider } from '@/components/ui/tooltip'
 import type { DevLayout, DevTool } from './dev-browser'
 
@@ -15,6 +15,7 @@ export function DevToolTabs({
   codeTools,
   layout,
   compact,
+  tabsSlotRef,
   onSelect,
   onActivate,
   onLayoutChange,
@@ -25,6 +26,8 @@ export function DevToolTabs({
   codeTools: boolean
   layout: DevLayout
   compact: boolean
+  /** Las pestañas del Browser se pintan aquí, en la misma fila que las herramientas. */
+  tabsSlotRef?: Ref<HTMLDivElement>
   onSelect: (tool: DevTool) => void
   onActivate: (tool: DevTool) => void
   onLayoutChange: (layout: Exclude<DevLayout, 'chat'>) => void
@@ -59,38 +62,13 @@ export function DevToolTabs({
   return (
     <TooltipProvider delayDuration={400} skipDelayDuration={0}>
       <div
-        className="flex w-full shrink-0 items-center justify-between gap-1"
+        className="flex h-full min-w-0 flex-1 items-center justify-end gap-3"
         data-dev-layout={layout}
       >
-        <div
-          role="tablist"
-          aria-label={language === 'es' ? 'Herramientas de Dev' : 'Dev tools'}
-          className="flex shrink-0 items-center"
-        >
-          {tabs.map(({ id, Icon, en, es }, index) => (
-            <Tooltip key={id} content={language === 'es' ? es : en} delayDuration={400}>
-              <button
-                id={`dev-tool-tab-${id}`}
-                type="button"
-                role="tab"
-                aria-label={language === 'es' ? es : en}
-                aria-controls={`dev-tool-panel-${id}`}
-                aria-selected={selected === id}
-                tabIndex={id === (selected ?? 'browser') ? 0 : -1}
-                data-preview-toggle={id === 'browser' ? '' : undefined}
-                data-terminal-toggle={id === 'terminal' ? '' : undefined}
-                onMouseDown={(event) => {
-                  if (id === 'browser' || id === 'terminal') event.preventDefault()
-                }}
-                onClick={() => onActivate(id)}
-                onKeyDown={(event) => navigate(event, index)}
-                className={`${actionClass} relative after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-app-accent after:opacity-0 after:transition-opacity after:duration-150 motion-reduce:after:transition-none aria-selected:bg-app-elevated aria-selected:text-app aria-selected:after:opacity-100`}
-              >
-                <Icon aria-hidden size={17} />
-              </button>
-            </Tooltip>
-          ))}
-        </div>
+        {selected === 'browser' && (
+          <div ref={tabsSlotRef} className="flex h-full min-w-0 flex-1 items-center" />
+        )}
+        {/* Las acciones van antes: al abrir el panel, el icono pulsado no se mueve. */}
         {selected && (
           <div className="flex shrink-0 items-center">
             {!compact && (
@@ -117,6 +95,35 @@ export function DevToolTabs({
             </Tooltip>
           </div>
         )}
+        <div
+          role="tablist"
+          aria-label={language === 'es' ? 'Herramientas de Dev' : 'Dev tools'}
+          className="flex shrink-0 items-center"
+        >
+          {tabs.map(({ id, Icon, en, es }, index) => (
+            <Tooltip key={id} content={language === 'es' ? es : en} delayDuration={400}>
+              <button
+                id={`dev-tool-tab-${id}`}
+                type="button"
+                role="tab"
+                aria-label={language === 'es' ? es : en}
+                aria-controls={`dev-tool-panel-${id}`}
+                aria-selected={selected === id}
+                tabIndex={id === (selected ?? 'browser') ? 0 : -1}
+                data-preview-toggle={id === 'browser' ? '' : undefined}
+                data-terminal-toggle={id === 'terminal' ? '' : undefined}
+                onMouseDown={(event) => {
+                  if (id === 'browser' || id === 'terminal') event.preventDefault()
+                }}
+                onClick={() => onActivate(id)}
+                onKeyDown={(event) => navigate(event, index)}
+                className={`${actionClass} aria-selected:bg-app-elevated aria-selected:text-app`}
+              >
+                <Icon aria-hidden size={17} />
+              </button>
+            </Tooltip>
+          ))}
+        </div>
       </div>
     </TooltipProvider>
   )

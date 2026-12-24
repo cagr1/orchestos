@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { getPreviewUrl, savePreviewUrl } from '@/api/projects'
 import type { DevServer } from '@/components/layout/DevServersEntry'
 import { Button } from '@/components/ui/button'
@@ -21,7 +22,6 @@ import type { Candidate } from '../../../../dev-server-candidate'
 import { useAddToChatGroup } from './AddToChatGroup'
 import { AgentLiveView } from './AgentLiveView'
 import { type AddToChatTarget, addToChatTarget } from './add-to-chat-target'
-import { SelectedTabOutline } from './DevSessionTabs'
 import {
   type BrowserPick,
   designFeedbackBlock,
@@ -78,9 +78,13 @@ function serverCandidate(candidates: Candidate[], server: PreviewServer | null) 
   )
 }
 
+const keepTabInView = (tab: HTMLButtonElement | null) =>
+  tab?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' })
+
 export function DevPreviewPanel({
   projectId,
   active = true,
+  tabsSlot,
   pollIntervalMs = 1_000,
   targets,
   activeTargetId,
@@ -97,6 +101,8 @@ export function DevPreviewPanel({
 }: {
   projectId: string
   active?: boolean
+  /** Hueco de la fila superior para las pestañas; sin él van dentro del panel. */
+  tabsSlot?: HTMLElement | null
   pollIntervalMs?: number
   targets: AddToChatTarget[]
   activeTargetId: string | null
@@ -755,7 +761,7 @@ export function DevPreviewPanel({
     next?.click()
   }
   const tabBar = (
-    <div className="flex h-10 min-w-0 shrink-0 items-center gap-1 bg-app-bg px-2 py-1">
+    <div className="flex h-10 min-w-0 flex-1 shrink-0 items-center gap-1">
       <div
         role="tablist"
         aria-label="Browser tabs"
@@ -772,11 +778,12 @@ export function DevPreviewPanel({
           return (
             <div
               key={tab.id}
-              className={`group relative flex w-48 min-w-28 shrink items-center rounded-lg ${selected ? 'bg-app-surface text-app' : 'text-app-muted hover:bg-app-hover hover:text-app'}`}
+              className={`group relative flex h-8 w-48 min-w-24 shrink items-center rounded-lg ${selected ? 'bg-app-elevated text-app' : 'text-app-muted hover:bg-app-elevated/60 hover:text-app'}`}
             >
               <button
                 type="button"
                 role="tab"
+                ref={selected ? keepTabInView : undefined}
                 data-preview-tab={tab.id}
                 aria-selected={selected}
                 tabIndex={selected ? 0 : -1}
@@ -787,15 +794,11 @@ export function DevPreviewPanel({
                 onAuxClick={(event) => {
                   if (event.button === 1) closePageTab(tab.id)
                 }}
-                onClick={(event) => {
-                  update((state) => activateTab(state, tab.id))
-                  event.currentTarget.scrollIntoView?.({ inline: 'nearest', block: 'nearest' })
-                }}
+                onClick={() => update((state) => activateTab(state, tab.id))}
                 className="flex min-w-0 flex-1 items-center px-3 py-1.5 pr-8 text-left text-xs whitespace-nowrap"
               >
                 <span className="min-w-0 flex-1 truncate">{title}</span>
               </button>
-              {selected && <SelectedTabOutline />}
               <button
                 type="button"
                 aria-label="Close tab"
@@ -823,7 +826,7 @@ export function DevPreviewPanel({
 
   return (
     <section className="@container relative flex flex-1 min-h-0 min-w-0 flex-col">
-      {tabBar}
+      {tabsSlot === undefined ? tabBar : active && tabsSlot && createPortal(tabBar, tabsSlot)}
       <div className="grid flex-1 min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
         {tabs.tabs
           .filter((tab) => visited.current.has(tab.id))

@@ -1,5 +1,4 @@
 import { GitCompare, Plus, SquareTerminal, X } from 'lucide-react'
-import { motion, useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -14,30 +13,6 @@ import { devWorkTabId } from './dev-browser'
 import type { OpenPathRequest } from './file-tabs'
 import { devSessionAction } from './new-session-agent'
 import type { SessionTabs } from './session-tabs'
-
-export function SelectedTabOutline({ active = false }: { active?: boolean }) {
-  const reducedMotion = useReducedMotion()
-  return (
-    <span
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 [border-radius:inherit] inset-ring-1 inset-ring-app-accent/70"
-      style={{ maskImage: 'linear-gradient(to top, #000, transparent 50%)' }}
-    >
-      {active && reducedMotion === false && (
-        <motion.span
-          className="absolute inset-0 [border-radius:inherit] inset-ring-1 inset-ring-app-accent motion-reduce:hidden"
-          style={{
-            maskImage: 'linear-gradient(to right, transparent 25%, #000 50%, transparent 75%)',
-            maskSize: '50% 100%',
-            maskRepeat: 'no-repeat',
-          }}
-          animate={{ maskPosition: ['-100% 0%', '200% 0%'] }}
-          transition={{ duration: 2.4, ease: 'linear', repeat: Infinity }}
-        />
-      )}
-    </span>
-  )
-}
 
 export function DevSessionTabs({
   agents,
@@ -130,9 +105,7 @@ export function DevSessionTabs({
   }, [selectedTabId])
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
   useEffect(() => setHeaderSlot(document.getElementById('shell-header-tabs')), [])
-  const selectedStyle = headerSlot
-    ? 'bg-app-elevated text-app shadow-xs'
-    : 'bg-app-surface text-app'
+  const selectedStyle = headerSlot ? 'bg-app-elevated text-app' : 'bg-app-surface text-app'
   const inactiveStyle = `text-app-muted hover:text-app ${headerSlot ? 'hover:bg-app-elevated/60' : 'hover:bg-app-hover'}`
   const fade = `linear-gradient(to right, ${hidden.left ? 'transparent' : '#000'}, #000 24px, #000 calc(100% - 24px), ${hidden.right ? 'transparent' : '#000'})`
   const choose = (option: LaunchOption) => {
@@ -251,11 +224,6 @@ export function DevSessionTabs({
                 <Tooltip content={tooltip}>{button}</Tooltip>
               ) : (
                 button
-              )}
-              {selected && (
-                <SelectedTabOutline
-                  active={indicator === 'working' || indicator === 'delegating'}
-                />
               )}
               {tab.type === 'file' && dirtyFileTabs.has(tab.id) && (
                 <span
