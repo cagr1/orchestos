@@ -2,9 +2,6 @@ import {
   ChevronDown,
   ChevronRight,
   Ellipsis,
-  FolderOpen,
-  GitCompare,
-  History,
   List,
   ListTree,
   MoreHorizontal,
@@ -26,6 +23,7 @@ import type { FileNode, ProjectItem } from '../../types/orchestos'
 import { ProviderLogo } from '../common/ProviderLogos'
 import { ResizableAside, type ResizeControl } from '../common/ResizableAside'
 import { FileIcon } from '../ui/file-icon'
+import type { InspectorSection } from './dev-browser'
 import type { OpenPathRequest } from './file-tabs'
 import { GIT_TONE_TEXT, gitDecorations } from './git-decorations'
 
@@ -156,6 +154,7 @@ export interface HistorySession {
 interface OrcaRightInspectorProps {
   resize?: ResizeControl
   activeProject?: boolean
+  section: InspectorSection
   codes?: boolean | null
   currentProject: ProjectItem
   projects: ProjectItem[]
@@ -190,6 +189,7 @@ export const OrcaRightInspector: React.FC<OrcaRightInspectorProps> = (props) =>
 
 const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
   resize,
+  section: activeTab,
   activeProject = true,
   currentProject,
   projects,
@@ -210,7 +210,6 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
   useEffect(() => setChangesLayout(diffSettings.changesLayout), [diffSettings.changesLayout])
   // biome-ignore lint/correctness/useExhaustiveDependencies: cambiar de proyecto o expansión predeterminada reinicia las carpetas del diff.
   useEffect(() => setChangeFolders({}), [diffSettings.foldersExpanded, currentProject.id])
-  const [activeTab, setActiveTab] = useState<'files' | 'diff' | 'history'>('files')
   const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({})
   const [searchQuery, setSearchQuery] = useState('')
   const [searchMode, setSearchMode] = useState<'names' | 'contents'>('names')
@@ -595,55 +594,6 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
       resize={resize}
       className="flex-shrink-0 bg-app-bg flex flex-col h-full text-app select-none z-10"
     >
-      <div
-        data-inspector-tabs={activeProject ? '' : undefined}
-        className="h-10 border-b border-app px-2 flex items-center justify-between flex-shrink-0"
-      >
-        <div className="flex items-center gap-1 w-full justify-between">
-          <Tooltip content="Project File Explorer">
-            <button
-              type="button"
-              onClick={() => setActiveTab('files')}
-              className={`app-tab-btn ${
-                activeTab === 'files' ? 'app-tab-btn-active' : 'app-tab-btn-inactive'
-              }`}
-              aria-label="Files"
-            >
-              <FolderOpen className="w-3.5 h-3.5 text-app-accent" />
-              <span>Files</span>
-            </button>
-          </Tooltip>
-
-          <Tooltip content="Git Worktree Diff">
-            <button
-              type="button"
-              onClick={() => setActiveTab('diff')}
-              className={`app-tab-btn ${
-                activeTab === 'diff' ? 'app-tab-btn-active' : 'app-tab-btn-inactive'
-              }`}
-              aria-label="Diff"
-            >
-              <GitCompare className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Diff</span>
-            </button>
-          </Tooltip>
-
-          <Tooltip content="Agent History">
-            <button
-              type="button"
-              onClick={() => setActiveTab('history')}
-              className={`app-tab-btn ${
-                activeTab === 'history' ? 'app-tab-btn-active' : 'app-tab-btn-inactive'
-              }`}
-              aria-label="History"
-            >
-              <History className="w-3.5 h-3.5 text-amber-400" />
-              <span>History</span>
-            </button>
-          </Tooltip>
-        </div>
-      </div>
-
       {/* TAB 1: File Explorer */}
       {activeTab === 'files' && (
         <div className="flex-1 flex flex-col overflow-hidden">

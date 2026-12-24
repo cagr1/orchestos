@@ -117,10 +117,13 @@ import {
   browserComposerPlacement,
   type DevBrowserLayout,
   type DevTool,
+  type DevToolItem,
   devBrowserKey,
   devBrowserLayoutKey,
   devToolSelectionsKey,
   devWorkTabId,
+  type InspectorSection,
+  isInspectorSection,
   readDevBrowserLayouts,
   readDevBrowserState,
   readDevToolSelections,
@@ -276,6 +279,9 @@ export default function App() {
     : showCodeTools && isRightInspectorOpen
       ? 'files'
       : null
+  const [inspectorSections, setInspectorSections] = useState<Record<string, InspectorSection>>({})
+  const rightItem =
+    rightTool === 'files' ? (inspectorSections[activeProjectId] ?? 'files') : rightTool
   const [visitedDevProjects, setVisitedDevProjects] = useState<Set<string>>(() => new Set())
   const devProjectIds = new Set(visitedDevProjects)
   if (currentProjectId) devProjectIds.add(currentProjectId)
@@ -313,7 +319,7 @@ export default function App() {
   }
   const setInspectorOpen = (open: boolean) =>
     setInspectors((current) => ({ ...current, [activeProjectId]: open }))
-  const lastRightTool = useRef(new Map<string, DevTool>())
+  const lastRightTool = useRef(new Map<string, DevToolItem>())
   const [previewTargets, setPreviewTargets] = useState<Record<string, string>>({})
   const [browserPicks, setBrowserPicks] = useState<Record<string, StagedPick[]>>({})
   const reselectId = useRef<string | undefined>(undefined)
@@ -1100,8 +1106,11 @@ export default function App() {
     if (focused instanceof HTMLElement && focused !== document.body)
       rightPanelReturnFocus.current.set(activeProjectId, focused)
   }
-  const selectDevTool = (tool: DevTool) => {
+  const selectDevTool = (item: DevToolItem) => {
+    const tool: DevTool = isInspectorSection(item) ? 'files' : item
     if (!currentProject || (tool !== 'browser' && !showCodeTools)) return
+    if (isInspectorSection(item))
+      setInspectorSections((sections) => ({ ...sections, [activeProjectId]: item }))
     if (!rightWorkspaceOpen && tool === 'files' && !geometry.compact) {
       setInspectorOpen(true)
       return
@@ -1119,13 +1128,13 @@ export default function App() {
     }
   }
   const toggleRightSide = () => {
-    if (!rightVisible || !rightTool) {
+    if (!rightVisible || !rightItem) {
       selectDevTool(
         lastRightTool.current.get(activeProjectId) ?? (showCodeTools ? 'files' : 'browser'),
       )
       return
     }
-    lastRightTool.current.set(activeProjectId, rightTool)
+    lastRightTool.current.set(activeProjectId, rightItem)
     flushSync(() => {
       setRightWorkspaces((opened) => ({ ...opened, [activeProjectId]: false }))
       // Archivos queda debajo del Browser y de la Terminal: sin esto, al ocultarlos aparecería.
@@ -2775,7 +2784,7 @@ export default function App() {
             currentProject && (
               <DevToolTabs
                 language={language}
-                selected={rightVisible ? rightTool : null}
+                selected={rightVisible ? rightItem : null}
                 codeTools={showCodeTools}
                 layout={compactBrowser ? 'browser' : devLayout}
                 compact={geometry.compact}
@@ -3332,12 +3341,18 @@ export default function App() {
                           <div
                             role="tabpanel"
                             id={selectedProject ? 'dev-tool-panel-files' : undefined}
-                            aria-labelledby={selectedProject ? 'dev-tool-tab-files' : undefined}
+                            data-dev-inspector={selectedProject ? '' : undefined}
+                            aria-labelledby={
+                              selectedProject
+                                ? `dev-tool-tab-${inspectorSections[project.id] ?? 'files'}`
+                                : undefined
+                            }
                             hidden={!visible || rightTool !== 'files'}
                             className="h-full"
                           >
                             <OrcaRightInspector
                               activeProject={selectedProject}
+                              section={inspectorSections[project.id] ?? 'files'}
                               resize={
                                 visible && rightTool === 'files' ? geometry.rightResize : undefined
                               }

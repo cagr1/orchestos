@@ -127,7 +127,7 @@ export default async function keybindings({
   await step('primary B restores sidebar', await visible(sidebar))
   await shot('sidebar-visible')
   await page.getByRole('tablist', { name: 'Dev tools' }).getByRole('tab', { name: 'Files' }).click()
-  const inspector = page.locator('[data-inspector-tabs]')
+  const inspector = page.locator('[data-dev-inspector]')
   await press(`${primary}+Alt+b`)
   await step('primary Alt B hides right panel', await hidden(inspector))
   await shot('right-panel-hidden')

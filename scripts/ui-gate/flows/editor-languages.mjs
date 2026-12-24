@@ -101,7 +101,7 @@ export default async function editorLanguages({ page, api, step, shot, cleanup }
     await page.getByRole('button', { name: 'Dev', exact: true }).click()
     await page.getByRole('button', { name: basename(root), exact: true }).click()
     for (const name of Object.keys(samples)) {
-      await page.getByRole('button', { name: 'Files', exact: true }).click()
+      await page.getByRole('tab', { name: 'Files', exact: true }).click()
       await page.locator(`[data-explorer-file="${name}"]`).dblclick()
       const editor = page.locator(`[data-file-editor] [aria-label="${name}"]`)
       await editor.waitFor()
@@ -143,7 +143,7 @@ export default async function editorLanguages({ page, api, step, shot, cleanup }
       }
       await shot(`${theme}-${name.replace('.', '-')}`)
     }
-    await page.getByRole('button', { name: 'Diff', exact: true }).click()
+    await page.getByRole('tab', { name: 'Diff', exact: true }).click()
     await page.locator('[data-diff-file="app.ts"]').click()
     await page.locator('[data-dev-diff-panel] .cm-editor').first().waitFor()
     await page.waitForTimeout(600)

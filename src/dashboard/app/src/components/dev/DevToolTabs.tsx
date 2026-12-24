@@ -1,13 +1,23 @@
-import { Folder, Globe, Maximize2, PanelsLeftRight, SquareTerminal } from 'lucide-react'
+import {
+  Folder,
+  GitCompare,
+  Globe,
+  History,
+  Maximize2,
+  PanelsLeftRight,
+  SquareTerminal,
+} from 'lucide-react'
 import type { KeyboardEvent, Ref } from 'react'
 import { Tooltip, TooltipProvider } from '@/components/ui/tooltip'
 import { PanelToggleIcon } from '../layout/ShellHeader'
-import type { DevLayout, DevTool } from './dev-browser'
+import { type DevLayout, type DevToolItem, isInspectorSection } from './dev-browser'
 
 const tools = [
   { id: 'browser', Icon: Globe, en: 'Browser', es: 'Navegador' },
   { id: 'terminal', Icon: SquareTerminal, en: 'Terminal', es: 'Terminal' },
   { id: 'files', Icon: Folder, en: 'Files', es: 'Archivos' },
+  { id: 'diff', Icon: GitCompare, en: 'Diff', es: 'Diff' },
+  { id: 'history', Icon: History, en: 'History', es: 'Historial' },
 ] as const
 
 export function DevToolTabs({
@@ -23,14 +33,14 @@ export function DevToolTabs({
   onToggleSide,
 }: {
   language: 'en' | 'es'
-  selected: DevTool | null
+  selected: DevToolItem | null
   codeTools: boolean
   layout: DevLayout
   compact: boolean
   /** Las pestañas del Browser se pintan aquí, en la misma fila que las herramientas. */
   tabsSlotRef?: Ref<HTMLDivElement>
-  onSelect: (tool: DevTool) => void
-  onActivate: (tool: DevTool) => void
+  onSelect: (tool: DevToolItem) => void
+  onActivate: (tool: DevToolItem) => void
   onLayoutChange: (layout: Exclude<DevLayout, 'chat'>) => void
   /** Oculta todo el lado derecho o vuelve a mostrar lo último que había. */
   onToggleSide: () => void
@@ -59,12 +69,12 @@ export function DevToolTabs({
       : 'Expand'
   const sideLabel = language === 'es' ? 'Mostrar u ocultar panel derecho' : 'Toggle right panel'
   const actionClass =
-    'grid size-[34px] shrink-0 place-items-center rounded-control text-app-muted hover:bg-app-hover hover:text-app'
+    'grid size-[30px] shrink-0 place-items-center rounded-control text-app-muted hover:bg-app-hover hover:text-app'
 
   return (
     <TooltipProvider delayDuration={400} skipDelayDuration={0}>
       <div
-        className="flex h-full min-w-0 flex-1 items-center justify-end gap-3"
+        className="flex h-full min-w-0 flex-1 items-center justify-end gap-2"
         data-dev-layout={layout}
       >
         {selected === 'browser' && (
@@ -82,7 +92,7 @@ export function DevToolTabs({
                 type="button"
                 role="tab"
                 aria-label={language === 'es' ? es : en}
-                aria-controls={`dev-tool-panel-${id}`}
+                aria-controls={`dev-tool-panel-${isInspectorSection(id) ? 'files' : id}`}
                 aria-selected={selected === id}
                 tabIndex={id === (selected ?? 'browser') ? 0 : -1}
                 data-preview-toggle={id === 'browser' ? '' : undefined}

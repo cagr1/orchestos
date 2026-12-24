@@ -143,6 +143,7 @@ test('the inspector is absent only when the profile explicitly disables coding',
   for (const codes of [false, true, null]) {
     const html = renderToStaticMarkup(
       createElement(OrcaRightInspector, {
+        section: 'files',
         codes,
         currentProject: { id: 'p', name: 'Project', agents: [] } as unknown as ProjectItem,
         projects: [],
@@ -151,9 +152,7 @@ test('the inspector is absent only when the profile explicitly disables coding',
         onOpenFile: () => {},
       }),
     )
-    expect(html.includes('Files')).toBe(codes !== false)
-    expect(html.includes('Diff')).toBe(codes !== false)
-    expect(html.includes('History')).toBe(codes !== false)
+    expect(html.includes('Find files')).toBe(codes !== false)
     if (codes === false) expect(html).toBe('')
   }
 })

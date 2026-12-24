@@ -4,6 +4,11 @@ export const devBrowserKey = (projectId: string) => `orchestos-dev-browser-${pro
 export type DevBrowserLayout = 'split' | 'browser'
 export type DevLayout = 'chat' | DevBrowserLayout
 export type DevTool = 'browser' | 'terminal' | 'files'
+/** Archivos, Diff e Historial comparten panel; en la barra son herramientas como las demás. */
+export type InspectorSection = 'files' | 'diff' | 'history'
+export type DevToolItem = DevTool | InspectorSection
+export const isInspectorSection = (item: DevToolItem): item is InspectorSection =>
+  item === 'files' || item === 'diff' || item === 'history'
 export const devToolSelectionsKey = 'orchestos-dev-tool-selections'
 
 export function readDevToolSelections(): Record<string, DevTool> {

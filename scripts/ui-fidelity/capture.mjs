@@ -231,10 +231,12 @@ async function runTarget(target) {
   for (const tab of ['Files', 'Diff', 'History']) {
     const id = `dev-inspector-${tab.toLowerCase()}`
     await step(page, errors, report, id, async () => {
-      if (!(await clickText(page, tab))) return `Inspector tab ${tab}`
+      const tool = page.getByRole('tab', { name: tab, exact: true })
+      if (!(await tool.isVisible())) return `Inspector tab ${tab}`
+      await tool.click()
       return await visible(
         page,
-        page.getByText(tab, { exact: true }).first(),
+        page.locator('[data-dev-inspector]'),
         `active Inspector tab ${tab}`,
       )
     })

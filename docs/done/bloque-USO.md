@@ -1531,3 +1531,7 @@ Movidos desde `PLAN.md` el 2026-12-15.
   sirve también con el Browser abierto. Gate en vivo: navegador real, `browser-tabs` 18/18, `ux1b-tools` 16/16, `dev-session-tabs`, `keybindings` y
   `vis6-layout` — `docs/done/evidence/USO.113-fila-abierta.png`, `USO.113-fila-oculta.png`. `shell-look` falla desde UX.1a: espera un mínimo de 200 px
   y la app usa 220. Ejecutado por: claude-opus-5-6
+  Ampliado 12-24 (Carlos): Files, Diff e History suben a la misma fila, como iconos iguales a Browser y Terminal; desaparece su fila propia. Cada
+  proyecto recuerda cuál estaba abierto mientras la app siga cargada. Ancho mínimo de ese panel: de 220 a 240 px, para que entren todos. Gate en vivo:
+  navegador real, `browser-tabs` 23/23, `ux1b-tools` 18/18 y nueve flujos vecinos — `docs/done/evidence/USO.113-fila-diff.png`.
+  Ejecutado por: claude-opus-5-6

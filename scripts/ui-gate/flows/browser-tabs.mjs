@@ -137,7 +137,7 @@ export default async function browserTabs({ page, api, step, cleanup, shot }) {
   await side.click()
   await page.waitForTimeout(400)
   await shot('side-hidden')
-  const right = page.locator('[data-dev-preview], [data-inspector-tabs]').filter({ visible: true })
+  const right = page.locator('[data-dev-preview], [data-dev-inspector]').filter({ visible: true })
   const spot = (await side.boundingBox()).x
   const gone = (await right.count()) === 0 && spot === order.side
   await side.click()
@@ -146,6 +146,40 @@ export default async function browserTabs({ page, api, step, cleanup, shot }) {
     'El icono oculta todo el lado derecho y devuelve el Browser sin recargar',
     gone && (await panel.isVisible()) && sites[2].hits.count === beforeHide,
     `oculto ${gone}`,
+  )
+  const tools = page.getByRole('tablist', { name: 'Dev tools' }).getByRole('tab')
+  const names = await tools.evaluateAll((all) => all.map((el) => el.getAttribute('aria-label')))
+  await step(
+    'Browser, Terminal, Files, Diff y History van en la misma fila',
+    names.join('|') === 'Browser|Terminal|Files|Diff|History' &&
+      new Set(await tools.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().y)))
+        .size === 1,
+    names.join('|'),
+  )
+  const inspector = page.locator('[data-dev-inspector]')
+  for (const [name, content] of [
+    ['Files', inspector.getByPlaceholder('Find files')],
+    ['Diff', inspector.locator('[aria-label="Changes layout"]')],
+    ['History', inspector.getByPlaceholder(/search/i)],
+  ]) {
+    await tools.and(page.getByRole('tab', { name, exact: true })).click()
+    await page.waitForTimeout(300)
+    await shot(`tool-${name.toLowerCase()}`)
+    await step(
+      `${name} se abre desde la fila superior`,
+      (await content.first().isVisible()) &&
+        (await tools
+          .evaluateAll((all) =>
+            all.filter((el) => el.ariaSelected === 'true').map((el) => el.ariaLabel),
+          )
+          .then((on) => on.join())) === name,
+    )
+  }
+  await side.click()
+  await side.click()
+  await step(
+    'Al volver a mostrar el lado derecho sigue History',
+    (await tools.last().getAttribute('aria-selected')) === 'true',
   )
   await page.locator('[data-terminal-toggle]').click()
   await page.waitForTimeout(400)

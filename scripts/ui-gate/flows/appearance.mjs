@@ -198,7 +198,7 @@ export default async function appearance({
   await openDev()
   await page.locator('[data-explorer-file="README.md"]').waitFor()
   await step('hidden git-ignored preference survives reload', (await ignored.count()) === 0)
-  await page.getByRole('button', { name: 'Diff', exact: true }).click()
+  await page.getByRole('tab', { name: 'Diff', exact: true }).click()
   await page.locator('[data-diff-file="README.md"]').click()
   const added = page
     .locator('[data-dev-diff-panel] .cm-merge-b .cm-changedLine')
@@ -256,7 +256,7 @@ export default async function appearance({
   await settings()
   await page.getByRole('radio', { name: 'Default', exact: true }).click()
   await back()
-  await page.getByRole('button', { name: 'Diff', exact: true }).click()
+  await page.getByRole('tab', { name: 'Diff', exact: true }).click()
   await page.locator('[data-diff-file="README.md"]').click()
   await added.waitFor()
   await step(
@@ -289,7 +289,7 @@ export default async function appearance({
         return r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1
       }),
     )
-    await page.getByRole('button', { name: 'Files', exact: true }).click()
+    await page.getByRole('tab', { name: 'Files', exact: true }).click()
     await page
       .getByRole('dialog', { name: 'Model selector', exact: true })
       .waitFor({ state: 'detached' })

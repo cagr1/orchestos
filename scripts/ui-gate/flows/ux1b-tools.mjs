@@ -47,6 +47,8 @@ export default async function ux1bTools({ page, api, step, visible, cleanup, sho
   const browser = tools.getByRole('tab', { name: 'Browser' })
   const terminal = tools.getByRole('tab', { name: 'Terminal' })
   const files = tools.getByRole('tab', { name: 'Files' })
+  const diff = tools.getByRole('tab', { name: 'Diff' })
+  const history = tools.getByRole('tab', { name: 'History' })
   const shell = page.getByRole('region', { name: 'Project terminal' })
   const frame = panel.locator('iframe[title="Preview"]')
   const selected = async (tab) => (await tab.getAttribute('aria-selected')) === 'true'
@@ -98,7 +100,7 @@ export default async function ux1bTools({ page, api, step, visible, cleanup, sho
   await files.click()
   await step(
     'Archivos conserva sus accesos y oculta la URL',
-    (await visible(page.locator('[data-inspector-tabs]:visible'))) && !(await panel.isVisible()),
+    (await visible(page.locator('[data-dev-inspector]:visible'))) && !(await panel.isVisible()),
   )
   await page.getByText('nested', { exact: true }).click()
   const nestedFile = page.locator('[data-explorer-file="nested/fixture.txt"]')
@@ -119,10 +121,12 @@ export default async function ux1bTools({ page, api, step, visible, cleanup, sho
   for (const [key, expected] of [
     ['ArrowRight', terminal],
     ['ArrowRight', files],
+    ['ArrowRight', diff],
+    ['ArrowRight', history],
     ['ArrowRight', browser],
-    ['ArrowLeft', files],
+    ['ArrowLeft', history],
     ['Home', browser],
-    ['End', files],
+    ['End', history],
     ['Home', browser],
   ]) {
     await page.keyboard.press(key)
@@ -141,10 +145,9 @@ export default async function ux1bTools({ page, api, step, visible, cleanup, sho
       return original === node && mounts === 1 && loads === 0
     }),
   )
-  await page.keyboard.press('End')
+  await files.click()
   await step('Archivos conserva la carpeta expandida', await visible(nestedFile))
-  await page.keyboard.press('Home')
-  await page.keyboard.press('ArrowRight')
+  await terminal.click()
   await terminalInput.focus()
   await terminalInput.pressSequentially('echo "$UX1B_CONTINUITY"')
   await terminalInput.press('Enter')

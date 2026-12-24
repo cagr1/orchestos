@@ -12,7 +12,8 @@ const legacyKeys = {
 const limits = {
   nav: { min: 220, max: 420, initial: 256 },
   browser: { min: 360, max: 1400 },
-  inspector: { min: 220, max: 640, initial: 300 },
+  // La fila de herramientas y acciones entra entera en el ancho mínimo.
+  inspector: { min: 240, max: 640, initial: 300 },
 }
 const minThread = 420
 const minSplit = minThread + limits.browser.min

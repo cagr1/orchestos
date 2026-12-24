@@ -778,7 +778,7 @@ export function DevPreviewPanel({
           return (
             <div
               key={tab.id}
-              className={`group relative flex h-8 w-48 min-w-24 shrink items-center rounded-lg ${selected ? 'bg-app-elevated text-app' : 'text-app-muted hover:bg-app-elevated/60 hover:text-app'}`}
+              className={`group relative flex h-8 w-48 min-w-20 shrink items-center rounded-lg ${selected ? 'bg-app-elevated text-app' : 'text-app-muted hover:bg-app-elevated/60 hover:text-app'}`}
             >
               <button
                 type="button"

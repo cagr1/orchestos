@@ -799,7 +799,7 @@ setInterval(() => {
   // UI.48: git patches share the center tab row with files and sessions.
   writeFileSync(join(root, 'README.md'), '# Updated diff heading\n')
   writeFileSync(join(root, 'notes.txt'), 'Updated preview EXTRA\nUpdated preview\n')
-  await page.getByRole('button', { name: 'Diff', exact: true }).click()
+  await page.getByRole('tab', { name: 'Diff', exact: true }).click()
   const diffFile = (path) => page.locator(`[data-diff-file="${path}"]`)
   const diffTab = (path) => tabs.locator(`[data-diff-tab="${path}"]`)
   const diffPanel = page.locator('[data-dev-diff-panel]')
@@ -874,7 +874,7 @@ setInterval(() => {
   )
   // Deleted files keep their diff but cannot open a normal file.
   unlinkSync(join(root, 'notes.txt'))
-  await page.getByRole('button', { name: 'Diff', exact: true }).click()
+  await page.getByRole('tab', { name: 'Diff', exact: true }).click()
   await page.getByRole('button', { name: 'Refresh git changes', exact: true }).click()
   await diffFile('notes.txt').click()
   await removedLine(/^Preview only EXTRA$/).waitFor()

@@ -57,7 +57,7 @@ export default async function diffView({ page, base, api, step, shot, cleanup, c
   const openDev = async () => {
     await page.getByRole('button', { name: 'Dev', exact: true }).click()
     await page.getByRole('button', { name: basename(root), exact: true }).click()
-    await page.getByRole('button', { name: 'Diff', exact: true }).click()
+    await page.getByRole('tab', { name: 'Diff', exact: true }).click()
   }
   const file = (path) => page.locator(`[data-diff-file="${path}"]`)
   const panel = page.locator('[data-dev-diff-panel]')
