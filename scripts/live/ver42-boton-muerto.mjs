@@ -113,6 +113,11 @@ try {
   )
   browser = await chromium.launch()
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  // Solo se fuerza que haya versión nueva: lo que se mide es dónde cae el aviso.
+  await page.route('**/api/dashboard/build*', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), behind: 1 } })
+  })
   await page.goto(`${base}/?token=${token}`)
   await page.getByRole('button', { name: 'I write code', exact: true }).click()
   await page.getByText('Dev', { exact: true }).first().click()
@@ -123,8 +128,22 @@ try {
   await box.getByText('Dead buttons', { exact: true }).waitFor({ timeout: 10_000 })
   await page.waitForTimeout(600)
   await page.screenshot({ path: path.join(shots, 'ver42-dead.png') })
+  await page.locator('[data-dashboard-update-entry]').waitFor({ timeout: 10_000 })
+  const thumb = box.locator('img[data-screenshot-source*="1280"]').first()
+  await thumb.click()
+  const zoomed = page.locator('dialog[open] img')
+  evidence.zoom = await zoomed.evaluate((img) => [img.clientWidth, img.naturalWidth])
+  await page.screenshot({ path: path.join(shots, 'ver42-zoom.png') })
+  await page.keyboard.press('Escape')
+  await zoomed.waitFor({ state: 'detached', timeout: 5_000 })
+  evidence.panelStays = await box.isVisible()
   evidence.panel = (await box.innerText()).replace(/\s+/g, ' ')
+  // Playwright falla si otro elemento recibe el clic.
+  await box.getByRole('button', { name: 'Close task detail' }).click({ timeout: 5_000 })
+  await box.waitFor({ state: 'detached', timeout: 5_000 })
   evidence.ok =
+    evidence.zoom[0] > 1000 &&
+    evidence.panelStays &&
     evidence.broken.status === 'done' &&
     JSON.stringify(evidence.broken.deadClicks?.map(({ label, width }) => [label, width])) ===
       '[["Menu",390],["Menu",1280]]' &&

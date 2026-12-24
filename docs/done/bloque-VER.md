@@ -230,8 +230,11 @@ Movidos desde `PLAN.md` el 2026-12-13.
   ya no las repite. Tests: `TaskDetailPanel.test.ts`, `scenarios.test.ts`. Página trampa sin cambios (`scripts/live/ver42-clicks.mjs --trap`).
   Gate en vivo: dashboard, navegador, ejecutor y Revisor reales, `scripts/live/ver6-queja-escenario.mjs` — `docs/done/evidence/VER.4.3-live.json`,
   `VER.4.3-fallos.png`. Su primera pasada dio rojo por una comprobación vieja del script (`Scenarios 0/1`; el Revisor ya suma los suyos), corregida.
-  Límite: la captura de 1280 se ve a 240 px y no se amplía. Texto visible: sin etiquetas nuevas.
+  Texto visible: sin etiquetas nuevas.
   Ejecutado por: claude-opus-5-6 · sin qa: solo presentación
+  Corregido 12-24: la captura se abre a tamaño real con un clic (Escape cierra solo la captura) y el aviso de versión nueva ya no tapa el botón de
+  cerrar del panel. Gate en vivo: dashboard, navegador y tarea reales, `scripts/live/ver42-boton-muerto.mjs` (1280 px se ve a 1201; solo se fuerza
+  que haya versión nueva) — `docs/done/evidence/VER.4.3-panel-y-aviso.png`. Ejecutado por: claude-opus-5-6
 - [x] **VER.4 — Escenarios ocultos: el agente no ve con qué se le juzga.** (Cerrado 2026-12-24: VER.4.1, VER.4.2 y VER.4.3. Sin delegación: padre, lo
   cierran sus hijos.) Un escenario fallido solo se muestra (Carlos, 12-23). La capa se queda: botones anulados cazados, de 1 de 6 a 4 de 6 y 4 de 12, sin falsas alarmas.
   Gate en vivo: el de VER.4.3 recorre los tres hijos (escenario del Revisor, clic en cada botón y tarjeta) — `docs/done/evidence/VER.4.3-live.json`.

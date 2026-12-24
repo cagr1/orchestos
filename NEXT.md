@@ -42,9 +42,7 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
   "ninguna" y qué se buscó), `delegate criterio` rechaza el spec, como ya hace con `Criterio:`. Motivo: la regla escrita se incumplió 08-17, 12-10 y 12-23.
 - **Pruebas de páginas: las hace Carlos (12-23).** El agente no corre NORTE ni construye webs de prueba por su cuenta; el criterio es de él. El ejecutor de
   NORTE se queda como está (`gpt-6-luna` falló 4 de 4; `gpt-6.2-sol` aprobó a la primera). Que un cambio pedido después tarde es otro problema: NORTE.2.16.
-- Visto en VER.4.3 y sin ítem: las capturas del panel de la tarea salen a 240 px y no se amplían; las de 1280 casi no se leen.
-- Vistos en VER.5.7 y sin ítem: un enlace simbólico hacia fuera del proyecto termina la tarea con "unexpected"; Settings a veces se cierra solo con el chat recién abierto. En VER.6.1: el aviso
-  "OrchestOS … available" tapa el botón de cerrar del panel de la tarea. En VER.4.2: una portada fijada
+- Vistos en VER.5.7 y sin ítem: un enlace simbólico hacia fuera del proyecto termina la tarea con "unexpected"; Settings a veces se cierra solo con el chat recién abierto. En VER.4.2: una portada fijada
   (`position: fixed`) hace esperar 15 s por carga a `waitForVisibleContent` (tiempo, aparcado).
 - **Reparto entre agentes (propuesto 12-23, falta el go de Carlos):** VER.6.2 en una sesión y USO.113 en otra (VER.4, UX.3 y USO.66 cerrados).
 - (Carlos, 12-23: puede esperar) GO para pasar "notas de versión" (`IDEAS.md`) a `PLAN.md`; recomendación: tras el lote de arreglos.

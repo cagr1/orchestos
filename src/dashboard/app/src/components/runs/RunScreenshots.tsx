@@ -1,9 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { RunItem } from '../../types/orchestos'
 
 // Un <img src> no lleva el token del dashboard; la captura se pide con fetch y se muestra como blob.
 function RunScreenshot({ name, url }: { name: string; url: string }) {
   const [image, setImage] = useState<{ source: string; url: string } | null>(null)
+  const [open, setOpen] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (open) dialog.current?.showModal()
+  }, [open])
   useEffect(() => {
     const controller = new AbortController()
     let blobUrl: string | undefined
@@ -21,13 +26,43 @@ function RunScreenshot({ name, url }: { name: string; url: string }) {
     }
   }, [url])
   return image?.source === url ? (
-    <img
-      src={image.url}
-      alt={name}
-      data-screenshot-source={url}
-      loading="lazy"
-      className="max-w-full w-[240px] rounded-control border border-app"
-    />
+    <>
+      <button
+        type="button"
+        aria-label={`Open ${name}`}
+        onClick={() => setOpen(true)}
+        className="cursor-zoom-in rounded-control"
+      >
+        <img
+          src={image.url}
+          alt={name}
+          data-screenshot-source={url}
+          loading="lazy"
+          className="max-w-full w-[240px] rounded-control border border-app"
+        />
+      </button>
+      {open && (
+        <dialog
+          ref={dialog}
+          aria-label={name}
+          onClose={() => setOpen(false)}
+          onKeyDown={(event) => {
+            // Escape cierra la captura, no el panel que la contiene.
+            if (event.key === 'Escape') event.stopPropagation()
+          }}
+          className="m-auto max-h-[94vh] max-w-[94vw] overflow-auto rounded-control border border-app bg-app-surface p-0 backdrop:bg-black/60"
+        >
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => dialog.current?.close()}
+            className="block cursor-zoom-out"
+          >
+            <img src={image.url} alt={name} className="max-w-full" />
+          </button>
+        </dialog>
+      )}
+    </>
   ) : null
 }
 

@@ -44,7 +44,7 @@ export function DashboardUpdatesNotice({
   return (
     <div
       data-dashboard-update-entry
-      className="fixed right-4 top-14 z-[60] w-80 max-w-[calc(100vw-2rem)] rounded-control bg-app-surface shadow-2xl"
+      className="fixed right-4 top-14 z-[60] w-80 max-w-[calc(100vw-2rem)] rounded-control bg-app-surface shadow-2xl [body:has([data-task-detail])_&]:right-[calc(min(620px,55vw)+1rem)]"
     >
       <Banner
         status="info"
