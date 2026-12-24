@@ -178,7 +178,11 @@ test('fail con captura, y la carpeta se vacía al empezar', async () => {
   const out = root()
   writeFileSync(join(out, 'scenario-4-1.png'), 'x')
   const result = await run({ seen: { Open: 1 } }, [click('Open'), see('Menu')], out)
-  expect(result).toMatchObject({ status: 'fail', step: 2 })
+  expect(result).toMatchObject({
+    status: 'fail',
+    step: 2,
+    detail: 'Click "Open" → "Menu" not found',
+  })
   expect(result.shot).toBe(join(out, 'scenario-1-2.png'))
   expect(existsSync(result.shot as string)).toBe(true)
   expect(existsSync(join(out, 'scenario-4-1.png'))).toBe(false)

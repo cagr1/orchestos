@@ -220,5 +220,19 @@ Movidos desde `PLAN.md` el 2026-12-13.
   Medida: 0 falsas alarmas en 10 pasadas sanas de dos webs; caza 4 de 6 y 4 de 12 botones anulados (los escenarios solos, 1 de 6).
   Gate en vivo: dashboard, navegador, ejecutor y Revisor reales, `scripts/live/ver42-boton-muerto.mjs`: la tarea termina bien, el escenario pasa y sale
   `Dead buttons · Menu` — `docs/done/evidence/VER.4.2-live.json`, `VER.4.2-boton-muerto.png`.
-  Límites: `docs/specs/VER.4.md` § Clic en cada botón. Texto visible: Dead buttons, Unnamed — etiquetas de una o dos palabras, estilo de Scenarios.
+  Límites: ver VER.4. Texto visible: Dead buttons, Unnamed — etiquetas de una o dos palabras, estilo de Scenarios.
   Ejecutado por: claude-opus-5-6 + gpt-6-luna (tests) · qa (gpt-6.2-sol): 9 hallazgos, 7 corregidos, 1 a VER.4.3, 1 aceptado (tope de iguales)
+- [x] **VER.4.3 — Cada fallo con su captura en la tarjeta.** (Cerrado 2026-12-24; hijo de VER.4) El escenario fallido dice la acción y lo que faltó
+  (`Click "Menu" → "Lunch dishes" not found`) con su captura debajo; cada botón muerto lleva las suyas, con el botón marcado en rojo. La galería del panel
+  ya no las repite. Tests: `TaskDetailPanel.test.ts`, `scenarios.test.ts`. Página trampa sin cambios (`scripts/live/ver42-clicks.mjs --trap`).
+  Gate en vivo: dashboard, navegador, ejecutor y Revisor reales, `scripts/live/ver6-queja-escenario.mjs` — `docs/done/evidence/VER.4.3-live.json`,
+  `VER.4.3-fallos.png`. Su primera pasada dio rojo por una comprobación vieja del script (`Scenarios 0/1`; el Revisor ya suma los suyos), corregida.
+  Límite: la captura de 1280 se ve a 240 px y no se amplía. Texto visible: sin etiquetas nuevas.
+  Ejecutado por: claude-opus-5-6 · sin qa: solo presentación
+- [x] **VER.4 — Escenarios ocultos: el agente no ve con qué se le juzga.** (Cerrado 2026-12-24: VER.4.1, VER.4.2 y VER.4.3. Sin delegación: padre, lo
+  cierran sus hijos.) Un escenario fallido solo se muestra (Carlos, 12-23). La capa se queda: botones anulados cazados, de 1 de 6 a 4 de 6 y 4 de 12, sin falsas alarmas.
+  Gate en vivo: el de VER.4.3 recorre los tres hijos (escenario del Revisor, clic en cada botón y tarjeta) — `docs/done/evidence/VER.4.3-live.json`.
+  No medido: el recall de VER.5.7 (5 de 16) no se repitió, porque esta capa informa y no hace fallar los checks que ese script cuenta.
+  Límites: un reintento con la primera llamada del Revisor aún viva pide otra y pisa su gasto (raro). El clic no cubre enlaces, envíos de formulario,
+  arrastres, nombres destructivos ni botones que hacen algo equivocado, y de varios iguales prueba uno. El Revisor escribe sin ver la web: subir de ahí es decisión de Carlos.
+  Repetir la medida: `scripts/live/ver42-clicks.mjs --site <dist>` y `scripts/live/ver42-recall.mjs`. Diseño completo: `git show 7da3d1d8:docs/specs/VER.4.md`.

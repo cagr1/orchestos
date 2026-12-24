@@ -404,7 +404,17 @@ async function probe(
       if (first !== undefined && (await press(page, first, options.responseMs)) !== 'alive')
         return { verdict: 'dead' as const }
       const verdict = await press(page, candidate, options.responseMs)
-      return verdict === 'dead' ? { verdict, shot: await page.screenshot() } : { verdict }
+      if (verdict !== 'dead') return { verdict }
+      // Marcado en la captura: un botón sin nombre no se encuentra de otro modo.
+      await page
+        .locator(BUTTONS)
+        .nth(candidate.index)
+        .evaluate((element) => {
+          element.style.setProperty('outline', '3px solid #e5484d', 'important')
+          element.style.setProperty('outline-offset', '3px', 'important')
+        })
+        .catch(() => {})
+      return { verdict, shot: await page.screenshot() }
     } finally {
       await page
         .context()

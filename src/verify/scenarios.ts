@@ -252,6 +252,16 @@ function describe(step: Expect): string {
   return 'count' in step ? `${step.count} × ${what}` : what
 }
 
+/** Lo que se hizo justo antes de un `expect`: sin eso, "no aparece" no dice qué falló. */
+function describeCause(steps: Step[], index: number): string {
+  const step = steps.slice(0, index).findLast(({ action }) => action !== 'expect')
+  if (!step || step.action === 'expect') return ''
+  if (step.action === 'goto') return `Open ${step.path} → `
+  if (step.action === 'press') return `Press ${step.key} → `
+  if (step.action === 'fill') return `Fill "${step.label}" → `
+  return `Click "${'text' in step ? step.text : step.name}" → `
+}
+
 const route = (page: Page) => {
   const url = new URL(page.url())
   return `${url.pathname}${url.search}`
@@ -469,7 +479,7 @@ async function playScenario(run: Run, keep: (page: Page) => void): Promise<Scena
         title,
         status: 'fail',
         step: index + 1,
-        detail: `${describe(step)} not found`,
+        detail: `${describeCause(steps, index)}${describe(step)} not found`,
       }
       signal.throwIfAborted()
       try {

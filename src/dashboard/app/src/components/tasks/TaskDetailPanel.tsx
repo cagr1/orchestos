@@ -58,12 +58,37 @@ function Property({
   )
 }
 
+type Shots = NonNullable<RunItem['screenshots']>
+
+/** Cada fallo lleva su captura al lado; la galería se queda con las demás. */
+export function splitShots(run: Pick<RunItem, 'screenshots' | 'scenarios' | 'deadClicks'>) {
+  const owned = new Set(
+    [...(run.scenarios ?? []), ...(run.deadClicks ?? [])].flatMap(({ shot }) => shot ?? []),
+  )
+  const all = run.screenshots ?? []
+  return {
+    owned: all.filter(({ name }) => owned.has(name)),
+    rest: all.filter(({ name }) => !owned.has(name)),
+  }
+}
+
+function FailureShots({ shots, names }: { shots: Shots; names: Array<string | undefined> }) {
+  const mine = shots.filter(({ name }) => names.includes(name))
+  return mine.length ? (
+    <div className="mt-1.5">
+      <RunScreenshots screenshots={mine} />
+    </div>
+  ) : null
+}
+
 const SCENARIO_LABELS = { pass: 'Passed', fail: 'Failed', unverified: 'Unchecked' }
 
 function ScenarioLine({
   scenario,
+  shots,
   projectId,
 }: {
+  shots: Shots
   scenario: NonNullable<RunItem['scenarios']>[number]
   projectId?: string | null
 }) {
@@ -97,9 +122,10 @@ function ScenarioLine({
       ) : null}
       {state === 'failed' && <span className="ml-2 text-xs text-app-error">Not removed</span>}
       {scenario.status === 'fail' ? (
-        <p className="truncate text-xs text-app-muted" title={scenario.detail}>
-          {scenario.detail}
-        </p>
+        <>
+          <p className="break-words text-xs text-app-muted">{scenario.detail}</p>
+          <FailureShots shots={shots} names={[scenario.shot]} />
+        </>
       ) : null}
     </li>
   )
@@ -107,8 +133,10 @@ function ScenarioLine({
 
 function Scenarios({
   scenarios,
+  shots,
   projectId,
 }: {
+  shots: Shots
   scenarios: NonNullable<RunItem['scenarios']>
   projectId?: string | null
 }) {
@@ -123,6 +151,7 @@ function Scenarios({
           <ScenarioLine
             key={scenario.escapeId ?? `task-${index}`}
             scenario={scenario}
+            shots={shots}
             projectId={projectId}
           />
         ))}
@@ -131,19 +160,29 @@ function Scenarios({
   )
 }
 
-function DeadClicks({ clicks }: { clicks: NonNullable<RunItem['deadClicks']> }) {
-  const buttons = new Map<string, { label: string; page: string; widths: number[] }>()
-  for (const { label, page, width } of clicks) {
+function DeadClicks({
+  clicks,
+  shots,
+}: {
+  clicks: NonNullable<RunItem['deadClicks']>
+  shots: Shots
+}) {
+  const buttons = new Map<
+    string,
+    { label: string; page: string; widths: number[]; names: Array<string | undefined> }
+  >()
+  for (const { label, page, width, shot } of clicks) {
     const key = `${page}|${label}`
-    const button = buttons.get(key) ?? { label, page, widths: [] }
+    const button = buttons.get(key) ?? { label, page, widths: [], names: [] }
     button.widths.push(width)
+    button.names.push(shot)
     buttons.set(key, button)
   }
   return (
     <section>
       <h3 className="mb-1 text-[12.5px] text-app-muted">Dead buttons</h3>
       <ul className="list-disc space-y-1 pl-4 text-[13px] text-app">
-        {[...buttons].map(([key, { label, page, widths }]) => (
+        {[...buttons].map(([key, { label, page, widths, names }]) => (
           <li key={key}>
             {label || 'Unnamed'}
             <span className="ml-2 text-xs text-app-muted">
@@ -151,6 +190,7 @@ function DeadClicks({ clicks }: { clicks: NonNullable<RunItem['deadClicks']> }) 
                 ' · ',
               )}
             </span>
+            <FailureShots shots={shots} names={names} />
           </li>
         ))}
       </ul>
@@ -207,6 +247,7 @@ export function TaskDetailPanel({
   const showDescription = task.description.trim() !== '' && task.description !== title
   const criteria = task.acceptance_criteria ?? []
   const latestRun = run ?? (loadedRun?.id === runId ? loadedRun : undefined)
+  const shots = splitShots(latestRun ?? {})
   const criterionLabels = new Map(
     latestRun?.qaEvaluation
       .filter(({ kind }) => kind === 'criterion')
@@ -333,11 +374,14 @@ export function TaskDetailPanel({
           <Scenarios
             key={latestRun.id}
             scenarios={latestRun.scenarios}
+            shots={shots.owned}
             projectId={latestRun.projectId}
           />
         ) : null}
-        {latestRun?.deadClicks?.length ? <DeadClicks clicks={latestRun.deadClicks} /> : null}
-        <RunScreenshots screenshots={latestRun?.screenshots} />
+        {latestRun?.deadClicks?.length ? (
+          <DeadClicks clicks={latestRun.deadClicks} shots={shots.owned} />
+        ) : null}
+        <RunScreenshots screenshots={shots.rest} />
       </div>
     </motion.aside>
   )

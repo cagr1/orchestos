@@ -30,10 +30,10 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
    chat; criterio visual sin web "unverified"; `ui-gate ver2-live` sin corrida completa; contexto sin medir en `agentic` y Codex
    app-server; franja vacía si Codex solo edita; sin ver en vivo que una tarea recreada conserva el permiso (solo test).
    **SIGUE: USO.113** (GO de Carlos 12-23), pestañas en el Browser como Claude Desktop y partes de varias páginas en un mensaje. Sin código aún.
-   Spec: `docs/specs/USO.113.md`; worktree `.claude/worktrees/uso-113`. Primer paso: capturas de Claude Desktop. Va en paralelo con VER.4.2.
+   Spec: `docs/specs/USO.113.md`; worktree `.claude/worktrees/uso-113`. Primer paso: capturas de Claude Desktop. Va en paralelo con VER.6.2.
 5. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
-6. **Etapa 3:** VER.5 cerrado 12-23 (recall 4/10: no caza botones muertos ni textos sin criterio) → VER.5.7 cerrado 12-23 (recall 5/16) → VER.4.2 cerrado 12-23 (botones muertos: 4 de 6 y 4 de 12, 0 falsas alarmas) → **SIGUE VER.4.3** (tarjeta: qué paso o botón falló, con su captura;
-   `docs/specs/VER.4.md`) → VER.6.2 (antes LRN.2; VER.6.1 cerrado 12-23). VER.5.4 y VER.5.6 cerrados 12-23. Visto
+6. **Etapa 3:** VER.5 cerrado 12-23 (recall 4/10: no caza botones muertos ni textos sin criterio) → VER.5.7 cerrado 12-23 (recall 5/16) → VER.4.2 cerrado 12-23 (botones muertos: 4 de 6 y 4 de 12, 0 falsas alarmas) → VER.4.3 y VER.4 cerrados 12-24 (cada fallo con su captura) →
+   **SIGUE VER.6.2** (antes LRN.2; VER.6.1 cerrado 12-23). VER.5.4 y VER.5.6 cerrados 12-23. Visto
    allí y sin ítem: un `opencode run` que sale con error tras un paso completo cuenta como hecho, y un primer intento fallido no informa su gasto. **Etapa 4:** UX.3 cerrado 12-23 (`654638cd`, `0637fa3a`, `2c1e8959`) → USO.66 cerrado 12-23. **Etapa 5:**
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
@@ -45,7 +45,7 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
 - Vistos en VER.5.7 y sin ítem: un enlace simbólico hacia fuera del proyecto termina la tarea con "unexpected"; Settings a veces se cierra solo con el chat recién abierto. En VER.6.1: el aviso
   "OrchestOS … available" tapa el botón de cerrar del panel de la tarea. En VER.4.2: una portada fijada
   (`position: fixed`) hace esperar 15 s por carga a `waitForVisibleContent` (tiempo, aparcado).
-- **Reparto entre agentes (propuesto 12-23, falta el go de Carlos):** VER.4 → VER.6 (incluye LRN.2) en una sesión (UX.3 y USO.66 cerrados). VER.4: ver sus decisiones en el spec.
+- **Reparto entre agentes (propuesto 12-23, falta el go de Carlos):** VER.6.2 en una sesión y USO.113 en otra (VER.4, UX.3 y USO.66 cerrados).
 - (Carlos, 12-23: puede esperar) GO para pasar "notas de versión" (`IDEAS.md`) a `PLAN.md`; recomendación: tras el lote de arreglos.
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.2 lo toca)

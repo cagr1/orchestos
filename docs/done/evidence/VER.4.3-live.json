@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "ver.4.3",
+  "command": "bun scripts/live/ver6-queja-escenario.mjs",
+  "exitCode": 0,
+  "startedAt": "2026-12-24T13:52:18.098Z",
+  "finishedAt": "2026-12-24T13:53:15.959Z",
+  "head": "7da3d1d85aeed9b155c686a4680c5491d1d3998a",
+  "runsExported": 2
+}

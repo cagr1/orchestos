@@ -167,6 +167,15 @@ try {
   }
   const failed = await panel('phone')
   evidence.failedPanel = (await failed.innerText()).replace(/\s+/g, ' ')
+  // VER.4.3: cada captura cuelga de su fallo y no se repite en la galería.
+  const names = (images) =>
+    images.evaluateAll((all) => all.filter((img) => img.naturalWidth > 0).map((img) => img.alt))
+  const failure = /^(scenario|click)-/
+  await failed.locator('li img[alt^="click-"]').first().waitFor({ timeout: 10_000 })
+  evidence.shotsInFailures = (await names(failed.locator('li img'))).sort()
+  evidence.shotsInGallery = (await names(failed.locator('img:not(li img)'))).filter((name) =>
+    failure.test(name),
+  )
   // El aviso de actualización puede tapar el botón de cerrar.
   await page.keyboard.press('Escape')
   const passed = await panel('hours')
@@ -177,14 +186,23 @@ try {
   evidence.escapesAfterRemove = (await api('/api/usage')).escapes.find(
     (row) => row.projectId === project.id,
   )?.escaped
+  // El Revisor suma los suyos: el total varía.
+  const passedOf = (text) => {
+    const [, passed, total] = /Scenarios (\d+)\/(\d+)/.exec(text) ?? []
+    return total ? passed === total : undefined
+  }
   evidence.ok =
     evidence.broken.status === 'done' &&
     evidence.broken.scenarios?.[0]?.status === 'fail' &&
     evidence.broken.screenshots.some((name) => name.startsWith('scenario-')) &&
+    JSON.stringify(evidence.shotsInFailures) ===
+      JSON.stringify(evidence.broken.screenshots.filter((name) => failure.test(name)).sort()) &&
+    evidence.shotsInFailures.some((name) => name.startsWith('scenario-')) &&
+    evidence.shotsInGallery.length === 0 &&
     evidence.fixed.status === 'done' &&
     evidence.fixed.scenarios?.[0]?.status === 'pass' &&
-    evidence.failedPanel.includes('Scenarios 0/1') &&
-    evidence.passedPanel.includes('Scenarios 1/1') &&
+    passedOf(evidence.failedPanel) === false &&
+    passedOf(evidence.passedPanel) === true &&
     evidence.escapesAfterRemove === 1
 } catch (error) {
   evidence.error = String(error)
