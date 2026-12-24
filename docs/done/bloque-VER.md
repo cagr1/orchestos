@@ -210,6 +210,8 @@ Movidos desde `PLAN.md` el 2026-12-13.
   Corregido 12-24: un enlace simbólico no declarado hacia fuera del proyecto tumbaba una tarea ya terminada al guardar lo excluido; ahora se guarda
   como enlace, sin copiar su destino (`src/run/sandbox.ts`). Test rojo→verde con archivo, carpeta y enlace roto. `qa`: 1 hallazgo, corregido.
   Sin corrida en vivo con agente. Ejecutado por: claude-opus-5-6
+  Corregido 12-24: Settings se cerraba solo si se abría mientras cargaba un agente o chat recién pulsado (`switchModeLater`, `App.tsx`). Gate en vivo:
+  dashboard y navegador reales, `ui:gate settings-shell` rojo→verde (31/31) y `dev-session-tabs` 65/65. Ejecutado por: claude-opus-5-6
 
 - [x] **VER.6.1 — La queja se vuelve escenario.** (Cerrado 2026-12-23; hijo de VER.6, pedido de Carlos) El agente del chat que registra una queja (`report_escape`)
   escribe en esa llamada el recorrido que la comprueba. Se valida, se guarda con la queja (migración 56) y corre en cada tarea siguiente con verificación

@@ -41,8 +41,9 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
   "ninguna" y qué se buscó), `delegate criterio` rechaza el spec, como ya hace con `Criterio:`. Motivo: la regla escrita se incumplió 08-17, 12-10 y 12-23.
 - **Pruebas de páginas: las hace Carlos (12-23).** El agente no corre NORTE ni construye webs de prueba por su cuenta; el criterio es de él. El ejecutor de
   NORTE se queda como está (`gpt-6-luna` falló 4 de 4; `gpt-6.2-sol` aprobó a la primera). Que un cambio pedido después tarde es otro problema: NORTE.2.16.
-- Vistos en VER.5.7 y sin ítem: Settings a veces se cierra solo con el chat recién abierto. En VER.4.2: una portada fijada
-  (`position: fixed`) hace esperar 15 s por carga a `waitForVisibleContent` (tiempo, aparcado).
+- Visto en VER.4.2 y sin ítem: una portada fijada (`position: fixed`) hace esperar 15 s por carga a `waitForVisibleContent` (tiempo, aparcado).
+- **No queda ítem que un agente pueda tomar solo (12-24):** sigue NORTE.2, con Carlos. Los fallos anotados en VER.4–VER.6 están
+  corregidos: `6c11e2b3` (OpenCode), `2a0099bb` (capturas y aviso), `6674285f` (enlace simbólico) y Settings que se cerraba solo.
 - (Carlos, 12-23: puede esperar) GO para pasar "notas de versión" (`IDEAS.md`) a `PLAN.md`; recomendación: tras el lote de arreglos.
 
 ## Sin probar en vivo (se abre ítem solo si NORTE.2 lo toca)

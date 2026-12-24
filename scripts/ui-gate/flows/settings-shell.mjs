@@ -223,4 +223,39 @@ export default async function settingsShell({ page, api, step, shot, cleanup, ex
       (await api('/api/config', { headers })).data.taskAgentRules.length === 0,
   )
   await step('global save bar is absent', (await page.locator('[data-unsaved-bar]').count()) === 0)
+  // Abrir un agente espera la red; si mientras tanto se entra a Settings, la vista no vuelve sola.
+  const session = await api('/api/chat/sessions', {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ projectId: project.id, agent: 'claude', title: 'Late answer' }),
+  })
+  const sessionId = session.data?.id ?? session.data?.session?.id
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Dev', exact: true }).click()
+  const agentRow = page.locator(`[data-thread-id="${sessionId}"]`).first()
+  if (!(await agentRow.isVisible()))
+    await page.getByRole('button', { name: basename(root), exact: true }).click()
+  await agentRow.waitFor()
+  let release
+  const held = new Promise((resolve) => {
+    release = resolve
+  })
+  let waiting = 0
+  await page.route('**/api/chat/sessions?*', async (route) => {
+    waiting += 1
+    await held
+    await route.continue()
+  })
+  await agentRow.click()
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await sidebar.waitFor()
+  const heldRequests = waiting
+  release()
+  await page.waitForTimeout(1500)
+  await page.unroute('**/api/chat/sessions?*')
+  await step(
+    'a late agent answer does not close Settings',
+    heldRequests > 0 && (await sidebar.isVisible()),
+    `held ${heldRequests}`,
+  )
 }

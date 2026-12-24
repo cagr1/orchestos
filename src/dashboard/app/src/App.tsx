@@ -236,6 +236,16 @@ export default function App() {
   })
   const [mode, setMode] = useState<AppMode>('chat')
   const [previousMode, setPreviousMode] = useState<AppMode>('chat')
+  const modeRef = useRef(mode)
+  modeRef.current = mode
+  // Tras esperar la red solo se cambia de vista si el usuario sigue donde estaba.
+  const switchModeLater = () => {
+    const from = modeRef.current
+    return (next: AppMode) => {
+      if (modeRef.current === from) setMode(next)
+      else if (modeRef.current === 'settings') setPreviousMode(next)
+    }
+  }
 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState<boolean>(false)
   const [isGoToFileOpen, setIsGoToFileOpen] = useState(false)
@@ -1576,6 +1586,7 @@ export default function App() {
 
   // Agent selection and launch in Dev mode
   const handleSelectAgent = async (agentId: string, projectId: string) => {
+    const switchMode = switchModeLater()
     setActiveProjectId(projectId)
     updateDevTabs(projectId, (tabs) => openSessionTab(tabs, agentId))
     const sessionAgent = projects
@@ -1600,7 +1611,7 @@ export default function App() {
       setThreads((current) => [...current.filter((item) => item.id !== agentId), hydrated])
       setActiveThreadId(agentId)
     }
-    setMode('dev')
+    switchMode('dev')
   }
 
   // Chat lista sesiones sin proyecto (USO.10): `ready` espera la lista del modo visible; el hook vigila ambos scopes.
@@ -1826,6 +1837,7 @@ export default function App() {
       mode === 'dev' &&
       activeProjectId === projectId &&
       (!activeDevTab || activeDevTab.type === 'new')
+    const switchMode = switchModeLater()
     const creating = createSession({ agent: cliId, projectId, title })
     const pending = creating.catch(() => null)
     pendingDevAgent.current = pending
@@ -1849,7 +1861,7 @@ export default function App() {
         setThreads((current) => [...current.filter((item) => item.id !== thread.id), thread])
         setActiveThreadId(thread.id)
         setProjects(nextProjects)
-        setMode('dev')
+        switchMode('dev')
       })
       .catch((error) => setProjectTabsError(error instanceof Error ? error.message : String(error)))
       .finally(() => {
@@ -1865,6 +1877,7 @@ export default function App() {
     _selectedProjectId?: string | null,
     firstMessage?: string,
   ) => {
+    const switchMode = switchModeLater()
     const creating = createSession({
       ...(cliId ? { agent: cliId } : {}),
       projectId: newChatProjectId(),
@@ -1882,7 +1895,7 @@ export default function App() {
     } finally {
       pendingNewChat.current = null
     }
-    setMode('chat')
+    switchMode('chat')
     // Lo escrito en el diálogo es el primer mensaje del chat (USO.19), no un título que se pierde.
     // Va a la cola del composer del hilo nuevo, que lo envía con su modelo y esfuerzo.
     if (firstMessage)
