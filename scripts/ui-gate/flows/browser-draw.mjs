@@ -285,4 +285,60 @@ export default async function browserDraw({ page, api, step, cleanup, shot }) {
   await step('El chat recibe el bloque', `${draft}${typed}`.includes('Make it bigger'))
   await step('Tras enviar no quedan trazos', (await count()) === 0, String(await count()))
   await shot('sent')
+
+  // Con el Browser ampliado el composer está oculto: añadir un dibujo tiene que mostrarlo.
+  const region = page.locator('[data-composer-region]').first()
+  await region.locator('textarea').fill('')
+  const attached = page.getByRole('button', { name: 'Remove attachment' })
+  while (await attached.count()) await attached.first().click()
+  const posts = []
+  await page.route('**/api/**', async (route) => {
+    const body = route.request().postData() ?? ''
+    if (route.request().method() !== 'POST' || !body.includes('From the ')) return route.fallback()
+    posts.push(body)
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
+  })
+  const drawAndSend = async (name) => {
+    await tool('Select element').click()
+    const from = await iframe.boundingBox()
+    await frame
+      .locator('h1')
+      .first()
+      .click({ position: { x: 8, y: 8 } })
+    await page.waitForTimeout(1_500)
+    const chips = await page.locator('[data-browser-selection] > div').count()
+    await step(`${name}: el elemento queda junto al mensaje`, chips === 1, String(chips))
+    await tool('Draw').click()
+    await page.waitForTimeout(400)
+    await page.mouse.move(from.x + 60, from.y + 60)
+    await page.mouse.down()
+    await page.mouse.move(from.x + 220, from.y + 140, { steps: 8 })
+    await page.mouse.up()
+    await page.waitForTimeout(400)
+    await shot(`${name}-both`)
+    await panel.getByPlaceholder('What to change').fill(`From the ${name}`)
+    await panel.getByRole('button', { name: 'Add to chat', exact: true }).last().click()
+    await page.waitForTimeout(3_000)
+    await shot(`${name}-added`)
+    const button = region.getByRole('button', { name: 'Send message' })
+    const visible = await button.isVisible()
+    await step(`${name}: añadir el dibujo muestra el composer`, visible)
+    if (!visible) return
+    posts.length = 0
+    await button.click()
+    await page.waitForTimeout(3_000)
+    const blocks = posts[0]?.match(/## Design feedback/g)?.length ?? 0
+    await step(
+      `${name}: enviar manda el elemento y el dibujo en un mensaje`,
+      posts.length === 1 && blocks === 2,
+      `${posts.length} mensajes, ${blocks} bloques`,
+    )
+    await shot(`${name}-sent`)
+  }
+  await page.getByRole('button', { name: 'Expand', exact: true }).click()
+  await page.waitForTimeout(500)
+  await drawAndSend('expanded')
+  await page.setViewportSize({ width: 800, height: 900 })
+  await page.waitForTimeout(500)
+  await drawAndSend('narrow-expanded')
 }

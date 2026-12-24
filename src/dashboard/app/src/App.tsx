@@ -336,6 +336,7 @@ export default function App() {
     browserOnly && rightTool === 'browser' && !!browserEditors[activeProjectId]
   const [composerPlacement, setComposerPlacement] = useState<BrowserComposerPlacement>('bottom')
   const [composerSpace, setComposerSpace] = useState(0)
+  const [composerCover, setComposerCover] = useState(0)
   const settingsReturnFocus = useRef<HTMLElement | null>(null)
   const rightPanelReturnFocus = useRef(new Map<string, HTMLElement>())
   const devWorkPanel = useRef<HTMLDivElement>(null)
@@ -2548,6 +2549,7 @@ export default function App() {
     if (mode !== 'dev' || !composerSessionId || !panel || !composer || !frame) {
       setComposerPlacement('bottom')
       setComposerSpace(0)
+      setComposerCover(0)
       return
     }
     const measure = () => {
@@ -2557,6 +2559,7 @@ export default function App() {
       const side = browserComposerPlacement(selectedRect, offset, height)
       setComposerPlacement(side)
       setComposerSpace(side === 'reserved' ? height + 32 : 0)
+      setComposerCover(side === 'bottom' ? height + 20 : 0)
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -3208,8 +3211,11 @@ export default function App() {
                           hidden={!visible || rightTool !== 'browser'}
                           className="h-full w-full"
                           style={
-                            selectedProject && browserOnly && composerSpace
-                              ? { paddingTop: composerSpace }
+                            selectedProject && browserOnly
+                              ? ({
+                                  paddingTop: composerSpace || undefined,
+                                  '--browser-composer-cover': `${composerCover}px`,
+                                } as React.CSSProperties)
                               : undefined
                           }
                           data-dev-preview={selectedProject ? '' : undefined}
@@ -3283,6 +3289,7 @@ export default function App() {
                                 const draft = readComposerDraft(targetId)
                                 writeComposerDraft(targetId, draft ? `${draft}\n\n${block}` : block)
                                 queueComposerFiles(targetId, images)
+                                if (browserOnly) setBrowserEditorOpen(true)
                                 if (targetId !== activeDevTabs.activeId) selectDevTab(targetId)
                                 requestAnimationFrame(focusDevEditor)
                               }}

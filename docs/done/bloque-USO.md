@@ -1486,6 +1486,8 @@ Movidos desde `PLAN.md` el 2026-12-15.
   Texto visible: `Draw` solo en el menú del panel angosto, donde cada fila lleva nombre; `What to change` es el mismo campo de la bandeja de selecciones.
   Límites: los trazos siguen el scroll de la página, no el de una lista interna; imágenes tras sesión del servidor pueden faltar en la copia;
   `snapshot.ts` solo lo prueba el gate, sin test unitario.
+  Corregido 12-24 (reporte de Carlos): con el Browser ampliado, "Add to chat" dejaba el composer oculto, y con un elemento ya señalado el
+  composer tapaba la barra del lápiz. `ui:gate browser-draw` 23/23, rojo sin el arreglo.
   Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 · qa (Codex): 7 hallazgos, 5 corregidos (trazo perdido al enviar, foto grande rodeada,
   rueda en listas internas, forma del mensaje, gate), 1 intencional (un ancla no borra el dibujo), 1 no aplica.
 

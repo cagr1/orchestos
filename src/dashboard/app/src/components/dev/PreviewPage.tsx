@@ -1075,7 +1075,7 @@ export function PreviewPage({
           empty
         )}
         {active && (tray || drawing || drawn.count > 0 || drawError) && (
-          <div className="absolute bottom-3 right-3 left-3 z-10 max-w-[420px] ml-auto space-y-2 text-xs">
+          <div className="absolute bottom-[calc(0.75rem+var(--browser-composer-cover,0px))] right-3 left-3 z-10 max-w-[420px] ml-auto space-y-2 text-xs">
             {tray}
             {!live && (drawing || drawn.count > 0) && (
               <DrawToolbar
