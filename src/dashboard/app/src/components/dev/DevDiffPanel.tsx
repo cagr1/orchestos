@@ -1,4 +1,4 @@
-import { MergeView, unifiedMergeView } from '@codemirror/merge'
+import { getChunks, MergeView, unifiedMergeView } from '@codemirror/merge'
 import { EditorState, type Extension } from '@codemirror/state'
 import { EditorView, lineNumbers } from '@codemirror/view'
 import { Columns2, Rows3, Space } from 'lucide-react'
@@ -68,9 +68,10 @@ function diffLineClass(text: string) {
         : ''
 }
 
-const collapseUnchanged = { margin: 3, minSize: 4 }
 const addedLine = '&.cm-merge-b .cm-changedLine'
 const removedLine = '&.cm-merge-a .cm-changedLine, & .cm-deletedChunk'
+const addedBar = '&.cm-merge-b .cm-changedLineGutter'
+const removedBar = '&.cm-merge-a .cm-changedLineGutter, & .cm-deletedLineGutter'
 
 function diffTheme(mode: ReturnType<typeof useThemeMode>) {
   const addedOpacity = mode === 'dark' ? 0.2 : 0.25
@@ -87,20 +88,13 @@ function diffTheme(mode: ReturnType<typeof useThemeMode>) {
       [removedLine]: { backgroundColor: `rgba(255,0,0,${removedOpacity})` },
       [lines(addedLine)]: { backgroundColor: `rgba(0,122,255,${addedOpacity})` },
       [lines(removedLine)]: { backgroundColor: `rgba(255,128,0,${removedOpacity})` },
-      // Por carácter, sobre el fondo de la línea, como VS Code (`diffEditor.inserted/removedTextBackground`).
-      [`${addedLine.replace('.cm-changedLine', '.cm-changedText')}, & .cm-changedText`]: {
-        background: `rgba(156,204,44,${addedOpacity}) !important`,
-      },
-      [`${removedLine.split(', ')[0]?.replace('.cm-changedLine', '.cm-changedText')}, & .cm-deletedChunk .cm-deletedText`]:
-        { background: `rgba(255,0,0,${removedOpacity}) !important` },
-      [lines(`${addedLine.replace('.cm-changedLine', '.cm-changedText')}, & .cm-changedText`)]: {
-        background: `rgba(0,122,255,${addedOpacity}) !important`,
-      },
-      [lines(
-        `${removedLine.split(', ')[0]?.replace('.cm-changedLine', '.cm-changedText')}, & .cm-deletedChunk .cm-deletedText`,
-      )]: { background: `rgba(255,128,0,${removedOpacity}) !important` },
-      '.cm-deletedChunk': { paddingLeft: '4px' },
-      '.cm-line, .cm-deletedLine': { lineHeight: '1.5rem' },
+      [addedBar]: { background: 'rgb(110,160,50)' },
+      [removedBar]: { background: 'rgb(220,60,60)' },
+      [lines(addedBar)]: { background: 'rgb(0,122,255)' },
+      [lines(removedBar)]: { background: 'rgb(255,128,0)' },
+      '.cm-changeGutter': { width: '4px', paddingLeft: '0' },
+      '.cm-deletedChunk': { paddingLeft: '6px' },
+      '.cm-line, .cm-deletedLine, .cm-lineNumbers': { lineHeight: '1.5rem' },
     },
     { dark: mode === 'dark' },
   )
@@ -121,11 +115,14 @@ function FullFileDiff({
 }) {
   const host = useRef<HTMLDivElement>(null)
   const mode = useThemeMode()
+  const lastScroll = useRef<{ key: string; top: number } | null>(null)
   useEffect(() => {
     const parent = host.current
     if (!parent) return
     let cancelled = false
     let editor: EditorView | MergeView | undefined
+    let scroller: HTMLElement | undefined
+    const scrollKey = `${view}:${path}`
     void languageFor(path)
       .catch(() => [])
       .then((language) => {
@@ -146,8 +143,7 @@ function FullFileDiff({
                 parent,
                 a: { doc: original, extensions },
                 b: { doc: modified, extensions },
-                collapseUnchanged,
-                gutter: false,
+                highlightChanges: false,
                 diffConfig,
               })
             : new EditorView({
@@ -158,17 +154,24 @@ function FullFileDiff({
                   unifiedMergeView({
                     original,
                     mergeControls: false,
-                    highlightChanges: true,
+                    highlightChanges: false,
                     syntaxHighlightDeletions: true,
-                    collapseUnchanged,
-                    gutter: false,
                     diffConfig,
                   }),
                 ],
               })
+        scroller = editor instanceof MergeView ? editor.dom : editor.scrollDOM
+        const target = editor instanceof MergeView ? editor.b : editor
+        const chunk = getChunks(target.state)?.chunks[0]
+        if (lastScroll.current?.key === scrollKey) scroller.scrollTop = lastScroll.current.top
+        else if (chunk) {
+          const position = Math.min(chunk.fromB, target.state.doc.length)
+          target.dispatch({ effects: EditorView.scrollIntoView(position, { y: 'center' }) })
+        }
       })
     return () => {
       cancelled = true
+      if (scroller) lastScroll.current = { key: scrollKey, top: scroller.scrollTop }
       editor?.destroy()
     }
   }, [path, original, modified, view, ignoreWhitespace, mode])

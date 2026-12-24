@@ -147,14 +147,12 @@ export default async function editorLanguages({ page, api, step, shot, cleanup }
     await page.locator('[data-diff-file="app.ts"]').click()
     await page.locator('[data-dev-diff-panel] .cm-editor').first().waitFor()
     await page.waitForTimeout(600)
-    const changedText = page.locator('[data-dev-diff-panel] .cm-changedText').first()
-    const charBg = (await changedText.count())
-      ? await changedText.evaluate((el) => getComputedStyle(el).backgroundColor)
-      : 'none'
     await step(
-      `${theme} diff highlights the changed characters`,
-      /^rgba\(\d+, \d+, \d+, 0\.\d+\)$/.test(charBg),
-      charBg,
+      `${theme} diff marks lines, not words`,
+      (await page.locator('[data-dev-diff-panel] .cm-changedLine').count()) > 0 &&
+        (await page
+          .locator('[data-dev-diff-panel] :is(.cm-changedText, .cm-deletedText)')
+          .count()) === 0,
     )
     const deletedColors = await page
       .locator('[data-dev-diff-panel] .cm-deletedChunk', { hasText: 'return' })

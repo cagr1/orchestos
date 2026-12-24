@@ -55,3 +55,10 @@
   blanco (`#f4f4f5`): desaparecía; en Graphite apenas se leía. `ComposerSubmitButton` usa `text-app-bg`, como los demás botones de acento; vale también para Stop.
   Gate en vivo: dashboard real en navegador (`ui:gate` temporal), contraste medido: OrchestOS 9,1, Graphite 7,4, Carbon 18,1, Light 3,9 —
   `docs/done/evidence/UX.4/enviar-4-temas.png`. Sin delegación: una clase; ejecutado por claude-opus-5-6
+
+- [x] **UX.5 — El diff muestra el archivo completo, sin resaltar palabras y con franja lateral.** (Cerrado 2026-12-24; pedido de Carlos) `DevDiffPanel.tsx`:
+  sin plegado de líneas iguales, sin fondo por palabra (retira lo de USO.94), franja de 4 px roja o verde entre número y texto (naranja y azul en la paleta
+  daltónica), en Unified y Split. Al abrir salta al primer cambio; si el archivo cambia mientras se mira, conserva la posición. Número alineado con el texto.
+  El diff de respaldo (binario o archivo sin contenido completo) sigue igual: solo trae los bloques del patch.
+  Gate en vivo: `ui:gate diff-view` 23/23 (rojo con el código anterior), `editor-languages` 40/40 en 4 temas, `appearance` 23/23, `dev-session-tabs` 65/65 —
+  `docs/done/evidence/UX.5-live.json`. Conservar la posición al cambiar el archivo: sin prueba propia. Sin revisor de otro proveedor. Ejecutado por: claude-opus-5-6

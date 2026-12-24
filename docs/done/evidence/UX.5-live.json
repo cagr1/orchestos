@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "ux.5",
+  "command": "bun run ui:gate diff-view",
+  "exitCode": 0,
+  "startedAt": "2026-12-24T13:49:46.701Z",
+  "finishedAt": "2026-12-24T13:50:02.251Z",
+  "head": "7da3d1d85aeed9b155c686a4680c5491d1d3998a",
+  "runsExported": 0
+}
