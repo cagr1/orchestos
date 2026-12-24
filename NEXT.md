@@ -17,7 +17,8 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
 **Tiempos aparcados (Carlos, 12-23):** no se abre trabajo para bajar tiempos hasta que él lo pida; tampoco reescribir en Rust o Go.
 **Principio NAT (12-18):** guiar con meta verificable, no apretar (`docs/done/evidence/DIAG-harness-macro-astra.md`).
 Cerrado 12-24: USO.114, inicio del Browser como el de Orca (`8894951f`); USO.115, terminal fija abajo (`69c9ca02`); USO.116, ventana real del anillo de
-contexto (`603333dc`); USO.117, chat con menos texto y más vida (`a43bc2e3`; Carlos aún no lo ha visto con un turno suyo en vivo).
+contexto (`603333dc`); USO.117, chat con menos texto y más vida (`a43bc2e3`; Carlos aún no lo ha visto con un turno suyo en vivo). USO.118, el mensaje del Browser se lee
+sin selectores ni HTML en el hilo y en el título; el agente recibe todo (gate: `ui:gate browser-draw`). Abierto: el composer y Edit aún muestran el bloque.
 
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con

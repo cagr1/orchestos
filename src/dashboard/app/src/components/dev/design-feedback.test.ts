@@ -7,6 +7,7 @@ import {
   feedbackAfterTurn,
   feedbackSelectors,
   samePage,
+  visibleFeedback,
 } from './design-feedback'
 
 const selectorsOf = (content: string) => feedbackSelectors(content).map(({ selector }) => selector)
@@ -150,5 +151,15 @@ test('a drawing block keeps selectors readable and names the image only when the
   expect(feedbackSelectors(block)).toEqual([
     { selector: '#buy', url: 'http://localhost:5173/shop' },
   ])
+  expect(visibleFeedback(block)).toBe('Bigger')
+  const noted = drawingBlock({ ...drawing, feedback: 'Start here\n\nNo gap', image: true })
+  expect(visibleFeedback(`Look\n\n${noted}\n\nThanks`)).toBe(
+    'Look\n\nStart here\n\nNo gap\n\nBigger\n\nThanks',
+  )
+  const wordless = drawingBlock({ ...drawing, marks: drawing.marks.slice(0, 1), image: true })
+  expect(visibleFeedback(wordless)).toBe('arrow · red')
+  const picked = designFeedbackBlock([{ element, feedback: '' }])
+  expect(visibleFeedback(`Make it blue\n\n${picked}`)).toBe('Make it blue\n\nbutton "Buy"')
+  expect(visibleFeedback('**URL:** kept')).toBe('**URL:** kept')
   expect(drawingBlock({ ...drawing, image: false })).not.toContain('drawing.png')
 })

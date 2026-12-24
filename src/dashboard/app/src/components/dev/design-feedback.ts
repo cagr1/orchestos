@@ -46,6 +46,25 @@ export function feedbackSelectors(content: string): FeedbackTarget[] {
   return targets
 }
 
+/** What the user reads of a message: the agent still receives the page, selectors and HTML. */
+export function visibleFeedback(content: string): string {
+  if (!/^## Design feedback: /m.test(content)) return content
+  const labels: string[] = []
+  const text = content
+    .replace(/^\*\*HTML:\*\*\n```html\n[\s\S]*?\n```$/gm, '')
+    .replace(/^### \d+\. text · \w+\n\*\*Text:\*\* "([\s\S]*?)"$/gm, '$1')
+    .replace(/^### \d+\. (.+)$/gm, (_, label: string) => {
+      labels.push(label)
+      return / · \w+$/.test(label) ? '' : label
+    })
+    .replace(/^\*\*Text:\*\* "[\s\S]*?"$/gm, '')
+    .replace(/^(?:## Design feedback: |\*\*(?:URL|Viewport|Screenshot|Selector):\*\* ).*$/gm, '')
+    .replace(/^\*\*Feedback:\*\* (?:\(none\)$)?/gm, '')
+    .replace(/\n{2,}/g, '\n\n')
+    .trim()
+  return text || labels.join('\n')
+}
+
 export function feedbackAfterTurn(
   wasPending: boolean,
   pending: boolean,

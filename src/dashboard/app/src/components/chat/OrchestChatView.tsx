@@ -25,6 +25,7 @@ import type { useUserProfile } from '../../hooks/useUserProfile'
 import { writeComposerDraft } from '../../lib/composer-drafts'
 import type { ChatAttachment, ChatThread, SessionStatus, TaskItem } from '../../types/orchestos'
 import { AgentComposer, type CliId } from '../common/AgentComposer'
+import { visibleFeedback } from '../dev/design-feedback'
 import { answerCopyText, answerText, turnOffersOpenDev } from '../thread/activity'
 import {
   type EntranceMode,
@@ -575,7 +576,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                                 sendDisabled={!editing.text.trim() || working || rewinding}
                               />
                             ) : (
-                              msg.content
+                              visibleFeedback(msg.content)
                             )}
                           </ChatMessage>
                         )

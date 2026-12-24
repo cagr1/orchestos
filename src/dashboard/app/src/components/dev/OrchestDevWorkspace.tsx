@@ -52,6 +52,7 @@ import {
   feedbackAfterTask,
   feedbackAfterTurn,
   type PreviewAfterShot,
+  visibleFeedback,
 } from './design-feedback'
 import type { BrowserComposerPlacement } from './dev-browser'
 import { resolveNewSessionAgent } from './new-session-agent'
@@ -836,7 +837,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                   sendDisabled={!editing.text.trim() || isWorking || rewinding}
                 />
               ) : (
-                visibleUserMessage.content
+                visibleFeedback(visibleUserMessage.content)
               )}
             </ChatMessage>
           </div>

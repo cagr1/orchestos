@@ -326,6 +326,16 @@ export default async function browserDraw({ page, api, step, cleanup, shot }) {
     if (!visible) return
     posts.length = 0
     await button.click()
+    const said = page
+      .locator('.select-text')
+      .filter({ hasText: `From the ${name}` })
+      .last()
+    const read = await said.innerText({ timeout: 5_000 }).catch(() => '')
+    await step(
+      `${name}: el hilo muestra solo lo que dijo el usuario`,
+      read.includes(`From the ${name}`) && !/Selector:|HTML:|Viewport:|Design feedback/.test(read),
+      read,
+    )
     await page.waitForTimeout(3_000)
     const blocks = posts[0]?.match(/## Design feedback/g)?.length ?? 0
     await step(
@@ -338,6 +348,17 @@ export default async function browserDraw({ page, api, step, cleanup, shot }) {
   await page.getByRole('button', { name: 'Expand', exact: true }).click()
   await page.waitForTimeout(500)
   await drawAndSend('expanded')
+  const titles = await page.getByRole('tab').allInnerTexts()
+  await step(
+    'La pestaña no lleva el bloque en el título',
+    !titles.some((title) => title.includes('Design feedback')),
+    titles.join(' | '),
+  )
+  await page.getByRole('button', { name: 'Split layout', exact: true }).click()
+  await page.waitForTimeout(500)
+  await shot('thread')
+  await page.getByRole('button', { name: 'Expand', exact: true }).click()
+  await page.waitForTimeout(500)
   await page.setViewportSize({ width: 800, height: 900 })
   await page.waitForTimeout(500)
   await drawAndSend('narrow-expanded')

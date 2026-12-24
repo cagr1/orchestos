@@ -111,6 +111,7 @@ import {
   samePage,
   selectionImage,
   siteCount,
+  visibleFeedback,
 } from './components/dev/design-feedback'
 import {
   type BrowserComposerPlacement,
@@ -2174,7 +2175,8 @@ export default function App() {
       approvalMode,
     })
       .then(async () => {
-        const firstMessageTitle = thread?.messages.length === 0 ? content.slice(0, 40) : undefined
+        const firstMessageTitle =
+          thread?.messages.length === 0 ? visibleFeedback(content).slice(0, 40) : undefined
         const reload = async () => {
           const messages = await loadThreadMessages(threadId, thread?.projectId)
           setThreads((prev) =>
