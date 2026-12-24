@@ -1563,3 +1563,12 @@ Movidos desde `PLAN.md` el 2026-12-15.
   Límite: que la terminal de otro proyecto siga abierta al mover esta se probó solo con test, no en vivo.
   Texto visible: `Terminal`, `Move to bottom`, `Move to right` — nombran el panel y sus dos botones.
   Ejecutado por: claude-opus-5-6 · qa (Codex): 1 hallazgo, corregido · Spec: docs/specs/USO.115.md
+
+- [x] **USO.116 — El anillo de contexto muestra la ventana real del modelo elegido.** (Cerrado 2026-12-24; Carlos: "me sigue mintiendo") En Dev usaba el
+  modelo guardado de la sesión, no el del selector; un modelo de Codex sin medición propia caía al catálogo de OpenRouter (1,05M); y si el CLI no midió, sumaba
+  los tokens acumulados del turno. Ahora sigue al selector, la ventana de Codex sale de su `models_cache.json` (`context_window` × 95 %) y sin medición no hay anillo.
+  El popover lleva barra y, si el CLI da menos que el modelo, su máximo. Codex da 258K a `gpt-6.3-astra`: sus propias sesiones lo registran igual.
+  Gate en vivo: navegador real y catálogo real de Codex, Sol 475K → Astra 258K (`scripts/live/uso116-contexto.mjs`); capturas `docs/done/evidence/USO.116-astra.png` y `USO.116-light.png`.
+  Límites: `ui:gate shell-look` se corta antes del anillo por el fallo ya conocido del separador; si Codex cambia una ventana, un chat viejo la corrige en su turno siguiente.
+  Texto visible: `Model max` — sin él no se sabe qué es la segunda cifra.
+  Ejecutado por: claude-opus-5-6 · qa (Codex): 3 hallazgos, 1 corregido, 2 descartados (se corrigen solos con la respuesta o el turno siguiente)

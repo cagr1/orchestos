@@ -56,6 +56,7 @@ import { KNOWN_CLIS } from '../../run/executors/cli-registry.ts'
 import { runCodexChatCommand } from '../../run/executors/codex.ts'
 import type { StorageOptions } from '../../storage/scan.ts'
 import { removeChatTranscripts } from '../../storage/transcripts.ts'
+import { codexContextWindow } from '../chat-cli-models.ts'
 import { getLiveText } from '../chat-live.ts'
 import { type DefaultChatAgentDeps, readDefaultChatAgent } from '../default-chat-agent.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
@@ -571,6 +572,7 @@ export async function handleApiChatSessionContext(url: URL): Promise<Response> {
     return jsonResponse({
       used,
       window,
+      ...(await modelMaximum(runModel, window)),
       pct: (used / window) * 100,
       model: runModel,
       source: 'measured',
@@ -584,17 +586,21 @@ export async function handleApiChatSessionContext(url: URL): Promise<Response> {
     return jsonResponse({
       used,
       window,
+      ...(await modelMaximum(model, window)),
       pct: window ? (used / window) * 100 : null,
       model,
       source: 'estimated',
       engine,
     })
   }
+  // Un CLI llama al modelo varias veces por turno: sin su medición, la suma del run no es el contexto.
+  if (engine && KNOWN_CLIS.some((cli) => cli.id === engine)) return jsonResponse(empty)
   const used = run.input_tokens + run.cache_read_tokens + run.cache_write_tokens + run.output_tokens
   const window = await windowFor(engine, model)
   return jsonResponse({
     used,
     window,
+    ...(await modelMaximum(model, window)),
     pct: window ? (used / window) * 100 : null,
     model,
     source: 'estimated',
@@ -604,10 +610,18 @@ export async function handleApiChatSessionContext(url: URL): Promise<Response> {
 
 async function windowFor(engine: string | null, model: string): Promise<number | null> {
   return (
+    (engine === 'codex' ? codexContextWindow(model) : null) ??
     (engine
       ? getLatestMeasuredContextWindow(engine, (m) => cleanContextModel(m) === model)
-      : null) ?? (await contextWindowFor(model))
+      : null) ??
+    (await contextWindowFor(model))
   )
+}
+
+/** Lo que el modelo admite por API, solo cuando el CLI da menos. */
+async function modelMaximum(model: string, window: number | null): Promise<{ modelMax?: number }> {
+  const max = await contextWindowFor(model)
+  return max && window && max > window ? { modelMax: max } : {}
 }
 
 function cleanContextModel(model: string): string {

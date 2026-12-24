@@ -1120,9 +1120,9 @@ export default async function shellLook({
     const tokens = Number(value)
     if (tokens < 1000) return `${tokens}`
     if (tokens < 1_000_000) return `${Math.round(tokens / 1000)}K`
-    return `${Number((tokens / 1_000_000).toFixed(1))}M`
+    return `${Number((tokens / 1_000_000).toFixed(2))}M`
   }
-  const expectedTooltip = `${compact(composerContextData.used)} / ${compact(composerContextData.window)} ${Math.round(Math.min(100, Math.max(0, composerContextData.pct)))}%`
+  const expectedTooltip = `${compact(composerContextData.used)} / ${compact(composerContextData.window)} ${Math.round(Math.min(100, Math.max(0, composerContextData.pct)))}%${composerContextData.modelMax ? ` Model max ${compact(composerContextData.modelMax)}` : ''}`
   await step(
     'context popover shows only compact window and percent',
     context.data?.used === 14661 &&

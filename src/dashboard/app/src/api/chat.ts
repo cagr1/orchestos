@@ -596,6 +596,8 @@ export async function stopActiveChatTurn(
 export interface SessionContextResponse {
   used: number | null
   window: number | null
+  /** Máximo del modelo por API, solo si el CLI da una ventana menor. */
+  modelMax?: number
   pct: number | null
   model: string | null
   /** CX.6: 'measured' = último token_count/assistant del CLI; 'estimated' = cálculo del run. */

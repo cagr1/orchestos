@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
+import { parseJson, z } from '../boundary/index.ts'
 import { registerNativeOpencodeModels } from '../router/opencode-catalog.ts'
 import { cliChatAdapterFor } from '../run/executors/chat-adapters.ts'
 import { whichCli } from '../run/executors/cli-discovery.ts'
@@ -97,6 +98,26 @@ export function parseCodexModelsCache(raw: string): CliModelOption[] {
   } catch {
     return []
   }
+}
+
+const codexWindowsSchema = z.object({
+  models: z.array(
+    z.object({
+      slug: z.string().catch(''),
+      context_window: z.number().positive().nullable().catch(null),
+      effective_context_window_percent: z.number().positive().max(100).catch(100),
+    }),
+  ),
+})
+
+/** Ventana útil que Codex da a un modelo: la misma cuenta que su `model_context_window` (272K × 95 % = 258,4K). */
+export function codexContextWindow(model: string, home = homedir()): number | null {
+  const path = `${home}/.codex/models_cache.json`
+  if (!existsSync(path)) return null
+  const parsed = parseJson(codexWindowsSchema, readFileSync(path, 'utf8'))
+  const entry = parsed.ok ? parsed.data.models.find((item) => item.slug === model) : undefined
+  if (!entry?.context_window) return null
+  return Math.floor((entry.context_window * entry.effective_context_window_percent) / 100)
 }
 
 /** Primer modelo que el propio CLI ofrece (Codex exige `-m`; vacío no corre). Solo Codex tiene catálogo local. */

@@ -1909,6 +1909,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                 percent={context.pct}
                 usedTokens={context.used ?? undefined}
                 maxTokens={context.window ?? undefined}
+                modelMax={context.modelMax}
               />
             )}
             {!isShellMode && (!dictating || dictationState.status === 'requesting') && (

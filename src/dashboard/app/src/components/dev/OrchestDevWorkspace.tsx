@@ -1,6 +1,6 @@
 import { BookmarkPlus, Check, ChevronDown, ChevronRight, Copy, Terminal, X } from 'lucide-react'
 import type React from 'react'
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { InboundSessionMessage } from '@/api/chat'
 import { ChatMessage } from '@/components/ui/chat-message'
 import { FileThumbnail } from '@/components/ui/file-thumbnail'
@@ -294,6 +294,11 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
     }
   }, [activeProject.id, newSessionAgent])
   // Session status state: amber pulsing dot when waiting for approval
+  const [composerModel, setComposerModel] = useState('')
+  const handleComposerSelection = useCallback(
+    (_cli: CliId, model: string) => setComposerModel(model),
+    [],
+  )
   const [sessionStatus, setSessionStatus] = useState<SessionStatus>('done')
   const [isFailingBashExpanded, setIsFailingBashExpanded] = useState(false)
   const [isPassingBashExpanded, setIsPassingBashExpanded] = useState(false)
@@ -489,14 +494,20 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
     const controller = new AbortController()
     void getSessionContext(
       activeAgent.id,
-      activeAgent.model,
+      composerModel || activeAgent.model,
       activeAgent.projectId ?? null,
       controller.signal,
     ).catch(() => {})
     return () => {
       controller.abort()
     }
-  }, [activeAgent?.id, activeAgent?.model, activeAgent?.projectId, timeline?.messages.length])
+  }, [
+    activeAgent?.id,
+    activeAgent?.model,
+    composerModel,
+    activeAgent?.projectId,
+    timeline?.messages.length,
+  ])
 
   const exchanges = buildExchanges(timeline)
   const taskStatuses = useRef(new Map<string, string>())
@@ -1267,6 +1278,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
             onStop={stop.onStop}
             stopping={stop.stopping}
             contextSessionId={activeAgent?.id}
+            onSelectionChange={handleComposerSelection}
             defaultCli={
               activeAgent ? cliId : ((newSessionAgent ?? orchestrator?.agent ?? cliId) as CliId)
             }

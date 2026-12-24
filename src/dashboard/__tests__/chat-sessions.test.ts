@@ -393,6 +393,35 @@ describe('CC.2 — chat sessions backend', () => {
     expect(result.missing).toBe(404)
   })
 
+  it('takes the Codex window from its own catalog and never sums an unmeasured CLI turn', async () => {
+    const result = await runIsolated(`
+      const { runMigrations } = await import('./src/db/migrate.ts')
+      const { db } = await import('./src/db/sqlite.ts')
+      const fs = await import('node:fs')
+      const path = await import('node:path')
+      const info = { contextLength: 1050000, priceIn: 1, priceOut: 1, supportsReasoning: false, supportsTools: false, maxOutputTokens: 1000, supportsVision: false }
+      fs.writeFileSync(path.join(process.env.ORCHESTOS_HOME, '.orchestos/cache/models.json'), JSON.stringify({ schemaVersion: 2, fetchedAt: Date.now(), models: { 'openai/gpt-6.3-astra': info, 'openai/gpt-6.3-astra:batch': info } }))
+      fs.mkdirSync(path.join(process.env.HOME, '.codex'), { recursive: true })
+      fs.writeFileSync(path.join(process.env.HOME, '.codex/models_cache.json'), JSON.stringify({ models: [{ slug: 'gpt-6.3-astra', context_window: 272000, max_context_window: 872000, effective_context_window_percent: 95 }] }))
+      const sessions = await import('./src/db/chat-sessions.ts')
+      const turns = await import('./src/db/chat-turns.ts')
+      const { handleApiChatSessionContext } = await import('./src/dashboard/handlers/chat-sessions.ts')
+      runMigrations()
+      const session = sessions.createChatSession({ projectId: null, agent: 'codex' })
+      const claimed = turns.beginTurn({ sessionId: session.id, projectId: null, requestKey: 'astra', inputFingerprint: 'astra', owner: 'test' })
+      db.run('INSERT INTO runs (id, prompt, task_class, model, provider, status, input_tokens, output_tokens, context_used_tokens, context_window_tokens, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ['sol', 'test', 'chat', 'gpt-6.2-sol', 'codex', 'done', 900000, 10, 25840, 475000, new Date().toISOString()])
+      db.run('UPDATE chat_turns SET run_id = ? WHERE id = ?', ['sol', claimed.turn.id])
+      const context = async () => (await handleApiChatSessionContext(new URL('http://localhost/api/chat/sessions/' + session.id + '/context?model=gpt-6.3-astra'))).json()
+      const astra = await context()
+      db.run('UPDATE runs SET context_used_tokens = NULL WHERE id = ?', ['sol'])
+      const unmeasured = await context()
+      process.stdout.write(JSON.stringify({ astra, unmeasured }))
+      db.close()
+    `)
+    expect(result.astra).toMatchObject({ used: 25840, window: 258400, modelMax: 1050000, pct: 10 })
+    expect(result.unmeasured).toMatchObject({ used: null, pct: null })
+  })
+
   it('uses the latest measured window for the selected model from the same provider', async () => {
     const result = await runIsolated(`
       const { runMigrations } = await import('./src/db/migrate.ts')
@@ -433,7 +462,7 @@ describe('CC.2 — chat sessions backend', () => {
       engine: 'codex',
     })
     expect(result.catalog).toMatchObject({ window: 20000, source: 'estimated', used: 32569 })
-    expect(result.tokenFallback).toEqual(result.selected)
+    expect(result.tokenFallback).toMatchObject({ used: null, pct: null })
   })
 
   it('ignores legacy auxiliary-unassigned envelope fields', async () => {

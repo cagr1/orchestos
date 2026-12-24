@@ -3,12 +3,9 @@ import { useState } from 'react'
 
 export interface ContextRingProps {
   percent?: number | null // e.g. 64 or 23; null/undefined means no data -> no ring
-  // Legacy metadata accepted for the fidelity-locked Dev caller; never displayed.
-  model?: string
   usedTokens?: number | string // raw token count; Dev passes integer strings
   maxTokens?: number | string // raw context window size
-  source?: 'measured' | 'estimated' | null
-  engine?: string | null // CLI que corrió el run
+  modelMax?: number // model maximum, only when the CLI grants less
   className?: string
 }
 
@@ -16,13 +13,14 @@ function compactTokens(value: number | string): string {
   const tokens = Number(value)
   if (tokens < 1000) return `${tokens}`
   if (tokens < 1_000_000) return `${Math.round(tokens / 1000)}K`
-  return `${Number((tokens / 1_000_000).toFixed(1))}M`
+  return `${Number((tokens / 1_000_000).toFixed(2))}M`
 }
 
 export const ContextRing: React.FC<ContextRingProps> = ({
   percent,
   usedTokens,
   maxTokens,
+  modelMax,
   className = '',
 }) => {
   const [showPopover, setShowPopover] = useState(false)
@@ -100,14 +98,32 @@ export const ContextRing: React.FC<ContextRingProps> = ({
       {showPopover && (
         <div
           role="tooltip"
-          className="absolute right-0 bottom-full mb-2 w-max max-w-56 p-2.5 rounded-control bg-app-surface border border-app shadow-xl text-app z-50 animate-in fade-in zoom-in-95 duration-100"
+          className="absolute right-0 bottom-full mb-2 w-56 p-3 rounded-control bg-app-surface border border-app shadow-2xl text-app z-50 animate-in fade-in zoom-in-95 duration-100"
         >
-          <div className="flex items-center justify-between gap-3 text-xs font-mono">
+          <div className="flex items-baseline justify-between gap-3 font-mono">
             {usedTokens != null && maxTokens != null && (
-              <span>{`${compactTokens(usedTokens)} / ${compactTokens(maxTokens)}`}</span>
+              <span className="text-xs">{`${compactTokens(usedTokens)} / ${compactTokens(maxTokens)}`}</span>
             )}
-            <span>{Math.round(clamped)}%</span>
+            <span className={`text-sm font-semibold ${textColorClass}`}>
+              {Math.round(clamped)}%
+            </span>
           </div>
+          <div className="mt-2 h-1.5 rounded-full bg-app-elevated overflow-hidden">
+            <div
+              className="h-full rounded-full transition-[width] duration-300"
+              style={{
+                width: `${clamped}%`,
+                minWidth: clamped > 0 ? 4 : 0,
+                background: strokeColor,
+              }}
+            />
+          </div>
+          {modelMax != null && (
+            <div className="mt-2 flex justify-between gap-3 text-[11px] text-app-muted">
+              <span>Model max</span>
+              <span className="font-mono">{compactTokens(modelMax)}</span>
+            </div>
+          )}
 
           {clamped >= 80 && (
             <div className="mt-2 pt-1.5 border-t border-app/60 text-[11px] font-medium text-amber-400">
