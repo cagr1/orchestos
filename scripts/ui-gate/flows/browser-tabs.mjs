@@ -103,12 +103,11 @@ export default async function browserTabs({ page, api, step, cleanup, shot }) {
       const all = [...document.querySelectorAll('[data-shell-header] [data-preview-tab]')]
       return {
         inRow: all.every((el) => el.getBoundingClientRect().bottom <= header.bottom),
-        right: innerWidth - box('[role="tablist"][aria-label="Dev tools"]').right,
+        right: innerWidth - box('[aria-label="Toggle right panel"]').right,
         address: box('[data-preview-active] [data-dev-browser-address]').top - header.bottom,
         overflow: document.documentElement.scrollWidth - innerWidth,
       }
     })
-  const globe = async () => (await page.locator('[data-preview-toggle]').boundingBox()).x
   const oneRow = async (name) => {
     const now = await row()
     await step(
@@ -118,16 +117,35 @@ export default async function browserTabs({ page, api, step, cleanup, shot }) {
     )
   }
   await oneRow('Vista dividida')
-  const opened = await globe()
-  await page.getByRole('button', { name: 'Close right panel', exact: true }).click()
-  await page.waitForTimeout(400)
-  await shot('closed')
-  const closed = await globe()
-  await page.locator('[data-preview-toggle]').click()
+  const side = page.getByRole('button', { name: 'Toggle right panel', exact: true })
+  const order = await page.evaluate(() => {
+    const x = (name) =>
+      document.querySelector(`[data-shell-header] [aria-label="${name}"]`).getBoundingClientRect().x
+    const last = Math.max(
+      ...[...document.querySelectorAll('[data-shell-header] button')].map(
+        (el) => el.getBoundingClientRect().x,
+      ),
+    )
+    return { side: x('Toggle right panel'), files: x('Files'), expand: x('Expand'), last }
+  })
   await step(
-    'Abrir el panel no mueve el icono del Browser',
-    Math.abs(opened - closed) < 1,
-    `${closed}->${opened}`,
+    'El icono del lado derecho va al final, tras las herramientas y ampliar',
+    order.side === order.last && order.files < order.expand && order.expand < order.side,
+    JSON.stringify(order),
+  )
+  const beforeHide = sites[2].hits.count
+  await side.click()
+  await page.waitForTimeout(400)
+  await shot('side-hidden')
+  const right = page.locator('[data-dev-preview], [data-inspector-tabs]').filter({ visible: true })
+  const spot = (await side.boundingBox()).x
+  const gone = (await right.count()) === 0 && spot === order.side
+  await side.click()
+  await page.waitForTimeout(400)
+  await step(
+    'El icono oculta todo el lado derecho y devuelve el Browser sin recargar',
+    gone && (await panel.isVisible()) && sites[2].hits.count === beforeHide,
+    `oculto ${gone}`,
   )
   await page.locator('[data-terminal-toggle]').click()
   await page.waitForTimeout(400)

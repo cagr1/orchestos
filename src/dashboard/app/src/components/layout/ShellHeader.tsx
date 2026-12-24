@@ -6,7 +6,7 @@ import { type ResizeControl, ResizeSeparator } from '../common/ResizableAside'
 import { BrandMark } from './BrandMark'
 
 // Double-rail panel icon; the right toggle mirrors it so the rails sit on its own side.
-function PanelToggleIcon({ side }: { side: 'left' | 'right' }) {
+export function PanelToggleIcon({ side, size = 14 }: { side: 'left' | 'right'; size?: number }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -16,7 +16,9 @@ function PanelToggleIcon({ side }: { side: 'left' | 'right' }) {
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={`w-3.5 h-3.5${side === 'right' ? ' -scale-x-100' : ''}`}
+      width={size}
+      height={size}
+      className={side === 'right' ? '-scale-x-100' : undefined}
       aria-hidden="true"
     >
       <path d="M5 3 L5 21" />
@@ -29,8 +31,6 @@ function PanelToggleIcon({ side }: { side: 'left' | 'right' }) {
 interface ShellHeaderProps {
   onOpenCommandPalette: () => void
   onToggleLeftSidebar?: () => void
-  onToggleRightInspector?: () => void
-  isRightInspectorOpen?: boolean
   /** With the sidebar open, the brand block is as wide as it, so the tabs start over the panel. */
   navOpen?: boolean
   navAligned?: boolean
@@ -46,8 +46,6 @@ interface ShellHeaderProps {
 export const ShellHeader: React.FC<ShellHeaderProps> = ({
   onOpenCommandPalette,
   onToggleLeftSidebar,
-  onToggleRightInspector,
-  isRightInspectorOpen = true,
   navOpen = false,
   navAligned = false,
   navResize,
@@ -56,24 +54,6 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
   rightTabs = false,
   rightTools,
 }) => {
-  const toggles = (
-    <div className="flex h-full w-full min-w-0 items-center gap-1">
-      {rightTools}
-      {onToggleRightInspector && (
-        <Tooltip content="Toggle Right Workspace Panel">
-          <button
-            type="button"
-            onClick={onToggleRightInspector}
-            aria-pressed={isRightInspectorOpen}
-            className="p-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-surface transition-colors"
-            aria-label="Toggle Right Workspace Panel"
-          >
-            <PanelToggleIcon side="right" />
-          </button>
-        </Tooltip>
-      )}
-    </div>
-  )
   const navCollapsed = !!onToggleLeftSidebar && !navOpen
   return (
     <header
@@ -143,7 +123,7 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
         style={rightResize ? { width: 'var(--dev-right-width)' } : undefined}
       >
         {rightResize && <ResizeSeparator side="right" control={rightResize} />}
-        {toggles}
+        <div className="flex h-full w-full min-w-0 items-center">{rightTools}</div>
       </div>
     </header>
   )

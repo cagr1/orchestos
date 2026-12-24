@@ -174,7 +174,7 @@ export default async function vis6Layout({ page, api, step, visible, hidden, cle
   await step('Alpha conserva su propio borrador', (await editor.inputValue()) === 'Alpha draft')
   await page.setViewportSize({ width: 1440, height: 900 })
   await shot('browser-selection-1440')
-  await button('Close right panel').click()
+  await button('Toggle right panel').click()
   await step(
     'Chat oculta la web sin desmontarla',
     (await hidden(preview)) &&

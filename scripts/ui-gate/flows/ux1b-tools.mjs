@@ -33,8 +33,6 @@ export default async function ux1bTools({ page, api, step, visible, cleanup, sho
   await page.getByRole('button', { name: 'Dev', exact: true }).click()
   await page.getByRole('button', { name: basename(root), exact: true }).click()
   const panel = page.locator('[data-dev-preview]')
-  const search = page.locator('#dev-tool-panel-files').getByPlaceholder('Find files')
-  await search.focus()
   if (!(await panel.isVisible())) await page.locator('[data-preview-toggle]').click()
   await panel.getByRole('button', { name: `Start ${basename(root)}`, exact: true }).click()
   const preview = panel.frameLocator('iframe[title="Preview"]')
@@ -157,12 +155,14 @@ export default async function ux1bTools({ page, api, step, visible, cleanup, sho
     JSON.stringify({ connections: shellSockets }),
   )
   await shot('terminal-979')
-  await page.getByRole('button', { name: 'Close right panel' }).click()
+  await page.getByRole('button', { name: 'Toggle right panel' }).click()
   await step(
-    'Cerrar restaura Archivos con su carpeta expandida',
-    (await selected(files)) &&
-      (await visible(nestedFile)) &&
-      (await focused(search)) &&
-      !(await panel.isVisible()),
+    'Ocultar no deja nada a la derecha',
+    !(await panel.isVisible()) && !(await nestedFile.isVisible()) && !(await selected(files)),
+  )
+  await files.click()
+  await step(
+    'Archivos conserva su carpeta expandida',
+    (await selected(files)) && (await visible(nestedFile)) && !(await panel.isVisible()),
   )
 }

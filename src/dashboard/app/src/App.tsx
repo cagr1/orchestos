@@ -303,8 +303,6 @@ export default function App() {
     if (!devMounted || !currentProjectId || visitedDevProjects.has(currentProjectId)) return
     setVisitedDevProjects((visited) => new Set(visited).add(currentProjectId))
   }, [devMounted, currentProjectId, visitedDevProjects])
-  const canToggleInspector =
-    mode === 'dev' && showCodeTools && !rightWorkspaceOpen && !geometry.compact
   useEffect(() => {
     if (!navOverlay) setOverlayNavOpen(false)
   }, [navOverlay])
@@ -315,7 +313,7 @@ export default function App() {
   }
   const setInspectorOpen = (open: boolean) =>
     setInspectors((current) => ({ ...current, [activeProjectId]: open }))
-  const toggleInspector = () => setInspectorOpen(!isRightInspectorOpen)
+  const lastRightTool = useRef(new Map<string, DevTool>())
   const [previewTargets, setPreviewTargets] = useState<Record<string, string>>({})
   const [browserPicks, setBrowserPicks] = useState<Record<string, StagedPick[]>>({})
   const reselectId = useRef<string | undefined>(undefined)
@@ -1120,15 +1118,18 @@ export default function App() {
       }))
     }
   }
-  const handleCloseRightPanel = () => {
-    if (!currentProject) return
+  const toggleRightSide = () => {
+    if (!rightVisible || !rightTool) {
+      selectDevTool(
+        lastRightTool.current.get(activeProjectId) ?? (showCodeTools ? 'files' : 'browser'),
+      )
+      return
+    }
+    lastRightTool.current.set(activeProjectId, rightTool)
     flushSync(() => {
-      if (rightWorkspaceOpen) {
-        setRightWorkspaces((opened) => ({ ...opened, [activeProjectId]: false }))
-        setDevTools((selected) => ({ ...selected, [activeProjectId]: 'browser' }))
-      } else {
-        setInspectorOpen(false)
-      }
+      setRightWorkspaces((opened) => ({ ...opened, [activeProjectId]: false }))
+      // Archivos queda debajo del Browser y de la Terminal: sin esto, al ocultarlos aparecería.
+      setInspectorOpen(false)
     })
     const previous = rightPanelReturnFocus.current.get(activeProjectId)
     rightPanelReturnFocus.current.delete(activeProjectId)
@@ -2616,8 +2617,8 @@ export default function App() {
         toggleNavigation()
         break
       case 'toggle-right-panel':
-        if (!canToggleInspector) return false
-        toggleInspector()
+        if (mode !== 'dev' || !currentProject) return false
+        toggleRightSide()
         break
       case 'select-element':
         return clickSelectElement()
@@ -2763,8 +2764,6 @@ export default function App() {
         <ShellHeader
           onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
           onToggleLeftSidebar={mode === 'settings' ? undefined : toggleNavigation}
-          onToggleRightInspector={canToggleInspector && !rightVisible ? toggleInspector : undefined}
-          isRightInspectorOpen={isRightInspectorOpen}
           navOpen={navOpen}
           navAligned={geometry.nav > 0}
           navResize={mode === 'dev' ? geometry.navResize : undefined}
@@ -2788,7 +2787,7 @@ export default function App() {
                   else if (tool === 'terminal') focusRightTerminal()
                 }}
                 onLayoutChange={handleDevLayoutChange}
-                onClose={handleCloseRightPanel}
+                onToggleSide={toggleRightSide}
               />
             )
           }

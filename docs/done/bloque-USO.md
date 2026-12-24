@@ -1522,7 +1522,12 @@ Movidos desde `PLAN.md` el 2026-12-15.
   Texto visible: `New tab`, `Close tab`, `New browser tab`, `Select element`, `N pages` (en el mensaje) — nombres de controles y de una pestaña vacía; un ícono solo no los distingue.
   Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 (fixes de qa y prueba en vivo) · qa (Codex): 9 hallazgos, 7 corregidos, 2 descartados
   Rediseño 12-24 (pedido de Carlos): las pestañas del Browser suben a la fila superior y Browser, Terminal y Archivos van al borde derecho; se gana
-  una fila (40 px). Abrir el panel no mueve el icono pulsado. Fuera el contorno azul, su animación y la sombra de la pestaña elegida, y el subrayado de
+  una fila (40 px). Fuera el contorno azul, su animación y la sombra de la pestaña elegida, y el subrayado de
   las herramientas: la selección es solo fondo. Reglas usadas: `smmd999/product-design-rules` (7.1, 7.3, 8.1, 8.2); no se cambian iconos ni letra.
   Gate en vivo: navegador real, `ui:gate browser-tabs` 17/17 y siete flujos vecinos; tres sitios públicos y un turno de Claude real; capturas de arriba.
   Ejecutado por: claude-opus-5-6 · sin qa: solo presentación
+  Corregido 12-24 (Carlos): orden pestañas · Browser, Terminal, Archivos · ampliar · icono de mostrar u ocultar el lado derecho, siempre visible y al
+  final. Fuera la X, que lo había sustituido en UX.1b. Oculta todo (antes quedaba Archivos debajo) y devuelve lo último abierto sin recargar; su atajo
+  sirve también con el Browser abierto. Gate en vivo: navegador real, `browser-tabs` 18/18, `ux1b-tools` 16/16, `dev-session-tabs`, `keybindings` y
+  `vis6-layout` — `docs/done/evidence/USO.113-fila-abierta.png`, `USO.113-fila-oculta.png`. `shell-look` falla desde UX.1a: espera un mínimo de 200 px
+  y la app usa 220. Ejecutado por: claude-opus-5-6

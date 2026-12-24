@@ -375,7 +375,7 @@ setInterval(() => {
   const browser = page
     .getByRole('tablist', { name: 'Dev tools' })
     .getByRole('tab', { name: 'Browser', exact: true })
-  const closeRightPanel = page.getByRole('button', { name: 'Close right panel', exact: true })
+  const closeRightPanel = page.getByRole('button', { name: 'Toggle right panel', exact: true })
   const selectedTabs = tabs.getByRole('tab', { selected: true })
   const address = page.getByPlaceholder('http://localhost:3000')
   const composer = page.locator('[data-composer-region] textarea')
@@ -452,6 +452,10 @@ setInterval(() => {
       (await tab(1).getAttribute('aria-selected')) === 'true' &&
       (await browser.getAttribute('aria-selected')) === 'false',
   )
+  await page
+    .getByRole('tablist', { name: 'Dev tools' })
+    .getByRole('tab', { name: 'Files', exact: true })
+    .click()
   await tab(0).click()
   await treeFile('context.json').click()
   await panel
@@ -786,6 +790,10 @@ setInterval(() => {
     'closing Browser preserves the selected OpenCode terminal and hides the browser',
     (await focused(terminalInput)) && (await browser.getAttribute('aria-selected')) === 'false',
   )
+  await page
+    .getByRole('tablist', { name: 'Dev tools' })
+    .getByRole('tab', { name: 'Files', exact: true })
+    .click()
   await terminalTab.hover()
   await page.getByRole('button', { name: 'Close tab OpenCode', exact: true }).click()
   // UI.48: git patches share the center tab row with files and sessions.

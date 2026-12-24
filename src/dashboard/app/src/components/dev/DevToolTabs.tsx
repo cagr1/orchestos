@@ -1,6 +1,7 @@
-import { Folder, Globe, Maximize2, PanelsLeftRight, SquareTerminal, X } from 'lucide-react'
+import { Folder, Globe, Maximize2, PanelsLeftRight, SquareTerminal } from 'lucide-react'
 import type { KeyboardEvent, Ref } from 'react'
 import { Tooltip, TooltipProvider } from '@/components/ui/tooltip'
+import { PanelToggleIcon } from '../layout/ShellHeader'
 import type { DevLayout, DevTool } from './dev-browser'
 
 const tools = [
@@ -19,7 +20,7 @@ export function DevToolTabs({
   onSelect,
   onActivate,
   onLayoutChange,
-  onClose,
+  onToggleSide,
 }: {
   language: 'en' | 'es'
   selected: DevTool | null
@@ -31,7 +32,8 @@ export function DevToolTabs({
   onSelect: (tool: DevTool) => void
   onActivate: (tool: DevTool) => void
   onLayoutChange: (layout: Exclude<DevLayout, 'chat'>) => void
-  onClose: () => void
+  /** Oculta todo el lado derecho o vuelve a mostrar lo último que había. */
+  onToggleSide: () => void
 }) {
   const tabs = codeTools ? tools : tools.slice(0, 1)
   const navigate = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -55,7 +57,7 @@ export function DevToolTabs({
     : language === 'es'
       ? 'Ampliar'
       : 'Expand'
-  const closeLabel = language === 'es' ? 'Cerrar panel derecho' : 'Close right panel'
+  const sideLabel = language === 'es' ? 'Mostrar u ocultar panel derecho' : 'Toggle right panel'
   const actionClass =
     'grid size-[34px] shrink-0 place-items-center rounded-control text-app-muted hover:bg-app-hover hover:text-app'
 
@@ -67,33 +69,6 @@ export function DevToolTabs({
       >
         {selected === 'browser' && (
           <div ref={tabsSlotRef} className="flex h-full min-w-0 flex-1 items-center" />
-        )}
-        {/* Las acciones van antes: al abrir el panel, el icono pulsado no se mueve. */}
-        {selected && (
-          <div className="flex shrink-0 items-center">
-            {!compact && (
-              <Tooltip content={layoutLabel}>
-                <button
-                  type="button"
-                  aria-label={layoutLabel}
-                  onClick={() => onLayoutChange(expanded ? 'split' : 'browser')}
-                  className={actionClass}
-                >
-                  <LayoutIcon aria-hidden size={17} />
-                </button>
-              </Tooltip>
-            )}
-            <Tooltip content={closeLabel}>
-              <button
-                type="button"
-                aria-label={closeLabel}
-                onClick={onClose}
-                className={actionClass}
-              >
-                <X aria-hidden size={17} />
-              </button>
-            </Tooltip>
-          </div>
         )}
         <div
           role="tablist"
@@ -123,6 +98,31 @@ export function DevToolTabs({
               </button>
             </Tooltip>
           ))}
+        </div>
+        <div className="flex shrink-0 items-center">
+          {selected && !compact && (
+            <Tooltip content={layoutLabel}>
+              <button
+                type="button"
+                aria-label={layoutLabel}
+                onClick={() => onLayoutChange(expanded ? 'split' : 'browser')}
+                className={actionClass}
+              >
+                <LayoutIcon aria-hidden size={17} />
+              </button>
+            </Tooltip>
+          )}
+          <Tooltip content={sideLabel}>
+            <button
+              type="button"
+              aria-label={sideLabel}
+              aria-pressed={!!selected}
+              onClick={onToggleSide}
+              className={actionClass}
+            >
+              <PanelToggleIcon side="right" size={17} />
+            </button>
+          </Tooltip>
         </div>
       </div>
     </TooltipProvider>

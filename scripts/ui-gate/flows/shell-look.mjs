@@ -863,7 +863,7 @@ export default async function shellLook({
       devLogo.inlineSvg === 0,
     JSON.stringify({ model: persistedDevSession?.lastModel, ...devLogo }),
   )
-  const toggleInspector = page.getByRole('button', { name: 'Toggle Right Workspace Panel' })
+  const toggleInspector = page.getByRole('button', { name: 'Toggle right panel' })
   if (!(await visible(page.locator('[data-inspector-tabs]')))) await toggleInspector.click()
   const inspectorAlignment = await page.evaluate(() => {
     const inspector = document.querySelector('[data-inspector-tabs]')
