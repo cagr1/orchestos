@@ -18,6 +18,9 @@ import {
   stripAnsi,
 } from './lib.mjs'
 
+// Under Bun the isolated HOME does not reach every child: fixtures land in the real database.
+if (process.versions.bun) throw new Error('Run it with node: bun run ui:gate <flow>')
+
 const dashboardToken = randomBytes(32).toString('hex')
 const tokenHeaders = { 'x-orchestos-token': dashboardToken }
 

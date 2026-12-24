@@ -11,17 +11,14 @@ import { getPreviewUrl, savePreviewUrl } from '@/api/projects'
 import type { DevServer } from '@/components/layout/DevServersEntry'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
-import {
-  readBrowserSettings,
-  useBrowserSettings,
-  writeBrowserSettings,
-} from '@/lib/browser-settings'
+import { readBrowserSettings, removeRecentOrigin, useBrowserSettings } from '@/lib/browser-settings'
 import { localPreviewUrl } from '../../../../../preview/local-url'
 import type { ElementPayload } from '../../../../../preview/picker'
 import type { Candidate } from '../../../../dev-server-candidate'
 import { useAddToChatGroup } from './AddToChatGroup'
 import { AgentLiveView } from './AgentLiveView'
 import { type AddToChatTarget, addToChatTarget } from './add-to-chat-target'
+import { BrowserStartPage } from './BrowserStartPage'
 import {
   type BrowserPick,
   designFeedbackBlock,
@@ -306,7 +303,8 @@ export function DevPreviewPanel({
         const next = typeof stored === 'string' ? normalizePreviewUrl(stored) : null
         if (!next || lastLive.current) return
         const target = activeTab(tabsRef.current)
-        if (!target.url && !originTab(tabsRef.current, [next])) go(target.id, next)
+        // An empty tab next to others was opened on purpose: it keeps its start page.
+        if (!target.url && tabsRef.current.tabs.length === 1) go(target.id, next)
       })
       .catch(() => {})
     return () => controller.abort()
@@ -565,8 +563,8 @@ export function DevPreviewPanel({
     save(address)
   }
 
-  const rowKeys = (event: ReactKeyboardEvent<HTMLDivElement>, popup: boolean) => {
-    if (event.key === 'Escape' && popup) {
+  const rowKeys = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
       event.preventDefault()
       closeRecents()
       return
@@ -574,26 +572,24 @@ export function DevPreviewPanel({
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     event.preventDefault()
     const buttons = [
-      ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
-        '[data-server-row], [data-recent-site]',
-      ),
+      ...event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-recent-site]'),
     ]
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
     const step = event.key === 'ArrowDown' ? 1 : -1
     const from = index < 0 && step < 0 ? 0 : index
     buttons[(from + step + buttons.length) % buttons.length]?.focus()
   }
-  const recentRows = (popup: boolean) =>
+  const recentRows = () =>
     projectBrowser.sites.map((site) => (
       <div key={site} className="flex items-center gap-2 rounded-control hover:bg-app-elevated">
         <button
           type="button"
-          role={popup ? 'menuitem' : undefined}
+          role="menuitem"
           data-recent-site
           className="flex-1 truncate px-2 py-2 text-left text-xs text-app focus-visible:outline-app-accent"
           onClick={() => {
             apis.current.get(current.id)?.navigate(`${site}/`)
-            if (popup) closeRecents()
+            closeRecents()
           }}
         >
           {new URL(site).host}
@@ -604,10 +600,10 @@ export function DevPreviewPanel({
           variant="ghost"
           aria-label={`Remove ${new URL(site).host}`}
           onClick={() => {
-            const sites = projectBrowser.sites.filter((entry) => entry !== site)
-            writeBrowserSettings(projectId, { sites })
+            const left = projectBrowser.sites.length - 1
+            removeRecentOrigin(projectId, site)
             // The last row takes ◷ with it: focus lands on the address, which always exists.
-            if (popup && sites.length > 0) recentsToggle.current?.focus()
+            if (left > 0) recentsToggle.current?.focus()
             else {
               setRecentsOpen(false)
               apis.current.get(current.id)?.focusAddress()
@@ -620,79 +616,49 @@ export function DevPreviewPanel({
     ))
 
   const matchedCandidate = serverCandidate(candidates, server)
-  const serverRows = () =>
-    candidates.map((candidate) => {
-      const process = candidate === matchedCandidate ? server : null
-      const live = process?.code === null
-      const exited = !!process && exitError
-      const busy =
+  const startCandidates = candidates.map((candidate) => {
+    const process = candidate === matchedCandidate ? server : null
+    const live = process?.code === null
+    return {
+      id: candidate.id,
+      label: candidate.label,
+      command: candidate.command,
+      live,
+      busy:
         (pending === 'start' && request.current.command === candidate.command) ||
-        (live && ((!process.url && !urlTimedOut) || pending === 'stop'))
-      const Icon = busy ? LoaderCircle : live ? Square : Play
-      const actionLabel = `${live ? 'Stop' : 'Start'} ${candidate.label}`
-      return (
-        <div
-          key={candidate.id}
-          className="flex items-center gap-2 rounded-control hover:bg-app-elevated"
-        >
-          <button
-            type="button"
-            data-server-row
-            className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left text-xs text-app focus-visible:outline-app-accent"
-            onClick={() => {
-              if (live && process.url) showServerUrl(process.url)
-              else if (exited && process) onServerLogs?.(process)
-              else if (!live) void actOnServer('start', candidate)
-            }}
-          >
-            <span className="min-w-0 flex-1 truncate" title={candidate.command}>
-              {candidate.label}
-            </span>
-            {live && process.port ? (
-              <span className="flex shrink-0 items-center gap-1 text-app-muted">
-                <span aria-hidden className="size-1.5 rounded-full bg-app-success" />:{process.port}
-              </span>
-            ) : exited && process ? (
-              <span className="shrink-0 text-app-error">Exited ({process.code})</span>
-            ) : null}
-          </button>
-          <Button
-            type="button"
-            size="icon-compact"
-            variant="ghost"
-            aria-label={actionLabel}
-            title={actionLabel}
-            disabled={pending !== null}
-            onClick={() => void actOnServer(live ? 'stop' : 'start', candidate)}
-          >
-            <Icon aria-hidden className={busy ? 'motion-safe:animate-spin' : undefined} />
-          </Button>
-        </div>
-      )
-    })
-
-  const showRecents = browserSettings.recentSites && projectBrowser.sites.length > 0
-  const emptyPage = (
-    <div className="flex flex-1 min-h-0 items-center justify-center">
-      {(candidates.length > 0 || showRecents) && (
-        // biome-ignore lint/a11y/noNoninteractiveElementInteractions: the vertical toolbar moves focus between rows.
-        <div
-          role="toolbar"
-          aria-orientation="vertical"
-          aria-label={candidates.length > 0 ? 'Servers and sites' : 'Recent sites'}
-          className="max-h-full w-full max-w-sm overflow-y-auto p-3"
-          onKeyDown={(event) => rowKeys(event, false)}
-        >
-          {candidates.length > 0 && (
-            <>
-              <h2 className="px-2 py-1 text-xs text-app-muted">Servers</h2>
-              {serverRows()}
-            </>
-          )}
-          {showRecents && recentRows(false)}
-        </div>
-      )}
-    </div>
+        (live && ((!process.url && !urlTimedOut) || pending === 'stop')),
+      port: live ? process.port : undefined,
+      exited: process && exitError ? process.code : null,
+    }
+  })
+  const withCandidate = (id: string, use: (candidate: Candidate) => void) => {
+    const found = candidates.find((candidate) => candidate.id === id)
+    if (found) use(found)
+  }
+  const startPage = (tabId: string, shown: boolean) => (
+    <BrowserStartPage
+      projectId={projectId}
+      visible={active && shown}
+      candidates={startCandidates}
+      pending={pending !== null}
+      onCandidate={(id) =>
+        withCandidate(id, (candidate) => {
+          const process = candidate === matchedCandidate ? server : null
+          if (process?.code === null) {
+            if (process.url) showServerUrl(process.url)
+          } else if (process && exitError) onServerLogs?.(process)
+          else void actOnServer('start', candidate)
+        })
+      }
+      onToggle={(id) =>
+        withCandidate(id, (candidate) => {
+          const live = candidate === matchedCandidate && server?.code === null
+          void actOnServer(live ? 'stop' : 'start', candidate)
+        })
+      }
+      onOpenServer={(_, address) => showServerUrl(server?.url ?? address)}
+      onOpen={(address) => apis.current.get(tabId)?.navigate(address)}
+    />
   )
 
   const tray = selections.length > 0 && (
@@ -836,7 +802,7 @@ export function DevPreviewPanel({
                   ((!running && !!command) || (!!starting && request.current.retry !== null))
                 }
                 startDisabled={!!starting || pending !== null}
-                empty={emptyPage}
+                empty={startPage(tab.id, shown)}
                 tray={shown ? tray : null}
                 markedIds={marked}
                 captures={captures.current}
@@ -995,9 +961,9 @@ export function DevPreviewPanel({
                 role="menu"
                 aria-label="Recent sites"
                 className="absolute bottom-full right-0 mb-2 min-w-64 rounded-control border border-app bg-app-surface p-1 shadow-2xl z-50"
-                onKeyDown={(event) => rowKeys(event, true)}
+                onKeyDown={rowKeys}
               >
-                {recentRows(true)}
+                {recentRows()}
               </div>
             )}
           </div>

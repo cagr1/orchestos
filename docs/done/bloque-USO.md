@@ -1543,3 +1543,15 @@ Movidos desde `PLAN.md` el 2026-12-15.
   Corregido 12-24 (Carlos): Terminal ya no abre además una pestaña en el centro; vive solo a la derecha y sigue viva al cambiar de herramienta u ocultar
   ese lado. Al recargar con Terminal elegida vuelve una terminal nueva (antes, panel vacío). Se termina con `exit`. Gate en vivo: navegador real,
   `dev-terminal` 19/19 y cinco flujos vecinos — `docs/done/evidence/USO.113-terminal.png`. Ejecutado por: claude-opus-5-6
+
+- [x] **USO.114 — Página de inicio del Browser como la de Orca.** (Cerrado 2026-12-24; GO de Carlos ese día, excepción al alcance) Una pestaña vacía muestra
+  los sitios que corren en el proyecto y, plegados, los de los demás, los lance quien los lance (`lsof` + carpeta del proceso, solo proyectos registrados y sus
+  worktrees), con título e icono; los servidores apagados con su Start; y hasta 8 páginas por frecuencia y recencia. No se guardan direcciones con claves.
+  Una pestaña vacía junto a otras conserva su página de inicio al recargar el dashboard.
+  Fuera a propósito: "Import browser data", el propio dashboard y deshacer al quitar una tarjeta.
+  Gate en vivo: servidor lanzado a mano, el 4242 real como otro proyecto y cuatro sitios públicos visitados; aparece en 230 ms —
+  `docs/done/evidence/USO.114-live.json`; capturas `USO.114-dark.png` y `USO.114-light.png`. `ui:gate browser-start` 6/6.
+  Límites: sin `lsof` o en Windows solo salen los servidores de OrchestOS (visto solo en tests); `0.0.0.0` puede salir en Suggested.
+  `scripts/ui-gate/run.mjs` ya no corre con Bun: el ejecutor lo hizo una vez y dejó 3 proyectos temporales en la base real, marcados como quitados.
+  Texto visible: `This project`, `N running in other projects`, `Suggested`, `Remove <título>` — nombran las secciones; sin ellos no se sabe de quién es cada sitio.
+  Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 (diseño, fixes de qa y prueba en vivo) · qa (Codex): 9 hallazgos, 5 corregidos, 4 descartados

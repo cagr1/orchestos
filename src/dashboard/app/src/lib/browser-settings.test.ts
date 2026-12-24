@@ -6,7 +6,10 @@ import {
   readBrowserSettings,
   recentOrigin,
   recordRecentSite,
+  removeHistoryPage,
+  removeRecentOrigin,
   resetBrowserSettingsCache,
+  suggestedPages,
   writeBrowserSettings,
 } from './browser-settings'
 
@@ -102,7 +105,12 @@ test('Clear empties only that project, even with Recent sites off, and keeps pre
   writeBrowserSettings('p1', { onLaunch: 'keep' })
   writeBrowserSettings('', { recentSites: false })
   clearRecentSites('p1')
-  expect(readBrowserSettings('p1')).toEqual({ recentSites: true, onLaunch: 'keep', sites: [] })
+  expect(readBrowserSettings('p1')).toEqual({
+    recentSites: true,
+    onLaunch: 'keep',
+    sites: [],
+    history: [],
+  })
   expect(readBrowserSettings('p2').sites).toEqual(['http://blog.test'])
 })
 
@@ -111,7 +119,7 @@ test('preferences persist across a reload of the page', () => {
   visit('http://shop.test/')
   resetBrowserSettingsCache()
   expect(JSON.parse(values.get(browserSettingsKey('p1')) ?? '{}').onLaunch).toBe('keep')
-  expect(readBrowserSettings('p1')).toEqual({
+  expect(readBrowserSettings('p1')).toMatchObject({
     recentSites: true,
     onLaunch: 'keep',
     sites: ['http://shop.test'],
@@ -133,7 +141,7 @@ test('corrupt data falls back to defaults and drops invalid entries', () => {
     }),
   )
   resetBrowserSettingsCache()
-  expect(readBrowserSettings('p1')).toEqual({
+  expect(readBrowserSettings('p1')).toMatchObject({
     recentSites: true,
     onLaunch: 'follow',
     sites: ['http://a.test', 'http://c.test'],
@@ -145,7 +153,7 @@ test('a storage that throws keeps working in memory', () => {
   expect(readBrowserSettings('p1')).toEqual(DEFAULT_BROWSER_SETTINGS)
   visit('http://shop.test/')
   writeBrowserSettings('p1', { onLaunch: 'keep' })
-  expect(readBrowserSettings('p1')).toEqual({
+  expect(readBrowserSettings('p1')).toMatchObject({
     recentSites: true,
     onLaunch: 'keep',
     sites: ['http://shop.test'],
@@ -157,4 +165,83 @@ test('without localStorage the store still answers defaults and records in memor
   install(undefined)
   visit('http://shop.test/')
   expect(readBrowserSettings('p1').sites).toEqual(['http://shop.test'])
+})
+
+test('saved origins migrate into the history, keeping their order', () => {
+  values.set(
+    browserSettingsKey('p1'),
+    JSON.stringify({ sites: ['http://b.test', 'http://a.test'] }),
+  )
+  const { sites, history } = readBrowserSettings('p1')
+  expect(sites).toEqual(['http://b.test', 'http://a.test'])
+  expect(history.map((entry) => entry.url)).toEqual(['http://b.test/', 'http://a.test/'])
+})
+
+test('the fragment is dropped and addresses that carry secrets are not saved', () => {
+  visit('http://shop.test/a?page=2#top')
+  for (const query of [
+    'token=1',
+    'access_token=1',
+    'code=1',
+    'apiKey=1',
+    'client_secret=1',
+    'X-Amz-Signature=1',
+    'password=1',
+    'sessionid=1',
+    'auth=1',
+    'sig=1',
+    'state=1',
+  ])
+    visit(`http://shop.test/b?${query}`)
+  expect(readBrowserSettings('p1').history.map((entry) => entry.url)).toEqual([
+    'http://shop.test/a?page=2',
+  ])
+})
+
+test('the history holds 100 pages; a new title updates without counting a visit', () => {
+  for (let index = 0; index <= 100; index++) visit(`http://shop.test/${index}`)
+  expect(readBrowserSettings('p1').history).toHaveLength(100)
+  expect(readBrowserSettings('p1').history[0]?.url).toBe('http://shop.test/100')
+  recordRecentSite('p1', 'http://shop.test/99', true, [], {
+    title: 'New',
+    icon: 'javascript:alert(1)',
+    visit: false,
+  })
+  expect(readBrowserSettings('p1').history[1]).toMatchObject({
+    title: 'New',
+    icon: '',
+    visits: 1,
+  })
+  visit('http://shop.test/99')
+  expect(readBrowserSettings('p1').history[0]).toMatchObject({ title: 'New', visits: 2 })
+})
+
+test('sites follow the history: removing an origin or a page', () => {
+  visit('http://a.test/1')
+  visit('http://a.test/2')
+  visit('http://b.test/')
+  removeHistoryPage('p1', 'http://b.test/')
+  expect(readBrowserSettings('p1').sites).toEqual(['http://a.test'])
+  removeRecentOrigin('p1', 'http://a.test')
+  expect(readBrowserSettings('p1').history).toEqual([])
+})
+
+test('suggestions rank by frequency and recency and leave loopback out', () => {
+  const day = 86_400_000
+  const entry = (url: string, visits: number, age: number) => ({
+    url,
+    title: '',
+    icon: '',
+    visits,
+    lastAt: 100 * day - age * day,
+  })
+  const history = [
+    entry('http://old.test/', 3, 60),
+    entry('http://localhost:5173/', 50, 0),
+    entry('http://new.test/', 1, 0),
+    ...Array.from({ length: 9 }, (_, index) => entry(`http://x${index}.test/`, 1, 20)),
+  ]
+  const urls = suggestedPages(history, 100 * day).map((page) => page.url)
+  expect(urls).toHaveLength(8)
+  expect(urls.slice(0, 2)).toEqual(['http://new.test/', 'http://x0.test/'])
 })

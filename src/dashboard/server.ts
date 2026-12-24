@@ -1,5 +1,5 @@
 import { realpathSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { basename, resolve } from 'node:path'
 import { badRequest, readBody, z } from '../boundary/index.ts'
 import { resolveDashboardPaths } from '../cli-dashboard-paths.ts'
 import { getChatSession } from '../db/chat-sessions.ts'
@@ -216,6 +216,7 @@ import {
 } from './handlers/usage.ts'
 import { handleApiVerification } from './handlers/verification.ts'
 import { errorResponse, isSameOrigin, jsonResponse, serveStatic, withApiNoStore } from './http.ts'
+import { localSites } from './local-sites.ts'
 import { ownsRow, requestScope } from './ownership.ts'
 import { type LiveRole, PreviewLiveRegistry } from './preview-live.ts'
 import {
@@ -599,6 +600,7 @@ export async function route(
     url.pathname === '/api/dev-processes/all' ||
     url.pathname === '/api/dev-processes/command' ||
     url.pathname === '/api/dev-processes/owner' ||
+    url.pathname === '/api/local-sites' ||
     /^\/api\/dev-processes\/[^/]+\/(stop|restart)$/.test(url.pathname)
   ) {
     try {
@@ -612,6 +614,18 @@ export async function route(
         if (method !== 'GET') return errorResponse('Method not allowed', 405)
         const port = Number(url.searchParams.get('port')) || undefined
         return Response.json(devPortOwner(scope.id, port))
+      }
+      if (url.pathname === '/api/local-sites') {
+        if (method !== 'GET') return errorResponse('Method not allowed', 405)
+        const projects = attemptProjects().map((row) => ({
+          id: row.id,
+          name: row.display_name || basename(row.path),
+          root: row.path,
+        }))
+        const devServers = listAllDevServers().flatMap(({ project, url, port }) =>
+          url && port ? [{ project, url, port }] : [],
+        )
+        return Response.json(await localSites(scope.id, { projects, devServers }))
       }
       if (url.pathname === '/api/dev-processes/command') {
         if (method !== 'GET') return errorResponse('Method not allowed', 405)

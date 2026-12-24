@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "uso.114",
+  "command": "bun scripts/live/uso114-inicio.mjs",
+  "exitCode": 0,
+  "startedAt": "2026-12-24T16:36:11.406Z",
+  "finishedAt": "2026-12-24T16:36:33.737Z",
+  "head": "aacaf8090d27457c053d31bdd8d9e2307f7110db",
+  "runsExported": 0
+}

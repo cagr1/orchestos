@@ -214,12 +214,18 @@ export function upstreamLinkTarget(
   }
 }
 
-export function previewLocationMessage(href: string, status: unknown, title?: string) {
+export function previewLocationMessage(
+  href: string,
+  status: unknown,
+  title?: string,
+  icon?: string,
+) {
   return {
     type: 'orchestos:location',
     href,
     ok: typeof status === 'number' && status < 400,
     ...(title && { title }),
+    ...(icon && { icon }),
   }
 }
 
@@ -332,6 +338,13 @@ export function stepLayer<T>(
 if (typeof window !== 'undefined' && window.parent !== window) {
   let resetDrawing = () => {}
   let drawnPath = location.pathname + location.search
+  const pageIcon = () => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel~="icon"]')
+    const href = link?.href || `${location.origin}/favicon.ico`
+    return /^https?:/.test(href) || (href.startsWith('data:image/') && href.length <= 8192)
+      ? href
+      : undefined
+  }
   const reportLocation = () => {
     // An anchor keeps the page; another path or query does not.
     const path = location.pathname + location.search
@@ -344,6 +357,7 @@ if (typeof window !== 'undefined' && window.parent !== window) {
         location.href,
         (window as { __orchestosStatus?: unknown }).__orchestosStatus,
         document.title,
+        pageIcon(),
       ),
       '*',
     )

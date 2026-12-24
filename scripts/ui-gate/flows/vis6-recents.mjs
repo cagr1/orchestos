@@ -68,7 +68,6 @@ export default async function vis6Recents({ page, api, step, visible, hidden, cl
   const frame = panel.frameLocator('[data-preview-active] iframe[title="Preview"]')
   const toggle = footer.getByRole('button', { name: 'Recent sites', exact: true })
   const menu = footer.getByRole('menu', { name: 'Recent sites' })
-  const canvasList = panel.locator('div[aria-label="Recent sites"]:not([role="menu"])')
   const focusedText = () => page.evaluate(() => document.activeElement?.textContent ?? '')
   const focusedLabel = () =>
     page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '')
@@ -147,7 +146,8 @@ export default async function vis6Recents({ page, api, step, visible, hidden, cl
   )
 
   await page.waitForFunction(
-    ({ key, shop }) => JSON.parse(localStorage.getItem(key) ?? '{}').sites?.[0] === shop,
+    ({ key, shop }) =>
+      JSON.parse(localStorage.getItem(key) ?? '{}').history?.[0]?.url === `${shop}/`,
     { key: `orchestos-browser:${project.id}`, shop },
   )
   const put = await api(`/api/projects/${encodeURIComponent(project.id)}/preview-url`, {
@@ -159,22 +159,22 @@ export default async function vis6Recents({ page, api, step, visible, hidden, cl
   await page.reload({ waitUntil: 'domcontentloaded' })
   await openBrowser()
   await step(
-    'El lienzo vacío muestra la lista sin ◷',
+    'El lienzo vacío no sugiere loopback ni muestra ◷',
     put.ok &&
-      (await visible(canvasList)) &&
-      JSON.stringify(await canvasList.locator('[data-recent-site]').allTextContents()) ===
-        JSON.stringify([host(shop), host(blog)]) &&
+      (await visible(address)) &&
+      (await panel.locator('[data-start-card]').count()) === 0 &&
       (await toggle.count()) === 0,
   )
   await shot('recents-empty')
-  await canvasList.getByRole('button', { name: `Remove ${host(blog)}`, exact: true }).click()
+  await go(shop, 'vis6-shop')
+  await toggle.click()
+  await menu.getByRole('button', { name: `Remove ${host(blog)}`, exact: true }).click()
   await step(
     'Quitar una fila la retira de la lista',
-    (await hidden(canvasList.getByText(host(blog), { exact: true }))) &&
-      (await visible(canvasList.getByText(host(shop), { exact: true }))),
+    (await hidden(menu.getByText(host(blog), { exact: true }))) &&
+      (await visible(menu.getByText(host(shop), { exact: true }))),
   )
-  await canvasList.getByText(host(shop), { exact: true }).click()
-  await frame.getByRole('heading', { name: 'vis6-shop' }).waitFor()
+  await page.keyboard.press('Escape')
 
   const widthBefore = (await panel.boundingBox())?.width
   await step('⋯ abre directamente Settings → Browser', await settings())

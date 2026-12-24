@@ -177,10 +177,10 @@ function preview(options: Scenario): {
       function visit(node) {
         React.Children.forEach(node, (child) => {
           if (React.isValidElement(child)) {
-            if (child.type?.name === 'PreviewPage') {
+            if (child.type?.name === 'PreviewPage' || child.type?.name === 'BrowserStartPage') {
               const tree = renderPage(child);
               // Hidden tabs keep running, but the user neither reads nor presses them.
-              if (child.props.active) visit(tree);
+              if (child.props.active ?? child.props.visible) visit(tree);
               return;
             }
             nodes.push(child);
@@ -230,7 +230,7 @@ function preview(options: Scenario): {
         toolbar: text(nodes.find((node) => node.props.role === 'toolbar')),
         rows: serverRows().map(text),
         runningDot: nodes.some((node) => node.props.className?.includes('bg-app-success')),
-        rowExit: text(nodes.find((node) => node.props.className === 'shrink-0 text-app-error')),
+        rowExit: text(nodes.find((node) => node.type === 'span' && node.props.className === 'text-app-error')),
         hints: nodes.map((node) => node.props.content).filter((content) => typeof content === 'string'),
         lists,
         controls: nodes.filter(controlName).map((node) => ({
@@ -400,14 +400,14 @@ const serverCandidates: Candidate[] = [
   },
 ]
 
-test('USO.106: empty Browser lists servers before recents in one toolbar', () => {
+test('USO.106: empty Browser lists servers before suggestions in one toolbar', () => {
   const result = preview({
     candidates: serverCandidates,
     storage: { 'orchestos-browser:vis1': JSON.stringify({ sites: ['http://shop.test'] }) },
     waitFor: 'Start replica-propia',
   })
   expect(result.rows).toEqual(serverCandidates.map(({ label }) => label))
-  expect(result.toolbar).toBe(`Servers${result.rows.join('')}shop.test`)
+  expect(result.toolbar).toBe(`This project${result.rows.join('')}Suggestedshop.test`)
   expect(result.posts).toEqual([])
 })
 
@@ -638,14 +638,14 @@ const recents = (sites: string[], app: object = {}) => ({
   'orchestos-browser:vis1': JSON.stringify({ sites }),
 })
 
-test('VIS.6.3: the empty canvas lists recent sites with a remove action per row', () => {
+test('USO.114: the empty canvas suggests visited pages with a remove action per tile', () => {
   const result = preview({
     storage: recents(['http://shop.test', 'http://blog.test']),
     waitFor: 'Remove shop.test',
   })
   expect(result.controls).toContainEqual({ name: 'Remove blog.test', disabled: false })
-  // Only the canvas list carries the name; the footer toggle waits for an open page.
-  expect(result.controls.filter(({ name }) => name === 'Recent sites')).toHaveLength(1)
+  // The footer toggle waits for an open page.
+  expect(result.controls.filter(({ name }) => name === 'Recent sites')).toHaveLength(0)
   expect(result.posts).toEqual([])
 })
 

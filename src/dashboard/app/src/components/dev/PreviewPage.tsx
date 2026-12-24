@@ -313,6 +313,7 @@ export function PreviewPage({
   const unavailable = unreachable?.target === url ? unreachable : null
   const frameUrl = proxyUrl ?? (url && direct === url && localPreviewUrl(url) ? url : null)
   const arrivedUrl = useRef<string | null>(null)
+  const recordedAddress = useRef<string | null>(null)
   const replaceEntry = useRef(false)
   // The page reloads itself, so it keeps its address and history; without a listener the frame is remounted.
   const reload = useCallback(() => {
@@ -578,7 +579,7 @@ export function PreviewPage({
         reportedOrigin.current = origin
         currentAddress.current = location
         if (document.activeElement !== addressInput.current) setDraft({ for: url, text: location })
-        const { title } = event.data
+        const { title, icon } = event.data
         pickCallbacks.current.onLocation(
           location,
           typeof title === 'string' ? title.trim().slice(0, 200) : undefined,
@@ -586,7 +587,20 @@ export function PreviewPage({
         if (event.data.unavailable === true) {
           setUnreachable({ target: url, address: location })
           pickerMode(false)
-        } else recordRecentSite(projectId, location, event.data.ok, [origin])
+        } else {
+          // El icono propio de la página llega con el origen del proxy: se guarda el real.
+          const real = new URL(url).origin
+          const address = location.split('#')[0]
+          recordRecentSite(projectId, location, event.data.ok, [origin], {
+            title: typeof title === 'string' ? title.trim() : undefined,
+            icon:
+              typeof icon === 'string' && icon.startsWith(`${origin}/`)
+                ? real + icon.slice(origin.length)
+                : icon,
+            visit: recordedAddress.current !== address,
+          })
+          recordedAddress.current = address
+        }
         return
       }
       const shot = previewShot(event, origin, iframe.current?.contentWindow ?? null)
