@@ -82,3 +82,22 @@ test('migration reads all three old widths once and writes only the new preferen
   expect(values.get(legacy[1])).toBe('672')
   expect(values.get(legacy[2])).toBe('400')
 })
+
+test('Files keeps its own width and minimum whether or not the Browser was opened first', () => {
+  const saved = { nav: 256, browser: 900, inspector: 240 }
+  const alone = computeDevLayout(1440, { widths: saved, mode: 'inspector', navOpen: true })
+  const afterBrowser = computeDevLayout(1440, {
+    widths: saved,
+    mode: 'split',
+    inspector: true,
+    navOpen: true,
+  })
+  expect(afterBrowser.right).toBe(240)
+  expect([afterBrowser.right, afterBrowser.rightRange, afterBrowser.rightKey]).toEqual([
+    alone.right,
+    alone.rightRange,
+    alone.rightKey,
+  ])
+  const browser = computeDevLayout(1440, { widths: saved, mode: 'split', navOpen: true })
+  expect([browser.rightKey, browser.rightRange?.min]).toEqual(['browser', 360])
+})

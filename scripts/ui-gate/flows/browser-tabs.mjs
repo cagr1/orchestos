@@ -331,4 +331,47 @@ export default async function browserTabs({ page, api, step, cleanup, shot }) {
     `${frames} iframes; ${before.join(',')}`,
   )
   await shot('restored')
+  // Files tras el Browser usaba el mínimo del Browser, y al recargar se quedaba así.
+  await tools.and(page.getByRole('tab', { name: 'Files', exact: true })).click()
+  const files = tools.and(page.getByRole('tab', { name: 'Files', exact: true }))
+  const shrink = async () => {
+    const box = await inspector.boundingBox()
+    await page.mouse.move(box.x, 500)
+    await page.mouse.down()
+    await page.mouse.move(1420, 500, { steps: 6 })
+    await page.mouse.up()
+    await page.waitForTimeout(200)
+    return (await inspector.boundingBox()).width
+  }
+  const shrunk = await shrink()
+  await shot('files-min')
+  const more = await inspector.getByRole('button', { name: 'More file options' }).boundingBox()
+  await step(
+    'A ese ancho los botones de Files siguen a la vista',
+    more.x + more.width <= 1440,
+    JSON.stringify(more),
+  )
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Dev', exact: true }).click()
+  await files.waitFor()
+  await page.waitForTimeout(800)
+  const reloaded = (await inspector.boundingBox())?.width
+  const fits = await page.evaluate(() => {
+    const edge = document
+      .querySelector('[data-shell-header] #dev-tool-tab-browser')
+      .getBoundingClientRect().left
+    return edge - document.querySelector('[data-dev-inspector]').getBoundingClientRect().left
+  })
+  await step(
+    'Files se encoge a su mínimo aunque venga del Browser, y sigue así al recargar',
+    shrunk === 240 && reloaded === 240 && (await shrink()) === 240 && fits >= 0,
+    JSON.stringify({ shrunk, reloaded, fits }),
+  )
+  await page.locator('[data-preview-toggle]').click()
+  await page.waitForTimeout(300)
+  await step(
+    'El Browser conserva su propio ancho',
+    (await panel.boundingBox()).width >= 360,
+    `${(await panel.boundingBox()).width}`,
+  )
 }

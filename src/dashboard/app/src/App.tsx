@@ -299,6 +299,7 @@ export default function App() {
         : mode === 'dev' && showCodeTools && currentProject && isRightInspectorOpen
           ? 'inspector'
           : 'thread',
+    inspector: rightTool === 'files',
   })
   const compactBrowser = geometry.mode === 'compactBrowser'
   const browserOnly = geometry.mode === 'browser' || compactBrowser

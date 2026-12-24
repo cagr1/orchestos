@@ -65,7 +65,15 @@ export function computeDevLayout(
     mode,
     navOpen,
     dev = true,
-  }: { widths: DevWidths; mode: Mode; navOpen: boolean; dev?: boolean },
+    inspector = mode === 'inspector',
+  }: {
+    widths: DevWidths
+    mode: Mode
+    navOpen: boolean
+    dev?: boolean
+    /** Archivos, Diff o Historial a la vista: su ancho es el mismo se abran solos o tras el Browser. */
+    inspector?: boolean
+  },
 ) {
   const compact = dev && viewport < minSplit
   const autoCollapseNav = dev && viewport < minNavViewport
@@ -78,22 +86,21 @@ export function computeDevLayout(
       ? clampWidth(widths.nav ?? limits.nav.initial, navLimits.min, navLimits.max)
       : 0
   const available = viewport - nav
+  const rightKey = inspector ? 'inspector' : 'browser'
   const rightRange =
-    mode === 'split' && !compact
-      ? { min: limits.browser.min, max: Math.min(limits.browser.max, available - minThread) }
-      : mode === 'inspector' && !compact
-        ? { min: limits.inspector.min, max: Math.min(limits.inspector.max, available - minThread) }
-        : null
+    (mode === 'split' || mode === 'inspector') && !compact
+      ? {
+          min: limits[rightKey].min,
+          max: Math.min(limits[rightKey].max, available - minThread),
+        }
+      : null
   const effectiveMode =
     compact && (mode === 'split' || mode === 'browser') ? 'compactBrowser' : mode
   let right = 0
   if (effectiveMode === 'compactBrowser') right = available
   else if (effectiveMode === 'browser') right = available - 52
   else if (rightRange) {
-    const preferred =
-      mode === 'split'
-        ? (widths.browser ?? available * 0.46)
-        : (widths.inspector ?? limits.inspector.initial)
+    const preferred = widths[rightKey] ?? (inspector ? limits.inspector.initial : available * 0.46)
     right = clampWidth(preferred, rightRange.min, rightRange.max)
   }
 
@@ -106,6 +113,7 @@ export function computeDevLayout(
     thread: available - right,
     right,
     navRange: nav > 0 ? navLimits : null,
+    rightKey: rightKey as DevWidth,
     rightRange,
   }
 }

@@ -66,10 +66,6 @@ export function useDevGeometry(scale: number, options: Options) {
     ...layout,
     variables,
     navResize: control('nav', layout.navRange, layout.nav),
-    rightResize: control(
-      options.mode === 'inspector' ? 'inspector' : 'browser',
-      layout.rightRange,
-      layout.right,
-    ),
+    rightResize: control(layout.rightKey, layout.rightRange, layout.right),
   }
 }

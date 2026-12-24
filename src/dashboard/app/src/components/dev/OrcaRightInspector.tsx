@@ -598,17 +598,17 @@ const RightInspectorContent: React.FC<OrcaRightInspectorProps> = ({
       {activeTab === 'files' && (
         <div className="flex-1 flex flex-col overflow-hidden">
           {/* Project Title + Action Icons */}
-          <div className="p-3 flex items-center justify-between flex-shrink-0">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-xs text-app tracking-wide truncate max-w-[180px]">
+          <div className="p-3 flex items-center justify-between gap-2 flex-shrink-0">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="font-semibold text-xs text-app tracking-wide truncate min-w-0 max-w-[180px]">
                 {currentProject.name}
               </span>
-              <span className="text-xs font-mono px-1.5 py-0.5 rounded-pill bg-app-surface text-app-muted border border-app">
+              <span className="max-w-[80px] shrink-0 truncate text-xs font-mono px-1.5 py-0.5 rounded-pill bg-app-surface text-app-muted border border-app">
                 {currentProject.branch}
               </span>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1">
               <Tooltip content="Upload folder or files">
                 <label
                   className="p-1 text-app-muted hover:text-app hover:bg-app-surface rounded-control cursor-pointer transition-colors"
