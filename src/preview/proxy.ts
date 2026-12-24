@@ -37,6 +37,67 @@ function previewTarget(target: string, external: boolean): string {
   return validated
 }
 
+/** Also the form JSON writes inside a script: `https:\/\/site`. */
+function ownAddress(text: string, origin: string, proxyOrigin: string): string {
+  const escaped = (value: string) => value.replaceAll('/', '\\/')
+  const swap = (body: string, from: string, to: string) =>
+    body.replace(
+      new RegExp(
+        `(?<![?&][\\w.-]{1,40}=)${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w.:@-])`,
+        'gi',
+      ),
+      () => to,
+    )
+  return swap(swap(text, origin, proxyOrigin), escaped(origin), escaped(proxyOrigin))
+}
+
+/**
+ * Module scripts, fonts and `fetch` go through CORS: a page naming its own origin in full
+ * (WordPress, Laravel) would have them blocked, as the page lives at the proxy's address.
+ * Images and links work from there and keep the real address.
+ */
+function ownAssetsThroughProxy(html: string, page: URL, proxyOrigin: string): string {
+  const reroute = (name: string) => ({
+    element(element: HTMLRewriterTypes.Element) {
+      const value = element.getAttribute(name)?.trim()
+      if (!value || !URL.canParse(value, page)) return
+      const url = new URL(value, page)
+      if (url.origin !== page.origin) return
+      if (/^(https?:)?\/\//i.test(value))
+        element.setAttribute(name, proxyOrigin + url.pathname + url.search + url.hash)
+      // The file behind it may be rewritten too.
+      element.removeAttribute('integrity')
+    },
+  })
+  let inline = ''
+  return new HTMLRewriter()
+    .on('base[href]', reroute('href'))
+    .on('script[src]', reroute('src'))
+    .on('link[rel~="stylesheet" i][href]', reroute('href'))
+    .on('link[rel~="modulepreload" i][href]', reroute('href'))
+    .on('link[rel~="preload" i][crossorigin][href]:not([as="image" i])', reroute('href'))
+    .on('script:not([src]):not([type="application/ld+json"]), style', {
+      text(chunk) {
+        inline += chunk.text
+        if (!chunk.lastInTextNode) {
+          chunk.remove()
+          return
+        }
+        chunk.replace(ownAddress(inline, page.origin, proxyOrigin), { html: true })
+        inline = ''
+      },
+    })
+    .transform(html)
+}
+
+function rewritableAsset(type: string | null): boolean {
+  return (
+    !!type &&
+    /^(text\/css|(text|application)\/(x-)?javascript)\b/i.test(type) &&
+    !/charset=(?!"?utf-8)/i.test(type)
+  )
+}
+
 export async function startPreviewProxy(
   target: string,
   { external = false }: { external?: boolean } = {},
@@ -146,7 +207,10 @@ export async function startPreviewProxy(
             }
         }
         if (response.headers.get('content-type')?.includes('text/html') && req.method !== 'HEAD') {
-          const html = await response.text()
+          const source = await response.text()
+          const html = external
+            ? ownAssetsThroughProxy(source, destination, incoming.origin)
+            : source
           const script = `<script>window.__orchestosStatus=${response.status};${external ? `window.__orchestosUpstream=${JSON.stringify(origin)};` : ''}</script><script src="/__orchestos/picker.js"></script>`
           const injected = /<\/head\s*>/i.test(html)
             ? html.replace(/<\/head\s*>/i, `${script}$&`)
@@ -154,6 +218,26 @@ export async function startPreviewProxy(
           resultHeaders.delete('content-length')
           resultHeaders.delete('content-encoding')
           return new Response(injected, { status: response.status, headers: resultHeaders })
+        }
+        if (
+          external &&
+          response.status === 200 &&
+          req.method === 'GET' &&
+          rewritableAsset(response.headers.get('content-type'))
+        ) {
+          const bytes = await response.arrayBuffer()
+          let text: string
+          try {
+            text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+          } catch {
+            return new Response(bytes, { status: 200, headers: resultHeaders })
+          }
+          resultHeaders.delete('etag')
+          resultHeaders.delete('accept-ranges')
+          return new Response(ownAddress(text, origin, incoming.origin), {
+            status: 200,
+            headers: resultHeaders,
+          })
         }
         return new Response(response.body, { status: response.status, headers: resultHeaders })
       } catch {

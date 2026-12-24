@@ -93,6 +93,8 @@ Movidos desde `PLAN.md` el 2026-12-13.
     externo pide compresión (1–4 s) y `idleTimeout` 120 s. En vivo (Playwright, HOME temporal): GitHub, Google →
     `https://www.google.com/`, example.com y localhost con contenido; enlace interno de GitHub con dirección sin
     puerto; selector sobre GitHub; host inexistente → aviso + Open in browser (`docs/done/evidence/VIS.5/`).
+    Corregido 12-24 (reporte de Carlos, beevrac.fr en blanco): un sitio que escribe su propia dirección completa cargaba sus scripts por CORS
+    y Chrome los bloqueaba; el proxy la reescribe en scripts, CSS e importmaps. En vivo: beevrac.fr y wordpress.org sin errores.
     Ejecutado por: sonnet (criterio-alt, VIS.5) + gpt-6.1-sol (criterio, VIS.5.1) + claude-opus-5-5 · qa:
     gpt-6.1-sol (3 defectos) + sonnet (retarget a red local), corregidos. `test:coverage` 3557/0
 - [x] **VIS.6 — Browser y Settings, edición visual de punta a punta.** Carlos, 12-12, GO al spec y guía visual

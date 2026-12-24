@@ -322,3 +322,59 @@ test('USO.113: a ninth site does not close the proxy of the first one', async ()
     for (const site of sites) site.stop(true)
   }
 })
+
+test('an external page that names its own origin in full gets its scripts and fonts through the proxy', async () => {
+  const target = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch(req) {
+      const { origin, host, pathname } = new URL(req.url)
+      if (pathname === '/site.css')
+        return new Response(`@font-face{src:url(${origin}/a.woff2)}`, {
+          headers: { 'content-type': 'text/css' },
+        })
+      if (pathname === '/latin.css')
+        return new Response(new Uint8Array([0x22, 0xe9, 0x22]), {
+          headers: { 'content-type': 'text/css' },
+        })
+      if (pathname === '/app.js')
+        return new Response(
+          `const base="${origin}/build/",home="${origin}",other="${origin}0/x",to="https://cdn.example/?to=${origin}/p"`,
+          {
+            headers: { 'content-type': 'text/javascript; charset=utf-8' },
+          },
+        )
+      return new Response(
+        `<head><script type="importmap">{"imports":{"x":"${origin.replaceAll('/', '\\/')}\\/x.js"}}</script>
+        <script type="module" src="${origin}/app.js?v=1" integrity="x"></script>
+        <link rel="modulepreload" href="//${host}/chunk.js"><link rel="stylesheet" href="${origin}/site.css">
+        <link rel="canonical" href="${origin}/"><script src="https://cdn.example/lib.js" integrity="y"></script>
+        </head><a href="${origin}/about">About</a>`,
+        { headers: { 'content-type': 'text/html' } },
+      )
+    },
+  })
+  stops.push(() => target.stop(true))
+  const own = target.url.origin
+  const proxy = await startPreviewProxy(target.url.href, { external: true })
+  stops.push(proxy.stop)
+  const html = await (await fetch(proxy.url)).text()
+  expect(html).toContain(`<script type="module" src="${proxy.url}/app.js?v=1">`)
+  expect(html).toContain(`href="${proxy.url}/chunk.js"`)
+  expect(html).toContain(`href="${proxy.url}/site.css"`)
+  expect(html).toContain(`<link rel="canonical" href="${own}/">`)
+  expect(html).toContain('<script src="https://cdn.example/lib.js" integrity="y">')
+  expect(html).toContain(`<a href="${own}/about">`)
+  const css = await (await fetch(`${proxy.url}/site.css`)).text()
+  expect(css).toBe(`@font-face{src:url(${proxy.url}/a.woff2)}`)
+  const latin = await (await fetch(`${proxy.url}/latin.css`)).arrayBuffer()
+  expect([...new Uint8Array(latin)]).toEqual([0x22, 0xe9, 0x22])
+  const script = await (await fetch(`${proxy.url}/app.js`)).text()
+  expect(script).toBe(
+    `const base="${proxy.url}/build/",home="${proxy.url}",other="${own}0/x",to="https://cdn.example/?to=${own}/p"`,
+  )
+  expect(html).toContain(`{"imports":{"x":"${proxy.url.replaceAll('/', '\\/')}\\/x.js"}}`)
+  const local = await startPreviewProxy(target.url.href)
+  stops.push(local.stop)
+  expect(await (await fetch(local.url)).text()).toContain(`src="${own}/app.js?v=1"`)
+})
