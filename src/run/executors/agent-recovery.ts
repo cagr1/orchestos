@@ -131,7 +131,7 @@ export async function recoverAgentTurn<T>({
       return { ...result, sessionId, usage }
     }
     if (result.kind === 'failed' || (result.kind === 'expired' && replacedSession)) {
-      if (retried) failedRecoveryUsage.set(result.error, usage)
+      if (retried || measured) failedRecoveryUsage.set(result.error, usage)
       throw result.error
     }
     if (result.kind === 'expired') {

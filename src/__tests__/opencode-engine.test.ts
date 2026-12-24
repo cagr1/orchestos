@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { continueTurnPrompt } from '../prompts/run-text.ts'
 import { _resetOpencodeCatalog, registerNativeOpencodeModels } from '../router/opencode-catalog.ts'
+import { recoveryUsageFor } from '../run/executors/agent-recovery.ts'
 import {
   buildOpencodeChatArgs,
   ExecutorOpencodeError,
@@ -742,7 +743,15 @@ describe('VER.5.4 — opencode run reanuda la sesión anterior', () => {
 
   it('un error de sesión con trabajo ya hecho no repite la tarea', async () => {
     spawnSequence({}, { stdout: answer, stderr: 'tool: session not found', exit: 1 }, {})
-    const { commands } = await run('ver54-began')
+    await expect(run('ver54-began')).rejects.toThrow('session not found')
+    expect(spawnCalls).toHaveLength(2)
+  })
+
+  it('terminada sin texto y con salida 1: no se repite la tarea', async () => {
+    const finish = stepFinish(0.001, 5, 1)
+    const stopped = { ...finish, part: { ...finish.part, reason: 'stop' } }
+    spawnSequence({}, { stdout: ndjson(stopped), exit: 1 })
+    const { commands } = await run('ver54-answered')
     expect(commands).toHaveLength(2)
   })
 
@@ -752,5 +761,54 @@ describe('VER.5.4 — opencode run reanuda la sesión anterior', () => {
     expect(commands).toHaveLength(3)
     expect(commands[2]).not.toContain('--session')
     expect(commands[2]![1]).toContain('Task: G.5 opencode engine test')
+  })
+})
+
+describe('opencode run que termina con error', () => {
+  const failed = {
+    type: 'error',
+    error: { type: 'provider.quota', message: 'Usage limit reached' },
+  }
+  const step = (reason: string) => ({
+    type: 'step_finish',
+    part: { type: 'step-finish', reason, cost: 0.02, tokens: { input: 30, output: 4 } },
+  })
+  const chat = (exit: number, ...events: object[]) => {
+    Bun.spawn = (() => ({
+      ...makeMockProc(ndjson(...events)),
+      exited: Promise.resolve(exit),
+    })) as any
+    return runOpencodeChat(tmpdir(), '', 'hello', undefined)
+  }
+
+  it('un error tras un paso completo falla con su motivo e informa el gasto', async () => {
+    const error = await chat(1, step('tool-calls'), failed).catch((e) => e)
+    expect(error).toBeInstanceOf(Error)
+    expect(error.message).toBe('Usage limit reached')
+    expect(recoveryUsageFor(error)).toEqual({
+      inputTokens: 30,
+      outputTokens: 4,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      usd: 0.02,
+    })
+  })
+
+  it('un paso a medias al fallar deja el gasto como parcial', async () => {
+    const started = { type: 'step_start', part: { type: 'step-start' } }
+    const error = await chat(1, step('tool-calls'), started, failed).catch((e) => e)
+    expect(recoveryUsageFor(error)).toMatchObject({ usd: 0.02, usagePartial: true })
+  })
+
+  it('un error sin ningún paso dice el motivo del CLI', async () => {
+    await expect(chat(1, failed)).rejects.toThrow('Usage limit reached')
+  })
+
+  it('una salida con error a mitad del trabajo falla', async () => {
+    await expect(chat(137, step('tool-calls'))).rejects.toThrow('exited with code 137')
+  })
+
+  it('una respuesta final ya dada se conserva', async () => {
+    await expect(chat(1, failed, step('stop'))).resolves.toMatchObject({ usd: 0.02 })
   })
 })

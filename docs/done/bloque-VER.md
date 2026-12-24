@@ -162,6 +162,9 @@ Movidos desde `PLAN.md` el 2026-12-13.
   Gate en vivo: OpenCode real, cinco casos; el reintento recuerda una palabra que la corrección no repite — `docs/done/evidence/VER.5.4-live.json`.
   `qa` (gpt-6.2-sol): 4 hallazgos, 2 corregidos con test rojo→verde. Sin cambio, ya ocurrían sin reanudar: un `run` que sale con error tras un paso
   completo cuenta como hecho, y un primer intento fallido no informa su gasto. Descartado: sesión borrada entre la comprobación y el uso.
+  Corregido 12-24: un `run` con error falla con el motivo del CLI, salvo que ya diera su respuesta final (`reason: stop`), y el intento fallido
+  informa su gasto en todos los motores. OpenCode 2.6.7 real: error → evento `error` y salida 1; corrida buena → `stop` y salida 0. `qa`: 2
+  hallazgos, 2 corregidos con test rojo→verde. Ejecutado por: claude-opus-5-6
   Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6
 
 - [x] **VER.5 — Medir: recall del verificador y escapes.** (Cerrado 2026-12-23; D1 a, D2 a, D3 a) (a) `scripts/norte/seed.mjs <proyecto>` rompe copias a propósito y

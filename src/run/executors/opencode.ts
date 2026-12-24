@@ -151,6 +151,7 @@ const opencodeEventSchema = z.object({
   part: z
     .object({
       type: z.string().optional(),
+      reason: z.string().optional().catch(undefined),
       cost: z.number().optional().catch(undefined),
       tokens: z
         .object({
@@ -171,6 +172,19 @@ const opencodeEventSchema = z.object({
     .optional()
     .catch(undefined),
 })
+
+const reportedErrorSchema = z.object({
+  message: z.string().optional().catch(undefined),
+  data: z.object({ message: z.string() }).optional().catch(undefined),
+})
+
+function reportedErrorText(error: unknown): string | undefined {
+  if (!error) return undefined
+  const parsed = reportedErrorSchema.safeParse(error)
+  return (
+    (parsed.success && (parsed.data.message || parsed.data.data?.message)) || JSON.stringify(error)
+  )
+}
 
 // -- subprocess -------------------------------------------------------------
 
@@ -264,6 +278,7 @@ async function runOpencodeAttempt(
   let sessionId: string | undefined
   let reportedError: unknown
   let openStep = false
+  let answered = false
   let lineBuffer = ''
   const readLine = (line: string) => {
     if (!line.trim()) return
@@ -271,10 +286,17 @@ async function runOpencodeAttempt(
     if (!parsed.ok) return
     const event = parsed.data
     if (event.sessionID) sessionId ??= event.sessionID
-    if (event.type === 'error') reportedError = event.error
-    if (event.type === 'step_start') openStep = true
+    if (event.type === 'error') {
+      reportedError = event.error ?? { message: 'opencode reported an error' }
+      answered = false
+    }
+    if (event.type === 'step_start') {
+      openStep = true
+      answered = false
+    }
     if (event.part?.type === 'step-finish') {
       openStep = false
+      answered = event.part.reason === 'stop'
       samples.push(event.part)
     }
     for (const step of opencodeEventToStep(event)) {
@@ -311,7 +333,7 @@ async function runOpencodeAttempt(
     const exitCode = await proc.exited
     const stderr = await stderrDone
     const usage = measureOpencodeUsage(samples)
-    if (usage && timedOut && openStep) usage.usagePartial = true
+    if (usage && openStep) usage.usagePartial = true
     return {
       sessionId,
       usage,
@@ -320,7 +342,16 @@ async function runOpencodeAttempt(
       steps: samples.length,
       idleExpired: timedOut && !!idle,
       timedOut,
+      answered,
       exitCode,
+      // Con la respuesta final ya dada, un error anterior quedó superado y el código de salida no la invalida.
+      failure:
+        answered || timedOut
+          ? undefined
+          : (reportedErrorText(reportedError) ??
+            (exitCode === 0
+              ? undefined
+              : `opencode exited with code ${exitCode} before finishing${stderr.trim() ? `: ${stderr.trim().slice(-2000)}` : ''}`)),
       failureDetail: [reportedError && JSON.stringify(reportedError), stderr]
         .filter(Boolean)
         .join('\n'),
@@ -387,7 +418,7 @@ async function runOpencode(
         if (previous && !began) return { kind: 'expired', error: failure }
         throw failure
       }
-      const { usage, idleExpired, timedOut, exitCode, failureDetail } = ran
+      const { usage, idleExpired, timedOut, answered, exitCode, failure, failureDetail } = ran
       steps += ran.steps
       if (idleExpired) return { kind: 'idle', sessionId: ran.sessionId, usage }
       if (
@@ -398,7 +429,7 @@ async function runOpencode(
       ) {
         return { kind: 'expired', error: new ExecutorOpencodeError(failureDetail), usage }
       }
-      if (previous && !began && (exitCode !== 0 || !ran.steps))
+      if (previous && !began && !answered && (exitCode !== 0 || !ran.steps))
         return {
           kind: 'expired',
           error: new ExecutorOpencodeError(
@@ -406,6 +437,7 @@ async function runOpencode(
           ),
           usage,
         }
+      if (failure) return { kind: 'failed', error: new ExecutorOpencodeError(failure), usage }
       if (!ran.steps) {
         const message = timedOut
           ? `opencode timed out after ${options.timeoutMs}ms with no parseable output`
