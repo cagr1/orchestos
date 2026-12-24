@@ -1538,3 +1538,6 @@ Movidos desde `PLAN.md` el 2026-12-15.
   Corregido 12-24 (Carlos): Files, Diff e History no bajaban de 360 px si se abrían tras el Browser, y al recargar seguían así: usaban su ancho y su
   mínimo. Ahora tienen siempre los suyos (240 px), y a ese ancho sus botones no se salen. Gate en vivo: navegador real, `browser-tabs` 26/26 (sin el
   arreglo, 360 → rojo) y cinco flujos vecinos — `docs/done/evidence/USO.113-files-minimo.png`. Ejecutado por: claude-opus-5-6
+  Corregido 12-24 (Carlos): Terminal ya no abre además una pestaña en el centro; vive solo a la derecha y sigue viva al cambiar de herramienta u ocultar
+  ese lado. Al recargar con Terminal elegida vuelve una terminal nueva (antes, panel vacío). Se termina con `exit`. Gate en vivo: navegador real,
+  `dev-terminal` 19/19 y cinco flujos vecinos — `docs/done/evidence/USO.113-terminal.png`. Ejecutado por: claude-opus-5-6

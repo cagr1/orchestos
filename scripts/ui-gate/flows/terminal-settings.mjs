@@ -67,7 +67,6 @@ export default async function terminalSettings({
   })
   await toggle.click()
   const panel = page.getByRole('region', { name: 'Project terminal', includeHidden: true })
-  const tab = page.locator('[data-terminal-tab]')
   await step(
     'Terminal abre en la columna derecha',
     (await visible(panel)) && (await toggle.getAttribute('aria-selected')) === 'true',
@@ -327,8 +326,6 @@ export default async function terminalSettings({
       localStorage.removeItem('orchestos-terminal')
       localStorage.removeItem('orchestos-appearance')
     })
-    await tab.hover()
-    await page.getByRole('button', { name: 'Close tab Terminal', exact: true }).click()
   }
 
   // The active tab and the right panel use different frames: the terminal carries its own tone.

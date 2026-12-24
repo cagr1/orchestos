@@ -74,9 +74,10 @@ export default async function devTerminal({ page, api, step, visible, cleanup, s
       sockets.push(tracked)
     }
   })
+  const center = page.locator('[data-dev-session-tabs] [role="tab"]')
+  const centerBefore = await center.allInnerTexts()
   await toggle.click()
   const panel = page.getByRole('region', { name: 'Project terminal', includeHidden: true })
-  const tab = page.locator('[data-terminal-tab]')
   await step(
     'Terminal abre en la columna derecha',
     (await visible(panel)) && (await toggle.getAttribute('aria-selected')) === 'true',
@@ -88,6 +89,11 @@ export default async function devTerminal({ page, api, step, visible, cleanup, s
       const rect = el.getBoundingClientRect()
       return Math.abs(rect.width - area.width) < 2 && Math.abs(rect.height - area.height) < 2
     }),
+  )
+  await step(
+    'Terminal no añade una pestaña en el centro',
+    centerBefore.join('|') === (await center.allInnerTexts()).join('|'),
+    `${centerBefore.join('|')} -> ${(await center.allInnerTexts()).join('|')}`,
   )
   await page.waitForTimeout(2_000)
   const rows = panel.locator('.xterm-rows')
@@ -105,14 +111,13 @@ export default async function devTerminal({ page, api, step, visible, cleanup, s
   await page.keyboard.press('Enter')
   await step('al abrir, el foco está en el PTY y echo produce salida', await waitEcho('ui58-focus'))
   await shot('dev-terminal')
-  const terminalId = await tab.getAttribute('data-terminal-tab')
   const initialSocket = sockets.at(-1)
   const initialSocketCount = sockets.length
   await page.keyboard.press('Control+`')
   await step(
-    'Ctrl+` mantiene la misma pestaña activa sin duplicarla',
-    (await tab.count()) === 1 &&
-      (await tab.getAttribute('data-terminal-tab')) === terminalId &&
+    'Ctrl+` mantiene la misma terminal sin duplicarla',
+    (await panel.count()) === 1 &&
+      sockets.length === initialSocketCount &&
       (await toggle.getAttribute('aria-selected')) === 'true',
   )
   await page.getByRole('tab', { name: 'Files', exact: true }).click()
@@ -125,9 +130,7 @@ export default async function devTerminal({ page, api, step, visible, cleanup, s
   await page.keyboard.press('Control+`')
   await step(
     'Ctrl+` reactiva la misma terminal y conserva la salida',
-    (await visible(panel)) &&
-      (await tab.getAttribute('data-terminal-tab')) === terminalId &&
-      (await waitEcho('ui58-focus')),
+    (await visible(panel)) && (await waitEcho('ui58-focus')),
   )
   await shot('dev-terminal-return')
   await panel.locator('.xterm-helper-textarea').focus()
@@ -166,13 +169,25 @@ export default async function devTerminal({ page, api, step, visible, cleanup, s
     'Enter reabre la terminal y el PTY vuelve a responder',
     !(await reopen.isVisible()) && (await waitEcho(marker)),
   )
-  const liveSocket = sockets.at(-1)
-  await tab.hover()
-  await page.getByRole('button', { name: 'Close tab Terminal', exact: true }).click()
-  for (let i = 0; i < 20 && !liveSocket?.closed; i++) await page.waitForTimeout(100)
-  await step('cerrar la pestaña cierra el socket del PTY', !!liveSocket?.closed)
+  const side = page.getByRole('button', { name: 'Toggle right panel', exact: true })
+  await side.click()
+  await side.click()
   await step(
-    'cerrar la pestaña desmonta la terminal',
-    (await panel.count()) === 0 && (await tab.count()) === 0,
+    'ocultar y mostrar el lado derecho conserva la terminal y su salida',
+    (await visible(panel)) && !sockets.at(-1).closed && (await waitEcho(marker)),
+  )
+  const beforeReload = sockets.length
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Dev', exact: true }).click()
+  await panel.waitFor()
+  await page.waitForTimeout(2_000)
+  await panel.locator('.xterm-helper-textarea').focus()
+  await page.keyboard.type('echo ui58-reload')
+  await page.keyboard.press('Enter')
+  await step(
+    'al recargar con Terminal elegida vuelve una terminal que responde, sin pestaña central',
+    sockets.length > beforeReload &&
+      (await waitEcho('ui58-reload')) &&
+      !(await center.allInnerTexts()).includes('Terminal'),
   )
 }

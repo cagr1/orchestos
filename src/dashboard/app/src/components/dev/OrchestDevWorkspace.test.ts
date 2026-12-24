@@ -290,7 +290,6 @@ test('the non-coding Dev view hides code tabs without changing the saved selecti
     tabs: [
       { type: 'diff', id: 'diff:a', path: 'a', pinned: true },
       { type: 'file', id: 'file:a', path: 'a', pinned: true },
-      { type: 'terminal', id: 'terminal' },
       { type: 'process', id: 'process', command: 'bun dev' },
       { type: 'session', id: agent.id },
       { type: 'new', id: 'new' },
@@ -306,9 +305,10 @@ test('the non-coding Dev view hides code tabs without changing the saved selecti
     expect(visibleSessionTabs(state, codes)).toBe(state)
     expect(visibleSessionTabs(state, codes).activeId).toBe('file:a')
   }
-  expect(visibleSessionTabs({ tabs: state.tabs.slice(0, 4), activeId: 'terminal' }, false)).toEqual(
-    { tabs: [], activeId: null },
-  )
+  expect(visibleSessionTabs({ tabs: state.tabs.slice(0, 3), activeId: 'process' }, false)).toEqual({
+    tabs: [],
+    activeId: null,
+  })
   expect(visibleSessionTabs({ ...state, activeId: 'new' }, false).activeId).toBe('new')
 })
 

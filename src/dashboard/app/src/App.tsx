@@ -149,7 +149,6 @@ import {
   emptySessionTabs,
   openNewTab,
   openSessionTab,
-  openTerminalTab,
   persistedDevTabs,
   readSessionTabs,
   refreshSessionTabs,
@@ -306,6 +305,14 @@ export default function App() {
   const navOverlay = mode === 'dev' && geometry.autoCollapseNav
   const navOpen = geometry.nav > 0 || (navOverlay && overlayNavOpen)
   const rightVisible = mode === 'dev' && geometry.right > 0
+  // Una terminal abierta sigue viva aunque se mire otra herramienta u otro proyecto.
+  const [openTerminals, setOpenTerminals] = useState<Set<string>>(() => new Set())
+  useEffect(() => {
+    if (!rightVisible || rightTool !== 'terminal' || !currentProjectId) return
+    setOpenTerminals((open) =>
+      open.has(currentProjectId) ? open : new Set(open).add(currentProjectId),
+    )
+  }, [rightVisible, rightTool, currentProjectId])
   useEffect(() => {
     if (!devMounted || !currentProjectId || visitedDevProjects.has(currentProjectId)) return
     setVisitedDevProjects((visited) => new Set(visited).add(currentProjectId))
@@ -430,13 +437,9 @@ export default function App() {
                 }
               })(),
             )
-            if (!live?.tabs.some((tab) => tab.type === 'terminal' || tab.type === 'process'))
-              return restored
+            if (!live?.tabs.some((tab) => tab.type === 'process')) return restored
             const tabs = live.tabs.filter(
-              (tab) =>
-                tab.type === 'terminal' ||
-                tab.type === 'process' ||
-                restored.tabs.some((item) => item.id === tab.id),
+              (tab) => tab.type === 'process' || restored.tabs.some((item) => item.id === tab.id),
             )
             return {
               tabs,
@@ -556,9 +559,6 @@ export default function App() {
       }
     }
     updateDevTabs(projectId, (tabs) => closeSessionTab(tabs, id))
-    if (id.startsWith('terminal:') && devTools[projectId] === 'terminal') {
-      setDevTools((selected) => ({ ...selected, [projectId]: 'files' }))
-    }
   }
   const failedSessionIds = useRef(new Set<string>())
   const [seenFailureIds, setSeenFailureIds] = useState(() => new Set<string>())
@@ -1121,12 +1121,6 @@ export default function App() {
       setRightWorkspaces((opened) => ({ ...opened, [activeProjectId]: true }))
     }
     setDevTools((selected) => ({ ...selected, [activeProjectId]: tool }))
-    if (tool === 'terminal') {
-      updateDevTabs(currentProject.id, (tabs) => ({
-        ...openTerminalTab(tabs),
-        activeId: tabs.activeId,
-      }))
-    }
   }
   const toggleRightSide = () => {
     if (!rightVisible || !rightItem) {
@@ -2449,7 +2443,6 @@ export default function App() {
     const tab = activeDevTabs.tabs.find((tab) => tab.id === id)
     if (tab?.type === 'session') void handleSelectAgent(id, activeProjectId)
     else {
-      if (tab?.type === 'terminal') selectDevTool('terminal')
       updateDevTabs(activeProjectId, (tabs) => ({ ...tabs, activeId: id }))
     }
   }
@@ -2940,13 +2933,6 @@ export default function App() {
                       dirtyFileTabs={dirtyFileTabs}
                       projectId={activeProjectId}
                       onSelect={(id) => {
-                        if (
-                          activeDevTabs.tabs.some((tab) => tab.id === id && tab.type === 'terminal')
-                        ) {
-                          flushSync(() => selectDevTab(id))
-                          focusRightTerminal()
-                          return
-                        }
                         flushSync(() => {
                           if (compactBrowser) {
                             handleDevLayoutChangeWithoutFocus('split')
@@ -3050,7 +3036,6 @@ export default function App() {
                     {activeDevTab &&
                     activeDevTab.type !== 'diff' &&
                     activeDevTab.type !== 'file' &&
-                    activeDevTab.type !== 'terminal' &&
                     activeDevTab.type !== 'process' &&
                     activeAgent?.agent !== 'opencode' &&
                     currentProject &&
@@ -3207,7 +3192,8 @@ export default function App() {
                     if (!project) return null
                     const selectedProject = project.id === currentProjectId
                     const visible = selectedProject && rightVisible
-                    const shell = devTabs[project.id]?.tabs.find((tab) => tab.type === 'terminal')
+                    const terminalOpen =
+                      openTerminals.has(project.id) || (visible && rightTool === 'terminal')
                     return (
                       <div
                         key={project.id}
@@ -3322,9 +3308,8 @@ export default function App() {
                               }
                               className="flex h-full flex-col"
                             >
-                              {shell && (
+                              {terminalOpen && (
                                 <OpenCodeTerminal
-                                  key={shell.id}
                                   projectId={project.id}
                                   kind="shell"
                                   focusOnMount={false}

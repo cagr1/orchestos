@@ -151,11 +151,9 @@ export function DevSessionTabs({
               ? `${tab.path.split('/').pop()}${tab.type === 'diff' ? ' (diff)' : ''}`
               : tab.type === 'process'
                 ? tab.command.slice(0, 40)
-                : tab.type === 'terminal'
-                  ? 'Terminal'
-                  : tab.type === 'new'
-                    ? 'New session'
-                    : (session?.name ?? 'Session')
+                : tab.type === 'new'
+                  ? 'New session'
+                  : (session?.name ?? 'Session')
           const indicator =
             tab.type === 'session' ? agentIndicator(tab.id, session?.status, agentStatuses) : 'idle'
           const tooltip = tab.type === 'file' || tab.type === 'diff' ? tab.path : title
@@ -178,7 +176,6 @@ export function DevSessionTabs({
               data-file-tab={tab.type === 'file' ? tab.path : undefined}
               data-diff-tab={tab.type === 'diff' ? tab.path : undefined}
               data-process-tab={tab.type === 'process' ? tab.id : undefined}
-              data-terminal-tab={tab.type === 'terminal' ? tab.id : undefined}
               data-new-session-tab={tab.type === 'new' ? tab.id : undefined}
               onClick={() => onSelect(tab.id)}
               onDoubleClick={() => {
@@ -187,7 +184,7 @@ export function DevSessionTabs({
               }}
               className={`flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 pr-8 text-left text-xs whitespace-nowrap ${(tab.type === 'file' || tab.type === 'diff') && !tab.pinned ? 'italic' : ''}`}
             >
-              {tab.type === 'terminal' || tab.type === 'process' ? (
+              {tab.type === 'process' ? (
                 <SquareTerminal size={14} />
               ) : tab.type === 'diff' ? (
                 <GitCompare size={14} className="text-app-accent" />
