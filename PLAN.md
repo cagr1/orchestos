@@ -34,6 +34,9 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     test, la graduación (`src/instincts/graduate.ts`) propone un test o regla de lint en el repo del usuario, con su aprobación. Guía, no veta: el
     fallo vuelve al agente en sesión, se puede desactivar y lleva su origen. La línea en texto queda para lo que no se puede ejecutar. Condición:
     suficientes firmas reales repetidas (LRN.1 F2). Spec antes de código.
+    **Medido 12-24, condición sin cumplir:** desde octubre, 1.051 corridas; en proyectos registrados, ningún check falló con la misma firma en 2
+    tareas (las repeticiones son de los gates propios), `escapes` está vacía y de 12 lecciones una sola cabe en un lint (`InventarioError`).
+    Se vuelve a medir tras NORTE.2.
 
 ### 4. Lo más difícil
 
