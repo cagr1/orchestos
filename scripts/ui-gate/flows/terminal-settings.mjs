@@ -330,4 +330,45 @@ export default async function terminalSettings({
     await tab.hover()
     await page.getByRole('button', { name: 'Close tab Terminal', exact: true }).click()
   }
+
+  // The active tab and the right panel use different frames: the terminal carries its own tone.
+  for (const theme of ['orchestos', 'graphite', 'carbon', 'light']) {
+    await page.evaluate((theme) => localStorage.setItem('orchestos-theme', theme), theme)
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: 'Dev', exact: true }).click()
+    await page
+      .getByRole('button', { name: new RegExp(`^${escaped}(?:\\s|$)`) })
+      .first()
+      .click()
+    await toggle.click()
+    const terminal = page.locator('section[aria-label="Project terminal"]:visible').first()
+    await terminal.locator('.xterm-rows').waitFor()
+    await terminal.getByRole('status').waitFor({ state: 'detached' })
+    const tones = await terminal.evaluate((section) => {
+      const canvas = document.createElement('canvas').getContext('2d')
+      const painted = (start) => {
+        for (let el = start; el; el = el.parentElement) {
+          const color = getComputedStyle(el).backgroundColor
+          if (color === 'transparent' || color === 'rgba(0, 0, 0, 0)') continue
+          canvas.fillStyle = color
+          canvas.fillRect(0, 0, 1, 1)
+          return [...canvas.getImageData(0, 0, 1, 1).data].join()
+        }
+      }
+      const screen = section.querySelector('.xterm-viewport')
+      return {
+        rim: painted(section.querySelector('.p-2')),
+        icons: painted(document.querySelector('[data-terminal-toggle]').parentElement),
+        screen: painted(screen),
+      }
+    })
+    await step(
+      `${theme}: el borde y los iconos tienen el tono de la terminal`,
+      tones.rim === tones.screen &&
+        tones.icons === tones.screen &&
+        (await page.evaluate(() => document.documentElement.dataset.theme)) === theme,
+      JSON.stringify(tones),
+    )
+    await shot(`tone-${theme}`)
+  }
 }

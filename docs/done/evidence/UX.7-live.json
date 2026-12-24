@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "ux.7",
+  "command": "bun run ui:gate terminal-settings",
+  "exitCode": 0,
+  "startedAt": "2026-12-24T16:01:07.656Z",
+  "finishedAt": "2026-12-24T16:01:29.180Z",
+  "head": "ab39e839dc9516fa3505ab82c6c08ca75bf3dbef",
+  "runsExported": 0
+}

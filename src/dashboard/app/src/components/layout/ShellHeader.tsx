@@ -41,6 +41,8 @@ interface ShellHeaderProps {
   /** The Browser's page tabs share this row; without a fixed width they take what the session tabs leave. */
   rightTabs?: boolean
   rightTools?: React.ReactNode
+  /** The open tool paints the lighter surface, so its icon row matches it. */
+  rightSurface?: boolean
 }
 
 export const ShellHeader: React.FC<ShellHeaderProps> = ({
@@ -53,6 +55,7 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
   rightResize,
   rightTabs = false,
   rightTools,
+  rightSurface,
 }) => {
   const navCollapsed = !!onToggleLeftSidebar && !navOpen
   return (
@@ -119,7 +122,7 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
         />
       )}
       <div
-        className={`relative flex h-full items-center px-2 ${rightTabs && !rightResize ? 'min-w-0 flex-1' : 'shrink-0'} ${!rightResize && panelSurface && !rightTabs ? 'bg-app-surface' : 'bg-app-bg'}`}
+        className={`relative flex h-full items-center px-2 ${rightTabs && !rightResize ? 'min-w-0 flex-1' : 'shrink-0'} ${rightSurface || (!rightResize && panelSurface && !rightTabs) ? 'bg-app-surface' : 'bg-app-bg'}`}
         style={rightResize ? { width: 'var(--dev-right-width)' } : undefined}
       >
         {rightResize && <ResizeSeparator side="right" control={rightResize} />}

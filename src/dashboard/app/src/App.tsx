@@ -2779,6 +2779,7 @@ export default function App() {
           panelSurface={mode !== 'settings'}
           rightResize={mode === 'dev' ? geometry.rightResize : undefined}
           rightTabs={rightVisible && rightTool === 'browser'}
+          rightSurface={mode === 'dev' && rightVisible && rightTool === 'terminal'}
           rightTools={
             mode === 'dev' &&
             currentProject && (

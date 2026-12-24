@@ -224,7 +224,7 @@ export function OpenCodeTerminal({
   return (
     <section
       className="flex-1 min-w-0 h-full flex flex-col overflow-hidden"
-      style={isShell ? undefined : { backgroundColor: OPENCODE_BLACK }}
+      style={{ backgroundColor: isShell ? 'var(--app-surface)' : OPENCODE_BLACK }}
       aria-label={isShell ? 'Project terminal' : 'OpenCode terminal'}
     >
       {isProcess && (

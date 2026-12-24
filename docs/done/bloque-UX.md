@@ -69,3 +69,9 @@
   proyecto no trae `project` y `handleServerLogs` salía sin hacer nada (`App.tsx`).
   Gate en vivo: `ui:gate vis6-server` 12/12, puesto al día con el panel derecho (fallaba desde UX.1b), `vis6-recents` 16/16, `browser-tabs` 23/23,
   `ux1c-unavailable` 4/4 — `docs/done/evidence/UX.6-live.json`. Sin revisor de otro proveedor. Ejecutado por: claude-opus-5-6
+
+- [x] **UX.7 — La terminal y su marco tienen un solo tono.** (Cerrado 2026-12-24; pedido de Carlos) Desde UX.1b la terminal vive en la columna derecha, más
+  oscura que ella, y se veía un borde. `OpenCodeTerminal.tsx` pinta su sección con `--app-surface` y la fila de iconos la iguala mientras está abierta
+  (`ShellHeader.tsx`, `rightSurface`). La pestaña de OpenCode sigue negra (USO.25).
+  Gate en vivo: `ui:gate terminal-settings` mide los tres tonos en los 4 temas (rojo con el código anterior: `8,12,20` contra `14,19,32`), `dev-terminal`,
+  `opencode-terminal`, `browser-tabs` y `ux1b-tools` verdes — `docs/done/evidence/UX.7-live.json`. Sin revisor de otro proveedor. Ejecutado por: claude-opus-5-6
