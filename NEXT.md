@@ -19,6 +19,9 @@ la etapa 3, proponerle a Carlos qué ítems borrar o pasar a `IDEAS.md`, con mot
 Cerrado 12-24: USO.114, inicio del Browser como el de Orca (`8894951f`); USO.115, terminal fija abajo (`69c9ca02`); USO.116, ventana real del anillo de
 contexto (`603333dc`); USO.117, chat con menos texto y más vida (`a43bc2e3`; Carlos aún no lo ha visto con un turno suyo en vivo). USO.118, el mensaje del Browser se lee
 sin selectores ni HTML en el hilo y en el título; el agente recibe todo (gate: `ui:gate browser-draw`). Abierto: el composer y Edit aún muestran el bloque.
+Reportes de Carlos, corregidos 12-24: con el Browser ampliado, el dibujo y los elementos señalados se envían juntos (`dd719ebf`); beevrac.fr y otros
+sitios que escriben su dirección completa ya cargan (`38970720`). El 4242 se cayó una vez tras un reinicio hecho por un agente: causa probable, no
+probada, heredar su sesión; se levanta con entorno limpio.
 
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
