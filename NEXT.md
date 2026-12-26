@@ -31,11 +31,10 @@ probada, heredar su sesión; se levanta con entorno limpio.
 Cerrado 12-26: PODA.2 (GO de Carlos), −4.282 líneas de tests que no protegían y vista de demostración; detalle en `docs/done/bloque-PODA.md`. Para PROC.7.1: el
 candado del árbol principal frenó un script que solo escribía en `/tmp` (falsa alarma, 12-26).
 
-## SIGUIENTE, antes que todo: CUPO.1 (Carlos, 12-26)
-Una tarea no puede comerse el cupo. `docs/specs/CUPO.1.md`; empieza por la prueba en rojo. Sesión nueva, con cupo renovado. No lanzar corridas largas,
-portfolios ni consultas a Astra hasta cerrarlo. Falta que Carlos elija el límite por tarea (propuesto: 15 puntos).
-
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
+**PRIMERO, antes que todo: CUPO.1** (Carlos, 12-26: "no puede volver a pasar nunca más"). Spec `docs/specs/CUPO.1.md`: empieza por la repetición del
+caso en rojo, con CLI falso. No lanzar corridas largas, imágenes, portfolios ni consultas a Astra hasta cerrarlo; antes de algo caro, decir el gasto y
+esperar el sí. **Después:** USO.74.2 si Carlos da el GO, terminar `portfolio-mateo` y repetir NORTE.2.
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 **El plan sigue completo y en su orden (Carlos, 12-22).** NORTE.2 es la prueba final, con su lista en `PLAN.md`; no salta ni aplaza nada.
@@ -49,13 +48,16 @@ portfolios ni consultas a Astra hasta cerrarlo. Falta que Carlos elija el límit
    desglose (`PRUEBA6-pedido.md`; referencia 34 min). Abierto: al recrear una tarea pausada, la vieja y la que dependía de ella quedan en el
    chat; criterio visual sin web "unverified"; `ui-gate ver2-live` sin corrida completa; contexto sin medir en `agentic` y Codex
    app-server; franja vacía si Codex solo edita; sin ver en vivo que una tarea recreada conserva el permiso (solo test).
-   **SIGUE: NORTE.2 con Carlos.** Falta su sí a la lista de 9 puntos de `PLAN.md` y qué web pide; proyecto nuevo y vacío en el 4242.
+   NORTE.2 corrido el 12-26 y no aprobado (8 y 9 no, 3 a medias); se repite tras CUPO.1.
 5. **2027-01-03, fin de la promo 2x:** avisar a Carlos y revertir el reparto (`~/.agent-method/roster.conf`).
 6. **Etapa 3:** VER.5 cerrado 12-23 (recall 4/10: no caza botones muertos ni textos sin criterio) → VER.5.7 cerrado 12-23 (recall 5/16) → VER.4.2 cerrado 12-23 (botones muertos: 4 de 6 y 4 de 12, 0 falsas alarmas) → VER.4.3 y VER.4 cerrados 12-24 (cada fallo con su captura) →
    VER.6.2 (antes LRN.2) medido 12-24: espera datos, sin firmas reales repetidas; se remide tras NORTE.2 (VER.6.1 cerrado 12-23). VER.5.4 y VER.5.6 cerrados 12-23. **Etapa 4:** UX.3 cerrado 12-23 (`654638cd`, `0637fa3a`, `2c1e8959`) → USO.66 cerrado 12-23. **Etapa 5:**
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes
+- **Límite de cupo por tarea (CUPO.1.3):** propuesto 15 puntos de la ventana de 5 h antes de preguntar. Falta su número.
+- **Deshacer cambios del chat (USO.74.2):** falta su GO para adelantarlo; sin él NORTE.2 no puede aprobar el punto 8.
+- **Pedidos visuales sin referencias:** que OrchestOS enseñe 2–3 heros antes de construir. Propuesto 12-26, falta su GO.
 - **Gates que ya fallaban en master (visto en USO.117, sin ítem):** `uso80-phases`, `restart-mid-run`, `chat-retry-report`, `aud25-ui`, `chat-task-undo`, `task-stop`.
 - **App de escritorio:** Carlos la quiere; propuesto paso 1 (Electron, solo su Mac) después de NORTE.2. Falta su sí para levantar la exclusión de `PLAN.md`.
 - **Aviso "OrchestOS … available":** tapa señalar, dibujar y opciones del Browser hasta cerrarlo. Propuesto a Carlos: abajo a la izquierda, sobre la
