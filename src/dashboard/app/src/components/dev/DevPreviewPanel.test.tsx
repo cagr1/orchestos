@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { Candidate } from '../../../../dev-server-candidate'
-import { deliverDrawing, drawResult, previewShot } from './DevPreviewPanel'
+import { drawingPick, drawResult, previewShot } from './DevPreviewPanel'
 import { DrawToolbar } from './DrawToolbar'
 
 test('preview screenshots require the iframe origin, source, PNG prefix and size limit', () => {
@@ -748,23 +748,21 @@ test('USO.112: a drawing result of the wrong shape is ignored', () => {
     expect(drawResult(data)).toBeNull()
 })
 
-test('USO.112: the block carries the real address and goes out without a failed image', async () => {
+test('USO.112: the note carries the real address and goes out without a failed image', async () => {
   const result = drawResult(drawMessage)
   if (!result) throw new Error('invalid fixture')
   const posted: string[] = []
-  const sent = await deliverDrawing(result, 'http://localhost:5173/', 'Fix', async (page) => {
+  const sent = drawingPick(result, 'http://localhost:5173/', async (page) => {
     posted.push(page.url)
     return new Blob(['png'])
   })
   expect(posted).toEqual([drawMessage.url])
-  expect(sent.images.map((file) => file.name)).toEqual(['drawing.png'])
-  expect(sent.block).toContain('**URL:** http://localhost:5173/shop?q=1')
-  const failed = await deliverDrawing(result, 'http://localhost:5173/', 'Fix', async () => {
+  expect(sent.drawing.url).toBe('http://localhost:5173/shop?q=1')
+  expect(await sent.capture).toBe(`data:image/png;base64,${btoa('png')}`)
+  const failed = drawingPick(result, 'http://localhost:5173/', async () => {
     throw new Error('502')
   })
-  expect(failed.images).toEqual([])
-  expect(failed.block).toContain('**Feedback:** Fix')
-  expect(failed.block).not.toContain('drawing.png')
+  expect(await failed.capture).toBeUndefined()
 })
 
 test('USO.112: the drawing bar names its tools and colours and marks the chosen ones', () => {
@@ -776,21 +774,19 @@ test('USO.112: the drawing bar names its tools and colours and marks the chosen 
       count={0}
       canUndo={false}
       busy={false}
-      note=""
-      menu={null}
-      addToChat={null}
+      canFinish={false}
       onTool={none}
       onColor={none}
       onUndo={none}
       onClear={none}
-      onNote={none}
+      onDone={none}
     />,
   )
   for (const name of ['Pen', 'Arrow', 'Rectangle', 'Ellipse', 'Text', 'Eraser', 'red', 'yellow'])
     expect(markup).toContain(`aria-label="${name}"`)
   expect(markup).toContain('aria-label="Arrow" aria-pressed="true"')
   expect(markup).toContain('aria-label="blue" aria-pressed="true"')
-  expect(markup).toContain('aria-label="What to change"')
+  expect(markup).toContain('>Done</button>')
 })
 
 test('USO.113: a server that starts opens its own tab and leaves the shown page alone', () => {

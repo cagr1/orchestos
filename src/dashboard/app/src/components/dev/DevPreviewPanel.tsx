@@ -13,21 +13,15 @@ import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { readBrowserSettings, removeRecentOrigin, useBrowserSettings } from '@/lib/browser-settings'
 import { localPreviewUrl } from '../../../../../preview/local-url'
-import type { ElementPayload } from '../../../../../preview/picker'
 import type { Candidate } from '../../../../dev-server-candidate'
-import { useAddToChatGroup } from './AddToChatGroup'
 import { AgentLiveView } from './AgentLiveView'
-import { type AddToChatTarget, addToChatTarget } from './add-to-chat-target'
+import type { BrowserNote } from './BrowserNoteEditor'
 import { BrowserStartPage } from './BrowserStartPage'
 import {
   type BrowserPick,
-  designFeedbackBlock,
   type FeedbackTarget,
   type PreviewAfterShot,
-  type SelectedElement,
   samePage,
-  selectionImage,
-  siteCount,
 } from './design-feedback'
 import { PreviewPage, type PreviewPageApi } from './PreviewPage'
 import {
@@ -48,7 +42,7 @@ import {
 } from './preview-tabs'
 import { normalizePreviewUrl } from './preview-url'
 
-export { deliverDrawing, drawResult, previewShot } from './PreviewPage'
+export { drawingPick, drawResult, previewShot } from './PreviewPage'
 
 const originOf = (address: string) => {
   try {
@@ -83,9 +77,7 @@ export function DevPreviewPanel({
   active = true,
   tabsSlot,
   pollIntervalMs = 1_000,
-  targets,
-  activeTargetId,
-  onAddToChat,
+  note,
   onOpenTerminal,
   onServerLogs,
   onOpenSettings,
@@ -101,9 +93,7 @@ export function DevPreviewPanel({
   /** Hueco de la fila superior para las pestañas; sin él van dentro del panel. */
   tabsSlot?: HTMLElement | null
   pollIntervalMs?: number
-  targets: AddToChatTarget[]
-  activeTargetId: string | null
-  onAddToChat?: (block: string, images: File[], targetId: string) => void
+  note?: BrowserNote
   onOpenTerminal?: () => void
   onServerLogs?: (server: DevServer) => void
   onOpenSettings?: () => void
@@ -173,7 +163,6 @@ export function DevPreviewPanel({
     [update],
   )
   const [down, setDown] = useState<string[]>([])
-  const [selections, setSelections] = useState<(SelectedElement & { id: string })[]>([])
   const captures = useRef(new Map<string, (dataUrl?: string) => void>())
   const [server, setServer] = useState<PreviewServer | null>(null)
   const [command, setCommand] = useState<string | null>(null)
@@ -536,22 +525,6 @@ export function DevPreviewPanel({
 
   const [live, setLive] = useState<{ url: string } | null>(null)
 
-  const addToChat = (chosen?: string) => {
-    const destination = addToChatTarget(targets, activeTargetId, chosen)
-    if (!destination || !onAddToChat) return
-    const images = selections.flatMap(({ dataUrl }, index) =>
-      dataUrl ? [selectionImage(dataUrl, index)] : [],
-    )
-    onAddToChat(designFeedbackBlock(selections), images, destination)
-    setSelections([])
-  }
-  const selectionChat = useAddToChatGroup({
-    targets,
-    activeTargetId,
-    canSend: !!onAddToChat,
-    onSend: addToChat,
-  })
-
   const showServerUrl = (address: string) => {
     const found = serverTarget(tabsRef.current, [address], 'active')
     if (!found) return
@@ -661,47 +634,6 @@ export function DevPreviewPanel({
     />
   )
 
-  const tray = selections.length > 0 && (
-    <div className="relative">
-      {selectionChat.menu}
-      <div className="max-h-60 overflow-auto rounded-control bg-app-surface border border-app shadow-2xl p-3 space-y-2">
-        {selections.map(({ element, feedback, id, dataUrl }, index) => (
-          <div key={id} className="flex items-center gap-2">
-            {dataUrl && (
-              <img src={dataUrl} alt="" className="h-8 max-w-16 rounded-control object-contain" />
-            )}
-            <span className="min-w-0 flex-1 truncate">{`<${element.tag}> ${element.text.slice(0, 40)}`}</span>
-            {siteCount(selections.map((item) => item.element.url)) > 1 && (
-              <span className="shrink-0 text-app-muted">{new URL(element.url).host}</span>
-            )}
-            <input
-              aria-label={`Feedback ${index + 1}`}
-              placeholder="What to change"
-              value={feedback}
-              className="min-w-0 flex-1 rounded-control border border-app bg-app-bg px-2 py-1 outline-none focus:border-app-accent"
-              onChange={(event) =>
-                setSelections((items) =>
-                  items.map((item, i) =>
-                    i === index ? { ...item, feedback: event.target.value } : item,
-                  ),
-                )
-              }
-            />
-            <button
-              type="button"
-              aria-label={`Remove element ${index + 1}`}
-              className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated"
-              onClick={() => setSelections((items) => items.filter((_, i) => i !== index))}
-            >
-              <X size={14} />
-            </button>
-          </div>
-        ))}
-        {selectionChat.group}
-      </div>
-    </div>
-  )
-
   const tabKeys = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
@@ -777,7 +709,7 @@ export function DevPreviewPanel({
       </button>
     </div>
   )
-  const marked = [...selections.map(({ id }) => id), ...(browserPickIds ?? [])].join(' ')
+  const marked = (browserPickIds ?? []).join(' ')
 
   return (
     <section className="@container relative flex flex-1 min-h-0 min-w-0 flex-col">
@@ -803,7 +735,7 @@ export function DevPreviewPanel({
                 }
                 startDisabled={!!starting || pending !== null}
                 empty={startPage(tab.id, shown)}
-                tray={shown ? tray : null}
+                note={shown ? note : undefined}
                 markedIds={marked}
                 captures={captures.current}
                 browserPickIds={browserPickIds}
@@ -838,14 +770,6 @@ export function DevPreviewPanel({
                 }
                 onStart={(retry) => void actOnServer('start', undefined, retry)}
                 onOpenTab={openPageTab}
-                onSelection={(element: ElementPayload) =>
-                  setSelections((items) => [...items, { id: element.id, element, feedback: '' }])
-                }
-                onShot={(id, dataUrl) =>
-                  setSelections((items) =>
-                    items.map((item) => (item.id === id ? { ...item, dataUrl } : item)),
-                  )
-                }
                 onBrowserPick={
                   onBrowserPick && ((pick) => onBrowserPick({ ...pick, tabId: tab.id }))
                 }
@@ -854,10 +778,6 @@ export function DevPreviewPanel({
                   onBrowserPageLoad && ((address) => onBrowserPageLoad(address, tab.id))
                 }
                 onOpenSettings={onOpenSettings}
-                addToChat={onAddToChat}
-                targets={targets}
-                activeTargetId={activeTargetId}
-                canSend={!!onAddToChat}
               />
             )
           })}

@@ -141,7 +141,7 @@ test('a drawing block keeps selectors readable and names the image only when the
     ],
     feedback: '',
   }
-  const block = drawingBlock({ ...drawing, image: true })
+  const block = drawingBlock({ ...drawing, image: 'drawing.png' })
   expect(block).toStartWith(
     '## Design feedback: /shop\n\n**URL:** http://localhost:5173/shop\n**Viewport:** 800×600 · scroll 120\n**Screenshot:** drawing.png (attached)\n**Feedback:** (none)',
   )
@@ -152,14 +152,29 @@ test('a drawing block keeps selectors readable and names the image only when the
     { selector: '#buy', url: 'http://localhost:5173/shop' },
   ])
   expect(visibleFeedback(block)).toBe('Bigger')
-  const noted = drawingBlock({ ...drawing, feedback: 'Start here\n\nNo gap', image: true })
+  const noted = drawingBlock({ ...drawing, feedback: 'Start here\n\nNo gap', image: 'drawing.png' })
   expect(visibleFeedback(`Look\n\n${noted}\n\nThanks`)).toBe(
     'Look\n\nStart here\n\nNo gap\n\nBigger\n\nThanks',
   )
-  const wordless = drawingBlock({ ...drawing, marks: drawing.marks.slice(0, 1), image: true })
+  const wordless = drawingBlock({
+    ...drawing,
+    marks: drawing.marks.slice(0, 1),
+    image: 'drawing.png',
+  })
   expect(visibleFeedback(wordless)).toBe('arrow · red')
   const picked = designFeedbackBlock([{ element, feedback: '' }])
   expect(visibleFeedback(`Make it blue\n\n${picked}`)).toBe('Make it blue\n\nbutton "Buy"')
   expect(visibleFeedback('**URL:** kept')).toBe('**URL:** kept')
-  expect(drawingBlock({ ...drawing, image: false })).not.toContain('drawing.png')
+  expect(drawingBlock({ ...drawing, image: undefined })).not.toContain('drawing.png')
+})
+
+test('a stroke never takes the picture of the element that follows it', () => {
+  const content =
+    '## Design feedback: /\n\n**URL:** http://a.test/\n**Screenshot:** drawing-1.png (attached)\n\n### 1. pen · red\n**Selector:** `#a`\n**Selector:** `#b`\n\n' +
+    '## Design feedback: /\n\n**URL:** http://a.test/\n\n### 1. h1 "Hi"\n**Selector:** `h1`\n**Screenshot:** element-2.png (attached)'
+  expect(feedbackSelectors(content).map(({ image }) => image)).toEqual([
+    undefined,
+    undefined,
+    'element-2.png',
+  ])
 })

@@ -245,46 +245,55 @@ export default async function browserTabs({ page, api, step, cleanup, shot }) {
     for (const [index, name] of ['A', 'B', 'C'].entries()) {
       await tabs.nth(index).click()
       await page.waitForTimeout(300)
-      await active.getByRole('button', { name: 'Select element', exact: true }).click()
+      const tool = active.getByRole('button', { name: 'Select element', exact: true })
+      if ((await tool.getAttribute('aria-pressed')) !== 'true') await tool.click()
       await frame.getByRole('heading', { name: `Heading ${name}` }).click()
+      const note = panel.getByRole('textbox', { name: 'Note' })
+      await note.waitFor({ timeout: 10_000 })
       await page.waitForTimeout(1_200)
+      await note.press('Enter')
     }
   }
   const named = (text) => sites.every(({ origin }) => text.includes(`${origin}/`))
 
+  const chips = page.locator('[data-browser-selection] > div')
+  const textarea = page.locator('[data-composer-region] textarea').first()
+  const sent = []
+  const capturePosts = () =>
+    page.route('**/api/**', async (route) => {
+      const body = route.request().postData() ?? ''
+      if (route.request().method() !== 'POST' || !named(body)) return route.fallback()
+      sent.push(body)
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
+    })
+
   // Chat and Browser side by side.
   await pickEach()
-  await shot('split-tray')
-  const rows = await panel.getByRole('button', { name: /^Remove element/ }).count()
-  await step('Dividido: una parte de cada pestaña en la bandeja', rows === 3, String(rows))
-  await panel.getByRole('button', { name: 'Add to chat', exact: true }).click()
-  const textarea = page.locator('[data-composer-region] textarea').first()
-  await page.waitForTimeout(500)
-  const draft = await textarea.inputValue()
-  await step('Dividido: un bloque con las tres URL', named(draft), draft.slice(0, 200))
-  await textarea.fill('')
-  // Five attachments fit in a message: the split draft must not stay for the next one.
-  const attached = page.getByRole('button', { name: 'Remove attachment' })
-  while (await attached.count()) await attached.first().click()
+  await shot('split-chips')
+  const rows = await chips.count()
+  await step('Dividido: una ficha de cada pestaña junto al mensaje', rows === 3, String(rows))
+  await step('Dividido: el borrador no lleva el bloque', (await textarea.inputValue()) === '')
+  await capturePosts()
+  await textarea.fill('Split them')
+  await textarea.press('Enter')
+  await page.waitForTimeout(3_000)
+  await step('Dividido: un solo mensaje con las tres URL', sent.length === 1, String(sent.length))
+  await page.unroute('**/api/**')
+  sent.length = 0
 
   // Browser expanded.
   await page.getByRole('button', { name: 'Expand', exact: true }).click()
   await page.waitForTimeout(500)
   await pickEach()
-  const chips = page.locator('[data-browser-selection] > div')
+  await page.locator('[data-dev-composer-toggle]').click()
+  await page.waitForTimeout(500)
   await step(
     'Ampliado: tres partes junto al mensaje',
     (await chips.count()) === 3,
     String(await chips.count()),
   )
   await shot('expanded-picks')
-  const sent = []
-  await page.route('**/api/**', async (route) => {
-    const body = route.request().postData() ?? ''
-    if (route.request().method() !== 'POST' || !named(body)) return route.fallback()
-    sent.push(body)
-    return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
-  })
+  await capturePosts()
   const composer = page.locator('[data-composer-region] textarea').first()
   await composer.fill('Join them')
   await composer.press('Enter')

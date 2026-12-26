@@ -23,10 +23,9 @@ import {
 } from '../../../../../preview/draw'
 import { localPreviewUrl } from '../../../../../preview/local-url'
 import type { ElementPayload } from '../../../../../preview/picker'
-import { useAddToChatGroup } from './AddToChatGroup'
-import { type AddToChatTarget, addToChatTarget } from './add-to-chat-target'
+import { type BrowserNote, BrowserNoteEditor } from './BrowserNoteEditor'
 import { DrawToolbar } from './DrawToolbar'
-import { type BrowserPick, drawingBlock, type FeedbackTarget, samePage } from './design-feedback'
+import { type BrowserPick, type Drawing, type FeedbackTarget, samePage } from './design-feedback'
 import type { PreviewTab } from './preview-tabs'
 import {
   normalizePreviewUrl,
@@ -96,31 +95,29 @@ export function drawResult(data: unknown): DrawResult | null {
   return result
 }
 
-/** The block goes out even when the image cannot be painted. */
-export async function deliverDrawing(
+const pngDataUrl = async (blob: Blob) => {
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return `data:image/png;base64,${btoa(binary)}`
+}
+
+/** The note goes out even when the image cannot be painted. */
+export function drawingPick(
   result: DrawResult,
   realUrl: string,
-  feedback: string,
   capture: (page: { url: string } & DrawResult['snapshot']) => Promise<Blob>,
-): Promise<{ block: string; images: File[] }> {
-  const images = await capture({ url: result.url, ...result.snapshot }).then(
-    (blob) => [new File([blob], 'drawing.png', { type: 'image/png' })],
-    () => [],
-  )
+): { drawing: Drawing; capture: Promise<string | undefined> } {
   const address = new URL(result.url)
   const real = new URL(realUrl)
   address.protocol = real.protocol
   address.host = real.host
   address.port = real.port
+  const { width, height, scroll } = result.snapshot
   return {
-    block: drawingBlock({
-      url: address.href,
-      snapshot: result.snapshot,
-      marks: result.marks,
-      feedback,
-      image: images.length > 0,
-    }),
-    images,
+    drawing: { url: address.href, snapshot: { width, height, scroll }, marks: result.marks },
+    capture: capture({ url: result.url, ...result.snapshot }).then(pngDataUrl, () => undefined),
   }
 }
 
@@ -151,7 +148,7 @@ export function PreviewPage({
   canStart,
   startDisabled,
   empty,
-  tray,
+  note,
   markedIds,
   captures,
   browserPickIds,
@@ -163,16 +160,10 @@ export function PreviewPage({
   onUnreachable,
   onStart,
   onOpenTab,
-  onSelection,
-  onShot,
   onBrowserPick,
   onBrowserPickMissing,
   onBrowserPageLoad,
   onOpenSettings,
-  addToChat,
-  targets,
-  activeTargetId,
-  canSend,
 }: {
   projectId: string
   tab: PreviewTab
@@ -184,8 +175,8 @@ export function PreviewPage({
   startDisabled: boolean
   /** Shown while the tab has no page. */
   empty: ReactNode
-  /** Parts waiting to be sent, stacked over the drawing bar. */
-  tray: ReactNode
+  /** The note being written, shown over this page. */
+  note?: BrowserNote
   markedIds: string
   captures: Map<string, (dataUrl?: string) => void>
   browserPickIds?: string[]
@@ -197,16 +188,10 @@ export function PreviewPage({
   onUnreachable: (down: boolean) => void
   onStart: (retry: () => void) => void
   onOpenTab: (url: string) => void
-  onSelection: (element: ElementPayload) => void
-  onShot: (id: string, dataUrl: string) => void
   onBrowserPick?: (pick: BrowserPick) => void
   onBrowserPickMissing?: (id: string) => void
   onBrowserPageLoad?: (url: string) => void
   onOpenSettings?: () => void
-  addToChat?: (block: string, images: File[], targetId: string) => void
-  targets: AddToChatTarget[]
-  activeTargetId: string | null
-  canSend: boolean
 }) {
   const [url, setUrl] = useState(tab.url)
   // The written address belongs to one load target; another one shows its own.
@@ -283,8 +268,6 @@ export function PreviewPage({
     onBrowserPick,
     onBrowserPickMissing,
     onBrowserPageLoad,
-    onSelection,
-    onShot,
     onOpenTab,
     onLocation,
   })
@@ -292,8 +275,6 @@ export function PreviewPage({
     onBrowserPick,
     onBrowserPickMissing,
     onBrowserPageLoad,
-    onSelection,
-    onShot,
     onOpenTab,
     onLocation,
   }
@@ -301,7 +282,6 @@ export function PreviewPage({
   const [drawTool, setDrawTool] = useState<DrawTool>('pen')
   const [drawColor, setDrawColor] = useState<DrawColor>(drawColors[0])
   const [drawn, setDrawn] = useState({ count: 0, canUndo: false })
-  const [note, setNote] = useState('')
   const [sendingDrawing, setSendingDrawing] = useState(false)
   const [drawError, setDrawError] = useState<string | null>(null)
   const drawRequest = useRef<{ id: string; resolve: (result: DrawResult | null) => void } | null>(
@@ -444,7 +424,6 @@ export function PreviewPage({
   const resetDrawing = useCallback(() => {
     setDrawing(false)
     setDrawn({ count: 0, canUndo: false })
-    setNote('')
     setDrawError(null)
     drawRequest.current?.resolve(null)
   }, [])
@@ -606,7 +585,6 @@ export function PreviewPage({
       const shot = previewShot(event, origin, iframe.current?.contentWindow ?? null)
       if (shot) {
         captures.get(shot.id)?.(shot.dataUrl)
-        pickCallbacks.current.onShot(shot.id, shot.dataUrl)
         return
       }
       if (event.data?.type === 'orchestos:pick-missing' && typeof event.data.id === 'string') {
@@ -669,10 +647,7 @@ export function PreviewPage({
             const timer = window.setTimeout(finish, 4200)
             captures.set(element.id, finish)
           })
-          pickerMode(false)
-          receivePick({ element: picked, capture })
-        } else {
-          pickCallbacks.current.onSelection(picked)
+          receivePick({ kind: 'element', id: element.id, element: picked, capture })
         }
       } catch {
         /* Ignore malformed URLs sent by the preview. */
@@ -681,9 +656,10 @@ export function PreviewPage({
     window.addEventListener('message', receive)
     return () => window.removeEventListener('message', receive)
   }, [proxyUrl, url, navigate, projectId, pickerMode, captures, setUnreachable])
-  const sendDrawing = async (chosen?: string) => {
-    const destination = addToChatTarget(targets, activeTargetId, chosen)
-    if (!destination || !addToChat || !proxyUrl || !url || drawRequest.current) return
+  const finishDrawing = async () => {
+    // The receiver of the click: the drawing belongs to the chat that was open then.
+    const receivePick = pickCallbacks.current.onBrowserPick
+    if (!receivePick || !proxyUrl || !url || drawRequest.current) return
     setSendingDrawing(true)
     setDrawError(null)
     const id = crypto.randomUUID()
@@ -697,27 +673,23 @@ export function PreviewPage({
       drawRequest.current = { id, resolve: finish }
       postDraw({ type: 'orchestos:draw-finish', requestId: id })
     })
+    setSendingDrawing(false)
     if (!result) {
       setDrawError('No drawing received')
-      setSendingDrawing(false)
       return
     }
-    // A stroke added while the image is painted would be cleared without being sent.
-    drawMode(false)
-    const sent = await deliverDrawing(result, url, note, (page) => capturePreview(projectId, page))
-    addToChat(sent.block, sent.images, destination)
+    // The strokes now live in the note; drawing mode stays on for the next one.
     postDraw({ type: 'orchestos:draw-clear' })
-    setNote('')
-    setSendingDrawing(false)
-    if (!sent.images.length) setDrawError('Image unavailable')
+    const part = drawingPick(result, url, (page) => capturePreview(projectId, page))
+    void part.capture.then((dataUrl) => {
+      if (!dataUrl) setDrawError('Image unavailable')
+    })
+    receivePick({ kind: 'drawing', id, ...part })
   }
-  const drawingChat = useAddToChatGroup({
-    targets,
-    activeTargetId,
-    canSend: canSend && drawn.count > 0 && !!proxyUrl,
-    busy: sendingDrawing,
-    onSend: (chosen) => void sendDrawing(chosen),
-  })
+  const closeNote = (close: () => void) => () => {
+    close()
+    iframe.current?.focus()
+  }
   apis.set(tab.id, {
     navigate,
     open,
@@ -821,12 +793,12 @@ export function PreviewPage({
             Live
           </span>
         )}
-        <Tooltip content="Select element">
+        <Tooltip content={onBrowserPick ? 'Select element' : 'Open a session'}>
           <button
             type="button"
             aria-label="Select element"
             aria-pressed={selecting}
-            disabled={!proxyUrl || !!unavailable || !!live}
+            disabled={!onBrowserPick || !proxyUrl || !!unavailable || !!live}
             onClick={() => pickerMode(!selecting)}
             className={`inline-flex items-center p-1 rounded-control hover:bg-app-surface disabled:opacity-50 @max-[280px]:hidden ${selecting ? 'text-app-accent' : 'text-app-muted hover:text-app'}`}
           >
@@ -1088,24 +1060,36 @@ export function PreviewPage({
         ) : (
           empty
         )}
-        {active && (tray || drawing || drawn.count > 0 || drawError) && (
+        {active && note && (
+          <BrowserNoteEditor
+            key={note.pick.id}
+            {...note}
+            onSave={closeNote(note.onSave)}
+            onCancel={closeNote(note.onCancel)}
+            frame={iframe}
+            // The rect belongs to the page it was pointed at.
+            rect={
+              note.pick.kind === 'element' && note.pick.tabId === tab.id && !note.pick.missing
+                ? note.pick.element.rect
+                : undefined
+            }
+          />
+        )}
+        {active && (drawing || drawn.count > 0 || drawError) && (
           <div className="absolute bottom-[calc(0.75rem+var(--browser-composer-cover,0px))] right-3 left-3 z-10 max-w-[420px] ml-auto space-y-2 text-xs">
-            {tray}
-            {!live && (drawing || drawn.count > 0) && (
+            {!live && !note && (drawing || drawn.count > 0) && (
               <DrawToolbar
                 tool={drawTool}
                 color={drawColor}
                 count={drawn.count}
                 canUndo={drawn.canUndo}
                 busy={sendingDrawing}
-                note={note}
-                menu={drawingChat.menu}
-                addToChat={drawingChat.group}
+                canFinish={!!onBrowserPick && !!proxyUrl}
                 onTool={(tool) => drawMode(true, tool)}
                 onColor={(color) => drawMode(true, drawTool, color)}
                 onUndo={() => postDraw({ type: 'orchestos:draw-undo' })}
                 onClear={() => postDraw({ type: 'orchestos:draw-clear' })}
-                onNote={setNote}
+                onDone={() => void finishDrawing()}
               />
             )}
             {drawError && (

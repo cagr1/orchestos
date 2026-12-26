@@ -4,22 +4,29 @@ import { drawColorNames } from './DrawToolbar'
 
 export type SelectedElement = { element: ElementPayload; feedback: string; dataUrl?: string }
 
-export type BrowserPick = {
-  tabId?: string
-  element: ElementPayload
-  capture: Promise<string | undefined>
+export type Drawing = {
+  url: string
+  snapshot: Pick<DrawResult['snapshot'], 'width' | 'height' | 'scroll'>
+  marks: DrawResult['marks']
 }
 
-export function selectionImage(dataUrl: string, index: number): File {
+export type BrowserPick = {
+  id: string
+  tabId?: string
+  capture: Promise<string | undefined>
+} & ({ kind: 'element'; element: ElementPayload } | { kind: 'drawing'; drawing: Drawing })
+
+export function selectionImage(dataUrl: string, name: string): File {
   const bytes = Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), (char) =>
     char.charCodeAt(0),
   )
-  return new File([bytes], `element-${index + 1}.png`, { type: 'image/png' })
+  return new File([bytes], name, { type: 'image/png' })
 }
 
 export type PreviewAfterShot = { selector: string; dataUrl: string | null }
 
-export type FeedbackTarget = { selector: string; url: string }
+/** `image` is the name of the screenshot sent with the selector. */
+export type FeedbackTarget = { selector: string; url: string; image?: string }
 
 export function samePage(a: string, b: string): boolean {
   try {
@@ -35,13 +42,22 @@ export function siteCount(urls: string[]): number {
 }
 
 export function feedbackSelectors(content: string): FeedbackTarget[] {
-  const block = content.match(/^## Design feedback[^\n]*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m)
-  if (!block) return []
-  let url = ''
   const targets: FeedbackTarget[] = []
-  for (const [, field, value] of block[1].matchAll(/^\*\*(URL|Selector):\*\* (.+)$/gm)) {
-    if (field === 'URL') url = value
-    else if (/^`.+`$/.test(value)) targets.push({ selector: value.slice(1, -1), url })
+  for (const [, block] of content.matchAll(
+    /^## Design feedback[^\n]*\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm,
+  )) {
+    let url = ''
+    let last: FeedbackTarget | undefined
+    for (const [, field, value] of block.matchAll(/^\*\*(URL|Selector|Screenshot):\*\* (.+)$/gm)) {
+      if (field === 'URL') url = value
+      else if (field === 'Screenshot') {
+        const image = value.match(/^(element-\d+\.png) /)?.[1]
+        if (last && image) last.image = image
+      } else if (/^`.+`$/.test(value)) {
+        last = { selector: value.slice(1, -1), url }
+        targets.push(last)
+      }
+    }
   }
   return targets
 }
@@ -99,7 +115,7 @@ export function feedbackAfterTask(
   return feedbackSelectors(content)
 }
 
-export function designFeedbackBlock(selections: SelectedElement[]): string {
+export function designFeedbackBlock(selections: (SelectedElement & { file?: string })[]): string {
   const url = selections[0]?.element.url ?? ''
   const pages = new Set(selections.map(({ element }) => element.url)).size
   const head =
@@ -108,8 +124,8 @@ export function designFeedbackBlock(selections: SelectedElement[]): string {
       : `## Design feedback: ${new URL(url).pathname}\n\n**URL:** ${url}`
   return `${head}\n\n${selections
     .map(
-      ({ element, feedback, dataUrl }, index) =>
-        `### ${index + 1}. ${element.tag} "${element.text.slice(0, 40)}"\n${pages > 1 ? `**URL:** ${element.url}\n` : ''}**Selector:** \`${element.selector}\`\n**Text:** "${element.text}"\n${dataUrl ? `**Screenshot:** element-${index + 1}.png (attached)\n` : ''}**Feedback:** ${feedback.trim() || '(none)'}\n**HTML:**\n\`\`\`html\n${element.html.slice(0, 600)}\n\`\`\``,
+      ({ element, feedback, dataUrl, file }, index) =>
+        `### ${index + 1}. ${element.tag} "${element.text.slice(0, 40)}"\n${pages > 1 ? `**URL:** ${element.url}\n` : ''}**Selector:** \`${element.selector}\`\n**Text:** "${element.text}"\n${dataUrl ? `**Screenshot:** ${file ?? `element-${index + 1}.png`} (attached)\n` : ''}**Feedback:** ${feedback.trim() || '(none)'}\n**HTML:**\n\`\`\`html\n${element.html.slice(0, 600)}\n\`\`\``,
     )
     .join('\n\n')}`
 }
@@ -123,16 +139,16 @@ export function drawingBlock({
   image,
 }: {
   url: string
-  snapshot: DrawResult['snapshot']
+  snapshot: Drawing['snapshot']
   marks: DrawResult['marks']
   feedback: string
-  image: boolean
+  image?: string
 }): string {
   const head = [
     `## Design feedback: ${new URL(url).pathname}\n`,
     `**URL:** ${url}`,
     `**Viewport:** ${snapshot.width}×${snapshot.height} · scroll ${Math.round(snapshot.scroll.y)}`,
-    ...(image ? ['**Screenshot:** drawing.png (attached)'] : []),
+    ...(image ? [`**Screenshot:** ${image} (attached)`] : []),
     `**Feedback:** ${feedback.trim() || '(none)'}`,
   ].join('\n')
   const strokes = marks.map(({ tool, color, text, elements }, index) =>

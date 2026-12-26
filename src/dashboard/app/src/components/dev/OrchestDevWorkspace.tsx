@@ -51,6 +51,7 @@ import {
   type FeedbackTarget,
   feedbackAfterTask,
   feedbackAfterTurn,
+  feedbackSelectors,
   type PreviewAfterShot,
   visibleFeedback,
 } from './design-feedback'
@@ -703,13 +704,18 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
       : exchangeUserMessage
     const steps = exchange.steps
     const comparisons = (afterShots.get(visibleUserMessage?.content ?? '') ?? []).map(
-      (shot, index) => ({
-        ...shot,
-        name: `element-${index + 1}.png`,
-        before: sentAttachments.current
-          .get(visibleUserMessage?.content ?? '')
-          ?.find((attachment) => attachment.name === `element-${index + 1}.png`)?.file,
-      }),
+      (shot, index) => {
+        const content = visibleUserMessage?.content ?? ''
+        // A stroke of a drawing has no picture of its own: nothing to compare with.
+        const image = feedbackSelectors(content)[index]?.image
+        return {
+          ...shot,
+          name: image ?? `element-${index + 1}`,
+          before:
+            image &&
+            sentAttachments.current.get(content)?.find((file) => file.name === image)?.file,
+        }
+      },
     )
     const failedCommands = exchange.commands.filter((command) => command.exitCode !== 0)
     const passedCommands = exchange.commands.filter((command) => command.exitCode === 0)

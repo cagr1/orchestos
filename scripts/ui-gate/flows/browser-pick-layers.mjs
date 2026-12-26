@@ -55,6 +55,18 @@ export default async function browserPickLayers({ page, api, step, cleanup, shot
   project = (await api('/api/projects')).data.find((item) => item.path === root)
   if (!project) throw new Error('fixture was not registered')
 
+  // A note belongs to a chat: without one, Select element is disabled.
+  const seeded = await api('/api/chat/sessions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-orchestos-project-id': project.id },
+    body: JSON.stringify({ agent: 'claude', projectId: project.id, title: 'Layers' }),
+  })
+  if (!seeded.ok || !seeded.data.id) throw new Error(`create session: ${JSON.stringify(seeded)}`)
+  await page.evaluate((last) => localStorage.setItem('orchestos-last-dev', JSON.stringify(last)), {
+    projectId: project.id,
+    sessionId: seeded.data.id,
+  })
+
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByRole('button', { name: 'Dev', exact: true }).click()
@@ -120,6 +132,14 @@ export default async function browserPickLayers({ page, api, step, cleanup, shot
   const pick = await lastPick()
   await step('El clic elige la línea', pick.tag === 'path', JSON.stringify(pick.selector))
   await shot('picked')
+  const saveNote = async () => {
+    const note = panel.locator('[data-note-editor]')
+    await note.waitFor()
+    await page.keyboard.press('Enter')
+    await note.waitFor({ state: 'detached' })
+  }
+  // Saving gives the keyboard back to the page: the arrows below depend on it.
+  await saveNote()
 
   for (let i = 0; i < 5 && !(await label.textContent()).startsWith('div.grain'); i++)
     await page.keyboard.press('ArrowUp')
@@ -133,6 +153,7 @@ export default async function browserPickLayers({ page, api, step, cleanup, shot
   await page.waitForFunction(() => window.__picks.length > 1)
   const text = await lastPick()
   await step('Un texto se sigue eligiendo al primer clic', !!text.text, `${text.selector}`)
+  await saveNote()
   if (!site) {
     await page.mouse.move(box.x + 60, box.y + 420)
     await page.mouse.move(box.x + 100, box.y + 460, { steps: 4 })
@@ -154,6 +175,7 @@ export default async function browserPickLayers({ page, api, step, cleanup, shot
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => window.__picks.length > 2)
     await step('Enter elige el control enfocado', (await lastPick()).tag === 'button')
+    await saveNote()
   }
   await page.keyboard.press('Escape')
   await step(

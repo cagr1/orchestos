@@ -221,7 +221,7 @@ export default async function browserDraw({ page, api, step, cleanup, shot }) {
 
   await page.setViewportSize({ width: 390, height: 844 })
   await settle()
-  const bar = panel.getByRole('toolbar', { name: 'Drawing' }).locator('../..')
+  const bar = panel.getByRole('toolbar', { name: 'Drawing' })
   if (await bar.isVisible()) {
     const spill = await bar.evaluate((el) => el.scrollWidth - el.clientWidth)
     await step('La barra cabe en 390 px', spill <= 0, String(spill))
@@ -230,7 +230,8 @@ export default async function browserDraw({ page, api, step, cleanup, shot }) {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.waitForTimeout(800)
 
-  await panel.getByPlaceholder('What to change').fill('Make it bigger')
+  const editor = panel.locator('[data-note-editor]')
+  const note = editor.getByRole('textbox', { name: 'Note' })
   // A body read as a blob is not kept by the browser: it is copied on its way.
   let image
   await page.route('**/preview-capture', async (route) => {
@@ -246,7 +247,7 @@ export default async function browserDraw({ page, api, step, cleanup, shot }) {
     const { width, height } = el.getBoundingClientRect()
     return { width, height }
   })
-  const toolbar = panel.getByRole('toolbar', { name: 'Drawing' }).locator('../..')
+  const toolbar = panel.getByRole('toolbar', { name: 'Drawing' })
   await toolbar.evaluate((el) => {
     el.style.opacity = '0'
   })
@@ -256,9 +257,9 @@ export default async function browserDraw({ page, api, step, cleanup, shot }) {
   await toolbar.evaluate((el) => {
     el.style.opacity = ''
   })
-  const send = panel.getByRole('button', { name: 'Add to chat', exact: true })
-  if (await send.isDisabled()) throw new Error('no chat session to send to')
-  await send.click()
+  const done = tool('Done')
+  if (await done.isDisabled()) throw new Error('no chat session to send to')
+  await done.click()
   const captured = await response
   await step('El servidor devuelve la imagen', captured.status() === 200, String(captured.status()))
   const percent = await difference(page, seen, image)
@@ -275,39 +276,66 @@ export default async function browserDraw({ page, api, step, cleanup, shot }) {
         result.marks[0].elements.some((el) => el.selector.includes('card')),
       targets.join(' | '),
     )
-  await page.waitForTimeout(800)
-  const draft = await page.locator('[data-composer-region]').first().innerText()
-  const typed = await page
-    .locator('[data-composer-region] textarea')
-    .first()
-    .inputValue()
-    .catch(() => '')
-  await step('El chat recibe el bloque', `${draft}${typed}`.includes('Make it bigger'))
-  await step('Tras enviar no quedan trazos', (await count()) === 0, String(await count()))
-  await shot('sent')
-
-  // Con el Browser ampliado el composer está oculto: añadir un dibujo tiene que mostrarlo.
+  await note.waitFor()
+  await step(
+    'Done abre el editor con el foco en la nota',
+    await note.evaluate((el) => el === document.activeElement),
+  )
+  const thumb = await editor.locator('img').boundingBox()
+  await step(
+    'La captura del editor es cuadrada',
+    Math.abs(thumb.width - thumb.height) < 1,
+    JSON.stringify(thumb),
+  )
+  await note.fill('Make it bigger')
+  await shot('editor')
+  await note.press('Enter')
+  const chips = page.locator('[data-browser-selection] > div')
+  await step('Enter guarda y cierra el editor', (await editor.count()) === 0)
+  await step(
+    'El modo dibujo sigue activo y sin trazos',
+    (await tool('Draw').getAttribute('aria-pressed')) === 'true' && (await count()) === 0,
+    String(await count()),
+  )
+  await step('El composer muestra la ficha', (await chips.count()) === 1)
   const region = page.locator('[data-composer-region]').first()
-  await region.locator('textarea').fill('')
-  const attached = page.getByRole('button', { name: 'Remove attachment' })
-  while (await attached.count()) await attached.first().click()
+  const textarea = region.locator('textarea')
+  await step(
+    'El borrador no lleva el bloque',
+    !(await textarea.inputValue()).includes('Design feedback'),
+  )
+  await shot('chips')
   const posts = []
   await page.route('**/api/**', async (route) => {
     const body = route.request().postData() ?? ''
-    if (route.request().method() !== 'POST' || !body.includes('From the ')) return route.fallback()
+    if (route.request().method() !== 'POST' || !body.includes('## Design feedback'))
+      return route.fallback()
     posts.push(body)
     return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
   })
+  await region.getByRole('button', { name: 'Send message' }).click()
+  await page.waitForTimeout(3_000)
+  await step('El chat recibe la nota', posts.length === 1 && posts[0].includes('Make it bigger'))
+  await shot('sent')
+
+  // Con el Browser ampliado el composer está oculto: añadir un dibujo tiene que mostrarlo.
+  const select = tool('Select element')
+  const pickAndSave = async (target, text) => {
+    await target.click({ position: { x: 8, y: 8 } })
+    await note.waitFor({ timeout: 10_000 })
+    await note.fill(text)
+    await note.press('Enter')
+    await page.waitForTimeout(400)
+  }
   const drawAndSend = async (name) => {
-    await tool('Select element').click()
+    await select.click()
     const from = await iframe.boundingBox()
-    await frame
-      .locator('h1')
-      .first()
-      .click({ position: { x: 8, y: 8 } })
-    await page.waitForTimeout(1_500)
-    const chips = await page.locator('[data-browser-selection] > div').count()
-    await step(`${name}: el elemento queda junto al mensaje`, chips === 1, String(chips))
+    await pickAndSave(frame.locator('h1').first(), `First ${name}`)
+    await step(
+      `${name}: guardar deja Select activo`,
+      (await select.getAttribute('aria-pressed')) === 'true' && (await editor.count()) === 0,
+    )
+    await pickAndSave(frame.locator(site ? 'p, h2' : '.card').first(), `Second ${name}`)
     await tool('Draw').click()
     await page.waitForTimeout(400)
     await page.mouse.move(from.x + 60, from.y + 60)
@@ -315,16 +343,35 @@ export default async function browserDraw({ page, api, step, cleanup, shot }) {
     await page.mouse.move(from.x + 220, from.y + 140, { steps: 8 })
     await page.mouse.up()
     await page.waitForTimeout(400)
-    await shot(`${name}-both`)
-    await panel.getByPlaceholder('What to change').fill(`From the ${name}`)
-    await panel.getByRole('button', { name: 'Add to chat', exact: true }).last().click()
-    await page.waitForTimeout(3_000)
-    await shot(`${name}-added`)
+    await tool('Done').click()
+    await note.waitFor({ timeout: 10_000 })
+    await note.fill(`From the ${name}`)
+    await page.waitForTimeout(1_500)
+    await shot(name === 'expanded' ? 'editor-expanded' : `editor-${name}`)
+    await note.press('Enter')
+    await page.waitForTimeout(400)
     const button = region.getByRole('button', { name: 'Send message' })
-    const visible = await button.isVisible()
-    await step(`${name}: añadir el dibujo muestra el composer`, visible)
-    if (!visible) return
+    await step(`${name}: guardar no abre el composer`, !(await button.isVisible()))
+    const toggle = page.locator('[data-dev-composer-toggle]')
+    if (await toggle.isVisible()) {
+      const total = await toggle.locator('[data-note-count]').innerText()
+      await step(`${name}: el botón del composer cuenta las notas`, total === '3', total)
+      await toggle.click()
+    } else await page.getByRole('tab', { name: 'Draw', exact: true }).click()
+    await page.waitForTimeout(600)
+    const sizes = await page
+      .locator('[data-browser-selection] [data-note-chip] button > span:first-child')
+      .evaluateAll((all) =>
+        all.map((el) => `${el.offsetWidth}x${el.offsetHeight} ${el.innerText.trim()}`),
+      )
+    await step(
+      `${name}: tres fichas numeradas y cuadradas`,
+      sizes.join() === '56x56 1,56x56 2,56x56 3',
+      sizes.join(),
+    )
+    await shot(`${name}-added`)
     posts.length = 0
+    await textarea.fill('')
     await button.click()
     const said = page
       .locator('.select-text')
@@ -339,8 +386,8 @@ export default async function browserDraw({ page, api, step, cleanup, shot }) {
     await page.waitForTimeout(3_000)
     const blocks = posts[0]?.match(/## Design feedback/g)?.length ?? 0
     await step(
-      `${name}: enviar manda el elemento y el dibujo en un mensaje`,
-      posts.length === 1 && blocks === 2,
+      `${name}: enviar manda dos elementos y el dibujo en un mensaje`,
+      posts.length === 1 && blocks === 3,
       `${posts.length} mensajes, ${blocks} bloques`,
     )
     await shot(`${name}-sent`)

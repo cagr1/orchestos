@@ -325,13 +325,11 @@ try {
           .first()
           .click({ timeout: remaining() })
         await page
-          .getByLabel('Feedback 1')
+          .getByRole('textbox', { name: 'Note' })
           .fill('Cambia este título exactamente a: Café Alto, tostado en casa', {
             timeout: remaining(),
           })
-        await page
-          .getByRole('button', { name: 'Add to chat', exact: true })
-          .click({ timeout: remaining() })
+        await page.getByRole('textbox', { name: 'Note' }).press('Enter', { timeout: remaining() })
         await capture(entry, 'B-composer')
         await send(entry, remaining)
         await until(
