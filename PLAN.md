@@ -20,6 +20,17 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ## Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo
 
+### 0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)
+
+- [ ] **CUPO.1 — Una tarea no puede comerse el cupo.** ("no puede volver a pasar nunca más") Una tarea de fotos gastó 64 puntos de Codex en 7 intentos;
+  desde octubre hubo otras con 18, 13 y 6. Spec: `docs/specs/CUPO.1.md`. Cierra con la repetición de ese caso detenida a tiempo, en rojo antes y verde después.
+  - [ ] **CUPO.1.1 — Tope de intentos que no se borra al relanzar.**
+  - [ ] **CUPO.1.2 — Cada reintento empieza en un hilo limpio.**
+  - [ ] **CUPO.1.3 — Límite de cupo por tarea: se ve, pausa y pregunta.**
+  - [ ] **CUPO.1.4 — `delegate` y el cerebro no lanzan con el cupo o el contexto altos sin permiso.**
+  - [ ] **CUPO.1.5 — Stop no deja arrancar otro turno.**
+  - [ ] **CUPO.1.6 — Un error repetido sin check pone en rojo el método.**
+
 ### Método — antes de NORTE.2.16 (Carlos, 2026-12-23, excepción al alcance)
 
 - [ ] **PROC.7.1 — Revisar si el bloqueo de cierre sirve.** (hijo de PROC.7; bloquea desde el 12-23, pedido de Carlos: sin semana de aviso) El

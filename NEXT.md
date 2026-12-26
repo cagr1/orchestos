@@ -31,6 +31,10 @@ probada, heredar su sesión; se levanta con entorno limpio.
 Cerrado 12-26: PODA.2 (GO de Carlos), −4.282 líneas de tests que no protegían y vista de demostración; detalle en `docs/done/bloque-PODA.md`. Para PROC.7.1: el
 candado del árbol principal frenó un script que solo escribía en `/tmp` (falsa alarma, 12-26).
 
+## SIGUIENTE, antes que todo: CUPO.1 (Carlos, 12-26)
+Una tarea no puede comerse el cupo. `docs/specs/CUPO.1.md`; empieza por la prueba en rojo. Sesión nueva, con cupo renovado. No lanzar corridas largas,
+portfolios ni consultas a Astra hasta cerrarlo. Falta que Carlos elija el límite por tarea (propuesto: 15 puntos).
+
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
