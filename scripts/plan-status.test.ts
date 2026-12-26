@@ -120,11 +120,6 @@ describe('parsePlanFeatureStatus', () => {
     expect(normalizePlanItemHeader('Prosa literal.\n')).toBe('Prosa literal.\n')
   })
 
-  test('un veredicto de cierre de mes (ID no ASCII) no cuenta como ítem', () => {
-    const items = parsePlanFeatureStatus(SAMPLE)
-    expect(items.find((i) => i.id === 'SÍ')).toBeUndefined()
-  })
-
   test('el título no arrastra el punto final ni el markdown de negrita', () => {
     const [first] = parsePlanFeatureStatus(SAMPLE)
     expect(first!.title).toBe('README miente sobre el estado del proyecto')

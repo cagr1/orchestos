@@ -40,12 +40,6 @@ describe('groupRunsByOutcome — empty', () => {
 })
 
 describe('groupRunsByOutcome — pass / fail split', () => {
-  it('counts QA passes', () => {
-    const g = groupRunsByOutcome([run({ qa_verdict: 'pass' }), run({ qa_verdict: 'pass' })])
-    expect(g.qaPass).toBe(2)
-    expect(g.qaFail).toBe(0)
-  })
-
   it('counts QA failures', () => {
     const g = groupRunsByOutcome([
       run({ status: 'failed', qa_verdict: 'fail', qa_reason: 'criterion 2 not met' }),
@@ -54,19 +48,6 @@ describe('groupRunsByOutcome — pass / fail split', () => {
     expect(g.qaFail).toBe(2)
     expect(g.failReasons).toContain('criterion 2 not met')
     expect(g.failReasons).toContain('missing error handling')
-  })
-
-  it('counts blocked runs', () => {
-    const g = groupRunsByOutcome([run({ status: 'blocked', qa_verdict: null })])
-    expect(g.blocked).toBe(1)
-    expect(g.qaPass).toBe(0)
-  })
-
-  it('counts parse errors from result field', () => {
-    const g = groupRunsByOutcome([
-      run({ status: 'failed', result: 'parse error: invalid JSON at position 42' }),
-    ])
-    expect(g.parseError).toBe(1)
   })
 })
 

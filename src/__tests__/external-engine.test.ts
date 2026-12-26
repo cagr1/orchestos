@@ -749,42 +749,6 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
     expect(outcome.log[0]).toContain('0 file')
   })
 
-  it('paths normalizados a relativos y con forward slashes (compatibles con enforceContract)', async () => {
-    // Decisión d: el engine lee paths desde git status --porcelain y los pasa
-    // por normalizeRelPath() (línea 53) para garantizar que el harness pueda
-    // compararlos contra task.output[] sin problemas de './' o 'foo/../bar'.
-    // Verificamos que el path que llega al outcome no tiene './' prefijo ni
-    // separadores mixtos.
-    const root = makeGitRepo()
-    const wt = createWorktree('b3-normpath', 'main', root)
-    trackWorktree(wt)
-    writeFileSync(join(wt.path, 'out.txt'), 'normalized path test')
-
-    const proc = installMockSpawn(
-      mockResultLine({
-        usage: { input_tokens: 1, output_tokens: 1 },
-        total_cost_usd: 0.0001,
-        num_turns: 1,
-      }),
-    )
-    overrideBunSpawn(proc)
-
-    const ctx = buildCtx(wt, baseTask())
-    const outcome = await externalEngine.run(ctx, {
-      maxTokens: 1024,
-      maxIterations: 1,
-      timeoutMs: 5000,
-    })
-
-    const paths = outcome.files.map((f) => f.path)
-    expect(paths).toContain('out.txt')
-    for (const p of paths) {
-      expect(p.startsWith('./')).toBe(false)
-      expect(p.startsWith('/')).toBe(false)
-      expect(p.includes('\\')).toBe(false)
-    }
-  })
-
   it('B.4 — directorio untracked (solo) no crashea con EISDIR: statSync.isFile() lo descarta antes de readFileSync', async () => {
     // El bug que destapó este test en B.3: git status --porcelain reporta
     // `?? empty-dir/` cuando el proceso externo crea un directorio vacío.
@@ -901,60 +865,6 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
     expect(display[display.indexOf('--settings') + 1]).toBe(settings)
   })
 
-  it('C.1 — args del subproceso son la única fuente de verdad: lo que se le pasa a Bun.spawn y lo que se persiste en costByIteration coinciden (estructura), salvo el system prompt completo', async () => {
-    // buildClaudeArgs() arma los args UNA vez; runClaudeCode los pasa a
-    // Bun.spawn con el system prompt real, y costByIteration[0].args los
-    // persiste con `<contract>` en lugar del prompt. Verificamos la coherencia
-    // estructural: misma cantidad de elementos, mismas flags en las mismas
-    // posiciones, mismo binario. Lo que cambia es solo el slot del prompt.
-    const root = makeGitRepo()
-    const wt = createWorktree('c1-ssot', 'main', root)
-    trackWorktree(wt)
-    writeFileSync(join(wt.path, 'out.txt'), 'ok')
-
-    const proc = installMockSpawn(
-      mockResultLine({
-        usage: { input_tokens: 1, output_tokens: 1 },
-        total_cost_usd: 0.0001,
-        num_turns: 1,
-      }),
-    )
-    overrideBunSpawn(proc)
-
-    const ctx = buildCtx(wt, baseTask())
-    const outcome = await externalEngine.run(ctx, {
-      maxTokens: 1024,
-      maxIterations: 1,
-      timeoutMs: 5000,
-    })
-
-    // Lo que Bun.spawn recibio:
-    const spawned = spawnCalls[0]!.cmd
-    // Lo que el detalle del run va a mostrar:
-    const persisted = outcome.costByIteration[0]!.args!
-    const persistedBinary = outcome.costByIteration[0]!.binary!
-
-    // Mismo binario, misma longitud
-    expect(spawned[0]).toBe(persistedBinary)
-    expect(spawned.length).toBe(1 + persisted.length)
-    // Mismas flags en las mismas posiciones (todo lo que no es el system prompt)
-    // spawned = ['claude', '-p', '--output-format', 'stream-json', '--include-partial-messages', '--verbose', '--append-system-prompt', '<prompt real>', '--allowedTools', 'Edit,MultiEdit,Write,Read,Glob,Grep,Bash']
-    // persisted = ['-p', '--output-format', 'stream-json', '--include-partial-messages', '--verbose', '--append-system-prompt', '<contract>', '--allowedTools', 'Edit,MultiEdit,Write,Read,Glob,Grep,Bash']
-    expect(spawned[1]).toBe(persisted[0]) // -p
-    expect(spawned[2]).toBe(persisted[1]) // --output-format
-    expect(spawned[3]).toBe(persisted[2]) // stream-json
-    expect(spawned[4]).toBe(persisted[3]) // --include-partial-messages
-    expect(spawned[5]).toBe(persisted[4]) // --verbose
-    expect(spawned[6]).toBe(persisted[5]) // --append-system-prompt
-    // spawned[7] es el prompt real (largo); persisted[6] es el placeholder
-    expect(persisted[6]).toBe('<contract>')
-    expect(spawned[7]).not.toBe('<contract>') // no se persiste el prompt real
-    expect(spawned[7]!.length).toBeGreaterThan(0) // y se pasa algo
-    // Cola
-    expect(spawned[8]).toBe(persisted[7]) // --allowedTools
-    expect(spawned[9]).toBe(persisted[8]) // Edit,Write,Read,Glob,Grep
-  })
-
   it('C.1 — el system prompt pasado a Bun.spawn NO contiene el placeholder `<contract>` (es el contrato real)', async () => {
     // Belt-and-suspenders para que un refactor futuro no rompa la honestidad:
     // el system prompt real se manda al subproceso, y el placeholder se queda
@@ -1033,63 +943,6 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
       // Y, crucialmente: NUNCA se llamo a Bun.spawn. El check es pre-spawn.
       // Si el check fallara, veriamos el mock proc haber sido invocado.
       expect(spawnCalls).toHaveLength(0)
-    } finally {
-      ;(Bun as any).which = originalWhich
-    }
-  })
-
-  it('C.2 — findClaudeBinary() exportado: reusado por CLI y API (no drift entre los 3 puntos de seleccion)', async () => {
-    // La idea: el engine, la CLI y el endpoint del dashboard usan LA MISMA
-    // funcion. Si en algun momento alguien cambia la implementacion en uno
-    // pero no en los otros, este test es el centinela: exportamos la
-    // funcion y verificamos que respeta el contrato de Bun.which.
-    const { findClaudeBinary } = await import('../run/executors/external.ts')
-    // Caso positivo: en CI/dev machines `claude` puede o no estar — pero
-    // si esta, el resultado tiene la forma de un path absoluto.
-    const found = findClaudeBinary()
-    if (found !== null) {
-      expect(found.startsWith('/')).toBe(true)
-    }
-    // Negativo: overrideamos Bun.which para forzar null y verificamos que la
-    // funcion propaga ese null (no inventa un fallback).
-    const originalWhich = Bun.which
-    ;(Bun as any).which = (_bin: string) => null
-    try {
-      expect(findClaudeBinary()).toBeNull()
-    } finally {
-      ;(Bun as any).which = originalWhich
-    }
-  })
-
-  it('C.2 — binario presente: el check pasa y el flujo sigue normal (regresion: no rompimos el happy path)', async () => {
-    // El happy path ya estaba cubierto por el primer test, pero aca lo
-    // explicitamos con el mensaje en claro: si `which` lo encuentra, no hay
-    // throw del guard y el engine corre como antes.
-    const originalWhich = Bun.which
-    ;(Bun as any).which = (_bin: string) => '/usr/local/bin/claude'
-    try {
-      const root = makeGitRepo()
-      const wt = createWorktree('c2-binary-ok', 'main', root)
-      trackWorktree(wt)
-      writeFileSync(join(wt.path, 'out.txt'), 'all good')
-
-      const proc = installMockSpawn(
-        mockResultLine({
-          usage: { input_tokens: 1, output_tokens: 1 },
-          total_cost_usd: 0.0001,
-          num_turns: 1,
-        }),
-      )
-      overrideBunSpawn(proc)
-
-      const ctx = buildCtx(wt, baseTask())
-      const outcome = await externalEngine.run(ctx, {
-        maxTokens: 1024,
-        maxIterations: 1,
-        timeoutMs: 5000,
-      })
-      expect(outcome.files).toEqual([{ path: 'out.txt', content: 'all good' }])
-      expect(spawnCalls).toHaveLength(1)
     } finally {
       ;(Bun as any).which = originalWhich
     }

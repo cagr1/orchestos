@@ -5,7 +5,6 @@ import {
   previewOptionsKey,
   previewPickAllowed,
   previewRetarget,
-  previewUrlKey,
   previewZoomSteps,
   readPreviewOptions,
   stepPreviewZoom,
@@ -37,11 +36,6 @@ describe('preview URLs', () => {
     ]) {
       expect(normalizePreviewUrl(input)).toBeNull()
     }
-  })
-
-  test('keys the saved URL by project', () => {
-    expect(previewUrlKey('project-a')).toBe('orchestos-preview-url:project-a')
-    expect(previewUrlKey('project-b')).not.toBe(previewUrlKey('project-a'))
   })
 })
 

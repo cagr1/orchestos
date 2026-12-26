@@ -24,15 +24,6 @@ describe('handleApiChat — BACK.3 reasoning effort', () => {
     const data = (await res.json()) as any
     expect(data.error).toBe('message is required')
   })
-
-  it('accepts the 3 valid effort values without 400 (no model check needed at validation time)', async () => {
-    for (const effort of ['low', 'medium', 'high']) {
-      const res = await handleApiChat(chatRequest({ message: '', history: [], effort }))
-      // message vacío → 400 por "message is required", NUNCA por effort inválido.
-      const data = (await res.json()) as any
-      expect(data.error).not.toMatch(/effort/)
-    }
-  })
 })
 
 // BACK.4: handleApiChatModels solo hace UN fetch (sin preámbulo async largo),

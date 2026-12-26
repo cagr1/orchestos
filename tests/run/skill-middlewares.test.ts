@@ -106,18 +106,6 @@ describe('skillRoute middleware', () => {
     expect(ctx.skillInstructions).toBe('')
   })
 
-  it('works within createChain pipeline', async () => {
-    makeSkillFile('sr-chain', 'Chain Skill', 'Chain instructions')
-    const ctx = createRunContext(makeOpts(testDir, 'sr-chain'))
-    const chain = createChain<typeof ctx>()
-
-    chain.use(skillRoute)
-    await chain.run(ctx)
-
-    expect(ctx.skillInstructions).toContain('Chain Skill')
-    expect(ctx.skillInstructions).toContain('Chain instructions')
-  })
-
   it('calls next() to continue chain', async () => {
     const ctx = createRunContext(makeOpts(testDir))
 

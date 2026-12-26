@@ -63,10 +63,4 @@ describe('buildSections — hardening fields (N.2)', () => {
     expect(sections).toContain('- Excuse: It looks fine → Refutation: Looking fine is not tested.')
     expect(sections).toContain('- writing the test after the code')
   })
-
-  test('a skill with no iron_law does not render the section', () => {
-    const sections = buildSections(baseSkill())
-    expect(sections).not.toContain('## Iron law')
-    expect(sections[0]).toBe('Do the thing.')
-  })
 })

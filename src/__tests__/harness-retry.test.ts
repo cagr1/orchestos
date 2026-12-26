@@ -37,12 +37,4 @@ describe('runTask — F1.3 retry prompt', () => {
     expect(userContent).toContain('Fix the cause described above. Do not repeat the same mistake.')
     expect(system).not.toContain('PREVIOUS ATTEMPT FAILED')
   })
-
-  it('omits the previous failure block when retry_count is 0', () => {
-    const task = makeTask({ retry_count: 0 })
-    const previousFailure = previousFailureForTask(task)
-    const { userContent } = buildPrompt(task, '', '/tmp', undefined, undefined, previousFailure)
-
-    expect(userContent).not.toContain('PREVIOUS ATTEMPT FAILED')
-  })
 })

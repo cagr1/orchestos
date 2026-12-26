@@ -150,18 +150,6 @@ describe('computeFileDiffs', () => {
     expect(result[0]!.diff).not.toContain('-unchanged')
     expect(result[0]!.diff).not.toContain('+unchanged')
   })
-
-  it('includes the file path and unified changed lines in the diff', () => {
-    const result = computeFileDiffs(
-      { 'src/example.ts': { existed: true, content: 'const oldValue = 1\n' } },
-      [{ path: 'src/example.ts', content: 'const newValue = 2\n' }],
-    )
-
-    expect(result[0]!.path).toBe('src/example.ts')
-    expect(result[0]!.diff).toContain('src/example.ts')
-    expect(result[0]!.diff).toContain('-const oldValue = 1')
-    expect(result[0]!.diff).toContain('+const newValue = 2')
-  })
 })
 
 describe('runQA and parseVerdict', () => {

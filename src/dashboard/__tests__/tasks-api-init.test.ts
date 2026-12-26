@@ -181,14 +181,6 @@ describe('D.1.a — POST /api/tasks/init crea el primer tasks.yaml', () => {
     }
   })
 
-  it('tasks.yaml con stack genérico (sin package.json): starter tasks t1-util + t2-doc', async () => {
-    // tmpDir no tiene package.json ni manifest → cae al scaffold genérico
-    const res = await route(req('POST', '/api/tasks/init'), PORT)
-    expect(res.status).toBe(200)
-    const body = (await res.json()) as InitResponse
-    expect(body.taskIds).toEqual(['t1-util', 't2-doc'])
-  })
-
   it('después de init, GET /api/tasks devuelve exists:true con las 2 starter tasks', async () => {
     await route(req('POST', '/api/tasks/init'), PORT)
 

@@ -21,7 +21,6 @@ import {
   handleApiTasksCreate,
   handleApiTasksRun,
   loadTaskRows,
-  resolveTaskRunProjectId,
   spawnTaskRun,
 } from './tasks.ts'
 
@@ -149,14 +148,6 @@ afterAll(() =>
     rmSync(root, { recursive: true, force: true })
   }),
 )
-
-describe('dashboard task run project binding', () => {
-  test('uses the request-selected project id instead of re-resolving by path', () => {
-    expect(resolveTaskRunProjectId('/path-that-is-not-registered', 'request-project')).toBe(
-      'request-project',
-    )
-  })
-})
 
 describe('dashboard task run session reporting', () => {
   test('rechaza sessionId desconocido sin lanzar un CLI real', async () => {

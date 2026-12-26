@@ -188,14 +188,6 @@ describe('pickAutoSkill — desempate del auto-flow del chat (sin humano present
     expect(pickAutoSkill([])).toBeUndefined()
   })
 
-  it('1 candidato (no frontend-design) → se usa ese', () => {
-    expect(pickAutoSkill([{ id: 'tdd-enforcer' }])).toBe('tdd-enforcer')
-  })
-
-  it('1 candidato es frontend-design → se usa', () => {
-    expect(pickAutoSkill([{ id: 'frontend-design' }])).toBe('frontend-design')
-  })
-
   it('2+ candidatos SIN frontend-design → sigue sin asignar (sin señal segura)', () => {
     expect(
       pickAutoSkill([{ id: 'ux-guidelines' }, { id: 'design-brief-inference' }]),

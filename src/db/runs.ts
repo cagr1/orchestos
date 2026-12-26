@@ -376,11 +376,3 @@ export function listRunsByTaskId(taskId: string, projectId: string | null): RunR
     )
     .all(taskId, projectId)
 }
-
-export function updateRunCost(id: string, usdCost: number, costBreakdownJson: string | null): void {
-  db.run(`UPDATE runs SET usd_cost = ?, cost_breakdown_json = ? WHERE id = ?`, [
-    usdCost,
-    costBreakdownJson,
-    id,
-  ])
-}

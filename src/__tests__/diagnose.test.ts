@@ -206,24 +206,6 @@ describe('diagnoseTask', () => {
   })
 })
 
-describe('FailurePattern type', () => {
-  it('has all expected patterns', () => {
-    const patterns = [
-      'deterministic_check',
-      'qa_specific_criterion',
-      'parse_error',
-      'rate_limit',
-      'scope_creep',
-      'unknown',
-    ]
-    for (const p of patterns) {
-      expect(p).toMatch(
-        /^(deterministic_check|qa_specific_criterion|parse_error|rate_limit|scope_creep|unknown)$/,
-      )
-    }
-  })
-})
-
 describe('diagnoseTask - fallback on bad JSON', () => {
   it('returns unknown pattern when LLM returns bad JSON', async () => {
     mockChatFetch('This is not valid JSON at all')

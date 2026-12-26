@@ -26,6 +26,7 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   2026-12-30, `bun run method:report`: si 1 de cada 10 cierres o más fue falsa alarma, se corrige o vuelve a `warn` (`scripts/closure-gate.ts`).
   El 2027-01-20 se revisa la cifra de fallos escapados: si no baja, el bloqueo se quita.
 
+
 ### 3. Tarea y verificador
 
 - [ ] **VER.6 — Un fallo que se escapó lo caza una prueba la próxima vez.** (`VER-rumbo.md` §3, patrón 9; Carlos 12-23: fusionado con LRN.2 y

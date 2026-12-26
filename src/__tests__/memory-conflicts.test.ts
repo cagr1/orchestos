@@ -38,15 +38,6 @@ afterAll(() => {
 })
 
 describe('insertConflict', () => {
-  it('inserts a conflict record and returns its id', () => {
-    const a = upsertMemory(TEST_PROJECT, 'topic-a', 'Entry A content')
-    const b = upsertMemory(TEST_PROJECT, 'topic-b', 'Entry B content')
-
-    const id = insertConflict(a.id, b.id, 'conflict_with', 'high')
-    expect(id).toBeTruthy()
-    expect(typeof id).toBe('string')
-  })
-
   it('stores all fields correctly', () => {
     const a = upsertMemory(TEST_PROJECT, 'topic-c', 'Port should be 3000')
     const b = upsertMemory(TEST_PROJECT, 'topic-d', 'Port should be 4000')

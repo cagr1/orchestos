@@ -325,21 +325,6 @@ describe('B.2 — executor engine: external', () => {
     }
   })
 
-  it('loadOrcheConfig parsea external.timeoutMs', () => {
-    const home = mkdtempSync(join(tmpdir(), 'orchestos-b2-ext-cfg-'))
-    try {
-      writeFileSync(
-        join(home, 'orchestos.config.yaml'),
-        'config_version: 1\nexternal:\n  timeoutMs: 60000\nmodels: {}\n',
-        'utf-8',
-      )
-      const cfg = loadOrcheConfig(home)
-      expect(cfg.external?.timeoutMs).toBe(60000)
-    } finally {
-      rmSync(home, { recursive: true, force: true })
-    }
-  })
-
   it('loadOrcheConfig ignora external con tipo incorrecto (no rompe, default interno)', () => {
     const home = mkdtempSync(join(tmpdir(), 'orchestos-b2-ext-cfg-'))
     try {
@@ -475,21 +460,6 @@ describe('H.8.1 — cli_effort por engine', () => {
       0,
     )
     expect(task.cli_effort).toBe('turbo')
-  })
-
-  it('acepta effort aunque el engine no tenga niveles declarados', () => {
-    const task = validateTask(
-      {
-        id: 'h81-unsupported-effort',
-        description: 'unsupported effort',
-        executor: 'openrouter',
-        engine: 'opencode',
-        cli_effort: 'high',
-        output: ['out.txt'],
-      },
-      0,
-    )
-    expect(task.cli_effort).toBe('high')
   })
 })
 

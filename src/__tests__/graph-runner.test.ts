@@ -274,28 +274,6 @@ describe('runGraph (D1)', () => {
     })
   })
 
-  it('happy path: parallel tasks (no deps) all complete', async () => {
-    writeTasks(tmpDir, [makeTask('a'), makeTask('b'), makeTask('c')])
-    runTaskMock.mockImplementation(async (opts: any) => doneResult(opts.task.id))
-
-    const result = await runGraph(makeOpts(tmpDir))
-
-    expect(result.tasks).toHaveLength(3)
-    expect(result.tasks.every((t) => t.outcome === 'completed')).toBe(true)
-    expect(result.autonomy_metric).toBe(1)
-  })
-
-  it('happy path: single task completes', async () => {
-    writeTasks(tmpDir, [makeTask('a')])
-    runTaskMock.mockImplementation(async (opts: any) => doneResult(opts.task.id))
-
-    const result = await runGraph(makeOpts(tmpDir))
-
-    expect(result.tasks).toHaveLength(1)
-    expect(result.tasks[0]!.outcome).toBe('completed')
-    expect(result.autonomy_metric).toBe(1)
-  })
-
   // ── Branch isolation ──────────────────────────────────────────────────────
 
   it('branch isolation: A pauses → B stays pending, C→D complete independently', async () => {
@@ -555,31 +533,6 @@ describe('runGraph (D1)', () => {
     expect(fakeLoadTasks(tmpDir).tasks[0]?.retry_count).toBe(3)
     expect(runTaskMock).toHaveBeenCalledTimes(2)
     expect(diagnoseTaskMock).toHaveBeenCalledTimes(1)
-  })
-
-  it('diagnose non-rate_limit (unknown) → task stays paused, no requeue', async () => {
-    writeTasks(tmpDir, [makeTask('a'), makeTask('b', ['a'])])
-
-    diagnoseTaskMock.mockResolvedValue({
-      taskId: 'a',
-      pattern: 'unknown',
-      confidence: 'low',
-      suggestion: 'investigate manually',
-      details: 'could not determine failure pattern',
-      usdCost: 0.005,
-    })
-
-    runTaskMock.mockImplementation(async (opts: any) => {
-      if (opts.task.id === 'a') return failedResult('a')
-      return doneResult(opts.task.id)
-    })
-
-    const result = await runGraph(makeOpts(tmpDir))
-
-    // A failed permanently (no rate_limit requeue)
-    expect(result.tasks.find((t) => t.id === 'a')!.outcome).toBe('paused')
-    expect(result.tasks.find((t) => t.id === 'b')!.outcome).toBe('pending')
-    expect(result.circuit_break_reason).toBeUndefined()
   })
 
   // ── Edge cases ────────────────────────────────────────────────────────────

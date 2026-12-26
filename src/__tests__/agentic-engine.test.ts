@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Task } from '../tasks/schema.ts'
@@ -155,7 +155,7 @@ describe('G.3 — agenticEngine', () => {
   it('USO.70.2 read_file reads beyond declared inputs and returns actual content', async () => {
     process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
     const histories: Array<{ messages: Array<{ role: string; content: string }> }> = []
-    globalThis.fetch = (async (_url, init) => {
+    globalThis.fetch = (async (_url: string | URL, init?: RequestInit) => {
       histories.push(JSON.parse(String(init?.body)))
       return histories.length === 1
         ? toolCallResponse([{ name: 'read_file', args: { path: 'extra.txt' } }])
@@ -201,39 +201,21 @@ describe('G.3 — agenticEngine', () => {
     },
   )
 
-  it('list_dir lists entries of a real directory relative to effectiveRoot', async () => {
-    process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
-    installMockFetch([
-      () => toolCallResponse([{ name: 'list_dir', args: { path: '.' } }]),
-      () =>
-        toolCallResponse([{ name: 'write_file', args: { path: 'out.txt', content: 'listed' } }]),
-      () => textResponse('Done'),
-    ])
-
-    const dir = tmpDir()
-    try {
-      mkdirSync(join(dir, 'subdir'))
-      writeFileSync(join(dir, 'file-a.txt'), 'a')
-      const { agenticEngine } = await import('../run/executors/agentic.ts')
-      const ctx = await buildCtx(dir, baseTask())
-      const outcome = await agenticEngine.run(ctx, { maxTokens: 4096, maxIterations: 15 })
-
-      expect(outcome.files).toEqual([{ path: 'out.txt', content: 'listed' }])
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  })
-
   it('run_check rejects a cmd not declared in task.checks', async () => {
     process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
-    installMockFetch([
-      () => toolCallResponse([{ name: 'run_check', args: { cmd: 'rm -rf /' } }]),
-      () =>
-        toolCallResponse([
-          { name: 'write_file', args: { path: 'out.txt', content: 'refused arbitrary cmd' } },
-        ]),
-      () => textResponse('Done'),
-    ])
+    const bodies: string[] = []
+    let call = 0
+    globalThis.fetch = (async (_url: string | URL, init?: RequestInit) => {
+      bodies.push(String(init?.body))
+      call++
+      return call === 1
+        ? toolCallResponse([{ name: 'run_check', args: { cmd: 'touch ejecutado' } }])
+        : call === 2
+          ? toolCallResponse([
+              { name: 'write_file', args: { path: 'out.txt', content: 'refused arbitrary cmd' } },
+            ])
+          : textResponse('Done')
+    }) as unknown as typeof fetch
 
     const dir = tmpDir()
     try {
@@ -242,6 +224,14 @@ describe('G.3 — agenticEngine', () => {
       const outcome = await agenticEngine.run(ctx, { maxTokens: 4096, maxIterations: 15 })
 
       expect(outcome.files).toEqual([{ path: 'out.txt', content: 'refused arbitrary cmd' }])
+      expect(existsSync(join(dir, 'ejecutado'))).toBe(false)
+      const secondRequest = JSON.parse(bodies[1]!)
+      const toolResult = secondRequest.messages.find(
+        (message: { role: string }) => message.role === 'tool',
+      )
+      expect(toolResult.content).toContain(
+        "[Error: 'touch ejecutado' is not a declared check for this task. Allowed: echo hi]",
+      )
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

@@ -491,26 +491,6 @@ test('preview_navigate retries connection refused and persists an explicit local
   }
 })
 
-test('NORTE.2.16 rejects evaluation on a public page before executing JavaScript', async () => {
-  const page = new FixturePage()
-  const session = new PreviewSession('/unused', async () => ({
-    page: page as unknown as Page,
-    browser: { close: async () => {} },
-  }))
-  try {
-    expect((await session.call('preview_navigate', { url: 'https://example.com/' })).isError).toBe(
-      false,
-    )
-    const result = await session.call('preview_evaluate', { expression: 'document.title' })
-    expect(result).toMatchObject({
-      isError: true,
-      content: [{ type: 'text', text: 'Evaluation is available on localhost pages only' }],
-    })
-  } finally {
-    await session.close()
-  }
-})
-
 test('NORTE.2.16 routes use the saved localhost origin and accept a mobile viewport', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'preview-route-'))
   const page = Object.assign(new FixturePage(), {

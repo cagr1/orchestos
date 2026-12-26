@@ -253,14 +253,6 @@ test('API engine is labeled OpenRouter', () => {
   expect(cliDisplayName('api')).toBe('OpenRouter')
 })
 
-test('composer without a thread takes the backend default and honors an explicit CLI', () => {
-  const backendDefault = { agent: 'codex' }
-  expect(selectionFromDefaults(backendDefault.agent, undefined, 'medium').cli).toBe('codex')
-  expect(selectionFromDefaults(backendDefault.agent, undefined, 'medium', 'claude').cli).toBe(
-    'claude',
-  )
-})
-
 test('WIN.13 — Local (Ollama) lists the detected ollama/* models; no models, no entry', () => {
   expect(localCliConfig([])).toBeNull()
   const local = localCliConfig([{ id: 'ollama/qwen2.5-coder:7b' }, { id: 'ollama/llama3:8b' }])

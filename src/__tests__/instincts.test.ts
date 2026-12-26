@@ -498,45 +498,6 @@ describe('proposeInstinctsFromPatterns', () => {
   })
 })
 
-describe('approve + reject end-to-end', () => {
-  it('approve makes instinct verified and boosts confidence', () => {
-    const inst = insertInstinct({
-      trigger: 'approve-e2e',
-      action: 'e2e test',
-      confidence: 0.6,
-      source: 'auto',
-      verified: false,
-    })
-    const ok = approveInstinct(inst.id)
-    expect(ok).toBe(true)
-
-    const loaded = getInstinct(inst.id)
-    expect(loaded!.verified).toBe(true)
-    expect(loaded!.confidence).toBe(APPLY_THRESHOLD)
-    deleteInstinct(inst.id)
-  })
-
-  it('reject (delete) removes the instinct', () => {
-    const inst = insertInstinct({
-      trigger: 'reject-e2e',
-      action: 'e2e test',
-      confidence: 0.6,
-      source: 'auto',
-      verified: false,
-    })
-    expect(deleteInstinct(inst.id)).toBe(true)
-    expect(getInstinct(inst.id)).toBeNull()
-  })
-
-  it('approve returns false for non-existent id', () => {
-    expect(approveInstinct('non-existent-approve')).toBe(false)
-  })
-
-  it('reject returns false for non-existent id', () => {
-    expect(deleteInstinct('non-existent-reject')).toBe(false)
-  })
-})
-
 describe('recordInstinctOutcome', () => {
   it('updates confidence once per verdict, stops injection below 0.8 and unverifies below 0.6', () => {
     const instinct = insertInstinct({

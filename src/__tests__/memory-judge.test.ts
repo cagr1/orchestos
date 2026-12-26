@@ -55,29 +55,6 @@ describe('judgeConflict', () => {
     expect(result.confidence).toBe('high')
     expect(result.explanation).toBeTruthy()
   })
-
-  it('accepts optional model override', async () => {
-    const result = await judgeConflict(
-      { topicKey: 'a', content: 'X' },
-      { topicKey: 'b', content: 'Y' },
-      judgeClient('anthropic/claude-sonnet-4-20250514'),
-    )
-    expect(result.relation).toBe('conflict_with')
-  })
-
-  it('all 6 relation values are valid', async () => {
-    const relations = [
-      'conflict_with',
-      'supersedes',
-      'compatible',
-      'scoped',
-      'related',
-      'not_conflict',
-    ] as const
-    for (const r of relations) {
-      expect(r).toMatch(/^(conflict_with|supersedes|compatible|scoped|related|not_conflict)$/)
-    }
-  })
 })
 
 describe('judgeConflict — fallback on bad JSON', () => {
@@ -92,18 +69,6 @@ describe('judgeConflict — fallback on bad JSON', () => {
     expect(result.relation).toBe('not_conflict')
     expect(result.confidence).toBe('low')
     expect(result.explanation).toContain('unparseable')
-  })
-
-  it('returns not_conflict/low when LLM returns garbage', async () => {
-    mockChatFetch('!!! NOT JSON !!! {{broken')
-
-    const result = await judgeConflict(
-      { topicKey: 'a', content: 'X' },
-      { topicKey: 'b', content: 'Y' },
-      judgeClient(),
-    )
-    expect(result.relation).toBe('not_conflict')
-    expect(result.confidence).toBe('low')
   })
 
   it('returns not_conflict/low when LLM returns valid JSON with invalid relation', async () => {

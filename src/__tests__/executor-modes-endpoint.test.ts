@@ -9,7 +9,7 @@
  * [[reference-bun-mock-module-gotcha]]).
  */
 import { afterEach, describe, expect, it } from 'bun:test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadOrcheConfig } from '../config/load.ts'
@@ -138,15 +138,29 @@ describe('GET /api/system/executor-modes', () => {
     expect(data.modes.find((m) => m.id === 'codex')).toMatchObject({ detected: false, path: null })
   })
 
-  it('selected refleja loadOrcheConfig(root).agent real (null si no hay preferencia guardada)', async () => {
+  it('selected refleja el agent configurado y devuelve null cuando no está definido', async () => {
     ;(Bun as any).which = (_bin: string) => null
     globalThis.fetch = (async () => {
       throw new Error('connection refused')
     }) as unknown as typeof fetch
 
-    const res = await handleApiSystemExecutorModes()
-    const data = (await res.json()) as { selected: string | null }
-    const expected = loadOrcheConfig(process.cwd()).agent ?? null
-    expect(data.selected).toBe(expected)
+    const configuredRoot = mkdtempSync(join(tmpdir(), 'orchestos-modes-agent-'))
+    const emptyRoot = mkdtempSync(join(tmpdir(), 'orchestos-modes-empty-'))
+    try {
+      writeFileSync(join(configuredRoot, 'orchestos.config.yaml'), 'agent: codex\n')
+      const configured = (await (await handleApiSystemExecutorModes(configuredRoot)).json()) as {
+        selected: string | null
+      }
+      expect(configured.selected).toBe(loadOrcheConfig(configuredRoot).agent ?? null)
+      expect(configured.selected).toBe('codex')
+
+      const empty = (await (await handleApiSystemExecutorModes(emptyRoot)).json()) as {
+        selected: string | null
+      }
+      expect(empty.selected).toBeNull()
+    } finally {
+      rmSync(configuredRoot, { recursive: true, force: true })
+      rmSync(emptyRoot, { recursive: true, force: true })
+    }
   })
 })

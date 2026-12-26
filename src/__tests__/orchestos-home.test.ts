@@ -22,13 +22,4 @@ describe('orchestos-home', () => {
     expect(orchestosHome()).toBe(homedir())
     expect(orchestosDir()).toBe(join(homedir(), '.orchestos'))
   })
-
-  it('lee ORCHESTOS_HOME en cada llamada', () => {
-    const first = join(tmpdir(), 'orchestos-home-first')
-    const second = join(tmpdir(), 'orchestos-home-second')
-    process.env.ORCHESTOS_HOME = first
-    expect(orchestosDir()).toBe(join(first, '.orchestos'))
-    process.env.ORCHESTOS_HOME = second
-    expect(orchestosDir()).toBe(join(second, '.orchestos'))
-  })
 })

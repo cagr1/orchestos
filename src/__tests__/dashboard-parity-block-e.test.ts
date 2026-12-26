@@ -1,4 +1,7 @@
 import { afterAll, describe, expect, it } from 'bun:test'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
   handleApiMemoryConflictResolve,
   handleApiMemoryConflicts,
@@ -14,6 +17,7 @@ import { db } from '../db/sqlite.ts'
 
 const insertedConflictIds: string[] = []
 const insertedMemoryIds: string[] = []
+const insertedRunIds: string[] = []
 
 afterAll(() => {
   // docs/done/ideas-2026-07.md #20 — no dejar filas de test en la DB real.
@@ -28,6 +32,12 @@ afterAll(() => {
     db.run(
       `DELETE FROM memory_entries WHERE id IN (${insertedMemoryIds.map(() => '?').join(',')})`,
       insertedMemoryIds,
+    )
+  }
+  if (insertedRunIds.length > 0) {
+    db.run(
+      `DELETE FROM runs WHERE id IN (${insertedRunIds.map(() => '?').join(',')})`,
+      insertedRunIds,
     )
   }
 })
@@ -95,42 +105,95 @@ describe('handleApiRunsAnalyze', () => {
   })
 
   it('parses a mocked LLM response into suggestions — no real network/LLM call', async () => {
-    process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
-    globalThis.fetch = (async () =>
-      new Response(
-        JSON.stringify({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify([
-                  {
-                    pattern: 'block-e-test-pattern',
-                    frequency: 5,
-                    fix_hint: 'do X instead',
-                    confidence: 'high',
-                  },
-                ]),
+    const originalCwd = process.cwd()
+    const projectRoot = mkdtempSync(join(tmpdir(), 'orchestos-block-e-project-'))
+    writeFileSync(
+      join(projectRoot, 'orchestos.config.yaml'),
+      'roles:\n  auxiliary:\n    agent: api\n    model: openai/gpt-4o-mini\n    provider: openrouter\n',
+    )
+    try {
+      process.chdir(projectRoot)
+      for (let i = 0; i < 3; i++) {
+        insertedRunIds.push(
+          insertRun({
+            project_id: null,
+            prompt: `block-e analysis fixture ${i}`,
+            task_class: 'test',
+            model: 'test-model',
+            provider: 'test',
+            skill_id: null,
+            task_id: null,
+            allowed_outputs: null,
+            files_attempted: null,
+            files_authorized: null,
+            files_blocked: null,
+            snapshot_before: null,
+            snapshot_after: null,
+            qa_verdict: 'fail',
+            qa_reason: `block-e seeded failure ${i}`,
+            status: 'done',
+            input_tokens: 1,
+            output_tokens: 1,
+            usd_cost: 0,
+            elapsed_ms: 1,
+            result: null,
+          }),
+        )
+      }
+      process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify([
+                    {
+                      pattern: 'block-e-test-pattern',
+                      frequency: 5,
+                      fix_hint: 'do X instead',
+                      confidence: 'high',
+                    },
+                  ]),
+                },
               },
-            },
-          ],
-          usage: { prompt_tokens: 10, completion_tokens: 5 },
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      )) as unknown as typeof fetch
+            ],
+            usage: { prompt_tokens: 10, completion_tokens: 5 },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )) as unknown as typeof fetch
 
-    const req = new Request('http://localhost/api/runs/analyze', {
-      method: 'POST',
-      body: JSON.stringify({ last: 20 }),
-    })
-    const res = await handleApiRunsAnalyze(req)
-    const data = (await res.json()) as {
-      suggestions: Array<{ pattern: string }>
-      proposals: unknown[]
-    }
-    // La DB real de dev ya tiene runs de gates anteriores (>=3) — si no los
-    // tuviera, el handler devuelve `message` en vez de `suggestions`.
-    if (data.suggestions) {
-      expect(Array.isArray(data.suggestions)).toBe(true)
+      const req = new Request('http://localhost/api/runs/analyze', {
+        method: 'POST',
+        body: JSON.stringify({ last: 20 }),
+      })
+      const res = await handleApiRunsAnalyze(req)
+      expect(res.status).toBe(200)
+      const data = (await res.json()) as {
+        suggestions: Array<{
+          pattern: string
+          frequency: number
+          fix_hint: string
+          confidence: string
+          layer: string
+          cause: string
+        }>
+        proposals: unknown[]
+      }
+      expect(data.suggestions).toEqual([
+        {
+          pattern: 'block-e-test-pattern',
+          frequency: 5,
+          fix_hint: 'do X instead',
+          confidence: 'high',
+          layer: 'agent',
+          cause: '',
+        },
+      ])
+    } finally {
+      process.chdir(originalCwd)
+      db.run("DELETE FROM instincts WHERE trigger = 'block-e-test-pattern'")
+      rmSync(projectRoot, { recursive: true, force: true })
     }
   })
 })

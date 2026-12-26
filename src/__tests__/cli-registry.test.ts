@@ -47,10 +47,6 @@ describe('detectInstalledClis()', () => {
     expect(results.find((r) => r.id === 'kimi')!.installed).toBe(false)
   })
 
-  it('kimi está en el registro aunque no tenga binario real hoy (sigue detectable cuando exista)', () => {
-    expect(KNOWN_CLIS.some((d) => d.id === 'kimi')).toBe(true)
-  })
-
   it('declares native web tools from the CLI capability', () => {
     expect(KNOWN_CLIS.filter((cli) => cli.supportsWebTools).map((cli) => cli.id)).toEqual([
       'claude',

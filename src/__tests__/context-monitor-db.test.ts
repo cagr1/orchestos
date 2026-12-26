@@ -50,16 +50,6 @@ function baseRun(): Parameters<typeof insertRun>[0] {
   }
 }
 
-describe('context_warnings_json — migration', () => {
-  it('column exists in runs table after migration', () => {
-    const cols = db
-      .query<{ name: string }, string>('PRAGMA table_info(runs)')
-      .all('runs')
-      .map((r) => r.name)
-    expect(cols).toContain('context_warnings_json')
-  })
-})
-
 describe('context_warnings_json — insertRun / getRun', () => {
   it('stores null when context_warnings_json is omitted', () => {
     const id = insertRun(baseRun())
@@ -105,19 +95,5 @@ describe('context_warnings_json — insertRun / getRun', () => {
       'cost_notice',
       'scope_creep',
     ])
-  })
-
-  it('round-trips loop_detected warning', () => {
-    const warnings = [
-      {
-        code: 'loop_detected',
-        severity: 'warning',
-        message: "Possible loop: 'read' called 3+ times consecutively",
-      },
-    ]
-    const id = insertRun({ ...baseRun(), context_warnings_json: JSON.stringify(warnings) })
-    const r = getRun(id)!
-    const parsed = JSON.parse(r.context_warnings_json!)
-    expect(parsed[0].code).toBe('loop_detected')
   })
 })

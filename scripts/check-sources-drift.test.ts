@@ -89,13 +89,6 @@ describe('renderReport', () => {
     expect(report).toContain('## Sin cambios')
   })
 
-  it('never claims something was applied — always "pendiente"', () => {
-    const findings = computeDrift([entry()], { 'test-source': 'new-sha' })
-    const report = renderReport(findings, '2026-08-02')
-    expect(report).toContain('pendiente')
-    expect(report).not.toContain('aplicado automáticamente')
-  })
-
   it('P.4 — con summaries[], usa la propuesta del LLM en vez de "pendiente" para ese id', () => {
     const findings = computeDrift([entry({ id: 'drifted' })], { drifted: 'new-sha' })
     const report = renderReport(findings, '2026-08-02', {

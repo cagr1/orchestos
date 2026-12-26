@@ -80,20 +80,6 @@ describe('handleApiConfigSet — agent', () => {
     expect(res.status).toBe(400)
   })
 
-  it('agent válido → persiste en orchestos.config.yaml (dir temporal)', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'orchestos-ccd1-cfgset-'))
-    try {
-      process.chdir(dir)
-      const res = await handleApiConfigSet(req({ agent: 'opencode' }))
-      expect(res.status).toBe(200)
-      const cfg = loadOrcheConfig(dir)
-      expect(cfg.agent).toBe('opencode')
-    } finally {
-      process.chdir(originalCwd)
-      rmSync(dir, { recursive: true, force: true })
-    }
-  })
-
   it('agent: null → limpia la preferencia guardada (vuelve a undefined)', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'orchestos-ccd1-cfgset-clear-'))
     try {

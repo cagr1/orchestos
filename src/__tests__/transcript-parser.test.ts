@@ -95,23 +95,11 @@ describe('costBreakdownToJson / parseCostBreakdownJson', () => {
     expect(parseCostBreakdownJson(null)).toEqual([])
   })
 
-  it('returns empty array for undefined input', () => {
-    expect(parseCostBreakdownJson(undefined)).toEqual([])
-  })
-
   it('returns empty array for invalid JSON', () => {
     expect(parseCostBreakdownJson('not json')).toEqual([])
   })
 
   it('returns empty array for empty JSON array', () => {
     expect(parseCostBreakdownJson('[]')).toEqual([])
-  })
-})
-
-describe('integration with pricing', () => {
-  it('calcEntryCost matches calcCost from pricing.ts', () => {
-    const entry = calcEntryCost('test', 'openai/gpt-4o', 1_000_000, 500_000)
-    // Verify it matches expected pricing calculation
-    expect(entry.costUsd).toBeCloseTo(7.5, 6)
   })
 })

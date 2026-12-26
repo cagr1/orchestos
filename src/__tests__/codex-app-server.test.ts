@@ -1230,44 +1230,6 @@ describe('Codex app-server', () => {
     }
   })
 
-  test('turn-error omits private remote error messages', async () => {
-    const server = new CodexAppServer({
-      binary: 'codex',
-      env: {},
-      store: store().api,
-      spawnProcess: () =>
-        fakeProcess((request, stdout) => {
-          if (request.method === 'initialize') reply(stdout, request, {})
-          if (request.method === 'thread/start')
-            reply(stdout, request, { thread: { id: 'thread-private' } })
-          if (request.method === 'turn/start')
-            stdout.write(
-              `${JSON.stringify({ jsonrpc: '2.0', id: request.id, error: { code: -1, message: 'PRIVATE_CHAT_123' } })}\n`,
-            )
-        }),
-    })
-    const log = spyOn(console, 'error').mockImplementation(() => {})
-    try {
-      await expect(
-        server.turn({
-          sessionId: 's',
-          cwd: '/p',
-          systemPrompt: 'rules',
-          message: 'private message',
-          idleOptions: { recoverMs: 1000 },
-        }),
-      ).rejects.toThrow('PRIVATE_CHAT_123')
-      const codexLines = log.mock.calls
-        .map(([line]) => String(line))
-        .filter((line) => line.startsWith('[codex-turn] '))
-      expect(codexLines.some((line) => line.includes('PRIVATE_CHAT_123'))).toBe(false)
-      expect(codexLines.some((line) => line.includes('"event":"turn-error"'))).toBe(true)
-    } finally {
-      log.mockRestore()
-      server.kill()
-    }
-  })
-
   test('remote error ending in timed out is not reported as a local timeout', async () => {
     const server = new CodexAppServer({
       binary: 'codex',

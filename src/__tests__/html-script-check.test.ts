@@ -112,19 +112,6 @@ const r = f(1, 2);
     expect(s[0]!.code).toContain('=>')
   })
 
-  it('returns startLine and endLine that are 1-indexed and reflect original HTML', () => {
-    const html = `<html>
-<!-- separator -->
-<script>
-const x = 1;
-</script>
-</html>`
-    const s = extractInlineScripts(html)
-    expect(s).toHaveLength(1)
-    expect(s[0]!.startLine).toBe(3)
-    expect(s[0]!.endLine).toBe(5)
-  })
-
   it('returns empty array when there are no scripts', () => {
     const html = `<html><body><p>hello</p></body></html>`
     const s = extractInlineScripts(html)

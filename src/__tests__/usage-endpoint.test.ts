@@ -89,19 +89,6 @@ describe('GET /api/usage', () => {
     }
   })
 
-  it('devuelve el shape esperado, nunca lanza', async () => {
-    const res = await handleApiUsage(agentHome)
-    expect(res.status).toBe(200)
-    const data = (await res.json()) as {
-      byDayModel: unknown[]
-      totalUsd: number
-      totalRuns: number
-    }
-    expect(Array.isArray(data.byDayModel)).toBe(true)
-    expect(typeof data.totalUsd).toBe('number')
-    expect(typeof data.totalRuns).toBe('number')
-  })
-
   it('cada fila de byDayModel declara si el importe tiene precio', async () => {
     const res = await handleApiUsage(agentHome)
     const data = (await res.json()) as { byDayModel: Array<Record<string, unknown>> }

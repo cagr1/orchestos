@@ -56,12 +56,6 @@ describe('proofKinds', () => {
       proofKinds(project({ 'package.json': '{"bin":{"x":"c.js"}}', 'index.html': 'x' })).has('dom'),
     ).toBe(true)
   })
-
-  test('un proyecto web suma http y dom', () => {
-    const kinds = proofKinds(project({ 'index.html': '<h1>hola</h1>' }))
-    expect(kinds.has('http')).toBe(true)
-    expect(kinds.has('dom')).toBe(true)
-  })
 })
 
 describe('unprovableCriterion', () => {

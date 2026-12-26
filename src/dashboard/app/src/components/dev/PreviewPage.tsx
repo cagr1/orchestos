@@ -25,7 +25,7 @@ import { localPreviewUrl } from '../../../../../preview/local-url'
 import type { ElementPayload } from '../../../../../preview/picker'
 import { type BrowserNote, BrowserNoteEditor } from './BrowserNoteEditor'
 import { DrawToolbar } from './DrawToolbar'
-import { type BrowserPick, type Drawing, type FeedbackTarget, samePage } from './design-feedback'
+import { type BrowserPick, type Drawing, samePage } from './design-feedback'
 import type { PreviewTab } from './preview-tabs'
 import {
   normalizePreviewUrl,
@@ -120,8 +120,6 @@ export function drawingPick(
     capture: capture({ url: result.url, ...result.snapshot }).then(pngDataUrl, () => undefined),
   }
 }
-
-export type CaptureTarget = FeedbackTarget
 
 /** What the panel may ask of a mounted page. */
 export type PreviewPageApi = {

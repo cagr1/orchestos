@@ -36,28 +36,8 @@ function applyAppearance() {
 applyAppearance()
 subscribeAppearanceSettings(applyAppearance)
 
-const params = new URLSearchParams(window.location.search)
-const themes = ['orchestos', 'graphite', 'carbon', 'light']
-const threadStates = params.get('view') === 'thread-states'
-
-if (threadStates) {
-  const theme = params.get('theme') ?? 'orchestos'
-  document.documentElement.setAttribute('data-theme', themes.includes(theme) ? theme : 'orchestos')
-}
-
-const root = createRoot(document.getElementById('root') as HTMLElement)
-
-if (threadStates) {
-  const { default: ThreadStatesSheet } = await import('./components/thread/ThreadStatesSheet.tsx')
-  root.render(
-    <StrictMode>
-      <ThreadStatesSheet />
-    </StrictMode>,
-  )
-} else {
-  root.render(
-    <StrictMode>
-      <App />
-    </StrictMode>,
-  )
-}
+createRoot(document.getElementById('root') as HTMLElement).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)

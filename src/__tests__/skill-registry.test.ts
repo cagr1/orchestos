@@ -94,10 +94,6 @@ describe('validateSkill — hardening fields (N.1)', () => {
 })
 
 describe('validateSkill — activation contract (O.0)', () => {
-  test('accepts a skill without activation (backward compatible)', () => {
-    expect(() => validateSkill(baseSkill(), 'test.yaml')).not.toThrow()
-  })
-
   test('accepts a minimal activation with only mode', () => {
     const skill = validateSkill(baseSkill({ activation: { mode: 'suggest' } }), 'test.yaml')
     expect(skill.activation?.mode).toBe('suggest')

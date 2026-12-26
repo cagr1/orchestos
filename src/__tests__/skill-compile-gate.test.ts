@@ -66,12 +66,6 @@ function pickUnhardenedSkill(): SkillDef {
 describe('N.6 — cero regresión en skill real sin los campos nuevos', () => {
   const skill = pickUnhardenedSkill()
 
-  test('la skill elegida efectivamente no tiene campos de endurecimiento', () => {
-    expect(skill.iron_law).toBeUndefined()
-    expect(skill.common_rationalizations).toBeUndefined()
-    expect(skill.red_flags).toBeUndefined()
-  })
-
   test('claude target has no hardening sections, instructions still lead', () => {
     const out = compileClaude(skill)
     expect(out).not.toContain('## Iron law')

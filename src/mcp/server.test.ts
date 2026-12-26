@@ -398,21 +398,6 @@ describe('servidor MCP de OrchestOS (stdio real)', () => {
     expect(reply.result.content[0].text.trim().split('\n')[0]).toBe(sha)
     expect(denied.result.isError).toBe(true)
   })
-
-  test('sin --tools solo create_task', async () => {
-    const [reply] = await talk(
-      [],
-      [
-        {
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'tools/call',
-          params: { name: 'create_task', arguments: validArgs },
-        },
-      ],
-    )
-    expect(reply.result.isError).toBe(false)
-  })
 })
 
 describe('parseCreateTaskArgs', () => {

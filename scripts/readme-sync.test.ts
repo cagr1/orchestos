@@ -29,10 +29,6 @@ describe('parseTestRun', () => {
   test('rejects output without the summary line', () => {
     expect(() => parseTestRun('0 fail')).toThrow('No se encontró')
   })
-  test('parses a summary written only to stderr', () => {
-    const output = '\n2295 pass\n0 fail\nRan 2295 tests across 244 files.\n'
-    expect(parseTestRun(output)).toEqual({ tests: 2295, fail: 0 })
-  })
 })
 
 describe('syncReadme', () => {

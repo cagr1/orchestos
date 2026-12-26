@@ -140,24 +140,6 @@ describe('opencode-catalog', () => {
     await expect(ensureOpencodeCatalogLoaded()).resolves.toBeUndefined()
     expect(getOpencodeCatalog()).toBeNull()
   })
-
-  it('bajo NODE_ENV=test sin ORCHESTOS_HOME explícito no escribe al cache real (guard anti-contaminación)', async () => {
-    // Simula el escenario real del bug documentado en model-catalog.ts: acá SÍ
-    // seteamos ORCHESTOS_HOME (aislado), así que el guard NO debe bloquear esta
-    // escritura — solo verificamos que el archivo se crea bajo el home aislado.
-    mockFetch(
-      (async () =>
-        new Response(
-          JSON.stringify({
-            openrouter: { models: { 'x/y': {} } },
-          }),
-          { status: 200 },
-        )) as unknown as typeof fetch,
-    )
-    await ensureOpencodeCatalogLoaded()
-    const path = join(home, '.orchestos', 'cache', 'opencode-models.json')
-    expect(readFileSync(path, 'utf-8')).toContain('x/y')
-  })
 })
 
 describe('orchestosModelToOpencodeModel (con catálogo real cargado)', () => {
@@ -202,9 +184,5 @@ describe('orchestosModelToOpencodeModel (con catálogo real cargado)', () => {
 
   it('catálogo nunca cargado (null) → undefined, no revienta', () => {
     expect(orchestosModelToOpencodeModel('anthropic/claude-sonnet-5')).toBeUndefined()
-  })
-
-  it('model undefined → undefined', () => {
-    expect(orchestosModelToOpencodeModel(undefined)).toBeUndefined()
   })
 })

@@ -13,7 +13,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   appendToReviewMd,
-  buildCodexArgs,
   type CodexRunner,
   classifyFindingFailure,
   defaultSessionsRoot,
@@ -128,12 +127,6 @@ describe('adversarial review — estado y rango', () => {
       '/tmp/codex/sessions',
     )
     expect(defaultSessionsRoot({ HOME: '/Users/test' })).toBe('/Users/test/.codex/sessions')
-  })
-
-  test('buildCodexArgs envía el prompt por stdin, no por argv', () => {
-    const args = buildCodexArgs('model')
-    expect(args).toContain('-')
-    expect(args).not.toContain('prompt gigante')
   })
 
   test('runCodexStreaming envía por stdin un prompt de 3 MB y cierra el stream', async () => {

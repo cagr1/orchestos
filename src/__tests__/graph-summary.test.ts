@@ -134,7 +134,10 @@ describe('printGraphSummary (B2)', () => {
       { id: 't6-skipped', retry_count: 0 },
     ])
     const out = capture(() => printGraphSummary(makeResult(), MOCK_ROOT, mockLoadTasks))
-    expect(out).toMatch(/Completed alone[\s\S]*t1-alone/)
+    const completedAlone = out.match(/✓ Completed alone[\s\S]*?(?=\n {2}[↻⊘—]|$)/)?.[0] ?? ''
+    const otherBuckets = out.replace(completedAlone, '')
+    expect(completedAlone).toContain('t1-alone')
+    expect(otherBuckets).not.toContain('t1-alone')
   })
 
   it('puts retried-completed and rate-limited-completed in the Retried bucket', () => {
@@ -225,9 +228,13 @@ describe('printGraphSummary (B2)', () => {
 
   it('degrades gracefully when tasks.yaml is missing (retry column shows "?")', () => {
     setRetry([])
-    const out = capture(() => printGraphSummary(makeResult(), '/nonexistent/root', mockLoadTasks))
+    const out = capture(() =>
+      printGraphSummary(makeResult(), '/missing/tasks-yaml', () => {
+        throw new Error('ENOENT: tasks.yaml')
+      }),
+    )
     expect(out).toContain('★ autonomy: 3/6 (50.0%)')
-    expect(out).toMatch(/t1-alone[\s\S]*?/)
+    expect(out).toMatch(/t1-alone\s+completed\s+\$\S+\s+\?\s/)
   })
 })
 

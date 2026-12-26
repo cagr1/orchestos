@@ -204,18 +204,6 @@ describe('validateSpec', () => {
 // ── spec approve gate (clarify: pending) ──────────────────────────────────────
 
 describe('spec approve gate', () => {
-  it('approve is blocked when clarify is pending', () => {
-    // We test this via validateSpec + clarify check logic as used in cli.ts
-    // The CLI blocks before validateSpec when clarify === 'pending'.
-    // Here we verify that a spec with clarify: pending would be caught.
-    const s = makeSpec({ clarify: 'pending' })
-    // The gate in cli.ts checks: if (s.frontmatter.clarify === 'pending') -> error
-    expect(s.frontmatter.clarify).toBe('pending')
-    // Simulate the check
-    const blocked = s.frontmatter.clarify === 'pending'
-    expect(blocked).toBe(true)
-  })
-
   it('approve proceeds when clarify is resolved and spec is valid', () => {
     const dir = tmpDir()
     try {
@@ -228,22 +216,6 @@ describe('spec approve gate', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
-  })
-
-  // AA (IDEAS #6) — mismo gate simulado que clarify arriba. Cobertura real de
-  // integración (POST /api/specs/*/approve vía route()) en
-  // src/dashboard/__tests__/specs-design-gate.test.ts.
-  it('approve is blocked when design is pending', () => {
-    const s = makeSpec({ design: 'pending' })
-    const blocked = s.frontmatter.design === 'pending'
-    expect(blocked).toBe(true)
-  })
-
-  it('approve is not blocked when design is undefined (spec simple) or approved', () => {
-    const simple = makeSpec()
-    const approved = makeSpec({ design: 'approved' })
-    expect(simple.frontmatter.design === 'pending').toBe(false)
-    expect(approved.frontmatter.design === 'pending').toBe(false)
   })
 })
 

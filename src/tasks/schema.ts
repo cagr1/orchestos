@@ -43,8 +43,6 @@ export const CLI_EFFORT_LEVELS = {
   codex: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'],
 } as const
 
-export type CliEffort = (typeof CLI_EFFORT_LEVELS)[keyof typeof CLI_EFFORT_LEVELS][number]
-
 export interface Check {
   cmd: string
   cwd?: string

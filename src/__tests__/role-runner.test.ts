@@ -9,7 +9,6 @@ import {
   resolveRole,
 } from '../config/load.ts'
 import type { OrcheConfig } from '../config/schema.ts'
-import { autoRoute } from '../router/auto-route.ts'
 import { clientFromAssignment } from '../router/role-runner.ts'
 import { runTask } from '../run/harness.ts'
 import { RunLogger } from '../run/logger.ts'
@@ -202,18 +201,6 @@ describe('role runner', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
-  })
-
-  it('routes explicit task model, executor assignment, or null', () => {
-    expect(autoRoute({ ...task, executor_model: 'explicit' }, cfg())).toMatchObject({
-      agent: 'api',
-      model: 'explicit',
-      source: 'task',
-    })
-    expect(
-      autoRoute(task, cfg({ executor: { agent: 'codex', model: 'gpt-6-luna', effort: 'medium' } })),
-    ).toMatchObject({ agent: 'codex', model: 'gpt-6-luna', effort: 'medium', source: 'executor' })
-    expect(autoRoute(task, cfg())).toBeNull()
   })
 
   it('does not need a reviewer when no review runs', async () => {

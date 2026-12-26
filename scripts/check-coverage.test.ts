@@ -26,7 +26,3 @@ it('excludes only known runtime caches from temp leftovers', () => {
   mkdirSync(join(dir, '.bun-leak'))
   expect(leftoverTempEntries(dir)).toEqual(['.bun-leak', 'orchestos-x'])
 })
-
-it('returns no leftovers for an empty temp directory', () => {
-  expect(leftoverTempEntries(tempDir())).toEqual([])
-})

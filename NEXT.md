@@ -27,6 +27,9 @@ Reportes de Carlos, corregidos 12-24: con el Browser ampliado, el dibujo y los e
 sitios que escriben su dirección completa ya cargan (`38970720`). El 4242 se cayó una vez tras un reinicio hecho por un agente: causa probable, no
 probada, heredar su sesión; se levanta con entorno limpio.
 
+Cerrado 12-26: PODA.2 (GO de Carlos), −4.282 líneas de tests que no protegían y vista de demostración; detalle en `docs/done/bloque-PODA.md`. Para PROC.7.1: el
+candado del árbol principal frenó un script que solo escribía en `/tmp` (falsa alarma, 12-26).
+
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.

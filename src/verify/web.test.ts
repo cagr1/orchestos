@@ -218,21 +218,6 @@ test('serveStatic serves assets, falls back for SPA paths, and rejects absent as
   }
 })
 
-test.each([
-  '390px broken image /bad.jpg',
-  '1280px console: Uncaught TypeError: x is undefined',
-  '390px horizontal overflow: content 512px wide in a 390px window',
-  '390px blank page',
-  'link #contacto has no target',
-  'GET /nosotros → 404',
-  '390px HTTP 404: /bad.jpg',
-  '390px request failed: /bad.jpg net::ERR_FAILED',
-])('summarize reports errors: %s', (error) => {
-  const result = summarize(findings([error]))
-  expect(result.exitCode).toBe(1)
-  expect(result.text).toContain(`ERROR ${error}`)
-})
-
 test('summarize groups duplicates, limits ERROR lines, and lists stats and shots', () => {
   const result = summarize(
     findings(['same', 'same', ...Array.from({ length: 45 }, (_, i) => `error ${i}`)]),
@@ -678,22 +663,6 @@ test.each(['once', 'always', 'page error', 'error then hang'] as const)(
   900,
 )
 
-test('verifyWeb skips non-web projects and diagnoses missing dependencies and build output', async () => {
-  const dir = root()
-  const options = { root: dir, outDir: root(), build: true }
-  expect(await verifyWeb(options)).toEqual({
-    exitCode: 0,
-    text: 'verify-web: SKIPPED — not a web project',
-  })
-  manifest(dir, { scripts: { build: 'vite build' }, devDependencies: { vite: '7' } })
-  expect((await verifyWeb(options)).text).toContain(
-    'ERROR dependencies not installed: run npm install',
-  )
-  const result = await verifyWeb({ ...options, build: false })
-  expect(result.exitCode).toBe(1)
-  expect(result.text).toContain('ERROR build produced no index.html in dist/, build/ or out/')
-})
-
 test.each(['next', 'nuxt', '@remix-run/react', '@sveltejs/kit', 'astro'])(
   'verifyWeb skips server framework %s',
   async (framework) => {
@@ -764,11 +733,6 @@ test('waitForVisibleContent espera a que el texto visible aparezca y se estabili
   const ready = fake([800])
   await waitForVisibleContent(ready.page, { pollMs: 10 })
   expect(ready.calls()).toBe(2)
-})
-
-test('el motivo va detrás de la lista de capturas: un check solo guarda el final de su salida', () => {
-  const { text } = summarize({ ...findings(['1280px blank page']), shots: ['/tmp/1280-01.png'] })
-  expect(text.indexOf('ERROR 1280px blank page')).toBeGreaterThan(text.indexOf('1280-01.png'))
 })
 
 test('la portada se abre en / y no en /index.html, que con router es una ruta inexistente', () => {

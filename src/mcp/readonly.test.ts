@@ -390,12 +390,6 @@ describe('run_readonly — ejecución real', () => {
     expect(typeof out.text).toBe('string')
   })
 
-  test('rg ausente: error claro, no excepción', async () => {
-    const out = await runReadonly({ argv: ['rg', 'x'] }, root, undefined, () => null)
-    expect(out).toMatchObject({ isError: true })
-    expect(out.text).toContain('rg is not installed; use ["git","grep","-n",…]')
-  })
-
   test('git no escribe: el árbol y el índice quedan igual tras status/diff', async () => {
     const before = await runReadonly({ argv: ['git', 'status', '--porcelain=v2'] }, root)
     await runReadonly({ argv: ['git', 'diff'] }, root)

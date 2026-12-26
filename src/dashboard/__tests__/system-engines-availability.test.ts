@@ -66,13 +66,4 @@ describe('C.2 — GET /api/system/engines/external/availability', () => {
     const res = await route(req('POST', '/api/system/engines/external/availability'), PORT)
     expect(res.status).toBe(405)
   })
-
-  it('el endpoint NO muta estado — dos llamadas seguidas devuelven el mismo resultado (cache-friendly en el cliente)', async () => {
-    ;(Bun as any).which = (_bin: string) => '/opt/homebrew/bin/claude'
-    const r1 = await route(req('GET', '/api/system/engines/external/availability'), PORT)
-    const r2 = await route(req('GET', '/api/system/engines/external/availability'), PORT)
-    const b1 = (await r1.json()) as AvailabilityResponse
-    const b2 = (await r2.json()) as AvailabilityResponse
-    expect(b1).toEqual(b2)
-  })
 })

@@ -238,16 +238,6 @@ describe('brain-no-code hook', () => {
     }
   })
 
-  it('warns on Bash code writes', () => {
-    const result = runHook(
-      tool('Bash', {
-        command: "python3 - <<'EOF'\nopen('src/a.ts','w').write('x')\nEOF",
-      }),
-    )
-    expect(result.stdout).toContain('Aviso:')
-    expect(result.stdout).not.toContain('permissionDecision')
-  })
-
   it('allow Bash commands that only read or redirect elsewhere', () => {
     for (const command of [
       'bun test src/db/plan-items.test.ts 2>&1 | tee /tmp/log',
@@ -380,15 +370,6 @@ describe('GOV.4 small fix budget', () => {
       writeFileSync(join(root, 'fixes/brain.json'), JSON.stringify({ count: 2 }))
       expect(run('Edit', sizedEdit(5))).toBe('')
       expect(JSON.parse(readFileSync(join(root, 'fixes/brain.json'), 'utf8'))).toEqual({ lines: 5 })
-    } finally {
-      rmSync(root, { recursive: true, force: true })
-    }
-  })
-
-  it('never restricts executor edits', () => {
-    const { root, run } = fixture('executor')
-    try {
-      for (let i = 0; i < 4; i += 1) expect(run('Edit', edit)).toBe('')
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

@@ -103,22 +103,6 @@ describe('contextInject middleware', () => {
     expect(ctx.contextSource).toBe('CONTEXT.md')
   })
 
-  it('works within createChain pipeline', async () => {
-    const root = makeTempDir()
-    const contextMdContent = '# Chain CONTEXT.md'
-    writeFileSync(join(root, 'CONTEXT.md'), contextMdContent, 'utf-8')
-
-    const ctx = createRunContext(makeOpts(root, '# AGENTS.md'))
-    const chain = createChain<typeof ctx>()
-
-    chain.use(contextInject)
-
-    await chain.run(ctx)
-
-    expect(ctx.effectiveContext).toBe(contextMdContent)
-    expect(ctx.contextSource).toBe('CONTEXT.md')
-  })
-
   it('calls next() to continue chain', async () => {
     const root = makeTempDir()
     const ctx = createRunContext(makeOpts(root, '# AGENTS.md'))

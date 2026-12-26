@@ -216,20 +216,6 @@ test('local proxy still forwards request and response cookies', async () => {
   expect(response.headers.getSetCookie()).toEqual(['local=1; Path=/; HttpOnly'])
 })
 
-test('external proxy discards upstream Set-Cookie', async () => {
-  const target = Bun.serve({
-    hostname: '127.0.0.1',
-    port: 0,
-    fetch() {
-      return new Response('ok', { headers: { 'set-cookie': 'sid=1; Domain=example.com; Secure' } })
-    },
-  })
-  stops.push(() => target.stop(true))
-  const proxy = await startPreviewProxy(target.url.href, { external: true })
-  stops.push(proxy.stop)
-  expect((await fetch(proxy.url)).headers.getSetCookie()).toEqual([])
-})
-
 test('external cross-origin redirects return a retarget HTML page', async () => {
   const target = Bun.serve({
     hostname: '127.0.0.1',

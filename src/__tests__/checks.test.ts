@@ -129,24 +129,10 @@ describe('defaultChecksFor', () => {
     expect(result.timedOut).toBe(false)
   })
 
-  it('adds a tsc check when output includes a .ts file and node_modules exists', () => {
-    const root = makeRoot(true)
-    const checks = defaultChecksFor(['src/foo.ts'], root)
-    expect(checks).toContainEqual(expect.objectContaining({ cmd: 'bunx tsc --noEmit' }))
-  })
-
   it('adds a tsc check for .tsx output too', () => {
     const root = makeRoot(true)
     const checks = defaultChecksFor(['src/Foo.tsx'], root)
     expect(checks.some((c) => c.cmd === 'bunx tsc --noEmit')).toBe(true)
-  })
-
-  it('adds a bun test check per *.test.ts output file', () => {
-    const root = makeRoot(true)
-    const checks = defaultChecksFor(['src/foo.ts', 'src/__tests__/foo.test.ts'], root)
-    expect(checks).toContainEqual(
-      expect.objectContaining({ cmd: 'bun test src/__tests__/foo.test.ts' }),
-    )
   })
 
   it('keeps bun test but omits tsc when node_modules exists without tsconfig.json', () => {
@@ -294,18 +280,6 @@ describe('defaultChecksFor', () => {
     expect(checks.some((c) => c.cmd.startsWith('node --check '))).toBe(false)
   })
 
-  it('emits a JS check for an .html even when node_modules is missing (does not depend on node_modules)', () => {
-    const root = makeRoot(false)
-    const htmlPath = join(root, 'page.html')
-    trackHtmlTemp(htmlPath)
-    writeFileSync(
-      htmlPath,
-      '<!doctype html><html><body><script>const x = 1;</script></body></html>',
-    )
-    const checks = defaultChecksFor(['page.html'], root)
-    expect(checks.some((c) => c.cmd.startsWith('node --check '))).toBe(true)
-  })
-
   it('keeps tsc/bun test gated on node_modules while emitting JS check (mixed output)', () => {
     const root = makeRoot(false)
     const htmlPath = join(root, 'page.html')
@@ -350,34 +324,6 @@ describe('defaultChecksFor', () => {
     expect(jsResult).toBeDefined()
     expect(jsResult!.exitCode).not.toBe(0)
     expect(jsResult!.stderr).toContain("Unexpected token ':'")
-  })
-
-  it('A.5 integration: passes a syntactically-valid inline script end-to-end', async () => {
-    const root = makeRoot(true)
-    const htmlPath = join(root, 'good.html')
-    trackHtmlTemp(htmlPath)
-    writeFileSync(
-      htmlPath,
-      '<!doctype html><html><body>\n' +
-        '<script>\n' +
-        '  const label = "hi" + "world";\n' +
-        '  console.log(label);\n' +
-        '</script>\n' +
-        '</body></html>',
-    )
-    const checks = defaultChecksFor(['good.html'], root)
-    expect(checks.some((c) => c.cmd.startsWith('node --check '))).toBe(true)
-    const [{ runChecks }, { RunLogger }] = await Promise.all([
-      import('../run/checks.ts'),
-      import('../run/logger.ts'),
-    ])
-    const logger = new RunLogger(root, 'a5-positive')
-    const results = await runChecks(checks, root, logger)
-    const jsResult = results.find((r) => r.cmd.startsWith('node --check '))
-    expect(jsResult).toBeDefined()
-    expect(jsResult!.exitCode).toBe(0)
-    expect(jsResult!.timedOut).toBe(false)
-    expect(jsResult!.elapsedMs).toBeGreaterThanOrEqual(0)
   })
 
   it('A.5 integration: catches a JS syntax error in a standalone .js file', async () => {

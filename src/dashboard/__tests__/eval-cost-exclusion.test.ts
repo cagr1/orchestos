@@ -32,22 +32,6 @@ describe('dashboard cost queries include all runs', () => {
     db.run('DELETE FROM runs WHERE id IN (?, ?)', [controlRunId, evalRunId])
   })
 
-  test('GET /api/usage includes every run', async () => {
-    const response = await handleApiUsage()
-    const body = (await response.json()) as {
-      byDayModel: Array<{ model: string; usd: number; runs: number }>
-    }
-
-    expect(body.byDayModel.find((row) => row.model === controlModel)).toMatchObject({
-      usd: 1.25,
-      runs: 1,
-    })
-    expect(body.byDayModel.find((row) => row.model === evalModel)).toMatchObject({
-      usd: 99,
-      runs: 1,
-    })
-  })
-
   test('GET /api/health costLast7d uses the same total', async () => {
     const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
     const expected =

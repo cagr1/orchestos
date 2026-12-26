@@ -131,14 +131,6 @@ export function getMemory(projectId: string, topicKey: string): MemoryEntry | nu
   )
 }
 
-export function listByScope(projectId: string, scope: MemoryScope): MemoryEntry[] {
-  return db
-    .query<MemoryEntry, [string, string]>(
-      'SELECT * FROM memory_entries WHERE project_id = ? AND scope = ? ORDER BY updated_at DESC',
-    )
-    .all(projectId, scope)
-}
-
 // S26.3 — memory_conflicts table types & CRUD
 export interface ConflictRecord {
   id: string

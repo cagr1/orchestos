@@ -8,7 +8,6 @@ import {
   taskWaitFinished,
   verdictFor,
   waitingForDependencies,
-  webFailures,
 } from './run.mjs'
 
 type WebCheck = {
@@ -138,10 +137,6 @@ describe('NORTE.1 pure results', () => {
     expect(verdictFor({ ...passing(), build: { ok: false }, web: [] }).reasons).toEqual([
       'Build failed',
     ])
-  })
-
-  test('clean web checks have no failures', () => {
-    expect(webFailures(passing().web)).toEqual([])
   })
 
   test('no tasks cannot pass vacuously', () => {

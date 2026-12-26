@@ -33,12 +33,6 @@ describe('strict task schema validation', () => {
     expect(task.depends_on).toEqual([])
   })
 
-  it('defaults undeclared input and dependencies to empty arrays', () => {
-    const task = validateTask(base, 0)
-    expect(task.input).toEqual([])
-    expect(task.depends_on).toEqual([])
-  })
-
   it('rejects unknown status values', () => {
     expect(() => validateTask({ ...base, status: 'banana' }, 0)).toThrow('unknown status')
   })
@@ -78,12 +72,6 @@ describe('strict task schema validation', () => {
   it('rejects zero timeout values', () => {
     expect(() =>
       validateTask({ ...base, checks: [{ cmd: 'bun test', timeout_ms: 0 }] }, 0),
-    ).toThrow('timeout_ms')
-  })
-
-  it('rejects negative timeout values', () => {
-    expect(() =>
-      validateTask({ ...base, checks: [{ cmd: 'bun test', timeout_ms: -5 }] }, 0),
     ).toThrow('timeout_ms')
   })
 

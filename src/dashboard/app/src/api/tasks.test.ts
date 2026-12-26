@@ -141,56 +141,6 @@ describe('tasks API mapping', () => {
     ]
     expect(getRunnableTask(tasks)?.id).toBe('blocked')
   })
-
-  test('surfaces a retry scheduled while the task remains pending', async () => {
-    const originalFetch = globalThis.fetch
-    const originalSetTimeout = globalThis.setTimeout
-    const calls: string[] = []
-    globalThis.setTimeout = ((handler: TimerHandler) => {
-      if (typeof handler === 'function') handler()
-      return 0 as unknown as ReturnType<typeof setTimeout>
-    }) as unknown as typeof setTimeout
-    globalThis.fetch = (async (input) => {
-      const path = String(input)
-      calls.push(path)
-      if (path.endsWith('/run')) return new Response(JSON.stringify({ ok: true }), { status: 200 })
-      const retryScheduled = calls.filter((item) => item.endsWith('/api/tasks')).length > 1
-      return new Response(
-        JSON.stringify({
-          exists: true,
-          tasks: [
-            {
-              id: 'task-1',
-              description: 'x',
-              status: 'pending',
-              retryReason: retryScheduled ? 'missing declared output(s): README.md' : null,
-              skill: null,
-              assignedAgent: 'codex',
-              assignedModel: 'gpt-5.6-luna',
-              retryCount: retryScheduled ? 1 : 0,
-              qaVerdict: retryScheduled ? 'fail' : null,
-              runId: retryScheduled ? 'run-2' : null,
-              lastRunAt: retryScheduled ? '2026-10-14T09:30:00.000Z' : null,
-              engine: 'codex',
-              output: ['README.md'],
-              dependsOn: [],
-              acceptanceCriteria: [],
-              executorModel: 'gpt-5.6-luna',
-            },
-          ],
-        }),
-        { status: 200 },
-      )
-    }) as typeof fetch
-    try {
-      await expect(runTask('task-1', 'project-1', () => undefined)).rejects.toThrow(
-        'Retry scheduled: missing declared output(s): README.md',
-      )
-    } finally {
-      globalThis.fetch = originalFetch
-      globalThis.setTimeout = originalSetTimeout
-    }
-  })
 })
 
 describe('isTaskStillRunning', () => {

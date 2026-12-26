@@ -704,15 +704,6 @@ interface ChatCost {
   source: ChatCostSource
 }
 
-export function resolveChatCost(model: string, reportedUsd?: number | null): ChatCost {
-  if (typeof reportedUsd === 'number' && Number.isFinite(reportedUsd) && reportedUsd >= 0) {
-    return { usd: reportedUsd, source: 'reported' }
-  }
-  const estimated = knownCost(model, 0, 0)
-  // Recompute below with the real token counts; this branch only establishes provenance.
-  return estimated === null ? { usd: 0, source: 'unknown' } : { usd: 0, source: 'estimated' }
-}
-
 function chatCost(
   model: string,
   inputTokens: number,

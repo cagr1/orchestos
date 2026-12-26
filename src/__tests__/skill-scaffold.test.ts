@@ -3,26 +3,6 @@ import { parse as parseYaml } from 'yaml'
 import { scaffoldSkillYaml } from '../skills/scaffold.ts'
 
 describe('scaffoldSkillYaml', () => {
-  it('generates valid YAML for TypeScript', () => {
-    const yaml = scaffoldSkillYaml('TypeScript')
-    expect(() => parseYaml(yaml)).not.toThrow()
-  })
-
-  it('generates valid YAML for C#', () => {
-    const yaml = scaffoldSkillYaml('C#')
-    expect(() => parseYaml(yaml)).not.toThrow()
-  })
-
-  it('generates valid YAML for Rust', () => {
-    const yaml = scaffoldSkillYaml('Rust')
-    expect(() => parseYaml(yaml)).not.toThrow()
-  })
-
-  it('generates valid YAML for R', () => {
-    const yaml = scaffoldSkillYaml('R')
-    expect(() => parseYaml(yaml)).not.toThrow()
-  })
-
   it('generates valid YAML for unknown language (graceful fallback)', () => {
     const yaml = scaffoldSkillYaml('COBOL')
     expect(() => parseYaml(yaml)).not.toThrow()
@@ -53,16 +33,6 @@ describe('scaffoldSkillYaml', () => {
   it('includes real Rust verifier (cargo test)', () => {
     const yaml = scaffoldSkillYaml('Rust')
     expect(yaml).toContain('cargo test')
-  })
-
-  it('includes dotnet test for C#', () => {
-    const yaml = scaffoldSkillYaml('C#')
-    expect(yaml).toContain('dotnet test')
-  })
-
-  it('includes dotnet test for Visual Basic', () => {
-    const yaml = scaffoldSkillYaml('Visual Basic')
-    expect(yaml).toContain('dotnet test')
   })
 
   it('includes pytest for Python', () => {

@@ -61,14 +61,6 @@ describe('proposeInstinctsFromPatterns — threshold', () => {
     expect(inst!.verified).toBe(false)
   })
 
-  it('creates instinct when frequency exceeds threshold', () => {
-    const proposals = proposeInstinctsFromPatterns([
-      makeSuggestion({ frequency: PATTERN_FREQUENCY_THRESHOLD + 5 }),
-    ])
-    expect(proposals).toHaveLength(1)
-    createdIds.push(proposals[0]!.id)
-  })
-
   it('does NOT create instinct when frequency is below threshold', () => {
     const proposals = proposeInstinctsFromPatterns([
       makeSuggestion({ frequency: PATTERN_FREQUENCY_THRESHOLD - 1 }),
@@ -138,22 +130,6 @@ describe('approveInstinct', () => {
     expect(loaded.confidence).toBeCloseTo(APPLY_THRESHOLD)
   })
 
-  it('approved instinct with confidence >= APPLY_THRESHOLD is auto-applicable', () => {
-    const inst = insertInstinct({
-      trigger: 'high-conf-approve',
-      action: 'do it',
-      confidence: 0.95,
-      source: 'auto',
-      verified: false,
-    })
-    createdIds.push(inst.id)
-    approveInstinct(inst.id)
-
-    const loaded = getInstinct(inst.id)!
-    expect(loaded.verified).toBe(true)
-    expect(loaded.confidence).toBeGreaterThanOrEqual(APPLY_THRESHOLD)
-  })
-
   it('caps confidence at 1.0 on approve', () => {
     const inst = insertInstinct({
       trigger: 'cap-approve',
@@ -194,17 +170,6 @@ describe('deleteInstinct (reject)', () => {
 // ── S34.6: hook does not block without proposals ───────────────────────────
 
 describe('proposeInstinctsFromPatterns — hook safety (no blocking)', () => {
-  it('returns [] synchronously when no patterns qualify', () => {
-    const start = Date.now()
-    const result = proposeInstinctsFromPatterns([
-      makeSuggestion({ frequency: 1 }),
-      makeSuggestion({ frequency: 0 }),
-    ])
-    const elapsed = Date.now() - start
-    expect(result).toHaveLength(0)
-    expect(elapsed).toBeLessThan(500) // must not block
-  })
-
   it('listUnverified returns pending proposals visible for review', () => {
     const inst = insertInstinct({ trigger: 'review-visible', action: 'check it', ...AUTO_DEFAULTS })
     createdIds.push(inst.id)

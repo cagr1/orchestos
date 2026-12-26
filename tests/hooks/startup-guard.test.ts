@@ -123,16 +123,6 @@ function runHook(home: string, root: string, actions = ACTION_FIXTURE) {
 }
 
 describe('startup-guard hook', () => {
-  it('no avisa cuando Orca administra statusLine', () => {
-    const { home, root } = makeFixtures({
-      userSettings: {
-        statusLine: { type: 'command', command: '/orca/claude-statusline.sh' },
-      },
-    })
-    const result = runHook(home, root)
-    expect(result.status).toBe(0)
-    expect(result.stdout).not.toContain('statusLine')
-  })
   it('parsea remotos GitHub HTTPS y SSH', () => {
     expect(parseGitHubRemote('https://github.com/acme/orchestos.git')).toBe('acme/orchestos')
     expect(parseGitHubRemote('git@github.com:acme/orchestos.git')).toBe('acme/orchestos')
@@ -241,13 +231,6 @@ describe('startup-guard hook', () => {
     expect(result.stdout).toContain(
       'plugin fuera de allowlist: frontend-design@claude-plugins-official',
     )
-  })
-
-  it('Actions con todos los workflows en success no añade salida', () => {
-    const { home, root } = makeFixtures({})
-    const result = runHook(home, root)
-    expect(result.status).toBe(0)
-    expect(result.stdout).not.toContain('Actions:')
   })
 
   it('usa el CI completed más reciente aunque el anterior fuera success', () => {

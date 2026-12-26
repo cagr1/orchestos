@@ -8,7 +8,6 @@ import {
   getSessionMessages,
   mapMessage,
   mapSessionToThread,
-  newChatProjectId,
   runProjectTask,
   sendMessage,
   sessionListQueries,
@@ -71,13 +70,6 @@ describe('chat API mapping', () => {
   test('requests the visible project and general chats, or only general chats without projects', () => {
     expect(sessionListQueries('project-1')).toEqual(['?project=project-1', '?project=none'])
     expect(sessionListQueries(null)).toEqual(['?project=none'])
-  })
-
-  test('creates general chats regardless of the visible or selected Dev project', () => {
-    expect(newChatProjectId('project-1')).toBeNull()
-    expect(newChatProjectId(undefined)).toBeNull()
-    expect(newChatProjectId('project-1', null)).toBeNull()
-    expect(newChatProjectId('project-1', 'project-2')).toBeNull()
   })
 
   test('runs an approved task until the server leaves pending', async () => {
@@ -474,26 +466,6 @@ describe('chat API mapping', () => {
     expect(String(calls[1]?.input)).toContain('/exec')
     expect(JSON.parse(String(calls[1]?.init?.body))).toEqual({ cmd: 'ls' })
   })
-})
-
-test('sendMessage forwards the selected task approval mode', async () => {
-  const originalFetch = globalThis.fetch
-  let body: Record<string, unknown> = {}
-  globalThis.fetch = (async (_input, init) => {
-    body = JSON.parse(String(init?.body))
-    return new Response(JSON.stringify({ text: 'ok' }), { status: 200 })
-  }) as typeof fetch
-  try {
-    await sendMessage({
-      sessionId: 's',
-      projectId: 'p',
-      message: 'edit',
-      approvalMode: 'supervised',
-    })
-    expect(body.approvalMode).toBe('supervised')
-  } finally {
-    globalThis.fetch = originalFetch
-  }
 })
 
 test('CHAT.3 failed send preserves classified message and expandable CLI detail', async () => {

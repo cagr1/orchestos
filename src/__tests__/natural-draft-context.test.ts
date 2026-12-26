@@ -8,7 +8,6 @@ import {
   fallbackDraftOutput,
   parseDraftTaskClass,
 } from '../dashboard/handlers/project.ts'
-import { classifyTask } from '../router/classify.ts'
 import { validateTask } from '../tasks/schema.ts'
 
 const dirs: string[] = []
@@ -93,13 +92,6 @@ describe('buildDraftMessages', () => {
 })
 
 describe('fallbackDraftOutput', () => {
-  it('toma rutas entre backticks de la respuesta del orquestador', () => {
-    const root = fixture()
-    expect(
-      fallbackDraftOutput('crea la tarea', root, { assistantReply: 'Tocaría `src/a.ts`.' }),
-    ).toEqual(['src/a.ts'])
-  })
-
   it('toma rutas entre backticks y negritas', () => {
     const root = fixture()
     expect(
@@ -149,12 +141,5 @@ describe('task_class', () => {
     expect(validateTask({ ...base, task_class: 'implement' }, 0).task_class).toBe('implement')
     expect(validateTask(base, 0).task_class).toBeUndefined()
     expect(() => validateTask({ ...base, task_class: 'otro' }, 0)).toThrow(/unknown task_class/)
-  })
-
-  it('la clase declarada gana a la heurística de la descripción', () => {
-    const t = validateTask({ ...base, task_class: 'implement' }, 0)
-    // La lógica vieja (solo descripción) clasificaba esta tarea como fix.
-    expect(classifyTask(t.description)).toBe('fix')
-    expect(t.task_class ?? classifyTask(t.description)).toBe('implement')
   })
 })

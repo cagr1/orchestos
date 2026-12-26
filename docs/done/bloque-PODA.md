@@ -18,3 +18,16 @@ Movidos desde `PLAN.md` el 2026-12-13.
   `tsc` 0; qa (gpt-6.1-sol): 1 línea olvidada en `types.ts`, corregida.
   Gate en vivo: navegador Playwright, `ui:gate smoke` 7/7 y `project-delete` 12/12, `docs/done/evidence/PODA.1a-live.json`
   Ejecutado por: gpt-6-luna (mecanico) + claude-opus-5-5 (detector, types.ts) · Spec: docs/specs/PODA.1a.md
+
+- [x] **PODA.2 — Fuera los tests que no protegen y el código sin uso.** (GO de Carlos, 2026-12-26, excepción al alcance: antes de NORTE.2, que lleva
+  otra sesión) Medido 12-26: 91.000 líneas de test para 108.000 de código; los tests son 17 de las 50 h de espera en comandos de 30 días. Se borra lo
+  que no puede fallar, repite otro test o los tipos, o vigila texto fuente o algo ya retirado. Se queda todo test que cazó un fallo real y todo lo de
+  seguridad, permisos y datos. Un modelo propone y otro de distinto proveedor intenta refutar cada borrado. Cierra con antes y después de líneas,
+  tests y tiempo, y CI verde. Spec: `docs/specs/PODA.2.md`.
+  Hecho 12-26: −4.282 líneas netas (1.691 de test; el resto, la vista de demostración `?view=thread-states` con su flujo y cuatro exports muertos). De
+  4.464 a 4.320 tests, 0 fallos. El tiempo no mejora de forma apreciable (146 → 134 s, dentro del ruido): lo caro son git y procesos reales, no lo repetido.
+  Sol 6.2 defendió 8 tests con un cambio concreto y volvieron. Cuatro tests que no podían fallar ahora fallan; uno pedía `rm -rf /` y ya no.
+  Contraprueba propia: 6 roturas de producto, 6 cazadas. Se pierde la comprobación del tooltip «Copy task id», que solo hacía la vista borrada.
+  Propuestas y restaurados: `docs/done/evidence/PODA.2-propuestas.md`.
+  Gate en vivo: navegador Playwright, ui:gate smoke 7/7 tras tocar main.tsx — `docs/done/evidence/PODA.2-live.json`
+  Ejecutado por: gpt-6-luna (mecanico) + claude-opus-5-6 (borrado) · Spec: docs/specs/PODA.2.md

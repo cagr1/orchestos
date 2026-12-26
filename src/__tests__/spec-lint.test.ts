@@ -38,12 +38,6 @@ describe('lintSpec — structured criteria', () => {
     expect(result.findings).toHaveLength(0)
     expect(result.structuredCount).toBe(1)
   })
-
-  it('accepts mixed-case When/Then', () => {
-    const spec = makeSpec(['When POST /users is called Then response status is 201'])
-    const result = lintSpec(spec)
-    expect(result.findings).toHaveLength(0)
-  })
 })
 
 describe('lintSpec — free-form criteria', () => {
@@ -117,12 +111,6 @@ describe('lintSpec — edge cases', () => {
     }
     const result = lintSpec(spec)
     expect(result.findings).toHaveLength(0)
-  })
-
-  it('strips GFM task list prefix before checking', () => {
-    const spec = makeSpec(['WHEN x THEN y']) // makeSpec adds "- [ ] " prefix
-    const result = lintSpec(spec)
-    expect(result.structuredCount).toBe(1)
   })
 })
 
@@ -234,15 +222,6 @@ describe('lintSpec — S32.4: MODIFIED completeness', () => {
     const spec = makeSpecWithCaps({ modified: ['old-spec'] }, `## MODIFIED\n\n${longSingleLine}\n`)
     const result = lintSpec(spec)
     expect(result.findings.some((f) => f.criterion.includes('single line'))).toBe(true)
-  })
-
-  it('accepts ## MODIFIED with multi-line content > 80 chars', () => {
-    const spec = makeSpecWithCaps({ modified: ['old-spec'] }, COMPLETE_MODIFIED_BLOCK)
-    const result = lintSpec(spec)
-    expect(
-      result.findings.some((f) => f.criterion.includes('## MODIFIED section content is too short')),
-    ).toBe(false)
-    expect(result.findings.some((f) => f.criterion.includes('single line'))).toBe(false)
   })
 })
 

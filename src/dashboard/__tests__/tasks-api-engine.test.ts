@@ -198,23 +198,6 @@ describe('G.4 — POST /api/tasks acepta engine', () => {
     expect(rows[0]!.engine).toBeNull()
   })
 
-  it('engine="bogus" devuelve 400 con mensaje claro', async () => {
-    const res = await route(
-      req('POST', '/api/tasks', {
-        id: 'bad-engine',
-        description: 'invalid engine value',
-        output: ['out.txt'],
-        engine: 'bogus',
-      }),
-      PORT,
-    )
-    expect(res.status).toBe(400)
-    const body = (await res.json()) as { error: string }
-    expect(body.error).toContain("unknown engine 'bogus'")
-    expect(body.error).toContain('single-shot')
-    expect(body.error).toContain('agentic')
-  })
-
   it('engine="" (string vacío): se trata como ausente, no persiste', async () => {
     const res = await route(
       req('POST', '/api/tasks', {
@@ -232,34 +215,6 @@ describe('G.4 — POST /api/tasks acepta engine', () => {
 
     const rows = await getTasks()
     expect(rows[0]!.engine).toBeNull()
-  })
-
-  it('múltiples tasks con engines distintos: GET devuelve cada uno con su engine', async () => {
-    await route(
-      req('POST', '/api/tasks', {
-        id: 'a',
-        description: 'A',
-        output: ['o.txt'],
-        engine: 'agentic',
-      }),
-      PORT,
-    )
-    await route(
-      req('POST', '/api/tasks', {
-        id: 'b',
-        description: 'B',
-        output: ['o.txt'],
-        engine: 'single-shot',
-      }),
-      PORT,
-    )
-    await route(req('POST', '/api/tasks', { id: 'c', description: 'C', output: ['o.txt'] }), PORT)
-
-    const rows = (await getTasks()).sort((x, y) => x.id.localeCompare(y.id))
-    expect(rows).toHaveLength(3)
-    expect(rows[0]!.engine).toBe('agentic')
-    expect(rows[1]!.engine).toBe('single-shot')
-    expect(rows[2]!.engine).toBeNull()
   })
 
   // B.2 — engine='external' es la tercera opción; mismo flujo de validación y persistencia.

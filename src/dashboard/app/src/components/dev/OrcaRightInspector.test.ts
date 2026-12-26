@@ -57,15 +57,6 @@ describe('OrcaRightInspector file tree', () => {
     ).toEqual(children)
   })
 
-  test('attaches a late folder response to a refreshed tree instance', () => {
-    const refreshedRoot: FileNode[] = [{ name: 'src', path: 'src', isDir: true }]
-    const children: FileNode[] = [{ name: 'index.ts', path: 'src/index.ts', isDir: false }]
-
-    expect(attachExplorerChildren(refreshedRoot, 'src', children)).toEqual([
-      { ...refreshedRoot[0], children },
-    ])
-  })
-
   test('ignores a late folder response when the path is absent from the refreshed tree', () => {
     const refreshedRoot: FileNode[] = [{ name: 'docs', path: 'docs', isDir: true }]
 

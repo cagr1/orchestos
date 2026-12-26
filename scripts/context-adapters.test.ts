@@ -106,13 +106,6 @@ describe('context adapters', () => {
       rmSync(directory, { recursive: true, force: true })
     }
   })
-  test('codexAdapter lee el uso y la ventana publicados por Codex CLI', async () => {
-    expect(await codexAdapter.read(fixture('codex.jsonl'))).toEqual({
-      used: 158_198,
-      window: 258_400,
-      model: 'gpt-5.6-codex',
-    })
-  })
 
   test('codexAdapter usa last_token_usage y no el acumulado total_token_usage', async () => {
     expect(await codexAdapter.read(fixture('codex-total-vs-last.jsonl'))).toMatchObject({
@@ -139,15 +132,6 @@ describe('context adapters', () => {
     expect(await codexAdapter.read(fixture('codex-truncated.jsonl'))).toMatchObject({
       used: 610,
       window: 1_000,
-    })
-  })
-
-  test('readContextBudget identifica Codex y aplica su umbral warn', async () => {
-    expect(await readContextBudget(fixture('codex.jsonl'))).toMatchObject({
-      source: 'codex',
-      used: 158_198,
-      window: 258_400,
-      level: 'warn',
     })
   })
 

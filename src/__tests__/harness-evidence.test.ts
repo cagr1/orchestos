@@ -710,22 +710,6 @@ describe('ERP.5.1 — el revisor LLM corre solo con criterios o un gate de revis
     }
   })
 
-  it('con criterios de aceptación: runQA se llama', async () => {
-    process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
-    const calls = installMockFetch([EXEC, () => openRouterResponse(qaJson('pass', 'ok'))])
-    const dir = tmpDir()
-    try {
-      const task = baseTask({ output: ['out.txt'], acceptance_criteria: [QA_CRITERION] })
-      const result = await callRunTask(task, dir)
-      expect(result.status).toBe('done')
-      expect(calls.length).toBe(2)
-      const { getRun } = await import('../db/runs.ts')
-      expect(getRun(result.runId)!.qa_model).not.toBeNull()
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  })
-
   it('con un gate real aplicado (security-review por la descripción): runQA se llama', async () => {
     process.env.OPENROUTER_API_KEY = 'sk-test-or-key'
     const calls = installMockFetch([EXEC, () => openRouterResponse(qaJson('pass', 'ok'))])
