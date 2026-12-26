@@ -21,8 +21,8 @@ contexto (`603333dc`); USO.117, chat con menos texto y más vida (`a43bc2e3`; Ca
 sin selectores ni HTML en el hilo y en el título; el agente recibe todo (gate: `ui:gate browser-draw`). USO.119, Select y Draw
 abren un editor con forma de chat que se cierra al guardar; fichas numeradas y un solo envío. Abierto: Edit de un mensaje enviado aún muestra el
 bloque; números sobre la propia página, solo si hacen falta. NORTE.2 corrido 12-26 con el
-portfolio de Noa Vidal: 14 min 17 s, 0 intervenciones, retoque en 49 s; falla el punto 8 (deshacer un cambio del chat) y el 3 a medias; falta el sí de
-Carlos (`docs/done/evidence/NORTE.2/resultado-portfolio.md`).
+portfolio de Noa Vidal: 14 min 17 s, 0 intervenciones, retoque en 49 s; falla el punto 8 (deshacer un cambio del chat) y el 3 a medias; a Carlos no le
+gusta: no comunica (punto 9, no) (`docs/done/evidence/NORTE.2/resultado-portfolio.md`).
 Reportes de Carlos, corregidos 12-24: con el Browser ampliado, el dibujo y los elementos señalados se envían juntos (`dd719ebf`); beevrac.fr y otros
 sitios que escriben su dirección completa ya cargan (`38970720`). El 4242 se cayó una vez tras un reinicio hecho por un agente: causa probable, no
 probada, heredar su sesión; se levanta con entorno limpio.
