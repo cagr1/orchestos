@@ -24,12 +24,14 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 - [ ] **CUPO.1 — Una tarea no puede comerse el cupo.** ("no puede volver a pasar nunca más") Una tarea de fotos gastó 64 puntos de Codex en 7 intentos;
   desde octubre hubo otras con 18, 13 y 6. Spec: `docs/specs/CUPO.1.md`. Cierra con la repetición de ese caso detenida a tiempo, en rojo antes y verde después.
-  - [ ] **CUPO.1.1 — Tope de intentos que no se borra al relanzar.**
+  - [ ] **CUPO.1.1 — Dos rechazos por lo mismo: parar, explicar la causa y cambiar de método.** (Carlos, 12-27: "debe ser capaz de ver por qué sucede el
+    problema, no arreglar levemente") Incluye el tope que no se borra al relanzar. Spec: `docs/specs/CUPO.1.1.md`. Hallazgos: `docs/done/evidence/CUPO.1/hallazgos-2026-12-27.md`.
   - [ ] **CUPO.1.2 — Cada reintento empieza en un hilo limpio.**
   - [ ] **CUPO.1.3 — Límite de cupo por tarea: se ve, pausa y pregunta.**
   - [ ] **CUPO.1.4 — `delegate` y el cerebro no lanzan con el cupo o el contexto altos sin permiso.**
   - [ ] **CUPO.1.5 — Stop no deja arrancar otro turno.**
   - [ ] **CUPO.1.6 — Un error repetido sin check pone en rojo el método.**
+  - [ ] **CUPO.1.8 — Lo ya corregido tiene prueba: la tarea arranca en un proyecto nuevo y la web se abre sola.** (Carlos, 12-27)
 
 ### Método — antes de NORTE.2.16 (Carlos, 2026-12-23, excepción al alcance)
 
@@ -64,6 +66,8 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   el dashboard; (9) a Carlos le gusta. Máximo tres rondas de corrección del agente. Si un punto falla: se arregla la causa y se corre de
   cero, sin añadir puntos. El tiempo se anota. Referencia: 34 min y tres intervenciones (`docs/done/evidence/PRUEBA6-resultado.md`).
   Hijos NORTE.2.1–2.15, 2.17, 2.18 y 2.20 cerrados: [docs/done/bloque-NORTE.md](docs/done/bloque-NORTE.md) (movidos 12-16).
+  - [ ] **NORTE.2.21 — Enseñar la dirección visual antes de construir una web.** (GO de Carlos, 12-27, excepción al alcance) Primero 2–3 propuestas de
+    portada a elegir; el resto se construye con la elegida. Motivo: Noa Vidal se rechazó con todo hecho. Va tras CUPO.1. Spec antes de código.
   - [ ] **NORTE.2.16 — Señalar algo y verlo cambiado en menos de 2 minutos.** (Carlos, 12-21: "mucho tiempo para
     cambios pequeños") Tres retoques marcados tardaron 21 min; el código estaba a los 75 s. El orquestador hace los
     retoques él mismo y el agente recibe un navegador que puede usar (sitio propio, scroll a un punto, evaluar). Spec:

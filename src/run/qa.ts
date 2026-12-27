@@ -266,12 +266,16 @@ export async function runQA(opts: {
   }
 }
 
-/** One complete JSON value, optionally surrounded by exactly one markdown fence.
- * Never recover a convenient object from a malformed outer response. */
+/** One complete JSON value, optionally fenced, optionally after the judge's narration on earlier lines.
+ * Narration with quotes, braces or brackets may hold a second payload or a truncated wrapper: rejected. */
 function parseCompleteJson(raw: string): { value?: unknown; parseError?: true } {
-  const fenced = raw.trim().match(/^```(?:json)?\s*([\s\S]*?)```$/)
+  const text = raw.trim()
+  const narration = text.slice(0, Math.max(0, text.search(/[{`]/)))
+  const ownLine = narration.slice(narration.trimEnd().length).includes('\n')
+  const answer = ownLine && !/["}[\]]/.test(narration) ? text.slice(narration.length) : text
+  const fenced = answer.length > 6 && answer.startsWith('```') && answer.endsWith('```')
   try {
-    return { value: JSON.parse(fenced?.[1] ?? raw.trim()) }
+    return { value: JSON.parse(fenced ? answer.slice(3, -3).replace(/^json/, '') : answer) }
   } catch {
     return { parseError: true }
   }

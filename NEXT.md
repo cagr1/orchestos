@@ -32,6 +32,8 @@ Cerrado 12-26: PODA.2 (GO de Carlos), −4.282 líneas de tests que no protegía
 candado del árbol principal frenó un script que solo escribía en `/tmp` (falsa alarma, 12-26).
 
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
+**SIGUE: CUPO.1.1** (GO de Carlos, 12-27), spec listo en `docs/specs/CUPO.1.1.md`: `delegate criterio`, `qa`, gates. Después CUPO.1.8 (qué prueba falta:
+arranque en proyecto nuevo y web que se abre sola), el resto de CUPO.1 y NORTE.2.21. Datos: `docs/done/evidence/CUPO.1/hallazgos-2026-12-27.md`. CUPO.1.7 cerrado.
 **PRIMERO, antes que todo: CUPO.1** (Carlos, 12-26: "no puede volver a pasar nunca más"). Spec `docs/specs/CUPO.1.md`: empieza por la repetición del
 caso en rojo, con CLI falso. No lanzar corridas largas, imágenes, portfolios ni consultas a Astra hasta cerrarlo; antes de algo caro, decir el gasto y
 esperar el sí. **Después:** USO.74.2 si Carlos da el GO, terminar `portfolio-mateo` y repetir NORTE.2.
@@ -57,7 +59,6 @@ esperar el sí. **Después:** USO.74.2 si Carlos da el GO, terminar `portfolio-m
 ## Decisiones pendientes
 - **Límite de cupo por tarea (CUPO.1.3):** propuesto 15 puntos de la ventana de 5 h antes de preguntar. Falta su número.
 - **Deshacer cambios del chat (USO.74.2):** falta su GO para adelantarlo; sin él NORTE.2 no puede aprobar el punto 8.
-- **Pedidos visuales sin referencias:** que OrchestOS enseñe 2–3 heros antes de construir. Propuesto 12-26, falta su GO.
 - **Gates que ya fallaban en master (visto en USO.117, sin ítem):** `uso80-phases`, `restart-mid-run`, `chat-retry-report`, `aud25-ui`, `chat-task-undo`, `task-stop`.
 - **App de escritorio:** Carlos la quiere; propuesto paso 1 (Electron, solo su Mac) después de NORTE.2. Falta su sí para levantar la exclusión de `PLAN.md`.
 - **Aviso "OrchestOS … available":** tapa señalar, dibujar y opciones del Browser hasta cerrarlo. Propuesto a Carlos: abajo a la izquierda, sobre la

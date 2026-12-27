@@ -50,6 +50,8 @@ Code, harness liviano). Detalle de cada una (`#N`): `docs/done/ideas-2026-07.md`
 
 ## A futuro
 
+- **Jev (TypeSafe) para reconocer quejas** — clasificador barato que solo decide; serviría para guardar como fallo un mensaje del usuario que se queja. Probar
+  con unos 50 ejemplos buenos y 50 malos marcados por Carlos; es un servicio externo y recibiría texto de sus proyectos. (Carlos, 12-27)
 - **Cliente MCP** — OrchestOS usa herramientas externas (GitHub, Vercel, logs) por MCP, elegidas por proyecto y
   cargadas solo cuando la tarea las pide; límites y revisión de seguridad antes de implementar. (#10)
 - **Dashboard desde el móvil u otra máquina** — emparejar por token para seguir y aprobar trabajo fuera del escritorio.

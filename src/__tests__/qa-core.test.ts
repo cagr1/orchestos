@@ -474,6 +474,56 @@ describe('runQA and parseVerdict', () => {
     expect(userContent).not.toContain('## Acceptance criteria')
   })
 
+  it('CUPO.1.7 reads the verdict after the judge narrates in the same message', async () => {
+    const reply = (verdict: string) => JSON.stringify({ verdict, reason: 'seen' }, null, 2)
+    for (const [raw, verdict] of [
+      [`Let me view the images.\n\n${reply('fail')}`, 'fail'],
+      [
+        `I’ll open the ingredient images and compare the fried bolón with the reference poster.\n\n${reply('pass')}`,
+        'pass',
+      ],
+      [
+        `Revisaré los ingredientes y compararé el bolón frito con el del póster.\n\n${reply('pass')}`,
+        'pass',
+      ],
+      [`Looking.\n\`\`\`json\n${reply('pass')}\n\`\`\``, 'pass'],
+      [`Revisé las imágenes.\n  ${reply('pass')}`, 'pass'],
+    ] as const) {
+      const result = await runQA({
+        description: 'Review images',
+        output: [],
+        written: [],
+        model: 'test-model',
+        checksResults: [],
+        provider: providerReply(raw),
+      })
+      expect(result.invalidResponse).toBeUndefined()
+      expect(result).toMatchObject({ verdict, reason: 'seen' })
+    }
+  })
+
+  it('CUPO.1.7 still rejects narration that quotes another payload', async () => {
+    const valid = JSON.stringify({ verdict: 'pass', reason: 'ok' })
+    for (const raw of [
+      `"Texto sin cierre\n${valid}`,
+      `El archivo contiene este JSON: "aprobado"\n${valid}`,
+      `The file says ${valid}\n${valid}`,
+      `[\n${valid}`,
+      `Done.\n${valid}\nBut no.`,
+    ]) {
+      const result = await runQA({
+        description: 'Review',
+        output: [],
+        written: [],
+        model: 'test-model',
+        checksResults: [],
+        provider: providerReply(raw),
+      })
+      expect(result.verdict).toBe('fail')
+      expect(result.invalidResponse).toContain('not parseable')
+    }
+  })
+
   it('fails closed when the provider returns invalid JSON', async () => {
     const result = await runQA({
       description: 'Review output',
