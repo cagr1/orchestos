@@ -32,7 +32,11 @@ function TaskQaBadge({ task }: { task: TaskItem }) {
   if (task.qaVerdict === 'skipped') return <span className="text-app-muted">Sin QA</span>
   if (task.qaVerdict === 'pass') return <span className="text-app-success">QA pass</span>
   if (task.status === 'done' && task.qaVerdict === 'fail')
-    return <span className="text-app-warning">QA notes</span>
+    return (
+      <span className={task.designNotesOnly ? 'text-app-success' : 'text-app-warning'}>
+        QA notes
+      </span>
+    )
   if (task.qaVerdict === 'fail') return <span className="text-app-error">QA fail</span>
   return <span className="text-app-muted">—</span>
 }

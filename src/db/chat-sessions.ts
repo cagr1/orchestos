@@ -96,6 +96,8 @@ export interface TaskReportData {
   unreviewed?: boolean
   /** Lo que el juez objetó de un trabajo ya terminado. */
   notes?: string[]
+  /** Every note is a design matter: the user decides, nothing is wrong. */
+  designOnly?: boolean
   /** Archivos sin commit que el run dejó fuera de su copia y siguen sucios. */
   excludedFiles?: number
 }
@@ -231,6 +233,7 @@ function parseTaskReport(value: string | null): TaskReportData | undefined {
       notes: Array.isArray(raw.notes)
         ? raw.notes.filter((note): note is string => typeof note === 'string')
         : undefined,
+      designOnly: raw.designOnly === true ? true : undefined,
       excludedFiles: count(raw.excludedFiles),
     }
     const extras = Object.fromEntries(

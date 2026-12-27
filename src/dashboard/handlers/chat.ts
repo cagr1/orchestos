@@ -236,9 +236,26 @@ export async function requestTaskRun(
   if (loadOrcheConfig(root).permissionMode === 'manual')
     return { error: `run_task: task ${task.id} waits for the user to click Run on its card` }
   const stopped = task.repetition?.stopped
+  const { cause, new_method, accept_work } = proposal
+  if (accept_work) {
+    if (!stopped?.judge)
+      return {
+        error: `run_task: accept_work only applies to a task stopped by the reviewer; task ${task.id} was not`,
+      }
+    if (automatic && stopped.user_only)
+      return { error: `run_task: task ${task.id} waits for the user. Ask them one question` }
+    if (!cause)
+      return { error: `run_task: task ${task.id} needs cause: say why the reviewer is wrong` }
+    if (!task.resume)
+      return {
+        error: task.saved_attempt
+          ? `run_task: task ${task.id} keeps its work as a saved copy (${task.saved_attempt}); it cannot be verified and integrated without the agent. Relaunch with cause and new_method, or ask the user to decide`
+          : `run_task: task ${task.id} has no preserved work to accept`,
+      }
+  }
   const needsMethod =
-    !!stopped || task.status === 'failed_permanent' || task.retry_count >= MAX_RETRIES
-  const { cause, new_method } = proposal
+    !accept_work &&
+    (!!stopped || task.status === 'failed_permanent' || task.retry_count >= MAX_RETRIES)
   if (needsMethod) {
     // Un solo relanzamiento con diagnóstico por cuenta en turnos automáticos.
     if (automatic && (stopped?.user_only || task.repetition?.diagnosis?.automatic))
@@ -260,6 +277,7 @@ export async function requestTaskRun(
   const response = await launchTask(root, task.id, { sessionId }, projectId, {
     by: automatic ? 'orchestrator' : 'user',
     ...(needsMethod && cause && new_method ? { diagnosis: { cause, new_method } } : {}),
+    ...(accept_work && cause ? { accept: cause } : {}),
   })
   const parsed = parseJson(RunTaskLaunchSchema, await response.text())
   const body = parsed.ok ? parsed.data : {}

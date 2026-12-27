@@ -29,8 +29,11 @@ function RunQaBadge({ run }: { run: RunItem }) {
       <span className="text-app-warning">Sin verificar</span>
     )
   }
-  if (run.status === 'done' && run.qaVerdict === 'fail')
-    return <StatusBadge status="held" label="QA notes" />
+  if (run.status === 'done' && run.qaVerdict === 'fail') {
+    const failed = run.qaEvaluation.filter((item) => item.kind === 'criterion' && !item.passed)
+    const design = failed.length > 0 && failed.every((item) => item.design)
+    return <StatusBadge status={design ? 'passed' : 'held'} label="QA notes" />
+  }
   return (
     <StatusBadge
       status={run.qaVerdict === null ? 'idle' : run.qaVerdict === 'pass' ? 'passed' : 'failed'}

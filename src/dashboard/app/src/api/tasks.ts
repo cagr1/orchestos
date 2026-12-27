@@ -15,6 +15,7 @@ export interface TaskRowResponse {
   retryCount: number
   failureKind: TaskItem['failureKind']
   qaVerdict: 'pass' | 'fail' | 'skipped' | null
+  designNotesOnly?: boolean
   runId: string | null
   pendingApprovals: number
   sessionId: string | null
@@ -49,6 +50,7 @@ function mapTask(row: TaskRowResponse): TaskItem {
     resume: row.resume,
     failureKind: row.failureKind ?? null,
     qaVerdict: row.qaVerdict,
+    designNotesOnly: row.designNotesOnly,
     runId: row.runId,
     pendingApprovals: row.pendingApprovals ?? 0,
     sessionId: row.sessionId ?? null,

@@ -237,7 +237,7 @@ export function TaskCard({
   const { name } = taskHeading(card)
   const unreviewed = card.state === 'done' && !!last?.unreviewed
   const notes = (card.state === 'done' && last?.notes) || []
-  const attention = unreviewed || notes.length > 0
+  const attention = unreviewed || (notes.length > 0 && !last?.designOnly)
   const attempt = attemptLine(last)
   const dirtyFiles = card.state === 'pending' ? (last?.dirtyFiles ?? []) : []
   const uncommittedCount = dirtyFiles.length || (last?.excludedFiles ?? 0)

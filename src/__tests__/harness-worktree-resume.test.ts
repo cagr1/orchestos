@@ -576,7 +576,9 @@ test('QA failure → same files, branch and codex session → success clears wor
   expect(await calls[0]!.input).not.toContain('intento anterior')
   expect(calls[1]!.cwd).toBe(calls[0]!.cwd)
   expect(await calls[1]!.input).toContain('fix the output')
-  expect(await calls[1]!.input).toContain('Corrige esto sobre tu trabajo actual')
+  expect(await calls[1]!.input).toContain(
+    'Corrige solo los puntos listados sobre tu trabajo actual',
+  )
   expect(await calls[1]!.input).not.toContain('Task:')
   expect(loadTasks(root).tasks[0]!.resume).toBeUndefined()
   expect(existsSync(stored.resume!.worktree)).toBe(false)

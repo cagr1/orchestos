@@ -61,10 +61,12 @@ export function renderTaskProgress(dependencies: readonly string[], commits: rea
 export function newMethodText(
   diagnosis: { cause: string; new_method: string },
   accepted: string[],
+  failing: string[],
 ): string {
   return render(newMethod.trimEnd(), {
     cause: diagnosis.cause,
     method: diagnosis.new_method,
+    failing: failing.map((item) => `- ${item}`).join('\n') || '- see the cause',
     accepted: accepted.map((item) => `- ${item}`).join('\n') || '- nothing yet',
   })
 }

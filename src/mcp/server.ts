@@ -96,12 +96,13 @@ export const RUN_TASK_SCHEMA = {
     task_id: { type: 'string', minLength: 1, maxLength: 100 },
     cause: { type: 'string', minLength: 1, maxLength: 1000 },
     new_method: { type: 'string', minLength: 1, maxLength: 1000 },
+    accept_work: { type: 'boolean' },
   },
   required: ['task_id'],
   additionalProperties: false,
 } as const
 export type RunTaskProposal =
-  | { ok: true; task_id: string; cause?: string; new_method?: string }
+  | { ok: true; task_id: string; cause?: string; new_method?: string; accept_work?: boolean }
   | { ok: false; error: string }
 export function parseRunTaskArgs(input: unknown): RunTaskProposal {
   const diagnosis = z.string().trim().min(1).max(1000).optional()
@@ -111,6 +112,7 @@ export function parseRunTaskArgs(input: unknown): RunTaskProposal {
         task_id: z.string().trim().min(1).max(100),
         cause: diagnosis,
         new_method: diagnosis,
+        accept_work: z.boolean().optional(),
       })
       .strict(),
     input,

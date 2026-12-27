@@ -3,10 +3,11 @@ Evaluate EACH criterion independently. Any criterion with pass: false makes the 
 Use pass: false ONLY if something requested is missing or broken. A detail or a preference is pass: true, mentioned in "reason".
 For criteria in WHEN/THEN format: verify that the implementation handles the WHEN condition and produces the THEN result.
 Respond with ONLY a JSON object — no markdown fences, no prose:
-{ "verdict": "pass" | "fail", "reason": "one short sentence summarizing result", "criteria": [ { "text": "...", "pass": true | false, "unverified": true | false (optional), "reason": "what is missing or broken and where", "evidence": { "file": "path/to/file", "excerpt": "literal excerpt from that file" } } ] }
+{ "verdict": "pass" | "fail", "reason": "one short sentence summarizing result", "criteria": [ { "text": "...", "pass": true | false, "unverified": true | false (optional), "reason": "what is missing or broken and where", "done_when": "what must be seen once fixed (optional)", "evidence": { "file": "path/to/file", "excerpt": "literal excerpt from that file" } } ] }
 The "criteria" array must have one entry per criterion, in the same order as given.
 Copy each criterion into "text" EXACTLY as given, without the numbering. Do not paraphrase, duplicate, replace, or omit criteria.
 Every criterion with pass: false MUST have a "reason": what is missing or broken, and where.
+For every criterion with pass: false, add "done_when": what must be seen once it is fixed, at most 300 characters.
 For every criterion with pass: true, evidence is REQUIRED: cite a literal excerpt from one of the written files using its relative path.
 A criterion requesting external facts (websites, prices, third-party data, or live behavior) is satisfied if the file addresses it with the fact, or explicitly marks it as unverified and explains why. In the latter case, set unverified: true and pass: true, and cite the literal passage marking the fact as unverified with its reason.
 If you cannot check a criterion (the screenshot shows something else, there is no proof either way), set unverified: true, never pass: false, and say why in "reason".

@@ -59,6 +59,28 @@ visto en el dashboard con datos sembrados). El agente recibe los comandos que de
 - `qa` (gpt-6.2-sol) dio 6 hallazgos: 3 corregidos con cambio de código (compuerta tapada por un criterio sin comprobar, secretos cortados antes de ocultarse, motivos recortados
   a 4000), el del `.js` avisado en el prompt, 2 descartados (1501 caracteres en vez de 1500; respuesta a medias tras la vuelta, que ya queda como nota).
 
+## Paso 3b — corregir solo lo roto: hecho 12-27, banco 48/60
+Regla de Carlos (12-27): **código y datos, estricto; diseño y creación, decide el usuario.**
+- Un criterio `visual`, o uno cuya evidencia es una imagen real, queda como nota (`Done · N notes` en verde) y nunca devuelve el trabajo. 16 de los 20 rechazos por calidad citaban una imagen.
+- Objeción objetiva: 1.ª al ejecutor, solo los puntos que fallan; 2.ª (o `CANNOT_FIX:`) al cerebro, que relanza con otro método, acepta el trabajo (`accept_work`) o pregunta; 3.ª, `done` con nota.
+- Lo aprobado no se vuelve a juzgar si su archivo no cambió (`src/run/carry.ts`). Los checks corren completos y siguen bloqueando.
+- Una objeción de compuerta o del pedido (`other_fail`) no se esconde tras una nota de diseño: vuelve al agente.
+- `ui:gate task-repeated` 8/8. `qa` (gpt-6.2-sol): 7 hallazgos, los 7 corregidos.
+
+Fuentes leídas el 12-27:
+| Fuente | Qué apoya o contradice |
+|---|---|
+| https://www.anthropic.com/engineering/harness-design-long-running-apps | Hallazgos accionables, van directo a quien construye: por eso el cerebro entra en la 2.ª, no en todas |
+| https://arxiv.org/pdf/2306.09896 | La explicación del fallo es el cuello de botella; la humana lleva a GPT-4 de 33,3 % a 52,6 % de programas reparados |
+| https://arxiv.org/pdf/2612.02313 | En lo difícil, el consejo de otro LLM no da ventaja; ayudan más las pruebas que fallan |
+| https://arxiv.org/pdf/2511.16858 | Un arreglo que pasa sus tests puede romper otra cosa: checks completos |
+| PDF de Hamel, p. 28, 39, 58, 60 | Juez enfocado; la causa de fondo la ve una persona; primer fallo primero |
+
+Sin evidencia encontrada para fotos y diseño. Todo medido con agente y juez simulados.
+
+**Condición para el paso 5 (Carlos se plantea quitar la verificación):** tras el paso 4, tareas reales contra chat libre: aprobadas a la primera, minutos perdidos y su juicio.
+Si las tareas no ganan, el chat libre es el camino normal y quedan solo los checks de código. Falta su confirmación.
+
 ## Pasos 2-3 — criterios que se siguieron
 - Spec con `archivo:línea` para el ejecutor (`criterio`); `qa` revisa el diff.
 - El juez recibe la salida de los checks y el informe del agente, no la traza entera: el PDF avisa que el contexto de más lo empeora (p. 30).

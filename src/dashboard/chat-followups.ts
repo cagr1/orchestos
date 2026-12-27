@@ -8,10 +8,11 @@ import {
 } from '../db/chat-followups.ts'
 import { appendTaskReport, getChatSession, listChatMessages } from '../db/chat-sessions.ts'
 import { getActiveTurn, getTurnByRequestKey } from '../db/chat-turns.ts'
+import { getRun } from '../db/runs.ts'
 import { db } from '../db/sqlite.ts'
 import { latestTaskLaunch } from '../db/task-launches.ts'
 import { getTaskRunWatch } from '../db/task-run-watch.ts'
-import { taskFollowupPrompt } from '../prompts/task-followup.ts'
+import { type DoneNotes, taskFollowupPrompt } from '../prompts/task-followup.ts'
 import { stoppedState } from '../run/repetition.ts'
 import { redactSensitive } from '../security/secrets.ts'
 import { loadTasks, tasksExist } from '../tasks/loader.ts'
@@ -37,6 +38,22 @@ function currentTasks(event: ChatFollowup) {
   )
     return null
   return tasks
+}
+
+const NotedCriteria = z.array(
+  z.object({ pass: z.boolean().optional(), design: z.boolean().optional() }),
+)
+
+function doneNotesOf(task: { status: string; run_id?: string } | undefined): DoneNotes {
+  const run = task?.status === 'done' && task.run_id ? getRun(task.run_id) : null
+  if (run?.status !== 'done' || run.qa_verdict !== 'fail') return {}
+  const stored = parseJson(NotedCriteria, run.qa_criteria_json ?? '[]')
+  const failed = stored.ok ? stored.data.filter(({ pass }) => pass === false) : []
+  return {
+    design: failed.some(({ design }) => design),
+    // A gate can object without failing any criterion.
+    objective: !failed.length || failed.some(({ design }) => !design),
+  }
 }
 
 export function createChatFollowupDispatcher(chat: ChatHandler, port = 80) {
@@ -107,6 +124,7 @@ export function createChatFollowupDispatcher(chat: ChatHandler, port = 80) {
               event,
               runningNext,
               stoppedState(tasks.find(({ id }) => id === event.task_id)),
+              doneNotesOf(tasks.find(({ id }) => id === event.task_id)),
             ),
         }),
       }),

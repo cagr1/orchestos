@@ -199,17 +199,20 @@ function buildTaskReportData(
   const providerModel = executed ? ` · ${executed.provider}/${executed.model}` : ''
   const unverifiedCount =
     evidence?.qaCriteria.filter((criterion) => criterion.unverified).length ?? 0
-  const objections =
-    evidence?.qaCriteria
-      .filter((criterion) => criterion.pass === false)
-      .map((criterion) => bounded(criterion.reason || criterion.text, 300)) ?? []
+  const rejected = evidence?.qaCriteria.filter((criterion) => criterion.pass === false) ?? []
+  const objections = rejected.map((criterion) => ({
+    text: bounded(criterion.reason || criterion.text, 300),
+    design: criterion.design === true,
+  }))
   // A gate can object without failing any criterion.
-  const notes =
+  const typedNotes =
     verifiedDone && run?.qa_verdict === 'fail'
       ? objections.length
         ? objections
-        : [bounded(run.qa_reason || 'No reason recorded', 300)]
+        : [{ text: bounded(run.qa_reason || 'No reason recorded', 300), design: false }]
       : []
+  const notes = typedNotes.map((note) => note.text)
+  const designOnly = typedNotes.length > 0 && typedNotes.every((note) => note.design)
   const headline = verifiedDone
     ? `✓ Task \`${taskId}\` done${providerModel}${unverifiedCount > 0 ? ` · ${unverifiedCount} unverified` : ''}${notes.length > 0 ? ` · ${notes.length} note${notes.length > 1 ? 's' : ''}` : ''}`
     : status === 'done'
@@ -231,15 +234,19 @@ function buildTaskReportData(
       : {}
   return {
     status,
-    evidence: evidence?.qaCriteria
-      .flatMap((criterion) => {
+    // The notes go first so the 6000-byte cap of the event never drops their type.
+    evidence: [
+      ...typedNotes.map(
+        (note) => `${note.design ? 'design note' : 'note'}: ${note.text.replace(/\s+/g, ' ')}`,
+      ),
+      ...(evidence?.qaCriteria.flatMap((criterion) => {
         if (typeof criterion?.text !== 'string') return []
         const verdict = criterion.unverified ? 'unverified' : criterion.pass ? 'pass' : 'fail'
         const why =
           verdict === 'pass' || !criterion.reason ? '' : ` — ${bounded(criterion.reason, 300)}`
         return `${verdict}: ${bounded(criterion.text, 256)}${why}`
-      })
-      .join('\n'),
+      }) ?? []),
+    ].join('\n'),
     content: `${headline}\n\n> ${summary || 'No run was recorded.'}`,
     data: {
       outcome,
@@ -258,6 +265,7 @@ function buildTaskReportData(
       ...(review ? { review } : {}),
       ...(unreviewed ? { unreviewed } : {}),
       ...(notes.length ? { notes } : {}),
+      ...(designOnly ? { designOnly: true as const } : {}),
       ...(executor ? { executor } : {}),
       ...(excludedFiles ? { excludedFiles } : {}),
       summary: summary || 'No run was recorded.',

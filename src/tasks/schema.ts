@@ -187,7 +187,9 @@ export interface Task {
   saved_attempt?: string
   verify_first?: boolean
   /** The judge already sent the work back once; it cannot do it again for this task. */
-  review_returned?: true
+  review_round?: 1 | 2
+  /** The orchestrator dismissed the reviewer's objection: verify with checks only. Holds its cause. */
+  accept_work?: string
   resume?: { worktree: string; branch: string; base?: string; session_id?: string }
   qa_verdict?: 'pass' | 'fail' | 'skipped'
   run_id?: string // last SQLite run id
@@ -217,6 +219,10 @@ export function validateTask(t: unknown, index: number): Task {
     err('invalid verify_first')
   if (task.review_returned !== undefined && task.review_returned !== true)
     err('invalid review_returned')
+  if (task.review_round !== undefined && task.review_round !== 1 && task.review_round !== 2)
+    err('invalid review_round')
+  if (task.accept_work !== undefined && typeof task.accept_work !== 'string')
+    err('invalid accept_work')
   const executor = validateExecutor(task.executor, err)
 
   return {
@@ -247,7 +253,10 @@ export function validateTask(t: unknown, index: number): Task {
     retry_reason: typeof task.retry_reason === 'string' ? task.retry_reason : undefined,
     saved_attempt: validateSavedAttempt(task.saved_attempt, err),
     verify_first: task.verify_first as boolean | undefined,
-    ...(task.review_returned === true ? { review_returned: true as const } : {}),
+    ...(task.review_round || task.review_returned
+      ? { review_round: (task.review_round ?? 1) as 1 | 2 }
+      : {}),
+    ...(task.accept_work !== undefined ? { accept_work: task.accept_work as string } : {}),
     resume: validateResume(task.resume, err),
     qa_verdict: validateMember(task.qa_verdict, QA_VERDICTS, 'qa_verdict', err),
     run_id: typeof task.run_id === 'string' ? task.run_id : undefined,

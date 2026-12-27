@@ -201,6 +201,17 @@ function assignedExecutor(
   return { assignedAgent: resolved?.agent ?? null, assignedModel: resolved?.model ?? null }
 }
 
+const FailedCriteria = z.array(
+  z.object({ pass: z.boolean().optional(), design: z.boolean().optional() }),
+)
+
+/** Every objection of the run is a design matter. */
+function designNotesOnly(runId: string | null | undefined): boolean {
+  const stored = parseJson(FailedCriteria, (runId && getRun(runId)?.qa_criteria_json) || '[]')
+  const failed = stored.ok ? stored.data.filter(({ pass }) => pass === false) : []
+  return failed.length > 0 && failed.every(({ design }) => design)
+}
+
 /** `created_at` del run enlazado a la tarea; `null` sin `run_id` o sin fila en `runs`. */
 function lastRunAt(runId: string | null | undefined): string | null {
   if (!runId) return null
@@ -251,6 +262,7 @@ function buildTaskRow(
     ...assignedExecutor(t, cfg),
     retryCount: t.retry_count,
     qaVerdict: t.qa_verdict ?? null,
+    designNotesOnly: t.qa_verdict === 'fail' && designNotesOnly(t.run_id),
     failureKind: (t.run_id ? getRun(t.run_id)?.failure_kind : null) ?? null,
     runId: approvalRunId ?? t.run_id ?? null,
     pendingApprovals: approvalRunId ? pendingApprovals(approvalRunId).length : 0,
@@ -708,7 +720,8 @@ export async function handleApiTasksApply(url: URL, root: string): Promise<Respo
         current.saved_attempt = undefined
         current.resume = undefined
         current.retry_reason = applied
-        current.review_returned = undefined
+        current.review_round = undefined
+        current.accept_work = undefined
         return commitSha
       })
     if (worktree.snapshot) {
@@ -780,9 +793,12 @@ async function launchTask(
   body: { model?: string; clarification?: string; sessionId?: string },
   projectId?: string | null,
   /** El botón Run/Retry es siempre el usuario; el orquestador solo por su cuenta en un turno automático. */
-  launch: { by: 'user' | 'orchestrator'; diagnosis?: { cause: string; new_method: string } } = {
-    by: 'user',
-  },
+  launch: {
+    by: 'user' | 'orchestrator'
+    diagnosis?: { cause: string; new_method: string }
+    /** Cause the orchestrator gives to dismiss the reviewer: checks only, no review. */
+    accept?: string
+  } = { by: 'user' },
 ): Promise<Response> {
   const model = body.model?.trim() || undefined
   const clarification = body.clarification?.trim() || undefined
@@ -825,7 +841,9 @@ async function launchTask(
         },
       }
       if (task.resume) task.resume = { ...task.resume, session_id: undefined }
-    } else if (launch.by === 'user') task.repetition = runs[0] && { after_run: runs[0].id }
+    } else if (launch.accept || launch.by === 'user')
+      task.repetition = runs[0] && { after_run: runs[0].id }
+    task.accept_work = launch.accept
     if (
       task.status === 'failed' ||
       task.status === 'failed_permanent' ||
@@ -837,14 +855,14 @@ async function launchTask(
         (task.status === 'failed_permanent' || task.retry_count >= MAX_RETRIES)
       ) {
         task.retry_count = 0
-        task.review_returned = undefined
+        if (!launch.diagnosis && !launch.accept) task.review_round = undefined
       }
       // Con método nuevo trabaja el ejecutor: verificar lo preservado repetiría el mismo rechazo.
       task.verify_first = task.resume && !launch.diagnosis ? true : undefined
     }
     if (clarification) {
       task.description = `${task.description}\n\nUser clarification: ${clarification}`
-      task.review_returned = undefined
+      task.review_round = undefined
     }
     if (task.status !== 'pending') task.status = 'pending'
     // ERP.4.13: el motivo "árbol sucio" ya no aplica al lanzar; si quedara, un sondeo

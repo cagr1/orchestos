@@ -18,6 +18,7 @@ import { escapeScenarios } from '../db/escapes.ts'
 import { getProject } from '../db/projects.ts'
 import { clearRunSteps, insertRunStep } from '../db/run-steps.ts'
 import { insertRun, listRunsByTaskId, type RunFailureKind } from '../db/runs.ts'
+import { latestTaskLaunch } from '../db/task-launches.ts'
 import type { ContextWarning } from '../hooks/context-monitor.ts'
 import {
   checkContextHealth,
@@ -57,6 +58,7 @@ import { resolveVerifyPath, verifyTaskDir } from '../verify/shots.ts'
 import { detectWeb, servedTaskWebPages } from '../verify/web.ts'
 import { createApprovalRun, finishApprovalRun, watchPendingApprovals } from './approvals.ts'
 import { restoreAttempt, saveRejected } from './attempts.ts'
+import { carriedCriteria, lastJudged, mergeCarried, sameHashes } from './carry.ts'
 import { classifyCheckFailure } from './check-failure.ts'
 import {
   type CheckResult,
@@ -127,12 +129,20 @@ import {
   type ContentSnapshot,
   computeFileDiffs,
   MAX_RETRIES,
+  type QACriterionResult,
   restoreContents,
   runQA,
   snapshotContents,
   uncheckedVisual,
 } from './qa.ts'
-import { acceptedSoFar, isVerdict, repetitionStop, runsSince } from './repetition.ts'
+import {
+  acceptedSoFar,
+  isVerdict,
+  judgeStop,
+  rejectionPoints,
+  repetitionStop,
+  runsSince,
+} from './repetition.ts'
 import { taskRuns } from './repetition-state.ts'
 import type { Worktree } from './sandbox.ts'
 import {
@@ -232,6 +242,9 @@ export interface TaskResult {
   /** Context-monitor warnings fired during this run. */
   contextWarnings: ContextWarning[]
 }
+
+/** The reviewer's objection that goes to the orchestrator instead of back to the executor. */
+type AttemptResult = TaskResult & { toBrain?: { cannotFix?: string } }
 
 // -- main ----------------------------------------------------------------------
 
@@ -358,8 +371,13 @@ interface HeldWorktree {
 /** Único punto por el que pasan los bucles de CLI y de grafo: aquí se para un método que se repite. */
 export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
   const held: HeldWorktree = {}
-  const attempt = await runAttempt(opts, held)
-  const result = opts.dryRun ? attempt : stopIfRepeated(opts, attempt, held.unchanged?.resume)
+  const accepting = !opts.dryRun && opts.task.accept_work !== undefined
+  const { toBrain, ...attempt } = await runAttempt(opts, held)
+  const result = opts.dryRun
+    ? attempt
+    : accepting && attempt.verificationFailed
+      ? stopAccepted(opts, attempt)
+      : stopIfRepeated(opts, attempt, held.unchanged?.resume, toBrain)
   if (held.unchanged && result.pauseCause !== 'repeated' && !opts.keepWorktree) {
     try {
       mergeWorktreeBack(held.unchanged.worktree, 'discard')
@@ -368,17 +386,45 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
   return result
 }
 
+/** Accepting never turns into another attempt: a red check stops the task with its work. */
+function stopAccepted(opts: HarnessOpts, result: TaskResult): TaskResult {
+  const { projectRoot, task } = opts
+  const repetition = {
+    ...task.repetition,
+    reverified: [...(task.repetition?.reverified ?? []), result.runId],
+    stopped: {},
+  }
+  task.repetition = repetition
+  if (tasksExist(projectRoot)) updateTaskStatus(projectRoot, task.id, { repetition })
+  const reason = `Stopped: the accepted work failed verification · ${result.retryReason}`
+  opts.logger.info(reason)
+  return { ...result, status: 'paused', verificationFailed: undefined, retryReason: reason }
+}
+
 function stopIfRepeated(
   opts: HarnessOpts,
   result: TaskResult,
   unchanged?: Task['resume'],
+  toBrain?: AttemptResult['toBrain'],
 ): TaskResult {
   const { projectRoot, task, projectId } = opts
   // Un primer intento no tiene con qué compararse; los runs del mismo id serían de otra tarea.
-  if (!result.runId || (task.retry_count === 0 && !task.repetition)) return result
+  if (!result.runId || (!toBrain && task.retry_count === 0 && !task.repetition)) return result
   let repetition: Task['repetition']
   let reason: string | undefined
-  if (result.verificationFailed) {
+  if (toBrain) {
+    const runs = taskRuns(projectRoot, task.id, projectId)
+    const repeated = toBrain.cannotFix ? null : repetitionStop(runs, result.runId, task.repetition)
+    const stop =
+      repeated ??
+      judgeStop(
+        runs.find(({ id }) => id === result.runId),
+        task.repetition,
+        toBrain.cannotFix,
+      )
+    repetition = { ...stop.state, stopped: { ...stop.state.stopped, judge: true } }
+    reason = stop.reason
+  } else if (result.verificationFailed) {
     // Verificar lo preservado no es un intento del ejecutor: no le gasta su corrección.
     repetition = {
       ...task.repetition,
@@ -414,7 +460,7 @@ function stopIfRepeated(
   }
 }
 
-async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<TaskResult> {
+async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<AttemptResult> {
   const {
     projectRoot,
     task: t,
@@ -520,11 +566,20 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<TaskRe
       if (tasksExist(projectRoot)) updateTaskStatus(projectRoot, t.id, { verify_first: undefined })
       t.verify_first = undefined
     }
+    const accepted = dryRun ? undefined : t.accept_work
+    if (accepted !== undefined) {
+      if (tasksExist(projectRoot)) updateTaskStatus(projectRoot, t.id, { accept_work: undefined })
+      t.accept_work = undefined
+    }
     // A pause the verifier caused must re-verify the preserved work, not re-run the executor.
     keepVerifyFirst = () => {
       if (!verifyRequested) return
-      if (tasksExist(projectRoot)) updateTaskStatus(projectRoot, t.id, { verify_first: true })
-      t.verify_first = true
+      const patch = {
+        verify_first: true,
+        ...(accepted !== undefined ? { accept_work: accepted } : {}),
+      }
+      if (tasksExist(projectRoot)) updateTaskStatus(projectRoot, t.id, patch)
+      Object.assign(t, patch)
     }
     if (orcheConfig?.requireSpec) {
       const spec = loadSpec(projectRoot, t.id)
@@ -593,6 +648,20 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<TaskRe
     } else if (policy.mode === 'worktree') {
       log.info('sandbox: worktree mode selected but no branch/task id — falling back to cwd')
     }
+
+    if (accepted !== undefined && !verifyFirst)
+      return {
+        status: 'paused',
+        retryReason: 'accept_work: there is no preserved work to verify without the agent',
+        resume: t.resume,
+        saved_attempt: t.saved_attempt,
+        runId: '',
+        filesWritten: [],
+        filesBlocked: [],
+        cost: { inputTokens: 0, outputTokens: 0, usd: 0 },
+        elapsedMs: Math.round(performance.now() - t0),
+        contextWarnings: [],
+      }
 
     // -- enrichment chain ------------------------------------------------------
     const ctx = createRunContext(opts)
@@ -793,7 +862,18 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<TaskRe
     const runs = repetition?.diagnosis ? taskRuns(projectRoot, t.id, opts.projectId) : []
     const newMethod =
       repetition?.diagnosis && !runsSince(runs, repetition.after_run).some(isVerdict)
-        ? newMethodText(repetition.diagnosis, acceptedSoFar(runs))
+        ? newMethodText(
+            repetition.diagnosis,
+            acceptedSoFar(runs),
+            runs
+              .filter(isVerdict)
+              .slice(0, 1)
+              .flatMap(rejectionPoints)
+              .map(
+                ({ label, reason, done_when }) =>
+                  `${label}: ${reason}${done_when ? ` (done when: ${done_when})` : ''}`,
+              ),
+          )
         : undefined
     const previousFailure = newMethod
       ? undefined
@@ -1890,20 +1970,61 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<TaskRe
     if (securitySkill) appliedGateSkills.push(securitySkill)
 
     const forJudge = judgedCriteria(ctx.task.acceptance_criteria)
+    // Set only while correcting what the reviewer sent back.
+    const prior =
+      t.review_round || accepted !== undefined
+        ? lastJudged(taskRuns(projectRoot, t.id, opts.projectId))
+        : undefined
+    const dismissed = verifyFirst ? accepted : undefined
+    const said = outcome?.finalText?.trim() ?? ''
+    const cannotFix =
+      t.review_round && !verifyFirst && said.startsWith('CANNOT_FIX:')
+        ? redactSensitive(said.slice('CANNOT_FIX:'.length).trim()).slice(0, 600) ||
+          'no reason given'
+        : undefined
+    const carried =
+      prior && dismissed === undefined && cannotFix === undefined
+        ? carriedCriteria(forJudge, prior, after)
+        : []
+    const toJudge = forJudge.filter(
+      (c) => !carried.some(({ text }) => text === (typeof c === 'string' ? c : c.text)),
+    )
     // Sin capturas, un visual no lo puede ver nadie: queda `unverified` sin pagar al juez por él.
     const uncheckedVisuals = screenshots.length
       ? []
-      : forJudge.flatMap((c) => (typeof c !== 'string' && c.kind === 'visual' ? [c.text] : []))
+      : toJudge.flatMap((c) => (typeof c !== 'string' && c.kind === 'visual' ? [c.text] : []))
+    const reviewGates = appliedGateSkills.filter((s) => s.id !== 'qa-structured').length > 0
+    const onlyCarried = carried.length > 0 && toJudge.length === uncheckedVisuals.length
     const runsReviewer =
-      userDoesNotCode ||
-      forJudge.length > uncheckedVisuals.length ||
-      appliedGateSkills.filter((s) => s.id !== 'qa-structured').length > 0
+      dismissed === undefined &&
+      cannotFix === undefined &&
+      (onlyCarried
+        ? !!prior?.globalFail ||
+          ((reviewGates || !!ctx.task.user_request) && !sameHashes(prior?.after ?? {}, after))
+        : userDoesNotCode || toJudge.length > uncheckedVisuals.length || reviewGates)
     const qaJudge = runsReviewer ? reviewerClient() : null
     let qa: Omit<Awaited<ReturnType<typeof runQA>>, 'model' | 'verdict'> & {
       model: string | null
       verdict: 'pass' | 'fail' | 'skipped'
     }
-    if (!runsReviewer) {
+    const unreviewed = { inputTokens: 0, outputTokens: 0, model: null }
+    if (dismissed !== undefined) {
+      qa = {
+        ...unreviewed,
+        verdict: 'fail',
+        returns: false,
+        reason: `Objection dismissed by the orchestrator: ${redactSensitive(dismissed)}${prior ? ` (reviewer: ${prior.reason})` : ''}`,
+        criteria: prior?.criteria,
+      }
+    } else if (cannotFix !== undefined) {
+      qa = {
+        ...unreviewed,
+        verdict: 'fail',
+        returns: true,
+        reason: `The agent cannot fix it: ${cannotFix}`,
+        criteria: prior?.criteria,
+      }
+    } else if (!runsReviewer) {
       emitPhase(
         'reviewer',
         effectiveReviewer?.agent ?? routeAgent,
@@ -1911,12 +2032,14 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<TaskRe
         true,
       )
       qa = {
-        verdict: 'skipped' as const,
-        reason:
-          (checksResults.length
-            ? `Sin revisión LLM (${resolvedCriteria.length ? `${resolvedCriteria.length} criterio(s) comprobados por código` : 'la tarea no declara criterios'}). Checks: ${checksResults.length} en verde: ${checksResults.map((check) => check.cmd).join(', ')}`
-            : 'Sin revisión LLM y sin checks: nada verificó esta tarea') +
-          (uncheckedVisuals.length ? ` (${uncheckedVisuals.length} unverified)` : ''),
+        verdict: onlyCarried ? ('pass' as const) : ('skipped' as const),
+        returns: false,
+        reason: onlyCarried
+          ? `Sin revisión LLM: ${carried.length} criterio(s) ya aprobados y sin cambios`
+          : (checksResults.length
+              ? `Sin revisión LLM (${resolvedCriteria.length ? `${resolvedCriteria.length} criterio(s) comprobados por código` : 'la tarea no declara criterios'}). Checks: ${checksResults.length} en verde: ${checksResults.map((check) => check.cmd).join(', ')}`
+              : 'Sin revisión LLM y sin checks: nada verificó esta tarea') +
+            (uncheckedVisuals.length ? ` (${uncheckedVisuals.length} unverified)` : ''),
         ...(uncheckedVisuals.length ? { criteria: uncheckedVisuals.map(uncheckedVisual) } : {}),
         inputTokens: 0,
         outputTokens: 0,
@@ -1964,7 +2087,7 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<TaskRe
             written: qaWritten,
             imagePreviews: writeImagePreviews(qaWritten, ctx.effectiveRoot, outDir),
             model: qaJudge.model,
-            acceptance_criteria: forJudge,
+            acceptance_criteria: toJudge,
             screenshots,
             judgeAgent: qaJudge.agent,
             checksResults,
@@ -1978,6 +2101,7 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<TaskRe
         const error = e instanceof Error ? e.message : String(e)
         qa = {
           verdict: 'fail',
+          returns: true,
           reason: error,
           invalidResponse: error,
           model: qaJudge.model,
@@ -1987,6 +2111,9 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<TaskRe
         }
       }
     }
+
+    if (carried.length && qa.invalidResponse === undefined)
+      qa.criteria = mergeCarried(forJudge, carried, qa.criteria ?? [])
 
     const qaModel = qa.model ?? qaJudge?.model ?? ''
     const qaKnownCost =
@@ -2068,17 +2195,36 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<TaskRe
       return all.length ? JSON.stringify(all) : null
     }
 
-    // The judge sends the work back once per task and only while an attempt is left; after that it only notes.
-    if (qa.verdict === 'fail' && !t.review_returned && ctx.task.retry_count + 1 < MAX_RETRIES) {
-      const failed = (qa.criteria ?? [])
-        .filter((criterion) => !criterion.pass)
+    // An objective objection goes to the executor, then to the orchestrator, then it is only a note.
+    const objects = qa.verdict === 'fail' && qa.returns
+    const toExecutor =
+      objects &&
+      cannotFix === undefined &&
+      !t.review_round &&
+      ctx.task.retry_count + 1 < MAX_RETRIES
+    const toBrain =
+      objects &&
+      !toExecutor &&
+      t.review_round !== 2 &&
+      !!latestTaskLaunch(projectRoot, t.id)?.session_id
+    if (toExecutor || toBrain) {
+      const notPassed = (qa.criteria ?? []).filter((criterion) => !criterion.pass)
+      const failed = notPassed
+        .filter((criterion) => !criterion.design)
         .map(
-          (criterion) => `\n- ${criterion.text}${criterion.reason ? `: ${criterion.reason}` : ''}`,
+          (criterion: QACriterionResult) =>
+            `\n- ${criterion.text}${criterion.reason ? `: ${criterion.reason}` : ''}${criterion.done_when ? ` (done when: ${criterion.done_when})` : ''}`,
         )
-      t.review_returned = true
-      if (tasksExist(projectRoot)) updateTaskStatus(projectRoot, t.id, { review_returned: true })
+      // The overall sentence may talk about design, which is not the agent's to fix.
+      const summary = notPassed.some((criterion) => criterion.design)
+        ? 'only the points below'
+        : qa.reason
+      const round = toExecutor ? 1 : 2
+      t.review_round = round
+      if (tasksExist(projectRoot)) updateTaskStatus(projectRoot, t.id, { review_round: round })
       const recovery = preserveAttempt(
-        `${harnessText('qa-opinion', { model: String(qa.model), reason: qa.reason })}${failed.join('')}`,
+        `${harnessText('qa-opinion', { model: String(qa.model ?? 'agent'), reason: summary })}${failed.join('')}`,
+        toBrain,
       )
       const saved =
         !worktree && t.saved_attempt ? harnessText('saved-note', { path: t.saved_attempt }) : ''
@@ -2137,7 +2283,9 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<TaskRe
 
       if (!verifyFirst) log.qaFail(qa.reason, retryCount, MAX_RETRIES)
       return {
-        ...failureStatus('retry'),
+        ...(toBrain
+          ? { status: 'paused' as const, toBrain: { cannotFix } }
+          : failureStatus('retry')),
         runId,
         qaVerdict: 'fail',
         qaReason: qa.reason,
@@ -2291,10 +2439,9 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<TaskRe
     if (qa.verdict === 'pass') log.qaPass(qa.reason)
     else log.info(`${qa.verdict === 'fail' ? 'QA:notes' : 'QA:skipped'}  ${qa.reason}`)
     log.done()
-    if (t.review_returned) {
-      t.review_returned = undefined
-      if (tasksExist(projectRoot))
-        updateTaskStatus(projectRoot, t.id, { review_returned: undefined })
+    if (t.review_round) {
+      t.review_round = undefined
+      if (tasksExist(projectRoot)) updateTaskStatus(projectRoot, t.id, { review_round: undefined })
     }
 
     return {

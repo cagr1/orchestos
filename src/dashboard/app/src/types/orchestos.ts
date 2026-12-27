@@ -35,6 +35,7 @@ export interface TaskItem {
   retryReason?: string | null
   failureKind?: RunFailureKind | null
   qaVerdict?: QaVerdict
+  designNotesOnly?: boolean
   runId?: string | null
   pendingApprovals?: number
   sessionId?: string | null
@@ -90,6 +91,7 @@ export interface QaEvaluationItem {
   /** The judge's reason for a criterion it noted or could not check. */
   note?: string
   criterionKind?: string
+  design?: boolean
   source?: 'check' | 'browser' | 'judge'
   label?: 'Checked' | 'Browser' | 'Screenshot' | 'Judgment'
 }
@@ -312,6 +314,7 @@ export interface ChatMessage {
       reason: 'no-executor-role' | 'no-judgment-level' | 'mismatch'
     }
     notes?: string[]
+    designOnly?: boolean
     excludedFiles?: number
   }
 }

@@ -219,11 +219,11 @@ test('retry prompts match the original', () => {
     "Check failed:
     bun test exit 1
 
-    Corrige esto sobre tu trabajo actual; no rehagas lo que está bien. Al terminar, di qué cambiaste y qué checks corriste."
+    Corrige solo los puntos listados sobre tu trabajo actual; no toques lo demás. Si con este método es imposible, responde empezando por \`CANNOT_FIX: <motivo>\`. Al terminar, di qué cambiaste y qué checks corriste."
   `)
   expect(correctionPrompt({ ...task, retry_reason: undefined } as Task)).toMatchInlineSnapshot(`
     "El intento anterior falló.
 
-    Corrige esto sobre tu trabajo actual; no rehagas lo que está bien. Al terminar, di qué cambiaste y qué checks corriste."
+    Corrige solo los puntos listados sobre tu trabajo actual; no toques lo demás. Si con este método es imposible, responde empezando por \`CANNOT_FIX: <motivo>\`. Al terminar, di qué cambiaste y qué checks corriste."
   `)
 })

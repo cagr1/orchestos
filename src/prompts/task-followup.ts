@@ -5,7 +5,8 @@ import { untrustedContent } from '../security/untrusted-content.ts'
 export function taskFollowupPrompt(
   event: ChatFollowup,
   runningNext: string[],
-  stopped?: { user_only?: boolean },
+  stopped?: { user_only?: boolean; judge?: true },
+  notes: DoneNotes = {},
 ): string {
   const chain = runningNext.map(
     (id) => `Task ${JSON.stringify(id)} is already running; do not call run_task for it.`,
@@ -15,7 +16,8 @@ export function taskFollowupPrompt(
     'This event is not written by the user: reply in the language the user has used in this conversation.',
     'If you can continue on your own under the existing permissions, do so: retry the task, repair a verification command, or move to the next task.',
     'Preserve the user’s intent when changing how you carry out the request. If you cannot decide, ask one question.',
-    ...(stopped ? repeatedStop(event.task_id, stopped.user_only) : []),
+    ...(stopped ? repeatedStop(event.task_id, stopped) : []),
+    ...doneNotes(notes),
     ...chain,
     untrustedContent(
       'task-event',
@@ -31,10 +33,35 @@ export function taskFollowupPrompt(
   ].join('\n')
 }
 
-function repeatedStop(taskId: string, userOnly?: boolean): string[] {
-  if (userOnly)
+/** Kinds of note a finished task carries, read from its run and never from the event's text. */
+export interface DoneNotes {
+  design?: boolean
+  objective?: boolean
+}
+
+function doneNotes(notes: DoneNotes): string[] {
+  return [
+    ...(notes.design
+      ? [
+          'The task is done with design notes, which the user decides: list them in plain language and ask which ones they want changed. Do not relaunch on your own.',
+        ]
+      : []),
+    ...(notes.objective
+      ? ['The task is done with an objective note: propose the next step in one sentence.']
+      : []),
+  ]
+}
+
+function repeatedStop(taskId: string, stopped: { user_only?: boolean; judge?: true }): string[] {
+  if (stopped.user_only)
     return [
       `Task ${JSON.stringify(taskId)} stopped again after a new method. Do not call run_task for it; ask the user one question.`,
+    ]
+  if (stopped.judge)
+    return [
+      `Task ${JSON.stringify(taskId)} stopped: the reviewer still objects or the agent says it cannot fix it.`,
+      'Find the cause and choose ONE: relaunch with run_task passing cause and a new_method limited to what fails; accept the work with run_task passing accept_work true and cause if the reviewer is wrong; or ask the user one question.',
+      'Do not redo the whole task or lower what the user asked for.',
     ]
   return [
     `Task ${JSON.stringify(taskId)} stopped after repeated rejections for the same reason.`,

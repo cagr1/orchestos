@@ -29,12 +29,14 @@ import { codexEngine } from ${JSON.stringify(resolve('src/run/executors/codex.ts
 import { cliChatAdapterFor } from ${JSON.stringify(resolve('src/run/executors/chat-adapters.ts'))}
 const adapter = cliChatAdapterFor('codex')!
 const reason = 'The photo is still a blurry placeholder'
-adapter.runRole = async (input) => ({ text: JSON.stringify({ verdict: 'fail', reason, criteria: [{ index: 1, text: ${JSON.stringify(CRITERION)}, pass: false, reason, evidence: { source: 'file', path: 'out.txt', excerpt: 'draft' } }] }), inputTokens: 0, outputTokens: 0, model: input.model, usd: 0 })
+adapter.runRole = async (input) => ({ text: JSON.stringify({ verdict: 'fail', reason, criteria: [{ text: ${JSON.stringify(CRITERION)}, pass: false, reason, evidence: { file: JSON.stringify(input).includes('hero.png') ? 'hero.png' : 'out.txt', excerpt: 'draft' } }] }), inputTokens: 0, outputTokens: 0, model: input.model, usd: 0 })
 adapter.runTurn = async (input) => ({ text: 'simulated follow-up', inputTokens: 0, outputTokens: 0, model: input.model, usd: 0 })
 codexEngine.run = async (ctx) => {
   appendFileSync(${JSON.stringify(calls)}, ctx.effectiveRoot + '\\n')
-  writeFileSync(join(ctx.effectiveRoot, 'out.txt'), 'draft')
-  return { files: [{ path: 'out.txt', content: 'draft' }], inputTokens: 0, outputTokens: 0, usd: 0, iterations: 1, costByIteration: [], log: [], finalText: 'simulated executor completed' }
+  const draft = ctx.task.id === 'code-task' ? 'draft code' : 'draft'
+  writeFileSync(join(ctx.effectiveRoot, 'out.txt'), draft)
+  if (ctx.task.id === 'noted-task') writeFileSync(join(ctx.effectiveRoot, 'hero.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'))
+  return { files: [{ path: 'out.txt', content: draft }, ...(ctx.task.id === 'noted-task' ? [{ path: 'hero.png', content: '', binary: true }] : [])], inputTokens: 0, outputTokens: 0, usd: 0, iterations: 1, costByIteration: [], log: [], finalText: 'simulated executor completed' }
 }
 `,
   )
@@ -64,7 +66,7 @@ codexEngine.run = async (ctx) => {
     '\n[user]\nname = Gate\nemail = gate@example.invalid\n',
     { flag: 'a' },
   )
-  // Falla siempre igual: solo un check puede repetir un rechazo; el juez devuelve el trabajo una vez.
+  // Falla siempre igual. El juez cita una imagen: es diseño, lo anota y no devuelve el trabajo.
   writeFileSync(join(root, 'check.sh'), 'echo "blurry placeholder"\nexit 1\n')
   run('git', ['add', 'README.md', '.gitignore', 'check.sh'], root)
   run(
@@ -79,20 +81,22 @@ codexEngine.run = async (ctx) => {
     stringify({
       version: 1,
       project: 'repeated',
-      tasks: [{ id: 'photo-task', checks: [{ cmd: 'sh check.sh' }] }, { id: 'noted-task' }].map(
-        (task) => ({
-          ...task,
-          description: 'Create out.txt',
-          engine: 'codex',
-          executor_model: 'gpt-6-luna',
-          input: [],
-          output: ['out.txt'],
-          acceptance_criteria: [{ text: CRITERION, kind: 'judgment' }],
-          depends_on: [],
-          status: 'pending',
-          retry_count: 0,
-        }),
-      ),
+      tasks: [
+        { id: 'photo-task', checks: [{ cmd: 'sh check.sh' }] },
+        { id: 'noted-task', output: ['out.txt', 'hero.png'] },
+        { id: 'code-task' },
+      ].map((task) => ({
+        output: ['out.txt'],
+        ...task,
+        description: 'Create out.txt',
+        engine: 'codex',
+        executor_model: 'gpt-6-luna',
+        input: [],
+        acceptance_criteria: [{ text: CRITERION, kind: 'judgment' }],
+        depends_on: [],
+        status: 'pending',
+        retry_count: 0,
+      })),
     }),
   )
   run('git', ['add', '-A'], root)
@@ -118,7 +122,7 @@ codexEngine.run = async (ctx) => {
       `
     import { Database } from 'bun:sqlite'
     const database = new Database(${JSON.stringify(databasePath)})
-    for (const id of ['photo-task', 'noted-task']) database.run("INSERT INTO chat_messages (session_id, role, content, task_id, created_at) VALUES (?, 'assistant', ?, ?, ?)", [${JSON.stringify(session.id)}, 'Task created: ' + id, id, new Date().toISOString()])
+    for (const id of ['photo-task', 'noted-task', 'code-task']) database.run("INSERT INTO chat_messages (session_id, role, content, task_id, created_at) VALUES (?, 'assistant', ?, ?, ?)", [${JSON.stringify(session.id)}, 'Task created: ' + id, id, new Date().toISOString()])
     database.close()
   `,
     ],
@@ -145,9 +149,17 @@ codexEngine.run = async (ctx) => {
   )
   const noted = await runTask('noted-task')
   await step(
-    'a judge that always objects returns the work once and does not block it',
-    noted.status === 'done' && noted.qaVerdict === 'fail' && attempts() === 4,
+    'a design objection stays as a note and never sends the work back',
+    noted.status === 'done' && noted.qaVerdict === 'fail' && attempts() === 3,
     JSON.stringify({ attempts: attempts(), noted }),
+  )
+  const code = await runTask('code-task')
+  await step(
+    'an objective objection returns once, then waits for the orchestrator with its work',
+    code.status === 'paused' &&
+      attempts() === 5 &&
+      readFileSync(join(code.resume.worktree, 'out.txt'), 'utf8') === 'draft code',
+    JSON.stringify({ attempts: attempts(), code }),
   )
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Dev', exact: true }).click()

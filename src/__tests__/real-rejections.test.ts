@@ -1,11 +1,22 @@
 // Banco de rechazos reales (CUPO.1.9). `[mal]` = hoy falla (`test.failing`); `[ok]` = hoy pasa.
 import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { DEFAULT_CONFIG, type RoleAssignment } from '../config/schema.ts'
+import { writeUserProfile } from '../config/user-profile.ts'
+import { requestTaskRun } from '../dashboard/handlers/chat.ts'
 import { getRun } from '../db/runs.ts'
 import { db } from '../db/sqlite.ts'
+import { insertTaskLaunch } from '../db/task-launches.ts'
 import { _resetCatalog } from '../router/model-catalog.ts'
 import rejections from '../run/__fixtures__/real-rejections.json'
 import { runGraph } from '../run/graph-runner.ts'
@@ -44,6 +55,7 @@ afterEach(() => {
 })
 afterAll(() => {
   db.run("DELETE FROM runs WHERE task_id LIKE 'rejection-%'")
+  db.run("DELETE FROM task_launches WHERE task_id LIKE 'rejection-%'")
   if (previous.home === undefined) delete process.env.ORCHESTOS_HOME
   else process.env.ORCHESTOS_HOME = previous.home
   if (previous.key === undefined) delete process.env.OPENROUTER_API_KEY
@@ -84,6 +96,8 @@ interface Setup {
   reviewerMissing?: boolean
   /** Capturas que "toma" la sonda web simulada. */
   shots?: string[]
+  /** La tarea la lanzó un chat: hay cerebro que la atienda. */
+  chat?: boolean
 }
 
 // El motor resuelve la ruta real del binario: el CLI simulado tiene que existir en disco.
@@ -158,6 +172,16 @@ async function run(setup: Setup) {
   for (const [path, content] of Object.entries(setup.files ?? {})) write(root, path, content)
   saveTasks(root, { version: 1, project: 'test', tasks: [task] })
   commit(root, 'fixture')
+  if (setup.chat)
+    insertTaskLaunch({
+      id: `launch-${id}-${Date.now()}`,
+      root,
+      task_id: id,
+      project_id: null,
+      session_id: 'chat-session',
+      pid: 0,
+      started_at: new Date().toISOString(),
+    })
 
   const agentCalls: AgentTurn[] = []
   const judgePrompts: string[] = []
@@ -270,22 +294,34 @@ async function run(setup: Setup) {
   const reviewer: RoleAssignment = setup.reviewerCli
     ? { agent: 'claude', model: 'anthropic/claude-haiku-4-5' }
     : { agent: 'api', provider: 'openrouter', model: 'mock/reviewer' }
-  await runGraph({
-    projectRoot: root,
-    contextText: '',
-    sandboxMode: 'worktree',
-    orcheConfig: {
-      ...DEFAULT_CONFIG,
-      roles: { executor: { agent: 'codex', model: task.executor_model! }, reviewer },
-    },
-  })
-  const stored = loadTasks(root).tasks[0]!
+  const launch = () =>
+    runGraph({
+      projectRoot: root,
+      contextText: '',
+      sandboxMode: 'worktree',
+      orcheConfig: {
+        ...DEFAULT_CONFIG,
+        roles: { executor: { agent: 'codex', model: task.executor_model! }, reviewer },
+      },
+    })
+  const state = () => {
+    const stored = loadTasks(root).tasks[0]!
+    return { stored, lastRun: stored.run_id ? getRun(stored.run_id) : null }
+  }
+  await launch()
   return {
     root,
-    stored,
+    ...state(),
     agentCalls,
     judgePrompts,
-    lastRun: stored.run_id ? getRun(stored.run_id) : null,
+    /** Relanza la tarea guardada con los cambios que haría `launchTask`; los simulados siguen puestos. */
+    async again(patch: Partial<Task>) {
+      const file = loadTasks(root)
+      Object.assign(file.tasks[0]!, { status: 'pending', ...patch })
+      saveTasks(root, file)
+      await launch()
+      return state()
+    },
   }
 }
 
@@ -391,36 +427,32 @@ scenario(
   },
 )
 
-scenario(
-  'trabajo-malo-visual',
-  'ok',
-  'el motivo del criterio visual llega al siguiente intento',
-  async () => {
-    const reason = 'MOTIVO-VISUAL: el recorte deja una mancha alrededor del barista'
-    const { agentCalls, stored } = await run({
-      ...page,
-      task: { output: ['faq.html'], acceptance_criteria: [visual('Recorte limpio')] },
-      shots: ['faq.png'],
-      agent: ({ cwd, attempt }) => {
-        write(cwd, 'faq.html', `<title>${attempt}</title>`)
-        return undefined
-      },
-      judge: ({ call, prompt }) =>
-        verdict(call > 1, [
-          {
-            text: 'Recorte limpio',
-            pass: call > 1,
-            reason,
-            file: shotIn(prompt, 'faq.png'),
-            excerpt: 'visto',
-          },
-        ]),
-    })
-    expect(agentCalls).toHaveLength(2)
-    expect(stored.status).toBe('done')
-    expect(await agentCalls[1]?.prompt).toContain(reason)
-  },
-)
+scenario('trabajo-malo-visual', 'ok', 'el visual queda como nota y no gasta intento', async () => {
+  const reason = 'MOTIVO-VISUAL: el recorte deja una mancha alrededor del barista'
+  const result = await run({
+    ...page,
+    chat: true,
+    task: { output: ['faq.html'], acceptance_criteria: [visual('Recorte limpio')] },
+    shots: ['faq.png'],
+    agent: ({ cwd }) => {
+      write(cwd, 'faq.html', '<title>FAQ</title>')
+      return undefined
+    },
+    judge: ({ prompt }) =>
+      verdict(false, [
+        {
+          text: 'Recorte limpio',
+          pass: false,
+          reason,
+          file: shotIn(prompt, 'faq.png'),
+          excerpt: 'visto',
+        },
+      ]),
+  })
+  notTheAgents(result)
+  expect(result.stored.status).toBe('done')
+  expect(result.lastRun?.qa_criteria_json).toContain(reason)
+})
 
 // -- vuelve al agente, con lo que necesita ------------------------------------
 
@@ -618,7 +650,7 @@ test('un juez que rechaza siempre: dos intentos, done con la nota', async () => 
   const result = await run({ agent: writesReady, judge: alwaysRejects })
   expect(result.agentCalls).toHaveLength(2)
   expect(result.stored.status).toBe('done')
-  expect(result.stored.review_returned).toBeUndefined()
+  expect(result.stored.review_round).toBeUndefined()
   expect(result.lastRun?.qa_verdict).toBe('fail')
   expect(result.lastRun?.qa_reason).toBe('revisa los criterios')
   expect(result.lastRun?.qa_criteria_json).toContain('MOTIVO: falta el resumen')
@@ -649,6 +681,277 @@ test('tras la vuelta el agente no cambia nada: done con la nota', async () => {
   expect(result.agentCalls).toHaveLength(2)
   expect(result.stored.status).toBe('done')
   expect(result.lastRun?.qa_verdict).toBe('fail')
+})
+
+// -- ejecutor, cerebro, nota; el diseño es del usuario ------------------------
+
+test('volcán: el juez cita una imagen y rechaza siempre: una llamada, done, nota de diseño', async () => {
+  const result = await run({
+    reviewerCli: true,
+    chat: true,
+    task: { output: ['hero-fg.png'] },
+    agent: ({ cwd }) => {
+      write(cwd, 'hero-fg.png', 'png\0volcan')
+      return undefined
+    },
+    judge: () =>
+      verdict(false, [
+        { text: 'The output is useful', pass: false, reason: 'volcán plano', file: 'hero-fg.png' },
+      ]),
+  })
+  notTheAgents(result)
+  expect(result.stored.status).toBe('done')
+  expect(result.lastRun?.qa_verdict).toBe('fail')
+  expect(result.lastRun?.qa_criteria_json).toContain('"design":true')
+})
+
+test('objeción de código siempre: ejecutor, cerebro y con método nuevo done con nota', async () => {
+  const result = await run({ chat: true, agent: writesReady, judge: alwaysRejects })
+  expect(result.agentCalls).toHaveLength(2)
+  expect(result.stored.status).toBe('paused')
+  expect(result.stored.review_round).toBe(2)
+  expect(result.stored.repetition?.stopped?.judge).toBe(true)
+  expect(result.stored.repetition?.stopped?.point).toContain('The output is useful')
+  expect(existsSync(join(result.stored.resume!.worktree, 'out.txt'))).toBe(true)
+
+  const after = await result.again({
+    // Como `launchTask` con diagnóstico: sesión nueva del agente.
+    resume: { ...result.stored.resume!, session_id: undefined },
+    repetition: {
+      after_run: result.lastRun!.id,
+      diagnosis: {
+        cause: 'CAUSA',
+        new_method: 'METODO-NUEVO',
+        points: [result.stored.repetition!.stopped!.point!],
+        automatic: true,
+      },
+    },
+  })
+  expect(result.agentCalls).toHaveLength(3)
+  expect(await result.agentCalls[2]?.prompt).toContain('METODO-NUEVO')
+  expect(await result.agentCalls[2]?.prompt).toContain('MOTIVO: falta el resumen')
+  expect(after.stored.status).toBe('done')
+  expect(after.lastRun?.qa_verdict).toBe('fail')
+})
+
+const twoCriteria = (touchApproved: boolean) =>
+  run({
+    task: { output: ['a.txt', 'b.txt'], acceptance_criteria: ['CRITERIO-UNO', 'CRITERIO-DOS'] },
+    agent: ({ cwd, attempt }) => {
+      if (attempt === 1 || touchApproved) write(cwd, 'a.txt', `ready ${attempt}`)
+      write(cwd, 'b.txt', `ready ${attempt}`)
+      return undefined
+    },
+    judge: ({ prompt }) =>
+      verdict(false, [
+        ...(prompt.includes('CRITERIO-UNO')
+          ? [{ text: 'CRITERIO-UNO', pass: true, file: 'a.txt' }]
+          : []),
+        { text: 'CRITERIO-DOS', pass: false, reason: 'MOTIVO-DOS', file: 'b.txt' },
+      ]),
+  })
+
+test('solo lo roto: el aprobado sin cambios no vuelve al juez', async () => {
+  const result = await twoCriteria(false)
+  expect(result.judgePrompts).toHaveLength(2)
+  expect(result.judgePrompts[1]).not.toContain('CRITERIO-UNO')
+  expect(result.lastRun?.qa_criteria_json).toContain('"carried":true')
+  expect(await result.agentCalls[1]?.prompt).not.toContain('CRITERIO-UNO:')
+})
+
+test('solo lo roto: si cambia el archivo aprobado, vuelve al juez', async () => {
+  const result = await twoCriteria(true)
+  expect(result.judgePrompts[1]).toContain('CRITERIO-UNO')
+})
+
+test('CANNOT_FIX pasa al cerebro sin segunda llamada al juez', async () => {
+  const result = await run({
+    chat: true,
+    agent: ({ cwd, attempt }) => {
+      write(cwd, 'out.txt', 'ready')
+      return attempt > 1 ? 'CANNOT_FIX: no hay de dónde sacar el resumen' : undefined
+    },
+    judge: alwaysRejects,
+  })
+  expect(result.agentCalls).toHaveLength(2)
+  expect(result.judgePrompts).toHaveLength(1)
+  expect(result.stored.status).toBe('paused')
+  expect(result.stored.retry_reason).toContain('no hay de dónde sacar el resumen')
+  expect(result.stored.repetition?.stopped?.judge).toBe(true)
+})
+
+test('accept_work integra con los checks en verde y sin juez', async () => {
+  const result = await run({
+    chat: true,
+    task: { checks: [{ cmd: 'grep ready out.txt' }] },
+    agent: writesReady,
+    judge: alwaysRejects,
+  })
+  expect(result.stored.status).toBe('paused')
+  const judged = result.judgePrompts.length
+  const after = await result.again({ verify_first: true, accept_work: 'CAUSA: se equivoca' })
+  expect(result.agentCalls).toHaveLength(2)
+  expect(result.judgePrompts).toHaveLength(judged)
+  expect(after.stored.status).toBe('done')
+  expect(after.stored.accept_work).toBeUndefined()
+  expect(after.lastRun?.qa_reason).toContain('dismissed by the orchestrator: CAUSA')
+  expect(after.lastRun?.qa_criteria_json).toContain('MOTIVO: falta el resumen')
+  expect(readFileSync(join(result.root, 'out.txt'), 'utf8')).toBe('ready')
+})
+
+test('accept_work se rechaza si la parada fue de un check', async () => {
+  const result = await run({
+    chat: true,
+    task: { checks: [{ cmd: 'false' }] },
+    agent: writesReady,
+  })
+  expect(result.stored.status).toBe('paused')
+  expect(
+    await requestTaskRun(
+      { ok: true, task_id: result.stored.id, accept_work: true, cause: 'x' },
+      result.root,
+      null,
+      'chat-session',
+    ),
+  ).toEqual({ error: expect.stringContaining('stopped by the reviewer') })
+})
+
+// -- arreglos tras la revisión ------------------------------------------------
+
+test('una imagen inventada no es diseño: la objeción vuelve al agente', async () => {
+  const result = await run({
+    reviewerCli: true,
+    agent: writesReady,
+    judge: () =>
+      verdict(false, [
+        { text: 'The output is useful', pass: false, reason: 'MOTIVO', file: 'inventada.png' },
+      ]),
+  })
+  expect(result.agentCalls).toHaveLength(2)
+  expect(result.lastRun?.qa_criteria_json).not.toContain('"design":true')
+})
+
+const otherFail = (pass: boolean, unverified?: boolean) => () =>
+  JSON.stringify({
+    ...JSON.parse(
+      verdict(pass, [
+        {
+          text: 'The output is useful',
+          pass,
+          unverified,
+          reason: 'volcán plano',
+          file: 'hero-fg.png',
+        },
+      ]),
+    ),
+    other_fail: 'OBJECION-GLOBAL: falta el pie que pidió el usuario',
+  })
+
+for (const [name, judge] of [
+  ['junto a una nota de diseño', otherFail(false)],
+  ['con los criterios aprobados', otherFail(true)],
+  ['con el resto sin verificar', otherFail(true, true)],
+] as const)
+  test(`other_fail vuelve al agente ${name}`, async () => {
+    const result = await run({
+      reviewerCli: true,
+      task: { output: ['hero-fg.png'], user_request: { text: 'Un volcán con pie' } },
+      agent: ({ cwd, attempt }) => {
+        write(cwd, 'hero-fg.png', `png\0${attempt}`)
+        return undefined
+      },
+      judge,
+    })
+    expect(result.judgePrompts[0]).toContain('other_fail')
+    expect(result.agentCalls).toHaveLength(2)
+    expect(await result.agentCalls[1]?.prompt).toContain('OBJECION-GLOBAL')
+    expect(result.lastRun?.qa_verdict).toBe('fail')
+    expect(result.lastRun?.qa_criteria_json).toContain('OBJECION-GLOBAL')
+  })
+
+test('accept_work con un check en rojo pausa sin llamar al agente', async () => {
+  const result = await run({
+    chat: true,
+    task: { checks: [{ cmd: 'grep ready out.txt' }] },
+    agent: writesReady,
+    judge: alwaysRejects,
+  })
+  write(result.stored.resume!.worktree, 'out.txt', 'roto')
+  const after = await result.again({ verify_first: true, accept_work: 'CAUSA' })
+  expect(result.agentCalls).toHaveLength(2)
+  expect(after.stored.status).toBe('paused')
+  expect(after.stored.retry_reason).toContain('grep ready out.txt')
+  expect(after.stored.repetition?.stopped).toBeDefined()
+  expect(after.stored.repetition?.stopped?.judge).toBeUndefined()
+  expect(existsSync(join(after.stored.resume!.worktree, 'out.txt'))).toBe(true)
+})
+
+test('accept_work sin trabajo preservado no llama al agente', async () => {
+  const result = await run({ chat: true, agent: writesReady, judge: alwaysRejects })
+  const after = await result.again({ resume: undefined, accept_work: 'CAUSA' })
+  expect(result.agentCalls).toHaveLength(2)
+  expect(after.stored.status).toBe('paused')
+})
+
+test('accept_work conserva la objeción aunque no hubiera criterios', async () => {
+  // Sin criterios el juez solo corre para quien no programa.
+  writeUserProfile({ codes: false })
+  const result = await run({
+    chat: true,
+    task: { acceptance_criteria: [] },
+    agent: writesReady,
+    judge: () => JSON.stringify({ verdict: 'fail', reason: 'OBJECION-SIN-CRITERIOS' }),
+  }).finally(() => rmSync(join(home, '.orchestos', 'profile.json'), { force: true }))
+  expect(result.stored.status).toBe('paused')
+  const after = await result.again({ verify_first: true, accept_work: 'CAUSA' })
+  expect(after.stored.status).toBe('done')
+  expect(after.lastRun?.qa_reason).toContain('reviewer: OBJECION-SIN-CRITERIOS')
+})
+
+test('accept_work con una copia guardada dice que no puede integrarla sin agente', async () => {
+  const result = await run({ chat: true, agent: writesReady, judge: alwaysRejects })
+  const file = loadTasks(result.root)
+  Object.assign(file.tasks[0]!, { resume: undefined, saved_attempt: '.orchestos/attempts/x' })
+  saveTasks(result.root, file)
+  const response = await requestTaskRun(
+    { ok: true, task_id: result.stored.id, accept_work: true, cause: 'x' },
+    result.root,
+    null,
+    'chat-session',
+  )
+  expect(response).toEqual({ error: expect.stringContaining('.orchestos/attempts/x') })
+  expect(response).toEqual({ error: expect.stringContaining('new_method') })
+})
+
+test('CANNOT_FIX conserva lo aprobado y el método nuevo recibe done_when', async () => {
+  const result = await run({
+    chat: true,
+    task: { output: ['a.txt'], acceptance_criteria: ['CRITERIO-UNO', 'CRITERIO-DOS'] },
+    agent: ({ cwd, attempt }) => {
+      write(cwd, 'a.txt', 'ready')
+      return attempt === 2 ? 'CANNOT_FIX: imposible' : undefined
+    },
+    judge: () =>
+      JSON.stringify({
+        verdict: 'fail',
+        reason: 'no',
+        criteria: [
+          { text: 'CRITERIO-UNO', pass: true, evidence: { file: 'a.txt', excerpt: 'ready' } },
+          { text: 'CRITERIO-DOS', pass: false, reason: 'MOTIVO-DOS', done_when: 'SE-VE-DOS' },
+        ],
+      }),
+  })
+  expect(result.lastRun?.qa_criteria_json).toContain('CRITERIO-UNO')
+  await result.again({
+    resume: { ...result.stored.resume!, session_id: undefined },
+    repetition: {
+      after_run: result.lastRun!.id,
+      diagnosis: { cause: 'CAUSA', new_method: 'METODO', points: [] },
+    },
+  })
+  const prompt = await result.agentCalls[2]!.prompt
+  expect(prompt).toMatch(/Already accepted:\n- CRITERIO-UNO/)
+  expect(prompt).toContain('SE-VE-DOS')
 })
 
 test('cada fila real tiene escenario', () => {

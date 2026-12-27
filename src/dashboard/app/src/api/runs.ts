@@ -34,6 +34,7 @@ interface RunRow {
     kind?: string
     source?: 'judge'
     reason?: string
+    design?: boolean
     evidence?: { file: string; excerpt: string } | { source: 'check' | 'browser'; detail: string }
   }>
   model: string
@@ -90,6 +91,7 @@ export function mapRunRow(row: RunRow): RunItem {
         criterion: c.text,
         passed: c.pass,
         criterionKind: c.kind,
+        ...(c.design ? { design: true } : {}),
         source,
         label,
         ...(c.reason && (!c.pass || c.unverified) ? { note: c.reason } : {}),

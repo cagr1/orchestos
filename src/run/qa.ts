@@ -31,7 +31,7 @@ interface QAEvidence {
   excerpt: string
 }
 
-interface QACriterionResult {
+export interface QACriterionResult {
   text: string
   kind: JudgedCriterion['kind']
   source: 'judge'
@@ -39,11 +39,24 @@ interface QACriterionResult {
   reason?: string
   unverified?: boolean
   evidence?: QAEvidence
+  /** What must be seen once it is fixed. */
+  done_when?: string
+  /** A failed design matter: the user decides it, it is never sent back. */
+  design?: true
+  /** Approved by an earlier review and its file did not change. */
+  carried?: true
+  /** The reviewer's objection to something no criterion covers: a gate or the user's request. */
+  outside?: true
 }
+
+const OUTSIDE_TEXT = 'Outside the acceptance criteria'
+const ASK_OTHER_FAIL =
+  '\nIf you reject for something outside the acceptance criteria (a gate or the user\'s request), also add "other_fail": "<what is wrong and where>" to the JSON.'
 
 const CHECK_OUTPUT_MAX = 1500
 const REPORT_MAX = 4000
 const REASON_MAX = 600
+const DONE_WHEN_MAX = 300
 const UNQUOTED = 'cita no encontrada'
 
 /** The end of both streams within one budget; stderr may take up to half, more if stdout is short. */
@@ -72,6 +85,8 @@ interface QAVerdict {
   reason: string
   invalidResponse?: string
   criteria?: QACriterionResult[]
+  /** True when the fail has something objective to send back. */
+  returns: boolean
   inputTokens: number
   outputTokens: number
   model: string
@@ -223,6 +238,7 @@ export async function runQA(opts: {
     qaSystem(hasCriteria, SCOPE_EVIDENCE_FILE) +
     gateBlock +
     (opts.user_request ? `\n${userRequestReview.trimEnd()}` : '') +
+    (gateBlock || opts.user_request ? ASK_OTHER_FAIL : '') +
     (screenshots.length
       ? '\nFor visual criteria identified in the Screenshots section, cite the absolute screenshot path and describe what you see as evidence.excerpt.'
       : '')
@@ -272,15 +288,21 @@ export async function runQA(opts: {
   if (visualUnchecked) {
     let next = 0
     const fromJudge = parsed.criteria ?? []
-    parsed.criteria = criteria.flatMap(({ text, kind }) => {
-      if (kind === 'visual') return [uncheckedVisual(text)]
-      const result = fromJudge[next++]
-      return result ? [result] : []
-    })
+    parsed.criteria = criteria
+      .flatMap(({ text, kind }) => {
+        if (kind === 'visual') return [uncheckedVisual(text)]
+        const result = fromJudge[next++]
+        return result ? [result] : []
+      })
+      .concat(fromJudge.slice(next))
     if (parsed.verdict === 'pass') parsed.reason += ` (${visualCriteria.length} unverified)`
   }
+  const failed = (parsed.criteria ?? []).filter((criterion) => !criterion.pass)
   return {
     verdict: parsed.verdict,
+    returns:
+      parsed.verdict === 'fail' &&
+      (!failed.length || failed.some((criterion) => !criterion.design)),
     reason: parsed.reason,
     ...(parsed.invalidResponse ? { invalidResponse: parsed.invalidResponse } : {}),
     criteria: parsed.criteria,
@@ -340,8 +362,23 @@ function parseVerdict(
     return invalid('QA pass must include a reason')
   const v = o.verdict
 
+  const otherFail = typeof o.other_fail === 'string' ? o.other_fail.trim().slice(0, REASON_MAX) : ''
+  const outside: QACriterionResult[] = otherFail
+    ? [
+        {
+          text: OUTSIDE_TEXT,
+          kind: 'judgment',
+          source: 'judge',
+          pass: false,
+          reason: otherFail,
+          outside: true,
+        },
+      ]
+    : []
+
   const expectedCriteriaCount = expectedCriteria.length
-  if (expectedCriteriaCount === 0) return { verdict: v, reason }
+  if (expectedCriteriaCount === 0)
+    return otherFail ? { verdict: 'fail', reason, criteria: outside } : { verdict: v, reason }
 
   if (
     new Set(expectedCriteria.map(({ text }) => text)).size !== expectedCriteriaCount ||
@@ -433,18 +470,28 @@ function parseVerdict(
     }
     const said = typeof cr.reason === 'string' ? cr.reason.trim().slice(0, REASON_MAX) : ''
     const why = misquoted && (cr.unverified !== true || !said) ? UNQUOTED : said
+    const doneWhen =
+      typeof cr.done_when === 'string' ? cr.done_when.trim().slice(0, DONE_WHEN_MAX) : ''
+    // Design only if the judge looked at a real image: an invented path proves nothing.
+    const namedImage = typeof rawEvidence?.file === 'string' ? rawEvidence.file.trim() : ''
+    const seenInImage =
+      screenshots.includes(shotByName(namedImage) ?? namedImage) || writtenImages.has(namedImage)
     return {
       text: expectedText,
       kind,
       source: 'judge',
       pass,
       ...(why ? { reason: why } : {}),
+      ...(!pass && doneWhen ? { done_when: doneWhen } : {}),
+      ...(!pass && (kind === 'visual' || seenInImage) ? { design: true as const } : {}),
       ...(unverified ? { unverified: true } : {}),
       ...(cited && !misquoted && (kind === 'judgment' || evidenceIsReal)
         ? { evidence: cited }
         : {}),
     }
   })
+
+  criteria.push(...outside)
 
   // If any criterion failed, force verdict to fail regardless of what LLM said
   const anyFailed = criteria.some((c) => !c.pass)

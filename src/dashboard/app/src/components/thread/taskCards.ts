@@ -24,6 +24,7 @@ export interface TaskCardReport {
   content: string
   dirtyFiles: string[]
   notes?: string[]
+  designOnly?: boolean
   excludedFiles?: number
   review?: NonNullable<ChatMessage['taskReport']>['review']
   unreviewed?: boolean
@@ -117,6 +118,7 @@ export function buildTaskCards(
       unreviewed: message.taskReport.unreviewed,
       executor: message.taskReport.executor,
       notes: message.taskReport.notes,
+      designOnly: message.taskReport.designOnly,
       excludedFiles: message.taskReport.excludedFiles,
       runId: message.taskReport.runId,
     })

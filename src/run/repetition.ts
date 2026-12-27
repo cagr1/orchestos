@@ -16,7 +16,7 @@ export interface RepetitionState {
   /** Reverificaciones fallidas: no son intentos del ejecutor, ni cuentan ni cortan la racha. */
   reverified?: string[]
   /** Sin `point` cuando se agotaron los intentos en vez de repetirse un rechazo. */
-  stopped?: { point?: string; user_only?: boolean }
+  stopped?: { point?: string; user_only?: boolean; judge?: true }
   diagnosis?: { cause: string; new_method: string; points: string[]; automatic?: boolean }
 }
 
@@ -24,6 +24,7 @@ export interface RejectionPoint {
   key: string
   label: string
   reason: string
+  done_when?: string
 }
 
 export interface Repetition {
@@ -58,6 +59,8 @@ const Criteria = z.array(
     kind: z.string().optional(),
     pass: z.boolean().optional(),
     reason: z.string().optional(),
+    done_when: z.string().optional(),
+    design: z.boolean().optional(),
     evidence: z.object({ source: z.string().optional() }).optional(),
   }),
 )
@@ -125,12 +128,13 @@ export function rejectionPoints(run: RepetitionRun): RejectionPoint[] {
   const points: RejectionPoint[] = []
   for (const criterion of read(Criteria, run.qa_criteria_json) ?? []) {
     // El criterio de un comando ya cuenta por su check, que sí distingue un error nuevo.
-    if (criterion.pass !== false) continue
+    if (criterion.pass !== false || criterion.design) continue
     if (criterion.evidence?.source === 'check' && criterion.kind !== 'file') continue
     points.push({
       key: `criterion:${normalizeCriterionText(criterion.text)}`,
       label: oneLine(criterion.text, 160),
       reason: oneLine(criterion.reason ?? fallback, 300),
+      ...(criterion.done_when ? { done_when: oneLine(criterion.done_when, 300) } : {}),
     })
   }
   for (const check of read(Checks, run.checks_json) ?? []) {
@@ -220,6 +224,29 @@ export function repetitionStop(
       stopped: { point, ...(again || state.diagnosis?.automatic ? { user_only: true } : {}) },
     },
     reason: `${STOPPED_PREFIX} · ${again?.label ?? repeated?.label} — ${numbered}`,
+  }
+}
+
+/** Parada del juez que no viene de repetir un punto: lo objetivo que queda, o que el agente se rinde. */
+export function judgeStop(
+  run: RepetitionRun | undefined,
+  state: RepetitionState = {},
+  cannotFix?: string,
+): RepetitionStop {
+  const point = run ? rejectionPoints(run)[0] : undefined
+  const why = point ? `${point.label} — ${point.reason}` : oneLine(run?.qa_reason ?? '', 300)
+  return {
+    state: {
+      ...state,
+      stopped: {
+        ...(point ? { point: point.key } : {}),
+        ...(state.diagnosis?.automatic ? { user_only: true } : {}),
+        judge: true,
+      },
+    },
+    reason: cannotFix
+      ? `Stopped: the agent cannot fix it · ${oneLine(cannotFix, 600)}`
+      : `Stopped: the reviewer still objects · ${why}`,
   }
 }
 

@@ -108,7 +108,7 @@ If the task is part of a website, read the page first and add \`scenario\`: a vi
     "name": "report_escape",
   },
   {
-    "description": "Start or restart a task of this project that is pending, failed (also permanently) or paused. OrchestOS launches it after your reply; you will not see the result in this turn. A task stopped for a repeated rejection, or out of attempts, is rejected unless you pass \`cause\` (why the previous method fails) and \`new_method\` (a different way to do it).",
+    "description": "Start or restart a task of this project that is pending, failed (also permanently) or paused. OrchestOS launches it after your reply; you will not see the result in this turn. A task stopped for a repeated rejection, or out of attempts, is rejected unless you pass \`cause\` (why the previous method fails) and \`new_method\` (a different way to do it). Only for a task the reviewer stopped, \`accept_work: true\` plus \`cause\` (why the reviewer is wrong) integrates the preserved work if its checks pass, without another review.",
     "name": "run_task",
   },
   {
@@ -197,7 +197,7 @@ exports[`project API tool descriptions 1`] = `
     "name": "create_task",
   },
   {
-    "description": "Start or restart a task of this project that is pending, failed (also permanently) or paused. OrchestOS launches it after your reply; you will not see the result in this turn. A task stopped for a repeated rejection, or out of attempts, is rejected unless you pass \`cause\` (why the previous method fails) and \`new_method\` (a different way to do it).",
+    "description": "Start or restart a task of this project that is pending, failed (also permanently) or paused. OrchestOS launches it after your reply; you will not see the result in this turn. A task stopped for a repeated rejection, or out of attempts, is rejected unless you pass \`cause\` (why the previous method fails) and \`new_method\` (a different way to do it). Only for a task the reviewer stopped, \`accept_work: true\` plus \`cause\` (why the reviewer is wrong) integrates the preserved work if its checks pass, without another review.",
     "name": "run_task",
   },
   {

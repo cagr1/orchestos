@@ -564,6 +564,7 @@ describe('AUD.1 worktree contract and merge paths', () => {
     checkedGit(root, ['commit', '-m', 'obsolete'])
     const qaSpy = spyOn(qaRunner, 'runQA').mockResolvedValue({
       verdict: 'pass',
+      returns: false,
       reason: 'deleted',
       inputTokens: 0,
       outputTokens: 0,

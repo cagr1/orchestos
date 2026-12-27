@@ -135,6 +135,7 @@ export interface ChatMessageRow {
     review?: { sameModel: boolean; reviewer?: string; alternative?: { id: string; label: string } }
     unreviewed?: boolean
     notes?: string[]
+    designOnly?: boolean
     excludedFiles?: number
   }
   createdAt: string
@@ -253,6 +254,7 @@ export interface RunRow {
     kind?: string
     source?: 'judge'
     reason?: string
+    design?: boolean
     evidence?: { file: string; excerpt: string } | { source: 'check' | 'browser'; detail: string }
   }>
   model: string
@@ -327,6 +329,7 @@ export interface TaskRow {
   retryCount: number
   failureKind: RunFailureKind | null
   qaVerdict: 'pass' | 'fail' | 'skipped' | null
+  designNotesOnly?: boolean
   pendingApprovals: number
   sessionId: string | null
   runId: string | null // link to latest run in /api/runs
