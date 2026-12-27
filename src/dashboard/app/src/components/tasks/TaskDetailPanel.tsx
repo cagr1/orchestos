@@ -254,6 +254,10 @@ export function TaskDetailPanel({
       .map(({ criterion, label }) => [criterion, label]),
   )
 
+  const criterionNotes = new Map(
+    latestRun?.qaEvaluation.map(({ criterion, note }) => [criterion, note]),
+  )
+
   return (
     <motion.aside
       data-ff
@@ -364,6 +368,9 @@ export function TaskDetailPanel({
                   {item}
                   {criterionLabels.get(item) ? (
                     <span className="ml-2 text-xs text-app-muted">{criterionLabels.get(item)}</span>
+                  ) : null}
+                  {criterionNotes.get(item) ? (
+                    <p className="text-xs text-app-muted">{criterionNotes.get(item)}</p>
                   ) : null}
                 </li>
               ))}

@@ -48,7 +48,18 @@ código, casos y límites: `docs/done/evidence/CUPO.1/raiz-reintentos-2026-12-27
 
 Los pasos 2 y 3 apuntan a 27 filas: 48/60. Es una meta, no un resultado.
 
-## Paso 2-3 — antes de escribir código
+## Pasos 2 y 3 — hechos 12-27, 48/60
+El juez ve la salida de los checks y el informe del agente, da un motivo por criterio, devuelve el trabajo una sola vez y después solo anota (`Done · N notes` en la tarjeta,
+visto en el dashboard con datos sembrados). El agente recibe los comandos que deciden. Los checks siguen bloqueando.
+- **El número mide la decisión con agente y juez simulados**, no que el juez acierte ni que un juez real siga el prompt nuevo. Falta una tarea real.
+- `captura-equivocada` (2 filas) se reescribió: simulaba capturas de otra página, que el motor ya impide. Ahora prueba "no lo puedo comprobar".
+- **Seguridad:** `security-audit` pasa por este juez, así que tampoco bloquea tras la primera vuelta. Decide Carlos si es la excepción.
+- Un veredicto ilegible sigue pausando la tarea: paso 4.
+- Sin hacer: si la salida es un `.js` nuevo, el agente no ve por adelantado el `node --check` que se añade después.
+- `qa` (gpt-6.2-sol) dio 6 hallazgos: 3 corregidos con cambio de código (compuerta tapada por un criterio sin comprobar, secretos cortados antes de ocultarse, motivos recortados
+  a 4000), el del `.js` avisado en el prompt, 2 descartados (1501 caracteres en vez de 1500; respuesta a medias tras la vuelta, que ya queda como nota).
+
+## Pasos 2-3 — criterios que se siguieron
 - Spec con `archivo:línea` para el ejecutor (`criterio`); `qa` revisa el diff.
 - El juez recibe la salida de los checks y el informe del agente, no la traza entera: el PDF avisa que el contexto de más lo empeora (p. 30).
 - El informe del agente es una afirmación: si nombra un comando que decide, lo corre el sistema; no se aprueba por palabra.

@@ -64,7 +64,9 @@ codexEngine.run = async (ctx) => {
     '\n[user]\nname = Gate\nemail = gate@example.invalid\n',
     { flag: 'a' },
   )
-  run('git', ['add', 'README.md', '.gitignore'], root)
+  // Falla siempre igual: solo un check puede repetir un rechazo; el juez devuelve el trabajo una vez.
+  writeFileSync(join(root, 'check.sh'), 'echo "blurry placeholder"\nexit 1\n')
+  run('git', ['add', 'README.md', '.gitignore', 'check.sh'], root)
   run(
     'git',
     ['-c', 'user.name=Gate', '-c', 'user.email=gate@example.invalid', 'commit', '-qm', 'fixture'],
@@ -77,9 +79,9 @@ codexEngine.run = async (ctx) => {
     stringify({
       version: 1,
       project: 'repeated',
-      tasks: [
-        {
-          id: 'photo-task',
+      tasks: [{ id: 'photo-task', checks: [{ cmd: 'sh check.sh' }] }, { id: 'noted-task' }].map(
+        (task) => ({
+          ...task,
           description: 'Create out.txt',
           engine: 'codex',
           executor_model: 'gpt-6-luna',
@@ -89,8 +91,8 @@ codexEngine.run = async (ctx) => {
           depends_on: [],
           status: 'pending',
           retry_count: 0,
-        },
-      ],
+        }),
+      ),
     }),
   )
   run('git', ['add', '-A'], root)
@@ -116,29 +118,36 @@ codexEngine.run = async (ctx) => {
       `
     import { Database } from 'bun:sqlite'
     const database = new Database(${JSON.stringify(databasePath)})
-    database.run("INSERT INTO chat_messages (session_id, role, content, task_id, created_at) VALUES (?, 'assistant', ?, 'photo-task', ?)", [${JSON.stringify(session.id)}, 'Task created: photo-task', new Date().toISOString()])
+    for (const id of ['photo-task', 'noted-task']) database.run("INSERT INTO chat_messages (session_id, role, content, task_id, created_at) VALUES (?, 'assistant', ?, ?, ?)", [${JSON.stringify(session.id)}, 'Task created: ' + id, id, new Date().toISOString()])
     database.close()
   `,
     ],
     process.cwd(),
   )
   const attempts = () => readFileSync(calls, 'utf8').trim().split('\n').length
-  const launch = await api('/api/tasks/photo-task/run', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ sessionId: session.id }),
-  })
-  await step('simulated task launched', launch.ok, JSON.stringify(launch))
-  await waitLaunchSettled(api, project.id, 'photo-task', null, 90_000)
-  const task = (await api('/api/tasks', { headers })).data.tasks.find(
-    (item) => item.id === 'photo-task',
-  )
+  const runTask = async (id) => {
+    const launch = await api(`/api/tasks/${id}/run`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ sessionId: session.id }),
+    })
+    await step(`simulated ${id} launched`, launch.ok, JSON.stringify(launch))
+    await waitLaunchSettled(api, project.id, id, null, 90_000)
+    return (await api('/api/tasks', { headers })).data.tasks.find((item) => item.id === id)
+  }
+  const task = await runTask('photo-task')
   await step(
     'second identical rejection pauses and preserves work',
     task.status === 'paused' &&
       attempts() === 2 &&
       readFileSync(join(task.resume.worktree, 'out.txt'), 'utf8') === 'draft',
     JSON.stringify({ attempts: attempts(), task }),
+  )
+  const noted = await runTask('noted-task')
+  await step(
+    'a judge that always objects returns the work once and does not block it',
+    noted.status === 'done' && noted.qaVerdict === 'fail' && attempts() === 4,
+    JSON.stringify({ attempts: attempts(), noted }),
   )
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Dev', exact: true }).click()
@@ -149,10 +158,15 @@ codexEngine.run = async (ctx) => {
   const text = await card.innerText()
   await step(
     'card says once why it stopped and on what',
-    (await line.count()) === 1 &&
-      text.includes(CRITERION) &&
-      text.split('blurry placeholder').length === 2,
+    (await line.count()) === 1 && text.includes('check.sh'),
     text,
+  )
+  const notedCard = page.locator('[data-task-card][data-task-id="noted-task"]').first()
+  await step(
+    'done card shows the objection of the judge',
+    (await notedCard.locator('[data-task-state-label]').innerText()) === 'Done · 1 note' &&
+      (await notedCard.locator('[data-task-note]').innerText()).includes('blurry placeholder'),
+    await notedCard.innerText(),
   )
   await shot('task-repeated-stopped')
 }

@@ -708,6 +708,7 @@ export async function handleApiTasksApply(url: URL, root: string): Promise<Respo
         current.saved_attempt = undefined
         current.resume = undefined
         current.retry_reason = applied
+        current.review_returned = undefined
         return commitSha
       })
     if (worktree.snapshot) {
@@ -834,13 +835,17 @@ async function launchTask(
       if (
         launch.by === 'user' &&
         (task.status === 'failed_permanent' || task.retry_count >= MAX_RETRIES)
-      )
+      ) {
         task.retry_count = 0
+        task.review_returned = undefined
+      }
       // Con método nuevo trabaja el ejecutor: verificar lo preservado repetiría el mismo rechazo.
       task.verify_first = task.resume && !launch.diagnosis ? true : undefined
     }
-    if (clarification)
+    if (clarification) {
       task.description = `${task.description}\n\nUser clarification: ${clarification}`
+      task.review_returned = undefined
+    }
     if (task.status !== 'pending') task.status = 'pending'
     // ERP.4.13: el motivo "árbol sucio" ya no aplica al lanzar; si quedara, un sondeo
     // daría el run recién lanzado por terminado.

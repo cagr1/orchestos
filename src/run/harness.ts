@@ -821,6 +821,11 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<TaskRe
           : withMethod,
     }
 
+    // The agent gets the same commands that will judge its work.
+    ctx.verificationCommands = integrationChecksFor(ctx.task, ctx.effectiveRoot).map((check) =>
+      check.expect_exit ? `${check.cmd} (expected exit code ${check.expect_exit})` : check.cmd,
+    )
+
     // -- dry run ---------------------------------------------------------------
     if (dryRun) {
       const routeInfo = route ? ` [${route.agent}/${route.model} (${route.source})]` : ''
@@ -1963,6 +1968,7 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<TaskRe
             screenshots,
             judgeAgent: qaJudge.agent,
             checksResults,
+            executorReport: outcome?.finalText ?? undefined,
             provider: qaJudge.provider,
             gateSkills: appliedGateSkills,
             ...(qaChangedPaths ? { changedPaths: qaChangedPaths } : {}),
@@ -2062,15 +2068,21 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<TaskRe
       return all.length ? JSON.stringify(all) : null
     }
 
-    if (qa.verdict === 'fail') {
+    // The judge sends the work back once per task and only while an attempt is left; after that it only notes.
+    if (qa.verdict === 'fail' && !t.review_returned && ctx.task.retry_count + 1 < MAX_RETRIES) {
+      const failed = (qa.criteria ?? [])
+        .filter((criterion) => !criterion.pass)
+        .map(
+          (criterion) => `\n- ${criterion.text}${criterion.reason ? `: ${criterion.reason}` : ''}`,
+        )
+      t.review_returned = true
+      if (tasksExist(projectRoot)) updateTaskStatus(projectRoot, t.id, { review_returned: true })
       const recovery = preserveAttempt(
-        harnessText('qa-opinion', { model: String(qa.model), reason: qa.reason }),
-        ctx.task.retry_count + 1 >= MAX_RETRIES,
+        `${harnessText('qa-opinion', { model: String(qa.model), reason: qa.reason })}${failed.join('')}`,
       )
       const saved =
         !worktree && t.saved_attempt ? harnessText('saved-note', { path: t.saved_attempt }) : ''
       const retryCount = ctx.task.retry_count + 1
-      const newStatus = retryCount >= MAX_RETRIES ? 'paused' : 'pending'
       const rejectedDiffs = computeFileDiffs(beforeContent, contractResult.written, after)
 
       const runId = insertRun({
@@ -2123,27 +2135,6 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<TaskRe
       if (ctx.instinctIds?.length) recordInstinctOutcome(ctx.instinctIds, 'fail')
       runInserted = true
 
-      if (!verifyFirst && newStatus === 'paused') {
-        log.info(`Paused: ${qa.reason}`)
-        return {
-          status: 'paused',
-          pauseCause: 'exhausted',
-          runId,
-          qaVerdict: 'fail',
-          qaReason: qa.reason,
-          ...recovery,
-          filesWritten: [],
-          filesBlocked: [],
-          cost: {
-            inputTokens: totalTokens.inputTokens,
-            outputTokens: totalTokens.outputTokens,
-            usd: totalCost,
-            usdUnknown: outcome?.usdUnknown,
-          },
-          elapsedMs: totalElapsed,
-          contextWarnings: ctx.contextWarnings,
-        }
-      }
       if (!verifyFirst) log.qaFail(qa.reason, retryCount, MAX_RETRIES)
       return {
         ...failureStatus('retry'),
@@ -2298,8 +2289,13 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<TaskRe
     }
 
     if (qa.verdict === 'pass') log.qaPass(qa.reason)
-    else log.info(`QA:skipped  ${qa.reason}`)
+    else log.info(`${qa.verdict === 'fail' ? 'QA:notes' : 'QA:skipped'}  ${qa.reason}`)
     log.done()
+    if (t.review_returned) {
+      t.review_returned = undefined
+      if (tasksExist(projectRoot))
+        updateTaskStatus(projectRoot, t.id, { review_returned: undefined })
+    }
 
     return {
       status: 'done',

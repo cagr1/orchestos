@@ -195,6 +195,13 @@ function reviewer(verdict: 'pass' | 'fail') {
       usage: { prompt_tokens: 2, completion_tokens: 2 },
     })) as unknown as typeof fetch
 }
+/** Un rechazo del juez con el trabajo conservado y la tarea parada, a la espera de Apply. */
+async function pausedAfterRejection(root: string, task: Task) {
+  const result = await execute(root, task)
+  expect(result.status).toBe('retry')
+  updateTaskStatus(root, task.id, { status: 'paused' })
+  return result
+}
 async function execute(root: string, task: Task) {
   const result = await runTask({
     projectRoot: root,
@@ -496,8 +503,15 @@ for (const scenario of [
           },
         },
       })
-      expect(result.tasks[0]?.outcome).toBe('paused')
       const stored = loadTasks(root).tasks[0]!
+      if (scenario.kind === 'valid QA rejection') {
+        expect(stored).toMatchObject({ status: 'done', retry_count: 2, qa_verdict: 'fail' })
+        expect(attempts).toEqual([1, 2])
+        expect(calls).toHaveLength(scenario.calls)
+        expect(readFileSync(join(root, 'out.txt'))).toEqual(witness)
+        return
+      }
+      expect(result.tasks[0]?.outcome).toBe('paused')
       expect(stored.retry_count).toBe(charges ? 3 : 1)
       expect(stored.retry_reason).toContain(scenario.reason)
       expect(stored.resume?.worktree).toBe(wt.path)
@@ -689,8 +703,8 @@ for (const engine of ['codex', 'external'] as const) {
   })
 }
 
-test('exhausted QA preserves work; Apply merges effective paths, leaves verdict intact and cleans resume', async () => {
-  const { root, task } = fixture({ retry_count: 2 })
+test('paused QA rejection preserves work; Apply merges effective paths, leaves verdict intact and cleans resume', async () => {
+  const { root, task } = fixture()
   fakeCli('codex', (_args, cwd) => {
     writeFileSync(join(cwd, 'out.txt'), 'still useful')
     writeFileSync(join(cwd, 'extra.txt'), 'extra')
@@ -700,11 +714,9 @@ test('exhausted QA preserves work; Apply merges effective paths, leaves verdict 
     return codexDone()
   })
   reviewer('fail')
-  const result = await execute(root, task)
-  expect(result.status).toBe('paused')
+  await pausedAfterRejection(root, task)
   const stored = loadTasks(root).tasks[0]!
   expect(stored.status).toBe('paused')
-  expect(stored.retry_reason).not.toContain('\n')
   expect(loadTaskRows(root)[0]!.resume).toEqual(stored.resume)
   const response = await handleApiTasksApply(
     new URL(`http://localhost/api/tasks/${task.id}/apply`),
@@ -1412,7 +1424,7 @@ for (const edge of ['tracked setup change', 'untracked check artifact'] as const
 }
 
 test('Apply rechecks the advanced base and records the result before integration', async () => {
-  const { root, task } = fixture({ retry_count: 2, checks: [{ cmd: 'sh check.sh' }] })
+  const { root, task } = fixture({ checks: [{ cmd: 'sh check.sh' }] })
   writeFileSync(join(root, 'check.sh'), 'cat untouched.txt; grep -qx keep untouched.txt\n')
   expect(git(['add', 'check.sh'], root).exitCode).toBe(0)
   expect(
@@ -1426,8 +1438,7 @@ test('Apply rechecks the advanced base and records the result before integration
     return codexDone()
   })
   reviewer('fail')
-  const result = await execute(root, task)
-  expect(result.status).toBe('paused')
+  const result = await pausedAfterRejection(root, task)
   expect(JSON.parse(getRun(result.runId)!.checks_json!)).toMatchObject([{ exitCode: 0 }])
   const advance = (content: string) => {
     writeFileSync(join(root, 'untouched.txt'), content)
@@ -1546,12 +1557,11 @@ test('approval pauses when an ignored user file blocks integration', async () =>
 test('CUPO.1.1 — dos rechazos iguales paran; run_task exige diagnóstico y abre un hilo nuevo', async () => {
   const id = 'cupo11-task'
   db.run('DELETE FROM runs WHERE task_id = ?', [id])
-  const { root, task } = fixture({ id })
+  const { root, task } = fixture({ id, checks: [{ cmd: 'false' }] })
   const calls = fakeCli('codex', (_args, cwd, attempt) => {
     writeFileSync(join(cwd, 'out.txt'), `attempt ${attempt}`)
     return codexDone()
   })
-  reviewer('fail')
   const run = () =>
     runGraph({
       projectRoot: root,
@@ -1624,33 +1634,35 @@ test('CUPO.1.1 — dos rechazos iguales paran; run_task exige diagnóstico y abr
   expect(stored().retry_count).toBe(0)
 })
 
-/** Tarea de dos criterios; cada verdicto lista los que rechaza, `null` es un juez ilegible. */
+/** Tarea de dos checks; cada verificación lista los que fallan, `null` pasa y el juez es ilegible. */
 function repeatedFixture(id: string, rejections: (string[] | null)[], write = true) {
   db.run('DELETE FROM runs WHERE task_id = ?', [id])
-  const { root, task } = fixture({ id, acceptance_criteria: ['A', 'B'] })
+  const { root, task } = fixture({
+    id,
+    acceptance_criteria: [
+      { kind: 'command', text: 'A', cmd: 'true A' },
+      { kind: 'command', text: 'B', cmd: 'true B' },
+      'C',
+    ],
+  })
   const calls = fakeCli('codex', (_args, cwd, attempt) => {
     if (write) writeFileSync(join(cwd, 'out.txt'), `attempt ${attempt}`)
     return codexDone()
   })
-  let judged = 0
-  globalThis.fetch = (async () => {
-    const failed = rejections[judged++]
-    const content = failed
-      ? JSON.stringify({
-          verdict: 'fail',
-          reason: 'fix the output',
-          criteria: ['A', 'B'].map((text) => ({
-            text,
-            pass: !failed.includes(text),
-            evidence: { file: 'out.txt', excerpt: qaOutput },
-          })),
-        })
-      : 'unreadable'
-    return Response.json({
-      choices: [{ message: { content } }],
+  let verified = 0
+  let failing: string[] = []
+  const spawn = Bun.spawn
+  Bun.spawn = ((args: string[], options: any) => {
+    const name = args[1]
+    if (args[0] !== 'true' || (name !== 'A' && name !== 'B')) return spawn(args, options)
+    if (name === 'A') failing = rejections[verified++] ?? []
+    return original.spawn([failing.includes(name) ? 'false' : 'true'], options)
+  }) as typeof Bun.spawn
+  globalThis.fetch = (async () =>
+    Response.json({
+      choices: [{ message: { content: 'unreadable' } }],
       usage: { prompt_tokens: 2, completion_tokens: 2 },
-    })
-  }) as unknown as typeof fetch
+    })) as unknown as typeof fetch
   const run = () =>
     runGraph({
       projectRoot: root,

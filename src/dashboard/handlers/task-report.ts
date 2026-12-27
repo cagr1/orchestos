@@ -199,8 +199,19 @@ function buildTaskReportData(
   const providerModel = executed ? ` · ${executed.provider}/${executed.model}` : ''
   const unverifiedCount =
     evidence?.qaCriteria.filter((criterion) => criterion.unverified).length ?? 0
+  const objections =
+    evidence?.qaCriteria
+      .filter((criterion) => criterion.pass === false)
+      .map((criterion) => bounded(criterion.reason || criterion.text, 300)) ?? []
+  // A gate can object without failing any criterion.
+  const notes =
+    verifiedDone && run?.qa_verdict === 'fail'
+      ? objections.length
+        ? objections
+        : [bounded(run.qa_reason || 'No reason recorded', 300)]
+      : []
   const headline = verifiedDone
-    ? `✓ Task \`${taskId}\` done${providerModel}${unverifiedCount > 0 ? ` · ${unverifiedCount} unverified` : ''}`
+    ? `✓ Task \`${taskId}\` done${providerModel}${unverifiedCount > 0 ? ` · ${unverifiedCount} unverified` : ''}${notes.length > 0 ? ` · ${notes.length} note${notes.length > 1 ? 's' : ''}` : ''}`
     : status === 'done'
       ? `Task \`${taskId}\` marked done in tasks.yaml · ${run ? `latest run ${run.status}${providerModel}` : 'no matching run recorded'}`
       : status === 'pending' || status === 'failed_permanent'
@@ -224,7 +235,9 @@ function buildTaskReportData(
       .flatMap((criterion) => {
         if (typeof criterion?.text !== 'string') return []
         const verdict = criterion.unverified ? 'unverified' : criterion.pass ? 'pass' : 'fail'
-        return `${verdict}: ${bounded(criterion.text, 256)}`
+        const why =
+          verdict === 'pass' || !criterion.reason ? '' : ` — ${bounded(criterion.reason, 300)}`
+        return `${verdict}: ${bounded(criterion.text, 256)}${why}`
       })
       .join('\n'),
     content: `${headline}\n\n> ${summary || 'No run was recorded.'}`,
@@ -244,6 +257,7 @@ function buildTaskReportData(
       ...(run ? { runId: run.id } : {}),
       ...(review ? { review } : {}),
       ...(unreviewed ? { unreviewed } : {}),
+      ...(notes.length ? { notes } : {}),
       ...(executor ? { executor } : {}),
       ...(excludedFiles ? { excludedFiles } : {}),
       summary: summary || 'No run was recorded.',

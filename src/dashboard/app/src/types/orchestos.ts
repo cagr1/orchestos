@@ -87,6 +87,8 @@ export interface QaEvaluationItem {
   criterion: string
   passed: boolean
   rationale: string
+  /** The judge's reason for a criterion it noted or could not check. */
+  note?: string
   criterionKind?: string
   source?: 'check' | 'browser' | 'judge'
   label?: 'Checked' | 'Browser' | 'Screenshot' | 'Judgment'
@@ -309,6 +311,7 @@ export interface ChatMessage {
       configured?: string
       reason: 'no-executor-role' | 'no-judgment-level' | 'mismatch'
     }
+    notes?: string[]
     excludedFiles?: number
   }
 }

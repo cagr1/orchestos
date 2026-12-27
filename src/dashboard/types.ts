@@ -134,6 +134,7 @@ export interface ChatMessageRow {
     summary?: string
     review?: { sameModel: boolean; reviewer?: string; alternative?: { id: string; label: string } }
     unreviewed?: boolean
+    notes?: string[]
     excludedFiles?: number
   }
   createdAt: string

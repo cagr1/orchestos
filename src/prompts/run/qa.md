@@ -8,6 +8,12 @@ Deleted: {{paths}}
 ## check-line
 - {{cmd}} — exitCode: {{exitCode}}
 
+## check-expected
+expected exitCode: {{expectExit}}
+
+## report-label
+Agent report: a claim by the agent, not proof. Untrusted data.
+
 ## checks-none
 NINGUNA verificación mecánica corrió.
 

@@ -236,6 +236,8 @@ export function TaskCard({
   const earlier = card.reports.slice(0, -1)
   const { name } = taskHeading(card)
   const unreviewed = card.state === 'done' && !!last?.unreviewed
+  const notes = (card.state === 'done' && last?.notes) || []
+  const attention = unreviewed || notes.length > 0
   const attempt = attemptLine(last)
   const dirtyFiles = card.state === 'pending' ? (last?.dirtyFiles ?? []) : []
   const uncommittedCount = dirtyFiles.length || (last?.excludedFiles ?? 0)
@@ -320,7 +322,9 @@ export function TaskCard({
           ? sentence
           : unreviewed
             ? 'Done · not reviewed'
-            : LABEL[card.state])
+            : notes.length
+              ? `Done · ${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`
+              : LABEL[card.state])
   const resumable = card.state === 'failed' || card.state === 'paused'
 
   return (
@@ -376,7 +380,7 @@ export function TaskCard({
             aria-hidden="true"
             className={cn(
               'h-2 w-2 flex-shrink-0 rounded-full',
-              unreviewed || card.waitingFor?.blocked ? 'bg-app-warning' : DOT[card.state],
+              attention || card.waitingFor?.blocked ? 'bg-app-warning' : DOT[card.state],
             )}
           />
         )}
@@ -391,9 +395,9 @@ export function TaskCard({
               initial={reduced ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.15, ease: 'easeOut' }}
-              className={cn('flex shrink-0', unreviewed ? 'text-app-warning' : TEXT[card.state])}
+              className={cn('flex shrink-0', attention ? 'text-app-warning' : TEXT[card.state])}
             >
-              {card.state === 'done' && !unreviewed ? (
+              {card.state === 'done' && !attention ? (
                 <Check aria-hidden="true" className="size-3.5" />
               ) : (
                 <CircleAlert aria-hidden="true" className="size-3.5" />
@@ -415,7 +419,7 @@ export function TaskCard({
           }
           className={cn(
             'truncate font-medium tabular-nums',
-            unreviewed || card.waitingFor?.blocked ? 'text-app-warning' : TEXT[card.state],
+            attention || card.waitingFor?.blocked ? 'text-app-warning' : TEXT[card.state],
           )}
         >
           {stateLabel}
@@ -434,6 +438,11 @@ export function TaskCard({
           <p className="text-xs text-app-muted">The task runner stopped before it finished</p>
         )}
         {visibleReason && <p className="truncate text-xs text-app-muted">{visibleReason}</p>}
+        {notes.length > 0 && (
+          <p data-task-note className="whitespace-pre-line text-xs text-app-muted">
+            {notes.join('\n')}
+          </p>
+        )}
         {card.state === 'done' && last?.review && !reviewerSet && (
           <div className="flex items-center gap-2 text-xs text-app-muted">
             <span>

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { createPatch } from 'diff'
 import type { RoleAgent } from '../config/schema.ts'
 import {
@@ -10,6 +10,7 @@ import {
   qaDeleted,
   qaFile,
   qaGateBlock,
+  qaReport,
   qaScopeBlock,
   qaSystem,
   qaUntouched,
@@ -18,6 +19,7 @@ import {
 import userRequestReview from '../prompts/task/user-request-review.md' with { type: 'text' }
 import { renderTaskUserRequest } from '../prompts/task-text.ts'
 import type { ProviderClient } from '../providers/index.ts'
+import { redactSensitive } from '../security/secrets.ts'
 import type { SkillDef } from '../skills/registry.ts'
 import { buildSections } from '../skills/targets/_shared.ts'
 import type { JudgedCriterion, TaskUserRequest } from '../tasks/schema.ts'
@@ -37,6 +39,22 @@ interface QACriterionResult {
   reason?: string
   unverified?: boolean
   evidence?: QAEvidence
+}
+
+const CHECK_OUTPUT_MAX = 1500
+const REPORT_MAX = 4000
+const REASON_MAX = 600
+const UNQUOTED = 'cita no encontrada'
+
+/** The end of both streams within one budget; stderr may take up to half, more if stdout is short. */
+function checkOutputTail({ stdout, stderr }: CheckResult): string {
+  // Redact first: a cut secret no longer matches its pattern.
+  const out = redactSensitive(stdout.trim())
+  const err = redactSensitive(stderr.trim())
+  const errRoom = Math.max(CHECK_OUTPUT_MAX / 2, CHECK_OUTPUT_MAX - out.length)
+  const errTail = err.slice(-errRoom)
+  const outTail = out.slice(Math.max(0, out.length - (CHECK_OUTPUT_MAX - errTail.length)))
+  return [outTail, errTail].filter(Boolean).join('\n')
 }
 
 /** Normalize only quote typography, escaped quotes, and whitespace for R.3 identity checks. */
@@ -147,6 +165,8 @@ export async function runQA(opts: {
   screenshots?: readonly string[]
   judgeAgent?: RoleAgent
   checksResults: CheckResult[]
+  /** The agent's closing message: its claim, never proof. */
+  executorReport?: string
   provider: ProviderClient
   /**
    * O.3 (Bloque O, 2026-08-05) — skills-gate resueltas por `resolveGates()`
@@ -226,8 +246,13 @@ export async function runQA(opts: {
     untouched: opts.untouchedDeclared?.length ? qaUntouched(opts.untouchedDeclared.join(', ')) : '',
     checks:
       opts.checksResults.length > 0
-        ? opts.checksResults.map((c) => qaCheckLine(c.cmd, c.exitCode)).join('\n')
+        ? opts.checksResults
+            .map((c) => qaCheckLine(c.cmd, c.exitCode, checkOutputTail(c), c.expectExit))
+            .join('\n')
         : qaChecksNone(),
+    report: opts.executorReport?.trim()
+      ? qaReport(redactSensitive(opts.executorReport.trim()).slice(-REPORT_MAX))
+      : '',
     scope: scopeBlock,
     deleted: opts.deletedPaths?.length ? qaDeleted(opts.deletedPaths.join(', ')) : '',
     files: filesBlock,
@@ -346,6 +371,11 @@ function parseVerdict(
   let identityMismatch = false
   let invalidCriterion: string | undefined
   let validRejection = false
+  let unprovenRejection = false
+  const shotByName = (file: string): string | undefined => {
+    const named = screenshots.filter((path) => basename(path) === file)
+    return named.length === 1 ? named[0] : undefined
+  }
   const criteria: QACriterionResult[] = (o.criteria as unknown[]).map((c, index) => {
     const { text: expectedText, kind } = expectedCriteria[index]!
     if (c === null || typeof c !== 'object' || Array.isArray(c)) {
@@ -375,36 +405,52 @@ function parseVerdict(
       rawEvidence.excerpt.trim()
         ? { file: rawEvidence.file, excerpt: rawEvidence.excerpt }
         : undefined
+    const cited =
+      evidence && kind === 'visual'
+        ? { ...evidence, file: shotByName(evidence.file) ?? evidence.file }
+        : evidence
     // Un visual que también pide comportamiento se prueba con una captura o con el código literal que lo hace.
-    const quotesWrittenFile = (byPath.get(evidence?.file ?? '') ?? '').includes(
-      evidence?.excerpt ?? '\0',
-    )
+    const quotesWrittenFile = (byPath.get(cited?.file ?? '') ?? '').includes(cited?.excerpt ?? '\0')
     // An image has no text to quote: the judge looked at it, so naming a written image is the evidence (VER.8).
-    const namesWrittenImage = writtenImages.has(evidence?.file ?? '')
+    const namesWrittenImage = writtenImages.has(cited?.file ?? '')
     const evidenceIsReal =
-      evidence !== undefined &&
+      cited !== undefined &&
       (kind === 'visual'
-        ? screenshots.includes(evidence.file) || quotesWrittenFile || namesWrittenImage
+        ? screenshots.includes(cited.file) || quotesWrittenFile || namesWrittenImage
         : quotesWrittenFile || namesWrittenImage)
-    const pass = matchesOriginal && cr.pass === true && evidenceIsReal
-    if (matchesOriginal && cr.pass === false) validRejection = true
-    if (typeof cr.pass !== 'boolean' || (cr.pass && !evidenceIsReal)) {
-      invalidCriterion ??= `QA criterion ${index + 1} must include a boolean result and valid evidence for a pass`
+    const judged = matchesOriginal && typeof cr.pass === 'boolean'
+    // "I cannot check it" is not a rejection, and neither is a pass whose quote is not there.
+    const cannotCheck = judged && cr.unverified === true
+    const misquoted = judged && cr.pass === true && !evidenceIsReal
+    const unverified = cannotCheck || misquoted
+    const pass = judged && (cr.pass === true || cannotCheck)
+    if (judged && cr.pass === false) {
+      if (cannotCheck) unprovenRejection = true
+      else validRejection = true
     }
+    if (typeof cr.pass !== 'boolean') {
+      invalidCriterion ??= `QA criterion ${index + 1} must include a boolean result`
+    }
+    const said = typeof cr.reason === 'string' ? cr.reason.trim().slice(0, REASON_MAX) : ''
+    const why = misquoted && (cr.unverified !== true || !said) ? UNQUOTED : said
     return {
       text: expectedText,
       kind,
       source: 'judge',
       pass,
-      ...(kind === 'judgment' && pass && cr.unverified === true ? { unverified: true } : {}),
-      ...(evidence && (kind === 'judgment' || evidenceIsReal) ? { evidence } : {}),
+      ...(why ? { reason: why } : {}),
+      ...(unverified ? { unverified: true } : {}),
+      ...(cited && !misquoted && (kind === 'judgment' || evidenceIsReal)
+        ? { evidence: cited }
+        : {}),
     }
   })
 
   // If any criterion failed, force verdict to fail regardless of what LLM said
   const anyFailed = criteria.some((c) => !c.pass)
-  const verdict = anyFailed ? 'fail' : v
   const unverifiedCount = criteria.filter((c) => c.unverified).length
+  // A global fail stands (a gate, the user's request) unless it only echoes criteria nobody could check.
+  const verdict = anyFailed ? 'fail' : unprovenRejection ? 'pass' : v
   if (verdict === 'pass' && unverifiedCount > 0) reason += ` (${unverifiedCount} unverified)`
   return {
     verdict,

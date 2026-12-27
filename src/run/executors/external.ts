@@ -228,7 +228,11 @@ export function buildSystemPrompt(ctx: Parameters<ExecutorEngine['run']>[0]): st
     ctx.skillInstructions,
     ctx.instinctBlock,
     ctx.progressBlock,
-    ...taskScopeLines(ctx.task.output, resolveTaskPolicy({ engine: 'external' })),
+    ...taskScopeLines(
+      ctx.task.output,
+      resolveTaskPolicy({ engine: 'external' }),
+      ctx.verificationCommands,
+    ),
   ]
     .filter(Boolean)
     .join('\n\n')

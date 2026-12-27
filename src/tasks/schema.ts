@@ -186,6 +186,8 @@ export interface Task {
   retry_reason?: string // last QA fail reason
   saved_attempt?: string
   verify_first?: boolean
+  /** The judge already sent the work back once; it cannot do it again for this task. */
+  review_returned?: true
   resume?: { worktree: string; branch: string; base?: string; session_id?: string }
   qa_verdict?: 'pass' | 'fail' | 'skipped'
   run_id?: string // last SQLite run id
@@ -213,6 +215,8 @@ export function validateTask(t: unknown, index: number): Task {
 
   if (task.verify_first !== undefined && typeof task.verify_first !== 'boolean')
     err('invalid verify_first')
+  if (task.review_returned !== undefined && task.review_returned !== true)
+    err('invalid review_returned')
   const executor = validateExecutor(task.executor, err)
 
   return {
@@ -243,6 +247,7 @@ export function validateTask(t: unknown, index: number): Task {
     retry_reason: typeof task.retry_reason === 'string' ? task.retry_reason : undefined,
     saved_attempt: validateSavedAttempt(task.saved_attempt, err),
     verify_first: task.verify_first as boolean | undefined,
+    ...(task.review_returned === true ? { review_returned: true as const } : {}),
     resume: validateResume(task.resume, err),
     qa_verdict: validateMember(task.qa_verdict, QA_VERDICTS, 'qa_verdict', err),
     run_id: typeof task.run_id === 'string' ? task.run_id : undefined,

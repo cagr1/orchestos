@@ -94,6 +94,8 @@ export interface TaskReportData {
   }
   /** Terminó sin revisor y sin ningún criterio comprobado. */
   unreviewed?: boolean
+  /** Lo que el juez objetó de un trabajo ya terminado. */
+  notes?: string[]
   /** Archivos sin commit que el run dejó fuera de su copia y siguen sucios. */
   excludedFiles?: number
 }
@@ -226,6 +228,9 @@ function parseTaskReport(value: string | null): TaskReportData | undefined {
       review: parseReview(raw.review),
       unreviewed: raw.unreviewed === true ? true : undefined,
       executor: parseExecutor(raw.executor),
+      notes: Array.isArray(raw.notes)
+        ? raw.notes.filter((note): note is string => typeof note === 'string')
+        : undefined,
       excludedFiles: count(raw.excludedFiles),
     }
     const extras = Object.fromEntries(

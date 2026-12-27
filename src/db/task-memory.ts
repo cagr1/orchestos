@@ -36,7 +36,9 @@ export function recordTaskMemory(input: RecordTaskMemoryInput): void {
       lines.push(`QA: pass${reason ? ` — ${reason}` : ''}`)
     } else if (input.qaVerdict === 'fail') {
       const reason = firstLine(input.qaReason ?? '', 200)
-      lines.push(`QA: fail${reason ? ` — ${reason}` : ''}`)
+      lines.push(
+        `QA: ${input.outcome === 'done' ? 'notes' : 'fail'}${reason ? ` — ${reason}` : ''}`,
+      )
     } else {
       lines.push('QA: not run')
     }

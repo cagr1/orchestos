@@ -92,6 +92,7 @@ export function mapRunRow(row: RunRow): RunItem {
         criterionKind: c.kind,
         source,
         label,
+        ...(c.reason && (!c.pass || c.unverified) ? { note: c.reason } : {}),
         rationale:
           (c.unverified ? 'Unverified — ' : '') +
           (c.reason ??

@@ -156,7 +156,11 @@ export function buildCodexPrompt(ctx: Parameters<ExecutorEngine['run']>[0]): str
     ctx.skillInstructions,
     ctx.instinctBlock,
     ctx.progressBlock,
-    ...taskScopeLines(ctx.task.output, resolveTaskPolicy({ engine: 'codex' })),
+    ...taskScopeLines(
+      ctx.task.output,
+      resolveTaskPolicy({ engine: 'codex' }),
+      ctx.verificationCommands,
+    ),
     ctx.prompt.userContent,
   ]
     .filter(Boolean)

@@ -109,6 +109,7 @@ const verdict = (
     text: string
     pass: boolean
     reason?: string
+    unverified?: boolean
     file?: string
     excerpt?: string
   }>,
@@ -292,7 +293,7 @@ async function run(setup: Setup) {
 
 scenario(
   'juez-sin-prueba',
-  'mal',
+  'ok',
   'el juez recibe la salida de los checks y el informe',
   async () => {
     const { judgePrompts } = await run({
@@ -313,7 +314,7 @@ scenario(
 
 scenario(
   'juez-aprueba-codigo-rechaza',
-  'mal',
+  'ok',
   'pass con cita de un archivo no escrito termina done',
   async () => {
     const { stored, judgePrompts } = await run({
@@ -340,7 +341,7 @@ const shotIn = (prompt: string, name: string) =>
 
 scenario(
   'juez-aprueba-codigo-rechaza',
-  'mal',
+  'ok',
   'pass con captura por nombre relativo termina done',
   async () => {
     const { stored, judgePrompts } = await run({
@@ -363,7 +364,7 @@ scenario(
 
 scenario(
   'trabajo-malo-juicio',
-  'mal',
+  'ok',
   'el motivo de cada criterio fallido llega al siguiente intento',
   async () => {
     const reasons = [
@@ -392,7 +393,7 @@ scenario(
 
 scenario(
   'trabajo-malo-visual',
-  'mal',
+  'ok',
   'el motivo del criterio visual llega al siguiente intento',
   async () => {
     const reason = 'MOTIVO-VISUAL: el recorte deja una mancha alrededor del barista'
@@ -547,13 +548,13 @@ scenario('juez-ilegible', 'ok', 'sin veredicto no vuelve al agente', async () =>
 
 scenario(
   'captura-equivocada',
-  'mal',
-  'capturas de otra página no rechazan el trabajo',
+  'ok',
+  'una captura que no deja comprobarlo no rechaza el trabajo',
   async () => {
     const result = await run({
       ...page,
       task: { output: ['faq.html'], acceptance_criteria: [visual('La FAQ se ve bien')] },
-      shots: ['index.png'],
+      shots: ['faq-1280-01.png'],
       agent: ({ cwd, attempt }) => {
         write(cwd, 'faq.html', `<title>${attempt}</title>`)
         return undefined
@@ -563,13 +564,14 @@ scenario(
           {
             text: 'La FAQ se ve bien',
             pass: false,
+            unverified: true,
             reason: 'every screenshot shows only the black loader, not the FAQ page',
-            file: shotIn(prompt, 'index.png'),
+            file: shotIn(prompt, 'faq-1280-01.png'),
             excerpt: 'loader negro',
           },
         ]),
     })
-    expect(result.judgePrompts[0]).toContain('index.png')
+    expect(result.judgePrompts[0]).toContain('faq-1280-01.png')
     notTheAgents(result)
   },
 )
@@ -603,6 +605,50 @@ scenario('salida-de-build', 'ok', 'escribir en dist/ no rechaza el trabajo', asy
   })
   expect(result.stored.status).toBe('done')
   notTheAgents(result)
+})
+
+// -- el juez devuelve el trabajo una sola vez (fuera del recuento de filas) ----
+
+const alwaysRejects = () =>
+  verdict(false, [
+    { text: 'The output is useful', pass: false, reason: 'MOTIVO: falta el resumen' },
+  ])
+
+test('un juez que rechaza siempre: dos intentos, done con la nota', async () => {
+  const result = await run({ agent: writesReady, judge: alwaysRejects })
+  expect(result.agentCalls).toHaveLength(2)
+  expect(result.stored.status).toBe('done')
+  expect(result.stored.review_returned).toBeUndefined()
+  expect(result.lastRun?.qa_verdict).toBe('fail')
+  expect(result.lastRun?.qa_reason).toBe('revisa los criterios')
+  expect(result.lastRun?.qa_criteria_json).toContain('MOTIVO: falta el resumen')
+})
+
+test('un check en rojo rechaza aunque la vuelta del juez esté gastada', async () => {
+  const result = await run({
+    task: { checks: [{ cmd: 'grep -qv roto out.txt' }] },
+    agent: ({ cwd, attempt }) => {
+      write(cwd, 'out.txt', attempt === 2 ? 'roto' : 'ready')
+      return undefined
+    },
+    judge: alwaysRejects,
+  })
+  expect(result.agentCalls).toHaveLength(3)
+  expect(result.stored.status).toBe('done')
+  expect(result.stored.retry_count).toBe(2)
+})
+
+test('tras la vuelta el agente no cambia nada: done con la nota', async () => {
+  const result = await run({
+    agent: (turn) => {
+      if (turn.attempt === 1) writesReady(turn)
+      return undefined
+    },
+    judge: alwaysRejects,
+  })
+  expect(result.agentCalls).toHaveLength(2)
+  expect(result.stored.status).toBe('done')
+  expect(result.lastRun?.qa_verdict).toBe('fail')
 })
 
 test('cada fila real tiene escenario', () => {

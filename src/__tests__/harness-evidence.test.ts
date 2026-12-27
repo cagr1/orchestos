@@ -613,7 +613,7 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
       expect(row.qa_reason).toBe('qa fail test reason')
       const saved = `.orchestos/attempts/${result.runId}`
       expect(result.retryReason).toBe(
-        `Opinión del juez QA (${row.qa_model}): qa fail test reason; rechazado guardado en ${saved}`,
+        `Opinión del juez QA (${row.qa_model}): qa fail test reason\n- ${QA_CRITERION}; rechazado guardado en ${saved}`,
       )
       expect(row.result).toContain(`rechazado guardado en ${saved}`)
       expect(readFileSync(join(dir, saved, 'files/out.txt'), 'utf8')).toBe('hello\n')

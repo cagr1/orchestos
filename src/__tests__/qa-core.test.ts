@@ -185,8 +185,14 @@ describe('runQA and parseVerdict', () => {
         },
       ),
     })
-    expect(result.verdict).toBe(pass ? 'pass' : 'fail')
-    expect(result.criteria?.[0]).toMatchObject({ text, pass, kind: 'visual', source: 'judge' })
+    expect(result.verdict).toBe('pass')
+    expect(result.criteria?.[0]).toMatchObject({
+      text,
+      pass: true,
+      kind: 'visual',
+      source: 'judge',
+    })
+    if (!pass) expect(result.criteria?.[0]).toMatchObject({ unverified: true })
     if (!screenshots.length || judgeAgent === 'api') {
       expect(result.criteria?.[0]?.unverified).toBe(true)
       expect(result.criteria?.[0]?.reason).toBe('no screenshots: visual criterion not checked')
@@ -220,7 +226,8 @@ describe('runQA and parseVerdict', () => {
         }),
       ),
     })
-    expect(result.verdict).toBe(pass ? 'pass' : 'fail')
+    expect(result.verdict).toBe('pass')
+    expect(result.criteria?.[0]?.unverified).toBe(pass ? undefined : true)
   })
 
   describe('VER.5.1 — visual sin capturas', () => {
@@ -277,8 +284,8 @@ describe('runQA and parseVerdict', () => {
 
   for (const scenario of [
     { pass: true, real: true, verdict: 'pass', unverified: true },
-    { pass: false, real: true, verdict: 'fail', unverified: undefined },
-    { pass: true, real: false, verdict: 'fail', unverified: undefined },
+    { pass: false, real: true, verdict: 'pass', unverified: true },
+    { pass: true, real: false, verdict: 'pass', unverified: true },
   ] as const) {
     it(`handles unverified external facts with pass=${scenario.pass} and real evidence=${scenario.real}`, async () => {
       const text = 'Report the current price'
@@ -386,13 +393,77 @@ describe('runQA and parseVerdict', () => {
     ['array entry', [criterion('A'), []]],
     ['primitive entry', [criterion('A'), true]],
     ['non-boolean pass', [criterion('A'), { ...criterion('B'), pass: 'true' }]],
-    ['malformed evidence', [criterion('A'), { ...criterion('B'), evidence: [] }]],
     ['non-array criteria', { A: criterion('A'), B: criterion('B') }],
   ] as const) {
     it(`R.3 fails closed for ${label}`, async () => {
       expect((await checkCriteria(rows)).verdict).toBe('fail')
     })
   }
+
+  it('R.3 marks a pass with malformed evidence as unverified', async () => {
+    const result = await checkCriteria([criterion('A'), { ...criterion('B'), evidence: [] }])
+    expect(result.verdict).toBe('pass')
+    expect(result.criteria?.[1]).toMatchObject({
+      unverified: true,
+      reason: 'cita no encontrada',
+    })
+  })
+
+  it('keeps a global rejection when a criterion is only unverified', async () => {
+    const judge = (unproven: object) =>
+      runQA({
+        description: 'Implement A and B',
+        output: ['fixture.ts'],
+        written: [{ path: 'fixture.ts', content: 'export const A = 1\n' }],
+        model: 'test-model',
+        acceptance_criteria: ['A', 'B'],
+        checksResults: [],
+        provider: providerReply(
+          JSON.stringify({
+            verdict: 'fail',
+            reason: 'security gate failed',
+            criteria: [
+              {
+                text: 'A',
+                pass: true,
+                evidence: { file: 'fixture.ts', excerpt: 'export const A' },
+              },
+              { text: 'B', unverified: true, ...unproven },
+            ],
+          }),
+        ),
+      })
+    expect((await judge({ pass: true })).verdict).toBe('fail')
+    expect((await judge({ pass: false })).verdict).toBe('pass')
+  })
+
+  it('redacts a secret before cutting the check output and the agent report', async () => {
+    const body = 'aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5'
+    const secret = `ghp_${body}`
+    let prompt = ''
+    await runQA({
+      description: 'A',
+      output: ['a.ts'],
+      written: [{ path: 'a.ts', content: 'a' }],
+      model: 'test-model',
+      checksResults: [
+        {
+          cmd: 'check',
+          exitCode: 0,
+          stdout: `${secret}${' x'.repeat(732)}`,
+          stderr: '',
+          elapsedMs: 1,
+          timedOut: false,
+        },
+      ],
+      executorReport: `${secret}${' x'.repeat(1982)}`,
+      provider: providerReply('{"verdict":"pass","reason":"ok"}', (content) => {
+        prompt = content
+      }),
+    })
+    expect(prompt).toContain('x x x')
+    expect(prompt).not.toContain(body.slice(-20))
+  })
 
   it('R.3 rejects ambiguous duplicate or blank original identities', async () => {
     expect((await checkCriteria([criterion('A'), criterion('A')], ['A', 'A'])).verdict).toBe('fail')
@@ -405,7 +476,8 @@ describe('runQA and parseVerdict', () => {
       criterion('A'),
       { ...criterion('B'), evidence: { file: 'fixture.ts', excerpt: ' ' } },
     ])
-    expect(result.verdict).toBe('fail')
+    expect(result.verdict).toBe('pass')
+    expect(result.criteria?.[1]?.unverified).toBe(true)
     expect(result.criteria?.[1]?.evidence).toBeUndefined()
   })
 
@@ -621,8 +693,8 @@ describe('runQA and parseVerdict', () => {
       ),
     })
 
-    expect(result.verdict).toBe('fail')
-    expect(result.criteria?.map((c) => c.pass)).toEqual([true, false])
+    expect(result.verdict).toBe('pass')
+    expect(result.criteria?.map((c) => c.unverified ?? false)).toEqual([false, true])
     expect(userContent).toContain('1. one exists')
     expect(userContent).toContain('2. two exists')
   })
@@ -750,7 +822,7 @@ describe('runQA and parseVerdict', () => {
       ...options,
       provider: providerReply(response),
     })
-    expect(withoutScope.verdict).toBe('fail')
+    expect(withoutScope.criteria?.[0]?.unverified).toBe(true)
   })
 })
 

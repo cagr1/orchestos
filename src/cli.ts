@@ -1293,7 +1293,7 @@ task
             attempts: t.retry_count + 1,
           })
           console.log(
-            `[task] ✓ ${taskId} done · QA ${result.qaVerdict ?? 'not run'} — ${result.qaReason}`,
+            `[task] ✓ ${taskId} done · QA ${result.qaVerdict === 'fail' ? 'notes' : (result.qaVerdict ?? 'not run')} — ${result.qaReason}`,
           )
           for (const f of result.filesWritten) console.log(`  → ${f}`)
           console.log(
@@ -2339,7 +2339,9 @@ async function runClarifyMode(
       resume: undefined,
       retry_reason: undefined,
     })
-    console.log(`[task] ✓ ${taskId} done · QA ${result.qaVerdict ?? 'not run'}`)
+    console.log(
+      `[task] ✓ ${taskId} done · QA ${result.qaVerdict === 'fail' ? 'notes' : (result.qaVerdict ?? 'not run')}`,
+    )
   } else if (result.status === 'retry') {
     updateTaskStatus(root, taskId, {
       status: 'pending',
@@ -2456,7 +2458,7 @@ export function printRunDetail(r: import('./db/runs.ts').RunRecord) {
   } else {
     const judge = (r as any).qa_model ? ` (judge: ${(r as any).qa_model})` : ''
     console.log(
-      `[${r.qa_verdict === 'skipped' ? 'SKIPPED' : r.qa_verdict === 'pass' ? 'PASS' : 'FAIL'}]${judge} ${r.qa_reason ?? '(no reason recorded)'}`,
+      `[${r.qa_verdict === 'skipped' ? 'SKIPPED' : r.qa_verdict === 'pass' ? 'PASS' : r.status === 'done' ? 'NOTES' : 'FAIL'}]${judge} ${r.qa_reason ?? '(no reason recorded)'}`,
     )
   }
 

@@ -29,6 +29,8 @@ function RunQaBadge({ run }: { run: RunItem }) {
       <span className="text-app-warning">Sin verificar</span>
     )
   }
+  if (run.status === 'done' && run.qaVerdict === 'fail')
+    return <StatusBadge status="held" label="QA notes" />
   return (
     <StatusBadge
       status={run.qaVerdict === null ? 'idle' : run.qaVerdict === 'pass' ? 'passed' : 'failed'}
@@ -77,7 +79,7 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
     const matchesStatus =
       statusFilter === 'all' ||
       (statusFilter === 'passed' && run.qaVerdict === 'pass') ||
-      (statusFilter === 'failed' && (run.status !== 'done' || run.qaVerdict === 'fail'))
+      (statusFilter === 'failed' && run.status !== 'done')
     return matchesSearch && matchesStatus
   })
 

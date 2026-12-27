@@ -39,10 +39,11 @@ Cerrado 12-27: CUPO.1.1 (`4902ab1c`, `ui:gate task-repeated`), una tarea se para
 (`bbb8166a`), banco de 60 rechazos reales. PDF de evals leído entero: nuestro diseño lo contradice en cinco puntos (tabla en el spec).
 
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
-**SIGUE: CUPO.1.9, pasos 2 y 3** (GO de Carlos, 12-27). Leer primero `docs/specs/CUPO.1.9.md` y `docs/done/evidence/CUPO.1/raiz-reintentos-2026-12-27.md`.
-Raíz: el agente prueba su trabajo, pero quien decide no ve la prueba, y un juez nunca medido contra Carlos bloquea cada tarea. Escribir el spec con
-`archivo:línea`, `delegate criterio`, `qa`, y medir: `bun run rejections` da 21/60 y tiene que subir. Prohibido decir "resuelto" sin ese número.
-Después: paso 4 (un fallo del sistema no llega al agente), paso 5 (el chat trabaja directo; tarea solo si se pide o hay trabajo en paralelo), CUPO.1.8 (qué prueba
+**SIGUE: CUPO.1.9, paso 4** (GO de Carlos, 12-27). Leer primero `docs/specs/CUPO.1.9.md` y `docs/done/evidence/CUPO.1/raiz-reintentos-2026-12-27.md`.
+Pasos 2 y 3 hechos 12-27: el banco pasa de 21/60 a 48/60, con agente y juez simulados; falta verlo en una tarea real que lance Carlos.
+Paso 4: un fallo del sistema no llega al agente (`choque-de-ramas` 7, `falta-archivo` 4, `git-desaparece` 1; también el veredicto ilegible, que hoy pausa). Spec con
+`archivo:línea`, `delegate criterio`, `qa`, y medir: `bun run rejections` da 48/60 y tiene que subir. Prohibido decir "resuelto" sin ese número.
+Después: paso 5 (el chat trabaja directo; tarea solo si se pide o hay trabajo en paralelo), CUPO.1.8 (qué prueba
 falta: arranque en proyecto nuevo y web que se abre sola), el resto de CUPO.1 (`docs/specs/CUPO.1.md`) y NORTE.2.21. Luego USO.74.2 si Carlos da el GO, terminar
 `portfolio-mateo` y repetir NORTE.2.
 **Cupo (Carlos, 12-26):** sin corridas largas, imágenes, portfolios ni consultas a Astra hasta cerrar CUPO.1; antes de algo caro, decir el gasto y esperar el sí.
@@ -66,6 +67,7 @@ falta: arranque en proyecto nuevo y web que se abre sola), el resto de CUPO.1 (`
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes
+- **CUPO.1.9, seguridad:** `security-audit` usa el mismo juez y ya no bloquea tras la primera vuelta. ¿Es la excepción? Recomendado: sí, que pause.
 - **CUPO.1.9, 20 juicios de calidad:** el agente se los reúne con su imagen; Carlos marca si el juez acertó.
 - **CUPO.1.9, paso 5:** cómo queda la pantalla cuando el chat trabaja sin tarea; se le enseña antes de tocarla.
 - **Límite de cupo por tarea (CUPO.1.3):** propuesto 15 puntos de la ventana de 5 h antes de preguntar. Falta su número.

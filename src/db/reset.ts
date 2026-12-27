@@ -36,6 +36,7 @@ export function resetTestData(root: string, projectId: string | null | undefined
         delete t.repetition
         delete t.retry_reason
         delete t.qa_verdict
+        delete t.review_returned
         delete t.run_id
       }
     })

@@ -88,7 +88,7 @@ export function groupRunsByOutcome(runs: RunSummary[]): RunOutcomeGroups {
       parseError++
     } else if (r.qa_verdict === 'pass') {
       qaPass++
-    } else if (r.qa_verdict === 'fail') {
+    } else if (r.qa_verdict === 'fail' && r.status !== 'done') {
       qaFail++
       if (r.qa_reason) failReasons.push(r.qa_reason)
     }

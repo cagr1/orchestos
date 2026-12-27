@@ -119,6 +119,8 @@ export interface RunContext {
 
   // --- prompt-build ---
   prompt: BuiltPrompt
+  /** Commands that will decide the task, listed to CLI executors. */
+  verificationCommands?: string[]
 
   // --- acumulado durante la ejecución (lo escribe context-monitor, lo lee harness) ---
   contextWarnings: ContextWarning[]

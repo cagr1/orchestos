@@ -5,5 +5,5 @@ import type { Task } from '../../tasks/schema.ts'
 
 export function correctionPrompt(task: Task): string {
   const reason = task.retry_reason ?? defaultReason.trimEnd()
-  return render(correction.trimEnd(), { reason: reason.slice(0, 4000) })
+  return render(correction.trimEnd(), { reason: reason.slice(0, 12_000) })
 }

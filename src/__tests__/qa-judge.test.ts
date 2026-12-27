@@ -25,7 +25,7 @@ describe('reviewer role assignment', () => {
 })
 
 describe('runQA — K.1 criterion evidence', () => {
-  it('forces a criterion without evidence to fail', async () => {
+  it('leaves a criterion without evidence unverified', async () => {
     const result = await runQA({
       description: 'Add a greeting',
       output: ['src/greeting.ts'],
@@ -48,9 +48,16 @@ describe('runQA — K.1 criterion evidence', () => {
       },
     })
 
-    expect(result.verdict).toBe('fail')
+    expect(result.verdict).toBe('pass')
     expect(result.criteria).toEqual([
-      { text: 'The module exports greeting', pass: false, kind: 'judgment', source: 'judge' },
+      {
+        text: 'The module exports greeting',
+        pass: true,
+        unverified: true,
+        reason: 'cita no encontrada',
+        kind: 'judgment',
+        source: 'judge',
+      },
     ])
   })
 
@@ -90,7 +97,7 @@ describe('runQA — K.1 criterion evidence', () => {
     })
   })
 
-  it('K.4a — forces a criterion to fail when the cited excerpt is fabricated (not a literal substring)', async () => {
+  it('K.4a — marks unverified a criterion whose cited excerpt is fabricated (not a literal substring)', async () => {
     const result = await runQA({
       description: 'Add a greeting',
       output: ['src/greeting.ts'],
@@ -122,8 +129,8 @@ describe('runQA — K.1 criterion evidence', () => {
       },
     })
 
-    expect(result.verdict).toBe('fail')
-    expect(result.criteria?.[0]?.pass).toBe(false)
+    expect(result.verdict).toBe('pass')
+    expect(result.criteria?.[0]?.unverified).toBe(true)
   })
 })
 
@@ -260,8 +267,8 @@ describe('VER.8 — a judged image is evidence by itself', () => {
     expect(result.verdict).toBe('pass')
     expect(result.criteria?.[0]?.pass).toBe(true)
   })
-  it('still fails when the cited image was not written by the task', async () => {
-    expect((await run('assets/img/other.jpg')).verdict).toBe('fail')
+  it('leaves unverified a cited image the task did not write', async () => {
+    expect((await run('assets/img/other.jpg')).criteria?.[0]?.unverified).toBe(true)
   })
   it('keeps the judge fail', async () => {
     expect((await run('assets/img/cafe.jpg', false)).verdict).toBe('fail')
@@ -305,6 +312,6 @@ describe('VER.8 — an API judge cannot see images', () => {
     })
     expect(prompt).toContain('(binary file, not shown)')
     expect(prompt).not.toContain('/tmp/x/1-logo.png')
-    expect(result.verdict).toBe('fail')
+    expect(result.criteria?.[0]?.unverified).toBe(true)
   })
 })

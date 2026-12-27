@@ -254,7 +254,9 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
       const outputs = t.output?.length
         ? ` → ${t.output.slice(0, 3).join(', ')}${t.output.length > 3 ? `, +${t.output.length - 3} more` : ''}`
         : ''
-      const qa = t.qa_verdict ? ` [qa:${t.qa_verdict}]` : ''
+      // A done task keeps the judge's `fail` as notes, not as a failure.
+      const noted = t.status === 'done' && t.qa_verdict === 'fail'
+      const qa = t.qa_verdict ? ` [qa:${noted ? 'notes' : t.qa_verdict}]` : ''
       const retries = t.retry_count ? ` [retries:${t.retry_count}]` : ''
       const reason =
         t.qa_verdict === 'fail' && input.qaReasons?.[t.id]

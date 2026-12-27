@@ -49,7 +49,12 @@ function addRun(
   projectId: string | null,
   status: 'done' | 'failed' | 'blocked' = 'done',
   provider = 'unit-provider',
-  extra: { roles_json?: string; qa_verdict?: string } = {},
+  extra: {
+    roles_json?: string
+    qa_verdict?: string
+    qa_criteria_json?: string
+    qa_reason?: string
+  } = {},
 ) {
   const id = insertRun({
     project_id: projectId,
@@ -154,6 +159,24 @@ describe('reportTaskOutcome', () => {
     expect(listChatMessages(session.id)[0]?.content.split('\n')[0]).toBe(
       `✓ Task \`${taskId}\` done · unit-provider/unit-model · 1 unverified`,
     )
+  })
+
+  it('shows what the judge objected to on a done task', () => {
+    const failed = (text: string) => ({ text, pass: false, reason: 'missing' })
+    for (const [criteria, expected, notes] of [
+      [[failed('A'), failed('B')], '2 notes', ['missing', 'missing']],
+      [[{ text: 'A', pass: true }], '1 note', ['secret in code']],
+    ] as const) {
+      const { root, session, taskId, projectId } = setup('done')
+      addRun(taskId, 'Built', projectId, 'done', 'unit-provider', {
+        qa_verdict: 'fail',
+        qa_reason: 'secret in code',
+        qa_criteria_json: JSON.stringify(criteria),
+      })
+      reportTaskOutcome(root, session.id, taskId, projectId)
+      expect(listChatMessages(session.id)[0]?.content.split('\n')[0]).toEndWith(` · ${expected}`)
+      expect(listChatMessages(session.id)[0]?.taskReport?.notes).toEqual(notes as never)
+    }
   })
 
   it('persists diagnosis.kind and restores it in chat history', () => {

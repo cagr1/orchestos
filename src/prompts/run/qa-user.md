@@ -7,7 +7,7 @@
 {{untouched}}## Checks executed
 {{checks}}
 
-{{scope}}{{deleted}}## Files written
+{{report}}{{scope}}{{deleted}}## Files written
 {{files}}
 
 Return your JSON verdict now.

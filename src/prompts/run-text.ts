@@ -48,8 +48,18 @@ export const qaScopeBlock = (paths: string): string =>
   `${file(qaScope, { header: qaScopeHeaderText(), paths })}\n\n`
 export const qaUntouched = (paths: string): string => `${toolText(qa, 'untouched', { paths })}\n\n`
 export const qaDeleted = (paths: string): string => `${toolText(qa, 'deleted', { paths })}\n\n`
-export const qaCheckLine = (cmd: string, exitCode: number): string =>
-  toolText(qa, 'check-line', { cmd, exitCode: String(exitCode) })
+/** Indented so nothing inside can pose as a section of the prompt. */
+const quoted = (text: string): string => text.replace(/^/gm, '    ')
+export const qaCheckLine = (cmd: string, exitCode: number, output = '', expectExit = 0): string =>
+  [
+    toolText(qa, 'check-line', { cmd, exitCode: String(exitCode) }),
+    expectExit ? `  ${toolText(qa, 'check-expected', { expectExit: String(expectExit) })}` : '',
+    output ? quoted(output) : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
+export const qaReport = (report: string): string =>
+  `## ${toolText(qa, 'report-label')}\n${quoted(report)}\n\n`
 export const qaChecksNone = (): string => toolText(qa, 'checks-none')
 export const qaFile = (
   path: string,
@@ -73,6 +83,7 @@ export const qaUserContent = (vars: {
   output: string
   untouched: string
   checks: string
+  report: string
   scope: string
   deleted: string
   files: string
