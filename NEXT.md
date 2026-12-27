@@ -31,6 +31,10 @@ probada, heredar su sesión; se levanta con entorno limpio.
 Cerrado 12-26: PODA.2 (GO de Carlos), −4.282 líneas de tests que no protegían y vista de demostración; detalle en `docs/done/bloque-PODA.md`. Para PROC.7.1: el
 candado del árbol principal frenó un script que solo escribía en `/tmp` (falsa alarma, 12-26).
 
+Cerrado 12-27: CUPO.1.7 (`c950064d`), leer el veredicto del juez con una frase delante. Carlos juzgó 9 trabajos reales: el fallo abierto es que el agente
+repite el mismo arreglo; lo demás está corregido o explicado. CUPO.1.8 empezado sin conclusión: hay tests de git automático; falta revisar roles vacíos,
+cambios sin guardar, `.orchestos` ignorado, y servidor más Browser.
+
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
 **SIGUE: CUPO.1.1** (GO de Carlos, 12-27), spec listo en `docs/specs/CUPO.1.1.md`: `delegate criterio`, `qa`, gates. Después CUPO.1.8 (qué prueba falta:
 arranque en proyecto nuevo y web que se abre sola), el resto de CUPO.1 y NORTE.2.21. Datos: `docs/done/evidence/CUPO.1/hallazgos-2026-12-27.md`. CUPO.1.7 cerrado.
