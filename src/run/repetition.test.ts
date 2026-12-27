@@ -84,7 +84,8 @@ test('La Cosecha: build y tests no acreditados y choque de ramas', () => {
     type: 'merge_conflict' as const,
     reason: `merge conflict in out.txt from orchestos/task/${n}`,
   }))
-  expect(stopsAt(conflicts)).toBe(2)
+  // A branch clash is not a rejection of the work.
+  expect(stopsAt(conflicts)).toBeNull()
 })
 
 test('secuencias sanas no paran', () => {

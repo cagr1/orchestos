@@ -233,6 +233,8 @@ export interface TaskResult {
   verificationFailed?: boolean
   pauseCause?: 'exhausted' | 'repeated'
   failureKind?: RunFailureKind
+  /** The loops must not spend an attempt on this `retry`. */
+  uncharged?: true
   saved_attempt?: string
   resume?: Task['resume']
   filesWritten: string[]
@@ -256,6 +258,8 @@ class MissingForkPointError extends Error {
 
 // Una base que cambia sin parar no debe dejar la corrida en un bucle.
 const MAX_BASE_CHANGES = 3
+// Choques de ramas seguidos que paran la tarea.
+const CONFLICT_STOP = 3
 
 function readIntegratedHistory(root: string, paths: string[], base: string, commit: string) {
   const after: Record<string, string> = {}
@@ -501,6 +505,14 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
   let rolesJson: () => string | null = () => null
   let runInserted = false
   let outcome: ExecutorOutcome | null = null
+  let acceptingWork = false
+  // A clash at integration keeps what the judge approved, so only what changes is judged again.
+  let judged:
+    | Pick<
+        Parameters<typeof insertRun>[0],
+        'qa_verdict' | 'qa_reason' | 'qa_model' | 'qa_criteria_json' | 'snapshot_after'
+      >
+    | undefined
 
   let recoveryWarning = ''
   let attemptBefore: ContentSnapshot | undefined
@@ -567,6 +579,7 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
       t.verify_first = undefined
     }
     const accepted = dryRun ? undefined : t.accept_work
+    acceptingWork = accepted !== undefined
     if (accepted !== undefined) {
       if (tasksExist(projectRoot)) updateTaskStatus(projectRoot, t.id, { accept_work: undefined })
       t.accept_work = undefined
@@ -1653,7 +1666,7 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
         throw new MergeConflictError(
           conflicts,
           worktree.baseBranch,
-          `Quedan marcadores de conflicto en: ${conflicts.join(', ')}`,
+          `Quedan marcadores de conflicto en: ${conflicts.join(', ')}. En este intento solo resuelve el choque, sin usar git.`,
         )
     }
 
@@ -1971,9 +1984,10 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
 
     const forJudge = judgedCriteria(ctx.task.acceptance_criteria)
     // Set only while correcting what the reviewer sent back.
+    const earlier = taskRuns(projectRoot, t.id, opts.projectId)
     const prior =
-      t.review_round || accepted !== undefined
-        ? lastJudged(taskRuns(projectRoot, t.id, opts.projectId))
+      t.review_round || accepted !== undefined || earlier[0]?.failure_kind === 'merge_conflict'
+        ? lastJudged(earlier)
         : undefined
     const dismissed = verifyFirst ? accepted : undefined
     const said = outcome?.finalText?.trim() ?? ''
@@ -2312,6 +2326,13 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
       | undefined
     if (worktree) {
       const mergedBranch = worktree.branch
+      judged = {
+        qa_verdict: qa.verdict,
+        qa_reason: qa.reason,
+        qa_model: qa.model,
+        qa_criteria_json: allCriteriaJson(),
+        snapshot_after: JSON.stringify(after),
+      }
       const integration = await integrateApprovedWorktree(
         worktree,
         ctx.task,
@@ -2515,6 +2536,7 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
           snapshot_after: null,
           qa_verdict: null,
           qa_reason: null,
+          ...(mergeConflict ? judged : {}),
           context_source: failureCtx?.contextSource ?? null,
           context_tokens: failureCtx?.contextTokens ?? null,
           context_warnings_json: null,
@@ -2532,16 +2554,26 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
         log.error(`failed to persist unexpected run: ${message}`)
       }
     }
+    // Accepting never turns into another attempt, not even to resolve a clash.
+    const returnsClash = mergeConflict && !acceptingWork
+    let clashStops = false
+    if (returnsClash) {
+      const runs = runId
+        ? runsSince(taskRuns(projectRoot, t.id, opts.projectId), t.repetition?.after_run)
+        : []
+      const other = runs.findIndex((run) => run.failure_kind !== 'merge_conflict')
+      const inARow = other < 0 ? runs.length : other
+      // Without a stored run there is no count, and an uncounted retry could loop.
+      clashStops = inARow % CONFLICT_STOP === 0
+      if (clashStops)
+        preserved.retryReason = `Paused: ${CONFLICT_STOP} branch clashes in a row · ${preserved.retryReason.replace(/\s+/g, ' ')}`
+    }
     return {
-      ...failureStatus(
-        missingForkPoint
-          ? 'paused'
-          : mergeConflict && t.retry_count + 1 < MAX_RETRIES
-            ? 'retry'
-            : 'failed',
-        undefined,
-        missingForkPoint,
-      ),
+      ...(!returnsClash
+        ? failureStatus(missingForkPoint ? 'paused' : 'failed', undefined, missingForkPoint)
+        : clashStops
+          ? { status: 'paused' as const }
+          : { status: 'retry' as const, uncharged: true as const }),
       runId,
       ...preserved,
       filesWritten: [],

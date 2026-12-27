@@ -61,7 +61,7 @@ export class MergeConflictError extends Error {
   constructor(
     public files: string[],
     public baseBranch: string,
-    message = `La rama \`${baseBranch}\` avanzó mientras trabajabas y choca con tu trabajo en: ${files.join(', ')}. Esos archivos tienen marcadores de conflicto (\`<<<<<<<\`, \`=======\`, \`>>>>>>>\`). Resuélvelos editando los archivos: conserva lo que ya está en \`${baseBranch}\` y añade tu cambio encima; no uses git. Después corre build y tests.`,
+    message = `La rama \`${baseBranch}\` avanzó mientras trabajabas y choca con tu trabajo en: ${files.join(', ')}. Esos archivos tienen marcadores de conflicto (\`<<<<<<<\`, \`=======\`, \`>>>>>>>\`). Resuélvelos editando los archivos: conserva lo que ya está en \`${baseBranch}\` y añade tu cambio encima; no uses git. Después corre build y tests. En este intento solo resuelve el choque; no rehagas la tarea.`,
   ) {
     super(message)
     this.name = 'MergeConflictError'
@@ -428,9 +428,18 @@ function prepareWorktreeCommit(
     const reset = git(['reset', '-q'], worktree.path)
     if (reset.exitCode !== 0) throw new Error(`git reset failed in worktree: ${reset.stderr}`)
   }
-  const intersection = listWorktreeChanges(worktree.path, 'HEAD')
-    .map(({ path }) => path)
-    .filter((path) => allowed.has(normalizeRelPath(path)))
+  // A clash resolved to the branch's own version is no change against HEAD, yet still needs `add`.
+  const unmerged = merging
+    ? git(['diff', '--name-only', '--diff-filter=U', '-z'], worktree.path)
+        .stdout.split('\0')
+        .filter(Boolean)
+    : []
+  const intersection = [
+    ...new Set([
+      ...listWorktreeChanges(worktree.path, 'HEAD').map(({ path }) => path),
+      ...unmerged,
+    ]),
+  ].filter((path) => allowed.has(normalizeRelPath(path)))
   if (intersection.length || merging) {
     if (intersection.length) {
       const add = git(['--literal-pathspecs', 'add', '-A', '--', ...intersection], worktree.path)

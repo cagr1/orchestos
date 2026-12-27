@@ -44,10 +44,8 @@ const REJECTIONS: ReadonlyArray<RunRecord['failure_kind']> = [
   'integrity',
   'check',
   'qa',
-  'merge_conflict',
 ]
 const TYPE_POINTS: ReadonlyArray<RunRecord['failure_kind']> = [
-  'merge_conflict',
   'output_missing',
   'integrity',
   'contract',

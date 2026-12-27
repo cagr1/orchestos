@@ -1171,7 +1171,7 @@ task
 
       const executeTask = async (
         taskId: string,
-      ): Promise<'done' | 'failed' | 'blocked' | 'retry'> => {
+      ): Promise<'done' | 'failed' | 'blocked' | 'retry' | 'uncharged'> => {
         const file = loadTasks(root)
         const t = file.tasks.find((x) => x.id === taskId)
         if (!t) {
@@ -1303,6 +1303,16 @@ task
           return 'done'
         }
 
+        if (result.status === 'retry' && result.uncharged) {
+          updateTaskStatus(root, taskId, {
+            status: 'pending',
+            resume: result.resume,
+            retry_reason: result.retryReason,
+          })
+          console.error(`[task] ↻ ${taskId} resolving a branch clash — ${result.retryReason}`)
+          return 'uncharged'
+        }
+
         if (result.status === 'retry') {
           const retryCount = t.retry_count + 1
           updateTaskStatus(root, taskId, {
@@ -1406,9 +1416,9 @@ task
       if (opts?.id) {
         let result: Awaited<ReturnType<typeof executeTask>> = 'retry'
         let iterations = 0
-        while (result === 'retry' && iterations < MAX_RETRIES + 1) {
-          iterations++
+        while ((result === 'retry' || result === 'uncharged') && iterations < MAX_RETRIES + 1) {
           result = await executeTask(opts.id)
+          if (result !== 'uncharged') iterations++
         }
         if (result !== 'done') process.exitCode = 1
         return
@@ -2178,7 +2188,7 @@ import { criterionText } from './tasks/schema.ts'
 
 export async function runAllTasks(
   root: string,
-  executeTask: (taskId: string) => Promise<'done' | 'failed' | 'blocked' | 'retry'>,
+  executeTask: (taskId: string) => Promise<'done' | 'failed' | 'blocked' | 'retry' | 'uncharged'>,
 ): Promise<void> {
   let iterations = 0
   const MAX = 20
@@ -2209,6 +2219,8 @@ export async function runAllTasks(
       return
     }
     const result = await executeTask(next.id)
+    // The harness caps clashes on its own.
+    if (result === 'uncharged') iterations--
     if (result === 'failed' || result === 'blocked') {
       console.error(`[task] Stopping — task ${result}`)
       process.exitCode = 1
@@ -2345,7 +2357,7 @@ async function runClarifyMode(
   } else if (result.status === 'retry') {
     updateTaskStatus(root, taskId, {
       status: 'pending',
-      retry_count: t.retry_count + 1,
+      retry_count: t.retry_count + (result.uncharged ? 0 : 1),
       resume: result.resume,
       retry_reason: result.retryReason,
     })

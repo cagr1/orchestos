@@ -657,7 +657,7 @@ for (const marker of ['<<<<<<< task', '>>>>>>> main']) {
     }) as unknown as typeof fetch
     const result = await execute(root, task)
     expect(result.status).toBe('retry')
-    expect(result.retryReason).toBe('Quedan marcadores de conflicto en: out.txt')
+    expect(result.retryReason).toContain('Quedan marcadores de conflicto en: out.txt')
     expect(getRun(result.runId)!.failure_kind).toBe('merge_conflict')
     expect(result.resume?.session_id).toBe('session-61')
     expect(checks).toBe(0)

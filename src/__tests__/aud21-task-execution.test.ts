@@ -301,6 +301,29 @@ describe('AUD.21 + AUD.5 task execution with isolated fake CLIs', () => {
     expect(loadTasks().filter((t: { status: string }) => t.status === 'done')).toHaveLength(20)
   })
 
+  it('--all does not count a branch clash against the cap', async () => {
+    tasks(Array.from({ length: 19 }, (_, i) => task(`note-${i}`)))
+    const result = await spawn([
+      '--eval',
+      `
+      import { runAllTasks } from ${moduleUrl('cli.ts')};
+      import { updateTaskStatus } from ${moduleUrl('tasks/loader.ts')};
+      const root = process.cwd();
+      let clashed = false;
+      await runAllTasks(root, async (id) => {
+        if (id === 'note-18' && !clashed) {
+          clashed = true;
+          return 'uncharged';
+        }
+        updateTaskStatus(root, id, { status: 'done' });
+        return 'done';
+      });
+    `,
+    ])
+    expect(result.stderr).not.toContain('Iteration limit reached')
+    expect(loadTasks().every((t: { status: string }) => t.status === 'done')).toBe(true)
+  })
+
   it('--all runs without cargo instead of blocking the task', async () => {
     writeFileSync(join(root, 'Cargo.toml'), '[package]\nname = "fixture"\nversion = "0.1.0"\n')
     writeFileSync(join(root, 'main.rs'), 'fn main() {}\n')

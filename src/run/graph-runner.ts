@@ -538,16 +538,26 @@ async function executeSingleTask(
 
     if (harnessResult.status === 'retry' || harnessResult.verificationFailed) {
       const verificationFailed = harnessResult.verificationFailed === true
-      const retryCount = currentTask.retry_count + (verificationFailed ? 0 : 1)
+      const uncharged = harnessResult.uncharged === true
+      const retryCount = currentTask.retry_count + (verificationFailed || uncharged ? 0 : 1)
       persist(taskId, {
         status: 'pending',
-        qa_verdict: verificationFailed ? harnessResult.qaVerdict : 'fail',
+        qa_verdict: verificationFailed
+          ? harnessResult.qaVerdict
+          : uncharged
+            ? currentTask.qa_verdict
+            : 'fail',
         retry_reason: harnessResult.retryReason,
         resume: harnessResult.resume,
         retry_count: retryCount,
         ...(verificationFailed ? { run_id: harnessResult.runId || currentTask.run_id } : {}),
       })
-      if (!verificationFailed) console.error(`  ↻ ${taskId} retry ${retryCount}/${MAX_RETRIES}`)
+      if (uncharged) {
+        // The harness caps these in a row; they do not use up this loop either.
+        attempt--
+        console.error(`  ↻ ${taskId} resolving a branch clash`)
+      } else if (!verificationFailed)
+        console.error(`  ↻ ${taskId} retry ${retryCount}/${MAX_RETRIES}`)
       continue
     }
 

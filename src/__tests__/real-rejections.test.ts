@@ -497,7 +497,7 @@ scenario('falta-archivo', 'mal', 'vuelve a la misma sesión con los que faltan',
 
 // -- choque de ramas ----------------------------------------------------------
 
-scenario('choque-de-ramas', 'mal', 'no gasta intento', async () => {
+scenario('choque-de-ramas', 'ok', 'no gasta intento', async () => {
   let root = ''
   const result = await run({
     agent: ({ cwd, attempt }) => {
@@ -517,6 +517,42 @@ scenario('choque-de-ramas', 'mal', 'no gasta intento', async () => {
   expect(result.agentCalls.length).toBeGreaterThan(1)
   expect(result.stored.status).toBe('done')
   expect(result.stored.retry_count).toBe(0)
+})
+
+/** The base moves under the first `clashes` attempts. */
+async function clashing(clashes: number) {
+  let root = ''
+  return run({
+    agent: ({ cwd, attempt }) => {
+      root ||= dirname(
+        git(['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd).stdout.trim(),
+      )
+      if (attempt <= clashes) {
+        write(root, 'out.txt', `otro trabajo ${attempt}`)
+        commit(root, 'main avanza')
+      }
+      write(cwd, 'out.txt', 'ready')
+      return undefined
+    },
+  })
+}
+
+test('dos choques seguidos y éxito: sin intentos gastados ni juicio repetido', async () => {
+  const result = await clashing(2)
+  expect(result.agentCalls).toHaveLength(3)
+  expect(result.stored.status).toBe('done')
+  expect(result.stored.retry_count).toBe(0)
+  expect(result.judgePrompts).toHaveLength(1)
+})
+
+test('el tercer choque seguido pausa con los archivos y el trabajo conservado', async () => {
+  const result = await clashing(3)
+  expect(result.agentCalls).toHaveLength(3)
+  expect(result.stored.status).toBe('paused')
+  expect(result.stored.retry_count).toBe(0)
+  expect(result.stored.retry_reason).toContain('3 branch clashes in a row')
+  expect(result.stored.retry_reason).toContain('out.txt')
+  expect(existsSync(result.stored.resume!.worktree)).toBe(true)
 })
 
 // -- el fallo no es del agente ------------------------------------------------
@@ -797,6 +833,45 @@ test('accept_work integra con los checks en verde y sin juez', async () => {
   expect(after.lastRun?.qa_reason).toContain('dismissed by the orchestrator: CAUSA')
   expect(after.lastRun?.qa_criteria_json).toContain('MOTIVO: falta el resumen')
   expect(readFileSync(join(result.root, 'out.txt'), 'utf8')).toBe('ready')
+})
+
+test('un choque al aceptar pausa con el trabajo, sin agente ni intento', async () => {
+  const result = await run({ chat: true, agent: writesReady, judge: alwaysRejects })
+  const spent = result.stored.retry_count
+  write(result.root, 'out.txt', 'otro trabajo')
+  commit(result.root, 'main avanza')
+  const after = await result.again({ verify_first: true, accept_work: 'CAUSA: se equivoca' })
+  expect(result.agentCalls).toHaveLength(2)
+  expect(after.stored.status).toBe('paused')
+  expect(after.stored.retry_count).toBe(spent)
+  expect(after.stored.retry_reason).toContain('out.txt')
+  expect(existsSync(after.stored.resume!.worktree)).toBe(true)
+})
+
+test('un choque tras el método nuevo le llega al agente con sus archivos', async () => {
+  const result = await run({
+    chat: true,
+    agent: ({ cwd, attempt }) => {
+      if (attempt === 3) {
+        const common = ['rev-parse', '--path-format=absolute', '--git-common-dir']
+        const root = dirname(git(common, cwd).stdout.trim())
+        write(root, 'out.txt', 'otro trabajo')
+        commit(root, 'main avanza')
+      }
+      write(cwd, 'out.txt', `ready ${attempt}`)
+      return undefined
+    },
+    judge: alwaysRejects,
+  })
+  await result.again({
+    resume: { ...result.stored.resume!, session_id: undefined },
+    repetition: {
+      after_run: result.lastRun!.id,
+      diagnosis: { cause: 'CAUSA', new_method: 'METODO-NUEVO', points: [], automatic: true },
+    },
+  })
+  expect(result.agentCalls).toHaveLength(4)
+  expect(await result.agentCalls[3]?.prompt).toContain('choca con tu trabajo en: out.txt')
 })
 
 test('accept_work se rechaza si la parada fue de un check', async () => {
