@@ -516,6 +516,9 @@ async function executeSingleTask(
     if (harnessResult.status === 'paused' && harnessResult.pauseCause !== 'exhausted') {
       persist(taskId, {
         status: 'paused',
+        ...(harnessResult.pauseCause === 'repeated'
+          ? { retry_count: currentTask.retry_count + 1 }
+          : {}),
         run_id: harnessResult.runId || currentTask.run_id,
         qa_verdict: harnessResult.qaVerdict ?? currentTask.qa_verdict,
         retry_reason: harnessResult.retryReason,

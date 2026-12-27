@@ -54,6 +54,7 @@ import { runGraph } from './run/graph-runner.ts'
 import { runTask } from './run/harness.ts'
 import { RunLogger } from './run/logger.ts'
 import { MAX_RETRIES } from './run/qa.ts'
+import { taskRuns } from './run/repetition-state.ts'
 import { resolveSandboxMode } from './run/sandbox-policy.ts'
 import { parseCostBreakdownJson } from './run/transcript-parser.ts'
 import { compileSkill } from './skills/compile.ts'
@@ -1319,7 +1320,7 @@ task
         if (result.status === 'paused') {
           updateTaskStatus(root, taskId, {
             status: 'paused',
-            retry_count: t.retry_count + (result.pauseCause === 'exhausted' ? 1 : 0),
+            retry_count: t.retry_count + (result.pauseCause ? 1 : 0),
             qa_verdict: result.qaVerdict ?? t.qa_verdict,
             run_id: result.runId || t.run_id,
             resume: result.resume,
@@ -2312,7 +2313,13 @@ async function runClarifyMode(
   const log = new RunLogger(root, taskId)
 
   console.log(`\n[task:clarify] Running ${taskId}${clarification ? ' with clarification' : ''}...`)
-  updateTaskStatus(root, taskId, { status: 'running' })
+  // La escribe el usuario: abre cuenta nueva de rechazos repetidos.
+  const latest = taskRuns(root, taskId, project?.id)[0]
+  taskWithClarification.repetition = latest && { after_run: latest.id }
+  updateTaskStatus(root, taskId, {
+    status: 'running',
+    repetition: taskWithClarification.repetition,
+  })
 
   const result = await runTask({
     projectRoot: root,
@@ -2345,7 +2352,7 @@ async function runClarifyMode(
     updateTaskStatus(root, taskId, {
       status: 'paused',
       run_id: result.runId || t.run_id,
-      retry_count: t.retry_count + (result.pauseCause === 'exhausted' ? 1 : 0),
+      retry_count: t.retry_count + (result.pauseCause ? 1 : 0),
       resume: result.resume,
       saved_attempt: result.saved_attempt ?? t.saved_attempt,
       retry_reason: result.retryReason,

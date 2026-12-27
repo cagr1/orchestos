@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DEFAULT_CONFIG } from '../config/schema.ts'
+import { requestTaskRun } from '../dashboard/handlers/chat.ts'
 import { handleApiRunsRevert } from '../dashboard/handlers/runs.ts'
 import { INTERRUPTED_REASON, reconcileTaskRuns } from '../dashboard/handlers/task-run-reconcile.ts'
 import {
@@ -1540,4 +1541,196 @@ test('approval pauses when an ignored user file blocks integration', async () =>
   expect(getRun(result.runId)?.failure_kind).toBe('integration_blocked')
   expect(result.resume).toBeDefined()
   expect(readFileSync(join(root, 'out.txt'), 'utf8')).toBe('ignored user edit')
+})
+
+test('CUPO.1.1 — dos rechazos iguales paran; run_task exige diagnóstico y abre un hilo nuevo', async () => {
+  const id = 'cupo11-task'
+  db.run('DELETE FROM runs WHERE task_id = ?', [id])
+  const { root, task } = fixture({ id })
+  const calls = fakeCli('codex', (_args, cwd, attempt) => {
+    writeFileSync(join(cwd, 'out.txt'), `attempt ${attempt}`)
+    return codexDone()
+  })
+  reviewer('fail')
+  const run = () =>
+    runGraph({
+      projectRoot: root,
+      contextText: '',
+      sandboxMode: 'worktree',
+      orcheConfig: {
+        ...DEFAULT_CONFIG,
+        roles: {
+          executor: { agent: 'codex', model: task.executor_model! },
+          reviewer: { agent: 'api', provider: 'openrouter', model: 'mock/reviewer' },
+        },
+      },
+    })
+  const stored = () => loadTasks(root).tasks[0]!
+  // El lanzamiento del dashboard no corre nada aquí: la tarea la corre `run`.
+  const relaunch = async (args: { cause?: string; new_method?: string }, automatic: boolean) => {
+    const fake = Bun.spawn
+    Bun.spawn = (() => ({
+      pid: process.pid,
+      stdout: new Blob(['']).stream(),
+      stderr: new Blob(['']).stream(),
+      exited: new Promise(() => {}),
+      kill() {},
+      unref() {},
+    })) as unknown as typeof Bun.spawn
+    try {
+      return await requestTaskRun(
+        { ok: true, task_id: id, ...args },
+        root,
+        null,
+        undefined,
+        automatic,
+      )
+    } finally {
+      Bun.spawn = fake
+    }
+  }
+
+  expect((await run()).tasks[0]?.outcome).toBe('paused')
+  expect(calls).toHaveLength(2)
+  expect(stored()).toMatchObject({ status: 'paused', retry_count: 2 })
+  expect(stored().retry_reason).toStartWith('Stopped: rejected twice for the same reason')
+  expect(readFileSync(join(stored().resume!.worktree, 'out.txt'), 'utf8')).toBe('attempt 2')
+
+  expect(await relaunch({}, true)).toEqual({
+    error: expect.stringContaining('needs cause and new_method'),
+  })
+  const diagnosis = { cause: 'the tool cannot do it', new_method: 'generate it from scratch' }
+  expect(await relaunch(diagnosis, true)).toHaveProperty('launchId')
+  expect(stored()).toMatchObject({ status: 'pending', retry_count: 2 })
+  expect(stored().resume?.session_id).toBeUndefined()
+
+  expect((await run()).tasks[0]?.outcome).toBe('paused')
+  expect(calls).toHaveLength(3)
+  expect(calls[2]!.args).not.toContain('resume')
+  const prompt = `${calls[2]!.args.join(' ')}${await calls[2]!.input}`
+  expect(prompt).toContain('New method: generate it from scratch')
+  expect(stored().repetition?.stopped?.user_only).toBe(true)
+
+  expect(await relaunch({ cause: 'still', new_method: 'another way' }, true)).toEqual({
+    error: expect.stringContaining('only the user'),
+  })
+  expect(await relaunch(diagnosis, false)).toEqual({
+    error: expect.stringContaining('already tried'),
+  })
+  expect(await relaunch({ cause: 'still', new_method: 'another way' }, false)).toHaveProperty(
+    'launchId',
+  )
+  // El turno del usuario abre cuenta nueva.
+  expect(stored().retry_count).toBe(0)
+})
+
+/** Tarea de dos criterios; cada verdicto lista los que rechaza, `null` es un juez ilegible. */
+function repeatedFixture(id: string, rejections: (string[] | null)[], write = true) {
+  db.run('DELETE FROM runs WHERE task_id = ?', [id])
+  const { root, task } = fixture({ id, acceptance_criteria: ['A', 'B'] })
+  const calls = fakeCli('codex', (_args, cwd, attempt) => {
+    if (write) writeFileSync(join(cwd, 'out.txt'), `attempt ${attempt}`)
+    return codexDone()
+  })
+  let judged = 0
+  globalThis.fetch = (async () => {
+    const failed = rejections[judged++]
+    const content = failed
+      ? JSON.stringify({
+          verdict: 'fail',
+          reason: 'fix the output',
+          criteria: ['A', 'B'].map((text) => ({
+            text,
+            pass: !failed.includes(text),
+            evidence: { file: 'out.txt', excerpt: qaOutput },
+          })),
+        })
+      : 'unreadable'
+    return Response.json({
+      choices: [{ message: { content } }],
+      usage: { prompt_tokens: 2, completion_tokens: 2 },
+    })
+  }) as unknown as typeof fetch
+  const run = () =>
+    runGraph({
+      projectRoot: root,
+      contextText: '',
+      sandboxMode: 'worktree',
+      orcheConfig: {
+        ...DEFAULT_CONFIG,
+        roles: {
+          executor: { agent: 'codex', model: task.executor_model! },
+          reviewer: { agent: 'api', provider: 'openrouter', model: 'mock/reviewer' },
+        },
+      },
+    })
+  const stored = () => loadTasks(root).tasks[0]!
+  // El lanzamiento del dashboard no corre nada aquí: la tarea la corre `run`.
+  const relaunch = async (args: { cause?: string; new_method?: string }, automatic: boolean) => {
+    const fake = Bun.spawn
+    Bun.spawn = (() => ({
+      pid: process.pid,
+      stdout: new Blob(['']).stream(),
+      stderr: new Blob(['']).stream(),
+      exited: new Promise(() => {}),
+      kill() {},
+      unref() {},
+    })) as unknown as typeof Bun.spawn
+    try {
+      return await requestTaskRun(
+        { ok: true, task_id: id, ...args },
+        root,
+        null,
+        undefined,
+        automatic,
+      )
+    } finally {
+      Bun.spawn = fake
+    }
+  }
+  return { calls, run, stored, relaunch }
+}
+const method = { cause: 'the tool cannot do it', new_method: 'generate it from scratch' }
+
+test('CUPO.1.1 — dos output_missing paran conservando el worktree', async () => {
+  const { run, stored } = repeatedFixture('cupo11-missing', [], false)
+  await run()
+  expect(stored().status).toBe('paused')
+  expect(stored().retry_reason).toStartWith('Stopped: ')
+  expect(existsSync(stored().resume?.worktree ?? '')).toBe(true)
+})
+
+test('CUPO.1.1 — un punto ajeno al de la parada no bloquea tras el método nuevo', async () => {
+  const { run, stored, relaunch } = repeatedFixture('cupo11-other', [['A'], ['A', 'B'], ['B']])
+  await run()
+  expect(stored().retry_reason).toStartWith('Stopped: ')
+  expect(await relaunch(method, false)).toHaveProperty('launchId')
+  await run()
+  expect(stored().repetition?.stopped?.user_only).toBeUndefined()
+})
+
+test('CUPO.1.1 — la reverificación no borra la racha', async () => {
+  const { calls, run, stored, relaunch } = repeatedFixture('cupo11-verify', [
+    ['A'],
+    null,
+    ['A'],
+    ['A'],
+  ])
+  await run()
+  expect(stored().status).toBe('paused')
+  expect(await relaunch({}, true)).toHaveProperty('launchId')
+  await run()
+  expect(calls).toHaveLength(3)
+  expect(stored().retry_reason).toStartWith('Stopped: ')
+})
+
+test('CUPO.1.1 — el orquestador relanza con diagnóstico una sola vez por cuenta', async () => {
+  const { run, stored, relaunch } = repeatedFixture('cupo11-once', [['A'], ['A'], ['B'], ['B']])
+  await run()
+  expect(await relaunch(method, true)).toHaveProperty('launchId')
+  await run()
+  expect(stored().status).toBe('paused')
+  expect(await relaunch({ cause: 'other', new_method: 'another way' }, true)).toEqual({
+    error: expect.stringContaining('only the user'),
+  })
 })

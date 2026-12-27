@@ -52,6 +52,8 @@ import { resolveProjectPath } from '../../run/path-policy.ts'
 import { killTree, treeSpawnOptions } from '../../run/process-tree.ts'
 import { unprovableCriterion } from '../../run/proof-kinds.ts'
 import { MAX_RETRIES } from '../../run/qa.ts'
+import { isVerdict, rejectionPoints } from '../../run/repetition.ts'
+import { taskRuns } from '../../run/repetition-state.ts'
 import { git, IntegrationBlockedError, mergeWorktreeBack, openWorktree } from '../../run/sandbox.ts'
 import { DIRTY_TREE_REASON_PREFIX, listDirtyFiles } from '../../run/sandbox-policy.ts'
 import { redactSensitive } from '../../security/secrets.ts'
@@ -776,6 +778,10 @@ async function launchTask(
   id: string,
   body: { model?: string; clarification?: string; sessionId?: string },
   projectId?: string | null,
+  /** El botón Run/Retry es siempre el usuario; el orquestador solo por su cuenta en un turno automático. */
+  launch: { by: 'user' | 'orchestrator'; diagnosis?: { cause: string; new_method: string } } = {
+    by: 'user',
+  },
 ): Promise<Response> {
   const model = body.model?.trim() || undefined
   const clarification = body.clarification?.trim() || undefined
@@ -796,18 +802,42 @@ async function launchTask(
       return jsonResponse({ error: error.message, code: 'role_unassigned' }, 400)
     throw error
   }
+  const runs = taskRuns(root, id, projectId ?? undefined)
   const taskResult = mutateTasks(root, (file) => {
     const task = file.tasks.find((t: any) => t.id === id)
     if (!task) return false
+    // La cuenta nueva la abre el usuario o un diagnóstico; el contador de intentos, solo el usuario.
+    if (launch.diagnosis) {
+      const rejected = runs.find(isVerdict)
+      const stoppedOn = task.repetition?.stopped?.point
+      const points = stoppedOn
+        ? [stoppedOn]
+        : rejected
+          ? rejectionPoints(rejected).map(({ key }) => key)
+          : []
+      task.repetition = {
+        after_run: runs[0]?.id,
+        diagnosis: {
+          ...launch.diagnosis,
+          points,
+          automatic: launch.by === 'orchestrator',
+        },
+      }
+      if (task.resume) task.resume = { ...task.resume, session_id: undefined }
+    } else if (launch.by === 'user') task.repetition = runs[0] && { after_run: runs[0].id }
     if (
       task.status === 'failed' ||
       task.status === 'failed_permanent' ||
       task.status === 'paused'
     ) {
       // Only an exhausted budget restarts on a manual Run; otherwise the attempts already spent stay spent.
-      if (task.status === 'failed_permanent' || task.retry_count >= MAX_RETRIES)
+      if (
+        launch.by === 'user' &&
+        (task.status === 'failed_permanent' || task.retry_count >= MAX_RETRIES)
+      )
         task.retry_count = 0
-      task.verify_first = task.resume ? true : undefined
+      // Con método nuevo trabaja el ejecutor: verificar lo preservado repetiría el mismo rechazo.
+      task.verify_first = task.resume && !launch.diagnosis ? true : undefined
     }
     if (clarification)
       task.description = `${task.description}\n\nUser clarification: ${clarification}`

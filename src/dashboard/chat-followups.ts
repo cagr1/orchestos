@@ -12,6 +12,7 @@ import { db } from '../db/sqlite.ts'
 import { latestTaskLaunch } from '../db/task-launches.ts'
 import { getTaskRunWatch } from '../db/task-run-watch.ts'
 import { taskFollowupPrompt } from '../prompts/task-followup.ts'
+import { stoppedState } from '../run/repetition.ts'
 import { redactSensitive } from '../security/secrets.ts'
 import { loadTasks, tasksExist } from '../tasks/loader.ts'
 
@@ -100,7 +101,13 @@ export function createChatFollowupDispatcher(chat: ChatHandler, port = 80) {
           ...(last ? { agent: last.agent ?? session.agent, model } : {}),
           // A task result carries no grant to edit files in a new turn.
           approvalMode: 'supervised',
-          message: existing?.user_content ?? taskFollowupPrompt(event, runningNext),
+          message:
+            existing?.user_content ??
+            taskFollowupPrompt(
+              event,
+              runningNext,
+              stoppedState(tasks.find(({ id }) => id === event.task_id)),
+            ),
         }),
       }),
       undefined,

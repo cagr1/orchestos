@@ -135,6 +135,7 @@ import { CLAUDE_CHAT_TOOLS } from '../../run/executors/external.ts'
 import type { ExecutorStepEvent } from '../../run/executors/step-event.ts'
 import { taskEngineForCli } from '../../run/executors/task-engines.ts'
 import { PathPolicyError, realRoot, resolveProjectPath } from '../../run/path-policy.ts'
+import { MAX_RETRIES } from '../../run/qa.ts'
 import {
   type AuditedReadTool,
   type ReadAudit,
@@ -214,7 +215,7 @@ export function buildAutoTaskInstruction({
   return `If files must be created or modified, split the work into tasks that one executor can finish and verify on its own (for a website: one task per page section or concern, plus one for shared setup first), calling \`create_task\` once per task in execution order (at most 8). Tasks from one reply run one at a time, each starting from the merged result of the previous one; if one fails, the next ones wait. Each description must be self-contained and name the files it builds on. A single small change is one task; answer everything else yourself. ${execution} Never claim a waiting task is running. Automatic checks verify declared outputs and run applicable task/project checks. Pass \`acceptance_criteria\` with their proof kind; executable ones run as checks, and an LLM reviewer only judges \`visual\` and \`judgment\` ones. ${runToolOffered ? 'To start or retry a pending, failed or paused task, call `run_task` with its id; it only requests the run, so never say it finished. To cancel or delete a task, direct the user to its task card: you have no tool for that and must not claim to have done it.' : 'To retry, cancel or delete a task, direct the user to its task card: you have no tool for those actions and must not claim to have performed them.'} create_task only proposes the task; OrchestOS creates it after your reply. If create_task returns an error, tell the user that exact error and what to do; never say the task was created.${statusToolsOffered ? ' In a later turn, check it with `get_task_status` or `list_tasks` before saying it started, finished or failed.' : ''}`
 }
 
-const RUNNABLE_TASK_STATUSES = ['pending', 'failed', 'paused']
+const RUNNABLE_TASK_STATUSES = ['pending', 'failed', 'failed_permanent', 'paused']
 
 /** `run_task`: lanza o relanza una tarea existente; el orquestador solo la pide, OrchestOS la corre. */
 export async function requestTaskRun(
@@ -222,15 +223,44 @@ export async function requestTaskRun(
   root: string,
   projectId: string | null,
   sessionId: string | undefined,
+  /** El turno lo abrió un aviso de tarea, no el usuario. */
+  automatic = false,
 ): Promise<{ id: string; launchId: string } | { error: string }> {
   if (!proposal.ok) return { error: `run_task: ${proposal.error}` }
   const task = loadTasks(root).tasks.find((item) => item.id === proposal.task_id)
   if (!task) return { error: `run_task: task ${proposal.task_id} not found` }
   if (!RUNNABLE_TASK_STATUSES.includes(task.status))
-    return { error: `run_task: task ${task.id} is ${task.status}, not pending, failed or paused` }
+    return {
+      error: `run_task: task ${task.id} is ${task.status}, not pending, failed, failed_permanent or paused`,
+    }
   if (loadOrcheConfig(root).permissionMode === 'manual')
     return { error: `run_task: task ${task.id} waits for the user to click Run on its card` }
-  const response = await launchTask(root, task.id, { sessionId }, projectId)
+  const stopped = task.repetition?.stopped
+  const needsMethod =
+    !!stopped || task.status === 'failed_permanent' || task.retry_count >= MAX_RETRIES
+  const { cause, new_method } = proposal
+  if (needsMethod) {
+    // Un solo relanzamiento con diagnóstico por cuenta en turnos automáticos.
+    if (automatic && (stopped?.user_only || task.repetition?.diagnosis?.automatic))
+      return {
+        error: `run_task: task ${task.id} stopped again after a new method; only the user can start another attempt. Ask them one question`,
+      }
+    const missing = [!cause && 'cause', !new_method && 'new_method'].filter(Boolean)
+    if (!cause || !new_method)
+      return {
+        error: `run_task: task ${task.id} needs ${missing.join(' and ')}: say why the previous method fails and what different method to use`,
+      }
+    const same = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase()
+    const previous = task.repetition?.diagnosis?.new_method
+    if (previous && same(previous) === same(new_method))
+      return {
+        error: `run_task: task ${task.id} already tried that new_method; use a different one`,
+      }
+  }
+  const response = await launchTask(root, task.id, { sessionId }, projectId, {
+    by: automatic ? 'orchestrator' : 'user',
+    ...(needsMethod && cause && new_method ? { diagnosis: { cause, new_method } } : {}),
+  })
   const parsed = parseJson(RunTaskLaunchSchema, await response.text())
   const body = parsed.ok ? parsed.data : {}
   return response.ok && body.launchId
@@ -1666,7 +1696,7 @@ async function handleApiChat(
             ? {
                 error: 'run_task: the task changed while you were answering; it was not relaunched',
               }
-            : await requestTaskRun(runProposal, root, project.id, session?.id)
+            : await requestTaskRun(runProposal, root, project.id, session?.id, !!taskEvent)
         autoTask = 'id' in requested ? { ...requested, queued: [] } : requested
       }
       const chainNote =

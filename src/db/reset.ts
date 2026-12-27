@@ -33,6 +33,7 @@ export function resetTestData(root: string, projectId: string | null | undefined
         if (t.status !== 'pending') tasksReset++
         t.status = 'pending'
         t.retry_count = 0
+        delete t.repetition
         delete t.retry_reason
         delete t.qa_verdict
         delete t.run_id

@@ -92,13 +92,29 @@ export const RUN_TASK_DESCRIPTION = toolText(runTaskText, 'description')
 export const RUN_TASK_RESPONSE = toolText(runTaskText, 'response')
 export const RUN_TASK_SCHEMA = {
   type: 'object',
-  properties: { task_id: { type: 'string', minLength: 1, maxLength: 100 } },
+  properties: {
+    task_id: { type: 'string', minLength: 1, maxLength: 100 },
+    cause: { type: 'string', minLength: 1, maxLength: 1000 },
+    new_method: { type: 'string', minLength: 1, maxLength: 1000 },
+  },
   required: ['task_id'],
   additionalProperties: false,
 } as const
-export type RunTaskProposal = { ok: true; task_id: string } | { ok: false; error: string }
+export type RunTaskProposal =
+  | { ok: true; task_id: string; cause?: string; new_method?: string }
+  | { ok: false; error: string }
 export function parseRunTaskArgs(input: unknown): RunTaskProposal {
-  const parsed = check(z.object({ task_id: z.string().trim().min(1).max(100) }).strict(), input)
+  const diagnosis = z.string().trim().min(1).max(1000).optional()
+  const parsed = check(
+    z
+      .object({
+        task_id: z.string().trim().min(1).max(100),
+        cause: diagnosis,
+        new_method: diagnosis,
+      })
+      .strict(),
+    input,
+  )
   return parsed.ok ? { ok: true, ...parsed.data } : { ok: false, error: parsed.error }
 }
 

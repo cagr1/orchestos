@@ -199,8 +199,10 @@ export function TaskCard({
     card.state === 'paused'
       ? (card.retryReason ?? last?.summary)?.replace(/\s+/g, ' ').trim()
       : undefined
-  const sentence =
-    card.state === 'failed' && !interrupted
+  const repeated = !!pauseReason?.startsWith('Stopped: ')
+  const sentence = repeated
+    ? undefined
+    : card.state === 'failed' && !interrupted
       ? failure?.sentence
       : pauseKind || failure?.cause.includes('Cannot snapshot working tree')
         ? failure?.sentence

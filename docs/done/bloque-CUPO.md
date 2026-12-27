@@ -6,3 +6,15 @@
   Rojo con el código anterior (1 fallo), verde después: 127 pruebas en tres archivos, 0 fallos; `tsc` y lint limpios. Revisión qa (Codex): dos respuestas
   ambiguas que aprobaban, sangría sin leer y una expresión regular cuadrática → corregidas, sin segunda vuelta de qa.
   Ejecutado por: claude-opus-5-6 (fix chico)
+
+- [x] **CUPO.1.1 — Dos rechazos por lo mismo: parar, explicar la causa y cambiar de método.** (Cerrado 2026-12-27; pedido de Carlos)
+  `src/run/repetition.ts` compara los rechazos guardados en `runs`; `runTask` para al segundo seguido por el mismo punto, conserva el worktree y deja la tarea
+  `paused`. Relanzar exige `cause` y `new_method`, abre hilo nuevo, y el orquestador solo puede hacerlo una vez: después decide el usuario. Solo el usuario pone
+  el contador a 0. El método nuevo no recupera intentos: si ya se gastaron 2 de 3, tiene uno.
+  Evidencia: `ui:gate task-repeated` 3/3 (dashboard real, ejecutor y juez simulados: 2 llamadas, no 3), comprobante
+  `docs/done/evidence/CUPO.1.1-live.json`, tarjeta vista en captura;
+  secuencias de Mateo, Volcán y La Cosecha en `src/run/repetition.test.ts`; suite completa por partes, 0 fallos; `tsc` y lint limpios. El primer spec no se
+  probó en rojo antes del código. Revisión qa (Codex), tres vueltas: 6, 7 y 4 hallazgos; corregidos salvo dos descartados (rutas `./build` y `./dist` son errores
+  distintos; un criterio de archivo imposible debe parar). Los dos últimos arreglos, de una línea, tienen prueba y no volvieron a qa.
+  Sin cubrir: un rechazo del juez sin criterios ni checks no se detecta como repetido.
+  Ejecutado por: claude-sonnet-5-6 (código y primera corrección), claude-opus-5-6 (segunda corrección y gate)

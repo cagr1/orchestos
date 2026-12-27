@@ -6,6 +6,7 @@ import {
   type TaskCapability,
   validTaskEngineIds,
 } from '../run/executors/task-engines.ts'
+import type { RepetitionState } from '../run/repetition.ts'
 
 export const TASK_ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
@@ -188,6 +189,7 @@ export interface Task {
   resume?: { worktree: string; branch: string; base?: string; session_id?: string }
   qa_verdict?: 'pass' | 'fail' | 'skipped'
   run_id?: string // last SQLite run id
+  repetition?: RepetitionState
 }
 
 export interface TasksFile {
@@ -244,6 +246,11 @@ export function validateTask(t: unknown, index: number): Task {
     resume: validateResume(task.resume, err),
     qa_verdict: validateMember(task.qa_verdict, QA_VERDICTS, 'qa_verdict', err),
     run_id: typeof task.run_id === 'string' ? task.run_id : undefined,
+    // Lo escribe el arnés; un valor que no es objeto se ignora.
+    repetition:
+      typeof task.repetition === 'object' && task.repetition !== null
+        ? (task.repetition as RepetitionState)
+        : undefined,
   }
 }
 

@@ -28,6 +28,7 @@ import {
 import { recordInstinctOutcome } from '../instincts/store.ts'
 import { validPreviewShotName } from '../preview/paths.ts'
 import { harnessText, resumeNote, savedAttemptNote } from '../prompts/run-text.ts'
+import { newMethodText } from '../prompts/task-text.ts'
 import { getProvider } from '../providers/index.ts'
 import { supportsToolCalling } from '../providers/tool-call.ts'
 import { autoRoute } from '../router/auto-route.ts'
@@ -131,6 +132,8 @@ import {
   snapshotContents,
   uncheckedVisual,
 } from './qa.ts'
+import { acceptedSoFar, isVerdict, repetitionStop, runsSince } from './repetition.ts'
+import { taskRuns } from './repetition-state.ts'
 import type { Worktree } from './sandbox.ts'
 import {
   createWorktree,
@@ -218,7 +221,7 @@ export interface TaskResult {
   /** Razon del fallo o retry - para pasarla a updateTaskStatus como retry_reason */
   retryReason?: string
   verificationFailed?: boolean
-  pauseCause?: 'exhausted'
+  pauseCause?: 'exhausted' | 'repeated'
   failureKind?: RunFailureKind
   saved_attempt?: string
   resume?: Task['resume']
@@ -347,7 +350,71 @@ export async function integrateApprovedWorktree(
   }
 }
 
+interface HeldWorktree {
+  /** Intento sin cambios: su worktree se descarta solo si la tarea no queda parada. */
+  unchanged?: { worktree: Worktree; resume: NonNullable<Task['resume']> }
+}
+
+/** Único punto por el que pasan los bucles de CLI y de grafo: aquí se para un método que se repite. */
 export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
+  const held: HeldWorktree = {}
+  const attempt = await runAttempt(opts, held)
+  const result = opts.dryRun ? attempt : stopIfRepeated(opts, attempt, held.unchanged?.resume)
+  if (held.unchanged && result.pauseCause !== 'repeated' && !opts.keepWorktree) {
+    try {
+      mergeWorktreeBack(held.unchanged.worktree, 'discard')
+    } catch {}
+  }
+  return result
+}
+
+function stopIfRepeated(
+  opts: HarnessOpts,
+  result: TaskResult,
+  unchanged?: Task['resume'],
+): TaskResult {
+  const { projectRoot, task, projectId } = opts
+  // Un primer intento no tiene con qué compararse; los runs del mismo id serían de otra tarea.
+  if (!result.runId || (task.retry_count === 0 && !task.repetition)) return result
+  let repetition: Task['repetition']
+  let reason: string | undefined
+  if (result.verificationFailed) {
+    // Verificar lo preservado no es un intento del ejecutor: no le gasta su corrección.
+    repetition = {
+      ...task.repetition,
+      reverified: [...(task.repetition?.reverified ?? []), result.runId],
+    }
+  } else if (result.status !== 'done') {
+    const stop = repetitionStop(
+      taskRuns(projectRoot, task.id, projectId),
+      result.runId,
+      task.repetition,
+    )
+    if (stop) {
+      repetition = stop.state
+      reason = stop.reason
+    } else if (result.pauseCause === 'exhausted' && task.repetition?.diagnosis?.automatic)
+      repetition = { ...task.repetition, stopped: { user_only: true } }
+    else return result
+  } else if (!task.repetition) return result
+  task.repetition = repetition
+  const resume = reason ? unchanged : undefined
+  if (resume) task.resume = resume
+  if (tasksExist(projectRoot))
+    updateTaskStatus(projectRoot, task.id, { repetition, ...(resume ? { resume } : {}) })
+  if (!reason) return result
+  opts.logger.info(reason)
+  return {
+    ...result,
+    ...(resume ? { resume } : {}),
+    status: 'paused',
+    pauseCause: 'repeated',
+    verificationFailed: undefined,
+    retryReason: reason,
+  }
+}
+
+async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<TaskResult> {
   const {
     projectRoot,
     task: t,
@@ -423,11 +490,17 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     }
     retained = true
     if (verifyFirst) return { resume: t.resume, retryReason: reason }
+    const resume = {
+      worktree: worktree.path,
+      branch: worktree.branch,
+      base: worktree.baseBranch,
+      session_id: outcome?.cliSessionId ?? t.resume?.session_id,
+    }
     if (!pause) {
       try {
         const fork = worktreeForkPoint(worktree.path)
         if (fork && listWorktreeChanges(worktree.path, fork).length === 0) {
-          retained = false
+          held.unchanged = { worktree, resume }
           t.resume = undefined
           persistRecovery()
           return { retryReason: reason }
@@ -435,12 +508,6 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       } catch (error) {
         log.info(`sandbox: cannot inspect attempt; preserving worktree: ${error}`)
       }
-    }
-    const resume = {
-      worktree: worktree.path,
-      branch: worktree.branch,
-      base: worktree.baseBranch,
-      session_id: outcome?.cliSessionId ?? t.resume?.session_id,
     }
     t.resume = resume
     persistRecovery()
@@ -722,8 +789,15 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
     }
 
     // build prompt
-    const previousFailure =
-      ctx.task.resume || ctx.task.saved_attempt
+    const repetition = ctx.task.repetition
+    const runs = repetition?.diagnosis ? taskRuns(projectRoot, t.id, opts.projectId) : []
+    const newMethod =
+      repetition?.diagnosis && !runsSince(runs, repetition.after_run).some(isVerdict)
+        ? newMethodText(repetition.diagnosis, acceptedSoFar(runs))
+        : undefined
+    const previousFailure = newMethod
+      ? undefined
+      : ctx.task.resume || ctx.task.saved_attempt
         ? ctx.task.retry_reason
         : previousFailureForTask(ctx.task)
     const { system, userContent } = buildPrompt(
@@ -736,14 +810,15 @@ export async function runTask(opts: HarnessOpts): Promise<TaskResult> {
       ctx.roadmapInstructions,
       ctx.progressBlock,
     )
+    const withMethod = newMethod ? `${userContent}\n${newMethod}` : userContent
     ctx.prompt = {
       system,
       // `t.resume` se llena también con un worktree nuevo, para recuperarlo: no dice que haya un intento.
       userContent: continuesAttempt
-        ? `${userContent}${resumeNote()}`
+        ? `${withMethod}${resumeNote()}`
         : t.saved_attempt
-          ? `${userContent}${savedAttemptNote(t.saved_attempt, t.retry_reason ?? '')}`
-          : userContent,
+          ? `${withMethod}${savedAttemptNote(t.saved_attempt, newMethod ? '' : (t.retry_reason ?? ''))}`
+          : withMethod,
     }
 
     // -- dry run ---------------------------------------------------------------

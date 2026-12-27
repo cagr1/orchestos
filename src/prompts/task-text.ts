@@ -1,6 +1,7 @@
 import type { TaskUserRequest } from '../tasks/schema.ts'
 import { render } from './render.ts'
 import inputFile from './task/input-file.md' with { type: 'text' }
+import newMethod from './task/new-method.md' with { type: 'text' }
 import outputContract from './task/output-contract.md' with { type: 'text' }
 import outputFile from './task/output-file.md' with { type: 'text' }
 import progress from './task/progress.md' with { type: 'text' }
@@ -55,4 +56,15 @@ export function renderTaskProgress(dependencies: readonly string[], commits: rea
     commits.length > 0 ? render(progressCommits.trimEnd(), { commits: commits.join('\n') }) : '',
   ].filter(Boolean)
   return sections.length > 0 ? render(progress.trimEnd(), { body: sections.join('\n') }) : ''
+}
+
+export function newMethodText(
+  diagnosis: { cause: string; new_method: string },
+  accepted: string[],
+): string {
+  return render(newMethod.trimEnd(), {
+    cause: diagnosis.cause,
+    method: diagnosis.new_method,
+    accepted: accepted.map((item) => `- ${item}`).join('\n') || '- nothing yet',
+  })
 }

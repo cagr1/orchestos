@@ -239,3 +239,13 @@ test('every action stays outside Details in its state', () => {
       expect([state, label, closed.includes(`${label}</`)]).toEqual([state, label, true])
   }
 })
+
+test('a repeated rejection shows its one stopped line', () => {
+  const retryReason = 'Stopped: rejected twice for the same reason · bun test — 1) a 2) b'
+  const html = renderToStaticMarkup(
+    createElement(TaskCard, {
+      card: { ...base, state: 'paused', retryReason, failureKind: 'check' },
+    }),
+  )
+  expect(html).toContain(retryReason)
+})

@@ -215,6 +215,8 @@ export interface CheckResult {
   /** Versión observada del ejecutable antes del check, cuando se puede consultar. */
   version?: string
   exitCode: number
+  /** Salida esperada cuando no es 0; se guarda con el run. */
+  expectExit?: number
   stdout: string
   stderr: string
   elapsedMs: number
@@ -252,6 +254,7 @@ export async function runChecks(
   const results: CheckResult[] = []
   for (const check of checks) {
     const result = await runOneCheck(check, projectRoot)
+    if (check.expect_exit) result.expectExit = check.expect_exit
     results.push(result)
 
     const expected = check.expect_exit ?? 0

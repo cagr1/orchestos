@@ -24,8 +24,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 - [ ] **CUPO.1 — Una tarea no puede comerse el cupo.** ("no puede volver a pasar nunca más") Una tarea de fotos gastó 64 puntos de Codex en 7 intentos;
   desde octubre hubo otras con 18, 13 y 6. Spec: `docs/specs/CUPO.1.md`. Cierra con la repetición de ese caso detenida a tiempo, en rojo antes y verde después.
-  - [ ] **CUPO.1.1 — Dos rechazos por lo mismo: parar, explicar la causa y cambiar de método.** (Carlos, 12-27: "debe ser capaz de ver por qué sucede el
-    problema, no arreglar levemente") Incluye el tope que no se borra al relanzar. Spec: `docs/specs/CUPO.1.1.md`. Hallazgos: `docs/done/evidence/CUPO.1/hallazgos-2026-12-27.md`.
   - [ ] **CUPO.1.2 — Cada reintento empieza en un hilo limpio.**
   - [ ] **CUPO.1.3 — Límite de cupo por tarea: se ve, pausa y pregunta.**
   - [ ] **CUPO.1.4 — `delegate` y el cerebro no lanzan con el cupo o el contexto altos sin permiso.**
