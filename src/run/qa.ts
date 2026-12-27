@@ -4,6 +4,7 @@ import { basename, join } from 'node:path'
 import { createPatch } from 'diff'
 import type { RoleAgent } from '../config/schema.ts'
 import {
+  harnessText,
   qaCheckLine,
   qaChecksNone,
   qaCriteriaBlock,
@@ -182,6 +183,8 @@ export async function runQA(opts: {
   checksResults: CheckResult[]
   /** The agent's closing message: its claim, never proof. */
   executorReport?: string
+  /** Qué tuvo de ilegible la respuesta anterior del juez. */
+  formatError?: string
   provider: ProviderClient
   /**
    * O.3 (Bloque O, 2026-08-05) — skills-gate resueltas por `resolveGates()`
@@ -277,7 +280,15 @@ export async function runQA(opts: {
   const resp = await opts.provider.chat({
     model: opts.model,
     system,
-    messages: [{ role: 'user', content: userContent + screenshotBlock }],
+    messages: [
+      {
+        role: 'user',
+        content:
+          userContent +
+          screenshotBlock +
+          (opts.formatError ? `\n\n${harnessText('qa-format', { error: opts.formatError })}` : ''),
+      },
+    ],
   })
 
   const evidenceSources =

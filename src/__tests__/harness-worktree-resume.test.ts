@@ -1636,7 +1636,7 @@ test('CUPO.1.1 — dos rechazos iguales paran; run_task exige diagnóstico y abr
   expect(stored().retry_count).toBe(0)
 })
 
-/** Tarea de dos checks; cada verificación lista los que fallan, `null` pasa y el juez es ilegible. */
+/** Tarea de dos checks; cada verificación lista los que fallan, `null` pasa y el juez no responde. */
 function repeatedFixture(id: string, rejections: (string[] | null)[], write = true) {
   db.run('DELETE FROM runs WHERE task_id = ?', [id])
   const { root, task } = fixture({
@@ -1661,10 +1661,7 @@ function repeatedFixture(id: string, rejections: (string[] | null)[], write = tr
     return original.spawn([failing.includes(name) ? 'false' : 'true'], options)
   }) as typeof Bun.spawn
   globalThis.fetch = (async () =>
-    Response.json({
-      choices: [{ message: { content: 'unreadable' } }],
-      usage: { prompt_tokens: 2, completion_tokens: 2 },
-    })) as unknown as typeof fetch
+    new Response('judge down', { status: 400 })) as unknown as typeof fetch
   const run = () =>
     runGraph({
       projectRoot: root,

@@ -697,7 +697,7 @@ describe('AUD.1 worktree contract and merge paths', () => {
     const base = checkedGit(root, ['rev-parse', 'HEAD'])
     const { result } = await throughHarness(root, () => {})
     expect(result.status).toBe('retry')
-    expect(result.retryReason).toBe('no changes')
+    expect(result.retryReason).toStartWith('no changes: ')
     expect(getRun(result.runId)!.failure_kind).toBe('output_missing')
     expect(checkedGit(root, ['rev-parse', 'HEAD'])).toBe(base)
   })

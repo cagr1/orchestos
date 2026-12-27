@@ -480,7 +480,7 @@ scenario(
   },
 )
 
-scenario('falta-archivo', 'mal', 'vuelve a la misma sesión con los que faltan', async () => {
+scenario('falta-archivo', 'ok', 'vuelve a la misma sesión con los que faltan', async () => {
   const { agentCalls } = await run({
     task: { output: ['src/pages/Home.tsx'] },
     agent: ({ cwd, attempt }) => {
@@ -1034,4 +1034,74 @@ test('cada fila real tiene escenario', () => {
   expect([...new Set(rejections.map((row) => row.cause))].filter((c) => !covered.has(c))).toEqual(
     [],
   )
+})
+
+// -- respuesta ilegible del juez ----------------------------------------------
+
+test('juez ilegible una vez: se repite solo el juez y suma las dos llamadas', async () => {
+  const { agentCalls, judgePrompts, stored, lastRun } = await run({
+    agent: writesReady,
+    judge: ({ call }) => (call === 1 ? 'no es json' : approve()),
+  })
+  expect(agentCalls).toHaveLength(1)
+  expect(judgePrompts).toHaveLength(2)
+  expect(judgePrompts[1]).toContain('QA response not parseable')
+  expect(stored.status).toBe('done')
+  expect(stored.retry_count).toBe(0)
+  // 10 del agente y 2 por cada llamada del juez.
+  expect(lastRun?.input_tokens).toBe(14)
+})
+
+test('juez ilegible dos veces con un check en verde termina done con nota', async () => {
+  const { agentCalls, judgePrompts, stored, lastRun } = await run({
+    task: { checks: [{ cmd: 'grep -qx ready out.txt' }] },
+    agent: writesReady,
+    judge: () => 'no es json',
+  })
+  expect(agentCalls).toHaveLength(1)
+  expect(judgePrompts).toHaveLength(2)
+  expect(stored.status).toBe('done')
+  expect(lastRun?.qa_reason).toBe('la revisión no se pudo leer')
+})
+
+test('juez ilegible y luego caído pausa aunque haya un check en verde', async () => {
+  const { stored } = await run({
+    task: { checks: [{ cmd: 'grep -qx ready out.txt' }] },
+    agent: writesReady,
+    judge: ({ call }) => {
+      if (call > 1) throw new Error('provider down')
+      return 'no es json'
+    },
+  })
+  expect(stored.status).toBe('paused')
+})
+
+test('un patrón con coincidencias no se anuncia como archivo que falta', async () => {
+  const { agentCalls } = await run({
+    task: { output: ['src/**/*.tsx'] },
+    files: { 'src/pages/Home.tsx': 'ready' },
+    agent: () => undefined,
+  })
+  expect(agentCalls[1]?.feedback).not.toContain('faltan')
+})
+
+test('juez ilegible dos veces sin checks pausa', async () => {
+  const { agentCalls, judgePrompts, stored } = await run({
+    agent: writesReady,
+    judge: () => 'no es json',
+  })
+  expect(agentCalls).toHaveLength(1)
+  expect(judgePrompts).toHaveLength(2)
+  expect(stored.status).toBe('paused')
+  expect(stored.retry_count).toBe(0)
+})
+
+test('sin cambios con todos los outputs presentes: el mensaje no inventa que falta', async () => {
+  const { agentCalls } = await run({
+    files: { 'out.txt': 'ready' },
+    agent: () => undefined,
+  })
+  expect(agentCalls[1]?.args).toContain('session-61')
+  expect(agentCalls[1]?.feedback).toContain('todos los outputs declarados existen')
+  expect(agentCalls[1]?.feedback).not.toContain('faltan')
 })

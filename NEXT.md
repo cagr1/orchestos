@@ -39,10 +39,9 @@ Cerrado 12-27: CUPO.1.1 (`4902ab1c`, `ui:gate task-repeated`), una tarea se para
 (`bbb8166a`), banco de 60 rechazos reales. PDF de evals leído entero: nuestro diseño lo contradice en cinco puntos (tabla en el spec).
 
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
-**SIGUE: CUPO.1.9, paso 4** (GO de Carlos, 12-27). Leer primero `docs/specs/CUPO.1.9.md` y `docs/done/evidence/CUPO.1/raiz-reintentos-2026-12-27.md`.
-Pasos 2, 3 y 3b hechos 12-27 (3b: diseño lo decide el usuario; lo objetivo va al ejecutor, luego al cerebro): el banco pasa de 21/60 a 48/60, con agente y juez simulados; falta verlo en una tarea real que lance Carlos.
-Paso 4: un fallo del sistema no llega al agente (`choque-de-ramas` 7, `falta-archivo` 4, `git-desaparece` 1; también el veredicto ilegible, que hoy pausa). Spec con
-`archivo:línea`, `delegate criterio`, `qa`, y medir: `bun run rejections` da 48/60 y tiene que subir. Prohibido decir "resuelto" sin ese número.
+**SIGUE: CUPO.1.9, medir con tareas reales y decidir el paso 5.** Leer `docs/specs/CUPO.1.9.md`. Pasos 1 a 4 hechos 12-27: el banco pasa de 21/60 a 59/60, con agente y juez
+simulados. Regla de Carlos: código y datos, estricto; diseño, decide el usuario. Falta lo que vale: que Carlos lance tareas reales y compararlas con `raiz-reintentos-2026-12-27.md`
+(5 de 19 a la primera; 78 % del tiempo en intentos fallidos). Si no ganan al chat libre, el chat es el camino normal y quedan solo los checks de código (falta su confirmación).
 Después: paso 5 (el chat trabaja directo; tarea solo si se pide o hay trabajo en paralelo), CUPO.1.8 (qué prueba
 falta: arranque en proyecto nuevo y web que se abre sola), el resto de CUPO.1 (`docs/specs/CUPO.1.md`) y NORTE.2.21. Luego USO.74.2 si Carlos da el GO, terminar
 `portfolio-mateo` y repetir NORTE.2.

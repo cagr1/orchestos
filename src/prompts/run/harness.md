@@ -34,6 +34,19 @@ Opinión del juez QA ({{model}}): {{reason}}
 ## qa-unavailable
 QA no pudo revisar: {{error}}
 
+## qa-format
+Tu respuesta anterior no se pudo leer: {{error}}
+Responde otra vez solo con el JSON en el formato pedido.
+
+## qa-unreadable
+la revisión no se pudo leer
+
+## absent-outputs
+faltan estos archivos declarados: {{paths}}
+
+## unchanged-outputs
+todos los outputs declarados existen, pero no hubo cambios
+
 ## verifier-unavailable
 no pude verificar: {{error}}
 

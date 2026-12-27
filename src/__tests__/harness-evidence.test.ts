@@ -376,7 +376,7 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
         const result = await callRunTask(task, dir)
         expect(result.status).toBe('paused')
         expect(result.pauseCause).toBe('exhausted')
-        expect(result.retryReason).toBe('no changes')
+        expect(result.retryReason).toStartWith('no changes: faltan estos archivos declarados: ')
         expect(outcomeSpy).not.toHaveBeenCalled()
         expect(instinctStore.getInstinct(instinct.id)!.confidence).toBe(0.82)
         await assertRowForFailure(task, result, 'no changes', 'output_missing')

@@ -81,6 +81,14 @@ Sin evidencia encontrada para fotos y diseño. Todo medido con agente y juez sim
 **Condición para el paso 5 (Carlos se plantea quitar la verificación):** tras el paso 4, tareas reales contra chat libre: aprobadas a la primera, minutos perdidos y su juicio.
 Si las tareas no ganan, el chat libre es el camino normal y quedan solo los checks de código. Falta su confirmación.
 
+## Paso 4 — un fallo del sistema no lo paga el trabajo: hecho 12-27, banco 59/60
+- **Choque de ramas:** se resuelve en la misma sesión sin gastar intento; el tercero seguido pausa con el trabajo. Corregido además un commit de merge que fallaba si el
+  agente dejaba su versión.
+- **Falta un archivo:** la primera vez vuelve a la misma sesión con los nombres de los que faltan.
+- **Juez ilegible:** se repite solo el juez, una vez. Si vuelve a fallar, con un check real en verde termina `Done · not reviewed`; sin él, pausa. Que compile (`tsc`
+  automático) no basta; esa regla no tiene test propio.
+- `git-desaparece` (1 fila) sigue sin reproducirse y no cuenta como resuelta.
+
 ## Pasos 2-3 — criterios que se siguieron
 - Spec con `archivo:línea` para el ejecutor (`criterio`); `qa` revisa el diff.
 - El juez recibe la salida de los checks y el informe del agente, no la traza entera: el PDF avisa que el contexto de más lo empeora (p. 30).

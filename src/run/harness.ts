@@ -520,7 +520,7 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
     if (tasksExist(projectRoot))
       updateTaskStatus(projectRoot, t.id, { resume: t.resume, saved_attempt: t.saved_attempt })
   }
-  const preserveAttempt = (reason: string, pause = false) => {
+  const preserveAttempt = (reason: string, pause = false, keepSession = false) => {
     reason = `${reason}${recoveryWarning ? `; ${recoveryWarning}` : ''}`
     if (pause) reason = reason.replace(/\s+/g, ' ').trim()
     if (!worktree) {
@@ -554,7 +554,7 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
       base: worktree.baseBranch,
       session_id: outcome?.cliSessionId ?? t.resume?.session_id,
     }
-    if (!pause) {
+    if (!pause && !keepSession) {
       try {
         const fork = worktreeForkPoint(worktree.path)
         if (fork && listWorktreeChanges(worktree.path, fork).length === 0) {
@@ -1451,6 +1451,16 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
       const commitBaseSha = null
       const reason = 'no changes'
       const elapsedMissing = Math.round(performance.now() - t0)
+      // Solo la primera vez vuelve a la misma sesión; la segunda seguida, sesión nueva.
+      const firstMissing =
+        taskRuns(projectRoot, t.id, opts.projectId)[0]?.failure_kind !== 'output_missing'
+      const absent = ctx.task.output.filter(
+        (path) =>
+          !hasMagic(path, { magicalBraces: true }) && !existsSync(join(ctx.effectiveRoot, path)),
+      )
+      const detail = absent.length
+        ? harnessText('absent-outputs', { paths: absent.join(', ') })
+        : harnessText('unchanged-outputs')
       const runId = insertRun({
         roles_json: rolesJson(),
         failure_kind: 'output_missing',
@@ -1503,7 +1513,11 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
         runId,
         qaVerdict: 'fail',
         qaReason: reason,
-        ...preserveAttempt(reason, missingExhausted),
+        ...preserveAttempt(
+          firstMissing ? `${reason}: ${detail}` : reason,
+          missingExhausted,
+          firstMissing,
+        ),
         filesWritten: keptPaths,
         filesBlocked: [],
         cost: {
@@ -2065,6 +2079,7 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
       if (route?.agent === qaJudge.agent && ctx.model === qaJudge.model)
         log.info('qa judge equals executor model — correlated errors risk')
       emitPhase('reviewer', qaJudge.agent, qaJudge.model)
+      let unreadable = false
       try {
         const qaWritten = [
           ...contractResult.written,
@@ -2086,8 +2101,9 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
               }
             }),
         ]
-        qa = await retryIfCliMissing(() =>
+        const judge = (formatError?: string) =>
           runQA({
+            ...(formatError ? { formatError } : {}),
             user_request: ctx.task.user_request,
             description: [
               ctx.task.description,
@@ -2109,8 +2125,25 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
             provider: qaJudge.provider,
             gateSkills: appliedGateSkills,
             ...(qaChangedPaths ? { changedPaths: qaChangedPaths } : {}),
-          }),
-        )
+          })
+        qa = await retryIfCliMissing(async () => {
+          const first = await judge()
+          if (first.invalidResponse === undefined) return first
+          // Se repite solo el juez: el agente y sus intentos no se tocan.
+          const second = await judge(first.invalidResponse)
+          unreadable = second.invalidResponse !== undefined
+          const price = (call: typeof first) =>
+            call.usd !== undefined
+              ? call.usd
+              : knownCost(call.model ?? qaJudge.model, call.inputTokens, call.outputTokens)
+          const paid = [price(first), price(second)] as const
+          return {
+            ...second,
+            inputTokens: first.inputTokens + second.inputTokens,
+            outputTokens: first.outputTokens + second.outputTokens,
+            usd: paid[0] === null || paid[1] === null ? null : paid[0] + paid[1],
+          }
+        })
       } catch (e: unknown) {
         const error = e instanceof Error ? e.message : String(e)
         qa = {
@@ -2124,6 +2157,29 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
           usd: 0,
         }
       }
+      // Los checks internos (sintaxis, asserts, web) no prueban lo que pidió la tarea.
+      const greenCheck = effectiveChecks.some(
+        (check) =>
+          !check.trusted &&
+          // Que compile no prueba lo pedido, salvo que la tarea lo declare como su check.
+          (declaredChecks.includes(check) || !/\btsc\b.*--noEmit/.test(check.cmd)) &&
+          checksResults.some(
+            (result) =>
+              result.cmd === check.cmd &&
+              result.exitCode === (check.expect_exit ?? 0) &&
+              !result.timedOut &&
+              !result.verifierFailure,
+          ),
+      )
+      if (unreadable && qa.invalidResponse !== undefined && greenCheck)
+        qa = {
+          ...qa,
+          verdict: 'skipped',
+          returns: false,
+          reason: harnessText('qa-unreadable'),
+          invalidResponse: undefined,
+          criteria: undefined,
+        }
     }
 
     if (carried.length && qa.invalidResponse === undefined)
