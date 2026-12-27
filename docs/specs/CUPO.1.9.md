@@ -31,27 +31,30 @@ El agente prueba su trabajo, pero quien decide no ve esa prueba.
 5. **La tarea deja de ser el camino por defecto:** el agente del chat hace el trabajo en su conversación, como en Orca. Una tarea aparte solo si el usuario la pide o hay
    trabajo en paralelo. Spec propio y visto bueno de Carlos sobre la pantalla antes de tocarla.
 
-## Paso 1 — banco
-Criterio: elegir la simulación más pequeña que ejercite el camino real de cada causa, sin copiar el motor en el test.
-Referencias: PDF p. 48-49 y 58-61; `repeatedFixture` en `src/__tests__/harness-worktree-resume.test.ts`.
+## Regla de cierre
+Nada se da por resuelto por explicación. Cada paso: `bun run rejections` antes y después, el escenario pasa de `test.failing` a `test`, y las cifras van al cierre. Datos, líneas de
+código, casos y límites: `docs/done/evidence/CUPO.1/raiz-reintentos-2026-12-27.md`.
 
-Datos ya extraídos: `src/run/__fixtures__/real-rejections.json` (60 filas, con `cause`). No cambies las filas ni las causas.
-Archivo nuevo `src/__tests__/real-rejections.test.ts`: un escenario por causa contra el motor real (`runTask`/`runGraph`, CLI y juez simulados, sin red ni modelos). Cada escenario
-declara cuántas filas cubre leyéndolas del JSON; un test falla si alguna fila no tiene escenario.
+## Paso 1 — banco: hecho 12-27 (`bbb8166a`), 21/60
+| Pendiente | Filas | Paso |
+|---|---|---|
+| `trabajo-malo-juicio`, `trabajo-malo-visual`: el motivo por criterio no llega | 20 | 2-3 |
+| `juez-sin-prueba` | 4 | 2 |
+| `captura-equivocada` | 2 | 3 |
+| `juez-aprueba-codigo-rechaza` | 1 | 3 |
+| `choque-de-ramas`: gasta intento | 7 | 4 |
+| `falta-archivo`: sesión nueva y sin decir cuál | 4 | 4 |
+| `git-desaparece`: sin reproducir | 1 | 4 |
 
-| Causa | Decisión correcta que se afirma |
-|---|---|
-| `juez-sin-prueba` | Los checks pasan y el agente informa del comando con código 0: el juez recibe la salida de los checks y el informe del agente |
-| `juez-aprueba-codigo-rechaza` | El juez dice pass con cita de `index.html` (no escrito) o captura por nombre relativo → la tarea termina `done` |
-| `trabajo-malo-juicio`, `trabajo-malo-visual` | El motivo de cada criterio fallido llega entero al agente en el siguiente intento |
-| `check-real`, `falta-archivo` | Vuelve al agente, misma sesión, con la salida del comando (final completo, no una frase) o los archivos que faltan |
-| `choque-de-ramas` | No gasta intento (`retry_count` igual) |
-| `entorno-no-arranca`, `criterio-imposible`, `juez-ilegible` | No llama otra vez al agente ni gasta intento |
-| `captura-equivocada` | Capturas de otra página: no rechaza el trabajo del agente |
-| `formato`, `salida-de-build` | La tarea termina `done`, con aviso |
+Los pasos 2 y 3 apuntan a 27 filas: 48/60. Es una meta, no un resultado.
 
-Lo que hoy falla se marca `test.failing` (Bun): CI queda verde, no se puede dar por resuelto sin quitar la marca, y quitarla sin arreglarlo pone CI en rojo. Lo que hoy pasa va como `test`
-normal. **Comprueba cada `test.failing`:** ejecútalo antes sin la marca y pega en el reporte el mensaje; tiene que fallar por la causa descrita, no por un error del montaje.
-Script `bun run rejections` (`scripts/rejections.ts`): imprime una línea por causa, `ok|mal  filas  causa`, y el total `N/60`; saca el resultado de esos mismos tests, no de una lista a mano.
+## Paso 2-3 — antes de escribir código
+- Spec con `archivo:línea` para el ejecutor (`criterio`); `qa` revisa el diff.
+- El juez recibe la salida de los checks y el informe del agente, no la traza entera: el PDF avisa que el contexto de más lo empeora (p. 30).
+- El informe del agente es una afirmación: si nombra un comando que decide, lo corre el sistema; no se aprueba por palabra.
+- Riesgo a vigilar: que un juez que ya no bloquea deje pasar trabajo roto. Por eso los checks sí bloquean y el banco conserva `check-real` en verde.
 
-No tocar: el motor (`src/run/*.ts` fuera de fixtures), los prompts, `PLAN.md`. Gates: `bunx tsc --noEmit`, `bun run lint`, el test nuevo (menos de 60 s).
+## Medir después de aplicar
+1. `bun run rejections`.
+2. Etiquetas de Carlos (bien/mal) sobre los 20 juicios, con su imagen si aún existe: TPR y TNR del juez. El PDF pide 100 o más por tipo de fallo (p. 13); 20 solo orienta.
+3. Tareas reales nuevas, que lanza Carlos: aprobadas a la primera y minutos en intentos fallidos, contra 5/19 y 78 %. Con pocas tareas se dice "aún no se sabe".

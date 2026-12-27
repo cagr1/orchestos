@@ -35,14 +35,17 @@ Cerrado 12-27: CUPO.1.7 (`c950064d`), leer el veredicto del juez con una frase d
 repite el mismo arreglo; lo demás está corregido o explicado. CUPO.1.8 empezado sin conclusión: hay tests de git automático; falta revisar roles vacíos,
 cambios sin guardar, `.orchestos` ignorado, y servidor más Browser.
 
+Cerrado 12-27: CUPO.1.1 (`4902ab1c`, `ui:gate task-repeated`), una tarea se para al segundo rechazo igual; frena el gasto, no quita la causa. CUPO.1.9 paso 1
+(`bbb8166a`), banco de 60 rechazos reales. PDF de evals leído entero: nuestro diseño lo contradice en cinco puntos (tabla en el spec).
+
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
-**SIGUE: CUPO.1.9** (GO de Carlos, 12-27), spec `docs/specs/CUPO.1.9.md`: la raíz de los reintentos. Paso 1 hecho: `bun run rejections` da 21/60; ese número manda,
-no una explicación. Sigue el paso 2 y el 3 (quien decide ve la prueba; el juez deja de bloquear), después el 4. El 5 (el chat trabaja directo, sin tarea por
-defecto) pide el visto bueno de Carlos sobre la pantalla. Falta que Carlos marque bien/mal unos 20 juicios de calidad. Luego CUPO.1.8 (qué prueba falta: arranque
-en proyecto nuevo y web que se abre sola). CUPO.1.1 cerrado 12-27 (`ui:gate task-repeated`). Después el resto de CUPO.1 y NORTE.2.21. Datos: `docs/done/evidence/CUPO.1/hallazgos-2026-12-27.md`. CUPO.1.7 cerrado.
-**PRIMERO, antes que todo: CUPO.1** (Carlos, 12-26: "no puede volver a pasar nunca más"). Spec `docs/specs/CUPO.1.md`: empieza por la repetición del
-caso en rojo, con CLI falso. No lanzar corridas largas, imágenes, portfolios ni consultas a Astra hasta cerrarlo; antes de algo caro, decir el gasto y
-esperar el sí. **Después:** USO.74.2 si Carlos da el GO, terminar `portfolio-mateo` y repetir NORTE.2.
+**SIGUE: CUPO.1.9, pasos 2 y 3** (GO de Carlos, 12-27). Leer primero `docs/specs/CUPO.1.9.md` y `docs/done/evidence/CUPO.1/raiz-reintentos-2026-12-27.md`.
+Raíz: el agente prueba su trabajo, pero quien decide no ve la prueba, y un juez nunca medido contra Carlos bloquea cada tarea. Escribir el spec con
+`archivo:línea`, `delegate criterio`, `qa`, y medir: `bun run rejections` da 21/60 y tiene que subir. Prohibido decir "resuelto" sin ese número.
+Después: paso 4 (un fallo del sistema no llega al agente), paso 5 (el chat trabaja directo; tarea solo si se pide o hay trabajo en paralelo), CUPO.1.8 (qué prueba
+falta: arranque en proyecto nuevo y web que se abre sola), el resto de CUPO.1 (`docs/specs/CUPO.1.md`) y NORTE.2.21. Luego USO.74.2 si Carlos da el GO, terminar
+`portfolio-mateo` y repetir NORTE.2.
+**Cupo (Carlos, 12-26):** sin corridas largas, imágenes, portfolios ni consultas a Astra hasta cerrar CUPO.1; antes de algo caro, decir el gasto y esperar el sí.
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
 **El plan sigue completo y en su orden (Carlos, 12-22).** NORTE.2 es la prueba final, con su lista en `PLAN.md`; no salta ni aplaza nada.
@@ -63,6 +66,8 @@ esperar el sí. **Después:** USO.74.2 si Carlos da el GO, terminar `portfolio-m
    NORTE.2 en vivo con Carlos. **Etapa 6:** los congelados. **Windows** (USO.91, WIN.*): cuando haya máquina.
 
 ## Decisiones pendientes
+- **CUPO.1.9, 20 juicios de calidad:** el agente se los reúne con su imagen; Carlos marca si el juez acertó.
+- **CUPO.1.9, paso 5:** cómo queda la pantalla cuando el chat trabaja sin tarea; se le enseña antes de tocarla.
 - **Límite de cupo por tarea (CUPO.1.3):** propuesto 15 puntos de la ventana de 5 h antes de preguntar. Falta su número.
 - **Deshacer cambios del chat (USO.74.2):** falta su GO para adelantarlo; sin él NORTE.2 no puede aprobar el punto 8.
 - **Gates que ya fallaban en master (visto en USO.117, sin ítem):** `uso80-phases`, `restart-mid-run`, `chat-retry-report`, `aud25-ui`, `chat-task-undo`, `task-stop`.
