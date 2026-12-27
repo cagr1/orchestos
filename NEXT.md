@@ -36,7 +36,10 @@ repite el mismo arreglo; lo demás está corregido o explicado. CUPO.1.8 empezad
 cambios sin guardar, `.orchestos` ignorado, y servidor más Browser.
 
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
-**SIGUE: CUPO.1.8** (qué prueba falta: arranque en proyecto nuevo y web que se abre sola). CUPO.1.1 cerrado 12-27 (`ui:gate task-repeated`). Después el resto de CUPO.1 y NORTE.2.21. Datos: `docs/done/evidence/CUPO.1/hallazgos-2026-12-27.md`. CUPO.1.7 cerrado.
+**SIGUE: CUPO.1.9** (GO de Carlos, 12-27), spec `docs/specs/CUPO.1.9.md`: la raíz de los reintentos. Paso 1 hecho: `bun run rejections` da 21/60; ese número manda,
+no una explicación. Sigue el paso 2 y el 3 (quien decide ve la prueba; el juez deja de bloquear), después el 4. El 5 (el chat trabaja directo, sin tarea por
+defecto) pide el visto bueno de Carlos sobre la pantalla. Falta que Carlos marque bien/mal unos 20 juicios de calidad. Luego CUPO.1.8 (qué prueba falta: arranque
+en proyecto nuevo y web que se abre sola). CUPO.1.1 cerrado 12-27 (`ui:gate task-repeated`). Después el resto de CUPO.1 y NORTE.2.21. Datos: `docs/done/evidence/CUPO.1/hallazgos-2026-12-27.md`. CUPO.1.7 cerrado.
 **PRIMERO, antes que todo: CUPO.1** (Carlos, 12-26: "no puede volver a pasar nunca más"). Spec `docs/specs/CUPO.1.md`: empieza por la repetición del
 caso en rojo, con CLI falso. No lanzar corridas largas, imágenes, portfolios ni consultas a Astra hasta cerrarlo; antes de algo caro, decir el gasto y
 esperar el sí. **Después:** USO.74.2 si Carlos da el GO, terminar `portfolio-mateo` y repetir NORTE.2.
