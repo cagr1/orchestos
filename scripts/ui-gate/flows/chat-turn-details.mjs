@@ -52,7 +52,7 @@ async function waitForComposerReady(page) {
 
 function retryReasonFromTasksYaml(projectRoot, task) {
   if (!task?.id) return undefined
-  const yaml = readFileSync(join(projectRoot, 'tasks.yaml'), 'utf8')
+  const yaml = readFileSync(join(projectRoot, '.orchestos', 'tasks.yaml'), 'utf8')
   const escapedId = task.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const block = yaml.match(
     new RegExp(`(?:^|\\n)\\s*- id:\\s*["']?${escapedId}["']?[\\s\\S]*?(?=\\n\\s*- id:|$)`, 'm'),
@@ -66,7 +66,7 @@ async function taskStatusDetail(projectRoot, task) {
   const retryReason =
     task?.retryReason ??
     task?.retry_reason ??
-    (existsSync(join(projectRoot, 'tasks.yaml'))
+    (existsSync(join(projectRoot, '.orchestos', 'tasks.yaml'))
       ? retryReasonFromTasksYaml(projectRoot, task)
       : undefined)
   return retryReason ? `status=${status}; retry_reason=${retryReason}` : `status=${status}`

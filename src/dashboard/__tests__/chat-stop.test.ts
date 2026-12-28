@@ -484,3 +484,22 @@ test(
   },
   ISOLATED_TIMEOUT_MS,
 )
+
+test(
+  'deleting a project stops only the live turns of its own chats',
+  async () => {
+    const result = await isolated(`
+    const { handleApiProjectPurge } = await import('./src/dashboard/handlers/projects.ts')
+    const { upsertProject, getProject } = await import('./src/db/projects.ts')
+    upsertProject('/tmp/gone', { stack: [] }, '')
+    const project = getProject('/tmp/gone')
+    const doomed = sessions.createChatSession({ agent: 'codex', projectId: project.id })
+    const gone = registry.registerChatTurn(doomed.id, 'turn-gone', 'codex')
+    const kept = registry.registerChatTurn(session.id, 'turn-kept', 'codex')
+    const response = handleApiProjectPurge(new URL('http://localhost/api/projects/' + project.id + '/purge'))
+    console.log(JSON.stringify({ status: response.status, gone: gone.aborted, kept: kept.aborted }))
+  `)
+    expect(result).toEqual({ status: 200, gone: true, kept: false })
+  },
+  ISOLATED_TIMEOUT_MS,
+)

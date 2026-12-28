@@ -553,6 +553,7 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
       branch: worktree.branch,
       base: worktree.baseBranch,
       session_id: outcome?.cliSessionId ?? t.resume?.session_id,
+      ...(outcome && !outcome.pauseReason ? { finished: true } : {}),
     }
     if (!pause && !keepSession) {
       try {
@@ -1061,6 +1062,14 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
         }
       }
       outcome = runOutcome
+      if (!verifyFirst && worktree && t.resume && !runOutcome.pauseReason) {
+        t.resume = {
+          ...t.resume,
+          session_id: runOutcome.cliSessionId ?? t.resume.session_id,
+          finished: true,
+        }
+        persistRecovery()
+      }
       if (runOutcome.usdUnknown) for (const message of runOutcome.log) log.info(message)
       llmResponse = {
         inputTokens: runOutcome.inputTokens,

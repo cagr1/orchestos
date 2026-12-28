@@ -518,6 +518,10 @@ for (const scenario of [
       expect(readFileSync(join(wt.path, 'out.txt'))).toEqual(witness)
       expect(calls).toHaveLength(scenario.calls)
       if (verifyFirst) expect(stored.verify_first).toBe(true)
+      // Only an executor that returned leaves work that can be verified without it.
+      if (scenario.kind === '429') expect(stored.resume?.finished).toBeUndefined()
+      if (scenario.kind === 'empty QA' || scenario.kind === 'product check')
+        expect(stored.resume?.finished).toBe(true)
       if (charges) expect(attempts).toEqual([1, 2])
       if (scenario.kind === 'missing CLI') expect(wait).toHaveBeenCalledWith(60_000)
     } finally {
@@ -1095,6 +1099,8 @@ test('NAT.5.2: an approval pause persists the worktree and reason without chargi
     expect(result.tasks[0]?.outcome).toBe('paused')
     const stored = loadTasks(root).tasks.find(({ id }) => id === task.id)
     expect(stored).toMatchObject({ retry_count: 1, retry_reason: reason })
+    expect(stored?.resume?.worktree).toBeDefined()
+    expect(stored?.resume?.finished).toBeUndefined()
     expect(stored?.resume?.worktree).toBeDefined()
     expect(readFileSync(join(stored!.resume!.worktree, 'out.txt'), 'utf8')).toBe(
       'unfinished after denial',

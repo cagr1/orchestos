@@ -1,0 +1,14 @@
+{
+  "fecha": "2026-12-28",
+  "gates": {
+    "task-stop": "4/4, producto: Resume daba por terminado un trabajo cortado a mitad",
+    "restart-mid-run": "34/34, prueba atrasada: ruta de tasks.yaml y nombre de la fila",
+    "dev-rewind": "3/3, producto: Enviar se perdía si la lista de sesiones aún cargaba (rojo sin el arreglo, verde con él)",
+    "aud25-ui": "16/16, prueba atrasada; comprueba además la fecha al pasar por la hora",
+    "shell-look": "75/75, prueba atrasada: límites de paneles y ventana de contexto",
+    "uso80-phases": "7/7, pasó sin cambios",
+    "chat-task-undo": "17/17, prueba atrasada: ruta de tasks.yaml",
+    "chat-retry-report": "prueba atrasada; ahora con ejecutor simulado, sin depender de lo que decida el modelo"
+  },
+  "caida_del_servidor": "Borrar un proyecto con un turno vivo tumbaba el panel (SQLITE_CONSTRAINT_FOREIGNKEY); visto en restart-mid-run seguido de dev-rewind"
+}

@@ -67,6 +67,18 @@ export default async function devRewind({ page, api, step, shot, cleanup }) {
     },
     { projectId, sessionId },
   )
+  // A restored session accepts a message before its session list has loaded.
+  let releaseLists
+  const listsHeld = new Promise((resolve) => {
+    releaseLists = resolve
+  })
+  await page.route(
+    (url) => url.pathname === '/api/chat/sessions' && url.searchParams.get('project') === 'none',
+    async (route) => {
+      await listsHeld
+      await route.continue().catch(() => {})
+    },
+  )
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Dev', exact: true }).click()
   await page.getByRole('button', { name: basename(projectRoot), exact: true }).click()
@@ -84,7 +96,12 @@ export default async function devRewind({ page, api, step, shot, cleanup }) {
     await page.getByRole('button', { name: 'Send message', exact: true }).click()
     await (await done).finished()
   }
-  await send('Reply only: one')
+  setTimeout(releaseLists, 3_000)
+  const accepted = page.waitForRequest(
+    (request) => request.method() === 'POST' && new URL(request.url()).pathname === '/api/chat',
+    { timeout: 20_000 },
+  )
+  await Promise.all([accepted, send('Reply only: one')])
   await send('Reply only: two')
   const editButtons = page.getByRole('button', { name: 'Edit', exact: true })
   // Actions show on hover, like Copy.

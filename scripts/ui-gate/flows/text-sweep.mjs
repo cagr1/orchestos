@@ -91,8 +91,8 @@ export default async function textSweep({ page, api, step, visible, hidden, clea
   await step('gpt-6-luna visible', await visible(luna), 'Codex cache model')
   if (!(await luna.isVisible())) return
   await luna.click()
-  await modelControl.click()
-  const medium = page.getByRole('button', { name: /^medium$/i }).first()
+  await page.locator('[data-composer-region] [data-effort-control]').last().click()
+  const medium = page.getByRole('menuitemradio', { name: /^medium$/i })
   await step('medium visible', await visible(medium), 'reasoning effort')
   if (!(await medium.isVisible())) return
   await medium.click()

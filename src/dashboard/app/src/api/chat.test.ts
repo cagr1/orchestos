@@ -12,7 +12,6 @@ import {
   sendMessage,
   sessionListQueries,
   stopChatTurn,
-  toTimestamp,
   uploadChatFile,
 } from './chat'
 
@@ -426,13 +425,6 @@ describe('chat API mapping', () => {
     }
     expect(String(calls[0]?.input)).toContain('?project=none')
     expect(new Headers(calls[0]?.init?.headers).has('x-orchestos-project-id')).toBe(false)
-  })
-
-  test('renders SQLite UTC timestamps in the browser local timezone', () => {
-    const sqliteValue = '2026-09-21 12:00:00'
-    expect(toTimestamp(sqliteValue)).toBe(
-      new Date('2026-09-21T12:00:00Z').toLocaleString([], { hour: '2-digit', minute: '2-digit' }),
-    )
   })
 
   test('loads the real console and executes a command for a session', async () => {

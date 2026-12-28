@@ -904,8 +904,8 @@ export default async function shellLook({
       .locator(`[data-resizable-aside="${side}"]:visible`)
       .evaluate((el) => el.getBoundingClientRect().width)
   for (const [side, initial, delta, min, max] of [
-    ['left', 256, 64, 200, 420],
-    ['right', 300, -80, 280, 640],
+    ['left', 256, 64, 220, 420],
+    ['right', 300, -80, 240, 640],
   ]) {
     const separator = page.locator(
       `[data-resizable-aside="${side}"] hr[aria-label^="Resize"]:visible`,
@@ -1070,7 +1070,7 @@ export default async function shellLook({
          const now = new Date().toISOString()
          const runId = crypto.randomUUID()
          db.run('INSERT INTO runs (id, project_id, prompt, task_class, model, provider, status, context_used_tokens, context_window_tokens, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-           [runId, process.argv[3], 'UI.27.2 context fixture', 'chat', 'gpt-6-luna', 'codex', 'done', 14661, 1000000, now])
+           [runId, process.argv[3], 'UI.27.2 context fixture', 'chat', 'gpt-6-luna', 'codex', 'done', 14661, 258400, now])
          db.run('INSERT INTO chat_turns (id, session_id, project_id, request_key, input_fingerprint, status, run_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
            [crypto.randomUUID(), process.argv[2], null, runId, runId, 'completed', runId, now, now])
        } finally { db.close() }`,
@@ -1127,7 +1127,7 @@ export default async function shellLook({
   await step(
     'context popover shows only compact window and percent',
     context.data?.used === 14661 &&
-      context.data?.window === 1000000 &&
+      context.data?.window === 258400 &&
       tooltipText.replace(/\s+/g, ' ').trim() === expectedTooltip &&
       !/gpt|claude|codex|medido|estimado/i.test(tooltipText) &&
       (await ring.getAttribute('title')) === null,

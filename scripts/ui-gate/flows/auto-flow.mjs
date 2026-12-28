@@ -54,8 +54,8 @@ async function startChat(page, agentName, step, visible, projectRoot) {
   await step('select gpt-6-luna', await visible(model), 'model option visible')
   if (!(await model.isVisible())) return false
   await model.click()
-  await modelControl.click()
-  const medium = page.getByRole('button', { name: /^medium$/i }).first()
+  await page.locator('[data-composer-region] [data-effort-control]').last().click()
+  const medium = page.getByRole('menuitemradio', { name: /^medium$/i })
   await step('select medium effort', await visible(medium), 'effort option visible')
   if (!(await medium.isVisible())) return false
   await medium.click()
@@ -167,7 +167,8 @@ async function inspectManualDoor({ page, step, shot, surface, projectRoot }) {
 }
 
 function taskYamlBlock(projectRoot, taskId) {
-  const tasks = yamlParse(readFileSync(join(projectRoot, 'tasks.yaml'), 'utf8'))?.tasks ?? []
+  const tasks =
+    yamlParse(readFileSync(join(projectRoot, '.orchestos', 'tasks.yaml'), 'utf8'))?.tasks ?? []
   return tasks.find((task) => task.id === taskId)
 }
 

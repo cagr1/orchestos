@@ -47,7 +47,7 @@ export default async function runsGraph({ page, api, step, note, shot, visible, 
   writeGateRoles(projectRoot)
   run('bun', ['run', join(repoRoot, 'src/cli.ts'), 'task', 'init'], projectRoot)
   writeFileSync(
-    join(projectRoot, 'tasks.yaml'),
+    join(projectRoot, '.orchestos', 'tasks.yaml'),
     yamlStringify(
       {
         version: 1,

@@ -324,8 +324,8 @@ export default async function usageBar({
   await step('Luna model visible', await visible(model), 'gpt-6-luna')
   if (!(await model.isVisible())) return
   await model.click()
-  await modelControl.click()
-  const medium = page.getByRole('button', { name: /^medium$/i }).first()
+  await page.locator('[data-composer-region] [data-effort-control]').last().click()
+  const medium = page.getByRole('menuitemradio', { name: /^medium$/i })
   await step('medium effort visible', await visible(medium), 'medium')
   if (!(await medium.isVisible())) return
   await medium.click()

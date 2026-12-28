@@ -2102,7 +2102,20 @@ export default function App() {
         )
         setProjects(nextProjects)
       }
-      if (!thread) return false
+      // Una sesión restaurada se puede escribir antes de que cargue la lista de sesiones.
+      if (!thread) {
+        const loaded = (await listSessions(currentProject.id)).find(
+          (item) => item.id === activeAgentId,
+        )
+        if (!loaded) return false
+        thread = threadsRef.current.find((item) => item.id === loaded.id) ?? loaded
+        if (thread === loaded) {
+          threadsRef.current = [loaded, ...threadsRef.current]
+          setThreads((current) =>
+            current.some((item) => item.id === loaded.id) ? current : [loaded, ...current],
+          )
+        }
+      }
       return await handleSendMessage(
         content,
         attachments,
@@ -2154,7 +2167,7 @@ export default function App() {
       id: `pending_${Date.now()}`,
       role: 'user' as const,
       content,
-      timestamp: 'Just now',
+      timestamp: new Date().toISOString(),
       attachments,
       model: activeModel,
       effort,

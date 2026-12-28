@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import type { TimelineStep, TimelineTurn } from '../../api/chat'
-import { formatDuration, formatElapsed, parseDbTime, thoughtMs } from './thinking'
+import {
+  formatDuration,
+  formatElapsed,
+  formatMessageDate,
+  parseDbTime,
+  thoughtMs,
+} from './thinking'
 
 function step(seq: number, over: Partial<TimelineStep> = {}): TimelineStep {
   return {
@@ -89,4 +95,11 @@ describe('thoughtMs', () => {
   test('resultado negativo es undefined', () => {
     expect(thoughtMs(turn([step(1)], { updatedAt: '2026-10-13 09:00:00' }))).toBeUndefined()
   })
+})
+
+test('the message date uses the day of the local time zone, not the UTC day', () => {
+  const at = new Date(parseDbTime('2026-12-29 02:30:00'))
+  expect(formatMessageDate(at, 'es', 'America/Guayaquil')).toBe('28 de Diciembre, 2026')
+  expect(formatMessageDate(at, 'es', 'UTC')).toBe('29 de Diciembre, 2026')
+  expect(formatMessageDate(at, 'en', 'America/Guayaquil')).toBe('December 28, 2026')
 })

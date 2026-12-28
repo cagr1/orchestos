@@ -409,6 +409,7 @@ describe('dashboard task commit-run (ERP.4.13)', () => {
       const resume = {
         worktree: join(root, '.orchestos/worktrees/kept'),
         branch: 'orchestos/kept/1',
+        finished: true,
       }
       updateTaskStatus(root, 'task-dirty', { resume })
       const originalSpawn = Bun.spawn
@@ -461,9 +462,15 @@ describe('dashboard task commit-run (ERP.4.13)', () => {
     }
   })
 
-  test('relanzar una tarea pausada sin resume no marca verify_first', async () => {
+  test.each([
+    ['sin resume', undefined],
+    [
+      'con el ejecutor cortado a mitad',
+      { worktree: '/tmp/kept', branch: 'orchestos/kept/1', base: 'main' },
+    ],
+  ])('relanzar una tarea pausada %s no marca verify_first', async (_name, resume) => {
     const root = fixture()
-    updateTaskStatus(root, 'task-dirty', { status: 'paused' })
+    updateTaskStatus(root, 'task-dirty', { status: 'paused', resume })
     const originalSpawn = Bun.spawn
     Bun.spawn = (() => ({ pid: 424244, exited: Promise.resolve(0) })) as unknown as typeof Bun.spawn
     try {

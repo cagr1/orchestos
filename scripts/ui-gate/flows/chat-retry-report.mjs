@@ -1,8 +1,16 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { parse, stringify } from 'yaml'
 import { run, waitLaunchSettled, waitTurnSettled, writeGateRoles } from '../lib.mjs'
 
 async function tasksFor(api, projectId) {
@@ -32,8 +40,49 @@ async function messagesFor(api, projectId, sessionId, taskId) {
   )
 }
 
-export default async function chatRetryReport({ page, api, step, shot, visible, cleanup, runDir }) {
+export default async function chatRetryReport({
+  page,
+  api,
+  step,
+  shot,
+  visible,
+  cleanup,
+  runDir,
+  restartDashboard,
+}) {
   const projectRoot = mkdtempSync(join(tmpdir(), 'orchestos-ui-erp-4-9-'))
+  // A real executor sometimes repairs broken.ts itself; this one only adds the requested line.
+  const fixture = mkdtempSync(join(tmpdir(), 'orchestos-retry-executor-'))
+  const preload = join(fixture, 'simulated-executor.ts')
+  writeFileSync(
+    preload,
+    `
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { codexEngine } from ${JSON.stringify(resolve('src/run/executors/codex.ts'))}
+import { cliChatAdapterFor } from ${JSON.stringify(resolve('src/run/executors/chat-adapters.ts'))}
+const adapter = cliChatAdapterFor('codex')!
+adapter.runRole = async (input) => ({ text: JSON.stringify({ verdict: 'pass', reason: 'simulated reviewer' }), inputTokens: 0, outputTokens: 0, model: input.model, usd: 0 })
+codexEngine.run = async (ctx) => {
+  const line = ctx.task.description.includes('sucio') ? 'export const sucio = 2' : 'export const gate = 1'
+  // Resume does not bring project fixes into the kept worktree: the executor repeats the repair.
+  const project = readFileSync(${JSON.stringify(join(projectRoot, 'broken.ts'))}, 'utf8')
+  const repair = project.includes("'x'") ? [] : [{ path: 'broken.ts', content: project }]
+  const current = readFileSync(join(ctx.effectiveRoot, 'nota.ts'), 'utf8')
+  const content = current.includes(line) ? current : current + line + '\\n'
+  return { files: [{ path: 'nota.ts', content }, ...repair], inputTokens: 0, outputTokens: 0, usd: 0, iterations: 1, costByIteration: [], log: [], finalText: 'simulated executor completed' }
+}
+`,
+  )
+  const previousOptions = process.env.BUN_OPTIONS
+  cleanup(async () => {
+    if (previousOptions === undefined) delete process.env.BUN_OPTIONS
+    else process.env.BUN_OPTIONS = previousOptions
+    await restartDashboard()
+    rmSync(fixture, { recursive: true, force: true })
+  })
+  process.env.BUN_OPTIONS = `${previousOptions ?? ''} --preload=${preload}`.trim()
+  await restartDashboard()
   writeFileSync(join(projectRoot, 'README.md'), '# ERP.4.9\n')
   writeFileSync(join(projectRoot, '.gitignore'), '.orchestos/\nnode_modules/\n')
   writeFileSync(join(projectRoot, 'nota.ts'), 'export const nota = 1\n')
@@ -68,6 +117,8 @@ export default async function chatRetryReport({ page, api, step, shot, visible, 
   const repoRoot = process.cwd()
   run('bun', ['run', join(repoRoot, 'src/cli.ts'), 'init', projectRoot], repoRoot)
   writeGateRoles(projectRoot)
+  // Manual: the task waits for Approve & Run and the orchestrator cannot relaunch it alone.
+  appendFileSync(join(projectRoot, 'orchestos.config.yaml'), 'permissionMode: manual\n')
   run('bun', ['run', join(repoRoot, 'src/cli.ts'), 'task', 'init'], projectRoot)
   run('git', ['add', '-A'], projectRoot)
   run(
@@ -116,8 +167,8 @@ export default async function chatRetryReport({ page, api, step, shot, visible, 
   await step('select gpt-6-luna', await visible(model), 'model option visible')
   if (!(await model.isVisible())) return
   await model.click()
-  await modelControl.click()
-  const medium = page.getByRole('button', { name: /^medium$/i }).first()
+  await page.locator('[data-composer-region] [data-effort-control]').last().click()
+  const medium = page.getByRole('menuitemradio', { name: /^medium$/i })
   await step('select medium effort', await visible(medium), 'effort option visible')
   if (!(await medium.isVisible())) return
   await medium.click()
@@ -172,7 +223,7 @@ export default async function chatRetryReport({ page, api, step, shot, visible, 
   }
   const composer = page.locator('textarea:visible').last()
   const heldPrompt =
-    'Modifica nota.ts para añadir al final la línea "export const gate = 1". La única ruta de salida es nota.ts.'
+    'Crea una tarea que modifique nota.ts para añadir al final la línea "export const gate = 1". La única ruta de salida es nota.ts.'
   const beforeIds = new Set((await tasksFor(api, project.id)).map((task) => task.id))
   const firstTimeline = await api(`/api/chat/sessions/${encodeURIComponent(session.id)}/timeline`, {
     headers: { 'x-orchestos-project-id': project.id },
@@ -197,7 +248,7 @@ export default async function chatRetryReport({ page, api, step, shot, visible, 
   const previousLaunchId = (await tasksFor(api, project.id)).find((item) => item.id === taskId)
     ?.launch?.id
   await page.getByRole('button', { name: /^Approve & Run$/i }).click()
-  const exhaustedLaunch = await waitLaunchSettled(
+  const stoppedLaunch = await waitLaunchSettled(
     api,
     project.id,
     taskId,
@@ -206,31 +257,24 @@ export default async function chatRetryReport({ page, api, step, shot, visible, 
   )
   await step(
     'first launch settles paused',
-    exhaustedLaunch.settled.outcome === 'interrupted',
-    JSON.stringify(exhaustedLaunch),
+    stoppedLaunch.settled.outcome === 'interrupted',
+    JSON.stringify(stoppedLaunch),
   )
-  const exhaustedTask = await waitForTask(
-    api,
-    project.id,
-    taskId,
-    (item) => item.status === 'paused' && item.retryCount === 3,
-    5 * 60_000,
-  )
-  const retryReason = exhaustedTask?.retryReason ?? ''
+  const stoppedTask = (await tasksFor(api, project.id)).find((item) => item.id === taskId)
+  const retryReason = stoppedTask?.retryReason ?? ''
   await step(
-    'first launch exhausts automatic retries on a check',
-    exhaustedTask?.status === 'paused' &&
-      exhaustedTask.retryCount === 3 &&
-      /check failed/i.test(retryReason),
-    `status=${exhaustedTask?.status ?? 'missing'} retryCount=${exhaustedTask?.retryCount ?? 'missing'} retryReason=${retryReason}`,
+    'the same failing check stops the task instead of repeating it',
+    stoppedTask?.status === 'paused' && /tsc --noEmit/.test(retryReason),
+    `status=${stoppedTask?.status ?? 'missing'} retryReason=${retryReason}`,
   )
   const failedReport = page.locator(`[data-task-id="${taskId}"][data-task-state="paused"]`)
   const reportVisible = await visible(failedReport, 60_000)
+  const foldedText = await failedReport.innerText().catch(() => '')
   if (reportVisible) await failedReport.locator('[data-task-details] > summary').click()
   const failedText = (await failedReport.innerText().catch(() => 'report not visible')).trim()
   await step(
     'failed attempt report visible without reload',
-    reportVisible && /Attempt 3\/3/.test(failedText),
+    reportVisible && /broken\.ts/.test(failedText),
     failedText,
   )
   const failedMessage = (await messagesFor(api, project.id, session.id, taskId)).at(-1)
@@ -248,12 +292,13 @@ export default async function chatRetryReport({ page, api, step, shot, visible, 
     return
   }
   await step(
-    'no uuid text',
-    reportVisible && !failedText.includes(taskId),
-    `card innerText contains id=${failedText.includes(taskId)}`,
+    'no uuid text outside Details',
+    reportVisible && !foldedText.includes(taskId),
+    foldedText,
   )
 
-  run('git', ['rm', '-q', 'broken.ts', 'tsconfig.json'], projectRoot)
+  writeFileSync(join(projectRoot, 'broken.ts'), 'const n: number = 1\nexport default n\n')
+  run('git', ['add', 'broken.ts'], projectRoot)
   run(
     'git',
     [
@@ -263,7 +308,7 @@ export default async function chatRetryReport({ page, api, step, shot, visible, 
       'user.email=ui-gate@example.invalid',
       'commit',
       '-qm',
-      'remove failing check',
+      'repair failing check',
     ],
     projectRoot,
   )
@@ -318,12 +363,12 @@ export default async function chatRetryReport({ page, api, step, shot, visible, 
     api,
     project.id,
     taskId,
-    (item) => ['pending', 'running'].includes(item.status) && item.retryCount === 0,
+    (item) => ['pending', 'running', 'done'].includes(item.status),
     30_000,
   )
   await step(
-    'Retry relaunches the exhausted task with retryCount reset',
-    ['pending', 'running'].includes(restartedTask?.status) && restartedTask?.retryCount === 0,
+    'Resume relaunches the stopped task',
+    ['pending', 'running', 'done'].includes(restartedTask?.status),
     `status=${restartedTask?.status ?? 'missing'} retryCount=${restartedTask?.retryCount ?? 'missing'}`,
   )
   const retryLaunch = await waitLaunchSettled(
@@ -346,8 +391,8 @@ export default async function chatRetryReport({ page, api, step, shot, visible, 
     10 * 60_000,
   )
   await step(
-    'Retry finishes the same task done without consuming another retry',
-    retriedTask?.status === 'done' && retriedTask.retryCount === 0,
+    'Resume finishes the same task',
+    retriedTask?.status === 'done',
     `status=${retriedTask?.status ?? 'missing'} retryCount=${retriedTask?.retryCount ?? 'missing'}`,
   )
   if (retriedTask?.status !== 'done') return
@@ -358,138 +403,43 @@ export default async function chatRetryReport({ page, api, step, shot, visible, 
     (await retriedDone.innerText().catch(() => 'report not visible')).trim(),
   )
 
-  // Tramo 2 — árbol sucio: la tarea queda pending y el hilo ofrece "Commit & Run".
+  // Tramo 2 — un archivo sin guardar en Git no bloquea la tarea ni acaba en un commit.
   writeFileSync(join(projectRoot, 'sucio.txt'), 'sin commitear\n')
-  const knownIds = new Set((await tasksFor(api, project.id)).map((item) => item.id))
-  const secondTimeline = await api(
-    `/api/chat/sessions/${encodeURIComponent(session.id)}/timeline`,
-    {
-      headers: { 'x-orchestos-project-id': project.id },
-    },
-  )
-  if (secondTimeline.status !== 200)
-    throw new Error(`Chat timeline returned HTTP ${secondTimeline.status}`)
-  const secondTurnIds = new Set(secondTimeline.data.turns.map((turn) => turn.id))
-  await composer.fill(
-    'Modifica nota.ts para añadir al final la línea "export const sucio = 2". La única ruta de salida es nota.ts.',
-  )
-  await page.locator('button[aria-label="Send message"]:visible').click()
-  const secondTurn = await waitTurnSettled(api, project.id, session.id, secondTurnIds, 180_000)
-  await checkAssistantParagraphs(2, secondTurn)
-  const secondCard = page.locator('[data-task-state="held"]').last()
-  const secondCardVisible = await visible(secondCard, 180_000)
-  await step('second held task card visible', secondCardVisible, 'held task rendered')
-  if (!secondCardVisible) return
-  const dirtyTask = (await tasksFor(api, project.id)).find(
-    (item) => item.status === 'pending' && !knownIds.has(item.id),
-  )
-  await step('second task id obtained', Boolean(dirtyTask), dirtyTask?.id ?? 'task id unavailable')
-  if (!dirtyTask) return
-  const previousDirtyLaunchId = (await tasksFor(api, project.id)).find(
-    (item) => item.id === dirtyTask.id,
-  )?.launch?.id
-  await page.getByRole('button', { name: /^Approve & Run$/i }).click()
-  const blockedLaunch = await waitLaunchSettled(
-    api,
-    project.id,
-    dirtyTask.id,
-    previousDirtyLaunchId,
-    2 * 60_000,
-  )
-  await step(
-    'dirty-tree launch settles blocked',
-    blockedLaunch.settled.outcome === 'blocked',
-    JSON.stringify(blockedLaunch),
-  )
-  const blocked = await waitForTask(
-    api,
-    project.id,
-    dirtyTask.id,
-    (item) =>
-      item.status === 'pending' &&
-      String(item.retryReason ?? '').startsWith('uncommitted changes: '),
-    2 * 60_000,
-  )
-  await step(
-    'dirty tree leaves the task pending with the uncommitted-changes reason',
-    blocked?.status === 'pending' &&
-      String(blocked.retryReason ?? '').startsWith('uncommitted changes: '),
-    `status=${blocked?.status ?? 'missing'} retryReason=${blocked?.retryReason ?? 'missing'}`,
-  )
-  if (!blocked) return
-  const dirtyCard = page.locator(`[data-task-id="${dirtyTask.id}"][data-task-state="blocked"]`)
-  const dirtyShown = await visible(dirtyCard, 60_000)
-  const fileShown = await visible(dirtyCard.getByText('sucio.txt', { exact: true }), 10_000)
-  await step(
-    'thread lists the uncommitted file without reload',
-    dirtyShown && fileShown,
-    `title=${dirtyShown} sucio.txt=${fileShown}`,
-  )
-  const dirtyApprove = page.getByRole('button', { name: /^Approve & Run$/i })
-  await step(
-    'dirty task held card is hidden',
-    (await dirtyApprove.count()) === 0,
-    `Approve & Run buttons visible=${await dirtyApprove.count()}`,
-  )
-  await shot('dirty-tree-report')
-  const commitRun = page.getByRole('button', { name: /^Commit & Run$/i })
-  if (!(await visible(commitRun))) {
-    await step('Commit & Run button visible', false, 'button missing')
-    return
+  // Written directly: this part checks the run, not whether the model creates a second task.
+  const tasksPath = join(projectRoot, '.orchestos', 'tasks.yaml')
+  const taskFile = parse(readFileSync(tasksPath, 'utf8'))
+  const dirtyTask = {
+    ...taskFile.tasks.find((item) => item.id === taskId),
+    id: 'dirty-tree',
+    title: 'Dirty tree',
+    description: 'Añade al final de nota.ts la línea export const sucio = 2',
+    status: 'pending',
+    retry_count: 0,
   }
-  const previousCommitLaunchId = (await tasksFor(api, project.id)).find(
-    (item) => item.id === dirtyTask.id,
-  )?.launch?.id
-  await commitRun.click()
-  const committedLaunch = await waitLaunchSettled(
-    api,
-    project.id,
-    dirtyTask.id,
-    previousCommitLaunchId,
-    10 * 60_000,
-  )
+  for (const field of ['resume', 'run_id', 'qa_verdict', 'repetition', 'retry_reason'])
+    delete dirtyTask[field]
+  taskFile.tasks.push(dirtyTask)
+  writeFileSync(tasksPath, stringify(taskFile))
+  const launchedDirty = await api('/api/tasks/dirty-tree/run', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-orchestos-project-id': project.id },
+    body: JSON.stringify({ sessionId: session.id }),
+  })
+  await step('second task launched', launchedDirty.ok, JSON.stringify(launchedDirty))
+  const dirtyLaunch = await waitLaunchSettled(api, project.id, dirtyTask.id, null, 2 * 60_000)
   await step(
-    'Commit & Run launch settles completed',
-    committedLaunch.settled.outcome === 'completed',
-    JSON.stringify(committedLaunch),
+    'uncommitted file does not block the task',
+    dirtyLaunch.settled.outcome === 'completed',
+    JSON.stringify(dirtyLaunch),
   )
-  const finished = await waitForTask(
-    api,
-    project.id,
-    dirtyTask.id,
-    (item) => item.status === 'done',
-    10 * 60_000,
-  )
-  const subject = execFileSync(
-    'git',
-    ['log', '--grep=chore: commit pending changes', '-1', '--format=%s'],
-    { cwd: projectRoot, encoding: 'utf8' },
-  ).trim()
   const porcelain = execFileSync('git', ['status', '--porcelain'], {
     cwd: projectRoot,
     encoding: 'utf8',
   })
   await step(
-    'Commit & Run commits the file with the dashboard message',
-    subject.startsWith('chore: commit pending changes before '),
-    subject || 'no matching commit',
-  )
-  await step(
-    'sucio.txt is no longer listed as uncommitted',
-    !porcelain.split('\n').some((line) => line.includes('sucio.txt')),
+    'the uncommitted file is kept as it was',
+    porcelain.split('\n').includes('?? sucio.txt') &&
+      readFileSync(join(projectRoot, 'sucio.txt'), 'utf8') === 'sin commitear\n',
     porcelain.trim() || 'clean',
   )
-  await step(
-    'relaunched task finishes done',
-    finished?.status === 'done',
-    finished?.status ?? 'missing',
-  )
-  if (finished?.status !== 'done') return
-  const secondDone = page.locator(`[data-task-id="${dirtyTask.id}"][data-task-state="done"]`)
-  await step(
-    'done report of the relaunched task appears without reload',
-    await visible(secondDone, 90_000),
-    (await secondDone.innerText().catch(() => 'report not visible')).trim(),
-  )
-  await shot('commit-run-report')
 }

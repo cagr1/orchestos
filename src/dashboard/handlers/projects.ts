@@ -24,6 +24,7 @@ import { ensureProject } from '../../projects/ensure.ts'
 import { excludeRuntimeArtifacts } from '../../run/git-exclude.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
 import type { ProjectRow } from '../types.ts'
+import { stopProjectChatTurns } from './chat-turn-registry.ts'
 
 export function currentBranch(root: string): string | undefined {
   try {
@@ -178,6 +179,7 @@ export function handleApiProjectDelete(url: URL): Response {
   if (!id || id.length > 128) return errorResponse('Invalid project id', 400)
   if (!getProjectById(id)) return errorResponse('Project not found', 404)
   void stopProjectPreviewProxies(id)
+  stopProjectChatTurns(id)
   return deleteProject(id) ? jsonResponse({ ok: true }) : errorResponse('Project not found', 404)
 }
 
@@ -185,6 +187,7 @@ export function handleApiProjectPurge(url: URL): Response {
   const id = decodeURIComponent(url.pathname.slice('/api/projects/'.length, -'/purge'.length))
   if (!id || id.length > 128) return errorResponse('Invalid project id', 400)
   void stopProjectPreviewProxies(id)
+  stopProjectChatTurns(id)
   return purgeProject(id) ? jsonResponse({ ok: true }) : errorResponse('Project not found', 404)
 }
 

@@ -36,6 +36,7 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     - [ ] **CUPO.1.9.4 — Lo objetivo lo decide el código.** (PDF p. 23-24) Hoy solo si el criterio se escribe como check. Medir cuántos criterios objetivos llegan al juez y convertirlos. En el chat, hecho 12-28 (`check_result`); falta esa medida en Tasks.
     - [ ] **CUPO.1.9.5 — Un juez que mire una cosa a la vez.** (PDF p. 28) Un solo juez evalúa todos los criterios. Se decide con los números de CUPO.1.9.1, no antes.
     - [ ] **CUPO.1.9.6 — Un rechazo equivocado del juez no le cuesta trabajo al agente.** (PDF p. 52) Hoy puede devolverlo hasta dos veces. Depende de CUPO.1.9.1.
+    - [ ] **CUPO.1.9.8 — Resume recoge lo que cambió en el proyecto.** Visto 12-28 en `chat-retry-report`: si la prueba fallaba por un archivo ajeno y Carlos lo arregla, Resume vuelve a fallar porque la copia preservada conserva la versión vieja. Traer la base antes de verificar; un choque se le pasa al agente, sin gastar intento.
     - [ ] **CUPO.1.9.7 — Tareas reales de Carlos contra la línea base.** 5 de 19 a la primera, 78 % del tiempo en intentos fallidos. Con esto se cierra CUPO.1.9.
     - [ ] **CUPO.1.9.8 — Aviso si dos chats editan a la vez en el mismo proyecto.** (GO 12-28) Va tras USO.74.2.
   - [ ] **CUPO.1.2 — Cada reintento empieza en un hilo limpio.**

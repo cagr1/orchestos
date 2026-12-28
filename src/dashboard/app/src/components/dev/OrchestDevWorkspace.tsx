@@ -31,6 +31,7 @@ import type {
 import { InlineMessageEditor, sendThroughComposer } from '../chat/InlineMessageEditor'
 import { RememberDialog } from '../chat/RememberDialog'
 import { AgentComposer, type CliId } from '../common/AgentComposer'
+import { MessageTime } from '../common/MessageTime'
 import { ApprovalRequests } from '../thread/ApprovalRequests'
 import { answerCopyText, answerText } from '../thread/activity'
 import { CutReportCard, cutContinuation } from '../thread/CutReportCard'
@@ -769,7 +770,6 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
         : answerCopyText(fullAssistantMessage, visibleAssistantMessage),
     )
     const assistantTimestamp = exchange.assistantMessage?.createdAt
-    const parsedAssistantTime = assistantTimestamp ? parseDbTime(assistantTimestamp) : Number.NaN
     return (
       <div key={exchange.id} className="space-y-3 pt-2">
         {/* USER MESSAGE: no avatar, no "You" label; time only on hover */}
@@ -779,10 +779,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
               from="user"
               layout={false}
               className="max-w-2xl select-text"
-              time={new Date(visibleUserMessage.createdAt).toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
+              time={<MessageTime at={visibleUserMessage.createdAt} />}
               actions={
                 exchangeUserMessage && visibleUserMessage === exchangeUserMessage ? (
                   <>
@@ -1051,14 +1048,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
         {hasRealTurn && (visibleAssistantMessage || exchange.assistantMessage?.stopped) && (
           <ChatMessage
             from="assistant"
-            time={
-              Number.isFinite(parsedAssistantTime)
-                ? new Date(parsedAssistantTime).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })
-                : undefined
-            }
+            time={assistantTimestamp ? <MessageTime at={assistantTimestamp} /> : undefined}
             layout={false}
             data-dev-assistant-message
             data-turn-id={exchange.assistantMessage?.turnId ?? undefined}

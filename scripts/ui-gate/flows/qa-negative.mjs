@@ -106,7 +106,7 @@ export default async function qaNegative({ page, api, step, shot, visible, clean
   writeGateRoles(projectRoot)
   run('bun', ['run', join(repoRoot, 'src/cli.ts'), 'task', 'init'], projectRoot)
   writeFileSync(
-    join(projectRoot, 'tasks.yaml'),
+    join(projectRoot, '.orchestos', 'tasks.yaml'),
     yamlStringify(
       {
         version: 1,

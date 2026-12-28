@@ -85,7 +85,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   run('bun', ['run', join(repoRoot, 'src/cli.ts'), 'init', projectRoot], repoRoot)
   run('bun', ['run', join(repoRoot, 'src/cli.ts'), 'task', 'init'], projectRoot)
   writeFileSync(
-    join(projectRoot, 'tasks.yaml'),
+    join(projectRoot, '.orchestos', 'tasks.yaml'),
     yamlStringify({
       version: 1,
       project: 'model-routing-gate',

@@ -11,6 +11,7 @@ export default async function aud25Ui({
   api,
   step,
   shot,
+  visible,
   cleanup,
   databasePath,
   expectHttpError,
@@ -129,6 +130,25 @@ export default async function aud25Ui({
   }
   await dev()
   await page.getByText('AUD25 completed', { exact: true }).waitFor()
+  const today = new Date().toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  })
+  for (const text of ['AUD25 tools', 'AUD25 completed']) {
+    await page
+      .locator('[data-dev-assistant-message], .group')
+      .getByText(text, { exact: true })
+      .last()
+      .hover()
+    const time = page.locator('time:visible').nth(text === 'AUD25 tools' ? 0 : 1)
+    await time.hover()
+    const date = page.getByRole('tooltip').filter({ hasText: today })
+    await step(`Message time shows its full date: ${text}`, await visible(date), today)
+    await shot(`message-date-${text === 'AUD25 tools' ? 'user' : 'agent'}`)
+    await page.mouse.move(0, 0)
+  }
+  await page.locator('[data-turn-activity] > [data-turn-toggle]').click()
   const read = page.getByRole('button').filter({ hasText: /read\s*5 files/i })
   await read.click()
   await step(
@@ -168,6 +188,7 @@ export default async function aud25Ui({
   await dev()
 
   // 7: the ancestor does not match the name; content mode matches text absent from the name.
+  await page.getByRole('tab', { name: 'Files', exact: true }).click()
   const search = page.getByPlaceholder('Find files', { exact: true })
   await search.fill('needle')
   const needle = page.locator('[data-explorer-file="parent/needle.txt"]')

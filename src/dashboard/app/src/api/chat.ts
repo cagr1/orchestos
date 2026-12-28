@@ -334,13 +334,6 @@ function jsonInit(method: string, body: unknown): RequestInit {
   }
 }
 
-export function toTimestamp(value: string): string {
-  const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(value)
-    ? `${value.replace(' ', 'T')}Z`
-    : value
-  return new Date(normalized).toLocaleString([], { hour: '2-digit', minute: '2-digit' })
-}
-
 export function mapMessage(row: ChatMessageRow): ChatMessage {
   return {
     documents: row.documents,
@@ -353,7 +346,7 @@ export function mapMessage(row: ChatMessageRow): ChatMessage {
     content: row.content,
     stopped: row.stopped,
     turnId: row.turnId ?? undefined,
-    timestamp: toTimestamp(row.createdAt),
+    timestamp: row.createdAt,
     model: row.model ?? undefined,
     taskHeld: row.taskHeld || undefined,
     taskReport: row.taskReport,

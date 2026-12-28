@@ -189,7 +189,7 @@ export default async function chatTaskUndoFlow({ page, api, step, shot, visible,
   )
   if (!created) return
   const definition = (
-    yamlParse(readFileSync(join(projectRoot, 'tasks.yaml'), 'utf8'))?.tasks ?? []
+    yamlParse(readFileSync(join(projectRoot, '.orchestos', 'tasks.yaml'), 'utf8'))?.tasks ?? []
   ).find((task) => task.id === created.id)
   const output = Array.isArray(definition?.output) ? definition.output : []
   await step(

@@ -74,6 +74,12 @@ export function stopActiveChatTurn(sessionId: string): boolean {
   return turn ? stopChatTurn(sessionId, turn.turnId) : false
 }
 
+/** Deleting a project takes its sessions: their agents stop first, or they keep writing to nothing. */
+export function stopProjectChatTurns(projectId: string): void {
+  for (const [sessionId, turn] of activeTurns)
+    if (getChatSession(sessionId)?.project_id === projectId) stopChatTurn(sessionId, turn.turnId)
+}
+
 export function unregisterChatTurn(sessionId: string, turnId: string): void {
   if (activeTurns.get(sessionId)?.turnId === turnId) activeTurns.delete(sessionId)
 }

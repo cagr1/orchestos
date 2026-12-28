@@ -25,6 +25,7 @@ import type { useUserProfile } from '../../hooks/useUserProfile'
 import { writeComposerDraft } from '../../lib/composer-drafts'
 import type { ChatAttachment, ChatThread, SessionStatus, TaskItem } from '../../types/orchestos'
 import { AgentComposer, type CliId } from '../common/AgentComposer'
+import { MessageTime } from '../common/MessageTime'
 import { visibleFeedback } from '../dev/design-feedback'
 import { answerCopyText, answerText, turnOffersOpenDev } from '../thread/activity'
 import {
@@ -498,7 +499,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                           <ChatMessage
                             key={msg.id}
                             from="user"
-                            time={msg.timestamp}
+                            time={<MessageTime at={msg.timestamp} />}
                             {...sentMotionProps(entranceOf(msg.id))}
                             data-entered={entranceOf(msg.id)}
                             layout={false}
@@ -622,7 +623,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                           from="assistant"
                           data-turn-id={msg.turnId}
                           data-settled={msg.turnId ? msg.settled?.outcome : undefined}
-                          time={msg.timestamp}
+                          time={<MessageTime at={msg.timestamp} />}
                           {...motionProps(entranceOf(msg.id))}
                           data-entered={entranceOf(msg.id)}
                           layout={false}

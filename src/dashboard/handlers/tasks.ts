@@ -858,7 +858,11 @@ async function launchTask(
         if (!launch.diagnosis && !launch.accept) task.review_round = undefined
       }
       // Con método nuevo trabaja el ejecutor: verificar lo preservado repetiría el mismo rechazo.
-      task.verify_first = task.resume && !launch.diagnosis ? true : undefined
+      // Un ejecutor cortado a mitad sigue trabajando: su parcial podría pasar por terminado.
+      task.verify_first =
+        task.resume && !launch.diagnosis && (task.resume.finished || launch.accept)
+          ? true
+          : undefined
     }
     if (clarification) {
       task.description = `${task.description}\n\nUser clarification: ${clarification}`

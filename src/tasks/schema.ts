@@ -190,7 +190,14 @@ export interface Task {
   review_round?: 1 | 2
   /** The orchestrator dismissed the reviewer's objection: verify with checks only. Holds its cause. */
   accept_work?: string
-  resume?: { worktree: string; branch: string; base?: string; session_id?: string }
+  resume?: {
+    worktree: string
+    branch: string
+    base?: string
+    session_id?: string
+    /** The executor returned; without it the preserved work may be half done. */
+    finished?: boolean
+  }
   qa_verdict?: 'pass' | 'fail' | 'skipped'
   run_id?: string // last SQLite run id
   repetition?: RepetitionState
@@ -297,11 +304,14 @@ function validateResume(value: unknown, err: (msg: string) => never): Task['resu
     (typeof resume.session_id !== 'string' || !resume.session_id.trim())
   )
     err('invalid resume.session_id')
+  if (resume.finished !== undefined && typeof resume.finished !== 'boolean')
+    err('invalid resume.finished')
   return {
     worktree: resume.worktree as string,
     branch: resume.branch as string,
     base: resume.base as string | undefined,
     session_id: resume.session_id as string | undefined,
+    ...(resume.finished ? { finished: true } : {}),
   }
 }
 

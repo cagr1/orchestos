@@ -1416,6 +1416,8 @@ async function handleApiChat(
       collectEscapeReport(escapeReportFromStep(step))
       collectSessionMessage(messageSessionProposalFromStep(step))
       if (!activeTurnId || !session) return
+      // A step can still arrive from the CLI after its project was deleted with the session.
+      if (signal?.aborted && !getChatSession(session.id)) return
       trackChatTurnSubagent(session.id, activeTurnId, step)
       const related = step.toolUseId ? activeToolMeta.get(step.toolUseId) : undefined
       if (step.type === 'tool_use' && step.toolUseId && step.label !== 'tool_result') {
@@ -2681,7 +2683,9 @@ async function handleApiChat(
     }
     if (!session || !activeTurnId) throw error
     if (session.agent === 'claude') clearClaudeChatSession(session.id)
-    if (getTurn(activeTurnId)?.status === 'interrupted') {
+    // Deleting the project deletes the turn: there is nothing left to record.
+    const cancelled = getTurn(activeTurnId)
+    if (!cancelled || cancelled.status === 'interrupted') {
       clearLiveText(session.id, activeTurnId)
       return turnJsonResponse({ interrupted: true })
     }
