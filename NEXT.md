@@ -6,6 +6,7 @@ Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`. Vers
 
 ## Rumbo
 **SIGUE: CUPO.1.9.9.** Primero se cierra todo el núcleo en Mac; Windows y el ERP van al final (Carlos, 12-28). Intención: `PRODUCT.md`.
+Cerrado 12-28: CUPO.1.2 (`c901f414`), CUPO.1.3 y 1.5 (`41b476e9`), poda de documentos (`dc94e40d`).
 - Nada nuevo hasta cerrar `PLAN.md` (12-16): solo entra lo que nace de un ítem en curso o una regresión; lo demás, a `IDEAS.md`.
 - Debe servir para cualquier lenguaje, no solo .NET.
 - Sin límite de cupo por tarea: se evita gastar en repetir. Antes de algo caro (corridas largas, imágenes, portfolios, Astra), decir el gasto y esperar el sí.
