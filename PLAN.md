@@ -33,7 +33,7 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     - [ ] **CUPO.1.9.1 — Medir al juez contra Carlos.** (PDF p. 26-27) Carlos marca bien/mal los 10 juicios que se pueden juzgar; sale TPR y TNR. Diez orientan; se suman los nuevos.
     - [ ] **CUPO.1.9.2 — Saber en qué paso fallan las tareas.** (PDF p. 60-61) Matriz de transición con las corridas guardadas: último paso bueno → primer fallo. Decide qué se arregla después.
     - [ ] **CUPO.1.9.3 — 30 fallos reales revisados por Carlos.** (PDF p. 8-9) Lleva 9; se anota el primer fallo de cada uno, no la causa que suponga el agente.
-    - [ ] **CUPO.1.9.4 — Lo objetivo lo decide el código.** (PDF p. 23-24) Hoy solo si el criterio se escribe como check. Medir cuántos criterios objetivos llegan al juez y convertirlos. .NET: motor hecho 12-28; falta el turno real.
+    - [ ] **CUPO.1.9.4 — Lo objetivo lo decide el código.** (PDF p. 23-24) Hoy solo si el criterio se escribe como check. Medir cuántos criterios objetivos llegan al juez y convertirlos. Para cualquier lenguaje (Carlos, 12-28): falta ejecutar la prueba que declara el agente.
     - [ ] **CUPO.1.9.5 — Un juez que mire una cosa a la vez.** (PDF p. 28) Un solo juez evalúa todos los criterios. Se decide con los números de CUPO.1.9.1, no antes.
     - [ ] **CUPO.1.9.6 — Un rechazo equivocado del juez no le cuesta trabajo al agente.** (PDF p. 52) Hoy puede devolverlo hasta dos veces. Depende de CUPO.1.9.1.
     - [ ] **CUPO.1.9.7 — Tareas reales de Carlos contra la línea base.** 5 de 19 a la primera, 78 % del tiempo en intentos fallidos. Con esto se cierra CUPO.1.9.

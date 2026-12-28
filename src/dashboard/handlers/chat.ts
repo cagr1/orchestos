@@ -139,7 +139,7 @@ import { cliChatAdapterFor } from '../../run/executors/chat-adapters.ts'
 import { type CliNotice, cliFailureNotice } from '../../run/executors/cli-failure.ts'
 import { readCliHealth } from '../../run/executors/cli-health.ts'
 import { CLAUDE_CHAT_TOOLS } from '../../run/executors/external.ts'
-import type { ExecutorStepEvent } from '../../run/executors/step-event.ts'
+import { type ExecutorStepEvent, stepCommand } from '../../run/executors/step-event.ts'
 import { taskEngineForCli } from '../../run/executors/task-engines.ts'
 import { PathPolicyError, realRoot, resolveProjectPath } from '../../run/path-policy.ts'
 import { MAX_RETRIES } from '../../run/qa.ts'
@@ -1391,7 +1391,7 @@ async function handleApiChat(
       }
       if (proposal.ok) sessionMessageProposal = proposal
     }
-    const activeToolMeta = new Map<string, { tool: string; target?: string }>()
+    const activeToolMeta = new Map<string, { tool: string; target?: string; command?: string }>()
     const persistChatStep = (step: ExecutorStepEvent): void => {
       if (signal?.aborted) return
       if (step.notice)
@@ -1418,10 +1418,14 @@ async function handleApiChat(
       trackChatTurnSubagent(session.id, activeTurnId, step)
       const related = step.toolUseId ? activeToolMeta.get(step.toolUseId) : undefined
       if (step.type === 'tool_use' && step.toolUseId && step.label !== 'tool_result') {
-        activeToolMeta.set(step.toolUseId, { tool: step.label, target: step.target })
+        activeToolMeta.set(step.toolUseId, {
+          tool: step.label,
+          target: step.target,
+          command: stepCommand(step),
+        })
         return
       }
-      const detail = step.detail
+      const detail = step.detail ?? related?.command
       if (step.type === 'text' && !detail?.trim()) return
       if (step.type === 'text' && detail) replaceLiveText(session.id, activeTurnId, detail)
       insertChatTurnStep({

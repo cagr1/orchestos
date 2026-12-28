@@ -148,7 +148,21 @@ Antes: `verify_project` respondía `Verification denied: no "test" script` y la 
 - Límites: un solo nodo de compilación y 120 s; sin medir con una solución grande. Si `package.json` tiene script `test`, gana ese y .NET no se comprueba.
 - `qa` (gpt-6.2-sol): 8 hallazgos. Corregidos 4 (cero pruebas y SDK ausente en la vía delegada, solución ajena al cambio, nombre del fallo perdido al
   recortar), 3 descartados y el puerto que se abre durante la prueba queda como límite.
-- **Falta para cerrar:** un turno real del chat en .NET y ligar cada prueba a la versión del código que comprobó.
+- **Falta para cerrar:** ligar cada prueba a la versión del código que comprobó (ver «Cualquier lenguaje»).
+
+#### Cualquier lenguaje (Carlos, 12-28: "indistinto del lenguaje de programación")
+
+No se escribe un adaptador por lenguaje; el de .NET se queda y no se amplía. El agente ya sabe probar su proyecto; OrchestOS observa lo que ejecutó
+de verdad (comando, resultado, salida) y no depende de su relato.
+- Hallazgo: los 134 pasos `Bash` de Claude guardados tenían salida y ok/fallo, pero ninguno el comando (`chat.ts` lo descartaba al unirlo con su
+  resultado). Corregido con `stepCommand`.
+- Turno real 12-28 (Opus 5.6, proyecto Python temporal, 14 s, sin tareas): corrigió la regla, añadió 2 pruebas y el comando quedó guardado, igual que
+  las fotos del proyecto antes y después (`chat_turn_checkpoints`).
+- **Refutado por ese turno:** deducir el veredicto de los comandos ejecutados. El agente probó, editó, volvió a probar y mostró el diff en un solo
+  `Bash`: el ok es del comando entero y no hay un «después del último cambio» visible.
+- Propuesta, sin hacer: al terminar, el agente declara el comando que lo demuestra; OrchestOS lo ejecuta una vez sobre el estado final, sin tokens, y
+  guarda comando, código de salida, salida y foto comprobada. Sin comando declarado, sin verificar. Si la foto cambia, queda como historial. Falta
+  decidir la pantalla con Carlos.
 
 ### 2. Comparar el resultado real (CUPO.1.9.7)
 

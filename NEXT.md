@@ -7,8 +7,10 @@ y git. Lo lee el arranque (`bun run next`). Sin trampas: una que se repite se vu
 ## Rumbo
 **CUPO.1.9 · GO de Carlos, 12-28**
 
-**SIGUE: CUPO.1.9.4**, motor hecho 12-28 (chat y Tasks comprueban .NET igual); falta un turno real del chat y ligar cada prueba a su versión del código.
-Para CUPO.1.9.7 Carlos debe dar la ruta del ERP y un cambio pendiente; este Mac no tiene SDK de .NET. Leer [la intención](PRODUCT.md#rumbo-acordado-con-carlos--28-de-diciembre-de-2026) y
+**SIGUE: CUPO.1.9.4**, motor hecho 12-28 (chat y Tasks comprueban .NET igual); turno real visto en Python; falta que OrchestOS ejecute la
+prueba que declara el agente (spec, «Cualquier lenguaje») y el sí de Carlos a la pantalla.
+**Carlos, 12-28:** debe servir para cualquier lenguaje, no solo .NET; primero se quita lo que estorba en OrchestOS y después se prueba en el ERP (está en
+su Windows). Orden propuesto: evidencia de lo ejecutado en el chat → gates rojos en master → CUPO.1.2–1.5 → Windows (WIN.6d, WIN.1) → CUPO.1.9.7. Leer [la intención](PRODUCT.md#rumbo-acordado-con-carlos--28-de-diciembre-de-2026) y
 [el piloto](docs/specs/CUPO.1.9.md#piloto-de-entrega-en-erp-net). Primero demostrar en un proyecto .NET aislado
 qué prueba el chat al terminar. Después CUPO.1.9.7, comparar un cambio real con Tasks y el CLI directo.
 Antes de cada punto consultar documentación primaria vigente y registrar fuente, decisión y contraprueba en el spec.

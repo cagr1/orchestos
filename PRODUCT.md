@@ -16,7 +16,8 @@ PRODUCT, LIMITATIONS de 2026-11): `docs/done/producto-2026-11/`.
 ## Rumbo acordado con Carlos · 28 de diciembre de 2026
 
 **Pido un resultado, dejo trabajar al equipo y puedo comprobar qué me entrega, qué queda incierto y cómo recuperar mi trabajo.**
-El primer hito es completar un cambio real en un módulo existente de ERP .NET bajo supervisión. Una web sigue siendo
+El primer hito es completar un cambio real en un módulo existente bajo supervisión, sea cual sea su lenguaje. El ERP de Carlos (.NET, en Windows) lo
+pone a prueba después de quitar lo que estorba en OrchestOS (Carlos, 12-28). Una web sigue siendo
 un caso de uso. Una captura bonita o una suite verde por sí solas no demuestran que el módulo cumpla su función.
 
 ### Qué conservar, cambiar y retirar

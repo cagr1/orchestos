@@ -1,4 +1,6 @@
+import { parseJson, z } from '../../boundary/index.ts'
 import { mcpResultText } from '../../boundary/mcp-result.ts'
+import { redactSensitive } from '../../security/secrets.ts'
 import type { CliNotice } from './cli-failure.ts'
 import { claudeFailureKind, cliFailureNotice } from './cli-failure.ts'
 
@@ -115,6 +117,13 @@ export function readonlyCommandTarget(label: string, args: unknown): string | un
   return Array.isArray(argv) && argv.every((a) => typeof a === 'string')
     ? argv.join(' ')
     : undefined
+}
+
+/** Texto del comando que pide una llamada, para guardarlo junto a su resultado. */
+export function stepCommand(step: ExecutorStepEvent): string | undefined {
+  if (step.type !== 'tool_use' || !step.detail?.startsWith('{')) return undefined
+  const input = parseJson(z.object({ command: z.string() }).passthrough(), step.detail)
+  return input.ok ? redactSensitive(input.data.command) : undefined
 }
 
 export function claudeEventToStep(raw: unknown): ExecutorStepEvent[] {

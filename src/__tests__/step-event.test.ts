@@ -9,7 +9,30 @@ import {
   claudeEventToTextDelta,
   codexEventToStep,
   opencodeEventToStep,
+  stepCommand,
 } from '../run/executors/step-event.ts'
+
+describe('stepCommand', () => {
+  const call = (name: string, input: unknown) => {
+    const [step] = claudeEventToStep({
+      type: 'assistant',
+      message: { content: [{ type: 'tool_use', id: 'a', name, input }] },
+    })
+    if (!step) throw new Error('sin paso')
+    return stepCommand(step)
+  }
+  it('conserva el comando de cualquier lenguaje y oculta secretos', () => {
+    for (const command of ['mvn -q test', 'python3 -m pytest', 'cargo test', 'go test ./...'])
+      expect(call('Bash', { command })).toBe(command)
+    expect(call('Bash', { command: 'API_TOKEN=abcdefghijklmnop1234 make test' })).not.toContain(
+      'abcdefghijklmnop1234',
+    )
+  })
+  it('una llamada sin comando no inventa uno', () => {
+    expect(call('Read', { file_path: '/a' })).toBeUndefined()
+    expect(call('Bash', undefined)).toBeUndefined()
+  })
+})
 
 describe('claudeEventToTextDelta', () => {
   it('returns the text delta', () => {
