@@ -3,6 +3,8 @@ import { lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   renderDeltaChanged,
+  renderDeltaFilesRedone,
+  renderDeltaFilesUndone,
   renderDeltaGitChanges,
   renderDeltaGitCommits,
   renderDeltaLastTurn,
@@ -294,6 +296,25 @@ export function gitDelta(next: GitChanges): string {
     for (const change of next.worktreeChanges) out.push(`  ${change}`)
   }
   return out.join('\n')
+}
+
+export interface FileNotice {
+  action: 'undo' | 'redo'
+  paths: string[]
+}
+
+const MAX_NOTICE_PATHS = 20
+
+/** USO.74.2 — Undo/Redo del usuario: va con el siguiente mensaje, igual para cualquier motor. */
+export function fileNoticeUpdate(notices: readonly FileNotice[]): string {
+  if (!notices.length) return ''
+  const lines = notices.map(({ action, paths }) => {
+    const shown = paths.slice(0, MAX_NOTICE_PATHS).map(displayPath)
+    if (paths.length > MAX_NOTICE_PATHS) shown.push(`+${paths.length - MAX_NOTICE_PATHS} more`)
+    const render = action === 'undo' ? renderDeltaFilesUndone : renderDeltaFilesRedone
+    return render(shown.join(', '))
+  })
+  return `<orchestos-context-update>\n${lines.join('\n')}\n</orchestos-context-update>\n\n`
 }
 
 export function contextDelta(

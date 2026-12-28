@@ -1594,3 +1594,13 @@ Movidos desde `PLAN.md` el 2026-12-15.
   Gate en vivo: navegador real, `ui:gate settings-shell` 35/35 — `docs/done/evidence/USO.120-health.png`, `USO.120-reset.png`. Suite 4403/0.
   Límites: `ui:gate shell-look` falla en "left separator" igual que en master. Una tarea suelta con `executor: openrouter` corre por API sin mostrar Executor.
   Ejecutado por: claude-opus-5-6 · qa (Codex): 6 hallazgos, 4 corregidos, 1 aprobado por Carlos (permiso de las viejas), 1 anotado como límite
+
+- [x] **USO.74.2 — Deshacer los archivos que cambió una respuesta del chat.** (Cerrado 2026-12-28; GO y pantalla de Carlos ese día) Foto del proyecto en git antes y después de
+  cada respuesta, sin tocar índice, HEAD ni ramas. Undo devuelve solo los archivos de esa respuesta y las posteriores; antes guarda una copia (30 días). Redo mientras no haya otro
+  mensaje. Avisa si editaste después, se bloquea si otro chat del proyecto responde y el agente se entera en el siguiente mensaje. Al editar un mensaje: `Keep changes` o `Undo changes`.
+  Gate en vivo: Claude real, Undo y Redo byte a byte con cambios previos sin commitear — `docs/done/evidence/USO.74.2-live.json`; `ui:gate chat-undo` 10/10, capturas `USO.74.2-row.png`
+  y `USO.74.2-dialog.png`.
+  Texto visible: `N files changed`, `N files restored`, `Undo`, `Redo`, `Undo changes from this reply?`, `edited later`, `restored`, `deleted`, `File changes`, `Keep changes`, `Undo changes` — es lo que Carlos aprobó.
+  Límites: sin git no hay Undo; no cubre ignorados, tareas aparte ni efectos fuera del proyecto; lo que el usuario edita durante la respuesta cuenta como de ella. Repo con LFS y además
+  `autocrlf`/`eol`: un cambio solo de fin de línea no se ve. La fila no tiene captura en la vista Chat.
+  Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 (spec, permisos y verificación) · qa (Codex), dos pasadas: 11 hallazgos, 6 corregidos, 5 descartados o anotados como límite

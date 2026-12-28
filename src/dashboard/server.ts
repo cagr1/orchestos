@@ -44,6 +44,7 @@ import {
   handleApiChatActivity,
   handleApiChatDocument,
   handleApiChatSessionArchive,
+  handleApiChatSessionChanges,
   handleApiChatSessionCliCommand,
   handleApiChatSessionConsole,
   handleApiChatSessionContext,
@@ -51,6 +52,7 @@ import {
   handleApiChatSessionExec,
   handleApiChatSessionMessages,
   handleApiChatSessionPatch,
+  handleApiChatSessionRestoreChanges,
   handleApiChatSessionRewind,
   handleApiChatSessionStop,
   handleApiChatSessionsCreate,
@@ -777,6 +779,12 @@ export async function route(
   }
   if (method === 'POST' && /^\/api\/chat\/sessions\/[^/]+\/rewind$/.test(url.pathname)) {
     return handleApiChatSessionRewind(req, url)
+  }
+  if (method === 'GET' && /^\/api\/chat\/sessions\/[^/]+\/changes$/.test(url.pathname)) {
+    return handleApiChatSessionChanges(req, url)
+  }
+  if (method === 'POST' && /^\/api\/chat\/sessions\/[^/]+\/(undo|redo)$/.test(url.pathname)) {
+    return handleApiChatSessionRestoreChanges(req, url)
   }
   if (method === 'GET' && url.pathname.match(/^\/api\/chat\/sessions\/[^/]+\/messages$/)) {
     return handleApiChatSessionMessages(url)

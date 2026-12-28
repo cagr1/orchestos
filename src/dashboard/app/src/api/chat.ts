@@ -46,7 +46,25 @@ export interface ChatActivityRow {
   approvals?: string[]
 }
 
+export interface TurnChanges {
+  files: number
+  state: 'applied' | 'undone'
+  canRedo: boolean
+}
+
+export interface FileChange {
+  path: string
+  effect: 'restore' | 'delete' | 'recreate'
+  editedLater: boolean
+}
+
+export interface FileChangesPreview {
+  files: FileChange[]
+  fingerprint: string
+}
+
 export interface ChatMessageRow {
+  changes?: TurnChanges
   origin?: 'task-event'
   sessionMessage?: {
     id: string
@@ -318,6 +336,7 @@ export function toTimestamp(value: string): string {
 export function mapMessage(row: ChatMessageRow): ChatMessage {
   return {
     documents: row.documents,
+    changes: row.changes,
     sessionMessage: row.sessionMessage,
     id: String(row.id),
     taskId: row.taskId ?? undefined,
@@ -487,13 +506,47 @@ export function rewindSession(
   sessionId: string,
   messageId: number,
   projectId: string | null,
+  files?: { restoreFiles: true; fingerprint: string },
 ): Promise<{ content: string }> {
   return request(
     scopedSessionPath(`/api/chat/sessions/${encodeURIComponent(sessionId)}/rewind`, projectId),
     {
       method: 'POST',
       headers: { ...sessionScope(projectId).headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messageId }),
+      body: JSON.stringify({ messageId, ...files }),
+    },
+  )
+}
+
+export function getFileChanges(
+  sessionId: string,
+  projectId: string | null,
+  turnId: string,
+  action: 'undo' | 'redo',
+): Promise<FileChangesPreview> {
+  const query = new URLSearchParams({ turn: turnId, action })
+  return request(
+    scopedSessionPath(
+      `/api/chat/sessions/${encodeURIComponent(sessionId)}/changes?${query}`,
+      projectId,
+    ),
+    { headers: sessionScope(projectId).headers },
+  )
+}
+
+export function restoreFileChanges(
+  sessionId: string,
+  projectId: string | null,
+  turnId: string,
+  action: 'undo' | 'redo',
+  fingerprint: string,
+): Promise<{ files: number }> {
+  return request(
+    scopedSessionPath(`/api/chat/sessions/${encodeURIComponent(sessionId)}/${action}`, projectId),
+    {
+      method: 'POST',
+      headers: { ...sessionScope(projectId).headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ turnId, fingerprint }),
     },
   )
 }

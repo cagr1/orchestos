@@ -7,6 +7,13 @@ import {
   removeChatDirectory,
   resolveChatDocument,
 } from '../../chat/documents.ts'
+import {
+  CheckpointError,
+  previewChanges,
+  restoreChanges,
+  sessionTurnChanges,
+  type TurnChanges,
+} from '../../chat/turn-checkpoints.ts'
 import { loadOrcheConfig } from '../../config/load.ts'
 import { hasChatFollowupWork } from '../../db/chat-followups.ts'
 import {
@@ -23,6 +30,7 @@ import {
   listChatMessages,
   listChatSessions,
   restoreChatSession,
+  rewindTargetTurn,
   rewindToUserMessage,
   type TaskReportData,
   updateChatSession,
@@ -121,6 +129,23 @@ function withReviewState(report: TaskReportData): TaskReportData {
   return run && runUnreviewed(run) ? { ...report, unreviewed: true } : report
 }
 
+/** Los mensajes de la sesión; el último del asistente de cada turno con cambios lleva `changes`. */
+function sessionMessageRows(sessionId: string): ChatMessageRow[] {
+  const changes = sessionTurnChanges(sessionId)
+  const rows = listChatMessages(sessionId)
+  const owner = new Map<number, TurnChanges>()
+  for (const row of [...rows].reverse()) {
+    const found = row.turn_id ? changes.get(row.turn_id) : undefined
+    if (!found || row.role !== 'assistant' || row.taskReport || row.cutReport) continue
+    owner.set(row.id, found)
+    changes.delete(row.turn_id as string)
+  }
+  return rows.map((row) => {
+    const found = owner.get(row.id)
+    return found ? { ...toMessageRow(row), changes: found } : toMessageRow(row)
+  })
+}
+
 function toMessageRow(row: ChatMessageRecord): ChatMessageRow {
   const documents =
     row.role === 'assistant' && row.turn_id
@@ -161,7 +186,7 @@ function toMessageRow(row: ChatMessageRecord): ChatMessageRow {
 
 function sessionIdFromUrl(url: URL): string | null {
   const match = url.pathname.match(
-    /^\/api\/chat\/sessions\/([^/]+)(?:\/messages|\/timeline|\/context|\/turn-status|\/stop|\/archive|\/restore|\/exec|\/console|\/cli-command|\/rewind)?$/,
+    /^\/api\/chat\/sessions\/([^/]+)(?:\/messages|\/timeline|\/context|\/turn-status|\/stop|\/archive|\/restore|\/exec|\/console|\/cli-command|\/rewind|\/changes|\/undo|\/redo)?$/,
   )
   if (!match?.[1]) return null
   try {
@@ -172,22 +197,108 @@ function sessionIdFromUrl(url: URL): string | null {
   }
 }
 
-export async function handleApiChatSessionRewind(req: Request, url: URL): Promise<Response> {
+/** La sesión de la URL, solo si el proyecto pedido es el suyo. */
+function scopedSession(req: Request, url: URL): ChatSessionRecord | Response {
   const id = sessionIdFromUrl(url)
   const session = id ? getChatSession(id) : null
-  if (!session || !id) return errorResponse('Chat session not found', 404)
+  if (!session) return errorResponse('Chat session not found', 404)
   const selected =
     req.headers.get('x-orchestos-project-id')?.trim() || url.searchParams.get('project')?.trim()
   if (selected !== (session.project_id ?? 'none'))
     return errorResponse('Chat session scope mismatch', 403)
-  const parsed = await readBody(z.object({ messageId: z.number().int().positive() }), req)
-  if (!parsed.ok) return errorResponse('Invalid message id', 400)
+  return session
+}
+
+function checkpointScope(session: ChatSessionRecord, turnId: string) {
+  if (!session.project_id) throw new CheckpointError('No project files in this chat', 400)
+  if (getTurn(turnId)?.session_id !== session.id)
+    throw new CheckpointError('Chat turn not found', 404)
+  return {
+    root: dashboardProjectFromId(session.project_id).root,
+    projectId: session.project_id,
+    sessionId: session.id,
+    turnId,
+  }
+}
+
+function checkpointFailure(error: unknown): Response {
+  if (error instanceof CheckpointError || error instanceof DashboardProjectError)
+    return errorResponse(error.message, error.status)
+  if (error instanceof ChatSessionBusyError) return errorResponse(error.message, 409)
+  throw error
+}
+
+export async function handleApiChatSessionChanges(req: Request, url: URL): Promise<Response> {
+  const session = scopedSession(req, url)
+  if (session instanceof Response) return session
+  const query = z
+    .object({ turn: z.string().min(1), action: z.enum(['undo', 'redo']) })
+    .safeParse({ turn: url.searchParams.get('turn'), action: url.searchParams.get('action') })
+  if (!query.success) return errorResponse('Invalid turn or action', 400)
   try {
-    const result = rewindToUserMessage(id, parsed.data.messageId)
+    const scope = checkpointScope(session, query.data.turn)
+    return jsonResponse(await previewChanges({ ...scope, action: query.data.action }))
+  } catch (error) {
+    return checkpointFailure(error)
+  }
+}
+
+export async function handleApiChatSessionRestoreChanges(
+  req: Request,
+  url: URL,
+): Promise<Response> {
+  const session = scopedSession(req, url)
+  if (session instanceof Response) return session
+  const parsed = await readBody(
+    z.object({ turnId: z.string().min(1), fingerprint: z.string().min(1) }),
+    req,
+  )
+  if (!parsed.ok) return errorResponse('Invalid turn or fingerprint', 400)
+  try {
+    const scope = checkpointScope(session, parsed.data.turnId)
+    return jsonResponse(
+      await restoreChanges({
+        ...scope,
+        fingerprint: parsed.data.fingerprint,
+        action: url.pathname.endsWith('/redo') ? 'redo' : 'undo',
+      }),
+    )
+  } catch (error) {
+    return checkpointFailure(error)
+  }
+}
+
+export async function handleApiChatSessionRewind(req: Request, url: URL): Promise<Response> {
+  const session = scopedSession(req, url)
+  if (session instanceof Response) return session
+  const parsed = await readBody(
+    z.object({
+      messageId: z.number().int().positive(),
+      restoreFiles: z.boolean().optional(),
+      fingerprint: z.string().optional(),
+    }),
+    req,
+  )
+  if (!parsed.ok) return errorResponse('Invalid message id', 400)
+  const { messageId, restoreFiles, fingerprint } = parsed.data
+  try {
+    if (restoreFiles) {
+      const target = rewindTargetTurn(session.id, messageId)
+      if (!target) return errorResponse('User message not found', 404)
+      if (target.turnId) {
+        const scope = checkpointScope(session, target.turnId)
+        const preview = await previewChanges({ ...scope, action: 'undo' })
+        if (preview.fingerprint !== fingerprint)
+          throw new CheckpointError('Files changed, review again')
+        // Primero se deshace: si falla, la conversación queda entera.
+        if (preview.files.length)
+          await restoreChanges({ ...scope, action: 'undo', fingerprint: preview.fingerprint })
+      }
+    }
+    const result = rewindToUserMessage(session.id, messageId)
     return result ? jsonResponse(result) : errorResponse('User message not found', 404)
   } catch (error) {
-    if (error instanceof ChatSessionBusyError) return errorResponse(error.message, 409)
-    throw error
+    return checkpointFailure(error)
   }
 }
 
@@ -468,7 +579,7 @@ export function handleApiChatSessionMessages(url: URL): Response {
   const id = sessionIdFromUrl(url)
   if (!id) return errorResponse('Invalid session id', 400)
   if (!getChatSession(id)) return errorResponse('Chat session not found', 404)
-  return jsonResponse(listChatMessages(id).map(toMessageRow))
+  return jsonResponse(sessionMessageRows(id))
 }
 
 export function handleApiChatSessionTimeline(url: URL): Response {
@@ -476,7 +587,7 @@ export function handleApiChatSessionTimeline(url: URL): Response {
   if (!id) return errorResponse('Invalid session id', 400)
   if (!getChatSession(id)) return errorResponse('Chat session not found', 404)
   const turns = listChatTurns(id)
-  const messages = listChatMessages(id).map(toMessageRow)
+  const messages = sessionMessageRows(id)
   const commands = listConsoleCommands(id)
   const steps = listChatTurnSteps(id)
   const inbound = listApprovedInbound(id).map((row) => ({

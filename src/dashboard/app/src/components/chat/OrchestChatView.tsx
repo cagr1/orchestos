@@ -45,8 +45,10 @@ import { ThreadEmpty } from '../thread/ThreadEmpty'
 import { ThreadMarkdown } from '../thread/ThreadMarkdown'
 import { ThreadThinking } from '../thread/ThreadThinking'
 import { TurnActivity } from '../thread/TurnActivity'
+import { TurnChanges } from '../thread/TurnChanges'
 import { buildTaskCards } from '../thread/taskCards'
 import { formatElapsed, parseDbTime } from '../thread/thinking'
+import { useRewindFiles } from '../thread/useRewindFiles'
 import { InlineMessageEditor, sendThroughComposer } from './InlineMessageEditor'
 import { RememberDialog } from './RememberDialog'
 
@@ -367,6 +369,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
     )
   }
 
+  const rewindFiles = useRewindFiles()
   // Like an ADE: the message is edited in place and nothing is discarded until it is sent. The edited
   // text goes through the composer's own Send, so it runs with the model and effort shown there.
   const editMessage = async () => {
@@ -374,17 +377,35 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
     const text = editing.text.trim()
     if (!text) return
     const targetSession = thread.id
-    setEditing(null)
+    const edited = editing
+    const projectId = thread.projectId ?? null
     setRewinding(true)
     setSendError(null)
     let rewound = false
     try {
-      const result = await rewindSession(targetSession, editing.messageId, thread.projectId ?? null)
+      const at = loadedMessages.findIndex(({ id }) => id === String(edited.messageId))
+      const files = await rewindFiles.ask(
+        targetSession,
+        projectId,
+        loadedMessages[at]?.turnId,
+        loadedMessages.slice(at).some(({ changes }) => changes?.state === 'applied'),
+      )
+      if (!files) return
+      setEditing(null)
+      const result = await rewindSession(
+        targetSession,
+        edited.messageId,
+        projectId,
+        files.restoreFiles
+          ? { restoreFiles: true, fingerprint: files.fingerprint ?? '' }
+          : undefined,
+      )
       if (!result) return
       writeComposerDraft(targetSession, text)
       await onTurnSettledRef.current?.()
       rewound = true
     } catch (error) {
+      setEditing(edited)
       setSendError(error instanceof Error ? error.message : String(error))
     } finally {
       setRewinding(false)
@@ -712,6 +733,16 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                               Open in Dev
                             </Button>
                           )}
+                          {msg.changes && msg.turnId && thread && (
+                            <TurnChanges
+                              sessionId={thread.id}
+                              projectId={thread.projectId ?? null}
+                              turnId={msg.turnId}
+                              changes={msg.changes}
+                              disabled={working}
+                              onChanged={() => onTurnSettledRef.current?.()}
+                            />
+                          )}
                           <StoppedResponse stopped={msg.stopped} />
                           {msg.sessionMessage && (
                             <SessionMessageCard
@@ -890,6 +921,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
               onClose={() => setRememberMessage(null)}
             />
           )}
+        {rewindFiles.dialog}
       </MotionConfig>
     </FileLinksScope>
   )

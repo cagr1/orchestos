@@ -1756,6 +1756,34 @@ export const FUTURE_MIGRATIONS: readonly SchemaMigrationStep[] = [
         throw new Error('Migration 57 left project sessions in chat mode')
     },
   },
+  {
+    version: 58,
+    name: 'chat-turn-checkpoints',
+    precondition: () => {},
+    apply: (database) => {
+      database.exec(`
+        CREATE TABLE IF NOT EXISTS chat_turn_checkpoints (
+          turn_id TEXT PRIMARY KEY REFERENCES chat_turns(id) ON DELETE CASCADE,
+          tree_before TEXT NOT NULL,
+          tree_after TEXT,
+          head_before TEXT,
+          head_after TEXT,
+          raw INTEGER NOT NULL DEFAULT 0,
+          files_json TEXT,
+          undone_at TEXT,
+          undone_tree TEXT,
+          undone_json TEXT
+        );
+      `)
+      const columns = database.query<{ name: string }, []>('PRAGMA table_info(chat_sessions)').all()
+      if (columns.length > 0 && !columns.some(({ name }) => name === 'pending_file_notice'))
+        database.exec('ALTER TABLE chat_sessions ADD COLUMN pending_file_notice TEXT')
+    },
+    postcondition: (database) => {
+      if (!database.query("SELECT 1 FROM sqlite_master WHERE name = 'chat_turn_checkpoints'").get())
+        throw new Error('Migration 58 did not create chat_turn_checkpoints')
+    },
+  },
 ]
 
 function appliedVersions(database: Database): Set<number> {

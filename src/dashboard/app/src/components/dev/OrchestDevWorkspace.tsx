@@ -44,8 +44,10 @@ import { TaskCard } from '../thread/TaskCard'
 import { ThreadMarkdown } from '../thread/ThreadMarkdown'
 import { ThreadThinking } from '../thread/ThreadThinking'
 import { TurnActivity } from '../thread/TurnActivity'
+import { TurnChanges } from '../thread/TurnChanges'
 import { buildTaskCards, interleaveReportCards } from '../thread/taskCards'
 import { formatElapsed, parseDbTime, workedMs } from '../thread/thinking'
+import { useRewindFiles } from '../thread/useRewindFiles'
 import { assistantCopyTarget } from './copy-target'
 import {
   type FeedbackTarget,
@@ -541,22 +543,40 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
   } | null>(null)
   const [rewinding, setRewinding] = useState(false)
   // Same as Chat: edited in place, nothing discarded until sent, and sent through the composer.
-  // Rewinding rewinds the conversation only; files the later turns changed stay as they are.
+  const rewindFiles = useRewindFiles()
   const editMessage = async () => {
     if (!activeAgent || editing?.sessionId !== activeAgent.id || isWorking || rewinding) return
     const text = editing.text.trim()
     if (!text) return
     const sessionId = activeAgent.id
     const projectId = activeAgent.projectId ?? null
-    setEditing(null)
+    const edited = editing
     setRewinding(true)
     let rewound = false
     try {
-      await rewindSession(sessionId, editing.messageId, projectId)
+      const messages = timeline?.messages ?? []
+      const at = messages.findIndex(({ id }) => id === edited.messageId)
+      const files = await rewindFiles.ask(
+        sessionId,
+        projectId,
+        messages[at]?.turnId ?? undefined,
+        messages.slice(at).some(({ changes }) => changes?.state === 'applied'),
+      )
+      if (!files) return
+      setEditing(null)
+      await rewindSession(
+        sessionId,
+        edited.messageId,
+        projectId,
+        files.restoreFiles
+          ? { restoreFiles: true, fingerprint: files.fingerprint ?? '' }
+          : undefined,
+      )
       writeComposerDraft(sessionId, text)
       setTimeline(await getTimeline(sessionId, projectId))
       rewound = true
     } catch (error) {
+      setEditing(edited)
       setSendError({
         message: error instanceof Error ? error.message : String(error),
         sentAt: Date.now(),
@@ -1112,6 +1132,20 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                 ))}
               </div>
             )}
+            {exchange.assistantMessage?.changes &&
+              exchange.assistantMessage.turnId &&
+              activeAgent && (
+                <TurnChanges
+                  sessionId={activeAgent.id}
+                  projectId={activeAgent.projectId ?? null}
+                  turnId={exchange.assistantMessage.turnId}
+                  changes={exchange.assistantMessage.changes}
+                  disabled={isWorking}
+                  onChanged={async () =>
+                    setTimeline(await getTimeline(activeAgent.id, activeAgent.projectId ?? null))
+                  }
+                />
+              )}
             <StoppedResponse stopped={exchange.assistantMessage?.stopped} />
           </ChatMessage>
         )}
@@ -1313,6 +1347,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
             onClose={() => setRememberMessage(null)}
           />
         )}
+      {rewindFiles.dialog}
     </main>
   )
 }

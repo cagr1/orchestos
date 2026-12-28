@@ -475,23 +475,31 @@ export function deleteChatSession(id: string): boolean {
 
 export class ChatSessionBusyError extends Error {}
 
+/** El mensaje del usuario al que se puede rebobinar; lanza si la sesión tiene un turno sin cerrar. */
+export function rewindTargetTurn(
+  sessionId: string,
+  messageId: number,
+): { id: number; content: string; turnId: string | null } | null {
+  const pending = db
+    .query<{ id: string }, string>(
+      "SELECT id FROM chat_turns WHERE session_id = ? AND status NOT IN ('completed', 'failed', 'interrupted', 'cancelled') LIMIT 1",
+    )
+    .get(sessionId)
+  if (pending) throw new ChatSessionBusyError('Chat session is busy')
+  return db
+    .query<{ id: number; content: string; turnId: string | null }, [string, number]>(
+      "SELECT id, content, turn_id AS turnId FROM chat_messages WHERE session_id = ? AND id = ? AND role = 'user' AND NOT EXISTS (SELECT 1 FROM chat_turns WHERE id = chat_messages.turn_id AND origin = 'task-event')",
+    )
+    .get(sessionId, messageId)
+}
+
 export function rewindToUserMessage(
   sessionId: string,
   messageId: number,
 ): { content: string } | null {
   return db
     .transaction(() => {
-      const pending = db
-        .query<{ id: string }, string>(
-          "SELECT id FROM chat_turns WHERE session_id = ? AND status NOT IN ('completed', 'failed', 'interrupted', 'cancelled') LIMIT 1",
-        )
-        .get(sessionId)
-      if (pending) throw new ChatSessionBusyError('Chat session is busy')
-      const message = db
-        .query<{ id: number; content: string }, [string, number]>(
-          "SELECT id, content FROM chat_messages WHERE session_id = ? AND id = ? AND role = 'user' AND NOT EXISTS (SELECT 1 FROM chat_turns WHERE id = chat_messages.turn_id AND origin = 'task-event')",
-        )
-        .get(sessionId, messageId)
+      const message = rewindTargetTurn(sessionId, messageId)
       if (!message) return null
       const turns = db
         .query<{ turn_id: string }, [string, number]>(

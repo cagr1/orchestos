@@ -1,0 +1,47 @@
+{
+  "changes": {
+    "files": 3,
+    "state": "applied",
+    "canRedo": false
+  },
+  "agentChangedFiles": true,
+  "undoFiles": [
+    {
+      "path": "index.html",
+      "effect": "restore",
+      "editedLater": false
+    },
+    {
+      "path": "styles.css",
+      "effect": "delete",
+      "editedLater": false
+    },
+    {
+      "path": "viejo.txt",
+      "effect": "recreate",
+      "editedLater": false
+    }
+  ],
+  "undoIsByteExact": true,
+  "redoFiles": [
+    {
+      "path": "index.html",
+      "effect": "restore",
+      "editedLater": false
+    },
+    {
+      "path": "styles.css",
+      "effect": "recreate",
+      "editedLater": false
+    },
+    {
+      "path": "viejo.txt",
+      "effect": "delete",
+      "editedLater": false
+    }
+  ],
+  "redoIsByteExact": true,
+  "agentKnows": "Los deshiciste: revertiste `index.html`, `styles.css` y `viejo.txt`, según el aviso de OrchestOS (no lo he comprobado en los archivos).",
+  "stillUndone": true,
+  "commits": "1"
+}

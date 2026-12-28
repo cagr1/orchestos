@@ -98,6 +98,7 @@ export interface ChatSessionRow {
 }
 
 export interface ChatMessageRow {
+  changes?: import('../chat/turn-checkpoints.ts').TurnChanges
   sessionMessage?: {
     id: string
     toSessionId: string

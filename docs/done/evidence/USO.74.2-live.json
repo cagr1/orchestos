@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "uso.74.2",
+  "command": "node scripts/live/uso742-undo.mjs docs/done/evidence/USO.74.2-undo.json",
+  "exitCode": 0,
+  "startedAt": "2026-12-28T15:18:21.804Z",
+  "finishedAt": "2026-12-28T15:18:41.881Z",
+  "head": "279c02f4c879f317b99feecec7d4a15509300419",
+  "runsExported": 0
+}

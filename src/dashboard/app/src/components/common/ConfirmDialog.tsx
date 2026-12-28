@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 
 export function ConfirmDialog({
   title,
@@ -8,6 +8,9 @@ export function ConfirmDialog({
   onConfirm,
   secondaryLabel,
   onSecondary,
+  children,
+  dontAsk = true,
+  hideCancel = false,
 }: {
   title: string
   body?: string
@@ -16,6 +19,10 @@ export function ConfirmDialog({
   onConfirm: (dontAskAgain: boolean) => void
   secondaryLabel?: string
   onSecondary?: (dontAskAgain: boolean) => void
+  children?: ReactNode
+  dontAsk?: boolean
+  /** Sin botón Cancel: el foco inicial va al secundario y Escape sigue cancelando. */
+  hideCancel?: boolean
 }) {
   const id = useId()
   const cancel = useRef<HTMLButtonElement>(null)
@@ -67,25 +74,31 @@ export function ConfirmDialog({
           {title}
         </h2>
         {body && <p className="text-xs text-app-muted leading-relaxed">{body}</p>}
-        <label className="flex items-center gap-2 text-xs text-app-muted">
-          <input
-            type="checkbox"
-            checked={dontAskAgain}
-            onChange={(event) => setDontAskAgain(event.target.checked)}
-          />
-          Don't ask again
-        </label>
+        {children}
+        {dontAsk && (
+          <label className="flex items-center gap-2 text-xs text-app-muted">
+            <input
+              type="checkbox"
+              checked={dontAskAgain}
+              onChange={(event) => setDontAskAgain(event.target.checked)}
+            />
+            Don't ask again
+          </label>
+        )}
         <div className="flex justify-end gap-2 pt-2 border-t border-app">
-          <button
-            ref={cancel}
-            type="button"
-            onClick={onCancel}
-            className="px-3 py-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors text-xs"
-          >
-            Cancel
-          </button>
+          {!hideCancel && (
+            <button
+              ref={cancel}
+              type="button"
+              onClick={onCancel}
+              className="px-3 py-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors text-xs"
+            >
+              Cancel
+            </button>
+          )}
           {secondaryLabel && onSecondary && (
             <button
+              ref={hideCancel ? cancel : undefined}
               type="button"
               onClick={() => onSecondary(dontAskAgain)}
               className="px-3 py-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors text-xs"

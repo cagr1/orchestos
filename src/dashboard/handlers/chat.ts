@@ -10,6 +10,7 @@ import {
 import { badRequest, parseJson, readBody, z } from '../../boundary/index.ts'
 import { writeChatImages } from '../../chat/attachment-files.ts'
 import { buildChatSystemPrompt, rejectedSessionTasks } from '../../chat/chat-context.ts'
+import { fileNoticeUpdate } from '../../chat/context-delta.ts'
 import { cutPrompt } from '../../chat/cut-prompt.ts'
 import {
   type ChatDocument,
@@ -19,6 +20,12 @@ import {
 } from '../../chat/documents.ts'
 import { chatBatch } from '../../chat/next-batch.ts'
 import { modelHistoryFromMessages } from '../../chat/task-diagnosis-context.ts'
+import {
+  beginTurnCheckpoint,
+  consumeFileNotice,
+  pendingFileNotice,
+  type TurnCheckpoint,
+} from '../../chat/turn-checkpoints.ts'
 import { loadOrcheConfig, primeCliHealth, taskCreationBlocker } from '../../config/load.ts'
 import type { OrcheConfig, RoleAgent } from '../../config/schema.ts'
 import { readUserProfile } from '../../config/user-profile.ts'
@@ -1236,6 +1243,7 @@ async function handleApiChat(
   let leaseTimer: ReturnType<typeof setInterval> | undefined
   let revokeVerification: (() => void) | undefined
   let approvalRunId: string | undefined
+  let checkpoint = null as TurnCheckpoint | null
   if (session) {
     const requestKey =
       typeof body.requestKey === 'string' && body.requestKey.trim()
@@ -2027,7 +2035,9 @@ async function handleApiChat(
           .join('\n') +
         '\n'
       : ''
+    const fileNotice = session && hasProjectContext && !isCut ? pendingFileNotice(session.id) : null
     const combinedText =
+      fileNoticeUpdate(fileNotice?.notices ?? []) +
       inboundText +
       textBlocks.join('') +
       (isCut ? cutPrompt({ hasNextMd: existsSync(join(root, 'NEXT.md')) }) : message)
@@ -2133,6 +2143,7 @@ async function handleApiChat(
         result: responseText,
       }
       db.transaction(() => {
+        if (session && fileNotice?.raw) consumeFileNotice(session.id, fileNotice.raw)
         if (activeTurnId && session) {
           commitTurnSuccess({
             turnId: activeTurnId,
@@ -2259,6 +2270,13 @@ async function handleApiChat(
     let failedReadAudit: ReadAudit | undefined
     try {
       signal?.throwIfAborted()
+      if (canEdit && !generalSession && session && project.id && activeTurnId)
+        checkpoint = await beginTurnCheckpoint({
+          turnId: activeTurnId,
+          projectId: project.id,
+          root,
+        })
+      signal?.throwIfAborted()
       if (cliAdapter) {
         try {
           recordInjected(lessons.map((lesson) => lesson.id))
@@ -2290,6 +2308,7 @@ async function handleApiChat(
             },
           })
           const { text: responseText } = await settleTaskIntent(result.text)
+          await checkpoint?.finish()
           finishTurnSuccess({
             responseText,
             resultLabel: result.resultLabel,
@@ -2321,6 +2340,7 @@ async function handleApiChat(
         } catch (e: any) {
           if (signal?.aborted) throw e
           const failure = cliAdapter.failure(e, model)
+          await checkpoint?.finish()
           return finishModelFailure({
             ...failure.record,
             usage: recoveryUsageFor(e),
@@ -2340,6 +2360,7 @@ async function handleApiChat(
         const { text: responseText } = await settleTaskIntent(resp.text)
         // R.5 (hallazgo #5) — Ollama no reporta uso; 0/0 declara el dato como
         // desconocido en vez de inventar tokens/costo (R.6 calcula costo real).
+        await checkpoint?.finish()
         finishTurnSuccess({
           responseText,
           resultLabel: resp.model,
@@ -2547,6 +2568,7 @@ async function handleApiChat(
           })
         const readAudit = readCollector.snapshot(true)
         const { text: responseText } = await settleTaskIntent(result.text)
+        await checkpoint?.finish()
         finishTurnSuccess({
           responseText,
           resultLabel: model,
@@ -2584,6 +2606,7 @@ async function handleApiChat(
         signal,
       })
       const { text: responseText } = await settleTaskIntent(resp.text)
+      await checkpoint?.finish()
       finishTurnSuccess({
         responseText,
         resultLabel: resp.model,
@@ -2613,6 +2636,7 @@ async function handleApiChat(
       notice.detail = `${model}: ${message}`
       if (isOllama && notice.kind === 'network')
         notice.detail += '\nCheck that Ollama is running and its URL is reachable.'
+      await checkpoint?.finish()
       return finishModelFailure({
         notice,
         model,
@@ -2621,6 +2645,7 @@ async function handleApiChat(
       })
     }
   } catch (error) {
+    await checkpoint?.finish()
     if (!signal?.aborted) {
       const detail = error instanceof Error ? error.message : String(error)
       const failure = `Chat failed: ${detail}`
@@ -2653,6 +2678,7 @@ async function handleApiChat(
     clearLiveText(session.id, activeTurnId)
     return turnJsonResponse({ text, model, stopped: true })
   } finally {
+    await checkpoint?.finish()
     if (isCut && session && activeTurnId) {
       try {
         appendCutReport(

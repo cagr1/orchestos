@@ -6,6 +6,8 @@ import cutHandoffNext from './gen/cut-handoff-next.md' with { type: 'text' }
 import cutHandoffReply from './gen/cut-handoff-reply.md' with { type: 'text' }
 import cutSession from './gen/cut-session.md' with { type: 'text' }
 import deltaChanged from './gen/delta-changed.md' with { type: 'text' }
+import deltaFilesRedone from './gen/delta-files-redone.md' with { type: 'text' }
+import deltaFilesUndone from './gen/delta-files-undone.md' with { type: 'text' }
 import deltaGitChanges from './gen/delta-git-changes.md' with { type: 'text' }
 import deltaGitCommits from './gen/delta-git-commits.md' with { type: 'text' }
 import deltaLastTurn from './gen/delta-last-turn.md' with { type: 'text' }
@@ -80,6 +82,8 @@ export const renderDeltaGitCommits = () => fill(deltaGitCommits)
 export const renderDeltaGitChanges = () => fill(deltaGitChanges)
 export const renderDeltaChanged = () => fill(deltaChanged)
 export const renderDeltaRemoved = (key: string) => fill(deltaRemoved, { key })
+export const renderDeltaFilesUndone = (paths: string) => fill(deltaFilesUndone, { paths })
+export const renderDeltaFilesRedone = (paths: string) => fill(deltaFilesRedone, { paths })
 
 // Terminal Dev
 export const renderDevReplaced = (command: string) => fill(devReplaced, { command })

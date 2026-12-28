@@ -280,6 +280,7 @@ export interface ChatMessage {
   }
   // ERP.4.13 — datos estructurados de un reporte de fin de tarea
   cutReport?: CutReport
+  changes?: import('../api/chat').TurnChanges
   taskReport?: {
     diagnosis?: {
       kind?: RunFailureKind
