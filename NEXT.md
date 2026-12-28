@@ -8,14 +8,13 @@ y git. Lo lee el arranque (`bun run next`). Sin trampas: una que se repite se vu
 **CUPO.1.9 · GO de Carlos, 12-28**
 
 **SIGUE: CUPO.1.2, 1.3 y 1.5.** Sin límite de cupo por tarea (Carlos, 12-28): lo que se evita es gastar en repetir, y que se vea en qué se fue.
-Hecho 12-28: los 8 gates rojos en master. Tres fallos de producto: Resume daba por terminado un trabajo cortado a mitad; borrar un proyecto con un
+Hecho 12-28: los 8 gates rojos en master (`760c4a31`). Tres fallos de producto: Resume daba por terminado un trabajo cortado a mitad; borrar un proyecto con un
 turno vivo tumbaba el servidor; Enviar no hacía nada si la lista de sesiones aún cargaba. El resto, pruebas atrasadas. Además, la fecha del mensaje al pasar por su hora.
 De ahí sale CUPO.1.9.9 (Resume no ve lo arreglado en el proyecto mientras tanto).
-Hecho 12-28: `check_result` (CUPO.1.9.4), el chat dice si comprobó su trabajo en cualquier lenguaje.
+Hecho 12-28: `check_result` (CUPO.1.9.4, `3f102a58`), el chat dice si comprobó su trabajo en cualquier lenguaje.
 **Carlos, 12-28:** debe servir para cualquier lenguaje, no solo .NET; primero se quita lo que estorba en OrchestOS y después se prueba en el ERP (está en
 su Windows). Orden (GO de Carlos, 12-28): evidencia en el chat (hecho) → gates rojos en master (hecho) → CUPO.1.2, 1.3 y 1.5 → Windows (WIN.6d, WIN.1) → CUPO.1.9.7. Leer [la intención](PRODUCT.md#rumbo-acordado-con-carlos--28-de-diciembre-de-2026) y
-[el piloto](docs/specs/CUPO.1.9.md#piloto-de-entrega-en-erp-net). Primero demostrar en un proyecto .NET aislado
-qué prueba el chat al terminar. Después CUPO.1.9.7, comparar un cambio real con Tasks y el CLI directo.
+[el piloto](docs/specs/CUPO.1.9.md#piloto-de-entrega-en-erp-net). En CUPO.1.9.7, comparar un cambio real con Tasks y el CLI directo.
 Antes de cada punto consultar documentación primaria vigente y registrar fuente, decisión y contraprueba en el spec.
 Quedan en pausa la optimización del juez, el aviso de simultaneidad (0 solapados observados) y los portfolios.
 Se conserva la revisión pendiente del PDF y los casos de Carlos. No retirar rutas activas ni borrar historial en este lote.
