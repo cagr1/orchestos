@@ -9,18 +9,18 @@ El agente prueba su trabajo, pero quien decide no ve esa prueba.
 3. Al agente le vuelve una frase: el prompt no pide motivo por criterio (`qa-system-criteria.md`) y `parseVerdict` lo descarta si llega.
 4. Un criterio fallido rechaza todo (`qa-system-criteria.md`; `anyFailed`), aunque sea un detalle o el juez solo diga "no acreditado".
 
-## Contraste con el PDF de Hamel Husain (62 páginas, leídas enteras el 12-27)
-| Dice | OrchestOS hoy |
-|---|---|
-| Analizar errores reales; anotar el primer fallo (p. 8-9) | Hecho con 9 trabajos; pide al menos 30 anotados por la persona |
-| Casi nunca usar un juez LLM como bloqueo síncrono (p. 53) | **Al revés:** bloquea cada tarea |
-| Un falso positivo que bloquea es un bug de producción (p. 52) | **No:** se cobra como intento del agente |
-| Validar el juez contra etiquetas humanas: TPR y TNR (p. 26-27) | **No:** nunca se midió contra Carlos |
-| Error más común: un juez que busca demasiadas cosas a la vez (p. 28) | **Al revés:** un juez para todos los criterios |
-| Falta de contexto, causa habitual de desacuerdo del juez (p. 28, 30) | **Al revés:** no ve la prueba |
-| Código antes que juez para lo objetivo (p. 23-24) | A medias: solo si el orquestador tipa el criterio |
-| Agentes: primero éxito de punta a punta, luego por paso; matriz de transición (p. 60-61) | **No** |
-| Los fallos reales entran en CI (p. 48-49) | **No** → paso 1 |
+## Contraste con el PDF de Hamel Husain (62 páginas, leídas enteras el 12-27; estado al 12-28, comprobado en código)
+| Dice | Estado | Falta |
+|---|---|---|
+| Casi nunca usar un juez LLM como bloqueo síncrono (p. 53) | Hecho | Devuelve como máximo dos veces; después anota |
+| Falta de contexto, causa habitual de desacuerdo del juez (p. 28, 30) | Hecho | — |
+| Los fallos reales entran en CI (p. 48-49) | Hecho | 59/60 con agente y juez simulados |
+| Analizar errores reales; anotar el primer fallo (p. 8-9) | A medias | CUPO.1.9.3 |
+| Un falso positivo que bloquea es un bug de producción (p. 52) | A medias | CUPO.1.9.6 |
+| Código antes que juez para lo objetivo (p. 23-24) | A medias | CUPO.1.9.4 |
+| Error más común: un juez que busca demasiadas cosas a la vez (p. 28) | A medias | CUPO.1.9.5 |
+| Validar el juez contra etiquetas humanas: TPR y TNR (p. 26-27) | Falta | CUPO.1.9.1 |
+| Agentes: primero éxito de punta a punta, luego por paso; matriz de transición (p. 60-61) | Falta | CUPO.1.9.2 |
 
 ## Pasos
 1. **Banco de 60 rechazos reales en CI** (abajo). Primero en rojo; se le enseña a Carlos antes de tocar el motor.

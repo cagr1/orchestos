@@ -43,7 +43,9 @@ Cerrado 12-28: USO.120, permiso elegido y Settings (`docs/done/bloque-USO.md`). 
    `delegate` se usó 0 veces, así que el choque era de texto. Claude real: web hecha sin tarea y tarea creada al pedirla (`docs/done/evidence/CUPO.1.9-paso5-live.json`).
    Antes del cambio también hacía ese caso directo: no demuestra una mejora. `detect-language.js` ya no pide inglés.
 2. **SIGUE: deshacer cambios del chat (USO.74.2).** Enseñarle la pantalla antes de construirla.
+   En construcción por `criterio` en el worktree `uso-74-2`.
 3. **Aviso si dos chats editan a la vez.** Medido: 0 solapados desde el 12-01.
+4. **Lo que falta del PDF de evals:** CUPO.1.9.1 a CUPO.1.9.7 en `PLAN.md`, en ese orden. Carlos lo pidió el 12-27 y estaba solo en el spec.
 
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
 **SIGUE: CUPO.1.9, medir con tareas reales y decidir el paso 5.** Leer `docs/specs/CUPO.1.9.md`. Pasos 1 a 4 hechos 12-27: el banco pasa de 21/60 a 59/60, con agente y juez
