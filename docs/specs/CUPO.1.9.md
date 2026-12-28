@@ -127,6 +127,29 @@ La segunda busca scripts de Bun o npm. Falta observar un turno real. No se compi
 - Conservar versión del cambio, comando, salida depurada, pruebas ejecutadas y resultado. Repetir con la vía delegada.
   Reutilizar evidencia válida del mismo estado para evitar trabajo duplicado. El agente no puede aprobar su propia afirmación.
 
+#### Resultado del 28 de diciembre (SDK 10.0.405, macOS arm64, solución xUnit desechable)
+
+Antes: `verify_project` respondía `Verification denied: no "test" script` y la vía delegada no hacía ningún check.
+
+| Caso | Chat (`runVerification`) | Delegada (`defaultChecksFor` + `runOneCheck`) |
+|---|---|---|
+| Regla rota que compila | exit 1, nombra la prueba y el valor | exit 1, igual |
+| Reparada | exit 0, nombra las 2 pruebas ejecutadas | exit 0, 2 pasadas |
+| Cero pruebas, o proyecto de pruebas fuera de la solución | denegado, `no tests ran` | exit 1, aunque `dotnet` salga con 0 |
+| Sin SDK | denegado, lo dice | `verifierFailure`, no cuenta contra el código |
+| SDK fijado en `global.json` ausente | denegado, nombra la versión | `verifierFailure`, nombra la versión |
+| Paquetes sin restaurar | denegado, pide `dotnet restore` | restaura con red |
+
+- [dotnet test con VSTest](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-test-vstest): sale con 0 si no encuentra pruebas, salvo
+  `TreatNoTestsAsError`. Comprobado. Contraprueba: una solución sin proyecto de pruebas sale con 0 aun con ese ajuste, por eso se exige además el recuento.
+- [dotnet test](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-test): MTP se elige en `global.json` y usa otros argumentos. En el chat se deniega; la vía delegada solo compila.
+- VSTest necesita `localhost`. El aislamiento abre solo TCP IPv4 local y cierra los puertos ya ocupados al empezar. Una prueba C# dentro del
+  aislamiento no llegó ni al dashboard (4242) ni a internet; fuera, sí. Un servicio que arranque durante la prueba quedaría alcanzable.
+- Límites: un solo nodo de compilación y 120 s; sin medir con una solución grande. Si `package.json` tiene script `test`, gana ese y .NET no se comprueba.
+- `qa` (gpt-6.2-sol): 8 hallazgos. Corregidos 4 (cero pruebas y SDK ausente en la vía delegada, solución ajena al cambio, nombre del fallo perdido al
+  recortar), 3 descartados y el puerto que se abre durante la prueba queda como límite.
+- **Falta para cerrar:** un turno real del chat en .NET y ligar cada prueba a la versión del código que comprobó.
+
 ### 2. Comparar el resultado real (CUPO.1.9.7)
 
 [Anthropic sobre evaluaciones](https://www.anthropic.com/research/demystifying-evals-for-ai-agents) separa el relato del

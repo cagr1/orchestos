@@ -8,6 +8,7 @@ import type { DeadClick } from '../verify/dead-clicks.ts'
 import type { ScenarioOutcome } from '../verify/scenarios.ts'
 import { detectWeb } from '../verify/web.ts'
 import { classifyCheckFailure } from './check-failure.ts'
+import { detectDotnet, dotnetArgs, dotnetEnvironmentFailure, dotnetUnverified } from './dotnet.ts'
 import { jsSyntaxCheckForHtmlFile, jsSyntaxCheckForJsFile } from './html-script-check.ts'
 import type { RunLogger } from './logger.ts'
 import { PathPolicyError, resolveProjectCwd, safeChildEnv } from './path-policy.ts'
@@ -200,6 +201,18 @@ export function defaultChecksFor(output: string[], effectiveRoot: string): Check
     }
   }
 
+  if (output.some((p) => /\.(cs|fs|vb|razor|cshtml|csproj|fsproj|vbproj)$/i.test(p))) {
+    const dotnet = detectDotnet(effectiveRoot)
+    const target = dotnet?.targets.length === 1 ? dotnet.targets[0] : undefined
+    if (dotnet && target) {
+      const args = dotnetArgs(
+        dotnet.hasTests && !dotnet.testingPlatform ? 'test' : 'build',
+        commandArgument(target),
+      )
+      checks.push({ cmd: `dotnet ${args.join(' ')}`, timeout_ms: PROJECT_SCRIPT_TIMEOUT_MS })
+    }
+  }
+
   checks.push(...roadmapChecksFor(output, effectiveRoot))
 
   return checks
@@ -317,7 +330,11 @@ export async function runOneCheck(check: Check, projectRoot: string): Promise<Ch
   try {
     const proc = spawnTree([command, ...args], {
       cwd,
-      env: { ...safeChildEnv(), CI: '1' },
+      env: {
+        ...safeChildEnv(),
+        CI: '1',
+        ...(command === 'dotnet' ? { DOTNET_CLI_UI_LANGUAGE: 'en' } : {}),
+      },
       stdout: 'pipe',
       stderr: 'pipe',
     })
@@ -334,12 +351,20 @@ export async function runOneCheck(check: Check, projectRoot: string): Promise<Ch
     ])
     clearTimeout(timer)
 
+    const text = `${stdout}\n${stderr}`
+    const dotnet = command === 'dotnet' && !timedOut
+    const environment = dotnet ? dotnetEnvironmentFailure(exitCode, text) : null
+    // `dotnet test` sale con 0 si la solución no incluye ningún proyecto de pruebas.
+    const empty = dotnet && args[0] === 'test' && exitCode === 0
+    const unverified = empty ? dotnetUnverified('test', exitCode, text) : null
+
     return {
       cmd: check.cmd,
       version,
-      exitCode,
+      exitCode: unverified ? 1 : exitCode,
+      ...(environment ? { verifierFailure: environment } : {}),
       stdout: tail(stdout),
-      stderr: tail(stderr),
+      stderr: tail(unverified ? `${stderr}\n${unverified}` : stderr),
       elapsedMs: Math.round(performance.now() - started),
       timedOut,
     }

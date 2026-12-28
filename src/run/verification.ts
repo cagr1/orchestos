@@ -15,6 +15,15 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { buildProfile } from '../detect/profile.ts'
 import { redactSensitive } from '../security/secrets.ts'
+import {
+  detectDotnet,
+  dotnetEnvironmentFailure,
+  dotnetUnverified,
+  findDotnetSdk,
+  fitDotnetOutput,
+  isolatedDotnetArgs,
+  parseListeningPorts,
+} from './dotnet.ts'
 import { killTree, spawnTree } from './process-tree.ts'
 import { openSandboxProcesses, type SandboxProcesses } from './sandbox-processes.ts'
 
@@ -24,6 +33,7 @@ export type VerificationCheck = (typeof VERIFICATION_CHECKS)[number]
 export const VERIFICATION_TIMEOUT_MS = 120_000
 const OUTPUT_CHARS = 8_000
 const CAPTURE_CHARS = 64_000
+const DOTNET_CAPTURE_CHARS = 2_000_000
 const DRAIN_MS = 2_000
 const PROBE_MS = 10_000
 const CANARY_MS = 2_000
@@ -135,6 +145,9 @@ interface Toolchain {
   path: string[]
   node: string | null
   bun: string
+  env?: Record<string, string>
+  /** Puertos locales en uso antes de empezar; con valor, el resto de localhost queda abierto. */
+  busyPorts?: number[]
 }
 
 export function resolveToolchain(
@@ -169,6 +182,56 @@ export function resolveToolchain(
   }
 }
 
+async function busyPorts(): Promise<number[]> {
+  const proc = Bun.spawn(['/usr/sbin/netstat', '-an', '-p', 'tcp'], { stderr: 'ignore' })
+  const output = await new Response(proc.stdout).text()
+  if ((await proc.exited) !== 0)
+    throw new VerificationDenied('the local ports in use cannot be listed')
+  return parseListeningPorts(output)
+}
+
+export async function resolveDotnet(
+  project: string,
+  check: VerificationCheck,
+  sdk: string | null = findDotnetSdk(homedir()),
+): Promise<(Toolchain & { command: string }) | null> {
+  const dotnet = check === 'lint' ? null : detectDotnet(project)
+  if (!dotnet || check === 'lint') return null
+  const target = dotnet.targets[0]
+  if (!target || dotnet.targets.length > 1)
+    throw new VerificationDenied(`several .NET solutions or projects: ${dotnet.targets.join(', ')}`)
+  if (check === 'test' && !dotnet.hasTests)
+    throw new VerificationDenied('the .NET solution has no test project')
+  if (check === 'test' && dotnet.testingPlatform)
+    throw new VerificationDenied('the Microsoft.Testing.Platform runner is not supported yet')
+  if (!sdk) throw new VerificationDenied('the .NET SDK is not installed')
+  const packages = process.env.NUGET_PACKAGES ?? join(homedir(), '.nuget/packages')
+  const args = isolatedDotnetArgs(check, target)
+  return {
+    command: `dotnet ${args.join(' ')}`,
+    argv: [join(sdk, 'dotnet'), ...args],
+    readable: [sdk, ...(existsSync(packages) ? [realpathSync(packages)] : [])],
+    readableFiles: [realpathSync(process.execPath)],
+    path: [sdk, '/usr/bin', '/bin'],
+    node: null,
+    bun: realpathSync(process.execPath),
+    env: {
+      DOTNET_ROOT: sdk,
+      NUGET_PACKAGES: packages,
+      NuGetAudit: 'false',
+      DOTNET_CLI_UI_LANGUAGE: 'en',
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1',
+      DOTNET_NOLOGO: '1',
+      // Sus sockets duales no encajan en las reglas `tcp4` del aislamiento.
+      DOTNET_SYSTEM_NET_DISABLEIPV6: '1',
+      DOTNET_GENERATE_ASPNET_CERTIFICATE: 'false',
+      UseSharedCompilation: 'false',
+    },
+    // VSTest habla con el proceso de pruebas por un puerto local al azar.
+    ...(check === 'test' ? { busyPorts: await busyPorts() } : {}),
+  }
+}
+
 const quote = (path: string) => `"${path.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`
 
 export function verificationSandboxProfile(
@@ -176,6 +239,7 @@ export function verificationSandboxProfile(
   readable: string[] = [],
   readableFiles: string[] = [],
   marker?: string,
+  busy?: number[],
 ): string {
   const subpaths = (paths: string[]) => paths.map((path) => `(subpath ${quote(path)})`).join(' ')
   const literals = (paths: string[]) => paths.map((path) => `(literal ${quote(path)})`).join(' ')
@@ -206,6 +270,14 @@ export function verificationSandboxProfile(
     `(allow file-write* ${subpaths([workspace])} (literal "/dev/null"))`,
     // Marca de sandbox-processes.ts: solo datos, el script no puede borrarla ni renombrarla.
     ...(marker ? [`(allow file-write-data (literal ${quote(marker)}))`] : []),
+    // Solo `tcp4`: con `tcp`, macOS ignora la denegación de un puerto concreto tras permitirlos todos.
+    ...(busy
+      ? [
+          '(allow network-bind network-inbound (local tcp4 "localhost:*"))',
+          '(allow network-outbound (remote tcp4 "localhost:*"))',
+          ...busy.map((port) => `(deny network-outbound (remote tcp4 "localhost:${port}"))`),
+        ]
+      : []),
     '(allow signal (target same-sandbox))',
     '(allow process-info* (target same-sandbox))',
   ].join('\n')
@@ -226,7 +298,7 @@ export function redactPartialKeys(text: string): string {
 const KEY_MARK = /-----(BEGIN|END) [A-Z0-9\s]*PRIVATE KEY/g
 
 /** Guarda el final del flujo; si el recorte cae dentro de una clave, la cabecera se repone para redactarla. */
-export function captureOutput(stream: ReadableStream<Uint8Array>) {
+export function captureOutput(stream: ReadableStream<Uint8Array>, limit = CAPTURE_CHARS) {
   const reader = stream.getReader()
   const decoder = new TextDecoder()
   let text = ''
@@ -236,7 +308,7 @@ export function captureOutput(stream: ReadableStream<Uint8Array>) {
       const next = await reader.read()
       if (next.done) return
       const joined = text + decoder.decode(next.value, { stream: true })
-      const cut = Math.max(0, joined.length - CAPTURE_CHARS)
+      const cut = Math.max(0, joined.length - limit)
       for (const mark of joined.matchAll(KEY_MARK))
         if (mark.index < cut) insideKey = mark[1] === 'BEGIN'
       text = joined.slice(cut)
@@ -256,6 +328,8 @@ export interface VerificationOptions {
   trackProcesses?: typeof openSandboxProcesses
   /** Binario de bun que se expone a los scripts; por defecto, el del dashboard. */
   bunPath?: string
+  /** Carpeta del SDK de .NET; `null` equivale a no tenerlo. */
+  dotnetSdk?: string | null
 }
 
 // Si el dashboard sale a mitad de un check, no quedan procesos sueltos.
@@ -297,9 +371,11 @@ export async function runVerification(
     throw new VerificationDenied('the project folder contains the user home')
   const commands = (await buildProfile(project)).commands
   const manager = (['bun', 'npm'] as const).find((pm) => commands.includes(`${pm} run ${check}`))
-  if (!manager) throw new VerificationDenied(`the project profile has no "${check}" script`)
-  const toolchain = resolveToolchain(manager, check, undefined, options.bunPath)
-  const command = `${manager} run ${check}`
+  const dotnet = manager ? null : await resolveDotnet(project, check, options.dotnetSdk)
+  if (!manager && !dotnet)
+    throw new VerificationDenied(`the project profile has no "${check}" script`)
+  const toolchain = dotnet ?? resolveToolchain(manager ?? 'bun', check, undefined, options.bunPath)
+  const command = dotnet?.command ?? `${manager} run ${check}`
 
   const timeout = AbortSignal.timeout(options.timeoutMs ?? VERIFICATION_TIMEOUT_MS)
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
@@ -335,6 +411,8 @@ export async function runVerification(
       TMPDIR: join(temporary, 'tmp'),
       PATH: [join(temporary, 'bin'), ...toolchain.path].join(':'),
       CI: '1',
+      ...toolchain.env,
+      ...(dotnet ? { DOTNET_CLI_HOME: join(temporary, 'home') } : {}),
     }
     const profileFor = () =>
       verificationSandboxProfile(
@@ -342,6 +420,7 @@ export async function runVerification(
         toolchain.readable,
         toolchain.readableFiles,
         marks.inside,
+        toolchain.busyPorts,
       )
 
     processes = (options.trackProcesses ?? openSandboxProcesses)(marks)
@@ -376,6 +455,30 @@ export async function runVerification(
       }
     }
 
+    if (dotnet) {
+      // `global.json` puede exigir un SDK que no está: es del entorno, no del código.
+      const probe = Bun.spawn(
+        [SANDBOX_EXEC, '-p', profileFor(), toolchain.argv[0] ?? '', '--version'],
+        {
+          cwd: work,
+          env,
+          stdin: 'ignore',
+          stdout: 'ignore',
+          stderr: 'pipe',
+          signal: AbortSignal.any([signal, AbortSignal.timeout(PROBE_MS)]),
+          killSignal: 'SIGKILL',
+        },
+      )
+      const problem = await new Response(probe.stderr).text()
+      const runs = (await probe.exited) === 0
+      if (signal.aborted) return stopped('', 1, true)
+      if (!runs) {
+        throw new VerificationDenied(
+          dotnetEnvironmentFailure(1, problem) ?? 'this .NET installation cannot be isolated',
+        )
+      }
+    }
+
     if (signal.aborted) return stopped('', 1, true)
     const proc = spawnTree([SANDBOX_EXEC, '-p', profileFor(), ...toolchain.argv], {
       cwd: work,
@@ -391,7 +494,7 @@ export async function runVerification(
     }
     signal.addEventListener('abort', kill, { once: true })
     if (signal.aborted) kill()
-    const stdout = captureOutput(proc.stdout)
+    const stdout = captureOutput(proc.stdout, dotnet ? DOTNET_CAPTURE_CHARS : undefined)
     const stderr = captureOutput(proc.stderr)
     const exitCode = await proc.exited
     signal.removeEventListener('abort', kill)
@@ -403,7 +506,7 @@ export async function runVerification(
     await Promise.all([stdout.done, stderr.done])
     clearTimeout(drain)
     if (!clean) throw new Error('some processes started by the script could not be stopped')
-    const output = redactSensitive(
+    const full = redactSensitive(
       redactPartialKeys(
         [stdout.text(), stderr.text()]
           .filter(Boolean)
@@ -411,7 +514,12 @@ export async function runVerification(
           .replaceAll(work, '.')
           .replaceAll(temporary, '<tmp>'),
       ),
-    ).slice(-OUTPUT_CHARS)
+    )
+    if (dotnet && check !== 'lint' && !signal.aborted) {
+      const unverified = dotnetUnverified(check, exitCode, full)
+      if (unverified) throw new VerificationDenied(unverified)
+    }
+    const output = dotnet ? fitDotnetOutput(full, OUTPUT_CHARS) : full.slice(-OUTPUT_CHARS)
     return stopped(note + output, exitCode)
   } finally {
     // Si quedan procesos sin parar, se conservan las marcas: el barrido de salida aún los reconoce.

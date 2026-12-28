@@ -7,7 +7,7 @@ exports[`claude Dev auto-edit tool descriptions 1`] = `
     "name": "run_in_terminal",
   },
   {
-    "description": "Run the project's own build, test or lint script on an isolated copy of the project (no network, no secrets) and get its exit code and output. The dev server and Preview keep running.",
+    "description": "Run the project's own build, test or lint script (or \`dotnet build\` / \`dotnet test\` for a .NET solution) on an isolated copy of the project (no network, no secrets) and get its exit code and output. \`Verification denied\` means nothing was checked: report what is missing instead of changing code to get around it. The dev server and Preview keep running.",
     "name": "verify_project",
   },
   {
@@ -88,7 +88,7 @@ exports[`codex Dev full tool descriptions 1`] = `
     "name": "run_in_terminal",
   },
   {
-    "description": "Run the project's own build, test or lint script on an isolated copy of the project (no network, no secrets) and get its exit code and output. The dev server and Preview keep running.",
+    "description": "Run the project's own build, test or lint script (or \`dotnet build\` / \`dotnet test\` for a .NET solution) on an isolated copy of the project (no network, no secrets) and get its exit code and output. \`Verification denied\` means nothing was checked: report what is missing instead of changing code to get around it. The dev server and Preview keep running.",
     "name": "verify_project",
   },
   {
