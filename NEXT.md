@@ -32,7 +32,7 @@ abren un editor con forma de chat que se cierra al guardar; fichas numeradas y u
 bloque; números sobre la propia página, solo si hacen falta. NORTE.2 corrido 12-26 con el
 portfolio de Noa Vidal: 14 min 17 s, 0 intervenciones, retoque en 49 s; falla el punto 8 (deshacer un cambio del chat) y el 3 a medias; a Carlos no le
 gusta: no comunica (punto 9, no) (`docs/done/evidence/NORTE.2/resultado-portfolio.md`). **Parado por Carlos 12-26 por el cupo:** segundo portfolio, Mateo Rivas; no
-relanzar sin su sí (`docs/done/evidence/NORTE.2/estado-mateo.md`). Pendiente de su GO: deshacer cambios del chat (USO.74.2).
+relanzar sin su sí (`docs/done/evidence/NORTE.2/estado-mateo.md`).
 Reportes de Carlos, corregidos 12-24: con el Browser ampliado, el dibujo y los elementos señalados se envían juntos (`dd719ebf`); beevrac.fr y otros
 sitios que escriben su dirección completa ya cargan (`38970720`). El 4242 se cayó una vez tras un reinicio hecho por un agente: causa probable, no
 probada, heredar su sesión; se levanta con entorno limpio.
@@ -51,7 +51,10 @@ Cerrado 12-28: USO.120, permiso elegido y Settings (`docs/done/bloque-USO.md`). 
 1. **Una sola forma de delegar: hecho.** El chat hace el trabajo; `create_task` solo si se pide, en paralelo o para generar imágenes; no usa `delegate`. En 17 chats reales
    `delegate` se usó 0 veces, así que el choque era de texto. Claude real: web hecha sin tarea y tarea creada al pedirla (`docs/done/evidence/CUPO.1.9-paso5-live.json`).
    Antes del cambio también hacía ese caso directo: no demuestra una mejora. `detect-language.js` ya no pide inglés.
-2. **Deshacer cambios del chat: hecho** (USO.74.2, `docs/done/bloque-USO.md`).
+2. **Deshacer cambios del chat: hecho** (USO.74.2, `2c6afd40`, `eb17be4a`; límites en `docs/done/bloque-USO.md`). CI verde y 4242 actualizado.
+Para el piloto: cada respuesta con cambios guarda su árbol git (`chat_turn_checkpoints.tree_after`), que puede servir para atar una prueba a la versión que comprobó; sin
+probar para eso. Undo no cubre archivos ignorados, `bin`/`obj` incluidos si lo están, ni datos. `dev-orchestrator.md` aún manda imágenes y paralelo a `create_task`: es
+del punto 3 del piloto, no se toca antes.
 
 ## Orden del lote
 
