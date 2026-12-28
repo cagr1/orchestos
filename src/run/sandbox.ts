@@ -320,10 +320,10 @@ export function syncWorktreeWithProject(
         run(['read-tree', tree], env)
         for (const file of prepared) {
           const entry = run(['--literal-pathspecs', 'ls-tree', next, '--', file])
-          const [mode, , sha] = entry.split(/\s/)
+          const [mode = '', , sha = ''] = entry.split(/\s/)
           run(
             entry
-              ? ['update-index', '--add', '--cacheinfo', mode!, sha!, file]
+              ? ['update-index', '--add', '--cacheinfo', mode, sha, file]
               : ['update-index', '--force-remove', '--', file],
             env,
           )
