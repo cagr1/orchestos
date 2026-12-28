@@ -1,6 +1,6 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { badRequest, readBody, z } from '../../boundary/index.ts'
+import { badRequest, parseJson, readBody, z } from '../../boundary/index.ts'
 import { browserInstallState, startBrowserInstall } from '../../browser/install.ts'
 import { type BrowserStatus, browserStatus } from '../../browser/launch.ts'
 import { getProject } from '../../db/projects.ts'
@@ -53,6 +53,36 @@ async function handleApiSettingsGet(root: string): Promise<Response> {
   return jsonResponse(result)
 }
 
+/** `null` cuando el proyecto no declara dependencias de JavaScript: no hay nada que instalar. */
+export function dependencyStatus(root: string): { ok: boolean; command: string } | null {
+  const manifestPath = join(root, 'package.json')
+  if (!existsSync(manifestPath)) return null
+  const names = z.record(z.string(), z.unknown()).optional()
+  const manifest = parseJson(
+    z.object({
+      dependencies: names,
+      devDependencies: names,
+      optionalDependencies: names,
+      packageManager: z.string().optional(),
+    }),
+    readFileSync(manifestPath, 'utf-8'),
+  )
+  if (!manifest.ok) return null
+  const { dependencies, devDependencies, optionalDependencies, packageManager } = manifest.data
+  if (Object.keys({ ...dependencies, ...devDependencies, ...optionalDependencies }).length === 0)
+    return null
+  const has = (file: string) => existsSync(join(root, file))
+  const manager =
+    has('bun.lock') || has('bun.lockb')
+      ? 'bun'
+      : has('pnpm-lock.yaml')
+        ? 'pnpm'
+        : has('yarn.lock')
+          ? 'yarn'
+          : (packageManager?.match(/^(bun|pnpm|yarn)@/)?.[1] ?? 'npm')
+  return { ok: has('node_modules') || has('.pnp.cjs'), command: `${manager} install` }
+}
+
 function handleApiSetup(root: string): Response {
   const dbPath = DB_PATH
   const env = readEnv()
@@ -71,28 +101,21 @@ function handleApiSetup(root: string): Response {
     command: bunVersion ? undefined : 'powershell -c "irm bun.sh/install.ps1 | iex"',
   })
 
-  const hasLock = existsSync(join(root, 'bun.lock')) || existsSync(join(root, 'bun.lockb'))
-  const hasMods = existsSync(join(root, 'node_modules'))
-  items.push({
-    id: 'dependencies',
-    label:
-      hasLock && hasMods
-        ? 'Dependencies installed'
-        : hasLock
-          ? 'node_modules missing'
-          : 'bun.lock missing',
-    ok: hasLock && hasMods,
-    critical: false,
-    kind: 'dependency',
-    hint: hasLock
-      ? hasMods
+  const dependencies = dependencyStatus(root)
+  if (dependencies)
+    items.push({
+      id: 'dependencies',
+      label: dependencies.ok ? 'Dependencies installed' : 'Dependencies missing',
+      ok: dependencies.ok,
+      critical: false,
+      kind: 'dependency',
+      hint: dependencies.ok
         ? 'Project dependencies are installed.'
-        : 'Run bun install in the project directory.'
-      : `Current directory may be wrong: ${root}`,
-    action: hasLock && hasMods ? undefined : 'copy-command',
-    actionLabel: hasLock && hasMods ? undefined : 'Copy command',
-    command: hasLock ? 'bun install' : undefined,
-  })
+        : `Run ${dependencies.command} in the project directory.`,
+      action: dependencies.ok ? undefined : 'copy-command',
+      actionLabel: dependencies.ok ? undefined : 'Copy command',
+      command: dependencies.ok ? undefined : dependencies.command,
+    })
 
   const openRouter = env.OPENROUTER_API_KEY || process.env.OPENROUTER_API_KEY || ''
   items.push({
@@ -201,6 +224,7 @@ async function handleApiSettingsPost(req: Request): Promise<Response> {
 async function handleApiHealth(
   root: string,
   probeBrowser: () => Promise<BrowserStatus> = browserStatus,
+  projectId: string | null = getProject(root)?.id ?? null,
 ): Promise<Response> {
   const system = (() => {
     const dbPath = DB_PATH
@@ -215,16 +239,16 @@ async function handleApiHealth(
       kind: 'runtime',
       hint: bunVersion ? 'Runtime is available.' : 'Install Bun.',
     })
-    const hasLock = existsSync(join(root, 'bun.lock')) || existsSync(join(root, 'bun.lockb'))
-    const hasMods = existsSync(join(root, 'node_modules'))
-    items.push({
-      id: 'dependencies',
-      label: hasLock && hasMods ? 'Dependencies installed' : 'Dependencies missing',
-      ok: hasLock && hasMods,
-      critical: false,
-      kind: 'dependency',
-      hint: hasLock && hasMods ? 'OK' : 'Run bun install.',
-    })
+    const dependencies = dependencyStatus(root)
+    if (dependencies)
+      items.push({
+        id: 'dependencies',
+        label: dependencies.ok ? 'Dependencies installed' : 'Dependencies missing',
+        ok: dependencies.ok,
+        critical: false,
+        kind: 'dependency',
+        hint: dependencies.ok ? 'OK' : `Run ${dependencies.command}.`,
+      })
     const openRouter = env.OPENROUTER_API_KEY || process.env.OPENROUTER_API_KEY || ''
     items.push({
       id: 'openrouter-key',
@@ -272,7 +296,6 @@ async function handleApiHealth(
     }
   } catch {}
 
-  const projectId = getProject(root)?.id ?? null
   const unverifiedInstincts = listInstincts({ verified: false, projectId }).length
   let draftSpecs = 0
   try {
@@ -284,13 +307,13 @@ async function handleApiHealth(
   try {
     const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
     const row = db
-      .query<{ total: number; partial: number }, string>(
+      .query<{ total: number; partial: number }, [string, string | null, string | null]>(
         `SELECT COALESCE(SUM(runs.usd_cost), 0) AS total,
                 COALESCE(MAX(runs.usd_unknown), 0) AS partial
          FROM runs
-         WHERE runs.created_at >= ?`,
+         WHERE runs.created_at >= ? AND (? IS NULL OR runs.project_id = ?)`,
       )
-      .get(cutoff)
+      .get(cutoff, projectId, projectId)
     costLast7d = row?.total ?? 0
     costLast7dPartial = !!row?.partial
   } catch {}

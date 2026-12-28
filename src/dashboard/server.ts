@@ -891,7 +891,9 @@ export async function route(
     return withDashboardProject(req, (project) => handleApiSetup(project.root))
   }
   if (method === 'GET' && url.pathname === '/api/health') {
-    return withDashboardProject(req, (project) => handleApiHealth(project.root))
+    return withDashboardProject(req, (project) =>
+      handleApiHealth(project.root, undefined, project.id),
+    )
   }
   if (
     method === 'GET' &&

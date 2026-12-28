@@ -437,9 +437,9 @@ export async function handleApiChatSessionsCreate(
   // R.1 — la autoridad de ejecutar no es una preferencia que el dashboard
   // deba reconstruir: nace del contexto persistido de la sesión. Las sesiones
   // nuevas de proyecto entran en Code; las generales permanecen en Chat.
-  // Una sesión existente conserva su modo, por lo que nunca se eleva en
-  // silencio al actualizar esta regla.
-  const mode = body.mode ?? (projectId === null ? 'chat' : 'code')
+  // Una sesión de proyecto no puede quedar en Chat: ahí el selector de permisos
+  // se ignoraría.
+  const mode = body.mode ?? 'chat'
   if (typeof mode !== 'string' || !MODES.has(mode as ChatSessionMode)) {
     return errorResponse('Invalid mode', 400)
   }
@@ -451,7 +451,7 @@ export async function handleApiChatSessionsCreate(
     const session = createChatSession({
       projectId,
       agent,
-      mode: mode as ChatSessionMode,
+      mode: projectId === null ? (mode as ChatSessionMode) : 'code',
       title: body.title as string | undefined,
     })
     return jsonResponse(toSessionRow(session), 201)
@@ -699,6 +699,8 @@ export async function handleApiChatSessionPatch(req: Request, url: URL): Promise
   ) {
     return errorResponse('Invalid mode', 400)
   }
+  if (body.mode === 'chat' && getChatSession(id)?.project_id)
+    return errorResponse('Project sessions use code mode', 400)
   if (body.title !== undefined && !validTitle(body.title)) {
     return errorResponse(`title must contain 1-${TITLE_MAX_LENGTH} characters`, 400)
   }

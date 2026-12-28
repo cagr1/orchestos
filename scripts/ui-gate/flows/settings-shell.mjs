@@ -22,6 +22,10 @@ export default async function settingsShell({ page, api, step, shot, cleanup, ex
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     await page.getByText('Loading live settings…', { exact: true }).waitFor({ state: 'hidden' })
   }
+  writeFileSync(
+    join(root, 'package.json'),
+    JSON.stringify({ name: 'shell', devDependencies: { vite: '7' } }),
+  )
   await open()
   const sidebar = page
     .locator('aside')
@@ -32,6 +36,30 @@ export default async function settingsShell({ page, api, step, shot, cleanup, ex
       (await sidebar.getByText(group, { exact: true }).count()) === 1,
     )
   }
+  await sidebar.getByRole('button', { name: /Health/ }).click()
+  await page.getByText('Dependencies missing: Run npm install.').waitFor()
+  await step(
+    'health names the package manager and the blocked tasks',
+    (await page.getByText('0 paused or failed', { exact: true }).count()) === 1,
+  )
+  await shot('settings-health')
+  await page
+    .locator('div', { hasText: /^Blocked tasks/ })
+    .getByRole('button', { name: 'View' })
+    .first()
+    .click()
+  await step(
+    'View opens the active project',
+    (await page.getByRole('heading', { name: basename(root) }).count()) > 0,
+  )
+  await sidebar.getByRole('button', { name: 'Danger zone', exact: true }).click()
+  await page.getByRole('button', { name: 'Reset OrchestOS', exact: true }).last().click()
+  await step(
+    'Reset names the project it erases',
+    (await page.locator('strong', { hasText: basename(root) }).count()) === 1,
+  )
+  await shot('settings-reset')
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   for (const section of [
     'General',
     'Appearance',
@@ -160,6 +188,21 @@ export default async function settingsShell({ page, api, step, shot, cleanup, ex
       (await row.locator('[data-settings-highlight]').count()) === 1,
   )
   await shot('settings-iterations-highlight')
+  const routeExecutor = (executor) =>
+    api('/api/config', {
+      method: 'PUT',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({ roleAssignments: { executor } }),
+    })
+  await routeExecutor({ agent: 'codex', model: 'gpt-6-luna' })
+  await open()
+  await step(
+    'Executor hides when a CLI executes',
+    (await sidebar.getByRole('button', { name: 'Executor', exact: true }).count()) === 0,
+  )
+  await routeExecutor(null)
+  await open()
+  await sidebar.getByRole('button', { name: 'Executor', exact: true }).click()
   expectHttpError(/\/api\/config$/)
   await page.route('**/api/config', async (route) => {
     if (route.request().method() === 'PUT')

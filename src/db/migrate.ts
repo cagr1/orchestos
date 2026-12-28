@@ -1736,6 +1736,26 @@ export const FUTURE_MIGRATIONS: readonly SchemaMigrationStep[] = [
         throw new Error('Migration 56 did not add escapes.scenario_json')
     },
   },
+  {
+    version: 57,
+    name: 'project-sessions-code',
+    precondition: () => {},
+    apply: (database) => {
+      if (!database.query("SELECT 1 FROM sqlite_master WHERE name = 'chat_sessions'").get()) return
+      database.exec(
+        "UPDATE chat_sessions SET mode = 'code' WHERE project_id IS NOT NULL AND mode = 'chat'",
+      )
+    },
+    postcondition: (database) => {
+      if (!database.query("SELECT 1 FROM sqlite_master WHERE name = 'chat_sessions'").get()) return
+      if (
+        database
+          .query("SELECT 1 FROM chat_sessions WHERE project_id IS NOT NULL AND mode = 'chat'")
+          .get()
+      )
+        throw new Error('Migration 57 left project sessions in chat mode')
+    },
+  },
 ]
 
 function appliedVersions(database: Database): Set<number> {

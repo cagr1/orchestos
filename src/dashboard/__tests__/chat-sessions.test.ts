@@ -704,7 +704,7 @@ describe('CC.2 — chat sessions backend', () => {
     expect(result.created).toMatchObject({
       projectId: 'p1',
       agent: 'claude',
-      mode: 'chat',
+      mode: 'code',
       title: 'Session one',
     })
     // R.1 — la creación nueva deriva la autoridad del proyecto asociado;

@@ -1586,3 +1586,11 @@ Movidos desde `PLAN.md` el 2026-12-15.
   `LiveAgentsStrip` ya lista las tareas en marcha.
   Texto visible: `Details`, `Activity`, `Checking…`, `Waiting for`, `Blocked by`, `Full access` y una frase por tipo de fallo — sustituyen texto más largo.
   Ejecutado por: claude-sonnet-5-6 (criterio) + claude-opus-5-6 (specs y correcciones) · qa (Codex): 9 hallazgos, 5 corregidos, 4 descartados · Spec: docs/specs/USO.117-a.md
+
+- [x] **USO.120 — Settings dice la verdad y el permiso elegido se cumple.** (Cerrado 2026-12-28; GO de Carlos ese día, nace de sus pruebas) Dos agentes dentro de
+  OrchestOS informaron fallos; comprobados en código. Toda sesión de proyecto es Code, también las viejas (migración 57, aprobada por Carlos). Health: gestor de
+  paquetes real, costo y filas del proyecto activo. Executor se oculta si nada corre por API. Hallado por `qa` y ya existente: **Reset no enviaba el proyecto y
+  borraba los datos del proyecto de arranque**; ahora lo envía y lo nombra al confirmar.
+  Gate en vivo: navegador real, `ui:gate settings-shell` 35/35 — `docs/done/evidence/USO.120-health.png`, `USO.120-reset.png`. Suite 4403/0.
+  Límites: `ui:gate shell-look` falla en "left separator" igual que en master. Una tarea suelta con `executor: openrouter` corre por API sin mostrar Executor.
+  Ejecutado por: claude-opus-5-6 · qa (Codex): 6 hallazgos, 4 corregidos, 1 aprobado por Carlos (permiso de las viejas), 1 anotado como límite

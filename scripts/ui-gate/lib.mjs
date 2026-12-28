@@ -41,12 +41,15 @@ export function describeFlowError(error) {
   return lastWaiting ? `${firstLine} [${lastWaiting}]` : firstLine
 }
 
-export function writeGateRoles(projectRoot) {
+export function writeGateRoles(projectRoot, overrides = {}) {
   const configPath = join(projectRoot, 'orchestos.config.yaml')
   const config = existsSync(configPath) ? (yamlParse(readFileSync(configPath, 'utf8')) ?? {}) : {}
-  config.roles = Object.fromEntries(
-    GATE_ROLES.map((role) => [role, { agent: 'codex', model: 'gpt-6-luna', effort: 'medium' }]),
-  )
+  config.roles = {
+    ...Object.fromEntries(
+      GATE_ROLES.map((role) => [role, { agent: 'codex', model: 'gpt-6-luna', effort: 'medium' }]),
+    ),
+    ...overrides,
+  }
   writeFileSync(configPath, yamlStringify(config))
 }
 

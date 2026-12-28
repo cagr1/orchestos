@@ -105,6 +105,7 @@ import {
   saveHiddenClis,
   saveSettings,
   updateProvider,
+  usesApiExecutor,
 } from '../../api/settings'
 import { isTaskRunnable } from '../../api/tasks'
 import { useUserProfile } from '../../hooks/useUserProfile'
@@ -1052,11 +1053,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   const installBrowserFromHealth = async () => {
     try {
       await installBrowser()
-      let next = await getHealth()
+      let next = await getHealth(configProjectId)
       setHealth(next)
       while (next.browser.install.state === 'running') {
         await new Promise((resolve) => setTimeout(resolve, 2000))
-        next = await getHealth()
+        next = await getHealth(configProjectId)
         setHealth(next)
       }
     } catch (error) {
@@ -1209,6 +1210,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
     ) &&
     !customClis.some((other, i) => i !== index && other.id === cli.id)
 
+  const showApiExecutor = usesApiExecutor(config)
   const healthLabel = health
     ? health.system.ready
       ? 'All prerequisites met'
@@ -1247,6 +1249,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         : entry,
     )
     .filter((entry) => entry.id !== 'executor-iterations' || apiMode === 'agentic')
+    .filter((entry) => entry.section !== 'executor' || showApiExecutor)
     .filter((entry) =>
       normalizeSettingsSearch(`${entry.label[language]} ${entry.keywords.join(' ')}`).includes(
         normalizeSettingsSearch(searchQuery),
@@ -1384,8 +1387,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       })
     Promise.all([
       getSettings(),
-      getSetup(),
-      getHealth(),
+      getSetup(configProjectId),
+      getHealth(configProjectId),
       getLocalProvider(),
       getExecutorModes(),
       getConfig(configProjectId, controller.signal),
@@ -2020,7 +2023,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 entries: [
                   { id: 'providers', label: 'Providers', icon: Bot },
                   { id: 'model_routing', label: 'Model routing', icon: Cpu },
-                  { id: 'executor', label: 'Executor', icon: Server },
+                  ...(showApiExecutor
+                    ? [{ id: 'executor' as const, label: 'Executor', icon: Server }]
+                    : []),
                   { id: 'api_models', label: 'API keys', icon: Key },
                 ],
               },
@@ -3295,13 +3300,13 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               </SettingsRow>
               <SettingsRow
                 label="Blocked tasks"
-                description={`${health?.blockedTasks.length ?? 0} contract violations currently halting worktrees.`}
+                description={`${health?.blockedTasks.length ?? 0} paused or failed`}
               >
                 <Button
                   variant="secondary"
                   size="compact"
                   onClick={() => {
-                    if (projects[0]) handleNavToProject(projects[0].id)
+                    if (configProjectId) handleNavToProject(configProjectId)
                     setActiveProjectTab('tasks')
                   }}
                 >
@@ -3320,7 +3325,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   variant="secondary"
                   size="compact"
                   onClick={() => {
-                    if (projects[0]) handleNavToProject(projects[0].id)
+                    if (configProjectId) handleNavToProject(configProjectId)
                     setActiveProjectTab('specs')
                   }}
                 >
@@ -3329,7 +3334,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               </SettingsRow>
               <SettingsRow
                 label="Last 7 days cost"
-                description={`${health?.costLast7dPartial ? '≥ ' : ''}$${health?.costLast7d.toFixed(2) ?? '0.00'} spent across the last 7 days.`}
+                description={`${health?.costLast7dPartial ? '≥ ' : ''}$${health?.costLast7d.toFixed(2) ?? '0.00'}`}
               >
                 <Button
                   variant="secondary"
@@ -3347,7 +3352,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   variant="secondary"
                   size="compact"
                   onClick={() => {
-                    if (projects[0]) handleNavToProject(projects[0].id)
+                    if (configProjectId) handleNavToProject(configProjectId)
                     setActiveProjectTab('instincts')
                   }}
                 >
@@ -4250,8 +4255,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
             >
               <div data-settings-anchor="reset" className="space-y-3 p-4">
                 <p className="max-w-prose text-xs leading-relaxed text-app-muted">
-                  Deletes all runs and unverified instincts, and resets every task in tasks.yaml
-                  back to pending. Does NOT touch config, skills, CONTEXT.md, or memory.
+                  Deletes this project's runs and unverified instincts, and resets its tasks to
+                  pending. Config, skills, CONTEXT.md and memory stay.
                 </p>
                 <Button
                   variant="ghost"
@@ -4604,8 +4609,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               <span>Confirm Reset OrchestOS</span>
             </div>
             <p className="text-app-muted leading-relaxed">
-              Deletes all runs and unverified instincts, and resets every task in tasks.yaml back to
-              pending. Does NOT touch config, skills, CONTEXT.md, or memory.
+              Deletes the runs and unverified instincts of{' '}
+              <strong className="text-app">{browserProject?.name}</strong>, and resets its tasks to
+              pending. Config, skills, CONTEXT.md and memory stay.
             </p>
             <div className="flex justify-end gap-2 pt-2 border-t border-app">
               <button
@@ -4617,8 +4623,10 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               </button>
               <button
                 type="button"
+                disabled={!configProjectId}
                 onClick={() => {
-                  void resetSystem()
+                  if (!configProjectId) return
+                  void resetSystem(configProjectId)
                     .then(() => {
                       onResetOrchestos?.()
                       setShowResetConfirm(false)

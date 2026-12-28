@@ -235,15 +235,13 @@ export default async function shellLook({
       (await results.count()) === 0,
     `first=${ollamaText}; no results for zzzz`,
   )
-  await paletteInput.fill('executor')
+  await paletteInput.fill('interface scale')
   await paletteInput.press('Enter')
   // The highlight unmounts after 960 ms; settle() + shot() already wait 1000 ms.
   // Confirm visibility and capture its row in one browser evaluation before either wait.
   const highlightedRow = await page.waitForFunction(
     () => {
-      const highlight = document.querySelector(
-        '[data-settings-anchor="executor-mode"] [data-settings-highlight]',
-      )
+      const highlight = document.querySelector('[data-settings-anchor] [data-settings-highlight]')
       if (!highlight) return false
       const box = highlight.getBoundingClientRect()
       const style = getComputedStyle(highlight)
@@ -306,7 +304,7 @@ export default async function shellLook({
   await step(
     'settings palette navigates',
     (await hidden(palette)) &&
-      (await page.getByRole('heading', { name: 'Executor', exact: true }).isVisible()) &&
+      (await page.getByRole('heading', { name: 'Appearance', exact: true }).isVisible()) &&
       row !== null &&
       row.y >= 0 &&
       row.y + row.height <= page.viewportSize().height,
@@ -574,7 +572,10 @@ export default async function shellLook({
   )
   const repoRoot = process.cwd()
   run('bun', ['run', join(repoRoot, 'src/cli.ts'), 'init', projectRoot], repoRoot)
-  writeGateRoles(projectRoot)
+  // Settings › Executor solo existe cuando el ejecutor corre por API.
+  writeGateRoles(projectRoot, {
+    executor: { agent: 'api', model: 'deepseek/deepseek-v4-flash', provider: 'openrouter' },
+  })
   const projects = await api('/api/projects')
   const project = (projects.data ?? []).find((item) => item.path === projectRoot)
   if (!project) throw new Error(`temporary project was not registered: ${projectRoot}`)
