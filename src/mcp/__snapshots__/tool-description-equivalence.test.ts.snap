@@ -11,7 +11,7 @@ exports[`claude Dev auto-edit tool descriptions 1`] = `
     "name": "verify_project",
   },
   {
-    "description": "Propose a task for OrchestOS: only requests to change files in the project go through \`create_task\`. The user approves the task before it runs.",
+    "description": "Propose a task for OrchestOS, only for requests that change project files. The user approves the task before it runs.",
     "name": "create_task",
   },
   {
@@ -92,7 +92,7 @@ exports[`codex Dev full tool descriptions 1`] = `
     "name": "verify_project",
   },
   {
-    "description": "Propose a task for OrchestOS: only requests to change files in the project go through \`create_task\`. Created tasks start automatically.",
+    "description": "Propose a task for OrchestOS, only for requests that change project files. Created tasks start automatically.",
     "name": "create_task",
   },
   {
@@ -193,7 +193,7 @@ exports[`project API tool descriptions 1`] = `
     "name": "read_file",
   },
   {
-    "description": "Propose a task for OrchestOS: only requests to change files in the project go through \`create_task\`. Created tasks start automatically.",
+    "description": "Propose a task for OrchestOS, only for requests that change project files. Created tasks start automatically.",
     "name": "create_task",
   },
   {

@@ -576,7 +576,7 @@ test('run_in_terminal removes the no-command instruction when offered', () => {
   }
 })
 
-test('VER.7: writable Dev delegates with create_task; read-only Dev keeps task guidance', () => {
+test('CUPO.1.9: writable Dev works itself and create_task is the exception; read-only Dev keeps task guidance', () => {
   for (const agent of ['claude', 'codex']) {
     const input = {
       agent,
@@ -587,7 +587,8 @@ test('VER.7: writable Dev delegates with create_task; read-only Dev keeps task g
     }
     const policy = resolveTurnPolicy({ agent, surface: 'dev', devApprovalMode: 'full' })
     const writable = buildChatSystemPrompt({ ...input, policy })
-    expect(writable).toContain('or hand work to another agent with create_task')
+    expect(writable).toContain('Do the work yourself in this conversation')
+    expect(writable).toContain('do not launch other agents with their scripts')
     expect(writable).toContain('with your own shell')
     expect(writable).toContain('preview_*')
     expect(writable).not.toContain('only when the user explicitly asks for a task')
@@ -659,7 +660,7 @@ test('VER.7: without create_task, writable Dev still edits directly', () => {
     policy: resolveTurnPolicy({ agent: 'claude', surface: 'dev', devApprovalMode: 'full' }),
   })
   expect(prompt).toContain('Edit project files directly to fulfill the user request.')
-  expect(prompt).not.toContain('hand work to another agent')
+  expect(prompt).not.toContain('for work that must run in parallel')
   expect(prompt).toContain('Use create_task only when the user explicitly asks for a task')
 })
 

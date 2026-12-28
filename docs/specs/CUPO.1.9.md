@@ -99,3 +99,6 @@ Si las tareas no ganan, el chat libre es el camino normal y quedan solo los chec
 1. `bun run rejections`.
 2. Etiquetas de Carlos (bien/mal) sobre los 20 juicios, con su imagen si aún existe: TPR y TNR del juez. El PDF pide 100 o más por tipo de fallo (p. 13); 20 solo orienta.
 3. Tareas reales nuevas, que lanza Carlos: aprobadas a la primera y minutos en intentos fallidos, contra 5/19 y 78 %. Con pocas tareas se dice "aún no se sabe".
+
+## Paso 5 — la tarea deja de ser el camino por defecto: texto hecho 12-28
+El prompt del chat (`src/prompts/chat/dev-orchestrator.md`) ya no reparte por tamaño. Falta deshacer (USO.74.2), avisar de dos chats a la vez y medir con tareas reales.

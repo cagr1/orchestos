@@ -1,7 +1,6 @@
 import type { TurnPolicy } from '../agent-policy/turn-policy.ts'
 import { check, parseJson, z } from '../boundary/index.ts'
 import { render } from '../prompts/render.ts'
-import taskFileChanges from '../prompts/shared/task-file-changes.md' with { type: 'text' }
 import verifyWebBeforeFinish from '../prompts/shared/verify-web-before-finish.md' with {
   type: 'text',
 }
@@ -75,7 +74,6 @@ export function createTaskResponse(taskApproval: TurnPolicy['taskApproval']): st
 
 export function createTaskDescription(taskApproval: TurnPolicy['taskApproval']): string {
   return toolText(createTaskText, 'description', {
-    fileChanges: render(taskFileChanges.trim(), {}),
     approval: toolText(
       createTaskText,
       taskApproval === 'user' ? 'user approval' : 'automatic approval',

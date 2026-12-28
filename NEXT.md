@@ -38,9 +38,12 @@ cambios sin guardar, `.orchestos` ignorado, y servidor más Browser.
 Cerrado 12-27: CUPO.1.1 (`4902ab1c`, `ui:gate task-repeated`), una tarea se para al segundo rechazo igual; frena el gasto, no quita la causa. CUPO.1.9 paso 1
 (`bbb8166a`), banco de 60 rechazos reales. PDF de evals leído entero: nuestro diseño lo contradice en cinco puntos (tabla en el spec).
 
-Cerrado 12-28: USO.120, permiso elegido y Settings (`docs/done/bloque-USO.md`). Preguntado a Carlos, sin respuesta: una sola forma de delegar en el chat (choca con
-`delegate`), deshacer cambios del chat (USO.74.2) y aviso si dos chats editan a la vez; el chat sigue en la carpeta real. Medido: 0 chats solapados desde el 12-01.
-`detect-language.js` pide inglés ante avisos internos en inglés: falta corregirlo.
+Cerrado 12-28: USO.120, permiso elegido y Settings (`docs/done/bloque-USO.md`). GO de Carlos ese día para tres cosas, en orden; el chat sigue en la carpeta real:
+1. **Una sola forma de delegar: hecho.** El chat hace el trabajo; `create_task` solo si se pide, en paralelo o para generar imágenes; no usa `delegate`. En 17 chats reales
+   `delegate` se usó 0 veces, así que el choque era de texto. Claude real: web hecha sin tarea y tarea creada al pedirla (`docs/done/evidence/CUPO.1.9-paso5-live.json`).
+   Antes del cambio también hacía ese caso directo: no demuestra una mejora. `detect-language.js` ya no pide inglés.
+2. **SIGUE: deshacer cambios del chat (USO.74.2).** Enseñarle la pantalla antes de construirla.
+3. **Aviso si dos chats editan a la vez.** Medido: 0 solapados desde el 12-01.
 
 ## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
 **SIGUE: CUPO.1.9, medir con tareas reales y decidir el paso 5.** Leer `docs/specs/CUPO.1.9.md`. Pasos 1 a 4 hechos 12-27: el banco pasa de 21/60 a 59/60, con agente y juez
@@ -74,7 +77,7 @@ falta: arranque en proyecto nuevo y web que se abre sola), el resto de CUPO.1 (`
 - **CUPO.1.9, juicios de calidad:** página enseñada 12-27; 10 de 20 se pueden juzgar (1, 5, 6, 7, 9, 10, 11, 12, 15, 20). Sin marcas de Carlos todavía.
 - **CUPO.1.9, paso 5:** cómo queda la pantalla cuando el chat trabaja sin tarea; se le enseña antes de tocarla.
 - **Límite de cupo por tarea (CUPO.1.3):** propuesto 15 puntos de la ventana de 5 h antes de preguntar. Falta su número.
-- **Deshacer cambios del chat (USO.74.2):** falta su GO para adelantarlo; sin él NORTE.2 no puede aprobar el punto 8.
+- **Deshacer cambios del chat (USO.74.2):** GO 12-28; falta su visto bueno a la pantalla.
 - **Gates que ya fallaban en master (visto en USO.117, sin ítem):** `uso80-phases`, `restart-mid-run`, `chat-retry-report`, `aud25-ui`, `chat-task-undo`, `task-stop`, `shell-look` (12-28).
 - **App de escritorio:** Carlos la quiere; propuesto paso 1 (Electron, solo su Mac) después de NORTE.2. Falta su sí para levantar la exclusión de `PLAN.md`.
 - **Aviso "OrchestOS … available":** tapa señalar, dibujar y opciones del Browser hasta cerrarlo. Propuesto a Carlos: abajo a la izquierda, sobre la

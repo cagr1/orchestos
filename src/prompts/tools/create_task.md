@@ -1,5 +1,5 @@
 ## description
-Propose a task for OrchestOS: {{fileChanges}}. {{approval}}
+Propose a task for OrchestOS, only for requests that change project files. {{approval}}
 
 ## user approval
 The user approves the task before it runs.

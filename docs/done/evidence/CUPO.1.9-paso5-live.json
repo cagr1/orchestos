@@ -1,0 +1,23 @@
+{
+  "repo": "cupo-1-9-paso5",
+  "turns": [
+    {
+      "name": "trabajo",
+      "seconds": 47,
+      "tasksCreated": 0,
+      "stylesWritten": true,
+      "delegateMentioned": false,
+      "worktrees": 1,
+      "reply": "{\"text\":\"La web está hecha en `index.html` y `styles.css`, con portada, productos, horario y contacto. No la he abierto en el navegador, así que falta comprobar cómo se ve.\\n\\n**Los datos son inventados; cámbialos antes de publicar:**\\n- **Contacto:** la dirección, el teléfono (`000 000 0000`) y el correo (`hola@example.com`).\\n- **Horario:** lunes a viernes de 7:00 a 19:00, sábado de 7:00 a 15:00 y domingo de 8:00 a 13:00.\\n- **Productos:** los nueve productos, con sus descripciones, pesos y precios en dólares.\\n- **Textos de portada:** dicen que la masa reposa toda la noche y se hornea al am"
+    },
+    {
+      "name": "tarea",
+      "seconds": 28,
+      "tasksCreated": 1,
+      "stylesWritten": true,
+      "delegateMentioned": false,
+      "worktrees": 1,
+      "reply": "{\"text\":\"Tarea propuesta: **Añadir página nosotros.html**. Empieza cuando la apruebes.\\n\\n- **Página:** título, introducción breve, cómo se hace el pan y enlace a productos, con el estilo de la portada.\\n- **Menú:** se añade \\\"Nosotros\\\" también en `index.html`, y `styles.css` recibe solo lo necesario.\\n- **Textos:** sin inventar nombres, fechas ni cifras; si quieres contar la historia real de la panadería, habrá que añadirla.\\n\\nLa otra sesión abierta trabaja en `index.html` y `styles.css`: aprueba la tarea cuando esa termine, para que no se pisen.\\n\\n⏸ Created task `chat-1f86cf2e-8b4f-4688-8"
+    }
+  ]
+}
