@@ -11,6 +11,7 @@ import mcpText from '../prompts/tools/mcp.md' with { type: 'text' }
 import proposeLessonText from '../prompts/tools/propose_lesson.md' with { type: 'text' }
 import reportEscapeText from '../prompts/tools/report_escape.md' with { type: 'text' }
 import verifyWebText from '../prompts/tools/verify_web.md' with { type: 'text' }
+import { CHECK_RESULT_TOOL, CHECK_TOOL_TIMEOUT_SEC } from './check-result.ts'
 import { PREVIEW_TOOLS, type PreviewSession, previewToolDefinitions } from './preview.ts'
 import { parseTerminalCommand, RUN_IN_TERMINAL_DEFINITION } from './run-in-terminal.ts'
 import { VERIFY_PROJECT_TOOL, VERIFY_TOOL_TIMEOUT_SEC } from './verify-project.ts'
@@ -101,7 +102,7 @@ export interface McpOffer {
   dashboardPort?: number
   project?: string
   previewDir?: string
-  /** Sesión Dev cuyo turno autoriza `verify_project`. */
+  /** Sesión cuyo turno autoriza `verify_project` o `check_result`. */
   session?: string
   /** Sesión Dev que puede mirar en vivo el navegador de Preview. No autoriza nada. */
   previewSession?: string
@@ -177,7 +178,9 @@ export function orchestosMcpServerCommand(offer: McpOffer): {
   env: Record<string, string>
 } {
   const dashboardTool =
-    offer.tools.includes('run_in_terminal') || offer.tools.includes(VERIFY_PROJECT_TOOL)
+    offer.tools.includes('run_in_terminal') ||
+    offer.tools.includes(VERIFY_PROJECT_TOOL) ||
+    offer.tools.includes(CHECK_RESULT_TOOL)
   const dashboardArgs =
     dashboardTool && offer.dashboardPort && offer.project
       ? ['--dashboard-port', String(offer.dashboardPort)]
@@ -212,6 +215,12 @@ export function orchestosMcpServerCommand(offer: McpOffer): {
   }
 }
 
+/** `check_result` y `verify_project` nunca se ofrecen a la vez. */
+function longToolTimeoutSec(tools: string[]): number | undefined {
+  if (tools.includes(CHECK_RESULT_TOOL)) return CHECK_TOOL_TIMEOUT_SEC
+  return tools.includes(VERIFY_PROJECT_TOOL) ? VERIFY_TOOL_TIMEOUT_SEC : undefined
+}
+
 /** Claude: `--mcp-config` va en CADA invocación (también con `--resume`). Compatible con `--strict-mcp-config`. */
 export function claudeMcpArgs(offer: McpOffer): string[] {
   const { command, args, env } = orchestosMcpServerCommand(offer)
@@ -226,6 +235,7 @@ export function claudeMcpArgs(offer: McpOffer): string[] {
 /** Codex app-server: override de config por hilo (`thread/start` y `thread/resume`). */
 export function codexMcpThreadConfig(offer: McpOffer): Record<string, unknown> {
   const { command, args, env } = orchestosMcpServerCommand(offer)
+  const timeout = longToolTimeoutSec(offer.tools)
   return {
     mcp_servers: {
       [MCP_SERVER_NAME]: {
@@ -233,9 +243,7 @@ export function codexMcpThreadConfig(offer: McpOffer): Record<string, unknown> {
         args,
         env,
         default_tools_approval_mode: 'approve',
-        ...(offer.tools.includes(VERIFY_PROJECT_TOOL)
-          ? { tool_timeout_sec: VERIFY_TOOL_TIMEOUT_SEC }
-          : {}),
+        ...(timeout ? { tool_timeout_sec: timeout } : {}),
       },
     },
   }
@@ -245,6 +253,7 @@ export function codexMcpThreadConfig(offer: McpOffer): Record<string, unknown> {
 export function codexExecMcpArgs(offer: McpOffer): string[] {
   const { command, args, env } = orchestosMcpServerCommand(offer)
   const prefix = `mcp_servers.${MCP_SERVER_NAME}`
+  const timeout = longToolTimeoutSec(offer.tools)
   return [
     '-c',
     `${prefix}.command=${JSON.stringify(command)}`,
@@ -252,9 +261,7 @@ export function codexExecMcpArgs(offer: McpOffer): string[] {
     `${prefix}.args=${JSON.stringify(args)}`,
     '-c',
     `${prefix}.default_tools_approval_mode="approve"`,
-    ...(offer.tools.includes(VERIFY_PROJECT_TOOL)
-      ? ['-c', `${prefix}.tool_timeout_sec=${VERIFY_TOOL_TIMEOUT_SEC}`]
-      : []),
+    ...(timeout ? ['-c', `${prefix}.tool_timeout_sec=${timeout}`] : []),
     '-c',
     `${prefix}.env={${Object.entries(env)
       .map(([key, value]) => `${key}=${JSON.stringify(value)}`)

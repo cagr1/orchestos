@@ -148,7 +148,6 @@ Antes: `verify_project` respondía `Verification denied: no "test" script` y la 
 - Límites: un solo nodo de compilación y 120 s; sin medir con una solución grande. Si `package.json` tiene script `test`, gana ese y .NET no se comprueba.
 - `qa` (gpt-6.2-sol): 8 hallazgos. Corregidos 4 (cero pruebas y SDK ausente en la vía delegada, solución ajena al cambio, nombre del fallo perdido al
   recortar), 3 descartados y el puerto que se abre durante la prueba queda como límite.
-- **Falta para cerrar:** ligar cada prueba a la versión del código que comprobó (ver «Cualquier lenguaje»).
 
 #### Cualquier lenguaje (Carlos, 12-28: "indistinto del lenguaje de programación")
 
@@ -160,9 +159,13 @@ de verdad (comando, resultado, salida) y no depende de su relato.
   las fotos del proyecto antes y después (`chat_turn_checkpoints`).
 - **Refutado por ese turno:** deducir el veredicto de los comandos ejecutados. El agente probó, editó, volvió a probar y mostró el diff en un solo
   `Bash`: el ok es del comando entero y no hay un «después del último cambio» visible.
-- Propuesta, sin hacer: al terminar, el agente declara el comando que lo demuestra; OrchestOS lo ejecuta una vez sobre el estado final, sin tokens, y
-  guarda comando, código de salida, salida y foto comprobada. Sin comando declarado, sin verificar. Si la foto cambia, queda como historial. Falta
-  decidir la pantalla con Carlos.
+- **Hecho 12-28, `check_result`:** el agente da el comando que demuestra su trabajo, OrchestOS lo ejecuta sin shell y guarda código, salida y foto del
+  proyecto. La fila de cambios dice `Checked`, `Failed` o `Not checked`; si algo se edita después, `Not checked`. El agente ve el fallo y corrige en su sesión.
+  Pide permiso si el modo lo pide. Codex en Auto-edit conserva `verify_project`, porque su shell no tiene red.
+- Turnos reales: Claude (14 s) y Codex (28 s) la llamaron por su cuenta. Evidencia: `docs/done/evidence/CUPO.1.9.4/`.
+- `qa` (gpt-6.2-sol): 5 hallazgos; corregidos la salida recortada y la carpeta en la petición de permiso; 3 descartados.
+- Límites: `Checked` dice que ese comando pasó, no que la prueba sea buena; un comando que no ejecuta ninguna prueba y sale con 0 pasa. Tiempo
+  límite 300 s; OpenCode puede cortar antes, sin comprobar. Sin turno real en Auto-edit con permiso (solo prueba automática).
 
 ### 2. Comparar el resultado real (CUPO.1.9.7)
 

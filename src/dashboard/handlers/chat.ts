@@ -86,6 +86,7 @@ import {
   type TaskProposal,
   taskProposalFromStep,
 } from '../../mcp/adapters.ts'
+import { CHECK_RESULT_TOOL } from '../../mcp/check-result.ts'
 import { PREVIEW_TOOLS, PreviewSession } from '../../mcp/preview.ts'
 import { RUN_READONLY_TOOL } from '../../mcp/readonly.ts'
 import { RUN_IN_TERMINAL_TOOL } from '../../mcp/run-in-terminal.ts'
@@ -185,7 +186,7 @@ import {
 } from './chat-turn-registry.ts'
 import { classifyTaskProposal, dropIgnoredOutputs } from './project.ts'
 import { createTaskRecord, launchTask, spawnTaskRun } from './tasks.ts'
-import { grantVerification, offersVerification } from './verification.ts'
+import { grantVerification, offersCheckResult, offersVerification } from './verification.ts'
 
 const VALID_EFFORTS = ['low', 'medium', 'high'] as const
 type ReasoningEffort = (typeof VALID_EFFORTS)[number]
@@ -1863,13 +1864,23 @@ async function handleApiChat(
             .slice(0, 8)
         : []
     const previewOffered = !!(project.id && readonlyOffered)
-    const verifyOffered = offersVerification({
-      sessionMode: session?.mode,
+    const checkOffered = offersCheckResult({
       canEdit,
       cliAdapter: !!cliAdapter,
       previewOffered,
       turnId: activeTurnId,
+      isCut,
+      commandNetwork: policy.commandNetwork,
     })
+    const verifyOffered =
+      !checkOffered &&
+      offersVerification({
+        sessionMode: session?.mode,
+        canEdit,
+        cliAdapter: !!cliAdapter,
+        previewOffered,
+        turnId: activeTurnId,
+      })
     const offeredTools = [
       // El bucle de herramientas API solo corre con proyecto: un chat general por API usa el
       // cliente de su proveedor y no recibe herramientas (qa USO.10).
@@ -1881,6 +1892,7 @@ async function handleApiChat(
       ...(memoryOffered ? [SEARCH_MEMORY_TOOL.name] : []),
       ...(previewOffered ? [...PREVIEW_TOOLS, RUN_IN_TERMINAL_TOOL] : []),
       ...(verifyOffered ? [VERIFY_PROJECT_TOOL] : []),
+      ...(checkOffered ? [CHECK_RESULT_TOOL] : []),
       ...(readonlyOffered && project.id ? [PROPOSE_LESSON_TOOL, REPORT_ESCAPE_TOOL] : []),
       ...(readonlyOffered && project.id && session && siblings.length
         ? [MESSAGE_SESSION_TOOL]
@@ -1913,14 +1925,17 @@ async function handleApiChat(
                   previewExternal: policy.previewExternal,
                   ...(canEdit ? { previewBuild: true } : {}),
                   dashboardPort: Number(new URL(req.url).port),
-                  ...(verifyOffered && session ? { session: session.id } : {}),
+                  ...((verifyOffered || checkOffered) && session ? { session: session.id } : {}),
                   ...(session ? { previewSession: session.id } : {}),
                 }
               : {}),
           }
         : undefined
-    if (verifyOffered && project.id && session && activeTurnId && signal)
+    if ((verifyOffered || checkOffered) && project.id && session && activeTurnId && signal)
       revokeVerification = grantVerification({
+        ...(checkOffered
+          ? { tool: 'check_result' as const, approval: policy.commandApproval }
+          : {}),
         sessionId: session.id,
         projectId: project.id,
         root,
@@ -2279,6 +2294,7 @@ async function handleApiChat(
           turnId: activeTurnId,
           projectId: project.id,
           root,
+          check: checkOffered,
         })
       signal?.throwIfAborted()
       if (cliAdapter) {

@@ -44,10 +44,18 @@ export interface FileChange {
   editedLater: boolean
 }
 
+export interface TurnCheck {
+  state: 'passed' | 'failed' | 'unverified'
+  command?: string
+  reason?: string
+  output?: string
+}
+
 export interface TurnChanges {
   files: number
   state: 'applied' | 'undone'
   canRedo: boolean
+  check?: TurnCheck
 }
 
 export class CheckpointError extends Error {
@@ -70,7 +78,20 @@ interface Row {
   undone_at: string | null
   undone_tree: string | null
   undone_json: string | null
+  check_json: string | null
 }
+
+const STORED_CHECK = z.union([
+  z.object({ state: z.literal('none') }),
+  z.object({
+    command: z.string(),
+    code: z.number(),
+    output: z.string(),
+    reason: z.string().optional(),
+    tree: z.string(),
+  }),
+])
+const NO_CHECK = JSON.stringify({ state: 'none' })
 
 const UNDONE_BATCH = z.object({
   anchor: z.string(),
@@ -432,6 +453,8 @@ export async function beginTurnCheckpoint(input: {
   turnId: string
   projectId: string
   root: string
+  /** El turno ofrece `check_result`: sin llamada, la respuesta queda sin comprobar. */
+  check?: boolean
 }): Promise<TurnCheckpoint | null> {
   const { turnId, projectId, root } = input
   try {
@@ -446,8 +469,8 @@ export async function beginTurnCheckpoint(input: {
     const before = await snapshot(root, raw)
     await keep(root, `${REFS}/checkpoints/${turnId}/before`, before)
     db.run(
-      'INSERT OR REPLACE INTO chat_turn_checkpoints (turn_id, tree_before, head_before, raw) VALUES (?, ?, ?, ?)',
-      [turnId, before, head, raw ? 1 : 0],
+      'INSERT OR REPLACE INTO chat_turn_checkpoints (turn_id, tree_before, head_before, raw, check_json) VALUES (?, ?, ?, ?, ?)',
+      [turnId, before, head, raw ? 1 : 0, input.check ? NO_CHECK : null],
     )
     let finished: Promise<void> | null = null
     const close = async () => {
@@ -481,6 +504,38 @@ export async function beginTurnCheckpoint(input: {
     console.warn('[chat] could not take the turn checkpoint', error)
     return null
   }
+}
+
+/** Guarda la última prueba del turno con la foto del proyecto tomada justo después. */
+export async function recordTurnCheck(
+  turnId: string,
+  root: string,
+  result: { command: string; code: number; output: string; reason?: string },
+): Promise<void> {
+  const row = db
+    .query<{ raw: number }, [string]>(
+      'SELECT raw FROM chat_turn_checkpoints WHERE turn_id = ? AND check_json IS NOT NULL',
+    )
+    .get(turnId)
+  if (!row) return
+  let stored = NO_CHECK
+  try {
+    stored = JSON.stringify({ ...result, tree: await snapshot(root, Boolean(row.raw)) })
+  } catch (error) {
+    console.warn('[chat] could not take the check snapshot', error)
+  }
+  db.run('UPDATE chat_turn_checkpoints SET check_json = ? WHERE turn_id = ?', [stored, turnId])
+}
+
+function checkOf(row: Row): TurnCheck | undefined {
+  if (row.undone_at) return undefined
+  const check = stored(STORED_CHECK, row.check_json)
+  if (!check) return undefined
+  if ('state' in check) return { state: 'unverified' }
+  const shown = { command: check.command, ...(check.output ? { output: check.output } : {}) }
+  const reason = check.reason ?? (check.tree !== row.tree_after ? 'changed afterwards' : undefined)
+  if (reason) return { state: 'unverified', reason, ...shown }
+  return { state: check.code === 0 ? 'passed' : 'failed', ...shown }
 }
 
 function sessionRows(sessionId: string): Row[] {
@@ -527,14 +582,18 @@ export function sessionTurnChanges(sessionId: string): Map<string, TurnChanges> 
   return new Map(
     rows
       .filter((row) => filesOf(row).length)
-      .map((row) => [
-        row.turn_id,
-        {
-          files: filesOf(row).length,
-          state: row.undone_at ? 'undone' : 'applied',
-          canRedo: redo?.anchor === row.turn_id,
-        },
-      ]),
+      .map((row) => {
+        const check = checkOf(row)
+        return [
+          row.turn_id,
+          {
+            files: filesOf(row).length,
+            state: row.undone_at ? 'undone' : 'applied',
+            canRedo: redo?.anchor === row.turn_id,
+            ...(check ? { check } : {}),
+          },
+        ]
+      }),
   )
 }
 

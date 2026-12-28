@@ -4,6 +4,7 @@ import type { StackProfile } from '../generators/agents-md.ts'
 import { RUN_READONLY_STEP_LABEL } from '../mcp/adapters.ts'
 import { RUN_READONLY_TOOL, readonlyPrograms } from '../mcp/readonly.ts'
 import { GET_TASK_STATUS_TOOL, LIST_TASKS_TOOL } from '../mcp/task-status.ts'
+import checkResultText from '../prompts/chat/check-result.md' with { type: 'text' }
 import cutText from '../prompts/chat/cut.md' with { type: 'text' }
 import cutOutputText from '../prompts/chat/cut-output.md' with { type: 'text' }
 import cutResponseText from '../prompts/chat/cut-response.md' with { type: 'text' }
@@ -346,6 +347,12 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
         `  - ${session.id} | ${session.title.slice(0, 60)} | ${session.agent} | ${localDate(new Date(session.updatedAt), tz)}`,
       )
   }
+  if (input.offeredTools?.includes('check_result'))
+    toolLines.push(
+      prompt(checkResultText, {
+        tool: input.agent ? 'mcp__orchestos__check_result' : 'check_result',
+      }),
+    )
   if (input.specs?.length) {
     lines.push(`\nSpecs (${input.specs.length}):`)
     for (const s of input.specs) lines.push(`  - ${s.id} [${s.status}]`)

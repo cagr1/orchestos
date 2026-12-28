@@ -283,7 +283,33 @@ export async function runChecks(
   return results
 }
 
-export async function runOneCheck(check: Check, projectRoot: string): Promise<CheckResult> {
+const TOOLCHAIN_ENV = [
+  'JAVA_HOME',
+  'GOPATH',
+  'GOROOT',
+  'CARGO_HOME',
+  'RUSTUP_HOME',
+  'DOTNET_ROOT',
+  'NUGET_PACKAGES',
+  'VIRTUAL_ENV',
+  'PYTHONPATH',
+  'ANDROID_HOME',
+]
+
+export interface RunCheckOptions {
+  /** Mata el árbol del comando. */
+  signal?: AbortSignal
+  /** Conserva las variables que ubican el toolchain del proyecto. */
+  toolchainEnv?: boolean
+  /** Caracteres finales que se conservan de cada salida. */
+  outputLimit?: number
+}
+
+export async function runOneCheck(
+  check: Check,
+  projectRoot: string,
+  options?: RunCheckOptions,
+): Promise<CheckResult> {
   const argv = splitCommand(check.cmd)
   const command = argv[0]
   const args = argv.slice(1)
@@ -324,14 +350,16 @@ export async function runOneCheck(check: Check, projectRoot: string): Promise<Ch
     }
   }
 
-  const version = commandVersion(command)
+  // La sonda corre fuera de la señal y del tiempo límite: quien pide cualquiera de los dos no la quiere.
+  const version = options ? undefined : commandVersion(command)
 
   let timedOut = false
   try {
+    options?.signal?.throwIfAborted()
     const proc = spawnTree([command, ...args], {
       cwd,
       env: {
-        ...safeChildEnv(),
+        ...safeChildEnv(process.env, options?.toolchainEnv ? TOOLCHAIN_ENV : []),
         CI: '1',
         ...(command === 'dotnet' ? { DOTNET_CLI_UI_LANGUAGE: 'en' } : {}),
       },
@@ -343,6 +371,8 @@ export async function runOneCheck(check: Check, projectRoot: string): Promise<Ch
       timedOut = true
       void terminateTree(proc)
     }, timeoutMs)
+    const stop = () => void terminateTree(proc)
+    options?.signal?.addEventListener('abort', stop, { once: true })
 
     const [exitCode, stdout, stderr] = await Promise.all([
       proc.exited,
@@ -350,6 +380,7 @@ export async function runOneCheck(check: Check, projectRoot: string): Promise<Ch
       new Response(proc.stderr).text(),
     ])
     clearTimeout(timer)
+    options?.signal?.removeEventListener('abort', stop)
 
     const text = `${stdout}\n${stderr}`
     const dotnet = command === 'dotnet' && !timedOut
@@ -363,8 +394,8 @@ export async function runOneCheck(check: Check, projectRoot: string): Promise<Ch
       version,
       exitCode: unverified ? 1 : exitCode,
       ...(environment ? { verifierFailure: environment } : {}),
-      stdout: tail(stdout),
-      stderr: tail(unverified ? `${stderr}\n${unverified}` : stderr),
+      stdout: tail(stdout, options?.outputLimit),
+      stderr: tail(unverified ? `${stderr}\n${unverified}` : stderr, options?.outputLimit),
       elapsedMs: Math.round(performance.now() - started),
       timedOut,
     }
@@ -420,7 +451,7 @@ function isWithinRoot(path: string, root: string): boolean {
   return path === root || path.startsWith(`${root}${sep}`)
 }
 
-function splitCommand(cmd: string): string[] {
+export function splitCommand(cmd: string): string[] {
   const parts: string[] = []
   const re = /"([^"]*)"|'([^']*)'|[^\s]+/g
   for (const match of cmd.matchAll(re)) {
@@ -429,8 +460,8 @@ function splitCommand(cmd: string): string[] {
   return parts
 }
 
-function tail(text: string): string {
-  return text.length > OUTPUT_LIMIT ? text.slice(-OUTPUT_LIMIT) : text
+function tail(text: string, limit = OUTPUT_LIMIT): string {
+  return text.length > limit ? text.slice(-limit) : text
 }
 
 function failureResult(

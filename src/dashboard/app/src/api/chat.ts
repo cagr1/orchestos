@@ -50,6 +50,14 @@ export interface TurnChanges {
   files: number
   state: 'applied' | 'undone'
   canRedo: boolean
+  check?: TurnCheck
+}
+
+export interface TurnCheck {
+  state: 'passed' | 'failed' | 'unverified'
+  command?: string
+  reason?: string
+  output?: string
 }
 
 export interface FileChange {

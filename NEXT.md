@@ -7,10 +7,10 @@ y git. Lo lee el arranque (`bun run next`). Sin trampas: una que se repite se vu
 ## Rumbo
 **CUPO.1.9 · GO de Carlos, 12-28**
 
-**SIGUE: CUPO.1.9.4**, motor hecho 12-28 (chat y Tasks comprueban .NET igual); turno real visto en Python; falta que OrchestOS ejecute la
-prueba que declara el agente (spec, «Cualquier lenguaje») y el sí de Carlos a la pantalla.
+**SIGUE: los 8 gates rojos en master** (lista en «Decisiones pendientes»): causa de cada uno, primero `task-stop` y `restart-mid-run`.
+Hecho 12-28: `check_result` (CUPO.1.9.4), el chat dice si comprobó su trabajo en cualquier lenguaje.
 **Carlos, 12-28:** debe servir para cualquier lenguaje, no solo .NET; primero se quita lo que estorba en OrchestOS y después se prueba en el ERP (está en
-su Windows). Orden propuesto: evidencia de lo ejecutado en el chat → gates rojos en master → CUPO.1.2–1.5 → Windows (WIN.6d, WIN.1) → CUPO.1.9.7. Leer [la intención](PRODUCT.md#rumbo-acordado-con-carlos--28-de-diciembre-de-2026) y
+su Windows). Orden (GO de Carlos, 12-28): evidencia en el chat (hecho) → gates rojos en master → CUPO.1.2–1.5 → Windows (WIN.6d, WIN.1) → CUPO.1.9.7. Leer [la intención](PRODUCT.md#rumbo-acordado-con-carlos--28-de-diciembre-de-2026) y
 [el piloto](docs/specs/CUPO.1.9.md#piloto-de-entrega-en-erp-net). Primero demostrar en un proyecto .NET aislado
 qué prueba el chat al terminar. Después CUPO.1.9.7, comparar un cambio real con Tasks y el CLI directo.
 Antes de cada punto consultar documentación primaria vigente y registrar fuente, decisión y contraprueba en el spec.

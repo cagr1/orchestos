@@ -1,0 +1,22 @@
+{
+  "fecha": "2026-12-28",
+  "nota": "Turnos reales sobre un proyecto Python temporal. Las capturas seeded-* usan estados sembrados en la base.",
+  "turnos": [
+    {
+      "agent": "claude",
+      "seconds": 14,
+      "mode": "code",
+      "check": "{\"command\":\"python3 -B -m unittest\",\"code\":0,\"output\":\"..\\n----------------------------------------------------------------------\\nRan 2 tests in 0.000s\\n\\nOK\\n\",\"tree\":\"e5946b6efa0b8ec9294ea69b8a3a4923ca07a94e\"}",
+      "after": "e5946b6efa0b8ec9294ea69b8a3a4923ca07a94e",
+      "reply": "Corregido: enviar dos veces la misma solicitud deja una sola factura (`facturas.py:6`). La prueba nueva, en `test_facturas.py:11`, falla sin el arreglo y pasa con él; las 2 pruebas del proyecto pasan.\n\n- **Total distinto:** si la solicitud repetida llega con otro total, se conserva la primera factura y la segunda se ignora sin avisar.\n- **Alcance:** las facturas solo se guardan en memoria, así que un reinicio o un segundo proceso no reconocería una solicitud ya registrada.\n\nSin commit."
+    },
+    {
+      "agent": "codex",
+      "seconds": 28,
+      "mode": "code",
+      "check": "{\"command\":\"python3 -m unittest\",\"code\":0,\"output\":\"...\\n----------------------------------------------------------------------\\nRan 3 tests in 0.000s\\n\\nOK\\n\",\"tree\":\"2e27b59d8ee1490499d6a0e90b4edc2e4d47ab86\"}",
+      "after": "2e27b59d8ee1490499d6a0e90b4edc2e4d47ab86",
+      "reply": "Voy a localizar el registro de facturas y sus pruebas, aplicar el cambio mínimo y ejecutar la comprobación del proyecto.\n\n`Registro.registrar` ahora lanza `ValueError` si el total es negativo. Añadí una prueba para ese caso; `python3 -m unittest` pasó: 3 pruebas."
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+Run the project's own test command to prove what was asked, after you finish changing files. No pipes, redirections or `&&`; one program with its arguments. If it fails, fix the cause and call it again. If nothing can prove the result, do not call it and say so.

@@ -62,6 +62,7 @@ import {
   handleApiSessionMessageDecision,
 } from './handlers/chat-sessions.ts'
 import { hasActiveChatTurns, interruptActiveChatTurns } from './handlers/chat-turn-registry.ts'
+import { handleApiCheckResult } from './handlers/check-result.ts'
 import { handleApiCliUpdates } from './handlers/cli-update-status.ts'
 import { handleApiClisGet, handleApiClisSet } from './handlers/clis.ts'
 import { handleApiConfigGet, handleApiConfigInit, handleApiConfigSet } from './handlers/config.ts'
@@ -269,6 +270,11 @@ export async function route(
 
   const sessionRoute = url.pathname.match(/^\/api\/chat\/sessions\/([^/]+)/)
   let sessionId = sessionRoute?.[1] ? decodeURIComponent(sessionRoute[1]) : null
+  if (method === 'POST' && url.pathname === '/api/check-result') {
+    return withDashboardProject(req, (project) => handleApiCheckResult(req, project), {
+      requireProject: true,
+    })
+  }
   if (method === 'POST' && url.pathname === '/api/verification') {
     return withDashboardProject(req, (project) => handleApiVerification(req, project), {
       requireProject: true,
@@ -1106,7 +1112,8 @@ export function startServer(
           url.pathname === '/api/chat' ||
           url.pathname === '/api/dictation' ||
           url.pathname === '/api/dictation/prepare' ||
-          url.pathname === '/api/verification')
+          url.pathname === '/api/verification' ||
+          url.pathname === '/api/check-result')
       )
         server.timeout(req, 0)
       if (url.pathname === '/api/preview-live') {

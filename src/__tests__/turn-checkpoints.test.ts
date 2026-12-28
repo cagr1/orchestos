@@ -572,6 +572,35 @@ describe('USO.74.2 — through the chat handlers', () => {
     expect(prompts.at(-1)).not.toContain('undid your file changes')
   }, 60_000)
 
+  it('offers check_result instead of verify_project and marks the reply unchecked', async () => {
+    const root = repo({ 'a.txt': '0\n' })
+    const c = chat(root)
+    let offered: Parameters<typeof original.runTurn>[0] | undefined
+    fake(async (input) => {
+      offered = input
+      write(root, 'a.txt', '1\n')
+    })
+    const response = await handleApiChat(
+      new Request('http://localhost:1/api/chat', {
+        method: 'POST',
+        headers: { 'x-orchestos-project-id': c.projectId },
+        body: JSON.stringify({
+          message: 'change',
+          sessionId: c.session.id,
+          agent: 'claude',
+          approvalMode: 'full',
+        }),
+      }),
+    )
+    expect(response.status).toBe(200)
+    expect(offered?.mcpOffer?.tools).toContain('check_result')
+    expect(offered?.mcpOffer?.tools).not.toContain('verify_project')
+    expect(offered?.mcpOffer?.session).toBe(c.session.id)
+    expect(offered?.system).toContain('mcp__orchestos__check_result')
+    const [changes] = [...sessionTurnChanges(c.session.id).values()]
+    expect(changes?.check).toEqual({ state: 'unverified' })
+  }, 60_000)
+
   it('checks the fingerprint even when nothing is left to undo', async () => {
     const root = repo({ 'a.txt': '0\n' })
     const c = chat(root)

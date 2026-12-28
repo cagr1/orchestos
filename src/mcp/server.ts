@@ -18,6 +18,7 @@ import { ensureGitForEmptyProject } from '../run/auto-git-init.ts'
 import { TASK_CAPABILITIES, type TaskCapability } from '../run/executors/task-engines.ts'
 import { unprovableCriterion } from '../run/proof-kinds.ts'
 import { type Criterion, parseCriterion } from '../tasks/schema.ts'
+import { CHECK_RESULT_DEFINITION, CHECK_RESULT_TOOL, checkResult } from './check-result.ts'
 import {
   RUN_IN_TERMINAL_DEFINITION,
   RUN_IN_TERMINAL_TOOL,
@@ -453,6 +454,7 @@ export async function handleMcpMessage(
         tools: [
           ...(options.tools.includes(RUN_IN_TERMINAL_TOOL) ? [RUN_IN_TERMINAL_DEFINITION] : []),
           ...(options.tools.includes(VERIFY_PROJECT_TOOL) ? [VERIFY_PROJECT_DEFINITION] : []),
+          ...(options.tools.includes(CHECK_RESULT_TOOL) ? [CHECK_RESULT_DEFINITION] : []),
           ...(options.tools.includes(APPROVE_ACTION_TOOL)
             ? [
                 {
@@ -665,6 +667,15 @@ export async function handleMcpMessage(
       }
       if (name === SEARCH_MEMORY_TOOL.name) {
         const out = searchMemory(message.params?.arguments, options.project)
+        return text(out.text, out.isError)
+      }
+      if (name === CHECK_RESULT_TOOL) {
+        const out = await checkResult(
+          message.params?.arguments,
+          options.dashboardPort,
+          options.project,
+          options.session,
+        )
         return text(out.text, out.isError)
       }
       if (name === VERIFY_PROJECT_TOOL) {

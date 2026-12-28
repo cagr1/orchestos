@@ -1784,6 +1784,27 @@ export const FUTURE_MIGRATIONS: readonly SchemaMigrationStep[] = [
         throw new Error('Migration 58 did not create chat_turn_checkpoints')
     },
   },
+  {
+    version: 59,
+    name: 'chat-turn-check',
+    precondition: () => {},
+    apply: (database) => {
+      const columns = database
+        .query<{ name: string }, []>('PRAGMA table_info(chat_turn_checkpoints)')
+        .all()
+      if (!columns.some(({ name }) => name === 'check_json'))
+        database.exec('ALTER TABLE chat_turn_checkpoints ADD COLUMN check_json TEXT')
+    },
+    postcondition: (database) => {
+      if (
+        !database
+          .query<{ name: string }, []>('PRAGMA table_info(chat_turn_checkpoints)')
+          .all()
+          .some(({ name }) => name === 'check_json')
+      )
+        throw new Error('Migration 59 did not add check_json')
+    },
+  },
 ]
 
 function appliedVersions(database: Database): Set<number> {
