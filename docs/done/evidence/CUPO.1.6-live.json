@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "cupo.1.6",
+  "command": "bun run ui:gate shell-look",
+  "exitCode": 0,
+  "startedAt": "2026-12-28T22:19:38.721Z",
+  "finishedAt": "2026-12-28T22:19:57.243Z",
+  "head": "1549b713d2352a3f0cc0775c849684282dbe7d62",
+  "runsExported": 0
+}

@@ -138,10 +138,15 @@ export default async function shellLook({
   // UI.26.6b.3 — search grows into a palette and takes the user to a setting row.
   const search = page.getByRole('textbox', { name: 'Search settings', exact: true })
   const searchBox = await search.boundingBox()
-  const sidebarNavigation = await search
-    .locator('xpath=ancestor::aside')
-    .getByRole('button')
-    .count()
+  const buttonNames = () =>
+    search
+      .locator('xpath=ancestor::aside')
+      .getByRole('button')
+      .evaluateAll((buttons) =>
+        buttons.map((button) => button.getAttribute('aria-label') || button.innerText.trim()),
+      )
+  const namesBefore = await buttonNames()
+  const sidebarNavigation = namesBefore.length
   const palette = page.getByRole('dialog', { name: 'Search settings', exact: true })
   // Sample in the browser from the opening focus event, without locator polling delays.
   await search.evaluate((input) => {
@@ -277,6 +282,7 @@ export default async function shellLook({
         )
       }),
     )
+  const namesAfter = await buttonNames()
   const remainingDialogs = await palette.count()
   const remainingBackdrops = await page.locator('[data-settings-search-backdrop]').count()
   await step(
@@ -299,6 +305,8 @@ export default async function shellLook({
       remainingBackdrops,
       sidebarNavigation,
       navigationVisibility,
+      gone: namesBefore.filter((name) => !namesAfter.includes(name)),
+      added: namesAfter.filter((name) => !namesBefore.includes(name)),
     }),
   )
   await step(
@@ -499,6 +507,19 @@ export default async function shellLook({
             secondBox !== null &&
             (Math.abs(firstBox.x - secondBox.x) > 1 || Math.abs(firstBox.y - secondBox.y) > 1),
           JSON.stringify({ sameNode, firstText, secondText, firstBox, secondBox }),
+        )
+        const surface = await tooltip.evaluate((node) => {
+          const probe = document.createElement('div')
+          probe.className = 'bg-app-elevated'
+          node.parentElement.append(probe)
+          const expected = getComputedStyle(probe).backgroundColor
+          probe.remove()
+          return { expected, actual: getComputedStyle(node).backgroundColor }
+        })
+        await step(
+          'heatmap tooltip uses the theme surface',
+          surface.actual === surface.expected && surface.actual !== 'rgba(0, 0, 0, 0)',
+          JSON.stringify(surface),
         )
         await handle.dispose()
         const usage = await api('/api/usage')

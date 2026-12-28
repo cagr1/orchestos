@@ -28,6 +28,7 @@ rechazo por el mismo motivo, conserva los archivos y pregunta una vez. Relanzar 
 5. **CUPO.1.5 Stop para de verdad:** no arranca el turno de aviso que estaba en espera. **Hecho 12-28:** el resultado queda en el chat; parar una tarea tampoco abre turno.
 6. **CUPO.1.6 Aprender = check.** `method:report` lista tareas con más de 3 fallos y errores repetidos, y falla si uno repetido no tiene test, gate o hook que
    lo cace. Una lección que solo es texto cuenta como abierta. Con los datos de octubre tiene que salir en rojo.
+   **Hecho 12-28:** `scripts/method-repeats.ts`; los checks se registran en `docs/method-checks.json` y lo abierto sale también al arrancar la sesión.
 
 ## No tocar
 El modelo de cada rol; las corridas sanas no deben notar nada (misma duración y resultado).

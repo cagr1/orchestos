@@ -5,6 +5,7 @@ import {
   mapSettingsKeys,
   mapUsageByModel,
   saveConfig,
+  usesApiExecutor,
 } from './settings'
 
 describe('settings API mappers', () => {
@@ -187,4 +188,10 @@ describe('settings API mappers', () => {
     expect(new Headers(requests[2].init?.headers).has('x-orchestos-project-id')).toBe(false)
     expect(new Headers(requests[3].init?.headers).has('x-orchestos-project-id')).toBe(false)
   })
+})
+
+it('Executor no aparece mientras la configuración no ha cargado', () => {
+  expect(usesApiExecutor(null)).toBe(false)
+  expect(usesApiExecutor({ agent: 'api', roleAssignments: {} })).toBe(true)
+  expect(usesApiExecutor({ agent: 'codex', roleAssignments: {} })).toBe(false)
 })

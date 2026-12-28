@@ -60,3 +60,4 @@ Code, harness liviano). Detalle de cada una (`#N`): `docs/done/ideas-2026-07.md`
   de tokens lo justifica. (#64)
 - **Conectores de Codex en el chat de solo lectura** — verificar si pueden escribir afuera desde ese modo; si sí,
   desactivarlos ahí. (#78)
+- **Arranque lento en worktrees** — `bun run next` tarda unos 14 s en un worktree (12-28), ya antes de CUPO.1.6; sin diagnosticar.

@@ -141,11 +141,13 @@ export function usesApiExecutor(
       })
     | null,
 ): boolean {
-  const executor = config?.roleAssignments?.executor?.agent ?? config?.agent
+  // Not loaded yet: showing the section would flash it away once the config arrives.
+  if (!config) return false
+  const executor = config.roleAssignments?.executor?.agent ?? config.agent
   return [
     executor ?? 'api',
-    config?.roleAssignments?.executor_judgment?.agent,
-    ...(config?.taskAgentRules ?? []).map((rule) => rule.agent),
+    config.roleAssignments?.executor_judgment?.agent,
+    ...(config.taskAgentRules ?? []).map((rule) => rule.agent),
   ].includes('api')
 }
 

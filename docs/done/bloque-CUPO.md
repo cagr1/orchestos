@@ -43,3 +43,13 @@
   simulados; el arranque del servidor se pide por la API como agente. Rojo probado en la prueba unitaria y en el gate.
   Revisión qa (Codex): 2 hallazgos, corregidos, sin segunda vuelta.
   Ejecutado por: claude-opus-5-6
+- [x] **CUPO.1.6 — Un error repetido sin check pone en rojo el método.** (Cerrado 2026-12-28)
+  `bun run method:report` lee las corridas reales (más de 3 fallos en una tarea) y los ítems que fallaron dos veces tras cerrarse. Sale con error si alguno no
+  tiene un test, gate o hook que exista (`docs/method-checks.json`), o si volvió a fallar después de registrarlo. Lo abierto sale también en `bun run next`.
+  Datos reales: 13 casos, 4 de tareas y 9 de ítems. Uno estaba abierto (USO.27, el panel de uso fuera del tema): ahora tiene su paso en
+  `ui:gate shell-look`, probado en rojo con el defecto original.
+  Al correrlo salió un fallo intermitente del gate con causa en el producto: Settings mostraba "Executor" hasta cargar la configuración y luego lo quitaba.
+  Corregido en `src/dashboard/app/src/api/settings.ts`. Gate en vivo: navegador y dashboard real, 76/76 tres veces seguidas; antes fallaba más o menos una de
+  cada dos. Comprobante `docs/done/evidence/CUPO.1.6-live.json`.
+  Sin revisión qa. Sin cubrir: comprueba que la prueba existe y se llama así, no que de verdad cace el error; eso se mira al registrarla.
+  Ejecutado por: claude-opus-5-6

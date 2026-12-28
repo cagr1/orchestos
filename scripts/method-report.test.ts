@@ -3,12 +3,11 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import type { Commit, EscapeRecord } from './method-escapes.ts'
 import {
   attributeEscapes,
   buildReport,
   type ClosureDate,
-  type Commit,
-  type EscapeRecord,
   formatReport,
   parseClosures,
   type Run,

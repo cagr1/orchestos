@@ -1,0 +1,34 @@
+[
+  {
+    "case": "chat-ca534542-cb53-4711-8994-2397aa347dd9",
+    "failed": 7,
+    "check": "src/run/repetition.test.ts#Mateo: para en el segundo rechazo visual"
+  },
+  {
+    "case": "chat-f13f1d67-bcff-4039-85eb-b093dda83978",
+    "failed": 18,
+    "check": "src/run/repetition.test.ts#Volcán: fotos, recorte con intentos sin veredicto y cmp con ruta"
+  },
+  {
+    "case": "chat-a06b3aee-4a56-475e-a14b-05e49f67a5e6",
+    "failed": 6,
+    "check": "src/__tests__/harness-worktree-resume.test.ts#CUPO.1.1 — dos rechazos iguales paran"
+  },
+  {
+    "case": "chat-2a2daa02-d648-4bb8-9152-92670a3932ca",
+    "failed": 13,
+    "check": "src/__tests__/real-rejections.test.ts#el tercer choque seguido pausa con los archivos y el trabajo conservado"
+  },
+  {
+    "case": "7d2ecc20",
+    "check": "scripts/ui-gate/flows/chat-turn-details.mjs#[data-tool-step]"
+  },
+  {
+    "case": "bfa7ca13",
+    "check": "scripts/ui-gate/flows/shell-look.mjs#heatmap capped and centered"
+  },
+  {
+    "case": "f8d75e7f",
+    "check": "scripts/ui-gate/flows/shell-look.mjs#heatmap tooltip uses the theme surface"
+  }
+]

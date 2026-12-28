@@ -41,4 +41,12 @@ if (import.meta.main) {
   // La DB del plan de un worktree es propia: se llena desde su PLAN.md, si no el arranque sale vacío.
   if (worktree) (await import('./plan-import.ts')).importPlan(process.cwd(), true)
   process.stdout.write(`${nextOutput(readyItems(), process.cwd())}\n`)
+  // Lo que nadie corre no avisa: el informe del método solo se mira en su fecha.
+  try {
+    const { loadRepeats, repeatsNotice } = await import('./method-repeats.ts')
+    const notice = repeatsNotice(loadRepeats(process.cwd()).repeats)
+    if (notice) process.stdout.write(`\n${notice}\n`)
+  } catch (error) {
+    process.stdout.write(`\n✗ Errores repetidos sin leer: ${error}\n`)
+  }
 }
