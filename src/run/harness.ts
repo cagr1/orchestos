@@ -90,6 +90,7 @@ import { recoveryCostEntry, recoveryUsageFor } from './executors/agent-recovery.
 import { agenticEngine } from './executors/agentic.ts'
 import { missingBinary, retryIfCliMissing } from './executors/cli-discovery.ts'
 import { actionApprovalPolicy } from './executors/cli-registry.ts'
+import { correctionPrompt } from './executors/retry-prompt.ts'
 import { ExecutorParseError, singleShotEngine } from './executors/single-shot.ts'
 import { releaseTaskWriterLock } from './executors/task-cli-env.ts'
 import {
@@ -487,6 +488,8 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
   let retained = false
   let verifyFirst = false
   let continuesAttempt = false
+  let rejectedAttempt = false
+  let attemptFiles: string[] = []
   let keepVerifyFirst = () => {}
   const failureStatus = (
     status: TaskResult['status'],
@@ -547,12 +550,22 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
       }
     }
     retained = true
-    if (verifyFirst) return { resume: t.resume, retryReason: reason }
+    if (verifyFirst) {
+      if (!keepSession && t.resume?.session_id) {
+        t.resume = { ...t.resume, session_id: undefined }
+        persistRecovery()
+      }
+      return { resume: t.resume, retryReason: reason }
+    }
     const resume = {
       worktree: worktree.path,
       branch: worktree.branch,
       base: worktree.baseBranch,
-      session_id: outcome?.cliSessionId ?? t.resume?.session_id,
+      // A rejected attempt restarts in a clean thread: resuming re-reads the whole failed one on every call.
+      session_id:
+        keepSession || outcome?.pauseReason || (pause && !outcome)
+          ? (outcome?.cliSessionId ?? t.resume?.session_id)
+          : undefined,
       ...(outcome && !outcome.pauseReason ? { finished: true } : {}),
     }
     if (!pause && !keepSession) {
@@ -647,7 +660,9 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
       const changes = fork ? listWorktreeChanges(worktree.path, fork) : []
       // Lo que dejó el script de preparación no es trabajo del agente.
       const prepared = new Set(changes.length ? worktreeSetupArtifacts(worktree.path) : [])
-      continuesAttempt = !!resumed && (!fork || changes.some(({ path }) => !prepared.has(path)))
+      attemptFiles = changes.map(({ path }) => path).filter((path) => !prepared.has(path))
+      continuesAttempt = !!resumed && (!fork || attemptFiles.length > 0)
+      rejectedAttempt = continuesAttempt && !!t.resume?.finished && !!t.retry_reason
       verifyFirst = !!verifyRequested && changes.length > 0
       if (!verifyFirst) {
         t.resume = {
@@ -873,7 +888,8 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
 
     // build prompt
     const repetition = ctx.task.repetition
-    const runs = repetition?.diagnosis ? taskRuns(projectRoot, t.id, opts.projectId) : []
+    const runs =
+      repetition?.diagnosis || rejectedAttempt ? taskRuns(projectRoot, t.id, opts.projectId) : []
     const newMethod =
       repetition?.diagnosis && !runsSince(runs, repetition.after_run).some(isVerdict)
         ? newMethodText(
@@ -889,11 +905,13 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
               ),
           )
         : undefined
-    const previousFailure = newMethod
-      ? undefined
-      : ctx.task.resume || ctx.task.saved_attempt
-        ? ctx.task.retry_reason
-        : previousFailureForTask(ctx.task)
+    const correcting = rejectedAttempt && !newMethod
+    const previousFailure =
+      newMethod || correcting
+        ? undefined
+        : ctx.task.resume || ctx.task.saved_attempt
+          ? ctx.task.retry_reason
+          : previousFailureForTask(ctx.task)
     const { system, userContent } = buildPrompt(
       ctx.task,
       ctx.effectiveContext,
@@ -909,7 +927,7 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
       system,
       // `t.resume` se llena también con un worktree nuevo, para recuperarlo: no dice que haya un intento.
       userContent: continuesAttempt
-        ? `${withMethod}${resumeNote()}`
+        ? `${withMethod}${resumeNote(attemptFiles, correcting ? acceptedSoFar(runs) : [])}${correcting ? `\n\n${correctionPrompt(ctx.task)}` : ''}`
         : t.saved_attempt
           ? `${withMethod}${savedAttemptNote(t.saved_attempt, newMethod ? '' : (t.retry_reason ?? ''))}`
           : withMethod,
@@ -2428,7 +2446,11 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
     const checksExhausted =
       integrationFailure?.kind === 'check' && ctx.task.retry_count + 1 >= MAX_RETRIES
     const recovery = integrationFailure
-      ? preserveAttempt(integrationFailure.reason, integrationBlocked || checksExhausted)
+      ? preserveAttempt(
+          integrationFailure.reason,
+          integrationBlocked || checksExhausted,
+          integrationBlocked,
+        )
       : undefined
     const verdict = integrationFailure?.kind === 'check' ? 'fail' : qa.verdict
     const integrationElapsed = integrationFailure
@@ -2563,7 +2585,7 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
       if (missingForkPoint) {
         keepVerifyFirst()
         preserved = { resume: t.resume, saved_attempt: t.saved_attempt, retryReason: reason }
-      } else preserved = preserveAttempt(reason)
+      } else preserved = preserveAttempt(reason, false, mergeConflict)
     } catch (saveError) {
       preserved = {
         resume: t.resume,

@@ -358,10 +358,13 @@ for (const preserved of ['passing', 'failing', 'empty', 'absent'] as const) {
     ).toEqual(preserved === 'failing' ? ['checks'] : ['checks', 'reviewer'])
     if (preserved === 'failing') {
       expect(result.status).toBe('pending')
-      expect(stored).toMatchObject({ status: 'pending', retry_count: 2, resume })
+      expect(stored).toMatchObject({ status: 'pending', retry_count: 2 })
+      expect(stored.resume).toMatchObject({ worktree: resume!.worktree, branch: resume!.branch })
+      expect(stored.resume?.session_id).toBeUndefined()
       expect(stored.retry_reason).toContain(check)
       expect((await execute(root, stored)).status).toBe('done')
       expect(calls).toHaveLength(1)
+      expect(calls[0]!.args).not.toContain('resume')
       expect(await calls[0]!.input).toContain(check)
     } else {
       expect(result.status).toBe('done')
@@ -556,12 +559,13 @@ test('VER.5.2 — verify-first no gasta el turno de corrección de integridad de
   expect(getRun(second.runId)?.failure_kind).toBe('integrity')
 })
 
-test('QA failure → same files, branch and codex session → success clears worktree and resume', async () => {
+test('QA failure → same files and branch in a clean codex thread → success clears worktree and resume', async () => {
   const { root, task } = fixture()
   const calls = fakeCli('codex', (args, cwd, attempt) => {
     if (attempt === 1) writeFileSync(join(cwd, 'out.txt'), 'first attempt')
     else {
-      expect(args.slice(1, 4)).toEqual(['exec', 'resume', 'session-61'])
+      expect(args).not.toContain('resume')
+      expect(args).not.toContain('session-61')
       expect(readFileSync(join(cwd, 'out.txt'), 'utf8')).toBe('first attempt')
       writeFileSync(join(cwd, 'out.txt'), 'corrected')
     }
@@ -571,7 +575,7 @@ test('QA failure → same files, branch and codex session → success clears wor
   const first = await execute(root, task)
   expect(first.status, JSON.stringify(first)).toBe('retry')
   const stored = loadTasks(root).tasks[0]!
-  expect(stored.resume?.session_id).toBe('session-61')
+  expect(stored.resume?.session_id).toBeUndefined()
   expect(existsSync(stored.resume!.worktree)).toBe(true)
   expect(git(['worktree', 'list', '--porcelain'], root).stdout).toContain(stored.resume!.branch)
   reviewer('pass')
@@ -583,7 +587,10 @@ test('QA failure → same files, branch and codex session → success clears wor
   expect(await calls[1]!.input).toContain(
     'Corrige solo los puntos listados sobre tu trabajo actual',
   )
-  expect(await calls[1]!.input).not.toContain('Task:')
+  // A clean thread needs the whole task, the rejection once and what is already there.
+  expect(await calls[1]!.input).toContain(task.description)
+  expect(await calls[1]!.input).toContain('Archivos que cambió: out.txt')
+  expect((await calls[1]!.input).split('fix the output')).toHaveLength(2)
   expect(loadTasks(root).tasks[0]!.resume).toBeUndefined()
   expect(existsSync(stored.resume!.worktree)).toBe(false)
   expect(git(['branch', '--list', stored.resume!.branch], root).stdout).toBe('')
@@ -954,7 +961,7 @@ test('USO.70.2 QA exception pauses the harness, preserves work and does not spen
   expect(result.qaVerdict).toBeUndefined()
   expect(task.retry_count).toBe(1)
   expect(loadTasks(root).tasks[0]!.retry_count).toBe(1)
-  expect(result.resume?.session_id).toBe('session-61')
+  expect(result.resume?.finished).toBe(true)
   expect(readFileSync(join(result.resume!.worktree, 'out.txt'), 'utf8')).toBe(
     'work awaiting review',
   )

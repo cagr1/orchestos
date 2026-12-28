@@ -459,7 +459,7 @@ scenario('trabajo-malo-visual', 'ok', 'el visual queda como nota y no gasta inte
 scenario(
   'check-real',
   'ok',
-  'vuelve a la misma sesión con el final completo de la salida',
+  'vuelve en un hilo limpio con el final completo de la salida',
   async () => {
     const lines = Array.from({ length: 30 }, (_, i) => `error-${i + 1}: tipo incorrecto`)
     const { agentCalls, stored } = await run({
@@ -474,8 +474,8 @@ scenario(
     })
     expect(agentCalls).toHaveLength(2)
     expect(stored.status).toBe('done')
-    expect(agentCalls[1]?.args).toContain('resume')
-    expect(agentCalls[1]?.args).toContain('session-61')
+    expect(agentCalls[1]?.args).not.toContain('resume')
+    expect(agentCalls[1]?.args).not.toContain('session-61')
     expect(await agentCalls[1]?.prompt).toContain(lines.join('\n'))
   },
 )

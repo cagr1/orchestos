@@ -116,7 +116,21 @@ export const diagnosePromptText = (vars: Vars): string => file(diagnosePrompt, v
 // Harness
 export const harnessText = (section: string, vars: Vars = {}): string =>
   toolText(harness, section, vars)
-export const resumeNote = (): string => `\n${harnessText('resume')}`
+export const resumeNote = (files: string[] = [], accepted: string[] = []): string =>
+  [
+    `\n${harnessText('resume')}`,
+    files.length
+      ? harnessText('resume-files', {
+          files: files.slice(0, 40).join(', '),
+          more: files.length > 40 ? ` (+${files.length - 40})` : '',
+        })
+      : '',
+    accepted.length
+      ? harnessText('resume-accepted', { accepted: accepted.map((item) => `- ${item}`).join('\n') })
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
 export const savedAttemptNote = (path: string, reason: string): string =>
   `\n${harnessText('saved-attempt', { path, reason })}`
 

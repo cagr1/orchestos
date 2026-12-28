@@ -1,6 +1,13 @@
 ## resume
 El worktree ya contiene tu intento anterior.
 
+## resume-files
+Archivos que cambió: {{files}}{{more}}
+
+## resume-accepted
+Ya aceptado, no lo toques:
+{{accepted}}
+
 ## saved-attempt
 Intento anterior guardado en {{path}}. {{reason}}
 
