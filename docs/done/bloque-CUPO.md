@@ -19,9 +19,9 @@
   Sin cubrir: un rechazo del juez sin criterios ni checks no se detecta como repetido.
   Ejecutado por: claude-sonnet-5-6 (código y primera corrección), claude-opus-5-6 (segunda corrección y gate)
 
-- [x] **CUPO.1.2 — Cada reintento empieza en un hilo limpio.** (Cerrado 2026-12-28)
+- [x] **CUPO.1.2 — Cada reintento empieza en un hilo limpio.** (Cerrado 2026-12-28; Ejecutado por: claude-opus-5-6)
   Lleva la tarea entera, el motivo una vez, los archivos que cambió y lo aceptado. Evidencia: `docs/done/evidence/CUPO.1.2-live.json`, tres intentos con Codex real en `docs/done/evidence/CUPO.1.2-medida.json`, `harness-worktree-resume.test.ts`.
-- [x] **CUPO.1.3 — Se ve cuánto gastó cada tarea y en qué.** (Cerrado 2026-12-28)
+- [x] **CUPO.1.3 — Se ve cuánto gastó cada tarea y en qué.** (Cerrado 2026-12-28; Ejecutado por: claude-opus-5-6)
   Total, intentos, parte fallida y una barra por intento, con la revisión aparte. Evidencia: `docs/done/evidence/CUPO.1.3-live.json`, `ui:gate task-repeated` 9/9 con captura, `task-spend.test.ts`.
-- [x] **CUPO.1.5 — Stop no deja arrancar otro turno.** (Cerrado 2026-12-28)
+- [x] **CUPO.1.5 — Stop no deja arrancar otro turno.** (Cerrado 2026-12-28; Ejecutado por: claude-opus-5-6)
   Descarta los avisos en espera de esa sesión y para el que acabe de abrirse. Evidencia: `docs/done/evidence/CUPO.1.5-live.json`, `chat-stop.test.ts`, `chat-followups.test.ts`, `ui:gate chat-stop` 26/26 y `task-stop` 4/4.
