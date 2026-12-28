@@ -1,8 +1,8 @@
-# Cerrados de UX — interfaz de Dev (spec `docs/specs/UX.md`)
+# Cerrados de UX — interfaz de Dev (spec `docs/done/specs/UX.md`)
 
 ## Movidos desde `PLAN.md` el 2026-12-16 (poda)
 
-- [x] **UX.1 — Un solo reparto de espacio en Dev.** (revisión UX de Carlos, 12-15, GO; `docs/specs/UX.md` § 01)
+- [x] **UX.1 — Un solo reparto de espacio en Dev.** (revisión UX de Carlos, 12-15, GO; `docs/done/specs/UX.md` § 01)
   Inspector y Browser son dos `ResizableAside` con anchos guardados por separado (`OrcaRightInspector.tsx:521`,
   `App.tsx:3081`, `ResizableAside.tsx:28`): a 1024 se pierde el menú, el aviso de versión tapa la URL y un destino
   caído muestra el 502 en texto plano del proxy (`src/preview/proxy.ts:159`). Una fuente de anchos en el contenedor,
@@ -20,7 +20,7 @@
     tablist con flechas/Inicio/Fin, selección por proyecto; sin pestaña Browser en el hilo. Cambiar de herramienta no
     desmonta iframe ni terminal. Gates `ux1b-tools` 15/15 (rojo forzando remontaje) + 10 flujos vecinos verdes
     (`docs/done/evidence/UX.1b/`). Sin texto visible nuevo (nombres en aria-label y tooltip).
-- [x] **UX.2a — La línea de actividad dice qué hace y sobre qué.** (`docs/specs/UX.md` § 02) Hoy "Reading/Editing/
+- [x] **UX.2a — La línea de actividad dice qué hace y sobre qué.** (`docs/done/specs/UX.md` § 02) Hoy "Reading/Editing/
   Running" sin objetivo y un pulso común (`TurnActivity.tsx:41,181`). Verbo + archivo relativo + tiempo tabular, en
   Chat y Dev; prioridad error > herramienta pendiente > texto > espera; concurrencia "+N"; "Working" si no hay
   clase; sin movimiento al terminar; sin repetir animaciones al reconectar. Gate: turno real que lee, edita, ejecuta
@@ -30,14 +30,14 @@
   Sin probar: turno real con agente (< 250 ms) ni vista Dev en vivo.
   Texto visible: Running, Editing, Reading, Searching, Fetching, Browsing, Writing, Thinking, Working, Paused, Failed
   Texto visible: Worked for — verbos de `UX.md` § 02; el ícono solo no distingue la acción (UX.2b lo complementa).
-- [x] **UX.2b — Iconos animados por acción.** (`docs/specs/UX.md` § 02, dirección de arte) Tras UX.2a. Glifos
+- [x] **UX.2b — Iconos animados por acción.** (`docs/done/specs/UX.md` § 02, dirección de arte) Tras UX.2a. Glifos
   vectoriales de 1,5 px por acción (leer, buscar, escribir, editar, ejecutar, navegar), distinguibles en captura
   estática, quietos al terminar, movimiento reducido respetado. Cierra con vídeo.
   Incluye USO.80: misma superficie de actividad (cruce resuelto 12-16).
   Hecho 12-16: `thread/ActivityGlyph.tsx`, un SVG por verbo con `motion`, quieto con movimiento reducido y al terminar.
   310 tests, `chat-streaming` 27/27, `chat-timeout` 7/7; siluetas, fotogramas y vídeo en `docs/done/evidence/UX.2b/`.
   USO.80 sigue abierto aparte (pide spec, prototipo y GO).
-- [x] **UX.3 — Dictado en Chat y Dev.** (`docs/specs/UX.md` § 04; cerrado 2026-12-23) Local con whisper.cpp y
+- [x] **UX.3 — Dictado en Chat y Dev.** (`docs/done/specs/UX.md` § 04; cerrado 2026-12-23) Local con whisper.cpp y
   `ggml-small-q5_1` (190 MB; `tiny` y `base` cambian el sentido en español). Micrófono junto a enviar, onda por energía real,
   texto editable en el cursor, nunca envía; Setup instala motor y modelo por clic; Settings → Chat → Dictation.
   `POST /api/dictation/prepare` abre el motor al hablar y se cierra al terminar, cancelar o recargar: ~0,35 s tras ✓ en M5,

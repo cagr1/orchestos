@@ -42,7 +42,7 @@ Code, harness liviano). Detalle de cada una (`#N`): `docs/done/ideas-2026-07.md`
   cerrarlos por proyecto. Tomar al cerrar USO.105.1. (#74)
 
 - **Comparación visual contra la referencia** — al clonar o imitar un sitio, diff de capturas original vs resultado,
-  como AI Website Cloner Template. Ataca la brecha exosat. (`docs/reference/vault-cruce-2026-12-15.md`)
+  como AI Website Cloner Template. Ataca la brecha exosat. (`docs/done/specs/vault-cruce-2026-12-15.md`)
 - **Renombrar a OrquestOS** (Carlos, 12-17) — el repo sigue como OrchestOS; alcance del cambio por definir.
 
 - **Tras Update, volver donde estabas** — la app se recarga y cae en Chat aunque estuvieras en Dev con un proyecto abierto (visto en vivo

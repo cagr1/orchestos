@@ -29,16 +29,16 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     Referencia: PDF de evals de Hamel Husain (Carlos, 12-27); la tabla punto por punto está en el spec.
     **Hecho:** pasos 1–4, banco de 60 rechazos, el juez recibe evidencia y aún puede devolver trabajo (59/60, agente y juez simulados).
     **Hecho:** paso 5, texto: el chat hace el trabajo; la tarea es la excepción (`279c02f4`).
-    Orden acordado 12-28: CUPO.1.9.4 (verificación .NET) y CUPO.1.9.7 (piloto). Los demás apartados esperan los resultados.
+    Orden (Carlos, 12-28): núcleo en Mac primero, el piloto (CUPO.1.9.7) al final con Windows. Detalle en `NEXT.md`.
+    - [ ] **CUPO.1.9.9 — Resume recoge lo que cambió en el proyecto.** Visto 12-28 en `chat-retry-report`: si la prueba fallaba por un archivo ajeno y Carlos lo arregla, Resume vuelve a fallar porque la copia preservada conserva la versión vieja. Traer la base antes de verificar; un choque se le pasa al agente, sin gastar intento.
     - [ ] **CUPO.1.9.1 — Medir al juez contra Carlos.** (PDF p. 26-27) Carlos marca bien/mal los 10 juicios que se pueden juzgar; sale TPR y TNR. Diez orientan; se suman los nuevos.
     - [ ] **CUPO.1.9.2 — Saber en qué paso fallan las tareas.** (PDF p. 60-61) Matriz de transición con las corridas guardadas: último paso bueno → primer fallo. Decide qué se arregla después.
     - [ ] **CUPO.1.9.3 — 30 fallos reales revisados por Carlos.** (PDF p. 8-9) Lleva 9; se anota el primer fallo de cada uno, no la causa que suponga el agente.
     - [ ] **CUPO.1.9.4 — Lo objetivo lo decide el código.** (PDF p. 23-24) Hoy solo si el criterio se escribe como check. Medir cuántos criterios objetivos llegan al juez y convertirlos. En el chat, hecho 12-28 (`check_result`); falta esa medida en Tasks.
     - [ ] **CUPO.1.9.5 — Un juez que mire una cosa a la vez.** (PDF p. 28) Un solo juez evalúa todos los criterios. Se decide con los números de CUPO.1.9.1, no antes.
     - [ ] **CUPO.1.9.6 — Un rechazo equivocado del juez no le cuesta trabajo al agente.** (PDF p. 52) Hoy puede devolverlo hasta dos veces. Depende de CUPO.1.9.1.
-    - [ ] **CUPO.1.9.9 — Resume recoge lo que cambió en el proyecto.** Visto 12-28 en `chat-retry-report`: si la prueba fallaba por un archivo ajeno y Carlos lo arregla, Resume vuelve a fallar porque la copia preservada conserva la versión vieja. Traer la base antes de verificar; un choque se le pasa al agente, sin gastar intento.
-    - [ ] **CUPO.1.9.7 — Tareas reales de Carlos contra la línea base.** 5 de 19 a la primera, 78 % del tiempo en intentos fallidos. Con esto se cierra CUPO.1.9.
     - [ ] **CUPO.1.9.8 — Aviso si dos chats editan a la vez en el mismo proyecto.** (GO 12-28) Va tras USO.74.2.
+    - [ ] **CUPO.1.9.7 — Tareas reales de Carlos contra la línea base.** 5 de 19 a la primera, 78 % del tiempo en intentos fallidos. Con esto se cierra CUPO.1.9.
   - [ ] **CUPO.1.6 — Un error repetido sin check pone en rojo el método.**
   - [ ] **CUPO.1.8 — Lo ya corregido tiene prueba: la tarea arranca en un proyecto nuevo y la web se abre sola.** (Carlos, 12-27)
 
@@ -47,7 +47,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 - [ ] **PROC.7.1 — Revisar si el bloqueo de cierre sirve.** (hijo de PROC.7; bloquea desde el 12-23, pedido de Carlos: sin semana de aviso) El
   2026-12-30, `bun run method:report`: si 1 de cada 10 cierres o más fue falsa alarma, se corrige o vuelve a `warn` (`scripts/closure-gate.ts`).
   El 2027-01-20 se revisa la cifra de fallos escapados: si no baja, el bloqueo se quita.
-
 
 ### 3. Tarea y verificador
 
@@ -60,8 +59,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     **Medido 12-24, condición sin cumplir:** desde octubre, 1.051 corridas; en proyectos registrados, ningún check falló con la misma firma en 2
     tareas (las repeticiones son de los gates propios), `escapes` está vacía y de 12 lecciones una sola cabe en un lint (`InventarioError`).
     Se vuelve a medir tras NORTE.2.
-
-### 4. Lo más difícil
 
 ### 5. En vivo con Carlos
 
@@ -131,7 +128,7 @@ Al descongelar, cada uno se revisa contra el norte antes de tomarse (Carlos, 202
 - [ ] **LRN.3.2 — Un fix de producto manda su lección a `review`.** (2026-12-03) Pedido en LRN.3 y cerrado sin hacerlo
   ni preguntar a Carlos.
 
-### Windows — cuando Carlos tenga la máquina; no bloquea lo demás
+### 7. Al final: Windows y el ERP (Carlos, 2026-12-28)
 
 - [ ] **USO.91 — La suite tarda 6 min; objetivo: segundos al trabajar y ~1 min completa.** (Carlos, 12-11: "los tests
   se llevan la mayor parte del tiempo, no el producto") Medido 12-11 (`bun test --reporter=junit`, serial): 367

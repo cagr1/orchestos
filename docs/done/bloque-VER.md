@@ -58,7 +58,7 @@ Movidos desde `PLAN.md` el 2026-12-13.
 
 - [x] **VER.3.1 — Criterios tipados: lo ejecutable lo resuelve código, antes del juez.** Unión `Criterion` (strings
   legados = `judgment`); `file` → `command` → `http`/`dom` en `verifyWeb` → juez; el primer fallo determinista vuelve
-  al agente sin llamar al juez. Tras VER.1.1. Spec: docs/specs/VER.3.1.md
+  al agente sin llamar al juez. Tras VER.1.1. Spec: docs/done/specs/VER.3.1.md
   Código integrado 12-16 (Sonnet): unión `Criterion`, `src/run/criteria.ts`, `file`→`command`→`http`/`dom`→juez; tests
   rojos sin el cambio (8) y verdes 144/144; `test:coverage` 3968/0. Falta: prueba en vivo con tarea web real y decidir
   qué pasa sin navegador → VER.3.1b.

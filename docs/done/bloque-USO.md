@@ -1452,7 +1452,7 @@ Movidos desde `PLAN.md` el 2026-12-15.
 
 - [x] **USO.110 — El selector del Browser alcanza todas las capas.** (GO de Carlos 12-22, excepción al alcance; los cuatro del Browser van
   en este orden) Anular `pointer-events` al apuntar, saltar capas vacías a pantalla completa y flechas ↑/↓ para cambiar de capa
-  (`src/preview/picker.ts`). Diseño: `docs/reference/browser-anotar-y-servidores-2026-12-22.md` § 1. Gate en vivo: seleccionar la línea dorada de
+  (`src/preview/picker.ts`). Diseño: `docs/done/specs/browser-anotar-y-servidores-2026-12-22.md` § 1. Gate en vivo: seleccionar la línea dorada de
   `prueba6c`, bajo `div.grain`.
   Gate en vivo: línea dorada de prueba6c elegida bajo div.grain, en el dashboard real
   — `docs/done/evidence/USO.110-live.json`

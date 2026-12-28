@@ -4,7 +4,7 @@ Movidos desde `PLAN.md` el 2026-12-15.
 
 - [x] **PROMPT.1 — Textos del agente fuera del código y capacidades de una sola fuente.** (Carlos, 12-15: "no debe
   haber texto escrito en el código"; punto de partida para mejorar al 100 %) Análisis Codex:
-  `docs/reference/prompts-en-codigo-2026-12-15.md` — 18 sitios de `src/` arman texto para LLM con ternarios y
+  `docs/done/specs/prompts-en-codigo-2026-12-15.md` — 18 sitios de `src/` arman texto para LLM con ternarios y
   concatenación; 5 grupos de instrucciones duplicadas; afirmaciones de capacidad decididas en otro archivo (la de red de
   `chat-context.ts` causó USO.102; `create_task` "requiere aprobación" contradice el camino automático, `mcp/server.ts`).
   480 textos de UI literales en 49 archivos (otro ítem). Plan, espera GO: (1) política efectiva por motor/modo/transporte
