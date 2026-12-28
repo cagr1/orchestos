@@ -116,14 +116,21 @@ export const diagnosePromptText = (vars: Vars): string => file(diagnosePrompt, v
 // Harness
 export const harnessText = (section: string, vars: Vars = {}): string =>
   toolText(harness, section, vars)
-export const resumeNote = (files: string[] = [], accepted: string[] = []): string =>
+const fileList = (files: string[]): Vars => ({
+  files: files.slice(0, 40).join(', '),
+  more: files.length > 40 ? ` (+${files.length - 40})` : '',
+})
+export const resumeNote = (
+  files: string[] = [],
+  accepted: string[] = [],
+  project: { changed: string[]; conflicts: string[] } | null = null,
+): string =>
   [
     `\n${harnessText('resume')}`,
-    files.length
-      ? harnessText('resume-files', {
-          files: files.slice(0, 40).join(', '),
-          more: files.length > 40 ? ` (+${files.length - 40})` : '',
-        })
+    files.length ? harnessText('resume-files', fileList(files)) : '',
+    project?.changed.length ? harnessText('resume-project-changed', fileList(project.changed)) : '',
+    project?.conflicts.length
+      ? harnessText('resume-conflicts', { files: project.conflicts.join(', ') })
       : '',
     accepted.length
       ? harnessText('resume-accepted', { accepted: accepted.map((item) => `- ${item}`).join('\n') })

@@ -233,6 +233,132 @@ function withWorkingTreeIndex<T>(projectRoot: string, action: (env: NodeJS.Proce
   }
 }
 
+/** What a task starts from: the base branch, plus the user's unsaved changes when it is checked out. */
+function projectState(projectRoot: string, baseBranch: string, base: ReturnType<typeof git>) {
+  const currentBranch = git(['symbolic-ref', '--quiet', '--short', 'HEAD'], projectRoot)
+  const snapshot = currentBranch.stdout === baseBranch && listDirtyFiles(projectRoot).length > 0
+  const fork = snapshot
+    ? withWorkingTreeIndex(projectRoot, (env) => {
+        const tree = git(['write-tree'], projectRoot, env)
+        if (tree.exitCode !== 0) throw new Error(`Cannot write snapshot tree: ${tree.stderr}`)
+        return git(
+          ['commit-tree', tree.stdout, '-p', 'HEAD', '-m', 'orchestos: snapshot of working tree'],
+          projectRoot,
+          env,
+        )
+      })
+    : base
+  if (fork.exitCode !== 0) throw new Error(`Cannot create snapshot: ${fork.stderr}`)
+  return { fork, snapshot }
+}
+
+interface ProjectSync {
+  changed: string[]
+  conflicts: string[]
+}
+
+/**
+ * Move a preserved worktree onto the project as it is now, keeping the agent's work uncommitted on top.
+ * Returns null when nothing changed, or when it clashes and `keepConflicts` is false.
+ * The caller holds the git lock.
+ */
+export function syncWorktreeWithProject(
+  worktree: Worktree,
+  outputs: string[],
+  keepConflicts: boolean,
+): ProjectSync | null {
+  const { path, branch, projectRoot, baseBranch } = worktree
+  const run = (args: string[], env?: NodeJS.ProcessEnv) => {
+    const result = git(args, path, env)
+    if (result.exitCode !== 0) throw new Error(`git ${args[0]} failed: ${result.stderr}`)
+    return result.stdout
+  }
+  // A clash from integration is still being resolved.
+  if (git(['rev-parse', '--verify', 'MERGE_HEAD'], path).exitCode === 0) return null
+  const previous = worktreeForkPoint(path)
+  if (!previous) return null
+  const base = git(['rev-parse', '--verify', `refs/heads/${baseBranch}`], projectRoot)
+  if (base.exitCode !== 0) return null
+  const { fork, snapshot } = projectState(projectRoot, baseBranch, base)
+  const next = fork.stdout
+  // Snapshot commits differ by date alone: compare content and parent.
+  const identity = (sha: string) => run(['show', '-s', '--format=%T %P', sha])
+  if (
+    snapshot === worktree.snapshot &&
+    (snapshot ? identity(next) === identity(previous) : next === previous)
+  )
+    return null
+
+  const work = withWorkingTreeIndex(path, (env) =>
+    run(['commit-tree', run(['write-tree'], env), '-p', previous, '-m', 'orchestos: attempt'], env),
+  )
+  const merge = git(
+    [
+      'merge-tree',
+      '--write-tree',
+      '-z',
+      '--name-only',
+      '--no-messages',
+      `--merge-base=${previous}`,
+      work,
+      next,
+    ],
+    path,
+  )
+  if (merge.exitCode !== 0 && merge.exitCode !== 1)
+    throw new Error(`git merge-tree failed: ${merge.stderr}`)
+  const [tree = '', ...clashing] = merge.stdout.split('\0').filter(Boolean)
+  const declared = new Set(outputs.map(normalizeRelPath))
+  // What the setup script left is not the agent's work: the project's version wins.
+  const prepared = clashing.filter(
+    (file) => worktree.setupArtifacts.includes(file) && !declared.has(file),
+  )
+  const conflicts = clashing.filter((file) => !prepared.includes(file))
+  if (conflicts.length && !keepConflicts) return null
+  const merged = prepared.length
+    ? withWorkingTreeIndex(path, (env) => {
+        run(['read-tree', tree], env)
+        for (const file of prepared) {
+          const entry = run(['--literal-pathspecs', 'ls-tree', next, '--', file])
+          const [mode, , sha] = entry.split(/\s/)
+          run(
+            entry
+              ? ['update-index', '--add', '--cacheinfo', mode!, sha!, file]
+              : ['update-index', '--force-remove', '--', file],
+            env,
+          )
+        }
+        return run(['write-tree'], env)
+      })
+    : tree
+
+  const head = run(['rev-parse', 'HEAD'])
+  const point = (fork: string, isSnapshot: boolean) => [
+    ['config', `branch.${branch}.orchestosForkPoint`, fork],
+    ['config', `branch.${branch}.orchestosSnapshot`, String(isSnapshot)],
+  ]
+  let moved = false
+  try {
+    for (const args of point(next, snapshot)) run(args)
+    run(['read-tree', work])
+    git(['update-index', '-q', '--refresh'], path)
+    run(['read-tree', '-m', '-u', work, merged])
+    moved = true
+    run(['update-ref', `refs/heads/${branch}`, next])
+  } catch (error) {
+    if (moved) git(['read-tree', '-m', '-u', merged, work], path)
+    for (const args of point(previous, !!worktree.snapshot)) git(args, path)
+    git(['reset', '-q', head], path)
+    throw error
+  }
+  run(['reset', '-q'])
+  worktree.snapshot = snapshot
+  const changed = run(['diff', '--name-only', '--no-renames', '-z', previous, next])
+    .split('\0')
+    .filter(Boolean)
+  return { changed, conflicts }
+}
+
 export function createWorktree(
   taskId: string,
   baseBranch: string,
@@ -261,20 +387,7 @@ export function createWorktree(
     )
   }
 
-  const currentBranch = git(['symbolic-ref', '--quiet', '--short', 'HEAD'], projectRoot)
-  const snapshot = currentBranch.stdout === baseBranch && listDirtyFiles(projectRoot).length > 0
-  const forkSha = snapshot
-    ? withWorkingTreeIndex(projectRoot, (env) => {
-        const tree = git(['write-tree'], projectRoot, env)
-        if (tree.exitCode !== 0) throw new Error(`Cannot write snapshot tree: ${tree.stderr}`)
-        return git(
-          ['commit-tree', tree.stdout, '-p', 'HEAD', '-m', 'orchestos: snapshot of working tree'],
-          projectRoot,
-          env,
-        )
-      })
-    : branchCheck
-  if (forkSha.exitCode !== 0) throw new Error(`Cannot create snapshot: ${forkSha.stderr}`)
+  const { fork: forkSha, snapshot } = projectState(projectRoot, baseBranch, branchCheck)
 
   ignoreSelf(join(projectRoot, '.orchestos', 'worktrees'))
 

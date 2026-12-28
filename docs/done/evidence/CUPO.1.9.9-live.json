@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "cupo.1.9.9",
+  "command": "bun run ui:gate chat-retry-report",
+  "exitCode": 0,
+  "startedAt": "2026-12-28T21:45:53.198Z",
+  "finishedAt": "2026-12-28T21:46:13.326Z",
+  "head": "0731e493c2e97b88e7bc3230f1acb1ae1ce6c135",
+  "runsExported": 4
+}

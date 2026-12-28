@@ -62,15 +62,17 @@ import { join } from 'node:path'
 import { codexEngine } from ${JSON.stringify(resolve('src/run/executors/codex.ts'))}
 import { cliChatAdapterFor } from ${JSON.stringify(resolve('src/run/executors/chat-adapters.ts'))}
 const adapter = cliChatAdapterFor('codex')!
-adapter.runRole = async (input) => ({ text: JSON.stringify({ verdict: 'pass', reason: 'simulated reviewer' }), inputTokens: 0, outputTokens: 0, model: input.model, usd: 0 })
+// The real orchestrator may or may not write criteria: answer exactly the ones asked.
+adapter.runRole = async (input) => {
+  const asked = input.message.split('## Acceptance criteria (evaluate each)')[1]?.split('## Declared output files')[0] ?? ''
+  const criteria = [...asked.matchAll(/^\\d+\\. (.+)$/gm)].map(([, text]) => ({ text, pass: true, reason: 'simulated', evidence: { file: 'nota.ts', excerpt: 'export const' } }))
+  return { text: JSON.stringify({ verdict: 'pass', reason: 'simulated reviewer', criteria }), inputTokens: 0, outputTokens: 0, model: input.model, usd: 0 }
+}
 codexEngine.run = async (ctx) => {
   const line = ctx.task.description.includes('sucio') ? 'export const sucio = 2' : 'export const gate = 1'
-  // Resume does not bring project fixes into the kept worktree: the executor repeats the repair.
-  const project = readFileSync(${JSON.stringify(join(projectRoot, 'broken.ts'))}, 'utf8')
-  const repair = project.includes("'x'") ? [] : [{ path: 'broken.ts', content: project }]
   const current = readFileSync(join(ctx.effectiveRoot, 'nota.ts'), 'utf8')
   const content = current.includes(line) ? current : current + line + '\\n'
-  return { files: [{ path: 'nota.ts', content }, ...repair], inputTokens: 0, outputTokens: 0, usd: 0, iterations: 1, costByIteration: [], log: [], finalText: 'simulated executor completed' }
+  return { files: [{ path: 'nota.ts', content }], inputTokens: 0, outputTokens: 0, usd: 0, iterations: 1, costByIteration: [], log: [], finalText: 'simulated executor completed' }
 }
 `,
   )
@@ -388,10 +390,10 @@ codexEngine.run = async (ctx) => {
     project.id,
     taskId,
     (item) => item.status === 'done',
-    10 * 60_000,
+    30_000,
   )
   await step(
-    'Resume finishes the same task',
+    'Resume finishes the same task over the fix made in the project',
     retriedTask?.status === 'done',
     `status=${retriedTask?.status ?? 'missing'} retryCount=${retriedTask?.retryCount ?? 'missing'}`,
   )

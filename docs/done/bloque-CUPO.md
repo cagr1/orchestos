@@ -25,3 +25,11 @@
   Total, intentos, parte fallida y una barra por intento, con la revisión aparte. Evidencia: `docs/done/evidence/CUPO.1.3-live.json`, `ui:gate task-repeated` 9/9 con captura, `task-spend.test.ts`.
 - [x] **CUPO.1.5 — Stop no deja arrancar otro turno.** (Cerrado 2026-12-28; Ejecutado por: claude-opus-5-6)
   Descarta los avisos en espera de esa sesión y para el que acabe de abrirse. Evidencia: `docs/done/evidence/CUPO.1.5-live.json`, `chat-stop.test.ts`, `chat-followups.test.ts`, `ui:gate chat-stop` 26/26 y `task-stop` 4/4.
+- [x] **CUPO.1.9.9 — Resume recoge lo que cambió en el proyecto.** (Cerrado 2026-12-28; Ejecutado por: claude-opus-5-6)
+  `syncWorktreeWithProject` (`src/run/sandbox.ts`) mueve la copia al estado actual del proyecto, con o sin commit, y deja encima el trabajo del agente. Sin choque
+  se verifica sin llamar al agente; con choque recibe los marcadores y no gasta intento. Si git falla, la copia vuelve a su base. Fuente: `git help merge-tree` 2.50.1.
+  Gate en vivo: navegador y dashboard real, `ui:gate chat-retry-report` 23/23 sin el rodeo que reparaba el archivo; comprobante `docs/done/evidence/CUPO.1.9.9-live.json`.
+  Ejecutor y revisor simulados; orquestador real. Rojo sin la llamada: 3 pruebas de `harness-worktree-resume.test.ts`.
+  Revisión qa (Codex): 6 hallazgos, 3 corregidos con prueba (copia a medias si git falla, índice perdido, choque con lo que dejó el script de preparación), sin segunda vuelta.
+  Sin cubrir: si el usuario ya incorporó todo el trabajo se vuelve a llamar al agente; una salida que el proyecto pasa a ignorar deja de verse; si el agente
+  resuelve el choque pero el check falla, ese intento se cobra.

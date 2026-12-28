@@ -154,6 +154,7 @@ import {
   mergeWorktreeBack,
   openWorktree,
   rebaseWorktreeForChecks,
+  syncWorktreeWithProject,
 } from './sandbox.ts'
 import { listDirtyFiles, resolveSandboxMode, type SandboxMode } from './sandbox-policy.ts'
 import { requestScenarios, type TaskScenarios, writesScenarios } from './scenario-writer.ts'
@@ -621,6 +622,7 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
       policy,
       worktree: createdWorktree,
       resumed,
+      projectSync,
     } = withGitLock(projectRoot, () => {
       const p = dryRun
         ? { mode: 'cwd' as const, branch: null, warnings: [] as string[] }
@@ -641,12 +643,20 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
             )
           : null
       if (t.resume && !resumed && !dryRun) t.resume = undefined
+      let projectSync: ReturnType<typeof syncWorktreeWithProject> = null
+      if (resumed) {
+        try {
+          projectSync = syncWorktreeWithProject(resumed, t.output, accepted === undefined)
+        } catch (error) {
+          log.info(`sandbox: the preserved copy keeps its old base: ${error}`)
+        }
+      }
       const wt =
         resumed ??
         (p.mode === 'worktree' && p.branch && t.id
           ? createWorktree(t.id, p.branch, projectRoot, project?.setup_script)
           : null)
-      return { policy: p, worktree: wt, resumed }
+      return { policy: p, worktree: wt, resumed, projectSync }
     })
     for (const w of policy.warnings) log.info(w)
     const excludedFiles =
@@ -661,9 +671,11 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
       // Lo que dejó el script de preparación no es trabajo del agente.
       const prepared = new Set(changes.length ? worktreeSetupArtifacts(worktree.path) : [])
       attemptFiles = changes.map(({ path }) => path).filter((path) => !prepared.has(path))
-      continuesAttempt = !!resumed && (!fork || attemptFiles.length > 0)
+      const clashes = !!projectSync?.conflicts.length
+      continuesAttempt = !!resumed && (!fork || attemptFiles.length > 0 || clashes)
       rejectedAttempt = continuesAttempt && !!t.resume?.finished && !!t.retry_reason
-      verifyFirst = !!verifyRequested && changes.length > 0
+      // Checks cannot judge a file with two versions: the agent resolves it first.
+      verifyFirst = !!verifyRequested && changes.length > 0 && !clashes
       if (!verifyFirst) {
         t.resume = {
           worktree: worktree.path,
@@ -927,7 +939,7 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
       system,
       // `t.resume` se llena también con un worktree nuevo, para recuperarlo: no dice que haya un intento.
       userContent: continuesAttempt
-        ? `${withMethod}${resumeNote(attemptFiles, correcting ? acceptedSoFar(runs) : [])}${correcting ? `\n\n${correctionPrompt(ctx.task)}` : ''}`
+        ? `${withMethod}${resumeNote(attemptFiles, correcting ? acceptedSoFar(runs) : [], projectSync)}${correcting ? `\n\n${correctionPrompt(ctx.task)}` : ''}`
         : t.saved_attempt
           ? `${withMethod}${savedAttemptNote(t.saved_attempt, newMethod ? '' : (t.retry_reason ?? ''))}`
           : withMethod,

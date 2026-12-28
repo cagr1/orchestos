@@ -30,7 +30,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     **Hecho:** pasos 1–4, banco de 60 rechazos, el juez recibe evidencia y aún puede devolver trabajo (59/60, agente y juez simulados).
     **Hecho:** paso 5, texto: el chat hace el trabajo; la tarea es la excepción (`279c02f4`).
     Orden (Carlos, 12-28): núcleo en Mac primero, el piloto (CUPO.1.9.7) al final con Windows. Detalle en `NEXT.md`.
-    - [ ] **CUPO.1.9.9 — Resume recoge lo que cambió en el proyecto.** Visto 12-28 en `chat-retry-report`: si la prueba fallaba por un archivo ajeno y Carlos lo arregla, Resume vuelve a fallar porque la copia preservada conserva la versión vieja. Traer la base antes de verificar; un choque se le pasa al agente, sin gastar intento.
     - [ ] **CUPO.1.9.1 — Medir al juez contra Carlos.** (PDF p. 26-27) Carlos marca bien/mal los 10 juicios que se pueden juzgar; sale TPR y TNR. Diez orientan; se suman los nuevos.
     - [ ] **CUPO.1.9.2 — Saber en qué paso fallan las tareas.** (PDF p. 60-61) Matriz de transición con las corridas guardadas: último paso bueno → primer fallo. Decide qué se arregla después.
     - [ ] **CUPO.1.9.3 — 30 fallos reales revisados por Carlos.** (PDF p. 8-9) Lleva 9; se anota el primer fallo de cada uno, no la causa que suponga el agente.

@@ -8,6 +8,12 @@ Archivos que cambió: {{files}}{{more}}
 Ya aceptado, no lo toques:
 {{accepted}}
 
+## resume-project-changed
+El proyecto cambió desde tu intento y esta copia ya lo trae: {{files}}{{more}}. Vuelve a leer esos archivos antes de editarlos.
+
+## resume-conflicts
+Esos cambios chocan con tu trabajo en: {{files}}. Resuélvelo primero conservando ambos; entre marcadores va antes lo tuyo y después lo del proyecto. No uses git.
+
 ## saved-attempt
 Intento anterior guardado en {{path}}. {{reason}}
 

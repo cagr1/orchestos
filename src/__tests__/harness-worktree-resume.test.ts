@@ -36,7 +36,7 @@ import { singleShotEngine } from '../run/executors/single-shot.ts'
 import { runGraph } from '../run/graph-runner.ts'
 import { runTask } from '../run/harness.ts'
 import { RunLogger } from '../run/logger.ts'
-import { createWorktree, git, openWorktree } from '../run/sandbox.ts'
+import { createWorktree, git, openWorktree, syncWorktreeWithProject } from '../run/sandbox.ts'
 import { loadTasks, saveTasks, updateTaskStatus } from '../tasks/loader.ts'
 import type { Task } from '../tasks/schema.ts'
 
@@ -1757,4 +1757,144 @@ test('CUPO.1.1 — el orquestador relanza con diagnóstico una sola vez por cuen
   expect(await relaunch({ cause: 'other', new_method: 'another way' }, true)).toEqual({
     error: expect.stringContaining('only the user'),
   })
+})
+
+const commitAll = (root: string, message: string) => {
+  expect(git(['add', '-A'], root).exitCode).toBe(0)
+  expect(
+    git(['-c', 'user.name=Test', '-c', 'user.email=test@invalid', 'commit', '-m', message], root)
+      .exitCode,
+  ).toBe(0)
+}
+/** An attempt that finished and failed `check` because of files the project had wrong. */
+function failedAttempt(check: string, files: Record<string, string>, work: string) {
+  const { root, task } = fixture({ acceptance_criteria: [], checks: [{ cmd: check }] })
+  for (const [path, content] of Object.entries(files)) writeFileSync(join(root, path), content)
+  commitAll(root, 'before the attempt')
+  const wt = createWorktree(task.id, 'main', root)
+  writeFileSync(join(wt.path, 'out.txt'), work)
+  task.resume = { worktree: wt.path, branch: wt.branch, base: 'main', finished: true }
+  task.verify_first = true
+  saveTasks(root, { version: 1, project: 'test', tasks: [task] })
+  return { root, task, wt }
+}
+
+for (const saved of ['committed', 'unsaved'] as const) {
+  test(`CUPO.1.9.9 — Resume verifies over the user's ${saved} fix without calling the agent`, async () => {
+    const { root, task } = failedAttempt(
+      'grep -qx fixed other.txt',
+      { 'other.txt': 'broken\n' },
+      'ready\n',
+    )
+    writeFileSync(join(root, 'other.txt'), 'fixed\n')
+    if (saved === 'committed') commitAll(root, 'user fix')
+    const calls = fakeCli('codex', codexDone)
+    const result = await execute(root, task)
+    expect(result.status, JSON.stringify(result)).toBe('done')
+    expect(calls).toHaveLength(0)
+    expect(readFileSync(join(root, 'out.txt'), 'utf8')).toBe('ready\n')
+    expect(readFileSync(join(root, 'other.txt'), 'utf8')).toBe('fixed\n')
+    expect(git(['status', '--porcelain', 'other.txt'], root).stdout).toBe(
+      saved === 'committed' ? '' : 'M other.txt',
+    )
+  })
+}
+
+test('CUPO.1.9.9 — a clash goes to the agent with both versions and costs no attempt', async () => {
+  const { root, task, wt } = failedAttempt(
+    'grep -qx project out.txt',
+    { 'out.txt': 'original\n' },
+    'agent\n',
+  )
+  writeFileSync(join(root, 'out.txt'), 'project\n')
+  commitAll(root, 'user change')
+  let seen = ''
+  const calls = fakeCli('codex', (_args, cwd) => {
+    seen = readFileSync(join(cwd, 'out.txt'), 'utf8')
+    writeFileSync(join(cwd, 'out.txt'), 'project\nagent\n')
+    return codexDone()
+  })
+  const result = await execute(root, task)
+  expect(result.status, JSON.stringify(result)).toBe('done')
+  expect(calls).toHaveLength(1)
+  expect(calls[0]!.cwd).toBe(wt.path)
+  expect(seen).toMatch(/^<<<<<<< .*\nagent\n=======\nproject\n>>>>>>> .*\n$/)
+  expect(await calls[0]!.input).toContain('chocan con tu trabajo en: out.txt')
+  expect(loadTasks(root).tasks[0]!.retry_count).toBe(0)
+  expect(readFileSync(join(root, 'out.txt'), 'utf8')).toBe('project\nagent\n')
+})
+
+test('CUPO.1.9.9 — accepting work that clashes leaves the copy as it was', () => {
+  const { root, wt } = failedAttempt('true', { 'out.txt': 'original\n' }, 'agent\n')
+  writeFileSync(join(root, 'out.txt'), 'project\n')
+  const head = git(['rev-parse', 'HEAD'], wt.path).stdout
+  expect(git(['add', 'out.txt'], wt.path).exitCode).toBe(0)
+  expect(syncWorktreeWithProject(wt, ['out.txt'], false)).toBeNull()
+  expect(git(['rev-parse', 'HEAD'], wt.path).stdout).toBe(head)
+  expect(readFileSync(join(wt.path, 'out.txt'), 'utf8')).toBe('agent\n')
+  expect(git(['diff', '--cached', '--name-only'], wt.path).stdout).toBe('out.txt')
+})
+
+for (const lock of ['config.lock', 'branch'] as const) {
+  test(`CUPO.1.9.9 — a git failure (${lock}) leaves the copy on its old base`, () => {
+    const { root, wt } = failedAttempt('true', { 'other.txt': 'old\n' }, 'agent\n')
+    writeFileSync(join(root, 'other.txt'), 'new\n')
+    commitAll(root, 'user fix')
+    const head = git(['rev-parse', 'HEAD'], wt.path).stdout
+    const fork = () => git(['config', `branch.${wt.branch}.orchestosForkPoint`], root).stdout
+    const file = join(root, '.git', lock === 'branch' ? `refs/heads/${wt.branch}.lock` : lock)
+    writeFileSync(file, '')
+    expect(() => syncWorktreeWithProject(wt, ['out.txt'], true)).toThrow()
+    expect(fork()).toBe(head)
+    rmSync(file)
+    expect(git(['rev-parse', 'HEAD'], wt.path).stdout).toBe(head)
+    expect(readFileSync(join(wt.path, 'other.txt'), 'utf8')).toBe('old\n')
+    expect(git(['status', '--porcelain'], wt.path).stdout).toBe('?? out.txt')
+    expect(syncWorktreeWithProject(wt, ['out.txt'], true)?.changed).toEqual(['other.txt'])
+  })
+}
+
+test('CUPO.1.9.9 — what the setup script left never clashes with the project', () => {
+  const { root } = fixture()
+  const wt = createWorktree('uso61b-task', 'main', root, 'echo setup > generated.txt')
+  writeFileSync(join(wt.path, 'out.txt'), 'agent\n')
+  writeFileSync(join(root, 'generated.txt'), 'project\n')
+  commitAll(root, 'user adds it')
+  expect(syncWorktreeWithProject(wt, ['out.txt'], true)).toEqual({
+    changed: ['generated.txt'],
+    conflicts: [],
+  })
+  expect(readFileSync(join(wt.path, 'generated.txt'), 'utf8')).toBe('project\n')
+  expect(readFileSync(join(wt.path, 'out.txt'), 'utf8')).toBe('agent\n')
+})
+
+test('CUPO.1.9.9 — sync keeps new, deleted and ignored files, and is a no-op when repeated', () => {
+  const { root, wt } = failedAttempt(
+    'true',
+    { 'gone.txt': 'x\n', 'old.txt': 'x\n', '.gitignore': '.orchestos/\ncache/\n' },
+    'agent\n',
+  )
+  rmSync(join(wt.path, 'gone.txt'))
+  mkdirSync(join(wt.path, 'cache'))
+  writeFileSync(join(wt.path, 'cache', 'a'), 'kept')
+  rmSync(join(root, 'old.txt'))
+  writeFileSync(join(root, 'new.txt'), 'new\n')
+  expect(syncWorktreeWithProject(wt, ['out.txt'], true)).toEqual({
+    changed: ['new.txt', 'old.txt'],
+    conflicts: [],
+  })
+  expect(wt.snapshot).toBe(true)
+  expect(existsSync(join(wt.path, 'old.txt'))).toBe(false)
+  expect(existsSync(join(wt.path, 'gone.txt'))).toBe(false)
+  expect(readFileSync(join(wt.path, 'new.txt'), 'utf8')).toBe('new\n')
+  expect(readFileSync(join(wt.path, 'cache', 'a'), 'utf8')).toBe('kept')
+  expect(git(['status', '--porcelain'], wt.path).stdout.split('\n').sort()).toEqual([
+    '?? out.txt',
+    'D gone.txt',
+  ])
+  expect(syncWorktreeWithProject(wt, ['out.txt'], true)).toBeNull()
+  // Saving those same changes turns the copy back into one that integrates with a commit.
+  commitAll(root, 'user saves')
+  expect(syncWorktreeWithProject(wt, ['out.txt'], true)?.conflicts).toEqual([])
+  expect(wt.snapshot).toBe(false)
 })

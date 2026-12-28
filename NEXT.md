@@ -5,8 +5,8 @@ y git. El arranque (`bun run next`) carga solo Rumbo, Orden y Decisiones, hasta 
 Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`. Versión anterior: `docs/done/next-hasta-2026-12-28.md`.
 
 ## Rumbo
-**SIGUE: CUPO.1.9.9.** Primero se cierra todo el núcleo en Mac; Windows y el ERP van al final (Carlos, 12-28). Intención: `PRODUCT.md`.
-Cerrado 12-28: CUPO.1.2 (`c901f414`), CUPO.1.3 y 1.5 (`41b476e9`), poda de documentos (`dc94e40d`).
+**SIGUE: CUPO.1.8.** Primero se cierra todo el núcleo en Mac; Windows y el ERP van al final (Carlos, 12-28). Intención: `PRODUCT.md`.
+Cerrado 12-28: CUPO.1.2 (`c901f414`), CUPO.1.3 y 1.5 (`41b476e9`), poda de documentos (`dc94e40d`), CUPO.1.9.9 (Resume trae lo que cambió en el proyecto).
 - Nada nuevo hasta cerrar `PLAN.md` (12-16): solo entra lo que nace de un ítem en curso o una regresión; lo demás, a `IDEAS.md`.
 - Debe servir para cualquier lenguaje, no solo .NET.
 - Sin límite de cupo por tarea: se evita gastar en repetir. Antes de algo caro (corridas largas, imágenes, portfolios, Astra), decir el gasto y esperar el sí.
@@ -14,15 +14,14 @@ Cerrado 12-28: CUPO.1.2 (`c901f414`), CUPO.1.3 y 1.5 (`41b476e9`), poda de docum
 - Las webs de prueba las hace Carlos. Bajar tiempos sigue aparcado hasta que él lo pida.
 
 ## Orden del lote
-1. **CUPO.1.9.9:** Resume recoge lo que cambió en el proyecto.
-2. **CUPO.1.8:** pruebas de proyecto nuevo y web que se abre sola. Falta revisar roles vacíos, cambios sin guardar, `.orchestos` ignorado y servidor más Browser.
-3. **CUPO.1.6:** un error repetido sin check pone en rojo el método.
-4. **CUPO.1.9.2 y 1.9.4:** en qué paso fallan las tareas y cuántos criterios objetivos llegan al juez.
-5. **Con Carlos, CUPO.1.9.1 y 1.9.3:** marcar 10 juicios y revisar fallos reales (9 de 30). Después, 1.9.5 y 1.9.6 según los números.
-6. **CUPO.1.9.8:** aviso si dos chats editan a la vez (0 casos observados; el último del bloque).
-7. **Con Carlos, NORTE.2.21 y NORTE.2:** dirección visual y la web desde cero. Después se remide VER.6.2.
-8. **Tras NORTE.2:** NORTE.2.16, USO.79, USO.77, USO.69, LRN.1 y LRN.3.2; cada uno se revisa contra el rumbo antes de tomarlo.
-9. **Al final, Windows:** WIN.6d, WIN.1 y el resto de WIN; luego el piloto del ERP (CUPO.1.9.7), que cierra CUPO.1.
+1. **CUPO.1.8:** pruebas de proyecto nuevo y web que se abre sola. Falta revisar roles vacíos, cambios sin guardar, `.orchestos` ignorado y servidor más Browser.
+2. **CUPO.1.6:** un error repetido sin check pone en rojo el método.
+3. **CUPO.1.9.2 y 1.9.4:** en qué paso fallan las tareas y cuántos criterios objetivos llegan al juez.
+4. **Con Carlos, CUPO.1.9.1 y 1.9.3:** marcar 10 juicios y revisar fallos reales (9 de 30). Después, 1.9.5 y 1.9.6 según los números.
+5. **CUPO.1.9.8:** aviso si dos chats editan a la vez (0 casos observados; el último del bloque).
+6. **Con Carlos, NORTE.2.21 y NORTE.2:** dirección visual y la web desde cero. Después se remide VER.6.2.
+7. **Tras NORTE.2:** NORTE.2.16, USO.79, USO.77, USO.69, LRN.1 y LRN.3.2; cada uno se revisa contra el rumbo antes de tomarlo.
+8. **Al final, Windows:** WIN.6d, WIN.1 y el resto de WIN; luego el piloto del ERP (CUPO.1.9.7), que cierra CUPO.1.
 
 **Con fecha:** 2026-12-30, PROC.7.1 (`bun run method:report`; hay una falsa alarma anotada: el candado frenó un script que solo escribía en `/tmp`).
 2027-01-03, fin de la promo 2x: avisar a Carlos y revertir `~/.agent-method/roster.conf`.
