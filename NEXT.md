@@ -5,8 +5,17 @@ y git. Lo lee el arranque (`bun run next`). Sin trampas: una que se repite se vu
 `docs/reference/gotchas.md` (PROC.1). Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`.
 
 ## Rumbo
+**CUPO.1.9 · GO de Carlos, 12-28**
+
+**SIGUE: CUPO.1.9.4.** Leer [la intención](PRODUCT.md#rumbo-acordado-con-carlos--28-de-diciembre-de-2026) y
+[el piloto](docs/specs/CUPO.1.9.md#piloto-de-entrega-en-erp-net). Primero demostrar en un proyecto .NET aislado
+qué prueba el chat al terminar. Después CUPO.1.9.7, comparar un cambio real con Tasks y el CLI directo.
+Antes de cada punto consultar documentación primaria vigente y registrar fuente, decisión y contraprueba en el spec.
+Quedan en pausa la optimización del juez, el aviso de simultaneidad (0 solapados observados) y los portfolios.
+Se conserva la revisión pendiente del PDF y los casos de Carlos. No retirar rutas activas ni borrar historial en este lote.
+
 **Alcance (Carlos, 12-16): nada nuevo hasta cerrar `PLAN.md`.** Solo entra lo que nace de un ítem en curso o una regresión;
-lo demás → `IDEAS.md` sin ID. **Objetivo:** igualar a Claude Code. **Prioridad (12-17):** los errores de las pruebas.
+lo demás → `IDEAS.md` sin ID. **Objetivo:** entrega comprobable en un módulo real.
 Cerrado 12-23: PROC.7 (`58dbd8ef`), bloqueo de cierre activo (`74929231`), los tres fallos de NORTE.2.16 (`12b6490b`), VER.5.5 (`aa6fa801`,
 `30aa2146`), USO.107 (`2057afc2`), USO.111 (`0178aacd`), USO.112 (`03f65cf8`), VER.5.4 (`3d2d5b7e`), USO.93 (`164ed967`), VER.5 (`79f7de15`), VER.5.6 (`07a972a3`), VER.5.7 (`9f8dd352`, `e0cec4b6`), USO.66 (`913e81e1`).
 Cerrado 12-24: VER.4.3 y VER.4 (`1724d902`), fallos anotados en VER.4–VER.6 (`6c11e2b3`, `2a0099bb`, `6674285f`, `2952329e`), USO.113 (`a93c4232`) y su
@@ -43,21 +52,14 @@ Cerrado 12-28: USO.120, permiso elegido y Settings (`docs/done/bloque-USO.md`). 
    `delegate` se usó 0 veces, así que el choque era de texto. Claude real: web hecha sin tarea y tarea creada al pedirla (`docs/done/evidence/CUPO.1.9-paso5-live.json`).
    Antes del cambio también hacía ese caso directo: no demuestra una mejora. `detect-language.js` ya no pide inglés.
 2. **Deshacer cambios del chat: hecho** (USO.74.2, `docs/done/bloque-USO.md`).
-3. **Aviso si dos chats editan a la vez (CUPO.1.9.8).** Medido: 0 solapados desde el 12-01.
-4. **Lo que falta del PDF de evals:** CUPO.1.9.1 a CUPO.1.9.7 en `PLAN.md`, en ese orden. Carlos lo pidió el 12-27 y estaba solo en el spec.
-   **SIGUE aquí:** preparar los 10 casos para que Carlos marque bien/mal (CUPO.1.9.1), y releer el PDF entero contra la tabla del spec: prometido, falta ver si se dejó alguna idea.
 
-## Orden — el de `PLAN.md` § Orden; todo en `/effort medium`
-**CUPO.1.9, medir con tareas reales (CUPO.1.9.7).** Leer `docs/specs/CUPO.1.9.md`. Pasos 1 a 4 hechos 12-27: el banco pasa de 21/60 a 59/60, con agente y juez
-simulados. Regla de Carlos: código y datos, estricto; diseño, decide el usuario. Falta lo que vale: que Carlos lance tareas reales y compararlas con `raiz-reintentos-2026-12-27.md`
-(5 de 19 a la primera; 78 % del tiempo en intentos fallidos). Si no ganan al chat libre, el chat es el camino normal y quedan solo los checks de código (falta su confirmación).
-Después: paso 5 (el chat trabaja directo; tarea solo si se pide o hay trabajo en paralelo), CUPO.1.8 (qué prueba
-falta: arranque en proyecto nuevo y web que se abre sola), el resto de CUPO.1 (`docs/specs/CUPO.1.md`) y NORTE.2.21. Luego USO.74.2 si Carlos da el GO, terminar
-`portfolio-mateo` y repetir NORTE.2.
+## Orden del lote
+
 **Cupo (Carlos, 12-26):** sin corridas largas, imágenes, portfolios ni consultas a Astra hasta cerrar CUPO.1; antes de algo caro, decir el gasto y esperar el sí.
 0. Worktree propio (`claude -w <nombre>`, `codex --worktree`) y `bun install`; se integra con
    `git pull --rebase origin master` + `git push --no-verify origin HEAD:master`.
-**El plan sigue completo y en su orden (Carlos, 12-22).** NORTE.2 es la prueba final, con su lista en `PLAN.md`; no salta ni aplaza nada.
+NORTE.2 queda como referencia web. El piloto del ERP determina la preparación para colaborar en ese módulo.
+
 1. **2026-12-30, PROC.7.1:** revisar falsas alarmas del bloqueo con `bun run method:report`.
 2. **NORTE.2.16, fallos cerrados (12-23)**, vistos en vivo. Sigue abierto y aparcado por ser tiempo: las ~10 pasadas de captura y medir los
    2 minutos. No borrar `base-prueba6b.bundle`: lo usa `scripts/norte/compare.mjs`.

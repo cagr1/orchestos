@@ -12,7 +12,7 @@ El agente prueba su trabajo, pero quien decide no ve esa prueba.
 ## Contraste con el PDF de Hamel Husain (62 páginas, leídas enteras el 12-27; estado al 12-28, comprobado en código)
 | Dice | Estado | Falta |
 |---|---|---|
-| Casi nunca usar un juez LLM como bloqueo síncrono (p. 53) | Hecho | Devuelve como máximo dos veces; después anota |
+| Casi nunca usar un juez LLM como bloqueo síncrono (p. 53) | A medias | Devuelve como máximo dos veces; después anota |
 | Falta de contexto, causa habitual de desacuerdo del juez (p. 28, 30) | Hecho | — |
 | Los fallos reales entran en CI (p. 48-49) | Hecho | 59/60 con agente y juez simulados |
 | Analizar errores reales; anotar el primer fallo (p. 8-9) | A medias | CUPO.1.9.3 |
@@ -79,7 +79,7 @@ Fuentes leídas el 12-27:
 Sin evidencia encontrada para fotos y diseño. Todo medido con agente y juez simulados.
 
 **Condición para el paso 5 (Carlos se plantea quitar la verificación):** tras el paso 4, tareas reales contra chat libre: aprobadas a la primera, minutos perdidos y su juicio.
-Si las tareas no ganan, el chat libre es el camino normal y quedan solo los checks de código. Falta su confirmación.
+Si las tareas no ganan, el chat libre es el camino normal y quedan solo los checks de código. Decisión actual en PRODUCT.md, 12-28.
 
 ## Paso 4 — un fallo del sistema no lo paga el trabajo: hecho 12-27, banco 59/60
 - **Choque de ramas:** se resuelve en la misma sesión sin gastar intento; el tercero seguido pausa con el trabajo. Corregido además un commit de merge que fallaba si el
@@ -101,4 +101,57 @@ Si las tareas no ganan, el chat libre es el camino normal y quedan solo los chec
 3. Tareas reales nuevas, que lanza Carlos: aprobadas a la primera y minutos en intentos fallidos, contra 5/19 y 78 %. Con pocas tareas se dice "aún no se sabe".
 
 ## Paso 5 — la tarea deja de ser el camino por defecto: texto hecho 12-28
-El prompt del chat (`src/prompts/chat/dev-orchestrator.md`) ya no reparte por tamaño. Falta deshacer (USO.74.2), avisar de dos chats a la vez y medir con tareas reales.
+El prompt del chat (`src/prompts/chat/dev-orchestrator.md`) ya no reparte por tamaño. Deshacer se integró en USO.74.2. El piloto precede al aviso de simultaneidad.
+
+## Piloto de entrega en ERP .NET
+
+Plan del 28 de diciembre. Estado inicial en `eb17be4a`. El piloto sigue pendiente.
+La decisión de producto está en [PRODUCT.md](../../PRODUCT.md). Antes de ejecutar cada punto, volver a consultar
+la documentación primaria para las versiones reales, registrar aquí qué decisión respalda y qué resultado la refutaría.
+Si una fuente contradice la hipótesis, ajustar la prueba antes de implementar.
+
+### 1. Demostrar qué verifica el chat (CUPO.1.9.4)
+
+[Detección](../../src/detect/manifest.ts#L107) reconoce .csproj y [scaffold](../../src/skills/scaffold.ts#L30)
+sugiere comandos. En un directorio temporal con Demo.csproj, Pedido.cs y PedidoTests.cs,
+`defaultChecksFor(["Pedido.cs","PedidoTests.cs"], dir)` devolvió `[]`.
+[El selector](../../src/run/checks.ts#L144) y [runVerification](../../src/run/verification.ts#L288) son rutas distintas.
+La segunda busca scripts de Bun o npm. Falta observar un turno real. No se compiló el ERP.
+
+- Identificar solución, SDK, ejecutor de pruebas y comandos de CI. [Microsoft sobre dotnet test](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-test)
+  distingue VSTest y MTP. Elegir los comandos compatibles con ese repositorio. Respetar aislamiento y permisos.
+- En una copia desechable empezar con una regla de negocio rota que compile. Registrar resultado actual sin cambios al motor.
+  Probar después la reparación, la ausencia de SDK y la selección de cero pruebas. Solo la reparación con el caso esperado
+  ejecutado puede aparecer como comprobada. Ante fallo devolver la salida pertinente a la misma sesión. Ante ausencia
+  informar qué falta. Nunca gastar reintentos corrigiendo código por un entorno incompleto.
+- Conservar versión del cambio, comando, salida depurada, pruebas ejecutadas y resultado. Repetir con la vía delegada.
+  Reutilizar evidencia válida del mismo estado para evitar trabajo duplicado. El agente no puede aprobar su propia afirmación.
+
+### 2. Comparar el resultado real (CUPO.1.9.7)
+
+[Anthropic sobre evaluaciones](https://www.anthropic.com/research/demystifying-evals-for-ai-agents) separa el relato del
+estado final. Elegir con Carlos un cambio pendiente real y fijar de antemano la regla de negocio y el resultado observable.
+Usar copias independientes desde el mismo commit, con datos sintéticos, sin secretos ni conexiones a producción. Si usa EF Core,
+consultar [la estrategia de Microsoft](https://learn.microsoft.com/en-us/ef/core/testing/choosing-a-testing-strategy)
+y comprobar las transacciones sobre el mismo motor de base de datos en un entorno aislado. Deshacer archivos no revierte datos.
+
+Comparar CLI directo, chat y Tasks con idéntico pedido, modelo, recursos y estado inicial. Registrar por intento
+el diff, la evidencia independiente, aceptación a la primera, intervenciones, minutos perdidos, coste conocido y defectos
+posteriores. Ante fallo localizar la primera divergencia entre pedido, delegación, ejecución y verificación. Repetir
+los casos dudosos y publicar también los fallos. El 5/19 histórico sirve de contexto, no de grupo de control.
+
+**Salida del piloto.** El caso pasa si Carlos acepta la regla demostrada, se mantienen las pruebas de regresión y
+no hay daños ni afirmaciones sin respaldo. Contrastar además una denegación de permisos, una operación interrumpida
+y una delegación con alternativa permitida antes de ampliar el uso. Un fallo crítico detiene la ampliación.
+Si falta evidencia, el resultado sigue abierto. Un caso acertado no autoriza producción ni demuestra una tasa de éxito.
+
+### 3. Retirar fricción sin perder capacidades
+
+[Anthropic sobre agentes](https://www.anthropic.com/research/building-effective-agents) propone comenzar con soluciones simples.
+[OpenTelemetry sobre trazas](https://opentelemetry.io/docs/concepts/signals/traces/) ilustra cómo relacionar operaciones.
+Usar primero los turnos, pasos y puntos de recuperación existentes. No se propone instalar otro servicio.
+
+Comparar una delegación y su recuperación con y sin Tasks visibles. Deben conservarse pedido, alternativas, autoría,
+diff, evidencia, costes disponibles e historial previo. Probar por separado paralelo e imágenes antes de retirar sus rutas.
+Si una capacidad se pierde, conservar esa ruta mientras se resuelve. Si solo cambia la opinión del juez,
+registrar la observación sin repetir el trabajo. Mantener los controles objetivos y las protecciones de seguridad.

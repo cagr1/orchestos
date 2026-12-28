@@ -13,17 +13,46 @@ PRODUCT, LIMITATIONS de 2026-11): `docs/done/producto-2026-11/`.
 - Personas que saben qué quieren conseguir aunque no programen. Pueden pedirlo en su idioma, seguir el avance y revisar el resultado sin aprender la arquitectura de agentes.
 - Desarrolladores y operadores que delegan trabajo y necesitan inspeccionar cambios, comprobaciones, fallos y costos. Ambos perfiles usan el mismo motor, con el detalle técnico disponible cuando hace falta.
 
-## Norte actual
+## Rumbo acordado con Carlos · 28 de diciembre de 2026
 
-- Igualar a Claude Code en la calidad del resultado ante el mismo pedido. Repetir el caso de referencia en un proyecto nuevo y comparar capturas.
-- Crear una web desde cero con Carlos, verla en el navegador, señalar cambios e iterar hasta verificar el resultado.
+**Pido un resultado, dejo trabajar al equipo y puedo comprobar qué me entrega, qué queda incierto y cómo recuperar mi trabajo.**
+El primer hito es completar un cambio real en un módulo existente de ERP .NET bajo supervisión. Una web sigue siendo
+un caso de uso. Una captura bonita o una suite verde por sí solas no demuestran que el módulo cumpla su función.
 
-## Principios
+### Qué conservar, cambiar y retirar
 
-- Libertad con verificación. El agente puede editar, ejecutar pruebas y corregir en la misma sesión. Los controles guían, dejan evidencia y conservan el trabajo. Los límites duros se reservan para daños reales.
-- Evidencia por tarea. Los checks aplicables corren antes del revisor. Cuando hay criterios de aceptación, QA exige evidencia literal por criterio. El humano conserva la revisión del diff.
-- Memoria de proyecto y roles configurables. El sistema reutiliza contexto y aprendizajes aprobados, y permite asignar ejecutor y revisor por separado.
-- Orquestación liviana. Reutilizar los CLI, medir la RAM de cada runtime residente propuesto y delegar trabajo sin recortar el contexto ni las herramientas del agente que dirige.
+| Decisión de producto | Cómo se reconoce en una entrega |
+| --- | --- |
+| Conservar la conversación, la memoria aprobada, las herramientas y la colaboración libre | El agente investiga, edita, prueba y corrige en su sesión. Pide ayuda cuando aporta algo. El usuario puede inspeccionar quién hizo qué. |
+| Preservar la intención al delegar | Cada colaborador puede consultar el pedido original y sus aclaraciones autorizadas. Recibe su parte y la evidencia pertinente. Si Carlos permite una alternativa, ningún resumen puede convertir la primera opción en obligatoria. |
+| Retirar Tasks de la experiencia cotidiana | Pedir ayuda, trabajar en paralelo o crear una imagen debe dejar actividad en la conversación sin exigir administrar otra cola. Se conservan el historial y los trabajos en curso. |
+| Separar la verificación de Tasks | La misma modificación recibe las mismas comprobaciones pertinentes, venga del chat o de un colaborador. Un fallo reproducible vuelve con la salida al agente. Si falla el verificador, se conserva el trabajo y se indica qué falta comprobar. |
+| Retirar los reintentos provocados solo por opinión del juez | El revisor señala riesgos y cómo reproducirlos. Una duda queda visible. Una prueba fallida sigue fallida. Se mantienen los controles de seguridad y la exigencia de evidencia para aprobar criterios. |
+| Conservar la supervisión y la recuperación | El usuario puede revisar el diff, continuar o deshacer dentro de los límites indicados. Se protegen secretos, rutas y operaciones irreversibles. |
+
+### La entrega que buscamos
+
+Ejemplo hipotético para un pedido de evitar facturas duplicadas al reintentar un envío.
+
+> Cambié el registro de facturas. Al enviar dos veces la misma solicitud, la prueba de integración encontró una sola factura.
+> Pasaron las pruebas del módulo. Falta probar dos envíos simultáneos. Deshacer restaura archivos, no revierte facturas.
+
+Cada afirmación comprobable debe llevar al cambio y a la ejecución que la respalda sobre esa versión. El usuario ve
+**comprobado, falló o sin verificar** por resultado. Si cambia el código relevante, la prueba anterior queda como historial.
+Un agente que informa correctamente de una limitación conserva el progreso. El requisito pendiente sigue abierto.
+
+### Por qué empezar por el ERP
+
+El [registro de reintentos](docs/done/evidence/CUPO.1/raiz-reintentos-2026-12-27.md) muestra cómo se perdió una
+alternativa permitida en Mateo. En la muestra histórica, 5 de 19 tareas pasaron a la primera. Las 97 conversaciones
+terminadas de 99 carecen de una evaluación equivalente. El banco simulado de 59/60 mide decisiones del sistema.
+Ninguna cifra establece la calidad actual sobre un ERP.
+
+**Contraste con Claude Opus 5.6.** Coincidimos en probar el resultado antes de optimizar al juez. Opus conservaría Tasks
+visibles hasta comprobar si ganan. Carlos quiere retirarlas. La transición mantiene el motor disponible para comparar
+y conservar capacidades útiles. Se retira cada dependencia cuando el chat demuestra verificación, colaboración,
+historial y recuperación equivalentes en ese caso. Si una ruta gana, se identifica qué aportó antes de retirarla.
+El [plan del piloto](docs/specs/CUPO.1.9.md#piloto-de-entrega-en-erp-net) concreta esa prueba. El orden vigente está en [NEXT.md](NEXT.md).
 
 ## Limitaciones vigentes
 
