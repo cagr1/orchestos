@@ -39,9 +39,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     - [ ] **CUPO.1.9.9 — Resume recoge lo que cambió en el proyecto.** Visto 12-28 en `chat-retry-report`: si la prueba fallaba por un archivo ajeno y Carlos lo arregla, Resume vuelve a fallar porque la copia preservada conserva la versión vieja. Traer la base antes de verificar; un choque se le pasa al agente, sin gastar intento.
     - [ ] **CUPO.1.9.7 — Tareas reales de Carlos contra la línea base.** 5 de 19 a la primera, 78 % del tiempo en intentos fallidos. Con esto se cierra CUPO.1.9.
     - [ ] **CUPO.1.9.8 — Aviso si dos chats editan a la vez en el mismo proyecto.** (GO 12-28) Va tras USO.74.2.
-  - [ ] **CUPO.1.2 — Cada reintento empieza en un hilo limpio.**
-  - [ ] **CUPO.1.3 — Se ve cuánto gastó cada tarea y en qué.** Sin límite ni pausa por gasto (Carlos, 12-28): el plan ya tiene el suyo y hay tareas que gastan mucho a propósito.
-  - [ ] **CUPO.1.5 — Stop no deja arrancar otro turno.**
   - [ ] **CUPO.1.6 — Un error repetido sin check pone en rojo el método.**
   - [ ] **CUPO.1.8 — Lo ya corregido tiene prueba: la tarea arranca en un proyecto nuevo y la web se abre sola.** (Carlos, 12-27)
 

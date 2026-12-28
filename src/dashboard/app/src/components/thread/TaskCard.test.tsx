@@ -249,3 +249,18 @@ test('a repeated rejection shows its one stopped line', () => {
   )
   expect(html).toContain(retryReason)
 })
+
+test('CUPO.1.3 the card shows what the task spent and in which attempts', () => {
+  const attempt = { runId: 'a', failed: true, tokens: 900_000, usd: 3, reviewUsd: 0.5 }
+  const done = { runId: 'b', failed: false, tokens: 300_000, usd: 1, reviewUsd: 0 }
+  const render = (spend: TaskCardData['spend']) =>
+    renderToStaticMarkup(createElement(TaskCard, { card: { ...base, state: 'done', spend } }))
+  const priced = render([attempt, done])
+  expect(priced).toContain('$4.00 · 2 attempts · 75% failed')
+  expect(priced).toContain('$3.00 · review $0.500')
+  // One attempt without a price: a partial sum in dollars would read as the total.
+  const mixed = render([attempt, { ...done, usd: null }])
+  expect(mixed).toContain('1.2M tokens · 2 attempts · 75% failed')
+  expect(mixed).not.toContain('$')
+  expect(render([])).not.toContain('data-task-spend')
+})

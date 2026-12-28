@@ -369,6 +369,54 @@ export function latestTaskRun(taskId: string, projectId: string): RunRecord | nu
     .get(taskId, projectId)
 }
 
+export interface TaskAttemptSpend {
+  runId: string
+  failed: boolean
+  /** Everything the attempt processed, cached context included. */
+  tokens: number
+  /** Null when the CLI did not report it: never shown as $0. */
+  usd: number | null
+  reviewUsd: number
+}
+
+const SpendBreakdown = z.array(z.object({ label: z.string(), costUsd: z.number().nullish() }))
+
+/** What each attempt of a task spent, oldest first; runs that called no model are left out. */
+export function taskSpend(taskId: string, projectId: string | null): TaskAttemptSpend[] {
+  return db
+    .query<
+      {
+        id: string
+        status: string
+        tokens: number
+        usd_cost: number
+        usd_unknown: number | null
+        cost_breakdown_json: string | null
+      },
+      [string, string | null]
+    >(
+      `SELECT id, status, usd_cost, usd_unknown, cost_breakdown_json,
+         input_tokens + output_tokens + COALESCE(cache_read_tokens, 0) + COALESCE(cache_write_tokens, 0) AS tokens
+       FROM runs WHERE task_id = ? AND project_id IS ? ORDER BY created_at, rowid`,
+    )
+    .all(taskId, projectId)
+    .filter((run) => run.tokens > 0 || run.usd_cost > 0)
+    .map((run) => {
+      const parts = parseJson(SpendBreakdown, run.cost_breakdown_json ?? '[]')
+      return {
+        runId: run.id,
+        failed: run.status !== 'done',
+        tokens: run.tokens,
+        usd: run.usd_unknown || !run.usd_cost ? null : run.usd_cost,
+        reviewUsd: parts.ok
+          ? parts.data
+              .filter(({ label }) => label === 'reviewer' || label === 'scenarios')
+              .reduce((sum, { costUsd }) => sum + (costUsd ?? 0), 0)
+          : 0,
+      }
+    })
+}
+
 export function listRunsByTaskId(taskId: string, projectId: string | null): RunRecord[] {
   return db
     .query<RunRecord, [string, string | null]>(

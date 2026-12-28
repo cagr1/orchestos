@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "cupo.1.5",
+  "command": "bun run ui:gate chat-stop task-stop",
+  "exitCode": 0,
+  "startedAt": "2026-12-28T21:02:56.047Z",
+  "finishedAt": "2026-12-28T21:03:49.208Z",
+  "head": "c901f414b2a9111ce5491a0e90185a365dfe3c9b",
+  "runsExported": 1
+}

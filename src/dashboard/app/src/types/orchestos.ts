@@ -19,7 +19,16 @@ export type QaVerdict = 'pass' | 'fail' | 'skipped' | null
 
 export type ExecutionEngine = 'single-shot' | 'agentic' | (string & {})
 
+export interface TaskAttemptSpend {
+  runId: string
+  failed: boolean
+  tokens: number
+  usd: number | null
+  reviewUsd: number
+}
+
 export interface TaskItem {
+  spend?: TaskAttemptSpend[]
   resume?: { worktree: string; branch: string; session_id?: string }
   launch?: { id: string; startedAt: string; settled: TaskLaunchSettled } | null
   id: string

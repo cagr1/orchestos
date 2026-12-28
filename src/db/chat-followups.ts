@@ -72,6 +72,12 @@ export function chatFollowupRecoveryCount(event: ChatFollowup): number {
   )
 }
 
+export function isChatFollowupPending(id: number): boolean {
+  return Boolean(
+    db.query("SELECT 1 FROM chat_followups WHERE id = ? AND status = 'pending'").get(id),
+  )
+}
+
 export function markChatFollowup(
   id: number,
   status: 'delivered' | 'skipped',
@@ -84,6 +90,14 @@ export function markChatFollowup(
      WHERE id = ? AND status = 'pending'`,
       [status, skipReason, turnId, status === 'delivered' ? new Date().toISOString() : null, id],
     ).changes === 1
+  )
+}
+
+/** The user pressed Stop: results already waiting must not open another turn. Their report stays in the chat. */
+export function skipPendingChatFollowups(sessionId: string, reason: string): void {
+  db.run(
+    "UPDATE chat_followups SET status = 'skipped', skip_reason = ? WHERE session_id = ? AND status = 'pending'",
+    [reason, sessionId],
   )
 }
 

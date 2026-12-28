@@ -23,6 +23,7 @@ import { agentActivityLabel } from './agentActivity'
 import { liveAgentLabel } from './LiveAgentsStrip'
 import { PhaseRow } from './PhaseRow'
 import { agentDisplayName, phaseRowItems } from './phaseItems'
+import { TaskSpend } from './TaskSpend'
 import { ThreadMarkdown } from './ThreadMarkdown'
 import {
   approvalModeNotice,
@@ -479,6 +480,7 @@ export function TaskCard({
         )}
         {warning && <p className="truncate text-xs text-app-muted">{warning}</p>}
         {runId && run && <TaskRunDiff codes={codes} run={run} />}
+        {card.spend && <TaskSpend attempts={card.spend} />}
         {run?.revertedSha ? (
           <span data-task-undone className="text-xs text-app-muted">
             Undone · {run.revertedSha.slice(0, 7)}

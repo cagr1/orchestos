@@ -273,6 +273,9 @@ function buildTaskReportData(
   }
 }
 
+/** Launches the user is stopping: whoever settles them, the chat gets the report, not a turn that could relaunch. */
+export const stoppingLaunches = new Set<string>()
+
 /** Reclama y cierra únicamente el lanzamiento representado por esta fila. */
 export function settleTaskRun(
   row: TaskRunWatchRow,
@@ -287,7 +290,7 @@ export function settleTaskRun(
       const report = appendReport
         ? buildTaskReportData(row.root, row.task_id, row.project_id)
         : null
-      if (row.launch_id && getChatSession(row.session_id)) {
+      if (row.launch_id && !stoppingLaunches.has(row.launch_id) && getChatSession(row.session_id)) {
         insertChatFollowup({
           session_id: row.session_id,
           project_id: row.project_id,

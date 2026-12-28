@@ -37,6 +37,7 @@ export interface TaskCardReport {
 
 export interface TaskCardData {
   retryReason?: string | null
+  spend?: TaskItem['spend']
   resume?: TaskItem['resume']
   failureKind?: TaskItem['failureKind']
   /** Inicio del intento en curso, tal como lo guarda el servidor. */
@@ -87,7 +88,7 @@ export function buildTaskCards(
   busyMessageIds: Record<string, boolean> = {},
   tasks: readonly (Pick<TaskItem, 'id' | 'title' | 'depends_on' | 'description' | 'status'> &
     Partial<
-      Pick<TaskItem, 'resume' | 'retryReason' | 'failureKind' | 'launch' | 'lastRunAt'>
+      Pick<TaskItem, 'resume' | 'spend' | 'retryReason' | 'failureKind' | 'launch' | 'lastRunAt'>
     >)[] = [],
 ): TaskCards {
   const byTask = new Map<string, TaskCardData>()
@@ -186,6 +187,7 @@ export function buildTaskCards(
       title: task?.title,
       resume: task?.resume,
       retryReason: task?.retryReason,
+      spend: task?.spend,
       failureKind: task?.failureKind,
       startedAt: (task?.launch?.settled === null ? task.launch.startedAt : null) ?? task?.lastRunAt,
       description,

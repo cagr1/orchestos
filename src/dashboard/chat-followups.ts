@@ -2,6 +2,7 @@ import { parseJson, z } from '../boundary/index.ts'
 import {
   type ChatFollowup,
   chatFollowupRecoveryCount,
+  isChatFollowupPending,
   listPendingChatFollowups,
   markChatFollowup,
   recordChatFollowupError,
@@ -134,7 +135,9 @@ export function createChatFollowupDispatcher(chat: ChatHandler, port = 80) {
         taskApprovalMode:
           tasks.find(({ id }) => id === event.task_id)?.approvalMode ?? 'supervised',
         isCurrent: () =>
-          currentTasks(event) !== null && !getChatSession(event.session_id)?.archived_at,
+          isChatFollowupPending(event.id) &&
+          currentTasks(event) !== null &&
+          !getChatSession(event.session_id)?.archived_at,
       },
     )
     const parsed = parseJson(responseSchema, await response.text())

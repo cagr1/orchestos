@@ -14,7 +14,7 @@ import type { AgentChoice } from '../../config/schema.ts'
 import { getChatSession } from '../../db/chat-sessions.ts'
 import { getProject } from '../../db/projects.ts'
 import { getRunSteps } from '../../db/run-steps.ts'
-import { getRun, latestTaskRun, markRunApplied } from '../../db/runs.ts'
+import { getRun, latestTaskRun, markRunApplied, taskSpend } from '../../db/runs.ts'
 import { db } from '../../db/sqlite.ts'
 import {
   getTaskLaunch,
@@ -72,10 +72,8 @@ import { firstCliModelSync } from '../chat-cli-models.ts'
 import { errorResponse, jsonResponse, validateTaskId } from '../http.ts'
 import { readEnv } from '../settings-store.ts'
 import type { DiagnoseRow, TaskRow } from '../types.ts'
-import { reportTaskOutcome } from './task-report.ts'
+import { reportTaskOutcome, stoppingLaunches } from './task-report.ts'
 import { psRunnerProbe, settleExitedTaskRun } from './task-run-reconcile.ts'
-
-const stoppingLaunches = new Set<string>()
 
 async function handleApiTasksStop(url: URL, root: string): Promise<Response> {
   const id = validateTaskId(decodeURIComponent(url.pathname.split('/')[3] ?? ''))
@@ -257,6 +255,7 @@ function buildTaskRow(
     description: t.description,
     status: t.status,
     retryReason: t.retry_reason ?? null,
+    spend: taskSpend(t.id, projectId),
     resume: t.resume,
     skill: t.skill ?? null,
     ...assignedExecutor(t, cfg),

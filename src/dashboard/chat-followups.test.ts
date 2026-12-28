@@ -3,7 +3,11 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import type { ChatFollowup } from '../db/chat-followups.ts'
-import { insertChatFollowup, listPendingChatFollowups } from '../db/chat-followups.ts'
+import {
+  insertChatFollowup,
+  listPendingChatFollowups,
+  skipPendingChatFollowups,
+} from '../db/chat-followups.ts'
 import { createChatSession, deleteChatSession, listChatMessages } from '../db/chat-sessions.ts'
 import { beginTurn, commitTurnCancelled, commitTurnFailure } from '../db/chat-turns.ts'
 import { db } from '../db/sqlite.ts'
@@ -12,7 +16,7 @@ import { upsertTaskRunWatch } from '../db/task-run-watch.ts'
 import { taskFollowupPrompt } from '../prompts/task-followup.ts'
 import { tasksPath } from '../tasks/loader.ts'
 import { createChatFollowupDispatcher } from './chat-followups.ts'
-import { settleTaskRun } from './handlers/task-report.ts'
+import { settleTaskRun, stoppingLaunches } from './handlers/task-report.ts'
 import { taskRunSettled } from './handlers/task-run-reconcile.ts'
 
 const fixtures: Array<() => void> = []
@@ -89,6 +93,42 @@ it('writes the event in the same transaction as settlement', () => {
   settleTaskRun(row, failure)
   expect(listPendingChatFollowups().filter((event) => event.launch_id === launchId)).toHaveLength(1)
   expect(listChatMessages(session.id)).toHaveLength(1)
+})
+
+it('CUPO.1.5 a task the user stopped leaves its report and opens no turn', () => {
+  const { root, session, write } = fixture()
+  write('paused')
+  const launchId = randomUUID()
+  const row = upsertTaskRunWatch({
+    root,
+    task_id: 'proof',
+    project_id: null,
+    session_id: session.id,
+    launch_id: launchId,
+    pid: 1,
+  })
+  stoppingLaunches.add(launchId)
+  try {
+    // The reconciler can settle it first, with its own reason.
+    settleTaskRun(row, { outcome: 'interrupted', reason: 'interrupted' })
+  } finally {
+    stoppingLaunches.delete(launchId)
+  }
+  expect(listChatMessages(session.id)).toHaveLength(1)
+  expect(result(launchId)).toBeNull()
+})
+
+it('CUPO.1.5 Stop while a result is being delivered cancels that delivery', async () => {
+  const { session, seed } = fixture()
+  const launchId = seed()
+  let current: boolean | undefined
+  await createChatFollowupDispatcher(async (_request, _signal, options) => {
+    skipPendingChatFollowups(session.id, 'stopped-by-user')
+    current = options?.isCurrent?.()
+    return Response.json({ claim: 'stale-result' }, { status: 409 })
+  })()
+  expect(current).toBe(false)
+  expect(result(launchId)).toMatchObject({ status: 'skipped', skip_reason: 'stopped-by-user' })
 })
 
 it('passes the verifier failure reason to the orchestrator after a pause', async () => {

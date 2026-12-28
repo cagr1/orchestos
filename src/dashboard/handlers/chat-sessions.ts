@@ -15,7 +15,7 @@ import {
   type TurnChanges,
 } from '../../chat/turn-checkpoints.ts'
 import { loadOrcheConfig } from '../../config/load.ts'
-import { hasChatFollowupWork } from '../../db/chat-followups.ts'
+import { hasChatFollowupWork, skipPendingChatFollowups } from '../../db/chat-followups.ts'
 import {
   archiveChatSession,
   type ChatMessageRecord,
@@ -904,13 +904,19 @@ export async function handleApiChatSessionStop(req: Request, url: URL): Promise<
       ? (body as { turnId?: unknown }).turnId
       : undefined
   if (typeof turnId !== 'string' || !turnId.trim()) {
+    skipPendingChatFollowups(id, 'stopped-by-user')
     return stopActiveChatTurn(id)
       ? jsonResponse({ status: 'stopping' }, 202)
       : jsonResponse({ status: 'idle' })
   }
   const turn = getTurn(turnId)
   if (!turn || turn.session_id !== id) return errorResponse('Chat turn not found', 404)
+  skipPendingChatFollowups(id, 'stopped-by-user')
   if (stopChatTurn(id, turnId)) return jsonResponse({ status: 'stopping' }, 202)
+  // The turn ended as Stop was pressed and a task result already opened the next one.
+  const active = getActiveTurn(id)
+  if (active?.origin === 'task-event' && stopChatTurn(id, active.id))
+    return jsonResponse({ status: 'stopping' }, 202)
   return jsonResponse({ status: turn.status })
 }
 

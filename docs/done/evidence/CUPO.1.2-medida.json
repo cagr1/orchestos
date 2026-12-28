@@ -1,0 +1,21 @@
+{
+  "fecha": "2026-12-28",
+  "caso": "Codex real (gpt-6-luna), tarea con un check imposible, tres intentos",
+  "intentos": [
+    {
+      "hilo": "01a2be73-4ec6",
+      "tokens_entrada": 90981
+    },
+    {
+      "hilo": "01a2be73-b77e",
+      "tokens_entrada": 73609
+    },
+    {
+      "hilo": "01a2be74-1bfd",
+      "tokens_entrada": 36067
+    }
+  ],
+  "tokens_entrada": "input + cache_read de todo el intento",
+  "arranque": "cada reintento con `codex exec -`, no `exec resume`",
+  "nota": "el tercero dice que el check salió 0 y el arnés midió 1"
+}

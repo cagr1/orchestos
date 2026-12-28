@@ -114,6 +114,46 @@ test(
 )
 
 test(
+  'CUPO.1.5 Stop drops the task results waiting for the session and the turn one of them just opened',
+  async () => {
+    const result = await isolated(`
+    const { insertChatFollowup } = await import('./src/db/chat-followups.ts')
+    const other = sessions.createChatSession({ agent: 'codex' })
+    const wait = (session_id, launch_id) => insertChatFollowup({ session_id, project_id: null, root: '/tmp/x', task_id: 't', launch_id, outcome: 'failed', reason: 'r', task_status: 'failed', evidence: '' })
+    wait(session.id, 'mine')
+    wait(other.id, 'other')
+    const begin = (requestKey, origin) => {
+      const turn = turns.beginTurn({ sessionId: session.id, projectId: null, requestKey, inputFingerprint: requestKey, owner: 'worker', origin }).turn
+      return { turn, signal: registry.registerChatTurn(session.id, turn.id) }
+    }
+    const end = ({ turn }) => {
+      turns.commitTurnCancelled({ turnId: turn.id, owner: 'worker', userContent: 'q', text: 'a', model: 'fake' })
+      registry.unregisterChatTurn(session.id, turn.id)
+    }
+    const asked = begin('user')
+    await stop(asked.turn.id)
+    const rows = Object.fromEntries(db.query('SELECT launch_id, status FROM chat_followups').all().map((row) => [row.launch_id, row.status]))
+    end(asked)
+    const notice = begin('followup:1:0', 'task-event')
+    const late = (await stop(asked.turn.id)).status
+    const noticeAborted = notice.signal.aborted
+    end(notice)
+    const next = begin('user-2')
+    await stop(asked.turn.id)
+    console.log(JSON.stringify({ rows, late, noticeAborted, nextAborted: next.signal.aborted }))
+  `)
+    expect(result).toEqual({
+      rows: { mine: 'skipped', other: 'pending' },
+      late: 202,
+      noticeAborted: true,
+      // A turn the user sent is never stopped by a late click on the previous one.
+      nextAborted: false,
+    })
+  },
+  ISOLATED_TIMEOUT_MS,
+)
+
+test(
   'Stop is idempotent, scopes the turn to its session and replays cancelled results',
   async () => {
     const result = await isolated(`

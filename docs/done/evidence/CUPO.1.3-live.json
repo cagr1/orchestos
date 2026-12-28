@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "cupo.1.3",
+  "command": "bun run ui:gate task-repeated",
+  "exitCode": 0,
+  "startedAt": "2026-12-28T21:02:47.138Z",
+  "finishedAt": "2026-12-28T21:02:55.796Z",
+  "head": "c901f414b2a9111ce5491a0e90185a365dfe3c9b",
+  "runsExported": 5
+}

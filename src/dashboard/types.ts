@@ -1,6 +1,6 @@
 import type { BrowserInstallState } from '../browser/install.ts'
 import type { BrowserStatus } from '../browser/launch.ts'
-import type { RunFailureKind } from '../db/runs.ts'
+import type { RunFailureKind, TaskAttemptSpend } from '../db/runs.ts'
 import type { TaskLaunchSettled } from '../db/task-launches.ts'
 import type { DeadClick } from '../verify/dead-clicks.ts'
 import type { ScenarioOutcome } from '../verify/scenarios.ts'
@@ -323,6 +323,7 @@ export interface TaskRow {
   description: string
   status: string // 'pending' | 'running' | 'done' | 'failed' | 'failed_permanent' | 'blocked'
   retryReason: string | null
+  spend: TaskAttemptSpend[]
   skill: string | null
   /** Resuelto desde la config (rol Executor o modelo de la tarea); `null` si no hay ruta. */
   assignedAgent: string | null

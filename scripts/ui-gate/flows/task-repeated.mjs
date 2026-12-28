@@ -36,7 +36,7 @@ codexEngine.run = async (ctx) => {
   const draft = ctx.task.id === 'code-task' ? 'draft code' : 'draft'
   writeFileSync(join(ctx.effectiveRoot, 'out.txt'), draft)
   if (ctx.task.id === 'noted-task') writeFileSync(join(ctx.effectiveRoot, 'hero.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'))
-  return { files: [{ path: 'out.txt', content: draft }, ...(ctx.task.id === 'noted-task' ? [{ path: 'hero.png', content: '', binary: true }] : [])], inputTokens: 0, outputTokens: 0, usd: 0, iterations: 1, costByIteration: [], log: [], finalText: 'simulated executor completed' }
+  return { files: [{ path: 'out.txt', content: draft }, ...(ctx.task.id === 'noted-task' ? [{ path: 'hero.png', content: '', binary: true }] : [])], inputTokens: 1000, outputTokens: 200, usd: ctx.task.retry_count ? 0.6 : 0.4, iterations: 1, costByIteration: [], log: [], finalText: 'simulated executor completed' }
 }
 `,
   )
@@ -180,5 +180,14 @@ codexEngine.run = async (ctx) => {
       (await notedCard.locator('[data-task-note]').innerText()).includes('blurry placeholder'),
     await notedCard.innerText(),
   )
+  const spend = card.locator('[data-task-spend]').first()
+  await spend.locator('summary').click()
+  await step(
+    'card shows what each attempt spent',
+    (await spend.locator('summary').innerText()) === '$1.00 · 2 attempts · 100% failed' &&
+      (await spend.locator('li').count()) === 2,
+    await spend.innerText(),
+  )
+  await spend.scrollIntoViewIfNeeded()
   await shot('task-repeated-stopped')
 }

@@ -25,7 +25,7 @@ El agente prueba su trabajo, pero quien decide no ve esa prueba.
 ## Pasos
 1. **Banco de 60 rechazos reales en CI** (abajo). Primero en rojo; se le enseña a Carlos antes de tocar el motor.
 2. **Una sola prueba:** el agente corre en su sesión los mismos checks que deciden y ve la salida completa. En verde no se discuten.
-3. **El juez deja de bloquear:** una revisión, con motivo por criterio; vuelve al agente una vez, en su misma sesión, solo por algo pedido que falta o está roto. El resto
+3. **El juez deja de bloquear:** una revisión, con motivo por criterio; vuelve al agente una vez, en un hilo limpio (CUPO.1.2, 12-28), solo por algo pedido que falta o está roto. El resto
    se anota en la tarjeta y la cadena sigue. Se mide contra las etiquetas de Carlos (TPR/TNR) antes de devolverle ningún poder de bloqueo.
 4. **Un fallo del sistema no llega al agente:** se repite solo el paso que falló.
 5. **La tarea deja de ser el camino por defecto:** el agente del chat hace el trabajo en su conversación, como en Orca. Una tarea aparte solo si el usuario la pide o hay

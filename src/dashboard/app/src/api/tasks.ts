@@ -2,6 +2,7 @@ import type { TaskItem, TaskStatus } from '../types/orchestos'
 
 export interface TaskRowResponse {
   resume?: TaskItem['resume']
+  spend?: TaskItem['spend']
   launch: TaskItem['launch']
   id: string
   title: string | null
@@ -48,6 +49,7 @@ function mapTask(row: TaskRowResponse): TaskItem {
     retryCount: row.retryCount,
     retryReason: row.retryReason,
     resume: row.resume,
+    spend: row.spend ?? [],
     failureKind: row.failureKind ?? null,
     qaVerdict: row.qaVerdict,
     designNotesOnly: row.designNotesOnly,
