@@ -34,3 +34,12 @@
   Sin cubrir: si el usuario ya incorporó todo el trabajo se vuelve a llamar al agente; una salida que el proyecto pasa a ignorar deja de verse; si el agente
   resuelve el choque pero el check falla, ese intento se cobra.
   Ejecutado por: claude-opus-5-6
+- [x] **CUPO.1.8 — Lo ya corregido tiene prueba: la tarea arranca en un proyecto nuevo y la web se abre sola.** (Cerrado 2026-12-28)
+  Gate nuevo `ui:gate project-new`: carpeta vacía, sin roles, un archivo sin guardar, `.orchestos` ignorado o no, y la web cargada en el Browser abierto al
+  arrancarla el agente.
+  Fallo hallado y corregido: sin identidad de git el primer commit no se hacía, pero `ensureGitForEmptyProject` daba el proyecto por listo y la tarea habría
+  corrido sin copia aislada. Ahora exige un commit; si no lo hay, queda el botón "Initialize git".
+  Gate en vivo: navegador y dashboard real, 12/12 con captura mirada; comprobante `docs/done/evidence/CUPO.1.8-live.json`. Agentes y diálogo de carpeta
+  simulados; el arranque del servidor se pide por la API como agente. Rojo probado en la prueba unitaria y en el gate.
+  Revisión qa (Codex): 2 hallazgos, corregidos, sin segunda vuelta.
+  Ejecutado por: claude-opus-5-6

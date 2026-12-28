@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "cupo.1.8",
+  "command": "bun run ui:gate project-new",
+  "exitCode": 0,
+  "startedAt": "2026-12-28T22:03:11.114Z",
+  "finishedAt": "2026-12-28T22:03:25.900Z",
+  "head": "9c8b11151aa87381cbc099161441458ab367bdc1",
+  "runsExported": 2
+}

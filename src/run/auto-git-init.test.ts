@@ -114,5 +114,22 @@ describe('ensureGitForEmptyProject', () => {
       EMAIL: '',
     })
     expect(ensureGitForEmptyProject(root, env)).toBe(false)
+    // CUPO.1.8: the failed attempt left `.git` behind; asking again is still not a usable repo.
+    expect(existsSync(join(root, '.git'))).toBe(true)
+    expect(ensureGitForEmptyProject(root, env)).toBe(false)
+    expect(ensureGitForEmptyProject(root, identity)).toBe(true)
+    expect(runGit(root, ['rev-parse', 'HEAD'], identity)).not.toBe('')
+  })
+
+  test('CUPO.1.8 — a repo without commits that already has user files is left to the user', () => {
+    const root = makeRoot()
+    runGit(root, ['init'], identity)
+    writeFileSync(join(root, 'mine.txt'), 'mine')
+    expect(ensureGitForEmptyProject(root, identity)).toBe(false)
+    expect(runGit(root, ['status', '--porcelain'], identity)).toBe('?? mine.txt')
+    runGit(root, ['add', 'mine.txt'], identity)
+    rmSync(join(root, 'mine.txt'))
+    expect(ensureGitForEmptyProject(root, identity)).toBe(false)
+    expect(runGit(root, ['show', ':mine.txt'], identity)).toBe('mine')
   })
 })

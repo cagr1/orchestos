@@ -39,7 +39,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     - [ ] **CUPO.1.9.8 — Aviso si dos chats editan a la vez en el mismo proyecto.** (GO 12-28) Va tras USO.74.2.
     - [ ] **CUPO.1.9.7 — Tareas reales de Carlos contra la línea base.** 5 de 19 a la primera, 78 % del tiempo en intentos fallidos. Con esto se cierra CUPO.1.9.
   - [ ] **CUPO.1.6 — Un error repetido sin check pone en rojo el método.**
-  - [ ] **CUPO.1.8 — Lo ya corregido tiene prueba: la tarea arranca en un proyecto nuevo y la web se abre sola.** (Carlos, 12-27)
 
 ### Método — antes de NORTE.2.16 (Carlos, 2026-12-23, excepción al alcance)
 
