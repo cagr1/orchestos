@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createChatSession, getChatSession } from '../../db/chat-sessions.ts'
 import { applyMigrationSteps, FUTURE_MIGRATIONS } from '../../db/migrate.ts'
-import { getProject, upsertProject } from '../../db/projects.ts'
+import { getProject, purgeProject, upsertProject } from '../../db/projects.ts'
 import { db } from '../../db/sqlite.ts'
 import { resetSystem, usesApiExecutor } from '../app/src/api/settings.ts'
 import {
@@ -21,7 +21,11 @@ function project(files: Record<string, string>): string {
   return root
 }
 afterAll(() => {
-  for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+  for (const dir of dirs) {
+    const project = getProject(dir)
+    if (project) purgeProject(project.id)
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 const manifest = JSON.stringify({ devDependencies: { vite: '7' } })

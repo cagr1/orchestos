@@ -79,7 +79,8 @@ falta: arranque en proyecto nuevo y web que se abre sola), el resto de CUPO.1 (`
 - **CUPO.1.9, juicios de calidad:** página enseñada 12-27; 10 de 20 se pueden juzgar (1, 5, 6, 7, 9, 10, 11, 12, 15, 20). Sin marcas de Carlos todavía.
 - **CUPO.1.9, paso 5:** cómo queda la pantalla cuando el chat trabaja sin tarea; se le enseña antes de tocarla.
 - **Límite de cupo por tarea (CUPO.1.3):** propuesto 15 puntos de la ventana de 5 h antes de preguntar. Falta su número.
-- **Gates que ya fallaban en master (visto en USO.117, sin ítem):** `uso80-phases`, `restart-mid-run`, `chat-retry-report`, `aud25-ui`, `chat-task-undo`, `task-stop`, `shell-look` (12-28).
+- **Gates que ya fallaban en master (visto en USO.117, sin ítem):** `uso80-phases`, `restart-mid-run`, `chat-retry-report`, `aud25-ui`, `chat-task-undo`, `task-stop`, `shell-look`, `dev-rewind` (12-28).
+- **4242 en reposo (medido 12-28):** 4 min 19 s de CPU en 43 min y hasta 945 MB, en ráfagas; sin causa. `/api/projects` tarda 350 ms con unos 25 proyectos temporales. Tiempos aparcados: decide Carlos.
 - **App de escritorio:** Carlos la quiere; propuesto paso 1 (Electron, solo su Mac) después de NORTE.2. Falta su sí para levantar la exclusión de `PLAN.md`.
 - **Aviso "OrchestOS … available":** tapa señalar, dibujar y opciones del Browser hasta cerrarlo. Propuesto a Carlos: abajo a la izquierda, sobre la
   barra lateral. Falta su sí.

@@ -34,7 +34,7 @@ import {
 import { stopActiveChatTurn } from '../dashboard/handlers/chat-turn-registry.ts'
 import { createChatSession, listChatMessages } from '../db/chat-sessions.ts'
 import { beginTurn, commitTurnSuccess } from '../db/chat-turns.ts'
-import { getProject, upsertProject } from '../db/projects.ts'
+import { getProject, purgeProject, upsertProject } from '../db/projects.ts'
 import { insertRun } from '../db/runs.ts'
 import { db } from '../db/sqlite.ts'
 import { cliChatAdapterFor } from '../run/executors/chat-adapters.ts'
@@ -47,7 +47,11 @@ const roots: string[] = []
 const probes = { ...checkpointProbes }
 afterEach(() => {
   Object.assign(checkpointProbes, probes)
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
+  for (const root of roots.splice(0)) {
+    const project = getProject(root)
+    if (project) purgeProject(project.id)
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 const git = (root: string, ...args: string[]) =>
