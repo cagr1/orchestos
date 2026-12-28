@@ -7,13 +7,13 @@ y git. Lo lee el arranque (`bun run next`). Sin trampas: una que se repite se vu
 ## Rumbo
 **CUPO.1.9 · GO de Carlos, 12-28**
 
-**SIGUE: CUPO.1.2–1.5** (falta el número de Carlos para el límite, ver «Decisiones pendientes»).
+**SIGUE: CUPO.1.2, 1.3 y 1.5.** Sin límite de cupo por tarea (Carlos, 12-28): lo que se evita es gastar en repetir, y que se vea en qué se fue.
 Hecho 12-28: los 8 gates rojos en master. Tres fallos de producto: Resume daba por terminado un trabajo cortado a mitad; borrar un proyecto con un
 turno vivo tumbaba el servidor; Enviar no hacía nada si la lista de sesiones aún cargaba. El resto, pruebas atrasadas. Además, la fecha del mensaje al pasar por su hora.
-De ahí sale CUPO.1.9.8 (Resume no ve lo arreglado en el proyecto mientras tanto).
+De ahí sale CUPO.1.9.9 (Resume no ve lo arreglado en el proyecto mientras tanto).
 Hecho 12-28: `check_result` (CUPO.1.9.4), el chat dice si comprobó su trabajo en cualquier lenguaje.
 **Carlos, 12-28:** debe servir para cualquier lenguaje, no solo .NET; primero se quita lo que estorba en OrchestOS y después se prueba en el ERP (está en
-su Windows). Orden (GO de Carlos, 12-28): evidencia en el chat (hecho) → gates rojos en master (hecho) → CUPO.1.2–1.5 → Windows (WIN.6d, WIN.1) → CUPO.1.9.7. Leer [la intención](PRODUCT.md#rumbo-acordado-con-carlos--28-de-diciembre-de-2026) y
+su Windows). Orden (GO de Carlos, 12-28): evidencia en el chat (hecho) → gates rojos en master (hecho) → CUPO.1.2, 1.3 y 1.5 → Windows (WIN.6d, WIN.1) → CUPO.1.9.7. Leer [la intención](PRODUCT.md#rumbo-acordado-con-carlos--28-de-diciembre-de-2026) y
 [el piloto](docs/specs/CUPO.1.9.md#piloto-de-entrega-en-erp-net). Primero demostrar en un proyecto .NET aislado
 qué prueba el chat al terminar. Después CUPO.1.9.7, comparar un cambio real con Tasks y el CLI directo.
 Antes de cada punto consultar documentación primaria vigente y registrar fuente, decisión y contraprueba en el spec.
@@ -89,7 +89,6 @@ NORTE.2 queda como referencia web. El piloto del ERP determina la preparación p
 - **CUPO.1.9, seguridad:** sin excepción por ahora: `security-audit` aparece en 0 de 1.377 corridas. Se reabre con un caso real.
 - **CUPO.1.9, juicios de calidad:** página enseñada 12-27; 10 de 20 se pueden juzgar (1, 5, 6, 7, 9, 10, 11, 12, 15, 20). Sin marcas de Carlos todavía.
 - **CUPO.1.9, paso 5:** cómo queda la pantalla cuando el chat trabaja sin tarea; se le enseña antes de tocarla.
-- **Límite de cupo por tarea (CUPO.1.3):** propuesto 15 puntos de la ventana de 5 h antes de preguntar. Falta su número.
 - **Gates rojos fuera de los 8 (visto 12-28):** `runs-graph` (no muestra README.md en el detalle del run) y `project-tabs` (su selector `textarea` encuentra dos). Sin causa mirada.
 - **4242 en reposo (medido 12-28):** 4 min 19 s de CPU en 43 min y hasta 945 MB, en ráfagas; sin causa. `/api/projects` tarda 350 ms con unos 25 proyectos temporales. Tiempos aparcados: decide Carlos.
 - **App de escritorio:** Carlos la quiere; propuesto paso 1 (Electron, solo su Mac) después de NORTE.2. Falta su sí para levantar la exclusión de `PLAN.md`.

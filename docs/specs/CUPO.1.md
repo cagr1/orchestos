@@ -13,15 +13,14 @@ Sin verificar: por qué corridas anteriores más grandes no agotaron el cupo (pe
 
 ## La prueba que manda (primero, en rojo)
 Repetición de la tarea de fotos con un CLI falso que emite su secuencia real de rechazos y de cupo. Hoy: 7 intentos, 64 puntos. Verde: se detiene al segundo
-rechazo por el mismo motivo o al llegar al límite de la tarea, conserva los archivos y pregunta una vez. Relanzar desde el orquestador no lo salta.
+rechazo por el mismo motivo, conserva los archivos y pregunta una vez. Relanzar desde el orquestador no lo salta.
 
 ## Pasos
 1. **CUPO.1.1 Tope real.** Los intentos se cuentan en `runs`, no en un contador que se borra. Solo el usuario abre más. Un check que falla por algo ajeno a los
    archivos de la tarea (hoy, las pruebas de la web) no gasta intento ni relanza al ejecutor.
 2. **CUPO.1.2 Reintento limpio.** Hilo nuevo con el motivo, los archivos y lo ya aceptado. Meta: no empezar por encima del doble del primer intento (25 k hoy).
-3. **CUPO.1.3 Límite por tarea y aviso.** La tarjeta muestra los puntos gastados; al límite se pausa y pregunta. Límite por defecto: lo decide Carlos.
-4. **CUPO.1.4 El método también.** `delegate` y el lanzamiento desde el cerebro leen el cupo y las demás sesiones activas; por encima del límite se niegan sin
-   el sí de Carlos. `context-budget.js` pasa de avisar a bloquear lanzamientos nuevos con contexto alto.
+3. **CUPO.1.3 Gasto a la vista.** La tarjeta muestra los puntos gastados y en qué intentos. Sin límite ni pausa por gasto (Carlos, 12-28).
+4. **CUPO.1.4 Retirado (Carlos, 12-28):** bloquear por cupo es otro límite.
 5. **CUPO.1.5 Stop para de verdad:** no arranca el turno de aviso que estaba en espera.
 6. **CUPO.1.6 Aprender = check.** `method:report` lista tareas con más de 3 fallos y errores repetidos, y falla si uno repetido no tiene test, gate o hook que
    lo cace. Una lección que solo es texto cuenta como abierta. Con los datos de octubre tiene que salir en rojo.
