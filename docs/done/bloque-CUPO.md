@@ -65,3 +65,8 @@
   No visto en vivo: probado con Opus sobre pedidos guardados, sin un turno en el dashboard.
   Sin delegación: una frase en un archivo.
   Ejecutado por: claude-opus-5-6
+- [x] **CUPO.1.9.1 — Medir al juez contra Carlos.** (Cerrado 2026-12-28)
+  15 juicios marcados por Carlos con motivo: el juez acertó 13. TPR 5 de 7, TNR 8 de 8. Los errores son rechazar un documento entero por un criterio y una foto que
+  luego se quedó. Lo visual lo decide Carlos. Evidencia: `docs/done/evidence/CUPO.1.9.1/resultado.md`. Sin cubrir: casi todo son fotos.
+  Sin delegación: solo medición y documentos.
+  Ejecutado por: claude-opus-5-6

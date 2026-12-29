@@ -1,0 +1,110 @@
+{
+  "fecha": "2026-12-28",
+  "marcas": [
+    {
+      "caso": "1",
+      "run": "804fca61",
+      "juez": "rechazó",
+      "juez_acerto": false,
+      "motivo": "Hay una consulta pero el juez rechaza todo por un criterio ... es decir se bota todo a la basura por un 1 criterio eso esta muy mal"
+    },
+    {
+      "caso": "5",
+      "run": "a413508d",
+      "juez": "rechazó",
+      "juez_acerto": true,
+      "motivo": "me muestras la imagen pero no de donde la saco si la foto es distinta a donde se debía sacar entonces claro que esta bien rechazado"
+    },
+    {
+      "caso": "6",
+      "run": "f51a7b56",
+      "juez": "rechazó",
+      "juez_acerto": true,
+      "motivo": "solo manos no tiene sentido esas imágenes"
+    },
+    {
+      "caso": "7",
+      "run": "08e35492",
+      "juez": "rechazó",
+      "juez_acerto": true,
+      "motivo": "solo manos no tiene sentido esas imágenes"
+    },
+    {
+      "caso": "9",
+      "run": "0d3389bf",
+      "juez": "rechazó",
+      "juez_acerto": true,
+      "motivo": "mal recorte"
+    },
+    {
+      "caso": "10",
+      "run": "67d496ae",
+      "juez": "rechazó",
+      "juez_acerto": true,
+      "motivo": "mal recorte"
+    },
+    {
+      "caso": "11",
+      "run": "7df68756",
+      "juez": "rechazó",
+      "juez_acerto": true,
+      "motivo": "mal recorte"
+    },
+    {
+      "caso": "12",
+      "run": "68c770a5",
+      "juez": "rechazó",
+      "juez_acerto": false,
+      "motivo": "esta es la foto que quedo entonces aqui no entiendo al juez."
+    },
+    {
+      "caso": "15",
+      "run": "d5179de8",
+      "juez": "rechazó",
+      "juez_acerto": true,
+      "motivo": "linea dorada sin movimento fluido ese es un error pero el juez no es artista aqui te comente que necestio ser yo quien juzgue son cosas visuales."
+    },
+    {
+      "caso": "20",
+      "run": "710c9bc6",
+      "juez": "rechazó",
+      "juez_acerto": true,
+      "motivo": ""
+    },
+    {
+      "caso": "A",
+      "run": "b8f3dad0",
+      "juez": "aprobó",
+      "juez_acerto": true,
+      "motivo": ""
+    },
+    {
+      "caso": "B",
+      "run": "9dbdd4bb",
+      "juez": "aprobó",
+      "juez_acerto": true,
+      "motivo": "bien"
+    },
+    {
+      "caso": "C",
+      "run": "fa566ff6",
+      "juez": "aprobó",
+      "juez_acerto": true,
+      "motivo": "excelente trabajo"
+    },
+    {
+      "caso": "D",
+      "run": "aa3f8eb4",
+      "juez": "aprobó",
+      "juez_acerto": true,
+      "motivo": "bien"
+    },
+    {
+      "caso": "E",
+      "run": "846d3d64",
+      "juez": "aprobó",
+      "juez_acerto": true,
+      "motivo": ""
+    }
+  ]
+}
