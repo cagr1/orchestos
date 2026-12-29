@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { join } from 'node:path'
 import { localPreviewUrl, referenceUrl } from './local-url.ts'
 import { previewDir } from './paths.ts'
 
@@ -23,7 +24,7 @@ test('only local http(s) Preview URLs are accepted', () => {
   ])
     expect(localPreviewUrl(input)).toBeNull()
   for (const id of ['../x', 'a/b', 'a\\b', '']) expect(() => previewDir(id)).toThrow()
-  expect(previewDir('project-1')).toEndWith('/previews/project-1')
+  expect(previewDir('project-1')).toEndWith(join('previews', 'project-1'))
 })
 
 test('reference URLs accept public HTTP(S) hosts and reject private addresses', () => {

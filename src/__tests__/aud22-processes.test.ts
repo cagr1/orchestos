@@ -63,115 +63,140 @@ const runners = {
     runOneCheck({ cmd: 'fake-check', timeout_ms: timeout, trusted: true }, dir),
 }
 for (const [engine, run] of Object.entries(runners)) {
-  test(`${engine}: timeout kills the whole group even if TERM is ignored`, async () => {
-    cli(
-      engine === 'checks' ? 'fake-check' : engine,
-      "trap '' TERM\necho $$ > child\n/bin/sleep 300 &\necho $! > grandchild\nwait",
-    )
-    // Synchronous CLI provisioning precedes the subprocess timeout.
-    const running = run(500)
-    watchdog.refresh()
-    const start = Date.now()
-    let error: unknown
-    let result: unknown
-    try {
-      result = await running
-    } catch (e) {
-      error = e
-    }
-    expect(Date.now() - start).toBeLessThan(3500)
-    if (engine === 'checks') expect(result).toMatchObject({ timedOut: true })
-    else expect(String(error)).toContain(engine === 'claude' ? 'time limit' : 'timed out')
-    await noPids()
-  }, 6000)
+  // El timeout con procesos hijos e ignorando SIGTERM es una semántica POSIX.
+  test.skipIf(process.platform === 'win32')(
+    `${engine}: timeout kills the whole group even if TERM is ignored`,
+    async () => {
+      cli(
+        engine === 'checks' ? 'fake-check' : engine,
+        "trap '' TERM\necho $$ > child\n/bin/sleep 300 &\necho $! > grandchild\nwait",
+      )
+      // Synchronous CLI provisioning precedes the subprocess timeout.
+      const running = run(500)
+      watchdog.refresh()
+      const start = Date.now()
+      let error: unknown
+      let result: unknown
+      try {
+        result = await running
+      } catch (e) {
+        error = e
+      }
+      expect(Date.now() - start).toBeLessThan(3500)
+      if (engine === 'checks') expect(result).toMatchObject({ timedOut: true })
+      else expect(String(error)).toContain(engine === 'claude' ? 'time limit' : 'timed out')
+      await noPids()
+    },
+    6000,
+  )
 }
-test('external: AbortSignal kills the entire process group', async () => {
-  cli('claude', 'echo $$ > child\n/bin/sleep 300 &\necho $! > grandchild\nwait')
-  const controller = new AbortController()
-  const running = runClaudeChat(
-    dir,
-    '',
-    'hello',
-    4000,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    controller.signal,
-  )
-  for (let i = 0; i < 400 && !existsSync(join(dir, 'grandchild')); i++) await Bun.sleep(10)
-  expect(existsSync(join(dir, 'grandchild'))).toBe(true)
-  watchdog.refresh()
-  const abortedAt = Date.now()
-  controller.abort()
-  await expect(running).rejects.toThrow()
-  expect(Date.now() - abortedAt).toBeLessThan(3000)
-  await noPids()
-}, 6000)
-test('codex exec: AbortSignal kills the entire process group', async () => {
-  cli('codex', 'echo $$ > child\n/bin/sleep 300 &\necho $! > grandchild\nwait')
-  const controller = new AbortController()
-  const running = runCodexChat(
-    dir,
-    '',
-    'hello',
-    4000,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    [],
-    undefined,
-    controller.signal,
-  )
-  for (let i = 0; i < 400 && !existsSync(join(dir, 'grandchild')); i++) await Bun.sleep(10)
-  expect(existsSync(join(dir, 'grandchild'))).toBe(true)
-  watchdog.refresh()
-  const abortedAt = Date.now()
-  controller.abort()
-  await expect(running).rejects.toThrow()
-  expect(Date.now() - abortedAt).toBeLessThan(3000)
-  await noPids()
-}, 6000)
-test('opencode drains more than a pipe buffer of stderr', async () => {
-  cli(
-    'opencode',
-    `/usr/bin/head -c 1048576 /dev/zero >&2\necho '${JSON.stringify({ type: 'step_finish', part: { type: 'step-finish', cost: 0, tokens: {} } })}'`,
-  )
-  await expect(runOpencodeChat(dir, '', 'hello', 1500)).resolves.toMatchObject({ usd: 0 })
-})
+// Windows no permite terminar grupos de procesos con las mismas señales POSIX.
+test.skipIf(process.platform === 'win32')(
+  'external: AbortSignal kills the entire process group',
+  async () => {
+    cli('claude', 'echo $$ > child\n/bin/sleep 300 &\necho $! > grandchild\nwait')
+    const controller = new AbortController()
+    const running = runClaudeChat(
+      dir,
+      '',
+      'hello',
+      4000,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      controller.signal,
+    )
+    for (let i = 0; i < 400 && !existsSync(join(dir, 'grandchild')); i++) await Bun.sleep(10)
+    expect(existsSync(join(dir, 'grandchild'))).toBe(true)
+    watchdog.refresh()
+    const abortedAt = Date.now()
+    controller.abort()
+    await expect(running).rejects.toThrow()
+    expect(Date.now() - abortedAt).toBeLessThan(3000)
+    await noPids()
+  },
+  6000,
+)
+// Windows no permite terminar grupos de procesos con las mismas señales POSIX.
+test.skipIf(process.platform === 'win32')(
+  'codex exec: AbortSignal kills the entire process group',
+  async () => {
+    cli('codex', 'echo $$ > child\n/bin/sleep 300 &\necho $! > grandchild\nwait')
+    const controller = new AbortController()
+    const running = runCodexChat(
+      dir,
+      '',
+      'hello',
+      4000,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      [],
+      undefined,
+      controller.signal,
+    )
+    for (let i = 0; i < 400 && !existsSync(join(dir, 'grandchild')); i++) await Bun.sleep(10)
+    expect(existsSync(join(dir, 'grandchild'))).toBe(true)
+    watchdog.refresh()
+    const abortedAt = Date.now()
+    controller.abort()
+    await expect(running).rejects.toThrow()
+    expect(Date.now() - abortedAt).toBeLessThan(3000)
+    await noPids()
+  },
+  6000,
+)
+// El fixture requiere los binarios POSIX /usr/bin/head y /dev/zero.
+test.skipIf(process.platform === 'win32')(
+  'opencode drains more than a pipe buffer of stderr',
+  async () => {
+    cli(
+      'opencode',
+      `/usr/bin/head -c 1048576 /dev/zero >&2\necho '${JSON.stringify({ type: 'step_finish', part: { type: 'step-finish', cost: 0, tokens: {} } })}'`,
+    )
+    await expect(runOpencodeChat(dir, '', 'hello', 1500)).resolves.toMatchObject({ usd: 0 })
+  },
+)
 for (const engine of ['codex', 'opencode'] as const) {
   // Un fallo al mostrar un paso no aborta la corrida (comportamiento previo, conservado).
-  test(`${engine}: an onStep exception does not abort the run`, async () => {
-    const event =
-      engine === 'codex'
-        ? { type: 'item.completed', item: { type: 'agent_message', text: 'hello' } }
-        : { type: 'text', part: { type: 'text', text: 'hello' } }
-    cli(engine, `echo $$ > child\necho '${JSON.stringify(event)}'`)
-    let calls = 0
-    // El CLI falso no emite evento final, así que el motor puede rechazar por eso; nunca por el callback.
-    const outcome = await runners[engine](3000, () => {
-      calls++
-      throw new Error('callback failed')
-    }).catch((error: Error) => error)
-    expect(outcome instanceof Error ? outcome.message : '').not.toContain('callback failed')
-    expect(calls).toBeGreaterThan(0)
-    const pid = Number(readFileSync(join(dir, 'child'), 'utf8'))
-    expect(() => process.kill(pid, 0)).toThrow('No such process')
-  }, 6000)
+  test.skipIf(process.platform === 'win32')(
+    `${engine}: an onStep exception does not abort the run`,
+    async () => {
+      const event =
+        engine === 'codex'
+          ? { type: 'item.completed', item: { type: 'agent_message', text: 'hello' } }
+          : { type: 'text', part: { type: 'text', text: 'hello' } }
+      cli(engine, `echo $$ > child\necho '${JSON.stringify(event)}'`)
+      let calls = 0
+      // El CLI falso no emite evento final, así que el motor puede rechazar por eso; nunca por el callback.
+      const outcome = await runners[engine](3000, () => {
+        calls++
+        throw new Error('callback failed')
+      }).catch((error: Error) => error)
+      expect(outcome instanceof Error ? outcome.message : '').not.toContain('callback failed')
+      expect(calls).toBeGreaterThan(0)
+      const pid = Number(readFileSync(join(dir, 'child'), 'utf8'))
+      expect(() => process.kill(pid, 0)).toThrow('No such process')
+    },
+    6000,
+  )
 }
 
-test('app-server: kill followed by a new request survives the old CLI exit', async () => {
-  const worker = join(dir, 'app-server.ts')
-  writeFileSync(
-    worker,
-    `
+test.skipIf(process.platform === 'win32')(
+  'app-server: kill followed by a new request survives the old CLI exit',
+  async () => {
+    const worker = join(dir, 'app-server.ts')
+    writeFileSync(
+      worker,
+      `
     process.on('SIGTERM', () => setTimeout(() => process.exit(0), 30))
     let buffer = ''
     process.stdin.on('data', chunk => {
@@ -191,27 +216,28 @@ test('app-server: kill followed by a new request survives the old CLI exit', asy
       }
     })
   `,
-  )
-  const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`
-  cli('codex', `exec ${quote(process.execPath)} ${quote(worker)}`)
-  const server = new CodexAppServer({
-    binary: join(dir, 'codex'),
-    env: { ...process.env } as Record<string, string>,
-    store: { get: () => ({ threadId: null, contextHash: null }), set: () => {} },
-  })
-  try {
-    const input = {
-      sessionId: 's',
-      cwd: dir,
-      systemPrompt: '',
-      message: 'hello',
-      idleOptions: { recoverMs: 2000 },
+    )
+    const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`
+    cli('codex', `exec ${quote(process.execPath)} ${quote(worker)}`)
+    const server = new CodexAppServer({
+      binary: join(dir, 'codex'),
+      env: { ...process.env } as Record<string, string>,
+      store: { get: () => ({ threadId: null, contextHash: null }), set: () => {} },
+    })
+    try {
+      const input = {
+        sessionId: 's',
+        cwd: dir,
+        systemPrompt: '',
+        message: 'hello',
+        idleOptions: { recoverMs: 2000 },
+      }
+      const first = await server.turn(input)
+      server.kill()
+      const second = await server.turn(input)
+      expect(second.threadId).not.toBe(first.threadId)
+    } finally {
+      server.kill()
     }
-    const first = await server.turn(input)
-    server.kill()
-    const second = await server.turn(input)
-    expect(second.threadId).not.toBe(first.threadId)
-  } finally {
-    server.kill()
-  }
-})
+  },
+)

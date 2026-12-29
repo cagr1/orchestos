@@ -46,8 +46,17 @@ export function directCommand(
   if (platform !== 'win32' || !name) return argv
   const shim = /[\\/]/.test(name) ? name : Bun.which(name, { PATH: path })
   if (!shim || !/\.cmd$/i.test(shim) || !existsSync(shim)) return argv
-  const target = /"%(?:~dp0|dp0%)\\([^"]+)"\s+%\*/.exec(readFileSync(shim, 'utf8'))?.[1]
-  if (!target) return argv
+  const source = readFileSync(shim, 'utf8')
+  const wrapped = /^@?"([^"%]+\.exe)"\s+(?:"([^"%]+)"\s+)?%\*\s*$/im.exec(source)
+  if (wrapped) return [...wrapped.slice(1).filter(Boolean), ...args]
+  const target = /"%(?:~dp0|dp0%)\\([^"]+)"\s+%\*/.exec(source)?.[1]
+  if (!target) {
+    if (args.some((arg) => /[\r\n]/.test(arg)))
+      throw new Error(
+        `${shim} is a batch file: Windows cuts a multi-line prompt at its first line. Point the CLI to its .exe, or remove {prompt} from its arguments to send it by stdin.`,
+      )
+    return argv
+  }
   const folder = dirname(shim)
   const program = join(folder, target.replaceAll('\\', '/'))
   if (/\.exe$/i.test(program)) return [program, ...args]

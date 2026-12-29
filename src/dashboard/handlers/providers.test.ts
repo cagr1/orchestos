@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it } from 'bun:test'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { cliSearchPath } from '../../run/executors/cli-discovery.ts'
 import { detectInstalledClis } from '../../run/executors/cli-registry.ts'
 import { readCliModelCatalogsCached, resetCliModelCatalogCache } from '../chat-cli-models.ts'
@@ -22,7 +22,8 @@ beforeEach(() => {
     env: { HOME: home, PATH: '/process/bin', SHELL: '/fake/shell' },
     loginPath: () => '/login/bin',
     which: (binary, path) =>
-      ['claude', 'codex', 'opencode'].includes(binary) && path.split(':').includes('/login/bin')
+      ['claude', 'codex', 'opencode'].includes(binary) &&
+      path.split(delimiter).includes('/login/bin')
         ? `/login/bin/${binary}`
         : null,
     readFile: (path) => {
@@ -68,7 +69,7 @@ function reader() {
 }
 
 it('detects login-shell binaries using the shared detector and includes all fallback directories', async () => {
-  const path = cliSearchPath(probe).split(':')
+  const path = cliSearchPath(probe).split(delimiter)
   for (const dir of [
     '/process/bin',
     '/login/bin',

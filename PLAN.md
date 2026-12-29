@@ -137,16 +137,11 @@ Al descongelar, cada uno se revisa contra el norte antes de tomarse (Carlos, 202
   Hijos USO.91.1–91.4 cerrados: [docs/done/bloque-USO.md](docs/done/bloque-USO.md). Falta medir en Windows.
 - [ ] **WIN.7 — Scripts de desarrollo en Windows.** (WIN.1 fase 1, baja prioridad: no los usa el usuario final)
   `adversarial-review`, `mutation-test-shard`, `startup-guard`, `session-status`, `context-adapters`.
-- [ ] **WIN.11 — Probar OrchestOS con IA local (Ollama) en Windows.** (Carlos, 2026-11-16: "si tengo una AI local
-  quiero ver qué tal funciona") En el PC Windows hay Ollama 0.9.0 con `qwen2.5-coder:7b`. OrchestOS ya tiene la sesión
-  de Chat de agente `local`, que exige un modelo `ollama/*` (`dashboard/handlers/chat.ts:1465`, cliente
-  `dashboard/llm/clients.ts`). Probar en vivo: (1) que el dashboard detecte Ollama y liste el modelo; (2) un turno de
-  Chat local (respuesta, latencia, que se guarde en la sesión); (3) si el rol lo permite, una tarea con el modelo
-  local. Anotar qué funciona y qué no (calidad de un 7B frente a Claude/Codex, tiempos); cada fallo, un ítem propio.
 
 
-- [ ] **WIN.27 — Las pruebas que quedan rojas en Windows son fixtures de Unix.** (2026-12-29) Unos 70 fallos en 35 archivos de 451: CLIs falsos en `sh`, `/` contra `\`,
-  `URL.pathname`, nombres que Windows no admite. Revisados: ninguno es producto. Incluye los scripts de WIN.7.
+- [ ] **WIN.27 — Las pruebas que quedan rojas en Windows son fixtures de Unix.** (2026-12-29) De 41 archivos con fallos a 20, de 451. Spec con las causas: `docs/specs/WIN.27.md`.
+  Quedan: CLIs falsos en `sh` (`aud21`, `dev-processes`), nombres que Windows no admite (`session-status`, `turn-checkpoints`), `URL.pathname` (`harness-worktree-resume`) y
+  tiempos límite (`real-rejections`, `chat-r5`, `chat-sessions`). `dictation/engine` y `codex-task-approvals` no terminan en 4 min: falta saber por qué. Incluye WIN.7.
 
 ## Decisiones pendientes de Carlos
 

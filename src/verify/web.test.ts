@@ -681,7 +681,12 @@ test('NORTE.2.9 a Vite project without a build script is built with vite, not se
   expect(detectWeb(dir)).toEqual({
     kind: 'build',
     pm: 'npm',
-    command: [join(dir, 'node_modules', '.bin', 'vite'), 'build', '--outDir', 'dist'],
+    command: [
+      `${join(dir, 'node_modules', '.bin', 'vite')}${process.platform === 'win32' ? '.cmd' : ''}`,
+      'build',
+      '--outDir',
+      'dist',
+    ],
   })
 })
 

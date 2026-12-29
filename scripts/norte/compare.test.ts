@@ -112,18 +112,22 @@ test('mantiene null para los campos ausentes y conserva un cero informado por Cl
   expect(() => parseArgs(['--runs'])).toThrow('Argumento inválido')
 })
 
-test('detiene el proceso y el grupo del agente simulado', async () => {
-  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
-    detached: true,
-    stdio: 'ignore',
-  })
-  await once(child, 'spawn')
-  const pid = child.pid
-  if (!pid) throw new Error('El agente simulado no obtuvo PID')
-  await stop(child)
-  expect(child.signalCode).toBe('SIGTERM')
-  expect(() => process.kill(-pid, 0)).toThrow()
-})
+// El test depende de la señal POSIX SIGTERM y de grupos de procesos.
+test.skipIf(process.platform === 'win32')(
+  'detiene el proceso y el grupo del agente simulado',
+  async () => {
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+      detached: true,
+      stdio: 'ignore',
+    })
+    await once(child, 'spawn')
+    const pid = child.pid
+    if (!pid) throw new Error('El agente simulado no obtuvo PID')
+    await stop(child)
+    expect(child.signalCode).toBe('SIGTERM')
+    expect(() => process.kill(-pid, 0)).toThrow()
+  },
+)
 
 test('Claude Code solo corre sin los recortes de OrchestOS', () => {
   const args = soloArgs('claude-opus-5-6', null)

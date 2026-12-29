@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { delimiter } from 'node:path'
 import type { CliHealth } from '../../run/executors/cli-health.ts'
 import { startServer } from '../server.ts'
 import { cliInUse, createProviderUpdater, tailOutput } from './provider-update.ts'
@@ -229,7 +230,7 @@ test('npm uses manager PATH and returns the refreshed version', async () => {
     },
     spawn: async (command, options) => {
       expect(command).toEqual(['/npm/bin/npm', 'install', '-g', '@openai/codex@latest'])
-      expect(options.env.PATH).toBe('/npm/bin:/cli/search/path')
+      expect(options.env.PATH).toBe(`/npm/bin${delimiter}/cli/search/path`)
       return { ok: true, exitCode: 0, output: 'done' }
     },
   })

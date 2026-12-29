@@ -111,36 +111,45 @@ it('a failing or talkative role leaves no scenarios and never throws', async () 
   expect(taken.error).toBe('reply is not a JSON list')
 })
 
-it('an unusable temp folder is an error, not a rejection', async () => {
-  const { client } = role(async () => '[]')
-  const before = process.env.TMPDIR
-  process.env.TMPDIR = '/dev/null'
-  try {
-    const taken = await requestScenarios({ projectId: PROJECT, task, client }).take()
-    expect(taken.scenarios).toEqual([])
-    expect(taken.error).toBeTruthy()
-  } finally {
-    if (before === undefined) delete process.env.TMPDIR
-    else process.env.TMPDIR = before
-  }
-})
+it.skipIf(process.platform === 'win32')(
+  'an unusable temp folder is an error, not a rejection (/dev/null)',
+  async () => {
+    const { client } = role(async () => '[]')
+    const before = process.env.TMPDIR
+    process.env.TMPDIR = '/dev/null'
+    try {
+      const taken = await requestScenarios({ projectId: PROJECT, task, client }).take()
+      expect(taken.scenarios).toEqual([])
+      expect(taken.error).toBeTruthy()
+    } finally {
+      if (before === undefined) delete process.env.TMPDIR
+      else process.env.TMPDIR = before
+    }
+  },
+)
 
-it('a file name is a route, not a quote, and an unclearable charge is not repeated', async () => {
-  const { client } = role(async () =>
-    JSON.stringify([
-      { ...scenario, title: 'By file', quote: '/index.html' },
-      { ...scenario, steps: [{ action: 'goto', path: '/index.html' }, ...scenario.steps.slice(1)] },
-    ]),
-  )
-  const pending = requestScenarios({ projectId: PROJECT, task, client })
-  await Bun.sleep(20)
-  const path = taskScenariosPath(PROJECT, task.id)
-  chmodSync(path, 0o400)
-  const taken = await pending.take()
-  chmodSync(path, 0o600)
-  expect(taken.scenarios.map(({ title }) => title)).toEqual(['Menu opens'])
-  expect(taken.usage).toBeUndefined()
-})
+it.skipIf(process.platform === 'win32')(
+  'a file name is a route, not a quote, and an unclearable charge is not repeated (Unix file modes)',
+  async () => {
+    const { client } = role(async () =>
+      JSON.stringify([
+        { ...scenario, title: 'By file', quote: '/index.html' },
+        {
+          ...scenario,
+          steps: [{ action: 'goto', path: '/index.html' }, ...scenario.steps.slice(1)],
+        },
+      ]),
+    )
+    const pending = requestScenarios({ projectId: PROJECT, task, client })
+    await Bun.sleep(20)
+    const path = taskScenariosPath(PROJECT, task.id)
+    chmodSync(path, 0o400)
+    const taken = await pending.take()
+    chmodSync(path, 0o600)
+    expect(taken.scenarios.map(({ title }) => title)).toEqual(['Menu opens'])
+    expect(taken.usage).toBeUndefined()
+  },
+)
 
 it('verify-first never calls the role', async () => {
   const { calls, client } = role(async () => JSON.stringify([scenario]))

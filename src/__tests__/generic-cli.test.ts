@@ -16,6 +16,7 @@ import { buildCliTaskPrompt } from '../run/executors/task-prompt.ts'
 import type { RunContext } from '../run/middleware.ts'
 import { buildPrompt } from '../run/prompt.ts'
 import { validateTask } from '../tasks/schema.ts'
+import { createTestExecutable } from './helpers/test-executable.ts'
 
 let root: string
 let previousHome: string | undefined
@@ -36,14 +37,12 @@ function context(model = 'default'): RunContext {
   } as RunContext
 }
 function script(source: string): string {
-  const path = join(root, '.orchestos/fake-cli')
   const pidFile = join(root, '.orchestos/fake-cli.pids')
-  writeFileSync(
-    path,
-    `#!${process.execPath}\nimport { appendFileSync } from 'node:fs'\nappendFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n')\n${source}`,
-    { mode: 0o755 },
+  return createTestExecutable(
+    join(root, '.orchestos'),
+    'fake-cli',
+    `import { appendFileSync } from 'node:fs'\nappendFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n')\n${source}`,
   )
-  return path
 }
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'generic-cli-'))

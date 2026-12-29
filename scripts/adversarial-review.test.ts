@@ -11,6 +11,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createTestExecutable } from '../src/__tests__/helpers/test-executable.ts'
 import {
   appendToReviewMd,
   type CodexRunner,
@@ -124,9 +125,11 @@ describe('adversarial review — estado y rango', () => {
 
   test('defaultSessionsRoot respeta CODEX_HOME y usa HOME cuando no está definido', () => {
     expect(defaultSessionsRoot({ CODEX_HOME: '/tmp/codex', HOME: '/Users/test' })).toBe(
-      '/tmp/codex/sessions',
+      join('/tmp/codex', 'sessions'),
     )
-    expect(defaultSessionsRoot({ HOME: '/Users/test' })).toBe('/Users/test/.codex/sessions')
+    expect(defaultSessionsRoot({ HOME: '/Users/test' })).toBe(
+      join('/Users/test', '.codex', 'sessions'),
+    )
   })
 
   test('runCodexStreaming envía por stdin un prompt de 3 MB y cierra el stream', async () => {
@@ -134,10 +137,11 @@ describe('adversarial review — estado y rango', () => {
     const binDir = join(root, 'bin')
     mkdirSync(binDir)
     const output = join(root, 'out')
-    const fakeCodex = join(binDir, 'codex')
-    writeFileSync(fakeCodex, `#!/bin/sh\ncat > ${JSON.stringify(output)}\n`)
-    const chmod = Bun.spawnSync(['chmod', '+x', fakeCodex])
-    expect(chmod.exitCode).toBe(0)
+    const fakeCodex = createTestExecutable(
+      binDir,
+      'codex',
+      `import { createWriteStream } from 'node:fs'\nconst out = createWriteStream(${JSON.stringify(output)})\nprocess.stdin.pipe(out)`,
+    )
     const prompt = 'p'.repeat(3_000_000)
     const result = await runCodexStreaming(root, ['exec', '-'], prompt, 5000, fakeCodex)
     expect(result).toEqual({ stdout: '', stderr: '', exitCode: 0, timedOut: false })
@@ -146,29 +150,32 @@ describe('adversarial review — estado y rango', () => {
 })
 
 describe('adversarial review — estado y rango legacy', () => {
-  test('sandboxProfile canonicalizes HOME y sandboxRoot cuando son symlinks', () => {
-    const root = temp('orchestos-adversarial-profile-')
-    const home = join(root, 'home')
-    const homeLink = join(root, 'home-link')
-    const sandboxRoot = join(root, 'sandbox')
-    const sandboxLink = join(root, 'sandbox-link')
-    mkdirSync(home)
-    mkdirSync(sandboxRoot)
-    symlinkSync(home, homeLink)
-    symlinkSync(sandboxRoot, sandboxLink)
-    const previousHome = process.env.HOME
-    process.env.HOME = homeLink
-    try {
-      const profile = sandboxProfile(sandboxLink)
-      expect(profile).toContain(realpathSync(home))
-      expect(profile).toContain(realpathSync(sandboxRoot))
-      expect(profile).not.toContain(homeLink)
-      expect(profile).not.toContain(sandboxLink)
-    } finally {
-      if (previousHome === undefined) delete process.env.HOME
-      else process.env.HOME = previousHome
-    }
-  })
+  test.skipIf(process.platform === 'win32')(
+    'sandboxProfile canonicalizes HOME y sandboxRoot cuando son symlinks (macOS sandbox)',
+    () => {
+      const root = temp('orchestos-adversarial-profile-')
+      const home = join(root, 'home')
+      const homeLink = join(root, 'home-link')
+      const sandboxRoot = join(root, 'sandbox')
+      const sandboxLink = join(root, 'sandbox-link')
+      mkdirSync(home)
+      mkdirSync(sandboxRoot)
+      symlinkSync(home, homeLink)
+      symlinkSync(sandboxRoot, sandboxLink)
+      const previousHome = process.env.HOME
+      process.env.HOME = homeLink
+      try {
+        const profile = sandboxProfile(sandboxLink)
+        expect(profile).toContain(realpathSync(home))
+        expect(profile).toContain(realpathSync(sandboxRoot))
+        expect(profile).not.toContain(homeLink)
+        expect(profile).not.toContain(sandboxLink)
+      } finally {
+        if (previousHome === undefined) delete process.env.HOME
+        else process.env.HOME = previousHome
+      }
+    },
+  )
 
   test('guarda y recupera el SHA revisado; estados inválidos no lanzan', () => {
     const root = temp('orchestos-adversarial-state-')
@@ -316,7 +323,7 @@ describe('adversarial review — hallazgos y REVIEW.md', () => {
     expect(resolveEvidencePath(root, '../escape')).toBeNull()
     expect(resolveEvidencePath(root, 'nested/../../escape')).toBeNull()
     expect(resolveEvidencePath(root, 'nested/proof')).toEqual({
-      evidencePath: 'review-evidence/nested/proof.check.ts',
+      evidencePath: join('review-evidence', 'nested', 'proof.check.ts'),
       fullPath: join(realpathSync(evidence), 'nested', 'proof.check.ts'),
     })
     const external = temp('orchestos-adversarial-external-')

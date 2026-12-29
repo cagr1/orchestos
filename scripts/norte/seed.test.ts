@@ -32,7 +32,7 @@ const site = {
 
 test('image borra la imagen pintada, no la de <meta>', async () => {
   const dir = await fixture(site)
-  expect(await mutate(dir, 'image', 'h')).toEqual({ target: 'img/a.png' })
+  expect(await mutate(dir, 'image', 'h')).toEqual({ target: path.join('img', 'a.png') })
   expect(existsSync(path.join(dir, 'img/a.png'))).toBe(false)
 })
 
@@ -145,7 +145,7 @@ test('no siembra lo que nadie notaría: eventos del sistema ni la copia de la ra
     'pic.webp': 'root',
     'public/pic.webp': 'served',
   })
-  expect(await mutate(vite, 'image', 'h')).toEqual({ target: 'public/pic.webp' })
+  expect(await mutate(vite, 'image', 'h')).toEqual({ target: path.join('public', 'pic.webp') })
   expect(existsSync(path.join(vite, 'pic.webp'))).toBe(true)
 })
 

@@ -51,16 +51,20 @@ const server = (project: string, port: number, command = 'sleep 30') => ({
   port,
 })
 
-test('only the Update shutdown saves live servers', async () => {
-  await startDevProcess('a', home, { command: 'sleep 30' }, 'agent')
-  expect(existsSync(saved())).toBe(false)
-  await new Promise<void>((done) => shutdownForUpdate(stopDevProcesses, () => done()))
-  const file = JSON.parse(readFileSync(saved(), 'utf8'))
-  expect(file.servers).toEqual([
-    { project: 'a', root: home, command: 'sleep 30', origin: 'agent', port: 5173 },
-  ])
-  expect(statSync(saved()).mode & 0o777).toBe(0o600)
-})
+// Windows no conserva modos POSIX 0600 en archivos.
+test.skipIf(process.platform === 'win32')(
+  'only the Update shutdown saves live servers',
+  async () => {
+    await startDevProcess('a', home, { command: 'sleep 30' }, 'agent')
+    expect(existsSync(saved())).toBe(false)
+    await new Promise<void>((done) => shutdownForUpdate(stopDevProcesses, () => done()))
+    const file = JSON.parse(readFileSync(saved(), 'utf8'))
+    expect(file.servers).toEqual([
+      { project: 'a', root: home, command: 'sleep 30', origin: 'agent', port: 5173 },
+    ])
+    expect(statSync(saved()).mode & 0o777).toBe(0o600)
+  },
+)
 
 test('restores on the same port once the old process releases it, deleting the file first', async () => {
   write({ savedAt: Date.now(), servers: [server('a', 5180)] })

@@ -395,43 +395,46 @@ test('Claude edits without content explicitly warn instead of showing only a pat
   }
 })
 
-test('Claude hook asks for non-read tools in alternate modes and invalid payloads', () => {
-  const args = buildClaudeArgs('prompt', undefined, undefined, false, true, {
-    runId: 'r',
-    mode: 'supervised',
-  })
-  const settings = JSON.parse(args[args.indexOf('--settings') + 1]!)
-  const { command } = settings.hooks.PreToolUse[0].hooks[0]
-  const ask = { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask' } }
-  for (const mode of [
-    'default',
-    'manual',
-    'acceptEdits',
-    'auto',
-    'dontAsk',
-    'bypassPermissions',
-    'plan',
-    'unknown',
-  ]) {
-    for (const tool of ['Read', 'Glob', 'Grep', 'Bash', 'Edit', 'Agent', 'mcp__sample__send']) {
-      const run = Bun.spawnSync(['/bin/sh', '-c', command], {
-        stdin: Buffer.from(JSON.stringify({ permission_mode: mode, tool_name: tool })),
-      })
-      expect(run.exitCode).toBe(0)
-      const output = run.stdout.toString()
-      if (['default', 'manual'].includes(mode) || ['Read', 'Glob', 'Grep'].includes(tool)) {
-        expect(output).toBe('')
-      } else {
-        expect(JSON.parse(output)).toEqual(ask)
+test.skipIf(process.platform === 'win32')(
+  'Claude hook asks for non-read tools in alternate modes and invalid payloads (/bin/sh)',
+  () => {
+    const args = buildClaudeArgs('prompt', undefined, undefined, false, true, {
+      runId: 'r',
+      mode: 'supervised',
+    })
+    const settings = JSON.parse(args[args.indexOf('--settings') + 1]!)
+    const { command } = settings.hooks.PreToolUse[0].hooks[0]
+    const ask = { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask' } }
+    for (const mode of [
+      'default',
+      'manual',
+      'acceptEdits',
+      'auto',
+      'dontAsk',
+      'bypassPermissions',
+      'plan',
+      'unknown',
+    ]) {
+      for (const tool of ['Read', 'Glob', 'Grep', 'Bash', 'Edit', 'Agent', 'mcp__sample__send']) {
+        const run = Bun.spawnSync(['/bin/sh', '-c', command], {
+          stdin: Buffer.from(JSON.stringify({ permission_mode: mode, tool_name: tool })),
+        })
+        expect(run.exitCode).toBe(0)
+        const output = run.stdout.toString()
+        if (['default', 'manual'].includes(mode) || ['Read', 'Glob', 'Grep'].includes(tool)) {
+          expect(output).toBe('')
+        } else {
+          expect(JSON.parse(output)).toEqual(ask)
+        }
       }
     }
-  }
-  for (const payload of ['{', 'null', '{}']) {
-    const run = Bun.spawnSync(['/bin/sh', '-c', command], { stdin: Buffer.from(payload) })
-    expect(run.exitCode).toBe(0)
-    expect(JSON.parse(run.stdout.toString())).toEqual(ask)
-  }
-})
+    for (const payload of ['{', 'null', '{}']) {
+      const run = Bun.spawnSync(['/bin/sh', '-c', command], { stdin: Buffer.from(payload) })
+      expect(run.exitCode).toBe(0)
+      expect(JSON.parse(run.stdout.toString())).toEqual(ask)
+    }
+  },
+)
 
 test('Claude MCP asks in auto-edit and includes its arguments', () => {
   const request = claudeApprovalRequest(

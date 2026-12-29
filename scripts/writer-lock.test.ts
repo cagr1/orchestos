@@ -102,8 +102,8 @@ test('Edit de otra sesión deniega', () => {
   assert.match(result.stdout, /"permissionDecision":"deny"/)
   assert.match(result.stdout, /Un árbol, un escritor/)
   const reason = JSON.parse(result.stdout).hookSpecificOutput.permissionDecisionReason
-  const realRoot = fs.realpathSync(dir)
-  assert.equal(reason.split(realRoot).length - 1, 2)
+  const realRoot = fs.realpathSync(dir).replaceAll('\\', '/')
+  assert.equal(reason.replaceAll('\\', '/').split(realRoot).length - 1, 2)
 })
 test('hook invocado por symlink también deniega', () => {
   const dir = repo()

@@ -22,6 +22,7 @@ function write(path: string, text: string) {
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'git-changes-'))
   git('init')
+  git('config', 'core.autocrlf', 'false')
 })
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 function commit() {
@@ -93,16 +94,19 @@ describe('git changes', () => {
     })
   })
 
-  test('no HEAD reads stage zero for the literal colon-prefixed path', async () => {
-    write('demo.txt', 'other file\n')
-    write('0:demo.txt', 'staged literal path\n')
-    git('add', '--', 'demo.txt', './0:demo.txt')
-    write('0:demo.txt', 'working literal path\n')
-    expect(await diff('0:demo.txt').json()).toMatchObject({
-      original: 'staged literal path\n',
-      modified: 'working literal path\n',
-    })
-  })
+  test.skipIf(process.platform === 'win32')(
+    'no HEAD reads stage zero for the literal colon-prefixed path',
+    async () => {
+      write('demo.txt', 'other file\n')
+      write('0:demo.txt', 'staged literal path\n')
+      git('add', '--', 'demo.txt', './0:demo.txt')
+      write('0:demo.txt', 'working literal path\n')
+      expect(await diff('0:demo.txt').json()).toMatchObject({
+        original: 'staged literal path\n',
+        modified: 'working literal path\n',
+      })
+    },
+  )
 
   test('rename uses destination and parses NUL numstat', async () => {
     write('old.txt', 'same\n'.repeat(20))

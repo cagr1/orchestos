@@ -324,18 +324,21 @@ describe('Codex app-server', () => {
   }
 
   for (const ignoresSigterm of [true, false]) {
-    test(`USO.38: kill waits for ${ignoresSigterm ? 'SIGKILL when the child ignores SIGTERM' : 'a normal child to exit quickly'}`, async () => {
-      let child: ChildProcessWithoutNullStreams | undefined
-      const server = new CodexAppServer({
-        binary: 'fake',
-        env: {},
-        store: store().api,
-        spawnProcess: () => {
-          child = spawn(
-            process.execPath,
-            [
-              '-e',
-              `
+    // Windows no ofrece la espera POSIX de SIGKILL para hijos que ignoran SIGTERM.
+    test.skipIf(process.platform === 'win32' && ignoresSigterm)(
+      `USO.38: kill waits for ${ignoresSigterm ? 'SIGKILL when the child ignores SIGTERM' : 'a normal child to exit quickly'}`,
+      async () => {
+        let child: ChildProcessWithoutNullStreams | undefined
+        const server = new CodexAppServer({
+          binary: 'fake',
+          env: {},
+          store: store().api,
+          spawnProcess: () => {
+            child = spawn(
+              process.execPath,
+              [
+                '-e',
+                `
             const { createInterface } = require('node:readline');
             ${ignoresSigterm ? "process.on('SIGTERM', () => {});" : ''}
             setInterval(() => {}, 1000);
@@ -346,41 +349,42 @@ describe('Codex app-server', () => {
               process.stdout.write(JSON.stringify({ id: request.id, result }) + '\\n');
             });
           `,
-            ],
-            { stdio: 'pipe', detached: process.platform !== 'win32' },
-          )
-          return child
-        },
-      })
-      let deadline: ReturnType<typeof setTimeout> | undefined
-      try {
-        await server.listSkills(process.cwd())
-        const pid = child!.pid!
-        const started = performance.now()
-        await Promise.race([
-          server.kill(),
-          new Promise<never>((_, reject) => {
-            deadline = setTimeout(
-              () => reject(new Error('kill did not resolve within 3500ms')),
-              3500,
+              ],
+              { stdio: 'pipe', detached: process.platform !== 'win32' },
             )
-          }),
-        ])
-        const elapsed = performance.now() - started
-        if (ignoresSigterm) expect(elapsed).toBeGreaterThanOrEqual(1500)
-        else expect(elapsed).toBeLessThan(1500)
-        expect(elapsed).toBeLessThan(3500)
-        expect(() => process.kill(pid, 0)).toThrow()
-      } finally {
-        clearTimeout(deadline)
-        if (child && child.exitCode === null && child.signalCode === null) {
-          const exited = once(child, 'exit')
-          child.kill('SIGKILL')
-          await exited
+            return child
+          },
+        })
+        let deadline: ReturnType<typeof setTimeout> | undefined
+        try {
+          await server.listSkills(process.cwd())
+          const pid = child!.pid!
+          const started = performance.now()
+          await Promise.race([
+            server.kill(),
+            new Promise<never>((_, reject) => {
+              deadline = setTimeout(
+                () => reject(new Error('kill did not resolve within 3500ms')),
+                3500,
+              )
+            }),
+          ])
+          const elapsed = performance.now() - started
+          if (ignoresSigterm) expect(elapsed).toBeGreaterThanOrEqual(1500)
+          else expect(elapsed).toBeLessThan(1500)
+          expect(elapsed).toBeLessThan(3500)
+          expect(() => process.kill(pid, 0)).toThrow()
+        } finally {
+          clearTimeout(deadline)
+          if (child && child.exitCode === null && child.signalCode === null) {
+            const exited = once(child, 'exit')
+            child.kill('SIGKILL')
+            await exited
+          }
+          await server.kill()
         }
-        await server.kill()
-      }
-    })
+      },
+    )
   }
 
   test('CMD.3: cut grants the absolute gitdir only for that turn and preserves thread rules', async () => {

@@ -68,7 +68,7 @@ describe('model roles config', () => {
       )
       expect(taskCreationBlocker(cfg, ['docs/hola.md'])).toBeNull()
     } finally {
-      rmSync(root, { recursive: true, force: true })
+      rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
     }
   })
   it('default CLI skips unauthenticated and unmeasured CLIs', () => {
@@ -101,7 +101,7 @@ describe('model roles config', () => {
       expect(read.roleChoice).toBe('solo')
       expect((await handleApiConfigSet(request({ roleChoice: 'otro' }))).status).toBe(400)
     } finally {
-      rmSync(root, { recursive: true, force: true })
+      rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
     }
   })
   it('accepts an empty model on a CLI task rule but not on an api rule', () => {
@@ -119,7 +119,7 @@ describe('model roles config', () => {
         executor_model: '',
       })
     } finally {
-      rmSync(root, { recursive: true, force: true })
+      rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
     }
   })
   it('migrates legacy API model values in memory', () => {
@@ -137,7 +137,7 @@ describe('model roles config', () => {
       })
       expect(roles.auxiliary).toBeUndefined()
     } finally {
-      rmSync(root, { recursive: true, force: true })
+      rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
     }
   })
   it('ignores the removed adversarialQA and refuterQA keys of an old config (ERP.5.2)', () => {
@@ -152,7 +152,7 @@ describe('model roles config', () => {
       expect('adversarialQA' in cfg).toBe(false)
       expect('refuterQA' in cfg).toBe(false)
     } finally {
-      rmSync(root, { recursive: true, force: true })
+      rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
     }
   })
   it('has no role defaults and gives the no-CLI error', () => {
@@ -168,7 +168,7 @@ describe('model roles config', () => {
         'Executor role is unassigned — assign it in Settings → Model routing',
       )
     } finally {
-      rmSync(root, { recursive: true, force: true })
+      rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
     }
   })
   it('explicit role wins and rejects unknown agent ids', () => {
@@ -182,7 +182,7 @@ describe('model roles config', () => {
       expect(roles.executor).toEqual({ agent: 'codex', model: 'gpt-6-luna', effort: 'medium' })
       expect(roles.reviewer).toBeUndefined()
     } finally {
-      rmSync(root, { recursive: true, force: true })
+      rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
     }
   })
   it('USO.80 accepts a palette color on a role and ignores an invalid one', () => {
@@ -196,7 +196,7 @@ describe('model roles config', () => {
       expect(roles.executor?.color).toBe('rose')
       expect(roles.reviewer).toEqual({ agent: 'codex', model: 'm' })
     } finally {
-      rmSync(root, { recursive: true, force: true })
+      rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
     }
   })
   it('explicit null leaves a legacy role unassigned without warning', () => {
@@ -211,7 +211,7 @@ describe('model roles config', () => {
       expect(error).not.toHaveBeenCalled()
     } finally {
       error.mockRestore()
-      rmSync(root, { recursive: true, force: true })
+      rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
     }
   })
   it('loads OpenCode as the orchestrator without throwing', () => {
@@ -226,7 +226,7 @@ describe('model roles config', () => {
         model: 'opencode/test',
       })
     } finally {
-      rmSync(root, { recursive: true, force: true })
+      rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
     }
   })
   it('PUT/GET persists role assignments without changing models or unrelated YAML; null deletes and invalid is atomic', async () => {
@@ -281,7 +281,7 @@ describe('model roles config', () => {
       expect(readFileSync(join(root, 'orchestos.config.yaml'))).toEqual(bytes)
     } finally {
       process.chdir(cwd)
-      rmSync(root, { recursive: true, force: true })
+      rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
     }
   })
   it('warns when reviewer and executor use the same agent and model', async () => {
@@ -294,7 +294,7 @@ describe('model roles config', () => {
       const data = (await (await handleApiConfigGet(root)).json()) as { roleWarnings: string[] }
       expect(data.roleWarnings).toContain('reviewer-same-as-executor')
     } finally {
-      rmSync(root, { recursive: true, force: true })
+      rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
     }
   })
 })

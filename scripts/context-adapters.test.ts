@@ -1,8 +1,9 @@
 import { Database } from 'bun:sqlite'
 import { describe, expect, spyOn, test } from 'bun:test'
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createTestExecutable } from '../src/__tests__/helpers/test-executable.ts'
 import {
   type ContextAdapter,
   claudeAdapter,
@@ -244,10 +245,10 @@ describe('context adapters', () => {
 
   test('lee cuotas del app-server manteniendo stdin abierto tras initialized', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'orchestos-codex-rate-limits-'))
-    const binary = join(directory, 'fake-codex')
-    writeFileSync(
-      binary,
-      `#!/usr/bin/env bun
+    const binary = createTestExecutable(
+      directory,
+      'fake-codex',
+      `
 let input = ''
 process.stdin.on('data', (chunk) => {
   input += chunk
@@ -257,7 +258,6 @@ process.stdin.on('data', (chunk) => {
 })
 `,
     )
-    chmodSync(binary, 0o755)
     try {
       await expect(readCodexRateLimitsLive({ binary, timeoutMs: 5_000 })).resolves.toEqual({
         windows: [
@@ -278,10 +278,10 @@ process.stdin.on('data', (chunk) => {
 
   test('lee cuotas del app-server cuando responde después de una demora', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'orchestos-codex-rate-limits-late-'))
-    const binary = join(directory, 'fake-codex')
-    writeFileSync(
-      binary,
-      `#!/usr/bin/env bun
+    const binary = createTestExecutable(
+      directory,
+      'fake-codex',
+      `
 process.stdin.on('data', (chunk) => {
   if (chunk.toString().includes('"method":"initialized"')) {
     setTimeout(() => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: 2, result: { rateLimits: { primary: { usedPercent: 12 } } } }) + '\\n'), 100)
@@ -289,7 +289,6 @@ process.stdin.on('data', (chunk) => {
 })
 `,
     )
-    chmodSync(binary, 0o755)
     try {
       await expect(readCodexRateLimitsLive({ binary, timeoutMs: 1_000 })).resolves.toMatchObject({
         windows: [{ id: 'primary', usedPct: 12, remainingPct: 88 }],
@@ -302,9 +301,7 @@ process.stdin.on('data', (chunk) => {
 
   test('devuelve ventanas vacías si el app-server nunca responde dentro del tope', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'orchestos-codex-rate-limits-never-'))
-    const binary = join(directory, 'fake-codex')
-    writeFileSync(binary, '#!/usr/bin/env bun\nprocess.stdin.resume()\n')
-    chmodSync(binary, 0o755)
+    const binary = createTestExecutable(directory, 'fake-codex', 'process.stdin.resume()\n')
     const startedAt = Date.now()
     const errorSpy = spyOn(console, 'error').mockImplementation(() => {})
     try {

@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "win.11",
+  "command": "node scripts/live/win11-ollama.mjs",
+  "exitCode": 0,
+  "startedAt": "2026-12-29T19:02:59.346Z",
+  "finishedAt": "2026-12-29T19:03:42.826Z",
+  "head": "cfb2af9f5e2b31cefaad8da5d58f969f401c2d48",
+  "runsExported": 0
+}

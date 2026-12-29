@@ -24,94 +24,109 @@ function root() {
 function gone(pid: number) {
   expect(() => process.kill(pid, 0)).toThrow('No such process')
 }
-test('terminateTree kills the child and grandchild', async () => {
-  const dir = root()
-  const script = join(dir, 'cli')
-  writeFileSync(script, '#!/bin/sh\n/bin/sleep 300 &\necho $! > grandchild\nwait\n', {
-    mode: 0o755,
-  })
-  const proc = spawnTree([script], { cwd: dir, stdout: 'ignore', stderr: 'ignore' })
-  try {
-    for (let i = 0; i < 400 && !Bun.file(join(dir, 'grandchild')).size; i++) await Bun.sleep(10)
-    expect(Bun.file(join(dir, 'grandchild')).size).toBeGreaterThan(0)
-    const pid = Number(readFileSync(join(dir, 'grandchild'), 'utf8'))
-    await terminateTree(proc, 100)
-    await Bun.sleep(100)
-    gone(proc.pid)
-    gone(pid)
-  } finally {
-    try {
-      process.kill(-proc.pid, 'SIGKILL')
-    } catch {}
-  }
-}, 8000)
-test('exiting before graceMs still kills a grandchild that ignores SIGTERM', async () => {
-  const dir = root()
-  const script = join(dir, 'cli')
-  writeFileSync(
-    script,
-    "#!/bin/sh\n(trap '' TERM; exec /bin/sleep 30) >/dev/null 2>&1 &\necho $!\nwait\n",
-    {
+test.skipIf(process.platform === 'win32')(
+  'terminateTree kills the child and grandchild',
+  async () => {
+    const dir = root()
+    const script = join(dir, 'cli')
+    writeFileSync(script, '#!/bin/sh\n/bin/sleep 300 &\necho $! > grandchild\nwait\n', {
       mode: 0o755,
-    },
-  )
-  const tree = join(import.meta.dir, 'process-tree.ts')
-  const code = `import { spawnTree, terminateTree } from ${JSON.stringify(tree)}
+    })
+    const proc = spawnTree([script], { cwd: dir, stdout: 'ignore', stderr: 'ignore' })
+    try {
+      for (let i = 0; i < 400 && !Bun.file(join(dir, 'grandchild')).size; i++) await Bun.sleep(10)
+      expect(Bun.file(join(dir, 'grandchild')).size).toBeGreaterThan(0)
+      const pid = Number(readFileSync(join(dir, 'grandchild'), 'utf8'))
+      await terminateTree(proc, 100)
+      await Bun.sleep(100)
+      gone(proc.pid)
+      gone(pid)
+    } finally {
+      try {
+        process.kill(-proc.pid, 'SIGKILL')
+      } catch {}
+    }
+  },
+  8000,
+)
+test.skipIf(process.platform === 'win32')(
+  'exiting before graceMs still kills a grandchild that ignores SIGTERM',
+  async () => {
+    const dir = root()
+    const script = join(dir, 'cli')
+    writeFileSync(
+      script,
+      "#!/bin/sh\n(trap '' TERM; exec /bin/sleep 30) >/dev/null 2>&1 &\necho $!\nwait\n",
+      {
+        mode: 0o755,
+      },
+    )
+    const tree = join(import.meta.dir, 'process-tree.ts')
+    const code = `import { spawnTree, terminateTree } from ${JSON.stringify(tree)}
 const p = spawnTree([${JSON.stringify(script)}], { stdout: 'pipe', stderr: 'ignore' })
 const r = p.stdout.getReader(); const { value } = await r.read(); console.log(new TextDecoder().decode(value).trim())
 await Bun.sleep(100); await terminateTree(p, 5000)`
-  const out = Bun.spawnSync([process.execPath, '-e', code], { cwd: dir, timeout: 4000 })
-  const pid = Number(out.stdout.toString().trim())
-  expect(pid).toBeGreaterThan(0)
-  await Bun.sleep(200)
-  gone(pid)
-})
-test('terminateTree escalates when SIGTERM is ignored', async () => {
-  const dir = root()
-  const script = join(dir, 'cli')
-  writeFileSync(
-    script,
-    "#!/bin/sh\ntrap '' TERM\necho ready > ready\nwhile :; do /bin/sleep 1; done\n",
-    { mode: 0o755 },
-  )
-  const proc = spawnTree([script], { cwd: dir, stdout: 'ignore', stderr: 'ignore' })
-  try {
-    for (let i = 0; i < 400 && !Bun.file(join(dir, 'ready')).size; i++) await Bun.sleep(10)
-    expect(Bun.file(join(dir, 'ready')).size).toBeGreaterThan(0)
-    const start = Date.now()
-    await terminateTree(proc, 100)
-    expect(Date.now() - start).toBeLessThan(1100)
-    gone(proc.pid)
-  } finally {
-    try {
-      process.kill(-proc.pid, 'SIGKILL')
-    } catch {}
-  }
-}, 8000)
-
-test('terminateTree kills a grandchild that ignores SIGTERM after the leader exits', async () => {
-  const dir = root()
-  const script = join(dir, 'cli')
-  writeFileSync(
-    script,
-    "#!/bin/sh\n(trap '' TERM; exec /bin/sleep 300) &\necho $! > grandchild\nwait\n",
-    { mode: 0o755 },
-  )
-  const proc = spawnTree([script], { cwd: dir, stdout: 'ignore', stderr: 'ignore' })
-  try {
-    for (let i = 0; i < 400 && !Bun.file(join(dir, 'grandchild')).size; i++) await Bun.sleep(10)
-    expect(Bun.file(join(dir, 'grandchild')).size).toBeGreaterThan(0)
-    const pid = Number(readFileSync(join(dir, 'grandchild'), 'utf8'))
-    await terminateTree(proc, 100)
-    await Bun.sleep(300)
-    gone(proc.pid)
+    const out = Bun.spawnSync([process.execPath, '-e', code], { cwd: dir, timeout: 4000 })
+    const pid = Number(out.stdout.toString().trim())
+    expect(pid).toBeGreaterThan(0)
+    await Bun.sleep(200)
     gone(pid)
-  } finally {
+  },
+)
+test.skipIf(process.platform === 'win32')(
+  'terminateTree escalates when SIGTERM is ignored',
+  async () => {
+    const dir = root()
+    const script = join(dir, 'cli')
+    writeFileSync(
+      script,
+      "#!/bin/sh\ntrap '' TERM\necho ready > ready\nwhile :; do /bin/sleep 1; done\n",
+      { mode: 0o755 },
+    )
+    const proc = spawnTree([script], { cwd: dir, stdout: 'ignore', stderr: 'ignore' })
     try {
-      process.kill(-proc.pid, 'SIGKILL')
-    } catch {}
-  }
-}, 8000)
+      for (let i = 0; i < 400 && !Bun.file(join(dir, 'ready')).size; i++) await Bun.sleep(10)
+      expect(Bun.file(join(dir, 'ready')).size).toBeGreaterThan(0)
+      const start = Date.now()
+      await terminateTree(proc, 100)
+      expect(Date.now() - start).toBeLessThan(1100)
+      gone(proc.pid)
+    } finally {
+      try {
+        process.kill(-proc.pid, 'SIGKILL')
+      } catch {}
+    }
+  },
+  8000,
+)
+
+test.skipIf(process.platform === 'win32')(
+  'terminateTree kills a grandchild that ignores SIGTERM after the leader exits',
+  async () => {
+    const dir = root()
+    const script = join(dir, 'cli')
+    writeFileSync(
+      script,
+      "#!/bin/sh\n(trap '' TERM; exec /bin/sleep 300) &\necho $! > grandchild\nwait\n",
+      { mode: 0o755 },
+    )
+    const proc = spawnTree([script], { cwd: dir, stdout: 'ignore', stderr: 'ignore' })
+    try {
+      for (let i = 0; i < 400 && !Bun.file(join(dir, 'grandchild')).size; i++) await Bun.sleep(10)
+      expect(Bun.file(join(dir, 'grandchild')).size).toBeGreaterThan(0)
+      const pid = Number(readFileSync(join(dir, 'grandchild'), 'utf8'))
+      await terminateTree(proc, 100)
+      await Bun.sleep(300)
+      gone(proc.pid)
+      gone(pid)
+    } finally {
+      try {
+        process.kill(-proc.pid, 'SIGKILL')
+      } catch {}
+    }
+  },
+  8000,
+)
 
 test('WIN.6c — en Windows no se lanza detached (abriría una consola visible) y se oculta la ventana', () => {
   expect(treeSpawnOptions('win32')).toEqual({ detached: false, windowsHide: true })
@@ -199,6 +214,13 @@ describe('directCommand', () => {
     expect(directCommand(['/bin/tool', 'a'], '', 'win32')).toEqual(['/bin/tool', 'a'])
     writeFileSync(path, '@echo custom wrapper')
     expect(directCommand([path, 'a'], '', 'win32')).toEqual([path, 'a'])
+    expect(() => directCommand([path, 'a\nb'], '', 'win32')).toThrow('batch file')
+    writeFileSync(path, '@echo off\r\n"C:\\bun.exe" "C:\\my cli.ts" %*\r\n')
+    expect(directCommand([path, 'a\nb'], '', 'win32')).toEqual([
+      'C:\\bun.exe',
+      'C:\\my cli.ts',
+      'a\nb',
+    ])
     rmSync(folder, { recursive: true, force: true })
   })
 })

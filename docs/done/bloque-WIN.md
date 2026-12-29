@@ -276,3 +276,13 @@ Ejecutado por: gpt-6-luna y Codex · Spec: docs/specs/WIN.19.md
 - [x] **WIN.26 — En Windows cada reintento empezaba de cero.** (2026-12-29) `openWorktree` comparaba `C:\` con el `C:/` de git, no reconocía la copia conservada y
   creaba otra: el piloto dejó 5 copias en 5 intentos. `harness-worktree-resume` pasa de 34 fallos a 1 (fixture); `real-rejections`, de 51 a 14 (tiempo límite).
   No visto en vivo: cubierto por esas pruebas, que usan git real.
+- [x] **WIN.11 — Probar OrchestOS con IA local (Ollama) en Windows.** (Carlos, 2026-11-16: "si tengo una AI local
+  quiero ver qué tal funciona") En el PC Windows hay Ollama 0.9.0 con `qwen2.5-coder:7b`. OrchestOS ya tiene la sesión
+  de Chat de agente `local`, que exige un modelo `ollama/*` (`dashboard/handlers/chat.ts:1465`, cliente
+  `dashboard/llm/clients.ts`). Probar en vivo: (1) que el dashboard detecte Ollama y liste el modelo; (2) un turno de
+  Chat local (respuesta, latencia, que se guarde en la sesión); (3) si el rol lo permite, una tarea con el modelo
+  local. Anotar qué funciona y qué no (calidad de un 7B frente a Claude/Codex, tiempos); cada fallo, un ítem propio.
+  Cerrado 2026-12-29 en el PC de Carlos con `qwen2.5-coder:7b`: el dashboard detecta el modelo, responde en 12–13 s y recuerda el mensaje anterior. Las tareas no
+  admiten modelos locales: `src/run` no tiene motor para Ollama, en ningún sistema. Evidencia: `docs/done/evidence/WIN.11-live.json`.
+- [x] **WIN.28 — Un CLI propio lanzado desde un `.cmd` recibía solo la primera línea del prompt.** (nace de WIN.27, 2026-12-29) `directCommand` reconoce el envoltorio y lanza
+  el programa; si no puede, se detiene con un mensaje que dice cómo arreglarlo. No visto en vivo: cubierto por `generic-cli` (9/9) y `process-tree` (5/5) en Windows.

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { runToolLoop } from '../providers/tool-call.ts'
 import { buildCodexChatArgs } from '../run/executors/codex.ts'
 import {
@@ -86,13 +86,12 @@ test('VER.1.2 verify_web returns injected text, error status and first shot per 
         isError: exitCode === 1,
       })
     }
-    expect(calls).toEqual(
-      [0, 1].map(() => ({
-        root: '/project',
-        build: true,
-        outDir: expect.stringMatching(new RegExp(`^${dir}/verify/[^:]+$`)),
-      })),
-    )
+    expect(calls).toHaveLength(2)
+    for (const options of calls as { root: string; build: boolean; outDir: string }[]) {
+      expect(options).toMatchObject({ root: '/project', build: true })
+      expect(dirname(options.outDir)).toBe(join(dir, 'verify'))
+      expect(basename(options.outDir)).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

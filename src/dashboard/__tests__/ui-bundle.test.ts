@@ -13,8 +13,8 @@ describe('dashboard UI bundle freshness', () => {
   let root: string
   let builds: string[]
   let messages: unknown[][]
-  const bundle = 'src/dashboard/app/dist/main.js'
-  const source = 'src/dashboard/app/src/x.tsx'
+  const bundle = join('src', 'dashboard', 'app', 'dist', 'main.js')
+  const source = join('src', 'dashboard', 'app', 'src', 'x.tsx')
   const logger = {
     log: (...args: unknown[]) => messages.push(args),
     error: (...args: unknown[]) => messages.push(args),
@@ -65,7 +65,7 @@ describe('dashboard UI bundle freshness', () => {
 
   it('does not build when all sources are older or equal', () => {
     file(source, 100)
-    file('scripts/build-app.ts', 200)
+    file(join('scripts', 'build-app.ts'), 200)
     file(bundle, 200)
     expect(readUiBundleState(root)).toEqual({ state: 'fresh' })
     expect(ensureFreshUiBundle(root, build, logger)).toEqual({ rebuilt: false, warning: null })
@@ -82,10 +82,10 @@ describe('dashboard UI bundle freshness', () => {
 
   it('checks the build script even without the app sources', () => {
     file(bundle, 100)
-    file('scripts/build-app.ts', 200)
+    file(join('scripts', 'build-app.ts'), 200)
     expect(readUiBundleState(root)).toEqual({
       state: 'stale',
-      newerSource: 'scripts/build-app.ts',
+      newerSource: join('scripts', 'build-app.ts'),
     })
   })
 

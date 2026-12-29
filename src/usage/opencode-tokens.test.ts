@@ -45,6 +45,6 @@ test('sin base o con otro esquema devuelve null', () => {
 })
 
 test('la ruta sigue XDG_DATA_HOME y, si falta, ~/.local/share', () => {
-  expect(opencodeDbPath('/h', '/data')).toBe('/data/opencode/opencode.db')
-  expect(opencodeDbPath('/h', '')).toBe('/h/.local/share/opencode/opencode.db')
+  expect(opencodeDbPath('/h', '/data')).toBe(join('/data', 'opencode', 'opencode.db'))
+  expect(opencodeDbPath('/h', '')).toBe(join('/h', '.local', 'share', 'opencode', 'opencode.db'))
 })
