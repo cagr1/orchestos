@@ -1,12 +1,13 @@
-# NEXT — Cerrar el núcleo en Mac; Windows al final
+# NEXT — Lo general en la Mac; Windows cerrado salvo pruebas
 
 Este archivo fija el lote y su orden; `PLAN.md` es el catálogo; reglas en `AGENTS.md`; lo cerrado en `docs/done/`
 y git. El arranque (`bun run next`) carga solo Rumbo, Orden y Decisiones, hasta 4.000 caracteres: no se añade historia aquí.
 Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`. Versión anterior: `docs/done/next-hasta-2026-12-28.md`.
 
 ## Rumbo
-**SIGUE: el piloto en el ERP, en Windows** (Carlos, 12-29: "ya no quiero hacer páginas web"; el módulo del ERP es la prueba real: back, base de datos, seguridad, principios). Sustituye el orden del 12-28. El juez ya da hallazgos y no suspende; falta verlo en trabajo real de Carlos. Intención: `PRODUCT.md`.
+**SIGUE, en la Mac: CUPO.1.9.10 y CUPO.1.9.11**, lo que enseñó la primera tarea del ERP (Carlos, 12-29: lo general se resuelve allí; "ya no quiero hacer páginas web"). En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODUCT.md`.
 Cerrado 12-28: CUPO.1.2 (`c901f414`), 1.3 y 1.5 (`41b476e9`), 1.9.9 (`4e65bda2`, `9c8b1115`), 1.8 (`f934ca9c`, `1549b713`), 1.6 (`f4799291`), 1.9.2 (`a2e18696`), 1.9.4 (`1414862d`), 1.9.1 (`c134ea1d`), 1.9.5 y 1.9.6 (`8d3ef550`). 12-29: 1.9.8.
+Cerrado 12-29 en el PC Windows de Carlos: WIN.1, 6, 6d, 20, 22, 23 (`608f4d4a`), 24 (`7e288b98`), 25 y 26 (`cfb2af9f`), 11 y 28 (`6654235b`). Chat, edición, tareas y Undo funcionan.
 - Nada nuevo hasta cerrar `PLAN.md` (12-16): solo entra lo que nace de un ítem en curso o una regresión; lo demás, a `IDEAS.md`.
 - Debe servir para cualquier lenguaje, no solo .NET.
 - Sin límite de cupo por tarea: se evita gastar en repetir. Antes de algo caro (corridas largas, imágenes, portfolios, Astra), decir el gasto y esperar el sí.
@@ -14,10 +15,9 @@ Cerrado 12-28: CUPO.1.2 (`c901f414`), 1.3 y 1.5 (`41b476e9`), 1.9.9 (`4e65bda2`,
 - Bajar tiempos sigue aparcado hasta que él lo pida.
 
 ## Orden del lote
-1. **Windows cerrado el 12-29** (WIN.1, 6, 6d, 20, 22, 23): chat, edición, tareas y Undo funcionan en el PC de Carlos. También WIN.11, 24, 25, 26 y 28. Queda WIN.27: 20 archivos de prueba con fixtures de Unix, sin urgencia.
-2. **Decide Carlos:** en Windows Codex escribe solo en el proyecto, no en todo el home como en Mac; su sandbox no lo soporta.
-3. **Piloto ERP en marcha:** tarea 1 (12-29), 5 intentos, 14 min, 2,99 USD, código correcto y tarea en pausa. Dos intentos los perdió el entorno (WIN.24, corregido) y tres el juez.
-   **En la Mac** (Carlos, 12-29: lo general se resuelve allí): CUPO.1.9.10 y CUPO.1.9.11. En el ERP trabajan otros agentes: no tocarlo desde aquí.
+1. **CUPO.1.9.10 (falta su GO):** el juez pausó una tarea buena por fallas que ya existían. Propuesta: pausa solo lo grave que introduce el diff.
+2. **CUPO.1.9.11:** no cobrarle al agente un check que ya fallaba antes de la tarea. Datos del piloto: 5 intentos, 14 min, 2,99 USD; 2 los perdió el entorno (WIN.24) y 3 el juez.
+3. **WIN.27, en Windows y sin urgencia:** 20 archivos de prueba rojos (`docs/specs/WIN.27.md`). Primero, por qué no terminan `dictation/engine` y `codex-task-approvals`.
 4. **Con Carlos, CUPO.1.9.7:** una parte real de un módulo del ERP, en una copia. Cada fallo se anota al ocurrir (CUPO.1.9.3). Cierra CUPO.1.
 5. **Aparcado hasta el ERP:** NORTE.2.21, NORTE.2, NORTE.2.16, USO.79, USO.77, USO.69, LRN.1 y LRN.3.2; se revisan con lo que enseñe el ERP.
 
@@ -25,6 +25,8 @@ Cerrado 12-28: CUPO.1.2 (`c901f414`), 1.3 y 1.5 (`41b476e9`), 1.9.9 (`4e65bda2`,
 2027-01-03, fin de la promo 2x: avisar a Carlos y revertir `~/.agent-method/roster.conf`.
 
 ## Decisiones pendientes
+- **Codex en Windows** escribe solo en el proyecto y en temporales, no en todo el home como en Mac: con el home se cuelga. Falta su sí.
+- **Permisos en su PC Windows:** las pruebas del 12-29 dejaron al grupo `CodexSandboxUsers` con permiso de modificar carpetas de su perfil (`Documents`, `Desktop`, `.claude`). Quitarlos: falta su sí.
 - **Pantalla cuando el chat trabaja sin tarea:** se le enseña a Carlos antes de tocarla.
 - **Aviso "OrchestOS … available":** tapa controles del Browser; propuesto abajo a la izquierda. Falta su sí.
 - **`delegate` exige `Referencias:`** (investigar afuera primero): falta su sí.
