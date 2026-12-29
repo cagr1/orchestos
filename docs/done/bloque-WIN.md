@@ -268,3 +268,11 @@ Ejecutado por: gpt-6-luna y Codex · Spec: docs/specs/WIN.19.md
   (Parameter 'path1')`: `safeChildEnv` quitaba las carpetas de sistema de Windows y distinguía `Path` de `PATH`. La tarea gastaba un intento
   (2 min, 0,55 USD) por un fallo del entorno. Ahora pasan (`src/run/path-policy.ts`), sin secretos. `dotnet restore` sobre el ERP con ese
   entorno: exit 0. En la tarea del ERP, los checks pasaron de 0,1,1 a 0,0,0 tras el arreglo.
+- [x] **WIN.25 — En Windows, una tarea de Claude puede leer los secretos del home.** (piloto ERP, 2026-12-29) Claude avisa `Sandbox disabled: the Windows
+  sandbox is not active on this session`: el bloqueo de `~/.ssh`, tokens y `.env` no se aplica. Codex sí lo aplica. Comprobar con una lectura real y
+  cubrirlo con reglas de permiso si el sandbox no está disponible.
+  Cerrado 2026-12-29: confirmado con un señuelo (Claude lo leyó) y corregido con reglas `deny` solo en Windows (`claudeSecretRules`). Read, `cat` y Grep
+  quedan bloqueados: `docs/done/evidence/WIN.25-live.json`. Límite: un script que escriba el agente (`node -e`) aún puede leerlos; eso solo lo cierra un sandbox.
+- [x] **WIN.26 — En Windows cada reintento empezaba de cero.** (2026-12-29) `openWorktree` comparaba `C:\` con el `C:/` de git, no reconocía la copia conservada y
+  creaba otra: el piloto dejó 5 copias en 5 intentos. `harness-worktree-resume` pasa de 34 fallos a 1 (fixture); `real-rejections`, de 51 a 14 (tiempo límite).
+  No visto en vivo: cubierto por esas pruebas, que usan git real.

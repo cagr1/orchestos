@@ -14,10 +14,10 @@ Cerrado 12-28: CUPO.1.2 (`c901f414`), 1.3 y 1.5 (`41b476e9`), 1.9.9 (`4e65bda2`,
 - Bajar tiempos sigue aparcado hasta que él lo pida.
 
 ## Orden del lote
-1. **Windows cerrado el 12-29** (WIN.1, 6, 6d, 20, 22, 23): chat, edición, tareas y Undo funcionan en el PC de Carlos. Quedan WIN.7 y WIN.11, solo si estorban.
+1. **Windows cerrado el 12-29** (WIN.1, 6, 6d, 20, 22, 23): chat, edición, tareas y Undo funcionan en el PC de Carlos. También WIN.24, 25 y 26. Quedan WIN.27 (fixtures) y WIN.11 (Ollama), sin urgencia.
 2. **Decide Carlos:** en Windows Codex escribe solo en el proyecto, no en todo el home como en Mac; su sandbox no lo soporta.
 3. **Piloto ERP en marcha:** tarea 1 (12-29), 5 intentos, 14 min, 2,99 USD, código correcto y tarea en pausa. Dos intentos los perdió el entorno (WIN.24, corregido) y tres el juez.
-   Sigue: CUPO.1.9.10, WIN.25 y CUPO.1.9.11, y repetir la misma tarea para comparar.
+   **En la Mac** (Carlos, 12-29: lo general se resuelve allí): CUPO.1.9.10 y CUPO.1.9.11. En el ERP trabajan otros agentes: no tocarlo desde aquí.
 4. **Con Carlos, CUPO.1.9.7:** una parte real de un módulo del ERP, en una copia. Cada fallo se anota al ocurrir (CUPO.1.9.3). Cierra CUPO.1.
 5. **Aparcado hasta el ERP:** NORTE.2.21, NORTE.2, NORTE.2.16, USO.79, USO.77, USO.69, LRN.1 y LRN.3.2; se revisan con lo que enseñe el ERP.
 

@@ -145,9 +145,8 @@ Al descongelar, cada uno se revisa contra el norte antes de tomarse (Carlos, 202
   local. Anotar qué funciona y qué no (calidad de un 7B frente a Claude/Codex, tiempos); cada fallo, un ítem propio.
 
 
-- [ ] **WIN.25 — En Windows, una tarea de Claude puede leer los secretos del home.** (piloto ERP, 2026-12-29) Claude avisa `Sandbox disabled: the Windows
-  sandbox is not active on this session`: el bloqueo de `~/.ssh`, tokens y `.env` no se aplica. Codex sí lo aplica. Comprobar con una lectura real y
-  cubrirlo con reglas de permiso si el sandbox no está disponible.
+- [ ] **WIN.27 — Las pruebas que quedan rojas en Windows son fixtures de Unix.** (2026-12-29) Unos 70 fallos en 35 archivos de 451: CLIs falsos en `sh`, `/` contra `\`,
+  `URL.pathname`, nombres que Windows no admite. Revisados: ninguno es producto. Incluye los scripts de WIN.7.
 
 ## Decisiones pendientes de Carlos
 

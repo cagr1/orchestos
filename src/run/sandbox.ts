@@ -174,6 +174,12 @@ export function git(
   }
 }
 
+/** Git on Windows prints `C:/…`, with any drive case or 8.3 names, where the system says `C:\…`. */
+function isSameFolder(listed: string, target: string): boolean {
+  if (process.platform !== 'win32' || !existsSync(listed)) return listed === target
+  return realpathSync.native(listed).toLowerCase() === target.toLowerCase()
+}
+
 /** Reopen only a worktree registered to this repository, with its original fork metadata. */
 export function openWorktree(
   projectRoot: string,
@@ -184,11 +190,13 @@ export function openWorktree(
 ): Worktree | null {
   if (!existsSync(path)) return null
   const listed = git(['worktree', 'list', '--porcelain', '-z'], projectRoot)
+  const target = realpathSync.native(path)
   const registered = listed.stdout.split('\0\0').some((entry) => {
     const fields = entry.split('\0')
     return (
-      fields.includes(`worktree ${realpathSync.native(path)}`) &&
-      fields.includes(`branch refs/heads/${branch}`)
+      fields.some(
+        (field) => field.startsWith('worktree ') && isSameFolder(field.slice(9), target),
+      ) && fields.includes(`branch refs/heads/${branch}`)
     )
   })
   if (listed.exitCode !== 0 || !registered) return null

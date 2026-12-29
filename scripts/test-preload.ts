@@ -52,11 +52,27 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+// Git for Windows turns LF into CRLF by default; fixtures compare bytes, so the host's setting must not decide.
+if (process.platform === 'win32' && !process.env.GIT_CONFIG_COUNT)
+  Object.assign(process.env, {
+    GIT_CONFIG_COUNT: '1',
+    GIT_CONFIG_KEY_0: 'core.autocrlf',
+    GIT_CONFIG_VALUE_0: 'false',
+  })
+
 if (!process.env.ORCHESTOS_HOME) {
   const home = mkdtempSync(join(tmpdir(), `orchestos-test-home-${process.pid}-`))
   process.env.ORCHESTOS_HOME = home
   // bun test does not fire process 'exit' listeners from a preload; afterAll in a preload is global.
-  afterAll(() => rmSync(home, { recursive: true, force: true }))
+  afterAll(() => {
+    try {
+      rmSync(home, { recursive: true, force: true })
+    } catch (error) {
+      // Windows will not delete the database while this same process has it open.
+      const code = (error as NodeJS.ErrnoException).code
+      if (process.platform !== 'win32' || code !== 'EBUSY') throw error
+    }
+  })
 }
 
 // Load after setting ORCHESTOS_HOME. Bun 1.3.14's parallel runner skips the

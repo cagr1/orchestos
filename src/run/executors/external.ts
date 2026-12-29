@@ -65,7 +65,18 @@ import { TASK_SECRET_PATHS } from './task-secret-paths.ts'
 import type { ExecutorEngine, ExecutorOutcome } from './types.ts'
 import { readWorktreeDiff } from './worktree-diff.ts'
 
+/** Claude has no sandbox on native Windows: these rules stop its file tools and `cat`, not a script it writes. */
+export function claudeSecretRules(platform = process.platform) {
+  if (platform !== 'win32') return {}
+  return {
+    permissions: {
+      deny: TASK_SECRET_PATHS.flatMap((path) => [`Read(${path})`, `Read(${path}/**)`]),
+    },
+  }
+}
+
 const claudeTaskSettings = {
+  ...claudeSecretRules(),
   sandbox: {
     enabled: true,
     autoAllowBashIfSandboxed: false,

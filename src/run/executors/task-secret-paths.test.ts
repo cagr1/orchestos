@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from 'bun:test'
 import { buildCodexArgs, buildCodexResumeArgs } from './codex.ts'
-import { CLAUDE_TASK_SETTINGS } from './external.ts'
+import { CLAUDE_TASK_SETTINGS, claudeSecretRules } from './external.ts'
 import {
   codexHomeRoots,
   codexTaskPermissionArgs,
@@ -15,6 +15,13 @@ test('Codex may write the home everywhere except on Windows', () => {
   expect(profile('win32')).toContain('"~/.ssh"="deny"')
   expect(codexHomeRoots('linux')).toHaveLength(1)
   expect(codexHomeRoots('win32')).toEqual([])
+})
+
+test('Claude denies the secret paths by rule only on Windows, where it has no sandbox', () => {
+  const rules = claudeSecretRules('win32').permissions?.deny
+  expect(rules).toContain('Read(~/.ssh/**)')
+  expect(rules).toContain('Read(~/.codex/auth.json)')
+  expect(claudeSecretRules('darwin')).toEqual({})
 })
 
 test('task sandboxes share Claude secret paths except for OpenCode authentication', () => {

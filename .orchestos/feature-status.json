@@ -100,10 +100,10 @@
       "closedDate": null
     },
     {
-      "id": "WIN.25",
+      "id": "WIN.27",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "7. Ahora: Windows y el ERP (Carlos, 2026-12-29)",
-      "title": "En Windows, una tarea de Claude puede leer los secretos del home",
+      "title": "Las pruebas que quedan rojas en Windows son fixtures de Unix",
       "status": "open",
       "closedDate": null
     }

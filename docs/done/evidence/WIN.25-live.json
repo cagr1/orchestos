@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "win.25",
+  "command": "bun run scripts/live/win25-secretos.ts",
+  "exitCode": 0,
+  "startedAt": "2026-12-29T16:51:30.005Z",
+  "finishedAt": "2026-12-29T16:51:38.196Z",
+  "head": "7b6f3a893c0ac4827b5fd9dc8646157f2743f7dc",
+  "runsExported": 0
+}

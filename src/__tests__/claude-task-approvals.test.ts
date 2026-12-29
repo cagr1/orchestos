@@ -20,6 +20,7 @@ import {
   buildClaudeArgs,
   buildClaudeArgsDisplay,
   CLAUDE_TASK_SETTINGS,
+  claudeSecretRules,
 } from '../run/executors/external.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'claude-approval-'))
@@ -300,7 +301,7 @@ test('full arguments allow shell and edits; manual modes expose native tools and
     expect(args).not.toContain('--disallowedTools')
     const settings = JSON.parse(flag('--settings')!)
     expect(settings.sandbox).toEqual(JSON.parse(CLAUDE_TASK_SETTINGS).sandbox)
-    expect(settings).not.toHaveProperty('permissions')
+    expect(settings.permissions).toEqual(claudeSecretRules().permissions)
     expect(settings.hooks.PreToolUse[0].matcher).toBe('*')
     expect(args).not.toContain('--restricted')
     expect(args).not.toContain('--strict-mcp-config')
