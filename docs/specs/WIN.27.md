@@ -1,35 +1,19 @@
-# WIN.27 — Fixtures de Unix en las pruebas, en Windows
+# WIN.27 — Segunda vuelta de la lista A
 
-Meta medible: cada archivo de la lista A pasa con `bun test ./<archivo>` en Windows. Debe quedar igual: qué comprueba cada prueba en Mac/Linux.
-Medido el 2026-12-29: 18 archivos rojos. Lista B se diagnostica aparte; no la toques.
+Meta: estos archivos pasan en Windows y en Mac/Linux comprueban lo mismo. Causas medidas fuera del sandbox por el cerebro. En tu sandbox las pruebas con git/worktrees fallan por permisos: no es señal, no las persigas.
+Otro ejecutor trabaja con `docs/specs/WIN.27-B.md`: no toques sus archivos.
 
-## Lista A (todos, uno por uno, hasta el último)
-- `scripts/nightly-ui-gates.test.ts`: 1 fallo, "archives result and captures": rutas con `/` fijo.
-- `scripts/session-status.test.ts`: 2 fallos, `ENOTDIR` al crear una carpeta llamada `C:-Users-…`; `:` no se admite en nombres de Windows. Ver primero cómo nombra Claude esa carpeta (`~/.claude/projects/E--Carlos-…`: `:` y separadores pasan a `-`). Si la función de `scripts/session-status.ts` calcula mal el nombre en Windows, es fallo de producto: repórtalo, no lo escondas en la prueba.
-- `src/__tests__/harness-scenarios.test.ts`: 1 fallo, `toEqual`.
-- `src/__tests__/harness-evidence.test.ts`: 1 fallo, "VER.1.1", `toContain`.
-- `src/__tests__/model-roles-config.test.ts`: 1 fallo, "persists roleChoice".
-- `src/__tests__/sandbox-setup.test.ts`: 1 fallo; el fixture usa la carpeta `spaced ` (espacio final), que Windows no admite.
-- `src/__tests__/turn-checkpoints.test.ts`: 1 fallo, "undoes and redoes byte for byte": nombres que Windows no admite.
-- `src/__tests__/harness-worktree-resume.test.ts`: `new URL(…).pathname` da `/E:/…%20…`; usar `fileURLToPath`. Después no termina: comprobar que cierra.
-- `src/run/dotnet.test.ts`: 1 fallo, `toEndWith` con `/` fijo.
-- `tests/hooks/startup-guard.test.ts`: 1 fallo, "omite skills de plugins sincronizados deshabilitados".
-- `src/dashboard/dev-processes.test.ts`: 4 fallos. `$PWD`/`echo` de Unix en PowerShell, `ENOTDIR` que en Windows es `ENOENT`, y `sh -c` en USO.105. Un comando equivalente por plataforma; se sigue comprobando lo mismo.
+1. `src/__tests__/turn-checkpoints.test.ts` — RECHAZADO: saltaste entera "undoes and redoes byte for byte". Vuelve a la versión de HEAD (sin reindentar) y quita en win32 solo los nombres inválidos (salto de línea, `*`, `:`…) y sus asserts. Texto, binario, borrado, creado y rehacer se siguen comprobando en Windows.
+2. `src/__tests__/harness-scenarios.test.ts:190` — `path.split('/').at(-1)` → `basename(path)`.
+3. `src/__tests__/harness-evidence.test.ts:287` — comparar con el tramo armado con `join('verify','local','f3-3-evidence','1')`.
+4. `src/dashboard/dev-processes.test.ts`:
+   - ~:415 el proceso debe imprimir su carpeta: que el comando la imprima con node (`process.cwd()`) y comparar; PowerShell no conoce `$PWD` como texto dentro del comando actual.
+   - ~:478 PowerShell devuelve 1 por un programa que sale con 3: usar `node -e "console.log('port taken')"; exit 3`.
+   - ~:599 el comando usa `--port`: poner `-p 5173` y dejar los asserts `-p 5175`/`-p 5173` como estaban en HEAD.
+5. Fallos reales en scripts nuestros (AUTORIZADO tocar estas líneas):
+   - `scripts/session-status.ts:620`: la clave de Claude cambia también `:` por `-` (`C:\Users` → `C--Users`).
+   - `scripts/nightly-ui-gates.ts:~167`: `startsWith(`${root}/`)` → `sep` de node:path.
+   - `.claude/hooks/startup-guard.js`: no reconoce en Windows las skills de plugins sincronizados desactivados (`frontend-design@synced: false`) y las avisa igual. Hallar la comparación con `/` y normalizar la ruta. Si el hook tiene copia o gate de sincronía, mantenerla igual.
 
-## Cómo
-- Rutas: comparar con `join`/`basename`/`delimiter` de node:path.
-- CLIs falsos: `createTestExecutable` (`src/__tests__/helpers/test-executable.ts`).
-- Lo que Windows no tiene (SIGTERM ignorable, 0600, enlaces sin privilegio, nombres con salto de línea, `*`, `:` o espacio final): separar ese caso y `test.skipIf(process.platform === 'win32')` solo ahí, con el motivo en una línea. El resto de la prueba sigue corriendo en Windows.
-- EBUSY al borrar temporales: cerrar lo abierto o `maxRetries`/`retryDelay`.
-- Si una prueba se cuelga (Bun 1.3.14 en Windows): `AbortSignal.timeout` o un temporizador con `unref()` no despierta si nada más mantiene vivo el proceso; `await expect(p).resolves` no vuelve si `p` encadena temporizadores: usar `expect(await p)`.
-
-## No tocar
-Código de producto (nada fuera de `*.test.ts` y helpers de prueba), umbrales, tiempos límite, `PLAN.md`, `NEXT.md`. No hacer commit.
-Si el fallo es real de producto en Windows, deja la prueba roja y repórtalo con archivo:línea.
-
-## Verificar
-Cada archivo tocado con `bun test ./<archivo>` (sin `--coverage=false`: rompe con este bunfig), como mucho 2 a la vez; `bun run typecheck`; `bunx biome check <archivos>`.
-Reportar por archivo: arreglado, saltado (caso y motivo) o rojo (causa). Si el sandbox impide correr uno, decirlo; no darlo por verde.
-
-## Lista B (en diagnóstico, no tocar)
-`aud21-task-execution`, `real-rejections`, `chat-r5-reliability`, `chat-sessions`, `opencode-task-approvals`, `mcp/server`, `tasks-stop`.
+No tocar nada más: ni producto en `src/`, ni umbrales, tiempos límite, `PLAN.md`, `NEXT.md`. No hacer commit.
+Verificar: `bun test ./<archivo>` (nunca `--coverage=false`), uno a la vez; `bun run typecheck`; `bunx biome check <archivos>`. Reportar por archivo; lo que el sandbox impida, decirlo.
