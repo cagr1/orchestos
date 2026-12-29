@@ -288,3 +288,5 @@ Ejecutado por: gpt-6-luna y Codex · Spec: docs/specs/WIN.19.md
   el programa; si no puede, se detiene con un mensaje que dice cómo arreglarlo. No visto en vivo: cubierto por `generic-cli` (9/9) y `process-tree` (5/5) en Windows.
 - [x] **WIN.29 — Los servidores de desarrollo no arrancaban en Windows.** (2026-12-29) PowerShell 5.1 no entiende `&&` (`npm install && npm run dev`) y de fábrica bloquea `npm.ps1`.
   Medido en vivo: antes, salida 1 y sin URL; ahora `npm` y `bun` instalan, arrancan y responden. Revisado por `qa` (Codex), hallazgos corregidos.
+- [x] **WIN.30 — Ollama no aparecía en Providers ni se detectaba si arrancaba después.** (Carlos, 2026-12-29: "debe detectarlo automáticamente") Fila propia en Providers y redetección
+  al volver a la ventana, también en el compositor del chat. Visto en vivo en un dashboard de prueba: apagado (simulado) → encendido con el Ollama real, sin recargar.

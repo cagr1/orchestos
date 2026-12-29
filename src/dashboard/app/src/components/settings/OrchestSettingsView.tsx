@@ -108,6 +108,7 @@ import {
   usesApiExecutor,
 } from '../../api/settings'
 import { isTaskRunnable } from '../../api/tasks'
+import { useLocalProviderOnFocus } from '../../hooks/useLocalProviderOnFocus'
 import { useUserProfile } from '../../hooks/useUserProfile'
 import type {
   InstinctItem,
@@ -1065,6 +1066,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
     }
   }
   const [localProvider, setLocalProvider] = useState<LocalProviderResponse | null>(null)
+  useLocalProviderOnFocus(setLocalProvider)
   const [executorModes, setExecutorModes] = useState<ExecutorModesResponse | null>(null)
   const [usage, setUsage] = useState<UsageResponse | null>(null)
   const [usageLoading, setUsageLoading] = useState(true)
@@ -1151,7 +1153,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   const refreshProviders = async () => {
     setProviderRefreshing(true)
     try {
-      const result = await getProviders(true, configProjectId)
+      const [result, local] = await Promise.all([
+        getProviders(true, configProjectId),
+        getLocalProvider(),
+      ])
+      setLocalProvider(local)
       setProviders(result.providers)
       setCliCatalog(result.catalog ?? [])
       setProviderUpdatedAt(Date.now())
@@ -2859,7 +2865,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
             {!providersLoading && !providerError && (
               <>
                 <SettingsGroup
-                  title={`${language === 'es' ? 'Instalados' : 'Installed'} (${providers.filter((cli) => cli.installed).length})`}
+                  title={`${language === 'es' ? 'Instalados' : 'Installed'} (${providers.filter((cli) => cli.installed).length + (localProvider?.available ? 1 : 0)})`}
                 >
                   {providers
                     .filter((cli) => cli.installed)
@@ -2995,8 +3001,56 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                           )}
                       </div>
                     ))}
+                  {localProvider?.available && (
+                    <div data-provider-id="local" data-provider-installed="true">
+                      <SettingsRow
+                        label={
+                          <span className="flex items-center gap-2">
+                            <ProviderLogo id="ollama" className="size-5" />
+                            Ollama
+                          </span>
+                        }
+                        description={
+                          <span className="inline-flex items-center gap-1.5">
+                            <span aria-hidden className="size-1.5 rounded-full bg-emerald-500" />
+                            Local · {localProvider.models.length}{' '}
+                            {language === 'es' ? 'modelo' : 'model'}
+                            {localProvider.models.length === 1 ? '' : 's'}
+                          </span>
+                        }
+                      />
+                    </div>
+                  )}
                 </SettingsGroup>
                 <SettingsGroup title={language === 'es' ? 'No encontrados' : 'Not found'}>
+                  {localProvider && !localProvider.available && (
+                    <div
+                      data-provider-id="local"
+                      data-provider-installed="false"
+                      className="opacity-60"
+                    >
+                      <SettingsRow
+                        label={
+                          <span className="flex items-center gap-2">
+                            <ProviderLogo id="ollama" className="size-5" />
+                            Ollama
+                          </span>
+                        }
+                        description={
+                          language === 'es' ? 'Apagado o sin modelos' : 'Not running or no models'
+                        }
+                      >
+                        <a
+                          className="text-xs text-app-muted hover:text-app underline"
+                          href="https://ollama.com/download"
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {language === 'es' ? 'Cómo instalar' : 'How to install'}
+                        </a>
+                      </SettingsRow>
+                    </div>
+                  )}
                   {providers
                     .filter(
                       (cli) => !cli.installed && !customClis.some((custom) => custom.id === cli.id),

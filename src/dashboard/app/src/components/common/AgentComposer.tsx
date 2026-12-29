@@ -32,6 +32,7 @@ import {
 } from '../../api/chat'
 import { findExplorerFiles } from '../../api/explorer'
 import { getLocalProvider } from '../../api/settings'
+import { useLocalProviderOnFocus } from '../../hooks/useLocalProviderOnFocus'
 import {
   type ComposerMessageContext,
   cancelQueuedChatMessage,
@@ -641,6 +642,15 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
     if (isShellMode) dictation.cancel()
   }, [isShellMode, dictation])
 
+  const localModelIds = useRef<string | null>(null)
+  const [localRevision, setLocalRevision] = useState(0)
+  useLocalProviderOnFocus((local) => {
+    const ids = local.models.map((model) => model.id).join('\n')
+    if (localModelIds.current !== null && ids !== localModelIds.current)
+      setLocalRevision((revision) => revision + 1)
+  })
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: localRevision relee los modelos cuando Ollama cambia.
   useEffect(() => {
     let disposed = false
     void Promise.all([
@@ -651,6 +661,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
         .catch(() => []),
     ]).then(([models, cliCatalogs, localModels]) => {
       if (disposed) return
+      localModelIds.current = localModels.map((model) => model.id).join('\n')
       const detected: CliConfig[] = cliCatalogs
         .filter((catalog) => catalog.chat && catalog.installed)
         .map((catalog) => ({
@@ -699,7 +710,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
     return () => {
       disposed = true
     }
-  }, [lockedCli, defaultCli, useCliDefaultModel])
+  }, [lockedCli, defaultCli, useCliDefaultModel, localRevision])
 
   // Sync model if CLI changes and model is not in list
   useEffect(() => {
