@@ -17,7 +17,7 @@ El agente prueba su trabajo, pero quien decide no ve esa prueba.
 | Los fallos reales entran en CI (p. 48-49) | Hecho | 59/60 con agente y juez simulados |
 | Analizar errores reales; anotar el primer fallo (p. 8-9) | A medias | CUPO.1.9.3 |
 | Un falso positivo que bloquea es un bug de producción (p. 52) | A medias | CUPO.1.9.6 |
-| Código antes que juez para lo objetivo (p. 23-24) | A medias | CUPO.1.9.4 |
+| Código antes que juez para lo objetivo (p. 23-24) | Hecho 12-28: 2 objetivos de 22 llegan al juez | — |
 | Error más común: un juez que busca demasiadas cosas a la vez (p. 28) | A medias | CUPO.1.9.5 |
 | Validar el juez contra etiquetas humanas: TPR y TNR (p. 26-27) | Falta | CUPO.1.9.1 |
 | Agentes: primero éxito de punta a punta, luego por paso; matriz de transición (p. 60-61) | Hecho 12-28: 30 de 60 fallan en el juez | — |

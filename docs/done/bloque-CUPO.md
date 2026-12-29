@@ -58,3 +58,10 @@
   7 al unir con la rama y 3 antes. Desde el 12-21, 8 de 11 en el juez. Decide: lo siguiente es medir al juez con las marcas de Carlos.
   Evidencia: `docs/done/evidence/CUPO.1/donde-fallan-2026-12-28.md`. Sin cubrir: ninguna corrida es posterior a los arreglos del 12-27.
   Ejecutado por: claude-opus-5-6
+- [x] **CUPO.1.9.4 — Lo objetivo lo decide el código.** (Cerrado 2026-12-28)
+  En Tasks, desde los criterios tipados llegan al juez 22 de 69: 2 objetivos, 11 mixtos y 9 de opinión (antes, 29 de 29). `create_task` avisa ahora de que
+  la consola y el desborde ya los comprueba el código: esos criterios pasaron de 3 de 3 pedidos a 0 de 6. Pedir "un hecho por criterio" se probó y empeora.
+  En el chat, `check_result` (12-28). Evidencia: `docs/done/evidence/CUPO.1.9.4/criterios-2026-12-28.md`.
+  No visto en vivo: probado con Opus sobre pedidos guardados, sin un turno en el dashboard.
+  Sin delegación: una frase en un archivo.
+  Ejecutado por: claude-opus-5-6
