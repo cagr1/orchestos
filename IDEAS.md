@@ -61,3 +61,5 @@ Code, harness liviano). Detalle de cada una (`#N`): `docs/done/ideas-2026-07.md`
 - **Conectores de Codex en el chat de solo lectura** — verificar si pueden escribir afuera desde ese modo; si sí,
   desactivarlos ahí. (#78)
 - **Arranque lento en worktrees** — `bun run next` tarda unos 14 s en un worktree (12-28), ya antes de CUPO.1.6; sin diagnosticar.
+
+- **Ollama URL sin efecto** (2026-12-29): Settings guarda `OLLAMA_HOST`, pero `llm/clients.ts`, `handlers/setup.ts` y `handlers/tasks.ts` consultan siempre `localhost:11434`. Usar el valor o quitar el campo.

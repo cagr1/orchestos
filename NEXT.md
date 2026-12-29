@@ -1,4 +1,4 @@
-# NEXT — Lo general en la Mac; Windows cerrado salvo pruebas
+# NEXT — Lo general en la Mac; Windows cerrado
 
 Este archivo fija el lote y su orden; `PLAN.md` es el catálogo; reglas en `AGENTS.md`; lo cerrado en `docs/done/`
 y git. El arranque (`bun run next`) carga solo Rumbo, Orden y Decisiones, hasta 4.000 caracteres: no se añade historia aquí.
@@ -7,7 +7,7 @@ Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`. Vers
 ## Rumbo
 **SIGUE, en la Mac: CUPO.1.9.10 y CUPO.1.9.11**, lo que enseñó la primera tarea del ERP (Carlos, 12-29: lo general se resuelve allí; "ya no quiero hacer páginas web"). En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODUCT.md`.
 Cerrado 12-28: CUPO.1.2 (`c901f414`), 1.3 y 1.5 (`41b476e9`), 1.9.9 (`4e65bda2`, `9c8b1115`), 1.8 (`f934ca9c`, `1549b713`), 1.6 (`f4799291`), 1.9.2 (`a2e18696`), 1.9.4 (`1414862d`), 1.9.1 (`c134ea1d`), 1.9.5 y 1.9.6 (`8d3ef550`). 12-29: 1.9.8.
-Cerrado 12-29 en el PC Windows de Carlos: WIN.1, 6, 6d, 20, 22, 23 (`608f4d4a`), 24 (`7e288b98`), 25 y 26 (`cfb2af9f`), 11 y 28 (`6654235b`), 29 (servidores de desarrollo), 30 (Ollama en Providers) 31 y 32 (Deshacer), 27 y 7 (pruebas). Chat, edición, tareas y Undo funcionan.
+Windows cerrado 12-29, sin ítems abiertos: hoy WIN.29 (`8b8efff2`), 30 (`814da4b1`), 31 (`69d80f0b`), 32, 27 y 7 (`ec598383`); lo anterior y los límites conocidos, en `docs/done/bloque-WIN.md`. En la Mac: `git pull --rebase` antes de empezar; WIN.31 y 32 tocan Undo (`src/chat/turn-checkpoints.ts`), sin probar allí en vivo.
 - Nada nuevo hasta cerrar `PLAN.md` (12-16): solo entra lo que nace de un ítem en curso o una regresión; lo demás, a `IDEAS.md`.
 - Debe servir para cualquier lenguaje, no solo .NET.
 - Sin límite de cupo por tarea: se evita gastar en repetir. Antes de algo caro (corridas largas, imágenes, portfolios, Astra), decir el gasto y esperar el sí.
@@ -24,8 +24,6 @@ Cerrado 12-29 en el PC Windows de Carlos: WIN.1, 6, 6d, 20, 22, 23 (`608f4d4a`),
 2027-01-03, fin de la promo 2x: avisar a Carlos y revertir `~/.agent-method/roster.conf`.
 
 ## Decisiones pendientes
-- **Codex en Windows** escribe solo en el proyecto y en temporales, no en todo el home como en Mac: con el home se cuelga. Carlos dijo sí el 12-29: se queda así.
-- **Permisos en su PC Windows:** quitados el 12-29 en `Documents`, `Desktop` y `.claude`, con su sí. El mismo permiso de modificar sigue en casi todo el resto del perfil (`AppData`, `Downloads`, `.gitconfig`…). Quitarlo ahí: falta su sí.
 - **Pantalla cuando el chat trabaja sin tarea:** se le enseña a Carlos antes de tocarla.
 - **Aviso "OrchestOS … available":** tapa controles del Browser; propuesto abajo a la izquierda. Falta su sí.
 - **`delegate` exige `Referencias:`** (investigar afuera primero): falta su sí.
