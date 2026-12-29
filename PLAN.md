@@ -29,8 +29,9 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     Referencia: PDF de evals de Hamel Husain (Carlos, 12-27); la tabla punto por punto está en el spec.
     **Hecho:** pasos 1–4, banco de 60 rechazos, el juez recibe evidencia y aún puede devolver trabajo (59/60, agente y juez simulados).
     **Hecho:** paso 5, texto: el chat hace el trabajo; la tarea es la excepción (`279c02f4`).
-    Orden (Carlos, 12-28): núcleo en Mac primero, el piloto (CUPO.1.9.7) al final con Windows. Detalle en `NEXT.md`.
-    - [ ] **CUPO.1.9.3 — 30 fallos reales revisados por Carlos.** (PDF p. 8-9) Lleva 9; se anota el primer fallo de cada uno, no la causa que suponga el agente.
+    Orden (Carlos, 12-29): Windows y el piloto en el ERP (CUPO.1.9.7) van ahora. Detalle en `NEXT.md`.
+    - [ ] **CUPO.1.9.3 — Fallos reales, anotados cuando ocurren.** (PDF p. 8-9) Lleva 9 revisados. Carlos, 12-29: los viejos no se rescatan (muchos textos eran pruebas del agente);
+      el resto sale del piloto del ERP, con el primer fallo de cada caso, no la causa que suponga el agente.
     - [ ] **CUPO.1.9.7 — Tareas reales de Carlos contra la línea base.** 5 de 19 a la primera, 78 % del tiempo en intentos fallidos. Con esto se cierra CUPO.1.9.
 
 ### Método — antes de NORTE.2.16 (Carlos, 2026-12-23, excepción al alcance)
@@ -53,7 +54,7 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 5. En vivo con Carlos
 
-- [ ] **NORTE.2 — Una web desde cero, codo a codo.** Sesión real con Carlos, proyecto nuevo (no copia): primera
+- [ ] **NORTE.2 — Una web desde cero, codo a codo.** (Aparcado, Carlos 12-29: la prueba real es el ERP.) Sesión real con Carlos, proyecto nuevo (no copia): primera
   versión en < 15 min; cada vuelta señalar → cambio visible en < 2 min. Se mide en vivo; NORTE.1 queda retirado.
   **Es la prueba final del plan, no lo reemplaza (Carlos 12-22):** antes se cierra todo lo de arriba, en su orden. Se aprueba con esta lista
   (propuesta, falta el sí de Carlos), los nueve en la misma corrida: (1) tras el pedido y las preguntas iniciales, Carlos no interviene;
@@ -119,7 +120,7 @@ Al descongelar, cada uno se revisa contra el norte antes de tomarse (Carlos, 202
 - [ ] **LRN.3.2 — Un fix de producto manda su lección a `review`.** (2026-12-03) Pedido en LRN.3 y cerrado sin hacerlo
   ni preguntar a Carlos.
 
-### 7. Al final: Windows y el ERP (Carlos, 2026-12-28)
+### 7. Ahora: Windows y el ERP (Carlos, 2026-12-29)
 
 - [ ] **USO.91 — La suite tarda 6 min; objetivo: segundos al trabajar y ~1 min completa.** (Carlos, 12-11: "los tests
   se llevan la mayor parte del tiempo, no el producto") Medido 12-11 (`bun test --reporter=junit`, serial): 367

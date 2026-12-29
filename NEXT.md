@@ -5,19 +5,19 @@ y git. El arranque (`bun run next`) carga solo Rumbo, Orden y Decisiones, hasta 
 Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`. Versión anterior: `docs/done/next-hasta-2026-12-28.md`.
 
 ## Rumbo
-**SIGUE, con Carlos: CUPO.1.9.3.** El juez ya da hallazgos y no suspende; falta verlo en tareas reales de Carlos. Primero se cierra todo el núcleo en Mac; Windows y el ERP van al final (Carlos, 12-28). Intención: `PRODUCT.md`.
+**SIGUE: WIN.1 en Windows y luego el piloto en el ERP** (Carlos, 12-29: "ya no quiero hacer páginas web"; el módulo del ERP es la prueba real: back, base de datos, seguridad, principios). Sustituye el orden del 12-28. El juez ya da hallazgos y no suspende; falta verlo en trabajo real de Carlos. Intención: `PRODUCT.md`.
 Cerrado 12-28: CUPO.1.2 (`c901f414`), 1.3 y 1.5 (`41b476e9`), 1.9.9 (`4e65bda2`, `9c8b1115`), 1.8 (`f934ca9c`, `1549b713`), 1.6 (`f4799291`), 1.9.2 (`a2e18696`), 1.9.4 (`1414862d`), 1.9.1 (`c134ea1d`), 1.9.5 y 1.9.6 (`8d3ef550`). 12-29: 1.9.8.
 - Nada nuevo hasta cerrar `PLAN.md` (12-16): solo entra lo que nace de un ítem en curso o una regresión; lo demás, a `IDEAS.md`.
 - Debe servir para cualquier lenguaje, no solo .NET.
 - Sin límite de cupo por tarea: se evita gastar en repetir. Antes de algo caro (corridas largas, imágenes, portfolios, Astra), decir el gasto y esperar el sí.
 - Antes de cada punto, consultar documentación primaria vigente y anotar fuente, decisión y contraprueba en el spec.
-- Las webs de prueba las hace Carlos. Bajar tiempos sigue aparcado hasta que él lo pida.
+- Bajar tiempos sigue aparcado hasta que él lo pida.
 
 ## Orden del lote
-1. **Con Carlos, CUPO.1.9.3:** revisar fallos reales (9 de 30); ayudan los que no sean fotos.
-2. **Con Carlos, NORTE.2.21 y NORTE.2:** dirección visual y la web desde cero. Después se remide VER.6.2.
-3. **Tras NORTE.2:** NORTE.2.16, USO.79, USO.77, USO.69, LRN.1 y LRN.3.2; cada uno se revisa contra el rumbo antes de tomarlo.
-4. **Al final, Windows:** WIN.6d, WIN.1 y el resto de WIN; luego el piloto del ERP (CUPO.1.9.7), que cierra CUPO.1.
+1. **WIN.1:** remedir Windows (`windows-smoke`, corrida 52537202623; la anterior es del 11-16) y arreglar lo que impida trabajar.
+2. **WIN.6d:** Claude y OpenCode instalados por npm arrancan tareas en Windows. El resto de WIN, solo si estorba al ERP.
+3. **Con Carlos, CUPO.1.9.7:** una parte real de un módulo del ERP, en una copia. Cada fallo se anota al ocurrir (CUPO.1.9.3). Cierra CUPO.1.
+4. **Aparcado hasta el ERP:** NORTE.2.21, NORTE.2, NORTE.2.16, USO.79, USO.77, USO.69, LRN.1 y LRN.3.2; se revisan con lo que enseñe el ERP.
 
 **Con fecha:** 2026-12-30, PROC.7.1 (`bun run method:report`; dos falsas alarmas anotadas: el candado frenó un script que solo escribía en `/tmp`, y `plan-gate` pide borrar un spec que nunca se commiteó o no existió, CUPO.1.8 y 1.6).
 2027-01-03, fin de la promo 2x: avisar a Carlos y revertir `~/.agent-method/roster.conf`.

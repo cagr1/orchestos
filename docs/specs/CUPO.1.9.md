@@ -15,7 +15,7 @@ El agente prueba su trabajo, pero quien decide no ve esa prueba.
 | Casi nunca usar un juez LLM como bloqueo síncrono (p. 53) | Hecho 12-28 | Devuelve una vez; después anota. Lo grave pausa |
 | Falta de contexto, causa habitual de desacuerdo del juez (p. 28, 30) | Hecho | — |
 | Los fallos reales entran en CI (p. 48-49) | Hecho | 59/60 con agente y juez simulados |
-| Analizar errores reales; anotar el primer fallo (p. 8-9) | A medias | CUPO.1.9.3 |
+| Analizar errores reales; anotar el primer fallo (p. 8-9) | A medias: 9 revisados; el resto, en el piloto del ERP (12-29) | CUPO.1.9.3 |
 | Un falso positivo que bloquea es un bug de producción (p. 52) | Hecho 12-28: una vuelta y nota; solo pausa lo grave | — |
 | Código antes que juez para lo objetivo (p. 23-24) | Hecho 12-28: 2 objetivos de 22 llegan al juez | — |
 | Error más común: un juez que busca demasiadas cosas a la vez (p. 28) | Decidido 12-28: un juez, acierta 13 de 15 | — |
