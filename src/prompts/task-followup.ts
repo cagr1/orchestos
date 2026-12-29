@@ -59,8 +59,9 @@ function repeatedStop(taskId: string, stopped: { user_only?: boolean; judge?: tr
     ]
   if (stopped.judge)
     return [
-      `Task ${JSON.stringify(taskId)} stopped: the reviewer still objects or the agent says it cannot fix it.`,
-      'Find the cause and choose ONE: relaunch with run_task passing cause and a new_method limited to what fails; accept the work with run_task passing accept_work true and cause if the reviewer is wrong; or ask the user one question.',
+      `Task ${JSON.stringify(taskId)} stopped: the reviewer still sees a serious problem (access, secrets, personal data, payments or data loss).`,
+      'If a test can show it, relaunch with run_task passing cause and a new_method that first writes that failing test and then fixes only that. If not, ask the user one question.',
+      'Accepting the work as it is (run_task with accept_work true and cause) is the user’s decision: only after they say so.',
       'Do not redo the whole task or lower what the user asked for.',
     ]
   return [

@@ -5,8 +5,8 @@ y git. El arranque (`bun run next`) carga solo Rumbo, Orden y Decisiones, hasta 
 Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`. Versión anterior: `docs/done/next-hasta-2026-12-28.md`.
 
 ## Rumbo
-**SIGUE: CUPO.1.9.5 y 1.9.6, con el GO de Carlos.** El juez acertó 13 de 15; lo que falla es que un criterio tire todo el trabajo. La mitad de los fallos (30 de 60) está en el juez. Primero se cierra todo el núcleo en Mac; Windows y el ERP van al final (Carlos, 12-28). Intención: `PRODUCT.md`.
-Cerrado 12-28: CUPO.1.2 (`c901f414`), 1.3 y 1.5 (`41b476e9`), 1.9.9 (`4e65bda2`, `9c8b1115`), 1.8 (`f934ca9c`, `1549b713`), 1.6 (`f4799291`), 1.9.2 (`a2e18696`), 1.9.4 (`1414862d`) y 1.9.1.
+**SIGUE: CUPO.1.9.8.** El juez ya da hallazgos y no suspende; falta verlo en tareas reales de Carlos. Primero se cierra todo el núcleo en Mac; Windows y el ERP van al final (Carlos, 12-28). Intención: `PRODUCT.md`.
+Cerrado 12-28: CUPO.1.2 (`c901f414`), 1.3 y 1.5 (`41b476e9`), 1.9.9 (`4e65bda2`, `9c8b1115`), 1.8 (`f934ca9c`, `1549b713`), 1.6 (`f4799291`), 1.9.2 (`a2e18696`), 1.9.4 (`1414862d`), 1.9.1 (`c134ea1d`), 1.9.5 y 1.9.6.
 - Nada nuevo hasta cerrar `PLAN.md` (12-16): solo entra lo que nace de un ítem en curso o una regresión; lo demás, a `IDEAS.md`.
 - Debe servir para cualquier lenguaje, no solo .NET.
 - Sin límite de cupo por tarea: se evita gastar en repetir. Antes de algo caro (corridas largas, imágenes, portfolios, Astra), decir el gasto y esperar el sí.
@@ -14,8 +14,8 @@ Cerrado 12-28: CUPO.1.2 (`c901f414`), 1.3 y 1.5 (`41b476e9`), 1.9.9 (`4e65bda2`,
 - Las webs de prueba las hace Carlos. Bajar tiempos sigue aparcado hasta que él lo pida.
 
 ## Orden del lote
-1. **CUPO.1.9.5 y 1.9.6:** el juez da hallazgos y no suspende. Con Carlos, 1.9.3: revisar fallos reales (9 de 30).
-2. **CUPO.1.9.8:** aviso si dos chats editan a la vez (0 casos observados; el último del bloque).
+1. **CUPO.1.9.8:** aviso si dos chats editan a la vez (0 casos observados).
+2. **Con Carlos, CUPO.1.9.3:** revisar fallos reales (9 de 30); ayudan los que no sean fotos.
 3. **Con Carlos, NORTE.2.21 y NORTE.2:** dirección visual y la web desde cero. Después se remide VER.6.2.
 4. **Tras NORTE.2:** NORTE.2.16, USO.79, USO.77, USO.69, LRN.1 y LRN.3.2; cada uno se revisa contra el rumbo antes de tomarlo.
 5. **Al final, Windows:** WIN.6d, WIN.1 y el resto de WIN; luego el piloto del ERP (CUPO.1.9.7), que cierra CUPO.1.
@@ -24,7 +24,6 @@ Cerrado 12-28: CUPO.1.2 (`c901f414`), 1.3 y 1.5 (`41b476e9`), 1.9.9 (`4e65bda2`,
 2027-01-03, fin de la promo 2x: avisar a Carlos y revertir `~/.agent-method/roster.conf`.
 
 ## Decisiones pendientes
-- **CUPO.1.9.5 y 1.9.6:** falta el GO de Carlos a pasar el juez a revisor.
 - **Pantalla cuando el chat trabaja sin tarea:** se le enseña a Carlos antes de tocarla.
 - **Aviso "OrchestOS … available":** tapa controles del Browser; propuesto abajo a la izquierda. Falta su sí.
 - **`delegate` exige `Referencias:`** (investigar afuera primero): falta su sí.

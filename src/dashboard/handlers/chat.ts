@@ -250,7 +250,7 @@ export async function requestTaskRun(
       return {
         error: `run_task: accept_work only applies to a task stopped by the reviewer; task ${task.id} was not`,
       }
-    if (automatic && stopped.user_only)
+    if (automatic)
       return { error: `run_task: task ${task.id} waits for the user. Ask them one question` }
     if (!cause)
       return { error: `run_task: task ${task.id} needs cause: say why the reviewer is wrong` }

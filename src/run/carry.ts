@@ -16,6 +16,7 @@ const Judged = z.array(
     evidence: z.object({ file: z.string(), excerpt: z.string() }).optional(),
     done_when: z.string().optional(),
     design: z.literal(true).optional(),
+    serious: z.literal(true).optional(),
     carried: z.literal(true).optional(),
     outside: z.literal(true).optional(),
   }),

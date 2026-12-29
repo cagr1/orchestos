@@ -59,6 +59,7 @@ const Criteria = z.array(
     reason: z.string().optional(),
     done_when: z.string().optional(),
     design: z.boolean().optional(),
+    serious: z.boolean().optional(),
     evidence: z.object({ source: z.string().optional() }).optional(),
   }),
 )
@@ -124,7 +125,9 @@ export function rejectionPoints(run: RepetitionRun): RejectionPoint[] {
   if (run.status === 'done' || !isVerdict(run)) return []
   const fallback = run.qa_reason ?? run.result ?? ''
   const points: RejectionPoint[] = []
-  for (const criterion of read(Criteria, run.qa_criteria_json) ?? []) {
+  const criteria = read(Criteria, run.qa_criteria_json) ?? []
+  // The first point names the stop, and a serious one is what stopped it.
+  for (const criterion of criteria.toSorted((a, b) => Number(!!b.serious) - Number(!!a.serious))) {
     // El criterio de un comando ya cuenta por su check, que sí distingue un error nuevo.
     if (criterion.pass !== false || criterion.design) continue
     if (criterion.evidence?.source === 'check' && criterion.kind !== 'file') continue

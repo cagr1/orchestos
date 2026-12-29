@@ -44,6 +44,8 @@ export interface QACriterionResult {
   done_when?: string
   /** A failed design matter: the user decides it, it is never sent back. */
   design?: true
+  /** It exposes access or data, or loses data: it cannot end as a note. */
+  serious?: true
   /** Approved by an earlier review and its file did not change. */
   carried?: true
   /** The reviewer's objection to something no criterion covers: a gate or the user's request. */
@@ -52,7 +54,7 @@ export interface QACriterionResult {
 
 const OUTSIDE_TEXT = 'Outside the acceptance criteria'
 const ASK_OTHER_FAIL =
-  '\nIf you reject for something outside the acceptance criteria (a gate or the user\'s request), also add "other_fail": "<what is wrong and where>" to the JSON.'
+  '\nIf you reject for something outside the acceptance criteria (a gate or the user\'s request), also add "other_fail": "<what is wrong and where>" to the JSON, plus a top-level "serious": true if it is serious.'
 
 const CHECK_OUTPUT_MAX = 1500
 const REPORT_MAX = 4000
@@ -373,7 +375,10 @@ function parseVerdict(
     return invalid('QA pass must include a reason')
   const v = o.verdict
 
-  const otherFail = typeof o.other_fail === 'string' ? o.other_fail.trim().slice(0, REASON_MAX) : ''
+  // Without criteria a serious rejection has nowhere else to be recorded.
+  const objection =
+    o.other_fail ?? (o.serious === true && v === 'fail' && !expectedCriteria.length ? reason : '')
+  const otherFail = typeof objection === 'string' ? objection.trim().slice(0, REASON_MAX) : ''
   const outside: QACriterionResult[] = otherFail
     ? [
         {
@@ -383,6 +388,7 @@ function parseVerdict(
           pass: false,
           reason: otherFail,
           outside: true,
+          ...(o.serious === true ? { serious: true as const } : {}),
         },
       ]
     : []
@@ -487,6 +493,8 @@ function parseVerdict(
     const namedImage = typeof rawEvidence?.file === 'string' ? rawEvidence.file.trim() : ''
     const seenInImage =
       screenshots.includes(shotByName(namedImage) ?? namedImage) || writtenImages.has(namedImage)
+    // What a page looks like is the user's call, whatever the judge says about it.
+    const serious = !pass && cr.serious === true && kind !== 'visual'
     return {
       text: expectedText,
       kind,
@@ -494,7 +502,8 @@ function parseVerdict(
       pass,
       ...(why ? { reason: why } : {}),
       ...(!pass && doneWhen ? { done_when: doneWhen } : {}),
-      ...(!pass && (kind === 'visual' || seenInImage) ? { design: true as const } : {}),
+      ...(serious ? { serious: true as const } : {}),
+      ...(!pass && !serious && (kind === 'visual' || seenInImage) ? { design: true as const } : {}),
       ...(unverified ? { unverified: true } : {}),
       ...(cited && !misquoted && (kind === 'judgment' || evidenceIsReal)
         ? { evidence: cited }

@@ -18,7 +18,6 @@ import { escapeScenarios } from '../db/escapes.ts'
 import { getProject } from '../db/projects.ts'
 import { clearRunSteps, insertRunStep } from '../db/run-steps.ts'
 import { insertRun, listRunsByTaskId, type RunFailureKind } from '../db/runs.ts'
-import { latestTaskLaunch } from '../db/task-launches.ts'
 import type { ContextWarning } from '../hooks/context-monitor.ts'
 import {
   checkContextHealth,
@@ -2089,7 +2088,14 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
         verdict: 'fail',
         returns: true,
         reason: `The agent cannot fix it: ${cannotFix}`,
-        criteria: prior?.criteria,
+        criteria: prior?.criteria.map((criterion) =>
+          criterion.pass || criterion.design
+            ? criterion
+            : {
+                ...criterion,
+                reason: `${criterion.reason ?? criterion.text} · Agent: ${cannotFix}`,
+              },
+        ),
       }
     } else if (!runsReviewer) {
       emitPhase(
@@ -2223,6 +2229,17 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
 
     if (carried.length && qa.invalidResponse === undefined)
       qa.criteria = mergeCarried(forJudge, carried, qa.criteria ?? [])
+    const failedBefore = new Map(
+      (prior?.criteria ?? []).flatMap((c) => (c.pass ? [] : [[c.text, c] as const])),
+    )
+    // Still failing what was serious stays serious even if this review forgot to say so.
+    qa.criteria = qa.criteria?.map((criterion) => {
+      if (criterion.pass || criterion.serious || !failedBefore.get(criterion.text)?.serious)
+        return criterion
+      const { design: _design, ...rest } = criterion
+      qa.returns = true
+      return { ...rest, serious: true }
+    })
 
     const qaModel = qa.model ?? qaJudge?.model ?? ''
     const qaKnownCost =
@@ -2304,18 +2321,16 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
       return all.length ? JSON.stringify(all) : null
     }
 
-    // An objective objection goes to the executor, then to the orchestrator, then it is only a note.
+    // An objective objection goes to the executor once, then it is a note. A serious one never ends as a note.
     const objects = qa.verdict === 'fail' && qa.returns
+    const serious = (qa.criteria ?? []).filter((criterion) => !criterion.pass && criterion.serious)
+    const seriousIsNew = serious.length > 0 && serious.every(({ text }) => !failedBefore.has(text))
     const toExecutor =
       objects &&
       cannotFix === undefined &&
-      !t.review_round &&
+      (!t.review_round || seriousIsNew) &&
       ctx.task.retry_count + 1 < MAX_RETRIES
-    const toBrain =
-      objects &&
-      !toExecutor &&
-      t.review_round !== 2 &&
-      !!latestTaskLaunch(projectRoot, t.id)?.session_id
+    const toBrain = objects && !toExecutor && serious.length > 0
     if (toExecutor || toBrain) {
       const notPassed = (qa.criteria ?? []).filter((criterion) => !criterion.pass)
       const failed = notPassed

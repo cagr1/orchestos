@@ -8,6 +8,7 @@ The "criteria" array must have one entry per criterion, in the same order as giv
 Copy each criterion into "text" EXACTLY as given, without the numbering. Do not paraphrase, duplicate, replace, or omit criteria.
 Every criterion with pass: false MUST have a "reason": what is missing or broken, and where.
 For every criterion with pass: false, add "done_when": what must be seen once it is fixed, at most 300 characters.
+For a failing item that exposes access, secrets, personal data or payments, or loses or corrupts data, add "serious": true. Use it for nothing else.
 For every criterion with pass: true, evidence is REQUIRED: cite a literal excerpt from one of the written files using its relative path.
 A criterion requesting external facts (websites, prices, third-party data, or live behavior) is satisfied if the file addresses it with the fact, or explicitly marks it as unverified and explains why. In the latter case, set unverified: true and pass: true, and cite the literal passage marking the fact as unverified with its reason.
 If you cannot check a criterion (the screenshot shows something else, there is no proof either way), set unverified: true, never pass: false, and say why in "reason".

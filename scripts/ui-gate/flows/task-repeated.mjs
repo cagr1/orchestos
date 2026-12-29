@@ -29,11 +29,11 @@ import { codexEngine } from ${JSON.stringify(resolve('src/run/executors/codex.ts
 import { cliChatAdapterFor } from ${JSON.stringify(resolve('src/run/executors/chat-adapters.ts'))}
 const adapter = cliChatAdapterFor('codex')!
 const reason = 'The photo is still a blurry placeholder'
-adapter.runRole = async (input) => ({ text: JSON.stringify({ verdict: 'fail', reason, criteria: [{ text: ${JSON.stringify(CRITERION)}, pass: false, reason, evidence: { file: JSON.stringify(input).includes('hero.png') ? 'hero.png' : 'out.txt', excerpt: 'draft' } }] }), inputTokens: 0, outputTokens: 0, model: input.model, usd: 0 })
+adapter.runRole = async (input) => ({ text: JSON.stringify({ verdict: 'fail', reason, criteria: [{ text: ${JSON.stringify(CRITERION)}, pass: false, reason, ...(JSON.stringify(input).includes('draft leak') ? { serious: true } : {}), evidence: { file: JSON.stringify(input).includes('hero.png') ? 'hero.png' : 'out.txt', excerpt: 'draft' } }] }), inputTokens: 0, outputTokens: 0, model: input.model, usd: 0 })
 adapter.runTurn = async (input) => ({ text: 'simulated follow-up', inputTokens: 0, outputTokens: 0, model: input.model, usd: 0 })
 codexEngine.run = async (ctx) => {
   appendFileSync(${JSON.stringify(calls)}, ctx.effectiveRoot + '\\n')
-  const draft = ctx.task.id === 'code-task' ? 'draft code' : 'draft'
+  const draft = ctx.task.id === 'code-task' ? 'draft code' : ctx.task.id === 'leak-task' ? 'draft leak' : 'draft'
   writeFileSync(join(ctx.effectiveRoot, 'out.txt'), draft)
   if (ctx.task.id === 'noted-task') writeFileSync(join(ctx.effectiveRoot, 'hero.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'))
   return { files: [{ path: 'out.txt', content: draft }, ...(ctx.task.id === 'noted-task' ? [{ path: 'hero.png', content: '', binary: true }] : [])], inputTokens: 1000, outputTokens: 200, usd: ctx.task.retry_count ? 0.6 : 0.4, iterations: 1, costByIteration: [], log: [], finalText: 'simulated executor completed' }
@@ -85,6 +85,7 @@ codexEngine.run = async (ctx) => {
         { id: 'photo-task', checks: [{ cmd: 'sh check.sh' }] },
         { id: 'noted-task', output: ['out.txt', 'hero.png'] },
         { id: 'code-task' },
+        { id: 'leak-task' },
       ].map((task) => ({
         output: ['out.txt'],
         ...task,
@@ -122,7 +123,7 @@ codexEngine.run = async (ctx) => {
       `
     import { Database } from 'bun:sqlite'
     const database = new Database(${JSON.stringify(databasePath)})
-    for (const id of ['photo-task', 'noted-task', 'code-task']) database.run("INSERT INTO chat_messages (session_id, role, content, task_id, created_at) VALUES (?, 'assistant', ?, ?, ?)", [${JSON.stringify(session.id)}, 'Task created: ' + id, id, new Date().toISOString()])
+    for (const id of ['photo-task', 'noted-task', 'code-task', 'leak-task']) database.run("INSERT INTO chat_messages (session_id, role, content, task_id, created_at) VALUES (?, 'assistant', ?, ?, ?)", [${JSON.stringify(session.id)}, 'Task created: ' + id, id, new Date().toISOString()])
     database.close()
   `,
     ],
@@ -155,11 +156,17 @@ codexEngine.run = async (ctx) => {
   )
   const code = await runTask('code-task')
   await step(
-    'an objective objection returns once, then waits for the orchestrator with its work',
-    code.status === 'paused' &&
-      attempts() === 5 &&
-      readFileSync(join(code.resume.worktree, 'out.txt'), 'utf8') === 'draft code',
+    'an ordinary objection returns once, then the work is delivered with its note',
+    code.status === 'done' && code.qaVerdict === 'fail' && attempts() === 5,
     JSON.stringify({ attempts: attempts(), code }),
+  )
+  const leak = await runTask('leak-task')
+  await step(
+    'a serious objection returns once, then waits with its work',
+    leak.status === 'paused' &&
+      attempts() === 7 &&
+      readFileSync(join(leak.resume.worktree, 'out.txt'), 'utf8') === 'draft leak',
+    JSON.stringify({ attempts: attempts(), leak }),
   )
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Dev', exact: true }).click()

@@ -13,5 +13,5 @@ TPR (lo bueno pasa) 5 de 7. TNR (lo malo se detiene) 8 de 8. Con 15 casos solo o
 - **Lo visual lo decide Carlos.** Caso 15: el defecto existe, «pero el juez no es artista».
 - **Caso 12:** el recorte rechazado es la misma foto que quedó al final (comparadas). El criterio pedía sacarla de la foto de fondo; se resolvió cambiando el fondo.
 - La fuerza del modelo no explica los 2 errores: GPT-6.2 Sol (1) y Opus 5.5 (12).
-- Límites: la página decía «Lo acepto», que se podía leer como aceptar el trabajo; los motivos aclaran el sentido en 11 casos. A, E y 20 van sin motivo, y el 5 es
+- Límites: la página decía «Lo acepto», que se podía leer como aceptar el trabajo; los motivos aclaran el sentido; hay 12. A, E y 20 van sin motivo, y el 5 es
   condicional, porque la foto de fondo no se conserva. No hay casos de autenticación y solo uno de documentos.

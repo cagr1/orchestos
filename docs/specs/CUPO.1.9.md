@@ -12,13 +12,13 @@ El agente prueba su trabajo, pero quien decide no ve esa prueba.
 ## Contraste con el PDF de Hamel Husain (62 páginas, leídas enteras el 12-27; estado al 12-28, comprobado en código)
 | Dice | Estado | Falta |
 |---|---|---|
-| Casi nunca usar un juez LLM como bloqueo síncrono (p. 53) | A medias | Devuelve como máximo dos veces; después anota |
+| Casi nunca usar un juez LLM como bloqueo síncrono (p. 53) | Hecho 12-28 | Devuelve una vez; después anota. Lo grave pausa |
 | Falta de contexto, causa habitual de desacuerdo del juez (p. 28, 30) | Hecho | — |
 | Los fallos reales entran en CI (p. 48-49) | Hecho | 59/60 con agente y juez simulados |
 | Analizar errores reales; anotar el primer fallo (p. 8-9) | A medias | CUPO.1.9.3 |
-| Un falso positivo que bloquea es un bug de producción (p. 52) | A medias | CUPO.1.9.6 |
+| Un falso positivo que bloquea es un bug de producción (p. 52) | Hecho 12-28: una vuelta y nota; solo pausa lo grave | — |
 | Código antes que juez para lo objetivo (p. 23-24) | Hecho 12-28: 2 objetivos de 22 llegan al juez | — |
-| Error más común: un juez que busca demasiadas cosas a la vez (p. 28) | A medias | CUPO.1.9.5 |
+| Error más común: un juez que busca demasiadas cosas a la vez (p. 28) | Decidido 12-28: un juez, acierta 13 de 15 | — |
 | Validar el juez contra etiquetas humanas: TPR y TNR (p. 26-27) | Hecho 12-28: TPR 5/7, TNR 8/8 | Casos que no sean fotos |
 | Agentes: primero éxito de punta a punta, luego por paso; matriz de transición (p. 60-61) | Hecho 12-28: 30 de 60 fallan en el juez | — |
 

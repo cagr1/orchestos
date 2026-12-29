@@ -70,3 +70,19 @@
   luego se quedó. Lo visual lo decide Carlos. Evidencia: `docs/done/evidence/CUPO.1.9.1/resultado.md`. Sin cubrir: casi todo son fotos.
   Sin delegación: solo medición y documentos.
   Ejecutado por: claude-opus-5-6
+- [x] **CUPO.1.9.5 — Un juez que mire una cosa a la vez.** (Cerrado 2026-12-28)
+  Decidido con las marcas de Carlos: no se parte en varios jueces, porque acertó 13 de 15. Recibe solo lo que el código no comprueba (CUPO.1.9.4) y da hallazgos.
+  Se entrega con CUPO.1.9.6; mismo gate en vivo: `docs/done/evidence/CUPO.1.9.6-live.json`.
+  Sin delegación: decisión sin código propio.
+  Ejecutado por: claude-opus-5-6
+- [x] **CUPO.1.9.6 — Un rechazo del juez no le cuesta trabajo al agente.** (Cerrado 2026-12-28)
+  Un hallazgo normal vuelve una vez al agente, solo ese punto; si sigue, o el agente explica que no aplica, la tarea termina con la nota. Lo visual nunca vuelve.
+  Lo grave (acceso, secretos, datos personales, pagos, pérdida de datos) no termina nunca como nota: tras una vuelta pausa, y el orquestador lo convierte en un
+  test que falle o pregunta. En un turno automático no puede aceptar el trabajo por su cuenta. Los checks siguen bloqueando.
+  9 escenarios nuevos o cambiados, en rojo antes. `bun run rejections` 59/60, igual que antes. Gate en vivo 11/11: `docs/done/evidence/CUPO.1.9.6-live.json` (agente y juez simulados).
+  Juez real (Opus 5.6) con 5 casos sin fotos: marcó grave un login sin contraseña y una pérdida de facturas, y normal un documento y una página. También rechazó
+  un login correcto por no ver la ruta HTTP: hoy eso cuesta una vuelta y acaba en nota.
+  Revisión `qa` (gpt-6.2-sol): 4 hallazgos, 3 corregidos con test. Descartado: en un turno que abre Carlos, que él dé el sí a aceptar algo grave depende del
+  texto del orquestador, no de un control. Sin cubrir: ninguna tarea real de Carlos con estas reglas todavía.
+  Sin delegación: el motor ya estaba leído y el cambio eran pocas líneas.
+  Ejecutado por: claude-opus-5-6
