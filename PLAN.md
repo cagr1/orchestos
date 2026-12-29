@@ -139,9 +139,9 @@ Al descongelar, cada uno se revisa contra el norte antes de tomarse (Carlos, 202
   `adversarial-review`, `mutation-test-shard`, `startup-guard`, `session-status`, `context-adapters`.
 
 
-- [ ] **WIN.27 — Las pruebas que quedan rojas en Windows son fixtures de Unix.** (2026-12-29) De 41 archivos con fallos a 20, de 451. Spec con las causas: `docs/specs/WIN.27.md`.
+- [ ] **WIN.27 — Las pruebas que quedan rojas en Windows son fixtures de Unix.** (2026-12-29) De 41 archivos con fallos a 18, de 451. Spec con las causas: `docs/specs/WIN.27.md`.
   Quedan: CLIs falsos en `sh` (`aud21`, `dev-processes`), nombres que Windows no admite (`session-status`, `turn-checkpoints`), `URL.pathname` (`harness-worktree-resume`) y
-  tiempos límite (`real-rejections`, `chat-r5`, `chat-sessions`). `dictation/engine` y `codex-task-approvals` no terminan en 4 min: falta saber por qué. Incluye WIN.7.
+  tiempos límite (`real-rejections`, `chat-r5`, `chat-sessions`). `dictation/engine` y `codex-task-approvals` ya terminan: era `bun test` en Windows, no el producto. Incluye WIN.7.
 
 ## Decisiones pendientes de Carlos
 

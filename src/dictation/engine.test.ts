@@ -95,9 +95,15 @@ describe('motor de dictado', () => {
     expect(aborted.calls.killed).toBe(1)
 
     const slow = hanging()
-    await expect(
-      transcribe(openEngine({ ...base, spawn: slow.spawn }), wav, { timeoutMs: 5 }),
-    ).rejects.toThrow('timed out')
+    // En Windows `AbortSignal.timeout` no despierta a Bun si nada más mantiene vivo el proceso.
+    const alive = setInterval(() => {}, 50)
+    try {
+      await expect(
+        transcribe(openEngine({ ...base, spawn: slow.spawn }), wav, { timeoutMs: 5 }),
+      ).rejects.toThrow('timed out')
+    } finally {
+      clearInterval(alive)
+    }
     expect(slow.calls.killed).toBe(1)
   })
 })

@@ -19,5 +19,7 @@ Verificar: cada archivo tocado con `bun test ./<archivo>`, `bun run typecheck` y
 No hacer commit.
 
 Ya hecho y sin commitear en este árbol: 8 archivos de la primera vuelta y `directCommand` en `src/run/process-tree.ts`. No los reviertas.
-`createTestExecutable` (src/__tests__/helpers/test-executable.ts) sirve para todo CLI falso. `dictation/engine` y `codex-task-approvals` se cuelgan: averigua en qué prueba.
+`createTestExecutable` (src/__tests__/helpers/test-executable.ts) sirve para todo CLI falso. `dictation/engine` y `codex-task-approvals`: arreglados, 4 y 14 en verde. Si otra prueba se cuelga, mirar primero estas dos causas de Bun 1.3.14 en Windows:
+- `AbortSignal.timeout` o un temporizador con `unref()` no despierta si nada más mantiene vivo el proceso: abrir un `setInterval` durante la espera.
+- `await expect(p).resolves` no vuelve si `p` encadena temporizadores: usar `expect(await p)`.
 Corre como mucho 2 archivos a la vez.

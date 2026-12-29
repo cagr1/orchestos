@@ -216,7 +216,8 @@ test('NORTE.2.6: Codex task survives five minutes waiting for approval', async (
       if (due <= now && scheduled.delete(callback)) callback()
     }
     expect(resolveApproval(f.id, pending!.approvalId, 'approve')).toBeTruthy()
-    await expect(f.run).resolves.toMatchObject({ inputTokens: 8 })
+    // Bun en Windows no despierta `expect().resolves` si la promesa encadena temporizadores.
+    expect(await f.run).toMatchObject({ inputTokens: 8 })
     expect(f.calls.some((request) => request.method === 'turn/interrupt')).toBe(false)
   } finally {
     finishApprovalRun(f.id)

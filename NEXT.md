@@ -17,7 +17,7 @@ Cerrado 12-29 en el PC Windows de Carlos: WIN.1, 6, 6d, 20, 22, 23 (`608f4d4a`),
 ## Orden del lote
 1. **CUPO.1.9.10 (falta su GO):** el juez pausó una tarea buena por fallas que ya existían. Propuesta: pausa solo lo grave que introduce el diff.
 2. **CUPO.1.9.11:** no cobrarle al agente un check que ya fallaba antes de la tarea. Datos del piloto: 5 intentos, 14 min, 2,99 USD; 2 los perdió el entorno (WIN.24) y 3 el juez.
-3. **WIN.27, en Windows y sin urgencia:** 20 archivos de prueba rojos (`docs/specs/WIN.27.md`). Primero, por qué no terminan `dictation/engine` y `codex-task-approvals`.
+3. **WIN.27, en Windows y sin urgencia:** 18 archivos de prueba rojos (`docs/specs/WIN.27.md`). Los dos que se colgaban ya pasan; era Bun, no el producto.
 4. **Con Carlos, CUPO.1.9.7:** una parte real de un módulo del ERP, en una copia. Cada fallo se anota al ocurrir (CUPO.1.9.3). Cierra CUPO.1.
 5. **Aparcado hasta el ERP:** NORTE.2.21, NORTE.2, NORTE.2.16, USO.79, USO.77, USO.69, LRN.1 y LRN.3.2; se revisan con lo que enseñe el ERP.
 
@@ -25,8 +25,8 @@ Cerrado 12-29 en el PC Windows de Carlos: WIN.1, 6, 6d, 20, 22, 23 (`608f4d4a`),
 2027-01-03, fin de la promo 2x: avisar a Carlos y revertir `~/.agent-method/roster.conf`.
 
 ## Decisiones pendientes
-- **Codex en Windows** escribe solo en el proyecto y en temporales, no en todo el home como en Mac: con el home se cuelga. Falta su sí.
-- **Permisos en su PC Windows:** las pruebas del 12-29 dejaron al grupo `CodexSandboxUsers` con permiso de modificar carpetas de su perfil (`Documents`, `Desktop`, `.claude`). Quitarlos: falta su sí.
+- **Codex en Windows** escribe solo en el proyecto y en temporales, no en todo el home como en Mac: con el home se cuelga. Carlos dijo sí el 12-29: se queda así.
+- **Permisos en su PC Windows:** quitados el 12-29 en `Documents`, `Desktop` y `.claude`, con su sí. El mismo permiso de modificar sigue en casi todo el resto del perfil (`AppData`, `Downloads`, `.gitconfig`…). Quitarlo ahí: falta su sí.
 - **Pantalla cuando el chat trabaja sin tarea:** se le enseña a Carlos antes de tocarla.
 - **Aviso "OrchestOS … available":** tapa controles del Browser; propuesto abajo a la izquierda. Falta su sí.
 - **`delegate` exige `Referencias:`** (investigar afuera primero): falta su sí.
