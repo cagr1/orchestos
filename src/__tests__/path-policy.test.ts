@@ -186,3 +186,21 @@ describe('child process environment', () => {
     },
   )
 })
+
+it('Windows children keep the system folders, whatever the case, and still no secrets', () => {
+  const env = {
+    Path: 'C:\\bin',
+    APPDATA: 'C:\\a',
+    'ProgramFiles(x86)': 'C:\\p86',
+    SystemRoot: 'C:\\Windows',
+    GITHUB_TOKEN: 'x',
+    ORCHESTOS_DASHBOARD_TOKEN: 'x',
+  }
+  expect(Object.keys(safeChildEnv(env, [], 'win32'))).toEqual([
+    'Path',
+    'APPDATA',
+    'ProgramFiles(x86)',
+    'SystemRoot',
+  ])
+  expect(safeChildEnv(env, [], 'darwin')).toEqual({})
+})

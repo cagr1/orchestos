@@ -138,17 +138,24 @@ export function resolveProjectCwd(root: string, cwd = '.'): string {
   return resolved
 }
 
+/** Folders and system facts Windows programs cannot start without (NuGet, npm, PowerShell). Names ignore case. */
+const WINDOWS_ENV =
+  /^(PATH|PATHEXT|SYSTEMROOT|SYSTEMDRIVE|WINDIR|COMSPEC|OS|USERPROFILE|HOMEDRIVE|HOMEPATH|USERNAME|APPDATA|LOCALAPPDATA|PROGRAMDATA|ALLUSERSPROFILE|(COMMON)?PROGRAM(FILES|W6432)(\(X86\))?|PROCESSOR_ARCHITECTURE|NUMBER_OF_PROCESSORS)$/i
+
 /** Do not leak arbitrary parent-process variables into task checks or CLIs. */
 export function safeChildEnv(
   source: Record<string, string | undefined> = process.env,
   keep: readonly string[] = [],
+  platform = process.platform,
 ): Record<string, string> {
   const allowed =
     /^(PATH|HOME|USER|LOGNAME|TMPDIR|TMP|TEMP|LANG|LC_[A-Z_]+|CI|ORCHESTOS_[A-Z0-9_]+)$/
   return Object.fromEntries(
     Object.entries(source).filter(
       ([key, value]) =>
-        (allowed.test(key) || keep.includes(key)) &&
+        (allowed.test(key) ||
+          keep.includes(key) ||
+          (platform === 'win32' && WINDOWS_ENV.test(key))) &&
         !(key.startsWith('ORCHESTOS_') && /TOKEN|KEY|SECRET|PASSWORD/.test(key)) &&
         value !== undefined,
     ),

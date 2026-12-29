@@ -242,8 +242,8 @@ export class CodexAppServer {
     this.spawnProcess =
       options.spawnProcess ??
       ((binary, args, env) => {
-        const [program, ...programArgs] = directCommand([binary, ...args], env.PATH)
-        return spawn(program!, programArgs, { env, stdio: 'pipe', ...treeSpawnOptions() })
+        const [program = binary, ...programArgs] = directCommand([binary, ...args], env.PATH)
+        return spawn(program, programArgs, { env, stdio: 'pipe', ...treeSpawnOptions() })
       })
   }
 
