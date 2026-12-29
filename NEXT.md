@@ -16,8 +16,10 @@ Cerrado 12-28: CUPO.1.2 (`c901f414`), 1.3 y 1.5 (`41b476e9`), 1.9.9 (`4e65bda2`,
 ## Orden del lote
 1. **Windows cerrado el 12-29** (WIN.1, 6, 6d, 20, 22, 23): chat, edición, tareas y Undo funcionan en el PC de Carlos. Quedan WIN.7 y WIN.11, solo si estorban.
 2. **Decide Carlos:** en Windows Codex escribe solo en el proyecto, no en todo el home como en Mac; su sandbox no lo soporta.
-3. **Con Carlos, CUPO.1.9.7:** una parte real de un módulo del ERP, en una copia. Cada fallo se anota al ocurrir (CUPO.1.9.3). Cierra CUPO.1.
-4. **Aparcado hasta el ERP:** NORTE.2.21, NORTE.2, NORTE.2.16, USO.79, USO.77, USO.69, LRN.1 y LRN.3.2; se revisan con lo que enseñe el ERP.
+3. **Piloto ERP en marcha:** tarea 1 (12-29), 5 intentos, 14 min, 2,99 USD, código correcto y tarea en pausa. Dos intentos los perdió el entorno (WIN.24, corregido) y tres el juez.
+   Sigue: CUPO.1.9.10, WIN.25 y CUPO.1.9.11, y repetir la misma tarea para comparar.
+4. **Con Carlos, CUPO.1.9.7:** una parte real de un módulo del ERP, en una copia. Cada fallo se anota al ocurrir (CUPO.1.9.3). Cierra CUPO.1.
+5. **Aparcado hasta el ERP:** NORTE.2.21, NORTE.2, NORTE.2.16, USO.79, USO.77, USO.69, LRN.1 y LRN.3.2; se revisan con lo que enseñe el ERP.
 
 **Con fecha:** 2026-12-30, PROC.7.1 (`bun run method:report`; dos falsas alarmas anotadas: el candado frenó un script que solo escribía en `/tmp`, y `plan-gate` pide borrar un spec que nunca se commiteó o no existió, CUPO.1.8 y 1.6).
 2027-01-03, fin de la promo 2x: avisar a Carlos y revertir `~/.agent-method/roster.conf`.

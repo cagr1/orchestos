@@ -98,6 +98,14 @@
       "title": "Probar OrchestOS con IA local (Ollama) en Windows",
       "status": "open",
       "closedDate": null
+    },
+    {
+      "id": "WIN.25",
+      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
+      "block": "7. Ahora: Windows y el ERP (Carlos, 2026-12-29)",
+      "title": "En Windows, una tarea de Claude puede leer los secretos del home",
+      "status": "open",
+      "closedDate": null
     }
   ]
 }

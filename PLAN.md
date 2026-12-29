@@ -32,6 +32,11 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
     Orden (Carlos, 12-29): Windows y el piloto en el ERP (CUPO.1.9.7) van ahora. Detalle en `NEXT.md`.
     - [ ] **CUPO.1.9.3 — Fallos reales, anotados cuando ocurren.** (PDF p. 8-9) Lleva 9 revisados. Carlos, 12-29: los viejos no se rescatan (muchos textos eran pruebas del agente);
       el resto sale del piloto del ERP, con el primer fallo de cada caso, no la causa que suponga el agente.
+    - [ ] **CUPO.1.9.10 — El juez pausa una tarea buena por algo que ya estaba antes.** (piloto ERP, 2026-12-29) Tarea 1: checks en verde y criterios cumplidos,
+      y aun así 3 rechazos y pausa. Motivos: un `console.error`, HTTPS y límite de intentos, todo anterior a la tarea y fuera de sus criterios. Propuesta: solo
+      pausa lo grave que introduce el diff; lo anterior sale como nota. Espera GO de Carlos (toca CUPO.1.9.6).
+    - [ ] **CUPO.1.9.11 — Un check que ya fallaba antes de la tarea se le cobra al agente.** (piloto ERP, 2026-12-29) `dotnet test` de la solución entera no podía
+      compilar desde antes; el agente tuvo que cambiar la solución para pasarlo y el juez se lo reprochó. Correr los checks inferidos sobre la base y no exigir los que ya fallan.
     - [ ] **CUPO.1.9.7 — Tareas reales de Carlos contra la línea base.** 5 de 19 a la primera, 78 % del tiempo en intentos fallidos. Con esto se cierra CUPO.1.9.
 
 ### Método — antes de NORTE.2.16 (Carlos, 2026-12-23, excepción al alcance)
@@ -139,6 +144,10 @@ Al descongelar, cada uno se revisa contra el norte antes de tomarse (Carlos, 202
   Chat local (respuesta, latencia, que se guarde en la sesión); (3) si el rol lo permite, una tarea con el modelo
   local. Anotar qué funciona y qué no (calidad de un 7B frente a Claude/Codex, tiempos); cada fallo, un ítem propio.
 
+
+- [ ] **WIN.25 — En Windows, una tarea de Claude puede leer los secretos del home.** (piloto ERP, 2026-12-29) Claude avisa `Sandbox disabled: the Windows
+  sandbox is not active on this session`: el bloqueo de `~/.ssh`, tokens y `.env` no se aplica. Codex sí lo aplica. Comprobar con una lectura real y
+  cubrirlo con reglas de permiso si el sandbox no está disponible.
 
 ## Decisiones pendientes de Carlos
 

@@ -267,4 +267,4 @@ Ejecutado por: gpt-6-luna y Codex · Spec: docs/specs/WIN.19.md
 - [x] **WIN.24 — Los checks de .NET fallan siempre en Windows.** (primer trabajo en el ERP, 2026-12-29) `dotnet test` daba `Value cannot be null.
   (Parameter 'path1')`: `safeChildEnv` quitaba las carpetas de sistema de Windows y distinguía `Path` de `PATH`. La tarea gastaba un intento
   (2 min, 0,55 USD) por un fallo del entorno. Ahora pasan (`src/run/path-policy.ts`), sin secretos. `dotnet restore` sobre el ERP con ese
-  entorno: exit 0. No visto en vivo: falta una tarea del ERP completa con el arreglo.
+  entorno: exit 0. En la tarea del ERP, los checks pasaron de 0,1,1 a 0,0,0 tras el arreglo.
