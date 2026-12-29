@@ -135,12 +135,6 @@ Al descongelar, cada uno se revisa contra el norte antes de tomarse (Carlos, 202
   ciclo de trabajo en segundos, la suite de commit bajo 10 min, lo lento (git, procesos) separado de lo unitario,
   paralelizar y podar tests redundantes. Bun 1.3.14 trae `--changed`, `--parallel`, `--shard`.
   Hijos USO.91.1–91.4 cerrados: [docs/done/bloque-USO.md](docs/done/bloque-USO.md). Falta medir en Windows.
-- [ ] **WIN.7 — Scripts de desarrollo en Windows.** (WIN.1 fase 1, baja prioridad: no los usa el usuario final)
-  `adversarial-review`, `mutation-test-shard`, `startup-guard`, `session-status`, `context-adapters`.
-
-
-- [ ] **WIN.27 — Las pruebas que quedan rojas en Windows son fixtures de Unix.** (2026-12-29) De 41 archivos con fallos a 7, de 451. Spec con las causas: `docs/specs/WIN.27-B.md`.
-  Quedan los 7 de `docs/specs/WIN.27-B.md` (`aud21` lanzaba el Claude real en Windows). Incluye WIN.7.
 
 ## Decisiones pendientes de Carlos
 

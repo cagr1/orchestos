@@ -292,3 +292,10 @@ Ejecutado por: gpt-6-luna y Codex · Spec: docs/specs/WIN.19.md
   al volver a la ventana, también en el compositor del chat. Visto en vivo en un dashboard de prueba: apagado (simulado) → encendido con el Ollama real, sin recargar.
 - [x] **WIN.31 — Deshacer rechazaba toda la respuesta si había tocado un enlace simbólico, en Windows.** (nace de WIN.27, 2026-12-29) Git declara `core.symlinks=false` aunque haya enlaces reales.
   `turn-checkpoints` 20/20 en Windows. Revisado por `qa` (Codex). Límite conocido: con `core.symlinks=false`, un enlace borrado por la respuesta vuelve como archivo de texto, igual que en `git checkout`.
+- [x] **WIN.32 — Deshacer fallaba en carpetas con el atributo de solo lectura de Windows.** (nace de WIN.27, 2026-12-29) Bun da EEXIST al recrearlas. Rojo sin el arreglo, verde con él; `turn-checkpoints` 21/21.
+  No visto en vivo: cubierto por esa prueba en Windows, con git y archivos reales.
+- [x] **WIN.27 — Pruebas rojas en Windows (incluye WIN.7).** (2026-12-29) De 41 archivos a 0. Suite completa en el PC de Carlos: 4443 pasan y 1 fallaba (WIN.32, corregida después; no se repitió la suite entera).
+  Hallazgos de producto: WIN.29, 31 y 32. `aud21` lanzaba el Claude real en Windows: aislada.
+  No visto en vivo: son pruebas; lo de producto está en WIN.29, 31 y 32. Saltada en Windows: Stop durante SIGTERM. Sin explicar: una respuesta vacía de `mcp/server` bajo carga; si vuelve, la prueba muestra stderr y salida.
+  Pendiente menor: en Windows `test:coverage` sale con 1 aunque todo pase, porque queda una carpeta temporal (`orchestos-test-home-*`) sin borrar; en CI no ocurre.
+  Ejecutado por: gpt-6-luna y claude-opus-5-6 · Diagnóstico: claude-sonnet-5-6 · Revisado por: gpt-6.2-sol

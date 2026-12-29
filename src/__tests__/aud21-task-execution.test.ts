@@ -1,17 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { delimiter, join, relative, resolve } from 'node:path'
 import { parse, stringify } from 'yaml'
 import { tasksPath as taskFilePath } from '../tasks/loader.ts'
+import { createTestExecutable } from './helpers/test-executable.ts'
 
 const source = resolve(import.meta.dir, '..')
 const moduleUrl = (path: string) => JSON.stringify(join(source, path))
@@ -82,14 +75,17 @@ describe('AUD.21 + AUD.5 task execution with isolated fake CLIs', () => {
     return parse(readFileSync(taskFilePath(root), 'utf8')).tasks
   }
 
-  function fakeClaude(body: string) {
-    writeFileSync(join(bin, 'claude'), `#!/bin/sh\ncat >/dev/null\n${body}\n`)
-    chmodSync(join(bin, 'claude'), 0o755)
+  function fakeClaude(source: string) {
+    createTestExecutable(
+      bin,
+      'claude',
+      `for await (const _chunk of Bun.stdin.stream()) {}\n${source}`,
+    )
   }
 
   function failingClaude() {
     fakeClaude(
-      `echo '{"type":"result","is_error":true,"result":"fixture API failure","total_cost_usd":0.01}'`,
+      `console.log(JSON.stringify({type:'result',is_error:true,result:'fixture API failure',total_cost_usd:0.01}))`,
     )
   }
 
@@ -104,10 +100,18 @@ describe('AUD.21 + AUD.5 task execution with isolated fake CLIs', () => {
     env = {
       ...process.env,
       HOME: home,
+      USERPROFILE: home,
       ORCHESTOS_HOME: home,
       ORCHESTOS_PROJECT_ID: undefined,
       ORCHESTOS_CLI_SEARCH_PATH: '1',
-      PATH: `${bin}:${process.env.PATH}`,
+      // El Claude instalado nunca queda al alcance, ni si el falso deja de resolverse.
+      PATH: [bin, ...(process.env.PATH ?? '').split(delimiter)]
+        .filter(
+          (path) =>
+            process.platform !== 'win32' ||
+            !['.exe', '.cmd', '.bat'].some((suffix) => existsSync(join(path, `claude${suffix}`))),
+        )
+        .join(delimiter),
       ORCHESTOS_CLAUDE_USAGE_LIVE: '0',
       GIT_AUTHOR_NAME: 't',
       GIT_AUTHOR_EMAIL: 't@t',
@@ -138,14 +142,16 @@ describe('AUD.21 + AUD.5 task execution with isolated fake CLIs', () => {
         },
       }),
     )
+    failingClaude()
+    const resolvedClaude = Bun.which('claude', { PATH: env.PATH })
+    expect(resolvedClaude).not.toBeNull()
+    expect(relative(resolve(bin), resolve(resolvedClaude!)).startsWith('..')).toBe(false)
     tasks()
     git('init')
     git('add', '.')
     git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-m', 'fixture')
     await evaluate(`import { runMigrations } from ${moduleUrl('db/migrate.ts')}; runMigrations();`)
-    writeFileSync(join(bin, 'bunx'), '#!/bin/sh\nexit 1\n')
-    chmodSync(join(bin, 'bunx'), 0o755)
-    failingClaude()
+    createTestExecutable(bin, 'bunx', 'process.exit(1)')
   })
 
   afterEach(() => rmSync(dir, { recursive: true, force: true }))
@@ -227,21 +233,20 @@ describe('AUD.21 + AUD.5 task execution with isolated fake CLIs', () => {
         },
       })
     const resultEvent = JSON.stringify({ type: 'result', result: '', total_cost_usd: 0.01 })
-    fakeClaude(
-      [
-        'if [ "$1" = "--help" ]; then echo "  --restricted Run in restricted mode"; exit 0; fi',
-        'case "$*" in',
-        '  *fixture-reviewer*)',
-        '    count=$(cat "' + counter + '" 2>/dev/null || echo 0)',
-        '    count=$((count + 1))',
-        '    echo "$count" > "' + counter + '"',
-        `    if [ "$count" -eq 1 ]; then printf '%s\\n' '${qaEvent('fail')}'; else printf '%s\\n' '${qaEvent('pass')}'; fi`,
-        `    printf '%s\\n' '${resultEvent}'`,
-        '    ;;',
-        `  *) echo fixture > out.txt; echo '{"type":"result","result":"written","total_cost_usd":0.01}';;`,
-        'esac',
-      ].join('\n'),
-    )
+    fakeClaude(`
+      import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+      const args = Bun.argv.slice(2).join(' ')
+      if (Bun.argv[2] === '--help') { console.log('  --restricted Run in restricted mode'); process.exit(0) }
+      if (args.includes('fixture-reviewer')) {
+        const count = (existsSync(${JSON.stringify(counter)}) ? Number(readFileSync(${JSON.stringify(counter)}, 'utf8')) : 0) + 1
+        writeFileSync(${JSON.stringify(counter)}, String(count))
+        console.log(JSON.stringify(JSON.parse(count === 1 ? ${JSON.stringify(qaEvent('fail'))} : ${JSON.stringify(qaEvent('pass'))})))
+        console.log(JSON.stringify(JSON.parse(${JSON.stringify(resultEvent)})))
+      } else {
+        writeFileSync('out.txt', 'fixture\\n')
+        console.log(JSON.stringify({type:'result',result:'written',total_cost_usd:0.01}))
+      }
+    `)
     const result = await cli('task', 'run', '--id', 'fixture-task')
     expect(result.code, result.stderr).toBe(0)
     expect(loadTasks()[0]).toMatchObject({ status: 'done', retry_count: 1 })
@@ -330,12 +335,11 @@ describe('AUD.21 + AUD.5 task execution with isolated fake CLIs', () => {
     const rows = [task()]
     rows[0]!.output = ['out.rs']
     tasks(rows)
-    writeFileSync(join(bin, 'cargo'), '#!/bin/sh\nexit 1\n')
-    chmodSync(join(bin, 'cargo'), 0o755)
+    createTestExecutable(bin, 'cargo', 'process.exit(1)')
     git('add', '.')
     git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-m', 'fixture Rust without cargo')
     fakeClaude(
-      `echo 'fn main() {}' > out.rs; echo '{"type":"result","result":"written","total_cost_usd":0.01}'`,
+      `import { writeFileSync } from 'node:fs'; writeFileSync('out.rs', 'fn main() {}'); console.log(JSON.stringify({type:'result',result:'written',total_cost_usd:0.01}))`,
     )
     const result = await cli('task', 'run', '--all')
     expect(result.code).toBe(0)
@@ -351,9 +355,16 @@ describe('AUD.21 + AUD.5 task execution with isolated fake CLIs', () => {
       for (let i=0;i<3;i++) db.run("INSERT INTO runs (id,prompt,task_class,model,provider,status,created_at) VALUES (?, 'fixture','implement','fixture','claude','done',datetime('now'))", ['seed-'+i]);
     `)
     const marker = join(dir, 'auxiliary-marker')
-    fakeClaude(
-      `case "$*" in\n  *fixture-auxiliary*) touch '${marker}'; echo '{"type":"result","result":"[]","total_cost_usd":0.01}';;\n  *) echo fixture > out.txt; echo '{"type":"result","result":"written","total_cost_usd":0.01}';;\nesac`,
-    )
+    fakeClaude(`
+      import { writeFileSync } from 'node:fs'
+      if (Bun.argv.slice(2).join(' ').includes('fixture-auxiliary')) {
+        writeFileSync(${JSON.stringify(marker)}, '')
+        console.log(JSON.stringify({type:'result',result:'[]',total_cost_usd:0.01}))
+      } else {
+        writeFileSync('out.txt', 'fixture\\n')
+        console.log(JSON.stringify({type:'result',result:'written',total_cost_usd:0.01}))
+      }
+    `)
     const result = await cli('task', 'run', '--id', 'fixture-task')
     expect(result.code).toBe(0)
     expect(loadTasks()[0].status).toBe('done')

@@ -183,20 +183,26 @@ describe('OpenCode permission mapping', () => {
   })
   it('una carpeta temporal enlazada o inválida pregunta en vez de fallar', () => {
     const temp = mkdtempSync(join(tmpdir(), 'opencode-temp-'))
-    const previous = process.env.TMPDIR
+    const previous = { TMPDIR: process.env.TMPDIR, TMP: process.env.TMP, TEMP: process.env.TEMP }
     const scratch = (dir: string) => {
       process.env.TMPDIR = dir
+      process.env.TMP = dir
+      process.env.TEMP = dir
       return opencodeApprovalRequest(permission('write', [join(dir, 'opencode/v.js')]), cwd).scratch
     }
     try {
       expect(scratch(temp)).toBe(true)
       mkdirSync(join(temp, 'hermana'))
-      symlinkSync(join(temp, 'hermana'), join(temp, 'opencode'))
+      if (process.platform === 'win32')
+        symlinkSync(join(temp, 'hermana'), join(temp, 'opencode'), 'junction')
+      else symlinkSync(join(temp, 'hermana'), join(temp, 'opencode'))
       expect(scratch(temp)).toBeUndefined()
       expect(scratch('/dev/null/no-existe')).toBeUndefined()
     } finally {
-      if (previous === undefined) delete process.env.TMPDIR
-      else process.env.TMPDIR = previous
+      for (const [name, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[name]
+        else process.env[name] = value
+      }
       rmSync(temp, { recursive: true, force: true })
     }
   })
@@ -508,11 +514,18 @@ for (const scenario of ['http error', 'cancel', 'kill escalation'] as const) {
       fail: scenario === 'http error' || scenario === 'kill escalation',
       ignoreTerm: scenario === 'kill escalation',
     })
-    const controller = new AbortController()
-    const promise = runOpencodeServer({ ...f.input, signal: controller.signal }, f.probe)
-    if (scenario === 'cancel') controller.abort()
-    await expect(promise).rejects.toThrow(scenario === 'cancel' ? 'cancelled' : 'HTTP 500')
-    expect(f.kills).toEqual(scenario === 'kill escalation' ? ['SIGTERM', 'SIGKILL'] : ['SIGTERM'])
+    const keepAlive = setInterval(() => {}, 1000)
+    try {
+      const controller = new AbortController()
+      const promise = runOpencodeServer({ ...f.input, signal: controller.signal }, f.probe)
+      if (scenario === 'cancel') controller.abort()
+      const failure = await promise.catch((error: unknown) => error)
+      expect(failure).toBeInstanceOf(Error)
+      expect((failure as Error).message).toContain(scenario === 'cancel' ? 'cancelled' : 'HTTP 500')
+      expect(f.kills).toEqual(scenario === 'kill escalation' ? ['SIGTERM', 'SIGKILL'] : ['SIGTERM'])
+    } finally {
+      clearInterval(keepAlive)
+    }
   })
 }
 

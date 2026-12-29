@@ -845,7 +845,9 @@ function replace(disk: Disk, path: string, from: Content, to: Content): void {
   }
   const temporary = join(dirname(file), `.orchestos-restore-${randomUUID()}`)
   try {
-    mkdirSync(dirname(file), { recursive: true })
+    // Bun en Windows da EEXIST al recrear una carpeta con el atributo de solo lectura.
+    if (!lstatSyncOrNull(dirname(file))?.isDirectory())
+      mkdirSync(dirname(file), { recursive: true })
     const linked = disk.symlinks || lstatSyncOrNull(file)?.isSymbolicLink()
     if (to.mode === '120000' && linked) symlinkSync(to.bytes, temporary)
     else {

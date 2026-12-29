@@ -82,22 +82,6 @@
       "title": "La suite tarda 6 min; objetivo: segundos al trabajar y ~1 min completa",
       "status": "open",
       "closedDate": null
-    },
-    {
-      "id": "WIN.7",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "7. Ahora: Windows y el ERP (Carlos, 2026-12-29)",
-      "title": "Scripts de desarrollo en Windows",
-      "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "WIN.27",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "7. Ahora: Windows y el ERP (Carlos, 2026-12-29)",
-      "title": "Las pruebas que quedan rojas en Windows son fixtures de Unix",
-      "status": "open",
-      "closedDate": null
     }
   ]
 }

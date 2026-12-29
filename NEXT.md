@@ -7,7 +7,7 @@ Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`. Vers
 ## Rumbo
 **SIGUE, en la Mac: CUPO.1.9.10 y CUPO.1.9.11**, lo que enseñó la primera tarea del ERP (Carlos, 12-29: lo general se resuelve allí; "ya no quiero hacer páginas web"). En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODUCT.md`.
 Cerrado 12-28: CUPO.1.2 (`c901f414`), 1.3 y 1.5 (`41b476e9`), 1.9.9 (`4e65bda2`, `9c8b1115`), 1.8 (`f934ca9c`, `1549b713`), 1.6 (`f4799291`), 1.9.2 (`a2e18696`), 1.9.4 (`1414862d`), 1.9.1 (`c134ea1d`), 1.9.5 y 1.9.6 (`8d3ef550`). 12-29: 1.9.8.
-Cerrado 12-29 en el PC Windows de Carlos: WIN.1, 6, 6d, 20, 22, 23 (`608f4d4a`), 24 (`7e288b98`), 25 y 26 (`cfb2af9f`), 11 y 28 (`6654235b`), 29 (servidores de desarrollo), 30 (Ollama en Providers) y 31 (Deshacer con enlaces). Chat, edición, tareas y Undo funcionan.
+Cerrado 12-29 en el PC Windows de Carlos: WIN.1, 6, 6d, 20, 22, 23 (`608f4d4a`), 24 (`7e288b98`), 25 y 26 (`cfb2af9f`), 11 y 28 (`6654235b`), 29 (servidores de desarrollo), 30 (Ollama en Providers) 31 y 32 (Deshacer), 27 y 7 (pruebas). Chat, edición, tareas y Undo funcionan.
 - Nada nuevo hasta cerrar `PLAN.md` (12-16): solo entra lo que nace de un ítem en curso o una regresión; lo demás, a `IDEAS.md`.
 - Debe servir para cualquier lenguaje, no solo .NET.
 - Sin límite de cupo por tarea: se evita gastar en repetir. Antes de algo caro (corridas largas, imágenes, portfolios, Astra), decir el gasto y esperar el sí.
@@ -17,9 +17,8 @@ Cerrado 12-29 en el PC Windows de Carlos: WIN.1, 6, 6d, 20, 22, 23 (`608f4d4a`),
 ## Orden del lote
 1. **CUPO.1.9.10 (falta su GO):** el juez pausó una tarea buena por fallas que ya existían. Propuesta: pausa solo lo grave que introduce el diff.
 2. **CUPO.1.9.11:** no cobrarle al agente un check que ya fallaba antes de la tarea. Datos del piloto: 5 intentos, 14 min, 2,99 USD; 2 los perdió el entorno (WIN.24) y 3 el juez.
-3. **WIN.27, en Windows y sin urgencia:** 7 archivos de prueba rojos (`docs/specs/WIN.27-B.md`). Los dos que se colgaban ya pasan; era Bun, no el producto.
-4. **Con Carlos, CUPO.1.9.7:** una parte real de un módulo del ERP, en una copia. Cada fallo se anota al ocurrir (CUPO.1.9.3). Cierra CUPO.1.
-5. **Aparcado hasta el ERP:** NORTE.2.21, NORTE.2, NORTE.2.16, USO.79, USO.77, USO.69, LRN.1 y LRN.3.2; se revisan con lo que enseñe el ERP.
+3. **Con Carlos, CUPO.1.9.7:** una parte real de un módulo del ERP, en una copia. Cada fallo se anota al ocurrir (CUPO.1.9.3). Cierra CUPO.1.
+4. **Aparcado hasta el ERP:** NORTE.2.21, NORTE.2, NORTE.2.16, USO.79, USO.77, USO.69, LRN.1 y LRN.3.2; se revisan con lo que enseñe el ERP.
 
 **Con fecha:** 2026-12-30, PROC.7.1 (`bun run method:report`; dos falsas alarmas anotadas: el candado frenó un script que solo escribía en `/tmp`, y `plan-gate` pide borrar un spec que nunca se commiteó o no existió, CUPO.1.8 y 1.6).
 2027-01-03, fin de la promo 2x: avisar a Carlos y revertir `~/.agent-method/roster.conf`.

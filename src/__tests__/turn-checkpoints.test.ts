@@ -296,10 +296,17 @@ describe('USO.74.2 — undo the files of a reply', () => {
       write(root, 'locked/b.txt', '1\n')
       write(root, 'new.txt', '1\n')
     })
-    chmodSync(join(root, 'locked'), 0o555)
+    const { beforeReplace } = checkpointProbes
+    // En Windows una carpeta de solo lectura admite cambios: el fallo se provoca en la escritura.
+    if (process.platform === 'win32')
+      checkpointProbes.beforeReplace = (path) => {
+        if (path === 'locked/b.txt') throw new Error('EACCES')
+      }
+    else chmodSync(join(root, 'locked'), 0o555)
     try {
       await expect(c.restore(turn)).rejects.toThrow('Restore failed')
     } finally {
+      checkpointProbes.beforeReplace = beforeReplace
       chmodSync(join(root, 'locked'), 0o755)
     }
     expect([read(root, 'a.txt'), read(root, 'locked/b.txt'), read(root, 'new.txt')]).toEqual([
@@ -309,6 +316,22 @@ describe('USO.74.2 — undo the files of a reply', () => {
     ])
     expect(sessionTurnChanges(c.session.id).get(turn)?.state).toBe('applied')
   })
+
+  it.skipIf(process.platform !== 'win32')(
+    'undoes inside a folder with the Windows read-only attribute',
+    async () => {
+      const root = repo({ 'locked/b.txt': '0\n' })
+      const c = chat(root)
+      const turn = await c.reply(() => write(root, 'locked/b.txt', '1\n'))
+      chmodSync(join(root, 'locked'), 0o555)
+      try {
+        await c.restore(turn)
+      } finally {
+        chmodSync(join(root, 'locked'), 0o755)
+      }
+      expect(read(root, 'locked/b.txt')).toBe('0\n')
+    },
+  )
 
   it('works without commits; without git or when the snapshot fails there is no undo', async () => {
     const empty = repo({ 'a.txt': '0\n' }, false)

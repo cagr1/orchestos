@@ -110,8 +110,13 @@ async function talk(
   })
   proc.stdin.write(`${requests.map((r) => JSON.stringify(r)).join('\n')}\n`)
   proc.stdin.end()
-  const out = await new Response(proc.stdout).text()
-  await proc.exited
+  const [out, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ])
+  if (!out.trim())
+    throw new Error(`MCP server returned no response (exit ${exitCode}): ${stderr.trim()}`)
   return out
     .trim()
     .split('\n')

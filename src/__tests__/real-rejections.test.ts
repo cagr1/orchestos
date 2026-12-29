@@ -226,7 +226,7 @@ async function run(setup: Setup) {
       for (const shot of setup.shots ?? []) write(out, shot, 'png')
       return reply([])
     }
-    const cli = /(^|\/)(codex|claude)$/.exec(String(args[0]))?.[2]
+    const cli = /(^|[\\/])(codex|claude)(\.(exe|cmd))?$/i.exec(String(args[0]))?.[2]?.toLowerCase()
     if (!cli) return original.spawn(args, opts)
     // El prompt llega por stdin: entero como Blob, o escrito después del spawn.
     let release: (text: string) => void = () => {}

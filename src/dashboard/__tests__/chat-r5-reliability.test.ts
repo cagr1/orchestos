@@ -1,34 +1,45 @@
-import { expect, it } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { afterAll, expect, it } from 'bun:test'
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { createTestExecutable } from '../../__tests__/helpers/test-executable.ts'
 
+const fakeBin = mkdtempSync(join(tmpdir(), 'orchestos-r5-cli-'))
+const compiledClaude = createTestExecutable(
+  fakeBin,
+  'claude',
+  `
+  import { existsSync, readFileSync } from 'node:fs'
+  import { join } from 'node:path'
+  if (Bun.argv[2] === '--help') { console.log('  --restricted  fake'); process.exit(0) }
+  for await (const _chunk of Bun.stdin.stream()) {}
+  const proposalPath = join(process.env.ORCHESTOS_HOME!, 'proposal.json')
+  if (existsSync(proposalPath)) {
+    console.log(JSON.stringify({ type: 'assistant', message: { content: [
+      { type: 'text', text: 'Task proposed.' },
+      ...[JSON.parse(readFileSync(proposalPath, 'utf8'))].flat().map((input, i) => (
+        { type: 'tool_use', id: 'toolu_fake' + i, name: 'mcp__orchestos__create_task', input }
+      )),
+    ] } }))
+  }
+  console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'Task proposed.', session_id: 'fake-session', usage: { input_tokens: 1, output_tokens: 1 }, total_cost_usd: 0, num_turns: 1 }))
+  `,
+  true,
+)
+afterAll(() => rmSync(fakeBin, { recursive: true, force: true }))
+
+function installFakeClaude(home: string) {
+  const bin = join(home, 'bin')
+  const target = join(bin, process.platform === 'win32' ? 'claude.exe' : 'claude')
+  copyFileSync(compiledClaude, target)
+  if (process.platform !== 'win32') chmodSync(target, 0o755)
+}
+
 async function isolated(body: string): Promise<any> {
   const home = mkdtempSync(join(tmpdir(), 'orchestos-r5-test-'))
   try {
-    // AT.20 — claude falso: la propuesta de tarea llega como la llamada MCP real a `create_task`
-    // (forma de src/mcp/__fixtures__/claude-create-task-assistant.json); sin proposal.json solo responde texto.
     mkdirSync(join(home, 'bin'))
-    createTestExecutable(
-      join(home, 'bin'),
-      'claude',
-      `
-      import { existsSync, readFileSync } from 'node:fs'
-      if (Bun.argv[2] === '--help') { console.log('  --restricted  fake'); process.exit(0) }
-      for await (const _chunk of Bun.stdin.stream()) {}
-      if (existsSync(${JSON.stringify(join(home, 'proposal.json'))})) {
-        console.log(JSON.stringify({ type: 'assistant', message: { content: [
-          { type: 'text', text: 'Task proposed.' },
-          ...[JSON.parse(readFileSync(${JSON.stringify(join(home, 'proposal.json'))}, 'utf8'))].flat().map((input, i) => (
-            { type: 'tool_use', id: 'toolu_fake' + i, name: 'mcp__orchestos__create_task', input }
-          )),
-        ] } }))
-      }
-      console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'Task proposed.', session_id: 'fake-session', usage: { input_tokens: 1, output_tokens: 1 }, total_cost_usd: 0, num_turns: 1 }))
-      `,
-      true,
-    )
+    installFakeClaude(home)
     const child = Bun.spawn(
       [
         process.execPath,
