@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { StackProfile } from '../generators/agents-md.ts'
 import { readConventions } from './conventions.ts'
@@ -11,7 +11,8 @@ export async function buildProfile(root: string): Promise<StackProfile> {
   const conventions = await readConventions(root)
   const commands: string[] = []
   try {
-    const pkg = JSON.parse(await Bun.file(join(root, 'package.json')).text())
+    // Bun 1.4.0 on Windows exits with code 0 while awaiting Bun.file() on a missing file.
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
     const scripts = pkg.scripts ?? {}
     const interesting = [
       'dev',

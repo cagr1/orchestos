@@ -1,7 +1,21 @@
 import { expect, spyOn, test } from 'bun:test'
 import { buildCodexArgs, buildCodexResumeArgs } from './codex.ts'
 import { CLAUDE_TASK_SETTINGS } from './external.ts'
-import { opencodeTaskCommand } from './task-secret-paths.ts'
+import {
+  codexHomeRoots,
+  codexTaskPermissionArgs,
+  opencodeTaskCommand,
+} from './task-secret-paths.ts'
+
+test('Codex may write the home everywhere except on Windows', () => {
+  const profile = (platform: NodeJS.Platform) => codexTaskPermissionArgs(true, platform).join(' ')
+  expect(profile('darwin')).toContain('"~"="write"')
+  expect(profile('win32')).not.toContain('"~"="write"')
+  expect(profile('win32')).toContain('":cwd"="write"')
+  expect(profile('win32')).toContain('"~/.ssh"="deny"')
+  expect(codexHomeRoots('linux')).toHaveLength(1)
+  expect(codexHomeRoots('win32')).toEqual([])
+})
 
 test('task sandboxes share Claude secret paths except for OpenCode authentication', () => {
   const claudePaths: string[] = JSON.parse(CLAUDE_TASK_SETTINGS).sandbox.filesystem.denyRead
@@ -13,7 +27,6 @@ test('task sandboxes share Claude secret paths except for OpenCode authenticatio
     const denied = Array.from(profile.matchAll(/"([^"]+)"="deny"/g), (match) => match[1])
     expect(denied).toEqual(claudePaths)
     expect(profile).toContain('":cwd"="write"')
-    expect(profile).toContain('"~"="write"')
     expect(profile).toContain('network={enabled=true}')
   }
 

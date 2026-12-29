@@ -76,7 +76,7 @@ import { CodexAppServer, getCodexAppServer } from './codex-app-server.ts'
 import { startRunTimers } from './run-timers.ts'
 import { startSpawnTrace } from './spawn-trace.ts'
 import { codexCommandActivity, codexEventToStep, type ExecutorStepEvent } from './step-event.ts'
-import { codexTaskPermissionArgs } from './task-secret-paths.ts'
+import { codexHomeRoots, codexTaskPermissionArgs } from './task-secret-paths.ts'
 import type { ExecutorEngine, ExecutorOutcome } from './types.ts'
 import { readWorktreeDiff } from './worktree-diff.ts'
 
@@ -569,7 +569,7 @@ export async function readCodexRolloutContext(
 
 const codexWritableRootsArgs = [
   '-c',
-  `sandbox_workspace_write.writable_roots=[${JSON.stringify(homedir())}]`,
+  `sandbox_workspace_write.writable_roots=${JSON.stringify(codexHomeRoots())}`,
 ]
 
 export function buildCodexChatArgs(

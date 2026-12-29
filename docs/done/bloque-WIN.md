@@ -189,3 +189,78 @@ Ejecutado por: gpt-6-luna y Codex · Spec: docs/specs/WIN.19.md
 - [x] **WIN.19 — CLIs falsos de los tests sin shim de Windows.** → [evidencia](docs/done/bloque-WIN.md#win19)
   Ejecutado por: gpt-6-luna y Codex · Spec: docs/specs/WIN.19.md
 - [x] **WIN.21 — El menú de Claude pierde los metadatos de plugins en Windows.** → [evidencia](docs/done/bloque-WIN.md#win21)
+- [x] **WIN.1 — Prueba de humo en Windows: instalar, arrancar el dashboard, un turno de chat y una tarea.**
+  (abierto 2026-11-12; Carlos: "no sé si funcione en Windows") Nunca se corrió en Windows: los 5 workflows de
+  `.github/workflows/` usan `ubuntu-latest` y el desarrollo es en macOS. Sospechas por grep del 2026-11-12, sin probar:
+  en `src/` (sin tests ni la app) solo `dashboard/handlers/projects.ts:142,164` consulta `process.platform`, y 16
+  archivos usan construcciones POSIX (grupos de procesos, `SIGKILL`, modos de archivo, shell, `/dev/null`, `which`),
+  entre ellos `run/process-tree.ts`, `dashboard/terminal.ts`, `dashboard/auth-token.ts`, `dashboard/settings-store.ts`,
+  `run/sandbox.ts`, `mcp/readonly.ts` y los ejecutores `codex-app-server.ts`, `generic-cli.ts`, `opencode-server.ts`.
+  Fase 1: en un Windows real (o `windows-latest`) instalar, correr `orchestos dashboard`, enviar un turno de chat con
+  un CLI y correr una tarea; guardar la salida de cada paso que falle. Fase 2: un ítem `WIN.n` por fallo, primero lo
+  que impide arrancar. Nada se arregla a ciegas antes de la fase 1. Si lo roto es mucho, publicar "macOS/Linux;
+  Windows experimental" lo decide Carlos.
+  2026-11-13: confirmado por lectura que la terminal integrada no abre en Windows: usa `$SHELL`, `/bin/zsh` o
+  `/bin/sh` como respaldo (`dashboard/terminal.ts:36-39`). La detección de CLIs debería funcionar: arma el PATH con
+  `delimiter` y omite el login shell si no hay `$SHELL` (`run/executors/cli-discovery.ts:31-43`). La fase 1 la corre
+  Carlos con Claude en su máquina Windows; al cerrar, un job `windows-latest` con `bun run test:coverage` en CI.
+  2026-11-15, fase 1 en CI (Carlos aún sin Windows; hará una VM): workflow manual `.github/workflows/windows-smoke.yml`
+  (`gh workflow run windows-smoke.yml`, artefacto `win1-smoke`). Primera corrida: `install.ps1` no parseaba en
+  PowerShell 5.1 (UTF-8 sin BOM), arreglado en `d834f2b0`. Segunda: el instalador levanta el dashboard, la API
+  responde, typecheck y ui-gate `smoke` 7/7 pasan; `bun test` 2737 pass / 216 fail, agrupados en WIN.2–WIN.7.
+  Evidencia: `docs/done/evidence/WIN.1-ci.json`. Falta lo que pide un CLI con sesión (turno de chat y tarea): en la VM.
+  Unos 30 archivos más con 1–5 fallos sueltos sin ítem: se re-corre el workflow tras WIN.2–WIN.4 (muchos comparten
+  esas causas) y lo que quede se reparte.
+  2026-12-29 (corrida 52537202623): 4274 pasan, 185 fallan, 23 min; instalador, tipos y ui-gate en verde. Lista: `docs/done/evidence/WIN.1/suite-2026-12-29.md`.
+  Corregido: el selector de elementos del Browser no se construía en Windows. Falta el PC de Carlos con sesión de Claude y Codex.
+  Cerrado 2026-12-29 en el PC de Carlos: Claude y Codex conversan y recuerdan (`chat-continuity` 8/8), editar desde el chat y deshacer
+  (`chat-undo` 10/10), `smoke` 7/7 y una tarea de Codex con diff y Undo (`chat-task-undo`, tras WIN.22). Evidencia: `docs/done/evidence/WIN.1-live.json`, 42/42.
+- [x] **WIN.22 — Codex no puede editar ni ejecutar tareas en Windows: se cuelga y acaba en pausa.** (WIN.1 en el PC de Carlos, 2026-12-29)
+  `chat-task-undo` en vivo: `paused — No agent activity for 5 min (2 attempts)`. Causa: el home va como carpeta escribible (USO.109) y el
+  sandbox de Codex en Windows reescribe las ACL de cada una (120 raíces, más de 12 min sin acabar). Sin el home: 13–15 s, con los
+  secretos bloqueados. En Windows Codex escribe en el proyecto y en temporales; Mac y Linux no cambian (`codexHomeRoots`).
+  Después (`gate chat-task-undo`): la tarea termina en `done`, muestra el diff y se deshace; 0 procesos de sandbox colgados.
+  Evidencia: `docs/done/evidence/WIN.1-live.json`.
+- [x] **WIN.6 — CLIs y procesos en Windows.** (WIN.1 fase 1) `providers` 13, `aud22-processes` 10, `chat-sessions` 8,
+  `chat-r5-reliability` 6, `aud21-task-execution` 6, `generic-cli`, `process-tree`, `opencode/claude-task-approvals`,
+  `cli-health`, `cli-search-path` ("Executable not found in $PATH": `.cmd`/`.exe` de npm). Confirmar en la VM con un
+  CLI real antes de arreglar lo que dependa del binario.
+  Sonda en windows-latest (`.github/workflows/win-probe.yml`, temporal; runs 43792978378, 43793248008, 43793499256):
+  `Bun.which`/`Bun.spawn` encuentran y lanzan `.cmd`; `node:child_process.spawn` de `.cmd` da `EINVAL` (rompe
+  `codex-app-server.ts:124` y `generic-cli.ts`); `kill(-pid)` da ESRCH y `proc.kill` deja huérfano al nieto, `taskkill
+  /T /F` mata el árbol; Bun **rechaza** (`ERR_INVALID_ARG_VALUE`) todo argumento con `" & % ^ !`, salto de línea, etc.
+  hacia un `.cmd`. Consecuencia: con Codex, OpenCode o Claude instalados por npm (`.cmd`) ninguna tarea arranca en
+  Windows, porque el prompt va en argv (`codex.ts:141`, `opencode.ts:75`, `external.ts`) y siempre trae esos
+  caracteres; además argv de Windows tope 32 767 caracteres.
+  Hecho (`09db2b15`): `killTree` usa `taskkill /T /F` en win32 y `codex-app-server` mata por `killTree`.
+  2026-11-16, en el Chrome de Carlos tras WIN.6a y WIN.6c (dashboard reiniciado): Codex responde en Chat ("Hola" →
+  "¡Hola! ¿En qué te ayudo?", `app-server`, turno 12,8 s) y en Dev (proyecto orchestos, GPT-6-Luna → "DEV-OK").
+  El `app-server` con `node:child_process` ya arranca: el timeout de `initialize` venía de `detached` (WIN.6c), no
+  hace falta pasarlo a `Bun.spawn` (WIN.6b descartado). Evidencia: `docs/done/evidence/WIN.6-live.json`.
+  Falta (cambio de varios motores, espera GO): prompt por stdin donde el CLI lo acepte, o resolver el shim `.cmd` de
+  npm a `node script.js`/`.exe`; lanzar con `Bun.spawn` en `codex-app-server` y `generic-cli`; fixtures de test
+  multiplataforma (PATH con `delimiter`, CLIs falsos `.cmd`).
+  Avance del 2026-11-18: el launcher del catálogo y `codex exec` usan la ruta que detecta el PATH en ejecución.
+  Validado con shims de prueba en el clon Windows. Sigue pendiente Claude/OpenCode vía `.cmd`.
+  Cerrado 2026-12-29: queda resuelto con WIN.6d. Evidencia: `docs/done/evidence/WIN.1-live.json` (Codex instalado por npm).
+- [x] **WIN.6d — Claude y OpenCode instalados por npm (`.cmd`) arrancan tareas en Windows.** (WIN.6, lo que queda de
+  "Falta") Prompt por stdin donde el CLI lo acepte o shim `.cmd` resuelto a `node script.js`/`.exe`
+  (`opencode.ts:75`, `external.ts`); `generic-cli` con `Bun.spawn`; fixtures multiplataforma (PATH con `delimiter`,
+  CLIs falsos `.cmd`). Espera GO (varios motores).
+  Cerrado 2026-12-29: `directCommand` (`src/run/process-tree.ts`) lanza el programa que hay detrás del `.cmd`. Con Bun 1.4.0 Codex daba
+  `spawn codex.cmd EINVAL`. Evidencia: `docs/done/evidence/WIN.1-live.json` (Codex). Claude y OpenCode por npm, solo con prueba unitaria: aquí no están así instalados.
+- [x] **WIN.20 — Rojos de Windows que pueden ser producto.** (WIN.17, 2026-11-16) Aislar antes de arreglar:
+  `context-update-safety` 3 (`--force` no reemplaza `AGENTS.md`), `action-approvals` 3 (clasificación de comandos y
+  diffs de Codex), `worktree-contract` 3 (uno es fixture: `out*.txt` no es un nombre válido en Windows; los otros dos,
+  merge con exclusiones y renombres), `contract` "attempts every rollback", `tasks-api-init` 1 (crear la primera
+  tarea sin init) y `usage-endpoint` 1 (agrupar por día local). Producto roto → arreglo con test; test POSIX → WIN.18.
+  Avance del 2026-11-18: fixtures de aprobación, worktree, rollback, primera tarea y zona horaria corregidos.
+  `context --force` pasa aislado y falló durante la cobertura base con exit 0 y sin escribir.
+  Falta reproducir esa diferencia. [Verificación focalizada](docs/done/evidence/WIN.18-21-local.md).
+  Cerrado 2026-12-29: el `exit 0` sin escribir era Bun 1.4.0 en Windows, que termina el proceso al esperar `Bun.file()` de un archivo que no
+  existe (corregido en Bun 1.5.0). `src/detect/profile.ts` ya no lo usa. Evidencia: `docs/done/evidence/WIN.1-live.json` (los proyectos se registran con 1.4.0).
+- [x] **WIN.23 — En Windows no se puede borrar la carpeta de un proyecto recién quitado.** (WIN.1, 2026-12-29) Codex sigue vivo con la
+  carpeta abierta hasta que cierra el dashboard: `EPERM` en la limpieza de `chat-task-undo` y `codex-live`. Al quitar el proyecto,
+  cerrar su `app-server`.
+  Cerrado 2026-12-29: la retenían los MCP de `~/.codex/config.toml`, que Codex arranca dentro del proyecto. Al quitar un proyecto se
+  detiene el `app-server` ocioso (`releaseProjectFolders`); los hilos se reanudan. Evidencia: `docs/done/evidence/WIN.1-live.json`.

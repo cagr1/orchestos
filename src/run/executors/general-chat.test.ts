@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test'
 import { EventEmitter } from 'node:events'
-import { homedir } from 'node:os'
 import { PassThrough } from 'node:stream'
 import { CodexAppServer } from './codex-app-server.ts'
 import { buildClaudeChatArgs, CLAUDE_GENERAL_CHAT_TOOLS } from './external.ts'
+import { codexHomeRoots } from './task-secret-paths.ts'
 
 test('USO.11 Claude general chat allows document/web tools without widening project chat or attachment roots', () => {
   const args = (general: boolean) =>
@@ -109,11 +109,15 @@ for (const [generalChat, cut] of [
         cut
           ? {
               type: 'workspaceWrite',
-              writableRoots: ['/chat', '/chat/.git', homedir()],
+              writableRoots: ['/chat', '/chat/.git', ...codexHomeRoots()],
               networkAccess: true,
             }
           : generalChat
-            ? { type: 'workspaceWrite', writableRoots: ['/chat', homedir()], networkAccess: false }
+            ? {
+                type: 'workspaceWrite',
+                writableRoots: ['/chat', ...codexHomeRoots()],
+                networkAccess: false,
+              }
             : { type: 'readOnly', networkAccess: false },
       )
       expect(turn.params.approvalPolicy).toBe('never')

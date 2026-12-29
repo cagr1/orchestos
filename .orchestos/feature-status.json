@@ -84,30 +84,6 @@
       "closedDate": null
     },
     {
-      "id": "WIN.1",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "7. Ahora: Windows y el ERP (Carlos, 2026-12-29)",
-      "title": "Prueba de humo en Windows: instalar, arrancar el dashboard, un turno de chat y una tarea",
-      "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "WIN.6",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "7. Ahora: Windows y el ERP (Carlos, 2026-12-29)",
-      "title": "CLIs y procesos en Windows",
-      "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "WIN.6d",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "7. Ahora: Windows y el ERP (Carlos, 2026-12-29)",
-      "title": "Claude y OpenCode instalados por npm (`.cmd`) arrancan tareas en Windows",
-      "status": "open",
-      "closedDate": null
-    },
-    {
       "id": "WIN.7",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "7. Ahora: Windows y el ERP (Carlos, 2026-12-29)",
@@ -120,14 +96,6 @@
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "7. Ahora: Windows y el ERP (Carlos, 2026-12-29)",
       "title": "Probar OrchestOS con IA local (Ollama) en Windows",
-      "status": "open",
-      "closedDate": null
-    },
-    {
-      "id": "WIN.20",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "7. Ahora: Windows y el ERP (Carlos, 2026-12-29)",
-      "title": "Rojos de Windows que pueden ser producto",
       "status": "open",
       "closedDate": null
     }

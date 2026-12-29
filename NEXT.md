@@ -5,7 +5,7 @@ y git. El arranque (`bun run next`) carga solo Rumbo, Orden y Decisiones, hasta 
 Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`. Versión anterior: `docs/done/next-hasta-2026-12-28.md`.
 
 ## Rumbo
-**SIGUE: WIN.1 en Windows y luego el piloto en el ERP** (Carlos, 12-29: "ya no quiero hacer páginas web"; el módulo del ERP es la prueba real: back, base de datos, seguridad, principios). Sustituye el orden del 12-28. El juez ya da hallazgos y no suspende; falta verlo en trabajo real de Carlos. Intención: `PRODUCT.md`.
+**SIGUE: el piloto en el ERP, en Windows** (Carlos, 12-29: "ya no quiero hacer páginas web"; el módulo del ERP es la prueba real: back, base de datos, seguridad, principios). Sustituye el orden del 12-28. El juez ya da hallazgos y no suspende; falta verlo en trabajo real de Carlos. Intención: `PRODUCT.md`.
 Cerrado 12-28: CUPO.1.2 (`c901f414`), 1.3 y 1.5 (`41b476e9`), 1.9.9 (`4e65bda2`, `9c8b1115`), 1.8 (`f934ca9c`, `1549b713`), 1.6 (`f4799291`), 1.9.2 (`a2e18696`), 1.9.4 (`1414862d`), 1.9.1 (`c134ea1d`), 1.9.5 y 1.9.6 (`8d3ef550`). 12-29: 1.9.8.
 - Nada nuevo hasta cerrar `PLAN.md` (12-16): solo entra lo que nace de un ítem en curso o una regresión; lo demás, a `IDEAS.md`.
 - Debe servir para cualquier lenguaje, no solo .NET.
@@ -14,10 +14,8 @@ Cerrado 12-28: CUPO.1.2 (`c901f414`), 1.3 y 1.5 (`41b476e9`), 1.9.9 (`4e65bda2`,
 - Bajar tiempos sigue aparcado hasta que él lo pida.
 
 ## Orden del lote
-1. **WIN.1, en el PC Windows de Carlos:** un turno con Claude y otro con Codex, un cambio en el chat y una tarea. Instalar, dashboard, tipos y `ui:gate smoke` ya pasan en `windows-latest` (12-29).
-   La suite da 185 fallos de 4491: `docs/done/evidence/WIN.1/suite-2026-12-29.md`. La mayoría son fixtures POSIX; señalar en el Browser estaba roto y se corrigió (`src/preview/proxy.ts`).
-   Antes, instalar allí el método de Carlos: `method/WINDOWS.md` del vault, sección «Nativo» (sin probar aún en un Windows real).
-2. **WIN.6d:** solo afecta a CLIs instalados por npm (`.cmd`). Rodeo: instaladores propios, que dejan un `.exe` (`irm https://claude.ai/install.ps1 | iex`; Codex, `https://chatgpt.com/codex/install.ps1`). El resto de WIN, solo si estorba al ERP.
+1. **Windows cerrado el 12-29** (WIN.1, 6, 6d, 20, 22, 23): chat, edición, tareas y Undo funcionan en el PC de Carlos. Quedan WIN.7 y WIN.11, solo si estorban.
+2. **Decide Carlos:** en Windows Codex escribe solo en el proyecto, no en todo el home como en Mac; su sandbox no lo soporta.
 3. **Con Carlos, CUPO.1.9.7:** una parte real de un módulo del ERP, en una copia. Cada fallo se anota al ocurrir (CUPO.1.9.3). Cierra CUPO.1.
 4. **Aparcado hasta el ERP:** NORTE.2.21, NORTE.2, NORTE.2.16, USO.79, USO.77, USO.69, LRN.1 y LRN.3.2; se revisan con lo que enseñe el ERP.
 

@@ -15,10 +15,19 @@ export const TASK_SECRET_PATHS = [
   OPENCODE_AUTH_PATH,
 ] as const
 
-export function codexTaskPermissionArgs(networkEnabled: boolean): string[] {
+// On Windows the Codex sandbox rewrites the ACLs of every writable root before the first command. With
+// the whole home that takes longer than the idle limit, so the turn never starts.
+export function codexHomeRoots(platform = process.platform): string[] {
+  return platform === 'win32' ? [] : [homedir()]
+}
+
+export function codexTaskPermissionArgs(
+  networkEnabled: boolean,
+  platform = process.platform,
+): string[] {
   const filesystem = [
     '":cwd"="write"',
-    '"~"="write"',
+    ...(codexHomeRoots(platform).length ? ['"~"="write"'] : []),
     ...TASK_SECRET_PATHS.map((path) => `${JSON.stringify(path)}="deny"`),
   ]
   return [

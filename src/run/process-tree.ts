@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import type { SpawnOptions, Subprocess } from 'bun'
 
 interface TreeProcess {
@@ -31,12 +33,35 @@ export function brokenBinaryError(binary: string, error: unknown): unknown {
   )
 }
 
+/**
+ * npm installs a CLI on Windows as a `.cmd` shim. Bun refuses prompt characters (`"`, `&`, newlines) towards a
+ * `.cmd` and node refuses to spawn it at all, so the program behind the shim is launched directly.
+ */
+export function directCommand(
+  argv: string[],
+  path = process.env.PATH ?? '',
+  platform = process.platform,
+): string[] {
+  const [name, ...args] = argv
+  if (platform !== 'win32' || !name) return argv
+  const shim = /[\\/]/.test(name) ? name : Bun.which(name, { PATH: path })
+  if (!shim || !/\.cmd$/i.test(shim) || !existsSync(shim)) return argv
+  const target = /"%(?:~dp0|dp0%)\\([^"]+)"\s+%\*/.exec(readFileSync(shim, 'utf8'))?.[1]
+  if (!target) return argv
+  const folder = dirname(shim)
+  const program = join(folder, target.replaceAll('\\', '/'))
+  if (/\.exe$/i.test(program)) return [program, ...args]
+  const ownNode = join(folder, 'node.exe')
+  const node = existsSync(ownNode) ? ownNode : Bun.which('node', { PATH: path })
+  return node ? [node, program, ...args] : argv
+}
+
 export function spawnTree<
   const In extends SpawnOptions.Writable = 'ignore',
   const Out extends SpawnOptions.Readable = 'pipe',
   const Err extends SpawnOptions.Readable = 'inherit',
 >(argv: string[], opts: SpawnOptions.SpawnOptions<In, Out, Err>): Subprocess<In, Out, Err> {
-  const proc = Bun.spawn(argv, { ...opts, ...treeSpawnOptions() })
+  const proc = Bun.spawn(directCommand(argv, opts.env?.PATH), { ...opts, ...treeSpawnOptions() })
   trees.add(proc)
   void proc.exited.then(() => trees.delete(proc))
   return proc

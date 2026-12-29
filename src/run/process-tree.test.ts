@@ -1,9 +1,10 @@
-import { afterEach, expect, test } from 'bun:test'
+import { afterEach, describe, expect, test } from 'bun:test'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   brokenBinaryError,
+  directCommand,
   killTree,
   spawnCli,
   spawnTree,
@@ -167,4 +168,37 @@ test.skipIf(process.platform === 'win32')(
 test('other spawn errors pass through untouched', () => {
   const original = Object.assign(new Error('nope'), { code: 'ENOENT' })
   expect(brokenBinaryError('/x/claude', original)).toBe(original)
+})
+
+describe('directCommand', () => {
+  const shim = (target: string) => {
+    const folder = mkdtempSync(join(tmpdir(), 'orchestos-shim-'))
+    const path = join(folder, 'tool.cmd')
+    writeFileSync(path, `@ECHO off\r\n"%_prog%"  "%dp0%\\${target}" %*\r\n`)
+    writeFileSync(join(folder, 'node.exe'), '')
+    return { folder, path }
+  }
+  const prompt = 'line "one"\nline & two'
+
+  test('launches the program behind an npm shim on Windows', () => {
+    const js = shim('node_modules\\tool\\cli.js')
+    const exe = shim('node_modules\\tool\\tool.exe')
+    const [node, script, ...rest] = directCommand([js.path, prompt], '', 'win32')
+    expect([node, script].map((path) => path!.replaceAll('/', '\\').split('\\').at(-1))).toEqual([
+      'node.exe',
+      'cli.js',
+    ])
+    expect(rest).toEqual([prompt])
+    expect(directCommand([exe.path, prompt], '', 'win32').at(0)).toEndWith('tool.exe')
+    for (const { folder } of [js, exe]) rmSync(folder, { recursive: true, force: true })
+  })
+
+  test('leaves every other command alone', () => {
+    const { folder, path } = shim('cli.js')
+    expect(directCommand([path, 'a'], '', 'darwin')).toEqual([path, 'a'])
+    expect(directCommand(['/bin/tool', 'a'], '', 'win32')).toEqual(['/bin/tool', 'a'])
+    writeFileSync(path, '@echo custom wrapper')
+    expect(directCommand([path, 'a'], '', 'win32')).toEqual([path, 'a'])
+    rmSync(folder, { recursive: true, force: true })
+  })
 })

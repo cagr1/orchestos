@@ -536,7 +536,7 @@ test(
     const doomed = sessions.createChatSession({ agent: 'codex', projectId: project.id })
     const gone = registry.registerChatTurn(doomed.id, 'turn-gone', 'codex')
     const kept = registry.registerChatTurn(session.id, 'turn-kept', 'codex')
-    const response = handleApiProjectPurge(new URL('http://localhost/api/projects/' + project.id + '/purge'))
+    const response = await handleApiProjectPurge(new URL('http://localhost/api/projects/' + project.id + '/purge'))
     console.log(JSON.stringify({ status: response.status, gone: gone.aborted, kept: kept.aborted }))
   `)
     expect(result).toEqual({ status: 200, gone: true, kept: false })

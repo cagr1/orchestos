@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
@@ -112,6 +112,9 @@ async function restartDashboard(base, port, whileStopped) {
 
 async function killDashboard() {
   if (!dashboard || dashboard.killed) return
+  // `bun` may be the node_modules/.bin launcher: on Windows killing it leaves the dashboard on the port.
+  if (process.platform === 'win32' && dashboard.exitCode === null)
+    spawnSync('taskkill', ['/PID', String(dashboard.pid), '/T', '/F'], { stdio: 'ignore' })
   try {
     process.kill(dashboard.pid, 'SIGTERM')
   } catch (error) {

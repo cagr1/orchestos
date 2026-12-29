@@ -21,6 +21,7 @@ import {
 } from '../../db/projects.ts'
 import { stopProjectPreviewProxies } from '../../preview/proxy.ts'
 import { ensureProject } from '../../projects/ensure.ts'
+import { releaseProjectFolders } from '../../run/executors/codex-app-server.ts'
 import { excludeRuntimeArtifacts } from '../../run/git-exclude.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
 import type { ProjectRow } from '../types.ts'
@@ -174,20 +175,22 @@ export function handleApiProjectBranches(url: URL): Response {
   })
 }
 
-export function handleApiProjectDelete(url: URL): Response {
+export async function handleApiProjectDelete(url: URL): Promise<Response> {
   const id = decodeURIComponent(url.pathname.slice('/api/projects/'.length))
   if (!id || id.length > 128) return errorResponse('Invalid project id', 400)
   if (!getProjectById(id)) return errorResponse('Project not found', 404)
   void stopProjectPreviewProxies(id)
   stopProjectChatTurns(id)
+  await releaseProjectFolders()
   return deleteProject(id) ? jsonResponse({ ok: true }) : errorResponse('Project not found', 404)
 }
 
-export function handleApiProjectPurge(url: URL): Response {
+export async function handleApiProjectPurge(url: URL): Promise<Response> {
   const id = decodeURIComponent(url.pathname.slice('/api/projects/'.length, -'/purge'.length))
   if (!id || id.length > 128) return errorResponse('Invalid project id', 400)
   void stopProjectPreviewProxies(id)
   stopProjectChatTurns(id)
+  await releaseProjectFolders()
   return purgeProject(id) ? jsonResponse({ ok: true }) : errorResponse('Project not found', 404)
 }
 

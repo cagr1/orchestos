@@ -3,7 +3,7 @@ import { describe, expect, spyOn, test } from 'bun:test'
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
 import { EventEmitter, once } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import type { ContextSnapshot, WorktreeEntries } from '../chat/context-delta.ts'
@@ -23,8 +23,11 @@ import {
   CodexAppServer,
   type CodexAppServerThreadStore,
   codexContextHash,
+  getCodexAppServer,
+  releaseProjectFolders,
+  stopCodexAppServers,
 } from '../run/executors/codex-app-server.ts'
-import { codexTaskPermissionArgs } from '../run/executors/task-secret-paths.ts'
+import { codexHomeRoots, codexTaskPermissionArgs } from '../run/executors/task-secret-paths.ts'
 
 function fakeProcess(onRequest: (request: any, stdout: PassThrough) => void) {
   const stdin = new PassThrough()
@@ -67,6 +70,66 @@ function store() {
 }
 
 describe('Codex app-server', () => {
+  test('WIN.23 removing a project releases only idle servers, and only on Windows', async () => {
+    const spawned: string[] = []
+    const open = (home: string, answers: boolean) =>
+      getCodexAppServer(home, 'fake', {}, store().api, {
+        spawnProcess: () => {
+          spawned.push(home)
+          return fakeProcess((request, stdout) => {
+            if (request.method === 'initialize') reply(stdout, request, {})
+            if (request.method === 'skills/list' && answers) reply(stdout, request, { data: [] })
+          })
+        },
+      })
+    const idle = open('win23-idle', true)
+    const busy = open('win23-busy', false)
+    await idle.listSkills('/project')
+    const waiting = busy.listSkills('/project').catch((error) => error)
+    await Bun.sleep(20)
+    expect([idle.isIdle(), busy.isIdle()]).toEqual([true, false])
+
+    await releaseProjectFolders('darwin')
+    await idle.listSkills('/project')
+    expect(spawned).toEqual(['win23-idle', 'win23-busy'])
+
+    await releaseProjectFolders('win32', 100)
+    expect(busy.isIdle()).toBe(false)
+    await idle.listSkills('/project')
+    expect(spawned).toEqual(['win23-idle', 'win23-busy', 'win23-idle'])
+
+    await stopCodexAppServers()
+    expect(await waiting).toBeInstanceOf(Error)
+  })
+
+  test('WIN.23 a server opening a chat thread is not idle', async () => {
+    let idleWhileOpening: boolean | undefined
+    const server: CodexAppServer = new CodexAppServer({
+      binary: 'fake',
+      env: {},
+      store: store().api,
+      spawnProcess: () =>
+        fakeProcess((request, stdout) => {
+          if (request.method === 'initialize') {
+            idleWhileOpening = server.isIdle()
+            reply(stdout, request, {})
+          }
+          if (request.method === 'thread/start') {
+            reply(stdout, request, { thread: { id: 't' } })
+            queueMicrotask(() => {
+              idleWhileOpening ||= server.isIdle()
+              void server.kill()
+            })
+          }
+        }),
+    })
+    await server
+      .turn({ sessionId: 's', cwd: process.cwd(), systemPrompt: '', message: 'hi' })
+      .catch(() => {})
+    expect(idleWhileOpening).toBe(false)
+    expect(server.isIdle()).toBe(true)
+  })
+
   test('VER.1.2 taskTurn sends the web MCP config to its task thread', async () => {
     const calls: any[] = []
     const config = codexMcpThreadConfig({
@@ -358,7 +421,7 @@ describe('Codex app-server', () => {
       expect(turns[0].params.sandboxPolicy).toEqual({ type: 'readOnly', networkAccess: false })
       expect(turns[1].params.sandboxPolicy).toEqual({
         type: 'workspaceWrite',
-        writableRoots: ['/project', '/git-metadata/worktrees/project', homedir()],
+        writableRoots: ['/project', '/git-metadata/worktrees/project', ...codexHomeRoots()],
         networkAccess: true,
       })
       expect(turns[1].params.input[0].text).toContain(
@@ -565,7 +628,11 @@ describe('Codex app-server', () => {
           .map((call) => call.params.sandboxPolicy),
       ).toEqual([
         { type: 'readOnly', networkAccess: false },
-        { type: 'workspaceWrite', writableRoots: ['/project', homedir()], networkAccess: false },
+        {
+          type: 'workspaceWrite',
+          writableRoots: ['/project', ...codexHomeRoots()],
+          networkAccess: false,
+        },
         { type: 'readOnly', networkAccess: false },
       ])
       await server.turn({ ...turn, sessionId: 'new-dev', canEdit: true })

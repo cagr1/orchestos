@@ -19,7 +19,12 @@ import {
 import { redactSensitive } from '../../security/secrets.ts'
 import type { ApprovalAdapter } from '../approvals.ts'
 import { decideApproval } from '../approvals.ts'
-import { brokenBinaryError, terminateTree, treeSpawnOptions } from '../process-tree.ts'
+import {
+  brokenBinaryError,
+  directCommand,
+  terminateTree,
+  treeSpawnOptions,
+} from '../process-tree.ts'
 import {
   AGENT_IDLE_REASON,
   AgentIdleError,
@@ -31,6 +36,7 @@ import { CliFailure, type CliNotice, classifyCliFailure, cliFailureNotice } from
 import { CODEX_LEAN_ARGS } from './codex.ts'
 import { codexApprovalRequest } from './codex-approval.ts'
 import { type ExecutorStepEvent, readonlyCommandTarget } from './step-event.ts'
+import { codexHomeRoots } from './task-secret-paths.ts'
 
 type JsonRpcMessage = {
   id?: string | number
@@ -45,7 +51,7 @@ export function codexTurnSandbox(policy: TurnPolicy, writableRoots: string[]) {
   return policy.codexSandbox === 'workspace-write'
     ? {
         type: 'workspaceWrite',
-        writableRoots: [...new Set([...writableRoots, homedir()])],
+        writableRoots: [...new Set([...writableRoots, ...codexHomeRoots()])],
         networkAccess: policy.commandNetwork,
       }
     : { type: 'readOnly', networkAccess: policy.commandNetwork }
@@ -223,6 +229,7 @@ export class CodexAppServer {
   /** Clave de las herramientas MCP (conjunto + raíz) con que se abrió cada hilo; '' = ninguna. */
   private toolOffered = new Map<string, string>()
   private turns = new Map<string, TurnState>()
+  private openChatTurns = 0
   private taskApprovals = new Map<
     string,
     { adapter: ApprovalAdapter; cwd: string; threads: Map<string, TaskApprovalThread> }
@@ -234,12 +241,10 @@ export class CodexAppServer {
   constructor(private readonly options: CodexAppServerOptions) {
     this.spawnProcess =
       options.spawnProcess ??
-      ((binary, args, env) =>
-        spawn(binary, args, {
-          env,
-          stdio: 'pipe',
-          ...treeSpawnOptions(),
-        }))
+      ((binary, args, env) => {
+        const [program, ...programArgs] = directCommand([binary, ...args], env.PATH)
+        return spawn(program!, programArgs, { env, stdio: 'pipe', ...treeSpawnOptions() })
+      })
   }
 
   private async ensureReady(): Promise<void> {
@@ -1157,7 +1162,17 @@ export class CodexAppServer {
     }
   }
 
-  async turn(
+  /** Counted from the first await: between opening the thread and starting the turn nothing else shows it. */
+  async turn(...args: Parameters<CodexAppServer['runChatTurn']>) {
+    this.openChatTurns++
+    try {
+      return await this.runChatTurn(...args)
+    } finally {
+      this.openChatTurns--
+    }
+  }
+
+  async runChatTurn(
     input: TurnOptions & {
       generalChat?: boolean
       canEdit?: boolean
@@ -1545,6 +1560,10 @@ export class CodexAppServer {
     return { threadId: result.sessionId, finalText: result.value.text, ...result.usage }
   }
 
+  isIdle(): boolean {
+    return this.openChatTurns === 0 && this.turns.size === 0 && this.pending.size === 0
+  }
+
   /** USO.38: termina el grupo y conserva la espera pendiente entre llamadas al apagado. */
   kill(error: Error = new CodexAppServerError('app-server stopped', true)): Promise<void> {
     this.failAll(error)
@@ -1584,7 +1603,7 @@ export function getCodexAppServer(
   binary: string,
   env: Record<string, string>,
   store: CodexAppServerThreadStore,
-  session: Pick<CodexAppServerOptions, 'context' | 'git'> = {},
+  session: Pick<CodexAppServerOptions, 'context' | 'git' | 'spawnProcess'> = {},
 ): CodexAppServer {
   let server = servers.get(configHome)
   if (!server) {
@@ -1592,6 +1611,24 @@ export function getCodexAppServer(
     servers.set(configHome, server)
   }
   return server
+}
+/**
+ * Codex starts the user's MCP servers inside the thread's folder and Windows will not delete a folder in
+ * use. Threads resume from disk on the next turn. The project's own turns were just cancelled and need a moment
+ * to settle; a server still busy after that is working for another project and is left alone.
+ */
+export async function releaseProjectFolders(
+  platform = process.platform,
+  settleMs = 2_000,
+): Promise<void> {
+  if (platform !== 'win32') return
+  const deadline = Date.now() + settleMs
+  await Promise.all(
+    [...servers.values()].map(async (server) => {
+      while (!server.isIdle() && Date.now() < deadline) await Bun.sleep(50)
+      if (server.isIdle()) await server.kill()
+    }),
+  )
 }
 export function stopCodexAppServers(): Promise<void> {
   const exited = [...servers.values()].map((server) => server.kill())

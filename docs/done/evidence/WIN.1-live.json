@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "win.1",
+  "command": "node scripts/ui-gate/run.mjs smoke chat-undo chat-task-undo chat-continuity",
+  "exitCode": 0,
+  "startedAt": "2026-12-29T15:53:06.893Z",
+  "finishedAt": "2026-12-29T15:54:47.886Z",
+  "head": "2938e10fc3d584f8574680aae8ad1db31a0b2863",
+  "runsExported": 1
+}
