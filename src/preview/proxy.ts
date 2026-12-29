@@ -1,10 +1,11 @@
+import { fileURLToPath } from 'node:url'
 import type { ServerWebSocket } from 'bun'
 import { localPreviewUrl } from './local-url'
 
 let pickerBuild: Promise<string> | undefined
 function pickerScript(): Promise<string> {
   pickerBuild ??= Bun.build({
-    entrypoints: [new URL('./picker.ts', import.meta.url).pathname],
+    entrypoints: [fileURLToPath(new URL('./picker.ts', import.meta.url))],
     target: 'browser',
     format: 'iife',
   }).then(async (build) => {

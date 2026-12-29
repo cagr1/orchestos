@@ -14,8 +14,9 @@ Cerrado 12-28: CUPO.1.2 (`c901f414`), 1.3 y 1.5 (`41b476e9`), 1.9.9 (`4e65bda2`,
 - Bajar tiempos sigue aparcado hasta que él lo pida.
 
 ## Orden del lote
-1. **WIN.1:** remedir Windows (`windows-smoke`, corrida 52537202623; la anterior es del 11-16) y arreglar lo que impida trabajar.
-2. **WIN.6d:** Claude y OpenCode instalados por npm arrancan tareas en Windows. El resto de WIN, solo si estorba al ERP.
+1. **WIN.1, en el PC Windows de Carlos:** un turno con Claude y otro con Codex, un cambio en el chat y una tarea. Instalar, dashboard, tipos y `ui:gate smoke` ya pasan en `windows-latest` (12-29).
+   La suite da 185 fallos de 4491: `docs/done/evidence/WIN.1/suite-2026-12-29.md`. La mayoría son fixtures POSIX; señalar en el Browser estaba roto y se corrigió (`src/preview/proxy.ts`).
+2. **WIN.6d:** solo afecta a CLIs instalados por npm (`.cmd`). Rodeo: instaladores propios, que dejan un `.exe` (`irm https://claude.ai/install.ps1 | iex`; Codex, `https://chatgpt.com/codex/install.ps1`). El resto de WIN, solo si estorba al ERP.
 3. **Con Carlos, CUPO.1.9.7:** una parte real de un módulo del ERP, en una copia. Cada fallo se anota al ocurrir (CUPO.1.9.3). Cierra CUPO.1.
 4. **Aparcado hasta el ERP:** NORTE.2.21, NORTE.2, NORTE.2.16, USO.79, USO.77, USO.69, LRN.1 y LRN.3.2; se revisan con lo que enseñe el ERP.
 

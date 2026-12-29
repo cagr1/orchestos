@@ -152,6 +152,8 @@ Al descongelar, cada uno se revisa contra el norte antes de tomarse (Carlos, 202
   Evidencia: `docs/done/evidence/WIN.1-ci.json`. Falta lo que pide un CLI con sesión (turno de chat y tarea): en la VM.
   Unos 30 archivos más con 1–5 fallos sueltos sin ítem: se re-corre el workflow tras WIN.2–WIN.4 (muchos comparten
   esas causas) y lo que quede se reparte.
+  2026-12-29 (corrida 52537202623): 4274 pasan, 185 fallan, 23 min; instalador, tipos y ui-gate en verde. Lista: `docs/done/evidence/WIN.1/suite-2026-12-29.md`.
+  Corregido: el selector de elementos del Browser no se construía en Windows. Falta el PC de Carlos con sesión de Claude y Codex.
 - [ ] **WIN.6 — CLIs y procesos en Windows.** (WIN.1 fase 1) `providers` 13, `aud22-processes` 10, `chat-sessions` 8,
   `chat-r5-reliability` 6, `aud21-task-execution` 6, `generic-cli`, `process-tree`, `opencode/claude-task-approvals`,
   `cli-health`, `cli-search-path` ("Executable not found in $PATH": `.cmd`/`.exe` de npm). Confirmar en la VM con un
