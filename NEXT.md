@@ -7,7 +7,7 @@ Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`. Vers
 ## Rumbo
 **SIGUE, en la Mac: CUPO.1.9.10 y CUPO.1.9.11**, lo que enseñó la primera tarea del ERP (Carlos, 12-29: lo general se resuelve allí; "ya no quiero hacer páginas web"). En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODUCT.md`.
 Cerrado 12-28: CUPO.1.2 (`c901f414`), 1.3 y 1.5 (`41b476e9`), 1.9.9 (`4e65bda2`, `9c8b1115`), 1.8 (`f934ca9c`, `1549b713`), 1.6 (`f4799291`), 1.9.2 (`a2e18696`), 1.9.4 (`1414862d`), 1.9.1 (`c134ea1d`), 1.9.5 y 1.9.6 (`8d3ef550`). 12-29: 1.9.8.
-Cerrado 12-29 en el PC Windows de Carlos: WIN.1, 6, 6d, 20, 22, 23 (`608f4d4a`), 24 (`7e288b98`), 25 y 26 (`cfb2af9f`), 11 y 28 (`6654235b`). Chat, edición, tareas y Undo funcionan.
+Cerrado 12-29 en el PC Windows de Carlos: WIN.1, 6, 6d, 20, 22, 23 (`608f4d4a`), 24 (`7e288b98`), 25 y 26 (`cfb2af9f`), 11 y 28 (`6654235b`), 29 (servidores de desarrollo). Chat, edición, tareas y Undo funcionan.
 - Nada nuevo hasta cerrar `PLAN.md` (12-16): solo entra lo que nace de un ítem en curso o una regresión; lo demás, a `IDEAS.md`.
 - Debe servir para cualquier lenguaje, no solo .NET.
 - Sin límite de cupo por tarea: se evita gastar en repetir. Antes de algo caro (corridas largas, imágenes, portfolios, Astra), decir el gasto y esperar el sí.

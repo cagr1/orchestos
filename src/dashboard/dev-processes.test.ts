@@ -255,12 +255,21 @@ test('shell command uses the platform login-command form', () => {
     '-lc',
     'echo hi',
   ])
-  expect(devCommand('echo hi', 'win32', ['pwsh', '-NoLogo'])).toEqual([
-    'pwsh',
-    '-NoLogo',
-    '-Command',
-    'echo hi',
-  ])
+  const script = (command: string, shell = 'C:\\v1.0\\powershell.exe') => {
+    const args = devCommand(command, 'win32', [shell, '-NoLogo'])
+    expect(args.slice(0, -1)).toEqual([shell, '-NoLogo', '-Command'])
+    const [allowNpm, rest] = args.at(-1)!.split(/(?<=-Force \}); /)
+    expect(allowNpm).toContain("-eq 'Restricted'")
+    return rest
+  }
+  expect(script('a && b', 'pwsh')).toBe('a && b')
+  expect(script('npm install && npm run dev')).toBe('npm install; if ($?) { npm run dev }')
+  expect(script('a && b "x && y; z" && c; d')).toBe(
+    'a; if ($?) { b "x && y; z"; if ($?) { c } }; d',
+  )
+  expect(script('a && b # nota && c\nd')).toBe('a; if ($?) { b }; d')
+  for (const same of ['echo "a `" && b"', 'echo x # n && m\necho y', "echo foo`;bar '&&'"])
+    expect(script(same)).toBe(same)
   expect(devCommand('echo hi', 'win32', ['cmd.exe'])).toEqual([
     'cmd.exe',
     '/d',

@@ -88,6 +88,33 @@ export function getDevProcess(project: string, id: string) {
   const entry = processes.get(id)
   return entry?.project === project ? entry : undefined
 }
+/** Windows PowerShell 5.1 no entiende `&&`: cada paso va dentro de `if ($?)`; `;` y el salto de línea separan cadenas. */
+function chainForPowerShell5(command: string): string {
+  const chains: string[][] = [['']]
+  let chained = false
+  // Lo que PowerShell no lee como operador va entero: escapes, comillas y comentarios.
+  const tokens = command.match(
+    /`[\s\S]|"(?:`[\s\S]|[^"`])*"|'[^']*'|(?<!\S)#[^\n]*|&&|[;\n]|[\s\S]/g,
+  )
+  for (const token of tokens ?? []) {
+    const chain = chains.at(-1) as string[]
+    if (token === '&&') {
+      chained = true
+      chain.push('')
+    } else if (token === ';' || token === '\n') chains.push([''])
+    else if (!token.startsWith('#') || token.length === 1) chain[chain.length - 1] += token
+  }
+  if (!chained) return command
+  return chains
+    .map((chain) =>
+      chain.map((step) => step.trim()).reduceRight((rest, step) => `${step}; if ($?) { ${rest} }`),
+    )
+    .filter(Boolean)
+    .join('; ')
+}
+/** De fábrica Windows bloquea los `.ps1`, y `npm` es uno: se permite solo en este proceso, sin pisar otra política. */
+const ALLOW_NPM =
+  "if ((Get-ExecutionPolicy) -eq 'Restricted') { Set-ExecutionPolicy RemoteSigned -Scope Process -Force }"
 export function devCommand(
   command: string,
   platform = process.platform,
@@ -96,9 +123,10 @@ export function devCommand(
   const binary = shell[0]
   if (!binary) throw new Error('Shell command required')
   if (platform !== 'win32') return [binary, '-lc', command]
-  return /(?:pwsh|powershell)(?:\.exe)?$/i.test(binary)
-    ? [...shell, '-Command', command]
-    : [...shell, '/d', '/s', '/c', command]
+  const powershell = binary.match(/(pwsh|powershell)(?:\.exe)?$/i)?.[1]?.toLowerCase()
+  if (!powershell) return [...shell, '/d', '/s', '/c', command]
+  const script = powershell === 'powershell' ? chainForPowerShell5(command) : command
+  return [...shell, '-Command', `${ALLOW_NPM}; ${script}`]
 }
 function launch(entry: Managed) {
   const generation = (entry.generation ?? 0) + 1

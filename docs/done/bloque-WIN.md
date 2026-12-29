@@ -286,3 +286,5 @@ Ejecutado por: gpt-6-luna y Codex · Spec: docs/specs/WIN.19.md
   admiten modelos locales: `src/run` no tiene motor para Ollama, en ningún sistema. Evidencia: `docs/done/evidence/WIN.11-live.json`.
 - [x] **WIN.28 — Un CLI propio lanzado desde un `.cmd` recibía solo la primera línea del prompt.** (nace de WIN.27, 2026-12-29) `directCommand` reconoce el envoltorio y lanza
   el programa; si no puede, se detiene con un mensaje que dice cómo arreglarlo. No visto en vivo: cubierto por `generic-cli` (9/9) y `process-tree` (5/5) en Windows.
+- [x] **WIN.29 — Los servidores de desarrollo no arrancaban en Windows.** (2026-12-29) PowerShell 5.1 no entiende `&&` (`npm install && npm run dev`) y de fábrica bloquea `npm.ps1`.
+  Medido en vivo: antes, salida 1 y sin URL; ahora `npm` y `bun` instalan, arrancan y responden. Revisado por `qa` (Codex), hallazgos corregidos.

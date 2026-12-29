@@ -142,6 +142,7 @@ Al descongelar, cada uno se revisa contra el norte antes de tomarse (Carlos, 202
 - [ ] **WIN.27 — Las pruebas que quedan rojas en Windows son fixtures de Unix.** (2026-12-29) De 41 archivos con fallos a 18, de 451. Spec con las causas: `docs/specs/WIN.27.md`.
   Quedan: CLIs falsos en `sh` (`aud21`, `dev-processes`), nombres que Windows no admite (`session-status`, `turn-checkpoints`), `URL.pathname` (`harness-worktree-resume`) y
   tiempos límite (`real-rejections`, `chat-r5`, `chat-sessions`). `dictation/engine` y `codex-task-approvals` ya terminan: era `bun test` en Windows, no el producto. Incluye WIN.7.
+  Por mirar si es producto: `tasks-stop` (Stop deja en pausa una tarea que terminaba en ese instante).
 
 ## Decisiones pendientes de Carlos
 
