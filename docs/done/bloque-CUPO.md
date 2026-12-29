@@ -53,3 +53,8 @@
   cada dos. Comprobante `docs/done/evidence/CUPO.1.6-live.json`.
   Sin revisión qa. Sin cubrir: comprueba que la prueba existe y se llama así, no que de verdad cace el error; eso se mira al registrarla.
   Ejecutado por: claude-opus-5-6
+- [x] **CUPO.1.9.2 — Saber en qué paso fallan las tareas.** (Cerrado 2026-12-28)
+  Matriz de las 73 corridas guardadas: de 60 fallos, 30 ocurren en el juez con los checks ya en verde (101 de 212 min), 13 en los checks, 7 en la entrega,
+  7 al unir con la rama y 3 antes. Desde el 12-21, 8 de 11 en el juez. Decide: lo siguiente es medir al juez con las marcas de Carlos.
+  Evidencia: `docs/done/evidence/CUPO.1/donde-fallan-2026-12-28.md`. Sin cubrir: ninguna corrida es posterior a los arreglos del 12-27.
+  Ejecutado por: claude-opus-5-6

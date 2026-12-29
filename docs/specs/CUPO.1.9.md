@@ -20,7 +20,7 @@ El agente prueba su trabajo, pero quien decide no ve esa prueba.
 | Código antes que juez para lo objetivo (p. 23-24) | A medias | CUPO.1.9.4 |
 | Error más común: un juez que busca demasiadas cosas a la vez (p. 28) | A medias | CUPO.1.9.5 |
 | Validar el juez contra etiquetas humanas: TPR y TNR (p. 26-27) | Falta | CUPO.1.9.1 |
-| Agentes: primero éxito de punta a punta, luego por paso; matriz de transición (p. 60-61) | Falta | CUPO.1.9.2 |
+| Agentes: primero éxito de punta a punta, luego por paso; matriz de transición (p. 60-61) | Hecho 12-28: 30 de 60 fallan en el juez | — |
 
 ## Pasos
 1. **Banco de 60 rechazos reales en CI** (abajo). Primero en rojo; se le enseña a Carlos antes de tocar el motor.
