@@ -40,7 +40,7 @@ import {
   listChatSessions,
   sessionAllowsTaskExecution,
 } from '../../db/chat-sessions.ts'
-import { insertChatTurnStep } from '../../db/chat-turn-steps.ts'
+import { insertChatTurnStep, otherChatEditing } from '../../db/chat-turn-steps.ts'
 import {
   beginTurn,
   commitTurnCancelled,
@@ -1450,6 +1450,16 @@ async function handleApiChat(
         detail,
         durationMs: step.durationMs,
       })
+      // En cualquier paso: el otro chat puede empezar a editar cuando este ya solo escribe texto.
+      if (canEdit && !step.notice) {
+        const title = otherChatEditing(activeTurnId, root)
+        if (title)
+          persistChatStep({
+            type: 'notice',
+            label: 'shared-project',
+            notice: { kind: 'shared-project', message: `Also editing this project: ${title}` },
+          })
+      }
     }
 
     // R.5 — equivalente de fallo: si hay turno reclamado, el registro de la

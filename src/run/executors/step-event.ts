@@ -393,6 +393,7 @@ export function codexEventToStep(raw: unknown): ExecutorStepEvent[] {
         {
           type: 'tool_use',
           label: 'file_change',
+          ...(item.status === 'failed' ? { ok: false } : {}),
           ...(paths ? { detail: paths, target: paths } : {}),
         },
       ]

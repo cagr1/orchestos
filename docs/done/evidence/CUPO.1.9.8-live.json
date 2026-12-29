@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "cupo.1.9.8",
+  "command": "bun run ui:gate chat-shared-project",
+  "exitCode": 0,
+  "startedAt": "2026-12-29T13:26:53.492Z",
+  "finishedAt": "2026-12-29T13:27:05.776Z",
+  "head": "8d3ef5504216906c633da61f371370e78f816d25",
+  "runsExported": 0
+}

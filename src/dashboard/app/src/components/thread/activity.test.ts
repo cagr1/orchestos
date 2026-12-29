@@ -88,6 +88,14 @@ describe('classifyTurnActivity', () => {
     expect(classifyTurnActivity([retry, step(3, 'reasoning')], live).verb).toBe('Thinking')
   })
 
+  test('knowing that another chat edits the project does not look like a failure', () => {
+    const steps = [
+      tool(1, 'Edit', { ok: true, target: '/repo/a.ts' }),
+      step(2, 'notice', { notice: { kind: 'shared-project', message: 'Also editing' } }),
+    ]
+    expect(classifyTurnActivity(steps, live)).toEqual(classifyTurnActivity(steps.slice(0, 1), live))
+  })
+
   test('a finished turn overrides even pending tools', () => {
     expect(classifyTurnActivity([tool(1, 'Read')], { pending: false })).toEqual({
       verb: 'Worked for',

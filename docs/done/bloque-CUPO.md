@@ -86,3 +86,12 @@
   texto del orquestador, no de un control. Sin cubrir: ninguna tarea real de Carlos con estas reglas todavía.
   Sin delegación: el motor ya estaba leído y el cambio eran pocas líneas.
   Ejecutado por: claude-opus-5-6
+
+- [x] **CUPO.1.9.8 — Aviso si dos chats editan a la vez en el mismo proyecto.** (Cerrado 2026-12-29; GO de Carlos 12-28)
+  Cada chat muestra una línea, `Also editing this project: <título>`, cuando su respuesta en curso y la de otro chat ya editaron archivos. Solo avisa: no bloquea.
+  No cuentan leer, una edición fallida, un archivo de fuera ni una respuesta terminada. El estado en vivo no pasa a "Failed" por el aviso.
+  Fuera: buscado el 12-29; la práctica común es un worktree por agente, y no se encontró documentación de Claude Code, Codex o Cursor sobre un aviso propio.
+  Comprobante: dos Claude reales, cada uno avisa una vez — `docs/done/evidence/CUPO.1.9.8-claude-real.json` (carpeta sin git: con git, el candado `writer-lock` de Carlos frena al
+  segundo chat antes de que escriba); `ui:gate chat-shared-project` 5/5, agente simulado — `docs/done/evidence/CUPO.1.9.8-live.json`, captura `CUPO.1.9.8-aviso.png`.
+  Límites: lo que cambia un comando de terminal no se detecta; el primer chat se entera en su siguiente paso, no al instante.
+  Ejecutado por: claude-opus-5-6 · qa (Codex): 4 hallazgos, 3 corregidos, 1 descartado (con tres chats, nombrar a los otros dos es correcto)

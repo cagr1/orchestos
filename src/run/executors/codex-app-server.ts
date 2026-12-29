@@ -844,6 +844,7 @@ export class CodexAppServer {
         state.onStep?.({
           type: 'tool_use',
           label: 'file_change',
+          ...(['failed', 'declined'].includes(item.status) ? { ok: false } : {}),
           detail: paths || JSON.stringify(item.changes ?? []),
           target: paths || undefined,
         })

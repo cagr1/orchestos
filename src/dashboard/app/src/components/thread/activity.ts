@@ -124,7 +124,7 @@ export function classifyTurnActivity(
       step.type === 'reasoning' ||
       step.type === 'tool_use' ||
       (step.type === 'text' && step.detail?.trim()) ||
-      (step.notice && step.notice.kind !== 'no-response'),
+      (step.notice && !['no-response', 'shared-project'].includes(step.notice.kind)),
   )
   if (action?.notice) {
     const verb = action.notice.kind === 'retrying' ? 'Paused' : 'Failed'

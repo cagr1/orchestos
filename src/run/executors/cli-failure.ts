@@ -12,7 +12,8 @@ export type CliNoticeKind =
   | 'unknown'
 
 export interface CliNotice {
-  kind: CliNoticeKind
+  /** `shared-project` informs, the turn goes on: another chat is editing the same project. */
+  kind: CliNoticeKind | 'shared-project'
   message: string
   detail?: string
   /** The record this notice announces: the user can take it back. */
