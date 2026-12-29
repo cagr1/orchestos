@@ -11,6 +11,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { DEFAULT_CONFIG } from '../config/schema.ts'
 import { requestTaskRun } from '../dashboard/handlers/chat.ts'
 import { handleApiRunsRevert } from '../dashboard/handlers/runs.ts'
@@ -976,7 +977,7 @@ test('SIGKILL after worktree creation leaves a paused task with durable resume',
   const script = join(home, 'kill-runner.ts')
   const ready = join(home, 'kill-runner-ready')
   const modulePath = (path: string) =>
-    JSON.stringify(new URL(`../${path}`, import.meta.url).pathname)
+    JSON.stringify(fileURLToPath(new URL(`../${path}`, import.meta.url)))
   writeFileSync(
     script,
     `

@@ -804,7 +804,8 @@ function holds(disk: Disk, path: string, content: Content): boolean {
   const stat = lstatSyncOrNull(file)
   if (!content) return !stat || (stat.isDirectory() && emptyDirectory(file))
   if (!stat) return false
-  if (content.mode === '120000' && disk.symlinks)
+  // Git en Windows trae `core.symlinks=false` aunque en el disco haya enlaces de verdad.
+  if (content.mode === '120000' && (disk.symlinks || stat.isSymbolicLink()))
     return stat.isSymbolicLink() && readlinkSync(file, 'buffer').equals(content.bytes)
   if (!stat.isFile()) return false
   if (disk.fileMode && Boolean(stat.mode & 0o100) !== (content.mode === '100755')) return false
@@ -845,7 +846,8 @@ function replace(disk: Disk, path: string, from: Content, to: Content): void {
   const temporary = join(dirname(file), `.orchestos-restore-${randomUUID()}`)
   try {
     mkdirSync(dirname(file), { recursive: true })
-    if (to.mode === '120000' && disk.symlinks) symlinkSync(to.bytes, temporary)
+    const linked = disk.symlinks || lstatSyncOrNull(file)?.isSymbolicLink()
+    if (to.mode === '120000' && linked) symlinkSync(to.bytes, temporary)
     else {
       const executable = to.mode === '100755'
       writeFileSync(temporary, to.bytes, { mode: executable ? 0o777 : 0o666 })

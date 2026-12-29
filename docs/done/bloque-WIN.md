@@ -290,3 +290,5 @@ Ejecutado por: gpt-6-luna y Codex · Spec: docs/specs/WIN.19.md
   Medido en vivo: antes, salida 1 y sin URL; ahora `npm` y `bun` instalan, arrancan y responden. Revisado por `qa` (Codex), hallazgos corregidos.
 - [x] **WIN.30 — Ollama no aparecía en Providers ni se detectaba si arrancaba después.** (Carlos, 2026-12-29: "debe detectarlo automáticamente") Fila propia en Providers y redetección
   al volver a la ventana, también en el compositor del chat. Visto en vivo en un dashboard de prueba: apagado (simulado) → encendido con el Ollama real, sin recargar.
+- [x] **WIN.31 — Deshacer rechazaba toda la respuesta si había tocado un enlace simbólico, en Windows.** (nace de WIN.27, 2026-12-29) Git declara `core.symlinks=false` aunque haya enlaces reales.
+  `turn-checkpoints` 20/20 en Windows. Revisado por `qa` (Codex). Límite conocido: con `core.symlinks=false`, un enlace borrado por la respuesta vuelve como archivo de texto, igual que en `git checkout`.

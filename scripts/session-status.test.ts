@@ -359,7 +359,7 @@ describe('session status', () => {
   test('descubre Claude y Codex solo para el proyecto solicitado y ordena por mtime', () => {
     const agentHome = temp('orchestos-h75-home-')
     const project = realpathSync(temp('orchestos-h75-project-'))
-    const claudeDir = join(agentHome, '.claude', 'projects', project.replace(/[\\/]/g, '-'))
+    const claudeDir = join(agentHome, '.claude', 'projects', project.replace(/[\\/:]/g, '-'))
     const codexDir = join(agentHome, '.codex', 'sessions', '2026', '09', '03')
     mkdirSync(claudeDir, { recursive: true })
     mkdirSync(codexDir, { recursive: true })
@@ -414,7 +414,7 @@ describe('session status', () => {
   test('lee cada transcript como máximo una vez aunque no encuentre un CLI', async () => {
     const agentHome = temp('orchestos-at4-home-')
     const project = realpathSync(temp('orchestos-at4-project-'))
-    const claudeDir = join(agentHome, '.claude', 'projects', project.replace(/[\\/]/g, '-'))
+    const claudeDir = join(agentHome, '.claude', 'projects', project.replace(/[\\/:]/g, '-'))
     mkdirSync(claudeDir, { recursive: true })
     const paths = ['one.jsonl', 'two.jsonl', 'three.jsonl'].map((name) => join(claudeDir, name))
     for (const path of paths) writeFileSync(path, '{}\n')

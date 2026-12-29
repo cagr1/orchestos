@@ -11,7 +11,7 @@ import { execFile, execFileSync } from 'node:child_process'
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, dirname, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
@@ -106,9 +106,10 @@ function accountSkillDescriptions() {
       if (entry.isDirectory()) {
         visit(path, depth + 1)
       } else if (entry.isFile() && entry.name === 'SKILL.md') {
-        const relative = path.slice(roots[1].length + 1)
-        const isSyncedPlugin = path.startsWith(`${roots[1]}/`)
-        const plugin = isSyncedPlugin ? relative.split(/[\\/]/)[1] : null
+        const relativePath = relative(roots[1], path)
+        const isSyncedPlugin =
+          relativePath !== '..' && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath)
+        const plugin = isSyncedPlugin ? relativePath.split(/[\\/]/)[1] : null
         if (
           (isSyncedPlugin && enabledPlugins[`${plugin}@synced`] === false) ||
           (!isSyncedPlugin &&

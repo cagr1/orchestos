@@ -91,6 +91,7 @@ describe('model roles config', () => {
   })
   it('persists roleChoice as its own field, without assigning a role', async () => {
     const root = temp()
+    const previousCwd = process.cwd()
     try {
       writeFileSync(join(root, 'orchestos.config.yaml'), 'agent: codex\n')
       process.chdir(root)
@@ -101,6 +102,7 @@ describe('model roles config', () => {
       expect(read.roleChoice).toBe('solo')
       expect((await handleApiConfigSet(request({ roleChoice: 'otro' }))).status).toBe(400)
     } finally {
+      process.chdir(previousCwd)
       rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
     }
   })

@@ -67,6 +67,7 @@ async function until(predicate: () => boolean) {
     await Bun.sleep(10)
   }
 }
+const waitCommand = (seconds: number) => `node -e "setTimeout(() => {}, ${seconds * 1000})" --`
 
 test('project dev command prefers dev, falls back to start and installs missing dependencies', () => {
   const root = fixture()
@@ -395,7 +396,7 @@ test('authenticated MCP starts in project root; reconnect replays output; Stop/R
     dashboardPort: server.port,
     project: 'uso63-process',
   }
-  const command = 'pwd; printf "uso63-replay\\n"; sleep 30'
+  const command = `node -e "console.log(process.cwd()); console.log('uso63-replay'); setTimeout(() => {}, 30000)"`
   const result = await handleMcpMessage(
     { id: 1, method: 'tools/call', params: { name: 'run_in_terminal', arguments: { command } } },
     options,
@@ -471,7 +472,7 @@ test('NORTE.2.12 the agent learns the real URL, replaces the Browser server and 
   const died = await startDevProcess(
     'uso63-process',
     root,
-    { command: 'echo port taken; exit 3' },
+    { command: `node -e "console.log('port taken')"; exit 3` },
     'agent',
   )
   const text = await describeDevStart(died)
@@ -493,7 +494,9 @@ test('NORTE.2.14 qa: Stop during a replacement stops the new process; a failed s
   await expect(startDevProcess('uso63-process', file, { command: 'sleep 12' })).rejects.toThrow()
   expect(listDevProcesses('uso63-process')[0]?.code).not.toBeNull()
   // Ya no dice "Already running": intenta arrancar de verdad y falla igual.
-  await expect(restartDevProcess(entry)).rejects.toThrow('ENOTDIR')
+  await expect(restartDevProcess(entry)).rejects.toThrow(
+    process.platform === 'win32' ? 'ENOENT' : 'ENOTDIR',
+  )
 })
 test('NORTE.2.14 qa: an agent call replaced before its URL is told so, not given the newer URL', async () => {
   const root = fixture()
@@ -578,7 +581,7 @@ test('NORTE.2.15 qa: an install lifecycle script does not install twice', () => 
 
 test('USO.105 each project gets its own free port: PORT env, a taken fixed port is moved and the agent is told', async () => {
   const serve = (label: string) =>
-    `sh -c 'printf "${label} http://localhost:%s/\\n" "$PORT"; sleep 30' srv -p 5173`
+    `node -e "console.log('${label} http://localhost:' + process.env.PORT + '/'); setTimeout(() => {}, 30000)" -- -p 5173`
   const projectRoot = () => {
     const root = mkdtempSync(join(tmpdir(), 'uso105-'))
     roots.push(root)
@@ -622,8 +625,8 @@ test('USO.105.1 (1) two projects starting at once get different ports', async ()
     return busyPorts.has(port)
   }
   const [a, b] = await Promise.all([
-    startDevProcess('uso1051-a', uso1051Root(), { command: 'sleep 30' }),
-    startDevProcess('uso1051-b', uso1051Root(), { command: 'sleep 30' }),
+    startDevProcess('uso1051-a', uso1051Root(), { command: waitCommand(30) }),
+    startDevProcess('uso1051-b', uso1051Root(), { command: waitCommand(30) }),
   ])
   expect(a.entry.port).not.toBe(b.entry.port)
 })
@@ -631,7 +634,7 @@ test('USO.105.1 (2) Restart does not reuse a port another project took meanwhile
   const first = await startDevProcess('uso1051-a', uso1051Root(), { command: 'true' })
   await until(() => first.entry.code !== null)
   expect(first.entry.port).toBe(5173)
-  const other = await startDevProcess('uso1051-b', uso1051Root(), { command: 'sleep 30' })
+  const other = await startDevProcess('uso1051-b', uso1051Root(), { command: waitCommand(30) })
   expect(other.entry.port).toBe(5173)
   await restartDevProcess(first.entry)
   expect(first.entry.port).not.toBe(5173)
@@ -675,7 +678,7 @@ test('USO.105.1 (3)(4) only the server port is read and rewritten, quoted or aft
 test('USO.105.1 (5) repeating a command whose port was moved does not restart the server', async () => {
   busyPorts.add(5173)
   const root = uso1051Root()
-  const command = "sh -c 'sleep 30' srv -p 5173"
+  const command = `${waitCommand(30)} --port 5173`
   const first = await startDevProcess('uso1051-a', root, { command })
   expect(first.entry.port).toBe(5174)
   const generation = first.entry.generation
@@ -684,7 +687,7 @@ test('USO.105.1 (5) repeating a command whose port was moved does not restart th
 })
 test('USO.105.1 (6) a failed port search leaves no live entry and never probes past 65535', async () => {
   const root = uso1051Root()
-  const { entry } = await startDevProcess('uso1051-a', root, { command: 'sleep 30' })
+  const { entry } = await startDevProcess('uso1051-a', root, { command: waitCommand(30) })
   const probed: number[] = []
   devPortProbe.inUse = async (port) => {
     probed.push(port)
@@ -696,7 +699,7 @@ test('USO.105.1 (6) a failed port search leaves no live entry and never probes p
   expect(entry.code).not.toBeNull()
   probed.length = 0
   await expect(
-    startDevProcess('uso1051-b', uso1051Root(), { command: "sh -c 'sleep 30' srv --port 65535" }),
+    startDevProcess('uso1051-b', uso1051Root(), { command: `${waitCommand(30)} --port 65535` }),
   ).rejects.toThrow('No free port')
   expect(Math.max(...probed)).toBeLessThanOrEqual(65535)
 })

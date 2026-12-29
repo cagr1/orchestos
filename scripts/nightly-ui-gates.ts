@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 
 export interface Attempt {
   ok: boolean
@@ -164,7 +164,7 @@ export function preserveFailure(output: string, target: string): string[] {
     for (const [shot, path] of result.capturas.entries()) {
       if (typeof path !== 'string' || !existsSync(path)) continue
       const real = realpathSync(path)
-      if (!real.startsWith(`${root}/`) || !real.endsWith('.png')) continue
+      if (!real.startsWith(`${root}${sep}`) || !real.endsWith('.png')) continue
       const destination = join(target, `${index}-${shot}-${basename(real)}`)
       cpSync(real, destination)
       evidence.push(destination)

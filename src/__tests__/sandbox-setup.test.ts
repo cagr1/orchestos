@@ -581,8 +581,9 @@ it('un enlace no declarado hacia fuera del proyecto se guarda como enlace y no t
     writeFileSync(join(outside, 'private.txt'), 'private')
     mkdirSync(join(worktree.path, 'assets'))
     symlinkSync(join(outside, 'private.txt'), join(worktree.path, 'assets', 'file'))
-    mkdirSync(join(worktree.path, 'spaced '))
-    writeFileSync(join(worktree.path, 'spaced ', 'note.txt'), 'kept')
+    const spacedName = process.platform === 'win32' ? 'spaced' : 'spaced '
+    mkdirSync(join(worktree.path, spacedName))
+    writeFileSync(join(worktree.path, spacedName, 'note.txt'), 'kept')
     symlinkSync(outside, join(worktree.path, 'folder'))
     symlinkSync(join(outside, 'missing'), join(worktree.path, 'broken'))
     writeFileSync(join(worktree.path, 'out.txt'), 'allowed')
@@ -592,7 +593,7 @@ it('un enlace no declarado hacia fuera del proyecto se guarda como enlace y no t
     expect(existsSync(join(root, 'folder'))).toBe(false)
     for (const path of ['assets/file', 'folder', 'broken'])
       expect(lstatSync(join(saved, path)).isSymbolicLink()).toBe(true)
-    expect(readFileSync(join(saved, 'spaced ', 'note.txt'), 'utf8')).toBe('kept')
+    expect(readFileSync(join(saved, spacedName, 'note.txt'), 'utf8')).toBe('kept')
     expect(readlinkSync(join(saved, 'folder'))).toBe(outside)
     expect(readFileSync(join(outside, 'private.txt'), 'utf8')).toBe('private')
   } finally {

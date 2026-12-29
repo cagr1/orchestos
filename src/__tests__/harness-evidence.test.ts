@@ -284,7 +284,7 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
       expect(recorded).toHaveLength(2)
       expect(recorded[1]!.cmd).toContain('verify-web.ts')
       expect(recorded[1]!.cmd).toContain('--no-build')
-      expect(recorded[1]!.cmd).toContain('/verify/local/f3-3-evidence/1')
+      expect(recorded[1]!.cmd).toContain(join('verify', 'local', 'f3-3-evidence', '1'))
     } finally {
       checks.mockRestore()
       engine.mockRestore()

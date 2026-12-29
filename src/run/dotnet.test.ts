@@ -110,5 +110,5 @@ test('la vía delegada recibe la misma comprobación', () => {
 
 test('el SDK se reconoce por su contenido, también con la forma de Homebrew', () => {
   const root = project({ 'bin/dotnet': '', 'libexec/dotnet': '', 'libexec/sdk/x': '' })
-  expect(findDotnetSdk('/nada', () => join(root, 'bin/dotnet'))).toEndWith('/libexec')
+  expect(findDotnetSdk('/nada', () => join(root, 'bin/dotnet'))).toEndWith(join(root, 'libexec'))
 })

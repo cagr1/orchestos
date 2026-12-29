@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it, spyOn } from 'bun:test'
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { DEFAULT_CONFIG } from '../config/schema.ts'
 import { runMigrations } from '../db/migrate.ts'
 import { getProject, purgeProject, upsertProject } from '../db/projects.ts'
@@ -187,9 +187,7 @@ for (const webExit of [0, 1]) {
       expect(getRun(result.runId)!.input_tokens).toBeGreaterThanOrEqual(101)
       if (!webExit) {
         const shots = qa.mock.calls[0]![0].screenshots ?? []
-        expect(shots.map((path) => existsSync(path) && path.split('/').at(-1))).toEqual([
-          '1280-01.png',
-        ])
+        expect(shots.map((path) => existsSync(path) && basename(path))).toEqual(['1280-01.png'])
       }
     } finally {
       qa.mockRestore()

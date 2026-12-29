@@ -617,7 +617,7 @@ export async function readActiveSessionStatuses(
  */
 export function discoverSessionTranscripts(projectRoot: string, agentHome = homedir()): string[] {
   const root = realProjectRoot(projectRoot)
-  const claudeKey = root.replace(/[\\/]/g, '-')
+  const claudeKey = root.replace(/[\\/:]/g, '-')
   const claude = globSync('*.jsonl', {
     cwd: join(agentHome, '.claude', 'projects', claudeKey),
     absolute: true,

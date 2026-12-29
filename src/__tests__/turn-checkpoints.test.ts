@@ -149,7 +149,10 @@ describe('USO.74.2 — undo the files of a reply', () => {
     write(root, 'run.sh', '#!/bin/sh\n')
     chmodSync(join(root, 'run.sh'), 0o755)
     symlinkSync('untouched.txt', join(root, 'link'))
-    const odd = 'od d á*\nname.txt'
+    // Windows no admite `*` ni saltos de línea en un nombre, y no tiene bit de ejecución.
+    const windows = process.platform === 'win32'
+    const odd = windows ? 'od d á name.txt' : 'od d á*\nname.txt'
+    const files = windows ? 6 : 7
     write(root, odd, 'odd\n')
     const indexBefore = git(root, 'ls-files', '-s')
     const c = chat(root)
@@ -165,7 +168,7 @@ describe('USO.74.2 — undo the files of a reply', () => {
     })
     write(root, 'mine.txt', 'created by the user afterwards\n')
     expect(sessionTurnChanges(c.session.id).get(turn)).toEqual({
-      files: 7,
+      files,
       state: 'applied',
       canRedo: false,
     })
@@ -175,7 +178,7 @@ describe('USO.74.2 — undo the files of a reply', () => {
     expect(read(root, 'gone.txt')).toBe('bye\n')
     expect(existsSync(join(root, 'deep'))).toBe(false)
     expect(new Uint8Array(readFileSync(join(root, 'bin.dat')))).toEqual(binary)
-    expect(lstatSync(join(root, 'run.sh')).mode & 0o111).not.toBe(0)
+    if (!windows) expect(lstatSync(join(root, 'run.sh')).mode & 0o111).not.toBe(0)
     expect(readlinkSync(join(root, 'link'))).toBe('untouched.txt')
     expect(read(root, odd)).toBe('odd\n')
     expect(read(root, 'untouched.txt')).toBe('dirty, never touched\n')
@@ -185,7 +188,7 @@ describe('USO.74.2 — undo the files of a reply', () => {
     const saved = `refs/orchestos/undone/${turn}`
     expect(git(root, 'show', `${saved}:changed.txt`)).toBe('new\n')
     expect(sessionTurnChanges(c.session.id).get(turn)).toEqual({
-      files: 7,
+      files,
       state: 'undone',
       canRedo: true,
     })
@@ -195,7 +198,7 @@ describe('USO.74.2 — undo the files of a reply', () => {
     expect(read(root, 'gone.txt')).toBe(null)
     expect(read(root, 'deep/nested/created.txt')).toBe('made\n')
     expect(new Uint8Array(readFileSync(join(root, 'bin.dat')))).toEqual(Uint8Array.from([9, 0, 9]))
-    expect(lstatSync(join(root, 'run.sh')).mode & 0o111).toBe(0)
+    if (!windows) expect(lstatSync(join(root, 'run.sh')).mode & 0o111).toBe(0)
     expect(readlinkSync(join(root, 'link'))).toBe('changed.txt')
     expect(read(root, odd)).toBe('odd changed\n')
     expect(pendingFileNotice(c.session.id).notices).toEqual([])
