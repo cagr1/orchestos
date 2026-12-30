@@ -167,7 +167,7 @@ describe('formatReset', () => {
       expect(quota?.quota5h).toBe(staleMinutes === 300 ? null : 90)
       expect(quota?.quotaWeekly).toBe(staleMinutes === 10080 ? null : 90)
       const html = renderStatusBar(status)
-      expect(html).toContain('>10%</span>')
+      expect(html).toContain('>10% used</span>')
       expect(html).toContain('style="width:10%"')
       expect(html).toContain(
         `${staleMinutes === 300 ? '10% weekly quota used' : '10% 5-hour quota used'} · no data since 1 h`,
@@ -265,7 +265,7 @@ describe('formatReset', () => {
     }
     expect(mapQuotas(status)[0]?.resetWeekly).toBe('5D 14h')
     const html = renderStatusBar(status)
-    expect(html).toContain('>5%</span>')
+    expect(html).toContain('>5% used</span>')
     expect(html).toContain('data-tooltip="Codex: 5% 5-hour quota used"')
     expect(html).not.toContain('CLI Quotas')
   })

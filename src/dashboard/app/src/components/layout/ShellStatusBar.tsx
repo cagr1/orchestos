@@ -241,7 +241,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
                   className={`text-[11px] ${quotaText(tone, 'text-app-muted')}`}
                   data-quota-tone={tone}
                 >
-                  {hasData ? `${pct}%` : '—'}
+                  {hasData ? `${pct}% used` : '—'}
                 </span>
                 {cli.countdown5h && (
                   <span className="text-[11px] text-app-muted"> {cli.countdown5h}</span>
@@ -316,7 +316,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
                         className={`font-semibold ${quotaText(fiveHourTone, 'text-app')}`}
                         data-quota-tone={fiveHourTone}
                       >
-                        {Math.round(100 - activeCli.quota5h)}%
+                        {Math.round(100 - activeCli.quota5h)}% used
                       </span>
                       <span className="text-app-muted">·</span>
                       <span className="text-app-muted text-[10px]">{activeCli.reset5h}</span>
@@ -342,7 +342,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
                         className={`font-semibold ${quotaText(weeklyTone, 'text-app')}`}
                         data-quota-tone={weeklyTone}
                       >
-                        {Math.round(100 - activeCli.quotaWeekly)}%
+                        {Math.round(100 - activeCli.quotaWeekly)}% used
                       </span>
                       <span className="text-app-muted">·</span>
                       <span className="text-app-muted text-[10px]">{activeCli.resetWeekly}</span>

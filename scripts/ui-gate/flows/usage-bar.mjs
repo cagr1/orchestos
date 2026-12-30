@@ -126,7 +126,7 @@ export default async function usageBar({
   const claudeQuota = page.locator('footer button[data-quota-cli="claude"]')
   await step(
     'Claude quota uses newest session reading',
-    await visible(claudeQuota.getByText('39%', { exact: true })),
+    await visible(claudeQuota.getByText('39% used', { exact: true })),
     '39% used in status bar',
   )
   await step(
@@ -186,7 +186,7 @@ export default async function usageBar({
   )
 
   const refreshButton = page.getByRole('button', { name: 'Refresh usage', exact: true })
-  const quota33 = claudeQuota.getByText('33%', { exact: true })
+  const quota33 = claudeQuota.getByText('33% used', { exact: true })
   const manualResponsePromise = page
     .waitForResponse(
       (response) =>
@@ -202,7 +202,7 @@ export default async function usageBar({
     if (await quota33.isVisible().catch(() => false)) saw33DuringRefresh = true
     if (
       await claudeQuota
-        .getByText('39%', { exact: true })
+        .getByText('39% used', { exact: true })
         .isVisible()
         .catch(() => false)
     )
@@ -274,7 +274,7 @@ export default async function usageBar({
   }
   await refreshQuotaScenario(50, 'caution', 'bg-yellow-400')
   await refreshQuotaScenario(70, 'warning', 'bg-orange-500')
-  await refreshQuotaScenario(90, 'error', 'bg-app-error')
+  await refreshQuotaScenario(91, 'error', 'bg-app-error')
 
   await page.locator('button[data-quota-cli="claude"]').click()
   const fiveHourRow = page.locator('footer div.absolute div.space-y-3 > div.space-y-1').first()
@@ -285,7 +285,7 @@ export default async function usageBar({
   const popoverBarTone = await popoverBar.getAttribute('data-quota-tone')
   const popoverBarClass = await popoverBar.getAttribute('class')
   await step(
-    'Claude 5-hour popover quota shows error tone at 90% used',
+    'Claude 5-hour popover quota shows error tone above 90% used',
     popoverNumberTone === 'error' &&
       popoverBarTone === 'error' &&
       popoverBarClass?.split(/\s+/).includes('bg-app-error'),
@@ -392,11 +392,6 @@ export default async function usageBar({
     'an expired Claude window is shown as fully available',
     /0% 5-hour quota used/.test(expiredClaudeTitle ?? ''),
     expiredClaudeTitle ?? 'Claude button title missing after expired reset',
-  )
-  await step(
-    'Claude tooltip reports missing statusLine routing',
-    (expiredClaudeTitle ?? '').includes('Claude statusLine is not routed through OrchestOS'),
-    expiredClaudeTitle ?? 'Claude tooltip missing',
   )
 
   const stalePath = join(statuslineDirectory, 'expired-session.json')

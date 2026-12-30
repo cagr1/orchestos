@@ -22,11 +22,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)
 
-- [ ] **PUL.8 — Cuatro flujos viejos en rojo desde antes de PUL.** `chat-permissions` (espera de modo), `model-routing` (exige error sin roles, que ya son opcionales) y `usage-bar`
-  (cupo de Claude, intermitente): fallan en `ba1a3e7a`. Poner al día el flujo o arreglar el producto si es él.
-  También `qa-negative`: pide escribir ROJO con un criterio que exige AZUL, y el agente ya detecta la contradicción (falla igual en `87b4eb68`); necesita otra forma de provocar el rechazo.
-  Vistos al cerrar PUL.5: `auto-flow` exige una tarea para escribir un archivo y el chat ya lo hace él mismo (CUPO.1.9, paso 5); `ver32-live` exige que el juez cite la captura y citó `index.html`.
-
   PUL.11 a PUL.15 nacen de la revisión de Carlos del 12-30. Informe con evidencia: `docs/specs/PUL-informe-ui.md`.
 - [ ] **PUL.11 — Work deja de ser una pestaña fija de Dev.** (Carlos, 12-30: ocupa espacio de trabajo sin sentido) Decidido por Carlos: Tasks, Runs y `PLAN.md` vuelven a Settings de cada proyecto;
   los enlaces a un run o tarea desde Chat, Dev, Health y la paleta abren ahí.

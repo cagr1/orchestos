@@ -17,7 +17,8 @@ Preguntas de Carlos sobre Settings, Work, Context y Skills. Todo spec que salga 
 ## 3. Context
 
 - Muestra `CONTEXT.md` de la raíz del proyecto y nada más. Lo escribe `orchestos context update` (`src/cli.ts:205`): título, stack y los 5 últimos runs. En este repo se editó a mano y lleva semanas parado.
-- **Fallo de fondo:** si el archivo existe, sustituye a `AGENTS.md` en las tareas (`src/run/middlewares/context-inject.ts:9`): un resumen viejo reemplaza a las reglas del proyecto.
+- **Fallo de fondo** (corregido el 12-30 al preparar PUL.13): si el archivo existe, las tareas lo reciben en lugar del resumen del proyecto que OrchestOS genera y guarda en la DB (`src/run/middlewares/context-inject.ts:9`).
+  El `AGENTS.md` real no se pierde con Claude o Codex, que lo leen por su cuenta; el ejecutor por API no lo recibe nunca.
 - Uso medido en la DB: 11 runs con `CONTEXT.md`, 873 con `AGENTS.md`, 566 sin dato.
 
 ## 4. Skills: probado con los tres enlaces reales

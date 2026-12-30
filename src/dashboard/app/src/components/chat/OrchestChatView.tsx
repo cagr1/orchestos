@@ -19,6 +19,7 @@ import {
 } from '../../api/chat'
 import type { PendingApproval } from '../../api/runs'
 import { type ConfigResponse, getConfig } from '../../api/settings'
+import { useConfigRevision } from '../../hooks/useConfigRevision'
 import { useStickToBottom } from '../../hooks/useStickToBottom'
 import { useStopChatTurn } from '../../hooks/useStopChatTurn'
 import type { useUserProfile } from '../../hooks/useUserProfile'
@@ -149,9 +150,11 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
   const [permissions, setPermissions] = useState<NonNullable<ConfigResponse['permissions']> | null>(
     null,
   )
+  const configRevision = useConfigRevision()
   const lastProjectId = useRef(thread?.projectId)
   const [composerModel, setComposerModel] = useState('')
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: configRevision re-reads the config after Settings saves it
   useEffect(() => {
     let disposed = false
     const projectId = thread?.projectId
@@ -178,7 +181,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
       disposed = true
       controller.abort()
     }
-  }, [thread?.projectId, projectExists])
+  }, [thread?.projectId, projectExists, configRevision])
 
   const loadedMessages = thread?.messages || []
   // UI.24.5 — una tarjeta por tarea; los reportes posteriores la alimentan y no son burbujas

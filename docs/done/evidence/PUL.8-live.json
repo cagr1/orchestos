@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "pul.8",
+  "command": "node scripts/ui-gate/run.mjs qa-negative",
+  "exitCode": 0,
+  "startedAt": "2026-12-30T21:47:09.424Z",
+  "finishedAt": "2026-12-30T21:48:16.397Z",
+  "head": "b0fa12c3bfc31a916cc916b01747e34a7a92dfb9",
+  "runsExported": 4
+}

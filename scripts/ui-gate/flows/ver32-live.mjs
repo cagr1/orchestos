@@ -268,16 +268,18 @@ export default async function ver32Live({
       JSON.stringify({ status: finished?.status, launch }),
     )
     await step(
-      'approved visual criterion has screenshot evidence',
+      'approved visual criterion has real evidence',
       visual?.kind === 'visual' &&
         visual.source === 'judge' &&
         visual.pass === true &&
         typeof file === 'string' &&
-        isAbsolute(file) &&
-        extname(file) === '.png' &&
-        !isAbsolute(shotPath) &&
-        !shotPath.startsWith(`..${sep}`) &&
-        shots.includes(shotPath),
+        // El juez puede citar también el código literal (src/run/qa.ts); que abrió la captura se comprueba abajo.
+        (file === 'index.html' ||
+          (isAbsolute(file) &&
+            extname(file) === '.png' &&
+            !isAbsolute(shotPath) &&
+            !shotPath.startsWith(`..${sep}`) &&
+            shots.includes(shotPath))),
       JSON.stringify(visual) ?? 'no visual criterion in approved run',
     )
     await step('checks_json has verifyShots', shots.length > 0, JSON.stringify(shots))

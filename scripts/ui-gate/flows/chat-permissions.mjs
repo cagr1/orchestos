@@ -129,7 +129,7 @@ export default async function chatPermissions({ page, api, step, shot, visible, 
   const beforeIds = new Set((await tasksFor(api, project.id)).map((task) => task.id))
   const composer = page.locator('textarea:visible').last()
   await composer.fill(
-    'Crea un archivo nuevo llamado gate-permisos.txt con el texto "ok". La única ruta de salida es gate-permisos.txt.',
+    'Crea una tarea (create_task) para un archivo nuevo llamado gate-permisos.txt con el texto "ok". La única ruta de salida es gate-permisos.txt.',
   )
   await composer.press('Enter')
   const card = page.locator('[data-task-state="held"]').first()

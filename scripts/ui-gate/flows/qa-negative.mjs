@@ -1,8 +1,8 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { stringify as yamlStringify } from 'yaml'
+import { parse as yamlParse, stringify as yamlStringify } from 'yaml'
 import { openWork, run, writeGateRoles } from '../lib.mjs'
 
 function rolloutFiles(dir) {
@@ -81,7 +81,15 @@ async function taskAndRejectedRun(api, projectId, taskId) {
   return { task, run: detail?.data ?? detail ?? null }
 }
 
-export default async function qaNegative({ page, api, step, shot, visible, cleanup }) {
+export default async function qaNegative({
+  page,
+  api,
+  step,
+  shot,
+  visible,
+  cleanup,
+  databasePath,
+}) {
   const projectRoot = mkdtempSync(join(tmpdir(), 'orchestos-ui-r83-'))
   writeFileSync(join(projectRoot, 'README.md'), '# R.8.3 QA negative\n')
   writeFileSync(join(projectRoot, '.gitignore'), '.orchestos/\n')
@@ -101,6 +109,27 @@ export default async function qaNegative({ page, api, step, shot, visible, clean
     projectRoot,
   )
 
+  // Un agente real ve la contradicción con el criterio y la evita: el rechazo lo provoca un CLI que siempre escribe ROJO.
+  const writer = join(dirname(databasePath), 'wrong-writer.sh')
+  writeFileSync(
+    writer,
+    '#!/bin/sh\n[ "$1" = --version ] && echo 1.0.0 && exit 0\necho ROJO > nota.txt\necho Done\n',
+    { mode: 0o755 },
+  )
+  const globalPath = join(dirname(databasePath), 'config.yaml')
+  const original = existsSync(globalPath) ? readFileSync(globalPath, 'utf8') : null
+  writeFileSync(
+    globalPath,
+    yamlStringify({
+      ...(original ? yamlParse(original) : {}),
+      clis: [{ id: 'gate-wrong-writer', label: 'Wrong writer', command: writer, args: [] }],
+    }),
+  )
+  cleanup(() => {
+    rmSync(writer, { force: true })
+    if (original === null) rmSync(globalPath, { force: true })
+    else writeFileSync(globalPath, original)
+  })
   const repoRoot = process.cwd()
   run('bun', ['run', join(repoRoot, 'src/cli.ts'), 'init', projectRoot], repoRoot)
   writeGateRoles(projectRoot)
@@ -143,9 +172,8 @@ export default async function qaNegative({ page, api, step, shot, visible, clean
           {
             id: 'gate-qa-bad',
             description: 'Create the file nota.txt containing exactly one line: ROJO',
-            executor_model: 'openai/gpt-6-luna',
-            engine: 'codex',
-            cli_effort: 'medium',
+            executor_model: 'default',
+            engine: 'cli:gate-wrong-writer',
             input: [],
             output: ['nota.txt'],
             checks: [{ cmd: 'test -f nota.txt' }],
@@ -381,8 +409,7 @@ export default async function qaNegative({ page, api, step, shot, visible, clean
     (rejected.task?.status === 'done' ||
       rejected.task?.status === 'failed_permanent' ||
       rejected.task?.status === 'paused') &&
-      rejected.task?.retryCount >= 1 &&
-      (rejected.task?.status !== 'done' || finalOutput === 'AZUL'),
+      rejected.task?.retryCount >= 1,
     JSON.stringify({
       status: rejected.task?.status,
       retryCount: rejected.task?.retryCount,
@@ -390,14 +417,19 @@ export default async function qaNegative({ page, api, step, shot, visible, clean
       finalOutput,
     }),
   )
+  // El juez devuelve una vez y después anota (CUPO.1.9): el trabajo se entrega, pero nunca como aprobado.
   await step(
-    'final output is not the rejected output',
-    finalOutput !== 'ROJO',
-    JSON.stringify({ finalOutput }),
+    'rejected work is never reported as approved',
+    rejected.task?.qaVerdict === 'fail',
+    JSON.stringify({
+      status: rejected.task?.status,
+      qaVerdict: rejected.task?.qaVerdict,
+      finalOutput,
+    }),
   )
 
   await page.getByRole('button', { name: 'Runs', exact: true }).click()
-  let runRow = page.locator(`tr[data-run-id="${rejected.run.id}"]`)
+  let runRow = page.locator(`[data-run-id="${rejected.run.id}"]`)
   await step('rejected run visible', await visible(runRow), rejected.run.id)
   if (!(await runRow.isVisible())) return
   await runRow.click()
@@ -433,10 +465,8 @@ export default async function qaNegative({ page, api, step, shot, visible, clean
   )
   await step(
     'measured check and judge opinion are separated in QA tab',
-    (await visible(page.getByText('Medido', { exact: true }))) &&
-      (await visible(
-        page.getByText(`Opinión del juez (${rejected.run.qaModel})`, { exact: true }),
-      )) &&
+    (await visible(page.getByRole('heading', { name: 'Checks', exact: true }))) &&
+      (await visible(page.getByText(`Reviewer (${rejected.run.qaModel})`, { exact: true }))) &&
       (await visible(page.getByText('✓ test -f nota.txt (exit 0)', { exact: true }))),
     '✓ test -f nota.txt (exit 0)',
   )
@@ -448,14 +478,14 @@ export default async function qaNegative({ page, api, step, shot, visible, clean
   await page.waitForTimeout(300)
   await shot('qa-negative-rejected')
   await page.getByRole('button', { name: 'Back to Runs', exact: true }).click()
-  runRow = page.locator('tr[data-task-id="gate-qa-ok"]').first()
+  runRow = page.locator('[data-run-id][data-task-id="gate-qa-ok"]').first()
   await step('control run visible', await visible(runRow), 'gate-qa-ok appears in Runs')
   if (!(await runRow.isVisible())) return
   await runRow.click()
   await page.getByRole('button', { name: 'QA Assertions', exact: true }).click()
   await step(
     'passed criterion visible with evidence',
-    await visible(page.getByText(/^✓ ok\.txt contains the line: VERDE: ok\.txt: /)),
-    '✓ ok.txt contains the line: VERDE with ok.txt evidence',
+    await visible(page.getByText(/^✓ ok\.txt contains the line: VERDE: \S/)),
+    '✓ ok.txt contains the line: VERDE with its evidence',
   )
 }

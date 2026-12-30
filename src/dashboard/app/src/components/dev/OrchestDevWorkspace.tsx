@@ -15,6 +15,7 @@ import {
 } from '../../api/chat'
 import type { PendingApproval } from '../../api/runs'
 import { type ConfigResponse, getConfig } from '../../api/settings'
+import { useConfigRevision } from '../../hooks/useConfigRevision'
 import { useStickToBottom } from '../../hooks/useStickToBottom'
 import { useStopChatTurn } from '../../hooks/useStopChatTurn'
 import type { ComposerMessageContext } from '../../lib/chat-queue'
@@ -269,12 +270,14 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
   onContinueSession,
   sessionStatus: apiSessionStatus,
 }) => {
+  const configRevision = useConfigRevision()
   const [permissions, setPermissions] = useState<ConfigResponse['permissions']>(undefined)
   const [orchestrator, setOrchestrator] = useState<
     | NonNullable<ConfigResponse['roleAssignments']>[string]
     | undefined
     | { agent: string; model?: string; effort?: string }
   >(undefined)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: configRevision re-reads the config after Settings saves it
   useEffect(() => {
     let disposed = false
     setOrchestrator(undefined)
@@ -298,7 +301,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
       disposed = true
       controller.abort()
     }
-  }, [activeProject.id, newSessionAgent])
+  }, [activeProject.id, newSessionAgent, configRevision])
   // Session status state: amber pulsing dot when waiting for approval
   const [composerModel, setComposerModel] = useState('')
   const handleComposerSelection = useCallback(

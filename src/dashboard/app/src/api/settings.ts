@@ -289,12 +289,15 @@ export async function saveApiKey(
   if (!result.valid) throw new Error(result.error || 'The provider rejected the key')
 }
 
+export const CONFIG_CHANGED = 'orchestos:config-changed'
+
 export async function saveConfig(body: Record<string, unknown>, projectId?: string): Promise<void> {
   // Roles ya vienen sin el `openrouter/` del GET (getConfig) y los del catálogo son ids tal cual
   // (`openrouter/auto` incluido): el server antepone el provider, así que se envían sin tocar.
   const init = jsonInit('PUT', body)
   if (projectId) init.headers = { ...init.headers, 'x-orchestos-project-id': projectId }
   await request('/api/config', init)
+  globalThis.window?.dispatchEvent(new Event(CONFIG_CHANGED))
 }
 
 export async function resetSystem(projectId: string): Promise<void> {

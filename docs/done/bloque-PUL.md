@@ -67,3 +67,11 @@
   una lección larga dejaba fuera a las demás, contaba como usada sin ejecutor, "were" bastaba para entrar, faltaba la prueba de dos fallos); el tope de 15 en el chat se queda. Rojas sin el arreglo.
   — `docs/done/evidence/PUL.10-live.json`
   Ejecutado por: claude-sonnet-5-6 y claude-opus-5-6 · Spec: docs/specs/PUL.10.md
+
+- [x] **PUL.8 — Los flujos viejos en rojo, al día.** Uno señalaba un fallo real: al guardar permisos o modelos en Settings, el chat ya abierto en Chat o Dev seguía con lo anterior; ahora lo relee. La barra de cupo dice "used".
+  Los demás exigían reglas que ya cambiaron: roles opcionales (USO.78), rojo solo por encima de 90 %, la tarea se pide (CUPO.1.9), solo Manual la retiene (USO.86), el juez devuelve una vez y después anota.
+  El rechazo de `qa-negative` lo provoca ahora un CLI de prueba que siempre escribe mal; el juez sigue siendo real.
+  Gate en vivo: navegador real con agentes reales: chat-permissions 9/9, model-routing 24/24, usage-bar 21/21, qa-negative 25/25, auto-flow 36/36, ver32-live 13/13. En 1 de 4 corridas de qa-negative la respuesta del juez no se
+  pudo leer y la tarea terminó "not reviewed", como está previsto.
+  — `docs/done/evidence/PUL.8-live.json`
+  Sin delegación: fix chico del cerebro, sin revisor de otro proveedor

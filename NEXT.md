@@ -5,8 +5,8 @@ y git. El arranque (`bun run next`) carga solo Rumbo, Orden y Decisiones, hasta 
 Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`. Versión anterior: `docs/done/next-hasta-2026-12-28.md`.
 
 ## Rumbo
-**SIGUE: PUL.8**, y después PUL.11 a PUL.15 en orden (GO de Carlos, 12-30: "es muy importante que todo se haga en orden").
-Cerrado 12-30: PUL.10, PUL.6 (`b2f5ad26`), PUL.5 (`6869f0bb`, `80e8f2dc`: Work fija como primera pestaña de Dev) y antes PUL.1-4, 7 y 9. Carlos da su veredicto visual al final y traerá detalles de Settings; "deja todo pulido".
+**SIGUE: PUL.11**, y después PUL.12 a PUL.15 en orden (GO de Carlos, 12-30: "es muy importante que todo se haga en orden").
+Cerrado 12-30: PUL.8, PUL.10, PUL.6 (`b2f5ad26`), PUL.5 (`6869f0bb`, `80e8f2dc`: Work fija como primera pestaña de Dev) y antes PUL.1-4, 7 y 9. Carlos da su veredicto visual al final y traerá detalles de Settings; "deja todo pulido".
 **Obligatorio en todo cambio de interfaz, sin que Carlos lo repita: `docs/reference/ui-criterios.md`**; cada spec de UI lo enlaza y se captura cada vista en oscuro y claro.
 En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODUCT.md`. WIN.31 y 32 (Undo, `src/chat/turn-checkpoints.ts`), sin probar en vivo en la Mac.
 - Nada nuevo hasta cerrar `PLAN.md` (12-16): solo entra lo que nace de un ítem en curso o una regresión; lo demás, a `IDEAS.md`.
@@ -16,7 +16,7 @@ En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODU
 - Bajar tiempos sigue aparcado hasta que él lo pida.
 
 ## Orden del lote
-0. **PUL.8 → PUL.11 a PUL.15** (revisión de Carlos, 12-30; informe en `docs/specs/PUL-informe-ui.md`).
+0. **PUL.11 a PUL.15** (revisión de Carlos, 12-30; informe en `docs/specs/PUL-informe-ui.md`).
 1. **CUPO.1.9.10 (GO de Carlos, 12-30):** el juez pausa solo lo grave que introduce el diff; lo anterior sale como nota.
 2. **CUPO.1.9.11:** no cobrarle al agente un check que ya fallaba antes de la tarea. Datos del piloto: 5 intentos, 14 min, 2,99 USD; 2 los perdió el entorno (WIN.24) y 3 el juez.
 3. **Con Carlos, CUPO.1.9.7:** una parte real de un módulo del ERP, en una copia. Cada fallo se anota al ocurrir (CUPO.1.9.3). Cierra CUPO.1.
@@ -26,7 +26,6 @@ En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODU
 2027-01-03, fin de la promo 2x: avisar a Carlos y revertir `~/.agent-method/roster.conf`.
 
 ## Decisiones pendientes
-- **Barra de cupo:** muestra lo usado y Carlos lo leyó como "lo que queda". Propuesto que diga "used", dentro de PUL.8.
 - **Pantalla cuando el chat trabaja sin tarea:** se le enseña a Carlos antes de tocarla.
 - **`delegate` exige `Referencias:`** (investigar afuera primero): falta su sí.
 - **App de escritorio:** la quiere; propuesto Electron solo en su Mac tras NORTE.2. Falta levantar la exclusión de `PLAN.md`.

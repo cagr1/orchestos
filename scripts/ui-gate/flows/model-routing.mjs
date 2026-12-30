@@ -3,17 +3,9 @@ import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stringify as yamlStringify } from 'yaml'
-import { openWork, run } from '../lib.mjs'
+import { openWork, run, waitLaunchSettled } from '../lib.mjs'
 
-export default async function modelRouting({
-  page,
-  api,
-  step,
-  shot,
-  cleanup,
-  expectHttpError,
-  restartDashboard,
-}) {
+export default async function modelRouting({ page, api, step, shot, cleanup, restartDashboard }) {
   const waitForExpanded = async (button, expanded) => {
     const expected = String(expanded)
     const deadline = Date.now() + 5000
@@ -91,6 +83,13 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
       project: 'model-routing-gate',
       tasks: [
         {
+          id: 'gate-no-roles',
+          description: 'Create the file ok.txt containing exactly one line: OK',
+          output: ['ok.txt'],
+          acceptance_criteria: ['ok.txt contains the line: OK'],
+          status: 'pending',
+        },
+        {
           id: 'gate-model-routing',
           description: 'Append the line "Model routing passed." to README.md',
           input: ['README.md'],
@@ -161,30 +160,25 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
       (await page.getByText('Claude 3.7 Sonnet', { exact: true }).count()) === 0,
   )
 
+  // Los roles son opcionales (USO.78): sin asignar, la tarea corre con el agente del chat.
   await openWork(page, basename(projectRoot), 'tasks')
-  expectHttpError(/\/api\/tasks\/gate-model-routing\/run$/)
-  const rejectedRun = page.waitForResponse(
+  const startedRun = page.waitForResponse(
     (response) =>
-      response.url().includes('/api/tasks/gate-model-routing/run') &&
+      response.url().includes('/api/tasks/gate-no-roles/run') &&
       response.request().method() === 'POST',
   )
   await page.getByRole('button', { name: 'Run next task', exact: true }).click()
-  const rejected = await rejectedRun
-  const roleError = await rejected.json()
-  await page
-    .getByRole('alert')
-    .filter({ hasText: 'Executor role is unassigned' })
-    .waitFor({ state: 'visible' })
+  const started = await startedRun
+  await step('a task runs without assigned roles', started.ok(), `HTTP ${started.status()}`)
+  const settled = await waitLaunchSettled(api, project.id, 'gate-no-roles', null, 180_000)
   await step(
-    'unassigned task run returns a structured error and displays it',
-    rejected.status() === 400 && roleError.code === 'role_unassigned',
-    JSON.stringify(roleError),
+    'the task without roles finishes',
+    settled?.settled?.outcome === 'completed',
+    JSON.stringify(settled),
   )
-  await page.getByRole('button', { name: 'Model routing', exact: true }).last().click()
-  await step(
-    'task error action opens Model routing',
-    await page.getByRole('heading', { name: 'Model routing', exact: true }).isVisible(),
-  )
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Model routing', exact: true }).click()
+  await page.getByRole('button', { name: 'Customize', exact: true }).click()
 
   const catalog = (await api('/api/models/catalog')).data.agents
   const codex = catalog.find((agent) => agent.id === 'codex')
@@ -244,7 +238,13 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   )
   await shot('suggested-roles-saved')
 
-  const roles = ['Orchestrator', 'Executor', 'Reviewer', 'Auxiliary']
+  const roles = [
+    'Orchestrator',
+    'Executor · Mechanical',
+    'Executor · Judgment',
+    'Reviewer',
+    'Auxiliary',
+  ]
   const opencode = catalog.find((agent) => agent.id === 'opencode')
   if (!opencode?.installed) throw new Error('OpenCode catalog fixture was not installed')
   {
@@ -278,9 +278,9 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
     await orchestratorAgent.click()
     await waitForExpanded(orchestratorAgent, false)
     for (const [index, role] of [
-      [1, 'Executor'],
-      [2, 'Reviewer'],
-      [3, 'Auxiliary'],
+      [1, 'Executor · Mechanical'],
+      [3, 'Reviewer'],
+      [4, 'Auxiliary'],
     ]) {
       const card = cards.nth(index)
       const agentButton = card.getByLabel(`${role} agent`)
@@ -296,7 +296,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
       await agentButton.click()
       await waitForExpanded(agentButton, false)
     }
-    const reviewerCard = cards.nth(2)
+    const reviewerCard = cards.nth(3)
     await reviewerCard.getByLabel('Reviewer agent').click()
     await page.getByRole('button', { name: 'opencode', exact: true }).last().click()
     await reviewerCard.getByLabel('Reviewer model', { exact: true }).click()
@@ -407,7 +407,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
     'role assignments persist and reviewer warning appears',
     roleAssignmentsPersisted &&
       config.roleWarnings.includes('reviewer-same-as-executor') &&
-      (await cards.count()) === 4 &&
+      (await cards.count()) === 5 &&
       (
         await Promise.all(
           roles.map(async (role, index) => {

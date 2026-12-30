@@ -303,7 +303,8 @@ export default async function autoFlow({ page, api, step, shot, visible, cleanup
 
   const taskIds = []
   const createTask = async (filename, agentName, expectHeld) => {
-    const text = `Crea el archivo ${filename} con una sola línea: nota de ${agentName.toLowerCase()}`
+    // El chat hace él mismo un cambio así de chico (CUPO.1.9): la tarea se pide.
+    const text = `Crea y ejecuta una tarea (create_task) con output ${filename}: el archivo ${filename} con una sola línea: nota de ${agentName.toLowerCase()}`
     const initialTasks = await tasksFor(api, projectId)
     const initialIds = new Set(initialTasks.map((task) => task.id))
     const reply = await sendMessage({
@@ -501,6 +502,13 @@ export default async function autoFlow({ page, api, step, shot, visible, cleanup
   }
 
   const claudeTask = await createTask('claude-nota.md', 'Claude', false)
+  // Solo el permiso Manual retiene la tarea (USO.86).
+  const manual = await api('/api/config', {
+    method: 'PUT',
+    headers: { ...projectHeaders(projectId), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ permissionMode: 'manual' }),
+  })
+  await step('project switched to Manual', manual.ok, `HTTP ${manual.status}`)
   const codexTask = await createTask('codex-nota.md', 'Codex', true)
 
   if (claudeTask && codexTask) {
