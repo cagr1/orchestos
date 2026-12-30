@@ -1,19 +1,6 @@
-export interface PlanDocItem {
-  checked: boolean
-  text: string
-  depth: number
-}
-
-export interface PlanDocSection {
-  title: string
-  level: number
-  items: PlanDocItem[]
-  text: string
-}
-
 export interface PlanDocResponse {
   exists: boolean
-  sections: PlanDocSection[]
+  markdown: string
 }
 
 export async function getPlanDoc(projectId: string): Promise<PlanDocResponse> {

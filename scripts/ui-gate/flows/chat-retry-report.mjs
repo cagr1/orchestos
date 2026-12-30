@@ -356,7 +356,8 @@ codexEngine.run = async (ctx) => {
       (await visible(page.getByRole('button', { name: 'Back to Runs', exact: true }))),
     diagnosis?.runId ?? 'missing run',
   )
-  await page.getByRole('button', { name: 'Back to app', exact: true }).click()
+  // La evidencia abre Work; el informe sigue en la sesión.
+  await page.locator(`[data-session-tab="${session.id}"]`).click()
 
   const previousRetryLaunchId = (await tasksFor(api, project.id)).find((item) => item.id === taskId)
     ?.launch?.id

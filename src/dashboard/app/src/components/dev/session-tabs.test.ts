@@ -6,9 +6,11 @@ import {
   emptySessionTabs,
   openNewTab,
   openSessionTab,
+  openWorkTab,
   persistedDevTabs,
   refreshSessionTabs,
   restoreSessionTabs,
+  visibleSessionTabs,
 } from './session-tabs'
 
 describe('Unified Dev tabs', () => {
@@ -87,4 +89,28 @@ test('projects refresh keeps a closed last tab closed; explicit entry and first 
   expect(refreshSessionTabs(open, ['a', 'b'], 'b')).toEqual(open)
   expect(restoreSessionTabs(closed, ['a'], 'a')).toEqual(open)
   expect(refreshSessionTabs(undefined, ['a', 'b'], 'b').activeId).toBe('b')
+})
+
+describe('Work tab', () => {
+  test('opens once, changes view only when asked, and closes', () => {
+    const first = openWorkTab(openSessionTab(emptySessionTabs(), 'a'), 'runs')
+    const again = openWorkTab({ ...first, activeId: 'a' })
+    expect(again).toEqual(first)
+    expect(openWorkTab(again, 'plan').tabs.at(-1)).toEqual({
+      type: 'work',
+      id: 'work',
+      view: 'plan',
+    })
+    expect(closeSessionTab(again, 'work')).toEqual(openSessionTab(emptySessionTabs(), 'a'))
+  })
+  test('persists and restores its view; alone it opens no new session', () => {
+    const state = openWorkTab(emptySessionTabs(), 'plan')
+    expect(restoreSessionTabs(persistedDevTabs(state), ['a'], 'a')).toEqual(state)
+    const unknown = { tabs: [{ type: 'work', id: 'work', view: 'board' }], activeId: 'work' }
+    expect(restoreSessionTabs(unknown, ['a'])).toEqual(openWorkTab(emptySessionTabs(), 'tasks'))
+  })
+  test('stays visible without code tools', () => {
+    const state = openWorkTab(openFileTab(emptySessionTabs(), 'a.ts', true))
+    expect(visibleSessionTabs(state, false)).toEqual(openWorkTab(emptySessionTabs()))
+  })
 })

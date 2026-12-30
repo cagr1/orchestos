@@ -71,7 +71,14 @@ const COMPONENTS = {
   input: ({ checked, type }: { checked?: boolean; type?: string }) => {
     if (type === 'checkbox') {
       return (
-        <span className="inline-flex items-center justify-center w-3.5 h-3.5 mr-1.5 align-middle rounded-[3px] border border-app bg-app-elevated text-app-accent">
+        // biome-ignore lint/a11y/useSemanticElements: es la marca de un documento, no un campo de formulario
+        <span
+          role="checkbox"
+          aria-checked={!!checked}
+          aria-disabled
+          tabIndex={-1}
+          className="inline-flex items-center justify-center w-3.5 h-3.5 mr-1.5 align-middle rounded-[3px] border border-app bg-app-elevated text-app-accent"
+        >
           {checked ? <Check className="w-2.5 h-2.5 stroke-[3]" /> : null}
         </span>
       )

@@ -1,4 +1,4 @@
-import { GitCompare, Plus, SquareTerminal, X } from 'lucide-react'
+import { Briefcase, GitCompare, Plus, SquareTerminal, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -153,7 +153,9 @@ export function DevSessionTabs({
                 ? tab.command.slice(0, 40)
                 : tab.type === 'new'
                   ? 'New session'
-                  : (session?.name ?? 'Session')
+                  : tab.type === 'work'
+                    ? 'Work'
+                    : (session?.name ?? 'Session')
           const indicator =
             tab.type === 'session' ? agentIndicator(tab.id, session?.status, agentStatuses) : 'idle'
           const tooltip = tab.type === 'file' || tab.type === 'diff' ? tab.path : title
@@ -177,6 +179,7 @@ export function DevSessionTabs({
               data-diff-tab={tab.type === 'diff' ? tab.path : undefined}
               data-process-tab={tab.type === 'process' ? tab.id : undefined}
               data-new-session-tab={tab.type === 'new' ? tab.id : undefined}
+              data-work-dev-tab={tab.type === 'work' ? '' : undefined}
               onClick={() => onSelect(tab.id)}
               onDoubleClick={() => {
                 if (tab.type === 'file' || tab.type === 'diff')
@@ -184,7 +187,9 @@ export function DevSessionTabs({
               }}
               className={`flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 pr-8 text-left text-xs whitespace-nowrap ${(tab.type === 'file' || tab.type === 'diff') && !tab.pinned ? 'italic' : ''}`}
             >
-              {tab.type === 'process' ? (
+              {tab.type === 'work' ? (
+                <Briefcase size={14} />
+              ) : tab.type === 'process' ? (
                 <SquareTerminal size={14} />
               ) : tab.type === 'diff' ? (
                 <GitCompare size={14} className="text-app-accent" />

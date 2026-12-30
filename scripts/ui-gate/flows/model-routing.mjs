@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stringify as yamlStringify } from 'yaml'
-import { run } from '../lib.mjs'
+import { openWork, run } from '../lib.mjs'
 
 export default async function modelRouting({
   page,
@@ -161,7 +161,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
       (await page.getByText('Claude 3.7 Sonnet', { exact: true }).count()) === 0,
   )
 
-  await projectButton.click()
+  await openWork(page, basename(projectRoot), 'tasks')
   expectHttpError(/\/api\/tasks\/gate-model-routing\/run$/)
   const rejectedRun = page.waitForResponse(
     (response) =>
@@ -495,8 +495,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   if (project?.id) {
     await page.reload({ waitUntil: 'domcontentloaded' })
     await page.getByRole('button', { name: 'Dev', exact: true }).click()
-    await projectButton.click()
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await openWork(page, basename(projectRoot), 'tasks')
     const finalConfig = (await api('/api/config', { headers: projectHeaders })).data
     await step(
       'project config remains selected before running task',

@@ -34,6 +34,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const navigation: { id: NavigationTab; title: string }[] = [
     { id: 'threads', title: 'Chat' },
+    { id: 'tasks', title: 'Tasks' },
     { id: 'plan', title: 'Plan' },
     { id: 'runs', title: 'Runs' },
     { id: 'instincts', title: 'Lessons' },

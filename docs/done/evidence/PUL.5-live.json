@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "pul.5",
+  "command": "node scripts/ui-gate/run.mjs plan-doc",
+  "exitCode": 0,
+  "startedAt": "2026-12-30T17:56:04.311Z",
+  "finishedAt": "2026-12-30T17:56:12.968Z",
+  "head": "b2f5ad260826edb4ba68fc1f55e301d34a9cee98",
+  "runsExported": 0
+}

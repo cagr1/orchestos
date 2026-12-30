@@ -16,7 +16,7 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parse as yamlParse, stringify as yamlStringify } from 'yaml'
-import { completedReply, knownTurnIds, run, waitLaunchSettled } from '../lib.mjs'
+import { completedReply, knownTurnIds, openWork, run, waitLaunchSettled } from '../lib.mjs'
 
 const VISUAL = 'la portada muestra la foto del café'
 const EVIDENCE = 'docs/done/evidence/VER.3.2-live.log'
@@ -112,13 +112,10 @@ function reviewerRead(shots) {
       }
 }
 
-async function checkCard({ page, step, shot, visible, runDir }, taskId, runId) {
+async function checkCard({ page, step, shot, visible, runDir, projectRoot }, taskId, runId) {
   const card = page.locator(`[data-task-detail][data-task-id="${taskId}"]`)
   try {
-    await page.getByRole('button', { name: 'Settings', exact: true }).click({ timeout: 15_000 })
-    await page.locator('[data-project-tab]').getByText('Tasks', { exact: true }).click({
-      timeout: 15_000,
-    })
+    await openWork(page, basename(projectRoot), 'tasks')
     await page.locator(`[data-task-row][data-task-id="${taskId}"]`).click({ timeout: 15_000 })
   } catch (error) {
     await step('opened task detail', false, String(error))
@@ -290,7 +287,7 @@ export default async function ver32Live({
     await step('reviewer read a screenshot', Boolean(read), readEvidence)
 
     if (approved) {
-      await checkCard({ page, step, shot, visible, runDir }, created.id, approved.id)
+      await checkCard({ page, step, shot, visible, runDir, projectRoot }, created.id, approved.id)
       const response = await api(`/api/runs/${approved.id}/screenshots/..%2Fx.png`, { headers })
       await step(
         'screenshot route rejects traversal',

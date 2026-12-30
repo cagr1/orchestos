@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stringify as yamlStringify } from 'yaml'
-import { run, waitLaunchSettled, writeGateRoles } from '../lib.mjs'
+import { openWork, run, waitLaunchSettled, writeGateRoles } from '../lib.mjs'
 
 function snapshot(databasePath, sessionId, taskId) {
   const source = `
@@ -309,14 +309,12 @@ export default async function restartMidRun({
     await shot('restart-mid-run-a-chat')
     await page.getByRole('button', { name: 'Dev', exact: true }).click()
     await page.getByRole('button', { name: basename(projectRoot), exact: true }).click()
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    await page.getByRole('button', { name: 'Runs', exact: true }).click()
+    await openWork(page, basename(projectRoot), 'runs')
     await step(
       'A: Runs lists the run of that task',
       await visible(page.locator('tr[data-task-id="gate-restart-a"]'), 15_000),
       'row gate-restart-a in Runs',
     )
-    await page.getByRole('button', { name: 'Back to app', exact: true }).click()
     await page.getByRole('button', { name: 'Chat', exact: true }).click()
   }
 

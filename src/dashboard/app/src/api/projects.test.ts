@@ -307,7 +307,7 @@ describe('projects API mappings', () => {
       status: 'done',
       failureKind: null,
       qaVerdict: 'skipped',
-      qaReason: 'Sin revisión LLM y sin checks: nada verificó esta tarea',
+      qaReason: 'No review and no checks: nothing verified this task',
       model: 'codex',
       provider: 'codex',
       inputTokens: 0,
@@ -327,7 +327,7 @@ describe('projects API mappings', () => {
         kind: 'skipped',
         criterion: 'QA: did not run',
         passed: false,
-        rationale: 'Sin revisión LLM y sin checks: nada verificó esta tarea',
+        rationale: 'No review and no checks: nothing verified this task',
       },
     ])
   })

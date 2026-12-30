@@ -2108,10 +2108,10 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
         verdict: onlyCarried ? ('pass' as const) : ('skipped' as const),
         returns: false,
         reason: onlyCarried
-          ? `Sin revisión LLM: ${carried.length} criterio(s) ya aprobados y sin cambios`
+          ? `No review: ${carried.length} criteria already approved and unchanged`
           : (checksResults.length
-              ? `Sin revisión LLM (${resolvedCriteria.length ? `${resolvedCriteria.length} criterio(s) comprobados por código` : 'la tarea no declara criterios'}). Checks: ${checksResults.length} en verde: ${checksResults.map((check) => check.cmd).join(', ')}`
-              : 'Sin revisión LLM y sin checks: nada verificó esta tarea') +
+              ? `No review (${resolvedCriteria.length ? `${resolvedCriteria.length} criteria checked by code` : 'the task declares no criteria'}). Checks: ${checksResults.length} passed: ${checksResults.map((check) => check.cmd).join(', ')}`
+              : 'No review and no checks: nothing verified this task') +
             (uncheckedVisuals.length ? ` (${uncheckedVisuals.length} unverified)` : ''),
         ...(uncheckedVisuals.length ? { criteria: uncheckedVisuals.map(uncheckedVisual) } : {}),
         inputTokens: 0,

@@ -672,7 +672,7 @@ describe('ERP.5.1 — el revisor LLM corre solo con criterios o un gate de revis
       expect(row.failure_kind).toBeNull()
       expect(row.qa_verdict).toBe('skipped')
       expect(row.qa_model).toBeNull()
-      expect(row.qa_reason).toBe('Sin revisión LLM y sin checks: nada verificó esta tarea')
+      expect(row.qa_reason).toBe('No review and no checks: nothing verified this task')
       const breakdown = parseCostBreakdownJson(row.cost_breakdown_json)
       expect(breakdown).toHaveLength(1)
       expect(breakdown.some((entry) => entry.label === 'reviewer')).toBe(false)
@@ -693,7 +693,7 @@ describe('ERP.5.1 — el revisor LLM corre solo con criterios o un gate de revis
       expect(result.status).toBe('done')
       expect(result.qaVerdict).toBe('skipped')
       expect(result.qaReason).toBe(
-        'Sin revisión LLM (la tarea no declara criterios). Checks: 2 en verde: test -f out.txt, true',
+        'No review (the task declares no criteria). Checks: 2 passed: test -f out.txt, true',
       )
       expect(calls).toHaveLength(1)
       const { getRun } = await import('../db/runs.ts')

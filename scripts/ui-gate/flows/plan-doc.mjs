@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { run } from '../lib.mjs'
+import { openWork, run } from '../lib.mjs'
 
 function makeProject(name, plan) {
   const root = mkdtempSync(join(tmpdir(), `orchestos-ui-10-a-${name}-`))
@@ -56,44 +56,18 @@ export default async function planDoc({ page, api, step, visible, cleanup, conso
 
   await page.reload({ waitUntil: 'domcontentloaded' })
 
-  let checkedTasksEmptyState = false
-  const openProjectPlan = async (root) => {
-    const backToApp = page.getByRole('button', { name: 'Back to app', exact: true })
-    if (await backToApp.isVisible().catch(() => false)) await backToApp.click()
-    await page.getByRole('button', { name: 'Dev', exact: true }).click()
-    const projectButton = page.getByRole('button', { name: basename(root), exact: true })
-    await step(
-      `${basename(root)} visible`,
-      await visible(projectButton),
-      'project visible in sidebar',
-    )
-    await projectButton.click()
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    await step(
-      `${basename(root)} settings visible`,
-      await visible(page.getByRole('heading', { name: basename(root), exact: true })),
-      'project settings heading',
-    )
-    if (!checkedTasksEmptyState) {
-      await page.getByRole('button', { name: 'Tasks', exact: true }).click()
-      await step(
-        'Settings Tasks empty state says the orchestrator creates tasks',
-        (await visible(
-          page.getByText('Tasks appear here when the orchestrator creates them from Chat.', {
-            exact: true,
-          }),
-        )) &&
-          (await page.getByRole('button', { name: 'Create First Task', exact: true }).count()) ===
-            0,
-        `empty state visible; Create First Task count: ${await page
-          .getByRole('button', { name: 'Create First Task', exact: true })
-          .count()}`,
-      )
-      checkedTasksEmptyState = true
-    }
-    await page.getByRole('button', { name: 'Plan', exact: true }).click()
-    await page.getByRole('button', { name: 'PLAN.md', exact: true }).click()
-  }
+  await openWork(page, basename(emptyRoot), 'tasks')
+  await step(
+    'Work Tasks empty state says the orchestrator creates tasks',
+    (await visible(
+      page.getByText('Tasks appear here when the orchestrator creates them from Chat.', {
+        exact: true,
+      }),
+    )) &&
+      (await page.getByRole('button', { name: 'Create First Task', exact: true }).count()) === 0,
+    'empty state visible; no Create First Task',
+  )
+  const openProjectPlan = (root) => openWork(page, basename(root), 'plan')
 
   await openProjectPlan(checklistRoot)
   await step(
@@ -101,33 +75,55 @@ export default async function planDoc({ page, api, step, visible, cleanup, conso
     await visible(page.getByRole('heading', { name: 'Fase 1', exact: true })),
     'parsed section',
   )
+  await page.locator('[data-plan-doc] [role="checkbox"]').nth(2).waitFor()
   await step(
     'three checklist items visible',
-    (await page.locator('input[type="checkbox"]').count()) === 3,
+    (await page.locator('[data-plan-doc] [role="checkbox"]').count()) === 3,
     'three read-only checkboxes',
   )
   await step(
     'completed item checked',
-    await page.getByText('Migrar DB', { exact: true }).locator('..').locator('input').isChecked(),
+    await page
+      .locator('[data-plan-doc] li')
+      .filter({ hasText: 'Migrar DB' })
+      .locator('[role="checkbox"]')
+      .first()
+      .isChecked(),
     'Migrar DB is checked',
   )
   await step(
     'checkboxes disabled',
     await page
-      .locator('input[type="checkbox"]')
-      .evaluateAll((inputs) => inputs.every((input) => input.disabled)),
+      .locator('[data-plan-doc] [role="checkbox"]')
+      .evaluateAll((boxes) => boxes.every((box) => box.getAttribute('aria-disabled') === 'true')),
     'PLAN.md is read-only',
   )
   await step(
     'nested item visible',
-    await visible(page.getByText('Verificar índices', { exact: true })),
+    await visible(page.locator('[data-plan-doc] li li').filter({ hasText: 'Verificar índices' })),
     'indented checklist item',
   )
-  await page.getByRole('button', { name: 'Kanban', exact: true }).click()
+  writeFileSync(
+    join(checklistRoot, '.orchestos', 'tasks.yaml'),
+    'version: 1\nproject: work-gate\ntasks:\n  - id: gate-work-mix\n    description: Only in the checklist project\n    input: []\n    output: [README.md]\n    status: pending\n',
+  )
+  const ownRow = page.locator('[data-task-row][data-task-id="gate-work-mix"]')
+  await openWork(page, basename(checklistRoot), 'tasks')
+  await step('project task visible in Work', await visible(ownRow), 'gate-work-mix')
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Dev', exact: true }).click()
   await step(
-    'Kanban still works',
-    await visible(page.getByText(/\d+ tasks$/, { exact: false })),
-    'board restored',
+    'Work survives a reload',
+    (await visible(ownRow)) &&
+      (await page.locator('[data-work-tab="tasks"]').getAttribute('aria-pressed')) === 'true',
+    'Tasks view restored',
+  )
+  await openWork(page, basename(emptyRoot), 'tasks')
+  await step(
+    'switching project does not mix tasks',
+    (await visible(page.getByText('No Tasks Defined', { exact: true }))) &&
+      (await ownRow.count()) === 0,
+    'no row from the other project',
   )
 
   await openProjectPlan(emptyRoot)

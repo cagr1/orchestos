@@ -46,7 +46,7 @@ export async function handleApiConfigGet(root: string | null = process.cwd()): P
 
   const legacyModel = (name: 'planner' | 'executor_heavy' | 'executor_light' | 'default') => {
     const assignment = cfg.models[name]
-    return assignment ? `${assignment.provider}/${assignment.model || '(self)'}` : '(sin asignar)'
+    return assignment ? `${assignment.provider}/${assignment.model || '(self)'}` : 'Not assigned'
   }
   const roles = {
     planner: legacyModel('planner'),
@@ -69,7 +69,7 @@ export async function handleApiConfigGet(root: string | null = process.cwd()): P
       const pending = tasksFile.tasks.filter((t) => t.status === 'pending')
       pendingRouting = pending.map((t) => {
         const route = autoRoute(t, cfg)
-        const modelStr = route ? formatRoute(route) : '(executor sin asignar)'
+        const modelStr = route ? formatRoute(route) : 'Not assigned'
         return {
           id: t.id,
           model: modelStr,

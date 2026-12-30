@@ -12,7 +12,7 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parse as yamlParse, stringify as yamlStringify } from 'yaml'
-import { run, writeGateRoles } from '../lib.mjs'
+import { openWork, run, writeGateRoles } from '../lib.mjs'
 
 function gitOut(args, cwd) {
   return execFileSync('git', args, {
@@ -348,11 +348,11 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
     'project visible in sidebar',
   )
   if (await projectButton.isVisible()) await projectButton.click()
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await openWork(page, basename(projectRoot), 'tasks')
   await step(
-    'project settings visible',
-    await visible(page.getByRole('heading', { name: basename(projectRoot), exact: true })),
-    'project settings heading visible',
+    'project Work visible',
+    await visible(page.locator('[data-work-view]')),
+    'Work tab open on Tasks',
   )
 
   const taskIds = ['gate-first-task', 'gate-dependent-task', 'gate-failed-task']
@@ -763,7 +763,7 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
     'task without criteria persists skipped verdict and no checks',
     roleRun?.qaVerdict === 'skipped' &&
       roleRun?.checks?.length === 0 &&
-      roleRun?.qaReason?.includes('nada verificó'),
+      roleRun?.qaReason?.includes('nothing verified'),
     JSON.stringify(roleRun),
   )
   await page.getByRole('button', { name: 'Runs', exact: true }).click()
@@ -784,14 +784,14 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
   await page.getByRole('button', { name: 'QA Assertions', exact: true }).click()
   await step(
     'unverified run shows warning without failure symbols',
-    (await visible(page.getByText('Nada verificó este run', { exact: true }))) &&
+    (await visible(page.getByText('Nothing verified this run', { exact: true }))) &&
       (await page.getByText(/✗/).count()) === 0,
-    'Nada verificó este run; no ✗',
+    'Nothing verified this run; no ✗',
   )
   await step(
     'skipped QA explains that nothing verified the task',
     await visible(
-      page.getByText(/QA: did not run: Sin revisión LLM y sin checks: nada verificó esta tarea/),
+      page.getByText(/QA: did not run: No review and no checks: nothing verified this task/),
     ),
     'QA: did not run and reason visible',
   )
@@ -843,10 +843,10 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
   )
   await step(
     'failed check is measured without a judge verdict',
-    (await visible(page.getByText('Medido', { exact: true }))) &&
+    (await visible(page.getByText('Checks', { exact: true }))) &&
       (await page.getByText(/QA verdict/).count()) === 0 &&
-      (await page.getByText(/Opinión del juez/).count()) === 0,
-    'Medido with TRUST1-MARKER; no QA verdict or judge opinion',
+      (await page.getByText(/^Reviewer \(/).count()) === 0,
+    'Checks with TRUST1-MARKER; no QA verdict or reviewer opinion',
   )
   await shot('trust1-run-check-failure')
 }

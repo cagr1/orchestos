@@ -1,4 +1,7 @@
+export const WORK_VIEWS = ['tasks', 'runs', 'plan'] as const
+export type WorkTabView = (typeof WORK_VIEWS)[number]
 export type DevTab =
+  | { type: 'work'; id: 'work'; view: WorkTabView }
   | { type: 'session'; id: string }
   | { type: 'process'; id: string; command: string }
   | { type: 'file' | 'diff'; id: string; path: string; pinned: boolean }
@@ -12,7 +15,9 @@ export function visibleSessionTabs(
   codes: boolean | null | undefined,
 ): SessionTabs {
   if (codes !== false) return state
-  const tabs = state.tabs.filter((tab) => tab.type === 'session' || tab.type === 'new')
+  const tabs = state.tabs.filter(
+    (tab) => tab.type === 'session' || tab.type === 'new' || tab.type === 'work',
+  )
   return {
     tabs,
     activeId: tabs.some((tab) => tab.id === state.activeId)
@@ -28,6 +33,16 @@ export function openSessionTab(state: SessionTabs, id: string): SessionTabs {
       ? state.tabs
       : [...state.tabs, { type: 'session', id }],
     activeId: id,
+  }
+}
+/** Una sola pestaña Work por proyecto: reabrirla la activa y solo cambia de vista si se pide. */
+export function openWorkTab(state: SessionTabs, view?: WorkTabView): SessionTabs {
+  const open = state.tabs.some((tab) => tab.type === 'work')
+  return {
+    tabs: open
+      ? state.tabs.map((tab) => (tab.type === 'work' && view ? { ...tab, view } : tab))
+      : [...state.tabs, { type: 'work', id: 'work', view: view ?? 'tasks' }],
+    activeId: 'work',
   }
 }
 export function openNewTab(
@@ -75,6 +90,12 @@ export function restoreSessionTabs(
     if (!tab || typeof tab.id !== 'string' || tabs.some((item) => item.id === tab.id)) continue
     if (tab.type === 'session' && available.includes(tab.id))
       tabs.push({ type: 'session', id: tab.id })
+    else if (tab.type === 'work' && tab.id === 'work')
+      tabs.push({
+        type: 'work',
+        id: 'work',
+        view: WORK_VIEWS.includes(tab.view) ? tab.view : 'tasks',
+      })
     else if (tab.type === 'new')
       tabs.push({
         type: 'new',

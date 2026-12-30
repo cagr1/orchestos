@@ -3,7 +3,7 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stringify as yamlStringify } from 'yaml'
-import { run, writeGateRoles } from '../lib.mjs'
+import { openWork, run, writeGateRoles } from '../lib.mjs'
 
 function rolloutFiles(dir) {
   if (!existsSync(dir)) return []
@@ -192,11 +192,11 @@ export default async function qaNegative({ page, api, step, shot, visible, clean
   )
   if (!(await projectButton.isVisible())) return
   await projectButton.click()
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await openWork(page, basename(projectRoot), 'tasks')
   await step(
-    'project settings visible',
-    await visible(page.getByRole('heading', { name: basename(projectRoot), exact: true })),
-    'project settings heading visible',
+    'project Work visible',
+    await visible(page.locator('[data-work-view]')),
+    'Work tab open on Tasks',
   )
 
   const runButton = page.getByRole('button', { name: 'Run next task', exact: true })

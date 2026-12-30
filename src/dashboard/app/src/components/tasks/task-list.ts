@@ -24,6 +24,14 @@ const GROUPS = [
 
 export const DONE_PREVIEW = 5
 
+export function searchTasks(tasks: TaskItem[], query: string) {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return tasks
+  return tasks.filter((task) =>
+    [task.id, task.title, task.description].some((text) => text?.toLowerCase().includes(needle)),
+  )
+}
+
 const ranAt = (task: TaskItem) => Date.parse(task.lastRunAt ?? '') || 0
 
 /** Grupos no vacíos, la más reciente primero; sin fecha, gana la añadida después. */

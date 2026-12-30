@@ -291,7 +291,14 @@ export interface ChatMessage {
 
 export type AppMode = 'chat' | 'dev' | 'settings'
 
-export type NavigationTab = 'threads' | 'plan' | 'runs' | 'instincts' | 'skills' | 'context'
+export type NavigationTab =
+  | 'threads'
+  | 'tasks'
+  | 'plan'
+  | 'runs'
+  | 'instincts'
+  | 'skills'
+  | 'context'
 
 export interface ChatAttachment {
   id: string

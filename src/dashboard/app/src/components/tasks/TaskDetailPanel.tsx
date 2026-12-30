@@ -200,6 +200,59 @@ function DeadClicks({
   )
 }
 
+const PREVIEW_FIELDS = [
+  ['executor', 'Executor'],
+  ['model', 'Model'],
+  ['inputFiles', 'Input files'],
+  ['checks', 'Checks'],
+] as const
+
+const previewValue = (value: unknown): string => {
+  if (Array.isArray(value)) return value.map(previewValue).join(', ') || 'None'
+  if (value && typeof value === 'object') return Object.values(value).map(previewValue).join(' ')
+  return value ? String(value) : 'None'
+}
+
+/** Solo lo que el detalle no muestra ya: salidas y criterios quedan fuera. */
+function RunPreview({ load }: { load: () => Promise<Record<string, unknown>> }) {
+  const [result, setResult] = useState<Record<string, unknown>>()
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  return (
+    <details
+      data-run-preview
+      onToggle={(event) => {
+        if (!event.currentTarget.open || loading || result) return
+        setLoading(true)
+        setError('')
+        void load()
+          .then(setResult, (cause: unknown) =>
+            setError(cause instanceof Error ? cause.message : String(cause)),
+          )
+          .finally(() => setLoading(false))
+      }}
+    >
+      <summary className="cursor-pointer text-[12.5px] text-app-muted">Run preview</summary>
+      {loading ? (
+        <p className="mt-2 text-xs text-app-muted">Loading…</p>
+      ) : error ? (
+        <p className="mt-2 text-xs text-app-error" role="alert">
+          {error}
+        </p>
+      ) : result ? (
+        <dl className="mt-2 space-y-1 text-[13px]">
+          {PREVIEW_FIELDS.map(([key, label]) => (
+            <div key={key} className="flex gap-2">
+              <dt className="w-28 shrink-0 text-app-muted">{label}</dt>
+              <dd className="min-w-0 break-words text-app">{previewValue(result[key])}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </details>
+  )
+}
+
 export function TaskDetailPanel({
   task,
   projectId,
@@ -208,6 +261,7 @@ export function TaskDetailPanel({
   onClose,
   onRun,
   onViewRun,
+  onExplain,
   busy,
 }: {
   task: TaskItem
@@ -217,6 +271,7 @@ export function TaskDetailPanel({
   onClose: () => void
   onRun?: () => void
   onViewRun?: (run: RunItem) => void
+  onExplain?: () => Promise<Record<string, unknown>>
   busy?: boolean
 }) {
   const reduceMotion = useReducedMotion() ?? false
@@ -342,6 +397,7 @@ export function TaskDetailPanel({
             {note ? <p className="text-xs text-app-muted">{note}</p> : null}
           </div>
         ) : null}
+        {onRun && onExplain ? <RunPreview key={task.id} load={onExplain} /> : null}
         <div>
           <Property icon={Bot} label="Agent">
             {task.assignedAgent || 'unassigned'}

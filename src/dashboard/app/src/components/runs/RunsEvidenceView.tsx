@@ -1,6 +1,7 @@
 import { Activity, AlertCircle, ArrowLeft, CheckCircle2, Search } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { RUNS_PAGE } from '../../api/runs'
 import { failureKindLabels } from '../../lib/failureKind'
 import { relativeTime } from '../../lib/relativeTime'
@@ -126,285 +127,217 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
     return <EmptyState icon={AlertCircle} title="Runs unavailable" description={error} />
   }
 
-  // If a run is selected: Open detail view replacing the list to avoid squashing the table!
+  // El detalle reemplaza la lista para no aplastar la tabla.
   if (selectedRun) {
+    const skipped = selectedRun.qaEvaluation.filter((item) => item.kind === 'skipped')
+    const reviewed = !!selectedRun.qaModel && selectedRun.qaVerdict !== 'skipped'
+    const tokens = selectedRun.engine?.startsWith('cli:')
+      ? 'Not measured'
+      : selectedRun.tokensUsed?.toLocaleString()
     return (
-      <div className="flex-1 flex flex-col overflow-hidden bg-app-bg text-app">
-        {/* Top Back Nav */}
-        <div className="p-3 border-b border-app bg-app-surface/60 flex items-center justify-between flex-shrink-0">
-          <button
-            type="button"
+      <div data-run-detail className="flex-1 overflow-y-auto text-app">
+        <div className="flex items-center justify-between gap-2 px-6 pt-4">
+          <Button
+            variant="ghost"
+            size="compact"
+            leadingIcon={ArrowLeft}
             onClick={() => setSelectedRunId(undefined)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-control bg-app-elevated border border-app text-xs text-app hover:bg-app-surface transition-colors"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Runs</span>
-          </button>
-
-          <div className="flex items-center gap-2 text-xs">
-            <span className="font-mono text-xs font-semibold text-app">{selectedRun.id}</span>
-            <RunResult run={selectedRun} />
-          </div>
+            Back to Runs
+          </Button>
+          <span className="truncate font-mono text-[11px] text-app-muted">{selectedRun.id}</span>
         </div>
+        <div className="space-y-5 px-6 pb-6 pt-2">
+          <h2 className="text-xl font-semibold text-app">{selectedRun.taskDescription}</h2>
+          <RunResult run={selectedRun} />
+          <dl className="space-y-1">
+            {(
+              [
+                ...(selectedRun.taskId ? [['Task', selectedRun.taskId] as const] : []),
+                ['Status', selectedRun.status],
+                ['Agent', selectedRun.agentModel],
+                ['Duration', selectedRun.duration],
+                ['Cost', <RunCost key="cost" usd={selectedRun.costUsd} />],
+                ['Tokens', tokens],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="flex items-start gap-2 py-1">
+                <dt className="w-28 shrink-0 text-[12.5px] text-app-muted">{label}</dt>
+                <dd className="min-w-0 break-words text-[13px] text-app">{value}</dd>
+              </div>
+            ))}
+          </dl>
 
-        {/* Detail Content */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          <div className="rounded-card border border-app bg-app-surface p-4 space-y-2">
-            <div className="text-xs font-mono text-app-muted">{selectedRun.taskId}</div>
-            <h2 className="text-sm font-semibold text-app">{selectedRun.taskDescription}</h2>
-            <div className="flex flex-wrap gap-3 pt-2 text-xs font-mono text-app-muted">
-              <div>
-                Agent: <span className="text-app">{selectedRun.agentModel}</span>
-              </div>
-              <div>
-                Duration: <span className="text-app">{selectedRun.duration}</span>
-              </div>
-              <div>
-                Cost:{' '}
-                <span className="text-app-accent">
-                  <RunCost usd={selectedRun.costUsd} />
-                </span>
-              </div>
-              <div>
-                Tokens:{' '}
-                <span className="text-app">
-                  {selectedRun.engine?.startsWith('cli:')
-                    ? 'Not measured'
-                    : selectedRun.tokensUsed?.toLocaleString()}
-                </span>
-              </div>
-            </div>
+          <div className="flex max-w-md items-center gap-1">
+            {(
+              [
+                ['contract', 'Contract'],
+                ['diffs', `Diffs (${selectedRun.fileDiffs.length})`],
+                ['cost', 'Cost ($)'],
+                ['qa', 'QA Assertions'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setEvidenceTab(id)}
+                className={`app-tab-btn flex-1 justify-center ${
+                  evidenceTab === id ? 'app-tab-btn-active' : 'app-tab-btn-inactive'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
-          {/* Sub-tabs for detail */}
-          <div className="flex items-center gap-1 p-1 bg-app-surface rounded-control border border-app text-xs max-w-md">
-            <button
-              type="button"
-              onClick={() => setEvidenceTab('contract')}
-              className={`app-tab-btn flex-1 justify-center ${
-                evidenceTab === 'contract' ? 'app-tab-btn-active' : 'app-tab-btn-inactive'
-              }`}
-            >
-              Contract
-            </button>
-            <button
-              type="button"
-              onClick={() => setEvidenceTab('diffs')}
-              className={`app-tab-btn flex-1 justify-center ${
-                evidenceTab === 'diffs' ? 'app-tab-btn-active' : 'app-tab-btn-inactive'
-              }`}
-            >
-              Diffs ({selectedRun.fileDiffs.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setEvidenceTab('cost')}
-              className={`app-tab-btn flex-1 justify-center ${
-                evidenceTab === 'cost' ? 'app-tab-btn-active' : 'app-tab-btn-inactive'
-              }`}
-            >
-              Cost ($)
-            </button>
-            <button
-              type="button"
-              onClick={() => setEvidenceTab('qa')}
-              className={`app-tab-btn flex-1 justify-center ${
-                evidenceTab === 'qa' ? 'app-tab-btn-active' : 'app-tab-btn-inactive'
-              }`}
-            >
-              QA Assertions
-            </button>
-          </div>
-
-          {/* Tab 1: Contract */}
           {evidenceTab === 'contract' && (
-            <div className="rounded-card border border-app bg-app-surface p-4 space-y-3 text-xs">
-              {(selectedRun.failureReason || selectedRun.executorReply) && (
-                <div className="space-y-2">
-                  {selectedRun.failureReason && (
-                    <div className="text-amber-300">{selectedRun.failureReason}</div>
-                  )}
-                  {selectedRun.executorReply && (
-                    <>
-                      <div className="font-semibold text-app">Agent's report (unverified)</div>
-                      <pre className="p-3 bg-app-bg font-mono text-xs text-app overflow-x-auto leading-relaxed">
-                        {selectedRun.executorReply}
-                      </pre>
-                    </>
-                  )}
-                </div>
+            <div className="space-y-5">
+              {selectedRun.failureReason && (
+                <p className="break-words text-[13px] text-app-warning">
+                  {selectedRun.failureReason}
+                </p>
               )}
-              <div className="font-semibold text-app">Allowed files</div>
-              <div className="font-mono text-xs bg-app-bg p-3 rounded-control border border-app text-app-accent space-y-1">
-                {(selectedRun.outputSlice || []).map((file) => (
-                  <div key={file} className="flex items-center gap-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>{file}</span>
-                  </div>
-                ))}
-                {selectedRun.filesBlocked.map((file) => (
-                  <div key={file} className="flex items-center gap-2 text-amber-300">
-                    <AlertCircle className="w-3.5 h-3.5" />
-                    <span>Blocked: {file}</span>
-                  </div>
-                ))}
-                {selectedRun.outputSlice?.length === 0 && selectedRun.filesBlocked.length === 0 && (
-                  <div className="text-app-muted">No files recorded</div>
-                )}
-              </div>
-              <p className="text-xs text-app-muted">
-                {selectedRun.filesAuthorized.length} authorized · {selectedRun.filesBlocked.length}{' '}
-                blocked
-              </p>
+              {selectedRun.executorReply && (
+                <section>
+                  <h3 className="mb-1 text-[12.5px] text-app-muted">Agent's report (unverified)</h3>
+                  <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-xs leading-relaxed text-app">
+                    {selectedRun.executorReply}
+                  </pre>
+                </section>
+              )}
+              <section>
+                <h3 className="mb-1 text-[12.5px] text-app-muted">Allowed files</h3>
+                <ul className="space-y-1 font-mono text-xs text-app">
+                  {(selectedRun.outputSlice || []).map((file) => (
+                    <li key={file} className="flex items-center gap-2">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-app-success" />
+                      <span>{file}</span>
+                    </li>
+                  ))}
+                  {selectedRun.filesBlocked.map((file) => (
+                    <li key={file} className="flex items-center gap-2 text-app-warning">
+                      <AlertCircle className="h-3.5 w-3.5" />
+                      <span>Blocked: {file}</span>
+                    </li>
+                  ))}
+                  {selectedRun.outputSlice?.length === 0 &&
+                    selectedRun.filesBlocked.length === 0 && (
+                      <li className="text-app-muted">No files recorded</li>
+                    )}
+                </ul>
+                <p className="mt-2 text-xs text-app-muted">
+                  {selectedRun.filesAuthorized.length} authorized ·{' '}
+                  {selectedRun.filesBlocked.length} blocked
+                </p>
+              </section>
             </div>
           )}
 
-          {/* Tab 2: Diffs */}
           {evidenceTab === 'diffs' && (
-            <div className="space-y-3">
+            <div className="space-y-5">
               {selectedRun.fileDiffs.length === 0 ? (
-                <div className="rounded-card border border-app bg-app-surface p-4 text-xs text-app-muted">
-                  No diffs recorded
-                </div>
+                <p className="text-xs text-app-muted">No diffs recorded</p>
               ) : (
                 selectedRun.fileDiffs.map((diff) => (
-                  <div
-                    key={diff.filePath || diff.path}
-                    className="rounded-card border border-app bg-app-surface overflow-hidden text-xs"
-                  >
-                    <div className="px-3 py-2 bg-app-elevated border-b border-app flex items-center justify-between font-mono">
-                      <span className="text-app font-medium">{diff.filePath}</span>
-                      <span className="text-emerald-400">
-                        <span className="[[data-diff-palette=colorblind]_&]:text-sky-400">
+                  <section key={diff.filePath || diff.path} className="text-xs">
+                    <h3 className="mb-1 flex items-center justify-between gap-2 font-mono">
+                      <span className="font-medium text-app">{diff.filePath}</span>
+                      <span>
+                        <span className="text-app-success [[data-diff-palette=colorblind]_&]:text-sky-400">
                           +{diff.additions}
                         </span>{' '}
-                        <span className="[[data-diff-palette=colorblind]_&]:text-orange-400">
+                        <span className="text-app-error [[data-diff-palette=colorblind]_&]:text-orange-400">
                           -{diff.deletions}
                         </span>
                       </span>
-                    </div>
-                    <pre className="p-3 bg-app-bg font-mono text-xs text-app overflow-x-auto leading-relaxed">
+                    </h3>
+                    <pre className="overflow-x-auto rounded-control bg-app-bg p-3 font-mono text-xs leading-relaxed text-app">
                       {diff.patch}
                     </pre>
-                  </div>
+                  </section>
                 ))
               )}
             </div>
           )}
 
-          {/* Tab 3: Cost */}
-          {evidenceTab === 'cost' && (
-            <div className="rounded-card border border-app bg-app-surface p-4 space-y-3 text-xs">
-              <div className="font-semibold text-app">Cost</div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-3 rounded-control bg-app-bg border border-app">
-                  <div className="text-app-muted text-xs">Total</div>
-                  <div className="text-sm font-bold text-app font-mono mt-1">
-                    <RunCost usd={selectedRun.costUsd} />
-                  </div>
-                </div>
-                <div className="p-3 rounded-control bg-app-bg border border-app">
-                  <div className="text-app-muted text-xs">Tokens</div>
-                  <div className="text-sm font-bold text-app font-mono mt-1">
-                    {selectedRun.engine?.startsWith('cli:')
+          {evidenceTab === 'cost' && !selectedRun.costBreakdown?.length && (
+            <p className="text-[13px] text-app-muted">No cost breakdown</p>
+          )}
+          {evidenceTab === 'cost' && selectedRun.costBreakdown?.length > 0 && (
+            <ul className="space-y-1">
+              {selectedRun.costBreakdown.map((entry, index) => (
+                <li
+                  key={`${entry.label}-${index}`}
+                  data-testid="cost-breakdown-row"
+                  className="flex flex-wrap items-center gap-3 py-1 font-mono text-xs"
+                >
+                  <span className="text-app">
+                    {entry.label === 'reviewer' ? 'Reviewer' : entry.label}
+                  </span>
+                  <span className="text-app-muted">{entry.model}</span>
+                  <span className="text-app-muted">
+                    {entry.source === 'unknown'
                       ? 'Not measured'
-                      : selectedRun.tokensUsed?.toLocaleString()}
-                  </div>
-                </div>
-                <div className="p-3 rounded-control bg-app-bg border border-app">
-                  <div className="text-app-muted text-xs">Model</div>
-                  <div className="text-sm font-bold text-app font-mono mt-1 truncate">
-                    {selectedRun.agentModel}
-                  </div>
-                </div>
-                <div className="p-3 rounded-control bg-app-bg border border-app">
-                  <div className="text-app-muted text-xs">Status</div>
-                  <div className="text-sm font-bold text-app font-mono mt-1">
-                    {selectedRun.status}
-                  </div>
-                </div>
-              </div>
-              {selectedRun.costBreakdown?.length > 0 && (
-                <div className="space-y-2">
-                  {selectedRun.costBreakdown.map((entry, index) => (
-                    <div
-                      key={`${entry.label}-${index}`}
-                      data-testid="cost-breakdown-row"
-                      className="p-3 rounded-control bg-app-bg border border-app flex flex-wrap items-center gap-3 font-mono"
-                    >
-                      <span className="text-app">
-                        {entry.label === 'reviewer' ? 'Reviewer' : entry.label}
-                      </span>
-                      <span className="text-app-muted">{entry.model}</span>
-                      <span className="text-app-muted">
-                        {entry.source === 'unknown'
-                          ? 'Not measured'
-                          : (entry.inputTokens + entry.outputTokens).toLocaleString()}
-                      </span>
-                      <span className="text-app">
-                        <RunCost usd={entry.source === 'unknown' ? null : entry.costUsd} />
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                      : (entry.inputTokens + entry.outputTokens).toLocaleString()}
+                  </span>
+                  <span className="text-app">
+                    <RunCost usd={entry.source === 'unknown' ? null : entry.costUsd} />
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
 
-          {/* Tab 4: QA */}
           {evidenceTab === 'qa' && (
-            <div className="rounded-card border border-app bg-app-surface p-4 space-y-3 text-xs">
+            <div className="space-y-5 text-xs">
               <RunScreenshots screenshots={selectedRun.screenshots} />
               {selectedRun.deterministicChecks.length > 0 && (
-                <div className="space-y-2">
-                  <div className="font-semibold text-app">Medido</div>
-                  <div className="p-3 rounded-control bg-app-bg border border-app font-mono text-xs space-y-1">
+                <section>
+                  <h3 className="mb-1 text-[12.5px] text-app-muted">Checks</h3>
+                  <ul className="space-y-1 font-mono">
                     {selectedRun.deterministicChecks.map((check) => (
-                      <div
+                      <li
                         key={`${check.command}-${check.exitCode}`}
-                        className={check.passed ? 'text-emerald-400' : 'text-rose-400'}
+                        className={check.passed ? 'text-app-success' : 'text-app-error'}
                       >
                         {check.passed ? '✓' : '✗'} {check.command} (exit {check.exitCode})
                         {!check.passed && check.output && (
-                          <pre className="p-3 bg-app-bg font-mono text-xs text-app overflow-x-auto leading-relaxed">
+                          <pre className="overflow-x-auto p-3 leading-relaxed text-app">
                             {check.output}
                           </pre>
                         )}
-                      </div>
+                      </li>
                     ))}
-                  </div>
-                </div>
+                  </ul>
+                </section>
               )}
-              {selectedRun.qaEvaluation
-                .filter((item) => item.kind === 'skipped')
-                .map((item) => (
-                  <div key={item.criterion} className="text-app-muted">
-                    {item.criterion}: {item.rationale}
-                  </div>
-                ))}
-              {selectedRun.qaModel && selectedRun.qaVerdict !== 'skipped' && (
-                <div className="space-y-2">
-                  <div className="font-semibold text-app">
-                    Opinión del juez ({selectedRun.qaModel})
-                  </div>
-                  <div className="p-3 rounded-control bg-app-bg border border-app font-mono text-xs space-y-1">
+              {skipped.map((item) => (
+                <p key={item.criterion} className="text-app-muted">
+                  {item.criterion}: {item.rationale}
+                </p>
+              ))}
+              {reviewed && (
+                <section>
+                  <h3 className="mb-1 text-[12.5px] text-app-muted">
+                    Reviewer ({selectedRun.qaModel})
+                  </h3>
+                  <ul className="space-y-1 font-mono">
                     {selectedRun.qaEvaluation
                       .filter((item) => item.kind !== 'skipped')
                       .map((item) => (
-                        <div
+                        <li
                           key={item.criterion}
-                          className={item.passed ? 'text-emerald-400' : 'text-rose-400'}
+                          className={item.passed ? 'text-app-success' : 'text-app-error'}
                         >
                           {item.passed ? '✓' : '✗'} {item.criterion}: {item.rationale}
-                        </div>
+                        </li>
                       ))}
-                  </div>
-                </div>
+                  </ul>
+                </section>
               )}
-              {selectedRun.deterministicChecks.length === 0 &&
-                (!selectedRun.qaModel || selectedRun.qaVerdict === 'skipped') && (
-                  <div className="text-app-warning">Nada verificó este run</div>
-                )}
+              {selectedRun.deterministicChecks.length === 0 && !reviewed && (
+                <p className="text-app-warning">Nothing verified this run</p>
+              )}
             </div>
           )}
         </div>

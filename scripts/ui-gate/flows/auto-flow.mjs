@@ -4,7 +4,14 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parse as yamlParse, stringify as yamlStringify } from 'yaml'
-import { completedReply, knownTurnIds, run, waitLaunchSettled, writeGateRoles } from '../lib.mjs'
+import {
+  completedReply,
+  knownTurnIds,
+  openWork,
+  run,
+  waitLaunchSettled,
+  writeGateRoles,
+} from '../lib.mjs'
 
 function runJson(source) {
   return JSON.parse(execFileSync('bun', ['-e', source], { encoding: 'utf8' }))
@@ -79,11 +86,11 @@ async function inspectManualDoor({ page, step, shot, surface, projectRoot }) {
   } else if (surface === 'Dev') {
     await page.getByRole('button', { name: 'Dev', exact: true }).click()
   } else {
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await openWork(page, basename(projectRoot), 'tasks')
   }
 
   const projectButton = page.getByRole('button', { name: basename(projectRoot), exact: true })
-  if (await projectButton.isVisible()) await projectButton.click()
+  if (surface !== 'Work' && (await projectButton.isVisible())) await projectButton.click()
 
   if (surface === 'Chat') {
     const taskFields = page.locator('form textarea, form input')
@@ -123,7 +130,7 @@ async function inspectManualDoor({ page, step, shot, surface, projectRoot }) {
     return
   }
 
-  for (const tabName of ['Tasks', 'Plan']) {
+  for (const tabName of ['Tasks', 'PLAN.md']) {
     await page.getByRole('button', { name: tabName, exact: true }).click()
     const taskFields = page.locator('form textarea, form input')
     const forbiddenButtons = page.getByRole('button').filter({
@@ -136,7 +143,7 @@ async function inspectManualDoor({ page, step, shot, surface, projectRoot }) {
         visibleForbidden.push(await forbiddenButtons.nth(i).innerText())
     }
     await step(
-      `Settings ${tabName}: no manual task creation door`,
+      `Work ${tabName}: no manual task creation door`,
       fieldCount === 0 && visibleForbidden.length === 0,
       `task form fields=${fieldCount}; forbidden buttons=${JSON.stringify(visibleForbidden)}`,
     )
@@ -148,16 +155,16 @@ async function inspectManualDoor({ page, step, shot, surface, projectRoot }) {
       )
       const obsoleteAction = page.getByRole('button', { name: 'Create First Task', exact: true })
       await step(
-        'Settings Tasks empty state directs task creation through Chat',
+        'Work Tasks empty state directs task creation through Chat',
         (await obsoleteAction.count()) === 0 &&
           ((await emptyTitle.count()) === 0 || (await guidance.count()) === 1),
         `emptyTitle=${await emptyTitle.count()}; guidance count=${await guidance.count()}; obsolete action count=${await obsoleteAction.count()}`,
       )
     }
-    if (tabName === 'Plan') {
+    if (tabName === 'PLAN.md') {
       const addTaskButton = page.getByRole('button', { name: 'Add task', exact: true })
       await step(
-        'Settings Plan has no manual task creation button',
+        'Work PLAN.md has no manual task creation button',
         (await addTaskButton.count()) === 0,
         `Add task button count=${await addTaskButton.count()}`,
       )
@@ -253,9 +260,10 @@ export default async function autoFlow({ page, api, step, shot, visible, cleanup
 
   await inspectManualDoor({ page, step, shot, visible, surface: 'Chat', projectRoot })
   await inspectManualDoor({ page, step, shot, visible, surface: 'Dev', projectRoot })
-  await inspectManualDoor({ page, step, shot, visible, surface: 'Settings', projectRoot })
+  await inspectManualDoor({ page, step, shot, visible, surface: 'Work', projectRoot })
+  // Con Work activa Dev no tiene compositor: se cierra antes de seguir.
+  await page.getByRole('button', { name: 'Close tab Work', exact: true }).click()
 
-  await page.getByRole('button', { name: 'Back to app', exact: true }).click()
   await page.getByRole('button', { name: 'Chat', exact: true }).waitFor({ state: 'visible' })
   await page.getByRole('button', { name: 'Chat', exact: true }).click()
   const beforeQuestionTasks = new Set((await tasksFor(api, projectId)).map((task) => task.id))

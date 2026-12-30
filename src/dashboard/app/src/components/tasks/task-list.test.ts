@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { taskReason } from '../../lib/taskReason'
 import type { TaskItem } from '../../types/orchestos'
-import { groupTasks } from './task-list'
+import { groupTasks, searchTasks } from './task-list'
 
 const task = (id: string, status: TaskItem['status'], lastRunAt?: string) =>
   ({ id, status, lastRunAt }) as TaskItem
@@ -45,4 +45,17 @@ test('a plain reason keeps its first sentence', () => {
   )
   expect(taskReason({ retryReason: 'Check failed. Exit 1.' })).toBe('Check failed.')
   expect(taskReason({})).toBe('')
+})
+
+test('search matches title, description and id', () => {
+  const tasks = [
+    { id: 'T-1', title: 'Login form', description: '' },
+    { id: 'T-2', description: 'Fix the logout button' },
+  ] as TaskItem[]
+  const ids = (query: string) => searchTasks(tasks, query).map(({ id }) => id)
+  expect(ids('login')).toEqual(['T-1'])
+  expect(ids('LOGOUT')).toEqual(['T-2'])
+  expect(ids('t-2')).toEqual(['T-2'])
+  expect(ids('  ')).toEqual(['T-1', 'T-2'])
+  expect(ids('nothing')).toEqual([])
 })

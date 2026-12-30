@@ -59,7 +59,7 @@ import {
   setLibrarySkillPhases,
   updateInstinct,
 } from './api/projectTabs'
-import { getRun, getRunApprovals, listRuns, type PendingApproval } from './api/runs'
+import { getRunApprovals, listRuns, type PendingApproval } from './api/runs'
 import { pollProjectAndThreadTasks } from './api/taskPolling'
 import {
   applyTask,
@@ -147,12 +147,14 @@ import {
   emptySessionTabs,
   openNewTab,
   openSessionTab,
+  openWorkTab,
   persistedDevTabs,
   readSessionTabs,
   refreshSessionTabs,
   restoreSessionTabs,
   SESSION_TABS_KEY,
   visibleSessionTabs,
+  type WorkTabView,
 } from './components/dev/session-tabs'
 import { DashboardUpdatesEntry } from './components/layout/DashboardUpdatesEntry'
 import type { DevServer } from './components/layout/DevServersEntry'
@@ -174,6 +176,7 @@ import {
   projectsWithApprovals,
   threadsWithApprovals,
 } from './components/thread/taskCards'
+import { WorkView } from './components/work/WorkView'
 import {
   SESSION_POLL_INTERVAL_MS,
   useAttentionNotifications,
@@ -484,7 +487,7 @@ export default function App() {
 
   // Settings deep-link state
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('general')
-  const [settingsProjectTab, setSettingsProjectTab] = useState<ProjectSubTab>('tasks')
+  const [settingsProjectTab, setSettingsProjectTab] = useState<ProjectSubTab>('general')
   const [language, setLanguage] = useState<'en' | 'es'>(() => {
     try {
       return (localStorage.getItem('orchestos-language') as 'en' | 'es' | null) || 'en'
@@ -517,6 +520,12 @@ export default function App() {
   const [runningTaskId, setRunningTaskId] = useState<string | null>(null)
   const [evidenceRunId, setEvidenceRunId] = useState<string | undefined>()
   const [runs, setRuns] = useState<RunItem[]>([])
+  const [runsProject, setRunsProject] = useState<string>()
+  const [workRequest, setWorkRequest] = useState(0)
+  // Abrir Work o cambiar de vista vuelve a leer; un run nuevo llega con el cambio de su tarea.
+  const workRead =
+    mode === 'dev' && activeDevTab?.type === 'work' ? `${activeDevTab.view}:${workRequest}` : ''
+  const workRuns = workRead && tasks.map((task) => `${task.status}:${task.runId}`).join()
   const [runsError, setRunsError] = useState<string | null>(null)
   const [projectContext, setProjectContext] = useState<ProjectContext | null>(null)
   const [projectContextError, setProjectContextError] = useState<string | null>(null)
@@ -1457,6 +1466,7 @@ export default function App() {
     if (projects.length) void reloadHistory().catch(() => setHistorySessions([]))
   }, [projects, reloadHistory])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Work abierto y sus tareas refrescan los runs.
   useEffect(() => {
     setRunsError(null)
     if (!currentProjectId) {
@@ -1466,7 +1476,9 @@ export default function App() {
     let disposed = false
     void listRuns(currentProjectId)
       .then((loaded) => {
-        if (!disposed) setRuns(loaded)
+        if (disposed) return
+        setRuns(loaded)
+        setRunsProject(currentProjectId)
       })
       .catch((error: unknown) => {
         if (disposed) return
@@ -1476,7 +1488,7 @@ export default function App() {
     return () => {
       disposed = true
     }
-  }, [currentProjectId])
+  }, [currentProjectId, workRead, workRuns])
 
   useEffect(() => {
     if (!currentProjectId) {
@@ -1499,7 +1511,7 @@ export default function App() {
     }
   }, [currentProjectId])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: cambiar de modo refresca las tareas del proyecto.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: cambiar de modo o abrir Work refresca las tareas del proyecto.
   useEffect(() => {
     if (!currentProjectId) {
       setTasks([])
@@ -1539,7 +1551,7 @@ export default function App() {
       pending?.delete(taskRead)
       if (pending?.size === 0) projectHydrationReads.current.delete(currentProjectId)
     }
-  }, [mode, currentProjectId])
+  }, [mode, currentProjectId, workRead])
 
   const latestTabsRead = useRef<AbortController | null>(null)
   const refreshProjectTabs = useCallback(async (projectId: string) => {
@@ -1666,6 +1678,36 @@ export default function App() {
     setSettingsProjectTab(tab)
     setMode('settings')
   }
+
+  const openWork = (projectId: string, view?: WorkTabView, runId?: string) => {
+    handleSelectProject(projectId)
+    setEvidenceRunId(runId)
+    updateDevTabs(projectId, (tabs) => openWorkTab(tabs, view))
+    // El arranque vuelve a este proyecto antes que al último seleccionado.
+    localStorage.setItem('orchestos-last-dev', JSON.stringify({ projectId }))
+    if (mode !== 'settings') setPreviousMode(mode)
+    setMode('dev')
+    setOverlayNavOpen(false)
+    setWorkRequest((count) => count + 1)
+  }
+  // Work ocupa el centro: al activarse, el Browser a pantalla completa le deja sitio.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: solo al activar Work, no al cambiar luego la disposición.
+  useEffect(() => {
+    if (mode !== 'dev' || activeDevTab?.type !== 'work' || !browserOnly) return
+    if (geometry.compact) setRightWorkspaces((opened) => ({ ...opened, [activeProjectId]: false }))
+    else handleDevLayoutChangeWithoutFocus('split')
+  }, [mode, activeDevTab?.type, activeProjectId, workRequest])
+
+  // Tareas y runs no llevan proyecto: sin vaciar, se verían los del anterior mientras carga.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: solo al cambiar de proyecto.
+  useLayoutEffect(() => {
+    setTasks([])
+    setRuns([])
+    setRunsProject(undefined)
+    setAttentionTasksProject(undefined)
+    setTaskError(null)
+    setTaskRunError(null)
+  }, [currentProjectId])
 
   const handleOpenProjectSettings = (projectId: string) => {
     setActiveProjectId(projectId)
@@ -2044,7 +2086,7 @@ export default function App() {
         setProjects(await listProjects())
       }
     } else if (command === '/usage') {
-      handleOpenSettings('usage', 'tasks')
+      handleOpenSettings('usage')
     } else if (command === '/archive') {
       await handleCloseAgent(id)
     }
@@ -2484,23 +2526,17 @@ export default function App() {
   const handleCommandPaletteSelectTab = (tab: NavigationTab) => {
     if (tab === 'threads') {
       setMode('chat')
+    } else if (tab === 'tasks' || tab === 'runs' || tab === 'plan') {
+      if (currentProject) openWork(currentProject.id, tab)
     } else {
-      // Map navigation tab to Settings -> Projects subtab
-      const validSubTabs: Record<string, ProjectSubTab> = {
-        plan: 'plan',
-        runs: 'runs',
-        instincts: 'instincts',
-        skills: 'skills',
-        context: 'context',
-      }
-      const targetTab = validSubTabs[tab] || 'tasks'
-      handleOpenSettings(currentProject ? `project_${currentProject.id}` : 'general', targetTab)
+      handleOpenSettings(currentProject ? `project_${currentProject.id}` : 'general', tab)
     }
   }
 
   const selectDevTab = (id: string) => {
     const tab = activeDevTabs.tabs.find((tab) => tab.id === id)
     if (tab?.type === 'session') void handleSelectAgent(id, activeProjectId)
+    else if (tab?.type === 'work') openWork(activeProjectId, undefined, evidenceRunId)
     else {
       updateDevTabs(activeProjectId, (tabs) => ({ ...tabs, activeId: id }))
     }
@@ -2951,8 +2987,9 @@ export default function App() {
                   void handleNewProject(action)
                 }}
                 onOpenAgentSettings={() => handleOpenSettings('providers')}
-                onOpenSettings={() => handleOpenSettings(undefined, 'tasks')}
+                onOpenSettings={() => handleOpenSettings()}
                 onOpenProjectSettings={handleOpenProjectSettings}
+                onOpenWork={(projectId) => openWork(projectId)}
                 activeAgentId={activeAgentId}
                 onSelectAgent={handleSelectAgent}
                 onCloseAgent={handleCloseAgent}
@@ -2997,15 +3034,8 @@ export default function App() {
                       }}
                       onSendMessage={handleSendMessage}
                       onApproveHeldTask={handleApproveHeldTask}
-                      onViewEvidence={async (runId) => {
-                        if (!activeThread?.projectId) return
-                        const evidence = await getRun(runId, activeThread.projectId)
-                        setRuns((current) => [
-                          evidence,
-                          ...current.filter((run) => run.id !== runId),
-                        ])
-                        setEvidenceRunId(runId)
-                        handleOpenSettings(`project_${activeThread.projectId}`, 'runs')
+                      onViewEvidence={(runId) => {
+                        if (activeThread?.projectId) openWork(activeThread.projectId, 'runs', runId)
                       }}
                       onRetryTask={handleApproveHeldTask}
                       onApplyTask={handleApplyTask}
@@ -3166,7 +3196,37 @@ export default function App() {
                             />
                           ) : null}
                         </div>
+                        {activeDevTab?.type === 'work' && currentProject && !browserOnly && (
+                          <WorkView
+                            key={currentProject.id}
+                            projectId={currentProject.id}
+                            view={activeDevTab.view}
+                            onSelectView={(view) => {
+                              setEvidenceRunId(undefined)
+                              updateDevTabs(activeProjectId, (tabs) => openWorkTab(tabs, view))
+                            }}
+                            runId={evidenceRunId}
+                            onViewRun={(runId) => openWork(currentProject.id, 'runs', runId)}
+                            tasks={tasks}
+                            tasksLoading={attentionTasksProject !== currentProject.id}
+                            runsLoading={runsProject !== currentProject.id}
+                            taskError={taskRunError?.message || taskError}
+                            onOpenTaskRouting={
+                              taskRunError?.code === 'role_unassigned'
+                                ? () => handleOpenSettings('model_routing')
+                                : undefined
+                            }
+                            runs={runs}
+                            runsError={runsError}
+                            onRunTask={(id) => void handleRunTask(id)}
+                            onExplainTask={handleExplainTask}
+                            onRunNextTask={() => void handleRunNextTask()}
+                            canRunNextTask={Boolean(getRunnableTask(tasks)) && !runningTaskId}
+                            taskRunBusy={Boolean(runningTaskId)}
+                          />
+                        )}
                         {activeDevTab &&
+                        activeDevTab.type !== 'work' &&
                         activeDevTab.type !== 'diff' &&
                         activeDevTab.type !== 'file' &&
                         activeDevTab.type !== 'process' &&
@@ -3254,15 +3314,9 @@ export default function App() {
                             onRetryTask={handleApproveHeldTask}
                             onApplyTask={handleApplyTask}
                             onCommitRunTask={handleCommitRunTask}
-                            onViewEvidence={async (runId) => {
-                              if (!activeThread?.projectId) return
-                              const evidence = await getRun(runId, activeThread.projectId)
-                              setRuns((current) => [
-                                evidence,
-                                ...current.filter((run) => run.id !== runId),
-                              ])
-                              setEvidenceRunId(runId)
-                              handleOpenSettings(`project_${activeThread.projectId}`, 'runs')
+                            onViewEvidence={(runId) => {
+                              if (activeThread?.projectId)
+                                openWork(activeThread.projectId, 'runs', runId)
                             }}
                             newSessionAgent={
                               activeDevTab.type === 'new' ? activeDevTab.agent : undefined
@@ -3571,16 +3625,6 @@ export default function App() {
                     onSelectLanguage={setLanguage}
                     initialSection={settingsSection}
                     initialProjectTab={settingsProjectTab}
-                    initialRunId={evidenceRunId}
-                    tasks={tasks}
-                    taskError={taskRunError?.message || taskError}
-                    onOpenTaskRouting={
-                      taskRunError?.code === 'role_unassigned'
-                        ? () => handleOpenSettings('model_routing')
-                        : undefined
-                    }
-                    runs={runs}
-                    runsError={runsError}
                     projectContext={projectContext}
                     projectContextError={projectContextError}
                     skills={skills}
@@ -3595,16 +3639,12 @@ export default function App() {
                     onGraduateInstinct={handleGraduateInstinct}
                     onAddInstinct={handleAddInstinct}
                     onUpdateInstinct={handleUpdateInstinct}
-                    onRunTask={(id) => void handleRunTask(id)}
-                    onExplainTask={handleExplainTask}
                     projectTabsLoading={projectTabsLoading}
                     projectTabsError={projectTabsError}
                     onPurgeProjectData={handlePurgeProjectData}
                     onResetOrchestos={handleResetOrchestos}
                     onOpenChat={() => setMode('chat')}
-                    onRunNextTask={() => void handleRunNextTask()}
-                    canRunNextTask={Boolean(getRunnableTask(tasks)) && !runningTaskId}
-                    taskRunBusy={Boolean(runningTaskId)}
+                    onViewTasks={(projectId) => openWork(projectId, 'tasks')}
                   />
                 )}
               </div>
@@ -3682,10 +3722,7 @@ export default function App() {
             onCommand={executeCommand}
             onSelectTab={handleCommandPaletteSelectTab}
             onRunNextTask={() => {
-              handleOpenSettings(
-                currentProject ? `project_${currentProject.id}` : 'general',
-                'tasks',
-              )
+              if (currentProject) openWork(currentProject.id, 'tasks')
               void handleRunNextTask()
             }}
           />

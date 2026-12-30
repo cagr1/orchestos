@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { parse, stringify } from 'yaml'
-import { run, waitLaunchSettled, writeGateRoles } from '../lib.mjs'
+import { openWork, run, waitLaunchSettled, writeGateRoles } from '../lib.mjs'
 
 export default async function customCli({
   page,
@@ -136,8 +136,7 @@ export default async function customCli({
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Dev', exact: true }).click()
   await page.getByRole('button', { name: basename(root), exact: true }).click()
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  await page.getByRole('button', { name: 'Tasks', exact: true }).click()
+  await openWork(page, basename(root), 'tasks')
   const previousLaunchId =
     (await api('/api/tasks', { headers })).data?.tasks?.find(
       (task) => task.id === 'gate-custom-cli',
@@ -202,6 +201,7 @@ export default async function customCli({
     await visible(page.getByText('claude-plain · default', { exact: true }), 30_000),
   )
   await shot('custom-cli-run')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page.getByRole('button', { name: 'Providers', exact: true }).click()
   expectHttpError(/\/api\/clis$/)
   const [blocked] = await Promise.all([

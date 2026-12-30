@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { stringify } from 'yaml'
-import { run, writeGateRoles } from '../lib.mjs'
+import { openWork, run, writeGateRoles } from '../lib.mjs'
 
 // Deterministic persisted fixtures; no model is invoked by this flow.
 export default async function aud25Ui({
@@ -212,33 +212,28 @@ export default async function aud25Ui({
   )
   await search.fill('')
 
-  await settings('Plan')
-  const failed = page.getByText('aud25-failed', { exact: true })
-  await failed.waitFor()
-  await step(
-    '2: failed task appears in the Failed lane',
-    (await failed.isVisible()) && (await page.getByText('Failed', { exact: true }).isVisible()),
+  await openWork(page, basename(root), 'tasks')
+  const failed = page.locator(
+    '[data-task-group="attention"] [data-task-row][data-task-id="aud25-failed"]',
   )
+  await failed.waitFor()
+  await step('2: failed task appears under Needs attention', await failed.isVisible())
   for (const id of ['aud25-failed', 'aud25-pending']) {
-    const card = page.getByText(id, { exact: true }).locator('..').locator('..')
+    await page.locator(`[data-task-row][data-task-id="${id}"]`).click()
+    const detail = page.locator(`[data-task-detail][data-task-id="${id}"]`)
     const response = page.waitForResponse(
       (res) => new URL(res.url()).pathname === `/api/tasks/${id}/explain`,
     )
-    await card.getByRole('button', { name: 'Plan', exact: true }).click()
+    await detail.locator('[data-run-preview] > summary').click()
     const result = await response
-    await page.getByText('Dry-Run Verification', { exact: true }).waitFor()
-    await step(
-      `3: Plan loads the current task ${id}`,
-      result.ok() && (await page.getByText(`Task ID: ${id}`, { exact: true }).isVisible()),
-    )
-    await page.getByRole('button', { name: 'Close', exact: true }).click()
+    const executor = detail.getByText('Executor', { exact: true })
+    await executor.waitFor()
+    await step(`3: Run preview loads the current task ${id}`, result.ok())
+    await page.getByRole('button', { name: 'Close task detail', exact: true }).click()
   }
 
   // 9: explicit HTTP failure; assert the draft remains, then let the real endpoint save it.
-  await page
-    .locator('[data-project-tab]')
-    .filter({ hasText: /^Lessons$/ })
-    .click()
+  await settings('Lessons')
   await page.getByRole('button', { name: 'Add Manual Instinct', exact: true }).click()
   await page.getByLabel('Trigger Pattern', { exact: true }).fill('AUD25 trigger')
   await page

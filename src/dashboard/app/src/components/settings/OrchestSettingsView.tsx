@@ -16,11 +16,9 @@ import {
   FileText,
   Globe,
   HardDrive,
-  Kanban,
   Key,
   Keyboard,
   Lightbulb,
-  ListChecks,
   MessageSquare,
   Palette,
   Pencil,
@@ -108,31 +106,15 @@ import {
   updateProvider,
   usesApiExecutor,
 } from '../../api/settings'
-import { isTaskRunnable } from '../../api/tasks'
 import { useLocalProviderOnFocus } from '../../hooks/useLocalProviderOnFocus'
 import { useUserProfile } from '../../hooks/useUserProfile'
-import { relativeTime } from '../../lib/relativeTime'
-import { taskReason } from '../../lib/taskReason'
-import type {
-  InstinctItem,
-  ProjectContext,
-  ProjectItem,
-  RunItem,
-  SkillItem,
-  TaskItem,
-} from '../../types/orchestos'
+import type { InstinctItem, ProjectContext, ProjectItem, SkillItem } from '../../types/orchestos'
 import { type ProjectAddAction, ProjectAddButton } from '../common/ProjectAddButton'
 import { ProjectIcon } from '../common/ProjectIcon'
 import { ProviderLogo } from '../common/ProviderLogos'
-import { EmptyState } from '../common/ViewStateFeedback'
 import { ContextView } from '../context/ContextView'
 import { InstinctsView } from '../instincts/InstinctsView'
-import { ListRow } from '../layout/page'
-import { PlanBoardView } from '../plan/PlanBoardView'
-import { RunsEvidenceView } from '../runs/RunsEvidenceView'
 import { SkillsView } from '../skills/SkillsView'
-import { TASK_STATUS_DOT, TaskDetailPanel, taskTitle } from '../tasks/TaskDetailPanel'
-import { DONE_PREVIEW, groupTasks, taskStatusLabel } from '../tasks/task-list'
 import { pendingReviewText } from './health-review'
 import { ProjectGeneralSettings } from './ProjectGeneralSettings'
 import {
@@ -211,7 +193,6 @@ const cliConfig = ({
 })
 
 /** Espejo de `MAX_RETRIES` en `src/run/qa.ts`. */
-const TASK_MAX_ATTEMPTS = 3
 
 /** Hora del último run: hoy `HH:MM`, otro día `MMM D`. */
 export function validRoutingRule(
@@ -751,15 +732,7 @@ const normalizeSettingsSearch = (text: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
 
-export type ProjectSubTab =
-  | 'general'
-  | 'tasks'
-  | 'runs'
-  | 'context'
-  | 'skills'
-  | 'instincts'
-  | 'plan'
-  | 'danger'
+export type ProjectSubTab = 'general' | 'context' | 'skills' | 'instincts' | 'danger'
 
 interface OrchestSettingsViewProps {
   onBackToApp: () => void
@@ -773,13 +746,7 @@ interface OrchestSettingsViewProps {
   onSelectLanguage: (lang: 'en' | 'es') => void
   settingsSearchSignal?: number
   initialSection?: SettingsSection
-  initialRunId?: string
   initialProjectTab?: ProjectSubTab
-  tasks: TaskItem[]
-  taskError?: string | null
-  onOpenTaskRouting?: () => void
-  runs: RunItem[]
-  runsError?: string | null
   skills: SkillItem[]
   instincts: InstinctItem[]
   projectContext?: ProjectContext | null
@@ -799,12 +766,8 @@ interface OrchestSettingsViewProps {
     fields: { trigger: string; action: string; why: string },
   ) => Promise<void>
   onAddInstinct?: (trigger: string, action: string) => void
-  onRunTask?: (taskId: string) => void
-  onExplainTask?: (taskId: string) => void | Promise<Record<string, unknown> | void>
-  onRunNextTask?: () => void
-  canRunNextTask?: boolean
-  taskRunBusy?: boolean
   onOpenChat?: () => void
+  onViewTasks: (projectId: string) => void
   onPurgeProjectData?: (projectId: string) => void | Promise<void>
   onResetOrchestos?: () => void
   onAddProject?: (action: ProjectAddAction) => void
@@ -825,12 +788,6 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   settingsSearchSignal = 0,
   initialSection = 'general',
   initialProjectTab = 'general',
-  initialRunId,
-  tasks,
-  taskError,
-  runsError,
-  onOpenTaskRouting,
-  runs,
   skills,
   instincts,
   projectContext,
@@ -847,12 +804,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   onGraduateInstinct,
   onAddInstinct,
   onUpdateInstinct,
-  onRunTask,
-  onExplainTask,
-  onRunNextTask,
-  canRunNextTask = false,
-  taskRunBusy = false,
   onOpenChat,
+  onViewTasks,
   onPurgeProjectData,
   onResetOrchestos,
   onAddProject,
@@ -970,9 +923,6 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   const paletteRef = useRef<HTMLDivElement>(null)
   const restoringSearchFocus = useRef(false)
   const settingsRootRef = useRef<HTMLDivElement>(null)
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
-  const [showAllDone, setShowAllDone] = useState(false)
-  const [evidenceRun, setEvidenceRun] = useState<RunItem>()
 
   // Confirmation Modals
   const [showPurgeConfirm, setShowPurgeConfirm] = useState(false)
@@ -1686,7 +1636,6 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
     id
 
   const selectedProject = projects.find((p) => p.id === selectedProjectId) || projects[0]
-  const selectedTask = tasks.find((task) => task.id === selectedTaskId)
 
   const themeOptions = [
     { id: 'orchestos', name: 'OrchestOS' },
@@ -3343,7 +3292,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                           : '…',
                         blocked > 0,
                       )}
-                      {blocked > 0 && view('View tasks', () => openTab('tasks'))}
+                      {blocked > 0 &&
+                        view('View tasks', () => onViewTasks(configProjectId || activeProjectId))}
                     </div>
                   </SettingsRow>
                 ),
@@ -4355,12 +4305,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 {(
                   [
                     { id: 'general', label: 'General', icon: SettingsIcon },
-                    { id: 'tasks', label: 'Tasks', icon: Kanban },
-                    { id: 'runs', label: 'Runs', icon: Activity },
                     { id: 'context', label: 'Context', icon: FileText },
                     { id: 'skills', label: 'Skills', icon: Blocks },
                     { id: 'instincts', label: 'Lessons', icon: Lightbulb },
-                    { id: 'plan', label: 'Plan', icon: ListChecks },
                     { id: 'danger', label: 'Danger zone', icon: AlertTriangle },
                   ] as const
                 ).map((tab) => {
@@ -4372,7 +4319,6 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       type="button"
                       data-project-tab
                       onClick={() => {
-                        setEvidenceRun(undefined)
                         setActiveProjectTab(tab.id)
                       }}
                       className={`inline-flex h-7 shrink-0 items-center gap-2 rounded-control px-2 text-[12.5px] font-medium transition-colors ${
@@ -4406,169 +4352,6 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     onUpdated={(project) => onProjectUpdated?.(project)}
                   />
                 )}
-                {/* TAB: Tasks */}
-                {activeProjectTab === 'tasks' && (
-                  <div data-tasks-tab className="px-6 py-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs text-app-muted">{tasks.length} tasks</span>
-                      {onRunNextTask &&
-                        (canRunNextTask ? (
-                          <Button variant="primary" size="compact" onClick={onRunNextTask}>
-                            Run next task
-                          </Button>
-                        ) : (
-                          <Tooltip
-                            content={
-                              taskRunBusy || tasks.some((task) => task.status === 'running')
-                                ? 'A task is already running'
-                                : 'No pending task is ready'
-                            }
-                          >
-                            <span>
-                              <Button variant="secondary" size="compact" disabled aria-disabled>
-                                Run next task
-                              </Button>
-                            </span>
-                          </Tooltip>
-                        ))}
-                    </div>
-
-                    {taskError &&
-                      tasks.length > 0 &&
-                      !tasks.some((task) => task.retryReason === taskError) && (
-                        <p className="text-xs text-app-error" role="alert">
-                          {taskError}
-                        </p>
-                      )}
-                    {onOpenTaskRouting && taskError && (
-                      <button
-                        type="button"
-                        className="px-2 py-1.5 rounded-control border border-app text-app"
-                        onClick={() => {
-                          onOpenTaskRouting()
-                          setActiveSection('model_routing')
-                        }}
-                      >
-                        Model routing
-                      </button>
-                    )}
-                    {tasks.length === 0 ? (
-                      <EmptyState
-                        icon={Kanban}
-                        title={taskError ? 'Tasks unavailable' : 'No Tasks Defined'}
-                        description={
-                          taskError ||
-                          'Tasks appear here when the orchestrator creates them from Chat.'
-                        }
-                      />
-                    ) : (
-                      groupTasks(tasks).map((group) => {
-                        const visible =
-                          group.id === 'done' && !showAllDone
-                            ? group.tasks.slice(0, DONE_PREVIEW)
-                            : group.tasks
-                        return (
-                          <section key={group.id} data-task-group={group.id}>
-                            <h3 className="px-3 pb-1 text-xs font-medium text-app-muted">
-                              {group.title} · {group.tasks.length}
-                            </h3>
-                            {visible.map((task) => {
-                              const meta = [
-                                task.assignedAgent || 'unassigned',
-                                task.lastRunAt ? relativeTime(task.lastRunAt) : '',
-                              ]
-                              return (
-                                <ListRow
-                                  key={task.id}
-                                  data-task-row=""
-                                  data-task-id={task.id}
-                                  selected={selectedTaskId === task.id}
-                                  onOpen={() => setSelectedTaskId(task.id)}
-                                  leading={
-                                    <span
-                                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${TASK_STATUS_DOT[task.status] ?? 'bg-app-muted'}`}
-                                    />
-                                  }
-                                  title={taskTitle(task)}
-                                  subtitle={group.id === 'attention' ? taskReason(task) : undefined}
-                                  meta={meta.filter(Boolean).join(' · ')}
-                                  trailing={
-                                    <>
-                                      {group.id !== 'done' && (
-                                        <span className="text-xs text-app-muted">
-                                          {taskStatusLabel(task.status)}
-                                        </span>
-                                      )}
-                                      {onRunTask && isTaskRunnable(task, tasks) && (
-                                        <Button
-                                          variant="ghost"
-                                          size="compact"
-                                          onClick={() => onRunTask(task.id)}
-                                          disabled={taskRunBusy}
-                                          aria-disabled={taskRunBusy}
-                                          aria-label={`Run ${task.id}`}
-                                        >
-                                          {task.status === 'paused' ||
-                                          task.status === 'failed_permanent'
-                                            ? 'Resume'
-                                            : 'Run'}
-                                        </Button>
-                                      )}
-                                    </>
-                                  }
-                                />
-                              )
-                            })}
-                            {visible.length < group.tasks.length && (
-                              <Button
-                                variant="ghost"
-                                size="compact"
-                                onClick={() => setShowAllDone(true)}
-                              >
-                                Show all ({group.tasks.length})
-                              </Button>
-                            )}
-                          </section>
-                        )
-                      })
-                    )}
-                    {selectedTask && (
-                      <TaskDetailPanel
-                        task={selectedTask}
-                        projectId={selectedProject.id}
-                        run={runs.find((run) => run.id === selectedTask.runId)}
-                        maxAttempts={TASK_MAX_ATTEMPTS}
-                        busy={taskRunBusy}
-                        onRun={
-                          onRunTask && isTaskRunnable(selectedTask, tasks)
-                            ? () => onRunTask(selectedTask.id)
-                            : undefined
-                        }
-                        onClose={() => setSelectedTaskId(null)}
-                        onViewRun={(run) => {
-                          setSelectedTaskId(null)
-                          setEvidenceRun(run)
-                          setActiveProjectTab('runs')
-                        }}
-                      />
-                    )}
-                  </div>
-                )}
-
-                {/* TAB: Runs */}
-                {activeProjectTab === 'runs' && (
-                  <RunsEvidenceView
-                    runs={
-                      evidenceRun && !runs.some((run) => run.id === evidenceRun.id)
-                        ? [...runs, evidenceRun]
-                        : runs
-                    }
-                    error={runsError}
-                    tasks={tasks}
-                    initialRunId={evidenceRun?.id ?? initialRunId}
-                  />
-                )}
-
                 {activeProjectTab === 'context' && (
                   <ContextView context={projectContext ?? undefined} error={projectContextError} />
                 )}
@@ -4614,16 +4397,6 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     onGraduateInstinct={onGraduateInstinct}
                     onAddInstinct={onAddInstinct || (() => {})}
                     onUpdateInstinct={onUpdateInstinct}
-                  />
-                )}
-
-                {/* TAB: Plan */}
-                {activeProjectTab === 'plan' && (
-                  <PlanBoardView
-                    tasks={tasks}
-                    projectId={selectedProject?.id ?? activeProjectId}
-                    onRunTask={onRunTask || (() => {})}
-                    onExplainTask={onExplainTask || (() => {})}
                   />
                 )}
               </div>

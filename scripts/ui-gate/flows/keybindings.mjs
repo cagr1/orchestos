@@ -194,7 +194,7 @@ export default async function keybindings({
   )
   await shot('command-palette')
   // Open every navigation target retained in the palette, in the real UI.
-  for (const title of ['Chat', 'Plan', 'Runs', 'Lessons', 'Skills', 'Context']) {
+  for (const title of ['Chat', 'Tasks', 'Plan', 'Runs', 'Lessons', 'Skills', 'Context']) {
     if (title !== 'Chat') {
       await press('Alt+2')
       await press(`${primary}+k`)
@@ -207,21 +207,28 @@ export default async function keybindings({
         await visible(page.getByRole('button', { name: 'New chat', exact: true })),
       )
     } else {
-      const target = page
-        .locator('[data-project-tab]')
-        .filter({ hasText: new RegExp(`^${title}$`) })
+      const workView = { Tasks: 'tasks', Plan: 'plan', Runs: 'runs' }[title]
       const content = {
-        Plan: '[data-plan-view]',
+        Tasks: '[data-tasks-tab]',
+        Plan: '[data-plan-doc]',
         Runs: 'input[placeholder="Search runs by ID, task or description..."]',
         Lessons: '[data-instincts-view]',
         Skills: '[data-view="skills"]',
         Context: '[data-view="context"]',
       }[title]
       await page.locator(content).waitFor()
+      const selected = workView
+        ? (await page.locator(`[data-work-tab="${workView}"]`).getAttribute('aria-pressed')) ===
+          'true'
+        : (
+            await page
+              .locator('[data-project-tab]')
+              .filter({ hasText: new RegExp(`^${title}$`) })
+              .getAttribute('class')
+          ).includes('bg-app-elevated')
       await step(
-        `Go to ${title} opens its Settings view`,
-        (await target.getAttribute('class')).includes('bg-app-elevated') &&
-          (await visible(page.locator(content))),
+        `Go to ${title} opens its view`,
+        selected && (await visible(page.locator(content))),
       )
     }
     await shot(`navigation-${title.toLowerCase()}`)

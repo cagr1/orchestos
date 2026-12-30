@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stringify as yamlStringify } from 'yaml'
-import { run, writeGateRoles } from '../lib.mjs'
+import { openWork, run, writeGateRoles } from '../lib.mjs'
 
 // UI.26.4 — misma regex de paleta que shell-look.mjs.
 const PALETTE =
@@ -287,7 +287,7 @@ export default async function projectTabs({
       await Promise.all(mockTitles.map((title) => page.getByText(title, { exact: true }).count()))
     ).every((count) => count === 0)
 
-  await tab('Tasks').click()
+  await openWork(page, basename(projectRoot), 'tasks')
   await page.locator('[data-tasks-tab]').waitFor({ timeout: 10_000 })
   await step(
     'loading indicator gone after tasks load',
@@ -300,6 +300,7 @@ export default async function projectTabs({
       ),
     `count=${await page.getByText('Loading project data', { exact: false }).count()}`,
   )
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await tab('Skills').click()
   const skillsBefore =
     (await api('/api/skills', { headers: { 'x-orchestos-project-id': project.id } })).data ?? []
@@ -402,60 +403,53 @@ export default async function projectTabs({
   )
   const instinctsBg = await rootBackground(page, '[data-instincts-view]')
 
-  await tab('Plan').click()
+  await openWork(page, basename(projectRoot), 'plan')
   await step('mock plan absent', await noMockData(), 'no mock data')
   await step(
     'danger zone only in its own tab',
     (await page.locator('[data-danger-zone]').count()) === 0,
-    'no danger zone under Plan',
+    'no danger zone under PLAN.md',
   )
-  const planBg = await rootBackground(page, '[data-plan-view]')
-  const kanbanHits = await paletteHits(page, '[data-plan-view]')
-  await page.getByRole('button', { name: 'Table', exact: true }).click()
-  const tableHits = await paletteHits(page, '[data-plan-view]')
-  await step(
-    'plan no palette',
-    kanbanHits.length === 0 && tableHits.length === 0,
-    [...kanbanHits, ...tableHits].join(' || ') || 'ninguna en Kanban ni Table',
-  )
+  const planBg = await rootBackground(page, '[data-plan-doc]')
+  const planHits = await paletteHits(page, '[data-plan-doc]')
+  await step('plan no palette', planHits.length === 0, planHits.join(' || ') || 'ninguna')
   await step(
     'tab roots transparent',
     planBg === 'rgba(0, 0, 0, 0)' && instinctsBg === 'rgba(0, 0, 0, 0)',
     `plan=${planBg}; instincts=${instinctsBg}`,
   )
-  const projectTab = (name) =>
-    page.locator('[data-project-tab]').filter({ hasText: new RegExp(`^${name}$`) })
-  await projectTab('Danger zone').click()
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page
+    .locator('[data-project-tab]')
+    .filter({ hasText: /^Danger zone$/ })
+    .click()
   await step(
     'danger zone tab',
     await visible(page.locator('[data-danger-zone]')),
     'danger zone visible in its tab',
   )
   await shot('danger')
-  await projectTab('Plan').click()
-  await page.getByRole('button', { name: 'Table', exact: true }).click()
+  await openWork(page, basename(projectRoot), 'tasks')
   const explainApi = await api('/api/tasks/gate-tabs-task/explain', {
     headers: { 'x-orchestos-project-id': project.id },
   })
-  await page.getByRole('button', { name: 'Dry-Run', exact: true }).click()
+  await page.locator('[data-task-row][data-task-id="gate-tabs-task"]').click()
+  const preview = page.locator('[data-task-detail] [data-run-preview]')
+  await preview.locator('summary').click()
   await step(
     'explain fields visible as readable UI',
-    (await visible(page.getByText('Dry-Run Verification', { exact: true }))) &&
-      (await visible(page.getByText('0 tokens spent', { exact: true }))) &&
-      (await visible(
-        page.getByText(`Task ID: ${explainApi.data?.id ?? 'gate-tabs-task'}`, { exact: true }),
-      )),
-    'GET /explain fields rendered inside the template block',
+    await visible(preview.getByText(explainApi.data?.model, { exact: true })),
+    'GET /explain fields rendered in Run preview',
   )
   await step(
     'explain has no [object Object]',
     (await page.getByText('[object Object]', { exact: false }).count()) === 0,
-    'opened Explain modal contains no stringified object values',
+    'opened Run preview contains no stringified object values',
   )
-  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('button', { name: 'Close task detail', exact: true }).click()
   const taskBefore = (await tasksFor(api, project.id)).find((item) => item.id === 'gate-tabs-task')
-  await page.getByRole('button', { name: 'Run', exact: true }).click()
-  const runButton = page.getByRole('button', { name: 'Run', exact: true })
+  const runButton = page.getByRole('button', { name: 'Run gate-tabs-task', exact: true })
+  await runButton.click()
   let finished = await waitForTaskFinished(api, project.id, 'gate-tabs-task', taskBefore)
   let recordedRetryCount = taskBefore?.retryCount ?? 0
   while (
@@ -481,16 +475,13 @@ export default async function projectTabs({
       finishedStatus !== 'pending' &&
       finishedStatus !== 'running' &&
       (await visible(
-        page
-          .locator('tr', { hasText: 'gate-tabs-task' })
-          .getByText(finishedStatus, { exact: true }),
+        page.locator(
+          finishedStatus === 'done'
+            ? '[data-task-group="done"] [data-task-id="gate-tabs-task"]'
+            : '[data-task-group="attention"] [data-task-id="gate-tabs-task"]',
+        ),
       )),
     `status=${finishedStatus}; retryCount/runId changed or terminal status observed`,
-  )
-  await step(
-    'Plan has no manual task creation button',
-    (await page.getByRole('button', { name: 'Add task', exact: true }).count()) === 0,
-    'Add task button absent',
   )
   await step('0 console errors', consoleErrors().length === 0, consoleErrors().join('; ') || 'none')
   await shot('project-tabs-real-data')

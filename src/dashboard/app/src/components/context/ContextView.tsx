@@ -1,5 +1,6 @@
 import { FileText } from 'lucide-react'
 import type React from 'react'
+import { docLinks } from '../../lib/docLinks'
 import type { ProjectContext } from '../../types/orchestos'
 import { EmptyState } from '../common/ViewStateFeedback'
 import { ThreadMarkdown } from '../thread/ThreadMarkdown'
@@ -27,7 +28,7 @@ export const ContextView: React.FC<ContextViewProps> = ({ context, error }) => (
           description="This project has no context document yet."
         />
       ) : (
-        <ThreadMarkdown text={context.contextDoc} streaming={false} />
+        <ThreadMarkdown text={docLinks(context.contextDoc)} streaming={false} />
       )}
     </div>
   </div>

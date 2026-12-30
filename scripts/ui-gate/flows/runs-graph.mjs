@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { stringify as yamlStringify } from 'yaml'
-import { run, waitLaunchSettled, writeGateRoles } from '../lib.mjs'
+import { openWork, run, waitLaunchSettled, writeGateRoles } from '../lib.mjs'
 
 async function runsFor(api, projectId) {
   const response = await api('/api/runs', {
@@ -107,11 +107,11 @@ export default async function runsGraph({ page, api, step, note, shot, visible, 
   )
   if (!(await projectButton.isVisible())) return
   await projectButton.click()
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await openWork(page, basename(projectRoot), 'tasks')
   await step(
-    'project settings visible',
-    await visible(page.getByRole('heading', { name: basename(projectRoot), exact: true })),
-    'project settings heading visible',
+    'project Work visible',
+    await visible(page.locator('[data-work-view]')),
+    'Work tab open on Tasks',
   )
 
   const gitState = await api('/api/project/git', {
@@ -197,7 +197,7 @@ export default async function runsGraph({ page, api, step, note, shot, visible, 
     `runs=${projectRuns.length}`,
   )
 
-  await page.getByRole('button', { name: 'Runs', exact: true }).click()
+  await openWork(page, basename(projectRoot), 'runs')
   const runRow = page.locator('tr[data-task-id="gate-runs-task"]').first()
   await step('real run visible', await visible(runRow), 'task run appears in Runs')
   if (await runRow.isVisible()) await runRow.click()
@@ -234,23 +234,6 @@ export default async function runsGraph({ page, api, step, note, shot, visible, 
   )
 
   await page.getByRole('button', { name: 'Back to Runs', exact: true }).click()
-  await page.getByRole('button', { name: 'Graph', exact: true }).click()
-  await step(
-    'project context shows real git state',
-    await visible(
-      page.getByText(
-        `Branch: ${gitState.data.gitBranch} · ${gitState.data.isCleanWorktree ? 'Clean tree' : 'Dirty worktree'}`,
-        { exact: true },
-      ),
-    ),
-    `branch=${gitState.data?.gitBranch}`,
-  )
-  await step(
-    'removed code graph UI absent',
-    (await page.getByRole('button', { name: /^Code Graph/ }).count()) === 0 &&
-      (await page.getByRole('button', { name: 'Rebuild Code Graph', exact: true }).count()) === 0,
-    'no Code Graph tab, no rebuild button',
-  )
   await shot('runs-graph-real-data')
   const projectsAfter = await api('/api/projects')
   const sameBasename = (projectsAfter.data ?? []).filter(

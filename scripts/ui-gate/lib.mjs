@@ -161,3 +161,16 @@ export async function completedReply(page, api, projectId, sessionId, knownIds, 
   await reply.waitFor({ state: 'visible', timeout })
   return reply
 }
+
+/** Abre Work de un proyecto desde su menú de la barra lateral, en la vista pedida. */
+export async function openWork(page, projectName, view = 'tasks') {
+  const back = page.getByRole('button', { name: 'Back to app', exact: true })
+  if (await back.isVisible()) await back.click()
+  await page.getByRole('button', { name: 'Dev', exact: true }).click()
+  const row = page.getByRole('button', { name: projectName, exact: true }).locator('..')
+  await row.hover()
+  // El tooltip de la fila se abre encima de los iconos: el clic va directo al botón.
+  await row.getByRole('button', { name: 'Project actions', exact: true }).dispatchEvent('click')
+  await page.getByRole('button', { name: 'Work', exact: true }).click()
+  await page.locator(`[data-work-tab="${view}"]`).click()
+}

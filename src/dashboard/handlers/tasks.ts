@@ -1030,8 +1030,8 @@ function handleApiTasksExplain(url: URL, root: string): Response {
 
   const cfg = loadOrcheConfig(root)
   const route = autoRoute(task, cfg)
-  const providerName = route?.provider ?? '(sin asignar)'
-  const modelDisplay = route ? formatRoute(route) : '(executor sin asignar)'
+  const providerName = route?.provider ?? 'Not assigned'
+  const modelDisplay = route ? formatRoute(route) : 'Not assigned'
 
   const inputSource = task.input.length > 0 ? 'explicit' : 'none'
 

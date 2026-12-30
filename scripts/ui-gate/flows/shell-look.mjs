@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { writeGateRoles } from '../lib.mjs'
+import { openWork, writeGateRoles } from '../lib.mjs'
 
 // UI.26.1 — forma del marco: filas planas, iconos de un tono, sin líneas entre barra y panel.
 const PALETTE =
@@ -672,7 +672,7 @@ export default async function shellLook({
       ? `${tabs.length} pestañas, 28 px`
       : JSON.stringify(tabViolations.slice(0, 3)),
   )
-  await page.getByRole('button', { name: 'Runs', exact: true }).click()
+  await openWork(page, basename(projectRoot), 'runs')
   await page.locator('[data-stat-strip]').first().waitFor({ state: 'visible' })
   const strip = await page.evaluate((palette) => {
     const re = new RegExp(palette)
@@ -690,7 +690,7 @@ export default async function shellLook({
   }, PALETTE)
   await step(
     'runs stat strip',
-    strip.cells === 4 && strip.hits.length === 0,
+    strip.cells === 2 && strip.hits.length === 0,
     `${strip.cells} celdas; paleta: ${strip.hits.join(' || ') || 'ninguna'}`,
   )
   await page.reload({ waitUntil: 'domcontentloaded' })
