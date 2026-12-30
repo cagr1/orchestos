@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "pul.6",
+  "command": "node scripts/ui-gate/run.mjs project-tabs",
+  "exitCode": 0,
+  "startedAt": "2026-12-30T17:26:03.582Z",
+  "finishedAt": "2026-12-30T17:26:39.996Z",
+  "head": "7bfdb708f87bdaa2be624c54e8656dc6e10d644e",
+  "runsExported": 1
+}

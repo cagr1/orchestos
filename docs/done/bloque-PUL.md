@@ -43,3 +43,11 @@
 - [x] **PUL.9.1 — El costo de Claude ya guardado se corrige.** GO de Carlos (12-30: "debemos poner el costo exacto siempre"). 90 de 228 runs: 91,35 → 45,75 USD, restando solo en la entrada
   del ejecutor (la estimación previa, 45,66, restaba también al revisor). 24 de 25 sesiones cuadran con el total de Claude; la otra (`ee616a76`) tiene un turno que OrchestOS no guardó.
   Copia previa: `~/.orchestos/db.sqlite.pre-PUL.9.1-20261230`. Sin gate en vivo: corrección única de datos, comprobada contra los transcripts.
+
+- [x] **PUL.6 — Las pestañas de proyecto dicen la verdad.** GO de Carlos (12-30). Quedan General, Context (`CONTEXT.md` como documento), Skills, Lessons y Danger zone, más Tasks, Runs y Plan
+  hasta PUL.5; fuera Memory y Specs (su mecanismo sigue). Cada skill dice cuándo se usa y se apaga por proyecto, incluidas las incorporadas y las pro; `qa-structured` no, es el método del
+  revisor. El aviso "OrchestOS … available" pasa abajo a la izquierda (GO de Carlos, 12-30).
+  Gate en vivo: navegador real, cada pestaña mirada en oscuro y claro. Flujos: project-tabs 26/26, skills-library 16/16, project-delete 12/12; aud25-ui, keybindings, lessons y
+  project-isolation en verde. Revisión de gpt-6.2-sol: cuatro hallazgos, los cuatro corregidos. Sin la regla de apagado, 3 de 6 pruebas nuevas fallan. Suite completa: al cierre del lote.
+  — `docs/done/evidence/PUL.6-live.json`
+  Ejecutado por: claude-sonnet-5-6 · Spec: docs/specs/PUL.6.md

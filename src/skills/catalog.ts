@@ -4,6 +4,8 @@ import type { TaskClass } from '../router/classify.ts'
 import type { Task } from '../tasks/schema.ts'
 import type { SkillActivationMode, SkillDef } from './registry.ts'
 import {
+  getSkillState,
+  isSkillActive,
   listProSkillFiles,
   listSkillFiles,
   listSkillFilesWithOrigin,
@@ -36,8 +38,9 @@ interface SkillCandidateInfo {
   phases?: TaskClass[]
 }
 
-/** Profile defaults use installed skills even when the project has not enabled them. */
+/** Profile defaults use installed skills unless the project turned them off. */
 export function loadInstalledSkill(id: string, root = process.cwd()): SkillDef | undefined {
+  if (getSkillState(root).disabled.has(id)) return undefined
   try {
     return loadSkill(resolveSkillPath(id, root))
   } catch {
@@ -50,11 +53,13 @@ function runtimeSkillFiles(root: string): string[] {
   const ordinaryIds = new Set(
     listSkillFilesWithOrigin(root).map(({ path }) => basename(path).replace(/\.ya?ml$/, '')),
   )
+  const state = getSkillState(root)
   return [
     ...listSkillFiles(root),
-    ...listProSkillFiles(root).filter(
-      (path) => !ordinaryIds.has(basename(path).replace(/\.ya?ml$/, '')),
-    ),
+    ...listProSkillFiles(root).filter((path) => {
+      const id = basename(path).replace(/\.ya?ml$/, '')
+      return !ordinaryIds.has(id) && isSkillActive(id, 'built-in', state)
+    }),
   ]
 }
 

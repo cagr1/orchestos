@@ -771,7 +771,7 @@ describe('SK.3 profile requires review and security', () => {
           expect.objectContaining({
             id: 'security-audit',
             applied: installed,
-            reason: installed ? 'perfil: el usuario no programa' : 'no instalada',
+            reason: installed ? 'perfil: el usuario no programa' : 'apagada o no instalada',
           }),
         ])
       } finally {

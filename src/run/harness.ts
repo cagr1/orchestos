@@ -2026,7 +2026,7 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
         id: 'security-audit',
         candidate: !!securitySkill,
         applied: !!securitySkill,
-        reason: securitySkill ? 'perfil: el usuario no programa' : 'no instalada',
+        reason: securitySkill ? 'perfil: el usuario no programa' : 'apagada o no instalada',
       })
     const gatesJson = gateRecords.length ? JSON.stringify(gateRecords) : null
     const appliedGateSkills = gateEvaluations

@@ -168,7 +168,7 @@ describe('dashboard update entry', () => {
   })
   it('floats as a notification and stays hidden once dismissed', () => {
     const pending = { ...current, behind: 3, version: '0.2220' }
-    expect(render(pending)).toContain('fixed right-4 top-14')
+    expect(render(pending)).toContain('fixed bottom-24 left-4')
     expect(render(pending, 'en', false, true)).toBe('')
     expect(render(pending, 'en', true, true)).toContain('Updating…')
   })

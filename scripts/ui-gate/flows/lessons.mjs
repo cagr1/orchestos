@@ -226,7 +226,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   await duplicateDialog.getByRole('button', { name: 'Cancel', exact: true }).click()
 
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  await page.getByRole('button', { name: 'Instincts', exact: true }).click()
+  await page.getByRole('button', { name: 'Lessons', exact: true }).click()
   const autoCard = page
     .locator('[data-instincts-view] .max-w-5xl > div')
     .filter({ hasText: 'gate trigger auto' })
@@ -303,7 +303,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
     { encoding: 'utf8' },
   )
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  await page.getByRole('button', { name: 'Instincts', exact: true }).click()
+  await page.getByRole('button', { name: 'Lessons', exact: true }).click()
   await page.getByRole('button', { name: 'Review Proposals', exact: true }).click()
   const staleCard = page
     .locator('[data-instincts-view] .max-w-5xl > div')

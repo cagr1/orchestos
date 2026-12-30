@@ -113,9 +113,8 @@ export function resolveSkillPath(id: string, root = process.cwd()): string {
   )
   if (entry) return entry.path
   const own = join(getSkillsDir(root), `${id}.yaml`)
-  const centralPro = join(getInstallSkillsDir(), 'pro', `${id}.yaml`)
-  if (existsSync(centralPro)) return centralPro
-  return own
+  const pro = resolveProSkillPath(id, root)
+  return existsSync(pro) ? pro : own
 }
 
 /**
@@ -294,30 +293,42 @@ export function getUserSkillsDir(): string {
   return join(orchestosDir(), 'skills')
 }
 
-export function getEnabledSkillIds(root = process.cwd()): Set<string> {
+interface SkillState {
+  enabled: Set<string>
+  disabled: Set<string>
+}
+
+export function getSkillState(root = process.cwd()): SkillState {
+  let state: { enabled?: unknown; disabled?: unknown } = {}
   try {
-    const state = JSON.parse(readFileSync(join(root, '.orchestos', 'skills.json'), 'utf8'))
-    if (
-      !Array.isArray(state.enabled) ||
-      state.enabled.some((id: unknown) => typeof id !== 'string')
-    )
-      return new Set()
-    return new Set(state.enabled)
-  } catch {
-    return new Set()
-  }
+    state = JSON.parse(readFileSync(join(root, '.orchestos', 'skills.json'), 'utf8')) ?? {}
+  } catch {}
+  const ids = (list: unknown) =>
+    new Set(Array.isArray(list) && list.every((id) => typeof id === 'string') ? list : [])
+  return { enabled: ids(state.enabled), disabled: ids(state.disabled) }
+}
+
+/** La regla única: apagar gana siempre; la biblioteca del usuario además se activa a mano. */
+export function isSkillActive(id: string, origin: SkillOrigin, state: SkillState): boolean {
+  return !state.disabled.has(id) && (origin !== 'user-library' || state.enabled.has(id))
 }
 
 export function setSkillEnabled(id: string, enabled: boolean, root = process.cwd()): void {
-  const ids = getEnabledSkillIds(root)
-  if (enabled) ids.add(id)
-  else ids.delete(id)
+  const state = getSkillState(root)
+  if (enabled) {
+    state.enabled.add(id)
+    state.disabled.delete(id)
+  } else {
+    state.enabled.delete(id)
+    state.disabled.add(id)
+  }
   const dir = join(root, '.orchestos')
   excludeRuntimeArtifacts(root)
   mkdirSync(dir, { recursive: true })
   const path = join(dir, 'skills.json')
   const temp = `${path}.${crypto.randomUUID()}.tmp`
-  writeFileSync(temp, `${JSON.stringify({ enabled: [...ids] }, null, 2)}\n`)
+  const next = { enabled: [...state.enabled], disabled: [...state.disabled] }
+  writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`)
   renameSync(temp, path)
 }
 
@@ -345,13 +356,12 @@ export function listSkillFilesWithOrigin(
   return [...byId.values()]
 }
 
-/** Runtime catalog: user-library skills are opt-in for each project. */
+/** Runtime catalog: only the skills active in this project. */
 export function listSkillFiles(root = process.cwd()): string[] {
-  const enabled = getEnabledSkillIds(root)
+  const state = getSkillState(root)
   return listSkillFilesWithOrigin(root)
-    .filter(
-      ({ path, origin }) =>
-        origin !== 'user-library' || enabled.has(basename(path).replace(/\.ya?ml$/, '')),
+    .filter(({ path, origin }) =>
+      isSkillActive(basename(path).replace(/\.ya?ml$/, ''), origin, state),
     )
     .map(({ path }) => path)
 }
@@ -361,7 +371,8 @@ export function resolveEnabledSkillPath(id: string, root = process.cwd()): strin
   const entry = listSkillFilesWithOrigin(root).find(
     ({ path }) => basename(path).replace(/\.ya?ml$/, '') === id,
   )
-  if (entry?.origin === 'user-library' && !getEnabledSkillIds(root).has(id))
+  // Sin entrada es el fallback a pro, que también obedece a `disabled`.
+  if (!isSkillActive(id, entry?.origin ?? 'built-in', getSkillState(root)))
     throw new Error(`Skill "${id}" is disabled in this project`)
   return entry?.path ?? resolveSkillPath(id, root)
 }

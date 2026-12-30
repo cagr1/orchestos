@@ -19,7 +19,7 @@ export async function getProjectContext(projectId: string): Promise<ProjectConte
     }>('/api/project/git', projectId),
   ])
   return {
-    contextDoc: context.exists ? context.content : 'CONTEXT.md does not exist in this project.',
+    contextDoc: context.exists ? context.content : '',
     gitBranch: git.gitBranch,
     isCleanWorktree: git.isCleanWorktree,
   }

@@ -1,5 +1,5 @@
 import type { TaskClass } from '../../../../router/classify'
-import type { InstinctItem, MemoryItem, SkillItem, SpecItem, TaskItem } from '../types/orchestos'
+import type { InstinctItem, SkillItem, TaskItem } from '../types/orchestos'
 
 async function request<T>(path: string, projectId: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -14,105 +14,10 @@ async function request<T>(path: string, projectId: string, init?: RequestInit): 
   return body as T
 }
 
-export async function listMemory(projectId: string, signal?: AbortSignal): Promise<MemoryItem[]> {
-  const [rows, conflicts] = await Promise.all([
-    request<
-      Array<{
-        id: string
-        topicKey: string
-        scope: MemoryItem['scope']
-        content: string
-        updatedAt: string
-      }>
-    >('/api/memory', projectId, { signal }),
-    request<Array<{ id: string; entry_a_id: string; entry_b_id: string }>>(
-      `/api/memory/conflicts?project=${encodeURIComponent(projectId)}`,
-      projectId,
-      { signal },
-    ),
-  ])
-  return rows.map((row) => {
-    const conflict = conflicts.find(
-      (item) => item.entry_a_id === row.id || item.entry_b_id === row.id,
-    )
-    const other =
-      conflict &&
-      rows.find(
-        (item) =>
-          item.id === (conflict.entry_a_id === row.id ? conflict.entry_b_id : conflict.entry_a_id),
-      )
-    return {
-      ...row,
-      ...(conflict
-        ? {
-            hasConflict: true,
-            conflictDetails: {
-              conflictId: conflict.id,
-              conflictingContent: other?.content ?? '',
-              detectedFromRun: conflict.id,
-            },
-          }
-        : {}),
-    }
-  })
-}
-
-export async function resolveMemoryConflict(
-  projectId: string,
-  id: string,
-  content: string,
-): Promise<void> {
-  await request(`/api/memory/conflicts/${encodeURIComponent(id)}/resolve`, projectId, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content }),
-  })
-}
-
-export async function listSpecs(projectId: string, signal?: AbortSignal): Promise<SpecItem[]> {
-  const rows = await request<
-    Array<{
-      id: string
-      taskId: string
-      title: string
-      status: SpecItem['status']
-      clarify: SpecItem['clarify']
-      lintStatus: SpecItem['lintStatus']
-      lintFindings: number
-      deltaIssues: number
-      criteria: SpecItem['criteria']
-      createdAt: string
-    }>
-  >('/api/specs', projectId, { signal })
-  return rows
-}
-
-export async function approveSpec(projectId: string, id: string): Promise<void> {
-  await request(`/api/specs/${encodeURIComponent(id)}/approve`, projectId, { method: 'POST' })
-}
-export async function lintSpec(projectId: string, id: string): Promise<void> {
-  await request(`/api/specs/${encodeURIComponent(id)}/lint`, projectId)
-}
-export async function draftSpec(
-  projectId: string,
-  taskId: string,
-  description: string,
-): Promise<void> {
-  await request('/api/specs/draft', projectId, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ taskId, description }),
-  })
-}
-
 export async function listSkills(projectId: string, signal?: AbortSignal): Promise<SkillItem[]> {
   const rows = await request<Array<SkillItem>>('/api/skills', projectId, { signal })
   return rows.map((row) => ({ ...row, usageRuns: row.usageRuns ?? 0 }))
 }
-export async function compileSkill(projectId: string, id: string): Promise<{ paths: string[] }> {
-  return request(`/api/skills/${encodeURIComponent(id)}/build`, projectId, { method: 'POST' })
-}
-
 export async function listInstincts(
   projectId: string,
   signal?: AbortSignal,
@@ -212,11 +117,7 @@ export async function addLibrarySkill(
     body: JSON.stringify({ url }),
   })
 }
-export async function enableLibrarySkill(
-  projectId: string,
-  id: string,
-  enabled: boolean,
-): Promise<void> {
+export async function enableSkill(projectId: string, id: string, enabled: boolean): Promise<void> {
   await request(`/api/skills/${encodeURIComponent(id)}/enabled`, projectId, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },

@@ -301,21 +301,7 @@ export default async function projectIsolation({
   ]) {
     await openProjectSettings(root)
     const tab = (name) => page.getByRole('button', { name, exact: true })
-    await tab('Memory').click()
-    const ownMemory = page.getByText(`Centinela memoria ${ownLabel}`, { exact: true })
-    const otherMemory = page.getByText(`Centinela memoria ${otherLabel}`, { exact: true })
-    const globalMemory = page.getByText('Centinela memoria Global', { exact: true })
-    await step(
-      `${label} Memory shows own and global entries, hides the other project`,
-      (await visible(ownMemory)) &&
-        (await hidden(otherMemory)) &&
-        (await visible(globalMemory)) &&
-        (await visible(page.getByText('Global', { exact: true }))),
-      'project memory isolation and Global label',
-    )
-    await shot(`memory-${label.toLowerCase()}`)
-
-    await tab('Instincts').click()
+    await tab('Lessons').click()
     await page.getByRole('button', { name: /Active Instincts/ }).click()
     const ownInstinct = page.getByText(`Centinela instinto ${ownLabel}`, { exact: true })
     const otherInstinct = page.getByText(`Centinela instinto ${otherLabel}`, { exact: true })

@@ -48,20 +48,13 @@ import {
   addInstinct,
   addLibrarySkill,
   approveInstinct,
-  approveSpec,
-  compileSkill,
-  draftSpec,
-  enableLibrarySkill,
+  enableSkill,
   explainTask,
   graduateInstinct,
-  lintSpec,
   listInstincts,
-  listMemory,
   listSkills,
-  listSpecs,
   previewGraduation,
   rejectInstinct,
-  resolveMemoryConflict,
   setInstinctStatus,
   setLibrarySkillPhases,
   updateInstinct,
@@ -214,14 +207,12 @@ import type {
   ChatAttachment,
   ChatThread,
   InstinctItem,
-  MemoryItem,
   NavigationTab,
   ProjectContext,
   ProjectItem,
   RunItem,
   SessionStatus,
   SkillItem,
-  SpecItem,
   TaskItem,
 } from './types/orchestos'
 
@@ -528,9 +519,8 @@ export default function App() {
   const [runs, setRuns] = useState<RunItem[]>([])
   const [runsError, setRunsError] = useState<string | null>(null)
   const [projectContext, setProjectContext] = useState<ProjectContext | null>(null)
-  const [specs, setSpecs] = useState<SpecItem[]>([])
+  const [projectContextError, setProjectContextError] = useState<string | null>(null)
   const [instincts, setInstincts] = useState<InstinctItem[]>([])
-  const [memories, setMemories] = useState<MemoryItem[]>([])
   const [threads, setThreads] = useState<ChatThread[]>([])
   const [attentionSessionsProject, setAttentionSessionsProject] = useState<string | null>()
   const [attentionTasksProject, setAttentionTasksProject] = useState<string>()
@@ -1495,12 +1485,14 @@ export default function App() {
     }
     let disposed = false
     setProjectContext(null)
+    setProjectContextError(null)
     void getProjectContext(currentProjectId)
       .then((context) => {
         if (!disposed) setProjectContext(context)
       })
-      .catch(() => {
-        if (!disposed) setProjectContext(null)
+      .catch((error) => {
+        if (!disposed)
+          setProjectContextError(error instanceof Error ? error.message : String(error))
       })
     return () => {
       disposed = true
@@ -1549,6 +1541,7 @@ export default function App() {
     }
   }, [mode, currentProjectId])
 
+  const latestTabsRead = useRef<AbortController | null>(null)
   const refreshProjectTabs = useCallback(async (projectId: string) => {
     if (purgingProjectIds.current.has(projectId) || currentProjectIdRef.current !== projectId)
       return
@@ -1557,11 +1550,12 @@ export default function App() {
     const controllers = projectHydrationControllers.current.get(projectId) ?? new Set()
     controllers.add(controller)
     projectHydrationControllers.current.set(projectId, controllers)
+    // Dos lecturas a la vez: la más vieja no puede pisar a la más nueva.
+    latestTabsRead.current?.abort()
+    latestTabsRead.current = controller
     setProjectTabsLoading(true)
     setProjectTabsError(null)
     const reads = Promise.all([
-      listMemory(projectId, controller.signal),
-      listSpecs(projectId, controller.signal),
       listSkills(projectId, controller.signal),
       listInstincts(projectId, controller.signal),
     ])
@@ -1569,10 +1563,8 @@ export default function App() {
     pending.add(reads)
     projectHydrationReads.current.set(projectId, pending)
     try {
-      const [nextMemory, nextSpecs, nextSkills, nextInstincts] = await reads
+      const [nextSkills, nextInstincts] = await reads
       if (controller.signal.aborted || currentProjectIdRef.current !== projectId) return
-      setMemories(nextMemory)
-      setSpecs(nextSpecs)
       setSkills(nextSkills)
       setInstincts(nextInstincts)
     } catch (error) {
@@ -1583,16 +1575,14 @@ export default function App() {
       if (pending.size === 0) projectHydrationReads.current.delete(projectId)
       controllers.delete(controller)
       if (controllers.size === 0) projectHydrationControllers.current.delete(projectId)
-      if (currentProjectIdRef.current === projectId) setProjectTabsLoading(false)
+      if (latestTabsRead.current === controller) setProjectTabsLoading(false)
     }
   }, [])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: cambiar de modo refresca Memory, Specs, Skills e Instincts.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: cambiar de modo refresca Skills y Lessons.
   useEffect(() => {
     if (currentProjectId) void refreshProjectTabs(currentProjectId)
     else {
-      setMemories([])
-      setSpecs([])
       setSkills([])
       setInstincts([])
     }
@@ -2427,57 +2417,22 @@ export default function App() {
 
   const reloadTabs = () =>
     currentProject ? refreshProjectTabs(currentProject.id) : Promise.resolve()
-  const handleApproveSpec = async (id: string) => {
-    if (currentProject) {
-      await approveSpec(currentProject.id, id)
-      await reloadTabs()
-    }
-  }
-  const handleDraftSpec = async (id: string) => {
-    if (currentProject) {
-      await draftSpec(
-        currentProject.id,
-        id,
-        tasks.find((task) => task.id === id)?.description ?? id,
-      )
-      await reloadTabs()
-    }
-  }
-  const handleLintSpec = async (id: string) => {
-    if (currentProject) {
-      await lintSpec(currentProject.id, id)
-      await reloadTabs()
-    }
-  }
-  const handleResolveConflict = async (id: string, content: string) => {
-    if (currentProject) {
-      await resolveMemoryConflict(currentProject.id, id, content)
-      await reloadTabs()
-    }
-  }
   const handleAddLibrarySkill = async (url: string) => {
     if (!currentProject) throw new Error('Select a project')
     const result = await addLibrarySkill(currentProject.id, url)
     await reloadTabs()
     return result
   }
-  const handleEnableLibrarySkill = async (id: string, enabled: boolean) => {
+  const handleEnableSkill = async (id: string, enabled: boolean) => {
     if (!currentProject) throw new Error('Select a project')
-    await enableLibrarySkill(currentProject.id, id, enabled)
+    await enableSkill(currentProject.id, id, enabled)
+    setSkills((list) => list.map((skill) => (skill.id === id ? { ...skill, enabled } : skill)))
     await reloadTabs()
   }
   const handleSetLibrarySkillPhases = async (id: string, phases: TaskClass[]) => {
     if (!currentProject) throw new Error('Select a project')
     await setLibrarySkillPhases(currentProject.id, id, phases)
     await reloadTabs()
-  }
-  const handleCompileSkill = async (id: string) => {
-    if (currentProject) {
-      const result = await compileSkill(currentProject.id, id)
-      await reloadTabs()
-      return result
-    }
-    return { paths: [] }
   }
   const handleApproveInstinct = async (id: string) => {
     if (currentProject) {
@@ -2534,11 +2489,9 @@ export default function App() {
       const validSubTabs: Record<string, ProjectSubTab> = {
         plan: 'plan',
         runs: 'runs',
-        specs: 'specs',
         instincts: 'instincts',
-        memory: 'memory',
         skills: 'skills',
-        context: 'graph',
+        context: 'context',
       }
       const targetTab = validSubTabs[tab] || 'tasks'
       handleOpenSettings(currentProject ? `project_${currentProject.id}` : 'general', targetTab)
@@ -3629,17 +3582,11 @@ export default function App() {
                     runs={runs}
                     runsError={runsError}
                     projectContext={projectContext}
-                    specs={specs}
-                    memories={memories}
+                    projectContextError={projectContextError}
                     skills={skills}
                     instincts={instincts}
-                    onApproveSpec={handleApproveSpec}
-                    onDraftSpec={handleDraftSpec}
-                    onLintSpec={handleLintSpec}
-                    onResolveConflict={handleResolveConflict}
-                    onCompileSkill={handleCompileSkill}
                     onAddLibrarySkill={handleAddLibrarySkill}
-                    onEnableLibrarySkill={handleEnableLibrarySkill}
+                    onEnableSkill={handleEnableSkill}
                     onSetLibrarySkillPhases={handleSetLibrarySkillPhases}
                     onApproveInstinct={handleApproveInstinct}
                     onRejectInstinct={handleRejectInstinct}

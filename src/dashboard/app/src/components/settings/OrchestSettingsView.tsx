@@ -5,7 +5,6 @@ import {
   Bell,
   Blocks,
   Bot,
-  Brain,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -13,14 +12,15 @@ import {
   Copy,
   Cpu,
   DollarSign,
-  FileCheck,
   FileCode,
+  FileText,
   Globe,
   HardDrive,
   Kanban,
   Key,
   Keyboard,
-  Layers,
+  Lightbulb,
+  ListChecks,
   MessageSquare,
   Palette,
   Pencil,
@@ -33,7 +33,6 @@ import {
   Shuffle,
   Terminal,
   Trash2,
-  Zap,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -116,12 +115,10 @@ import { relativeTime } from '../../lib/relativeTime'
 import { taskReason } from '../../lib/taskReason'
 import type {
   InstinctItem,
-  MemoryItem,
   ProjectContext,
   ProjectItem,
   RunItem,
   SkillItem,
-  SpecItem,
   TaskItem,
 } from '../../types/orchestos'
 import { type ProjectAddAction, ProjectAddButton } from '../common/ProjectAddButton'
@@ -131,14 +128,12 @@ import { EmptyState } from '../common/ViewStateFeedback'
 import { ContextView } from '../context/ContextView'
 import { InstinctsView } from '../instincts/InstinctsView'
 import { ListRow } from '../layout/page'
-import { MemoryView } from '../memory/MemoryView'
 import { PlanBoardView } from '../plan/PlanBoardView'
 import { RunsEvidenceView } from '../runs/RunsEvidenceView'
 import { SkillsView } from '../skills/SkillsView'
-import { SpecsView } from '../specs/SpecsView'
 import { TASK_STATUS_DOT, TaskDetailPanel, taskTitle } from '../tasks/TaskDetailPanel'
 import { DONE_PREVIEW, groupTasks, taskStatusLabel } from '../tasks/task-list'
-import { pendingReviewTab, pendingReviewText } from './health-review'
+import { pendingReviewText } from './health-review'
 import { ProjectGeneralSettings } from './ProjectGeneralSettings'
 import {
   SettingsGroup,
@@ -760,12 +755,11 @@ export type ProjectSubTab =
   | 'general'
   | 'tasks'
   | 'runs'
-  | 'graph'
-  | 'memory'
-  | 'specs'
+  | 'context'
   | 'skills'
   | 'instincts'
   | 'plan'
+  | 'danger'
 
 interface OrchestSettingsViewProps {
   onBackToApp: () => void
@@ -786,22 +780,14 @@ interface OrchestSettingsViewProps {
   onOpenTaskRouting?: () => void
   runs: RunItem[]
   runsError?: string | null
-  specs: SpecItem[]
-  memories: MemoryItem[]
   skills: SkillItem[]
   instincts: InstinctItem[]
-  projectContext?: ProjectContext
-  onApproveSpec?: (id: string) => void
-  onDraftSpec?: (id: string) => void
-  onLintSpec?: (id: string) => void
-  onForgetMemory?: (id: string) => void
-  onRecordMemory?: (content: string, type: 'semantic' | 'procedural' | 'episodic') => void
-  onResolveConflict?: (id: string, resolvedContent: string) => void
+  projectContext?: ProjectContext | null
+  projectContextError?: string | null
   onToggleSkill?: (id: string) => void
   onAddLibrarySkill?: (url: string) => Promise<{ warnings: string[] }>
-  onEnableLibrarySkill?: (id: string, enabled: boolean) => Promise<void>
+  onEnableSkill?: (id: string, enabled: boolean) => Promise<void>
   onSetLibrarySkillPhases?: (id: string, phases: TaskClass[]) => Promise<void>
-  onCompileSkill?: (skillId: string) => Promise<{ paths: string[] }>
   onTeachInstinct?: (when: string, then: string) => void
   onApproveInstinct?: (id: string) => void
   onRejectInstinct?: (id: string) => void
@@ -845,21 +831,13 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   runsError,
   onOpenTaskRouting,
   runs,
-  specs,
-  memories,
   skills,
   instincts,
   projectContext,
-  onApproveSpec,
-  onDraftSpec,
-  onLintSpec,
-  onForgetMemory,
-  onRecordMemory,
-  onResolveConflict,
+  projectContextError,
   onToggleSkill,
-  onCompileSkill,
   onAddLibrarySkill,
-  onEnableLibrarySkill,
+  onEnableSkill,
   onSetLibrarySkillPhases,
   onTeachInstinct,
   onApproveInstinct,
@@ -3376,7 +3354,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   <SettingsRow key="pending" label="Pending review">
                     <div className="flex items-center gap-3">
                       {value(health ? pendingText || 'None' : '…', Boolean(pendingText))}
-                      {pendingText && view('Review', () => openTab(pendingReviewTab(pending)))}
+                      {pendingText && view('Review', () => openTab('instincts'))}
                     </div>
                   </SettingsRow>
                 ),
@@ -3407,7 +3385,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   <SettingsRow key="learnings" label="Recent learnings">
                     <div className="flex items-center gap-3">
                       {value(health ? String(learnings) : '…')}
-                      {learnings > 0 && view('View instincts', () => openTab('instincts'))}
+                      {learnings > 0 && view('View lessons', () => openTab('instincts'))}
                     </div>
                   </SettingsRow>
                 ),
@@ -4340,7 +4318,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               <SettingsRow
                 data-settings-anchor="reset"
                 label={`Reset ${browserProject?.name ?? 'project'}`}
-                description="Deletes its runs and unverified instincts, and resets its tasks to pending. Config, skills, CONTEXT.md and memory stay."
+                description="Deletes its runs and unverified lessons, and resets its tasks to pending. Config, skills, CONTEXT.md and memory stay."
               >
                 <Button
                   variant="destructive"
@@ -4373,19 +4351,17 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 }
               />
 
-              {/* Sub-tabs: Tasks | Runs | Graph | Memory | Specs | Skills | Instincts | Plan */}
               <div className="flex items-center gap-1 overflow-x-auto">
                 {(
                   [
                     { id: 'general', label: 'General', icon: SettingsIcon },
                     { id: 'tasks', label: 'Tasks', icon: Kanban },
                     { id: 'runs', label: 'Runs', icon: Activity },
-                    { id: 'graph', label: 'Graph', icon: Layers },
-                    { id: 'memory', label: 'Memory', icon: Brain },
-                    { id: 'specs', label: 'Specs', icon: FileCheck },
+                    { id: 'context', label: 'Context', icon: FileText },
                     { id: 'skills', label: 'Skills', icon: Blocks },
-                    { id: 'instincts', label: 'Instincts', icon: Zap },
-                    { id: 'plan', label: 'Plan', icon: Kanban },
+                    { id: 'instincts', label: 'Lessons', icon: Lightbulb },
+                    { id: 'plan', label: 'Plan', icon: ListChecks },
+                    { id: 'danger', label: 'Danger zone', icon: AlertTriangle },
                   ] as const
                 ).map((tab) => {
                   const Icon = tab.icon
@@ -4593,32 +4569,28 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   />
                 )}
 
-                {/* TAB: Graph */}
-                {activeProjectTab === 'graph' &&
-                  (projectContext ? (
-                    <ContextView context={projectContext} />
-                  ) : (
-                    <div className="flex-1 flex items-center justify-center text-sm text-app-muted">
-                      Loading project graph…
-                    </div>
-                  ))}
-
-                {/* TAB: Memory */}
-                {activeProjectTab === 'memory' && (
-                  <MemoryView
-                    memories={memories}
-                    onResolveConflict={onResolveConflict || (() => {})}
-                  />
+                {activeProjectTab === 'context' && (
+                  <ContextView context={projectContext ?? undefined} error={projectContextError} />
                 )}
 
-                {/* TAB: Specs */}
-                {activeProjectTab === 'specs' && (
-                  <SpecsView
-                    specs={specs}
-                    onApproveSpec={onApproveSpec || (() => {})}
-                    onDraftSpec={onDraftSpec || (() => {})}
-                    onLintSpec={onLintSpec || (() => {})}
-                  />
+                {activeProjectTab === 'danger' && (
+                  <div data-danger-zone className="px-6 py-4">
+                    <SettingsGroup>
+                      <SettingsRow
+                        label="Project data"
+                        description="Deletes this project's data in SQLite, not its folder."
+                      >
+                        <Button
+                          variant="destructive"
+                          size="compact"
+                          className="border border-app"
+                          onClick={() => setShowPurgeConfirm(true)}
+                        >
+                          Delete project data
+                        </Button>
+                      </SettingsRow>
+                    </SettingsGroup>
+                  </div>
                 )}
 
                 {/* TAB: Skills */}
@@ -4626,9 +4598,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   <SkillsView
                     skills={skills}
                     onAddLibrarySkill={onAddLibrarySkill}
-                    onEnableLibrarySkill={onEnableLibrarySkill}
+                    onEnableSkill={onEnableSkill}
                     onSetLibrarySkillPhases={onSetLibrarySkillPhases}
-                    onCompileSkill={onCompileSkill || (async () => ({ paths: [] }))}
                   />
                 )}
 
@@ -4656,28 +4627,6 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   />
                 )}
               </div>
-
-              {/* DANGER ZONE AT THE BOTTOM OF THE PROJECT SETTINGS */}
-              <div data-danger-zone className="px-6 pb-6 pt-4">
-                <SettingsGroup
-                  title={<span className="text-app-error">Zona de peligro (Danger Zone)</span>}
-                >
-                  <div className="space-y-3 p-4">
-                    <p className="text-xs leading-relaxed text-app-muted">
-                      Borra permanentemente los datos de este proyecto guardados en SQLite. No borra
-                      la carpeta del proyecto.
-                    </p>
-                    <Button
-                      variant="destructive"
-                      size="compact"
-                      leadingIcon={Trash2}
-                      onClick={() => setShowPurgeConfirm(true)}
-                    >
-                      Borrar definitivamente los datos del proyecto
-                    </Button>
-                  </div>
-                </SettingsGroup>
-              </div>
             </div>
           </div>
         )}
@@ -4693,7 +4642,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
           <div className="w-full max-w-md rounded-card bg-app-surface border border-app p-5 shadow-2xl space-y-4 text-xs">
             <div className="flex items-center gap-2 text-rose-400 font-semibold text-sm">
               <AlertTriangle className="w-4 h-4" />
-              <span>Confirm Data Purge</span>
+              <span>Delete project data</span>
             </div>
             <p className="text-app-muted leading-relaxed">
               This deletes the project's SQLite data. It does not delete the project folder.
@@ -4722,7 +4671,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 }}
                 className="px-3 py-1.5 rounded-control bg-rose-600 hover:bg-rose-500 text-white font-semibold"
               >
-                Yes, Purge Permanently
+                Delete project data
               </button>
             </div>
           </div>
@@ -4742,7 +4691,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               <span>{`Reset ${browserProject?.name ?? 'project'}`}</span>
             </div>
             <p className="text-app-muted leading-relaxed">
-              Deletes the runs and unverified instincts of{' '}
+              Deletes the runs and unverified lessons of{' '}
               <strong className="text-app">{browserProject?.name}</strong>, and resets its tasks to
               pending. Config, skills, CONTEXT.md and memory stay.
             </p>

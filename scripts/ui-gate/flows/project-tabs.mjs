@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -224,7 +224,6 @@ export default async function projectTabs({
     if (existsSync(projectRoot)) throw new Error(`temporary project remains: ${projectRoot}`)
   })
   seedDb(project.id, databasePath)
-  const specPath = join(projectRoot, '.orchestos', 'specs', 'gate-tabs-spec.md')
   const seededMemory = await api('/api/memory', {
     headers: { 'x-orchestos-project-id': project.id },
   })
@@ -301,140 +300,32 @@ export default async function projectTabs({
       ),
     `count=${await page.getByText('Loading project data', { exact: false }).count()}`,
   )
-  await tab('Specs').click()
+  await tab('Skills').click()
+  const skillsBefore =
+    (await api('/api/skills', { headers: { 'x-orchestos-project-id': project.id } })).data ?? []
   await step(
-    'specs empty state visible',
-    await visible(page.getByText('No specs yet', { exact: true })),
-    'empty project has no specs',
+    'real skills listed',
+    skillsBefore.length > 0 &&
+      (await page.locator('[data-skill-row]').count()) === skillsBefore.length,
+    `API skills=${skillsBefore.length}`,
   )
-  await step('specs empty no page error', pageErrors.length === 0, pageErrors.join('; ') || 'none')
-  mkdirSync(join(projectRoot, '.orchestos', 'specs'), { recursive: true })
-  writeFileSync(
-    specPath,
-    '---\nid: gate-tabs-spec\nstatus: draft\ncreatedAt: 2026-09-23T00:00:00.000Z\nclarify: none\n---\n# Gate tabs spec\n\n## Contexto\nThe project tabs gate uses a real temporary project.\n\n## Descripción\nLoad and mutate project data.\n\n## Criterios de aceptación\n- [ ] WHEN the gate opens THEN every project tab reads real data\n',
+  const builtInSwitch = page.locator('[data-skill-row="security-review"]').getByRole('switch')
+  const switchedOff = page.waitForResponse((response) =>
+    response.url().endsWith('/api/skills/security-review/enabled'),
   )
+  await builtInSwitch.uncheck()
+  await switchedOff
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Dev', exact: true }).click()
   await page.getByRole('button', { name: basename(projectRoot), exact: true }).click()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  await tab('Memory').click()
-  await step(
-    'real memory visible',
-    await visible(page.getByText('Original gate memory', { exact: true })),
-    'seeded DB memory',
-  )
-  await step('mock memory absent', await noMockData(), 'no mock data')
-  await page
-    .getByRole('button', { name: 'Open Synthesis & Resolution Wizard', exact: true })
-    .click()
-  await page.locator('textarea').filter({ visible: true }).fill('Authoritative gate memory')
-  await page.getByRole('button', { name: 'Commit Authoritative Resolution', exact: true }).click()
-  let openConflicts = -1
-  for (let attempt = 0; attempt < 20 && openConflicts !== 0; attempt++) {
-    await delay(250)
-    openConflicts = (await api(`/api/memory/conflicts?project=${project.id}`)).data.length
-  }
-  await step('memory conflict resolved', openConflicts === 0, `open conflicts: ${openConflicts}`)
-  await step(
-    'authoritative memory persisted and visible',
-    (await api('/api/memory', { headers: { 'x-orchestos-project-id': project.id } })).data.some(
-      (item) => item.content === 'Authoritative gate memory',
-    ) && (await visible(page.getByText('Authoritative gate memory', { exact: true }))),
-    'content of entry A matches the resolved API value',
-  )
-  const memoryHits = await paletteHits(page, '[data-view="memory"]')
-  await step(
-    'memory no palette',
-    memoryHits.length === 0,
-    memoryHits.join(' || ') || 'ninguna (con memoria sembrada)',
-  )
-  const memoryBg = await rootBackground(page, '[data-view="memory"]')
-  const memoryOffset = await contentHeaderOffset(page, 'memory')
-  await step(
-    'memory content aligned with header',
-    memoryOffset !== null && memoryOffset <= 4,
-    `left offset=${memoryOffset}px`,
-  )
-  await shot('memory')
-
-  await tab('Specs').click()
-  await step(
-    'real spec visible',
-    await visible(page.getByText('gate-tabs-spec', { exact: true })),
-    'seeded markdown spec',
-  )
-  await step('mock specs absent', await noMockData(), 'no mock data')
-  await page.getByRole('button', { name: 'Approve Gate', exact: true }).click()
-  await delay(500)
-  await step(
-    'spec approved',
-    (await api('/api/specs', { headers: { 'x-orchestos-project-id': project.id } })).data.find(
-      (item) => item.id === 'gate-tabs-spec',
-    )?.status === 'approved',
-    'API status approved',
-  )
-  const lintBefore = (
-    await api('/api/specs', { headers: { 'x-orchestos-project-id': project.id } })
-  ).data.find((item) => item.id === 'gate-tabs-spec')
-  const lintResponse = page.waitForResponse((response) =>
-    response.url().includes('/api/specs/gate-tabs-spec/lint'),
-  )
-  await page.getByRole('button', { name: 'Lint WHEN/THEN', exact: true }).click()
-  const lintResult = await (await lintResponse).json()
-  await delay(500)
-  const lintAfter = (
-    await api('/api/specs', { headers: { 'x-orchestos-project-id': project.id } })
-  ).data.find((item) => item.id === 'gate-tabs-spec')
-  const lintLabel = `Lint: ${lintAfter?.lintStatus} (${lintAfter?.lintFindings})`
-  await step(
-    'spec lint updates API and row',
-    Boolean(lintAfter) &&
-      lintAfter.lintStatus === (lintResult.findings?.length ? 'fail' : 'pass') &&
-      lintAfter.lintFindings === (lintResult.freeFormCount ?? 0) &&
-      (await visible(page.getByText(lintLabel, { exact: true }))),
-    `${lintLabel}; response findings=${lintResult.findings?.length ?? 0}; before=${lintBefore?.lintStatus}/${lintBefore?.lintFindings}`,
-  )
-  const specsHits = await paletteHits(page, '[data-view="specs"]')
-  await step(
-    'specs no palette',
-    specsHits.length === 0,
-    specsHits.join(' || ') || 'ninguna (con spec sembrado)',
-  )
-  const specsBg = await rootBackground(page, '[data-view="specs"]')
-  const specsOffset = await contentHeaderOffset(page, 'specs')
-  await step(
-    'specs content aligned with header',
-    specsOffset !== null && specsOffset <= 4,
-    `left offset=${specsOffset}px`,
-  )
-  await shot('specs')
-
   await tab('Skills').click()
-  const skillsBefore =
-    (await api('/api/skills', { headers: { 'x-orchestos-project-id': project.id } })).data ?? []
-  const compile = page.getByRole('button', { name: 'Recompile', exact: true }).first()
+  await builtInSwitch.waitFor()
   await step(
-    'real skills listed',
-    (await compile.count()) > 0 &&
-      (await page.getByRole('button', { name: 'Recompile', exact: true }).count()) ===
-        skillsBefore.length,
-    `API skills=${skillsBefore.length}`,
+    'built-in skill stays off after reload',
+    !(await builtInSwitch.isChecked()),
+    'security-review switch off',
   )
-  if (await compile.count()) {
-    const buildResponse = page.waitForResponse(
-      (response) => response.url().includes('/api/skills/') && response.url().endsWith('/build'),
-    )
-    await compile.click()
-    const build = await (await buildResponse).json()
-    const buildTextVisible = build.ok
-      ? await visible(page.getByText('Build succeeded:', { exact: false }))
-      : await visible(page.getByText('Build failed:', { exact: false }))
-    await step(
-      'compile response visible',
-      buildTextVisible,
-      `${build.ok ? 'success' : 'error'} response rendered in the skill row`,
-    )
-  }
   await step('mock skills absent', await noMockData(), 'no mock data')
   const skillsHits = await paletteHits(page, '[data-view="skills"]')
   await step(
@@ -450,28 +341,22 @@ export default async function projectTabs({
     `left offset=${skillsOffset}px`,
   )
   await shot('skills')
-  await page.getByRole('button', { name: 'Graph', exact: true }).click()
-  const graphHits = await paletteHits(page, '[data-view="graph"]')
+  await tab('Context').click()
+  const contextHits = await paletteHits(page, '[data-view="context"]')
   await step(
-    'graph no palette',
-    graphHits.length === 0,
-    graphHits.join(' || ') || 'ninguna en CONTEXT',
+    'context no palette',
+    contextHits.length === 0,
+    contextHits.join(' || ') || 'ninguna en CONTEXT',
   )
-  const graphBg = await rootBackground(page, '[data-view="graph"]')
-  const graphOffset = await contentHeaderOffset(page, 'graph')
+  const contextBg = await rootBackground(page, '[data-view="context"]')
+  await shot('context')
   await step(
-    'graph content aligned with header',
-    graphOffset !== null && graphOffset <= 4,
-    `left offset=${graphOffset}px`,
-  )
-  await shot('graph')
-  await step(
-    'tab roots transparent (memory/specs/skills/graph)',
-    [memoryBg, specsBg, skillsBg, graphBg].every((bg) => bg === 'rgba(0, 0, 0, 0)'),
-    `memory=${memoryBg}; specs=${specsBg}; skills=${skillsBg}; graph=${graphBg}`,
+    'tab roots transparent (skills/context)',
+    [skillsBg, contextBg].every((bg) => bg === 'rgba(0, 0, 0, 0)'),
+    `skills=${skillsBg}; context=${contextBg}`,
   )
 
-  await tab('Instincts').click()
+  await tab('Lessons').click()
   await step('mock instincts absent', await noMockData(), 'no mock data')
   await page.getByRole('button', { name: 'Review Proposals', exact: true }).click()
   await step(
@@ -519,27 +404,10 @@ export default async function projectTabs({
 
   await tab('Plan').click()
   await step('mock plan absent', await noMockData(), 'no mock data')
-  const dangerTop = await page.evaluate(() => {
-    const zone = document.querySelector('[data-danger-zone]')
-    if (!zone) return null
-
-    let scroller = zone.parentElement
-    while (scroller) {
-      const overflowY = getComputedStyle(scroller).overflowY
-      if (overflowY === 'auto' || overflowY === 'scroll') break
-      scroller = scroller.parentElement
-    }
-
-    return scroller
-      ? { top: zone.getBoundingClientRect().top, bottom: scroller.getBoundingClientRect().bottom }
-      : null
-  })
   await step(
-    'plan board fills the view',
-    dangerTop !== null && dangerTop.top >= dangerTop.bottom - 1,
-    dangerTop
-      ? `danger zone top=${dangerTop.top} scroller bottom=${dangerTop.bottom}`
-      : 'sin zona de peligro o ancestro con scroll',
+    'danger zone only in its own tab',
+    (await page.locator('[data-danger-zone]').count()) === 0,
+    'no danger zone under Plan',
   )
   const planBg = await rootBackground(page, '[data-plan-view]')
   const kanbanHits = await paletteHits(page, '[data-plan-view]')
@@ -555,6 +423,17 @@ export default async function projectTabs({
     planBg === 'rgba(0, 0, 0, 0)' && instinctsBg === 'rgba(0, 0, 0, 0)',
     `plan=${planBg}; instincts=${instinctsBg}`,
   )
+  const projectTab = (name) =>
+    page.locator('[data-project-tab]').filter({ hasText: new RegExp(`^${name}$`) })
+  await projectTab('Danger zone').click()
+  await step(
+    'danger zone tab',
+    await visible(page.locator('[data-danger-zone]')),
+    'danger zone visible in its tab',
+  )
+  await shot('danger')
+  await projectTab('Plan').click()
+  await page.getByRole('button', { name: 'Table', exact: true }).click()
   const explainApi = await api('/api/tasks/gate-tabs-task/explain', {
     headers: { 'x-orchestos-project-id': project.id },
   })

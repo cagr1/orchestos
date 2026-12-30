@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { getProjectContext } from './project'
 
 describe('getProjectContext', () => {
-  test('joins the project endpoints and labels missing files', async () => {
+  test('joins the project endpoints and leaves a missing file empty', async () => {
     const originalFetch = globalThis.fetch
     globalThis.fetch = (async (input) => {
       const path = String(input)
@@ -17,7 +17,7 @@ describe('getProjectContext', () => {
     }) as typeof fetch
     try {
       await expect(getProjectContext('project-1')).resolves.toEqual({
-        contextDoc: 'CONTEXT.md does not exist in this project.',
+        contextDoc: '',
         gitBranch: 'main',
         isCleanWorktree: true,
       })

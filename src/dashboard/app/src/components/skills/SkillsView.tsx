@@ -1,9 +1,9 @@
-import { Cpu, Search } from 'lucide-react'
+import { ChevronDown, Cpu, Search } from 'lucide-react'
 import type React from 'react'
 import { useState } from 'react'
 import { SettingsSwitch } from '@/components/settings/primitives'
 import { Button } from '@/components/ui/button'
-import { Select } from '@/components/ui/select'
+import { Tooltip } from '@/components/ui/tooltip'
 import type { TaskClass } from '../../../../../router/classify'
 import type { SkillItem } from '../../types/orchestos'
 import { EmptyState } from '../common/ViewStateFeedback'
@@ -11,9 +11,8 @@ import { EmptyState } from '../common/ViewStateFeedback'
 interface SkillsViewProps {
   skills: SkillItem[]
   onAddLibrarySkill?: (url: string) => Promise<{ warnings: string[] }>
-  onEnableLibrarySkill?: (id: string, enabled: boolean) => Promise<void>
+  onEnableSkill?: (id: string, enabled: boolean) => Promise<void>
   onSetLibrarySkillPhases?: (id: string, phases: TaskClass[]) => Promise<void>
-  onCompileSkill: (skillId: string) => Promise<{ paths: string[] }>
 }
 
 const PHASES = [
@@ -24,13 +23,41 @@ const PHASES = [
   ['doc', 'Docs'],
 ] as const
 
+const ORIGINS = { project: 'Project', 'user-library': 'Library', 'built-in': 'Built-in' }
+
 const ROW_BORDER = 'border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)]'
+
+export function skillWhenLabel({ id, when }: Pick<SkillItem, 'id' | 'when'>): string {
+  if (when.kind === 'always') return 'Every review'
+  if (when.kind === 'profile')
+    return `${id === 'security-audit' ? 'Reviews' : 'Chat'}, if you don't code`
+  if (when.kind === 'matched' || !when.phases.length) return 'When it fits the task'
+  const triggers = when.triggers.map((trigger) => trigger.replace(/_/g, ' ')).join(', ')
+  if (when.phases.length === 1 && when.phases[0] === 'review')
+    return triggers ? `Reviews: ${triggers}` : 'Every review'
+  const phases = PHASES.filter(([phase]) => when.phases.includes(phase))
+    .map(([, label]) => label)
+    .join(', ')
+  return triggers ? `${phases}: ${triggers}` : phases
+}
+
+function skillDetail(skill: SkillItem): string {
+  const whenToUse = skill.when_to_use
+  return whenToUse.length
+    ? `${skill.description} Use when: ${whenToUse.join('; ')}`
+    : skill.description
+}
+
+const without = <T,>(record: Record<string, T>, key: string): Record<string, T> => {
+  const next = { ...record }
+  delete next[key]
+  return next
+}
 
 export const SkillsView: React.FC<SkillsViewProps> = ({
   skills,
-  onCompileSkill,
   onAddLibrarySkill,
-  onEnableLibrarySkill,
+  onEnableSkill,
   onSetLibrarySkillPhases,
 }) => {
   const [showAdd, setShowAdd] = useState(false)
@@ -40,60 +67,53 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
   const [saving, setSaving] = useState(false)
   const [pendingEnabled, setPendingEnabled] = useState<Record<string, boolean>>({})
   const [pendingPhases, setPendingPhases] = useState<Record<string, TaskClass[]>>({})
+  const [openPhases, setOpenPhases] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedLanguage, setSelectedLanguage] = useState<string>('all')
-  const [compileResults, setCompileResults] = useState<Record<string, string>>({})
 
-  const supportedLanguages = [
-    'TypeScript',
-    'Rust',
-    'Python',
-    'Go',
-    'Elixir',
-    'C++',
-    'Java',
-    'Kotlin',
-    'Swift',
-    'PHP',
-    'Ruby',
-    'C#',
-    'Shell / Docker',
-  ]
+  const query = searchQuery.trim().toLowerCase()
+  const filteredSkills = skills.filter((skill) =>
+    `${skill.name}\n${skill.description}`.toLowerCase().includes(query),
+  )
+  const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-  const filteredSkills = skills.filter((s) => {
-    const matchesSearch =
-      s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      s.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      s.language.toLowerCase().includes(searchQuery.toLowerCase())
-    const matchesLang = selectedLanguage === 'all' || s.language === selectedLanguage
-    return matchesSearch && matchesLang
-  })
+  const toggleEnabled = async (id: string, enabled: boolean) => {
+    setPendingEnabled((previous) => ({ ...previous, [id]: enabled }))
+    setError('')
+    try {
+      await onEnableSkill?.(id, enabled)
+    } catch (error) {
+      setError(message(error))
+    } finally {
+      setPendingEnabled((previous) => without(previous, id))
+    }
+  }
+
+  const savePhases = async (id: string, phases: TaskClass[]) => {
+    setPendingPhases((previous) => ({ ...previous, [id]: phases }))
+    setError('')
+    try {
+      await onSetLibrarySkillPhases?.(id, phases)
+    } catch (error) {
+      setError(message(error))
+    } finally {
+      setPendingPhases((previous) => without(previous, id))
+    }
+  }
 
   return (
     <div data-view="skills" className="flex min-h-full flex-1 flex-col overflow-hidden">
-      {/* Top Bar */}
-      <div
-        data-view-header="skills"
-        className="flex flex-wrap items-center justify-between gap-3 px-6 py-3"
-      >
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <Cpu className="h-4 w-4 text-app-muted" />
-            <span className="text-[13px] font-semibold text-app">Skills Engine (36 Languages)</span>
-          </div>
-
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-app-muted" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search skills, verifiers, language..."
-              className="h-7 w-56 rounded-control bg-app-elevated pl-8 pr-3 text-xs text-app placeholder:text-app-muted focus:outline-none"
-            />
-          </div>
+      <div data-view-header="skills" className="flex items-center justify-between gap-3 px-6 py-3">
+        <div className="relative">
+          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-app-muted" />
+          <input
+            type="text"
+            aria-label="Search skills"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search skills..."
+            className="h-7 w-56 rounded-control bg-app-elevated pl-8 pr-3 text-xs text-app placeholder:text-app-muted focus:outline-none"
+          />
         </div>
-
         <Button
           size="compact"
           onClick={() => {
@@ -104,16 +124,6 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
         >
           Add skill
         </Button>
-        <Select
-          ariaLabel="Language"
-          className="h-7"
-          value={selectedLanguage}
-          onChange={setSelectedLanguage}
-          options={[
-            { value: 'all', label: 'All Languages' },
-            ...supportedLanguages.map((lang) => ({ value: lang, label: lang })),
-          ]}
-        />
       </div>
 
       {error && !showAdd && (
@@ -146,7 +156,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                 setUrl('')
                 setShowAdd(false)
               } catch (error) {
-                setError(error instanceof Error ? error.message : String(error))
+                setError(message(error))
               } finally {
                 setSaving(false)
               }
@@ -185,140 +195,89 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
           </form>
         </div>
       )}
-      {/* Skills list */}
-      <div data-view-content="skills" className="flex-1 overflow-y-auto px-6 pb-6">
-        <div>
-          <div className="flex items-center justify-between px-3 pb-2 text-[11px] font-semibold text-app-muted">
-            <span>Language-Aware Verifiers and Test Harnesses</span>
-            <span className="font-mono font-normal">orchestos skill build</span>
-          </div>
 
-          {filteredSkills.length === 0 ? (
-            <EmptyState
-              icon={Cpu}
-              title="No skills yet"
-              description="Skills appear here when the project or the library provides one."
-            />
-          ) : (
-            filteredSkills.map((skill) => (
-              <div key={skill.id} data-skill-row className={`border-b px-3 py-2.5 ${ROW_BORDER}`}>
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                      skill.status === 'compiled'
-                        ? 'bg-app-success'
-                        : skill.status === 'source'
-                          ? 'bg-app-warning'
-                          : 'bg-app-muted'
-                    }`}
-                  />
-                  <span className="min-w-0 truncate text-[13px] font-medium text-app">
-                    {skill.name}
-                  </span>
-                  <span className="shrink-0 text-xs text-app-muted">{skill.language}</span>
-                  <span className="shrink-0 text-xs text-app-muted">{skill.status}</span>
-                  <span className="shrink-0 text-xs text-app-muted">
-                    {skill.origin === 'user-library'
-                      ? 'Library'
-                      : skill.origin === 'built-in'
-                        ? 'Built-in'
-                        : 'Project'}
-                  </span>
-                  <span className="ml-auto shrink-0 text-xs tabular-nums text-app-muted">
-                    {skill.usageRuns} runs
-                  </span>
-                  {skill.origin === 'user-library' && (
-                    // biome-ignore lint/a11y/noLabelWithoutControl: el control es el input de SettingsSwitch
-                    <label className="flex items-center gap-2 text-xs text-app-muted">
-                      Use in this project
-                      <SettingsSwitch
-                        aria-label={`Use in this project ${skill.name}`}
-                        checked={pendingEnabled[skill.id] ?? !!skill.enabled}
-                        disabled={saving || !onEnableLibrarySkill}
-                        onChange={async (event) => {
-                          const enabled = event.target.checked
-                          setPendingEnabled((previous) => ({ ...previous, [skill.id]: enabled }))
-                          setSaving(true)
-                          setError('')
-                          try {
-                            await onEnableLibrarySkill?.(skill.id, enabled)
-                          } catch (error) {
-                            setError(error instanceof Error ? error.message : String(error))
-                          } finally {
-                            setPendingEnabled((previous) => {
-                              const next = { ...previous }
-                              delete next[skill.id]
-                              return next
-                            })
-                            setSaving(false)
-                          }
-                        }}
-                      />
-                    </label>
+      <div data-view-content="skills" className="flex-1 overflow-y-auto px-6 pb-6">
+        {filteredSkills.length === 0 ? (
+          <EmptyState
+            icon={Cpu}
+            title={skills.length ? 'No matching skills' : 'No skills yet'}
+            description={
+              skills.length
+                ? 'Try another name or description.'
+                : 'Skills appear here when the project or the library provides one.'
+            }
+          />
+        ) : (
+          filteredSkills.map((skill) => {
+            const phases = pendingPhases[skill.id] ?? skill.phases
+            const editable = skill.origin === 'user-library' && !!onSetLibrarySkillPhases
+            const when = skillWhenLabel(skill)
+            const open = openPhases === skill.id
+            return (
+              <div key={skill.id} data-skill-row={skill.id} className={`border-b ${ROW_BORDER}`}>
+                <div className="grid h-11 grid-cols-[minmax(0,1fr)_4rem_minmax(0,1fr)_4.5rem_2.25rem] items-center gap-3 px-3 text-xs text-app-muted">
+                  <Tooltip content={skillDetail(skill)}>
+                    <button
+                      type="button"
+                      className="cursor-help truncate text-left text-[13px] font-medium text-app"
+                    >
+                      {skill.name}
+                    </button>
+                  </Tooltip>
+                  <span>{ORIGINS[skill.origin]}</span>
+                  {editable ? (
+                    <button
+                      type="button"
+                      data-skill-when
+                      aria-expanded={open}
+                      aria-label={`Edit phases of ${skill.name}: ${when}`}
+                      className="flex min-w-0 items-center gap-1 text-left hover:text-app"
+                      onClick={() => setOpenPhases(open ? null : skill.id)}
+                    >
+                      <span className="truncate">{when}</span>
+                      <ChevronDown className="h-3 w-3 shrink-0" />
+                    </button>
+                  ) : (
+                    <span data-skill-when className="truncate" title={when}>
+                      {when}
+                    </span>
                   )}
-                  <Button
-                    variant="ghost"
-                    size="compact"
-                    onClick={async () => {
-                      try {
-                        const result = await onCompileSkill(skill.id)
-                        setCompileResults((previous) => ({
-                          ...previous,
-                          [skill.id]: result.paths.length
-                            ? `Build succeeded: ${result.paths.join(', ')}`
-                            : 'Build succeeded: no generated paths',
-                        }))
-                      } catch (error) {
-                        setCompileResults((previous) => ({
-                          ...previous,
-                          [skill.id]: `Build failed: ${error instanceof Error ? error.message : String(error)}`,
-                        }))
-                      }
-                    }}
-                  >
-                    Recompile
-                  </Button>
+                  <span className="text-right tabular-nums">
+                    {skill.usageRuns} {skill.usageRuns === 1 ? 'run' : 'runs'}
+                  </span>
+                  {skill.when.kind !== 'always' && (
+                    <SettingsSwitch
+                      aria-label={`Use in this project ${skill.name}`}
+                      checked={pendingEnabled[skill.id] ?? skill.enabled}
+                      disabled={skill.id in pendingEnabled || !onEnableSkill}
+                      onChange={(event) => toggleEnabled(skill.id, event.target.checked)}
+                    />
+                  )}
                 </div>
-                {skill.origin === 'user-library' && (
-                  <div className="mt-2 flex items-center gap-2 pl-[18px] text-xs text-app-muted">
+                {editable && open && (
+                  <div className="flex items-center gap-2 px-3 pb-2 text-xs text-app-muted">
                     <span>Applies in</span>
                     {PHASES.map(([phase, label]) => {
-                      const phases = pendingPhases[skill.id] ?? skill.phases ?? []
                       const pressed = phases.includes(phase)
                       return (
                         <button
                           key={phase}
                           type="button"
                           aria-pressed={pressed}
-                          disabled={saving || !onSetLibrarySkillPhases}
-                          className={`inline-flex h-7 shrink-0 items-center gap-2 rounded-control px-2 text-[12.5px] font-medium transition-colors disabled:opacity-50 ${
+                          disabled={skill.id in pendingPhases}
+                          className={`inline-flex h-7 shrink-0 items-center rounded-control px-2 text-[12.5px] font-medium transition-colors disabled:opacity-50 ${
                             pressed
                               ? 'bg-app-elevated text-app'
                               : 'text-app-muted hover:bg-app-elevated hover:text-app'
                           }`}
-                          onClick={async () => {
-                            const nextPhases = pressed
-                              ? phases.filter((value) => value !== phase)
-                              : [...phases, phase]
-                            setPendingPhases((previous) => ({
-                              ...previous,
-                              [skill.id]: nextPhases,
-                            }))
-                            setSaving(true)
-                            setError('')
-                            try {
-                              await onSetLibrarySkillPhases?.(skill.id, nextPhases)
-                            } catch (error) {
-                              setError(error instanceof Error ? error.message : String(error))
-                            } finally {
-                              setPendingPhases((previous) => {
-                                const next = { ...previous }
-                                delete next[skill.id]
-                                return next
-                              })
-                              setSaving(false)
-                            }
-                          }}
+                          onClick={() =>
+                            savePhases(
+                              skill.id,
+                              pressed
+                                ? phases.filter((value) => value !== phase)
+                                : [...phases, phase],
+                            )
+                          }
                         >
                           {label}
                         </button>
@@ -326,29 +285,10 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                     })}
                   </div>
                 )}
-                <p className="mt-1 max-w-prose pl-[18px] text-xs leading-relaxed text-app-muted">
-                  {skill.description}
-                </p>
-                <div className="mt-1 flex items-center gap-3 pl-[18px] font-mono text-[11px] text-app-muted">
-                  <span className="truncate">$ {skill.verifierCommand}</span>
-                  <span className="shrink-0">ID: {skill.id}</span>
-                </div>
-                {compileResults[skill.id] && (
-                  <div
-                    className={`mt-1 pl-[18px] text-[11px] ${
-                      compileResults[skill.id].startsWith('Build failed:')
-                        ? 'text-app-error'
-                        : 'text-app-success'
-                    }`}
-                    role="status"
-                  >
-                    {compileResults[skill.id]}
-                  </div>
-                )}
               </div>
-            ))
-          )}
-        </div>
+            )
+          })
+        )}
       </div>
     </div>
   )

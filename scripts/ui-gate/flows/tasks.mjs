@@ -535,15 +535,6 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
       Boolean(taskMemory?.content.includes('QA: pass')),
       `topicKey=${taskMemory?.topicKey ?? 'missing'} content=${taskMemory?.content ?? 'missing'}`,
     )
-    await page.getByRole('button', { name: 'Memory', exact: true }).click()
-    const memoryView = page.locator('[data-view="memory"]')
-    await step(
-      'completed task memory is visible in project Settings Memory',
-      (await visible(memoryView.getByText('task/gate-first-task', { exact: true }))) &&
-        (await visible(memoryView.getByText('QA: pass', { exact: false }))),
-      'Memory view contains task/gate-first-task and QA: pass',
-    )
-    await page.getByRole('button', { name: 'Tasks', exact: true }).click()
     await page.locator('[data-task-row][data-task-id="gate-failed-task"]').waitFor({
       state: 'visible',
     })

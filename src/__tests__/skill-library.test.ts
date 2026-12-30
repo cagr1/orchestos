@@ -174,6 +174,7 @@ describe('project activation and precedence', () => {
     expect(listSkillFiles(home)).not.toContain(path)
     expect(JSON.parse(readFileSync(join(root, '.orchestos/skills.json'), 'utf8'))).toEqual({
       enabled: ['library-test'],
+      disabled: [],
     })
     setSkillEnabled('library-test', false, root)
     expect(listSkillFiles(root)).not.toContain(path)
@@ -299,7 +300,7 @@ describe('library endpoints', () => {
       ).toBe(413)
     }
   })
-  test('toggles only library skills and requires a project header on the route', async () => {
+  test('toggles any existing skill and requires a project header on the route', async () => {
     seed()
     const url = new URL('http://localhost:4242/api/skills/library-test/enabled')
     const response = await handleApiSkillEnabled(
@@ -319,6 +320,16 @@ describe('library endpoints', () => {
         await handleApiSkillEnabled(
           request({ enabled: true }, builtIn.pathname, 'PUT'),
           builtIn,
+          root,
+        )
+      ).status,
+    ).toBe(200)
+    const missing = new URL('http://localhost:4242/api/skills/no-such-skill/enabled')
+    expect(
+      (
+        await handleApiSkillEnabled(
+          request({ enabled: true }, missing.pathname, 'PUT'),
+          missing,
           root,
         )
       ).status,

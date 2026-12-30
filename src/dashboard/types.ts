@@ -52,7 +52,6 @@ import type { CutReport } from './cut-check.ts'
 import type { AgentChoice } from '../config/schema.ts'
 import type { ChatSessionMode } from '../db/chat-sessions.ts'
 import type { PlanItemStatus } from '../db/plan-items.ts'
-import type { TaskClass } from '../router/classify.ts'
 
 export interface PlanItemRow {
   id: string
@@ -528,21 +527,7 @@ export interface ApiKeyValidationResponse {
 
 // ── /api/skills ────────────────────────────────────────────────────────────────
 
-export interface SkillRow {
-  phases: TaskClass[]
-  enabled: boolean
-  origin: 'project' | 'user-library' | 'built-in'
-  id: string
-  name: string
-  description: string
-  version: string
-  targets: string[]
-  instructionSummary: string
-  language: string
-  verifierCommand: string
-  status: 'compiled' | 'source' | 'remote'
-  usageRuns?: number
-}
+export type { SkillRow, SkillWhen } from '../skills/row.ts'
 
 export interface SkillBuildResponse {
   ok: boolean

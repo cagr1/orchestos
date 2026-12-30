@@ -237,7 +237,7 @@ export default async function aud25Ui({
   // 9: explicit HTTP failure; assert the draft remains, then let the real endpoint save it.
   await page
     .locator('[data-project-tab]')
-    .filter({ hasText: /^Instincts$/ })
+    .filter({ hasText: /^Lessons$/ })
     .click()
   await page.getByRole('button', { name: 'Add Manual Instinct', exact: true }).click()
   await page.getByLabel('Trigger Pattern', { exact: true }).fill('AUD25 trigger')
@@ -265,30 +265,6 @@ export default async function aud25Ui({
       (row) => row.trigger === 'AUD25 trigger',
     ),
   )
-  await page
-    .locator('[data-project-tab]')
-    .filter({ hasText: /^Memory$/ })
-    .click()
-  await page
-    .getByRole('button', { name: 'Open Synthesis & Resolution Wizard', exact: true })
-    .first()
-    .click()
-  const resolution = page.locator('form textarea')
-  await resolution.fill('AUD25 resolution')
-  expectHttpError(/\/api\/memory\/conflicts\/[^/]+\/resolve$/)
-  const rejectMemory = async (route) =>
-    route.fulfill({ status: 500, json: { error: 'AUD25 resolution rejected' } })
-  await page.route('**/api/memory/conflicts/*/resolve', rejectMemory)
-  await page.getByRole('button', { name: 'Commit Authoritative Resolution', exact: true }).click()
-  await page.getByRole('alert').filter({ hasText: 'AUD25 resolution rejected' }).waitFor()
-  await step(
-    '9: failed memory save keeps the resolution and error',
-    (await resolution.inputValue()) === 'AUD25 resolution',
-  )
-  await page.unroute('**/api/memory/conflicts/*/resolve', rejectMemory)
-  await page.getByRole('button', { name: 'Commit Authoritative Resolution', exact: true }).click()
-  await resolution.waitFor({ state: 'hidden' })
-
   await page.getByRole('button', { name: 'Model routing', exact: true }).click()
   await page.getByText('Loading live settings…', { exact: true }).waitFor({ state: 'hidden' })
   await page.getByRole('button', { name: /Task rules/ }).click()
@@ -328,16 +304,17 @@ export default async function aud25Ui({
     '6: Enter on Cancel cancels archive without confirming',
     kept.data.some((row) => row.id === session.data.id),
   )
-  await settings('General')
-  await page
-    .getByRole('button', { name: 'Borrar definitivamente los datos del proyecto', exact: true })
-    .click()
+  await settings('Danger zone')
+  await page.getByRole('button', { name: 'Delete project data', exact: true }).click()
   const purged = page.waitForResponse(
     (res) =>
       new URL(res.url()).pathname === `/api/projects/${project.id}/purge` &&
       res.request().method() === 'POST',
   )
-  await page.getByRole('button', { name: 'Yes, Purge Permanently', exact: true }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Delete project data', exact: true })
+    .click()
   await purged
   await page.getByRole('button', { name: 'Back to app', exact: true }).waitFor({ state: 'hidden' })
   // La purga quita el registro; volver a añadirlo desde la UI exige el selector de carpetas nativo, así que

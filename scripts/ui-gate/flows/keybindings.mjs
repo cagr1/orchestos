@@ -194,7 +194,7 @@ export default async function keybindings({
   )
   await shot('command-palette')
   // Open every navigation target retained in the palette, in the real UI.
-  for (const title of ['Chat', 'Plan', 'Runs', 'Specs', 'Instincts', 'Memory', 'Skills', 'Graph']) {
+  for (const title of ['Chat', 'Plan', 'Runs', 'Lessons', 'Skills', 'Context']) {
     if (title !== 'Chat') {
       await press('Alt+2')
       await press(`${primary}+k`)
@@ -213,11 +213,9 @@ export default async function keybindings({
       const content = {
         Plan: '[data-plan-view]',
         Runs: 'input[placeholder="Search runs by ID, task or description..."]',
-        Specs: '[data-view="specs"]',
-        Instincts: '[data-instincts-view]',
-        Memory: '[data-view="memory"]',
+        Lessons: '[data-instincts-view]',
         Skills: '[data-view="skills"]',
-        Graph: '[data-view="graph"]',
+        Context: '[data-view="context"]',
       }[title]
       await page.locator(content).waitFor()
       await step(

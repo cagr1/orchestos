@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { badRequest, readBody, z } from '../../boundary/index.ts'
 import { loadOrcheConfig } from '../../config/load.ts'
+import { readUserProfile } from '../../config/user-profile.ts'
 import type { getProvider } from '../../providers/index.ts'
 import type { ChatMessage, ChatResponse } from '../../providers/openrouter.ts'
 import { chat as realOpenrouterChat } from '../../providers/openrouter.ts'
@@ -9,14 +10,16 @@ import { roleClient } from '../../router/role-runner.ts'
 import { compileSkill } from '../../skills/compile.ts'
 import { convertSkillMarkdown, skillMarkdownUrl } from '../../skills/markdown-import.ts'
 import {
-  getEnabledSkillIds,
   getSkillPath,
+  getSkillState,
   getUserSkillsDir,
+  isSkillActive,
   listProSkillFiles,
   listSkillFilesWithOrigin,
   loadSkill,
   resolveProSkillPath,
   resolveSkillPath,
+  type SkillDef,
   setSkillEnabled,
   validateSkill,
 } from '../../skills/registry.ts'
@@ -67,30 +70,67 @@ import type {
   SkillImportResponse,
   SkillProRow,
   SkillRow,
+  SkillWhen,
 } from '../types.ts'
+
+/** El revisor la usa como método propio: apagarla no cambiaría nada. */
+const REVIEWER_SKILL = 'qa-structured'
+/** Cargadas por perfil cuando el usuario no programa, activadas o no. */
+const PROFILE_SKILLS = new Set(['grilling', 'security-audit'])
+
+/** Todo lo que se puede usar en ejecución: el catálogo y las pro que no tapa. */
+function listUsableSkillFiles(root: string) {
+  const stem = (path: string) => basename(path).replace(/\.ya?ml$/, '')
+  const files = listSkillFilesWithOrigin(root).map((entry) => ({ ...entry, key: stem(entry.path) }))
+  const ordinary = new Set(files.map(({ key }) => key))
+  const ownPro = join(root, 'skills', 'pro')
+  for (const path of listProSkillFiles(root)) {
+    if (ordinary.has(stem(path))) continue
+    const origin = dirname(path) === ownPro ? ('project' as const) : ('built-in' as const)
+    files.push({ path, origin, key: stem(path) })
+  }
+  return files
+}
+
+function skillWhen(skill: SkillDef, profileDefault: boolean): SkillWhen {
+  if (skill.id === REVIEWER_SKILL) return { kind: 'always' }
+  if (profileDefault) return { kind: 'profile' }
+  const activation = skill.activation
+  if (activation?.mode === 'automatic')
+    return {
+      kind: 'automatic',
+      phases: activation.phases ?? [],
+      triggers: activation.triggers ?? [],
+    }
+  return { kind: 'matched' }
+}
 
 function handleApiSkillsList(root = process.cwd(), projectId: string | null = null): Response {
   try {
-    const files = listSkillFilesWithOrigin(root)
+    const files = listUsableSkillFiles(root)
+    const state = getSkillState(root)
+    const userDoesNotCode = readUserProfile().codes === false
     const skills: SkillRow[] = []
-    for (const { path: f, origin } of files) {
+    for (const { path: f, origin, key } of files) {
       try {
         const s = loadSkill(f)
+        const profileDefault = userDoesNotCode && PROFILE_SKILLS.has(key)
         skills.push({
           id: s.id,
           phases: s.activation?.mode === 'automatic' ? (s.activation.phases ?? []) : [],
           origin,
-          enabled: origin !== 'user-library' || getEnabledSkillIds(root).has(s.id),
+          enabled:
+            key === REVIEWER_SKILL ||
+            isSkillActive(key, origin, state) ||
+            (profileDefault && !state.disabled.has(key)),
           name: s.name,
           description: s.description,
           version: s.version,
           targets: [...s.targets],
           instructionSummary:
             s.instructions.length > 100 ? `${s.instructions.slice(0, 100)}...` : s.instructions,
-          language: Object.keys(s.language_targets ?? {})[0] ?? 'General',
-          verifierCommand:
-            s.verifiers?.[0] ?? Object.values(s.language_targets ?? {})[0]?.verifiers?.[0] ?? '—',
-          status: 'source',
+          when: skillWhen(s, profileDefault),
+          when_to_use: s.when_to_use ?? [],
           usageRuns:
             db
               .query<{ count: number }, [string, string | null]>(
@@ -382,13 +422,21 @@ async function handleApiSkillEnabled(
   try {
     const body = await req.json()
     if (typeof body?.enabled !== 'boolean') return errorResponse('enabled must be a boolean', 400)
-    if (
-      !listSkillFilesWithOrigin(root).some(
-        ({ path, origin }) => origin === 'user-library' && loadSkill(path).id === id,
-      )
-    )
-      return errorResponse('Library skill not found', 404)
-    setSkillEnabled(id, body.enabled, root)
+    if (id === REVIEWER_SKILL)
+      return errorResponse('qa-structured is the reviewer method and cannot be turned off', 409)
+    const files = listUsableSkillFiles(root)
+    const entry =
+      files.find(({ key }) => key === id) ??
+      files.find(({ path }) => {
+        try {
+          return loadSkill(path).id === id
+        } catch {
+          return false
+        }
+      })
+    if (!entry) return errorResponse('Skill not found', 404)
+    // El runtime identifica las skills por nombre de archivo.
+    setSkillEnabled(entry.key, body.enabled, root)
     return jsonResponse({ ok: true, id, enabled: body.enabled })
   } catch (error: any) {
     return errorResponse(error.message, 400)

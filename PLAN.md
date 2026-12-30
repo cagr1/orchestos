@@ -25,14 +25,8 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 - [ ] **PUL.5 — El trabajo sale de Settings.** Elegido por Carlos (12-30): pestaña central "Work" en Dev, abierta desde el proyecto, con Tasks, Runs y `PLAN.md`; el tablero y la tabla
   de Plan desaparecen (mismos datos que Tasks; "All Sprints" filtra por un campo que nadie escribe). Tasks gana la búsqueda. El detalle del run toma el estilo de sus vecinas y pierde
   el español que le queda ("Nada verificó este run").
-- [ ] **PUL.6 — Las pestañas de proyecto dicen la verdad.** Inspección pedida por Carlos (12-30), propuesta a la espera de su GO: quedan General, Context, Skills, Lessons y Danger zone.
-  - Zona de peligro: hoy se pinta bajo todas las pestañas (`OrchestSettingsView.tsx:4660`); pasa a una sola. General deja el icono repetido.
-  - Graph → Context: no hay grafo, es `CONTEXT.md` en crudo; se muestra como documento.
-  - Memory: fuera la pestaña. Las 14 entradas son resúmenes de tareas; "All Memories Consistent" no comprueba nada. El mecanismo entre tareas sigue.
-  - Specs: fuera la pestaña. Nada la llena y `requireSpec: true` es texto fijo. El CLI y el gate siguen.
-  - Skills: decir cuándo se usa cada una y poder activarla o apagarla por proyecto, incluidas las incorporadas; fuera "Recompile", "36 Languages" y el filtro que no filtra.
-- [ ] **PUL.10 — Las lecciones aprenden de verdad.** El 60 % es un valor inicial fijo (`src/instincts/schema.ts:225`), no una medida; de 12 lecciones se han usado 2. Propuesta a la espera
-  de GO: fuera el porcentaje, estado Proposed / In use / Off; inyectar solo las que vienen al caso y con su disparador; medir si el fallo que describe se repite.
+- [ ] **PUL.10 — Las lecciones aprenden de verdad.** El 60 % es un valor inicial fijo (`src/instincts/schema.ts:225`), no una medida; de 12 lecciones se han usado 2. GO de Carlos
+  (12-30): fuera el porcentaje, estado Proposed / In use / Off; inyectar solo las que vienen al caso y con su disparador; medir si el fallo que describe se repite.
 - [ ] **PUL.8 — Cuatro flujos viejos en rojo desde antes de PUL.** `chat-permissions` (espera de modo), `model-routing` (exige error sin roles, que ya son opcionales) y `usage-bar`
   (cupo de Claude, intermitente): fallan en `ba1a3e7a`. Poner al día el flujo o arreglar el producto si es él.
   También `qa-negative`: pide escribir ROJO con un criterio que exige AZUL, y el agente ya detecta la contradicción (falla igual en `87b4eb68`); necesita otra forma de provocar el rechazo.
@@ -49,7 +43,7 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
       el resto sale del piloto del ERP, con el primer fallo de cada caso, no la causa que suponga el agente.
     - [ ] **CUPO.1.9.10 — El juez pausa una tarea buena por algo que ya estaba antes.** (piloto ERP, 2026-12-29) Tarea 1: checks en verde y criterios cumplidos,
       y aun así 3 rechazos y pausa. Motivos: un `console.error`, HTTPS y límite de intentos, todo anterior a la tarea y fuera de sus criterios. Propuesta: solo
-      pausa lo grave que introduce el diff; lo anterior sale como nota. Espera GO de Carlos (toca CUPO.1.9.6).
+      pausa lo grave que introduce el diff; lo anterior sale como nota. GO de Carlos (12-30; toca CUPO.1.9.6).
     - [ ] **CUPO.1.9.11 — Un check que ya fallaba antes de la tarea se le cobra al agente.** (piloto ERP, 2026-12-29) `dotnet test` de la solución entera no podía
       compilar desde antes; el agente tuvo que cambiar la solución para pasarlo y el juez se lo reprochó. Correr los checks inferidos sobre la base y no exigir los que ya fallan.
     - [ ] **CUPO.1.9.7 — Tareas reales de Carlos contra la línea base.** 5 de 19 a la primera, 78 % del tiempo en intentos fallidos. Con esto se cierra CUPO.1.9.

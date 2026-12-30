@@ -1,7 +1,7 @@
 import type { RunFailureKind } from '../../../../db/runs'
 import type { TaskLaunchSettled } from '../../../../db/task-launches.ts'
-import type { TaskClass } from '../../../../router/classify'
 import type { CliNotice } from '../../../../run/executors/cli-failure'
+import type { SkillRow } from '../../../../skills/row'
 import type { CutReport } from '../../../cut-check.ts'
 import type { ChatTurnSettled, TimelineStep } from '../api/chat'
 export type ApprovalMode = 'supervised' | 'auto-edit' | 'full'
@@ -163,20 +163,6 @@ export interface SpecCriteria {
   then: string
 }
 
-export interface SpecItem {
-  id: string
-  taskId: string
-  title: string
-  status: 'draft' | 'approved' | 'archived'
-  clarify: 'pending' | 'resolved' | 'none'
-  lintStatus: 'pass' | 'fail' | 'unknown'
-  lintFindings: number
-  deltaIssues: number
-  criteria: SpecCriteria[]
-  createdAt: string
-  rawMarkdown?: string
-}
-
 export interface InstinctItem {
   status: 'active' | 'review' | 'retired'
   statusChangedAt: string | null
@@ -195,33 +181,7 @@ export interface InstinctItem {
   projectId?: string | null
 }
 
-export interface MemoryItem {
-  id: string
-  topicKey: string
-  scope: 'session' | 'project' | 'global'
-  content: string
-  updatedAt: string
-  projectId?: string | null
-  hasConflict?: boolean
-  conflictDetails?: {
-    conflictId: string
-    conflictingContent: string
-    detectedFromRun: string
-  }
-}
-
-export interface SkillItem {
-  phases: TaskClass[]
-  id: string
-  name: string
-  language: string
-  verifierCommand: string
-  status: 'compiled' | 'source' | 'remote'
-  usageRuns: number
-  description: string
-  enabled?: boolean
-  origin?: 'project' | 'user-library' | 'built-in'
-}
+export type SkillItem = SkillRow
 
 export interface ToolExecution {
   name: string
@@ -331,15 +291,7 @@ export interface ChatMessage {
 
 export type AppMode = 'chat' | 'dev' | 'settings'
 
-export type NavigationTab =
-  | 'threads'
-  | 'plan'
-  | 'runs'
-  | 'specs'
-  | 'instincts'
-  | 'memory'
-  | 'skills'
-  | 'context'
+export type NavigationTab = 'threads' | 'plan' | 'runs' | 'instincts' | 'skills' | 'context'
 
 export interface ChatAttachment {
   id: string

@@ -106,15 +106,6 @@ props.onAddInstinct = async () => {}
 tree = render(InstinctsView, props)
 await nodes(tree, node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} })
 if (states[1] || states[2] || states[3]) throw new Error('Successful instinct did not close/reset')
-const { MemoryView } = await import(process.cwd() + '/src/dashboard/app/src/components/memory/MemoryView.tsx')
-reset()
-const memoryProps = { memories: [], async onResolveConflict() { throw new Error('resolve failed') } }
-render(MemoryView, memoryProps)
-states[1] = { id: 'conflict', topicKey: 'key' }; states[2] = 'resolution'
-tree = render(MemoryView, memoryProps)
-await nodes(tree, node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} })
-tree = render(MemoryView, memoryProps)
-if (!nodes(tree, node => node.type === 'form').length || states[2] !== 'resolution' || !nodes(tree, node => node.props.role === 'alert').some(node => node.props.children === 'resolve failed')) throw new Error('Memory form lost failed resolution')
 const { validRoutingRule } = await import(process.cwd() + '/src/dashboard/app/src/components/settings/OrchestSettingsView.tsx')
 if (!validRoutingRule({ match: { output: ['*.ts'] }, agent: 'codex', model: '' }, 'codex')) throw new Error('Executor model rule rejected')
 if (validRoutingRule({ match: { output: ['*.ts'] }, agent: 'claude' }, 'codex')) throw new Error('Non-executor missing model accepted')
@@ -133,7 +124,7 @@ await plans[0].props.onClick()
 tree = render(PlanBoardView, planProps)
 await nodes(tree, node => node.props.children === 'Plan')[1].props.onClick()
 if (explained.length !== 2 || states[7]?.task !== explained[1]) throw new Error('Kanban plan did not load current task')
-console.log('ConfirmDialog Cancel/Enter: PASS\nInstinct form reject/success: PASS\nMemory form reject: PASS\nExecutor model validation: PASS\nFailed column + per-task plan load: PASS')
+console.log('ConfirmDialog Cancel/Enter: PASS\nInstinct form reject/success: PASS\nExecutor model validation: PASS\nFailed column + per-task plan load: PASS')
 `,
     ],
     { stdout: 'pipe', stderr: 'pipe' },

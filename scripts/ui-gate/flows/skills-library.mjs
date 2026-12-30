@@ -96,7 +96,7 @@ export default async function skillsLibrary({
     imported.ok && imported.warnings?.some((warning) => warning.includes('references/guide.md')),
     JSON.stringify(imported),
   )
-  const row = page.locator('[data-skill-row]').filter({ hasText: 'ID: gate-library-skill' })
+  const row = page.locator('[data-skill-row="gate-library-skill"]')
   await step('Library origin appears', await visible(row.getByText('Library', { exact: true })))
   const toggle = row.getByRole('switch')
   await step('library skill is initially off', !(await toggle.isChecked()))
@@ -127,7 +127,12 @@ export default async function skillsLibrary({
   await step('activation survives reload', await row.getByRole('switch').isChecked())
   await row.scrollIntoViewIfNeeded()
   await shot('skills-library-list')
+  const showPhases = async () => {
+    const when = row.locator('button[data-skill-when]')
+    if ((await when.getAttribute('aria-expanded')) === 'false') await when.click()
+  }
   const setPhase = async (label) => {
+    await showPhases()
     const response = page.waitForResponse(
       (response) =>
         response.url().endsWith('/api/skills/gate-library-skill/phases') &&
@@ -148,6 +153,7 @@ export default async function skillsLibrary({
     JSON.stringify(activation),
   )
   await openSkills()
+  await showPhases()
   await step(
     'phase chips survive reload',
     (await row.getByRole('button', { name: 'Build', exact: true }).getAttribute('aria-pressed')) ===
@@ -193,19 +199,12 @@ export default async function skillsLibrary({
     if (live.ok) {
       const yaml = readFileSync(liveFile, 'utf8')
       note('karpathy-guidelines resulting YAML', yaml)
+      const liveRow = page.locator('[data-skill-row="karpathy-guidelines"]')
       await step(
         'live library row visible',
-        await visible(
-          page
-            .locator('[data-skill-row]')
-            .filter({ hasText: 'ID: karpathy-guidelines' })
-            .getByText('Library', { exact: true }),
-        ),
+        await visible(liveRow.getByText('Library', { exact: true })),
       )
-      await page
-        .locator('[data-skill-row]')
-        .filter({ hasText: 'ID: karpathy-guidelines' })
-        .scrollIntoViewIfNeeded()
+      await liveRow.scrollIntoViewIfNeeded()
       await shot('skills-library-live')
     }
   }

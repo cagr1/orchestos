@@ -174,14 +174,19 @@ export default async function projectDelete({
     'project settings heading',
   )
   await page
-    .getByRole('button', { name: 'Borrar definitivamente los datos del proyecto', exact: true })
+    .locator('[data-project-tab]')
+    .filter({ hasText: /^Danger zone$/ })
     .click()
+  await page.getByRole('button', { name: 'Delete project data', exact: true }).click()
   const purgeResponse = page.waitForResponse(
     (response) =>
       response.url().includes(`/api/projects/${project.id}/purge`) &&
       response.request().method() === 'POST',
   )
-  await page.getByRole('button', { name: 'Yes, Purge Permanently', exact: true }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Delete project data', exact: true })
+    .click()
   await purgeResponse
   await page.waitForTimeout(250)
   await step(
