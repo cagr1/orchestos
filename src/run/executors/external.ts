@@ -51,6 +51,7 @@ import {
   recoverAgentTurn,
   recoveryCostLabel,
 } from './agent-recovery.ts'
+import { claudeCostSince, claudeSessionCost } from './claude-session-cost.ts'
 import { KNOWN_CLIS } from './cli-registry.ts'
 import { MAX_RUN_MS, startRunTimers, type TimeoutKind } from './run-timers.ts'
 import { startSpawnTrace } from './spawn-trace.ts'
@@ -435,6 +436,8 @@ async function runClaudeCode(
 ) {
   signal?.throwIfAborted()
   if (approvalRunId) env.MCP_TOOL_TIMEOUT = String(30 * 60 * 1000)
+  const resumeAt = args.indexOf('--resume')
+  const spentBefore = resumeAt < 0 ? 0 : claudeSessionCost(env, args[resumeAt + 1])
   const proc = spawnCli([binary, ...args], {
     cwd,
     env,
@@ -539,7 +542,13 @@ async function runClaudeCode(
       }
       const delta = claudeEventToTextDelta(evt)
       if (delta !== null) onTextDelta?.(delta)
-      if (onStep) for (const step of claudeEventToStep(evt)) onStep(step)
+      if (onStep)
+        for (const step of claudeEventToStep(evt))
+          onStep(
+            step.costUsd === undefined
+              ? step
+              : { ...step, costUsd: claudeCostSince(step.costUsd, spentBefore) },
+          )
     } catch {
       // Audit preserves malformed input; rendering must not abort the stream.
     }
@@ -582,7 +591,14 @@ async function runClaudeCode(
   signal?.throwIfAborted()
   const result = resultLine ? parseJson(claudeCodeSchema, resultLine) : undefined
   const parsed = result?.ok ? result.data : undefined
-  const usage = claudeUsage(parsed, assistantUsage.values())
+  const usage = claudeUsage(
+    parsed,
+    assistantUsage.values(),
+    parsed?.total_cost_usd === undefined
+      ? claudeCostSince(claudeSessionCost(env, parsed?.session_id || sessionId), spentBefore) ||
+          null
+      : claudeCostSince(parsed.total_cost_usd, spentBefore),
+  )
   return {
     timedOut,
     timeoutKind,
@@ -599,6 +615,7 @@ async function runClaudeCode(
 function claudeUsage(
   parsed: ClaudeCodeJson | undefined,
   messages: Iterable<NonNullable<ClaudeCodeJson['usage']>>,
+  usd: number | null,
 ): RecoveryUsage {
   // The terminal usage already includes the assistant messages from this process.
   const usage: RecoveryUsage = {
@@ -606,7 +623,7 @@ function claudeUsage(
     outputTokens: 0,
     cacheReadTokens: 0,
     cacheWriteTokens: 0,
-    usd: parsed?.total_cost_usd ?? null,
+    usd,
     usagePartial: !parsed?.usage || parsed.total_cost_usd === undefined || undefined,
   }
   for (const entry of parsed?.usage ? [parsed.usage] : messages) {

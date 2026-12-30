@@ -29,7 +29,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { clientFromAssignment } from '../router/role-runner.ts'
@@ -551,6 +551,96 @@ describe('B.3 — externalEngine (claude-code subprocess)', () => {
       }
     },
   )
+
+  it.each([
+    ['cost-state previo', 0.2, 0.25, 0.05],
+    ['sin cost-state', null, 0.25, 0.25],
+    ['total que no incluye lo previo', 0.9, 0.25, 0.25],
+  ] as const)(
+    'PUL.9: un turno reanudado cobra solo lo suyo (%s)',
+    async (_, before, total, usd) => {
+      const wt = createWorktree('b3-resume-cost', 'main', makeGitRepo())
+      trackWorktree(wt)
+      const config = mkdtempSync(join(tmpdir(), 'orchestos-claude-home-'))
+      repos.push(config)
+      const project = join(config, '.claude', 'projects', 'p')
+      mkdirSync(project, { recursive: true })
+      const state = (cost: number) => JSON.stringify({ type: 'cost-state', totalCostUSD: cost })
+      writeFileSync(
+        join(project, 'claude-task.jsonl'),
+        before === null
+          ? '{"type":"user"}\n'
+          : `${state(0.01)}\n${state(before)}\n{"type":"mode"}\n`,
+      )
+      overrideBunSpawn(
+        installMockSpawn(
+          mockResultLine({
+            session_id: 'claude-task',
+            result: 'ok',
+            total_cost_usd: total,
+            usage: { input_tokens: 11, output_tokens: 13 },
+          }),
+        ),
+      )
+      const home = process.env.HOME
+      process.env.HOME = config
+      const steps: (number | undefined)[] = []
+      try {
+        const outcome = await externalEngine.run(
+          buildCtx(wt, baseTask({ resume: { session_id: 'claude-task' } as Task['resume'] })),
+          {
+            maxTokens: 1024,
+            maxIterations: 1,
+            onStep: (step) => {
+              if (step.type === 'step_finish') steps.push(step.costUsd)
+            },
+          },
+        )
+        expect(outcome.usd).toBeCloseTo(usd, 10)
+        expect(outcome.costByIteration[0]?.costUsd).toBeCloseTo(usd, 10)
+        expect(steps[0]).toBeCloseTo(usd, 10)
+        expect(outcome).toMatchObject({ inputTokens: 11, outputTokens: 13 })
+      } finally {
+        process.env.HOME = home
+      }
+    },
+  )
+
+  it('PUL.9: el intento cortado cobra lo que alcanzó a guardar', async () => {
+    const wt = createWorktree('b3-idle-cost', 'main', makeGitRepo())
+    trackWorktree(wt)
+    const config = mkdtempSync(join(tmpdir(), 'orchestos-claude-home-'))
+    repos.push(config)
+    const project = join(config, '.claude', 'projects', 'p')
+    mkdirSync(project, { recursive: true })
+    const clock = idleTestClock()
+    const first = cliRecoveryProcess(
+      `${JSON.stringify({ type: 'system', session_id: 'claude-task' })}\n`,
+      true,
+    )
+    const second = cliRecoveryProcess(
+      mockResultLine({ session_id: 'claude-task', result: 'ok', total_cost_usd: 0.25, usage: {} }),
+    )
+    spawnRecoveryProcesses(first, second)
+    const home = process.env.HOME
+    process.env.HOME = config
+    try {
+      const turn = externalEngine.run(buildCtx(wt, baseTask()), {
+        maxTokens: 1024,
+        maxIterations: 1,
+        idleOptions: clock.idleOptions,
+      })
+      await first.ready
+      writeFileSync(
+        join(project, 'claude-task.jsonl'),
+        JSON.stringify({ type: 'cost-state', totalCostUSD: 0.2 }),
+      )
+      clock.expire()
+      expect((await turn).usd).toBeCloseTo(0.25, 10)
+    } finally {
+      process.env.HOME = home
+    }
+  })
 
   it('NORTE.2.6: the reviewer retains its configured role timeout', async () => {
     const root = makeGitRepo()

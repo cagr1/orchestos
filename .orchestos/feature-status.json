@@ -28,10 +28,10 @@
       "closedDate": null
     },
     {
-      "id": "PUL.9",
+      "id": "PUL.9.1",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)",
-      "title": "El costo de un turno reanudado es el del turno, no el de la sesión",
+      "title": "El costo de Claude ya guardado se corrige",
       "status": "open",
       "closedDate": null
     },

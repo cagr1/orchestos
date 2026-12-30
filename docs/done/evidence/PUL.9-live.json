@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "pul.9",
+  "command": "bun /tmp/pul9/live.ts",
+  "exitCode": 0,
+  "startedAt": "2026-12-30T16:07:17.346Z",
+  "finishedAt": "2026-12-30T16:07:23.361Z",
+  "head": "0ef4dda768fbf015ada9803cf12216dd841b12fa",
+  "runsExported": 0
+}

@@ -26,3 +26,9 @@
   gpt-6.2-sol: dos avisos teóricos, descartados. No toca la interfaz ni el navegador
   — `docs/done/evidence/PUL.7-live.json`
   Sin delegación: fix chico del cerebro, revisado por qa de otro proveedor
+
+- [x] **PUL.9 — El costo de un turno reanudado es el del turno, no el de la sesión.** `claude --resume` informa `total_cost_usd` acumulado; los tokens de `usage` no acumulan. Se resta el último
+  `cost-state` del transcript (`src/run/executors/claude-session-cost.ts`); un intento cortado sin resultado cobra lo que alcanzó a guardar.
+  Gate en vivo: Claude Code real, tres turnos reanudados suman 0,00036 USD, igual al total del CLI. Revisión de gpt-6.2-sol: un hallazgo (reintento por inactividad), corregido
+  con test. No toca la interfaz ni el navegador. Lo ya guardado: PUL.9.1 — `docs/done/evidence/PUL.9-live.json`
+  Sin delegación: fix chico del cerebro, revisado por qa de otro proveedor
