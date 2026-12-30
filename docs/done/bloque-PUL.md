@@ -39,3 +39,7 @@
   Sin probar: restart-mid-run (solo se actualizó cómo busca la fila). qa-negative falla igual en la versión anterior y model-routing ya fallaba: PUL.8
   — `docs/done/evidence/PUL.4-live.json`
   Ejecutado por: claude-sonnet-5-6 y claude-opus-5-6 · Spec: docs/specs/PUL.4.md
+
+- [x] **PUL.9.1 — El costo de Claude ya guardado se corrige.** GO de Carlos (12-30: "debemos poner el costo exacto siempre"). 90 de 228 runs: 91,35 → 45,75 USD, restando solo en la entrada
+  del ejecutor (la estimación previa, 45,66, restaba también al revisor). 24 de 25 sesiones cuadran con el total de Claude; la otra (`ee616a76`) tiene un turno que OrchestOS no guardó.
+  Copia previa: `~/.orchestos/db.sqlite.pre-PUL.9.1-20261230`. Sin gate en vivo: corrección única de datos, comprobada contra los transcripts.

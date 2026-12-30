@@ -5,10 +5,10 @@ y git. El arranque (`bun run next`) carga solo Rumbo, Orden y Decisiones, hasta 
 Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`. Versión anterior: `docs/done/next-hasta-2026-12-28.md`.
 
 ## Rumbo
-**SIGUE: bloque PUL (Carlos, 12-30, GO), antes que CUPO, en este orden: PUL.5**, PUL.6, PUL.8.
-Cerrado 12-30: PUL.1 (`ad6fda67`), PUL.2 (`ba1a3e7a`), PUL.3 (`6485968a`), PUL.7 (`0ef4dda7`), PUL.9 (`87b4eb68`), PUL.4. Carlos da su veredicto visual al final de todo y traerá detalles de Settings; "deja todo pulido".
+**SIGUE: bloque PUL (Carlos, 12-30, GO), antes que CUPO, en este orden: PUL.6** (inspección hecha, espera su GO), PUL.5 (pestaña "Work", elegida), PUL.10, PUL.8.
+Cerrado 12-30: PUL.1 (`ad6fda67`), PUL.2 (`ba1a3e7a`), PUL.3 (`6485968a`), PUL.7 (`0ef4dda7`), PUL.9 (`87b4eb68`), PUL.4 (`67dec39d`), PUL.9.1. Carlos da su veredicto visual al final de todo y traerá detalles de Settings; "deja todo pulido".
 Criterios: `rileycx/better-microcopy`, `gwevans/skills` (deslop-ui) y `heydamir/unslop`, leídos completos; resumen en `git show 6485968a^:docs/specs/PUL.3.md`. Origen:
-`~/Projects/MemoriesMD/outputs/2026-12-30-orchestos-revision-visual.md`. Capturar cada vista en oscuro y claro antes de cerrar. El 4242 de Carlos está sin actualizar.
+`~/Projects/MemoriesMD/outputs/2026-12-30-orchestos-revision-visual.md`. Capturar cada vista en oscuro y claro antes de cerrar. 
 **Después, en la Mac: CUPO.1.9.10 y CUPO.1.9.11**, lo que enseñó la primera tarea del ERP (Carlos, 12-29: lo general se resuelve allí; "ya no quiero hacer páginas web"). En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODUCT.md`.
 Cerrado 12-28: CUPO.1.2 (`c901f414`), 1.3 y 1.5 (`41b476e9`), 1.9.9 (`4e65bda2`, `9c8b1115`), 1.8 (`f934ca9c`, `1549b713`), 1.6 (`f4799291`), 1.9.2 (`a2e18696`), 1.9.4 (`1414862d`), 1.9.1 (`c134ea1d`), 1.9.5 y 1.9.6 (`8d3ef550`). 12-29: 1.9.8.
 Windows cerrado 12-29, sin ítems abiertos: hoy WIN.29 (`8b8efff2`), 30 (`814da4b1`), 31 (`69d80f0b`), 32, 27 y 7 (`ec598383`); lo anterior y los límites conocidos, en `docs/done/bloque-WIN.md`. En la Mac: `git pull --rebase` antes de empezar; WIN.31 y 32 tocan Undo (`src/chat/turn-checkpoints.ts`), sin probar allí en vivo.
@@ -28,7 +28,7 @@ Windows cerrado 12-29, sin ítems abiertos: hoy WIN.29 (`8b8efff2`), 30 (`814da4
 2027-01-03, fin de la promo 2x: avisar a Carlos y revertir `~/.agent-method/roster.conf`.
 
 ## Decisiones pendientes
-- **PUL.9.1, corregir el costo de Claude ya guardado** (91,35 → 45,66 USD, con copia de la base): recomendado; falta su sí.
+- **PUL.6 y PUL.10:** qué pestañas de proyecto quedan y cómo aprenden las lecciones; propuesta en `PLAN.md`.
 - **Pantalla cuando el chat trabaja sin tarea:** se le enseña a Carlos antes de tocarla.
 - **Aviso "OrchestOS … available":** tapa controles del Browser; propuesto abajo a la izquierda. Falta su sí.
 - **`delegate` exige `Referencias:`** (investigar afuera primero): falta su sí.

@@ -22,11 +22,17 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)
 
-- [ ] **PUL.5 — El trabajo sale de Settings.** Tasks, Runs y Plan se abren desde Dev; Tasks y Plan son una sola vista; menos pestañas de proyecto. El detalle del run
-  toma el estilo de sus vecinas y pierde el español que le queda ("Nada verificó este run"). Requiere PUL.4.
-- [ ] **PUL.6 — Resto de vistas de proyecto.** Memory, Skills, Specs, Instincts y Graph, sin jerga y con la misma cabecera. Requiere PUL.5.
-- [ ] **PUL.9.1 — El costo de Claude ya guardado se corrige.** 90 de 228 runs repiten lo anterior de su sesión: suman 91,35 USD y costaron 45,66 (medido el 12-30; ninguna baja, así
-  que la resta es exacta). Con copia de la base y una sola vez, incluido `cost_breakdown_json`. Falta el sí de Carlos: reescribe datos suyos.
+- [ ] **PUL.5 — El trabajo sale de Settings.** Elegido por Carlos (12-30): pestaña central "Work" en Dev, abierta desde el proyecto, con Tasks, Runs y `PLAN.md`; el tablero y la tabla
+  de Plan desaparecen (mismos datos que Tasks; "All Sprints" filtra por un campo que nadie escribe). Tasks gana la búsqueda. El detalle del run toma el estilo de sus vecinas y pierde
+  el español que le queda ("Nada verificó este run").
+- [ ] **PUL.6 — Las pestañas de proyecto dicen la verdad.** Inspección pedida por Carlos (12-30), propuesta a la espera de su GO: quedan General, Context, Skills, Lessons y Danger zone.
+  - Zona de peligro: hoy se pinta bajo todas las pestañas (`OrchestSettingsView.tsx:4660`); pasa a una sola. General deja el icono repetido.
+  - Graph → Context: no hay grafo, es `CONTEXT.md` en crudo; se muestra como documento.
+  - Memory: fuera la pestaña. Las 14 entradas son resúmenes de tareas; "All Memories Consistent" no comprueba nada. El mecanismo entre tareas sigue.
+  - Specs: fuera la pestaña. Nada la llena y `requireSpec: true` es texto fijo. El CLI y el gate siguen.
+  - Skills: decir cuándo se usa cada una y poder activarla o apagarla por proyecto, incluidas las incorporadas; fuera "Recompile", "36 Languages" y el filtro que no filtra.
+- [ ] **PUL.10 — Las lecciones aprenden de verdad.** El 60 % es un valor inicial fijo (`src/instincts/schema.ts:225`), no una medida; de 12 lecciones se han usado 2. Propuesta a la espera
+  de GO: fuera el porcentaje, estado Proposed / In use / Off; inyectar solo las que vienen al caso y con su disparador; medir si el fallo que describe se repite.
 - [ ] **PUL.8 — Cuatro flujos viejos en rojo desde antes de PUL.** `chat-permissions` (espera de modo), `model-routing` (exige error sin roles, que ya son opcionales) y `usage-bar`
   (cupo de Claude, intermitente): fallan en `ba1a3e7a`. Poner al día el flujo o arreglar el producto si es él.
   También `qa-negative`: pide escribir ROJO con un criterio que exige AZUL, y el agente ya detecta la contradicción (falla igual en `87b4eb68`); necesita otra forma de provocar el rechazo.
