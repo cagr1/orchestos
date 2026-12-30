@@ -327,7 +327,7 @@ export default async function projectTabs({
   await page
     .getByRole('button', { name: 'Open Synthesis & Resolution Wizard', exact: true })
     .click()
-  await page.locator('textarea').fill('Authoritative gate memory')
+  await page.locator('textarea').filter({ visible: true }).fill('Authoritative gate memory')
   await page.getByRole('button', { name: 'Commit Authoritative Resolution', exact: true }).click()
   let openConflicts = -1
   for (let attempt = 0; attempt < 20 && openConflicts !== 0; attempt++) {

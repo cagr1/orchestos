@@ -168,7 +168,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
       response.url().includes('/api/tasks/gate-model-routing/run') &&
       response.request().method() === 'POST',
   )
-  await page.getByRole('button', { name: 'Run Next Task', exact: true }).click()
+  await page.getByRole('button', { name: 'Run next task', exact: true }).click()
   const rejected = await rejectedRun
   const roleError = await rejected.json()
   await page
@@ -517,7 +517,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
       ],
       projectRoot,
     )
-    const runNextTask = page.getByRole('button', { name: 'Run Next Task', exact: true })
+    const runNextTask = page.getByRole('button', { name: 'Run next task', exact: true })
     await runNextTask.click()
     const deadline = Date.now() + 10 * 60_000
     let runRecord

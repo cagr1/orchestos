@@ -4,14 +4,6 @@
   "note": "Derivado, no editar a mano — bun run plan:status regenera.",
   "items": [
     {
-      "id": "PUL.4",
-      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
-      "block": "0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)",
-      "title": "Tasks y Runs: primero lo que pide atención",
-      "status": "open",
-      "closedDate": null
-    },
-    {
       "id": "PUL.5",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)",
@@ -39,7 +31,7 @@
       "id": "PUL.8",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)",
-      "title": "Tres flujos viejos en rojo desde antes de PUL",
+      "title": "Cuatro flujos viejos en rojo desde antes de PUL",
       "status": "open",
       "closedDate": null
     },

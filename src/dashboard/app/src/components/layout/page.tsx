@@ -70,8 +70,8 @@ export function StatStrip({ items }: { items: StatStripItem[] }) {
 
 export function ListRow({
   leading,
-  id,
   title,
+  subtitle,
   meta,
   trailing,
   onOpen,
@@ -79,8 +79,8 @@ export function ListRow({
   ...rest
 }: {
   leading?: ReactNode
-  id?: string
   title: string
+  subtitle?: string
   meta?: ReactNode
   trailing?: ReactNode
   onOpen: () => void
@@ -103,45 +103,24 @@ export function ListRow({
       onClick={onOpen}
       onKeyDown={onKeyDown}
       className={cn(
-        'flex h-10 cursor-pointer items-center gap-3 whitespace-nowrap border-b border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)] px-3 hover:bg-app-elevated',
+        'flex min-h-10 cursor-pointer items-center gap-3 whitespace-nowrap border-b border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)] px-3 py-1.5 hover:bg-app-elevated',
         selected && 'bg-app-elevated',
       )}
     >
       {leading}
-      {id ? (
-        id ? (
-          <Tooltip content={id}>
-            <span
-              data-col="id"
-              className="w-[7rem] shrink-0 truncate font-mono text-[11px] text-app-muted"
-            >
-              {id}
-            </span>
-          </Tooltip>
-        ) : (
-          <span
-            data-col="id"
-            className="w-[7rem] shrink-0 truncate font-mono text-[11px] text-app-muted"
-          >
-            {id}
-          </span>
-        )
-      ) : null}
-      {title ? (
+      <div className="min-w-0 flex-1">
         <Tooltip content={title}>
-          <span data-col="title" className="min-w-0 flex-1 truncate text-[13px] text-app">
+          <span data-col="title" className="block truncate text-[13px] text-app">
             {title}
           </span>
         </Tooltip>
-      ) : (
-        <span data-col="title" className="min-w-0 flex-1 truncate text-[13px] text-app">
-          {title}
-        </span>
-      )}
-      <span
-        data-col="meta"
-        className="w-[13rem] shrink-0 truncate whitespace-nowrap text-xs text-app-muted"
-      >
+        {subtitle ? (
+          <span data-col="subtitle" className="block truncate text-xs text-app-muted">
+            {subtitle}
+          </span>
+        ) : null}
+      </div>
+      <span data-col="meta" className="max-w-[18rem] shrink-0 truncate text-xs text-app-muted">
         {meta}
       </span>
       {
@@ -149,58 +128,13 @@ export function ListRow({
         // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Solo detiene la propagación de clic y teclado desde los controles de la fila.
         <div
           data-col="status"
-          className="flex w-[7.5rem] shrink-0 items-center justify-end gap-2 whitespace-nowrap"
+          className="flex w-[8.5rem] shrink-0 items-center justify-end gap-2 whitespace-nowrap"
           onClick={(event) => event.stopPropagation()}
           onKeyDown={(event) => event.stopPropagation()}
         >
           {trailing}
         </div>
       }
-    </div>
-  )
-}
-
-export function ListHeader({
-  columns,
-}: {
-  columns: { id?: string; title: string; meta?: string; status?: string }
-}) {
-  return (
-    <div
-      data-list-header
-      className="flex h-8 items-center gap-3 whitespace-nowrap border-b border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)] px-3"
-    >
-      <span className="w-1.5 shrink-0" />
-      {columns.id !== undefined && (
-        <span
-          data-col="id"
-          className="w-[7rem] shrink-0 truncate text-[11px] font-medium text-app-muted"
-        >
-          {columns.id}
-        </span>
-      )}
-      <span
-        data-col="title"
-        className="min-w-0 flex-1 truncate text-[11px] font-medium text-app-muted"
-      >
-        {columns.title}
-      </span>
-      {columns.meta !== undefined && (
-        <span
-          data-col="meta"
-          className="w-[13rem] shrink-0 truncate text-[11px] font-medium text-app-muted"
-        >
-          {columns.meta}
-        </span>
-      )}
-      {columns.status !== undefined && (
-        <span
-          data-col="status"
-          className="w-[7.5rem] shrink-0 truncate text-right text-[11px] font-medium text-app-muted"
-        >
-          {columns.status}
-        </span>
-      )}
     </div>
   )
 }

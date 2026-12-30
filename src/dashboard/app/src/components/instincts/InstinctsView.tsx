@@ -4,16 +4,8 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import type { GraduationPreview } from '../../api/projectTabs'
+import { relativeTime } from '../../lib/relativeTime'
 import type { InstinctItem } from '../../types/orchestos'
-
-function relativeInjectionDate(date: string): string {
-  const seconds = Math.round((Date.parse(date) - Date.now()) / 1000)
-  const format = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
-  if (Math.abs(seconds) < 60) return format.format(seconds, 'second')
-  if (Math.abs(seconds) < 3600) return format.format(Math.round(seconds / 60), 'minute')
-  if (Math.abs(seconds) < 86400) return format.format(Math.round(seconds / 3600), 'hour')
-  return format.format(Math.round(seconds / 86400), 'day')
-}
 
 interface InstinctsViewProps {
   instincts: InstinctItem[]
@@ -312,9 +304,7 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-[11px] text-app-muted">
                     Injected {instinct.injectedCount ?? 0} times
-                    {instinct.lastInjectedAt && (
-                      <> · {relativeInjectionDate(instinct.lastInjectedAt)}</>
-                    )}
+                    {instinct.lastInjectedAt && <> · {relativeTime(instinct.lastInjectedAt)}</>}
                   </span>
 
                   {instinct.status !== 'retired' && (

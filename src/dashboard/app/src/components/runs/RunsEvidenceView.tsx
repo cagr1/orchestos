@@ -1,45 +1,66 @@
-import { Activity, AlertCircle, ArrowLeft, CheckCircle2, ChevronRight, Search } from 'lucide-react'
+import { Activity, AlertCircle, ArrowLeft, CheckCircle2, Search } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { Tooltip } from '@/components/ui/tooltip'
+import { RUNS_PAGE } from '../../api/runs'
 import { failureKindLabels } from '../../lib/failureKind'
-import type { RunItem } from '../../types/orchestos'
+import { relativeTime } from '../../lib/relativeTime'
+import type { RunItem, TaskItem } from '../../types/orchestos'
+import { ProviderLogo } from '../common/ProviderLogos'
 import { StatusBadge } from '../common/StatusBadge'
-import { EmptyState, ErrorState, SkeletonView } from '../common/ViewStateFeedback'
+import { EmptyState, SkeletonView } from '../common/ViewStateFeedback'
 import { StatStrip } from '../layout/page'
 import { SettingsSegmented } from '../settings/primitives'
+import { taskTitle } from '../tasks/TaskDetailPanel'
 import { RunScreenshots } from './RunScreenshots'
 
 interface RunsEvidenceViewProps {
   initialRunId?: string
   runs: RunItem[]
+  tasks?: TaskItem[]
   onInspectRun?: (runId: string) => void
   onFilterStatus?: (status: string) => void
   isLoading?: boolean
   error?: string | null
-  onRetry?: () => void
 }
 
-function RunQaBadge({ run }: { run: RunItem }) {
-  if (run.qaVerdict === 'skipped') {
-    const count = run.deterministicChecks.length
-    return count > 0 ? (
-      <span className="text-app-muted">No QA · {count} checks</span>
+/** QA aprobó el trabajo, pero no llegó a la rama. */
+const isHeld = (run: RunItem) => run.status !== 'done' && run.qaVerdict === 'pass'
+
+/** Insignia solo para la excepción: falló, quedó retenido o nada lo verificó. */
+export function RunResult({ run }: { run: RunItem }) {
+  if (isHeld(run))
+    return (
+      <span
+        data-failure-kind={run.failureKind ?? undefined}
+        title={run.failureKind ? failureKindLabels[run.failureKind] : undefined}
+      >
+        <StatusBadge status="held" label="Held" />
+      </span>
+    )
+  const kind = run.failureKind && run.failureKind !== 'qa' ? run.failureKind : null
+  if (kind)
+    return (
+      <span data-failure-kind={kind} title={failureKindLabels[kind]}>
+        <StatusBadge status="failed" label="Run failed" />
+      </span>
+    )
+  if (run.qaVerdict === 'fail') {
+    if (run.status !== 'done') return <StatusBadge status="failed" label="QA failed" />
+    const failed = run.qaEvaluation.filter((item) => item.kind === 'criterion' && !item.passed)
+    return failed.length > 0 && failed.every((item) => item.design) ? (
+      <span className="text-app-success">QA notes</span>
     ) : (
-      <span className="text-app-warning">Unverified</span>
+      <StatusBadge status="held" label="QA notes" />
     )
   }
-  if (run.status === 'done' && run.qaVerdict === 'fail') {
-    const failed = run.qaEvaluation.filter((item) => item.kind === 'criterion' && !item.passed)
-    const design = failed.length > 0 && failed.every((item) => item.design)
-    return <StatusBadge status={design ? 'passed' : 'held'} label="QA notes" />
+  if (run.status !== 'done') return <StatusBadge status="failed" label="Run failed" />
+  if (run.qaVerdict === 'pass') return <span className="text-app-success">QA passed</span>
+  if (run.qaVerdict === 'skipped') {
+    const count = run.deterministicChecks.length
+    if (count > 0) return <span className="text-app-muted">No QA · {count} checks</span>
+    if (run.taskId) return <StatusBadge status="held" label="Unverified" />
   }
-  return (
-    <StatusBadge
-      status={run.qaVerdict === null ? 'idle' : run.qaVerdict === 'pass' ? 'passed' : 'failed'}
-      label={run.qaVerdict === null ? '—' : `QA ${run.qaVerdict}`}
-    />
-  )
+  return null
 }
 
 function RunCost({ usd }: { usd?: number | null }) {
@@ -48,11 +69,11 @@ function RunCost({ usd }: { usd?: number | null }) {
 
 export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
   runs,
+  tasks = [],
   initialRunId,
   onInspectRun,
   isLoading = false,
   error = null,
-  onRetry,
 }) => {
   const [selectedRunId, setSelectedRunId] = useState(initialRunId)
   const selectedRun = runs.find((run) => run.id === selectedRunId) ?? null
@@ -65,24 +86,35 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
   const totalRuns = runs.length
   const evaluatedRuns = runs.filter((r) => r.qaVerdict === 'pass' || r.qaVerdict === 'fail')
   const passedRuns = evaluatedRuns.filter((r) => r.qaVerdict === 'pass').length
-  const passRate =
-    evaluatedRuns.length > 0 ? `${((passedRuns / evaluatedRuns.length) * 100).toFixed(1)}%` : '—'
-  const passRatio = evaluatedRuns.length > 0 ? passedRuns / evaluatedRuns.length : 0
   const totalCostUnknown = runs.some((run) => run.costUsd == null)
   const totalCost = runs.reduce((acc, r) => acc + (r.costUsd ?? r.knownCostUsd ?? 0), 0)
-  const totalTokens = runs.some((run) => run.engine?.startsWith('cli:'))
-    ? 'no medido'
-    : runs.reduce((acc, r) => acc + (r.tokensUsed || 0), 0).toLocaleString()
+  const runTitle = (run: RunItem) => {
+    const task = tasks.find((item) => item.id === run.taskId)
+    return task ? taskTitle(task) : run.taskDescription
+  }
+  const openRun = (id: string) => {
+    setSelectedRunId(id)
+    onInspectRun?.(id)
+  }
+  useEffect(() => {
+    if (!selectedRunId) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedRunId(undefined)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [selectedRunId])
 
   const filteredRuns = runs.filter((run) => {
     const matchesSearch =
       run.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
       run.taskId.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      run.taskDescription.toLowerCase().includes(searchQuery.toLowerCase())
+      run.taskDescription.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      runTitle(run).toLowerCase().includes(searchQuery.toLowerCase())
     const matchesStatus =
       statusFilter === 'all' ||
-      (statusFilter === 'passed' && run.qaVerdict === 'pass') ||
-      (statusFilter === 'failed' && run.status !== 'done')
+      (statusFilter === 'passed' && run.status === 'done' && run.qaVerdict === 'pass') ||
+      (statusFilter === 'failed' && run.status !== 'done' && !isHeld(run))
     return matchesSearch && matchesStatus
   })
 
@@ -90,8 +122,8 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
     return <SkeletonView rows={5} type="table" />
   }
 
-  if (error) {
-    return <ErrorState message={error} onRetry={onRetry} />
+  if (error && !selectedRun) {
+    return <EmptyState icon={AlertCircle} title="Runs unavailable" description={error} />
   }
 
   // If a run is selected: Open detail view replacing the list to avoid squashing the table!
@@ -109,14 +141,9 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
             <span>Back to Runs</span>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 text-xs">
             <span className="font-mono text-xs font-semibold text-app">{selectedRun.id}</span>
-            <RunQaBadge run={selectedRun} />
-            {selectedRun.failureKind && selectedRun.failureKind !== 'qa' && (
-              <span data-failure-kind={selectedRun.failureKind}>
-                <StatusBadge status="failed" label={failureKindLabels[selectedRun.failureKind]} />
-              </span>
-            )}
+            <RunResult run={selectedRun} />
           </div>
         </div>
 
@@ -142,7 +169,7 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
                 Tokens:{' '}
                 <span className="text-app">
                   {selectedRun.engine?.startsWith('cli:')
-                    ? 'no medido'
+                    ? 'Not measured'
                     : selectedRun.tokensUsed?.toLocaleString()}
                 </span>
               </div>
@@ -199,9 +226,7 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
                   )}
                   {selectedRun.executorReply && (
                     <>
-                      <div className="font-semibold text-app">
-                        Lo que reporta el ejecutor (no verificado)
-                      </div>
+                      <div className="font-semibold text-app">Agent's report (unverified)</div>
                       <pre className="p-3 bg-app-bg font-mono text-xs text-app overflow-x-auto leading-relaxed">
                         {selectedRun.executorReply}
                       </pre>
@@ -209,7 +234,7 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
                   )}
                 </div>
               )}
-              <div className="font-semibold text-app">Contract Output Slice Whitelist</div>
+              <div className="font-semibold text-app">Allowed files</div>
               <div className="font-mono text-xs bg-app-bg p-3 rounded-control border border-app text-app-accent space-y-1">
                 {(selectedRun.outputSlice || []).map((file) => (
                   <div key={file} className="flex items-center gap-2">
@@ -224,7 +249,7 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
                   </div>
                 ))}
                 {selectedRun.outputSlice?.length === 0 && selectedRun.filesBlocked.length === 0 && (
-                  <div className="text-app-muted">No contract outputs recorded</div>
+                  <div className="text-app-muted">No files recorded</div>
                 )}
               </div>
               <p className="text-xs text-app-muted">
@@ -270,10 +295,10 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
           {/* Tab 3: Cost */}
           {evidenceTab === 'cost' && (
             <div className="rounded-card border border-app bg-app-surface p-4 space-y-3 text-xs">
-              <div className="font-semibold text-app">SQLite Cost Telemetry</div>
+              <div className="font-semibold text-app">Cost</div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3 rounded-control bg-app-bg border border-app">
-                  <div className="text-app-muted text-xs">Total Incurred</div>
+                  <div className="text-app-muted text-xs">Total</div>
                   <div className="text-sm font-bold text-app font-mono mt-1">
                     <RunCost usd={selectedRun.costUsd} />
                   </div>
@@ -282,7 +307,7 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
                   <div className="text-app-muted text-xs">Tokens</div>
                   <div className="text-sm font-bold text-app font-mono mt-1">
                     {selectedRun.engine?.startsWith('cli:')
-                      ? 'no medido'
+                      ? 'Not measured'
                       : selectedRun.tokensUsed?.toLocaleString()}
                   </div>
                 </div>
@@ -313,7 +338,7 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
                       <span className="text-app-muted">{entry.model}</span>
                       <span className="text-app-muted">
                         {entry.source === 'unknown'
-                          ? 'no medido'
+                          ? 'Not measured'
                           : (entry.inputTokens + entry.outputTokens).toLocaleString()}
                       </span>
                       <span className="text-app">
@@ -393,29 +418,15 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
       <div className="flex-shrink-0 pt-4">
         <StatStrip
           items={[
-            { label: 'Total Runs', value: totalRuns },
+            { label: totalRuns < RUNS_PAGE ? 'Total runs' : 'Latest runs', value: totalRuns },
+            ...(evaluatedRuns.length
+              ? [{ label: 'Approved by QA', value: `${passedRuns} of ${evaluatedRuns.length}` }]
+              : []),
             {
-              label: 'QA Pass Rate',
-              value: passRate,
-              hint:
-                evaluatedRuns.length > 0
-                  ? `${passedRuns}/${evaluatedRuns.length} evaluated`
-                  : undefined,
-              tone:
-                evaluatedRuns.length === 0
-                  ? undefined
-                  : passRatio >= 0.8
-                    ? 'success'
-                    : passRatio < 0.5
-                      ? 'error'
-                      : undefined,
-            },
-            {
-              label: 'Total Cost',
-              value: `${totalCostUnknown ? '≥ ' : ''}$${totalCost.toFixed(4)}`,
+              label: 'Cost',
+              value: `${totalCostUnknown ? '≥ ' : ''}$${totalCost.toFixed(2)}`,
               hint: totalCostUnknown ? 'Unknown cost in some runs' : undefined,
             },
-            { label: 'Token Volume', value: totalTokens },
           ]}
         />
       </div>
@@ -448,60 +459,55 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
       {/* Runs Table with accessible markup */}
       <div className="flex-1 overflow-auto">
         {filteredRuns.length === 0 ? (
-          <EmptyState
-            icon={Activity}
-            title="No Runs Recorded"
-            description="Execute tasks through agent sessions to record telemetry runs, cost metrics, and QA verdicts in SQLite."
-          />
+          runs.length === 0 ? (
+            <EmptyState
+              icon={Activity}
+              title="No runs recorded"
+              description="Task runs appear here with their cost and result."
+            />
+          ) : (
+            <EmptyState
+              icon={Search}
+              title="No matching runs"
+              description="Change the search or the filter."
+            />
+          )
         ) : (
           <table className="w-full text-left text-[13px] border-collapse">
             <thead>
               <tr className="text-app-muted font-medium text-xs">
-                <th className="h-10 px-3 font-medium whitespace-nowrap">Run ID</th>
                 <th className="h-10 px-3 font-medium whitespace-nowrap">Task</th>
                 <th className="h-10 px-3 font-medium whitespace-nowrap">Model</th>
                 <th className="h-10 px-3 font-medium whitespace-nowrap">Duration</th>
-                <th className="h-10 px-3 font-medium whitespace-nowrap">Cost ($)</th>
-                <th className="h-10 px-3 font-medium whitespace-nowrap">QA Verdict</th>
-                <th className="h-10 px-3 font-medium text-right whitespace-nowrap">Action</th>
+                <th className="h-10 px-3 font-medium whitespace-nowrap">Cost</th>
+                <th className="h-10 px-3 font-medium whitespace-nowrap">Result</th>
+                <th className="h-10 px-3 font-medium text-right whitespace-nowrap">When</th>
               </tr>
             </thead>
             <tbody>
               {filteredRuns.map((run) => (
                 <tr
                   key={run.id}
-                  onClick={() => {
-                    setSelectedRunId(run.id)
-                    if (onInspectRun) onInspectRun(run.id)
+                  data-run-id={run.id}
+                  data-task-id={run.taskId}
+                  tabIndex={0}
+                  aria-label={`Open run ${run.id}`}
+                  onClick={() => openRun(run.id)}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return
+                    event.preventDefault()
+                    openRun(run.id)
                   }}
-                  className="group h-10 border-b border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)] hover:bg-app-elevated cursor-pointer transition-colors"
+                  className="h-10 border-b border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)] hover:bg-app-elevated cursor-pointer transition-colors"
                 >
-                  {run.id ? (
-                    <Tooltip content={run.id}>
-                      <td className="px-3 max-w-[10rem] truncate whitespace-nowrap font-mono text-app font-medium">
-                        {run.id}
-                      </td>
-                    </Tooltip>
-                  ) : (
-                    <td className="px-3 max-w-[10rem] truncate whitespace-nowrap font-mono text-app font-medium">
-                      {run.id}
-                    </td>
-                  )}
-                  {run.taskDescription ? (
-                    <Tooltip content={run.taskDescription}>
-                      <td className="px-3 max-w-xs truncate whitespace-nowrap">
-                        <span className="font-mono text-app-muted mr-1.5">{run.taskId}</span>
-                        <span>{run.taskDescription}</span>
-                      </td>
-                    </Tooltip>
-                  ) : (
-                    <td className="px-3 max-w-xs truncate whitespace-nowrap">
-                      <span className="font-mono text-app-muted mr-1.5">{run.taskId}</span>
-                      <span>{run.taskDescription}</span>
-                    </td>
-                  )}
-                  <td className="px-3 font-mono text-app-muted whitespace-nowrap">
-                    {run.agentModel}
+                  <td className="px-3 max-w-xs truncate whitespace-nowrap text-app">
+                    {runTitle(run)}
+                  </td>
+                  <td className="px-3 text-app-muted whitespace-nowrap">
+                    <span className="flex items-center gap-1.5">
+                      <ProviderLogo id={run.provider} className="size-4" />
+                      {run.agentModel}
+                    </span>
                   </td>
                   <td className="px-3 tabular-nums text-app-muted whitespace-nowrap">
                     {run.duration}
@@ -510,18 +516,10 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
                     <RunCost usd={run.costUsd} />
                   </td>
                   <td className="px-3 whitespace-nowrap">
-                    <RunQaBadge run={run} />
-                    {run.failureKind && run.failureKind !== 'qa' && (
-                      <span data-failure-kind={run.failureKind}>
-                        <StatusBadge status="failed" label={failureKindLabels[run.failureKind]} />
-                      </span>
-                    )}
+                    <RunResult run={run} />
                   </td>
-                  <td className="px-3 text-right whitespace-nowrap">
-                    <span className="text-app-muted group-hover:text-app text-xs inline-flex items-center gap-1 font-medium">
-                      Inspect
-                      <ChevronRight className="w-3 h-3" />
-                    </span>
+                  <td className="px-3 text-right text-app-muted whitespace-nowrap">
+                    {relativeTime(run.createdAt)}
                   </td>
                 </tr>
               ))}

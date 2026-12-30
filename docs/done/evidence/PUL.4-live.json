@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "pul.4",
+  "command": "node scripts/ui-gate/run.mjs task-repeated",
+  "exitCode": 0,
+  "startedAt": "2026-12-30T16:40:26.546Z",
+  "finishedAt": "2026-12-30T16:40:45.431Z",
+  "head": "87b4eb68c98597db41c13cdffcfedb5f72aab2dc",
+  "runsExported": 7
+}

@@ -29,7 +29,7 @@ export interface TaskAttemptSpend {
 
 export interface TaskItem {
   spend?: TaskAttemptSpend[]
-  resume?: { worktree: string; branch: string; session_id?: string }
+  resume?: { worktree: string; branch: string; session_id?: string; finished?: boolean }
   launch?: { id: string; startedAt: string; settled: TaskLaunchSettled } | null
   id: string
   title?: string

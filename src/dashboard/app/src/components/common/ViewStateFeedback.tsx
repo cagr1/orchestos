@@ -1,4 +1,4 @@
-import { AlertCircle, type LucideIcon, Plus, RefreshCw } from 'lucide-react'
+import { type LucideIcon, Plus } from 'lucide-react'
 import type React from 'react'
 import { Button } from '@/components/ui/button'
 
@@ -53,31 +53,6 @@ export const SkeletonView: React.FC<SkeletonViewProps> = ({ rows = 4, type = 'li
           <div className="h-3 w-3/4 bg-app-elevated/60 rounded-control" />
         </div>
       ))}
-    </div>
-  )
-}
-
-interface ErrorStateProps {
-  message: string
-  onRetry?: () => void
-}
-
-export const ErrorState: React.FC<ErrorStateProps> = ({ message, onRetry }) => {
-  return (
-    <div className="flex flex-col items-center justify-center p-6 text-center rounded-card border border-rose-800/40 bg-rose-950/20 max-w-md mx-auto my-6 text-xs">
-      <AlertCircle className="w-8 h-8 text-rose-400 mb-2" />
-      <div className="font-semibold text-rose-300 mb-1">Encountered an execution error</div>
-      <p className="text-app-muted mb-4">{message}</p>
-      {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control bg-app-elevated border border-app text-app hover:bg-app-surface transition-colors"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          <span>Retry Operation</span>
-        </button>
-      )}
     </div>
   )
 }

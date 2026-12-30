@@ -112,6 +112,8 @@ import {
 import { isTaskRunnable } from '../../api/tasks'
 import { useLocalProviderOnFocus } from '../../hooks/useLocalProviderOnFocus'
 import { useUserProfile } from '../../hooks/useUserProfile'
+import { relativeTime } from '../../lib/relativeTime'
+import { taskReason } from '../../lib/taskReason'
 import type {
   InstinctItem,
   MemoryItem,
@@ -125,17 +127,17 @@ import type {
 import { type ProjectAddAction, ProjectAddButton } from '../common/ProjectAddButton'
 import { ProjectIcon } from '../common/ProjectIcon'
 import { ProviderLogo } from '../common/ProviderLogos'
-import { statusLabel } from '../common/StatusBadge'
 import { EmptyState } from '../common/ViewStateFeedback'
 import { ContextView } from '../context/ContextView'
 import { InstinctsView } from '../instincts/InstinctsView'
-import { ListHeader, ListRow } from '../layout/page'
+import { ListRow } from '../layout/page'
 import { MemoryView } from '../memory/MemoryView'
 import { PlanBoardView } from '../plan/PlanBoardView'
 import { RunsEvidenceView } from '../runs/RunsEvidenceView'
 import { SkillsView } from '../skills/SkillsView'
 import { SpecsView } from '../specs/SpecsView'
 import { TASK_STATUS_DOT, TaskDetailPanel, taskTitle } from '../tasks/TaskDetailPanel'
+import { DONE_PREVIEW, groupTasks, taskStatusLabel } from '../tasks/task-list'
 import { pendingReviewTab, pendingReviewText } from './health-review'
 import { ProjectGeneralSettings } from './ProjectGeneralSettings'
 import {
@@ -217,17 +219,6 @@ const cliConfig = ({
 const TASK_MAX_ATTEMPTS = 3
 
 /** Hora del último run: hoy `HH:MM`, otro día `MMM D`. */
-function formatRunTime(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  const sameDay = date.toDateString() === new Date().toDateString()
-  return sameDay
-    ? new Intl.DateTimeFormat('en', { hour: '2-digit', minute: '2-digit', hour12: false }).format(
-        date,
-      )
-    : new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(date)
-}
-
 export function validRoutingRule(
   rule: { match: { output?: string[]; skill?: string }; agent: string; model?: string },
   executorAgent?: string,
@@ -794,6 +785,7 @@ interface OrchestSettingsViewProps {
   taskError?: string | null
   onOpenTaskRouting?: () => void
   runs: RunItem[]
+  runsError?: string | null
   specs: SpecItem[]
   memories: MemoryItem[]
   skills: SkillItem[]
@@ -850,6 +842,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   initialRunId,
   tasks,
   taskError,
+  runsError,
   onOpenTaskRouting,
   runs,
   specs,
@@ -1000,6 +993,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   const restoringSearchFocus = useRef(false)
   const settingsRootRef = useRef<HTMLDivElement>(null)
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
+  const [showAllDone, setShowAllDone] = useState(false)
+  const [evidenceRun, setEvidenceRun] = useState<RunItem>()
 
   // Confirmation Modals
   const [showPurgeConfirm, setShowPurgeConfirm] = useState(false)
@@ -4400,7 +4395,10 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       key={tab.id}
                       type="button"
                       data-project-tab
-                      onClick={() => setActiveProjectTab(tab.id)}
+                      onClick={() => {
+                        setEvidenceRun(undefined)
+                        setActiveProjectTab(tab.id)
+                      }}
                       className={`inline-flex h-7 shrink-0 items-center gap-2 rounded-control px-2 text-[12.5px] font-medium transition-colors ${
                         isActive
                           ? 'bg-app-elevated text-app'
@@ -4437,24 +4435,35 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   <div data-tasks-tab className="px-6 py-4 space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-app-muted">{tasks.length} tasks</span>
-                      {onRunNextTask && (
-                        <Button
-                          variant="primary"
-                          size="compact"
-                          onClick={onRunNextTask}
-                          disabled={!canRunNextTask}
-                          aria-disabled={!canRunNextTask}
-                        >
-                          Run Next Task
-                        </Button>
-                      )}
+                      {onRunNextTask &&
+                        (canRunNextTask ? (
+                          <Button variant="primary" size="compact" onClick={onRunNextTask}>
+                            Run next task
+                          </Button>
+                        ) : (
+                          <Tooltip
+                            content={
+                              taskRunBusy || tasks.some((task) => task.status === 'running')
+                                ? 'A task is already running'
+                                : 'No pending task is ready'
+                            }
+                          >
+                            <span>
+                              <Button variant="secondary" size="compact" disabled aria-disabled>
+                                Run next task
+                              </Button>
+                            </span>
+                          </Tooltip>
+                        ))}
                     </div>
 
-                    {taskError && tasks.length > 0 && (
-                      <p className="text-xs text-app-error" role="alert">
-                        {taskError}
-                      </p>
-                    )}
+                    {taskError &&
+                      tasks.length > 0 &&
+                      !tasks.some((task) => task.retryReason === taskError) && (
+                        <p className="text-xs text-app-error" role="alert">
+                          {taskError}
+                        </p>
+                      )}
                     {onOpenTaskRouting && taskError && (
                       <button
                         type="button"
@@ -4477,55 +4486,75 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         }
                       />
                     ) : (
-                      <div>
-                        <ListHeader
-                          columns={{ id: 'ID', title: 'Task', meta: 'Agent', status: 'Status' }}
-                        />
-                        {tasks.map((task) => {
-                          const time = task.lastRunAt ? formatRunTime(task.lastRunAt) : ''
-                          return (
-                            <ListRow
-                              key={task.id}
-                              data-task-row=""
-                              data-task-id={task.id}
-                              selected={selectedTaskId === task.id}
-                              onOpen={() => setSelectedTaskId(task.id)}
-                              leading={
-                                <span
-                                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${TASK_STATUS_DOT[task.status] ?? 'bg-app-muted'}`}
+                      groupTasks(tasks).map((group) => {
+                        const visible =
+                          group.id === 'done' && !showAllDone
+                            ? group.tasks.slice(0, DONE_PREVIEW)
+                            : group.tasks
+                        return (
+                          <section key={group.id} data-task-group={group.id}>
+                            <h3 className="px-3 pb-1 text-xs font-medium text-app-muted">
+                              {group.title} · {group.tasks.length}
+                            </h3>
+                            {visible.map((task) => {
+                              const meta = [
+                                task.assignedAgent || 'unassigned',
+                                task.lastRunAt ? relativeTime(task.lastRunAt) : '',
+                              ]
+                              return (
+                                <ListRow
+                                  key={task.id}
+                                  data-task-row=""
+                                  data-task-id={task.id}
+                                  selected={selectedTaskId === task.id}
+                                  onOpen={() => setSelectedTaskId(task.id)}
+                                  leading={
+                                    <span
+                                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${TASK_STATUS_DOT[task.status] ?? 'bg-app-muted'}`}
+                                    />
+                                  }
+                                  title={taskTitle(task)}
+                                  subtitle={group.id === 'attention' ? taskReason(task) : undefined}
+                                  meta={meta.filter(Boolean).join(' · ')}
+                                  trailing={
+                                    <>
+                                      {group.id !== 'done' && (
+                                        <span className="text-xs text-app-muted">
+                                          {taskStatusLabel(task.status)}
+                                        </span>
+                                      )}
+                                      {onRunTask && isTaskRunnable(task, tasks) && (
+                                        <Button
+                                          variant="ghost"
+                                          size="compact"
+                                          onClick={() => onRunTask(task.id)}
+                                          disabled={taskRunBusy}
+                                          aria-disabled={taskRunBusy}
+                                          aria-label={`Run ${task.id}`}
+                                        >
+                                          {task.status === 'paused' ||
+                                          task.status === 'failed_permanent'
+                                            ? 'Resume'
+                                            : 'Run'}
+                                        </Button>
+                                      )}
+                                    </>
+                                  }
                                 />
-                              }
-                              id={task.id}
-                              title={taskTitle(task)}
-                              meta={[task.assignedAgent || 'unassigned', time]
-                                .filter(Boolean)
-                                .join(' · ')}
-                              trailing={
-                                <>
-                                  {onRunTask && isTaskRunnable(task, tasks) && (
-                                    <Button
-                                      variant="ghost"
-                                      size="compact"
-                                      onClick={() => onRunTask(task.id)}
-                                      disabled={taskRunBusy}
-                                      aria-disabled={taskRunBusy}
-                                      aria-label={`Run ${task.id}`}
-                                    >
-                                      {task.status === 'paused' ||
-                                      task.status === 'failed_permanent'
-                                        ? 'Resume'
-                                        : 'Run'}
-                                    </Button>
-                                  )}
-                                  <span className="text-xs text-app-muted">
-                                    {statusLabel(task.status)}
-                                  </span>
-                                </>
-                              }
-                            />
-                          )
-                        })}
-                      </div>
+                              )
+                            })}
+                            {visible.length < group.tasks.length && (
+                              <Button
+                                variant="ghost"
+                                size="compact"
+                                onClick={() => setShowAllDone(true)}
+                              >
+                                Show all ({group.tasks.length})
+                              </Button>
+                            )}
+                          </section>
+                        )
+                      })
                     )}
                     {selectedTask && (
                       <TaskDetailPanel
@@ -4534,8 +4563,17 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         run={runs.find((run) => run.id === selectedTask.runId)}
                         maxAttempts={TASK_MAX_ATTEMPTS}
                         busy={taskRunBusy}
-                        onResume={onRunTask ? () => onRunTask(selectedTask.id) : undefined}
+                        onRun={
+                          onRunTask && isTaskRunnable(selectedTask, tasks)
+                            ? () => onRunTask(selectedTask.id)
+                            : undefined
+                        }
                         onClose={() => setSelectedTaskId(null)}
+                        onViewRun={(run) => {
+                          setSelectedTaskId(null)
+                          setEvidenceRun(run)
+                          setActiveProjectTab('runs')
+                        }}
                       />
                     )}
                   </div>
@@ -4543,7 +4581,16 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
 
                 {/* TAB: Runs */}
                 {activeProjectTab === 'runs' && (
-                  <RunsEvidenceView runs={runs} initialRunId={initialRunId} />
+                  <RunsEvidenceView
+                    runs={
+                      evidenceRun && !runs.some((run) => run.id === evidenceRun.id)
+                        ? [...runs, evidenceRun]
+                        : runs
+                    }
+                    error={runsError}
+                    tasks={tasks}
+                    initialRunId={evidenceRun?.id ?? initialRunId}
+                  />
                 )}
 
                 {/* TAB: Graph */}

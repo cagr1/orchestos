@@ -5,8 +5,8 @@ y git. El arranque (`bun run next`) carga solo Rumbo, Orden y Decisiones, hasta 
 Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`. Versión anterior: `docs/done/next-hasta-2026-12-28.md`.
 
 ## Rumbo
-**SIGUE: bloque PUL (Carlos, 12-30, GO), antes que CUPO, en este orden: PUL.4** (spec listo en `docs/specs/PUL.4.md`), PUL.5, PUL.6, PUL.8.
-Cerrado 12-30: PUL.1 (`ad6fda67`), PUL.2 (`ba1a3e7a`), PUL.3 (`6485968a`), PUL.7 (`0ef4dda7`), PUL.9. Carlos da su veredicto visual al final de todo y traerá detalles de Settings; "deja todo pulido".
+**SIGUE: bloque PUL (Carlos, 12-30, GO), antes que CUPO, en este orden: PUL.5**, PUL.6, PUL.8.
+Cerrado 12-30: PUL.1 (`ad6fda67`), PUL.2 (`ba1a3e7a`), PUL.3 (`6485968a`), PUL.7 (`0ef4dda7`), PUL.9 (`87b4eb68`), PUL.4. Carlos da su veredicto visual al final de todo y traerá detalles de Settings; "deja todo pulido".
 Criterios: `rileycx/better-microcopy`, `gwevans/skills` (deslop-ui) y `heydamir/unslop`, leídos completos; resumen en `git show 6485968a^:docs/specs/PUL.3.md`. Origen:
 `~/Projects/MemoriesMD/outputs/2026-12-30-orchestos-revision-visual.md`. Capturar cada vista en oscuro y claro antes de cerrar. El 4242 de Carlos está sin actualizar.
 **Después, en la Mac: CUPO.1.9.10 y CUPO.1.9.11**, lo que enseñó la primera tarea del ERP (Carlos, 12-29: lo general se resuelve allí; "ya no quiero hacer páginas web"). En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODUCT.md`.

@@ -526,6 +526,7 @@ export default function App() {
   const [runningTaskId, setRunningTaskId] = useState<string | null>(null)
   const [evidenceRunId, setEvidenceRunId] = useState<string | undefined>()
   const [runs, setRuns] = useState<RunItem[]>([])
+  const [runsError, setRunsError] = useState<string | null>(null)
   const [projectContext, setProjectContext] = useState<ProjectContext | null>(null)
   const [specs, setSpecs] = useState<SpecItem[]>([])
   const [instincts, setInstincts] = useState<InstinctItem[]>([])
@@ -1467,6 +1468,7 @@ export default function App() {
   }, [projects, reloadHistory])
 
   useEffect(() => {
+    setRunsError(null)
     if (!currentProjectId) {
       setRuns([])
       return
@@ -1476,8 +1478,10 @@ export default function App() {
       .then((loaded) => {
         if (!disposed) setRuns(loaded)
       })
-      .catch(() => {
-        if (!disposed) setRuns([])
+      .catch((error: unknown) => {
+        if (disposed) return
+        setRuns([])
+        setRunsError(error instanceof Error ? error.message : String(error))
       })
     return () => {
       disposed = true
@@ -3623,6 +3627,7 @@ export default function App() {
                         : undefined
                     }
                     runs={runs}
+                    runsError={runsError}
                     projectContext={projectContext}
                     specs={specs}
                     memories={memories}

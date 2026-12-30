@@ -14,6 +14,7 @@ import {
 import { Tooltip } from '@/components/ui/tooltip'
 import { failureKindLabels } from '@/lib/failureKind'
 import { roleColor, roleColorVar } from '@/lib/roleColors'
+import { taskReason } from '@/lib/taskReason'
 import { cn } from '@/lib/utils'
 import type { RunItem } from '@/types/orchestos'
 import { StatusBadge } from '../common/StatusBadge'
@@ -210,6 +211,13 @@ export function TaskCard({
         : undefined
   // Sin una frase llana, una tarea en pausa conserva su motivo en una línea.
   const visibleReason = sentence ? undefined : pauseReason
+  const motive =
+    (card.state === 'failed' && !interrupted) || card.state === 'paused'
+      ? taskReason({
+          retryReason:
+            card.retryReason || diagnosis?.cause || (repeated ? pauseReason : last?.summary),
+        })
+      : ''
   const redundantError = !!visibleReason && !!error?.replace(/\s+/g, ' ').includes(visibleReason)
   const rawCause = diagnosis?.cause?.replaceAll('unknown/unknown', '').trim()
   const report =
@@ -438,7 +446,22 @@ export function TaskCard({
         {interrupted && (
           <p className="text-xs text-app-muted">The task runner stopped before it finished</p>
         )}
-        {visibleReason && <p className="truncate text-xs text-app-muted">{visibleReason}</p>}
+        {motive && motive !== sentence && (
+          <p data-task-reason className="break-words text-xs text-app-muted">
+            {motive}
+          </p>
+        )}
+        {evidenceRunId && onViewEvidence && (
+          <Button
+            variant="ghost"
+            size="compact"
+            className="-ml-3 self-start"
+            disabled={busy}
+            onClick={() => onViewEvidence(evidenceRunId)}
+          >
+            View evidence
+          </Button>
+        )}
         {notes.length > 0 && (
           <p data-task-note className="whitespace-pre-line text-xs text-app-muted">
             {notes.join('\n')}
@@ -568,7 +591,7 @@ export function TaskCard({
               <ThreadMarkdown text={report} streaming={false} />
             ))}
           {pauseReason &&
-            !visibleReason &&
+            pauseReason !== motive &&
             !rawCause?.replace(/\s+/g, ' ').includes(pauseReason) &&
             !report && <p className="whitespace-pre-wrap break-words">{pauseReason}</p>}
           {failure?.cause &&
@@ -612,11 +635,6 @@ export function TaskCard({
             </div>
           )}
           {executorNotice && <p>{executorNotice}</p>}
-          {evidenceRunId && onViewEvidence && (
-            <Button variant="ghost" disabled={busy} onClick={() => onViewEvidence(evidenceRunId)}>
-              View evidence
-            </Button>
-          )}
           {earlier.length > 0 && (
             <ThinkingSteps defaultOpen={false} className="-mx-3" data-task-earlier>
               <ThinkingStepsHeader>

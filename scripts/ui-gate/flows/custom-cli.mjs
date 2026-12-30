@@ -187,7 +187,7 @@ export default async function customCli({
     JSON.stringify(result?.fileDiffs),
   )
   await page.getByRole('button', { name: 'Runs', exact: true }).click()
-  const row = page.locator('tr').filter({ hasText: 'gate-custom-cli' }).first()
+  const row = page.locator('tr[data-task-id="gate-custom-cli"]').first()
   await step(
     'unknown cost visible in run row',
     await visible(row.getByTitle('Unknown cost'), 30_000),

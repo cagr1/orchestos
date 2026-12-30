@@ -199,9 +199,9 @@ export default async function qaNegative({ page, api, step, shot, visible, clean
     'project settings heading visible',
   )
 
-  const runButton = page.getByRole('button', { name: 'Run Next Task', exact: true })
+  const runButton = page.getByRole('button', { name: 'Run next task', exact: true })
   const enabled = await waitForEnabled(runButton)
-  await step('Run Next Task enabled', enabled, 'task is runnable')
+  await step('Run next task enabled', enabled, 'task is runnable')
   if (!enabled) return
 
   let prior = await taskAndRun(api, project.id, 'gate-qa-ok')
@@ -342,7 +342,7 @@ export default async function qaNegative({ page, api, step, shot, visible, clean
     wroteIncorrect,
     wroteIncorrect
       ? JSON.stringify(badDiffs)
-      : `premisa no cumplida: el ejecutor no escribió ROJO; ${JSON.stringify(badDiffs)}`,
+      : `premisa no cumplida: el ejecutor no escribió ROJO; ${JSON.stringify({ badDiffs, task: rejected.task, run: rejected.run })}`,
   )
   if (!wroteIncorrect) return
   const checks = rejected.run?.checks ?? []
@@ -397,10 +397,7 @@ export default async function qaNegative({ page, api, step, shot, visible, clean
   )
 
   await page.getByRole('button', { name: 'Runs', exact: true }).click()
-  let runRow = page
-    .locator('tr')
-    .filter({ hasText: 'gate-qa-bad' })
-    .filter({ has: page.getByText(rejected.run.id, { exact: true }) })
+  let runRow = page.locator(`tr[data-run-id="${rejected.run.id}"]`)
   await step('rejected run visible', await visible(runRow), rejected.run.id)
   if (!(await runRow.isVisible())) return
   await runRow.click()
@@ -414,9 +411,7 @@ export default async function qaNegative({ page, api, step, shot, visible, clean
   const replyExcerpt = executorReply.replace(/\s+/g, ' ').trim().slice(0, 30)
   await step(
     'executor reply visible in Contract tab',
-    (await visible(
-      page.getByText('Lo que reporta el ejecutor (no verificado)', { exact: true }),
-    )) &&
+    (await visible(page.getByText("Agent's report (unverified)", { exact: true }))) &&
       replyExcerpt.length > 0 &&
       (await visible(page.getByText(replyExcerpt, { exact: false }).first())),
     JSON.stringify({ excerpt: replyExcerpt }),
@@ -453,7 +448,7 @@ export default async function qaNegative({ page, api, step, shot, visible, clean
   await page.waitForTimeout(300)
   await shot('qa-negative-rejected')
   await page.getByRole('button', { name: 'Back to Runs', exact: true }).click()
-  runRow = page.locator('tr').filter({ hasText: 'gate-qa-ok' }).first()
+  runRow = page.locator('tr[data-task-id="gate-qa-ok"]').first()
   await step('control run visible', await visible(runRow), 'gate-qa-ok appears in Runs')
   if (!(await runRow.isVisible())) return
   await runRow.click()

@@ -32,3 +32,10 @@
   Gate en vivo: Claude Code real, tres turnos reanudados suman 0,00036 USD, igual al total del CLI. Revisión de gpt-6.2-sol: un hallazgo (reintento por inactividad), corregido
   con test. No toca la interfaz ni el navegador. Lo ya guardado: PUL.9.1 — `docs/done/evidence/PUL.9-live.json`
   Sin delegación: fix chico del cerebro, revisado por qa de otro proveedor
+
+- [x] **PUL.4 — Tasks y Runs: primero lo que pide atención.** Orden por atención, motivo y acción en la fila, IDs en el detalle; incluye la tarjeta de tarea pausada. Requiere PUL.2.
+  Gate en vivo: navegador real con las tareas y runs de este repo en una copia, oscuro y claro. Flujos: tasks 43/43, project-tabs 40/40, runs-graph 16/16, custom-cli 14/14,
+  task-repeated 11/11 y task-stop 4/4. Revisión de gpt-6.2-sol: seis hallazgos, cinco corregidos; el sexto (Run sin rol Executor) ya lo resuelve el aviso del servidor.
+  Sin probar: restart-mid-run (solo se actualizó cómo busca la fila). qa-negative falla igual en la versión anterior y model-routing ya fallaba: PUL.8
+  — `docs/done/evidence/PUL.4-live.json`
+  Ejecutado por: claude-sonnet-5-6 y claude-opus-5-6 · Spec: docs/specs/PUL.4.md

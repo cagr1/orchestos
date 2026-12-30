@@ -1,7 +1,8 @@
 import {
-  Activity,
   Bot,
+  Check,
   Clock,
+  Copy,
   Cpu,
   FileOutput,
   GitBranch,
@@ -16,11 +17,12 @@ import { motion, useReducedMotion } from 'motion/react'
 import { type ReactNode, useEffect, useLayoutEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { spring } from '@/lib/springs'
+import { taskReason } from '@/lib/taskReason'
 import { removeEscapeScenario } from '../../api/chat'
 import { getRun } from '../../api/runs'
 import type { RunItem, TaskItem } from '../../types/orchestos'
-import { statusLabel } from '../common/StatusBadge'
 import { RunScreenshots } from '../runs/RunScreenshots'
+import { resumeNote, taskStatusLabel } from './task-list'
 
 export const TASK_STATUS_DOT: Record<string, string> = {
   done: 'bg-app-success',
@@ -204,7 +206,8 @@ export function TaskDetailPanel({
   run,
   maxAttempts,
   onClose,
-  onResume,
+  onRun,
+  onViewRun,
   busy,
 }: {
   task: TaskItem
@@ -212,10 +215,12 @@ export function TaskDetailPanel({
   run?: RunItem
   maxAttempts: number
   onClose: () => void
-  onResume?: () => void
+  onRun?: () => void
+  onViewRun?: (run: RunItem) => void
   busy?: boolean
 }) {
   const reduceMotion = useReducedMotion() ?? false
+  const [copied, setCopied] = useState(false)
   const [loadedRun, setLoadedRun] = useState<RunItem>()
   const runId = task.runId
   useEffect(() => {
@@ -258,6 +263,16 @@ export function TaskDetailPanel({
     latestRun?.qaEvaluation.map(({ criterion, note }) => [criterion, note]),
   )
 
+  const explains = ['failed', 'failed_permanent', 'paused', 'blocked', 'pending'].includes(
+    task.status,
+  )
+  const reason = explains ? taskReason(task) : ''
+  const resumes =
+    task.status === 'paused' ||
+    task.status === 'failed_permanent' ||
+    task.retryReason === 'Interrupted: the task runner stopped before the task finished.'
+  const note = onRun ? resumeNote(task.resume) : undefined
+
   return (
     <motion.aside
       data-ff
@@ -269,7 +284,19 @@ export function TaskDetailPanel({
       className="fixed bottom-7 right-0 top-11 z-30 flex w-[min(620px,55vw)] flex-col overflow-y-auto border-l border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)] bg-app-surface shadow-[-18px_0_40px_-24px_rgba(0,0,0,0.25)]"
     >
       <div className="flex items-center justify-between gap-2 px-5 pt-4">
-        <span className="truncate font-mono text-[11px] text-app-muted">{task.id}</span>
+        <div className="flex min-w-0 items-center gap-1">
+          <span className="truncate font-mono text-[11px] text-app-muted">{task.id}</span>
+          <Button
+            variant="ghost"
+            size="icon-compact"
+            aria-label="Copy task id"
+            onClick={() => {
+              void navigator.clipboard.writeText(task.id).then(() => setCopied(true))
+            }}
+          >
+            {copied ? <Check /> : <Copy />}
+          </Button>
+        </div>
         <Button
           variant="ghost"
           size="icon-compact"
@@ -281,15 +308,41 @@ export function TaskDetailPanel({
       </div>
       <div className="space-y-5 px-5 pb-6 pt-2">
         <h2 className="text-xl font-semibold text-app">{title}</h2>
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-[13px] text-app">
+            <span
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${TASK_STATUS_DOT[task.status] ?? 'bg-app-muted'}`}
+            />
+            {taskStatusLabel(task.status)}
+          </div>
+          {reason ? (
+            <p className="break-words text-[13px] text-app-muted">{reason}</p>
+          ) : ['failed', 'failed_permanent'].includes(task.status) ? (
+            <p className="text-xs text-app-warning">No reason was recorded</p>
+          ) : null}
+        </div>
+        {onRun || (task.runId && onViewRun) ? (
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              {onRun ? (
+                <Button variant="primary" leadingIcon={RotateCw} disabled={busy} onClick={onRun}>
+                  {resumes ? 'Resume' : 'Run'}
+                </Button>
+              ) : null}
+              {task.runId && onViewRun ? (
+                <Button
+                  variant="ghost"
+                  disabled={!latestRun}
+                  onClick={() => latestRun && onViewRun(latestRun)}
+                >
+                  View run
+                </Button>
+              ) : null}
+            </div>
+            {note ? <p className="text-xs text-app-muted">{note}</p> : null}
+          </div>
+        ) : null}
         <div>
-          <Property icon={Activity} label="Status">
-            <span className="inline-flex items-center gap-2">
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${TASK_STATUS_DOT[task.status] ?? 'bg-app-muted'}`}
-              />
-              {statusLabel(task.status)}
-            </span>
-          </Property>
           <Property icon={Bot} label="Agent">
             {task.assignedAgent || 'unassigned'}
           </Property>
@@ -329,30 +382,6 @@ export function TaskDetailPanel({
             </Property>
           ) : null}
         </div>
-        {(task.status === 'paused' ||
-          task.status === 'failed_permanent' ||
-          (task.status === 'failed' &&
-            task.retryReason ===
-              'Interrupted: the task runner stopped before the task finished.')) &&
-        onResume ? (
-          <div className="flex items-center gap-2 pt-1">
-            <Button variant="primary" leadingIcon={RotateCw} disabled={busy} onClick={onResume}>
-              Resume
-            </Button>
-          </div>
-        ) : null}
-        {task.status === 'paused' && task.retryReason ? (
-          <p className="truncate text-xs text-app-muted">{task.retryReason.replace(/\s+/g, ' ')}</p>
-        ) : ['failed', 'failed_permanent', 'pending'].includes(task.status) && task.retryReason ? (
-          <p className="whitespace-pre-wrap font-mono text-xs text-app-error">
-            {(task.retryCount ?? 0) > 0
-              ? `Attempt ${task.retryCount}/${maxAttempts} failed: `
-              : 'Failed: '}
-            {task.retryReason}
-          </p>
-        ) : ['failed', 'failed_permanent'].includes(task.status) ? (
-          <p className="text-xs text-app-warning">No hay registro de por qué falló</p>
-        ) : null}
         {showDescription ? (
           <section>
             <h3 className="mb-1 text-[12.5px] text-app-muted">Description</h3>
@@ -389,6 +418,14 @@ export function TaskDetailPanel({
           <DeadClicks clicks={latestRun.deadClicks} shots={shots.owned} />
         ) : null}
         <RunScreenshots screenshots={shots.rest} />
+        {explains && task.retryReason && task.retryReason.trim() !== reason ? (
+          <details data-task-raw>
+            <summary className="cursor-pointer text-xs text-app-muted">Raw output</summary>
+            <pre className="mt-2 whitespace-pre-wrap break-words font-mono text-xs text-app">
+              {task.retryReason}
+            </pre>
+          </details>
+        ) : null}
       </div>
     </motion.aside>
   )

@@ -124,9 +124,9 @@ export default async function runsGraph({ page, api, step, note, shot, visible, 
     `gitBranch=${gitState.data?.gitBranch}, isCleanWorktree=${gitState.data?.isCleanWorktree}`,
   )
 
-  const runButton = page.getByRole('button', { name: 'Run Next Task', exact: true })
+  const runButton = page.getByRole('button', { name: 'Run next task', exact: true })
   const taskBecameRunnable = await waitForEnabled(runButton)
-  await step('Run Next Task enabled', taskBecameRunnable, 'task is runnable')
+  await step('Run next task enabled', taskBecameRunnable, 'task is runnable')
   if (!taskBecameRunnable) return
   let task = (
     await api('/api/tasks', { headers: { 'x-orchestos-project-id': project.id } })
@@ -198,12 +198,12 @@ export default async function runsGraph({ page, api, step, note, shot, visible, 
   )
 
   await page.getByRole('button', { name: 'Runs', exact: true }).click()
-  const runRow = page.locator('tr').filter({ hasText: 'gate-runs-task' }).first()
+  const runRow = page.locator('tr[data-task-id="gate-runs-task"]').first()
   await step('real run visible', await visible(runRow), 'task run appears in Runs')
   if (await runRow.isVisible()) await runRow.click()
   await step(
     'run detail lists README.md output',
-    await visible(page.getByText('README.md', { exact: true })),
+    await visible(page.getByText('README.md', { exact: true }).filter({ visible: true })),
     'README.md output',
   )
   await page.getByRole('button', { name: 'QA Assertions', exact: true }).click()

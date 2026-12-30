@@ -57,8 +57,13 @@ interface RunRow {
   createdAt: string
 }
 
+/** Runs más recientes que pide la vista; con esta cuenta puede haber más. */
+export const RUNS_PAGE = 50
+
 async function listRunRows(projectId: string): Promise<RunRow[]> {
-  const response = await fetch('/api/runs', { headers: { 'x-orchestos-project-id': projectId } })
+  const response = await fetch(`/api/runs?limit=${RUNS_PAGE}`, {
+    headers: { 'x-orchestos-project-id': projectId },
+  })
   if (!response.ok) throw new Error(`Request failed (${response.status})`)
   return response.json() as Promise<RunRow[]>
 }

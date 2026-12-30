@@ -42,6 +42,13 @@ async function waitForTaskYamlState(cwd, taskId, expectedStatus) {
   }
 }
 
+// Sin salida cruda, el motivo ya se ve entero.
+async function openRawOutput(page) {
+  await page.locator('[data-task-detail]').waitFor()
+  const raw = page.locator('[data-task-raw] > summary')
+  if (await raw.count()) await raw.click()
+}
+
 async function tasksFor(api, projectId) {
   const response = await api('/api/tasks', {
     headers: { 'x-orchestos-project-id': projectId },
@@ -352,7 +359,7 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
   for (const taskId of taskIds) {
     await step(
       `task id ${taskId} visible`,
-      await visible(page.getByText(taskId, { exact: true })),
+      await visible(page.locator(`[data-task-row][data-task-id="${taskId}"]`)),
       'real tasks.yaml id',
     )
   }
@@ -373,7 +380,7 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
     'task created without model shows the Executor role agent and model',
     await visible(
       page
-        .locator('[data-task-row]', { has: page.getByText('gate-role-task', { exact: true }) })
+        .locator('[data-task-row][data-task-id="gate-role-task"]')
         .getByText(roleLabel, { exact: true }),
     ),
     `expected=${roleLabel} from fixture orchestos.config.yaml`,
@@ -399,9 +406,9 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
     'button count=0',
   )
 
-  const runButton = page.getByRole('button', { name: 'Run Next Task', exact: true })
+  const runButton = page.getByRole('button', { name: 'Run next task', exact: true })
   await step(
-    'Run Next Task enabled',
+    'Run next task enabled',
     await runButton.isEnabled(),
     'first task has no unfinished dependency',
   )
@@ -410,7 +417,7 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
   )
   if (await runButton.isEnabled()) await runButton.click()
   await step(
-    'Run Next Task disabled while running',
+    'Run next task disabled while running',
     await runButton.isDisabled(),
     'running task prevents a second run',
   )
@@ -447,27 +454,27 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
     finished = await waitForTaskFinished(api, project.id, 'gate-first-task', retryBefore)
   }
   const visibleStatus = finished?.status ?? 'missing'
-  const statusLabel =
-    visibleStatus === 'running'
-      ? 'RUNNING'
-      : visibleStatus === 'done'
-        ? 'DONE'
-        : visibleStatus === 'failed' ||
-            visibleStatus === 'failed_permanent' ||
-            visibleStatus === 'paused'
-          ? 'FAIL'
-          : 'PENDING'
+  // El grupo Done ya dice el estado: la fila no lo repite.
+  const statusLabel = {
+    running: 'Running',
+    failed: 'Failed',
+    failed_permanent: 'Failed',
+    paused: 'Paused',
+    pending: 'Pending',
+  }[visibleStatus]
+  const firstRow = '[data-task-row][data-task-id="gate-first-task"]'
   await step(
-    'final status badge is visible without reload',
+    'final status is visible without reload',
     await visible(
-      page
-        .locator('[data-task-row]', { has: page.getByText('gate-first-task', { exact: true }) })
-        .getByText(statusLabel, { exact: true }),
+      statusLabel
+        ? page.locator(firstRow).getByText(statusLabel, { exact: true })
+        : page.locator(`[data-task-group="done"] ${firstRow}`),
     ),
-    `StatusBadge text=${statusLabel}`,
+    `status text=${statusLabel ?? 'Done group'}`,
   )
   if (visibleStatus === 'pending' && finished?.retryReason) {
     await page.locator('[data-task-row][data-task-id="gate-first-task"]').click()
+    await openRawOutput(page)
     await step(
       'retry reason is visible in the task tab',
       await visible(
@@ -507,11 +514,11 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
       throw new Error(`done Codex run has no executor reply: ${JSON.stringify(completedRun)}`)
     }
     await page.getByRole('button', { name: 'Runs', exact: true }).click()
-    await page.locator('tr').filter({ hasText: 'gate-first-task' }).first().click()
+    await page.locator('tr[data-task-id="gate-first-task"]').first().click()
     await page.getByRole('button', { name: 'Contract', exact: true }).click()
     await step(
       'completed Codex run Contract shows the unverified executor report',
-      await visible(page.getByText('Lo que reporta el ejecutor (no verificado)', { exact: true })),
+      await visible(page.getByText("Agent's report (unverified)", { exact: true })),
       `executorReply=${completedRun.executorReply}`,
     )
     await shot('trust4-done-executor-reply')
@@ -623,39 +630,20 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
     'task rows flat',
     rowHeights.length > 0 &&
       rowHeights.every(
-        (row) => Math.abs(row.height - 40) <= 1 && row.borderTop === '0px' && row.shadow === 'none',
+        (row) =>
+          row.height >= 39 && row.height <= 52 && row.borderTop === '0px' && row.shadow === 'none',
       ),
     JSON.stringify(rowHeights),
   )
-  const listHeader = page.locator('[data-tasks-tab] [data-list-header]')
-  const headerFacts = await listHeader.evaluate((header) => {
-    const row = document.querySelector('[data-tasks-tab] [data-task-row]')
-    const columns = ['id', 'title', 'meta', 'status']
-    const headerCells = Object.fromEntries(
-      columns.map((column) => {
-        const rect = header.querySelector(`[data-col="${column}"]`)?.getBoundingClientRect()
-        return [column, rect ? { left: rect.left, right: rect.right } : null]
-      }),
-    )
-    const rowCells = Object.fromEntries(
-      columns.map((column) => {
-        const rect = row?.querySelector(`[data-col="${column}"]`)?.getBoundingClientRect()
-        return [column, rect ? { left: rect.left, right: rect.right } : null]
-      }),
-    )
-    return { text: header.textContent?.replace(/\s+/g, ' ').trim(), headerCells, rowCells }
-  })
-  const headerAligned =
-    ['ID', 'Task', 'Agent', 'Status'].every((label) => headerFacts.text?.includes(label)) &&
-    ['id', 'title', 'meta'].every((column) => {
-      const head = headerFacts.headerCells[column]
-      const row = headerFacts.rowCells[column]
-      return head && row && Math.abs(head.left - row.left) <= 1
-    }) &&
-    headerFacts.headerCells.status &&
-    headerFacts.rowCells.status &&
-    Math.abs(headerFacts.headerCells.status.right - headerFacts.rowCells.status.right) <= 1
-  await step('task list header aligned', Boolean(headerAligned), JSON.stringify(headerFacts))
+  const groups = await page
+    .locator('[data-tasks-tab] [data-task-group]')
+    .evaluateAll((sections) => sections.map((section) => section.getAttribute('data-task-group')))
+  const order = ['attention', 'progress', 'done']
+  await step(
+    'task groups in order',
+    groups.length > 0 && groups.join() === order.filter((group) => groups.includes(group)).join(),
+    JSON.stringify(groups),
+  )
   const paletteHits = await page.locator('[data-tasks-tab]').evaluate((root, palette) => {
     const re = new RegExp(palette)
     return [root, ...root.querySelectorAll('*')]
@@ -788,7 +776,7 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
     JSON.stringify(roleRun),
   )
   await page.getByRole('button', { name: 'Runs', exact: true }).click()
-  const roleRunRow = page.locator('tr').filter({ hasText: 'gate-role-task' }).first()
+  const roleRunRow = page.locator('tr[data-task-id="gate-role-task"]').first()
   await step(
     'unverified task has warning badge and no QA pass',
     (await visible(roleRunRow.getByText('Unverified', { exact: true }))) &&
@@ -846,6 +834,7 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
   )
   if (!checkRan) return
   await page.locator('[data-task-row][data-task-id="gate-check-failure"]').click()
+  await openRawOutput(page)
   await step(
     'check stderr visible in task failure reason',
     await visible(page.locator('[data-task-detail]').getByText('TRUST1-MARKER', { exact: false })),
@@ -854,7 +843,7 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
   await shot('trust1-task-failure')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Runs', exact: true }).click()
-  await page.locator('tr').filter({ hasText: 'gate-check-failure' }).first().click()
+  await page.locator('tr[data-task-id="gate-check-failure"]').first().click()
   await page.getByRole('button', { name: 'QA Assertions', exact: true }).click()
   await step(
     'check stderr visible under failed check in Runs',

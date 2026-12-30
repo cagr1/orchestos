@@ -313,7 +313,7 @@ export default async function restartMidRun({
     await page.getByRole('button', { name: 'Runs', exact: true }).click()
     await step(
       'A: Runs lists the run of that task',
-      await visible(page.locator('tr').filter({ hasText: 'gate-restart-a' }), 15_000),
+      await visible(page.locator('tr[data-task-id="gate-restart-a"]'), 15_000),
       'row gate-restart-a in Runs',
     )
     await page.getByRole('button', { name: 'Back to app', exact: true }).click()
