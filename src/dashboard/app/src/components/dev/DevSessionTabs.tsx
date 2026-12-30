@@ -12,7 +12,7 @@ import { FileIcon } from '../ui/file-icon'
 import { devWorkTabId } from './dev-browser'
 import type { OpenPathRequest } from './file-tabs'
 import { devSessionAction } from './new-session-agent'
-import type { SessionTabs } from './session-tabs'
+import { type SessionTabs, stripTabs } from './session-tabs'
 
 export function DevSessionTabs({
   agents,
@@ -142,7 +142,7 @@ export function DevSessionTabs({
         style={{ maskImage: fade, WebkitMaskImage: fade }}
         className={`flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center`}
       >
-        {state.tabs.map((tab) => {
+        {stripTabs(state).map((tab) => {
           const selected = state.activeId === tab.id
           const session =
             tab.type === 'session' ? agents.find((agent) => agent.id === tab.id) : null
@@ -158,7 +158,8 @@ export function DevSessionTabs({
                     : (session?.name ?? 'Session')
           const indicator =
             tab.type === 'session' ? agentIndicator(tab.id, session?.status, agentStatuses) : 'idle'
-          const tooltip = tab.type === 'file' || tab.type === 'diff' ? tab.path : title
+          const fixed = tab.type === 'work'
+          const tooltip = fixed ? '' : tab.type === 'file' || tab.type === 'diff' ? tab.path : title
           const label = (
             <span
               className={`min-w-0 flex-1 truncate ${indicator === 'done' ? 'font-medium' : ''}`}
@@ -185,7 +186,7 @@ export function DevSessionTabs({
                 if (tab.type === 'file' || tab.type === 'diff')
                   onPin({ kind: tab.type, path: tab.path, pin: true })
               }}
-              className={`flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 pr-8 text-left text-xs whitespace-nowrap ${(tab.type === 'file' || tab.type === 'diff') && !tab.pinned ? 'italic' : ''}`}
+              className={`flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 ${fixed ? '' : 'pr-8'} text-left text-xs whitespace-nowrap ${(tab.type === 'file' || tab.type === 'diff') && !tab.pinned ? 'italic' : ''}`}
             >
               {tab.type === 'work' ? (
                 <Briefcase size={14} />
@@ -220,7 +221,7 @@ export function DevSessionTabs({
           return (
             <div
               key={tab.id}
-              className={`group relative flex w-56 min-w-32 shrink items-center rounded-lg ${headerSlot ? 'h-8' : ''} ${selected ? selectedStyle : indicator === 'done' ? 'bg-app-accent/10 text-app hover:bg-app-accent/20' : inactiveStyle}`}
+              className={`group relative flex ${fixed ? 'shrink-0' : 'w-56 min-w-32 shrink'} items-center rounded-lg ${headerSlot ? 'h-8' : ''} ${selected ? selectedStyle : indicator === 'done' ? 'bg-app-accent/10 text-app hover:bg-app-accent/20' : inactiveStyle}`}
             >
               {tooltip && indicator === 'idle' ? (
                 <Tooltip content={tooltip}>{button}</Tooltip>
@@ -235,20 +236,22 @@ export function DevSessionTabs({
                   ●
                 </span>
               )}
-              <button
-                type="button"
-                aria-label={
-                  tab.type === 'diff'
-                    ? `Close diff tab ${tab.path}`
-                    : tab.type === 'file'
-                      ? `Close file tab ${tab.path}`
-                      : `Close tab ${title}`
-                }
-                onClick={() => onClose(tab.id)}
-                className="absolute right-1 rounded-control p-1 text-app-muted opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-app-hover hover:text-app focus:opacity-100"
-              >
-                <X size={12} />
-              </button>
+              {!fixed && (
+                <button
+                  type="button"
+                  aria-label={
+                    tab.type === 'diff'
+                      ? `Close diff tab ${tab.path}`
+                      : tab.type === 'file'
+                        ? `Close file tab ${tab.path}`
+                        : `Close tab ${title}`
+                  }
+                  onClick={() => onClose(tab.id)}
+                  className="absolute right-1 rounded-control p-1 text-app-muted opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-app-hover hover:text-app focus:opacity-100"
+                >
+                  <X size={12} />
+                </button>
+              )}
             </div>
           )
         })}

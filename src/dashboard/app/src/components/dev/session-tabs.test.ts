@@ -10,6 +10,7 @@ import {
   persistedDevTabs,
   refreshSessionTabs,
   restoreSessionTabs,
+  stripTabs,
   visibleSessionTabs,
 } from './session-tabs'
 
@@ -96,7 +97,7 @@ describe('Work tab', () => {
     const first = openWorkTab(openSessionTab(emptySessionTabs(), 'a'), 'runs')
     const again = openWorkTab({ ...first, activeId: 'a' })
     expect(again).toEqual(first)
-    expect(openWorkTab(again, 'plan').tabs.at(-1)).toEqual({
+    expect(openWorkTab(again, 'plan').tabs[0]).toEqual({
       type: 'work',
       id: 'work',
       view: 'plan',
@@ -108,6 +109,12 @@ describe('Work tab', () => {
     expect(restoreSessionTabs(persistedDevTabs(state), ['a'], 'a')).toEqual(state)
     const unknown = { tabs: [{ type: 'work', id: 'work', view: 'board' }], activeId: 'work' }
     expect(restoreSessionTabs(unknown, ['a'])).toEqual(openWorkTab(emptySessionTabs(), 'tasks'))
+  })
+  test('the strip always shows it first, opened or not', () => {
+    const closed = openSessionTab(emptySessionTabs(), 'a')
+    expect(stripTabs(closed).map(({ id }) => id)).toEqual(['work', 'a'])
+    expect(stripTabs(openWorkTab(closed, 'runs'))[0]).toMatchObject({ view: 'runs' })
+    expect(stripTabs(openWorkTab(closed))).toHaveLength(2)
   })
   test('stays visible without code tools', () => {
     const state = openWorkTab(openFileTab(emptySessionTabs(), 'a.ts', true))

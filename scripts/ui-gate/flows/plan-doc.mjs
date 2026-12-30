@@ -56,6 +56,14 @@ export default async function planDoc({ page, api, step, visible, cleanup, conso
 
   await page.reload({ waitUntil: 'domcontentloaded' })
 
+  await page.getByRole('button', { name: 'Dev', exact: true }).click()
+  await page.getByRole('button', { name: basename(emptyRoot), exact: true }).click()
+  await page.locator('[data-work-dev-tab]').click()
+  await step(
+    'Work tab is in Dev without opening it from the menu',
+    await visible(page.locator('[data-work-view]')),
+    'fixed first tab',
+  )
   await openWork(page, basename(emptyRoot), 'tasks')
   await step(
     'Work Tasks empty state says the orchestrator creates tasks',

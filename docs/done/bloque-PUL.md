@@ -57,5 +57,6 @@
   Gate en vivo: navegador real con las tareas y runs de este repo en una copia, oscuro y claro. Flujos: tasks 42/42, plan-doc 12/12, runs-graph 14/14, shell-look 76/76, custom-cli 14/14,
   project-tabs 25/25, keybindings 42/42, aud25-ui 15/15, restart-mid-run 34/34, chat-retry-report 23/23. Revisión de gpt-6.2-sol: siete hallazgos, cinco corregidos; ampliar el Browser tapa
   Work igual que tapa el hilo, y el clic en su pestaña lo devuelve; el estado de Git salió de Context en PUL.6. auto-flow y ver32-live siguen rojos: PUL.8.
+  Corregido el mismo día: Carlos no la encontraba porque solo se abría desde el menú `⋯`; Work es ahora la primera pestaña de Dev, fija y sin cerrar. dev-session-tabs 65/65, plan-doc 13/13.
   — `docs/done/evidence/PUL.5-live.json`
   Ejecutado por: claude-sonnet-5-6 y claude-opus-5-6 · Spec: docs/specs/PUL.5.md

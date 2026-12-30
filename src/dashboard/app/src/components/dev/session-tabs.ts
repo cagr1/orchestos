@@ -35,13 +35,18 @@ export function openSessionTab(state: SessionTabs, id: string): SessionTabs {
     activeId: id,
   }
 }
+/** Work siempre está a la vista y va primero, aunque el proyecto no la haya abierto. */
+export const stripTabs = ({ tabs }: SessionTabs): DevTab[] => [
+  tabs.find((tab) => tab.type === 'work') ?? { type: 'work', id: 'work', view: 'tasks' },
+  ...tabs.filter((tab) => tab.type !== 'work'),
+]
 /** Una sola pestaña Work por proyecto: reabrirla la activa y solo cambia de vista si se pide. */
 export function openWorkTab(state: SessionTabs, view?: WorkTabView): SessionTabs {
   const open = state.tabs.some((tab) => tab.type === 'work')
   return {
     tabs: open
       ? state.tabs.map((tab) => (tab.type === 'work' && view ? { ...tab, view } : tab))
-      : [...state.tabs, { type: 'work', id: 'work', view: view ?? 'tasks' }],
+      : [{ type: 'work', id: 'work', view: view ?? 'tasks' }, ...state.tabs],
     activeId: 'work',
   }
 }

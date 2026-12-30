@@ -177,6 +177,7 @@ setInterval(() => {
   })
   const sidebar = (index) => page.locator(`[data-thread-id="${sessions[index].id}"]`)
   const tabs = page.locator('[data-dev-session-tabs]')
+  const openTabs = tabs.locator('[role="tab"]:not([data-work-dev-tab])')
   const fileTab = (path) => tabs.locator(`[data-file-tab="${path}"]`)
   const treeFile = (path) => page.locator(`[data-explorer-file="${path}"]`)
   const panel = page.locator('[data-dev-file-panel]')
@@ -264,8 +265,7 @@ setInterval(() => {
   await shot('done-unseen-background-project')
   await step(
     'sidebar opens ordered sessions and existing tabs do not duplicate',
-    (await tabs.getByRole('tab').count()) === 2 &&
-      (await tab(0).getAttribute('aria-selected')) === 'true',
+    (await openTabs.count()) === 2 && (await tab(0).getAttribute('aria-selected')) === 'true',
     'Alpha, Beta',
   )
   const assistantResponse = page.locator('[data-dev-assistant-message]')
@@ -467,7 +467,7 @@ setInterval(() => {
   await step(
     'opening another file replaces only preview with numbered colored source',
     (await fileTab('README.md').count()) === 0 &&
-      (await tabs.getByRole('tab').count()) === 3 &&
+      (await openTabs.count()) === 3 &&
       (await visible(panel.locator('.cm-lineNumbers'))) &&
       (await panel
         .locator('.cm-content span')
@@ -504,12 +504,12 @@ setInterval(() => {
   await panel.getByRole('heading', { name: 'Dev session tabs' }).waitFor()
   await step(
     'reload restores mixed tab order and active fixed file',
-    (await tabs.getByRole('tab').count()) === 4 &&
+    (await openTabs.count()) === 4 &&
       (await fileTab('README.md').getAttribute('aria-selected')) === 'true' &&
       (
-        await tabs
-          .getByRole('tab')
-          .evaluateAll((items) => items.map((el) => el.dataset.sessionTab || el.dataset.fileTab))
+        await openTabs.evaluateAll((items) =>
+          items.map((el) => el.dataset.sessionTab || el.dataset.fileTab),
+        )
       ).join(',') === [sessions[0].id, sessions[1].id, 'context.json', 'README.md'].join(','),
     'Alpha, Beta, context.json, README.md active',
   )
@@ -546,11 +546,11 @@ setInterval(() => {
     await agentMenu.innerText(),
   )
   await shot('new-session-agent-menu')
-  const beforeNew = await tabs.getByRole('tab').count()
+  const beforeNew = await openTabs.count()
   await page.keyboard.press('Escape')
   await step(
     'Escape closes menu without creating a tab',
-    (await agentMenu.count()) === 0 && (await tabs.getByRole('tab').count()) === beforeNew,
+    (await agentMenu.count()) === 0 && (await openTabs.count()) === beforeNew,
     'tab count unchanged',
   )
   await page.getByRole('button', { name: 'New tab', exact: true }).click()
@@ -620,7 +620,7 @@ setInterval(() => {
   await fresh.getByRole('heading').click()
   await step(
     'click outside closes without creating',
-    (await agentMenu.count()) === 0 && (await tabs.getByRole('tab').count()) === 3,
+    (await agentMenu.count()) === 0 && (await openTabs.count()) === 3,
     'three tabs remain',
   )
   await reloadChat()
@@ -631,7 +631,7 @@ setInterval(() => {
     .waitFor()
   await step(
     'reload restores active New session alongside sessions and fixed files',
-    (await tabs.getByRole('tab').count()) === 3 &&
+    (await openTabs.count()) === 3 &&
       (await tab(1).count()) === 1 &&
       (await fileTab('context.json').count()) === 1 &&
       (await fresh.locator('textarea').getAttribute('placeholder')) ===
@@ -690,7 +690,7 @@ setInterval(() => {
   )
   await reloadChat()
   await enterDev()
-  await tabs.getByRole('tab').nth(7).waitFor()
+  await openTabs.nth(7).waitFor()
   const plus = page.getByRole('button', { name: 'New tab', exact: true })
   await step(
     'plus stays visible with eight open tabs',
@@ -713,9 +713,13 @@ setInterval(() => {
     await activeNewTab.evaluate((tab) => {
       const rect = tab.getBoundingClientRect()
       const viewport = tab.closest('[role="tablist"]').getBoundingClientRect()
-      return rect.left >= viewport.left && rect.right <= viewport.right
+      // El desplazamiento va en píxeles enteros; los anchos, no.
+      return rect.left >= viewport.left - 1 && rect.right <= viewport.right + 1
     }),
-    JSON.stringify(await activeNewTab.boundingBox()),
+    JSON.stringify([
+      await activeNewTab.boundingBox(),
+      await tabs.getByRole('tablist').boundingBox(),
+    ]),
   )
   const tablist = tabs.getByRole('tablist')
   await tablist.evaluate((list) => {

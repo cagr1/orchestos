@@ -262,7 +262,7 @@ export default async function autoFlow({ page, api, step, shot, visible, cleanup
   await inspectManualDoor({ page, step, shot, visible, surface: 'Dev', projectRoot })
   await inspectManualDoor({ page, step, shot, visible, surface: 'Work', projectRoot })
   // Con Work activa Dev no tiene compositor: se cierra antes de seguir.
-  await page.getByRole('button', { name: 'Close tab Work', exact: true }).click()
+  await page.locator('[data-session-tab], [data-new-session-tab]').first().click()
 
   await page.getByRole('button', { name: 'Chat', exact: true }).waitFor({ state: 'visible' })
   await page.getByRole('button', { name: 'Chat', exact: true }).click()

@@ -2536,7 +2536,7 @@ export default function App() {
   const selectDevTab = (id: string) => {
     const tab = activeDevTabs.tabs.find((tab) => tab.id === id)
     if (tab?.type === 'session') void handleSelectAgent(id, activeProjectId)
-    else if (tab?.type === 'work') openWork(activeProjectId, undefined, evidenceRunId)
+    else if (id === 'work') openWork(activeProjectId, undefined, evidenceRunId)
     else {
       updateDevTabs(activeProjectId, (tabs) => ({ ...tabs, activeId: id }))
     }
