@@ -26,6 +26,12 @@ export function cleanOldUiGateDirs(tmpdir, now, maxAgeMs) {
   return cleaned
 }
 
+/** Abre un `Select` propio y elige la opción por su nombre visible. */
+export async function chooseOption(trigger, name) {
+  await trigger.click()
+  await trigger.page().getByRole('option', { name, exact: true }).click()
+}
+
 export function stripAnsi(text) {
   return text.replace(/\u001b\[[0-9;]*m/g, '')
 }

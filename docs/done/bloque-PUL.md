@@ -6,3 +6,10 @@
   títulos completos; ui:gate settings-shell 35/35 y tasks 43/43. custom-cli falla igual en 2253fe9e, se corrige en PUL.3
   — `docs/done/evidence/PUL.1-live.json`
   Sin delegación: fix chico del cerebro, sin revisor de otro proveedor
+
+- [x] **PUL.2 — Base visual: superficies, botones y controles propios.** Tarjeta distinguible del fondo en los 4 temas, un solo azul, un botón primario, y un `Select` propio
+  en lugar de los nativos, en Chat, Dev y Settings. Spec: `docs/specs/PUL.2.md`. Carlos elige sobre capturas de antes y después.
+  Gate en vivo: navegador real (Playwright) en los 4 temas; menú pegado a su botón a 80, 100, 125 y 150 %; 13 flujos
+  ui:gate en verde. usage-bar, dev-tab-close-running y keybindings ya fallaban o fallan por la misma limpieza que en
+  ad6fda67: PUL.3 — `docs/done/evidence/PUL.2-live.json`
+  Ejecutado por: claude-sonnet-5-6 · Spec: docs/specs/PUL.2.md

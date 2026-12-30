@@ -1,7 +1,9 @@
 import { Cpu, Search } from 'lucide-react'
 import type React from 'react'
 import { useState } from 'react'
+import { SettingsSwitch } from '@/components/settings/primitives'
 import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/select'
 import type { TaskClass } from '../../../../../router/classify'
 import type { SkillItem } from '../../types/orchestos'
 import { EmptyState } from '../common/ViewStateFeedback'
@@ -102,18 +104,16 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
         >
           Add skill
         </Button>
-        <select
+        <Select
+          ariaLabel="Language"
+          className="h-7"
           value={selectedLanguage}
-          onChange={(e) => setSelectedLanguage(e.target.value)}
-          className="h-7 rounded-control bg-app-elevated px-2.5 text-xs text-app focus:outline-none"
-        >
-          <option value="all">All Languages</option>
-          {supportedLanguages.map((lang) => (
-            <option key={lang} value={lang}>
-              {lang}
-            </option>
-          ))}
-        </select>
+          onChange={setSelectedLanguage}
+          options={[
+            { value: 'all', label: 'All Languages' },
+            ...supportedLanguages.map((lang) => ({ value: lang, label: lang })),
+          ]}
+        />
       </div>
 
       {error && !showAdd && (
@@ -228,16 +228,13 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                     {skill.usageRuns} runs
                   </span>
                   {skill.origin === 'user-library' && (
+                    // biome-ignore lint/a11y/noLabelWithoutControl: el control es el input de SettingsSwitch
                     <label className="flex items-center gap-2 text-xs text-app-muted">
                       Use in this project
-                      <input
-                        type="checkbox"
-                        role="switch"
+                      <SettingsSwitch
                         aria-label={`Use in this project ${skill.name}`}
-                        aria-checked={pendingEnabled[skill.id] ?? !!skill.enabled}
                         checked={pendingEnabled[skill.id] ?? !!skill.enabled}
                         disabled={saving || !onEnableLibrarySkill}
-                        className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-app-elevated transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-app-muted after:transition-transform checked:bg-app-accent checked:after:translate-x-4 checked:after:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
                         onChange={async (event) => {
                           const enabled = event.target.checked
                           setPendingEnabled((previous) => ({ ...previous, [skill.id]: enabled }))

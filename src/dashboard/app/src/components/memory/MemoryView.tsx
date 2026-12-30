@@ -1,7 +1,6 @@
 import { Database, GitMerge, Search, X } from 'lucide-react'
 import type React from 'react'
 import { useState } from 'react'
-import { SettingsPrimaryAction } from '@/components/settings/primitives'
 import { Button } from '@/components/ui/button'
 import type { MemoryItem } from '../../types/orchestos'
 import { EmptyState } from '../common/ViewStateFeedback'
@@ -234,11 +233,9 @@ export const MemoryView: React.FC<MemoryViewProps> = ({ memories, onResolveConfl
               >
                 Cancel
               </Button>
-              <SettingsPrimaryAction>
-                <Button type="submit" disabled={saving} size="compact">
-                  Commit Authoritative Resolution
-                </Button>
-              </SettingsPrimaryAction>
+              <Button type="submit" disabled={saving} size="compact">
+                Commit Authoritative Resolution
+              </Button>
             </div>
           </form>
         </div>

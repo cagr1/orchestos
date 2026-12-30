@@ -1,6 +1,6 @@
 import { Minus, Plus } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
-import { type ReactNode, useId } from 'react'
+import { type ComponentPropsWithoutRef, type ReactNode, useId } from 'react'
 import { PageHeader } from '@/components/layout/page'
 import { Button } from '@/components/ui/button'
 import { spring } from '@/lib/springs'
@@ -42,7 +42,7 @@ export function SettingsGroup({ title, children }: { title?: ReactNode; children
       {title ? <h2 className="px-1 text-xs font-medium text-app-muted">{title}</h2> : null}
       <div
         data-settings-group
-        className="[&>*+*]:border-t [&>*+*]:[border-top-color:color-mix(in_srgb,var(--app-border)_50%,transparent)] overflow-hidden rounded-card border border-app/40 bg-app-surface"
+        className="[&>*+*]:border-t [&>*+*]:[border-top-color:color-mix(in_srgb,var(--app-border)_50%,transparent)] overflow-hidden rounded-card border border-app bg-app-card"
       >
         {children}
       </div>
@@ -93,7 +93,7 @@ export function SettingsSegmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className="inline-flex items-center gap-0.5 rounded-control bg-app-bg p-0.5"
+      className="inline-flex h-7 items-stretch gap-0.5 rounded-control bg-app-bg p-0.5"
     >
       {options.map((opt) => {
         const active = opt.value === value
@@ -106,16 +106,15 @@ export function SettingsSegmented<T extends string>({
             aria-checked={active}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'relative isolate rounded-control px-3 py-1 text-xs font-medium outline-none transition-colors',
-              'focus-visible:ring-1 focus-visible:ring-[color:var(--focus-ring,#6B97FF)]',
-              active ? 'text-app' : 'text-app-muted hover:text-app',
+              'relative isolate rounded-control px-3 text-xs outline-none transition-colors',
+              active ? 'font-semibold text-app' : 'font-medium text-app-muted hover:text-app',
             )}
           >
             {active ? (
               <motion.span
                 layoutId={`seg-${id}`}
                 aria-hidden
-                className="absolute inset-0 -z-10 rounded-control bg-app-elevated"
+                className="absolute inset-0 -z-10 rounded-control border border-app bg-app-elevated [[data-theme=light]_&]:bg-app-card"
                 transition={reduce ? { duration: 0 } : spring.moderate}
               />
             ) : null}
@@ -173,10 +172,22 @@ export function SettingsStepper({
   )
 }
 
-export function SettingsPrimaryAction({ children }: { children: ReactNode }) {
+export function SettingsSwitch({
+  checked,
+  className,
+  ...props
+}: Omit<ComponentPropsWithoutRef<'input'>, 'type' | 'role' | 'checked'> & { checked: boolean }) {
   return (
-    <span data-settings-primary className="inline-flex [--foreground:var(--app-accent)]">
-      {children}
-    </span>
+    <input
+      {...props}
+      type="checkbox"
+      role="switch"
+      aria-checked={checked}
+      checked={checked}
+      className={cn(
+        'relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-app-elevated shadow-[inset_0_0_0_1px_var(--app-border)] transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-app-muted after:transition-transform checked:bg-[var(--app-primary)] checked:after:translate-x-4 checked:after:bg-[var(--app-on-primary)] disabled:cursor-default disabled:opacity-50',
+        className,
+      )}
+    />
   )
 }

@@ -124,7 +124,7 @@ export default async function chatRestartInterrupted({
     .click()
   const session = await (await createdSession).json()
   await page.locator(`[data-session-tab="${session.id}"][aria-selected="true"]`).waitFor()
-  await page.locator('[data-composer-region] button.font-mono:not([aria-label])').last().click()
+  await page.locator('[data-composer-region] button[data-model-control]').last().click()
   await page.getByRole('button', { name: /haiku/i }).first().click()
   await page.keyboard.press('Escape')
   const message =

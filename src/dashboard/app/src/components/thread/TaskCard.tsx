@@ -333,7 +333,7 @@ export function TaskCard({
       data-task-card
       data-task-id={card.taskId}
       data-task-state={card.state}
-      className="mt-3 flex flex-col gap-2 whitespace-normal rounded-card border border-app bg-app-surface p-4"
+      className="mt-3 flex flex-col gap-2 whitespace-normal rounded-card border border-app bg-app-card p-4"
     >
       <div className="flex items-center gap-2">
         <span

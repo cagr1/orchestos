@@ -1,7 +1,7 @@
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { run, writeGateRoles } from '../lib.mjs'
+import { chooseOption, run, writeGateRoles } from '../lib.mjs'
 
 export default async function appearance({
   page,
@@ -136,7 +136,7 @@ export default async function appearance({
   }
   await settings()
   const scale = page.getByRole('combobox', { name: 'Interface scale', exact: true })
-  await step('Appearance selector reflects persisted scale', (await scale.inputValue()) === '1.1')
+  await step('Appearance selector reflects persisted scale', (await scale.textContent()) === '110%')
   for (const [query, label, anchor] of [
     ['zoom', 'Interface scale', 'interface-scale'],
     ['gitignore', 'Show git-ignored files', 'show-git-ignored'],
@@ -265,7 +265,7 @@ export default async function appearance({
   )
   for (const value of ['1.25', '0.8']) {
     await settings()
-    await scale.selectOption(value)
+    await chooseOption(scale, `${Math.round(Number(value) * 100)}%`)
     await zoom(Number(value))
     await shot(`appearance-${value}`)
     await back()
@@ -279,7 +279,7 @@ export default async function appearance({
       JSON.stringify(await page.locator('div[data-theme]').boundingBox()),
     )
     // USO.14: el texto vive en el tooltip; el botón se nombra por su texto visible (mismo localizador que chat-stop).
-    const picker = page.locator('[data-composer-region] button.font-mono:not([aria-label])').last()
+    const picker = page.locator('[data-composer-region] button[data-model-control]').last()
     await picker.click()
     await shot(`picker-${value}`)
     await step(
@@ -311,7 +311,7 @@ export default async function appearance({
     await page.keyboard.press('Escape')
   }
   await settings()
-  await scale.selectOption('1')
+  await chooseOption(scale, '100%')
   await page.getByRole('switch', { name: 'Show git-ignored files', exact: true }).check()
   await step(
     'dashboard loads without pageerrors',

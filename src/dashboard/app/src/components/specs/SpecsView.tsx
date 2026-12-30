@@ -1,7 +1,6 @@
 import { FileText, Search } from 'lucide-react'
 import type React from 'react'
 import { useState } from 'react'
-import { SettingsPrimaryAction } from '@/components/settings/primitives'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import type { SpecItem } from '../../types/orchestos'
@@ -117,11 +116,9 @@ export const SpecsView: React.FC<SpecsViewProps> = ({
                 Lint WHEN/THEN
               </Button>
               {selectedSpec.status !== 'approved' && (
-                <SettingsPrimaryAction>
-                  <Button size="compact" onClick={() => onApproveSpec(selectedSpec.id)}>
-                    Approve Gate
-                  </Button>
-                </SettingsPrimaryAction>
+                <Button size="compact" onClick={() => onApproveSpec(selectedSpec.id)}>
+                  Approve Gate
+                </Button>
               )}
             </div>
           </div>

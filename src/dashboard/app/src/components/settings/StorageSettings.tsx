@@ -10,9 +10,9 @@ import { Button } from '../ui/button'
 import {
   SettingsGroup,
   SettingsPage,
-  SettingsPrimaryAction,
   SettingsRow,
   SettingsSegmented,
+  SettingsSwitch,
 } from './primitives'
 
 export function formatStorageBytes(bytes: number): string {
@@ -130,15 +130,13 @@ export function StorageSettings() {
         </span>
       }
       actions={
-        <SettingsPrimaryAction>
-          <Button
-            ref={freeRef}
-            disabled={loading || busy || rows.length === 0}
-            onClick={() => setConfirm(rows)}
-          >
-            Free up {formatStorageBytes(selectedBytes)}
-          </Button>
-        </SettingsPrimaryAction>
+        <Button
+          ref={freeRef}
+          disabled={loading || busy || rows.length === 0}
+          onClick={() => setConfirm(rows)}
+        >
+          Free up {formatStorageBytes(selectedBytes)}
+        </Button>
       }
     >
       {error && !confirm && (
@@ -153,7 +151,7 @@ export function StorageSettings() {
           className="grid grid-cols-2 gap-3 xl:grid-cols-5 motion-safe:animate-pulse"
         >
           {['codex', 'claude', 'opencode', 'orchestos'].map((key) => (
-            <div key={key} className="h-36 rounded-card bg-app-surface p-4">
+            <div key={key} className="h-36 rounded-card bg-app-card p-4">
               <div className="h-3 w-16 rounded-control bg-app-elevated" />
               <div className="mt-4 h-7 w-24 rounded-control bg-app-elevated" />
               <div className="mt-4 h-5 rounded-control bg-app-elevated" />
@@ -201,11 +199,8 @@ export function StorageSettings() {
                       {formatStorageBytes(row.bytes)}
                     </span>
                     {row.reclaimable && (
-                      <input
-                        type="checkbox"
-                        role="switch"
+                      <SettingsSwitch
                         aria-label={`${tool.label} ${row.label}`}
-                        aria-checked={selected?.has(row.id) ?? false}
                         checked={selected?.has(row.id) ?? false}
                         disabled={busy}
                         onChange={(event) => {
@@ -217,7 +212,6 @@ export function StorageSettings() {
                             return next
                           })
                         }}
-                        className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-app-elevated transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-app-muted after:transition-transform checked:bg-blue-500 checked:after:translate-x-4 checked:after:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50"
                       />
                     )}
                   </SettingsRow>

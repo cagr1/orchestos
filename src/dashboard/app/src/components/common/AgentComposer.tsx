@@ -18,7 +18,9 @@ import {
 import type React from 'react'
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { IconSwap } from '@/components/ui/icon-swap'
+import { MENU_CHECK, MENU_ITEM, MENU_SURFACE } from '@/components/ui/select'
 import { Tooltip } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
 import {
   type CliCommand,
   type CliModelOption,
@@ -1357,7 +1359,10 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
           ref={dropdownRef}
           role="dialog"
           aria-label="Model selector"
-          className="absolute left-10 bottom-12 w-72 max-h-[55vh] overflow-hidden rounded-card bg-app-surface border border-app shadow-2xl p-3 z-50 animate-in fade-in duration-100 text-xs text-app select-none"
+          className={cn(
+            MENU_SURFACE,
+            'absolute left-10 bottom-12 w-72 max-h-[55vh] overflow-hidden z-50 animate-in fade-in duration-100 select-none',
+          )}
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
               setShowDropdown(false)
@@ -1412,11 +1417,11 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                                 )
                                 setShowDropdown(false)
                               }}
-                              className={`w-full flex items-center justify-between px-2 py-1.5 rounded-control text-left transition-colors ${
-                                isSelected
-                                  ? 'bg-app-elevated text-app font-medium border border-app'
-                                  : 'text-app-muted hover:text-app hover:bg-app-elevated/40'
-                              }`}
+                              className={cn(
+                                MENU_ITEM,
+                                'justify-between',
+                                isSelected && 'bg-hover font-medium text-app',
+                              )}
                             >
                               <span className="flex min-w-0 items-center gap-2">
                                 <ProviderLogo
@@ -1430,7 +1435,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                                 {m.vendor && (
                                   <span className="text-[10px] text-app-muted">{m.vendor}</span>
                                 )}
-                                {isSelected && <Check className="w-3.5 h-3.5 text-app-accent" />}
+                                {isSelected && <Check className={MENU_CHECK} />}
                               </span>
                             </button>
                           </Tooltip>
@@ -1447,11 +1452,11 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                               )
                               setShowDropdown(false)
                             }}
-                            className={`w-full flex items-center justify-between px-2 py-1.5 rounded-control text-left transition-colors ${
-                              isSelected
-                                ? 'bg-app-elevated text-app font-medium border border-app'
-                                : 'text-app-muted hover:text-app hover:bg-app-elevated/40'
-                            }`}
+                            className={cn(
+                              MENU_ITEM,
+                              'justify-between',
+                              isSelected && 'bg-hover font-medium text-app',
+                            )}
                           >
                             <span className="flex min-w-0 items-center gap-2">
                               <ProviderLogo
@@ -1465,7 +1470,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                               {m.vendor && (
                                 <span className="text-[10px] text-app-muted">{m.vendor}</span>
                               )}
-                              {isSelected && <Check className="w-3.5 h-3.5 text-app-accent" />}
+                              {isSelected && <Check className={MENU_CHECK} />}
                             </span>
                           </button>
                         )}
@@ -1484,7 +1489,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
       {/* biome-ignore lint/a11y/noStaticElementInteractions: Zona de arrastre de archivos que contiene controles; no es una acción por clic. */}
       <div
         ref={composerRef}
-        className={`relative rounded-card border bg-app-surface focus-within:border-app-accent/80 transition-all flex flex-col p-2.5 shadow-xs ${
+        className={`relative rounded-card border bg-app-card focus-within:border-app-accent/80 transition-all flex flex-col p-2.5 shadow-xs ${
           dragging ? 'border-app-accent border-dashed' : 'border-app'
         }`}
         onDragOver={(e) => {
@@ -1753,6 +1758,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
               <Tooltip content="Select model">
                 <button
                   type="button"
+                  data-model-control
                   onClick={() => {
                     if (modelsReady) {
                       setActiveModelIndex(0)
@@ -1761,7 +1767,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                     }
                   }}
                   disabled={!modelsReady}
-                  className="flex max-w-full items-center gap-1 whitespace-nowrap px-1.5 py-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated/40 text-[11px] font-mono transition-colors disabled:cursor-not-allowed"
+                  className="flex max-w-full items-center gap-1 whitespace-nowrap px-1.5 py-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated/40 text-[11px] transition-colors disabled:cursor-not-allowed"
                 >
                   <ProviderLogo
                     id={modelLogoId(
@@ -1807,7 +1813,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                     setShowEffortMenu(!showEffortMenu)
                     setShowDropdown(false)
                   }}
-                  className="flex items-center gap-1 whitespace-nowrap px-1.5 py-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated/40 text-[11px] font-mono transition-colors"
+                  className="flex items-center gap-1 whitespace-nowrap px-1.5 py-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated/40 text-[11px] transition-colors"
                 >
                   <Brain className="w-3 h-3 shrink-0" aria-hidden="true" />
                   {effortSteps.includes(selectedEffort) ? selectedEffort : 'auto'}
@@ -1817,7 +1823,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                   <div
                     role="menu"
                     aria-label="Effort levels"
-                    className="absolute left-0 bottom-full mb-2 w-40 rounded-card bg-app-surface border border-app shadow-2xl p-1.5 z-50 text-xs text-app"
+                    className={cn(MENU_SURFACE, 'absolute left-0 bottom-full mb-2 w-40 z-50')}
                   >
                     {effortSteps.map((step) => (
                       <button
@@ -1829,14 +1835,12 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                           chooseEffort(step)
                           setShowEffortMenu(false)
                         }}
-                        className="w-full flex items-center justify-between px-2 py-1.5 rounded-control text-left text-app-muted hover:text-app hover:bg-app-elevated/40"
+                        className={cn(MENU_ITEM, 'justify-between')}
                       >
                         <span className={selectedEffort === step ? 'text-app' : ''}>
                           {step[0]?.toUpperCase() + step.slice(1)}
                         </span>
-                        {selectedEffort === step && (
-                          <Check className="w-3.5 h-3.5 text-app-accent" />
-                        )}
+                        {selectedEffort === step && <Check className={MENU_CHECK} />}
                       </button>
                     ))}
                   </div>
@@ -1862,7 +1866,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                     setShowApprovalMenu(!showApprovalMenu)
                     setShowDropdown(false)
                   }}
-                  className="flex max-w-full items-center gap-1 whitespace-nowrap px-1.5 py-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated/40 text-[11px] font-mono transition-colors"
+                  className="flex max-w-full items-center gap-1 whitespace-nowrap px-1.5 py-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated/40 text-[11px] transition-colors"
                 >
                   {(() => {
                     const mode = APPROVAL_MODES.find((option) => option.value === approvalMode)
@@ -1880,7 +1884,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                   <div
                     role="menu"
                     aria-label="Task approval modes"
-                    className="absolute left-0 bottom-full mb-2 w-80 rounded-card bg-app-surface border border-app shadow-2xl p-3 z-50 text-xs text-app"
+                    className={cn(MENU_SURFACE, 'absolute left-0 bottom-full mb-2 w-80 z-50')}
                   >
                     {APPROVAL_MODES.map((option) => (
                       <button
@@ -1893,7 +1897,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                           persistApprovalMode(option.value)
                           setShowApprovalMenu(false)
                         }}
-                        className="w-full flex items-center justify-between px-2 py-1.5 rounded-control text-left text-app-muted hover:text-app hover:bg-app-elevated/40"
+                        className={cn(MENU_ITEM, 'justify-between')}
                       >
                         <span className="flex items-start gap-2">
                           <option.icon className="mt-0.5 w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -1902,9 +1906,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                             <span className="block">{option.description}</span>
                           </span>
                         </span>
-                        {approvalMode === option.value && (
-                          <Check className="w-3.5 h-3.5 text-app-accent" />
-                        )}
+                        {approvalMode === option.value && <Check className={MENU_CHECK} />}
                       </button>
                     ))}
                   </div>

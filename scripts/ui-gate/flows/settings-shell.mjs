@@ -1,7 +1,7 @@
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { run } from '../lib.mjs'
+import { chooseOption, run } from '../lib.mjs'
 
 export default async function settingsShell({ page, api, step, shot, cleanup, expectHttpError }) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'orchestos-ui-settings-shell-')))
@@ -123,24 +123,16 @@ export default async function settingsShell({ page, api, step, shot, cleanup, ex
   await shot('settings-provider-icons')
   await sidebar.getByRole('button', { name: 'Appearance', exact: true }).click()
   const scale = page.getByLabel('Interface scale')
-  const scaleStyle = await scale.evaluate((select) => {
-    const style = getComputedStyle(select)
-    const reset = select.closest('[data-settings-row]').querySelector('button')
-    return {
-      appearance: style.appearance,
-      right: parseFloat(style.paddingRight),
-      gap: reset.getBoundingClientRect().left - select.getBoundingClientRect().right,
-    }
+  const scaleGap = await scale.evaluate((trigger) => {
+    const reset = [...trigger.closest('[data-settings-row]').querySelectorAll('button')].at(-1)
+    return reset.getBoundingClientRect().left - trigger.getBoundingClientRect().right
   })
-  await scale.selectOption('1.1')
+  await chooseOption(scale, '110%')
   await step(
-    'Interface scale is spaced from the chevron and Reset and remains selectable',
-    scaleStyle.appearance === 'none' &&
-      scaleStyle.right >= 32 &&
-      scaleStyle.gap >= 7 &&
-      (await scale.inputValue()) === '1.1',
+    'Interface scale is spaced from Reset and remains selectable',
+    scaleGap >= 7 && (await scale.textContent()) === '110%',
   )
-  await scale.selectOption('1')
+  await chooseOption(scale, '100%')
   await shot('settings-interface-scale')
   await page.locator('[data-settings-anchor="theme-light"]').click()
   await sidebar.getByRole('button', { name: 'API keys', exact: true }).click()
@@ -152,8 +144,9 @@ export default async function settingsShell({ page, api, step, shot, cleanup, ex
   await step(
     'Terminal font picker fits the settings row',
     Boolean(fontSize && fontSize.width <= 168 && fontSize.height <= 40) &&
-      (await font.locator('option').count()) === 6,
+      (await font.click().then(() => page.getByRole('option').count())) === 6,
   )
+  await page.keyboard.press('Escape')
   await shot('settings-terminal-font')
   await sidebar.getByRole('button', { name: 'Executor', exact: true }).click()
   const put = { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' } }

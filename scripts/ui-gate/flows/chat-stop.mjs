@@ -134,9 +134,7 @@ export default async function chatStop({ page, api, step, shot, visible, cleanup
       const session = await (await createdSession).json()
       await page.locator(`[data-session-tab="${session.id}"][aria-selected="true"]`).waitFor()
     }
-    const modelControl = page
-      .locator('[data-composer-region] button.font-mono:not([aria-label])')
-      .last()
+    const modelControl = page.locator('[data-composer-region] button[data-model-control]').last()
     await modelControl.click()
     await page.getByRole('button', { name: /haiku/i }).first().click()
     await page.keyboard.press('Escape')

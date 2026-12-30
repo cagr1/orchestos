@@ -135,9 +135,7 @@ const findBubble = (entries, text) => {
 }
 
 async function selectHaiku(page, visible) {
-  const modelControl = page
-    .locator('[data-composer-region] button.font-mono:not([aria-label])')
-    .last()
+  const modelControl = page.locator('[data-composer-region] button[data-model-control]').last()
   if (!(await visible(modelControl, 15_000))) throw new Error('composer model control not visible')
   await modelControl.click()
   const haiku = page.getByRole('button', { name: /haiku/i }).first()
@@ -479,9 +477,7 @@ export default async function chatStreaming({ page, api, step, shot, visible, cl
       ? `used=${firstContext.used}, window=${firstContext.window}, pct=${firstContext.pct}`
       : 'thread context or visible ring did not report positive usage',
   )
-  const modelControl = page
-    .locator('[data-composer-region] button.font-mono:not([aria-label])')
-    .last()
+  const modelControl = page.locator('[data-composer-region] button[data-model-control]').last()
   const currentModel = firstContext?.model
   await modelControl.click()
   const modelCatalogs = (await api('/api/chat/cli-models')).data ?? []

@@ -14,10 +14,10 @@ import {
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/select'
 import { Tooltip } from '@/components/ui/tooltip'
 import { getPlanDoc, type PlanDocResponse } from '../../api/planDoc'
 import type { TaskItem, TaskStatus } from '../../types/orchestos'
-import { SettingsPrimaryAction } from '../settings/primitives'
 
 interface PlanBoardViewProps {
   tasks: TaskItem[]
@@ -194,16 +194,18 @@ export const PlanBoardView: React.FC<PlanBoardViewProps> = ({
           </div>
 
           {/* Sprint select */}
-          <select
+          <Select
+            ariaLabel="Sprint"
+            className="h-7"
             value={selectedSprint}
-            onChange={(e) => setSelectedSprint(e.target.value)}
-            className="h-7 rounded-control bg-app-elevated px-2.5 text-xs text-app focus:outline-none"
-          >
-            <option value="all">All Sprints</option>
-            <option value="Sprint 30">Sprint 30 (Active)</option>
-            <option value="Sprint 31">Sprint 31</option>
-            <option value="Sprint 29">Sprint 29</option>
-          </select>
+            onChange={setSelectedSprint}
+            options={[
+              { value: 'all', label: 'All Sprints' },
+              { value: 'Sprint 30', label: 'Sprint 30 (Active)' },
+              { value: 'Sprint 31', label: 'Sprint 31' },
+              { value: 'Sprint 29', label: 'Sprint 29' },
+            ]}
+          />
         </div>
 
         <div className="flex items-center gap-3">
@@ -353,15 +355,13 @@ export const PlanBoardView: React.FC<PlanBoardViewProps> = ({
                                 </Button>
                               </Tooltip>
                               {task.status !== 'done' && (
-                                <SettingsPrimaryAction>
-                                  <Button
-                                    size="compact"
-                                    leadingIcon={Play}
-                                    onClick={() => onRunTask(task.id)}
-                                  >
-                                    Run
-                                  </Button>
-                                </SettingsPrimaryAction>
+                                <Button
+                                  size="compact"
+                                  leadingIcon={Play}
+                                  onClick={() => onRunTask(task.id)}
+                                >
+                                  Run
+                                </Button>
                               )}
                             </div>
                           </div>
@@ -444,11 +444,9 @@ export const PlanBoardView: React.FC<PlanBoardViewProps> = ({
                           Dry-Run
                         </Button>
                         {t.status !== 'done' && (
-                          <SettingsPrimaryAction>
-                            <Button size="compact" onClick={() => onRunTask(t.id)}>
-                              Run
-                            </Button>
-                          </SettingsPrimaryAction>
+                          <Button size="compact" onClick={() => onRunTask(t.id)}>
+                            Run
+                          </Button>
                         )}
                       </div>
                     </td>
@@ -535,18 +533,16 @@ export const PlanBoardView: React.FC<PlanBoardViewProps> = ({
               <Button variant="ghost" size="compact" onClick={() => setExplainModalTask(null)}>
                 Close
               </Button>
-              <SettingsPrimaryAction>
-                <Button
-                  size="compact"
-                  onClick={() => {
-                    const id = explainModalTask.id
-                    setExplainModalTask(null)
-                    onRunTask(id)
-                  }}
-                >
-                  Execute Task in Sandbox
-                </Button>
-              </SettingsPrimaryAction>
+              <Button
+                size="compact"
+                onClick={() => {
+                  const id = explainModalTask.id
+                  setExplainModalTask(null)
+                  onRunTask(id)
+                }}
+              >
+                Execute Task in Sandbox
+              </Button>
             </div>
           </div>
         </div>

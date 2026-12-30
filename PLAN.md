@@ -22,8 +22,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)
 
-- [ ] **PUL.2 — Base visual: superficies, botones y controles propios.** Tarjeta distinguible del fondo en los 4 temas, un solo azul, un botón primario, y un `Select` propio
-  en lugar de los nativos, en Chat, Dev y Settings. Spec: `docs/specs/PUL.2.md`. Carlos elige sobre capturas de antes y después.
 - [ ] **PUL.3 — Settings, pestaña por pestaña.** Las 15 de la app, con el inventario de `docs/specs/PUL.3.md`. Requiere PUL.2.
 - [ ] **PUL.4 — Tasks y Runs: primero lo que pide atención.** Orden por atención, motivo y acción en la fila, IDs en el detalle; incluye la tarjeta de tarea pausada. Requiere PUL.2.
 - [ ] **PUL.5 — El trabajo sale de Settings.** Tasks, Runs y Plan se abren desde Dev; Tasks y Plan son una sola vista; menos pestañas de proyecto. Requiere PUL.4.

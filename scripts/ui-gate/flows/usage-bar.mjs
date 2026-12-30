@@ -318,7 +318,7 @@ export default async function usageBar({
   )
   await page.getByRole('button', { name: 'Start Chat', exact: true }).click()
   const session = await (await created).json()
-  const modelControl = page.locator('[data-composer-region] button.font-mono:not([aria-label])')
+  const modelControl = page.locator('[data-composer-region] button[data-model-control]')
   await modelControl.click()
   const model = page.getByRole('button', { name: /gpt-6-luna/i }).first()
   await step('Luna model visible', await visible(model), 'gpt-6-luna')

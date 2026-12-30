@@ -39,6 +39,7 @@ import { createPortal } from 'react-dom'
 import { PageHeader } from '@/components/layout/page'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Select } from '@/components/ui/select'
 import { Tooltip } from '@/components/ui/tooltip'
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion'
 import {
@@ -138,10 +139,10 @@ import { ProjectGeneralSettings } from './ProjectGeneralSettings'
 import {
   SettingsGroup,
   SettingsPage,
-  SettingsPrimaryAction,
   SettingsRow,
   SettingsSegmented,
   SettingsStepper,
+  SettingsSwitch,
 } from './primitives'
 import { RoleColorPicker } from './RoleColorPicker'
 import {
@@ -164,21 +165,6 @@ const TERMINAL_FONTS = [
   { label: 'Consolas', value: 'Consolas, monospace' },
   { label: 'Courier New', value: 'Courier New, monospace' },
 ]
-
-function SettingsSelect({ className = '', ...props }: React.ComponentPropsWithoutRef<'select'>) {
-  return (
-    <div className="relative">
-      <select
-        {...props}
-        className={`appearance-none rounded-control border border-app bg-app-bg py-2 pl-3 pr-9 text-sm ${className}`}
-      />
-      <ChevronDown
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 right-3 size-3.5 -translate-y-1/2 text-app-muted"
-      />
-    </div>
-  )
-}
 
 const PROVIDER_INSTALL_URLS: Record<string, string> = {
   claude: 'https://code.claude.com/docs/en/setup',
@@ -2184,7 +2170,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     label={th.name}
                     selected={isSelected}
                     onClick={() => onSelectTheme(th.id)}
-                    className="rounded-card bg-app-surface"
+                    className="rounded-card bg-app-card"
                   >
                     <CardHeader>
                       <CardTitle>{th.name}</CardTitle>
@@ -2224,21 +2210,18 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
             <SettingsGroup>
               <SettingsRow label="Interface scale" data-settings-anchor="interface-scale">
                 <div className="flex items-center gap-2">
-                  <SettingsSelect
-                    aria-label="Interface scale"
-                    value={appearanceSettings.uiScale}
-                    onChange={(event) =>
-                      writeAppearanceSettings({ uiScale: Number(event.target.value) })
-                    }
-                  >
-                    {UI_SCALES.map((scale) => (
-                      <option key={scale} value={scale}>
-                        {Math.round(scale * 100)}%
-                      </option>
-                    ))}
-                  </SettingsSelect>
+                  <Select
+                    ariaLabel="Interface scale"
+                    value={String(appearanceSettings.uiScale)}
+                    onChange={(value) => writeAppearanceSettings({ uiScale: Number(value) })}
+                    options={UI_SCALES.map((scale) => ({
+                      value: String(scale),
+                      label: `${Math.round(scale * 100)}%`,
+                    }))}
+                  />
                   <Button
                     variant="secondary"
+                    size="compact"
                     onClick={() => writeAppearanceSettings({ uiScale: resetScale() })}
                   >
                     Reset
@@ -2246,16 +2229,12 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 </div>
               </SettingsRow>
               <SettingsRow label="Show git-ignored files" data-settings-anchor="show-git-ignored">
-                <input
-                  type="checkbox"
-                  role="switch"
+                <SettingsSwitch
                   aria-label="Show git-ignored files"
-                  aria-checked={appearanceSettings.showGitIgnored}
                   checked={appearanceSettings.showGitIgnored}
                   onChange={(event) =>
                     writeAppearanceSettings({ showGitIgnored: event.target.checked })
                   }
-                  className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-app-elevated transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-app-muted after:transition-transform checked:bg-blue-500 checked:after:translate-x-4 checked:after:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50"
                 />
               </SettingsRow>
               <SettingsRow label="Diff colors" data-settings-anchor="diff-colors">
@@ -2289,6 +2268,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               {Object.keys(chordOverrides).length > 0 && (
                 <Button
                   variant="secondary"
+                  size="compact"
                   onClick={() => {
                     resetAllChords()
                     stopRecording()
@@ -2411,14 +2391,10 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 ] as const
               ).map(([key, label]) => (
                 <SettingsRow key={key} data-settings-anchor={`notifications-${key}`} label={label}>
-                  <input
-                    type="checkbox"
-                    role="switch"
+                  <SettingsSwitch
                     aria-label={label}
-                    aria-checked={notificationSettings[key]}
                     checked={notificationSettings[key]}
                     onChange={(event) => writeNotificationSettings({ [key]: event.target.checked })}
-                    className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-app-elevated transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-app-muted after:transition-transform checked:bg-blue-500 checked:after:translate-x-4 checked:after:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50"
                   />
                 </SettingsRow>
               ))}
@@ -2466,16 +2442,12 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
           <SettingsPage title="Browser">
             <SettingsGroup>
               <SettingsRow data-settings-anchor="browser-recent-sites" label="Recent sites">
-                <input
-                  type="checkbox"
-                  role="switch"
+                <SettingsSwitch
                   aria-label="Recent sites"
-                  aria-checked={browserSettings.recentSites}
                   checked={browserSettings.recentSites}
                   onChange={(event) =>
                     writeBrowserSettings('', { recentSites: event.target.checked })
                   }
-                  className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-app-elevated transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-app-muted after:transition-transform checked:bg-blue-500 checked:after:translate-x-4 checked:after:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50"
                 />
               </SettingsRow>
             </SettingsGroup>
@@ -2519,6 +2491,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       <Button
                         type="button"
                         variant="primary"
+                        size="compact"
                         onClick={() => {
                           clearRecentSites(browserProject.id)
                           setConfirmClearHistory(false)
@@ -2531,6 +2504,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     <Button
                       type="button"
                       variant="secondary"
+                      size="compact"
                       disabled={projectBrowser.sites.length === 0}
                       onClick={() => setConfirmClearHistory(true)}
                     >
@@ -2621,14 +2595,10 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 ] as const
               ).map(({ key, anchor, label }) => (
                 <SettingsRow key={key} data-settings-anchor={anchor} label={label}>
-                  <input
-                    type="checkbox"
-                    role="switch"
+                  <SettingsSwitch
                     aria-label={label}
-                    aria-checked={chatSettings[key]}
                     checked={chatSettings[key]}
                     onChange={(event) => writeChatSettings({ [key]: event.target.checked })}
-                    className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-app-elevated transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-app-muted after:transition-transform checked:bg-blue-500 checked:after:translate-x-4 checked:after:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50"
                   />
                 </SettingsRow>
               ))}
@@ -2640,23 +2610,23 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
           <SettingsPage title="Terminal">
             <SettingsGroup>
               <SettingsRow data-settings-anchor="terminal-font-family" label="Font family">
-                <SettingsSelect
-                  aria-label="Font family"
-                  className="w-40 truncate"
+                <Select
+                  ariaLabel="Font family"
+                  className="w-40"
                   value={terminalFont}
-                  onChange={(event) => writeTerminalSettings({ fontFamily: event.target.value })}
-                >
-                  {!TERMINAL_FONTS.some(({ value }) => value === terminalFont) && (
-                    <option value={terminalFont}>
-                      {terminalFont.split(',')[0].replace(/['"]/g, '').slice(0, 28)}
-                    </option>
-                  )}
-                  {TERMINAL_FONTS.map(({ label, value }) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </SettingsSelect>
+                  onChange={(fontFamily) => writeTerminalSettings({ fontFamily })}
+                  options={[
+                    ...(TERMINAL_FONTS.some(({ value }) => value === terminalFont)
+                      ? []
+                      : [
+                          {
+                            value: terminalFont,
+                            label: terminalFont.split(',')[0].replace(/['"]/g, '').slice(0, 28),
+                          },
+                        ]),
+                    ...TERMINAL_FONTS,
+                  ]}
+                />
               </SettingsRow>
               {(
                 [
@@ -2714,14 +2684,10 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 />
               </SettingsRow>
               <SettingsRow data-settings-anchor="terminal-cursor-blink" label="Cursor blink">
-                <input
-                  type="checkbox"
-                  role="switch"
+                <SettingsSwitch
                   aria-label="Cursor blink"
                   checked={terminalSettings.cursorBlink}
-                  aria-checked={terminalSettings.cursorBlink}
                   onChange={(event) => writeTerminalSettings({ cursorBlink: event.target.checked })}
-                  className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-app-elevated transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-app-muted after:transition-transform checked:bg-blue-500 checked:after:translate-x-4 checked:after:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                 />
               </SettingsRow>
             </SettingsGroup>
@@ -2790,16 +2756,12 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 />
               </SettingsRow>
               <SettingsRow data-settings-anchor="diff-ignore-whitespace" label="Ignore whitespace">
-                <input
-                  type="checkbox"
-                  role="switch"
+                <SettingsSwitch
                   aria-label="Ignore whitespace"
-                  aria-checked={diffSettings.ignoreWhitespace}
                   checked={diffSettings.ignoreWhitespace}
                   onChange={(event) =>
                     writeDiffSettings({ ignoreWhitespace: event.target.checked })
                   }
-                  className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-app-elevated transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-app-muted after:transition-transform checked:bg-blue-500 checked:after:translate-x-4 checked:after:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50"
                 />
               </SettingsRow>
               <SettingsRow data-settings-anchor="changes-layout" label="Changes layout">
@@ -2814,15 +2776,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 />
               </SettingsRow>
               <SettingsRow data-settings-anchor="diff-expand-folders" label="Expand folders">
-                <input
-                  type="checkbox"
-                  role="switch"
+                <SettingsSwitch
                   aria-label="Expand folders"
-                  aria-checked={diffSettings.foldersExpanded}
                   checked={diffSettings.foldersExpanded}
                   disabled={diffSettings.changesLayout === 'list'}
                   onChange={(event) => writeDiffSettings({ foldersExpanded: event.target.checked })}
-                  className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-app-elevated transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-app-muted after:transition-transform checked:bg-blue-500 checked:after:translate-x-4 checked:after:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50"
                 />
               </SettingsRow>
             </SettingsGroup>
@@ -2947,13 +2905,10 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                           }
                         >
                           <div className="flex items-center gap-4">
+                            {/* biome-ignore lint/a11y/noLabelWithoutControl: el control es el input de SettingsSwitch */}
                             <label className="flex items-center gap-2 text-xs text-app-muted">
                               {language === 'es' ? 'Mostrar en el picker' : 'Show in picker'}
-                              <input
-                                type="checkbox"
-                                role="switch"
-                                className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-app-elevated transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-app-muted after:transition-transform checked:bg-blue-500 checked:after:translate-x-4 checked:after:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50"
-                                aria-checked={!hiddenClis.includes(cli.id)}
+                              <SettingsSwitch
                                 aria-label={`${language === 'es' ? 'Mostrar en el picker' : 'Show in picker'} ${cli.label}`}
                                 checked={!hiddenClis.includes(cli.id)}
                                 disabled={settingsLoading || visibilitySaving}
@@ -3591,7 +3546,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
             {routingCollapsed && (
               <div
                 data-settings-anchor="routing-default"
-                className="flex items-center justify-between gap-3 rounded-card border border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)] bg-app-surface p-3.5 text-xs"
+                className="flex items-center justify-between gap-3 rounded-card border border-app bg-app-card p-3.5 text-xs"
               >
                 <span className="text-[13px] font-medium text-app">All roles: chat agent</span>
                 <Button variant="secondary" size="sm" onClick={() => setRoutingCustomize(true)}>
@@ -3659,7 +3614,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         key={key}
                         data-role-card
                         data-settings-anchor={`routing-${key}`}
-                        className="relative space-y-2 rounded-card border border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)] bg-app-surface p-3.5"
+                        className="relative space-y-2 rounded-card border border-app bg-app-card p-3.5"
                       >
                         <div>
                           <div className="text-[13px] font-medium text-app">{label}</div>
@@ -3938,7 +3893,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
             )}
             <div
               data-settings-anchor="routing-rules"
-              className="overflow-hidden rounded-card border border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)] bg-app-surface text-xs"
+              className="overflow-hidden rounded-card border border-app bg-app-card text-xs"
             >
               <button
                 type="button"
@@ -4313,9 +4268,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   pending. Config, skills, CONTEXT.md and memory stay.
                 </p>
                 <Button
-                  variant="ghost"
+                  variant="destructive"
                   size="compact"
-                  className="text-app-error"
                   onClick={() => setShowResetConfirm(true)}
                 >
                   Reset OrchestOS
@@ -4403,17 +4357,15 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-app-muted">{tasks.length} tasks</span>
                       {onRunNextTask && (
-                        <SettingsPrimaryAction>
-                          <Button
-                            variant="primary"
-                            size="compact"
-                            onClick={onRunNextTask}
-                            disabled={!canRunNextTask}
-                            aria-disabled={!canRunNextTask}
-                          >
-                            Run Next Task
-                          </Button>
-                        </SettingsPrimaryAction>
+                        <Button
+                          variant="primary"
+                          size="compact"
+                          onClick={onRunNextTask}
+                          disabled={!canRunNextTask}
+                          aria-disabled={!canRunNextTask}
+                        >
+                          Run Next Task
+                        </Button>
                       )}
                     </div>
 
@@ -4588,10 +4540,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       la carpeta del proyecto.
                     </p>
                     <Button
-                      variant="ghost"
+                      variant="destructive"
                       size="compact"
                       leadingIcon={Trash2}
-                      className="text-app-error"
                       onClick={() => setShowPurgeConfirm(true)}
                     >
                       Borrar definitivamente los datos del proyecto

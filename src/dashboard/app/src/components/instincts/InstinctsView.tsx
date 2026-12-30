@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import type { GraduationPreview } from '../../api/projectTabs'
 import type { InstinctItem } from '../../types/orchestos'
-import { SettingsPrimaryAction } from '../settings/primitives'
 
 function relativeInjectionDate(date: string): string {
   const seconds = Math.round((Date.parse(date) - Date.now()) / 1000)
@@ -146,11 +145,9 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
           </span>
         </div>
 
-        <SettingsPrimaryAction>
-          <Button size="compact" leadingIcon={Plus} onClick={() => setShowAddModal(true)}>
-            Add Manual Instinct
-          </Button>
-        </SettingsPrimaryAction>
+        <Button size="compact" leadingIcon={Plus} onClick={() => setShowAddModal(true)}>
+          Add Manual Instinct
+        </Button>
       </div>
 
       {lifecycleError && (
@@ -385,20 +382,17 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
                       )}
                       {!instinct.verified ? (
                         <div className="flex items-center gap-2">
-                          <SettingsPrimaryAction>
-                            <Button
-                              size="compact"
-                              leadingIcon={ThumbsUp}
-                              onClick={() => onApproveInstinct(instinct.id)}
-                            >
-                              Approve (+0.10)
-                            </Button>
-                          </SettingsPrimaryAction>
                           <Button
-                            variant="ghost"
+                            size="compact"
+                            leadingIcon={ThumbsUp}
+                            onClick={() => onApproveInstinct(instinct.id)}
+                          >
+                            Approve (+0.10)
+                          </Button>
+                          <Button
+                            variant="destructive"
                             size="compact"
                             leadingIcon={ThumbsDown}
-                            className="text-app-error"
                             onClick={() => onRejectInstinct(instinct.id)}
                           >
                             Reject
@@ -537,11 +531,9 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
               >
                 Cancel
               </Button>
-              <SettingsPrimaryAction>
-                <Button type="submit" disabled={saving} size="compact">
-                  Register Instinct
-                </Button>
-              </SettingsPrimaryAction>
+              <Button type="submit" disabled={saving} size="compact">
+                Register Instinct
+              </Button>
             </div>
           </form>
         </div>

@@ -31,6 +31,7 @@ document.head.appendChild(
 function applyAppearance() {
   const settings = readAppearanceSettings()
   document.documentElement.style.zoom = String(settings.uiScale)
+  document.documentElement.style.setProperty('--ui-scale', String(settings.uiScale))
   document.documentElement.dataset.diffPalette = settings.diffPalette
 }
 applyAppearance()

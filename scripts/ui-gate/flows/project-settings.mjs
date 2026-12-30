@@ -1,7 +1,7 @@
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { run } from '../lib.mjs'
+import { chooseOption, run } from '../lib.mjs'
 
 export default async function projectSettings({
   page,
@@ -71,7 +71,7 @@ export default async function projectSettings({
   await name.fill(renamed)
   await patch(() => name.blur())
   await patch(() => page.getByRole('button', { name: 'Rocket', exact: true }).click())
-  await patch(() => branch.selectOption('develop'))
+  await patch(() => chooseOption(branch, 'develop'))
   await script.fill('echo ok > .setup-ran')
   await patch(() => script.blur())
   await page.getByRole('button', { name: 'Back to app', exact: true }).click()
@@ -85,7 +85,7 @@ export default async function projectSettings({
   await step(
     'project fields persist after reload',
     (await name.inputValue()) === renamed &&
-      (await branch.inputValue()) === 'develop' &&
+      (await branch.textContent()) === 'develop' &&
       (await script.inputValue()) === 'echo ok > .setup-ran' &&
       (await page
         .getByRole('button', { name: 'Rocket', exact: true })
@@ -109,7 +109,7 @@ export default async function projectSettings({
   )
   await name.fill('')
   await patch(() => name.blur())
-  await patch(() => branch.selectOption(''))
+  await patch(() => chooseOption(branch, 'Current branch'))
   await script.fill('')
   await patch(() => script.blur())
   await patch(() => page.getByRole('button', { name: 'FolderClosed', exact: true }).click())
@@ -130,7 +130,7 @@ export default async function projectSettings({
         row.setupScript === null,
     ) &&
       (await name.inputValue()) === '' &&
-      (await branch.inputValue()) === '' &&
+      (await branch.textContent()) === 'Current branch' &&
       (await script.inputValue()) === '',
   )
   await step(

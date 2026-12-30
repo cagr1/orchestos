@@ -83,7 +83,7 @@ export default async function textSweep({ page, api, step, visible, hidden, clea
     }),
   )
 
-  const modelControl = page.locator('[data-composer-region] button.font-mono:not([aria-label])')
+  const modelControl = page.locator('[data-composer-region] button[data-model-control]')
   await step('model selector visible', await visible(modelControl), 'composer model selector')
   if (!(await modelControl.isVisible())) return
   await modelControl.click()

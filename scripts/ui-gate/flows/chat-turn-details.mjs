@@ -165,7 +165,7 @@ export default async function chatTurnDetails({
   await step('select Codex for new chat', await visible(codex), 'visible agent selector')
   if (!(await codex.isVisible())) return
   await codex.click()
-  const modelControl = page.locator('[data-composer-region] button.font-mono:not([aria-label])')
+  const modelControl = page.locator('[data-composer-region] button[data-model-control]')
   await step(
     'model and effort controls visible',
     await visible(modelControl),

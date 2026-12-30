@@ -158,7 +158,7 @@ export default async function notifications({
       method: 'DELETE',
     }),
   )
-  await page.locator('[data-composer-region] button.font-mono:not([aria-label])').last().click()
+  await page.locator('[data-composer-region] button[data-model-control]').last().click()
   await page.getByRole('button', { name: /haiku/i }).first().click()
   await page.keyboard.press('Escape')
   const composer = page.locator('textarea:visible').last()
@@ -171,7 +171,7 @@ export default async function notifications({
   let sessionId = chatSession.id
   const turn = async () => {
     note('sending chat turn')
-    await page.locator('[data-composer-region] button.font-mono:not([aria-label])').last().click()
+    await page.locator('[data-composer-region] button[data-model-control]').last().click()
     await page.getByRole('button', { name: /haiku/i }).first().click()
     await page.keyboard.press('Escape')
     const projectId = sessionId === chatSession.id ? chatSession.projectId : devSession.projectId

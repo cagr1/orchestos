@@ -163,7 +163,7 @@ codexEngine.run = async (ctx) => {
   await step('select Codex for new chat', await visible(codex), 'Codex option visible')
   if (!(await codex.isVisible())) return
   await codex.click()
-  const modelControl = page.locator('[data-composer-region] button.font-mono:not([aria-label])')
+  const modelControl = page.locator('[data-composer-region] button[data-model-control]')
   await modelControl.click()
   const model = page.getByRole('button', { name: /gpt-6-luna/i }).first()
   await step('select gpt-6-luna', await visible(model), 'model option visible')

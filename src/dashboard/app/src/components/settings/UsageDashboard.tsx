@@ -396,7 +396,7 @@ export function UsageDashboard({
         className="grid grid-cols-2 gap-3 xl:grid-cols-5 motion-safe:animate-pulse"
       >
         {['spend', 'runs', 'input', 'output', 'time'].map((key) => (
-          <div key={key} className="h-36 rounded-card bg-app-surface p-4">
+          <div key={key} className="h-36 rounded-card bg-app-card p-4">
             <div className="h-3 w-16 rounded-control bg-app-elevated" />
             <div className="mt-4 h-7 w-24 rounded-control bg-app-elevated" />
             <div className="mt-4 h-5 rounded-control bg-app-elevated" />

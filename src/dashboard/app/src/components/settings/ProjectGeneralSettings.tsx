@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Select } from '@/components/ui/select'
 import { type ProjectSettingsPatch, patchProject, projectBranches } from '../../api/projects'
 import type { ProjectItem } from '../../types/orchestos'
 import { PROJECT_ICONS, ProjectIcon } from '../common/ProjectIcon'
@@ -92,22 +93,21 @@ export function ProjectGeneralSettings({
           </div>
         </SettingsRow>
         <SettingsRow label="Base branch" data-settings-anchor={anchor('branch')}>
-          <select
-            aria-label="Base branch"
-            className={control}
+          <Select
+            ariaLabel="Base branch"
             value={baseBranch}
-            onChange={(event) => {
-              setBaseBranch(event.target.value)
-              save('baseBranch', event.target.value || null)
+            onChange={(value) => {
+              setBaseBranch(value)
+              save('baseBranch', value || null)
             }}
-          >
-            <option value="">Current branch</option>
-            {[...new Set([...branches, ...(baseBranch ? [baseBranch] : [])])].map((branch) => (
-              <option key={branch} value={branch}>
-                {branch}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: '', label: 'Current branch' },
+              ...[...new Set([...branches, ...(baseBranch ? [baseBranch] : [])])].map((branch) => ({
+                value: branch,
+                label: branch,
+              })),
+            ]}
+          />
         </SettingsRow>
         <div className="px-4 py-3 space-y-2" data-settings-anchor={anchor('script')}>
           <label htmlFor={`project-script-${project.id}`} className="block text-[13px] font-medium">

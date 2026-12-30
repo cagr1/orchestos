@@ -1,7 +1,7 @@
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { run } from '../lib.mjs'
+import { chooseOption, run } from '../lib.mjs'
 
 export default async function terminalSettings({
   page,
@@ -187,9 +187,10 @@ export default async function terminalSettings({
     )
     await step('line height updates mounted terminal', (await measure()).height > after.height)
     await other.getByRole('spinbutton', { name: 'Scrollback', exact: true }).fill('100')
-    await other
-      .getByRole('combobox', { name: 'Font family', exact: true })
-      .selectOption({ label: 'Courier New' })
+    await chooseOption(
+      other.getByRole('combobox', { name: 'Font family', exact: true }),
+      'Courier New',
+    )
     await page.waitForFunction(() =>
       getComputedStyle(document.querySelector('.xterm-rows')).fontFamily.includes('Courier New'),
     )
@@ -227,7 +228,10 @@ export default async function terminalSettings({
     )
     const beforeScale = await measure()
     await sidebar.getByRole('button', { name: 'Appearance', exact: true }).click()
-    await other.getByRole('combobox', { name: 'Interface scale', exact: true }).selectOption('1.25')
+    await chooseOption(
+      other.getByRole('combobox', { name: 'Interface scale', exact: true }),
+      '125%',
+    )
     await page.waitForFunction(() => document.documentElement.style.zoom === '1.25')
     await page.waitForFunction(
       (height) =>
@@ -312,8 +316,8 @@ export default async function terminalSettings({
     await sidebar.getByRole('button', { name: 'Terminal', exact: true }).click()
     await step(
       'font family persists after reload',
-      (await other.getByRole('combobox', { name: 'Font family', exact: true }).inputValue()) ===
-        'Courier New, monospace',
+      (await other.getByRole('combobox', { name: 'Font family', exact: true }).textContent()) ===
+        'Courier New',
     )
     await step(
       'dashboard has no pageerrors',

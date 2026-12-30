@@ -47,7 +47,7 @@ export function StatStrip({ items }: { items: StatStripItem[] }) {
     <div
       data-stat-strip
       style={{ '--stat-cols': items.length } as CSSProperties}
-      className="grid grid-cols-2 md:[grid-template-columns:repeat(var(--stat-cols),minmax(0,1fr))] overflow-hidden rounded-card border border-[color:color-mix(in_srgb,var(--app-border)_40%,transparent)] [&>*+*]:border-l [&>*+*]:[border-left-color:color-mix(in_srgb,var(--app-border)_40%,transparent)]"
+      className="grid grid-cols-2 md:[grid-template-columns:repeat(var(--stat-cols),minmax(0,1fr))] overflow-hidden rounded-card border border-app bg-app-card [&>*+*]:border-l [&>*+*]:[border-left-color:color-mix(in_srgb,var(--app-border)_40%,transparent)]"
     >
       {items.map((item) => (
         <div key={item.label} data-stat-cell className="min-w-0 px-4 py-3.5">

@@ -228,7 +228,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
                 }`}
               >
                 <ProviderLogo id={cli.id} size={14} className="w-3.5 h-3.5 flex-shrink-0" />
-                <div className="w-12 h-1 bg-app-elevated rounded-pill overflow-hidden flex-shrink-0">
+                <div className="w-12 h-1 bg-app-border rounded-pill overflow-hidden flex-shrink-0">
                   {hasData && (
                     <div
                       className={`h-full ${QUOTA_BAR[tone]} rounded-pill transition-all`}
@@ -322,7 +322,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
                       <span className="text-app-muted text-[10px]">{activeCli.reset5h}</span>
                     </div>
                   </div>
-                  <div className="w-full h-1 bg-app-elevated rounded-pill overflow-hidden">
+                  <div className="w-full h-1 bg-app-border rounded-pill overflow-hidden">
                     <div
                       className={`h-full ${QUOTA_BAR[fiveHourTone]} rounded-pill`}
                       data-quota-tone={fiveHourTone}
@@ -348,7 +348,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
                       <span className="text-app-muted text-[10px]">{activeCli.resetWeekly}</span>
                     </div>
                   </div>
-                  <div className="w-full h-1 bg-app-elevated rounded-pill overflow-hidden">
+                  <div className="w-full h-1 bg-app-border rounded-pill overflow-hidden">
                     <div
                       className={`h-full ${QUOTA_BAR[weeklyTone]} rounded-pill`}
                       data-quota-tone={weeklyTone}

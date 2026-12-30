@@ -150,7 +150,9 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
             type="button"
             onClick={() => onChangeMode('chat')}
             className={`flex items-center justify-center gap-2 rounded-control px-3 py-1 text-xs font-medium outline-none transition-colors ${
-              mode === 'chat' ? 'bg-app-elevated text-app' : 'text-app-muted hover:text-app'
+              mode === 'chat'
+                ? 'bg-app-elevated text-app [[data-theme=light]_&]:bg-app-card'
+                : 'text-app-muted hover:text-app'
             }`}
           >
             <MessageSquare className="w-4 h-4 text-app-muted" />
@@ -161,7 +163,9 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
             type="button"
             onClick={() => onChangeMode('dev')}
             className={`flex items-center justify-center gap-2 rounded-control px-3 py-1 text-xs font-medium outline-none transition-colors ${
-              mode === 'dev' ? 'bg-app-elevated text-app' : 'text-app-muted hover:text-app'
+              mode === 'dev'
+                ? 'bg-app-elevated text-app [[data-theme=light]_&]:bg-app-card'
+                : 'text-app-muted hover:text-app'
             }`}
           >
             <Code2 className="w-4 h-4 text-app-muted" />

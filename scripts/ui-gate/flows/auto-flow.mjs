@@ -42,7 +42,7 @@ async function startChat(page, agentName, step, visible, projectRoot) {
   await step(`select ${agentName} for new chat`, await visible(agent), 'agent option visible')
   if (!(await agent.isVisible())) return false
   await agent.click()
-  const modelControl = page.locator('[data-composer-region] button.font-mono:not([aria-label])')
+  const modelControl = page.locator('[data-composer-region] button[data-model-control]')
   await step(
     'model and effort controls visible',
     await visible(modelControl),

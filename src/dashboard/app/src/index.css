@@ -4,6 +4,7 @@
 @theme inline {
   --color-app-bg: var(--app-bg);
   --color-app-surface: var(--app-surface);
+  --color-app-card: var(--app-card);
   --color-app-elevated: var(--app-surface-elevated);
   --color-app-border: var(--app-border);
   --color-app-text: var(--app-text);
@@ -18,12 +19,6 @@
 
 @utility border-app {
   border-color: var(--app-border);
-}
-
-@utility divide-app {
-  :where(& > :not(:last-child)) {
-    border-color: var(--app-border);
-  }
 }
 
 @utility text-app {
@@ -43,17 +38,16 @@
   border-color: color-mix(in srgb, var(--app-border) 60%, transparent);
 }
 
-.border-app\/80 {
-  border-color: color-mix(in srgb, var(--app-border) 80%, transparent);
-}
-
 @layer base {
   :root,
   [data-theme="orchestos"] {
     --app-bg: #080c14;
-    --app-surface: #0e1320;
-    --app-surface-elevated: #151d30;
-    --app-border: #1e293b;
+    --app-surface: #111726;
+    --app-card: #19202f;
+    --app-surface-elevated: #21293b;
+    --app-border: #323d53;
+    --app-primary: #38bdf8;
+    --app-on-primary: #080c14;
     --app-text: #f4f4f5;
     --app-text-muted: #94a3b8;
     --app-accent: #38bdf8;
@@ -65,9 +59,12 @@
 
   [data-theme="graphite"] {
     --app-bg: #0f1115;
-    --app-surface: #161920;
-    --app-surface-elevated: #20242e;
-    --app-border: #282e3b;
+    --app-surface: #181b22;
+    --app-card: #20242d;
+    --app-surface-elevated: #292e39;
+    --app-border: #3b4250;
+    --app-primary: #a1a1aa;
+    --app-on-primary: #0f1115;
     --app-text: #f3f4f6;
     --app-text-muted: #9ca3af;
     --app-accent: #a1a1aa;
@@ -79,9 +76,12 @@
 
   [data-theme="carbon"] {
     --app-bg: #09090b;
-    --app-surface: #121215;
-    --app-surface-elevated: #1c1c22;
-    --app-border: #27272a;
+    --app-surface: #131316;
+    --app-card: #1b1b1f;
+    --app-surface-elevated: #232328;
+    --app-border: #35353b;
+    --app-primary: #f4f4f5;
+    --app-on-primary: #09090b;
     --app-text: #fafafa;
     --app-text-muted: #a1a1aa;
     --app-accent: #f4f4f5;
@@ -92,12 +92,15 @@
   }
 
   [data-theme="light"] {
-    --app-bg: #f8fafc;
-    --app-surface: #ffffff;
-    --app-surface-elevated: #f1f5f9;
-    --app-border: #e2e8f0;
+    --app-bg: #e9edf3;
+    --app-surface: #f7f9fc;
+    --app-card: #ffffff;
+    --app-surface-elevated: #eaeef4;
+    --app-border: #d3dae5;
+    --app-primary: #0369a1;
+    --app-on-primary: #ffffff;
     --app-text: #0f172a;
-    --app-text-muted: #64748b;
+    --app-text-muted: #546379;
     --app-accent: #0284c7;
     --app-accent-hover: #0369a1;
     --app-success: #059669;
@@ -121,30 +124,30 @@
   }
 }
 
+/* Radix mide en píxeles de pantalla: su envoltura anula el zoom de la raíz y el contenido lo recupera. */
+[data-radix-popper-content-wrapper] { zoom: calc(1 / var(--ui-scale, 1)); }
+[data-radix-popper-content-wrapper] > * { zoom: var(--ui-scale, 1); }
+
 /* 4-Level Strict Typography Scale */
 /* 11px: meta, badges, stats, chips */
-.text-token-xs,
 .text-xs {
   font-size: 11px !important;
   line-height: 1.4 !important;
 }
 
 /* 12px: controls, buttons, subheadings, labels */
-.text-token-sm,
 .text-sm {
   font-size: 12px !important;
   line-height: 1.5 !important;
 }
 
 /* 14px: body text, chat messages, input contents */
-.text-token-base,
 .text-base {
   font-size: 14px !important;
   line-height: 1.6 !important;
 }
 
 /* 20px: major view headings and page titles */
-.text-token-title,
 .text-xl,
 .text-2xl {
   font-size: 20px !important;
@@ -209,6 +212,23 @@
   background-color: var(--app-surface);
 }
 
+/* Sin capa: gana a los `outline-none` de las utilidades. */
+:is(
+    button:not([role^="menuitem"]):not([role="option"]),
+    input[type="checkbox"],
+    [role="combobox"],
+    [role="radio"],
+    [role="switch"],
+    [role="row"],
+    input.rounded-control,
+    textarea.rounded-control,
+    [data-settings-page] input,
+    [data-settings-page] textarea
+  ):focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 1px;
+}
+
 /* Custom sleek dark scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
@@ -223,19 +243,6 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.25);
-}
-
-/* Subtle glass utilities */
-.glass-panel {
-  background: var(--app-surface);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--app-border);
-}
-
-.glass-panel-subtle {
-  background: var(--app-bg);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--app-border);
 }
 
 /* ── Fluid Functionalism: puente de tokens (UI.24.1) ──────────────────────────
@@ -271,7 +278,6 @@
   --color-hover: var(--hover);
   --color-active: var(--active);
   --color-selected: var(--selected);
-  --color-destructive-light: var(--destructive-light);
   --text-display: var(--fs-display);
   --text-display--line-height: var(--lh-display);
   --text-title: var(--fs-title);
@@ -372,10 +378,7 @@
     --hover: rgb(255 255 255 / 0.06);
     --active: rgb(255 255 255 / 0.1);
     --selected: #525252;
-    --destructive-light: #450A0A;
     --overlay: 255 255 255;
-    --tint: rgb(255 255 255 / 0.25);
-    --tint-hover: rgb(255 255 255 / 0.2);
     --dm-hi-base: rgba(255,255,255,0.01);
     --dm-hi-mid: rgba(255,255,255,0.02);
     --dm-hi-high: rgba(255,255,255,0.04);
@@ -407,10 +410,7 @@
     --hover: rgb(0 0 0 / 0.04);
     --active: rgb(0 0 0 / 0.07);
     --selected: #D4D4D4;
-    --destructive-light: #FEF2F2;
     --overlay: 0 0 0;
-    --tint: rgb(0 0 0 / 0.08);
-    --tint-hover: rgb(0 0 0 / 0.065);
     --shadow-color: rgb(0 0 0 / 0.06);
     --shadow-1: 0 0 0 1px var(--shadow-color);
     --shadow-2: 0 0 0 1px var(--shadow-color), 0 1px 1px -0.5px var(--shadow-color);

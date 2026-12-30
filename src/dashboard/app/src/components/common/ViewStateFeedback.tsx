@@ -1,6 +1,5 @@
 import { AlertCircle, type LucideIcon, Plus, RefreshCw } from 'lucide-react'
 import type React from 'react'
-import { SettingsPrimaryAction } from '@/components/settings/primitives'
 import { Button } from '@/components/ui/button'
 
 interface EmptyStateProps {
@@ -28,11 +27,9 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       <h3 className="text-[13px] font-semibold text-app mb-1">{title}</h3>
       <p className="text-xs text-app-muted max-w-sm mb-4 leading-relaxed">{description}</p>
       {actionLabel && onAction && (
-        <SettingsPrimaryAction>
-          <Button size="compact" leadingIcon={Plus} onClick={onAction}>
-            {actionLabel}
-          </Button>
-        </SettingsPrimaryAction>
+        <Button size="compact" leadingIcon={Plus} onClick={onAction}>
+          {actionLabel}
+        </Button>
       )}
     </div>
   )

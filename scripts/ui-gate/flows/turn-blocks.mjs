@@ -155,9 +155,7 @@ export default async function turnBlocks({ page, api, step, visible, cleanup }) 
   cleanup(() =>
     api(`/api/chat/sessions/${encodeURIComponent(session.id)}?project=none`, { method: 'DELETE' }),
   )
-  const modelControl = page
-    .locator('[data-composer-region] button.font-mono:not([aria-label])')
-    .last()
+  const modelControl = page.locator('[data-composer-region] button[data-model-control]').last()
   if (!(await visible(modelControl, 15_000))) throw new Error('composer model control not visible')
   await modelControl.click()
   await page.getByRole('button', { name: /haiku/i }).first().click()

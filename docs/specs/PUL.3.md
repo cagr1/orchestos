@@ -30,9 +30,48 @@ Archivo principal: `src/dashboard/app/src/components/settings/OrchestSettingsVie
 | Storage | Mientras mide, dice "Free up 0 B" | El botón aparece cuando termina de medir y hay algo que liberar |
 | Danger zone | "Reset OrchestOS" dos veces, y solo borra datos del proyecto activo | Una fila: "Reset <proyecto>", la consecuencia y el botón destructivo a la derecha |
 
+## Criterios de las guías (leídas completas el 2026-12-30)
+
+Fuentes: `rileycx/better-microcopy`, `gwevans/skills` (deslop-ui), `heydamir/unslop` (SKILL y signs); por README, `better-t3` y `unslop-anything`. Si chocan con las reglas del
+proyecto, mandan las del proyecto. Unslop pide "modo pulido" para una pantalla ya diseñada: conservar tema, tipografía y orden, y corregir solo lo hallado.
+
+- **Predecir lo que pasa** (microcopy): leer el handler; etiqueta = acción y objeto; restaurar solo la consecuencia que cambia la decisión. Nunca inventar un dato.
+- **Texto secundario al tooltip**, no a una segunda línea fija (deslop). Un dato, una vez. Un término por concepto.
+- **Un botón lleno por vista** (deslop). Las acciones destructivas de rutina son neutras hasta confirmar; en Danger zone sí van en rojo.
+- **Sin bordes anidados ni un campo con borde en cada fila de tabla**: valor como texto con flecha; el borde sale al pasar y al enfocar. Es la forma de la tabla de Model routing.
+- **Elegir no cambia el grosor de letra** (mueve la fila). `SettingsSegmented` lo hace hoy: mismo grosor siempre; se distingue por color y fondo.
+- **Tarjeta de cifra = etiqueta, cifra, comparación** (unslop): fuera las mini barras de las cinco tarjetas de Usage; ya hay un gráfico principal debajo.
+- Etiquetas en minúscula normal, sin versalitas ni espaciado; mono solo para comandos, rutas e IDs. Sin icono de destellos (`Sparkles`): otro de lucide.
+- Un esqueleto que coincide con lo que carga; nunca un cero ni un vacío mientras se mide.
+- Rejilla de 4 px; filas hermanas con la misma altura; el control junto a lo que cambia.
+
+## Comunicar mejor: texto por texto
+
+Comprobado en el handler. Lo marcado con (t) va en el tooltip de la etiqueta. Versión en español con la misma información donde la vista ya traduce.
+
+| Hoy | Qué hace de verdad | Texto |
+|---|---|---|
+| I write code · Yes/No | Con No, cada tarea suma una revisión de seguridad (`src/run/harness.ts:2012`); ver también su uso en `App.tsx:231` | "Do you write code?" (t) "No adds a security review to every task" |
+| Agent permissions · Yolo/Manual + dos frases | Las tareas que crea el chat corren solas o esperan aprobación | "Tasks created in chat" · "Run automatically" / "Ask first". Sin las dos frases. El valor guardado sigue siendo `yolo`/`manual` |
+| Use Claude for unassigned roles | Rellena los roles vacíos | "Assign Claude to 1 empty role" (número real) |
+| Source: orchestos.config.yaml | De dónde sale | (t) del título |
+| Show in picker, tres veces | Muestra u oculta el CLI en el selector | Encabezado de columna "In model picker", una vez; el interruptor conserva su nombre accesible |
+| Health: "5/5 system checks passing in /Users/…" | Requisitos del proyecto | "5 of 5 checks passed"; ruta en (t); si falla uno, su nombre y cómo se arregla, a la vista |
+| Health: "0 draft specs and 1 instincts awaiting approval." | Cola de aprobación | Solo lo que hay: "1 instinct to review", singular y plural correctos |
+| Health: Pending review → View | **Fallo**: siempre abre Specs aunque lo pendiente sea un instinct | Abre Specs si hay specs; si no, Instincts. Con test |
+| Health: View | | "View tasks", "Review", "View usage" |
+| Notifications: "Notifications / denied" | Permiso del navegador | "Browser permission": Allowed, Not requested o "Blocked. Allow it in the browser's site settings" |
+| Test | Envía un aviso de prueba | "Send test" |
+| Browser: On launch · Follow server/Keep page | Leer el handler de `OrchestSettingsView.tsx:2425-2520` y nombrar el resultado | Según lo que haga |
+| Browser: Clear… | Borra el historial de sitios del proyecto | "Clear history"; el "…" solo si abre confirmación |
+| Usage: Escapes "0/8 · 0%" | Tareas aprobadas que después fallaron (confirmar en el handler) | Título que lo diga; "0 of 8 tasks" |
+| Usage: "≥ $1.49 per run + unpriced" | Hay runs sin precio | "At least $1.49 per run" (t) "Some runs have no known price" |
+| Storage: Free up X | Leer qué borra | Decir qué borra y qué se conserva antes de confirmar |
+| Danger zone | Borra runs e instincts sin verificar del proyecto y pone sus tareas en pending; config, skills, contexto y memoria se quedan | "Reset <proyecto>" y esa consecuencia, una vez |
+
 ## No tocar
 
-Handlers, API, persistencia, `data-settings-anchor`, búsqueda de Settings, ni la confirmación de Reset. Las pestañas de proyecto son PUL.4 a PUL.6.
+Handlers (salvo el destino de Pending review), API, valores guardados, persistencia, `data-settings-anchor`, búsqueda de Settings, ni la confirmación de Reset. Las pestañas de proyecto son PUL.4 a PUL.6.
 
 ## Verificación
 
@@ -40,4 +79,6 @@ Handlers, API, persistencia, `data-settings-anchor`, búsqueda de Settings, ni l
 - `bun run typecheck`, `bun run lint` y tests de lo tocado, exit 0. Los `ui:gate` y las capturas los corre el cerebro.
 - `scripts/ui-gate/flows/custom-cli.mjs:104` ya falla en master: sin roles asignados, Model routing arranca plegado y no hay `routing-executor`. Pulsar antes "Customize"
   (o su reemplazo), y revisar lo mismo en `providers.mjs:241`.
+- Flujos ya rotos en master, a diagnosticar (el flujo quedó viejo o el producto falla) y arreglar la causa: `usage-bar` (color de cupo con 50 %), `dev-tab-close-running` y
+  `keybindings` ("Fixture sessions remain after purge": ¿el purge del proyecto debe borrar sus chats?). Si es el producto, no tocarlo: reportarlo.
 - Caso no cubierto: lo más simple, y anotarlo en el reporte.

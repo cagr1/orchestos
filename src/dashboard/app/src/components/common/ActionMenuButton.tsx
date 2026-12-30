@@ -1,7 +1,9 @@
 import type { ReactNode, RefObject } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { MENU_ITEM, MENU_SURFACE } from '@/components/ui/select'
 import { Tooltip } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
 
 export function ActionMenuButton({
   label,
@@ -98,11 +100,11 @@ export function ActionMenuButton({
             role="menu"
             aria-label={menuLabel}
             style={anchorRef ? undefined : menu}
-            className={
-              anchorRef
-                ? 'absolute bottom-full left-2.5 mb-1 z-50 w-56 rounded-card bg-app-surface border border-app shadow-2xl p-2 text-xs text-app'
-                : 'fixed z-50 w-56 rounded-card bg-app-surface border border-app shadow-2xl p-2 text-xs text-app'
-            }
+            className={cn(
+              MENU_SURFACE,
+              'z-50 w-56',
+              anchorRef ? 'absolute bottom-full left-2.5 mb-1' : 'fixed',
+            )}
             onKeyDown={(event) => {
               if (event.key === 'Escape' || event.key === 'Tab') {
                 event.preventDefault()
@@ -128,7 +130,7 @@ export function ActionMenuButton({
                   close()
                   option.action()
                 }}
-                className="w-full flex items-center gap-2 px-2 py-1.5 rounded-control text-left text-app-muted hover:text-app hover:bg-app-elevated/40 focus:bg-app-elevated/40 focus:text-app"
+                className={MENU_ITEM}
               >
                 {option.label}
               </button>
