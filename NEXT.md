@@ -7,11 +7,9 @@ Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`. Vers
 ## Rumbo
 **SIGUE: bloque PUL (Carlos, 12-30, GO), antes que CUPO, en este orden: PUL.6** (inspección hecha, espera su GO), PUL.5 (pestaña "Work", elegida), PUL.10, PUL.8.
 Cerrado 12-30: PUL.1 (`ad6fda67`), PUL.2 (`ba1a3e7a`), PUL.3 (`6485968a`), PUL.7 (`0ef4dda7`), PUL.9 (`87b4eb68`), PUL.4 (`67dec39d`), PUL.9.1. Carlos da su veredicto visual al final de todo y traerá detalles de Settings; "deja todo pulido".
-Criterios: `rileycx/better-microcopy`, `gwevans/skills` (deslop-ui) y `heydamir/unslop`, leídos completos; resumen en `git show 6485968a^:docs/specs/PUL.3.md`. Origen:
-`~/Projects/MemoriesMD/outputs/2026-12-30-orchestos-revision-visual.md`. Capturar cada vista en oscuro y claro antes de cerrar. 
+**Obligatorio en todo cambio de interfaz, sin que Carlos lo repita: `docs/reference/ui-criterios.md`** (guías leídas y errores ya cometidos); cada spec de UI lo enlaza y se captura cada vista en oscuro y claro.
 **Después, en la Mac: CUPO.1.9.10 y CUPO.1.9.11**, lo que enseñó la primera tarea del ERP (Carlos, 12-29: lo general se resuelve allí; "ya no quiero hacer páginas web"). En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODUCT.md`.
-Cerrado 12-28: CUPO.1.2 (`c901f414`), 1.3 y 1.5 (`41b476e9`), 1.9.9 (`4e65bda2`, `9c8b1115`), 1.8 (`f934ca9c`, `1549b713`), 1.6 (`f4799291`), 1.9.2 (`a2e18696`), 1.9.4 (`1414862d`), 1.9.1 (`c134ea1d`), 1.9.5 y 1.9.6 (`8d3ef550`). 12-29: 1.9.8.
-Windows cerrado 12-29, sin ítems abiertos: hoy WIN.29 (`8b8efff2`), 30 (`814da4b1`), 31 (`69d80f0b`), 32, 27 y 7 (`ec598383`); lo anterior y los límites conocidos, en `docs/done/bloque-WIN.md`. En la Mac: `git pull --rebase` antes de empezar; WIN.31 y 32 tocan Undo (`src/chat/turn-checkpoints.ts`), sin probar allí en vivo.
+Windows cerrado 12-29 (`docs/done/bloque-WIN.md`); WIN.31 y 32 tocan Undo (`src/chat/turn-checkpoints.ts`), sin probar en vivo en la Mac.
 - Nada nuevo hasta cerrar `PLAN.md` (12-16): solo entra lo que nace de un ítem en curso o una regresión; lo demás, a `IDEAS.md`.
 - Debe servir para cualquier lenguaje, no solo .NET.
 - Sin límite de cupo por tarea: se evita gastar en repetir. Antes de algo caro (corridas largas, imágenes, portfolios, Astra), decir el gasto y esperar el sí.
@@ -19,6 +17,7 @@ Windows cerrado 12-29, sin ítems abiertos: hoy WIN.29 (`8b8efff2`), 30 (`814da4
 - Bajar tiempos sigue aparcado hasta que él lo pida.
 
 ## Orden del lote
+0. **PUL.6 → PUL.5 → PUL.10 → PUL.8.** PUL.6 y PUL.10 esperan el GO de Carlos; PUL.5 ya lo tiene. Lo primero al abrir: pedir esos dos GO si no los dio.
 1. **CUPO.1.9.10 (falta su GO):** el juez pausó una tarea buena por fallas que ya existían. Propuesta: pausa solo lo grave que introduce el diff.
 2. **CUPO.1.9.11:** no cobrarle al agente un check que ya fallaba antes de la tarea. Datos del piloto: 5 intentos, 14 min, 2,99 USD; 2 los perdió el entorno (WIN.24) y 3 el juez.
 3. **Con Carlos, CUPO.1.9.7:** una parte real de un módulo del ERP, en una copia. Cada fallo se anota al ocurrir (CUPO.1.9.3). Cierra CUPO.1.
@@ -28,7 +27,8 @@ Windows cerrado 12-29, sin ítems abiertos: hoy WIN.29 (`8b8efff2`), 30 (`814da4
 2027-01-03, fin de la promo 2x: avisar a Carlos y revertir `~/.agent-method/roster.conf`.
 
 ## Decisiones pendientes
-- **PUL.6 y PUL.10:** qué pestañas de proyecto quedan y cómo aprenden las lecciones; propuesta en `PLAN.md`.
+- **PUL.6:** dejar General, Context, Skills, Lessons y Danger zone. Recomendado; falta su GO.
+- **PUL.10:** cambiar cómo aprenden las lecciones (cambia lo que reciben los agentes). Recomendado; falta su GO.
 - **Pantalla cuando el chat trabaja sin tarea:** se le enseña a Carlos antes de tocarla.
 - **Aviso "OrchestOS … available":** tapa controles del Browser; propuesto abajo a la izquierda. Falta su sí.
 - **`delegate` exige `Referencias:`** (investigar afuera primero): falta su sí.

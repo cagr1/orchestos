@@ -78,6 +78,7 @@ o se cambie se mide con esta regla:
   demás viaja en el commit del ítem (Carlos, 2026-12-21: 157 de 375 commits en dos semanas eran papeleo).
 - Frontera de seguridad (sandbox, permisos, rutas, ejecución): se cierra solo tras la revisión de un modelo de otro proveedor sin hallazgos altos.
   Preferir fallar cerrado a listas de prohibidos.
+- Cambio de interfaz: cumple `docs/reference/ui-criterios.md`; el spec lo enlaza.
 - Texto visible nuevo de UI: declararlo en `Texto visible:` del ítem con por qué no basta un ícono (`ui:text-gate`).
 
 ## PLAN.md y su DB
