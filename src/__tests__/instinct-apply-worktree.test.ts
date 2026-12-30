@@ -117,11 +117,12 @@ describe('lesson store limits and metadata', () => {
       const exact = store.listApplicable().map(i => i.action.length)
       store.updateInstinct(extra.id, { action: 'c'.repeat(4001) })
       db.run('UPDATE instincts SET created_at = ? WHERE id = ?', ['9999', extra.id])
-      process.stdout.write(JSON.stringify({ exact, oversized: store.listApplicable() }))
+      process.stdout.write(JSON.stringify({ exact, oversized: store.listApplicable().map(i => i.action.length) }))
       db.close()
     `)
     expect(result.exact).toEqual([1, 1])
-    expect(result.oversized).toEqual([])
+    // La que no cabe se salta entera; las demás siguen entrando.
+    expect(result.oversized).toEqual([1, 3997])
   })
 
   it('round trips why and evidence, clears them, and records repeat injections', async () => {
