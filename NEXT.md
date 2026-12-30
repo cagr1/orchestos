@@ -28,7 +28,6 @@ En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODU
 2027-01-03, fin de la promo 2x: avisar a Carlos y revertir `~/.agent-method/roster.conf`.
 
 ## Decisiones pendientes
-- **Dónde se abre Work (PUL.11):** propuesto un botón en la barra de Dev que la abre como pestaña que se cierra; la otra opción es volver a Settings del proyecto.
 - **Barra de cupo:** muestra lo usado y Carlos lo leyó como "lo que queda". Propuesto que diga "used", dentro de PUL.8.
 - **Pantalla cuando el chat trabaja sin tarea:** se le enseña a Carlos antes de tocarla.
 - **`delegate` exige `Referencias:`** (investigar afuera primero): falta su sí.
