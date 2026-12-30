@@ -1,8 +1,9 @@
-import { Minus, Plus } from 'lucide-react'
+import { Info, Minus, Plus } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { type ComponentPropsWithoutRef, type ReactNode, useId } from 'react'
 import { PageHeader } from '@/components/layout/page'
 import { Button } from '@/components/ui/button'
+import { Tooltip } from '@/components/ui/tooltip'
 import { spring } from '@/lib/springs'
 import { cn } from '@/lib/utils'
 
@@ -11,8 +12,10 @@ export function SettingsPage({
   description,
   status,
   actions,
+  wide,
   children,
 }: {
+  wide?: boolean
   title: ReactNode
   description?: ReactNode
   status?: ReactNode
@@ -26,13 +29,36 @@ export function SettingsPage({
         initial={reduce ? false : { opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
         transition={reduce ? { duration: 0 } : { duration: 0.15, ease: 'easeOut' }}
-        className="flex w-full flex-col gap-6"
+        className={cn('mx-auto flex w-full flex-col gap-6', 'max-w-[1040px]')}
       >
         <PageHeader title={title} description={description} actions={status} />
-        {children}
+        <div className={cn('flex w-full flex-col gap-6', !wide && 'max-w-[760px]')}>{children}</div>
         {actions ? <div className="flex justify-end">{actions}</div> : null}
       </motion.div>
     </div>
+  )
+}
+
+export function SettingsTooltipLabel({ label, content }: { label: ReactNode; content: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span>{label}</span>
+      <TooltipInfo content={content} />
+    </span>
+  )
+}
+
+function TooltipInfo({ content }: { content: string }) {
+  return (
+    <Tooltip content={content}>
+      <button
+        type="button"
+        aria-label={content}
+        className="rounded-sm focus-visible:outline-app-accent"
+      >
+        <Info aria-hidden="true" className="size-3.5 text-app-muted" />
+      </button>
+    </Tooltip>
   )
 }
 
@@ -106,8 +132,8 @@ export function SettingsSegmented<T extends string>({
             aria-checked={active}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'relative isolate rounded-control px-3 text-xs outline-none transition-colors',
-              active ? 'font-semibold text-app' : 'font-medium text-app-muted hover:text-app',
+              'relative isolate rounded-control px-3 text-xs font-medium outline-none transition-colors',
+              active ? 'text-app' : 'text-app-muted hover:text-app',
             )}
           >
             {active ? (
@@ -134,7 +160,12 @@ export function SettingsStepper({
   step = 1,
   unit,
   ariaLabel,
+  editable,
+  inputStep = step,
 }: {
+  editable?: boolean
+  /** Granularidad del valor escrito, si difiere del salto de los botones. */
+  inputStep?: number
   value: number
   onChange: (value: number) => void
   min?: number
@@ -143,7 +174,8 @@ export function SettingsStepper({
   unit?: string
   ariaLabel: string
 }) {
-  const clamp = (n: number) => Math.min(max ?? Infinity, Math.max(min, n))
+  const clamp = (n: number) =>
+    Math.min(max ?? Infinity, Math.max(min, Number.isFinite(n) ? Number(n.toFixed(2)) : min))
   return (
     <fieldset aria-label={ariaLabel} className="min-w-0 flex items-center gap-1">
       <Button
@@ -155,10 +187,23 @@ export function SettingsStepper({
       >
         <Minus />
       </Button>
-      <span className="min-w-[56px] text-center text-[13px] tabular-nums text-app">
-        {value}
-        {unit ? <span className="ml-1 text-xs text-app-muted">{unit}</span> : null}
-      </span>
+      {editable ? (
+        <input
+          type="number"
+          aria-label={ariaLabel}
+          min={min}
+          max={max}
+          step={inputStep}
+          value={value}
+          onChange={(event) => onChange(event.target.valueAsNumber)}
+          className="h-7 w-20 rounded-control border border-app bg-app-elevated px-2 text-center text-xs tabular-nums text-app [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+        />
+      ) : (
+        <span className="min-w-[56px] text-center text-xs tabular-nums text-app">
+          {value}
+          {unit ? <span className="ml-1 text-xs text-app-muted">{unit}</span> : null}
+        </span>
+      )}
       <Button
         variant="ghost"
         size="icon-compact"

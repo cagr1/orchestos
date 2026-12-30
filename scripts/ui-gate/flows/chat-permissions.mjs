@@ -98,7 +98,7 @@ export default async function chatPermissions({ page, api, step, shot, visible, 
   await page.getByRole('button', { name: 'Model routing', exact: true }).click()
   const manual = page
     .locator('[data-permission-mode-control]')
-    .getByRole('radio', { name: 'Manual', exact: true })
+    .getByRole('radio', { name: 'Ask first', exact: true })
   await step('Manual control visible in Settings', await visible(manual), 'control rendered')
   if (!(await manual.isVisible())) return
   const [saved] = await Promise.all([

@@ -272,7 +272,7 @@ export default async function usageBar({
       `clicks=${clicks}, response=${Boolean(response)}, bar=${barTone}, number=${numberTone}, class=${barClass}`,
     )
   }
-  await refreshQuotaScenario(50, 'normal', null)
+  await refreshQuotaScenario(50, 'caution', 'bg-yellow-400')
   await refreshQuotaScenario(70, 'warning', 'bg-orange-500')
   await refreshQuotaScenario(90, 'error', 'bg-app-error')
 

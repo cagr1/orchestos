@@ -100,7 +100,8 @@ export default async function devTabCloseRunning({
     })
     if (!purged.ok) throw new Error(`Fixture purge failed: ${JSON.stringify(purged)}`)
     const remaining = await api(`/api/chat/sessions?project=${encodeURIComponent(project.id)}`)
-    if (!remaining.ok || remaining.data.length)
+    // Sin el proyecto, la lista responde con los chats sin proyecto de otros flujos.
+    if (!remaining.ok || remaining.data.some((session) => session.projectId === project.id))
       throw new Error('Fixture sessions remain after purge')
     for (const session of sessions) {
       if (turns(databasePath, session.id).length)

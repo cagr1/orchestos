@@ -33,7 +33,12 @@ export interface BrowserHealth {
 export interface HealthResponse {
   system: SetupResponse
   browser: BrowserHealth
-  blockedTasks: Array<{ id: string; description: string; retryCount: number }>
+  blockedTasks: Array<{
+    id: string
+    description: string
+    retryCount: number
+    status: 'failed' | 'failed_permanent' | 'paused'
+  }>
   pendingApproval: { unverifiedInstincts: number; draftSpecs: number }
   costLast7d: number
   costLast7dPartial: boolean

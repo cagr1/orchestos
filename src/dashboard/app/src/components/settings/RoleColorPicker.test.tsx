@@ -11,7 +11,7 @@ test('renders a labelled group of six native radios swatches with the value chec
   expect(html).toContain('aria-label="Reviewer color"')
   expect(html.match(/type="radio"/g)).toHaveLength(6)
   expect(html.match(/checked=""/g)).toHaveLength(1)
-  expect(html).toContain('Color')
+  expect(html).toContain('aria-label="Reviewer color: rose"')
 })
 
 test('role color falls back to the role default for missing or invalid values', () => {

@@ -29,6 +29,7 @@ test('PUL.1 Health counts every task that needs attention, including plain failu
     }),
   )
   const res = await handleApiHealth(root, async () => ({ available: false, channel: null }))
-  const body = (await res.json()) as { blockedTasks: { id: string }[] }
+  const body = (await res.json()) as { blockedTasks: { id: string; status: string }[] }
   expect(body.blockedTasks.map((t) => t.id)).toEqual(['failed', 'failed-permanent', 'paused'])
+  expect(body.blockedTasks.map((t) => t.status)).toEqual(['failed', 'failed_permanent', 'paused'])
 })

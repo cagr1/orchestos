@@ -1,6 +1,7 @@
 import { animate, motion } from 'motion/react'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Tooltip } from '@/components/ui/tooltip'
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion'
 import { spring } from '@/lib/springs'
 import {
@@ -80,40 +81,24 @@ const formatUsageCost = (usd: number, unpriced: boolean) =>
 const activitySummary = (day: UsageDay, es: boolean) =>
   `${shortDate(day.date, es)} · ${day.runs} runs · ${formatUsageCost(day.usd, day.unpriced)}${unpricedSuffix(day, es)}`
 
-function metricSummary(
-  day: UsageDay,
-  key: 'usd' | 'runs' | 'inputTokens' | 'outputTokens' | 'activeMs',
-  es: boolean,
-) {
-  const value =
-    key === 'usd'
-      ? `${formatUsageCost(day.usd, day.unpriced)}${unpricedSuffix(day, es)}`
-      : key === 'runs'
-        ? `${day.runs.toLocaleString(localeOf(es))} · ${day.turns.toLocaleString(localeOf(es))} ${es ? 'turnos' : 'turns'}`
-        : key === 'inputTokens'
-          ? `${formatTokens(day.inputTokens)} · ${Math.round(day.cachePct)} % ${es ? 'de caché' : 'cached'}`
-          : key === 'outputTokens'
-            ? formatTokens(day.outputTokens)
-            : `~${formatDuration(day.activeMs)}`
-  return `${shortDate(day.date, es)} · ${value}`
-}
-
 function TokenDetails({ day, metric, es }: { day: UsageDay; metric: TokenMetric; es: boolean }) {
   return (
     <div className="space-y-2">
       <div className="font-medium">{shortDate(day.date, es)}</div>
-      {agentSegments(day).map((segment) => (
-        <div key={segment.agent} className="flex items-center justify-between gap-5">
-          <span className="flex items-center gap-1">
-            <i
-              className="size-2 rounded-xs"
-              style={{ backgroundColor: agentColor(segment.agent) }}
-            />
-            {segment.agent}
-          </span>
-          <span>{formatTokens(segment[metric])}</span>
-        </div>
-      ))}
+      {agentSegments(day)
+        .filter((segment) => segment[metric] > 0)
+        .map((segment) => (
+          <div key={segment.agent} className="flex items-center justify-between gap-5">
+            <span className="flex items-center gap-1">
+              <i
+                className="size-2 rounded-xs"
+                style={{ backgroundColor: agentColor(segment.agent) }}
+              />
+              {segment.agent}
+            </span>
+            <span>{formatTokens(segment[metric])}</span>
+          </div>
+        ))}
       <div className="flex justify-between gap-5 border-t border-current/20 pt-2">
         <span>Total</span>
         <span>{formatTokens(tokenValue(day, metric))}</span>
@@ -258,6 +243,11 @@ function AnnualActivity({
   const totalRef = useRef(0)
   const [animatedTotal, setAnimatedTotal] = useState(0)
   const { days, total } = yearActivity(usage.byHour, usage.byDayModel, agent, now)
+  const monthStarts = Array.from({ length: 53 }, (_, week) => week).filter(
+    (week) => !week || days[week * 7].date.slice(0, 7) !== days[(week - 1) * 7].date.slice(0, 7),
+  )
+  // El primer mes puede durar una semana y su etiqueta se encima con la siguiente.
+  if (monthStarts[1] < 3) monthStarts.shift()
   useEffect(() => {
     if (scroll.current) scroll.current.scrollLeft = scroll.current.scrollWidth
   }, [])
@@ -296,10 +286,9 @@ function AnnualActivity({
                   <div className="mb-1 grid grid-cols-[repeat(53,minmax(8px,1fr))] gap-[3px] text-[10px] text-app-muted">
                     {Array.from({ length: 53 }, (_, week) => {
                       const day = days[week * 7]
-                      const previous = days[(week - 1) * 7]
                       return (
                         <span key={day.date}>
-                          {!previous || day.date.slice(0, 7) !== previous.date.slice(0, 7)
+                          {monthStarts.includes(week)
                             ? dayDate(day.date).toLocaleDateString(localeOf(es), { month: 'short' })
                             : ''}
                         </span>
@@ -343,7 +332,7 @@ function AnnualActivity({
 }
 
 const escapeRatio = (escaped: number, done: number) =>
-  `${escaped}/${done} · ${Number(((escaped / done) * 100).toFixed(1))}%`
+  `${escaped} of ${done} ${done === 1 ? 'task' : 'tasks'}`
 
 export function EscapesCard({ rows }: { rows: NonNullable<UsageResponse['escapes']> }) {
   const projects = rows.filter((row) => row.done > 0)
@@ -354,18 +343,21 @@ export function EscapesCard({ rows }: { rows: NonNullable<UsageResponse['escapes
     <SettingsGroup>
       <div data-settings-anchor="usage-escapes" className="space-y-4 p-4">
         <div className="flex justify-between gap-2">
-          <h2 className="text-sm font-medium text-app">Escapes</h2>
-          {projects.length > 1 && (
-            <span className="text-xs tabular-nums text-app">{escapeRatio(escaped, done)}</span>
-          )}
+          <h2 className="text-sm font-medium text-app">Failed after approval</h2>
+          <span className="text-xs tabular-nums text-app">{escapeRatio(escaped, done)}</span>
         </div>
-        <ul className="space-y-2 text-xs tabular-nums text-app-muted">
-          {projects.map((row) => (
-            <li key={row.projectId} className="break-all">
-              <span className="text-app">{row.name}</span> · {escapeRatio(row.escaped, row.done)}
-            </li>
-          ))}
-        </ul>
+        {escaped > 0 && (
+          <ul className="space-y-2 text-xs tabular-nums text-app-muted">
+            {projects
+              .filter((row) => row.escaped > 0)
+              .map((row) => (
+                <li key={row.projectId} className="break-all">
+                  <span className="text-app">{row.name}</span> ·{' '}
+                  {escapeRatio(row.escaped, row.done)}
+                </li>
+              ))}
+          </ul>
+        )}
       </div>
     </SettingsGroup>
   )
@@ -396,10 +388,9 @@ export function UsageDashboard({
         className="grid grid-cols-2 gap-3 xl:grid-cols-5 motion-safe:animate-pulse"
       >
         {['spend', 'runs', 'input', 'output', 'time'].map((key) => (
-          <div key={key} className="h-36 rounded-card bg-app-card p-4">
+          <div key={key} className="h-24 rounded-card bg-app-card p-4">
             <div className="h-3 w-16 rounded-control bg-app-elevated" />
             <div className="mt-4 h-7 w-24 rounded-control bg-app-elevated" />
-            <div className="mt-4 h-5 rounded-control bg-app-elevated" />
           </div>
         ))}
       </div>
@@ -428,7 +419,9 @@ export function UsageDashboard({
   const grid = weekHourGrid(current)
   const models = byModel(current)
   // La tabla de agentes ignora el filtro de agente: así se puede pasar de uno a otro.
-  const agents = byAgent(filterRows(usage.byHour, { range, agent: null, now }).current)
+  const agents = byAgent(filterRows(usage.byHour, { range, agent: null, now }).current).filter(
+    (row) => row.inputTokens || row.outputTokens,
+  )
   const vendors = byVendor(current).filter((vendor) => Math.round(vendor.share * 100) > 0)
   const weekdays = es
     ? ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
@@ -438,7 +431,10 @@ export function UsageDashboard({
       key: 'usd',
       title: es ? 'Gasto' : 'Spend',
       value: formatUsageCost(totals.usd, totals.unpriced),
-      sub: `${formatUsageCost(totals.avgUsdPerRun, totals.unpriced)} ${es ? 'por run' : 'per run'}${unpricedSuffix(totals, es)}`,
+      sub:
+        totals.unpriced && totals.avgUsdPerRun > 0
+          ? `${es ? 'Al menos' : 'At least'} ${formatUsd(totals.avgUsdPerRun)} ${es ? 'por run' : 'per run'}`
+          : `${formatUsageCost(totals.avgUsdPerRun, totals.unpriced)} ${es ? 'por run' : 'per run'}`,
       anchor: 'usage-spend',
     },
     {
@@ -507,13 +503,12 @@ export function UsageDashboard({
         </p>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-5 [&>section>div]:h-full">
             {metrics.map((metric) => {
               const change =
                 metric.key === 'usd' && (totals.unpriced || before?.unpriced)
                   ? null
                   : delta(totals[metric.key], before?.[metric.key] ?? null)
-              const max = chart.maxima[metric.key]
               return (
                 <SettingsGroup key={metric.key}>
                   <div
@@ -526,47 +521,33 @@ export function UsageDashboard({
                     </div>
                     <div
                       data-settings-anchor={metric.key === 'usd' ? 'usage-average' : undefined}
-                      className="min-h-8 text-[11px] tabular-nums text-app-muted"
+                      className="text-[11px] tabular-nums text-app-muted"
                     >
-                      {metric.sub}
-                    </div>
-                    <HoverChart>
-                      {(bind) => (
-                        <div className="flex h-9 items-end gap-px">
-                          {days.map((day) => (
-                            <button
-                              key={day.date}
-                              type="button"
-                              className={`relative h-full min-w-0 flex-1 ${focusClass}`}
-                              {...bind(
-                                metricSummary(day, metric.key, es),
-                                metricSummary(day, metric.key, es),
-                              )}
-                            >
-                              <span
-                                className="absolute inset-x-0 bottom-0 rounded-t-xs bg-app-accent/70 in-data-[theme=carbon]:bg-app-text/70"
-                                style={{
-                                  height: `${day[metric.key] > 0 ? Math.max(5, (day[metric.key] / max) * 100) : 0}%`,
-                                }}
-                              />
-                            </button>
-                          ))}
-                        </div>
+                      {metric.key === 'usd' && totals.unpriced ? (
+                        <Tooltip
+                          content={
+                            es ? 'Algunos runs no tienen precio' : 'Some runs have no known price'
+                          }
+                        >
+                          <button type="button" className={focusClass}>
+                            {metric.sub}
+                          </button>
+                        </Tooltip>
+                      ) : (
+                        metric.sub
                       )}
-                    </HoverChart>
-                    <div className="min-h-4 text-[10px] tabular-nums text-app-muted">
-                      {change === null
-                        ? es
-                          ? 'Sin comparación'
-                          : 'No comparison'
-                        : `${change < 0 ? '↓' : '↑'} ${Math.abs(change).toFixed(0)} % ${es ? 'vs. período anterior' : 'vs. previous period'}`}
                     </div>
+                    {change !== null && (
+                      <div className="min-h-4 text-[10px] tabular-nums text-app-muted">
+                        {`${change < 0 ? '↓' : '↑'} ${Math.abs(change).toFixed(0)} % ${es ? 'vs. período anterior' : 'vs. previous period'}`}
+                      </div>
+                    )}
                   </div>
                 </SettingsGroup>
               )
             })}
           </div>
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="grid gap-4 xl:grid-cols-2 [&>section>div]:flex-1">
             <SettingsGroup>
               <div className="space-y-4 p-4">
                 <div className="flex items-center justify-between gap-2">
@@ -718,7 +699,7 @@ export function UsageDashboard({
       <AnnualActivity usage={usage} agent={agent} now={now} es={es} />
       <EscapesCard rows={usage.escapes ?? []} />
       {current.length > 0 && (
-        <div className="grid items-start gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 xl:grid-cols-2 [&>section>div]:flex-1">
           <SettingsGroup>
             <div data-settings-anchor="usage-models" className="space-y-4 p-4">
               <h2 className="text-sm font-medium text-app">{es ? 'Modelos' : 'Models'}</h2>

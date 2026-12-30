@@ -22,10 +22,13 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)
 
-- [ ] **PUL.3 — Settings, pestaña por pestaña.** Las 15 de la app, con el inventario de `docs/specs/PUL.3.md`. Requiere PUL.2.
 - [ ] **PUL.4 — Tasks y Runs: primero lo que pide atención.** Orden por atención, motivo y acción en la fila, IDs en el detalle; incluye la tarjeta de tarea pausada. Requiere PUL.2.
 - [ ] **PUL.5 — El trabajo sale de Settings.** Tasks, Runs y Plan se abren desde Dev; Tasks y Plan son una sola vista; menos pestañas de proyecto. Requiere PUL.4.
 - [ ] **PUL.6 — Resto de vistas de proyecto.** Memory, Skills, Specs, Instincts y Graph, sin jerga y con la misma cabecera. Requiere PUL.5.
+- [ ] **PUL.7 — El modelo registrado es el que respondió.** `resolvedCliModel` (`src/run/executors/external.ts:226`) toma la primera clave de `modelUsage`; Claude Code lista ahí también
+  su modelo auxiliar, y turnos de Opus o Fable quedan como Haiku en Runs, Usage y en el modelo con que sigue el chat.
+- [ ] **PUL.8 — Tres flujos viejos en rojo desde antes de PUL.** `chat-permissions` (espera de modo), `model-routing` (exige error sin roles, que ya son opcionales) y `usage-bar`
+  (cupo de Claude, intermitente): fallan en `ba1a3e7a`. Poner al día el flujo o arreglar el producto si es él.
 
 - [ ] **CUPO.1 — Una tarea no gasta el cupo en repetir lo mismo.** ("no puede volver a pasar nunca más") Una tarea de fotos gastó 64 puntos de Codex en 7 intentos;
   desde octubre hubo otras con 18, 13 y 6. Spec: `docs/specs/CUPO.1.md`. Cierra con la repetición de ese caso detenida a tiempo, en rojo antes y verde después.

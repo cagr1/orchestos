@@ -290,6 +290,7 @@ async function handleApiHealth(
             id: t.id,
             description: t.description,
             retryCount: t.retry_count ?? 0,
+            status: t.status,
           })
         }
       }

@@ -105,7 +105,8 @@ setInterval(() => {
     })
     if (!purged.ok) throw new Error(`purge failed: ${JSON.stringify(purged)}`)
     const remaining = await api(`/api/chat/sessions?project=${encodeURIComponent(project.id)}`)
-    if (remaining.data.length) throw new Error('fixture sessions remain after purge')
+    if (!remaining.ok || remaining.data.some((session) => session.projectId === project.id))
+      throw new Error('fixture sessions remain after purge')
     rmSync(root, { recursive: true, force: true })
   })
   cleanup(async () => {

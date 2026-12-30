@@ -120,7 +120,8 @@ export const ProviderLogo: React.FC<ProviderLogoProps> = ({
       asset === copilotAsset ||
       asset === grokAsset ||
       norm.includes('opencode') ||
-      norm.includes('ollama'))
+      norm.includes('ollama') ||
+      asset === kimiAsset)
   ) {
     return (
       <span

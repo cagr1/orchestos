@@ -6,15 +6,15 @@ import { EscapesCard } from './UsageDashboard'
 const render = (rows: Parameters<typeof EscapesCard>[0]['rows']) =>
   renderToStaticMarkup(createElement(EscapesCard, { rows }))
 
-test('shows one row per project with done tasks and the total', () => {
+test('shows projects with failures and a total without listing projects at zero', () => {
   const html = render([
     { projectId: '1', name: 'alpha', escaped: 1, done: 40 },
     { projectId: '2', name: 'beta', escaped: 0, done: 10 },
     { projectId: '3', name: 'empty', escaped: 0, done: 0 },
   ])
-  expect(html).toContain('1/40 · 2.5%')
-  expect(html).toContain('0/10 · 0%')
-  expect(html).toContain('1/50 · 2%')
+  expect(html).toContain('1 of 40 tasks')
+  expect(html).toContain('1 of 50 tasks')
+  expect(html).not.toContain('beta')
   expect(html).not.toContain('empty')
 })
 

@@ -102,7 +102,11 @@ export default async function customCli({
   await shot('custom-cli-list')
   await page.getByRole('button', { name: 'Model routing', exact: true }).click()
   const executor = page.locator('[data-settings-anchor="routing-executor"]')
-  await executor.getByLabel('Executor agent').click()
+  await page.getByText('Loading live settings…', { exact: true }).waitFor({ state: 'hidden' })
+  // Sin roles asignados la tabla arranca plegada.
+  const customize = page.getByRole('button', { name: 'Customize', exact: true })
+  if (await customize.count()) await customize.click()
+  await executor.getByLabel('Executor · Mechanical agent').click()
   const option = executor.getByRole('button', { name: 'Claude (genérico)', exact: true })
   await step(
     'generic executor installed and selectable',
@@ -118,7 +122,7 @@ export default async function customCli({
   await page.locator('[data-settings-saving]').waitFor({ state: 'hidden' })
   await step(
     'generic executor preselects default model',
-    (await executor.getByLabel('Executor model', { exact: true }).innerText()) ===
+    (await executor.getByLabel('Executor · Mechanical model', { exact: true }).innerText()) ===
       'Default del CLI',
   )
   await shot('custom-cli-settings')
@@ -217,7 +221,7 @@ export default async function customCli({
   )
   await page.locator('[data-settings-saving]').waitFor({ state: 'hidden' })
   await page.getByRole('button', { name: 'Model routing', exact: true }).click()
-  await executor.getByLabel('Executor agent').click()
+  await executor.getByLabel('Executor · Mechanical agent').click()
   const [reassigned] = await Promise.all([
     page.waitForResponse(
       (res) => res.url().endsWith('/api/config') && res.request().method() === 'PUT',
@@ -242,7 +246,7 @@ export default async function customCli({
       ),
   )
   await page.getByRole('button', { name: 'Model routing', exact: true }).click()
-  await executor.getByLabel('Executor agent').click()
+  await executor.getByLabel('Executor · Mechanical agent').click()
   await step(
     'removed CLI absent from refreshed selector',
     (await executor.getByRole('button', { name: 'Claude (genérico)', exact: true }).count()) === 0,

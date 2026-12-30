@@ -40,7 +40,7 @@ export default async function userProfile({
   )
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page.getByRole('button', { name: 'General', exact: true }).click()
-  const choices = page.getByRole('radiogroup', { name: 'I write code', exact: true })
+  const choices = page.getByRole('radiogroup', { name: 'Do you write code?', exact: true })
   await step(
     'General shows No',
     await visible(choices.getByRole('radio', { name: 'No', exact: true, checked: true })),
@@ -55,7 +55,7 @@ export default async function userProfile({
   await page.waitForFunction(
     () =>
       document.querySelector(
-        '[role="radiogroup"][aria-label="I write code"] [role="radio"][aria-checked="true"]',
+        '[role="radiogroup"][aria-label="Do you write code?"] [role="radio"][aria-checked="true"]',
       )?.textContent === 'Yes',
   )
   await step('Yes persists globally', JSON.parse(readFileSync(profilePath, 'utf8')).codes === true)

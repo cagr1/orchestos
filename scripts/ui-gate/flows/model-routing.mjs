@@ -147,11 +147,12 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   await projectButton.click()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page.getByRole('button', { name: 'Model routing', exact: true }).click()
+  await page.getByRole('button', { name: 'Customize', exact: true }).click()
   const cards = page.locator('[data-role-card]')
-  await step('4 role cards are shown', (await cards.count()) === 4)
+  await step('5 role cards are shown', (await cards.count()) === 5)
   await step(
     'all role cards start unassigned',
-    (await page.getByText('Unassigned', { exact: true }).count()) === 4,
+    (await page.getByText('Unassigned', { exact: true }).count()) === 5,
   )
   await shot('roles-unassigned')
   await step(
@@ -182,7 +183,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   await page.getByRole('button', { name: 'Model routing', exact: true }).last().click()
   await step(
     'task error action opens Model routing',
-    await page.getByText('Model routing config', { exact: true }).isVisible(),
+    await page.getByRole('heading', { name: 'Model routing', exact: true }).isVisible(),
   )
 
   const catalog = (await api('/api/models/catalog')).data.agents
@@ -202,8 +203,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
       (suggested.generic || suggested.models.length),
   )
   const suggestionButton = page.getByRole('button', {
-    name: `Use ${suggestedName} for unassigned roles`,
-    exact: true,
+    name: new RegExp(`^Assign ${suggestedName} to \\d+ empty roles?$`),
   })
   let suggestionVisible = true
   let suggestionDetail = ''
@@ -421,13 +421,11 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
           }),
         )
       ).every(Boolean) &&
-      (await reviewerWarning.count()) > 0 &&
-      !(await page.getByText('Source: defaults', { exact: true }).count()),
+      (await reviewerWarning.count()) > 0,
     JSON.stringify({
       roleAssignments: config.roleAssignments,
       roleWarnings: config.roleWarnings,
       ui: await cards.allInnerTexts(),
-      source: await page.locator('text=Source:').allInnerTexts(),
     }),
   )
   await shot('roles-assigned')

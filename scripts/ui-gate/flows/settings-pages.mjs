@@ -94,7 +94,10 @@ export default async function settingsPages({ page, api, step, shot, cleanup }) 
     await step(
       `registered shortcut ${binding.id}`,
       (await row.innerText()).includes(binding.title) &&
-        (await row.innerText()).includes(binding.when) &&
+        (await page
+          .locator('section', { has: row })
+          .getByRole('heading', { name: binding.when, exact: true })
+          .count()) === 1 &&
         JSON.stringify(await row.locator('kbd').allTextContents()) === JSON.stringify(binding.keys),
     )
   }

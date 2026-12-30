@@ -129,10 +129,10 @@ export default async function notifications({
       (await visible(page.getByRole('button', { name: 'Allow notifications', exact: true }))),
   )
   await page.getByRole('button', { name: 'Allow notifications', exact: true }).click()
-  await page.getByRole('button', { name: 'Test', exact: true }).click()
+  await page.getByRole('button', { name: 'Send test', exact: true }).click()
   await waitFor(() => page.evaluate(() => window.__attention.tones.length === 1))
   await step(
-    'permission request and Test exercise browser notification and audio',
+    'permission request and Send test exercise browser notification and audio',
     await page.evaluate(
       () => Notification.permission === 'granted' && window.__attention.calls.length === 1,
     ),

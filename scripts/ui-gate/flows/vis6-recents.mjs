@@ -181,8 +181,8 @@ export default async function vis6Recents({ page, api, step, visible, hidden, cl
   await step(
     'La sección muestra el proyecto una vez y sus filas',
     (await page.getByRole('heading', { name: basename(root), exact: true }).count()) === 1 &&
-      (await visible(page.getByRole('radiogroup', { name: 'On launch' }))) &&
-      (await visible(page.getByRole('button', { name: 'Clear…', exact: true }))),
+      (await visible(page.getByRole('radiogroup', { name: 'When the server starts' }))) &&
+      (await visible(page.getByRole('button', { name: 'Clear history…', exact: true }))),
   )
   await shot('settings-browser')
   await page.getByRole('switch', { name: 'Recent sites' }).click()
@@ -218,19 +218,19 @@ export default async function vis6Recents({ page, api, step, visible, hidden, cl
   await page.keyboard.press('Escape')
 
   await settings()
-  await page.getByRole('button', { name: 'Clear…', exact: true }).click()
+  await page.getByRole('button', { name: 'Clear history…', exact: true }).click()
   const prompt = await visible(page.getByText(`Clear recent sites for ${basename(root)}?`))
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-  const kept = await visible(page.getByRole('button', { name: 'Clear…', exact: true }))
-  await page.getByRole('button', { name: 'Clear…', exact: true }).click()
+  const kept = await visible(page.getByRole('button', { name: 'Clear history…', exact: true }))
+  await page.getByRole('button', { name: 'Clear history…', exact: true }).click()
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
   await step(
-    'Clear… pide confirmación con el proyecto y vacía sus recientes',
+    'Clear history… pide confirmación con el proyecto y vacía sus recientes',
     prompt &&
       kept &&
-      (await page.getByRole('button', { name: 'Clear…', exact: true }).isDisabled()),
+      (await page.getByRole('button', { name: 'Clear history…', exact: true }).isDisabled()),
   )
-  await page.getByRole('radio', { name: 'Keep page', exact: true }).click()
+  await page.getByRole('radio', { name: 'Keep current page', exact: true }).click()
   await back()
   await step(
     'Sin recientes no hay ◷ y la página sigue abierta',
@@ -261,7 +261,7 @@ export default async function vis6Recents({ page, api, step, visible, hidden, cl
   })
   const openServer = footer.getByRole('button', { name: 'Open server', exact: true })
   await step(
-    'Keep page tras recarga conserva la página y ofrece el servidor nuevo',
+    'Keep current page tras recarga conserva la página y ofrece el servidor nuevo',
     agent.ok &&
       (await visible(openServer, 30_000)) &&
       (await visible(frame.getByRole('heading', { name: 'vis6-blog' }))),

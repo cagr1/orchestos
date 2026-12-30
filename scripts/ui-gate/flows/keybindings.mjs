@@ -34,7 +34,9 @@ export default async function keybindings({
     })
     if (!purged.ok) throw new Error(`purge failed: ${JSON.stringify(purged)}`)
     const remaining = await api(`/api/chat/sessions?project=${encodeURIComponent(project.id)}`)
-    if (remaining.data.length) throw new Error('fixture sessions remain after purge')
+    // Sin el proyecto, la lista responde con los chats sin proyecto de otros flujos.
+    if (remaining.data.some((session) => session.projectId === project.id))
+      throw new Error('fixture sessions remain after purge')
     if ((await api('/api/projects')).data.some((item) => item.id === project.id))
       throw new Error('fixture project remains after purge')
     rmSync(root, { recursive: true, force: true })

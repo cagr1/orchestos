@@ -7,13 +7,7 @@ import {
   saveStorageRetention,
 } from '../../api/storage'
 import { Button } from '../ui/button'
-import {
-  SettingsGroup,
-  SettingsPage,
-  SettingsRow,
-  SettingsSegmented,
-  SettingsSwitch,
-} from './primitives'
+import { SettingsGroup, SettingsPage, SettingsRow, SettingsSegmented } from './primitives'
 
 export function formatStorageBytes(bytes: number): string {
   if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`
@@ -123,6 +117,7 @@ export function StorageSettings() {
   }
   return (
     <SettingsPage
+      wide
       title="Storage"
       status={
         <span role="status" className="text-xs text-app-muted tabular-nums">
@@ -130,19 +125,28 @@ export function StorageSettings() {
         </span>
       }
       actions={
-        <Button
-          ref={freeRef}
-          disabled={loading || busy || rows.length === 0}
-          onClick={() => setConfirm(rows)}
-        >
-          Free up {formatStorageBytes(selectedBytes)}
-        </Button>
+        !loading && rows.length > 0 ? (
+          <Button ref={freeRef} disabled={busy} onClick={() => setConfirm(rows)}>
+            Delete {formatStorageBytes(selectedBytes)}…
+          </Button>
+        ) : undefined
       }
     >
       {error && !confirm && (
-        <p role="alert" className="text-xs text-app-error">
-          {error}
-        </p>
+        <div className="flex items-center gap-3">
+          <p role="alert" className="text-xs text-app-error">
+            {error}
+          </p>
+          {!data && (
+            <Button
+              variant="secondary"
+              size="compact"
+              onClick={() => setRevision((value) => value + 1)}
+            >
+              Try again
+            </Button>
+          )}
+        </div>
       )}
       {loading ? (
         <div
@@ -191,29 +195,40 @@ export function StorageSettings() {
             {data.tools.map((tool) => (
               <SettingsGroup
                 key={tool.id}
-                title={`${tool.label} · ${formatStorageBytes(tool.bytes)}`}
+                title={
+                  <span className="flex justify-between pr-3">
+                    <span>
+                      {tool.label} · {formatStorageBytes(tool.bytes)}
+                    </span>
+                    {tool.categories.some((row) => row.reclaimable) && <span>Delete</span>}
+                  </span>
+                }
               >
                 {tool.categories.map((row) => (
                   <SettingsRow key={row.id} label={row.label} description={row.note}>
-                    <span className="mr-4 text-xs text-app-muted tabular-nums">
+                    <span className="text-xs text-app-muted tabular-nums">
                       {formatStorageBytes(row.bytes)}
                     </span>
-                    {row.reclaimable && (
-                      <SettingsSwitch
-                        aria-label={`${tool.label} ${row.label}`}
-                        checked={selected?.has(row.id) ?? false}
-                        disabled={busy}
-                        onChange={(event) => {
-                          const checked = event.target.checked
-                          setSelected((previous) => {
-                            const next = new Set(previous)
-                            if (checked) next.add(row.id)
-                            else next.delete(row.id)
-                            return next
-                          })
-                        }}
-                      />
-                    )}
+                    <span className="flex w-10 justify-end">
+                      {row.reclaimable && (
+                        <input
+                          type="checkbox"
+                          className="size-4 cursor-pointer accent-[var(--app-primary)] [color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]"
+                          aria-label={`Delete ${tool.label} ${row.label}`}
+                          checked={selected?.has(row.id) ?? false}
+                          disabled={busy}
+                          onChange={(event) => {
+                            const checked = event.target.checked
+                            setSelected((previous) => {
+                              const next = new Set(previous)
+                              if (checked) next.add(row.id)
+                              else next.delete(row.id)
+                              return next
+                            })
+                          }}
+                        />
+                      )}
+                    </span>
                   </SettingsRow>
                 ))}
               </SettingsGroup>
@@ -268,7 +283,7 @@ export function StorageSettings() {
         >
           <div className="w-full max-w-md rounded-card bg-app-surface border border-app/40 p-5 shadow-2xl space-y-4 text-xs">
             <div id="storage-confirm-title" className="text-app font-bold text-sm">
-              Free up
+              Delete from this computer
             </div>
             <ul className="space-y-2 text-app-muted">
               {confirm.map((row) => (
@@ -283,6 +298,7 @@ export function StorageSettings() {
                 </li>
               ))}
             </ul>
+            <p className="text-app-muted">Memory, sign-ins, settings and databases stay.</p>
             {error && (
               <p role="alert" className="text-xs text-app-error">
                 {error}

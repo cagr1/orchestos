@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "pul.3",
+  "command": "node scripts/ui-gate/run.mjs settings-shell settings-pages",
+  "exitCode": 0,
+  "startedAt": "2026-12-30T15:37:56.839Z",
+  "finishedAt": "2026-12-30T15:38:19.798Z",
+  "head": "ba1a3e7a6c9ce41b5b31b8f6d971b623bdf84281",
+  "runsExported": 0
+}

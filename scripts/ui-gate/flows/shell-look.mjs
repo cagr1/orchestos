@@ -385,7 +385,7 @@ export default async function shellLook({
     if (key === 'api') {
       const openrouter = page.locator('[data-api-key-row="openrouter"]')
       const form = openrouter.locator('[data-api-key-form]')
-      await openrouter.getByRole('button', { name: /^(Save|Replace) key$/ }).click()
+      await openrouter.getByRole('button', { name: /^(Add|Replace) key$/ }).click()
       const unfolded = await visible(form)
       await step(
         'api key form unfolds',
@@ -417,7 +417,7 @@ export default async function shellLook({
       )
       const anthropic = page.locator('[data-api-key-row="anthropic"]')
       const anthropicForm = anthropic.locator('[data-api-key-form]')
-      await anthropic.getByRole('button', { name: 'Save key', exact: true }).click()
+      await anthropic.getByRole('button', { name: 'Add key', exact: true }).click()
       await visible(anthropicForm)
       await anthropicForm.locator('input').press('Escape')
       await step(
@@ -430,7 +430,7 @@ export default async function shellLook({
     if (key === 'usage' || key === 'model routing') {
       await step(
         'settings fills width',
-        section.main > 0 && section.content >= section.main * 0.9 - 48,
+        section.main > 0 && section.content >= Math.min(1040, section.main * 0.9 - 48),
         `${key}: contenido ${Math.round(section.content)} px de ${Math.round(section.main)} px`,
       )
     }

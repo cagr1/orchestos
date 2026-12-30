@@ -13,3 +13,9 @@
   ui:gate en verde. usage-bar, dev-tab-close-running y keybindings ya fallaban o fallan por la misma limpieza que en
   ad6fda67: PUL.3 — `docs/done/evidence/PUL.2-live.json`
   Ejecutado por: claude-sonnet-5-6 · Spec: docs/specs/PUL.2.md
+
+- [x] **PUL.3 — Settings, pestaña por pestaña.** Las 15 de la app, con el inventario de `docs/specs/PUL.3.md`. Requiere PUL.2.
+  Gate en vivo: navegador real (Playwright): 15 pestañas en oscuro y claro, título en la misma x (328) en 6 medidas; 14
+  flujos ui:gate en verde, entre ellos custom-cli, keybindings y dev-tab-close-running que estaban rotos;
+  chat-permissions, model-routing y usage-bar fallan igual en master: PUL.8 — `docs/done/evidence/PUL.3-live.json`
+  Ejecutado por: claude-sonnet-5-6 y gpt-6-luna · Spec: docs/specs/PUL.3.md

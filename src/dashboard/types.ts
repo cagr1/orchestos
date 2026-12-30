@@ -483,6 +483,7 @@ export interface HealthBlockedTask {
   id: string
   description: string
   retryCount: number
+  status: 'failed' | 'failed_permanent' | 'paused'
 }
 
 export interface HealthPendingApproval {

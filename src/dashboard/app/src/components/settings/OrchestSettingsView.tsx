@@ -3,11 +3,13 @@ import {
   AlertTriangle,
   ArrowLeft,
   Bell,
+  Blocks,
   Bot,
   Brain,
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   Copy,
   Cpu,
   DollarSign,
@@ -28,7 +30,7 @@ import {
   Server,
   Settings as SettingsIcon,
   ShieldAlert,
-  Sparkles,
+  Shuffle,
   Terminal,
   Trash2,
   Zap,
@@ -38,7 +40,6 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom'
 import { PageHeader } from '@/components/layout/page'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select } from '@/components/ui/select'
 import { Tooltip } from '@/components/ui/tooltip'
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion'
@@ -135,6 +136,7 @@ import { RunsEvidenceView } from '../runs/RunsEvidenceView'
 import { SkillsView } from '../skills/SkillsView'
 import { SpecsView } from '../specs/SpecsView'
 import { TASK_STATUS_DOT, TaskDetailPanel, taskTitle } from '../tasks/TaskDetailPanel'
+import { pendingReviewTab, pendingReviewText } from './health-review'
 import { ProjectGeneralSettings } from './ProjectGeneralSettings'
 import {
   SettingsGroup,
@@ -143,6 +145,7 @@ import {
   SettingsSegmented,
   SettingsStepper,
   SettingsSwitch,
+  SettingsTooltipLabel,
 } from './primitives'
 import { RoleColorPicker } from './RoleColorPicker'
 import {
@@ -278,7 +281,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     ['turnFinished', 'When an agent finishes'],
     ['needsInput', 'When an agent needs your input'],
     ['sound', 'Play a sound'],
-    ['permission', 'Allow notifications'],
+    ['permission', 'Browser permission'],
   ].map(([key, label]) => ({
     id: `notifications-${key}`,
     section: 'notifications',
@@ -289,7 +292,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     [
       ['browser-recent-sites', 'Recent sites', 'Sitios recientes'],
       ['browser-server', 'Server', 'Servidor'],
-      ['browser-on-launch', 'On launch', 'Al iniciar'],
+      ['browser-on-launch', 'When the server starts', 'Al iniciar el servidor'],
       ['browser-history', 'History', 'Historial'],
     ] as const
   ).map(([id, en, es]) => ({
@@ -657,7 +660,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'permissions',
     section: 'model_routing',
-    label: { en: 'Agent permissions', es: 'Agent permissions' },
+    label: { en: 'Tasks created in chat', es: 'Tareas creadas en el chat' },
     keywords: ['agent permissions', 'permisos de agentes', 'manual', 'yolo', 'approval'],
   },
   {
@@ -1542,7 +1545,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
     try {
       await saveConfig({ permissionMode }, activeProjectId)
       setConfig((await getConfig(configProjectId)) as ConfigResponse)
-      showToast(permissionMode === 'manual' ? 'Permissions: Manual' : 'Permissions: Yolo')
+      showToast(
+        permissionMode === 'manual'
+          ? 'Tasks created in chat: Ask first'
+          : 'Tasks created in chat: Run automatically',
+      )
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Could not save permissions', 'error')
     }
@@ -1661,7 +1668,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       name: 'Auto',
       isCli: false,
       installed: true,
-      icon: <Sparkles className="w-5 h-5 text-sky-400" />,
+      icon: <Shuffle className="w-5 h-5 text-sky-400" />,
     },
     {
       id: 'Claude',
@@ -1709,34 +1716,10 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   const selectedTask = tasks.find((task) => task.id === selectedTaskId)
 
   const themeOptions = [
-    {
-      id: 'orchestos',
-      name: 'OrchestOS',
-      bgHex: '#080c14',
-      surfaceHex: '#0f172a',
-      accentHex: '#38bdf8',
-    },
-    {
-      id: 'graphite',
-      name: 'Graphite',
-      bgHex: '#18181b',
-      surfaceHex: '#27272a',
-      accentHex: '#a1a1aa',
-    },
-    {
-      id: 'carbon',
-      name: 'Carbon',
-      bgHex: '#09090b',
-      surfaceHex: '#18181b',
-      accentHex: '#f4f4f5',
-    },
-    {
-      id: 'light',
-      name: 'Light',
-      bgHex: '#f8fafc',
-      surfaceHex: '#ffffff',
-      accentHex: '#0284c7',
-    },
+    { id: 'orchestos', name: 'OrchestOS' },
+    { id: 'graphite', name: 'Graphite' },
+    { id: 'carbon', name: 'Carbon' },
+    { id: 'light', name: 'Light' },
   ]
 
   const isProjectSection = activeSection.startsWith('project_')
@@ -2137,11 +2120,22 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   ]}
                 />
               </SettingsRow>
-              <SettingsRow label="I write code">
+              <SettingsRow
+                label={
+                  <SettingsTooltipLabel
+                    content={
+                      language === 'es'
+                        ? 'No oculta las herramientas de código y suma una revisión de seguridad a cada tarea'
+                        : 'No hides code tools and adds a security review to every task'
+                    }
+                    label={language === 'es' ? '¿Escribes código?' : 'Do you write code?'}
+                  />
+                }
+              >
                 <SettingsSegmented
                   value={profile.codes === true ? 'yes' : profile.codes === false ? 'no' : ''}
                   onChange={(value) => void profile.save(value === 'yes')}
-                  ariaLabel="I write code"
+                  ariaLabel={language === 'es' ? '¿Escribes código?' : 'Do you write code?'}
                   options={[
                     { value: 'yes', label: 'Yes' },
                     { value: 'no', label: 'No' },
@@ -2159,51 +2153,43 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
 
         {activeSection === 'appearance' && (
           <SettingsPage title="Appearance">
-            {/* 4 Theme cards with color swatches */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               {themeOptions.map((th) => {
                 const isSelected = currentTheme === th.id
                 return (
-                  <Card
+                  <button
                     key={th.id}
+                    type="button"
                     data-settings-anchor={`theme-${th.id}`}
-                    label={th.name}
-                    selected={isSelected}
+                    aria-label={th.name}
+                    aria-pressed={isSelected}
                     onClick={() => onSelectTheme(th.id)}
-                    className="rounded-card bg-app-card"
+                    className={`flex flex-col gap-2 rounded-card border bg-app-card p-2 text-left ${isSelected ? 'border-[var(--app-accent)]' : 'border-app'}`}
                   >
-                    <CardHeader>
-                      <CardTitle>{th.name}</CardTitle>
+                    {/* span: los tokens del tema salen de data-theme, sin ser la raíz de la app */}
+                    <span
+                      data-theme={th.id}
+                      aria-hidden
+                      className="flex h-20 w-full overflow-hidden rounded-control border border-app bg-app-bg"
+                    >
+                      <span className="flex w-1/4 flex-col gap-1 p-1">
+                        <span className="h-1 rounded-full bg-app-muted" />
+                        <span className="h-1 rounded-full bg-app-muted opacity-50" />
+                      </span>
+                      <span className="mt-2 flex flex-1 flex-col rounded-tl-control bg-app-surface p-2">
+                        <span className="flex flex-col gap-2 rounded-control border border-app bg-app-card p-2">
+                          <span className="h-1 w-3/4 rounded-full bg-app-muted opacity-50" />
+                          <span className="h-2 w-1/2 rounded-full bg-app-accent" />
+                        </span>
+                      </span>
+                    </span>
+                    <span className="flex h-4 items-center justify-between px-1 text-[13px] font-medium text-app">
+                      {th.name}
                       {isSelected ? (
-                        <CardAction>
-                          <Check className="h-4 w-4 text-app-accent" aria-label="Active" />
-                        </CardAction>
+                        <Check className="h-4 w-4 text-app-accent" aria-label="Active" />
                       ) : null}
-                    </CardHeader>
-                    <CardContent>
-                      {/* Color Swatch Preview */}
-                      <div className="flex items-center gap-1.5">
-                        <Tooltip content="Canvas Background">
-                          <span
-                            className="h-4 w-4 flex-shrink-0 rounded-full border border-app"
-                            style={{ backgroundColor: th.bgHex }}
-                          />
-                        </Tooltip>
-                        <Tooltip content="Surface">
-                          <span
-                            className="h-4 w-4 flex-shrink-0 rounded-full border border-app"
-                            style={{ backgroundColor: th.surfaceHex }}
-                          />
-                        </Tooltip>
-                        <Tooltip content="Accent">
-                          <span
-                            className="h-4 w-4 flex-shrink-0 rounded-full border border-app"
-                            style={{ backgroundColor: th.accentHex }}
-                          />
-                        </Tooltip>
-                      </div>
-                    </CardContent>
-                  </Card>
+                    </span>
+                  </button>
                 )
               })}
             </div>
@@ -2219,13 +2205,15 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       label: `${Math.round(scale * 100)}%`,
                     }))}
                   />
-                  <Button
-                    variant="secondary"
-                    size="compact"
-                    onClick={() => writeAppearanceSettings({ uiScale: resetScale() })}
-                  >
-                    Reset
-                  </Button>
+                  {appearanceSettings.uiScale !== resetScale() && (
+                    <Button
+                      variant="secondary"
+                      size="compact"
+                      onClick={() => writeAppearanceSettings({ uiScale: resetScale() })}
+                    >
+                      Reset
+                    </Button>
+                  )}
                 </div>
               </SettingsRow>
               <SettingsRow label="Show git-ignored files" data-settings-anchor="show-git-ignored">
@@ -2257,14 +2245,20 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         {activeSection === 'keybindings' && (
           <SettingsPage title="Keybindings">
             <div className="flex items-center gap-3">
-              <input
-                type="search"
-                aria-label={language === 'es' ? 'Buscar atajos' : 'Search keybindings'}
-                placeholder={language === 'es' ? 'Buscar atajos...' : 'Search keybindings...'}
-                value={keybindingQuery}
-                onChange={(event) => setKeybindingQuery(event.target.value)}
-                className="w-full rounded-control border border-app bg-app-bg px-3 py-2 text-sm outline-none focus-visible:ring-1 focus-visible:ring-app-accent"
-              />
+              <div className="relative flex-1">
+                <Search
+                  aria-hidden
+                  className="pointer-events-none absolute left-2.5 top-2 size-4 text-app-muted"
+                />
+                <input
+                  type="search"
+                  aria-label={language === 'es' ? 'Buscar atajos' : 'Search keybindings'}
+                  placeholder={language === 'es' ? 'Buscar atajos...' : 'Search keybindings...'}
+                  value={keybindingQuery}
+                  onChange={(event) => setKeybindingQuery(event.target.value)}
+                  className="h-8 w-full rounded-control border border-app bg-app-card pl-8 pr-3 text-[13px] outline-none focus-visible:ring-1 focus-visible:ring-app-accent"
+                />
+              </div>
               {Object.keys(chordOverrides).length > 0 && (
                 <Button
                   variant="secondary"
@@ -2278,105 +2272,106 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 </Button>
               )}
             </div>
-            <SettingsGroup>
-              <table className="w-full text-left text-[13px]" data-keybindings>
-                <thead className="text-app-muted">
-                  <tr>
-                    <th className="px-4 py-3 font-medium">
-                      {language === 'es' ? 'Comando' : 'Command'}
-                    </th>
-                    <th className="px-4 py-3 font-medium">
-                      {language === 'es' ? 'Atajo' : 'Shortcut'}
-                    </th>
-                    <th className="px-4 py-3 font-medium">
-                      {language === 'es' ? 'Cuándo' : 'When'}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {KEYBINDINGS.filter((binding) =>
+            <div data-keybindings className="flex flex-col gap-6">
+              {(
+                [
+                  ['App', 'App'],
+                  ['Dev', 'Dev'],
+                  ['Settings', 'Ajustes'],
+                  ['Turn running', 'Con turno en curso'],
+                ] as const
+              ).map(([when, es]) => {
+                const bindings = KEYBINDINGS.filter(
+                  (binding) =>
+                    binding.when === when &&
                     normalizeSettingsSearch(`${binding.title} ${binding.keys.join('+')}`).includes(
                       normalizeSettingsSearch(keybindingQuery.trim()),
                     ),
-                  ).map((binding) => (
-                    <tr
-                      key={binding.id}
-                      data-keybinding={binding.id}
-                      className="border-t border-app"
-                    >
-                      <td className="px-4 py-3">{binding.title}</td>
-                      <td className="px-4 py-3">
-                        <button
-                          type="button"
-                          data-keybinding-record
-                          aria-label={binding.title}
-                          aria-live="polite"
-                          className="inline-flex items-center gap-1 rounded-control focus-visible:ring-1 focus-visible:ring-app-accent"
-                          onClick={() => {
-                            setRecordError('')
-                            setChordConflict(null)
-                            setRecording(binding.id)
-                          }}
-                        >
-                          {recording === binding.id
-                            ? 'Press keys…'
-                            : effectiveChord(binding.id) === null
-                              ? 'Disabled'
-                              : binding.keys.map((key) => (
-                                  <kbd
-                                    key={key}
-                                    className="rounded border border-app bg-app-elevated px-1.5 py-0.5 font-mono text-xs"
-                                  >
-                                    {key}
-                                  </kbd>
-                                ))}
-                        </button>
-                        {Object.hasOwn(chordOverrides, binding.id) && (
-                          <button
-                            type="button"
-                            className="ml-3 text-app-muted hover:text-app"
-                            onClick={() => {
-                              resetChord(binding.id)
-                              stopRecording()
-                            }}
-                          >
-                            Reset
-                          </button>
-                        )}
-                        {recording === binding.id && recordError && (
-                          <div className="mt-2 text-app-error" role="alert">
-                            {recordError}
+                )
+                if (!bindings.length) return null
+                return (
+                  <SettingsGroup key={when} title={language === 'es' ? es : when}>
+                    {bindings.map((binding) => (
+                      <div key={binding.id} data-keybinding={binding.id}>
+                        <SettingsRow label={binding.title}>
+                          <div className="flex flex-col items-end gap-2 text-[13px]">
+                            <div className="flex items-center gap-3">
+                              <button
+                                type="button"
+                                data-keybinding-record
+                                aria-label={binding.title}
+                                aria-live="polite"
+                                className="inline-flex items-center gap-1 rounded-control focus-visible:ring-1 focus-visible:ring-app-accent"
+                                onClick={() => {
+                                  setRecordError('')
+                                  setChordConflict(null)
+                                  setRecording(binding.id)
+                                }}
+                              >
+                                {recording === binding.id
+                                  ? 'Press keys…'
+                                  : effectiveChord(binding.id) === null
+                                    ? 'Disabled'
+                                    : binding.keys.map((key) => (
+                                        <kbd
+                                          key={key}
+                                          className="rounded border border-app bg-app-elevated px-1.5 py-0.5 font-mono text-xs"
+                                        >
+                                          {key}
+                                        </kbd>
+                                      ))}
+                              </button>
+                              {Object.hasOwn(chordOverrides, binding.id) && (
+                                <button
+                                  type="button"
+                                  className="text-app-muted hover:text-app"
+                                  onClick={() => {
+                                    resetChord(binding.id)
+                                    stopRecording()
+                                  }}
+                                >
+                                  Reset
+                                </button>
+                              )}
+                            </div>
+                            {recording === binding.id && recordError && (
+                              <div className="text-app-error" role="alert">
+                                {recordError}
+                              </div>
+                            )}
+                            {recording === binding.id && chordConflict && (
+                              <div className="flex items-center gap-3">
+                                <span>
+                                  Used by{' '}
+                                  {
+                                    KEYBINDINGS.find((entry) => entry.id === chordConflict.id)!
+                                      .title
+                                  }
+                                </span>
+                                <button
+                                  ref={replaceChordRef}
+                                  type="button"
+                                  onClick={() => {
+                                    setChord(chordConflict.id, null)
+                                    setChord(binding.id, chordConflict.chord)
+                                    stopRecording()
+                                  }}
+                                >
+                                  Replace
+                                </button>
+                                <button type="button" onClick={stopRecording}>
+                                  Cancel
+                                </button>
+                              </div>
+                            )}
                           </div>
-                        )}
-                        {recording === binding.id && chordConflict && (
-                          <div className="mt-2 flex items-center gap-3">
-                            <span>
-                              Used by{' '}
-                              {KEYBINDINGS.find((entry) => entry.id === chordConflict.id)!.title}
-                            </span>
-                            <button
-                              ref={replaceChordRef}
-                              type="button"
-                              onClick={() => {
-                                setChord(chordConflict.id, null)
-                                setChord(binding.id, chordConflict.chord)
-                                stopRecording()
-                              }}
-                            >
-                              Replace
-                            </button>
-                            <button type="button" onClick={stopRecording}>
-                              Cancel
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-app-muted">{binding.when}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </SettingsGroup>
+                        </SettingsRow>
+                      </div>
+                    ))}
+                  </SettingsGroup>
+                )
+              })}
+            </div>
           </SettingsPage>
         )}
 
@@ -2400,39 +2395,49 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               ))}
               <SettingsRow
                 data-settings-anchor="notifications-permission"
-                label="Notifications"
-                description={
-                  notificationPermission === 'denied'
-                    ? 'Blocked in the browser'
-                    : notificationPermission
-                }
+                label="Browser permission"
               >
-                {notificationPermission === 'default' && (
+                <div className="flex items-center gap-3">
+                  <span className="text-xs text-app-muted">
+                    {notificationPermission === 'granted'
+                      ? 'Allowed'
+                      : notificationPermission === 'default'
+                        ? 'Not requested'
+                        : notificationPermission === 'denied'
+                          ? "Blocked. Allow it in the browser's site settings"
+                          : 'Not supported'}
+                  </span>
+                  {notificationPermission === 'default' && (
+                    <Button
+                      size="compact"
+                      onClick={() =>
+                        void Notification.requestPermission().then(setNotificationPermission)
+                      }
+                    >
+                      Allow notifications
+                    </Button>
+                  )}
                   <Button
+                    variant="secondary"
+                    size="compact"
+                    disabled={notificationPermission === 'denied'}
                     onClick={() =>
-                      void Notification.requestPermission().then(setNotificationPermission)
+                      deliverAttention(
+                        {
+                          key: 'test',
+                          threadId: 'test',
+                          title: 'Notifications',
+                          type: 'turnFinished',
+                          body: 'Finished',
+                        },
+                        notificationSettings.sound,
+                        () => undefined,
+                      )
                     }
                   >
-                    Allow notifications
+                    Send test
                   </Button>
-                )}
-                <Button
-                  onClick={() =>
-                    deliverAttention(
-                      {
-                        key: 'test',
-                        threadId: 'test',
-                        title: 'Notifications',
-                        type: 'turnFinished',
-                        body: 'Finished',
-                      },
-                      notificationSettings.sound,
-                      () => undefined,
-                    )
-                  }
-                >
-                  Test
-                </Button>
+                </div>
               </SettingsRow>
             </SettingsGroup>
           </SettingsPage>
@@ -2453,19 +2458,24 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
             </SettingsGroup>
             {browserProject && (
               <SettingsGroup title={browserProject.name}>
-                <SettingsRow data-settings-anchor="browser-server" label="Server">
-                  <code className="max-w-80 truncate font-mono text-xs text-app-muted">
-                    {browserCommand ?? '—'}
-                  </code>
-                </SettingsRow>
-                <SettingsRow data-settings-anchor="browser-on-launch" label="On launch">
+                {browserCommand && (
+                  <SettingsRow data-settings-anchor="browser-server" label="Server">
+                    <code className="max-w-80 truncate font-mono text-xs text-app-muted">
+                      {browserCommand}
+                    </code>
+                  </SettingsRow>
+                )}
+                <SettingsRow
+                  data-settings-anchor="browser-on-launch"
+                  label="When the server starts"
+                >
                   <SettingsSegmented
                     value={projectBrowser.onLaunch}
                     onChange={(onLaunch) => writeBrowserSettings(browserProject.id, { onLaunch })}
-                    ariaLabel="On launch"
+                    ariaLabel="When the server starts"
                     options={[
-                      { value: 'follow', label: 'Follow server' },
-                      { value: 'keep', label: 'Keep page' },
+                      { value: 'follow', label: 'Open its page' },
+                      { value: 'keep', label: 'Keep current page' },
                     ]}
                   />
                 </SettingsRow>
@@ -2508,7 +2518,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       disabled={projectBrowser.sites.length === 0}
                       onClick={() => setConfirmClearHistory(true)}
                     >
-                      Clear…
+                      Clear history…
                     </Button>
                   )}
                 </SettingsRow>
@@ -2657,17 +2667,15 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 ] as const
               ).map(({ key, anchor, label, min, max, step }) => (
                 <SettingsRow key={key} data-settings-anchor={`terminal-${anchor}`} label={label}>
-                  <input
-                    type="number"
-                    aria-label={label}
+                  <SettingsStepper
+                    editable
+                    ariaLabel={label}
+                    value={terminalSettings[key]}
                     min={min}
                     max={max}
-                    step={step}
-                    className="w-24 rounded-control bg-app-surface px-2 py-1 text-sm text-app"
-                    value={terminalSettings[key]}
-                    onChange={(event) =>
-                      writeTerminalSettings({ [key]: event.target.valueAsNumber })
-                    }
+                    step={key === 'scrollback' ? 1000 : step}
+                    inputStep={step}
+                    onChange={(value) => writeTerminalSettings({ [key]: value })}
                   />
                 </SettingsRow>
               ))}
@@ -2698,14 +2706,12 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
           <SettingsPage title="Editor">
             <SettingsGroup>
               <SettingsRow data-settings-anchor="editor-auto-save" label="Auto save">
-                <SettingsSegmented
-                  value={editorSettings.autoSave}
-                  onChange={(autoSave) => writeEditorSettings({ autoSave })}
-                  ariaLabel="Auto save"
-                  options={[
-                    { value: 'off', label: 'Off' },
-                    { value: 'afterDelay', label: 'After delay' },
-                  ]}
+                <SettingsSwitch
+                  aria-label="Auto save"
+                  checked={editorSettings.autoSave === 'afterDelay'}
+                  onChange={(event) =>
+                    writeEditorSettings({ autoSave: event.target.checked ? 'afterDelay' : 'off' })
+                  }
                 />
               </SettingsRow>
               {editorSettings.autoSave === 'afterDelay' && (
@@ -2722,18 +2728,15 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 </SettingsRow>
               )}
               <SettingsRow data-settings-anchor="editor-word-wrap" label="Word wrap">
-                <SettingsSegmented
-                  value={editorSettings.wordWrap ? 'on' : 'off'}
-                  onChange={(value) => writeEditorSettings({ wordWrap: value === 'on' })}
-                  ariaLabel="Word wrap"
-                  options={[
-                    { value: 'off', label: 'Off' },
-                    { value: 'on', label: 'On' },
-                  ]}
+                <SettingsSwitch
+                  aria-label="Word wrap"
+                  checked={editorSettings.wordWrap}
+                  onChange={(event) => writeEditorSettings({ wordWrap: event.target.checked })}
                 />
               </SettingsRow>
               <SettingsRow data-settings-anchor="editor-font-size" label="Font size">
                 <SettingsStepper
+                  editable
                   value={editorSettings.fontSize}
                   onChange={(fontSize) => writeEditorSettings({ fontSize })}
                   min={10}
@@ -2778,7 +2781,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               <SettingsRow data-settings-anchor="diff-expand-folders" label="Expand folders">
                 <SettingsSwitch
                   aria-label="Expand folders"
-                  checked={diffSettings.foldersExpanded}
+                  checked={diffSettings.foldersExpanded && diffSettings.changesLayout !== 'list'}
                   disabled={diffSettings.changesLayout === 'list'}
                   onChange={(event) => writeDiffSettings({ foldersExpanded: event.target.checked })}
                 />
@@ -2789,6 +2792,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
 
         {activeSection === 'providers' && (
           <SettingsPage
+            wide
             title="Providers"
             status={
               <div className="flex items-center gap-2 text-xs text-app-muted">
@@ -2820,270 +2824,275 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 {providerError}
               </p>
             )}
-            {!providersLoading && !providerError && (
-              <>
-                <SettingsGroup
-                  title={`${language === 'es' ? 'Instalados' : 'Installed'} (${providers.filter((cli) => cli.installed).length + (localProvider?.available ? 1 : 0)})`}
-                >
-                  {providers
-                    .filter((cli) => cli.installed)
-                    .map((cli) => (
-                      <div key={cli.id} data-provider-id={cli.id} data-provider-installed="true">
-                        <SettingsRow
-                          label={
-                            <span className="flex items-center gap-2">
-                              <ProviderLogo id={cli.id} className="size-5" />
-                              {cli.label}
-                              <span className="font-mono text-xs font-normal text-app-muted">
-                                {cli.version}
-                              </span>
-                              {(cli.updateAvailable || cli.broken) && (
-                                <>
-                                  {!cli.broken && (
-                                    <span className="font-mono text-xs font-normal text-app-muted">
-                                      → {cli.latestVersion}
-                                    </span>
-                                  )}
-                                  <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    leadingIcon={
-                                      updatingProvider === cli.id ? RefreshCw : undefined
-                                    }
-                                    className={
-                                      updatingProvider === cli.id
-                                        ? '[&_svg]:animate-spin'
-                                        : undefined
-                                    }
-                                    disabled={updatingProvider !== null}
-                                    onClick={() => void updateProviderCli(cli.id)}
-                                  >
-                                    {cli.broken
-                                      ? language === 'es'
-                                        ? 'Reinstalar'
-                                        : 'Reinstall'
-                                      : 'Update'}
-                                  </Button>
-                                </>
-                              )}
-                            </span>
-                          }
-                          description={
-                            cli.broken ? (
-                              <span
-                                className="inline-flex items-center gap-1.5"
-                                data-provider-broken
-                              >
-                                <span aria-hidden className="size-1.5 rounded-full bg-app-error" />
-                                {language === 'es'
-                                  ? 'Instalación dañada'
-                                  : 'Not installed correctly'}
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5">
-                                <span
-                                  aria-hidden
-                                  className={`size-1.5 rounded-full ${cli.auth.status === 'ok' ? 'bg-emerald-500' : 'bg-app-muted'}`}
-                                />
-                                {cli.auth.status === 'missing'
-                                  ? language === 'es'
-                                    ? 'Sin sesión'
-                                    : 'Signed out'
-                                  : cli.auth.account
-                                    ? cli.auth.account.replace(/^(.).*(@.*)$/, '$1•••$2')
-                                    : cli.auth.status === 'ok'
-                                      ? language === 'es'
-                                        ? 'Sesión activa'
-                                        : 'Signed in'
-                                      : language === 'es'
-                                        ? 'Sesión desconocida'
-                                        : 'Session unknown'}
-                                {cli.auth.plan && ` · ${cli.auth.plan}`} · {cli.models.length}{' '}
-                                {language === 'es' ? 'modelos' : 'models'}
-                              </span>
-                            )
-                          }
-                        >
-                          <div className="flex items-center gap-4">
-                            {/* biome-ignore lint/a11y/noLabelWithoutControl: el control es el input de SettingsSwitch */}
-                            <label className="flex items-center gap-2 text-xs text-app-muted">
-                              {language === 'es' ? 'Mostrar en el picker' : 'Show in picker'}
-                              <SettingsSwitch
-                                aria-label={`${language === 'es' ? 'Mostrar en el picker' : 'Show in picker'} ${cli.label}`}
-                                checked={!hiddenClis.includes(cli.id)}
-                                disabled={settingsLoading || visibilitySaving}
-                                onChange={() => void toggleProvider(cli.id)}
-                              />
-                            </label>
-                          </div>
-                        </SettingsRow>
-                        {providerUpdateErrors[cli.id] && (
-                          <details role="alert" className="px-4 pb-3 text-xs text-app-muted">
-                            <summary>Update failed</summary>
-                            <pre className="mt-2 whitespace-pre-wrap break-all">
-                              {providerUpdateErrors[cli.id]}
-                            </pre>
-                          </details>
-                        )}
-                        {cli.auth.status === 'missing' &&
-                          (cli.id === 'claude' || cli.id === 'codex') && (
-                            <div className="flex items-center gap-2 px-4 pb-3 text-xs text-app-muted">
-                              <code>
-                                {cli.id === 'claude' ? 'claude auth login' : 'codex login'}
-                              </code>
-                              <Button
-                                variant="ghost"
-                                size="icon-compact"
-                                aria-label={language === 'es' ? 'Copiar comando' : 'Copy command'}
-                                onClick={() =>
-                                  void navigator.clipboard
-                                    .writeText(
-                                      cli.id === 'claude' ? 'claude auth login' : 'codex login',
-                                    )
-                                    .catch((error: unknown) =>
-                                      showToast(
-                                        error instanceof Error
-                                          ? error.message
-                                          : 'Could not copy command',
-                                        'error',
-                                      ),
-                                    )
-                                }
-                              >
-                                <Copy />
-                              </Button>
-                            </div>
-                          )}
-                      </div>
-                    ))}
-                  {localProvider?.available && (
-                    <div data-provider-id="local" data-provider-installed="true">
-                      <SettingsRow
-                        label={
-                          <span className="flex items-center gap-2">
-                            <ProviderLogo id="ollama" className="size-5" />
-                            Ollama
-                          </span>
-                        }
-                        description={
-                          <span className="inline-flex items-center gap-1.5">
-                            <span aria-hidden className="size-1.5 rounded-full bg-emerald-500" />
-                            Local · {localProvider.models.length}{' '}
-                            {language === 'es' ? 'modelo' : 'model'}
-                            {localProvider.models.length === 1 ? '' : 's'}
-                          </span>
-                        }
-                      />
-                    </div>
-                  )}
-                </SettingsGroup>
-                <SettingsGroup title={language === 'es' ? 'No encontrados' : 'Not found'}>
-                  {localProvider && !localProvider.available && (
-                    <div
-                      data-provider-id="local"
-                      data-provider-installed="false"
-                      className="opacity-60"
-                    >
-                      <SettingsRow
-                        label={
-                          <span className="flex items-center gap-2">
-                            <ProviderLogo id="ollama" className="size-5" />
-                            Ollama
-                          </span>
-                        }
-                        description={
-                          language === 'es' ? 'Apagado o sin modelos' : 'Not running or no models'
-                        }
-                      >
-                        <a
-                          className="text-xs text-app-muted hover:text-app underline"
-                          href="https://ollama.com/download"
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          {language === 'es' ? 'Cómo instalar' : 'How to install'}
-                        </a>
-                      </SettingsRow>
-                    </div>
-                  )}
-                  {providers
+            {!providersLoading &&
+              !providerError &&
+              (() => {
+                const catalog = cliCatalog.filter(
+                  (cli) =>
+                    !providers.some((provider) => provider.id === cli.id) &&
+                    !customClis.some((custom) => custom.id === cli.id),
+                )
+                const installedCatalog = catalog.filter((cli) => cli.installed)
+                const available = [
+                  ...(localProvider && !localProvider.available
+                    ? [
+                        {
+                          id: 'local',
+                          logo: 'ollama',
+                          label: 'Ollama',
+                          catalog: false,
+                          url: 'https://ollama.com/download',
+                        },
+                      ]
+                    : []),
+                  ...providers
                     .filter(
                       (cli) => !cli.installed && !customClis.some((custom) => custom.id === cli.id),
                     )
-                    .map((cli) => (
-                      <div
-                        key={cli.id}
-                        data-provider-id={cli.id}
-                        data-provider-installed="false"
-                        className="opacity-60"
-                      >
-                        <SettingsRow
-                          label={
-                            <span className="flex items-center gap-2">
-                              <ProviderLogo id={cli.id} className="size-5" />
-                              {cli.label}
-                            </span>
-                          }
-                        >
-                          <a
-                            className="text-xs text-app-muted hover:text-app underline"
-                            href={PROVIDER_INSTALL_URLS[cli.id]}
-                            target="_blank"
-                            rel="noreferrer"
+                    .map((cli) => ({
+                      id: cli.id,
+                      logo: cli.id,
+                      label: cli.label,
+                      catalog: false,
+                      url: PROVIDER_INSTALL_URLS[cli.id],
+                    })),
+                  ...catalog
+                    .filter((cli) => !cli.installed)
+                    .map((cli) => ({
+                      id: cli.id,
+                      logo: cli.id,
+                      label: cli.label,
+                      catalog: true,
+                      url: cli.installUrl,
+                    })),
+                ]
+                return (
+                  <>
+                    <SettingsGroup
+                      title={
+                        <span className="flex justify-between gap-4 pr-3">
+                          <span>{`${language === 'es' ? 'Instalados' : 'Installed'} (${providers.filter((cli) => cli.installed).length + installedCatalog.length + (localProvider?.available ? 1 : 0)})`}</span>
+                          <span>
+                            {language === 'es' ? 'En el selector de modelos' : 'In model picker'}
+                          </span>
+                        </span>
+                      }
+                    >
+                      {providers
+                        .filter((cli) => cli.installed)
+                        .map((cli) => (
+                          <div
+                            key={cli.id}
+                            data-provider-id={cli.id}
+                            data-provider-installed="true"
                           >
-                            {language === 'es' ? 'Cómo instalar' : 'How to install'}
-                          </a>
-                        </SettingsRow>
-                      </div>
-                    ))}
-                </SettingsGroup>
-                <SettingsGroup title={language === 'es' ? 'Más CLI' : 'More CLIs'}>
-                  {cliCatalog
-                    .filter(
-                      (cli) =>
-                        !providers.some((provider) => provider.id === cli.id) &&
-                        !customClis.some((custom) => custom.id === cli.id),
-                    )
-                    .map((cli) => (
-                      <div
-                        key={cli.id}
-                        data-cli-catalog-id={cli.id}
-                        data-cli-catalog-installed={cli.installed}
-                      >
-                        <SettingsRow
-                          label={
-                            <span className="flex items-center gap-2">
-                              <ProviderLogo id={cli.id} className="size-5" />
+                            <SettingsRow
+                              label={
+                                <span className="flex items-center gap-2">
+                                  <ProviderLogo id={cli.id} className="size-5" />
+                                  {cli.label}
+                                  <span className="font-mono text-xs font-normal text-app-muted">
+                                    {cli.version}
+                                  </span>
+                                  {(cli.updateAvailable || cli.broken) && (
+                                    <>
+                                      {!cli.broken && (
+                                        <span className="font-mono text-xs font-normal text-app-muted">
+                                          → {cli.latestVersion}
+                                        </span>
+                                      )}
+                                      <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        leadingIcon={
+                                          updatingProvider === cli.id ? RefreshCw : undefined
+                                        }
+                                        className={
+                                          updatingProvider === cli.id
+                                            ? '[&_svg]:animate-spin'
+                                            : undefined
+                                        }
+                                        disabled={updatingProvider !== null}
+                                        onClick={() => void updateProviderCli(cli.id)}
+                                      >
+                                        {cli.broken
+                                          ? language === 'es'
+                                            ? 'Reinstalar'
+                                            : 'Reinstall'
+                                          : 'Update'}
+                                      </Button>
+                                    </>
+                                  )}
+                                </span>
+                              }
+                              description={
+                                cli.broken ? (
+                                  <span
+                                    className="inline-flex items-center gap-1.5"
+                                    data-provider-broken
+                                  >
+                                    <span
+                                      aria-hidden
+                                      className="size-1.5 rounded-full bg-app-error"
+                                    />
+                                    {language === 'es'
+                                      ? 'Instalación dañada'
+                                      : 'Not installed correctly'}
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <span
+                                      aria-hidden
+                                      className={`size-1.5 rounded-full ${cli.auth.status === 'ok' ? 'bg-emerald-500' : 'bg-app-muted'}`}
+                                    />
+                                    {cli.auth.status === 'missing'
+                                      ? language === 'es'
+                                        ? 'Sin sesión'
+                                        : 'Signed out'
+                                      : cli.auth.account
+                                        ? cli.auth.account.replace(/^(.).*(@.*)$/, '$1•••$2')
+                                        : cli.auth.status === 'ok'
+                                          ? language === 'es'
+                                            ? 'Sesión activa'
+                                            : 'Signed in'
+                                          : language === 'es'
+                                            ? 'Sesión desconocida'
+                                            : 'Session unknown'}
+                                    {cli.auth.plan && ` · ${cli.auth.plan}`} · {cli.models.length}{' '}
+                                    {language === 'es' ? 'modelos' : 'models'}
+                                  </span>
+                                )
+                              }
+                            >
+                              <div className="flex items-center gap-4">
+                                {/* biome-ignore lint/a11y/noLabelWithoutControl: el control es el input de SettingsSwitch */}
+                                <label className="flex items-center">
+                                  <SettingsSwitch
+                                    aria-label={`${language === 'es' ? 'Mostrar en el picker' : 'Show in picker'} ${cli.label}`}
+                                    checked={!hiddenClis.includes(cli.id)}
+                                    disabled={settingsLoading || visibilitySaving}
+                                    onChange={() => void toggleProvider(cli.id)}
+                                  />
+                                </label>
+                              </div>
+                            </SettingsRow>
+                            {providerUpdateErrors[cli.id] && (
+                              <details role="alert" className="px-4 pb-3 text-xs text-app-muted">
+                                <summary>Update failed</summary>
+                                <pre className="mt-2 whitespace-pre-wrap break-all">
+                                  {providerUpdateErrors[cli.id]}
+                                </pre>
+                              </details>
+                            )}
+                            {cli.auth.status === 'missing' &&
+                              (cli.id === 'claude' || cli.id === 'codex') && (
+                                <div className="flex items-center gap-2 px-4 pb-3 text-xs text-app-muted">
+                                  <code>
+                                    {cli.id === 'claude' ? 'claude auth login' : 'codex login'}
+                                  </code>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-compact"
+                                    aria-label={
+                                      language === 'es' ? 'Copiar comando' : 'Copy command'
+                                    }
+                                    onClick={() =>
+                                      void navigator.clipboard
+                                        .writeText(
+                                          cli.id === 'claude' ? 'claude auth login' : 'codex login',
+                                        )
+                                        .catch((error: unknown) =>
+                                          showToast(
+                                            error instanceof Error
+                                              ? error.message
+                                              : 'Could not copy command',
+                                            'error',
+                                          ),
+                                        )
+                                    }
+                                  >
+                                    <Copy />
+                                  </Button>
+                                </div>
+                              )}
+                          </div>
+                        ))}
+                      {localProvider?.available && (
+                        <div data-provider-id="local" data-provider-installed="true">
+                          <SettingsRow
+                            label={
+                              <span className="flex items-center gap-2">
+                                <ProviderLogo id="ollama" className="size-5" />
+                                Ollama
+                              </span>
+                            }
+                            description={
+                              <span className="inline-flex items-center gap-1.5">
+                                <span
+                                  aria-hidden
+                                  className="size-1.5 rounded-full bg-emerald-500"
+                                />
+                                Local · {localProvider.models.length}{' '}
+                                {language === 'es' ? 'modelo' : 'model'}
+                                {localProvider.models.length === 1 ? '' : 's'}
+                              </span>
+                            }
+                          />
+                        </div>
+                      )}
+                      {installedCatalog.map((cli) => (
+                        <div key={cli.id} data-cli-catalog-id={cli.id} data-cli-catalog-installed>
+                          <SettingsRow
+                            label={
+                              <span className="flex items-center gap-2">
+                                <ProviderLogo id={cli.id} className="size-5" />
+                                {cli.label}
+                              </span>
+                            }
+                            description={<span className="font-mono">{cli.command}</span>}
+                          />
+                        </div>
+                      ))}
+                    </SettingsGroup>
+                    <details
+                      data-providers-available
+                      className="flex flex-col [&[open]>summary>svg]:rotate-90"
+                    >
+                      <summary className="flex cursor-pointer list-none items-center gap-1 px-1 text-xs font-medium text-app-muted [&::-webkit-details-marker]:hidden">
+                        <ChevronRight className="size-3.5 transition-transform details-open:rotate-90" />
+                        {`${language === 'es' ? 'Disponibles' : 'Available'} (${available.length})`}
+                      </summary>
+                      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        {available.map((cli) => (
+                          <div
+                            key={cli.id}
+                            {...(cli.catalog
+                              ? {
+                                  'data-cli-catalog-id': cli.id,
+                                  'data-cli-catalog-installed': false,
+                                }
+                              : { 'data-provider-id': cli.id, 'data-provider-installed': false })}
+                            className="flex h-11 items-center gap-2 rounded-card border border-app bg-app-card px-3"
+                          >
+                            <ProviderLogo id={cli.logo} className="size-5 shrink-0" />
+                            <span className="min-w-0 flex-1 truncate text-[13px] text-app">
                               {cli.label}
-                            </span>
-                          }
-                          description={<span className="font-mono">{cli.command}</span>}
-                        >
-                          <div className="flex items-center gap-4">
-                            <span className="text-xs text-app-muted">
-                              {cli.installed
-                                ? language === 'es'
-                                  ? 'Instalado'
-                                  : 'Installed'
-                                : language === 'es'
-                                  ? 'No encontrado'
-                                  : 'Not found'}
                             </span>
                             <a
-                              className="text-xs text-app-muted hover:text-app underline"
-                              href={cli.installUrl}
+                              className="shrink-0 text-xs text-app-muted underline hover:text-app"
+                              href={cli.url}
                               target="_blank"
                               rel="noreferrer"
                             >
                               {language === 'es' ? 'Cómo instalar' : 'How to install'}
                             </a>
                           </div>
-                        </SettingsRow>
+                        ))}
                       </div>
-                    ))}
-                </SettingsGroup>
-              </>
-            )}
+                    </details>
+                  </>
+                )
+              })()}
             <SettingsGroup title={language === 'es' ? 'CLIs propios' : 'Custom CLIs'}>
               <div data-settings-anchor="executor-clis">
                 {customClis.map((cli, index) => (
@@ -3222,7 +3231,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     {cliError}
                   </p>
                 )}
-                <div className="p-4">
+                <div className="flex h-[52px] items-center px-4">
                   <Button
                     variant="ghost"
                     leadingIcon={Plus}
@@ -3245,132 +3254,176 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         )}
 
         {/* SECTION: HEALTH */}
-        {activeSection === 'health' && (
-          <SettingsPage title="Project Health">
-            <SettingsGroup>
-              <SettingsRow
-                data-settings-anchor="health"
-                label={
-                  <span className="flex items-center gap-2">
-                    {health ? (
-                      <CheckCircle2
-                        className={`h-4 w-4 ${health.system.ready ? 'text-app-success' : 'text-app-warning'}`}
-                      />
-                    ) : (
-                      <span
-                        className="h-4 w-4 animate-spin rounded-full border border-app-muted border-t-app-accent"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span>
-                      {health
-                        ? health.system.ready
-                          ? 'All prerequisites met'
-                          : 'Setup needs attention'
-                        : 'Checking prerequisites…'}
-                    </span>
-                  </span>
-                }
-                description={
-                  health
-                    ? `${health.system.items.filter((item) => item.ok).length}/${health.system.items.length} system checks passing in ${setup?.cwd || health.system.cwd}.${health.system.items
-                        .filter((item) => !item.ok)
-                        .map((item) => ` ${item.label}: ${item.hint}`)
-                        .join('')}`
-                    : settingsError || 'Checking system checks…'
-                }
-              ></SettingsRow>
-              <SettingsRow
-                label="Browser"
-                description={
-                  !health
-                    ? 'Checking…'
-                    : health.browser.available
-                      ? ({ chrome: 'Chrome', msedge: 'Edge', chromium: 'Chromium' } as const)[
-                          health.browser.channel ?? 'chromium'
-                        ]
-                      : health.browser.install.state === 'running'
-                        ? 'Installing…'
-                        : health.browser.install.state === 'failed'
-                          ? health.browser.install.message
-                          : 'Missing'
-                }
+        {activeSection === 'health' &&
+          (() => {
+            const checks = health?.system.items ?? []
+            const failed = checks.filter((item) => !item.ok)
+            const blocked = health?.blockedTasks.length ?? 0
+            const pending = health?.pendingApproval ?? { draftSpecs: 0, unverifiedInstincts: 0 }
+            const pendingText = pendingReviewText(pending)
+            const cost = health?.costLast7d ?? 0
+            const learnings = health?.recentLearnings.length ?? 0
+            const openTab = (tab: ProjectSubTab) => {
+              if (configProjectId) handleNavToProject(configProjectId)
+              setActiveProjectTab(tab)
+            }
+            const value = (text: string, attention = false) => (
+              <span
+                className={`text-xs tabular-nums ${attention ? 'text-app-warning' : 'text-app-muted'}`}
               >
-                {health && !health.browser.available && (
-                  <Button
-                    variant="secondary"
-                    size="compact"
-                    disabled={health.browser.install.state === 'running'}
-                    onClick={() => void installBrowserFromHealth()}
-                  >
-                    Install
-                  </Button>
-                )}
-              </SettingsRow>
-              <SettingsRow
-                label="Blocked tasks"
-                description={`${health?.blockedTasks.length ?? 0} paused or failed`}
-              >
-                <Button
-                  variant="secondary"
-                  size="compact"
-                  onClick={() => {
-                    if (configProjectId) handleNavToProject(configProjectId)
-                    setActiveProjectTab('tasks')
-                  }}
-                >
-                  View
-                </Button>
-              </SettingsRow>
-              <SettingsRow
-                label="Pending review"
-                description={
-                  health
-                    ? `${health.pendingApproval.draftSpecs} draft specs and ${health.pendingApproval.unverifiedInstincts} instincts awaiting approval.`
-                    : 'Loading approval queue...'
-                }
-              >
-                <Button
-                  variant="secondary"
-                  size="compact"
-                  onClick={() => {
-                    if (configProjectId) handleNavToProject(configProjectId)
-                    setActiveProjectTab('specs')
-                  }}
-                >
-                  View
-                </Button>
-              </SettingsRow>
-              <SettingsRow
-                label="Last 7 days cost"
-                description={`${health?.costLast7dPartial ? '≥ ' : ''}$${health?.costLast7d.toFixed(2) ?? '0.00'}`}
-              >
-                <Button
-                  variant="secondary"
-                  size="compact"
-                  onClick={() => setActiveSection('usage')}
-                >
-                  View
-                </Button>
-              </SettingsRow>
-              <SettingsRow
-                label="Recent learnings"
-                description={`${health?.recentLearnings.length ?? 0} recent verified learnings.`}
-              >
-                <Button
-                  variant="secondary"
-                  size="compact"
-                  onClick={() => {
-                    if (configProjectId) handleNavToProject(configProjectId)
-                    setActiveProjectTab('instincts')
-                  }}
-                >
-                  View
-                </Button>
-              </SettingsRow>
-            </SettingsGroup>
-          </SettingsPage>
-        )}
+                {text}
+              </span>
+            )
+            const view = (label: string, onClick: () => void) => (
+              <Button variant="secondary" size="compact" onClick={onClick}>
+                {label}
+              </Button>
+            )
+            const rows = [
+              {
+                attention: Boolean(health && !health.system.ready),
+                node: (
+                  <SettingsRow
+                    key="system"
+                    data-settings-anchor="health"
+                    label={
+                      <span className="flex items-center gap-2">
+                        {health ? (
+                          <CheckCircle2
+                            className={`h-4 w-4 ${health.system.ready ? 'text-app-success' : 'text-app-warning'}`}
+                          />
+                        ) : (
+                          <span
+                            className="h-4 w-4 animate-spin rounded-full border border-app-muted border-t-app-accent"
+                            aria-hidden="true"
+                          />
+                        )}
+                        {health ? (
+                          <SettingsTooltipLabel
+                            content={setup?.cwd || health.system.cwd}
+                            label={`${checks.length - failed.length} of ${checks.length} checks passed`}
+                          />
+                        ) : (
+                          <span>{settingsError || 'Checking prerequisites…'}</span>
+                        )}
+                      </span>
+                    }
+                    description={
+                      failed.length
+                        ? failed.map((item) => `${item.label}: ${item.hint}`).join(' ')
+                        : undefined
+                    }
+                  />
+                ),
+              },
+              {
+                attention: Boolean(health && !health.browser.available),
+                node: (
+                  <SettingsRow key="browser" label="Browser">
+                    <div className="flex items-center gap-3">
+                      {value(
+                        !health
+                          ? 'Checking…'
+                          : health.browser.available
+                            ? ({ chrome: 'Chrome', msedge: 'Edge', chromium: 'Chromium' } as const)[
+                                health.browser.channel ?? 'chromium'
+                              ]
+                            : health.browser.install.state === 'running'
+                              ? 'Installing…'
+                              : health.browser.install.state === 'failed'
+                                ? (health.browser.install.message ?? 'Missing')
+                                : 'Missing',
+                        Boolean(health && !health.browser.available),
+                      )}
+                      {health && !health.browser.available && (
+                        <Button
+                          variant="secondary"
+                          size="compact"
+                          disabled={health.browser.install.state === 'running'}
+                          onClick={() => void installBrowserFromHealth()}
+                        >
+                          Install
+                        </Button>
+                      )}
+                    </div>
+                  </SettingsRow>
+                ),
+              },
+              {
+                attention: blocked > 0,
+                node: (
+                  <SettingsRow key="blocked" label="Blocked tasks">
+                    <div className="flex items-center gap-3">
+                      {value(
+                        health
+                          ? [
+                              health.blockedTasks.filter((task) => task.status === 'paused').length
+                                ? `${health.blockedTasks.filter((task) => task.status === 'paused').length} paused`
+                                : '',
+                              health.blockedTasks.filter((task) => task.status.startsWith('failed'))
+                                .length
+                                ? `${health.blockedTasks.filter((task) => task.status.startsWith('failed')).length} failed`
+                                : '',
+                            ]
+                              .filter(Boolean)
+                              .join(', ') || '0'
+                          : '…',
+                        blocked > 0,
+                      )}
+                      {blocked > 0 && view('View tasks', () => openTab('tasks'))}
+                    </div>
+                  </SettingsRow>
+                ),
+              },
+              {
+                attention: Boolean(pendingText),
+                node: (
+                  <SettingsRow key="pending" label="Pending review">
+                    <div className="flex items-center gap-3">
+                      {value(health ? pendingText || 'None' : '…', Boolean(pendingText))}
+                      {pendingText && view('Review', () => openTab(pendingReviewTab(pending)))}
+                    </div>
+                  </SettingsRow>
+                ),
+              },
+              {
+                attention: false,
+                node: (
+                  <SettingsRow key="cost" label="Last 7 days cost">
+                    <div className="flex items-center gap-3">
+                      {health?.costLast7dPartial ? (
+                        <Tooltip content="Some runs have no known price">
+                          <button type="button" className="cursor-help">
+                            {value(`At least $${cost.toFixed(2)}`)}
+                          </button>
+                        </Tooltip>
+                      ) : (
+                        value(health ? `$${cost.toFixed(2)}` : '…')
+                      )}
+                      {(cost > 0 || health?.costLast7dPartial) &&
+                        view('View usage', () => setActiveSection('usage'))}
+                    </div>
+                  </SettingsRow>
+                ),
+              },
+              {
+                attention: false,
+                node: (
+                  <SettingsRow key="learnings" label="Recent learnings">
+                    <div className="flex items-center gap-3">
+                      {value(health ? String(learnings) : '…')}
+                      {learnings > 0 && view('View instincts', () => openTab('instincts'))}
+                    </div>
+                  </SettingsRow>
+                ),
+              },
+            ].sort((a, b) => Number(b.attention) - Number(a.attention))
+            return (
+              <SettingsPage title="Health">
+                <SettingsGroup>{rows.map((row) => row.node)}</SettingsGroup>
+              </SettingsPage>
+            )
+          })()}
 
         {/* SECTION: API & MODELS */}
         {activeSection === 'api_models' && (
@@ -3471,7 +3524,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                 setEditingKeyProvider(provider)
                               }}
                             >
-                              {key.set ? 'Replace key' : 'Save key'}
+                              {key.set ? 'Replace key' : 'Add key'}
                             </Button>
                           )}
                         </motion.div>
@@ -3501,34 +3554,33 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     <span
                       className={`text-[10px] ${localProvider?.available ? 'text-app-success' : 'text-app-muted'}`}
                     >
-                      {localProvider?.available ? 'Available' : 'Unavailable'}
+                      {localProvider?.available ? 'Available' : 'Not responding'}
                     </span>
                   </span>
                 }
                 description={
                   localProvider?.models.length
                     ? `${localProvider.models.length} local model${localProvider.models.length === 1 ? '' : 's'} detected.`
-                    : 'Ollama is not responding.'
+                    : undefined
                 }
-              />
-              <div data-settings-anchor="api-ollama-url" className="space-y-2 px-4 py-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label htmlFor="ollama-url" className="text-[13px] font-medium text-app">
+              >
+                <div data-settings-anchor="api-ollama-url">
+                  <label htmlFor="ollama-url" className="sr-only">
                     Ollama URL
                   </label>
+                  <input
+                    id="ollama-url"
+                    type="url"
+                    onBlur={() => {
+                      if (ollamaHost !== apiKeys.ollama.masked) void handleSaveOllama()
+                    }}
+                    value={ollamaHost}
+                    placeholder="http://localhost:11434"
+                    onChange={(e) => setOllamaHost(e.target.value)}
+                    className="h-7 w-64 rounded-control border border-app bg-app-elevated px-2.5 font-mono text-xs text-app"
+                  />
                 </div>
-                <input
-                  id="ollama-url"
-                  type="url"
-                  onBlur={() => {
-                    if (ollamaHost !== apiKeys.ollama.masked) void handleSaveOllama()
-                  }}
-                  value={ollamaHost}
-                  placeholder="http://localhost:11434"
-                  onChange={(e) => setOllamaHost(e.target.value)}
-                  className="w-full max-w-sm rounded-control border border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)] bg-app-bg px-2.5 py-1 font-mono text-xs text-app"
-                />
-              </div>
+              </SettingsRow>
             </SettingsGroup>
           </SettingsPage>
         )}
@@ -3536,11 +3588,13 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         {/* SECTION: MODEL ROUTING */}
         {activeSection === 'model_routing' && (
           <SettingsPage
-            title="Model routing config"
-            status={
-              <span className="text-xs text-app-muted">
-                Source: {config?.source ? 'orchestos.config.yaml' : 'defaults'}
-              </span>
+            wide
+            title={
+              <Tooltip content={config?.source ? 'orchestos.config.yaml' : 'Defaults'}>
+                <button type="button" className="cursor-help">
+                  Model routing
+                </button>
+              </Tooltip>
             }
           >
             {routingCollapsed && (
@@ -3556,21 +3610,44 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
             )}
             {!routingCollapsed && (
               <>
-                {suggestUnassignedRoles(routingRoles, routingCatalog, suggestedCli, hiddenClis) !==
-                  routingRoles && (
-                  <button
-                    type="button"
-                    className="self-start w-fit px-2.5 py-1.5 rounded-control border border-app text-xs text-app hover:bg-app-elevated"
-                    onClick={() =>
-                      setRoutingRoles((current) =>
-                        suggestUnassignedRoles(current, routingCatalog, suggestedCli, hiddenClis),
-                      )
-                    }
+                {(() => {
+                  const suggested = suggestUnassignedRoles(
+                    routingRoles,
+                    routingCatalog,
+                    suggestedCli,
+                    hiddenClis,
+                  )
+                  if (suggested === routingRoles) return null
+                  const empty = Object.keys(suggested).filter(
+                    (key) => suggested[key] && !routingRoles[key],
+                  ).length
+                  return (
+                    <Button
+                      variant="secondary"
+                      size="compact"
+                      className="self-start"
+                      onClick={() =>
+                        setRoutingRoles((current) =>
+                          suggestUnassignedRoles(current, routingCatalog, suggestedCli, hiddenClis),
+                        )
+                      }
+                    >
+                      Assign {routingAgentName(suggestedCli ?? '')} to {empty} empty{' '}
+                      {empty === 1 ? 'role' : 'roles'}
+                    </Button>
+                  )
+                })()}
+                <div className="rounded-card border border-app bg-app-card text-xs [&>*+*]:border-t [&>*+*]:[border-top-color:color-mix(in_srgb,var(--app-border)_50%,transparent)]">
+                  <div
+                    aria-hidden
+                    className="grid grid-cols-[minmax(140px,1.2fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)_40px] items-center gap-2 px-3 py-2 text-app-muted"
                   >
-                    Use {routingAgentName(suggestedCli)} for unassigned roles
-                  </button>
-                )}
-                <div className="grid grid-cols-1 gap-3 text-xs lg:grid-cols-2">
+                    <span>Role</span>
+                    <span className="px-2">Agent</span>
+                    <span className="px-2">Model</span>
+                    <span className="px-2">Effort</span>
+                    <span>Color</span>
+                  </div>
                   {(
                     [
                       ['orchestrator', 'Orchestrator', 'Chat, drafts and task splitting'],
@@ -3614,37 +3691,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         key={key}
                         data-role-card
                         data-settings-anchor={`routing-${key}`}
-                        className="relative space-y-2 rounded-card border border-app bg-app-card p-3.5"
+                        className="relative grid min-h-11 grid-cols-[minmax(140px,1.2fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)_40px] items-center gap-2 px-3 py-1.5"
                       >
-                        <div>
-                          <div className="text-[13px] font-medium text-app">{label}</div>
-                          <div className="text-xs text-app-muted">{desc}</div>
-                        </div>
-                        {missingModel && assignment && (
-                          <div className="space-y-1 text-xs text-app-muted">
-                            <p>
-                              {language === 'es'
-                                ? 'No está en el catálogo de'
-                                : 'Not in the catalog of'}{' '}
-                              {routingAgentName(assignment.agent)}
-                              {provider?.version ? ` ${provider.version}` : ''}
-                            </p>
-                            {replacement && (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() =>
-                                  setRoutingRoles((current) => ({
-                                    ...current,
-                                    [key]: { ...assignment, model: replacement },
-                                  }))
-                                }
-                              >
-                                Use {replacement}
-                              </Button>
-                            )}
-                          </div>
-                        )}
+                        <span className="justify-self-start text-left text-[13px] font-medium text-app">
+                          <SettingsTooltipLabel content={desc} label={label} />
+                        </span>
                         <div className="relative">
                           <button
                             type="button"
@@ -3655,7 +3706,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                 activeComboboxRole === `${key}-agent` ? null : `${key}-agent`,
                               )
                             }
-                            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-control bg-app-bg border border-app text-xs text-app text-left"
+                            className="w-full flex items-center justify-between gap-1 px-2 py-1 rounded-control border border-transparent hover:border-app focus-visible:border-app aria-expanded:border-app text-xs text-app text-left disabled:opacity-50"
                           >
                             <span>
                               {assignment?.agent
@@ -3714,7 +3765,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                               setActiveComboboxRole(activeComboboxRole === key ? null : key)
                               setComboboxSearch('')
                             }}
-                            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-control bg-app-bg border border-app text-xs text-app text-left disabled:opacity-50"
+                            className="w-full flex items-center justify-between gap-1 px-2 py-1 rounded-control border border-transparent hover:border-app focus-visible:border-app aria-expanded:border-app text-xs text-app text-left disabled:opacity-50"
                           >
                             <span className="truncate">{selectedName || 'Select model'}</span>
                             <ChevronDown className="w-3.5 h-3.5 text-app-muted" />
@@ -3724,7 +3775,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                             <div
                               role="dialog"
                               aria-label={`${label} model selector`}
-                              className="absolute left-0 top-full mt-1 w-full rounded-card bg-app-surface border border-app shadow-2xl p-2 z-40 max-h-[55vh] overflow-y-auto"
+                              className="absolute left-0 top-full mt-1 w-full min-w-64 rounded-card bg-app-surface border border-app shadow-2xl p-2 z-40 max-h-[55vh] overflow-y-auto"
                               onKeyDown={(event) => {
                                 if (event.key === 'Escape') setActiveComboboxRole(null)
                                 if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -3836,7 +3887,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                   activeComboboxRole === `${key}-effort` ? null : `${key}-effort`,
                                 )
                               }
-                              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-control bg-app-bg border border-app text-xs text-app text-left"
+                              className="w-full flex items-center justify-between gap-1 px-2 py-1 rounded-control border border-transparent hover:border-app focus-visible:border-app aria-expanded:border-app text-xs text-app text-left disabled:opacity-50"
                             >
                               <span>{assignment?.effort ?? 'Default effort'}</span>
                               <ChevronDown className="w-3.5 h-3.5 text-app-muted" />
@@ -3864,7 +3915,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                               </div>
                             )}
                           </div>
-                        ) : null}
+                        ) : (
+                          <span className="px-2 text-app-muted">—</span>
+                        )}
                         <RoleColorPicker
                           label={label}
                           value={roleColor(key, routingRoles)}
@@ -3876,12 +3929,39 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                             }))
                           }
                         />
-                        {agent?.error && <div className="text-app-muted">{agent.error}</div>}
+                        {missingModel && assignment && (
+                          <div className="col-span-full flex items-center gap-2 text-app-muted">
+                            <span>
+                              {language === 'es'
+                                ? 'No está en el catálogo de'
+                                : 'Not in the catalog of'}{' '}
+                              {routingAgentName(assignment.agent)}
+                              {provider?.version ? ` ${provider.version}` : ''}
+                            </span>
+                            {replacement && (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() =>
+                                  setRoutingRoles((current) => ({
+                                    ...current,
+                                    [key]: { ...assignment, model: replacement },
+                                  }))
+                                }
+                              >
+                                Use {replacement}
+                              </Button>
+                            )}
+                          </div>
+                        )}
+                        {agent?.error && (
+                          <div className="col-span-full text-app-muted">{agent.error}</div>
+                        )}
                         {key === 'reviewer' &&
                           (
                             config as (ConfigResponse & { roleWarnings?: string[] }) | null
                           )?.roleWarnings?.includes('reviewer-same-as-executor') && (
-                            <div className="text-app-muted">
+                            <div className="col-span-full text-app-muted">
                               Same agent and model as Executor: errors may correlate.
                             </div>
                           )}
@@ -3898,7 +3978,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsTaskModelTableOpen(!isTaskModelTableOpen)}
-                className="w-full p-3 flex items-center justify-between text-left font-semibold text-app hover:bg-app-elevated/40"
+                className="flex h-[52px] w-full items-center justify-between px-4 py-2 text-left text-[13px] font-medium text-app hover:bg-app-elevated/40"
               >
                 <span>Task rules ({taskAgentRules.length})</span>
                 <ChevronDown
@@ -4176,16 +4256,23 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
             <SettingsGroup>
               <SettingsRow
                 data-settings-anchor="permissions"
-                label="Agent permissions"
-                description="Yolo runs tasks the chat creates right away. Manual waits for your approval in the chat before each task runs."
+                label={language === 'es' ? 'Tareas creadas en el chat' : 'Tasks created in chat'}
               >
                 <div data-permission-mode-control>
                   <SettingsSegmented
-                    ariaLabel="Agent permissions"
+                    ariaLabel={
+                      language === 'es' ? 'Tareas creadas en el chat' : 'Tasks created in chat'
+                    }
                     value={config?.permissionMode ?? 'yolo'}
                     options={[
-                      { value: 'yolo', label: 'Yolo' },
-                      { value: 'manual', label: 'Manual' },
+                      {
+                        value: 'yolo',
+                        label: language === 'es' ? 'Correr solas' : 'Run automatically',
+                      },
+                      {
+                        value: 'manual',
+                        label: language === 'es' ? 'Preguntar antes' : 'Ask first',
+                      },
                     ]}
                     onChange={(permissionMode) => void handleSavePermissionMode(permissionMode)}
                   />
@@ -4239,7 +4326,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
 
         {/* SECTION: USAGE */}
         {activeSection === 'usage' && (
-          <SettingsPage title="Usage & Spend">
+          <SettingsPage wide title="Usage">
             <UsageDashboard
               usage={usage}
               loading={usageLoading}
@@ -4253,28 +4340,22 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
 
         {/* SECTION: DANGER ZONE (GLOBAL RESET) */}
         {activeSection === 'danger_zone' && (
-          <SettingsPage title="Danger Zone">
-            <SettingsGroup
-              title={
-                <span className="inline-flex items-center gap-2 text-app-error">
-                  <ShieldAlert className="h-4 w-4" />
-                  <span>Reset OrchestOS</span>
-                </span>
-              }
-            >
-              <div data-settings-anchor="reset" className="space-y-3 p-4">
-                <p className="max-w-prose text-xs leading-relaxed text-app-muted">
-                  Deletes this project's runs and unverified instincts, and resets its tasks to
-                  pending. Config, skills, CONTEXT.md and memory stay.
-                </p>
+          <SettingsPage title="Danger zone">
+            <SettingsGroup>
+              <SettingsRow
+                data-settings-anchor="reset"
+                label={`Reset ${browserProject?.name ?? 'project'}`}
+                description="Deletes its runs and unverified instincts, and resets its tasks to pending. Config, skills, CONTEXT.md and memory stay."
+              >
                 <Button
                   variant="destructive"
                   size="compact"
+                  className="border border-app"
                   onClick={() => setShowResetConfirm(true)}
                 >
-                  Reset OrchestOS
+                  Reset
                 </Button>
-              </div>
+              </SettingsRow>
             </SettingsGroup>
           </SettingsPage>
         )}
@@ -4307,7 +4388,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     { id: 'graph', label: 'Graph', icon: Layers },
                     { id: 'memory', label: 'Memory', icon: Brain },
                     { id: 'specs', label: 'Specs', icon: FileCheck },
-                    { id: 'skills', label: 'Skills', icon: Sparkles },
+                    { id: 'skills', label: 'Skills', icon: Blocks },
                     { id: 'instincts', label: 'Instincts', icon: Zap },
                     { id: 'plan', label: 'Plan', icon: Kanban },
                   ] as const
@@ -4611,7 +4692,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
           <div className="w-full max-w-md rounded-card bg-app-surface border border-app p-5 shadow-2xl space-y-4 text-xs">
             <div className="flex items-center gap-2 text-rose-400 font-bold text-sm">
               <ShieldAlert className="w-4 h-4" />
-              <span>Confirm Reset OrchestOS</span>
+              <span>{`Reset ${browserProject?.name ?? 'project'}`}</span>
             </div>
             <p className="text-app-muted leading-relaxed">
               Deletes the runs and unverified instincts of{' '}

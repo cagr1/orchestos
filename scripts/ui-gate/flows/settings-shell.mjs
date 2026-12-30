@@ -1,6 +1,7 @@
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
+import { stringify as yamlStringify } from 'yaml'
 import { chooseOption, run } from '../lib.mjs'
 
 export default async function settingsShell({ page, api, step, shot, cleanup, expectHttpError }) {
@@ -8,6 +9,25 @@ export default async function settingsShell({ page, api, step, shot, cleanup, ex
   writeFileSync(join(root, 'README.md'), '# Settings shell gate\n')
   run('git', ['init', '-q'], root)
   run('bun', ['run', join(process.cwd(), 'src/cli.ts'), 'init', root], process.cwd())
+  writeFileSync(
+    join(root, 'tasks.yaml'),
+    yamlStringify({
+      version: 1,
+      project: basename(root),
+      tasks: [
+        {
+          id: 'health-failed-task',
+          description: 'Settings health failed task fixture',
+          executor: 'openrouter',
+          input: [],
+          output: ['health.txt'],
+          depends_on: [],
+          acceptance_criteria: ['fixture remains failed'],
+          status: 'failed',
+        },
+      ],
+    }),
+  )
   const project = ((await api('/api/projects')).data ?? []).find((item) => item.path === root)
   if (!project) throw new Error(`project not registered: ${root}`)
   cleanup(async () => {
@@ -38,22 +58,20 @@ export default async function settingsShell({ page, api, step, shot, cleanup, ex
   }
   await sidebar.getByRole('button', { name: /Health/ }).click()
   await page.getByText('Dependencies missing: Run npm install.').waitFor()
+  const blockedRow = page.locator('[data-settings-row]', { hasText: /^Blocked tasks/ })
   await step(
     'health names the package manager and the blocked tasks',
-    (await page.getByText('0 paused or failed', { exact: true }).count()) === 1,
+    (await blockedRow.getByText('1 failed', { exact: true }).count()) === 1,
   )
   await shot('settings-health')
-  await page
-    .locator('div', { hasText: /^Blocked tasks/ })
-    .getByRole('button', { name: 'View' })
-    .first()
-    .click()
   await step(
-    'View opens the active project',
-    (await page.getByRole('heading', { name: basename(root) }).count()) > 0,
+    'failed blocked task offers View tasks',
+    (await blockedRow.getByRole('button', { name: 'View tasks', exact: true }).count()) === 1,
   )
+  await blockedRow.getByRole('button', { name: 'View tasks', exact: true }).click()
+  await page.getByText('Settings health failed task fixture', { exact: true }).waitFor()
   await sidebar.getByRole('button', { name: 'Danger zone', exact: true }).click()
-  await page.getByRole('button', { name: 'Reset OrchestOS', exact: true }).last().click()
+  await page.locator('[data-settings-anchor="reset"]').getByRole('button').click()
   await step(
     'Reset names the project it erases',
     (await page.locator('strong', { hasText: basename(root) }).count()) === 1,
@@ -123,11 +141,12 @@ export default async function settingsShell({ page, api, step, shot, cleanup, ex
   await shot('settings-provider-icons')
   await sidebar.getByRole('button', { name: 'Appearance', exact: true }).click()
   const scale = page.getByLabel('Interface scale')
+  await chooseOption(scale, '110%')
+  await page.getByRole('button', { name: 'Reset', exact: true }).waitFor()
   const scaleGap = await scale.evaluate((trigger) => {
     const reset = [...trigger.closest('[data-settings-row]').querySelectorAll('button')].at(-1)
     return reset.getBoundingClientRect().left - trigger.getBoundingClientRect().right
   })
-  await chooseOption(scale, '110%')
   await step(
     'Interface scale is spaced from Reset and remains selectable',
     scaleGap >= 7 && (await scale.textContent()) === '110%',

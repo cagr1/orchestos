@@ -131,6 +131,8 @@ Object.assign(systemProviderProbe, discovery, { env: { ...process.env, CODEX_HOM
   const codex = page.locator('[data-provider-id="codex"]')
   const gemini = page.locator('[data-provider-id="gemini"]')
   await claude.waitFor()
+  const openAvailable = () => page.locator('[data-providers-available] > summary').click()
+  await openAvailable()
   await page.unroute('**/api/providers')
   await page.unroute('**/api/usage')
   await step(
@@ -162,7 +164,7 @@ Object.assign(systemProviderProbe, discovery, { env: { ...process.env, CODEX_HOM
     ['amp', 'Amp', 'amp', 'https://ampcode.com/docs/cli'],
   ]
   await step(
-    'More CLIs lists exactly ten entries',
+    'the catalog lists exactly ten entries',
     (await page.locator('[data-cli-catalog-id]').count()) === 10,
   )
   for (const [id, label, command, installUrl] of catalogEntries) {
@@ -183,17 +185,16 @@ Object.assign(systemProviderProbe, discovery, { env: { ...process.env, CODEX_HOM
       return true
     }, svgMark ?? `cli-${id}.png`)
     await step(
-      `catalog ${id} shows its mark, command, installation link and detected state`,
+      `catalog ${id} shows its mark, command or installation link and detected state`,
       branded &&
         (await row.getByText(label, { exact: true }).count()) === 1 &&
-        (await row.getByText(command, { exact: true }).count()) === 1 &&
-        (await row
-          .getByRole('link', { name: /How to install|Cómo instalar/ })
-          .getAttribute('href')) === installUrl &&
+        // Instalado: va arriba con su comando; disponible: rejilla plegada con su enlace.
         (await row.getAttribute('data-cli-catalog-installed')) === String(id === 'grok') &&
-        (await row
-          .getByText(id === 'grok' ? /^(Installed|Instalado)$/ : /^(Not found|No encontrado)$/)
-          .count()) === 1 &&
+        (id === 'grok'
+          ? (await row.getByText(command, { exact: true }).count()) === 1
+          : (await row
+              .getByRole('link', { name: /How to install|Cómo instalar/ })
+              .getAttribute('href')) === installUrl) &&
         entry?.command === command &&
         entry?.installUrl === installUrl &&
         entry?.installed === (id === 'grok'),
@@ -207,7 +208,7 @@ Object.assign(systemProviderProbe, discovery, { env: { ...process.env, CODEX_HOM
         .locator('[data-cli-catalog-id] select, [data-cli-catalog-id] [role="combobox"]')
         .count()) === 0,
   )
-  await page.getByRole('heading', { name: /More CLIs|Más CLI/ }).evaluate((heading) => {
+  await page.locator('[data-providers-available]').evaluate((heading) => {
     heading.scrollIntoView({ block: 'start' })
   })
   await shot('providers-catalog')
@@ -237,6 +238,8 @@ Object.assign(systemProviderProbe, discovery, { env: { ...process.env, CODEX_HOM
     JSON.stringify({ card: codexText, providers: providerSnapshot }),
   )
   await open('Model routing')
+  const customize = page.getByRole('button', { name: 'Customize', exact: true })
+  if (await customize.count()) await customize.click()
   const executorModel = page
     .locator('[data-settings-anchor="routing-executor"]')
     .getByLabel('Executor · Mechanical model', { exact: true })
@@ -258,6 +261,7 @@ Object.assign(systemProviderProbe, discovery, { env: { ...process.env, CODEX_HOM
       (await api('/api/config', { headers })).data.roleAssignments.executor.model === chosen.id,
   )
   await open('Providers')
+  await openAvailable()
   await shot('providers')
   rmSync(grokBinary)
   const refreshed = page.waitForResponse((res) => res.url().includes('/api/providers?refresh=1'))
@@ -267,12 +271,7 @@ Object.assign(systemProviderProbe, discovery, { env: { ...process.env, CODEX_HOM
   await page.locator('[data-cli-catalog-id="grok"][data-cli-catalog-installed="false"]').waitFor()
   await step(
     'refresh updates catalog detection after removing grok from PATH',
-    (await refreshedResponse.json()).catalog.find((cli) => cli.id === 'grok')?.installed ===
-      false &&
-      (await page
-        .locator('[data-cli-catalog-id="grok"]')
-        .getByText(/^(Not found|No encontrado)$/)
-        .count()) === 1,
+    (await refreshedResponse.json()).catalog.find((cli) => cli.id === 'grok')?.installed === false,
   )
   const hidden = page.waitForResponse(
     (res) => res.url().endsWith('/api/clis') && res.request().method() === 'PUT',

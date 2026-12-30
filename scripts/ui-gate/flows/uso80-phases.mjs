@@ -216,6 +216,8 @@ codexEngine.run = async () => {
     await page.getByText('Loading live settings…', { exact: true }).waitFor({ state: 'hidden' })
   }
   await openRouting()
+  const openPicker = () => page.locator('[data-settings-anchor="routing-executor"] summary').click()
+  await openPicker()
   const picker = page.getByRole('group', { name: 'Executor · Mechanical color' })
   await picker.waitFor()
   const before = await picker.locator('input:checked').getAttribute('aria-label')
@@ -238,6 +240,7 @@ codexEngine.run = async () => {
   )
   await page.reload({ waitUntil: 'domcontentloaded' })
   await openRouting()
+  await openPicker()
   const after = await page
     .getByRole('group', { name: 'Executor · Mechanical color' })
     .locator('input:checked')
