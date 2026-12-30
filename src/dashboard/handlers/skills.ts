@@ -7,8 +7,17 @@ import type { getProvider } from '../../providers/index.ts'
 import type { ChatMessage, ChatResponse } from '../../providers/openrouter.ts'
 import { chat as realOpenrouterChat } from '../../providers/openrouter.ts'
 import { roleClient } from '../../router/role-runner.ts'
+import { cliChatAdapterFor } from '../../run/executors/chat-adapters.ts'
 import { compileSkill } from '../../skills/compile.ts'
-import { convertSkillMarkdown, skillMarkdownUrl } from '../../skills/markdown-import.ts'
+import {
+  describeSkills,
+  downloadSkill,
+  installSkill,
+  isSkillInstalled,
+  removeLibrarySkill,
+  resolveSkillLink,
+  SkillImportError,
+} from '../../skills/library-import.ts'
 import {
   getSkillPath,
   getSkillState,
@@ -92,7 +101,7 @@ function listUsableSkillFiles(root: string) {
   return files
 }
 
-function skillWhen(skill: SkillDef, profileDefault: boolean): SkillWhen {
+function skillWhen(skill: SkillDef, profileDefault: boolean, chat?: boolean): SkillWhen {
   if (skill.id === REVIEWER_SKILL) return { kind: 'always' }
   if (profileDefault) return { kind: 'profile' }
   const activation = skill.activation
@@ -102,7 +111,7 @@ function skillWhen(skill: SkillDef, profileDefault: boolean): SkillWhen {
       phases: activation.phases ?? [],
       triggers: activation.triggers ?? [],
     }
-  return { kind: 'matched' }
+  return { kind: 'matched', ...(chat !== undefined && { chat }) }
 }
 
 function handleApiSkillsList(root = process.cwd(), projectId: string | null = null): Response {
@@ -110,6 +119,8 @@ function handleApiSkillsList(root = process.cwd(), projectId: string | null = nu
     const files = listUsableSkillFiles(root)
     const state = getSkillState(root)
     const userDoesNotCode = readUserProfile().codes === false
+    const chatAgent = loadOrcheConfig(root).roles.orchestrator?.agent
+    const chatReadsSkills = !!cliChatAdapterFor(chatAgent)?.chat
     const skills: SkillRow[] = []
     for (const { path: f, origin, key } of files) {
       try {
@@ -129,7 +140,11 @@ function handleApiSkillsList(root = process.cwd(), projectId: string | null = nu
           targets: [...s.targets],
           instructionSummary:
             s.instructions.length > 100 ? `${s.instructions.slice(0, 100)}...` : s.instructions,
-          when: skillWhen(s, profileDefault),
+          when: skillWhen(
+            s,
+            profileDefault,
+            origin === 'user-library' ? chatReadsSkills : undefined,
+          ),
           when_to_use: s.when_to_use ?? [],
           usageRuns:
             db
@@ -356,59 +371,86 @@ export function __setLibraryUrlCheckForTests(check: typeof checkSsrSafe = checkS
   libraryUrlCheck = check
 }
 
+const libraryLinkSchema = z.object({
+  url: z.string().min(1),
+  paths: z.array(z.string()).min(1).max(100).optional(),
+})
+
+async function readLibraryLink(req: Request) {
+  const parsed = await readBody(libraryLinkSchema, req)
+  if (!parsed.ok) throw new SkillImportError(parsed.error)
+  return parsed.data
+}
+
+function libraryError(error: unknown): Response {
+  const status = error instanceof SkillImportError ? error.status : 400
+  return errorResponse(error instanceof Error ? error.message : String(error), status)
+}
+
+async function handleApiSkillsLibraryFind(req: Request): Promise<Response> {
+  try {
+    const { url } = await readLibraryLink(req)
+    const found = await resolveSkillLink(url, libraryUrlCheck)
+    return jsonResponse(await describeSkills(found, getUserSkillsDir()))
+  } catch (error) {
+    return libraryError(error)
+  }
+}
+
 async function handleApiSkillsLibrary(req: Request): Promise<Response> {
   try {
-    const body = await req.json()
-    if (!body || typeof body.url !== 'string') return errorResponse('url is required', 400)
-    const { fetchUrl, sourceUrl } = skillMarkdownUrl(body.url)
-    const blocked = await libraryUrlCheck(fetchUrl)
-    if (blocked) return errorResponse(blocked, 400)
-    const response = await fetch(fetchUrl, {
-      redirect: 'error',
-      signal: AbortSignal.timeout(15000),
-    })
-    if (!response.ok) return errorResponse(`HTTP ${response.status} fetching URL`, 400)
-    const limit = 256 * 1024
-    if (Number(response.headers.get('content-length') ?? 0) > limit) {
-      await response.body?.cancel()
-      return errorResponse('Fetched skill exceeds the 256 KB limit', 413)
-    }
-    const reader = response.body?.getReader()
-    if (!reader) return errorResponse('Empty SKILL.md response', 400)
-    const chunks: Uint8Array[] = []
-    let size = 0
-    try {
-      while (true) {
-        const { value, done } = await reader.read()
-        if (done) break
-        size += value.byteLength
-        if (size > limit) {
-          await reader.cancel()
-          return errorResponse('Fetched skill exceeds the 256 KB limit', 413)
-        }
-        chunks.push(value)
-      }
-    } finally {
-      reader.releaseLock()
-    }
-    const { skill, warnings } = convertSkillMarkdown(
-      Buffer.concat(chunks).toString('utf8'),
-      sourceUrl,
-    )
+    const { url, paths } = await readLibraryLink(req)
+    const found = await resolveSkillLink(url, libraryUrlCheck)
+    if (!paths && found.length > 1)
+      return errorResponse(`This link has ${found.length} skills — choose which to add`, 400)
+    const chosen = paths
+      ? [...new Set(paths)].map((path) => {
+          const skill = found.find((candidate) => candidate.path === path)
+          if (!skill) throw new SkillImportError(`No skill at "${path}"`, 404)
+          return skill
+        })
+      : found
+    // Everything is downloaded and checked before the first write.
+    const downloads = []
+    for (const skill of chosen) downloads.push(await downloadSkill(skill, libraryUrlCheck))
     const dir = getUserSkillsDir()
-    mkdirSync(dir, { recursive: true })
-    const path = join(dir, `${skill.id}.yaml`)
-    if (existsSync(path) || existsSync(join(dir, `${skill.id}.yml`)))
+    const ids = downloads.map(({ skill }) => skill.id)
+    if (new Set(ids).size !== ids.length || ids.some((id) => isSkillInstalled(dir, id)))
       return errorResponse('Skill already exists', 409)
+    const added: string[] = []
     try {
-      writeFileSync(path, stringify(skill, { lineWidth: 120 }), { encoding: 'utf8', flag: 'wx' })
-    } catch (error: any) {
-      if (error.code === 'EEXIST') return errorResponse('Skill already exists', 409)
+      for (const download of downloads) {
+        installSkill(dir, download)
+        added.push(download.skill.id)
+      }
+    } catch (error) {
+      for (const id of added) removeLibrarySkill(dir, id)
       throw error
     }
-    return jsonResponse({ ok: true, id: skill.id, skill, warnings })
-  } catch (error: any) {
-    return errorResponse(error.message, 400)
+    return jsonResponse({
+      ok: true,
+      id: ids[0],
+      ids,
+      skill: downloads[0]?.skill,
+      warnings: downloads.flatMap(({ warnings }) => warnings),
+    })
+  } catch (error) {
+    return libraryError(error)
+  }
+}
+
+async function handleApiSkillsLibraryRemove(req: Request, url: URL): Promise<Response> {
+  const id = url.pathname.match(/^\/api\/skills\/library\/([a-z0-9]+(?:-[a-z0-9]+)*)$/)?.[1]
+  if (!id) return errorResponse('Invalid skill id', 400)
+  const parsed = await readBody(z.object({ confirm: z.literal(true) }), req)
+  if (!parsed.ok) return errorResponse('Confirmation required — send { confirm: true }', 400)
+  const dir = getUserSkillsDir()
+  if (!isSkillInstalled(dir, id)) return errorResponse('Library skill not found', 404)
+  try {
+    removeLibrarySkill(dir, id)
+    return jsonResponse({ ok: true, id } satisfies MutationResult)
+  } catch (error) {
+    return errorResponse(error instanceof Error ? error.message : String(error), 500)
   }
 }
 
@@ -827,6 +869,8 @@ export {
   handleApiSkillsGet,
   handleApiSkillsImport,
   handleApiSkillsLibrary,
+  handleApiSkillsLibraryFind,
+  handleApiSkillsLibraryRemove,
   handleApiSkillsList,
   handleApiSkillsProImport,
   handleApiSkillsProList,

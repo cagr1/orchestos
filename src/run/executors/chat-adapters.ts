@@ -67,6 +67,8 @@ export interface CliTurnInput extends Omit<CliRoleInput, 'timeout'> {
   imagePaths: string[]
   attachmentsDir?: string
   mcpOffer?: McpOffer
+  /** Skill folders announced in the system prompt, readable even without write access. */
+  skillDirs?: string[]
   onStep: (step: ExecutorStepEvent) => void
   onText: (text: string) => void
   resetText?: () => void
@@ -218,7 +220,7 @@ registerCliChatAdapter('claude', {
           i.cut,
           i.devApprovalMode,
           i.policy,
-          { freshPrompt, resetText: i.resetText },
+          { freshPrompt, resetText: i.resetText, readDirs: i.skillDirs },
         )
       let result: Awaited<ReturnType<typeof runTurn>>
       try {

@@ -23,7 +23,8 @@ import {
   resolveGates,
   resolvePhaseSkills,
 } from '../skills/catalog.ts'
-import { convertSkillMarkdown, skillMarkdownUrl } from '../skills/markdown-import.ts'
+import { parseSkillLink } from '../skills/library-import.ts'
+import { convertSkillMarkdown } from '../skills/markdown-import.ts'
 import {
   getUserSkillsDir,
   listSkillFiles,
@@ -110,36 +111,46 @@ describe('SKILL.md conversion', () => {
     ])
       expect(() => convertSkillMarkdown(text, 'https://example.com/')).toThrow()
   })
-  test('supports descriptions up to 1024 and instructions up to 32000 for every skill', () => {
+  test('caps hand-written skills at 32000 chars and linked ones at 256 KB', () => {
     const skill = convertSkillMarkdown(markdown, 'https://example.com/').skill
-    expect(() =>
-      validateSkill(
-        { ...skill, description: 'd'.repeat(1024), instructions: 'i'.repeat(32000) },
-        'test',
-      ),
-    ).not.toThrow()
-    expect(() => validateSkill({ ...skill, description: 'd'.repeat(1025) }, 'test')).toThrow('1024')
-    expect(() => validateSkill({ ...skill, instructions: 'i'.repeat(32001) }, 'test')).toThrow(
+    const { source: _source, ...own } = skill
+    const long = { description: 'd'.repeat(1024), instructions: 'i'.repeat(32000) }
+    expect(() => validateSkill({ ...own, ...long }, 'test')).not.toThrow()
+    expect(() => validateSkill({ ...own, instructions: 'i'.repeat(32001) }, 'test')).toThrow(
       '32000',
     )
+    expect(() => validateSkill({ ...skill, instructions: 'i'.repeat(33510) }, 'test')).not.toThrow()
+    expect(() =>
+      validateSkill({ ...skill, instructions: 'i'.repeat(256 * 1024 + 1) }, 'test'),
+    ).toThrow('256 KB')
+    expect(() => validateSkill({ ...skill, description: 'd'.repeat(1025) }, 'test')).toThrow('1024')
   })
-  test('normalizes blob, tree and raw GitHub URLs to the same file and folder source', () => {
-    const folder = 'https://github.com/o/r/tree/main/skills/test'
-    const raw = 'https://raw.githubusercontent.com/o/r/main/skills/test/SKILL.md'
-    for (const input of [folder, 'https://github.com/o/r/blob/main/skills/test/SKILL.md', raw]) {
-      expect(skillMarkdownUrl(input).fetchUrl.href).toBe(raw)
-      expect(skillMarkdownUrl(input).sourceUrl).toBe(folder)
-    }
-    expect(skillMarkdownUrl('https://example.com/SKILL.md').fetchUrl.href).toBe(
-      'https://example.com/SKILL.md',
-    )
+  test('reads every accepted link form', () => {
+    const repo = { kind: 'github', owner: 'o', repo: 'r', mode: 'repo', rest: [] }
+    for (const input of ['o/r', 'https://github.com/o/r', 'https://github.com/o/r.git'])
+      expect(parseSkillLink(input)).toEqual(repo as never)
+    expect(parseSkillLink('https://github.com/o/r/tree/main/skills/test')).toMatchObject({
+      mode: 'tree',
+      rest: ['main', 'skills', 'test'],
+    })
+    for (const input of [
+      'https://github.com/o/r/blob/main/skills/test/SKILL.md',
+      'https://raw.githubusercontent.com/o/r/main/skills/test/SKILL.md',
+      'https://raw.githubusercontent.com/o/r/refs/heads/main/skills/test/SKILL.md',
+    ])
+      expect(parseSkillLink(input)).toMatchObject({
+        mode: 'file',
+        rest: ['main', 'skills', 'test', 'SKILL.md'],
+      })
+    expect(parseSkillLink('https://example.com/SKILL.md').kind).toBe('file')
     for (const input of [
       'file:///SKILL.md',
-      'https://github.com/o/r',
+      'https://github.com/o',
+      'https://github.com/o/r/issues/1',
       'https://example.com/skill.yaml',
       'https://u:p@example.com/SKILL.md',
     ])
-      expect(() => skillMarkdownUrl(input)).toThrow()
+      expect(() => parseSkillLink(input)).toThrow()
   })
 })
 
@@ -422,7 +433,7 @@ describe('SK.2 execution phase instructions', () => {
       reason: 'ningún trigger coincidió con la descripción de la tarea',
     })
   })
-  test('combines primary and two phase skills, deduplicates, omits over-budget and disabled skills', () => {
+  test('combines primary and two phase skills, deduplicates, points to over-budget skills and omits disabled ones', () => {
     phaseSkill('phase-a', ['implement'], 'a'.repeat(16000))
     phaseSkill('phase-b', ['implement'], 'b'.repeat(16000))
     phaseSkill('phase-c', ['implement'], 'c'.repeat(16000))
@@ -438,11 +449,11 @@ describe('SK.2 execution phase instructions', () => {
       result.text.indexOf('SKILL GUIDELINES: phase-a'),
     )
     expect(result.text).toContain('SKILL GUIDELINES: phase-b')
-    expect(result.text).not.toContain('SKILL GUIDELINES: phase-c')
-    expect(result.phaseSkills.find((s) => s.id === 'phase-c')).toEqual({
-      id: 'phase-c',
-      applied: false,
-      reason: 'omitted: skill context budget (48000 chars)',
+    expect(result.text).not.toContain('c'.repeat(100))
+    expect(result.text).toContain(join(getUserSkillsDir(), 'phase-c.yaml'))
+    expect(result.phaseSkills.find((s) => s.id === 'phase-c')).toMatchObject({
+      applied: true,
+      reason: expect.stringContaining('path only'),
     })
     const deduped = buildSkillInstructions(
       { skill: 'phase-a', description: 'test' },
@@ -456,6 +467,17 @@ describe('SK.2 execution phase instructions', () => {
         (s) => s.id === 'phase-b',
       ),
     ).toBe(false)
+  })
+  test('leaves out, with its reason, a skill whose path does not fit either', () => {
+    phaseSkill('phase-a', ['implement'], 'a'.repeat(23_900))
+    phaseSkill('phase-b', ['implement'], 'b'.repeat(23_850))
+    phaseSkill('phase-c', ['implement'], 'c'.repeat(16_000))
+    const result = buildSkillInstructions({ description: 'test' }, 'implement', root)
+    expect(result.text.length).toBeLessThanOrEqual(48_000)
+    expect(result.phaseSkills.find((s) => s.id === 'phase-c')).toMatchObject({
+      applied: false,
+      reason: expect.stringContaining('omitted'),
+    })
   })
   test('middleware and standalone prompts use task fix versus doc classification', async () => {
     phaseSkill('fix-skill', ['fix'])

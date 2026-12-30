@@ -6,11 +6,15 @@ import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import type { TaskClass } from '../../../../../router/classify'
 import type { SkillItem } from '../../types/orchestos'
+import { ConfirmDialog } from '../common/ConfirmDialog'
 import { EmptyState } from '../common/ViewStateFeedback'
+import { AddSkillDialog, type AddSkillDialogProps } from './AddSkillDialog'
 
 interface SkillsViewProps {
   skills: SkillItem[]
-  onAddLibrarySkill?: (url: string) => Promise<{ warnings: string[] }>
+  onFindLibrarySkills?: AddSkillDialogProps['onFind']
+  onAddLibrarySkill?: AddSkillDialogProps['onAdd']
+  onRemoveLibrarySkill?: (id: string) => Promise<void>
   onEnableSkill?: (id: string, enabled: boolean) => Promise<void>
   onSetLibrarySkillPhases?: (id: string, phases: TaskClass[]) => Promise<void>
 }
@@ -23,6 +27,8 @@ const PHASES = [
   ['doc', 'Docs'],
 ] as const
 
+const showRow = (row: HTMLElement | null) => row?.scrollIntoView({ block: 'nearest' })
+
 const ORIGINS = { project: 'Project', 'user-library': 'Library', 'built-in': 'Built-in' }
 
 const ROW_BORDER = 'border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)]'
@@ -31,6 +37,8 @@ export function skillWhenLabel({ id, when }: Pick<SkillItem, 'id' | 'when'>): st
   if (when.kind === 'always') return 'Every review'
   if (when.kind === 'profile')
     return `${id === 'security-audit' ? 'Reviews' : 'Chat'}, if you don't code`
+  if (when.kind === 'matched' && when.chat !== undefined)
+    return when.chat ? 'Chat and tasks, when it fits' : 'Tasks, when it fits'
   if (when.kind === 'matched' || !when.phases.length) return 'When it fits the task'
   const triggers = when.triggers.map((trigger) => trigger.replace(/_/g, ' ')).join(', ')
   if (when.phases.length === 1 && when.phases[0] === 'review')
@@ -56,15 +64,17 @@ const without = <T,>(record: Record<string, T>, key: string): Record<string, T> 
 
 export const SkillsView: React.FC<SkillsViewProps> = ({
   skills,
+  onFindLibrarySkills,
   onAddLibrarySkill,
+  onRemoveLibrarySkill,
   onEnableSkill,
   onSetLibrarySkillPhases,
 }) => {
   const [showAdd, setShowAdd] = useState(false)
-  const [url, setUrl] = useState('')
+  const [added, setAdded] = useState<string[]>([])
+  const [removing, setRemoving] = useState<SkillItem | null>(null)
   const [error, setError] = useState('')
   const [warnings, setWarnings] = useState<string[]>([])
-  const [saving, setSaving] = useState(false)
   const [pendingEnabled, setPendingEnabled] = useState<Record<string, boolean>>({})
   const [pendingPhases, setPendingPhases] = useState<Record<string, TaskClass[]>>({})
   const [openPhases, setOpenPhases] = useState<string | null>(null)
@@ -136,64 +146,37 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
           {warning}
         </p>
       ))}
-      {showAdd && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Add skill"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
-        >
-          <form
-            className="w-full max-w-md space-y-4 rounded-card border border-app bg-app-surface p-5 text-xs shadow-2xl"
-            onSubmit={async (event) => {
-              event.preventDefault()
-              if (!onAddLibrarySkill) return
-              setSaving(true)
-              setError('')
-              try {
-                const result = await onAddLibrarySkill(url)
-                setWarnings(result.warnings)
-                setUrl('')
-                setShowAdd(false)
-              } catch (error) {
-                setError(message(error))
-              } finally {
-                setSaving(false)
-              }
-            }}
-          >
-            <h2 className="text-sm font-semibold text-app">Add skill</h2>
-            <label className="block space-y-2 text-app-muted">
-              <span>GitHub URL of a SKILL.md or folder</span>
-              <input
-                required
-                type="url"
-                value={url}
-                onChange={(event) => setUrl(event.target.value)}
-                className="h-8 w-full rounded-control border border-app bg-app-elevated px-3 text-xs text-app focus:outline-none"
-              />
-            </label>
-            {error && (
-              <p role="alert" className="text-app-error">
-                {error}
-              </p>
-            )}
-            <div className="flex justify-end gap-2 border-t border-app pt-2">
-              <Button
-                type="button"
-                variant="ghost"
-                size="compact"
-                disabled={saving}
-                onClick={() => setShowAdd(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" size="compact" disabled={saving}>
-                Add
-              </Button>
-            </div>
-          </form>
-        </div>
+      {showAdd && onFindLibrarySkills && onAddLibrarySkill && (
+        <AddSkillDialog
+          onFind={onFindLibrarySkills}
+          onAdd={onAddLibrarySkill}
+          onClose={() => setShowAdd(false)}
+          onAdded={({ ids, warnings }) => {
+            setWarnings(warnings)
+            setSearchQuery('')
+            setAdded(ids)
+          }}
+        />
+      )}
+
+      {removing && (
+        <ConfirmDialog
+          title="Remove skill?"
+          body={removing.name}
+          confirmLabel="Remove"
+          dontAsk={false}
+          onCancel={() => setRemoving(null)}
+          onConfirm={async () => {
+            const { id } = removing
+            setRemoving(null)
+            setError('')
+            try {
+              await onRemoveLibrarySkill?.(id)
+            } catch (error) {
+              setError(message(error))
+            }
+          }}
+        />
       )}
 
       <div data-view-content="skills" className="flex-1 overflow-y-auto px-6 pb-6">
@@ -214,8 +197,13 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
             const when = skillWhenLabel(skill)
             const open = openPhases === skill.id
             return (
-              <div key={skill.id} data-skill-row={skill.id} className={`border-b ${ROW_BORDER}`}>
-                <div className="grid h-11 grid-cols-[minmax(0,1fr)_4rem_minmax(0,1fr)_4.5rem_2.25rem] items-center gap-3 px-3 text-xs text-app-muted">
+              <div
+                key={skill.id}
+                data-skill-row={skill.id}
+                ref={skill.id === added[0] ? showRow : undefined}
+                className={`border-b ${ROW_BORDER} ${added.includes(skill.id) ? 'bg-app-elevated' : ''}`}
+              >
+                <div className="grid h-11 grid-cols-[minmax(0,1fr)_4rem_minmax(0,1fr)_4.5rem_4.5rem_2.25rem] items-center gap-3 px-3 text-xs text-app-muted">
                   <Tooltip content={skillDetail(skill)}>
                     <button
                       type="button"
@@ -244,6 +232,19 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                   )}
                   <span className="text-right tabular-nums">
                     {skill.usageRuns} {skill.usageRuns === 1 ? 'run' : 'runs'}
+                  </span>
+                  <span className="flex justify-end">
+                    {skill.origin === 'user-library' && onRemoveLibrarySkill && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="compact"
+                        aria-label={`Remove ${skill.name}`}
+                        onClick={() => setRemoving(skill)}
+                      >
+                        Remove
+                      </Button>
+                    )}
                   </span>
                   {skill.when.kind !== 'always' && (
                     <SettingsSwitch

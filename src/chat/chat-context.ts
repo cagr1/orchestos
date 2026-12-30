@@ -58,6 +58,7 @@ import { render } from '../prompts/render.ts'
 import previewIntermediate from '../prompts/shared/preview-intermediate.md' with { type: 'text' }
 import taskFileChanges from '../prompts/shared/task-file-changes.md' with { type: 'text' }
 import verifyFactsText from '../prompts/shared/verify-facts.md' with { type: 'text' }
+import { type ChatSkill, chatSkillLine } from '../skills/announce.ts'
 import { loadInstalledSkill } from '../skills/catalog.ts'
 
 interface ChatPromptInput {
@@ -94,6 +95,7 @@ interface ChatPromptInput {
   memory?: Array<{ scope: string; topic_key: string; content: string }>
   sessions?: Array<{ id: string; title: string; agent: string; updatedAt: string }>
   lessons?: Array<{ id: string; trigger: string; action: string }>
+  skills?: ChatSkill[]
   specs?: Array<{ id: string; status: string }>
   projectFiles?: string[]
   /** Lote en curso de `NEXT.md` (ya extraído y acotado); se trabaja en ese orden. */
@@ -335,6 +337,13 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
   if (input.lessons?.length) {
     lines.push('\n## Lessons', 'Lessons learned in this project. Apply them when they fit.')
     for (const lesson of input.lessons) lines.push(`- When ${lesson.trigger}: ${lesson.action}`)
+  }
+  if (input.skills?.length && !input.cut) {
+    lines.push(
+      '\n## Skills',
+      'When one fits the request, read its file before acting and follow it.',
+    )
+    lines.push(...input.skills.map(chatSkillLine))
   }
   if (input.offeredTools?.includes('open_in_dev'))
     toolLines.push(

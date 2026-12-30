@@ -67,6 +67,9 @@ export interface SkillDef {
 }
 
 const IRON_LAW_MAX_LENGTH = 300
+const INSTRUCTIONS_MAX_CHARS = 32_000
+/** Skills imported from a link (`source`) keep the whole SKILL.md. */
+export const LIBRARY_SKILL_MAX_BYTES = 256 * 1024
 
 const VALID_TARGETS: SkillTarget[] = ['claude', 'cursor', 'openai']
 const VALID_ACTIVATION_MODES: SkillActivationMode[] = ['automatic', 'suggest', 'explicit']
@@ -150,7 +153,12 @@ export function validateSkill(raw: Record<string, unknown>, filePath: string): S
   if (!raw.description || typeof raw.description !== 'string') err('missing "description"')
   if ((raw.description as string).length > 1024) err('"description" exceeds 1024 chars')
   if (!raw.instructions || typeof raw.instructions !== 'string') err('missing "instructions"')
-  if ((raw.instructions as string).length > 32000) err('"instructions" exceeds 32000 chars')
+  if (raw.source !== undefined) {
+    if (Buffer.byteLength(raw.instructions as string) > LIBRARY_SKILL_MAX_BYTES)
+      err('"instructions" exceeds 256 KB')
+  } else if ((raw.instructions as string).length > INSTRUCTIONS_MAX_CHARS) {
+    err('"instructions" exceeds 32000 chars')
+  }
   if (!Array.isArray(raw.targets) || raw.targets.length === 0)
     err('"targets" must be a non-empty array')
   for (const t of raw.targets as string[]) {
@@ -375,6 +383,17 @@ export function resolveEnabledSkillPath(id: string, root = process.cwd()): strin
   if (!isSkillActive(id, entry?.origin ?? 'built-in', getSkillState(root)))
     throw new Error(`Skill "${id}" is disabled in this project`)
   return entry?.path ?? resolveSkillPath(id, root)
+}
+
+/** Folder with SKILL.md and its resources, next to the skill's YAML; undefined for YAML-only skills. */
+export function skillFolder(yamlPath: string, root = process.cwd()): string | undefined {
+  const folder = yamlPath.replace(/\.ya?ml$/, '')
+  const markdown = join(folder, 'SKILL.md')
+  if (!existsSync(markdown)) return undefined
+  // A project folder must not be a way out of the project.
+  if (folder.startsWith(`${getSkillsDir(root)}/`) && !realPathWithin(root, markdown))
+    return undefined
+  return folder
 }
 
 /** Destino de ESCRITURA — siempre el proyecto, nunca la instalación. Para leer usar `resolveSkillPath()`. */

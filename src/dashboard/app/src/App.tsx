@@ -50,11 +50,13 @@ import {
   approveInstinct,
   enableSkill,
   explainTask,
+  findLibrarySkills,
   graduateInstinct,
   listInstincts,
   listSkills,
   previewGraduation,
   rejectInstinct,
+  removeLibrarySkill,
   setInstinctStatus,
   setLibrarySkillPhases,
   updateInstinct,
@@ -2457,9 +2459,18 @@ export default function App() {
 
   const reloadTabs = () =>
     currentProject ? refreshProjectTabs(currentProject.id) : Promise.resolve()
-  const handleAddLibrarySkill = async (url: string) => {
+  const handleFindLibrarySkills = async (url: string) => {
     if (!currentProject) throw new Error('Select a project')
-    const result = await addLibrarySkill(currentProject.id, url)
+    return findLibrarySkills(currentProject.id, url)
+  }
+  const handleRemoveLibrarySkill = async (id: string) => {
+    if (!currentProject) throw new Error('Select a project')
+    await removeLibrarySkill(currentProject.id, id)
+    await reloadTabs()
+  }
+  const handleAddLibrarySkill = async (url: string, paths?: string[]) => {
+    if (!currentProject) throw new Error('Select a project')
+    const result = await addLibrarySkill(currentProject.id, url, paths)
     await reloadTabs()
     return result
   }
@@ -3633,7 +3644,9 @@ export default function App() {
                     projectContextError={projectContextError}
                     skills={skills}
                     instincts={instincts}
+                    onFindLibrarySkills={handleFindLibrarySkills}
                     onAddLibrarySkill={handleAddLibrarySkill}
+                    onRemoveLibrarySkill={handleRemoveLibrarySkill}
                     onEnableSkill={handleEnableSkill}
                     onSetLibrarySkillPhases={handleSetLibrarySkillPhases}
                     onApproveInstinct={handleApproveInstinct}

@@ -102,14 +102,39 @@ export async function explainTask(
 
 export type { TaskItem }
 
-export async function addLibrarySkill(
-  projectId: string,
-  url: string,
-): Promise<{ warnings: string[] }> {
-  return request('/api/skills/library', projectId, {
+export interface FoundSkillRow {
+  path: string
+  name: string
+  description: string
+  files: number
+  installed: boolean
+}
+
+export async function findLibrarySkills(projectId: string, url: string): Promise<FoundSkillRow[]> {
+  return request('/api/skills/library/find', projectId, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url }),
+  })
+}
+
+export async function addLibrarySkill(
+  projectId: string,
+  url: string,
+  paths?: string[],
+): Promise<{ ids: string[]; warnings: string[] }> {
+  return request('/api/skills/library', projectId, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url, paths }),
+  })
+}
+
+export async function removeLibrarySkill(projectId: string, id: string): Promise<void> {
+  await request(`/api/skills/library/${encodeURIComponent(id)}`, projectId, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confirm: true }),
   })
 }
 export async function enableSkill(projectId: string, id: string, enabled: boolean): Promise<void> {

@@ -82,3 +82,12 @@
   custom-cli 14/14, restart-mid-run 34/34, model-routing 24/24, auto-flow 36/36. Revisión de gpt-6.2-sol: dos hallazgos; corregido el regreso al proyecto; el otro (elegir en la búsqueda la pestaña ya abierta no relee) se deja.
   — `docs/done/evidence/PUL.11-live.json`
   Ejecutado por: claude-sonnet-5-6 y claude-opus-5-6 · Spec: docs/specs/PUL.11.md
+
+- [x] **PUL.12 — Una skill se añade con su enlace y de verdad actúa.** Se acepta el enlace del repo, `owner/repo`, una carpeta o el `SKILL.md`; con varias skills se elige de una lista. Se guarda la carpeta entera, hasta 256 KB el
+  `SKILL.md`, y las de biblioteca se pueden quitar. El chat por CLI recibe nombre, descripción y ruta de cada skill encendida y la lee cuando encaja; por API no se anuncia. Una añadida entra apagada: se enciende en cada proyecto.
+  Gate en vivo: navegador real contra GitHub: `rileycx/better-microcopy`, `gwevans/skills` y `heydamir/unslop` añadidas desde la pantalla, y la lista de 20 de `anthropics/skills` en oscuro y claro. Chat real (Claude Haiku): apagada no
+  lee la skill; encendida lee su `SKILL.md` y la respuesta cambia. skills-library 19/19. Codex y los CLI genéricos, sin turno real.
+  Revisión de gpt-6.2-sol: siete hallazgos; corregidos cuatro (tag confundido con rama, carpetas anidadas, repo con una sola skill válida, tope de la tarea). Se dejan: resto invisible si el proceso muere al guardar (se limpia al
+  reinstalar), lectura de toda la biblioteca con skills antiguas de un solo YAML, y la etiqueta según el agente por defecto y no el de cada sesión.
+  — `docs/done/evidence/PUL.12-live.json`
+  Ejecutado por: claude-sonnet-5-6 y claude-opus-5-6 · Spec: docs/specs/PUL.12.md

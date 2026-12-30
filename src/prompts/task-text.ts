@@ -7,7 +7,9 @@ import outputFile from './task/output-file.md' with { type: 'text' }
 import progress from './task/progress.md' with { type: 'text' }
 import progressCommits from './task/progress-commits.md' with { type: 'text' }
 import progressDependencies from './task/progress-dependencies.md' with { type: 'text' }
+import skillFolderNote from './task/skill-folder.md' with { type: 'text' }
 import skillGuidelines from './task/skill-guidelines.md' with { type: 'text' }
+import skillPointer from './task/skill-pointer.md' with { type: 'text' }
 import taskDescription from './task/task-description.md' with { type: 'text' }
 import userRequest from './task/user-request.md' with { type: 'text' }
 import userRequestImages from './task/user-request-images.md' with { type: 'text' }
@@ -22,6 +24,14 @@ export function renderTaskOutputContract(paths: readonly string[]): string {
 
 export function renderSkillGuidelines(name: string, sections: readonly string[]): string {
   return `\n${render(skillGuidelines.trimEnd(), { name, sections: sections.join('\n\n') })}\n`
+}
+
+export function renderSkillFolder(folder: string): string {
+  return render(skillFolderNote.trimEnd(), { folder })
+}
+
+export function renderSkillPointer(path: string): string {
+  return render(skillPointer.trimEnd(), { path })
 }
 
 export function renderTaskDescription(description: string): string {

@@ -37,7 +37,10 @@ export default async function skillsLibrary({
       libraryFile,
       ...(process.env.ORCHESTOS_SKILLS_LIVE_IMPORT === '1' ? [liveFile] : []),
     ])
-      if (existsSync(path)) rmSync(path)
+      if (existsSync(path)) {
+        rmSync(path)
+        rmSync(path.replace(/\.yaml$/, ''), { recursive: true, force: true })
+      }
     rmSync(root, { recursive: true, force: true })
     delete process.env.ORCHESTOS_GATE_SKILL_FIXTURE
     await new Promise((resolve, reject) =>
@@ -89,7 +92,7 @@ export default async function skillsLibrary({
     (response) =>
       response.url().endsWith('/api/skills/library') && response.request().method() === 'POST',
   )
-  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Find', exact: true }).click()
   const imported = await (await importResponse).json()
   await step(
     'library endpoint imports SKILL.md and reports omitted link',
@@ -97,6 +100,10 @@ export default async function skillsLibrary({
     JSON.stringify(imported),
   )
   const row = page.locator('[data-skill-row="gate-library-skill"]')
+  await step(
+    'added skill folder keeps SKILL.md',
+    existsSync(join(libraryDir, 'gate-library-skill', 'SKILL.md')),
+  )
   await step('Library origin appears', await visible(row.getByText('Library', { exact: true })))
   const toggle = row.getByRole('switch')
   await step('library skill is initially off', !(await toggle.isChecked()))
@@ -182,6 +189,17 @@ export default async function skillsLibrary({
     !JSON.parse(readFileSync(statePath, 'utf8')).enabled.includes('gate-library-skill'),
   )
 
+  await row.getByRole('button', { name: 'Remove Gate Library Skill', exact: true }).click()
+  const confirm = page.getByRole('dialog', { name: 'Remove skill?', exact: true })
+  await step('remove asks for confirmation', await visible(confirm))
+  await shot('skills-library-remove')
+  await confirm.getByRole('button', { name: 'Remove', exact: true }).click()
+  await row.waitFor({ state: 'detached' })
+  await step(
+    'remove deletes folder and YAML',
+    !existsSync(libraryFile) && !existsSync(join(libraryDir, 'gate-library-skill')),
+  )
+
   if (process.env.ORCHESTOS_SKILLS_LIVE_IMPORT === '1') {
     await page.getByRole('button', { name: 'Add skill', exact: true }).click()
     await dialog
@@ -193,7 +211,7 @@ export default async function skillsLibrary({
       (response) =>
         response.url().endsWith('/api/skills/library') && response.request().method() === 'POST',
     )
-    await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Find', exact: true }).click()
     const live = await (await liveResponse).json()
     await step('live GitHub import succeeds', live.ok === true, JSON.stringify(live))
     if (live.ok) {

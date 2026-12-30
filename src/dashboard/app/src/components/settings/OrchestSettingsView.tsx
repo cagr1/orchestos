@@ -114,6 +114,7 @@ import { ProjectIcon } from '../common/ProjectIcon'
 import { ProviderLogo } from '../common/ProviderLogos'
 import { ContextView } from '../context/ContextView'
 import { InstinctsView } from '../instincts/InstinctsView'
+import type { AddSkillDialogProps } from '../skills/AddSkillDialog'
 import { SkillsView } from '../skills/SkillsView'
 import { isWorkView, WORK_VIEWS, type WorkTabView } from '../work/work-views'
 import { pendingReviewText } from './health-review'
@@ -756,7 +757,9 @@ interface OrchestSettingsViewProps {
   projectContext?: ProjectContext | null
   projectContextError?: string | null
   onToggleSkill?: (id: string) => void
-  onAddLibrarySkill?: (url: string) => Promise<{ warnings: string[] }>
+  onFindLibrarySkills?: AddSkillDialogProps['onFind']
+  onAddLibrarySkill?: AddSkillDialogProps['onAdd']
+  onRemoveLibrarySkill?: (id: string) => Promise<void>
   onEnableSkill?: (id: string, enabled: boolean) => Promise<void>
   onSetLibrarySkillPhases?: (id: string, phases: TaskClass[]) => Promise<void>
   onTeachInstinct?: (when: string, then: string) => void
@@ -801,7 +804,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   projectContext,
   projectContextError,
   onToggleSkill,
+  onFindLibrarySkills,
   onAddLibrarySkill,
+  onRemoveLibrarySkill,
   onEnableSkill,
   onSetLibrarySkillPhases,
   onTeachInstinct,
@@ -4410,7 +4415,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 {activeProjectTab === 'skills' && (
                   <SkillsView
                     skills={skills}
+                    onFindLibrarySkills={onFindLibrarySkills}
                     onAddLibrarySkill={onAddLibrarySkill}
+                    onRemoveLibrarySkill={onRemoveLibrarySkill}
                     onEnableSkill={onEnableSkill}
                     onSetLibrarySkillPhases={onSetLibrarySkillPhases}
                   />

@@ -3,7 +3,8 @@ import type { TaskClass } from '../router/classify.ts'
 /** What actually makes a run use the skill. */
 export type SkillWhen =
   | { kind: 'automatic'; phases: TaskClass[]; triggers: string[] }
-  | { kind: 'matched' }
+  /** `chat` false = the project's default chat agent cannot read the skill (API). */
+  | { kind: 'matched'; chat?: boolean }
   | { kind: 'always' }
   | { kind: 'profile' }
 

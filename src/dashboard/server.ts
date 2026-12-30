@@ -167,6 +167,8 @@ import {
   handleApiSkillsGet,
   handleApiSkillsImport,
   handleApiSkillsLibrary,
+  handleApiSkillsLibraryFind,
+  handleApiSkillsLibraryRemove,
   handleApiSkillsList,
   handleApiSkillsProImport,
   handleApiSkillsProList,
@@ -516,6 +518,12 @@ export async function route(
 
   if (method === 'POST' && url.pathname === '/api/skills/library') {
     return handleApiSkillsLibrary(req)
+  }
+  if (method === 'POST' && url.pathname === '/api/skills/library/find') {
+    return handleApiSkillsLibraryFind(req)
+  }
+  if (method === 'DELETE' && url.pathname.startsWith('/api/skills/library/')) {
+    return handleApiSkillsLibraryRemove(req, url)
   }
   if (method === 'PUT' && /^\/api\/skills\/[^/]+\/enabled$/.test(url.pathname)) {
     if (!req.headers.get('x-orchestos-project-id'))

@@ -5,10 +5,9 @@ y git. El arranque (`bun run next`) carga solo Rumbo, Orden y Decisiones, hasta 
 Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`. Versión anterior: `docs/done/next-hasta-2026-12-28.md`.
 
 ## Rumbo
-**SIGUE: PUL.12**, y después PUL.13 a PUL.15 en orden (GO de Carlos, 12-30: "es muy importante que todo se haga en orden").
-PUL.12 está escrito por Sonnet y sin revisar en la rama local `worktree-pul-12` (`.claude/worktrees/pul-12`; el spec `docs/specs/PUL.12.md` lleva al final el informe del ejecutor). Falta: rebase, leer el diff, `delegate qa`, pruebas nuevas en rojo sin el cambio, añadir desde la pantalla los tres enlaces reales, un chat real que use una, y capturas de la lista de varias skills en oscuro y claro.
+**SIGUE: PUL.13**, y después PUL.14 y PUL.15 en orden (GO de Carlos, 12-30: "es muy importante que todo se haga en orden").
 Spec de PUL.13 listo: `docs/specs/PUL.13.md`. PUL.14 y PUL.15, sin spec: base en `docs/specs/PUL-informe-ui.md`.
-Cerrado 12-30: PUL.11 (`0fb9665f`), PUL.8 (`1209aa0a`), PUL.10 (`b0fa12c3`, `c8e8114d`), PUL.6 (`b2f5ad26`), PUL.5 (`6869f0bb`, `80e8f2dc`) y antes PUL.1-4, 7 y 9. Carlos da su veredicto visual al final y traerá detalles de Settings; "deja todo pulido".
+Cerrado 12-30: PUL.12, PUL.11 (`0fb9665f`), PUL.8 (`1209aa0a`), PUL.10 (`b0fa12c3`, `c8e8114d`), PUL.6 (`b2f5ad26`), PUL.5 (`6869f0bb`, `80e8f2dc`) y antes PUL.1-4, 7 y 9. Carlos da su veredicto visual al final y traerá detalles de Settings; "deja todo pulido".
 **Obligatorio en todo cambio de interfaz, sin que Carlos lo repita: `docs/reference/ui-criterios.md`**; cada spec de UI lo enlaza y se captura cada vista en oscuro y claro.
 En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODUCT.md`. WIN.31 y 32 (Undo, `src/chat/turn-checkpoints.ts`), sin probar en vivo en la Mac.
 - Nada nuevo hasta cerrar `PLAN.md` (12-16): solo entra lo que nace de un ítem en curso o una regresión; lo demás, a `IDEAS.md`.
@@ -18,7 +17,7 @@ En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODU
 - Bajar tiempos sigue aparcado hasta que él lo pida.
 
 ## Orden del lote
-0. **PUL.12 a PUL.15** (revisión de Carlos, 12-30; informe en `docs/specs/PUL-informe-ui.md`).
+0. **PUL.13 a PUL.15** (revisión de Carlos, 12-30; informe en `docs/specs/PUL-informe-ui.md`).
 1. **CUPO.1.9.10 (GO de Carlos, 12-30):** el juez pausa solo lo grave que introduce el diff; lo anterior sale como nota.
 2. **CUPO.1.9.11:** no cobrarle al agente un check que ya fallaba antes de la tarea. Datos del piloto: 5 intentos, 14 min, 2,99 USD; 2 los perdió el entorno (WIN.24) y 3 el juez.
 3. **Con Carlos, CUPO.1.9.7:** una parte real de un módulo del ERP, en una copia. Cada fallo se anota al ocurrir (CUPO.1.9.3). Cierra CUPO.1.

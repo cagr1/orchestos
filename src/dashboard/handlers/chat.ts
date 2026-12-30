@@ -155,6 +155,7 @@ import {
 import { capToolOutput } from '../../run/tool-output-cap.ts'
 import { redactSensitive } from '../../security/secrets.ts'
 import { untrustedContent } from '../../security/untrusted-content.ts'
+import { chatSkills } from '../../skills/announce.ts'
 import { isReviewOnlyGate, listAllSkillCandidates } from '../../skills/catalog.ts'
 import { listSpecs } from '../../spec/store.ts'
 import { loadTasks, tasksPath, withoutUserRequests } from '../../tasks/loader.ts'
@@ -1982,6 +1983,8 @@ async function handleApiChat(
           )
         : undefined
     const lessons = listApplicable(hasProjectContext ? project.id : null)
+    // API chats cannot read outside the project, so skills are announced to CLI agents only.
+    const skills = !isCut && hasProjectContext && cliAdapter ? chatSkills(root) : []
     const systemPrompt = buildChatSystemPrompt({
       cut: isCut,
       policy,
@@ -1998,6 +2001,7 @@ async function handleApiChat(
       taskLastActivity,
       memory: memoryRows,
       lessons,
+      skills,
       sessions: siblings.map((row) => ({
         id: row.id,
         title: row.title,
@@ -2330,6 +2334,7 @@ async function handleApiChat(
             attachmentsDir: cliImages && cliImagePaths.length > 0 ? cliImages.dir : undefined,
             mcpOffer,
             signal,
+            skillDirs: [...new Set(skills.map((skill) => dirname(skill.path)))],
             onStep: persistChatStep,
             resetText: () => {
               if (activeTurnId && session) clearLiveText(session.id, activeTurnId)

@@ -686,6 +686,7 @@ export function buildClaudeChatArgs(
     surface: cut ? 'cut' : generalChat ? 'general' : devApprovalMode === undefined ? 'chat' : 'dev',
     devApprovalMode,
   }),
+  readDirs: readonly string[] = [],
 ): string[] {
   const args = [
     '-p',
@@ -715,6 +716,7 @@ export function buildClaudeChatArgs(
     args.push('--allowedTools', policy.claudeAllowedTools.join(','))
   // UI.24.6a — directorio temporal de imágenes adjuntas del turno: lectura solamente.
   if (attachmentsDir && !generalChat) args.push('--add-dir', attachmentsDir)
+  for (const dir of readDirs) args.push('--add-dir', dir)
   if (resumeSessionId) args.push('--resume', resumeSessionId)
   // AT.20/AT.21 — va en cada invocación, también al retomar con --resume.
   const offered = mcpOffer?.tools ?? []
@@ -780,6 +782,7 @@ export async function runClaudeChat(
     idleOptions?: AgentIdleOptions
     resetText?: () => void
     freshPrompt?: () => string
+    readDirs?: readonly string[]
   },
 ): Promise<ClaudeChatResult> {
   const found = findClaudeBinary()
@@ -828,6 +831,7 @@ export async function runClaudeChat(
             cut,
             devApprovalMode,
             policy,
+            recovery?.readDirs,
           ),
           prompt,
           roleTimeoutMs,

@@ -35,7 +35,6 @@ import { generateContextJson } from './generators/context-json.ts'
 import cliDefaultContext from './prompts/task/cli-default-context.md' with { type: 'text' }
 import cliInputFiles from './prompts/task/cli-input-files.md' with { type: 'text' }
 import {
-  renderSkillGuidelines,
   renderTaskDescription,
   renderTaskInput,
   renderTaskOutputContract,
@@ -57,6 +56,7 @@ import { MAX_RETRIES } from './run/qa.ts'
 import { taskRuns } from './run/repetition-state.ts'
 import { resolveSandboxMode } from './run/sandbox-policy.ts'
 import { parseCostBreakdownJson } from './run/transcript-parser.ts'
+import { fitSkillBlock } from './skills/catalog.ts'
 import { compileSkill } from './skills/compile.ts'
 import {
   getSkillPath,
@@ -67,7 +67,6 @@ import {
   type SkillTarget,
 } from './skills/registry.ts'
 import { SUPPORTED_LANGUAGES, scaffoldSkillYaml } from './skills/scaffold.ts'
-import { buildSections } from './skills/targets/_shared.ts'
 import { scaffoldTasksYaml } from './tasks/init.ts'
 import { loadTasks, tasksExist, tasksPath, updateTaskStatus } from './tasks/loader.ts'
 
@@ -632,9 +631,9 @@ program
           // que inyectaba `skill.instructions` crudo, y N.4.5 solo corrigió las de
           // prompt.ts y skill-route.ts. Como el CLI pasa `skillGuidelines` explícito
           // a buildPrompt(), bypasseaba el fallback ya arreglado: por el CLI, el
-          // iron_law seguía sin llegar al ejecutor. Ahora usa buildSections().
-          const skillDef = loadSkill(resolveEnabledSkillPath(opts.skill, root))
-          skillGuidelines = renderSkillGuidelines(skillDef.name, buildSections(skillDef))
+          // iron_law seguía sin llegar al ejecutor. Ahora usa fitSkillBlock().
+          const skillPath = resolveEnabledSkillPath(opts.skill, root)
+          skillGuidelines = fitSkillBlock(loadSkill(skillPath), skillPath, root).block
         } catch (e: any) {
           console.warn(`[run] Skill "${opts.skill}" not found — continuing without it`)
         }

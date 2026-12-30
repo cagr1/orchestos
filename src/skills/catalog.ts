@@ -1,5 +1,9 @@
-import { basename } from 'node:path'
-import { renderSkillGuidelines } from '../prompts/task-text.ts'
+import { basename, join } from 'node:path'
+import {
+  renderSkillFolder,
+  renderSkillGuidelines,
+  renderSkillPointer,
+} from '../prompts/task-text.ts'
 import type { TaskClass } from '../router/classify.ts'
 import type { Task } from '../tasks/schema.ts'
 import type { SkillActivationMode, SkillDef } from './registry.ts'
@@ -12,6 +16,7 @@ import {
   loadSkill,
   resolveEnabledSkillPath,
   resolveSkillPath,
+  skillFolder,
 } from './registry.ts'
 import { buildSections } from './targets/_shared.ts'
 
@@ -122,6 +127,7 @@ export function renderSkillCatalog(candidates?: SkillCandidateInfo[]): string {
 
 interface GateEvaluation {
   skill: SkillDef
+  path: string
   /** Coincide fase + `mode: automatic` — era elegible, sin importar `triggers`. */
   candidate: boolean
   /** Candidata Y (sin triggers, o al menos uno coincidió con el texto de la tarea). */
@@ -167,6 +173,7 @@ export function resolveGates(
     if (!triggers || triggers.length === 0) {
       out.push({
         skill,
+        path: f,
         candidate: true,
         applied: true,
         reason: 'sin triggers declarados — aplica siempre en esta fase',
@@ -180,6 +187,7 @@ export function resolveGates(
     if (matched.length > 0) {
       out.push({
         skill,
+        path: f,
         candidate: true,
         applied: true,
         reason: `trigger match: ${matched.join(', ')}`,
@@ -187,6 +195,7 @@ export function resolveGates(
     } else {
       out.push({
         skill,
+        path: f,
         candidate: true,
         applied: false,
         reason: 'ningún trigger coincidió con la descripción de la tarea',
@@ -205,6 +214,33 @@ export function resolvePhaseSkills(taskText: string, phase: TaskClass, root = pr
 
 export const SKILL_GUIDELINES_MAX_CHARS = 48_000
 
+/** A skill's block for a task prompt; with a folder, it says where its relative paths start. */
+function renderSkillBlock(skill: SkillDef, path: string, root = process.cwd()): string {
+  const folder = skillFolder(path, root)
+  const note = folder ? [renderSkillFolder(folder)] : []
+  return renderSkillGuidelines(skill.name, [...note, ...buildSections(skill)])
+}
+
+/** What goes in when the body does not fit: description and where to read it. */
+function renderSkillReference(skill: SkillDef, path: string, root: string): string {
+  const folder = skillFolder(path, root)
+  return renderSkillGuidelines(skill.name, [
+    skill.description,
+    renderSkillPointer(folder ? join(folder, 'SKILL.md') : path),
+  ])
+}
+
+export function fitSkillBlock(
+  skill: SkillDef,
+  path: string,
+  root: string,
+  used = 0,
+): { block: string; referenced: boolean } {
+  const block = renderSkillBlock(skill, path, root)
+  if (used + block.length <= SKILL_GUIDELINES_MAX_CHARS) return { block, referenced: false }
+  return { block: renderSkillReference(skill, path, root), referenced: true }
+}
+
 export interface PhaseSkillEvaluation {
   id: string
   applied: boolean
@@ -217,14 +253,14 @@ export function buildSkillInstructions(
   phase: TaskClass,
   root = process.cwd(),
 ): { text: string; phaseSkills: PhaseSkillEvaluation[] } {
-  const render = (skill: SkillDef) => renderSkillGuidelines(skill.name, buildSections(skill))
   let text = ''
   let primaryId: string | undefined
   if (task.skill) {
     try {
-      const skill = loadSkill(resolveEnabledSkillPath(task.skill, root))
+      const path = resolveEnabledSkillPath(task.skill, root)
+      const skill = loadSkill(path)
       if (!isReviewOnlyGate(skill.activation)) {
-        text = render(skill)
+        text = fitSkillBlock(skill, path, root).block
         primaryId = skill.id
       }
     } catch {
@@ -232,14 +268,17 @@ export function buildSkillInstructions(
     }
   }
   const phaseSkills = resolvePhaseSkills(task.description, phase, root).map((evaluation) => {
-    const { skill, applied, reason } = evaluation
+    const { skill, path, applied, reason } = evaluation
     if (!applied || skill.id === primaryId) return { id: skill.id, applied, reason }
-    const block = render(skill)
-    if (text.length + block.length > SKILL_GUIDELINES_MAX_CHARS) {
+    const { block, referenced } = fitSkillBlock(skill, path, root, text.length)
+    if (referenced && text.length + block.length > SKILL_GUIDELINES_MAX_CHARS)
       return { id: skill.id, applied: false, reason: 'omitted: skill context budget (48000 chars)' }
-    }
     text += block
-    return { id: skill.id, applied: true, reason }
+    return {
+      id: skill.id,
+      applied: true,
+      reason: referenced ? `${reason}; path only: skill context budget (48000 chars)` : reason,
+    }
   })
   return { text, phaseSkills }
 }
