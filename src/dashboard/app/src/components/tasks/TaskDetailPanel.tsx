@@ -32,10 +32,10 @@ export const TASK_STATUS_DOT: Record<string, string> = {
   pending: 'bg-app-muted',
 }
 
-/** Título de la fila y del detalle: `title` o la primera línea de la descripción (80 caracteres). */
+/** Título de la fila y del detalle: `title` o la primera línea de la descripción. */
 export function taskTitle(task: Pick<TaskItem, 'title' | 'description'>): string {
   if (task.title) return task.title
-  return (task.description ?? '').split('\n')[0]?.slice(0, 80) ?? ''
+  return (task.description ?? '').split('\n')[0] ?? ''
 }
 
 function Property({

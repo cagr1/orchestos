@@ -325,7 +325,7 @@ describe('projects API mappings', () => {
     expect(run.qaEvaluation).toEqual([
       {
         kind: 'skipped',
-        criterion: 'QA: no corrió',
+        criterion: 'QA: did not run',
         passed: false,
         rationale: 'Sin revisión LLM y sin checks: nada verificó esta tarea',
       },

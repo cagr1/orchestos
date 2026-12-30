@@ -28,8 +28,8 @@ interface PlanBoardViewProps {
 
 function TaskQaBadge({ task }: { task: TaskItem }) {
   if (task.status === 'done' && !task.runId)
-    return <span className="text-app-warning">Sin verificar</span>
-  if (task.qaVerdict === 'skipped') return <span className="text-app-muted">Sin QA</span>
+    return <span className="text-app-warning">Unverified</span>
+  if (task.qaVerdict === 'skipped') return <span className="text-app-muted">No QA</span>
   if (task.qaVerdict === 'pass') return <span className="text-app-success">QA pass</span>
   if (task.status === 'done' && task.qaVerdict === 'fail')
     return (

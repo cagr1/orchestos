@@ -24,9 +24,9 @@ function RunQaBadge({ run }: { run: RunItem }) {
   if (run.qaVerdict === 'skipped') {
     const count = run.deterministicChecks.length
     return count > 0 ? (
-      <span className="text-app-muted">Sin QA · {count} checks</span>
+      <span className="text-app-muted">No QA · {count} checks</span>
     ) : (
-      <span className="text-app-warning">Sin verificar</span>
+      <span className="text-app-warning">Unverified</span>
     )
   }
   if (run.status === 'done' && run.qaVerdict === 'fail') {
@@ -43,7 +43,7 @@ function RunQaBadge({ run }: { run: RunItem }) {
 }
 
 function RunCost({ usd }: { usd?: number | null }) {
-  return usd == null ? <span title="Costo desconocido">—</span> : `$${usd.toFixed(4)}`
+  return usd == null ? <span title="Unknown cost">—</span> : `$${usd.toFixed(4)}`
 }
 
 export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
@@ -413,7 +413,7 @@ export const RunsEvidenceView: React.FC<RunsEvidenceViewProps> = ({
             {
               label: 'Total Cost',
               value: `${totalCostUnknown ? '≥ ' : ''}$${totalCost.toFixed(4)}`,
-              hint: totalCostUnknown ? 'Costo desconocido en algunos runs' : undefined,
+              hint: totalCostUnknown ? 'Unknown cost in some runs' : undefined,
             },
             { label: 'Token Volume', value: totalTokens },
           ]}

@@ -502,7 +502,7 @@ export interface HealthResponse {
   system: SetupResponse
   /** Browser used by Preview and web verification, and the state of its one-click install */
   browser: BrowserStatus & { install: BrowserInstallState }
-  /** Section 2 — tasks with status failed_permanent */
+  /** Section 2 — tasks with status failed, failed_permanent or paused */
   blockedTasks: HealthBlockedTask[]
   /** Section 3 — items waiting for human approval */
   pendingApproval: HealthPendingApproval

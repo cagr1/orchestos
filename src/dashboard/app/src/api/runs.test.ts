@@ -43,3 +43,10 @@ it('VER.3.2 maps every criterion source to its label', () => {
     'Judgment',
   ])
 })
+
+it('PUL.1 shows the real duration instead of rounding to one minute', () => {
+  const duration = (elapsedMs: number) =>
+    mapRunRow({ id: 'r1', taskId: 't1', elapsedMs } as unknown as Parameters<typeof mapRunRow>[0])
+      .duration
+  expect([0, 15_000, 69_000, 125_000].map(duration)).toEqual(['—', '15 s', '1 m 09 s', '2 m 05 s'])
+})

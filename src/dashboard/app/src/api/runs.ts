@@ -1,3 +1,4 @@
+import { formatElapsed } from '../components/thread/thinking'
 import type { FileDiffEntry, QaEvaluationItem, RunItem } from '../types/orchestos'
 
 interface RunRow {
@@ -63,12 +64,13 @@ async function listRunRows(projectId: string): Promise<RunRow[]> {
 }
 
 export function mapRunRow(row: RunRow): RunItem {
-  const duration = row.elapsedMs > 0 ? `${Math.max(1, Math.round(row.elapsedMs / 60000))}m` : '—'
+  const duration = row.elapsedMs > 0 ? formatElapsed(row.elapsedMs) : '—'
   const qaEvaluation: QaEvaluationItem[] = [
     row.qaVerdict && (row.qaVerdict === 'skipped' || row.qaModel)
       ? {
           kind: row.qaVerdict === 'skipped' ? ('skipped' as const) : ('judge' as const),
-          criterion: row.qaVerdict === 'skipped' ? 'QA: no corrió' : `QA verdict: ${row.qaVerdict}`,
+          criterion:
+            row.qaVerdict === 'skipped' ? 'QA: did not run' : `QA verdict: ${row.qaVerdict}`,
           passed: row.qaVerdict === 'pass',
           rationale: row.qaReason || 'No reason recorded',
         }

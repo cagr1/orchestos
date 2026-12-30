@@ -686,10 +686,7 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
   const dependentDescription = (await tasksFor(api, project.id)).find(
     (task) => task.id === 'gate-dependent-task',
   )?.description
-  const firstLine =
-    String(dependentDescription ?? '')
-      .split('\n')[0]
-      ?.slice(0, 80) ?? ''
+  const firstLine = String(dependentDescription ?? '').split('\n')[0] ?? ''
   const rowText = await lastRow.innerText()
   await step(
     'no duplicated description',
@@ -794,16 +791,16 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
   const roleRunRow = page.locator('tr').filter({ hasText: 'gate-role-task' }).first()
   await step(
     'unverified task has warning badge and no QA pass',
-    (await visible(roleRunRow.getByText('Sin verificar', { exact: true }))) &&
+    (await visible(roleRunRow.getByText('Unverified', { exact: true }))) &&
       (await roleRunRow.getByText(/QA pass/i).count()) === 0,
     await roleRunRow.innerText(),
   )
   await roleRunRow.click()
   await step(
     'unverified run detail has no QA pass',
-    (await visible(page.getByText('Sin verificar', { exact: true }))) &&
+    (await visible(page.getByText('Unverified', { exact: true }))) &&
       (await page.getByText(/QA pass/i).count()) === 0,
-    'detail shows Sin verificar',
+    'detail shows Unverified',
   )
   await page.getByRole('button', { name: 'QA Assertions', exact: true }).click()
   await step(
@@ -815,9 +812,9 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
   await step(
     'skipped QA explains that nothing verified the task',
     await visible(
-      page.getByText(/QA: no corrió: Sin revisión LLM y sin checks: nada verificó esta tarea/),
+      page.getByText(/QA: did not run: Sin revisión LLM y sin checks: nada verificó esta tarea/),
     ),
-    'QA: no corrió and reason visible',
+    'QA: did not run and reason visible',
   )
   await shot('tasks-real-data')
 

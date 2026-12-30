@@ -186,12 +186,12 @@ export default async function customCli({
   const row = page.locator('tr').filter({ hasText: 'gate-custom-cli' }).first()
   await step(
     'unknown cost visible in run row',
-    await visible(row.getByTitle('Costo desconocido'), 30_000),
+    await visible(row.getByTitle('Unknown cost'), 30_000),
   )
   await row.click()
   await step(
     'unknown cost visible in run detail',
-    await visible(page.getByTitle('Costo desconocido'), 30_000),
+    await visible(page.getByTitle('Unknown cost'), 30_000),
   )
   await step(
     'generic CLI provider and default model visible in run detail',

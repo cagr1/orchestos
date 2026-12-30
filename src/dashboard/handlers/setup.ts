@@ -285,7 +285,7 @@ async function handleApiHealth(
     if (existsSync(tasksPath(root))) {
       const file = loadTasks(root)
       for (const t of file.tasks as any[]) {
-        if (t.status === 'failed_permanent' || t.status === 'paused') {
+        if (['failed', 'failed_permanent', 'paused'].includes(t.status)) {
           blockedTasks.push({
             id: t.id,
             description: t.description,
