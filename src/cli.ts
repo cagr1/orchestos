@@ -899,7 +899,7 @@ program
             `\n${proposals.length} instinct(s) proposed automatically (review with: orchestos instinct review):\n`,
           )
           for (const p of proposals) {
-            console.log(`  [${p.confidence.toFixed(2)}] ${p.trigger} → ${p.action}`)
+            console.log(`  ${p.trigger} → ${p.action}`)
           }
         }
         return
@@ -1762,8 +1762,8 @@ memory
 import {
   AUTO_DEFAULTS,
   type InstinctSource,
+  lessonState,
   MANUAL_DEFAULTS,
-  REVIEW_THRESHOLD,
 } from './instincts/schema.ts'
 // ── instinct ───────────────────────────────────────────────────────────────────
 import {
@@ -1772,7 +1772,6 @@ import {
   insertInstinct,
   listInstincts,
   listUnverified,
-  updateConfidence,
 } from './instincts/store.ts'
 
 const instinct = program
@@ -1781,7 +1780,7 @@ const instinct = program
 
 instinct
   .command('list')
-  .description('List instincts with id, trigger, confidence, source, verified')
+  .description('List instincts with id, trigger, state, source')
   .option('--unverified', 'Show only unverified instincts')
   .option('--source <type>', 'Filter by source: manual or auto')
   .action((opts: { unverified?: boolean; source?: string }) => {
@@ -1801,26 +1800,22 @@ instinct
 
     const COL_ID = 28
     const COL_TRIGGER = 40
+    console.log(`  ${'ID'.padEnd(COL_ID)} ${'TRIGGER'.padEnd(COL_TRIGGER)} STATE     SOURCE`)
     console.log(
-      `  ${'ID'.padEnd(COL_ID)} ${'TRIGGER'.padEnd(COL_TRIGGER)} CONFIDENCE  SOURCE   VERIFIED`,
-    )
-    console.log(
-      `  ${'─'.repeat(COL_ID)} ${'─'.repeat(COL_TRIGGER)} ${'─'.repeat(10)} ${'─'.repeat(8)} ${'─'.repeat(8)}`,
+      `  ${'─'.repeat(COL_ID)} ${'─'.repeat(COL_TRIGGER)} ${'─'.repeat(8)} ${'─'.repeat(8)}`,
     )
     for (const r of rows) {
       const trigger =
         r.trigger.length > COL_TRIGGER - 3 ? `${r.trigger.slice(0, COL_TRIGGER - 3)}...` : r.trigger
       console.log(
-        `  ${r.id.padEnd(COL_ID)} ${trigger.padEnd(COL_TRIGGER)} ${r.confidence.toFixed(2).padEnd(10)} ${r.source.padEnd(8)} ${String(r.verified).padEnd(8)}`,
+        `  ${r.id.padEnd(COL_ID)} ${trigger.padEnd(COL_TRIGGER)} ${lessonState(r).padEnd(8)}  ${r.source.padEnd(8)}`,
       )
     }
   })
 
 instinct
   .command('review')
-  .description(
-    'List unverified instincts (proposals pending approval) with trigger, action, confidence',
-  )
+  .description('List unverified instincts (proposals pending approval) with trigger and action')
   .action(() => {
     const rows = listUnverified()
     if (rows.length === 0) {
@@ -1834,25 +1829,23 @@ instinct
     const COL_TRIGGER = 40
     const COL_ACTION = 40
     console.log(
-      `  ${'ID'.padEnd(COL_ID)} ${'TRIGGER'.padEnd(COL_TRIGGER)} ${'ACTION'.padEnd(COL_ACTION)} CONFIDENCE`,
+      `  ${'ID'.padEnd(COL_ID)} ${'TRIGGER'.padEnd(COL_TRIGGER)} ${'ACTION'.padEnd(COL_ACTION)}`,
     )
-    console.log(
-      `  ${'─'.repeat(COL_ID)} ${'─'.repeat(COL_TRIGGER)} ${'─'.repeat(COL_ACTION)} ${'─'.repeat(10)}`,
-    )
+    console.log(`  ${'─'.repeat(COL_ID)} ${'─'.repeat(COL_TRIGGER)} ${'─'.repeat(COL_ACTION)}`)
     for (const r of rows) {
       const trigger =
         r.trigger.length > COL_TRIGGER - 3 ? `${r.trigger.slice(0, COL_TRIGGER - 3)}...` : r.trigger
       const action =
         r.action.length > COL_ACTION - 3 ? `${r.action.slice(0, COL_ACTION - 3)}...` : r.action
       console.log(
-        `  ${r.id.padEnd(COL_ID)} ${trigger.padEnd(COL_TRIGGER)} ${action.padEnd(COL_ACTION)} ${r.confidence.toFixed(2).padEnd(10)}`,
+        `  ${r.id.padEnd(COL_ID)} ${trigger.padEnd(COL_TRIGGER)} ${action.padEnd(COL_ACTION)}`,
       )
     }
   })
 
 instinct
   .command('approve <id>')
-  .description('Approve a proposed instinct: verified=true, confidence+=0.1 (max 1.0)')
+  .description('Approve a proposed instinct and put it in use')
   .action((id: string) => {
     const ok = approveInstinct(id)
     if (!ok) {
@@ -1875,29 +1868,8 @@ instinct
   })
 
 instinct
-  .command('set-confidence <id> <value>')
-  .description('Update confidence of an instinct (recalculates verified automatically)')
-  .action((id: string, value: string) => {
-    const confidence = parseFloat(value)
-    if (!Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
-      console.error('[instinct] confidence must be a number between 0 and 1')
-      process.exit(1)
-    }
-    const ok = updateConfidence(id, confidence)
-    if (!ok) {
-      console.error(`[instinct] No instinct found with id "${id}"`)
-      process.exit(1)
-    }
-    const demoted =
-      confidence < REVIEW_THRESHOLD ? ' — verified set to false (below review threshold)' : ''
-    console.log(`[instinct] Updated confidence of ${id}: ${confidence}${demoted}`)
-  })
-
-instinct
   .command('propose')
-  .description(
-    'Propose an auto instinct (confidence: 0.6, source: auto, verified: false — requires approval)',
-  )
+  .description('Propose an auto instinct (requires approval)')
   .requiredOption('--trigger <text>', 'Trigger condition for the instinct')
   .requiredOption('--action <text>', 'Action / behavior text for the instinct')
   .action((opts: { trigger: string; action: string }) => {
@@ -1905,36 +1877,31 @@ instinct
       trigger: opts.trigger,
       action: opts.action,
       projectId: getProject(resolve('.'))?.id ?? null,
-      confidence: AUTO_DEFAULTS.confidence,
       source: AUTO_DEFAULTS.source,
       verified: AUTO_DEFAULTS.verified,
     })
     console.log(`[instinct] Proposed instinct: ${result.id}`)
     console.log(`  trigger:    ${result.trigger}`)
     console.log(`  action:     ${result.action}`)
-    console.log(`  confidence: ${result.confidence} (requires approval)`)
     console.log(`  Review with: orchestos instinct review`)
     console.log(`  Approve with: orchestos instinct approve ${result.id}`)
   })
 
 instinct
   .command('add')
-  .description('Add a manual instinct (confidence: 1.0, source: manual, verified: true)')
+  .description('Add a manual instinct, in use right away')
   .requiredOption('--trigger <text>', 'Trigger condition for the instinct')
   .requiredOption('--action <text>', 'Action / behavior text for the instinct')
-  .option('--confidence <value>', 'Override confidence (default 1.0)', parseFloat)
-  .action((opts: { trigger: string; action: string; confidence?: number }) => {
+  .action((opts: { trigger: string; action: string }) => {
     const result = insertInstinct({
       trigger: opts.trigger,
       action: opts.action,
-      confidence: opts.confidence ?? MANUAL_DEFAULTS.confidence,
       source: MANUAL_DEFAULTS.source,
       verified: MANUAL_DEFAULTS.verified,
     })
     console.log(`[instinct] Added instinct: ${result.id}`)
     console.log(`  trigger:    ${result.trigger}`)
     console.log(`  action:     ${result.action}`)
-    console.log(`  confidence: ${result.confidence}`)
     console.log(`  source:     ${result.source}`)
     console.log(`  verified:   ${result.verified}`)
   })

@@ -359,16 +359,16 @@ export default async function projectTabs({
 
   await tab('Lessons').click()
   await step('mock instincts absent', await noMockData(), 'no mock data')
-  await page.getByRole('button', { name: 'Review Proposals', exact: true }).click()
   await step(
     'instinct review visible',
     await visible(page.getByText(instinctTrigger, { exact: true })),
     'unverified instinct',
   )
   await page
-    .getByRole('button', { name: /Approve \(\+0.10\)/ })
-    .first()
+    .locator(`[data-lesson-id="${instinctId}"]`)
+    .getByRole('button', { name: 'Use', exact: true })
     .click()
+  await delay(700)
   await step(
     'instinct approved',
     (
@@ -378,10 +378,11 @@ export default async function projectTabs({
     ).data.find((item) => item.id === instinctId)?.verified === true,
     'API verified',
   )
-  await page.getByRole('button', { name: 'Add Manual Instinct', exact: true }).click()
-  await page.locator('input[placeholder*="LLM generates"]').fill('new gate trigger')
-  await page.locator('textarea[placeholder*="Automatically import"]').fill('new gate action')
-  await page.getByRole('button', { name: 'Register Instinct', exact: true }).click()
+  await page.getByRole('button', { name: 'Add lesson', exact: true }).click()
+  const addLesson = page.getByRole('dialog', { name: 'Add lesson' })
+  await addLesson.getByLabel('When').fill('new gate trigger')
+  await addLesson.getByLabel('Do').fill('new gate action')
+  await addLesson.getByRole('button', { name: 'Save', exact: true }).click()
   await delay(700)
   const created = (
     await api('/api/instincts', {
@@ -389,7 +390,6 @@ export default async function projectTabs({
     })
   ).data.find((item) => item.trigger === 'new gate trigger')
   createdInstinctId = created?.id ?? null
-  await page.getByRole('button', { name: /Active Instincts/ }).click()
   await step(
     'manual instinct added',
     await visible(page.getByText('new gate trigger', { exact: true })),

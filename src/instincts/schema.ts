@@ -1,26 +1,8 @@
 /**
  * src/instincts/schema.ts — S33.1
  *
- * Schema definition for Instincts: atomic behavioral rules with confidence scoring.
- *
- * An instinct is a granular behavior: when a trigger condition matches, its
- * action text is injected into the harness system prompt. Instincts coexist
- * with skills — skills provide structured instructions per task type; instincts
- * provide cross-cutting behavioral nudges derived from observed run patterns.
- *
- * Confidence thresholds:
- *   confidence < REVIEW_THRESHOLD (0.6)  → never applied; manual upgrade required
- *   confidence >= REVIEW_THRESHOLD       → eligible once verified: true
- *   confidence >= APPLY_THRESHOLD (0.8)
- *     AND verified: true                 → applied automatically by instinct-apply middleware
- *
- * Source semantics:
- *   manual  — added by a human via `instinct add`; starts at confidence 1.0, verified true
- *   auto    — proposed by `runs --analyze` (S34); starts at confidence 0.6, verified false
- *
- * verified recalculation rule (used by `instinct set-confidence`):
- *   - new confidence < REVIEW_THRESHOLD → force verified = false (demote)
- *   - otherwise                         → leave verified unchanged (promotion requires human)
+ * A lesson (instinct) is a conditional rule: when its trigger applies, its action is injected
+ * into the prompt. `manual` lessons start verified; `auto` ones wait for a human.
  */
 
 // ── types ──────────────────────────────────────────────────────────────────
@@ -41,7 +23,6 @@ export interface InstinctDef {
   id: string
   trigger: string
   action: string
-  confidence: number
   source: InstinctSource
   verified: boolean
   created_at: string
@@ -56,7 +37,6 @@ export interface InstinctDef {
 export interface InsertInstinctDef {
   trigger: string
   action: string
-  confidence: number
   source: InstinctSource
   verified: boolean
   projectId?: string | null
@@ -70,7 +50,6 @@ export interface UpdateInstinctDef {
   evidence?: InstinctEvidence | null
   trigger?: string
   action?: string
-  confidence?: number
   source?: InstinctSource
   verified?: boolean
 }
@@ -127,11 +106,6 @@ export function validateInstinct(raw: unknown): InstinctDef {
   if (!action)
     throw new InstinctValidationError('action is required and must be a non-empty string')
 
-  const confidence = Number(obj.confidence)
-  if (!Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
-    throw new InstinctValidationError('confidence must be a number between 0 and 1')
-  }
-
   const source = String(obj.source ?? '')
   if (source !== 'manual' && source !== 'auto') {
     throw new InstinctValidationError("source must be 'manual' or 'auto'")
@@ -156,7 +130,6 @@ export function validateInstinct(raw: unknown): InstinctDef {
     id,
     trigger,
     action,
-    confidence,
     source: source as InstinctSource,
     verified,
     created_at,
@@ -182,11 +155,6 @@ export function validateInsert(raw: unknown): InsertInstinctDef {
   if (!action)
     throw new InstinctValidationError('action is required and must be a non-empty string')
 
-  const confidence = Number(obj.confidence)
-  if (!Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
-    throw new InstinctValidationError('confidence must be a number between 0 and 1')
-  }
-
   const source = String(obj.source ?? '')
   if (source !== 'manual' && source !== 'auto') {
     throw new InstinctValidationError("source must be 'manual' or 'auto'")
@@ -198,49 +166,31 @@ export function validateInsert(raw: unknown): InsertInstinctDef {
     ...validateLessonFields(obj),
     trigger,
     action,
-    confidence,
     source: source as InstinctSource,
     verified,
   }
 }
 
-// ── thresholds ─────────────────────────────────────────────────────────────
+// ── defaults ───────────────────────────────────────────────────────────────
 
-/** Instincts below this confidence are never applied. */
-export const REVIEW_THRESHOLD = 0.6
-
-/** Instincts at or above this confidence (and verified) are auto-applied. */
-export const APPLY_THRESHOLD = 0.8
-
-/** Default confidence and verified state for manually added instincts. */
 export const MANUAL_DEFAULTS = {
-  confidence: 1.0,
   source: 'manual' as InstinctSource,
   verified: true,
 }
 
-/** Default confidence and verified state for auto-proposed instincts (S34). */
+/** Auto-proposed lessons wait for a human (S34). */
 export const AUTO_DEFAULTS = {
-  confidence: 0.6,
   source: 'auto' as InstinctSource,
   verified: false,
 }
 
-// ── helpers ────────────────────────────────────────────────────────────────
+// ── state ──────────────────────────────────────────────────────────────────
 
-/**
- * Returns true when the instinct should be injected by the harness.
- * Mirrors the filter used in the instinct-apply middleware (S33.7).
- */
-export function shouldApply(instinct: Pick<InstinctDef, 'confidence' | 'verified'>): boolean {
-  return instinct.confidence >= APPLY_THRESHOLD && instinct.verified
-}
+export type LessonState = 'proposed' | 'in-use' | 'off'
 
-/**
- * Recalculates verified after a confidence change.
- * Demotes below REVIEW_THRESHOLD; leaves verified unchanged otherwise.
- */
-export function recalculateVerified(newConfidence: number, currentVerified: boolean): boolean {
-  if (newConfidence < REVIEW_THRESHOLD) return false
-  return currentVerified
+/** `review` is what the 60-day sweep leaves behind. */
+export function lessonState(lesson: Pick<InstinctDef, 'status' | 'verified'>): LessonState {
+  if (lesson.status === 'retired') return 'off'
+  if (!lesson.verified) return 'proposed'
+  return lesson.status === 'active' ? 'in-use' : 'off'
 }

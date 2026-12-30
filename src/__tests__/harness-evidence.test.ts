@@ -363,11 +363,9 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
     })
     const dir = tmpDir()
     try {
-      const outcomeSpy = spyOn(instinctStore, 'recordInstinctOutcome')
       const instinct = instinctStore.insertInstinct({
         trigger: 'LRN missing',
         action: 'check',
-        confidence: 0.82,
         verified: true,
         source: 'manual',
       })
@@ -377,11 +375,8 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
         expect(result.status).toBe('paused')
         expect(result.pauseCause).toBe('exhausted')
         expect(result.retryReason).toStartWith('no changes: faltan estos archivos declarados: ')
-        expect(outcomeSpy).not.toHaveBeenCalled()
-        expect(instinctStore.getInstinct(instinct.id)!.confidence).toBe(0.82)
         await assertRowForFailure(task, result, 'no changes', 'output_missing')
       } finally {
-        outcomeSpy.mockRestore()
         instinctStore.deleteInstinct(instinct.id)
       }
     } finally {
@@ -579,11 +574,9 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
   })
 
   it('QA fail: QA judge returns verdict=fail inserts a row with the QA reason', async () => {
-    const outcomeSpy = spyOn(instinctStore, 'recordInstinctOutcome')
     const instinct = instinctStore.insertInstinct({
-      trigger: 'LRN QA fail',
+      trigger: 'gathering evidence',
       action: 'check',
-      confidence: 0.82,
       verified: true,
       source: 'manual',
     })
@@ -602,9 +595,6 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
       })
       const result = await callRunTask(task, dir)
       expect(result.status).toBe('retry')
-      expect(outcomeSpy).toHaveBeenCalledTimes(1)
-      expect(outcomeSpy).toHaveBeenCalledWith(expect.arrayContaining([instinct.id]), 'fail')
-      expect(instinctStore.getInstinct(instinct.id)!.confidence).toBeCloseTo(0.77)
       await assertRowForFailure(task, result, 'QA fail')
       const { getRun } = await import('../db/runs.ts')
       const row = getRun(result.runId)!
@@ -618,12 +608,28 @@ describe('F3.3 — every failure path leaves a row in runs and a non-empty runId
       expect(row.result).toContain(`rechazado guardado en ${saved}`)
       expect(readFileSync(join(dir, saved, 'files/out.txt'), 'utf8')).toBe('hello\n')
       expect(readFileSync(join(dir, 'out.txt'), 'utf8')).toBe('original')
+      // Dos fallos seguidos no apagan la lección que llevaban.
+      installMockFetch([
+        () => openRouterResponse('<<<FILE:out.txt>>>\nhello again\n<<<ENDFILE>>>'),
+        () => openRouterResponse(qaJson('fail', 'qa fail test reason')),
+      ])
+      const second = await callRunTask(
+        baseTask({
+          id: 'f3-3-evidence-again',
+          output: ['out.txt'],
+          acceptance_criteria: [QA_CRITERION],
+        }),
+        dir,
+      )
+      expect(second.status, second.retryReason).toBe('retry')
+      for (const { runId } of [result, second])
+        expect(JSON.parse(getRun(runId)!.instinct_ids_json!)).toContain(instinct.id)
+      expect(instinctStore.listApplicable().map((i) => i.id)).toContain(instinct.id)
       const fileDiffs = JSON.parse(row.file_diffs ?? '[]') as Array<{ path: string; diff: string }>
       expect(fileDiffs).toHaveLength(1)
       expect(fileDiffs[0]).toMatchObject({ path: 'out.txt' })
       expect(fileDiffs[0]?.diff).toContain('+hello')
     } finally {
-      outcomeSpy.mockRestore()
       instinctStore.deleteInstinct(instinct.id)
       rmSync(dir, { recursive: true, force: true })
     }

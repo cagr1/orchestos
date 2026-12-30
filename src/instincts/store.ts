@@ -9,12 +9,10 @@ import { randomUUID } from 'node:crypto'
 import { parseJson, z } from '../boundary/index.ts'
 import { db } from '../db/sqlite.ts'
 import {
-  APPLY_THRESHOLD,
   type InsertInstinctDef,
   type InstinctDef,
   type InstinctSource,
   type InstinctStatus,
-  recalculateVerified,
   type UpdateInstinctDef,
   validateInsert,
   validateInstinct,
@@ -46,7 +44,8 @@ export function insertInstinct(data: InsertInstinctDef): InstinctDef {
       id,
       validated.trigger,
       validated.action,
-      validated.confidence,
+      // La columna sigue siendo NOT NULL; nada la lee.
+      1,
       validated.source,
       validated.verified ? 1 : 0,
       now,
@@ -82,7 +81,6 @@ export function getInstinct(id: string): InstinctDef | null {
 export function listInstincts(filter?: {
   verified?: boolean
   source?: InstinctSource
-  minConfidence?: number
   projectId?: string | null
 }): InstinctDef[] {
   const conditions: string[] = []
@@ -102,51 +100,13 @@ export function listInstincts(filter?: {
     conditions.push('source = ?')
     params.push(filter.source)
   }
-  if (filter?.minConfidence !== undefined) {
-    conditions.push('confidence >= ?')
-    params.push(filter.minConfidence)
-  }
-
   const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
   const rows = db
     .query<InstinctDefRow, any[]>(
-      `SELECT * FROM instincts ${where} ORDER BY confidence DESC, created_at DESC`,
+      `SELECT * FROM instincts ${where} ORDER BY created_at DESC, rowid DESC`,
     )
     .all(...(params as any[]))
   return rows.map(rowToDef)
-}
-
-/**
- * Update confidence of an instinct.
- * Recalculates verified using recalculateVerified().
- * Returns true if the instinct was found and updated, false otherwise.
- */
-export function updateConfidence(id: string, newConfidence: number): boolean {
-  const existing = getInstinct(id)
-  if (!existing) return false
-
-  const verified = recalculateVerified(newConfidence, existing.verified) ? 1 : 0
-  db.run('UPDATE instincts SET confidence = ?, verified = ? WHERE id = ?', [
-    newConfidence,
-    verified,
-    id,
-  ])
-  return true
-}
-
-/**
- * Only detects instincts that make tasks fail. Product causes that let tasks pass
- * without verification must be kept in review when proposals are classified.
- */
-export function recordInstinctOutcome(ids: string[], outcome: 'pass' | 'fail'): void {
-  for (const id of new Set(ids)) {
-    const instinct = getInstinct(id)
-    if (!instinct) continue
-    updateConfidence(
-      id,
-      Math.min(1, Math.max(0, instinct.confidence + (outcome === 'pass' ? 0.02 : -0.05))),
-    )
-  }
 }
 
 /**
@@ -170,15 +130,7 @@ export function updateInstinct(id: string, data: UpdateInstinctDef): boolean {
     sets.push('action = ?')
     params.push(data.action)
   }
-  if (data.confidence !== undefined) {
-    sets.push('confidence = ?')
-    params.push(data.confidence)
-    const verified = recalculateVerified(data.confidence, data.verified ?? existing.verified)
-      ? 1
-      : 0
-    sets.push('verified = ?')
-    params.push(verified)
-  } else if (data.verified !== undefined) {
+  if (data.verified !== undefined) {
     sets.push('verified = ?')
     params.push(data.verified ? 1 : 0)
   }
@@ -204,16 +156,10 @@ export function updateInstinct(id: string, data: UpdateInstinctDef): boolean {
 }
 
 /**
- * Approve an instinct: set verified = true and optionally boost confidence.
- * Returns true if found and updated.
+ * Approve a lesson: verified and in use. Returns true if found.
  */
-export function approveInstinct(id: string): boolean {
-  const existing = getInstinct(id)
-  if (!existing) return false
-
-  const newConfidence = Math.min(Math.max(existing.confidence + 0.1, APPLY_THRESHOLD), 1.0)
-  db.run('UPDATE instincts SET verified = 1, confidence = ? WHERE id = ?', [newConfidence, id])
-  return true
+export function approveInstinct(id: string, now = new Date()): boolean {
+  return setInstinctStatus(id, 'active', now)
 }
 
 /**
@@ -224,26 +170,34 @@ export function deleteInstinct(id: string): boolean {
   return result.changes > 0
 }
 
-/**
- * List instincts that are eligible for automatic application in the harness.
- * verified = true AND confidence >= APPLY_THRESHOLD
- */
-export function listApplicable(projectId: string | null = null): InstinctDef[] {
-  const rows = db
-    .query<InstinctDefRow, [number, string | null]>(
-      `SELECT * FROM instincts WHERE verified = 1 AND status = 'active' AND confidence >= ?
+/** Every lesson in use for a project: its own first, then newest. */
+export function listInUse(projectId: string | null = null): InstinctDef[] {
+  return db
+    .query<InstinctDefRow, [string | null]>(
+      `SELECT * FROM instincts WHERE verified = 1 AND status = 'active'
        AND (project_id IS NULL OR project_id = ?)
-       ORDER BY (project_id IS NOT NULL) DESC, confidence DESC, created_at DESC`,
+       ORDER BY (project_id IS NOT NULL) DESC, created_at DESC, rowid DESC`,
     )
-    .all(APPLY_THRESHOLD, projectId)
+    .all(projectId)
+    .map(rowToDef)
+}
+
+/** Count and size caps, in the order given. */
+export function capLessons(lessons: InstinctDef[]): InstinctDef[] {
   const selected: InstinctDef[] = []
   let chars = 0
-  for (const row of rows) {
-    if (selected.length >= LESSON_MAX_COUNT || chars + row.action.length > LESSON_MAX_CHARS) break
-    selected.push(rowToDef(row))
-    chars += row.action.length
+  for (const lesson of lessons) {
+    const size = lesson.trigger.length + lesson.action.length
+    if (selected.length >= LESSON_MAX_COUNT) break
+    if (chars + size > LESSON_MAX_CHARS) continue
+    selected.push(lesson)
+    chars += size
   }
   return selected
+}
+
+export function listApplicable(projectId: string | null = null): InstinctDef[] {
+  return capLessons(listInUse(projectId))
 }
 
 /** Record one injection per selected lesson atomically. */
@@ -266,16 +220,17 @@ export function listUnverified(): InstinctDef[] {
   return listInstincts({ verified: false })
 }
 
+/** Turning a lesson on also verifies it, so it lands in use. */
 export function setInstinctStatus(
   id: string,
   status: 'active' | 'retired',
   now = new Date(),
 ): boolean {
-  const result = db.run('UPDATE instincts SET status = ?, status_changed_at = ? WHERE id = ?', [
-    status,
-    now.toISOString(),
-    id,
-  ])
+  const verify = status === 'active' ? ', verified = 1' : ''
+  const result = db.run(
+    `UPDATE instincts SET status = ?, status_changed_at = ?${verify} WHERE id = ?`,
+    [status, now.toISOString(), id],
+  )
   return result.changes > 0
 }
 
@@ -295,7 +250,6 @@ interface InstinctDefRow {
   id: string
   trigger: string
   action: string
-  confidence: number
   source: string
   verified: number
   created_at: string
@@ -315,7 +269,6 @@ function rowToDef(row: InstinctDefRow): InstinctDef {
     id: row.id,
     trigger: row.trigger,
     action: row.action,
-    confidence: row.confidence,
     source: row.source as InstinctSource,
     verified: row.verified === 1,
     created_at: row.created_at,

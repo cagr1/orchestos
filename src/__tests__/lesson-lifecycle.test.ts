@@ -33,7 +33,6 @@ function lesson(overrides: Partial<Parameters<typeof insertInstinct>[0]> = {}) {
   const result = insertInstinct({
     trigger: `lifecycle-${ids.length}`,
     action: 'check the evidence',
-    confidence: 1,
     source: 'manual',
     verified: true,
     ...overrides,

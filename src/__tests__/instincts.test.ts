@@ -7,11 +7,8 @@ import type { PatternSuggestion } from '../analyze/patterns.ts'
 import { PATTERN_FREQUENCY_THRESHOLD, proposeInstinctsFromPatterns } from '../analyze/propose.ts'
 import { db } from '../db/sqlite.ts'
 import {
-  APPLY_THRESHOLD,
   InstinctValidationError,
-  REVIEW_THRESHOLD,
-  recalculateVerified,
-  shouldApply,
+  lessonState,
   validateInsert,
   validateInstinct,
 } from '../instincts/schema.ts'
@@ -23,8 +20,6 @@ import {
   listApplicable,
   listInstincts,
   listUnverified,
-  recordInstinctOutcome,
-  updateConfidence,
   updateInstinct,
 } from '../instincts/store.ts'
 
@@ -35,7 +30,6 @@ function validDef(overrides: Record<string, unknown> = {}): Record<string, unkno
     id: 'test-id-001',
     trigger: 'When user submits invalid data',
     action: 'Return a validation error',
-    confidence: 0.9,
     source: 'manual',
     verified: true,
     created_at: '2026-06-01T00:00:00.000Z',
@@ -47,7 +41,6 @@ function validInsert(overrides: Record<string, unknown> = {}): Record<string, un
   return {
     trigger: 'When user submits invalid data',
     action: 'Return a validation error',
-    confidence: 0.9,
     source: 'manual',
     verified: true,
     ...overrides,
@@ -60,7 +53,6 @@ describe('validateInstinct', () => {
   it('passes for a valid InstinctDef', () => {
     const result = validateInstinct(validDef())
     expect(result.id).toBe('test-id-001')
-    expect(result.confidence).toBe(0.9)
     expect(result.verified).toBe(true)
   })
 
@@ -86,18 +78,6 @@ describe('validateInstinct', () => {
     expect(() => validateInstinct(validDef({ action: '' }))).toThrow(/action/)
   })
 
-  it('throws for confidence < 0', () => {
-    expect(() => validateInstinct(validDef({ confidence: -0.1 }))).toThrow(/confidence/)
-  })
-
-  it('throws for confidence > 1', () => {
-    expect(() => validateInstinct(validDef({ confidence: 1.5 }))).toThrow(/confidence/)
-  })
-
-  it('throws for non-finite confidence', () => {
-    expect(() => validateInstinct(validDef({ confidence: NaN }))).toThrow(/confidence/)
-  })
-
   it('throws for invalid source', () => {
     expect(() => validateInstinct(validDef({ source: 'invalid' }))).toThrow(/source/)
   })
@@ -111,7 +91,6 @@ describe('validateInsert', () => {
   it('passes for a valid insert payload', () => {
     const result = validateInsert(validInsert())
     expect(result.trigger).toBe('When user submits invalid data')
-    expect(result.confidence).toBe(0.9)
   })
 
   it('validates optional lesson metadata', () => {
@@ -142,59 +121,25 @@ describe('validateInsert', () => {
 
 // ── schema helpers ─────────────────────────────────────────────────────────────
 
-describe('shouldApply', () => {
-  it('returns true for verified instinct above APPLY_THRESHOLD', () => {
-    expect(shouldApply({ confidence: 0.9, verified: true })).toBe(true)
-  })
-
-  it('returns false for unverified instinct above APPLY_THRESHOLD', () => {
-    expect(shouldApply({ confidence: 0.9, verified: false })).toBe(false)
-  })
-
-  it('returns false for verified instinct below APPLY_THRESHOLD', () => {
-    expect(shouldApply({ confidence: 0.7, verified: true })).toBe(false)
-  })
-
-  it('returns false for confidence at exact threshold with verified', () => {
-    expect(shouldApply({ confidence: APPLY_THRESHOLD, verified: true })).toBe(true)
-  })
-
-  it('returns false for confidence just below APPLY_THRESHOLD', () => {
-    expect(shouldApply({ confidence: APPLY_THRESHOLD - 0.01, verified: true })).toBe(false)
+describe('lessonState', () => {
+  it('derives proposed, in-use and off', () => {
+    expect(lessonState({ status: 'active', verified: false })).toBe('proposed')
+    expect(lessonState({ status: 'active', verified: true })).toBe('in-use')
+    expect(lessonState({ status: 'review', verified: true })).toBe('off')
+    expect(lessonState({ status: 'retired', verified: false })).toBe('off')
   })
 })
-
-describe('recalculateVerified', () => {
-  it('demotes verified to false when confidence drops below REVIEW_THRESHOLD', () => {
-    expect(recalculateVerified(0.5, true)).toBe(false)
-    expect(recalculateVerified(0.5, false)).toBe(false)
-  })
-
-  it('keeps verified unchanged when confidence is at or above REVIEW_THRESHOLD', () => {
-    expect(recalculateVerified(0.6, true)).toBe(true)
-    expect(recalculateVerified(0.6, false)).toBe(false)
-    expect(recalculateVerified(0.8, true)).toBe(true)
-  })
-
-  it('demotes at exact boundary just below REVIEW_THRESHOLD', () => {
-    expect(recalculateVerified(REVIEW_THRESHOLD - 0.01, true)).toBe(false)
-  })
-})
-
-// ── CRUD store ────────────────────────────────────────────────────────────────
 
 describe('store — insert and get', () => {
   it('inserts and retrieves an instinct', () => {
     const inserted = insertInstinct({
       trigger: 'When API returns 500 [test-unique]',
       action: 'Log the error and retry',
-      confidence: 0.85,
       source: 'auto',
       verified: false,
     })
     expect(inserted.id).toBeTruthy()
     expect(inserted.trigger).toBe('When API returns 500 [test-unique]')
-    expect(inserted.confidence).toBe(0.85)
     expect(inserted.verified).toBe(false)
     expect(inserted.source).toBe('auto')
     expect(inserted.created_at).toBeTruthy()
@@ -214,7 +159,6 @@ describe('store — insert and get', () => {
     const inserted = insertInstinct({
       trigger: 'Corrupt evidence test',
       action: 'Ignore corrupt evidence',
-      confidence: 0.8,
       source: 'manual',
       verified: false,
     })
@@ -227,7 +171,6 @@ describe('store — insert and get', () => {
     const inserted = insertInstinct({
       trigger: 'To be deleted',
       action: 'Delete me',
-      confidence: 0.5,
       source: 'manual',
       verified: false,
     })
@@ -249,7 +192,6 @@ describe('store — list', () => {
       insertInstinct({
         trigger: 'ListTest A',
         action: 'Action A',
-        confidence: 0.9,
         source: 'manual',
         verified: true,
       }).id,
@@ -258,7 +200,6 @@ describe('store — list', () => {
       insertInstinct({
         trigger: 'ListTest B',
         action: 'Action B',
-        confidence: 0.7,
         source: 'manual',
         verified: true,
       }).id,
@@ -267,7 +208,6 @@ describe('store — list', () => {
       insertInstinct({
         trigger: 'ListTest C',
         action: 'Action C',
-        confidence: 0.5,
         source: 'auto',
         verified: false,
       }).id,
@@ -276,7 +216,6 @@ describe('store — list', () => {
       insertInstinct({
         trigger: 'ListTest D',
         action: 'Action D',
-        confidence: 0.95,
         source: 'auto',
         verified: false,
       }).id,
@@ -305,17 +244,11 @@ describe('store — list', () => {
     expect(ours.length).toBe(2)
   })
 
-  it('list filtered by minConfidence', () => {
-    const high = listInstincts({ minConfidence: 0.8 })
-    const ours = high.filter((s) => s.trigger.startsWith('ListTest'))
-    expect(ours.length).toBe(2) // A (0.9) and D (0.95)
-  })
-
-  it('listApplicable includes verified global instincts above the threshold', () => {
+  it('listApplicable includes verified global instincts', () => {
     const applicable = listApplicable()
     const ours = applicable.filter((s) => s.trigger.startsWith('ListTest'))
-    expect(ours.length).toBe(1)
-    expect(ours[0]?.trigger).toBe('ListTest A')
+    expect(ours.length).toBe(2)
+    expect(ours[0]?.trigger).toBe('ListTest B')
   })
 
   it('listUnverified returns only unverified instincts', () => {
@@ -325,51 +258,11 @@ describe('store — list', () => {
   })
 })
 
-describe('store — updateConfidence', () => {
-  it('updates confidence and returns true', () => {
-    const inserted = insertInstinct({
-      trigger: 'UpdateConf Test',
-      action: 'Test action',
-      confidence: 0.8,
-      source: 'manual',
-      verified: true,
-    })
-    const ok = updateConfidence(inserted.id, 0.95)
-    expect(ok).toBe(true)
-
-    const loaded = getInstinct(inserted.id)
-    expect(loaded!.confidence).toBe(0.95)
-    expect(loaded!.verified).toBe(true) // unchanged above REVIEW_THRESHOLD
-    deleteInstinct(inserted.id)
-  })
-
-  it('demotes verified when dropping below REVIEW_THRESHOLD', () => {
-    const inserted = insertInstinct({
-      trigger: 'Demote Test',
-      action: 'Test action',
-      confidence: 0.8,
-      source: 'manual',
-      verified: true,
-    })
-    updateConfidence(inserted.id, 0.4)
-
-    const loaded = getInstinct(inserted.id)
-    expect(loaded!.confidence).toBe(0.4)
-    expect(loaded!.verified).toBe(false) // demoted
-    deleteInstinct(inserted.id)
-  })
-
-  it('returns false for non-existent id', () => {
-    expect(updateConfidence('non-existent', 0.5)).toBe(false)
-  })
-})
-
 describe('store — approveInstinct', () => {
-  it('sets verified to true and boosts confidence', () => {
+  it('sets verified to true and puts it in use', () => {
     const inserted = insertInstinct({
       trigger: 'Approve Test',
       action: 'Test action',
-      confidence: 0.6,
       source: 'auto',
       verified: false,
     })
@@ -378,21 +271,6 @@ describe('store — approveInstinct', () => {
 
     const loaded = getInstinct(inserted.id)
     expect(loaded!.verified).toBe(true)
-    expect(loaded!.confidence).toBe(APPLY_THRESHOLD) // approval makes it applicable
-    deleteInstinct(inserted.id)
-  })
-
-  it('caps confidence at 1.0', () => {
-    const inserted = insertInstinct({
-      trigger: 'Cap Test',
-      action: 'Test action',
-      confidence: 0.95,
-      source: 'auto',
-      verified: false,
-    })
-    approveInstinct(inserted.id)
-    const loaded = getInstinct(inserted.id)
-    expect(loaded!.confidence).toBe(1.0) // capped
     deleteInstinct(inserted.id)
   })
 
@@ -406,14 +284,12 @@ describe('store — updateInstinct', () => {
     const inserted = insertInstinct({
       trigger: 'Update Test',
       action: 'Original action',
-      confidence: 0.7,
       source: 'auto',
       verified: false,
     })
-    updateInstinct(inserted.id, { action: 'Updated action', confidence: 0.9 })
+    updateInstinct(inserted.id, { action: 'Updated action' })
     const loaded = getInstinct(inserted.id)
     expect(loaded!.action).toBe('Updated action')
-    expect(loaded!.confidence).toBe(0.9)
     deleteInstinct(inserted.id)
   })
 })
@@ -446,7 +322,6 @@ describe('proposeInstinctsFromPatterns', () => {
     for (const r of result) {
       expect(r.verified).toBe(false)
       expect(r.source).toBe('auto')
-      expect(r.confidence).toBe(0.6)
       expect(r.created_at).toBeTruthy()
       createdIds.push(r.id)
     }
@@ -464,7 +339,6 @@ describe('proposeInstinctsFromPatterns', () => {
     const existing = insertInstinct({
       trigger: 'dedup-test-trigger',
       action: 'existing action',
-      confidence: 0.6,
       source: 'auto',
       verified: false,
     })
@@ -495,52 +369,5 @@ describe('proposeInstinctsFromPatterns', () => {
 
     const result3 = proposeInstinctsFromPatterns([])
     expect(result3).toEqual([])
-  })
-})
-
-describe('recordInstinctOutcome', () => {
-  it('updates confidence once per verdict, stops injection below 0.8 and unverifies below 0.6', () => {
-    const instinct = insertInstinct({
-      trigger: 'outcome',
-      action: 'check',
-      confidence: 0.82,
-      verified: true,
-      source: 'manual',
-    })
-    try {
-      recordInstinctOutcome([instinct.id, instinct.id], 'pass')
-      expect(getInstinct(instinct.id)!.confidence).toBeCloseTo(0.84)
-      recordInstinctOutcome([instinct.id], 'fail')
-      expect(getInstinct(instinct.id)!.confidence).toBeCloseTo(0.79)
-      expect(listApplicable().some((i) => i.id === instinct.id)).toBe(false)
-      expect(getInstinct(instinct.id)!.verified).toBe(true)
-      updateConfidence(instinct.id, 0.62)
-      recordInstinctOutcome([instinct.id], 'fail')
-      expect(getInstinct(instinct.id)!.verified).toBe(false)
-    } finally {
-      deleteInstinct(instinct.id)
-    }
-  })
-
-  it('clamps to zero and one and ignores empty or unknown ids', () => {
-    const instinct = insertInstinct({
-      trigger: 'outcome limits',
-      verified: false,
-      action: 'check',
-      confidence: 0.99,
-      source: 'manual',
-    })
-    try {
-      recordInstinctOutcome([], 'fail')
-      recordInstinctOutcome(['unknown-outcome-id'], 'fail')
-      expect(getInstinct(instinct.id)!.confidence).toBe(0.99)
-      recordInstinctOutcome([instinct.id], 'pass')
-      expect(getInstinct(instinct.id)!.confidence).toBe(1)
-      updateConfidence(instinct.id, 0.01)
-      recordInstinctOutcome([instinct.id], 'fail')
-      expect(getInstinct(instinct.id)!.confidence).toBe(0)
-    } finally {
-      deleteInstinct(instinct.id)
-    }
   })
 })

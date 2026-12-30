@@ -9,7 +9,7 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import { type PatternSuggestion, parsePatternSuggestions } from '../analyze/patterns.ts'
 import { PATTERN_FREQUENCY_THRESHOLD, proposeInstinctsFromPatterns } from '../analyze/propose.ts'
-import { APPLY_THRESHOLD, AUTO_DEFAULTS } from '../instincts/schema.ts'
+import { AUTO_DEFAULTS } from '../instincts/schema.ts'
 import {
   approveInstinct,
   deleteInstinct,
@@ -56,7 +56,6 @@ describe('proposeInstinctsFromPatterns — threshold', () => {
     expect(inst).not.toBeNull()
     expect(inst!.trigger).toBe('missing_error_handling')
     expect(inst!.action).toBe('Add try/catch around all async calls')
-    expect(inst!.confidence).toBe(AUTO_DEFAULTS.confidence)
     expect(inst!.source).toBe('auto')
     expect(inst!.verified).toBe(false)
   })
@@ -116,33 +115,17 @@ describe('proposeInstinctsFromPatterns — dedup', () => {
 // ── S34.5: approve ────────────────────────────────────────────────────────────
 
 describe('approveInstinct', () => {
-  it('sets verified=true and raises confidence to the application threshold', () => {
+  it('sets verified=true and puts the lesson in use', () => {
     const inst = insertInstinct({ trigger: 'approve-test', action: 'do it', ...AUTO_DEFAULTS })
     createdIds.push(inst.id)
     expect(inst.verified).toBe(false)
-    expect(inst.confidence).toBe(0.6)
 
     const ok = approveInstinct(inst.id)
     expect(ok).toBe(true)
 
     const loaded = getInstinct(inst.id)!
     expect(loaded.verified).toBe(true)
-    expect(loaded.confidence).toBeCloseTo(APPLY_THRESHOLD)
-  })
-
-  it('caps confidence at 1.0 on approve', () => {
-    const inst = insertInstinct({
-      trigger: 'cap-approve',
-      action: 'do it',
-      confidence: 0.95,
-      source: 'auto',
-      verified: false,
-    })
-    createdIds.push(inst.id)
-    approveInstinct(inst.id)
-
-    const loaded = getInstinct(inst.id)!
-    expect(loaded.confidence).toBeLessThanOrEqual(1.0)
+    expect(loaded.status).toBe('active')
   })
 
   it('returns false for non-existent id', () => {

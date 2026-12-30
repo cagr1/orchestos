@@ -22,12 +22,7 @@ export async function listInstincts(
   projectId: string,
   signal?: AbortSignal,
 ): Promise<InstinctItem[]> {
-  const rows = await request<Array<InstinctItem & { createdAt: string }>>(
-    '/api/instincts',
-    projectId,
-    { signal },
-  )
-  return rows.map((row) => ({ ...row, usagesCount: row.usagesCount ?? 0 }))
+  return request<InstinctItem[]>('/api/instincts', projectId, { signal })
 }
 export async function approveInstinct(projectId: string, id: string): Promise<void> {
   await request(`/api/instincts/${encodeURIComponent(id)}/approve`, projectId, { method: 'POST' })

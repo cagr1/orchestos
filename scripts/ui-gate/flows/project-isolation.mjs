@@ -302,16 +302,15 @@ export default async function projectIsolation({
     await openProjectSettings(root)
     const tab = (name) => page.getByRole('button', { name, exact: true })
     await tab('Lessons').click()
-    await page.getByRole('button', { name: /Active Instincts/ }).click()
     const ownInstinct = page.getByText(`Centinela instinto ${ownLabel}`, { exact: true })
     const otherInstinct = page.getByText(`Centinela instinto ${otherLabel}`, { exact: true })
     const historicalInstinct = page.getByText('Centinela instinto Historico', { exact: true })
     await step(
-      `${label} Active Instincts shows own and historical entries, hides the other project`,
+      `${label} Lessons shows own and historical entries, hides the other project`,
       (await visible(ownInstinct)) &&
         (await hidden(otherInstinct)) &&
         (await visible(historicalInstinct)) &&
-        (await visible(page.getByText('Sin proyecto (histórico)', { exact: true }))),
+        (await visible(page.getByText('Global'))),
       'project instinct isolation and historical label',
     )
     await shot(`instincts-${label.toLowerCase()}`)

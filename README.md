@@ -169,12 +169,11 @@ orchestos skill fetch     --name <id>             # import one skill by id (need
 ### Instincts (learned behaviors)
 
 ```bash
-orchestos instinct list                           # all instincts with confidence
-orchestos instinct add    "<trigger>" "<action>"  # add manual instinct (confidence=1.0)
+orchestos instinct list                           # all instincts with state
+orchestos instinct add    "<trigger>" "<action>"  # add manual instinct, in use right away
 orchestos instinct review                         # list unverified auto-proposals
-orchestos instinct approve <id>                   # set verified=true, confidence+=0.1
+orchestos instinct approve <id>                   # approve and put in use
 orchestos instinct reject  <id>                   # delete proposal
-orchestos instinct set-confidence <id> <0-1>
 ```
 
 ### Memory
@@ -349,20 +348,17 @@ as does the execution phase (LLM → contract → checks → QA → revert → i
 
 ## Instincts
 
-Instincts are atomic learned behaviors injected into the system prompt before each run.
-
-- `confidence < 0.6` → not applied without review
-- `confidence >= 0.8` + `verified: true` → applied automatically
+Instincts are conditional lessons (`When <trigger>: <action>`). A lesson is proposed, in use or off; a task run gets only the ones in use that share a word with the task. Unused for 60 days turns one off.
 
 ```bash
 orchestos instinct add "WHEN task uses Stripe THEN import from src/billing/stripe.ts" "add context"
-# source: manual, confidence: 1.0, verified: true — applied on the next matching run
+# source: manual — applied on the next matching run
 
 orchestos instinct review    # list auto-proposed instincts (source: auto, verified: false)
-orchestos instinct approve <id>   # bump confidence +0.1, set verified: true
+orchestos instinct approve <id>   # approve and put in use
 ```
 
-**Continuous learning loop**: `runs --analyze` detects patterns across runs. If ≥ 3 runs share a pattern, `instinct propose` creates an auto-instinct at `confidence: 0.6`, `verified: false`. The human reviews and approves before it reaches the harness.
+**Continuous learning loop**: `runs --analyze` detects patterns across runs. If ≥ 3 runs share a pattern, `instinct propose` creates an unverified auto-instinct. The human reviews and approves before it reaches the harness.
 
 ---
 

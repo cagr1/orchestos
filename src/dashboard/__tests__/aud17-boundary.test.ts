@@ -10,7 +10,6 @@ import {
   handleApiInstinctsBulkDelete,
   handleApiInstinctsCreate,
   handleApiInstinctsPropose,
-  handleApiInstinctsSetConfidence,
 } from '../handlers/instincts.ts'
 import { __resetDepsForTests, __setDepsForTests, handleApiRunGraph } from '../handlers/run-graph.ts'
 import { handleApiSettingsPost } from '../handlers/setup.ts'
@@ -107,10 +106,6 @@ const invalidHandlers: [string, () => Promise<Response>][] = [
   ['tasks bulk', () => handleApiTasksBulkDelete(request({ ids: 'x' }), root)],
   ['instinct create', () => handleApiInstinctsCreate(request({ trigger: [], action: 'x' }))],
   ['instinct propose', () => handleApiInstinctsPropose(request({ trigger: 'x', action: 5 }))],
-  [
-    'instinct confidence',
-    () => handleApiInstinctsSetConfidence(request({ confidence: null }), url),
-  ],
   ['instinct bulk', () => handleApiInstinctsBulkDelete(request({ ids: 'x' }))],
   ['spec draft', () => handleApiSpecsDraft(request({ taskId: {}, description: 'x' }), root)],
   ['spec create', () => handleApiSpecsCreate(request({ design: 'yes' }, '/api/specs/t1'), root)],
@@ -161,10 +156,6 @@ const invalidHandlers: [string, () => Promise<Response>][] = [
 ]
 for (const [name, invoke] of invalidHandlers)
   test(`${name} rejects invalid types`, () => rejected(invoke()))
-for (const confidence of ['', '0.5', -1, 2]) {
-  test(`confidence rejects ${JSON.stringify(confidence)}`, () =>
-    rejected(handleApiInstinctsSetConfidence(request({ confidence }), url)))
-}
 for (const body of [null, [], 'x']) {
   test(`chat keeps non-object message for ${JSON.stringify(body)}`, async () => {
     const res = await handleApiChat(request(body))

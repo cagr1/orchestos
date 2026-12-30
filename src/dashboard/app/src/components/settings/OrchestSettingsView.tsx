@@ -773,6 +773,7 @@ interface OrchestSettingsViewProps {
   onAddProject?: (action: ProjectAddAction) => void
   projectTabsLoading?: boolean
   projectTabsError?: string | null
+  onViewRun?: (projectId: string, runId: string) => void
 }
 
 export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
@@ -811,6 +812,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   onAddProject,
   projectTabsLoading = false,
   projectTabsError = null,
+  onViewRun,
 }) => {
   const [activeSection, setActiveSection] = useState<SettingsSection>(initialSection)
   const appearanceSettings = useAppearanceSettings()
@@ -4338,7 +4340,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
             {/* Sub-tab view contents */}
             <div className="flex-1 flex flex-col overflow-y-auto">
               <div className="flex min-h-full shrink-0 flex-col">
-                {(projectTabsLoading || projectTabsError) && (
+                {(projectTabsLoading || projectTabsError) && activeProjectTab !== 'instincts' && (
                   <div
                     className={`px-4 py-2 text-xs ${projectTabsError ? 'text-app-error' : 'text-app-muted'}`}
                   >
@@ -4390,6 +4392,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 {activeProjectTab === 'instincts' && (
                   <InstinctsView
                     instincts={instincts}
+                    loading={projectTabsLoading}
+                    error={projectTabsError}
+                    onOpenRun={(runId) => onViewRun?.(selectedProject.id, runId)}
                     onApproveInstinct={onApproveInstinct || (() => {})}
                     onRejectInstinct={onRejectInstinct || (() => {})}
                     onSetInstinctStatus={onSetInstinctStatus}

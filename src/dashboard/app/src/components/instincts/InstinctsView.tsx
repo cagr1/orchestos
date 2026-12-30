@@ -1,16 +1,20 @@
-import { Brain, Plus, ThumbsDown, ThumbsUp, X } from 'lucide-react'
+import { Lightbulb, Plus } from 'lucide-react'
 import type React from 'react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Tooltip } from '@/components/ui/tooltip'
 import type { GraduationPreview } from '../../api/projectTabs'
-import { relativeTime } from '../../lib/relativeTime'
 import type { InstinctItem } from '../../types/orchestos'
+import { ConfirmDialog } from '../common/ConfirmDialog'
+import { EmptyState } from '../common/ViewStateFeedback'
+import { ListRow } from '../layout/page'
+import { SettingsSwitch } from '../settings/primitives'
 
 interface InstinctsViewProps {
   instincts: InstinctItem[]
-  onApproveInstinct: (id: string) => void
-  onRejectInstinct: (id: string) => void
+  loading?: boolean
+  error?: string | null
+  onApproveInstinct: (id: string) => void | Promise<void>
+  onRejectInstinct: (id: string) => void | Promise<void>
   onSetInstinctStatus?: (id: string, status: 'active' | 'retired') => Promise<void>
   onPreviewGraduation?: (id: string) => Promise<GraduationPreview>
   onGraduateInstinct?: (id: string) => Promise<GraduationPreview>
@@ -19,10 +23,21 @@ interface InstinctsViewProps {
     fields: { trigger: string; action: string; why: string },
   ) => Promise<void>
   onAddInstinct: (trigger: string, action: string) => void | Promise<void>
+  onOpenRun?: (runId: string) => void
 }
+
+const GROUPS = [
+  ['proposed', 'Proposed'],
+  ['in-use', 'In use'],
+  ['off', 'Off'],
+] as const
+
+const fieldClass = 'w-full bg-app-elevated rounded-control p-2 text-app text-xs focus:outline-none'
 
 export const InstinctsView: React.FC<InstinctsViewProps> = ({
   instincts,
+  loading,
+  error,
   onApproveInstinct,
   onRejectInstinct,
   onSetInstinctStatus,
@@ -30,26 +45,15 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
   onGraduateInstinct,
   onAddInstinct,
   onUpdateInstinct,
+  onOpenRun,
 }) => {
-  const lifecycleAction = async (action: () => Promise<void>) => {
-    if (lifecycleSaving) return
-    setLifecycleSaving(true)
-    setLifecycleError(null)
-    try {
-      await action()
-    } catch (error) {
-      setLifecycleError(error instanceof Error ? error.message : String(error))
-    } finally {
-      setLifecycleSaving(false)
-    }
-  }
-  const [tab, setTab] = useState<'all' | 'review'>('all')
+  // Hook order matters: aud25-ui.test.ts drives the add form by hook index.
+  const [openId, setOpenId] = useState<string | null>(null)
   const [showAddModal, setShowAddModal] = useState(false)
   const [newTrigger, setNewTrigger] = useState('')
   const [newAction, setNewAction] = useState('')
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-
   const [editing, setEditing] = useState<{
     id: string
     trigger: string
@@ -57,14 +61,27 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
     why: string
   } | null>(null)
   const [editError, setEditError] = useState<string | null>(null)
-  const [editSaving, setEditSaving] = useState(false)
-  // Lifecycle state goes after the original hooks: aud25-ui.test.ts drives the add form by hook index.
   const [graduation, setGraduation] = useState<(GraduationPreview & { id: string }) | null>(null)
-  const [lifecycleError, setLifecycleError] = useState<string | null>(null)
-  const [lifecycleSaving, setLifecycleSaving] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [dismissing, setDismissing] = useState<InstinctItem | null>(null)
+
+  const act = async (action: () => void | Promise<void>) => {
+    if (busy) return
+    setBusy(true)
+    setActionError(null)
+    try {
+      await action()
+    } catch (failure) {
+      setActionError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const saveEdit = async () => {
-    if (!editing || !onUpdateInstinct || editSaving) return
-    setEditSaving(true)
+    if (!editing || !onUpdateInstinct || busy) return
+    setBusy(true)
     setEditError(null)
     try {
       await onUpdateInstinct(editing.id, {
@@ -73,16 +90,12 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
         why: editing.why.trim(),
       })
       setEditing(null)
-    } catch (error) {
-      setEditError(error instanceof Error ? error.message : String(error))
+    } catch (failure) {
+      setEditError(failure instanceof Error ? failure.message : String(failure))
     } finally {
-      setEditSaving(false)
+      setBusy(false)
     }
   }
-
-  const unverified = instincts.filter((i) => !i.verified || i.status === 'review')
-
-  const displayedInstincts = tab === 'review' ? unverified : instincts
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -95,312 +108,260 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
       setNewTrigger('')
       setNewAction('')
       setShowAddModal(false)
-    } catch (error) {
-      setSaveError(error instanceof Error ? error.message : String(error))
+    } catch (failure) {
+      setSaveError(failure instanceof Error ? failure.message : String(failure))
     } finally {
       setSaving(false)
     }
   }
 
-  const tabButton = (active: boolean) =>
-    `inline-flex items-center gap-1.5 rounded-control px-3 py-1 text-xs font-medium transition-colors ${
-      active ? 'bg-app-elevated text-app' : 'text-app-muted hover:text-app'
-    }`
+  const detail = (lesson: InstinctItem) => (
+    <div data-lesson-detail className="space-y-2 bg-app-elevated px-3 py-3 text-xs">
+      {editing?.id === lesson.id ? (
+        <form
+          className="space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void saveEdit()
+          }}
+        >
+          {(['trigger', 'action', 'why'] as const).map((field) => (
+            <label key={field} className="block text-app-muted">
+              {field === 'trigger' ? 'When' : field === 'action' ? 'Do' : 'Why'}
+              <textarea
+                required={field !== 'why'}
+                maxLength={field === 'why' ? 1000 : 500}
+                value={editing[field]}
+                onChange={(event) => setEditing({ ...editing, [field]: event.target.value })}
+                className="w-full bg-app-bg rounded-control p-2 text-app text-xs focus:outline-none"
+              />
+            </label>
+          ))}
+          {editError && (
+            <p role="alert" className="text-app-error">
+              {editError}
+            </p>
+          )}
+          <div className="flex items-center gap-2">
+            <Button
+              type="submit"
+              size="compact"
+              variant="secondary"
+              disabled={busy || !editing.trigger.trim() || !editing.action.trim()}
+            >
+              Save
+            </Button>
+            <Button
+              type="button"
+              size="compact"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => setEditing(null)}
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <dl className="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-1 break-words">
+            {[
+              ['When', lesson.trigger],
+              ['Do', lesson.action],
+              ['Why', lesson.why],
+              [
+                'Evidence',
+                Object.entries(lesson.evidence ?? {})
+                  .map(([key, value]) => `${key}: ${value}`)
+                  .join(' · '),
+              ],
+              ['Origin', lesson.source === 'auto' ? 'Proposed by agent' : 'Added by you'],
+              ['ID', lesson.id],
+            ]
+              .filter(([, value]) => value)
+              .map(([label, value]) => (
+                <div key={label} className="contents">
+                  <dt className="text-app-muted">{label}</dt>
+                  <dd className="text-app">{value}</dd>
+                </div>
+              ))}
+          </dl>
+          <div className="flex items-center gap-2">
+            {onUpdateInstinct && (
+              <Button
+                size="compact"
+                variant="ghost"
+                onClick={() => {
+                  setEditing({
+                    id: lesson.id,
+                    trigger: lesson.trigger,
+                    action: lesson.action,
+                    why: lesson.why ?? '',
+                  })
+                  setEditError(null)
+                }}
+              >
+                Edit
+              </Button>
+            )}
+            {lesson.state === 'in-use' && lesson.projectId != null && onPreviewGraduation && (
+              <Button
+                size="compact"
+                variant="ghost"
+                disabled={busy}
+                onClick={() =>
+                  void act(async () => {
+                    const preview = await onPreviewGraduation(lesson.id)
+                    setGraduation({ ...preview, id: lesson.id })
+                  })
+                }
+              >
+                Add to AGENTS.md
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  )
+
+  const row = (lesson: InstinctItem) => (
+    <div key={lesson.id}>
+      <ListRow
+        data-lesson-row=""
+        data-lesson-id={lesson.id}
+        selected={openId === lesson.id}
+        onOpen={() => {
+          setOpenId(openId === lesson.id ? null : lesson.id)
+          setEditing(null)
+        }}
+        title={lesson.trigger}
+        subtitle={lesson.action}
+        meta={
+          <>
+            {[
+              lesson.projectId == null ? 'Global' : '',
+              lesson.status === 'review' ? 'Unused for 60 days' : '',
+              lesson.usedRuns
+                ? `Used in ${lesson.usedRuns} run${lesson.usedRuns === 1 ? '' : 's'}`
+                : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            {lesson.repeatedRuns > 0 && lesson.lastRepeatedRunId && (
+              <button
+                type="button"
+                data-lesson-repeated
+                className="ml-2 text-app-warning hover:underline"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  if (lesson.lastRepeatedRunId) onOpenRun?.(lesson.lastRepeatedRunId)
+                }}
+              >
+                failed again {lesson.repeatedRuns}
+              </button>
+            )}
+          </>
+        }
+        trailing={
+          lesson.state === 'proposed' ? (
+            <>
+              <Button
+                size="compact"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => void act(() => onApproveInstinct(lesson.id))}
+              >
+                Use
+              </Button>
+              <Button
+                size="compact"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setDismissing(lesson)}
+              >
+                Dismiss
+              </Button>
+            </>
+          ) : (
+            <SettingsSwitch
+              aria-label={`Use lesson: ${lesson.trigger}`}
+              checked={lesson.state === 'in-use'}
+              disabled={busy || !onSetInstinctStatus}
+              onChange={() =>
+                void act(() =>
+                  onSetInstinctStatus?.(
+                    lesson.id,
+                    lesson.state === 'in-use' ? 'retired' : 'active',
+                  ),
+                )
+              }
+            />
+          )
+        }
+      />
+      {openId === lesson.id && detail(lesson)}
+    </div>
+  )
 
   return (
     <div data-instincts-view className="flex min-h-full flex-1 flex-col overflow-hidden">
-      {/* Top Bar */}
-      <div className="flex items-center justify-between px-6 py-3">
-        <div className="flex items-center gap-3">
-          <div className="inline-flex items-center gap-0.5 rounded-control bg-app-bg p-0.5">
-            <button
-              type="button"
-              onClick={() => setTab('all')}
-              className={tabButton(tab === 'all')}
-            >
-              Active Instincts ({instincts.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('review')}
-              className={tabButton(tab === 'review')}
-            >
-              <span>Review Proposals</span>
-              {unverified.length > 0 && (
-                <span className="h-1.5 w-1.5 rounded-full bg-app-warning" />
-              )}
-            </button>
-          </div>
-
-          <span className="hidden text-xs text-app-muted md:inline">
-            Behavioral rules for agent runs
-          </span>
-        </div>
-
-        <Button size="compact" leadingIcon={Plus} onClick={() => setShowAddModal(true)}>
-          Add Manual Instinct
+      <div className="flex items-center justify-end px-6 py-3">
+        <Button
+          variant="primary"
+          size="compact"
+          leadingIcon={Plus}
+          onClick={() => setShowAddModal(true)}
+        >
+          Add lesson
         </Button>
       </div>
 
-      {lifecycleError && (
-        <p role="alert" className="text-xs text-app-error">
-          {lifecycleError}
-        </p>
-      )}
-      {/* Instincts Grid */}
-      <div className="flex-1 overflow-y-auto px-6 pb-6">
-        <div className="max-w-5xl mx-auto space-y-3">
-          {displayedInstincts.length === 0 ? (
-            <div className="py-12 text-center text-xs text-app-muted">
-              No instincts in this category.
-            </div>
-          ) : (
-            displayedInstincts.map((instinct) => (
-              <div
-                key={instinct.id}
-                className={`p-4 rounded-card bg-app-elevated space-y-3 ${instinct.status === 'retired' ? 'opacity-50' : ''}`}
-              >
-                {instinct.status === 'review' && (
-                  <span className="text-[11px] text-app-muted">Unused for 60 days</span>
-                )}
-                {instinct.status === 'retired' && (
-                  <span className="text-[11px] text-app-muted">Retired</span>
-                )}
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex min-w-0 items-center gap-2 text-xs">
-                    <Brain className="w-4 h-4 shrink-0 text-app-muted" />
-                    {instinct.id ? (
-                      <Tooltip content={instinct.id}>
-                        <span className="max-w-[10rem] truncate font-mono font-semibold text-app">
-                          {instinct.id}
-                        </span>
-                      </Tooltip>
-                    ) : (
-                      <span className="max-w-[10rem] truncate font-mono font-semibold text-app">
-                        {instinct.id}
-                      </span>
-                    )}
-                    <span className="text-[11px] text-app-muted">
-                      {instinct.source}
-                      {instinct.projectId == null && (
-                        <>
-                          {' · '}
-                          <span>Sin proyecto (histórico)</span>
-                        </>
-                      )}
-                    </span>
-                    {instinct.verified ? (
-                      <span className="flex items-center gap-1.5 text-[11px] text-app-muted">
-                        <span className="h-1.5 w-1.5 rounded-full bg-app-success" /> verified
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-1.5 text-[11px] text-app-muted">
-                        <span className="h-1.5 w-1.5 rounded-full bg-app-warning" /> pending review
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-3">
-                    <div className="text-right">
-                      <div className="text-[11px] text-app-muted">Confidence</div>
-                      <div className="text-xs font-semibold tabular-nums text-app">
-                        {(instinct.confidence * 100).toFixed(0)}%
-                      </div>
-                    </div>
-                    <div className="h-1 w-16 overflow-hidden rounded-full bg-app-bg">
-                      <div
-                        className="h-full rounded-full bg-app-accent"
-                        style={{ width: `${instinct.confidence * 100}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Trigger & Action */}
-                {editing?.id === instinct.id ? (
-                  <form
-                    className="space-y-2"
-                    onSubmit={(event) => {
-                      event.preventDefault()
-                      void saveEdit()
-                    }}
-                  >
-                    {(['trigger', 'action', 'why'] as const).map((field) => (
-                      <label key={field} className="block text-xs text-app-muted">
-                        {field === 'trigger'
-                          ? 'Trigger'
-                          : field === 'action'
-                            ? 'Learned Action'
-                            : 'Why'}
-                        <textarea
-                          required={field !== 'why'}
-                          maxLength={field === 'why' ? 1000 : 500}
-                          value={editing[field]}
-                          onChange={(event) =>
-                            setEditing({ ...editing, [field]: event.target.value })
-                          }
-                          className="w-full bg-app-elevated rounded-control p-2 text-app text-xs focus:outline-none"
-                        />
-                      </label>
-                    ))}
-                    {editError && (
-                      <p role="alert" className="text-xs text-app-error">
-                        {editError}
-                      </p>
-                    )}
-                    <div className="flex items-center gap-2">
-                      <Button
-                        type="submit"
-                        size="compact"
-                        disabled={editSaving || !editing.trigger.trim() || !editing.action.trim()}
-                      >
-                        Save
-                      </Button>
-                      <Button
-                        type="button"
-                        size="compact"
-                        variant="ghost"
-                        disabled={editSaving}
-                        onClick={() => setEditing(null)}
-                      >
-                        Cancel
-                      </Button>
-                    </div>
-                  </form>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="flex items-start gap-3">
-                      <span className="w-28 shrink-0 text-[11px] font-semibold text-app-muted">
-                        Trigger
-                      </span>
-                      <span className="text-[13px] text-app">{instinct.trigger}</span>
-                    </div>
-
-                    <div className="flex items-start gap-3">
-                      <span className="w-28 shrink-0 text-[11px] font-semibold text-app-muted">
-                        Learned Action
-                      </span>
-                      <span className="text-[13px] text-app">{instinct.action}</span>
-                    </div>
-                    {instinct.why && (
-                      <div className="flex items-start gap-3">
-                        <span className="w-28 shrink-0 text-[11px] font-semibold text-app-muted">
-                          Why
-                        </span>
-                        <span className="text-[13px] text-app">{instinct.why}</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-                {instinct.evidence && (
-                  <p className="text-[11px] text-app-muted">
-                    {Object.entries(instinct.evidence)
-                      .map(([key, value]) => `${key}: ${value}`)
-                      .join(' · ')}
-                  </p>
-                )}
-
-                {/* Footer and Controls */}
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[11px] text-app-muted">
-                    Injected {instinct.injectedCount ?? 0} times
-                    {instinct.lastInjectedAt && <> · {relativeTime(instinct.lastInjectedAt)}</>}
-                  </span>
-
-                  {instinct.status !== 'retired' && (
-                    <div className="flex items-center gap-2">
-                      {instinct.status === 'review' && onSetInstinctStatus && (
-                        <>
-                          <Button
-                            size="compact"
-                            disabled={lifecycleSaving}
-                            onClick={() =>
-                              void lifecycleAction(async () => {
-                                await onSetInstinctStatus(instinct.id, 'active')
-                              })
-                            }
-                          >
-                            Keep
-                          </Button>
-                          <Button
-                            size="compact"
-                            variant="ghost"
-                            disabled={lifecycleSaving}
-                            onClick={() =>
-                              void lifecycleAction(async () => {
-                                await onSetInstinctStatus(instinct.id, 'retired')
-                              })
-                            }
-                          >
-                            Retire
-                          </Button>
-                        </>
-                      )}
-                      {instinct.verified &&
-                        instinct.status === 'active' &&
-                        instinct.projectId != null &&
-                        onPreviewGraduation && (
-                          <Button
-                            size="compact"
-                            disabled={lifecycleSaving}
-                            onClick={() =>
-                              void lifecycleAction(async () => {
-                                const preview = await onPreviewGraduation(instinct.id)
-                                setGraduation({ ...preview, id: instinct.id })
-                              })
-                            }
-                          >
-                            Add to AGENTS.md
-                          </Button>
-                        )}
-                      {onUpdateInstinct && editing?.id !== instinct.id && (
-                        <Button
-                          size="compact"
-                          variant="ghost"
-                          onClick={() => {
-                            setEditing({
-                              id: instinct.id,
-                              trigger: instinct.trigger,
-                              action: instinct.action,
-                              why: instinct.why ?? '',
-                            })
-                            setEditError(null)
-                          }}
-                        >
-                          Edit
-                        </Button>
-                      )}
-                      {!instinct.verified ? (
-                        <div className="flex items-center gap-2">
-                          <Button
-                            size="compact"
-                            leadingIcon={ThumbsUp}
-                            onClick={() => onApproveInstinct(instinct.id)}
-                          >
-                            Approve (+0.10)
-                          </Button>
-                          <Button
-                            variant="destructive"
-                            size="compact"
-                            leadingIcon={ThumbsDown}
-                            onClick={() => onRejectInstinct(instinct.id)}
-                          >
-                            Reject
-                          </Button>
-                        </div>
-                      ) : instinct.status === 'active' ? (
-                        <div className="flex items-center gap-1 text-[11px] text-app-muted">
-                          <span>Active in middleware chain</span>
-                        </div>
-                      ) : null}
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+      <div className="flex-1 space-y-3 overflow-y-auto px-6 pb-6">
+        {(error || actionError) && (
+          <p role="alert" className="text-xs text-app-error">
+            {error || actionError}
+          </p>
+        )}
+        {instincts.length === 0 && loading && !error ? (
+          <p role="status" className="text-xs text-app-muted">
+            Loading…
+          </p>
+        ) : instincts.length === 0 && !error ? (
+          <EmptyState
+            icon={Lightbulb}
+            title="No lessons yet"
+            description="Saved and proposed lessons appear here."
+          />
+        ) : (
+          GROUPS.map(([state, title]) => {
+            const lessons = instincts.filter((lesson) => lesson.state === state)
+            return lessons.length ? (
+              <section key={state} data-lesson-group={state}>
+                <h3 className="px-3 pb-1 text-xs font-medium text-app-muted">
+                  {title} · {lessons.length}
+                </h3>
+                {lessons.map(row)}
+              </section>
+            ) : null
+          })
+        )}
       </div>
+
+      {dismissing && (
+        <ConfirmDialog
+          title="Dismiss lesson?"
+          body={dismissing.trigger}
+          confirmLabel="Dismiss"
+          dontAsk={false}
+          onCancel={() => setDismissing(null)}
+          onConfirm={() => {
+            const { id } = dismissing
+            setDismissing(null)
+            void act(() => onRejectInstinct(id))
+          }}
+        />
+      )}
 
       {graduation && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
@@ -416,28 +377,29 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
             <pre className="p-3 rounded-card bg-app-elevated text-xs text-app-success whitespace-pre-wrap">
               {graduation.added.map((line) => `+ ${line}`).join('\n')}
             </pre>
-            {lifecycleError && (
+            {actionError && (
               <p role="alert" className="text-xs text-app-error">
-                {lifecycleError}
+                {actionError}
               </p>
             )}
             <div className="flex justify-end gap-2">
               <Button
                 size="compact"
                 variant="ghost"
-                disabled={lifecycleSaving}
+                disabled={busy}
                 onClick={() => {
                   setGraduation(null)
-                  setLifecycleError(null)
+                  setActionError(null)
                 }}
               >
                 Cancel
               </Button>
               <Button
                 size="compact"
-                disabled={lifecycleSaving || !onGraduateInstinct}
+                variant="secondary"
+                disabled={busy || !onGraduateInstinct}
                 onClick={() =>
-                  void lifecycleAction(async () => {
+                  void act(async () => {
                     if (!onGraduateInstinct) return
                     await onGraduateInstinct(graduation.id)
                     setGraduation(null)
@@ -450,69 +412,42 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
           </div>
         </div>
       )}
-      {/* Add Manual Instinct Modal */}
+
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <form
+            role="dialog"
+            aria-label="Add lesson"
             onSubmit={handleAddSubmit}
-            className="w-full max-w-lg bg-app-surface border border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)] rounded-card p-5 space-y-4"
+            className="w-full max-w-lg bg-app-surface rounded-card p-5 space-y-3 text-xs"
           >
+            <h3 className="font-bold text-sm text-app">Add lesson</h3>
             {saveError && (
-              <p role="alert" className="text-xs text-app-error">
+              <p role="alert" className="text-app-error">
                 {saveError}
               </p>
             )}
-            <div className="flex items-center justify-between border-b border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)] pb-3">
-              <h3 className="font-bold text-sm text-app flex items-center gap-2">
-                <Brain className="w-4 h-4 text-app-muted" />
-                Add Manual Agent Instinct
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="text-app-muted hover:text-app"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div>
-                <label htmlFor="instinct-trigger" className="block text-app font-semibold mb-1">
-                  Trigger Pattern
-                </label>
-                <input
-                  id="instinct-trigger"
-                  type="text"
-                  required
-                  placeholder="e.g. LLM generates test file without async await"
-                  value={newTrigger}
-                  onChange={(e) => setNewTrigger(e.target.value)}
-                  className="w-full bg-app-elevated rounded-control p-2 text-app text-xs focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="instinct-action" className="block text-app font-semibold mb-1">
-                  Learned Action / Behavior to Enforce
-                </label>
-                <textarea
-                  id="instinct-action"
-                  required
-                  rows={3}
-                  placeholder="e.g. Automatically import describe and it from 'bun:test' and structure test cases with explicit timeouts"
-                  value={newAction}
-                  onChange={(e) => setNewAction(e.target.value)}
-                  className="w-full bg-app-elevated rounded-control p-2 text-app text-xs focus:outline-none"
-                />
-              </div>
-
-              <div className="p-3 rounded-card bg-app-elevated text-app-muted text-[11px]">
-                Manual instincts start with confidence <strong>1.00</strong> and apply to new runs.
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)]">
+            <label className="block text-app font-semibold">
+              When
+              <input
+                type="text"
+                required
+                value={newTrigger}
+                onChange={(e) => setNewTrigger(e.target.value)}
+                className={`mt-1 font-normal ${fieldClass}`}
+              />
+            </label>
+            <label className="block text-app font-semibold">
+              Do
+              <textarea
+                required
+                rows={3}
+                value={newAction}
+                onChange={(e) => setNewAction(e.target.value)}
+                className={`mt-1 font-normal ${fieldClass}`}
+              />
+            </label>
+            <div className="flex justify-end gap-2">
               <Button
                 variant="ghost"
                 size="compact"
@@ -521,8 +456,8 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={saving} size="compact">
-                Register Instinct
+              <Button type="submit" variant="secondary" disabled={saving} size="compact">
+                Save
               </Button>
             </div>
           </form>

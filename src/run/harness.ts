@@ -25,7 +25,6 @@ import {
   type RunState,
   shouldCheck,
 } from '../hooks/context-monitor.ts'
-import { recordInstinctOutcome } from '../instincts/store.ts'
 import { validPreviewShotName } from '../preview/paths.ts'
 import { harnessText, resumeNote, savedAttemptNote } from '../prompts/run-text.ts'
 import { newMethodText } from '../prompts/task-text.ts'
@@ -1034,6 +1033,8 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
       clearRunSteps(ctx.task.id, runProjectId)
       let runOutcome: ExecutorOutcome
       if (verifyFirst) {
+        // Sin ejecutor nadie leyó las lecciones: no cuentan como usadas en este run.
+        ctx.instinctIds = []
         emitPhase('checks', routeAgent, ctx.model)
         runOutcome = {
           files: readWorktreeDiff(ctx.effectiveRoot, ctx.task.output),
@@ -2402,7 +2403,6 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
           `QA fail - ${worktree ? 'preserved' : 'reverted'} ${contractResult.written.length} file(s)${saved}`,
         ),
       })
-      if (ctx.instinctIds?.length) recordInstinctOutcome(ctx.instinctIds, 'fail')
       runInserted = true
 
       if (!verifyFirst) log.qaFail(qa.reason, retryCount, MAX_RETRIES)
@@ -2537,9 +2537,6 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
         integrationFailure?.reason ?? `${contractResult.written.length} file(s) written`,
       ),
     })
-    if (!integrationFailure && qa.verdict === 'pass' && ctx.instinctIds?.length) {
-      recordInstinctOutcome(ctx.instinctIds, 'pass')
-    }
     runInserted = true
 
     if (integrationFailure) {

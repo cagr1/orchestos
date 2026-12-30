@@ -46,17 +46,18 @@ describe('instinctApply con sandbox', () => {
         'INSERT INTO projects (id, path, stack_profile, agents_md, last_updated) VALUES (?, ?, ?, ?, ?)',
         [id, root, '{}', '', now],
       )
-      instincts.insertInstinct({ trigger: 't', action: 'ACCION-A', confidence: 1, source: 'manual', verified: true, projectId: aId })
-      instincts.insertInstinct({ trigger: 't', action: 'ACCION-B', confidence: 1, source: 'manual', verified: true, projectId: bId })
-      const global = instincts.insertInstinct({ trigger: 'g', action: 'GLOBAL', confidence: 1, source: 'manual', verified: true })
-      instincts.insertInstinct({ trigger: 'u', action: 'UNVERIFIED', confidence: 1, source: 'manual', verified: false, projectId: aId })
+      instincts.insertInstinct({ trigger: 't', action: 'ACCION-A', source: 'manual', verified: true, projectId: aId })
+      instincts.insertInstinct({ trigger: 't', action: 'ACCION-B', source: 'manual', verified: true, projectId: bId })
+      const global = instincts.insertInstinct({ trigger: 'g', action: 'GLOBAL', source: 'manual', verified: true })
+      instincts.insertInstinct({ trigger: 'u', action: 'UNVERIFIED', source: 'manual', verified: false, projectId: aId })
       const ctx = { opts: { projectRoot: rootA }, effectiveRoot: worktree, instinctBlock: '' }
+      ctx.task = { description: 'accion global unverified', input: [], output: [] }
       await instinctApply(ctx, async () => {})
       process.stdout.write(JSON.stringify({ block: ctx.instinctBlock, ids: ctx.instinctIds, used: instincts.getInstinct(global.id), rows: instincts.listInstincts() }))
       db.close()
     `)
     const block = result.block as string
-    expect(block).toContain('## INSTINCTS')
+    expect(block).toContain('## LESSONS')
     expect(block).toContain('ACCION-A')
     expect(block).not.toContain('ACCION-B')
     expect(block).toContain('GLOBAL')
@@ -71,20 +72,20 @@ describe('instinctApply con sandbox', () => {
 })
 
 describe('lesson store limits and metadata', () => {
-  it('caps at 15 and orders project lessons before more confident globals', async () => {
+  it('caps at 15 and orders project lessons before newer globals', async () => {
     const result = await runWithTemporaryHome(`
       const { runMigrations } = await import('./src/db/migrate.ts')
       const { db } = await import('./src/db/sqlite.ts')
       const store = await import('./src/instincts/store.ts')
       runMigrations()
       db.run("INSERT INTO projects (id, path, stack_profile, agents_md, last_updated) VALUES ('p', '/p', '{}', '', 'now')")
-      const base = { trigger: 't', confidence: 1, source: 'manual', verified: true }
+      const base = { trigger: 't', source: 'manual', verified: true }
       for (let n = 0; n < 16; n++) {
         const row = store.insertInstinct({ ...base, trigger: 'global-' + n, action: 'global-' + n })
         db.run('UPDATE instincts SET created_at = ? WHERE id = ?', [String(n).padStart(3, '0'), row.id])
       }
-      store.insertInstinct({ ...base, action: 'project-low', confidence: .8, projectId: 'p' })
-      store.insertInstinct({ ...base, trigger: 'high', action: 'project-high', confidence: .9, projectId: 'p' })
+      store.insertInstinct({ ...base, action: 'project-low', projectId: 'p' })
+      store.insertInstinct({ ...base, trigger: 'high', action: 'project-high', projectId: 'p' })
       process.stdout.write(JSON.stringify({ global: store.listApplicable(), project: store.listApplicable('p'), count: store.LESSON_MAX_COUNT, chars: store.LESSON_MAX_CHARS }))
       db.close()
     `)
@@ -103,23 +104,23 @@ describe('lesson store limits and metadata', () => {
     ])
   })
 
-  it('caps action characters at 4000 without truncating a lesson', async () => {
+  it('caps trigger plus action at 4000 without truncating a lesson', async () => {
     const result = await runWithTemporaryHome(`
       const { runMigrations } = await import('./src/db/migrate.ts')
       const { db } = await import('./src/db/sqlite.ts')
       const store = await import('./src/instincts/store.ts')
       runMigrations()
-      const base = { trigger: 't', confidence: 1, source: 'manual', verified: true }
-      store.insertInstinct({ ...base, action: 'a'.repeat(3999) })
-      store.insertInstinct({ ...base, trigger: 'b', action: 'b', confidence: .9 })
-      const extra = store.insertInstinct({ ...base, trigger: 'c', action: 'c', confidence: .8 })
+      const base = { trigger: 't', source: 'manual', verified: true }
+      store.insertInstinct({ ...base, action: 'a'.repeat(3997) })
+      store.insertInstinct({ ...base, trigger: 'b', action: 'b' })
+      const extra = store.insertInstinct({ ...base, trigger: 'c', action: 'c' })
       const exact = store.listApplicable().map(i => i.action.length)
-      store.updateInstinct(extra.id, { confidence: 1, action: 'c'.repeat(4001) })
+      store.updateInstinct(extra.id, { action: 'c'.repeat(4001) })
       db.run('UPDATE instincts SET created_at = ? WHERE id = ?', ['9999', extra.id])
       process.stdout.write(JSON.stringify({ exact, oversized: store.listApplicable() }))
       db.close()
     `)
-    expect(result.exact).toEqual([3999, 1])
+    expect(result.exact).toEqual([1, 1])
     expect(result.oversized).toEqual([])
   })
 
@@ -129,7 +130,7 @@ describe('lesson store limits and metadata', () => {
       const { db } = await import('./src/db/sqlite.ts')
       const store = await import('./src/instincts/store.ts')
       runMigrations()
-      const row = store.insertInstinct({ trigger: 't', action: 'a', confidence: 1, source: 'manual', verified: true, why: 'because', evidence: { runId: 'r', turnId: 't', ref: 'file:1' } })
+      const row = store.insertInstinct({ trigger: 't', action: 'a', source: 'manual', verified: true, why: 'because', evidence: { runId: 'r', turnId: 't', ref: 'file:1' } })
       const inserted = store.getInstinct(row.id)
       store.updateInstinct(row.id, { why: 'updated', evidence: { ref: 'other:2' } })
       const updated = store.getInstinct(row.id)

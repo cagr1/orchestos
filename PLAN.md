@@ -22,8 +22,6 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)
 
-- [ ] **PUL.10 — Las lecciones aprenden de verdad.** El 60 % es un valor inicial fijo (`src/instincts/schema.ts:225`), no una medida; de 12 lecciones se han usado 2. GO de Carlos
-  (12-30): fuera el porcentaje, estado Proposed / In use / Off; inyectar solo las que vienen al caso y con su disparador; medir si el fallo que describe se repite.
 - [ ] **PUL.8 — Cuatro flujos viejos en rojo desde antes de PUL.** `chat-permissions` (espera de modo), `model-routing` (exige error sin roles, que ya son opcionales) y `usage-bar`
   (cupo de Claude, intermitente): fallan en `ba1a3e7a`. Poner al día el flujo o arreglar el producto si es él.
   También `qa-negative`: pide escribir ROJO con un criterio que exige AZUL, y el agente ya detecta la contradicción (falla igual en `87b4eb68`); necesita otra forma de provocar el rechazo.

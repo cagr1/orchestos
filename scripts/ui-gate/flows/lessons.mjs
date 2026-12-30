@@ -227,20 +227,40 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
 
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page.getByRole('button', { name: 'Lessons', exact: true }).click()
-  const autoCard = page
-    .locator('[data-instincts-view] .max-w-5xl > div')
-    .filter({ hasText: 'gate trigger auto' })
+  const lessonCard = (id) =>
+    page.locator(`[data-instincts-view] div:has(> [data-lesson-id="${id}"])`)
+  const openLesson = async (id) => {
+    const card = lessonCard(id)
+    await card
+      .locator('[data-lesson-row]')
+      .getByText(/gate (trigger|stale)/)
+      .first()
+      .click()
+    await card.locator('[data-lesson-detail]').waitFor({ state: 'visible' })
+    return card
+  }
+  const autoCard = await openLesson(autoLesson.id)
   const cardText = await autoCard.innerText()
   await step(
-    'auto lesson card shows why, evidence citation and injected status',
-    cardText.includes('gate why') && cardText.includes('turnId:') && cardText.includes('Injected'),
+    'auto lesson shows its reason and evidence',
+    cardText.includes('gate why') && cardText.includes('turnId:'),
     cardText.slice(0, 500),
   )
   await shot('lessons-instinct-card')
+  const setTheme = (theme) =>
+    page.evaluate((value) => {
+      for (const node of document.querySelectorAll('[data-theme]')) node.dataset.theme = value
+    }, theme)
+  await setTheme('light')
+  await shot('lessons-instinct-card-light')
+  await setTheme('orchestos')
   await autoCard.getByRole('button', { name: 'Edit', exact: true }).click()
-  await autoCard.getByLabel('Learned Action').fill('gate action edited')
+  await autoCard.locator('[data-lesson-detail] textarea').nth(1).fill('gate action edited')
   await autoCard.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByText('gate action edited', { exact: true }).waitFor({ state: 'visible' })
+  await autoCard
+    .getByText('gate action edited', { exact: true })
+    .first()
+    .waitFor({ state: 'visible' })
   response = await instinctsFor(api, project.id)
   const edited = (response.data ?? []).find((item) => item.id === autoLesson.id)
   await step(
@@ -304,30 +324,27 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   )
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page.getByRole('button', { name: 'Lessons', exact: true }).click()
-  await page.getByRole('button', { name: 'Review Proposals', exact: true }).click()
   const staleCard = page
-    .locator('[data-instincts-view] .max-w-5xl > div')
-    .filter({ hasText: 'gate stale lesson' })
+    .locator('[data-lesson-group="off"]')
+    .locator(`[data-lesson-id="${staleId}"]`)
+  await staleCard.waitFor({ state: 'visible' })
+  const staleSwitch = staleCard.getByRole('switch')
   await step(
-    'stale lesson appears in Review with Keep and Retire',
-    (await visible(staleCard.getByText('Unused for 60 days', { exact: true }))) &&
-      (await visible(staleCard.getByRole('button', { name: 'Keep', exact: true }))) &&
-      (await visible(staleCard.getByRole('button', { name: 'Retire', exact: true }))),
+    'unused lesson moves to Off and says why',
+    (await visible(staleCard.getByText(/Unused for 60 days/))) &&
+      (await staleSwitch.getAttribute('aria-checked')) === 'false',
     await staleCard.innerText(),
   )
   await shot('lessons-stale-review')
-  await staleCard.getByRole('button', { name: 'Keep', exact: true }).click()
+  await staleSwitch.click()
   await staleCard.waitFor({ state: 'detached' })
   response = await instinctsFor(api, project.id)
   await step(
-    'Keep removes lesson from Review and persists active status',
+    'turning it on puts it back in use',
     (response.data ?? []).find((item) => item.id === staleId)?.status === 'active',
     JSON.stringify(response.data),
   )
-  await page.getByRole('button', { name: /^Active Instincts/ }).click()
-  const manualCard = page
-    .locator('[data-instincts-view] .max-w-5xl > div')
-    .filter({ hasText: 'gate trigger manual' })
+  const manualCard = await openLesson(manualLesson.id)
   await manualCard.getByRole('button', { name: 'Add to AGENTS.md', exact: true }).click()
   const graduation = page.getByRole('dialog', { name: 'Add to AGENTS.md', exact: true })
   const agentsPath = join(projectRoot, 'AGENTS.md')
@@ -349,7 +366,9 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
   await manualCard.getByRole('button', { name: 'Add to AGENTS.md', exact: true }).click()
   await graduation.getByRole('button', { name: 'Add', exact: true }).click()
   await graduation.waitFor({ state: 'detached' })
-  await manualCard.getByText('Retired', { exact: true }).waitFor({ state: 'visible' })
+  await page
+    .locator(`[data-lesson-group="off"] [data-lesson-id="${manualLesson.id}"]`)
+    .waitFor({ state: 'visible' })
   const agents = readFileSync(agentsPath, 'utf8')
   response = await instinctsFor(api, project.id)
   await step(
@@ -358,7 +377,7 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
       '<!-- orchestos:lessons:start -->\n## Lessons learned\n- When gate trigger manual: Lesson noted.\n<!-- orchestos:lessons:end -->',
     ) &&
       (response.data ?? []).find((item) => item.id === manualLesson.id)?.status === 'retired' &&
-      (await manualCard.getByRole('button').count()) === 0,
+      (await manualCard.getByRole('button', { name: 'Add to AGENTS.md' }).count()) === 0,
     agents,
   )
   await shot('lessons-retired')

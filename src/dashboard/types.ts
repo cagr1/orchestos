@@ -373,11 +373,13 @@ export interface InstinctRow {
   id: string
   trigger: string
   action: string
-  confidence: number
+  state: 'proposed' | 'in-use' | 'off'
   source: 'manual' | 'auto'
   verified: boolean
   createdAt: string
-  usagesCount: number
+  usedRuns: number
+  repeatedRuns: number
+  lastRepeatedRunId: string | null
 }
 
 // ── /api/specs ────────────────────────────────────────────────────────────────

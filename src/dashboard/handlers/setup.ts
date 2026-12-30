@@ -5,6 +5,7 @@ import { browserInstallState, startBrowserInstall } from '../../browser/install.
 import { type BrowserStatus, browserStatus } from '../../browser/launch.ts'
 import { getProject } from '../../db/projects.ts'
 import { DB_PATH, db } from '../../db/sqlite.ts'
+import { lessonState } from '../../instincts/schema.ts'
 import { listInstincts } from '../../instincts/store.ts'
 import { renderProviderPing } from '../../prompts/gen-text.ts'
 import { listSpecs } from '../../spec/store.ts'
@@ -297,7 +298,9 @@ async function handleApiHealth(
     }
   } catch {}
 
-  const unverifiedInstincts = listInstincts({ verified: false, projectId }).length
+  const unverifiedInstincts = listInstincts({ projectId }).filter(
+    (lesson) => lessonState(lesson) === 'proposed',
+  ).length
   let draftSpecs = 0
   try {
     draftSpecs = listSpecs(root, false).filter((s) => s.frontmatter.status === 'draft').length

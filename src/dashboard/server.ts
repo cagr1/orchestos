@@ -92,7 +92,6 @@ import {
   handleApiInstinctsGraduate,
   handleApiInstinctsPropose,
   handleApiInstinctsReject,
-  handleApiInstinctsSetConfidence,
   handleApiInstinctsStatus,
   handleApiInstinctsUpdate,
 } from './handlers/instincts.ts'
@@ -510,11 +509,6 @@ export async function route(
   }
   if (method === 'POST' && url.pathname === '/api/instincts/propose') {
     return withDashboardProject(req, (project) => handleApiInstinctsPropose(req, project.id))
-  }
-  if (method === 'POST' && url.pathname.match(/^\/api\/instincts\/([^/]+)\/confidence$/)) {
-    return withDashboardProject(req, (project) =>
-      handleApiInstinctsSetConfidence(req, url, project.id),
-    )
   }
 
   if (method === 'GET' && url.pathname === '/api/profile') return handleApiProfileGet()

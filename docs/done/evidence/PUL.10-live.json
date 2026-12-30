@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "pul.10",
+  "command": "node scripts/ui-gate/run.mjs lessons",
+  "exitCode": 0,
+  "startedAt": "2026-12-30T21:33:22.411Z",
+  "finishedAt": "2026-12-30T21:33:36.648Z",
+  "head": "eb8e36b861593fe03c3c5949289bce163dd70e1a",
+  "runsExported": 0
+}

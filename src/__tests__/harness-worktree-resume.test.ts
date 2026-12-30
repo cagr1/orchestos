@@ -29,6 +29,7 @@ import { getRun } from '../db/runs.ts'
 import { db } from '../db/sqlite.ts'
 import { insertTaskLaunch } from '../db/task-launches.ts'
 import { upsertTaskRunWatch } from '../db/task-run-watch.ts'
+import { deleteInstinct, insertInstinct } from '../instincts/store.ts'
 import { _resetCatalog } from '../router/model-catalog.ts'
 import { recordAttempt } from '../run/attempts.ts'
 import { pausedAfterRecovery } from '../run/executors/agent-recovery.ts'
@@ -337,15 +338,24 @@ for (const preserved of ['passing', 'failing', 'empty', 'absent'] as const) {
       writeFileSync(join(cwd, 'out.txt'), 'ready')
       return codexDone()
     })
-    const result = await execute(root, marked)
+    const lesson = insertInstinct({
+      trigger: task.description,
+      action: 'check',
+      verified: true,
+      source: 'manual',
+    })
+    const result = await execute(root, marked).finally(() => deleteInstinct(lesson.id))
+    const lessonIds = JSON.parse(getRun(result.runId)!.instinct_ids_json!)
     const stored = loadTasks(root).tasks[0]!
     expect(stored.verify_first).toBeUndefined()
     if (preserved === 'empty' || preserved === 'absent') {
+      expect(lessonIds).toEqual([lesson.id])
       expect(result.status).toBe('done')
       expect(calls).toHaveLength(1)
       return
     }
     expect(calls).toHaveLength(0)
+    expect(lessonIds).toEqual([])
     expect(getRun(result.runId)).toMatchObject({
       input_tokens: 0,
       output_tokens: 0,

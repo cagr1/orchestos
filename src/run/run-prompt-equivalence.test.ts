@@ -588,7 +588,9 @@ test('textos del harness', () => {
 })
 
 test('bloque de instintos', () => {
-  expect(instinctBlockText('- a\n- b')).toBe('\n## INSTINCTS\n- a\n- b')
+  expect(instinctBlockText('- a\n- b')).toBe(
+    '\n## LESSONS\nApply a lesson only when its condition holds.\n- a\n- b',
+  )
 })
 
 test('textos fijos del roadmap', () => {

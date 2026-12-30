@@ -173,10 +173,12 @@ export interface InstinctItem {
   id: string
   trigger: string
   action: string
-  confidence: number
+  state: 'proposed' | 'in-use' | 'off'
   source: 'manual' | 'auto'
   verified: boolean
-  usagesCount: number
+  usedRuns: number
+  repeatedRuns: number
+  lastRepeatedRunId: string | null
   createdAt?: string
   projectId?: string | null
 }

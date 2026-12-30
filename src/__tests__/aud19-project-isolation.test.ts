@@ -77,7 +77,7 @@ async function isolated(body: string): Promise<void> {
 test('AUD.19 reset only deletes its project and detaches run foreign keys', () =>
   isolated(`
   const a = run('aud19-a'), b = run('aud19-b'), general = run(null)
-  const instinct = (projectId) => insertInstinct({ projectId, trigger: taskId, action: 'act', confidence: 0.6, source: 'auto', verified: false })
+  const instinct = (projectId) => insertInstinct({ projectId, trigger: taskId, action: 'act', source: 'auto', verified: false })
   const ia = instinct('aud19-a'), ib = instinct('aud19-b'), ig = instinct(null)
   const session = createChatSession({ projectId: 'aud19-a', agent: 'api' })
   const {turn} = beginTurn({sessionId: session.id, projectId: 'aud19-a', requestKey: 'reset', inputFingerprint: 'reset', owner: 'test'})
@@ -241,7 +241,7 @@ test('AUD.19 spec draft waits for server CLI and surfaces stderr in an external 
 
 test('AUD.19 approving an auto instinct makes it applicable only in its project', () =>
   isolated(`
-  const data = {trigger:taskId,action:'act',confidence:0.6,source:'auto',verified:false}
+  const data = {trigger:taskId,action:'act',source:'auto',verified:false}
   const a = insertInstinct({...data,projectId:'aud19-a'}), b = insertInstinct({...data,projectId:'aud19-b'})
   assert.equal(listApplicable('aud19-a').length,0)
   assert.equal(approveInstinct(a.id),true)

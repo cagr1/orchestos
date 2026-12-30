@@ -46,9 +46,9 @@ describe('project ownership', () => {
       )
       const a = requestScope(new Request('http://localhost/api/runs', { headers: { 'x-orchestos-project-id': aId } }))
       const none = requestScope(new Request('http://localhost/api/runs?project=none'))
-      const ia = instincts.insertInstinct({ trigger: 'same-trigger', action: 'A', confidence: 1, source: 'manual', verified: true, projectId: aId })
-      const ib = instincts.insertInstinct({ trigger: 'same-trigger', action: 'B', confidence: 1, source: 'manual', verified: true, projectId: bId })
-      const old = instincts.insertInstinct({ trigger: 'historical', action: 'old', confidence: 1, source: 'manual', verified: true })
+      const ia = instincts.insertInstinct({ trigger: 'same-trigger', action: 'A', source: 'manual', verified: true, projectId: aId })
+      const ib = instincts.insertInstinct({ trigger: 'same-trigger', action: 'B', source: 'manual', verified: true, projectId: bId })
+      const old = instincts.insertInstinct({ trigger: 'historical', action: 'old', source: 'manual', verified: true })
       process.stdout.write(JSON.stringify({
         scopeProject: a.id, scopeNone: none.kind, ownsA: ownsRow(a, aId), rejectsB: !ownsRow(a, bId),
         visibleA: instincts.listInstincts({ projectId: aId }).map((row) => row.id).sort(),
@@ -169,9 +169,9 @@ describe('project ownership', () => {
       const conflictB2 = upsertMemory('iso-b', 'b-conflict-2', 'bravo conflict memory two', 'project').id
       const conflictA = insertConflict(conflictA1, conflictA2, 'different', 'medium')
       const conflictB = insertConflict(conflictB1, conflictB2, 'different', 'medium')
-      const instinctA = insertInstinct({ trigger: 'A trigger', action: 'A action', confidence: 1, source: 'manual', verified: true, projectId: 'iso-a' })
-      const instinctB = insertInstinct({ trigger: 'B trigger', action: 'B action', confidence: 1, source: 'manual', verified: true, projectId: 'iso-b' })
-      const instinctOld = insertInstinct({ trigger: 'historical trigger', action: 'historical action', confidence: 1, source: 'manual', verified: true })
+      const instinctA = insertInstinct({ trigger: 'A trigger', action: 'A action', source: 'manual', verified: true, projectId: 'iso-a' })
+      const instinctB = insertInstinct({ trigger: 'B trigger', action: 'B action', source: 'manual', verified: true, projectId: 'iso-b' })
+      const instinctOld = insertInstinct({ trigger: 'historical trigger', action: 'historical action', source: 'manual', verified: true })
       const req = (path, method = 'GET', body, projectId = 'iso-a') => route(new Request('http://localhost:50852' + path, {
         method,
         headers: { ...(projectId ? { 'x-orchestos-project-id': projectId } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
@@ -192,7 +192,6 @@ describe('project ownership', () => {
         (await req('/api/memory/conflicts/' + conflictB + '/resolve', 'POST', {})).status,
         (await req('/api/instincts/' + instinctB + '/approve', 'POST', {})).status,
         (await req('/api/instincts/' + instinctB + '/reject', 'POST', {})).status,
-        (await req('/api/instincts/' + instinctB + '/confidence', 'POST', { confidence: 0.5 })).status,
         (await req('/api/instincts/' + instinctB, 'DELETE')).status,
       ]
       const bulkRuns = await req('/api/runs/bulk-delete', 'POST', { ids: [runA, runB] })
@@ -232,7 +231,7 @@ describe('project ownership', () => {
     expect(result.sharedSkillUsageA).toBe(1)
     expect(result.bSkillIncluded).toBe(false)
     expect(result.bSkillIncludedInB).toBe(true)
-    expect(result.idStatuses).toEqual([404, 404, 404, 404, 404, 404, 404, 404, 404])
+    expect(result.idStatuses).toEqual([404, 404, 404, 404, 404, 404, 404, 404])
     expect(result.bulkCounts).toEqual([
       { ok: true, deleted: 1 },
       { ok: true, deleted: 1 },
@@ -262,8 +261,8 @@ describe('project ownership', () => {
       db.run("INSERT INTO instincts (id, trigger, action, confidence, source, verified, created_at) VALUES ('legacy-instinct', 'same-trigger', 'legacy', 1, 'manual', 1, ?)", [now])
       applyMigrationSteps()
       const legacy = db.query('SELECT project_id FROM instincts WHERE id = ?').get('legacy-instinct')
-      const a = instincts.insertInstinct({ trigger: 'same-trigger', action: 'A', confidence: 1, source: 'manual', verified: true, projectId: 'migration-a' })
-      const b = instincts.insertInstinct({ trigger: 'same-trigger', action: 'B', confidence: 1, source: 'manual', verified: true, projectId: 'migration-b' })
+      const a = instincts.insertInstinct({ trigger: 'same-trigger', action: 'A', source: 'manual', verified: true, projectId: 'migration-a' })
+      const b = instincts.insertInstinct({ trigger: 'same-trigger', action: 'B', source: 'manual', verified: true, projectId: 'migration-b' })
       process.stdout.write(JSON.stringify({ legacyProject: legacy.project_id, projectIds: [a.project_id, b.project_id].sort() }))
       db.close()
     `)

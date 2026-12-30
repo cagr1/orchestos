@@ -3645,6 +3645,7 @@ export default function App() {
                     onResetOrchestos={handleResetOrchestos}
                     onOpenChat={() => setMode('chat')}
                     onViewTasks={(projectId) => openWork(projectId, 'tasks')}
+                    onViewRun={(projectId, runId) => openWork(projectId, 'runs', runId)}
                   />
                 )}
               </div>

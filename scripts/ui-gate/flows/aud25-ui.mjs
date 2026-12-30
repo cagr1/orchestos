@@ -234,26 +234,25 @@ export default async function aud25Ui({
 
   // 9: explicit HTTP failure; assert the draft remains, then let the real endpoint save it.
   await settings('Lessons')
-  await page.getByRole('button', { name: 'Add Manual Instinct', exact: true }).click()
-  await page.getByLabel('Trigger Pattern', { exact: true }).fill('AUD25 trigger')
-  await page
-    .getByLabel('Learned Action / Behavior to Enforce', { exact: true })
-    .fill('AUD25 action')
+  await page.getByRole('button', { name: 'Add lesson', exact: true }).click()
+  const addLesson = page.getByRole('dialog', { name: 'Add lesson' })
+  await addLesson.getByLabel('When').fill('AUD25 trigger')
+  await addLesson.getByLabel('Do').fill('AUD25 action')
   expectHttpError(/\/api\/instincts$/)
   const rejectInstinct = async (route) =>
     route.request().method() === 'POST'
       ? route.fulfill({ status: 500, json: { error: 'AUD25 save rejected' } })
       : route.continue()
   await page.route('**/api/instincts', rejectInstinct)
-  await page.getByRole('button', { name: 'Register Instinct', exact: true }).click()
+  await addLesson.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('alert').filter({ hasText: 'AUD25 save rejected' }).waitFor()
   await step(
     '9: failed instinct save keeps the form, text and error',
-    (await page.getByLabel('Trigger Pattern').inputValue()) === 'AUD25 trigger',
+    (await addLesson.getByLabel('When').inputValue()) === 'AUD25 trigger',
   )
   await page.unroute('**/api/instincts', rejectInstinct)
-  await page.getByRole('button', { name: 'Register Instinct', exact: true }).click()
-  await page.getByLabel('Trigger Pattern').waitFor({ state: 'hidden' })
+  await addLesson.getByRole('button', { name: 'Save', exact: true }).click()
+  await addLesson.waitFor({ state: 'hidden' })
   await step(
     '9: successful instinct save persists before closing',
     (await api('/api/instincts', { headers: headers() })).data.some(

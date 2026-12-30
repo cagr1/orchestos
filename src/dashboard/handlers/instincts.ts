@@ -1,7 +1,6 @@
 import { badRequest, readBody, z } from '../../boundary/index.ts'
-import { db } from '../../db/sqlite.ts'
 import { GraduationSymlinkError, graduateLesson } from '../../instincts/graduate.ts'
-import { AUTO_DEFAULTS, MANUAL_DEFAULTS } from '../../instincts/schema.ts'
+import { AUTO_DEFAULTS, lessonState, MANUAL_DEFAULTS } from '../../instincts/schema.ts'
 import {
   approveInstinct,
   deleteInstinct,
@@ -9,9 +8,9 @@ import {
   listInstincts,
   setInstinctStatus,
   sweepStaleLessons,
-  updateConfidence,
   updateInstinct,
 } from '../../instincts/store.ts'
+import { lessonUsage } from '../../instincts/usage.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
 import type { InstinctRow, MutationResult } from '../types.ts'
 
@@ -52,6 +51,7 @@ function instinctMutationError(error: unknown): Response {
 function handleApiInstincts(projectId: string | null = null): Response {
   sweepStaleLessons()
   const all = listInstincts({ projectId })
+  const usage = lessonUsage(all, projectId)
   const rows: InstinctRow[] = all.map((i) => ({
     status: i.status,
     statusChangedAt: i.statusChangedAt,
@@ -59,7 +59,7 @@ function handleApiInstincts(projectId: string | null = null): Response {
     projectId: i.project_id,
     trigger: i.trigger,
     action: i.action,
-    confidence: i.confidence,
+    state: lessonState(i),
     source: i.source,
     verified: i.verified,
     createdAt: i.created_at,
@@ -67,10 +67,9 @@ function handleApiInstincts(projectId: string | null = null): Response {
     evidence: i.evidence,
     injectedCount: i.injectedCount,
     lastInjectedAt: i.lastInjectedAt,
-    usagesCount:
-      db
-        .query<{ count: number }, [string]>('SELECT COUNT(*) AS count FROM runs WHERE skill_id = ?')
-        .get(i.id)?.count ?? 0,
+    usedRuns: usage.get(i.id)?.usedRuns ?? 0,
+    repeatedRuns: usage.get(i.id)?.repeatedRuns ?? 0,
+    lastRepeatedRunId: usage.get(i.id)?.lastRepeatedRunId ?? null,
   }))
   return jsonResponse(rows)
 }
@@ -78,20 +77,20 @@ function handleApiInstincts(projectId: string | null = null): Response {
 function handleApiInstinctsApprove(url: URL, projectId: string | null = null): Response {
   const parts = url.pathname.split('/')
   const id = parts[3]
-  if (!id) return errorResponse('Missing instinct id', 400)
+  if (!id) return errorResponse('Missing lesson id', 400)
   const row = listInstincts({ projectId }).find((item) => item.id === id)
   const ok = row ? approveInstinct(id) : false
-  const result: MutationResult = ok ? { ok: true } : { ok: false, error: 'Instinct not found' }
+  const result: MutationResult = ok ? { ok: true } : { ok: false, error: 'Lesson not found' }
   return jsonResponse(result, ok ? 200 : 404)
 }
 
 function handleApiInstinctsReject(url: URL, projectId: string | null = null): Response {
   const parts = url.pathname.split('/')
   const id = parts[3]
-  if (!id) return errorResponse('Missing instinct id', 400)
+  if (!id) return errorResponse('Missing lesson id', 400)
   const row = listInstincts({ projectId }).find((item) => item.id === id)
   const ok = row ? deleteInstinct(id) : false
-  const result: MutationResult = ok ? { ok: true } : { ok: false, error: 'Instinct not found' }
+  const result: MutationResult = ok ? { ok: true } : { ok: false, error: 'Lesson not found' }
   return jsonResponse(result, ok ? 200 : 404)
 }
 
@@ -103,7 +102,7 @@ async function handleApiInstinctsStatus(
   const parsed = await readBody(z.object({ status: z.enum(['active', 'retired']) }), req)
   if (!parsed.ok) return badRequest(parsed.error)
   const row = listInstincts({ projectId }).find((item) => item.id === url.pathname.split('/')[3])
-  if (!row) return errorResponse('Instinct not found', 404)
+  if (!row) return errorResponse('Lesson not found', 404)
   setInstinctStatus(row.id, parsed.data.status)
   return jsonResponse({ ok: true })
 }
@@ -116,7 +115,7 @@ async function handleApiInstinctsGraduate(
 ): Promise<Response> {
   if (!projectId) return errorResponse('project required', 400)
   const row = listInstincts({ projectId }).find((item) => item.id === url.pathname.split('/')[3])
-  if (!row) return errorResponse('Instinct not found', 404)
+  if (!row) return errorResponse('Lesson not found', 404)
   if (row.project_id === null) return errorResponse('Global lessons cannot be graduated', 400)
   if (row.status === 'retired' || !row.verified)
     return errorResponse('Lesson must be verified and not retired', 409)
@@ -193,7 +192,7 @@ async function handleApiInstinctsUpdate(
 ): Promise<Response> {
   const id = url.pathname.split('/')[3]
   const row = listInstincts({ projectId }).find((item) => item.id === id)
-  if (!row) return errorResponse('Instinct not found', 404)
+  if (!row) return errorResponse('Lesson not found', 404)
   const parsed = await readBody(z.object(lessonFields), req)
   if (!parsed.ok)
     return badRequest(parsed.error === 'invalid JSON body' ? 'Invalid JSON' : parsed.error)
@@ -205,42 +204,16 @@ async function handleApiInstinctsUpdate(
   }
 }
 
-async function handleApiInstinctsSetConfidence(
-  req: Request,
-  url: URL,
-  projectId: string | null = null,
-): Promise<Response> {
-  const id = url.pathname.split('/')[3]
-  if (!id) return errorResponse('Missing instinct id', 400)
-  const parsed = await readBody(z.object({ confidence: z.number().finite().min(0).max(1) }), req)
-  if (!parsed.ok)
-    return badRequest(
-      parsed.error === 'invalid JSON body'
-        ? 'Invalid JSON'
-        : parsed.error.startsWith('confidence:')
-          ? 'confidence must be a number between 0 and 1'
-          : parsed.error,
-    )
-  const body = parsed.data
-  const val = body.confidence
-  if (isNaN(val) || val < 0 || val > 1)
-    return errorResponse('confidence must be a number between 0 and 1', 400)
-  const row = listInstincts({ projectId }).find((item) => item.id === id)
-  const ok = row ? updateConfidence(id, val) : false
-  const result: MutationResult = ok ? { ok: true } : { ok: false, error: 'Instinct not found' }
-  return jsonResponse(result, ok ? 200 : 404)
-}
-
 // I.8 (Mes 18) — solo las propuestas sin verificar podían borrarse (vía
 // /reject). Un instinct ya aprobado/activo no tenía forma de eliminarse.
 // DELETE plano, semánticamente separado de /reject (que es una decisión de
 // revisión de propuesta, no un borrado genérico).
 function handleApiInstinctsDelete(url: URL, projectId: string | null = null): Response {
   const id = url.pathname.slice('/api/instincts/'.length)
-  if (!id) return errorResponse('Missing instinct id', 400)
+  if (!id) return errorResponse('Missing lesson id', 400)
   const row = listInstincts({ projectId }).find((item) => item.id === id)
   const ok = row ? deleteInstinct(id) : false
-  const result: MutationResult = ok ? { ok: true } : { ok: false, error: 'Instinct not found' }
+  const result: MutationResult = ok ? { ok: true } : { ok: false, error: 'Lesson not found' }
   return jsonResponse(result, ok ? 200 : 404)
 }
 
@@ -277,7 +250,6 @@ export {
   handleApiInstinctsGraduate,
   handleApiInstinctsPropose,
   handleApiInstinctsReject,
-  handleApiInstinctsSetConfidence,
   handleApiInstinctsStatus,
   handleApiInstinctsUpdate,
 }

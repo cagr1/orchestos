@@ -60,3 +60,10 @@
   Corregido el mismo día: Carlos no la encontraba porque solo se abría desde el menú `⋯`; Work es ahora la primera pestaña de Dev, fija y sin cerrar. dev-session-tabs 65/65, plan-doc 13/13.
   — `docs/done/evidence/PUL.5-live.json`
   Ejecutado por: claude-sonnet-5-6 y claude-opus-5-6 · Spec: docs/specs/PUL.5.md
+
+- [x] **PUL.10 — Las lecciones aprenden de verdad.** GO de Carlos (12-30). Fuera el porcentaje, que era un valor fijo; cada lección está en Proposed, In use u Off. A la tarea entran solo las que
+  comparten palabras con ella y con su condición; un fallo ya no las apaga. La fila dice en cuántos runs se usó y si el fallo se repitió. Health deja de contar propuestas apagadas.
+  Gate en vivo: navegador real, oscuro y claro. Flujos: lessons 18/18, project-tabs, aud25-ui y project-isolation en verde. Revisión de gpt-6.2-sol: seis hallazgos, cinco corregidos (flujo viejo,
+  una lección larga dejaba fuera a las demás, contaba como usada sin ejecutor, "were" bastaba para entrar, faltaba la prueba de dos fallos); el tope de 15 en el chat se queda. Rojas sin el arreglo.
+  — `docs/done/evidence/PUL.10-live.json`
+  Ejecutado por: claude-sonnet-5-6 y claude-opus-5-6 · Spec: docs/specs/PUL.10.md
