@@ -28,10 +28,10 @@
       "closedDate": null
     },
     {
-      "id": "PUL.7",
+      "id": "PUL.9",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)",
-      "title": "El modelo registrado es el que respondió",
+      "title": "El costo de un turno reanudado es el del turno, no el de la sesión",
       "status": "open",
       "closedDate": null
     },

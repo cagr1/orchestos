@@ -25,8 +25,9 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 - [ ] **PUL.4 — Tasks y Runs: primero lo que pide atención.** Orden por atención, motivo y acción en la fila, IDs en el detalle; incluye la tarjeta de tarea pausada. Requiere PUL.2.
 - [ ] **PUL.5 — El trabajo sale de Settings.** Tasks, Runs y Plan se abren desde Dev; Tasks y Plan son una sola vista; menos pestañas de proyecto. Requiere PUL.4.
 - [ ] **PUL.6 — Resto de vistas de proyecto.** Memory, Skills, Specs, Instincts y Graph, sin jerga y con la misma cabecera. Requiere PUL.5.
-- [ ] **PUL.7 — El modelo registrado es el que respondió.** `resolvedCliModel` (`src/run/executors/external.ts:226`) toma la primera clave de `modelUsage`; Claude Code lista ahí también
-  su modelo auxiliar, y turnos de Opus o Fable quedan como Haiku en Runs, Usage y en el modelo con que sigue el chat.
+- [ ] **PUL.9 — El costo de un turno reanudado es el del turno, no el de la sesión.** Medido el 12-30 con `claude -p --resume`: `total_cost_usd` es el acumulado (0,0023 → 0,0490 → 0,0513).
+  `src/run/executors/external.ts:609` y `:1034` lo guardan como costo de cada run: la sesión `b42b0135` suma 6,6 USD y costó 1,89. Restar lo anterior, como ya hace Codex
+  (`sinceSessionStart`, `codex.ts:452`); comprobar si los tokens de `usage` también acumulan; decidir con Carlos si se corrige lo ya guardado. Afecta Runs, Usage, Health y los topes de gasto.
 - [ ] **PUL.8 — Tres flujos viejos en rojo desde antes de PUL.** `chat-permissions` (espera de modo), `model-routing` (exige error sin roles, que ya son opcionales) y `usage-bar`
   (cupo de Claude, intermitente): fallan en `ba1a3e7a`. Poner al día el flujo o arreglar el producto si es él.
 

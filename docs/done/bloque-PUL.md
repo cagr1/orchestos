@@ -19,3 +19,10 @@
   flujos ui:gate en verde, entre ellos custom-cli, keybindings y dev-tab-close-running que estaban rotos;
   chat-permissions, model-routing y usage-bar fallan igual en master: PUL.8 — `docs/done/evidence/PUL.3-live.json`
   Ejecutado por: claude-sonnet-5-6 y gpt-6-luna · Spec: docs/specs/PUL.3.md
+
+- [x] **PUL.7 — El modelo registrado es el que respondió.** `resolvedCliModel` (`src/run/executors/external.ts:226`) toma la primera clave de `modelUsage`; Claude Code lista ahí también
+  su modelo auxiliar, y turnos de Opus o Fable quedan como Haiku en Runs, Usage y en el modelo con que sigue el chat.
+  Gate en vivo: Claude Code real: sesión en Haiku reanudada con Sonnet registra claude-sonnet-5-6. Revisión de
+  gpt-6.2-sol: dos avisos teóricos, descartados. No toca la interfaz ni el navegador
+  — `docs/done/evidence/PUL.7-live.json`
+  Sin delegación: fix chico del cerebro, revisado por qa de otro proveedor

@@ -221,11 +221,17 @@ export function claudeContextMeasure(
   return { contextUsed: window === null ? null : last.used, contextWindow: window }
 }
 
-/** Nombre canónico real que el CLI resolvió (ej. "claude-sonnet-5"), leído de
- *  `modelUsage` — nunca inventado. `undefined` si el evento no lo trae. */
-function resolvedCliModel(parsed: ClaudeCodeJson): string | undefined {
-  const keys = parsed.modelUsage ? Object.keys(parsed.modelUsage) : []
-  return keys[0]
+/** Nombre canónico del modelo que respondió. En una sesión reanudada `modelUsage` acumula todos los modelos
+ *  usados desde el principio: manda el del último mensaje; con varios y sin ese dato, `undefined`. */
+function resolvedCliModel(
+  parsed: ClaudeCodeJson,
+  last: LastAssistantUsage | undefined,
+): string | undefined {
+  const keys = Object.keys(parsed.modelUsage ?? {})
+  const answered = last?.model
+  if (answered && keys.some((key) => key === answered || key.startsWith(`${answered}[`)))
+    return answered
+  return keys.length === 1 ? keys[0] : undefined
 }
 
 // -- worktree diff → FileChange[] (decisión d: diff completo, sin filtrar) ------
@@ -888,7 +894,7 @@ export async function runClaudeChat(
     // canónico que el propio CLI reporta en `modelUsage` (ej. "claude-sonnet-5")
     // — si por lo que sea el evento no lo trae, cae al valor pedido, nunca a
     // un string inventado.
-    model: resolvedCliModel(parsed) ?? model ?? 'claude (cli default model)',
+    model: resolvedCliModel(parsed, lastAssistant) ?? model ?? 'claude (cli default model)',
     effort,
     filesRead: successfulReadPaths(audit),
     readAudit: audit,

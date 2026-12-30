@@ -595,6 +595,30 @@ describe('runClaudeChat (CC.1)', () => {
     expect(result.model).toBe('claude-sonnet-5')
   })
 
+  it('PUL.7 — registra el modelo que respondió, no el primero de una sesión reanudada', async () => {
+    const modelUsage = {
+      'claude-haiku-5-5': { contextWindow: 200000 },
+      'claude-opus-5-6[1m]': { contextWindow: 1000000 },
+    }
+    const answer = {
+      type: 'assistant',
+      message: {
+        model: 'claude-opus-5-6',
+        content: [{ type: 'text', text: 'x' }],
+        usage: { input_tokens: 2, output_tokens: 1 },
+      },
+    }
+    const result = resultEvent({ total_cost_usd: 0, usage: {}, modelUsage })
+    overrideBunSpawn(makeMockProc(streamOf(answer, result)))
+    expect((await runClaudeChat('/tmp/p', 'sys', 'msg', 5000, 'anthropic/opus')).model).toBe(
+      'claude-opus-5-6',
+    )
+    overrideBunSpawn(makeMockProc(streamOf(result)))
+    expect((await runClaudeChat('/tmp/p', 'sys', 'msg', 5000, 'anthropic/opus')).model).toBe(
+      'anthropic/opus',
+    )
+  })
+
   // CX.6 — corrida real 2026-10-17 (haiku, 2 herramientas): el contexto es el de la ÚLTIMA llamada
   // (2+22222+482), no el acumulado del `result` (44930).
   it('CX.6 — contexto real = última llamada assistant; ventana = modelUsage del CLI', async () => {
