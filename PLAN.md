@@ -29,6 +29,14 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
   También `qa-negative`: pide escribir ROJO con un criterio que exige AZUL, y el agente ya detecta la contradicción (falla igual en `87b4eb68`); necesita otra forma de provocar el rechazo.
   Vistos al cerrar PUL.5: `auto-flow` exige una tarea para escribir un archivo y el chat ya lo hace él mismo (CUPO.1.9, paso 5); `ver32-live` exige que el juez cite la captura y citó `index.html`.
 
+  PUL.11 a PUL.15 nacen de la revisión de Carlos del 12-30. Informe con evidencia: `docs/specs/PUL-informe-ui.md`.
+- [ ] **PUL.11 — Work deja de ser una pestaña fija de Dev.** (Carlos, 12-30: ocupa espacio de trabajo sin sentido) Falta decidir desde dónde se abre.
+- [ ] **PUL.12 — Una skill se añade con su enlace y de verdad actúa.** Aceptar el enlace del repo y elegir cuál; traer sus `references/`; admitir las largas; que lleguen también al chat.
+  Cierra con los tres enlaces de Carlos añadidos desde la pantalla y una de ellas usada en un chat real.
+- [ ] **PUL.13 — Context enseña lo que el agente lee.** Los archivos de instrucciones del proyecto, cuáles se usan, y editarlos ahí. `CONTEXT.md` deja de sustituir a `AGENTS.md` en las tareas.
+- [ ] **PUL.14 — Los ajustes que ya hay dicen lo que hacen.** Base branch explica su efecto; Language traduce toda la interfaz o se quita; revisar cada control contra su código.
+- [ ] **PUL.15 — Ajustes que faltan frente a Orca y T3.** Por secciones según la tabla del informe, empezando por General. Ninguno entra sin efecto comprobado.
+
 - [ ] **CUPO.1 — Una tarea no gasta el cupo en repetir lo mismo.** ("no puede volver a pasar nunca más") Una tarea de fotos gastó 64 puntos de Codex en 7 intentos;
   desde octubre hubo otras con 18, 13 y 6. Spec: `docs/specs/CUPO.1.md`. Cierra con la repetición de ese caso detenida a tiempo, en rojo antes y verde después.
   - [ ] **CUPO.1.9 — El trabajo bueno pasa: quien decide ve la prueba, y el juez deja de bloquear.** (GO de Carlos, 12-27; va antes que el resto de CUPO.1)

@@ -18,7 +18,7 @@ En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODU
 - Bajar tiempos sigue aparcado hasta que él lo pida.
 
 ## Orden del lote
-0. **PUL.10 → PUL.8.**
+0. **PUL.10 → PUL.8 → PUL.11 a PUL.15** (revisión de Carlos, 12-30; informe en `docs/specs/PUL-informe-ui.md`).
 1. **CUPO.1.9.10 (GO de Carlos, 12-30):** el juez pausa solo lo grave que introduce el diff; lo anterior sale como nota.
 2. **CUPO.1.9.11:** no cobrarle al agente un check que ya fallaba antes de la tarea. Datos del piloto: 5 intentos, 14 min, 2,99 USD; 2 los perdió el entorno (WIN.24) y 3 el juez.
 3. **Con Carlos, CUPO.1.9.7:** una parte real de un módulo del ERP, en una copia. Cada fallo se anota al ocurrir (CUPO.1.9.3). Cierra CUPO.1.
@@ -28,6 +28,7 @@ En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODU
 2027-01-03, fin de la promo 2x: avisar a Carlos y revertir `~/.agent-method/roster.conf`.
 
 ## Decisiones pendientes
+- **Dónde se abre Work (PUL.11):** propuesto un botón en la barra de Dev que la abre como pestaña que se cierra; la otra opción es volver a Settings del proyecto.
 - **Barra de cupo:** muestra lo usado y Carlos lo leyó como "lo que queda". Propuesto que diga "used", dentro de PUL.8.
 - **Pantalla cuando el chat trabaja sin tarea:** se le enseña a Carlos antes de tocarla.
 - **`delegate` exige `Referencias:`** (investigar afuera primero): falta su sí.

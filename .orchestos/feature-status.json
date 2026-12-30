@@ -20,6 +20,46 @@
       "closedDate": null
     },
     {
+      "id": "PUL.11",
+      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
+      "block": "0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)",
+      "title": "Work deja de ser una pestaña fija de Dev",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "PUL.12",
+      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
+      "block": "0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)",
+      "title": "Una skill se añade con su enlace y de verdad actúa",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "PUL.13",
+      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
+      "block": "0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)",
+      "title": "Context enseña lo que el agente lee",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "PUL.14",
+      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
+      "block": "0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)",
+      "title": "Los ajustes que ya hay dicen lo que hacen",
+      "status": "open",
+      "closedDate": null
+    },
+    {
+      "id": "PUL.15",
+      "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
+      "block": "0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)",
+      "title": "Ajustes que faltan frente a Orca y T3",
+      "status": "open",
+      "closedDate": null
+    },
+    {
       "id": "CUPO.1",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)",
