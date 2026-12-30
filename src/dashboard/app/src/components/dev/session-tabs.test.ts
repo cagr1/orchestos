@@ -6,12 +6,9 @@ import {
   emptySessionTabs,
   openNewTab,
   openSessionTab,
-  openWorkTab,
   persistedDevTabs,
   refreshSessionTabs,
   restoreSessionTabs,
-  stripTabs,
-  visibleSessionTabs,
 } from './session-tabs'
 
 describe('Unified Dev tabs', () => {
@@ -92,32 +89,12 @@ test('projects refresh keeps a closed last tab closed; explicit entry and first 
   expect(refreshSessionTabs(undefined, ['a', 'b'], 'b').activeId).toBe('b')
 })
 
-describe('Work tab', () => {
-  test('opens once, changes view only when asked, and closes', () => {
-    const first = openWorkTab(openSessionTab(emptySessionTabs(), 'a'), 'runs')
-    const again = openWorkTab({ ...first, activeId: 'a' })
-    expect(again).toEqual(first)
-    expect(openWorkTab(again, 'plan').tabs[0]).toEqual({
-      type: 'work',
-      id: 'work',
-      view: 'plan',
-    })
-    expect(closeSessionTab(again, 'work')).toEqual(openSessionTab(emptySessionTabs(), 'a'))
-  })
-  test('persists and restores its view; alone it opens no new session', () => {
-    const state = openWorkTab(emptySessionTabs(), 'plan')
-    expect(restoreSessionTabs(persistedDevTabs(state), ['a'], 'a')).toEqual(state)
-    const unknown = { tabs: [{ type: 'work', id: 'work', view: 'board' }], activeId: 'work' }
-    expect(restoreSessionTabs(unknown, ['a'])).toEqual(openWorkTab(emptySessionTabs(), 'tasks'))
-  })
-  test('the strip always shows it first, opened or not', () => {
-    const closed = openSessionTab(emptySessionTabs(), 'a')
-    expect(stripTabs(closed).map(({ id }) => id)).toEqual(['work', 'a'])
-    expect(stripTabs(openWorkTab(closed, 'runs'))[0]).toMatchObject({ view: 'runs' })
-    expect(stripTabs(openWorkTab(closed))).toHaveLength(2)
-  })
-  test('stays visible without code tools', () => {
-    const state = openWorkTab(openFileTab(emptySessionTabs(), 'a.ts', true))
-    expect(visibleSessionTabs(state, false)).toEqual(openWorkTab(emptySessionTabs()))
-  })
+test('saved tabs with the old Work tab restore without it, active or not', () => {
+  const work = { type: 'work', id: 'work', view: 'runs' }
+  for (const activeId of ['work', 'a']) {
+    const saved = { tabs: [work, { type: 'session', id: 'a' }], activeId }
+    expect(restoreSessionTabs(saved, ['a'])).toEqual(openSessionTab(emptySessionTabs(), 'a'))
+  }
+  const alone = restoreSessionTabs({ tabs: [work], activeId: 'work' }, ['a'], 'a')
+  expect(alone).toEqual(openSessionTab(emptySessionTabs(), 'a'))
 })

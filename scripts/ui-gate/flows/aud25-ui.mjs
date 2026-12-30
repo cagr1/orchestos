@@ -233,7 +233,7 @@ export default async function aud25Ui({
   }
 
   // 9: explicit HTTP failure; assert the draft remains, then let the real endpoint save it.
-  await settings('Lessons')
+  await page.getByRole('button', { name: 'Lessons', exact: true }).click()
   await page.getByRole('button', { name: 'Add lesson', exact: true }).click()
   const addLesson = page.getByRole('dialog', { name: 'Add lesson' })
   await addLesson.getByLabel('When').fill('AUD25 trigger')

@@ -176,7 +176,6 @@ for (const probe of [systemCliDiscoveryProbe, systemCliHealthProbe]) {
     settled?.settled?.outcome === 'completed',
     JSON.stringify(settled),
   )
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page.getByRole('button', { name: 'Model routing', exact: true }).click()
   await page.getByRole('button', { name: 'Customize', exact: true }).click()
 

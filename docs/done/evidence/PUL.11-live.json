@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "pul.11",
+  "command": "node scripts/ui-gate/run.mjs project-isolation",
+  "exitCode": 0,
+  "startedAt": "2026-12-30T21:52:04.575Z",
+  "finishedAt": "2026-12-30T21:52:28.020Z",
+  "head": "888224dc3576f976dc1309269ab1f8ab468b553d",
+  "runsExported": 0
+}

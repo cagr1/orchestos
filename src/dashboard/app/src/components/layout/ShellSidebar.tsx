@@ -1,6 +1,5 @@
 import {
   Archive,
-  Briefcase,
   ChevronDown,
   ChevronRight,
   Code2,
@@ -56,7 +55,6 @@ interface ShellSidebarProps {
   onOpenAgentSettings: () => void
   onOpenSettings?: () => void
   onOpenProjectSettings?: (projectId: string) => void
-  onOpenWork: (projectId: string) => void
   onDeleteProject?: (projectId: string) => void
   activeAgentId?: string | null
   onSelectAgent?: (agentId: string, projectId: string) => void
@@ -85,7 +83,6 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
   onOpenSettings,
   onOpenAgentSettings,
   onOpenProjectSettings,
-  onOpenWork,
   onDeleteProject,
   activeAgentId,
   onSelectAgent,
@@ -416,18 +413,6 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                         onClick={() => setActiveMenuProjectId(null)}
                       />
                       <div className="absolute right-2 top-8 z-40 w-44 rounded-card bg-app-elevated shadow-xl p-1 text-xs space-y-0.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveMenuProjectId(null)
-                            onOpenWork(proj.id)
-                          }}
-                          className="w-full text-left px-2.5 py-1.5 rounded-control text-app hover:bg-app-elevated flex items-center gap-2"
-                        >
-                          <Briefcase className="w-4 h-4 text-app-muted" />
-                          <span>Work</span>
-                        </button>
-
                         <button
                           type="button"
                           onClick={() => {

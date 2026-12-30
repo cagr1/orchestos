@@ -75,3 +75,10 @@
   pudo leer y la tarea terminó "not reviewed", como está previsto.
   — `docs/done/evidence/PUL.8-live.json`
   Sin delegación: fix chico del cerebro, sin revisor de otro proveedor
+
+- [x] **PUL.11 — Work vuelve a Settings de cada proyecto.** (Carlos, 12-30: ocupaba el área de trabajo sin sentido) Tasks, Runs y PLAN.md son pestañas del proyecto en Settings; Dev ya no tiene pestaña fija. "View run" de Chat y Dev,
+  Health, la paleta y la búsqueda de Settings llegan ahí. "Back to app" vuelve al proyecto que estaba abierto. Una pestaña Work guardada de antes se ignora.
+  Gate en vivo: navegador real, oscuro y claro. Flujos: project-isolation 13/13, project-tabs 25/25, plan-doc 12/12, keybindings 42/42, shell-look 76/76, dev-session-tabs 65/65, aud25-ui 15/15, runs-graph 14/14, tasks 42/42,
+  custom-cli 14/14, restart-mid-run 34/34, model-routing 24/24, auto-flow 36/36. Revisión de gpt-6.2-sol: dos hallazgos; corregido el regreso al proyecto; el otro (elegir en la búsqueda la pestaña ya abierta no relee) se deja.
+  — `docs/done/evidence/PUL.11-live.json`
+  Ejecutado por: claude-sonnet-5-6 y claude-opus-5-6 · Spec: docs/specs/PUL.11.md

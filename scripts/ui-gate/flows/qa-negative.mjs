@@ -224,7 +224,7 @@ export default async function qaNegative({
   await step(
     'project Work visible',
     await visible(page.locator('[data-work-view]')),
-    'Work tab open on Tasks',
+    'Tasks open in project settings',
   )
 
   const runButton = page.getByRole('button', { name: 'Run next task', exact: true })

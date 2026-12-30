@@ -111,7 +111,7 @@ export default async function runsGraph({ page, api, step, note, shot, visible, 
   await step(
     'project Work visible',
     await visible(page.locator('[data-work-view]')),
-    'Work tab open on Tasks',
+    'Tasks open in project settings',
   )
 
   const gitState = await api('/api/project/git', {

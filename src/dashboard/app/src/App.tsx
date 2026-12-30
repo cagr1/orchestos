@@ -147,14 +147,12 @@ import {
   emptySessionTabs,
   openNewTab,
   openSessionTab,
-  openWorkTab,
   persistedDevTabs,
   readSessionTabs,
   refreshSessionTabs,
   restoreSessionTabs,
   SESSION_TABS_KEY,
   visibleSessionTabs,
-  type WorkTabView,
 } from './components/dev/session-tabs'
 import { DashboardUpdatesEntry } from './components/layout/DashboardUpdatesEntry'
 import type { DevServer } from './components/layout/DevServersEntry'
@@ -177,6 +175,7 @@ import {
   threadsWithApprovals,
 } from './components/thread/taskCards'
 import { WorkView } from './components/work/WorkView'
+import type { WorkTabView } from './components/work/work-views'
 import {
   SESSION_POLL_INTERVAL_MS,
   useAttentionNotifications,
@@ -359,6 +358,8 @@ export default function App() {
   const [composerSpace, setComposerSpace] = useState(0)
   const [composerCover, setComposerCover] = useState(0)
   const settingsReturnFocus = useRef<HTMLElement | null>(null)
+  // Ver el trabajo de otro proyecto no cambia dónde estaba el usuario.
+  const settingsReturnProject = useRef<string | null>(null)
   const rightPanelReturnFocus = useRef(new Map<string, HTMLElement>())
   const devWorkPanel = useRef<HTMLDivElement>(null)
   const devBrowserPanel = useRef<HTMLDivElement>(null)
@@ -522,9 +523,10 @@ export default function App() {
   const [runs, setRuns] = useState<RunItem[]>([])
   const [runsProject, setRunsProject] = useState<string>()
   const [workRequest, setWorkRequest] = useState(0)
-  // Abrir Work o cambiar de vista vuelve a leer; un run nuevo llega con el cambio de su tarea.
-  const workRead =
-    mode === 'dev' && activeDevTab?.type === 'work' ? `${activeDevTab.view}:${workRequest}` : ''
+  // La pestaña de trabajo que Settings tiene a la vista ('' si es otra).
+  const [shownWork, setShownWork] = useState<WorkTabView | ''>('')
+  // Abrirla o cambiar de vista vuelve a leer; un run nuevo llega con el cambio de su tarea.
+  const workRead = mode === 'settings' && shownWork ? `${shownWork}:${workRequest}` : ''
   const workRuns = workRead && tasks.map((task) => `${task.status}:${task.runId}`).join()
   const [runsError, setRunsError] = useState<string | null>(null)
   const [projectContext, setProjectContext] = useState<ProjectContext | null>(null)
@@ -1511,7 +1513,7 @@ export default function App() {
     }
   }, [currentProjectId])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: cambiar de modo o abrir Work refresca las tareas del proyecto.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: cambiar de modo o abrir el trabajo refresca las tareas del proyecto.
   useEffect(() => {
     if (!currentProjectId) {
       setTasks([])
@@ -1673,30 +1675,24 @@ export default function App() {
     if (mode === 'dev' && document.activeElement instanceof HTMLElement)
       settingsReturnFocus.current = document.activeElement
     setSettingsSearchSignal(0)
-    if (mode !== 'settings') setPreviousMode(mode)
+    if (mode !== 'settings') {
+      setPreviousMode(mode)
+      settingsReturnProject.current = null
+    }
     setSettingsSection(section || (currentProject ? `project_${currentProject.id}` : 'general'))
     setSettingsProjectTab(tab)
     setMode('settings')
   }
 
-  const openWork = (projectId: string, view?: WorkTabView, runId?: string) => {
+  const openWork = (projectId: string, view: WorkTabView = 'tasks', runId?: string) => {
     handleSelectProject(projectId)
     setEvidenceRunId(runId)
-    updateDevTabs(projectId, (tabs) => openWorkTab(tabs, view))
-    // El arranque vuelve a este proyecto antes que al último seleccionado.
-    localStorage.setItem('orchestos-last-dev', JSON.stringify({ projectId }))
-    if (mode !== 'settings') setPreviousMode(mode)
-    setMode('dev')
+    handleOpenSettings(`project_${projectId}`, view)
+    if (mode !== 'settings' && projectId !== activeProjectId)
+      settingsReturnProject.current = activeProjectId
     setOverlayNavOpen(false)
     setWorkRequest((count) => count + 1)
   }
-  // Work ocupa el centro: al activarse, el Browser a pantalla completa le deja sitio.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: solo al activar Work, no al cambiar luego la disposición.
-  useEffect(() => {
-    if (mode !== 'dev' || activeDevTab?.type !== 'work' || !browserOnly) return
-    if (geometry.compact) setRightWorkspaces((opened) => ({ ...opened, [activeProjectId]: false }))
-    else handleDevLayoutChangeWithoutFocus('split')
-  }, [mode, activeDevTab?.type, activeProjectId, workRequest])
 
   // Tareas y runs no llevan proyecto: sin vaciar, se verían los del anterior mientras carga.
   // biome-ignore lint/correctness/useExhaustiveDependencies: solo al cambiar de proyecto.
@@ -1712,6 +1708,8 @@ export default function App() {
   const handleOpenProjectSettings = (projectId: string) => {
     setActiveProjectId(projectId)
     handleOpenSettings(`project_${projectId}`, 'general')
+    if (mode !== 'settings' && projectId !== activeProjectId)
+      settingsReturnProject.current = activeProjectId
   }
 
   // Agent selection and launch in Dev mode
@@ -2536,7 +2534,6 @@ export default function App() {
   const selectDevTab = (id: string) => {
     const tab = activeDevTabs.tabs.find((tab) => tab.id === id)
     if (tab?.type === 'session') void handleSelectAgent(id, activeProjectId)
-    else if (id === 'work') openWork(activeProjectId, undefined, evidenceRunId)
     else {
       updateDevTabs(activeProjectId, (tabs) => ({ ...tabs, activeId: id }))
     }
@@ -2989,7 +2986,6 @@ export default function App() {
                 onOpenAgentSettings={() => handleOpenSettings('providers')}
                 onOpenSettings={() => handleOpenSettings()}
                 onOpenProjectSettings={handleOpenProjectSettings}
-                onOpenWork={(projectId) => openWork(projectId)}
                 activeAgentId={activeAgentId}
                 onSelectAgent={handleSelectAgent}
                 onCloseAgent={handleCloseAgent}
@@ -3196,37 +3192,7 @@ export default function App() {
                             />
                           ) : null}
                         </div>
-                        {activeDevTab?.type === 'work' && currentProject && !browserOnly && (
-                          <WorkView
-                            key={currentProject.id}
-                            projectId={currentProject.id}
-                            view={activeDevTab.view}
-                            onSelectView={(view) => {
-                              setEvidenceRunId(undefined)
-                              updateDevTabs(activeProjectId, (tabs) => openWorkTab(tabs, view))
-                            }}
-                            runId={evidenceRunId}
-                            onViewRun={(runId) => openWork(currentProject.id, 'runs', runId)}
-                            tasks={tasks}
-                            tasksLoading={attentionTasksProject !== currentProject.id}
-                            runsLoading={runsProject !== currentProject.id}
-                            taskError={taskRunError?.message || taskError}
-                            onOpenTaskRouting={
-                              taskRunError?.code === 'role_unassigned'
-                                ? () => handleOpenSettings('model_routing')
-                                : undefined
-                            }
-                            runs={runs}
-                            runsError={runsError}
-                            onRunTask={(id) => void handleRunTask(id)}
-                            onExplainTask={handleExplainTask}
-                            onRunNextTask={() => void handleRunNextTask()}
-                            canRunNextTask={Boolean(getRunnableTask(tasks)) && !runningTaskId}
-                            taskRunBusy={Boolean(runningTaskId)}
-                          />
-                        )}
                         {activeDevTab &&
-                        activeDevTab.type !== 'work' &&
                         activeDevTab.type !== 'diff' &&
                         activeDevTab.type !== 'file' &&
                         activeDevTab.type !== 'process' &&
@@ -3590,10 +3556,15 @@ export default function App() {
                 {/* VIEW 3: SETTINGS (Full screen mode without sidebar, hosts project tasks, runs, specs, etc.) */}
                 {mode === 'settings' && (
                   <OrchestSettingsView
-                    key={`${settingsSection}:${settingsProjectTab}`}
+                    key={`${settingsSection}:${settingsProjectTab}:${workRequest}`}
                     settingsSearchSignal={settingsSearchSignal}
                     onBackToApp={() => {
-                      flushSync(() => setMode(previousMode || 'dev'))
+                      flushSync(() => {
+                        if (settingsReturnProject.current)
+                          handleSelectProject(settingsReturnProject.current)
+                        settingsReturnProject.current = null
+                        setMode(previousMode || 'dev')
+                      })
                       if (previousMode === 'dev') {
                         const previous = settingsReturnFocus.current
                         if (settingsSection === 'browser') {
@@ -3615,7 +3586,40 @@ export default function App() {
                       )
                     }
                     activeProjectId={activeProjectId}
-                    onSelectProject={handleSelectProject}
+                    onSelectProject={(id) => {
+                      if (id !== activeProjectId) settingsReturnProject.current = null
+                      setEvidenceRunId(undefined)
+                      handleSelectProject(id)
+                    }}
+                    onShowWork={setShownWork}
+                    onSelectProjectTab={() => setEvidenceRunId(undefined)}
+                    renderWork={(view, projectId) =>
+                      currentProject?.id === projectId && (
+                        <WorkView
+                          key={projectId}
+                          projectId={projectId}
+                          view={view}
+                          runId={evidenceRunId}
+                          onViewRun={(runId) => openWork(projectId, 'runs', runId)}
+                          tasks={tasks}
+                          tasksLoading={attentionTasksProject !== projectId}
+                          runsLoading={runsProject !== projectId}
+                          taskError={taskRunError?.message || taskError}
+                          onOpenTaskRouting={
+                            taskRunError?.code === 'role_unassigned'
+                              ? () => handleOpenSettings('model_routing')
+                              : undefined
+                          }
+                          runs={runs}
+                          runsError={runsError}
+                          onRunTask={(id) => void handleRunTask(id)}
+                          onExplainTask={handleExplainTask}
+                          onRunNextTask={() => void handleRunNextTask()}
+                          canRunNextTask={Boolean(getRunnableTask(tasks)) && !runningTaskId}
+                          taskRunBusy={Boolean(runningTaskId)}
+                        />
+                      )
+                    }
                     onAddProject={(action) => {
                       void handleNewProject(action)
                     }}

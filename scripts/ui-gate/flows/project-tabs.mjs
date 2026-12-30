@@ -300,7 +300,6 @@ export default async function projectTabs({
       ),
     `count=${await page.getByText('Loading project data', { exact: false }).count()}`,
   )
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await tab('Skills').click()
   const skillsBefore =
     (await api('/api/skills', { headers: { 'x-orchestos-project-id': project.id } })).data ?? []
@@ -418,7 +417,6 @@ export default async function projectTabs({
     planBg === 'rgba(0, 0, 0, 0)' && instinctsBg === 'rgba(0, 0, 0, 0)',
     `plan=${planBg}; instincts=${instinctsBg}`,
   )
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page
     .locator('[data-project-tab]')
     .filter({ hasText: /^Danger zone$/ })

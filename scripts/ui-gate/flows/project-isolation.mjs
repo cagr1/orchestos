@@ -295,6 +295,36 @@ export default async function projectIsolation({
     await visible(page.getByRole('heading', { name: basename(root), exact: true }))
   }
 
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Dev', exact: true }).click()
+  await page.getByRole('button', { name: basename(rootA), exact: true }).click()
+  const active = page.locator('[data-active-project]')
+  const row = page.getByRole('button', { name: basename(rootB), exact: true }).locator('..')
+  await row.hover()
+  await row.getByRole('button', { name: 'Project actions', exact: true }).dispatchEvent('click')
+  await page.getByRole('button', { name: 'Project settings', exact: true }).click()
+  await page.locator('[data-work-tab="tasks"]').click()
+  const loading = page.locator('[data-work-view]').getByText('Loading…', { exact: true })
+  await page.locator('[data-work-view]').waitFor()
+  await loading.waitFor({ state: 'hidden' })
+  await shot('settings-tasks')
+  const setTheme = (theme) =>
+    page.evaluate((value) => {
+      for (const node of document.querySelectorAll('[data-theme]')) node.dataset.theme = value
+    }, theme)
+  await page.locator('[data-work-tab="runs"]').click()
+  await loading.waitFor({ state: 'hidden' })
+  await setTheme('light')
+  await shot('settings-runs-light')
+  await setTheme('orchestos')
+  await page.getByRole('button', { name: 'Back to app', exact: true }).click()
+  await active.waitFor()
+  await step(
+    'Back to app returns to the project that was open',
+    (await active.innerText()).includes(basename(rootA)),
+    await active.innerText(),
+  )
+
   for (const [label, root, ownLabel, otherLabel, skillOrigin] of [
     ['Alfa', rootA, 'Alfa', 'Beta', 'Project'],
     ['Beta', rootB, 'Beta', 'Alfa', 'Built-in'],

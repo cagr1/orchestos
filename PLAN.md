@@ -22,9 +22,7 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)
 
-  PUL.11 a PUL.15 nacen de la revisión de Carlos del 12-30. Informe con evidencia: `docs/specs/PUL-informe-ui.md`.
-- [ ] **PUL.11 — Work deja de ser una pestaña fija de Dev.** (Carlos, 12-30: ocupa espacio de trabajo sin sentido) Decidido por Carlos: Tasks, Runs y `PLAN.md` vuelven a Settings de cada proyecto;
-  los enlaces a un run o tarea desde Chat, Dev, Health y la paleta abren ahí.
+  PUL.12 a PUL.15 nacen de la revisión de Carlos del 12-30. Informe con evidencia: `docs/specs/PUL-informe-ui.md`.
 - [ ] **PUL.12 — Una skill se añade con su enlace y de verdad actúa.** Aceptar el enlace del repo y elegir cuál; traer sus `references/`; admitir las largas; que lleguen también al chat.
   Cierra con los tres enlaces de Carlos añadidos desde la pantalla y una de ellas usada en un chat real.
 - [ ] **PUL.13 — Context enseña lo que el agente lee.** Los archivos de instrucciones del proyecto, cuáles se usan, y editarlos ahí. `CONTEXT.md` deja de sustituir a `AGENTS.md` en las tareas.

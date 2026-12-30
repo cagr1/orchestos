@@ -56,14 +56,6 @@ export default async function planDoc({ page, api, step, visible, cleanup, conso
 
   await page.reload({ waitUntil: 'domcontentloaded' })
 
-  await page.getByRole('button', { name: 'Dev', exact: true }).click()
-  await page.getByRole('button', { name: basename(emptyRoot), exact: true }).click()
-  await page.locator('[data-work-dev-tab]').click()
-  await step(
-    'Work tab is in Dev without opening it from the menu',
-    await visible(page.locator('[data-work-view]')),
-    'fixed first tab',
-  )
   await openWork(page, basename(emptyRoot), 'tasks')
   await step(
     'Work Tasks empty state says the orchestrator creates tasks',
@@ -119,12 +111,12 @@ export default async function planDoc({ page, api, step, visible, cleanup, conso
   await openWork(page, basename(checklistRoot), 'tasks')
   await step('project task visible in Work', await visible(ownRow), 'gate-work-mix')
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: 'Dev', exact: true }).click()
+  await openWork(page, basename(checklistRoot), 'tasks')
   await step(
-    'Work survives a reload',
+    'Tasks reads again after a reload',
     (await visible(ownRow)) &&
       (await page.locator('[data-work-tab="tasks"]').getAttribute('aria-pressed')) === 'true',
-    'Tasks view restored',
+    'Tasks view in project settings',
   )
   await openWork(page, basename(emptyRoot), 'tasks')
   await step(

@@ -171,6 +171,7 @@ async function inspectManualDoor({ page, step, shot, surface, projectRoot }) {
     }
   }
   await shot('no-manual-door')
+  await page.getByRole('button', { name: 'Back to app', exact: true }).click()
 }
 
 function taskYamlBlock(projectRoot, taskId) {

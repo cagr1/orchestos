@@ -115,6 +115,7 @@ import { ProviderLogo } from '../common/ProviderLogos'
 import { ContextView } from '../context/ContextView'
 import { InstinctsView } from '../instincts/InstinctsView'
 import { SkillsView } from '../skills/SkillsView'
+import { isWorkView, WORK_VIEWS, type WorkTabView } from '../work/work-views'
 import { pendingReviewText } from './health-review'
 import { ProjectGeneralSettings } from './ProjectGeneralSettings'
 import {
@@ -732,7 +733,7 @@ const normalizeSettingsSearch = (text: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
 
-export type ProjectSubTab = 'general' | 'context' | 'skills' | 'instincts' | 'danger'
+export type ProjectSubTab = 'general' | WorkTabView | 'context' | 'skills' | 'instincts' | 'danger'
 
 interface OrchestSettingsViewProps {
   onBackToApp: () => void
@@ -747,6 +748,9 @@ interface OrchestSettingsViewProps {
   settingsSearchSignal?: number
   initialSection?: SettingsSection
   initialProjectTab?: ProjectSubTab
+  renderWork?: (view: WorkTabView, projectId: string) => React.ReactNode
+  onShowWork?: (view: WorkTabView | '') => void
+  onSelectProjectTab?: () => void
   skills: SkillItem[]
   instincts: InstinctItem[]
   projectContext?: ProjectContext | null
@@ -789,6 +793,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   settingsSearchSignal = 0,
   initialSection = 'general',
   initialProjectTab = 'general',
+  renderWork,
+  onShowWork,
+  onSelectProjectTab,
   skills,
   instincts,
   projectContext,
@@ -1146,6 +1153,13 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         keywords: ['project', 'proyecto'],
         projectTab: 'general',
       },
+      ...WORK_VIEWS.map(({ id, label }) => ({
+        id: `project_${project.id}_${id}`,
+        section: `project_${project.id}`,
+        label: { en: `${project.name} · ${label}`, es: `${project.name} · ${label}` },
+        keywords: ['project', 'proyecto', 'work'],
+        projectTab: id,
+      })),
       ...[
         ['name', 'Name', 'nombre'],
         ['icon', 'Icon', 'icono'],
@@ -1647,6 +1661,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   ]
 
   const isProjectSection = activeSection.startsWith('project_')
+  const workView = isProjectSection && isWorkView(activeProjectTab) ? activeProjectTab : ''
+  useEffect(() => onShowWork?.(workView), [workView, onShowWork])
   // Handle clicking a specific project navigation item
   const handleNavToProject = (projId: string) => {
     setSelectedProjectId(projId)
@@ -4307,6 +4323,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 {(
                   [
                     { id: 'general', label: 'General', icon: SettingsIcon },
+                    ...WORK_VIEWS,
                     { id: 'context', label: 'Context', icon: FileText },
                     { id: 'skills', label: 'Skills', icon: Blocks },
                     { id: 'instincts', label: 'Lessons', icon: Lightbulb },
@@ -4320,7 +4337,10 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       key={tab.id}
                       type="button"
                       data-project-tab
+                      data-work-tab={isWorkView(tab.id) ? tab.id : undefined}
+                      aria-pressed={isActive}
                       onClick={() => {
+                        onSelectProjectTab?.()
                         setActiveProjectTab(tab.id)
                       }}
                       className={`inline-flex h-7 shrink-0 items-center gap-2 rounded-control px-2 text-[12.5px] font-medium transition-colors ${
@@ -4330,7 +4350,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      <span>{tab.label}</span>
+                      <span className="whitespace-nowrap">{tab.label}</span>
                     </button>
                   )
                 })}
@@ -4338,7 +4358,15 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
             </div>
 
             {/* Sub-tab view contents */}
-            <div className="flex-1 flex flex-col overflow-y-auto">
+            {workView && (
+              <div
+                className="flex min-h-0 flex-1 flex-col"
+                data-settings-anchor={`project_${selectedProject.id}_${workView}`}
+              >
+                {renderWork?.(workView, selectedProject.id)}
+              </div>
+            )}
+            <div className={workView ? 'hidden' : 'flex-1 flex flex-col overflow-y-auto'}>
               <div className="flex min-h-full shrink-0 flex-col">
                 {(projectTabsLoading || projectTabsError) && activeProjectTab !== 'instincts' && (
                   <div

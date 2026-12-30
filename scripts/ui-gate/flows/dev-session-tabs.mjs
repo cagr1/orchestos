@@ -177,7 +177,7 @@ setInterval(() => {
   })
   const sidebar = (index) => page.locator(`[data-thread-id="${sessions[index].id}"]`)
   const tabs = page.locator('[data-dev-session-tabs]')
-  const openTabs = tabs.locator('[role="tab"]:not([data-work-dev-tab])')
+  const openTabs = tabs.locator('[role="tab"]')
   const fileTab = (path) => tabs.locator(`[data-file-tab="${path}"]`)
   const treeFile = (path) => page.locator(`[data-explorer-file="${path}"]`)
   const panel = page.locator('[data-dev-file-panel]')

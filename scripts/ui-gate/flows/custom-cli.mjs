@@ -201,7 +201,6 @@ export default async function customCli({
     await visible(page.getByText('claude-plain · default', { exact: true }), 30_000),
   )
   await shot('custom-cli-run')
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page.getByRole('button', { name: 'Providers', exact: true }).click()
   expectHttpError(/\/api\/clis$/)
   const [blocked] = await Promise.all([

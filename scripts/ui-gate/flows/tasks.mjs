@@ -352,7 +352,7 @@ export default async function tasks({ page, api, step, note, shot, visible, clea
   await step(
     'project Work visible',
     await visible(page.locator('[data-work-view]')),
-    'Work tab open on Tasks',
+    'Tasks open in project settings',
   )
 
   const taskIds = ['gate-first-task', 'gate-dependent-task', 'gate-failed-task']
