@@ -8,7 +8,7 @@ Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`. Vers
 **SIGUE: PUL.12**, y después PUL.13 a PUL.15 en orden (GO de Carlos, 12-30: "es muy importante que todo se haga en orden").
 PUL.12 está escrito por Sonnet y sin revisar en la rama local `worktree-pul-12` (`.claude/worktrees/pul-12`; el spec `docs/specs/PUL.12.md` lleva al final el informe del ejecutor). Falta: rebase, leer el diff, `delegate qa`, pruebas nuevas en rojo sin el cambio, añadir desde la pantalla los tres enlaces reales, un chat real que use una, y capturas de la lista de varias skills en oscuro y claro.
 Spec de PUL.13 listo: `docs/specs/PUL.13.md`. PUL.14 y PUL.15, sin spec: base en `docs/specs/PUL-informe-ui.md`.
-Cerrado 12-30: PUL.11, PUL.8, PUL.10, PUL.6 (`b2f5ad26`), PUL.5 (`6869f0bb`, `80e8f2dc`) y antes PUL.1-4, 7 y 9. Carlos da su veredicto visual al final y traerá detalles de Settings; "deja todo pulido".
+Cerrado 12-30: PUL.11 (`0fb9665f`), PUL.8 (`1209aa0a`), PUL.10 (`b0fa12c3`, `c8e8114d`), PUL.6 (`b2f5ad26`), PUL.5 (`6869f0bb`, `80e8f2dc`) y antes PUL.1-4, 7 y 9. Carlos da su veredicto visual al final y traerá detalles de Settings; "deja todo pulido".
 **Obligatorio en todo cambio de interfaz, sin que Carlos lo repita: `docs/reference/ui-criterios.md`**; cada spec de UI lo enlaza y se captura cada vista en oscuro y claro.
 En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODUCT.md`. WIN.31 y 32 (Undo, `src/chat/turn-checkpoints.ts`), sin probar en vivo en la Mac.
 - Nada nuevo hasta cerrar `PLAN.md` (12-16): solo entra lo que nace de un ítem en curso o una regresión; lo demás, a `IDEAS.md`.
@@ -35,6 +35,7 @@ En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODU
 
 ## Abierto sin ítem
 - `context-adapters` (cuota que responde tarde) falló una vez en la suite en paralelo, 12-30: pasa sola 3 de 3.
+- `qa-negative`: en 1 de 4 corridas (12-30) la respuesta del juez no se pudo leer y la tarea terminó `not reviewed`, como está previsto.
 - `chat-followup-task` falla a veces: el modelo clasifica la tarea como `doc` (1 de 2 el 12-28).
 - 4242 en reposo (12-28): ráfagas de CPU y hasta 945 MB (12-30: 1.078 MB y 95 % tras abrir la página), sin causa; `/api/projects` tarda 350 ms con unos 25 proyectos temporales.
 - Al recrear una tarea pausada, la vieja y la que dependía de ella quedan en el chat. Contexto sin medir en `agentic` y Codex app-server.
@@ -53,8 +54,6 @@ En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODU
 - VER.3.2 con juez Codex leyendo capturas.
 - USO.66 (vista `Live` del Browser) con Codex, OpenCode y motor API; Atrás, Adelante y Recargar actúan sobre la página tapada del usuario.
 - UX.2a con turno real de agente y vista Dev; VER.3.1b Install real y estado Missing; USO.99 con agente real.
-- Gate `model-routing` desfasado desde MET.1.3 (12-08): espera 4 tarjetas y su navegación a Settings › Model routing
-  quedó vieja (cae en la página del proyecto). No es regresión de producto.
 - `requireSpec` del YAML no llega a la config (`src/config/load.ts`): el gate de spec no se activa por config.
 
 ## Decisiones vigentes
