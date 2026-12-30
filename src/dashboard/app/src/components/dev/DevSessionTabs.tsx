@@ -142,7 +142,7 @@ export function DevSessionTabs({
         style={{ maskImage: fade, WebkitMaskImage: fade }}
         className={`flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center`}
       >
-        {stripTabs(state).map((tab) => {
+        {(projectId ? stripTabs(state) : state.tabs).map((tab) => {
           const selected = state.activeId === tab.id
           const session =
             tab.type === 'session' ? agents.find((agent) => agent.id === tab.id) : null

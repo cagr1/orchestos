@@ -5,11 +5,12 @@ y git. El arranque (`bun run next`) carga solo Rumbo, Orden y Decisiones, hasta 
 Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`. Versión anterior: `docs/done/next-hasta-2026-12-28.md`.
 
 ## Rumbo
-**SIGUE: bloque PUL (Carlos, 12-30, GO), antes que CUPO, en este orden: PUL.6** (inspección hecha, espera su GO), PUL.5 (pestaña "Work", elegida), PUL.10, PUL.8.
-Cerrado 12-30: PUL.1 (`ad6fda67`), PUL.2 (`ba1a3e7a`), PUL.3 (`6485968a`), PUL.7 (`0ef4dda7`), PUL.9 (`87b4eb68`), PUL.4 (`67dec39d`), PUL.9.1. Carlos da su veredicto visual al final de todo y traerá detalles de Settings; "deja todo pulido".
-**Obligatorio en todo cambio de interfaz, sin que Carlos lo repita: `docs/reference/ui-criterios.md`** (guías leídas y errores ya cometidos); cada spec de UI lo enlaza y se captura cada vista en oscuro y claro.
-**Después, en la Mac: CUPO.1.9.10 y CUPO.1.9.11**, lo que enseñó la primera tarea del ERP (Carlos, 12-29: lo general se resuelve allí; "ya no quiero hacer páginas web"). En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODUCT.md`.
-Windows cerrado 12-29 (`docs/done/bloque-WIN.md`); WIN.31 y 32 tocan Undo (`src/chat/turn-checkpoints.ts`), sin probar en vivo en la Mac.
+**SIGUE: PUL.10, a medio cerrar.** Código hecho por Sonnet, sin revisar, en la rama local `worktree-pul-10` (`5aecf4ea`, worktree `.claude/worktrees/pul-6`), con su spec `docs/specs/PUL.10.md`. Falta: rebase sobre master,
+leer el diff (sobre todo `src/instincts/relevance.ts` y `usage.ts`), `delegate qa`, pruebas nuevas en rojo sin el cambio, flujos `lessons`, `project-tabs`, `aud25-ui` y `project-isolation`, y captura de Lessons en oscuro y claro.
+A decidir en la revisión: el contador de Health (`setup.ts`) cuenta propuestas ya retiradas.
+Cerrado 12-30: PUL.6 (`b2f5ad26`), PUL.5 (`6869f0bb`, `80e8f2dc`: Work fija como primera pestaña de Dev) y antes PUL.1-4, 7 y 9. Carlos da su veredicto visual al final y traerá detalles de Settings; "deja todo pulido".
+**Obligatorio en todo cambio de interfaz, sin que Carlos lo repita: `docs/reference/ui-criterios.md`**; cada spec de UI lo enlaza y se captura cada vista en oscuro y claro.
+En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODUCT.md`. WIN.31 y 32 (Undo, `src/chat/turn-checkpoints.ts`), sin probar en vivo en la Mac.
 - Nada nuevo hasta cerrar `PLAN.md` (12-16): solo entra lo que nace de un ítem en curso o una regresión; lo demás, a `IDEAS.md`.
 - Debe servir para cualquier lenguaje, no solo .NET.
 - Sin límite de cupo por tarea: se evita gastar en repetir. Antes de algo caro (corridas largas, imágenes, portfolios, Astra), decir el gasto y esperar el sí.
@@ -17,28 +18,26 @@ Windows cerrado 12-29 (`docs/done/bloque-WIN.md`); WIN.31 y 32 tocan Undo (`src/
 - Bajar tiempos sigue aparcado hasta que él lo pida.
 
 ## Orden del lote
-0. **PUL.6 → PUL.5 → PUL.10 → PUL.8.** PUL.6 y PUL.10 esperan el GO de Carlos; PUL.5 ya lo tiene. Lo primero al abrir: pedir esos dos GO si no los dio.
-1. **CUPO.1.9.10 (falta su GO):** el juez pausó una tarea buena por fallas que ya existían. Propuesta: pausa solo lo grave que introduce el diff.
+0. **PUL.10 → PUL.8.**
+1. **CUPO.1.9.10 (GO de Carlos, 12-30):** el juez pausa solo lo grave que introduce el diff; lo anterior sale como nota.
 2. **CUPO.1.9.11:** no cobrarle al agente un check que ya fallaba antes de la tarea. Datos del piloto: 5 intentos, 14 min, 2,99 USD; 2 los perdió el entorno (WIN.24) y 3 el juez.
 3. **Con Carlos, CUPO.1.9.7:** una parte real de un módulo del ERP, en una copia. Cada fallo se anota al ocurrir (CUPO.1.9.3). Cierra CUPO.1.
 4. **Aparcado hasta el ERP:** NORTE.2.21, NORTE.2, NORTE.2.16, USO.79, USO.77, USO.69, LRN.1 y LRN.3.2; se revisan con lo que enseñe el ERP.
 
-**Con fecha:** 2026-12-30, PROC.7.1 (`bun run method:report`; dos falsas alarmas anotadas: el candado frenó un script que solo escribía en `/tmp`, y `plan-gate` pide borrar un spec que nunca se commiteó o no existió, CUPO.1.8 y 1.6).
+**Con fecha:** PROC.7.1, medido el 12-30: 38 cierres y a lo sumo 3 falsas alarmas (8 %, bajo el límite de 10 %): propuesto dejar el bloqueo; falta cerrarlo en `PLAN.md`.
 2027-01-03, fin de la promo 2x: avisar a Carlos y revertir `~/.agent-method/roster.conf`.
 
 ## Decisiones pendientes
-- **PUL.6:** dejar General, Context, Skills, Lessons y Danger zone. Recomendado; falta su GO.
-- **PUL.10:** cambiar cómo aprenden las lecciones (cambia lo que reciben los agentes). Recomendado; falta su GO.
+- **Barra de cupo:** muestra lo usado y Carlos lo leyó como "lo que queda". Propuesto que diga "used", dentro de PUL.8.
 - **Pantalla cuando el chat trabaja sin tarea:** se le enseña a Carlos antes de tocarla.
-- **Aviso "OrchestOS … available":** tapa controles del Browser; propuesto abajo a la izquierda. Falta su sí.
 - **`delegate` exige `Referencias:`** (investigar afuera primero): falta su sí.
 - **App de escritorio:** la quiere; propuesto Electron solo en su Mac tras NORTE.2. Falta levantar la exclusión de `PLAN.md`.
 - **Mateo Rivas** (segundo portfolio): parado; no relanzar sin su sí.
 
 ## Abierto sin ítem
-- Gates rojos sin causa mirada (12-28): `runs-graph` (no muestra README.md en el detalle) y `project-tabs` (su selector `textarea` encuentra dos).
-  `chat-followup-task` falla a veces: el modelo clasifica la tarea como `doc` (1 de 2 el 12-28).
-- 4242 en reposo (12-28): ráfagas de CPU y hasta 945 MB, sin causa; `/api/projects` tarda 350 ms con unos 25 proyectos temporales.
+- `context-adapters` (cuota que responde tarde) falló una vez en la suite en paralelo, 12-30: pasa sola 3 de 3.
+- `chat-followup-task` falla a veces: el modelo clasifica la tarea como `doc` (1 de 2 el 12-28).
+- 4242 en reposo (12-28): ráfagas de CPU y hasta 945 MB (12-30: 1.078 MB y 95 % tras abrir la página), sin causa; `/api/projects` tarda 350 ms con unos 25 proyectos temporales.
 - Al recrear una tarea pausada, la vieja y la que dependía de ella quedan en el chat. Contexto sin medir en `agentic` y Codex app-server.
 - Edit de un mensaje del Browser ya enviado aún muestra el bloque. Una portada `position: fixed` hace esperar 15 s a `waitForVisibleContent`.
 - Undo no cubre archivos ignorados ni datos. `chat_turn_checkpoints.tree_after` puede atar una prueba a su versión; sin probar para eso.

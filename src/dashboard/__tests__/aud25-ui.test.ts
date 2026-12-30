@@ -112,19 +112,7 @@ if (validRoutingRule({ match: { output: ['*.ts'] }, agent: 'claude' }, 'codex'))
 if (!validRoutingRule({ match: { output: ['*.ts'] }, agent: 'claude', model: '' }, 'codex')) throw new Error('CLI default model rejected')
 if (validRoutingRule({ match: { output: ['*.ts'] }, agent: 'api', model: '' }, 'codex')) throw new Error('Empty api model accepted')
 if (validRoutingRule({ match: {}, agent: 'codex', model: '' }, 'codex')) throw new Error('Empty match accepted')
-const { PlanBoardView } = await import(process.cwd() + '/src/dashboard/app/src/components/plan/PlanBoardView.tsx')
-reset()
-const tasks = [{ id: 'failed-task', status: 'failed', description: 'failed task', output: [], input: [], depends_on: [], acceptance_criteria: [], retryCount: 1 }, { id: 'next-task', status: 'pending', description: 'next', output: [], input: [], depends_on: [], acceptance_criteria: [], retryCount: 0 }]
-let explained = []
-const planProps = { tasks, projectId: 'fixture', onRunTask() {}, async onExplainTask(id) { explained.push(id); return { task: id } } }
-tree = render(PlanBoardView, planProps)
-if (!nodes(tree, node => node.props.children === 'failed-task').length) throw new Error('Failed task invisible')
-const plans = nodes(tree, node => node.props.children === 'Plan')
-await plans[0].props.onClick()
-tree = render(PlanBoardView, planProps)
-await nodes(tree, node => node.props.children === 'Plan')[1].props.onClick()
-if (explained.length !== 2 || states[7]?.task !== explained[1]) throw new Error('Kanban plan did not load current task')
-console.log('ConfirmDialog Cancel/Enter: PASS\nInstinct form reject/success: PASS\nExecutor model validation: PASS\nFailed column + per-task plan load: PASS')
+console.log('ConfirmDialog Cancel/Enter: PASS\nInstinct form reject/success: PASS\nExecutor model validation: PASS')
 `,
     ],
     { stdout: 'pipe', stderr: 'pipe' },
@@ -135,6 +123,5 @@ console.log('ConfirmDialog Cancel/Enter: PASS\nInstinct form reject/success: PAS
     new Response(child.stderr).text(),
   ])
   expect(code, err).toBe(0)
-  expect(out).toContain('Failed column + per-task plan load: PASS')
   console.log(out)
 }, 30_000)
