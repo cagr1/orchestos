@@ -7,7 +7,8 @@ Antes de editar: `bun run agent:preflight -- --item <ID> --agent <nombre>`. Vers
 ## Rumbo
 **SIGUE: PUL.15** (ajustes que faltan frente a Orca y T3), sin spec. En orden (Carlos, 12-30: "es muy importante que todo se haga en orden").
 Todo texto nuevo pasa por `t()` y lleva sus 8 traducciones (`bun scripts/check-i18n.ts` lo exige). Base de PUL.15 en `docs/specs/PUL-informe-ui.md`.
-Cerrado 12-31: PUL.14.1 (nueve idiomas), PUL.14 (`85ab4c98`), PUL.13 (`1954c6bd`, `fc130938`). Cerrado 12-30: PUL.12 (`d092ca3a`), PUL.11 (`0fb9665f`), PUL.8 (`1209aa0a`), PUL.10 (`b0fa12c3`, `c8e8114d`), PUL.6 (`b2f5ad26`), PUL.5 (`6869f0bb`, `80e8f2dc`) y antes PUL.1-4, 7 y 9. Carlos da su veredicto visual al final y traerá detalles de Settings; "deja todo pulido".
+En vivo: `I18N_LANGS=es,de bun run ui:gate languages`. No recorre tareas en curso ni diálogos: ahí puede quedar algún texto en inglés.
+Cerrado 12-31: PUL.14.1 (nueve idiomas: `2d4b43c3`, `042a6652`, `7e88f8ee`), PUL.14 (`85ab4c98`), PUL.13 (`1954c6bd`, `fc130938`). Cerrado 12-30: PUL.12 (`d092ca3a`), PUL.11 (`0fb9665f`), PUL.8 (`1209aa0a`), PUL.10 (`b0fa12c3`, `c8e8114d`), PUL.6 (`b2f5ad26`), PUL.5 (`6869f0bb`, `80e8f2dc`) y antes PUL.1-4, 7 y 9. Carlos da su veredicto visual al final y traerá detalles de Settings; "deja todo pulido".
 **Obligatorio en todo cambio de interfaz, sin que Carlos lo repita: `docs/reference/ui-criterios.md`**; cada spec de UI lo enlaza y se captura cada vista en oscuro y claro.
 En el ERP trabajan otros agentes: desde OrchestOS no se toca. Intención: `PRODUCT.md`. WIN.31 y 32 (Undo, `src/chat/turn-checkpoints.ts`), sin probar en vivo en la Mac.
 - Nada nuevo hasta cerrar `PLAN.md` (12-16): solo entra lo que nace de un ítem en curso o una regresión; lo demás, a `IDEAS.md`.
