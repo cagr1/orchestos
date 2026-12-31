@@ -5,6 +5,7 @@ import { Columns2, Rows3, Space } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
 import { getGitChanges, getGitDiff } from '../../api/git'
+import { t } from '../../i18n'
 import { useDiffSettings } from '../../lib/diff-settings'
 import { codePalette, editorChrome, languageFor, useThemeMode } from './code-theme'
 import { diffIgnoringWhitespace } from './diff-whitespace'
@@ -242,25 +243,25 @@ export function DevDiffPanel({
     <section
       data-diff-view={view}
       data-dev-diff-panel
-      aria-label="Diff viewer"
+      aria-label={t('Diff viewer')}
       className="flex flex-col flex-1 min-w-0 overflow-hidden bg-app-surface"
     >
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-app px-3 py-2 text-xs">
         {path ? (
           <Tooltip content={path}>
-            <span className="truncate text-app-muted">{path} (diff)</span>
+            <span className="truncate text-app-muted">{t('{path} (diff)', { path })}</span>
           </Tooltip>
         ) : (
-          <span className="truncate text-app-muted">{path} (diff)</span>
+          <span className="truncate text-app-muted">{t('{path} (diff)', { path })}</span>
         )}
         <div className="flex items-center gap-1">
           <fieldset
-            aria-label="Diff view"
+            aria-label={t('Diff view')}
             className="min-w-0 flex rounded-control border border-app"
           >
             {(['unified', 'split'] as const).map((mode) => {
               const Icon = mode === 'unified' ? Rows3 : Columns2
-              const label = mode === 'unified' ? 'Unified' : 'Split'
+              const label = mode === 'unified' ? t('Unified') : t('Split')
               return label ? (
                 <Tooltip content={label} key={mode}>
                   <button
@@ -287,10 +288,10 @@ export function DevDiffPanel({
               )
             })}
           </fieldset>
-          <Tooltip content="Ignore whitespace">
+          <Tooltip content={t('Ignore whitespace')}>
             <button
               type="button"
-              aria-label="Ignore whitespace"
+              aria-label={t('Ignore whitespace')}
               aria-pressed={ignoreWhitespace}
               onClick={() => setIgnoreWhitespace((value) => !value)}
               className={`p-1 rounded-control ${ignoreWhitespace ? 'bg-app-surface text-app' : 'text-app-muted hover:text-app'}`}
@@ -304,17 +305,17 @@ export function DevDiffPanel({
             onClick={() => onOpenFile(path, { pin: true })}
             className="shrink-0 rounded-control px-2 py-1 text-app-muted hover:text-app hover:bg-app-surface disabled:opacity-50"
           >
-            Open file
+            {t('Open file')}
           </button>
         </div>
       </header>
       <div className="flex-1 min-h-0 overflow-auto font-mono text-xs leading-6 text-app-muted">
         {error ? (
           <p role="alert" className="p-3">
-            Could not read git changes
+            {t('Could not read git changes')}
           </p>
         ) : !result ? (
-          <p className="p-3">Loading…</p>
+          <p className="p-3">{t('Loading…')}</p>
         ) : fullFile ? (
           <FullFileDiff
             path={path}

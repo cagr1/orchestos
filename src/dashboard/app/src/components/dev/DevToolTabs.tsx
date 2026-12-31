@@ -10,19 +10,19 @@ import {
 } from 'lucide-react'
 import type { KeyboardEvent, Ref } from 'react'
 import { Tooltip, TooltipProvider } from '@/components/ui/tooltip'
+import { msg, t } from '../../i18n'
 import { PanelToggleIcon } from '../layout/ShellHeader'
 import { type DevLayout, type DevToolItem, isInspectorSection } from './dev-browser'
 
 const tools = [
-  { id: 'browser', Icon: Globe, en: 'Browser', es: 'Navegador' },
-  { id: 'terminal', Icon: SquareTerminal, en: 'Terminal', es: 'Terminal' },
-  { id: 'files', Icon: Folder, en: 'Files', es: 'Archivos' },
-  { id: 'diff', Icon: GitCompare, en: 'Diff', es: 'Diff' },
-  { id: 'history', Icon: History, en: 'History', es: 'Historial' },
+  { id: 'browser', Icon: Globe, label: msg('Browser') },
+  { id: 'terminal', Icon: SquareTerminal, label: msg('Terminal') },
+  { id: 'files', Icon: Folder, label: msg('Files') },
+  { id: 'diff', Icon: GitCompare, label: msg('Diff') },
+  { id: 'history', Icon: History, label: msg('History') },
 ] as const
 
 export function DevToolTabs({
-  language,
   selected,
   codeTools,
   layout,
@@ -35,7 +35,6 @@ export function DevToolTabs({
   onToggleSide,
   onTerminalBelow,
 }: {
-  language: 'en' | 'es'
   selected: DevToolItem | null
   codeTools: boolean
   layout: DevLayout
@@ -71,15 +70,9 @@ export function DevToolTabs({
   }
   const expanded = layout === 'browser'
   const LayoutIcon = expanded ? PanelsLeftRight : Maximize2
-  const layoutLabel = expanded
-    ? language === 'es'
-      ? 'Vista dividida'
-      : 'Split layout'
-    : language === 'es'
-      ? 'Ampliar'
-      : 'Expand'
-  const sideLabel = language === 'es' ? 'Mostrar u ocultar panel derecho' : 'Toggle right panel'
-  const belowLabel = language === 'es' ? 'Pasar abajo' : 'Move to bottom'
+  const layoutLabel = expanded ? t('Split layout') : t('Expand')
+  const sideLabel = t('Toggle right panel')
+  const belowLabel = t('Move to bottom')
   const actionClass =
     'grid size-[30px] shrink-0 place-items-center rounded-control text-app-muted hover:bg-app-hover hover:text-app'
 
@@ -92,20 +85,16 @@ export function DevToolTabs({
         {selected === 'browser' && (
           <div ref={tabsSlotRef} className="flex h-full min-w-0 flex-1 items-center" />
         )}
-        <div
-          role="tablist"
-          aria-label={language === 'es' ? 'Herramientas de Dev' : 'Dev tools'}
-          className="flex shrink-0 items-center"
-        >
-          {tabs.map(({ id, Icon, en, es }) => (
-            <Tooltip key={id} content={language === 'es' ? es : en} delayDuration={400}>
+        <div role="tablist" aria-label={t('Dev tools')} className="flex shrink-0 items-center">
+          {tabs.map(({ id, Icon, label }) => (
+            <Tooltip key={id} content={t(label)} delayDuration={400}>
               <button
                 id={`dev-tool-tab-${id}`}
                 type="button"
                 {...(isSwitch(id)
                   ? { 'aria-pressed': !!terminalBelow }
                   : { role: 'tab', 'aria-selected': selected === id })}
-                aria-label={language === 'es' ? es : en}
+                aria-label={t(label)}
                 aria-controls={`dev-tool-panel-${isInspectorSection(id) ? 'files' : id}`}
                 tabIndex={isSwitch(id) || id === (selected ?? 'browser') ? 0 : -1}
                 data-preview-toggle={id === 'browser' ? '' : undefined}

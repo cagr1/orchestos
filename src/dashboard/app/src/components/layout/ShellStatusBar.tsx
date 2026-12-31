@@ -2,6 +2,7 @@ import { RefreshCw } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
+import { getLanguage, t } from '../../i18n'
 import type { SessionStatus } from '../../types/orchestos'
 import { ProviderLogo } from '../common/ProviderLogos'
 import { CliUpdatesEntry } from './CliUpdatesEntry'
@@ -49,12 +50,12 @@ export function formatReset(epochSeconds: number | null): string | undefined {
   if (epochSeconds === null || epochSeconds * 1000 <= Date.now()) return undefined
   const date = new Date(epochSeconds * 1000)
   const hours = (epochSeconds * 1000 - Date.now()) / 3_600_000
-  const format = new Intl.DateTimeFormat(undefined, {
+  const format = new Intl.DateTimeFormat(getLanguage(), {
     ...(hours > 24 ? { weekday: 'short', month: 'short', day: 'numeric' } : {}),
     hour: 'numeric',
     minute: 'numeric',
   })
-  return `resets ${format.format(date)}`
+  return t('resets {date}', { date: format.format(date) })
 }
 
 export function formatCountdown(epochSeconds: number | null): string | undefined {
@@ -73,7 +74,9 @@ export function formatCountdown(epochSeconds: number | null): string | undefined
 export function formatCreditExpiry(epochSeconds: number | null): string | undefined {
   if (epochSeconds === null) return undefined
   const hours = Math.max(0, (epochSeconds - Date.now() / 1000) / 3600)
-  return `expires in ${hours >= 24 ? `${Math.floor(hours / 24)}d` : `${Math.ceil(hours)}h`}`
+  return t('expires in {time}', {
+    time: hours >= 24 ? `${Math.floor(hours / 24)}d` : `${Math.ceil(hours)}h`,
+  })
 }
 
 export function mapQuotas(status: SessionStatus | null): CliQuotaInfo[] {
@@ -114,8 +117,8 @@ export function mapQuotas(status: SessionStatus | null): CliQuotaInfo[] {
         resetCredits: cli.id === 'codex' ? cli.rateLimits?.resetCredits : undefined,
         missingData: staleWindow
           ? Number.isFinite(observedAt)
-            ? `no data since ${age}`
-            : 'no data, date unknown'
+            ? t('no data since {age}', { age })
+            : t('no data, date unknown')
           : undefined,
       }
     })
@@ -214,7 +217,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
 
           return (
             <Tooltip
-              content={`${cli.name}: ${hasData ? `${pct}% ${cli.quota5h === null ? 'weekly' : '5-hour'} quota used` : (cli.missingData ?? 'No quota limits reported')}${hasData && cli.missingData ? ` · ${cli.missingData}` : ''}`}
+              content={`${cli.name}: ${hasData ? (cli.quota5h === null ? t('{pct}% weekly quota used', { pct: String(pct) }) : t('{pct}% 5-hour quota used', { pct: String(pct) })) : (cli.missingData ?? t('No quota limits reported'))}${hasData && cli.missingData ? ` · ${cli.missingData}` : ''}`}
               key={cli.id}
             >
               <button
@@ -241,7 +244,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
                   className={`text-[11px] ${quotaText(tone, 'text-app-muted')}`}
                   data-quota-tone={tone}
                 >
-                  {hasData ? `${pct}% used` : '—'}
+                  {hasData ? t('{pct}% used', { pct }) : '—'}
                 </span>
                 {cli.countdown5h && (
                   <span className="text-[11px] text-app-muted"> {cli.countdown5h}</span>
@@ -252,7 +255,10 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
         })}
         {usage.map((cli) => (
           <Tooltip
-            content={`${cli.name}: ${cli.tokens5h.toLocaleString('en-US')} tokens in the last 5 hours`}
+            content={t('{name}: {tokens} tokens in the last 5 hours', {
+              name: cli.name,
+              tokens: cli.tokens5h.toLocaleString(getLanguage()),
+            })}
             key={cli.id}
           >
             <span
@@ -265,13 +271,13 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
           </Tooltip>
         ))}
         {quotas.length > 0 && onRefresh && (
-          <Tooltip content="Refresh usage">
+          <Tooltip content={t('Refresh usage')}>
             <button
               type="button"
               onClick={onRefresh}
               disabled={refreshing}
               className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-surface/60 transition-colors disabled:opacity-50"
-              aria-label="Refresh usage"
+              aria-label={t('Refresh usage')}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             </button>
@@ -310,13 +316,13 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
               {activeCli.quota5h !== null && (
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-app-muted">5-hour</span>
+                    <span className="text-app-muted">{t('5-hour')}</span>
                     <div className="flex items-center gap-1.5 font-mono text-[11px]">
                       <span
                         className={`font-semibold ${quotaText(fiveHourTone, 'text-app')}`}
                         data-quota-tone={fiveHourTone}
                       >
-                        {Math.round(100 - activeCli.quota5h)}% used
+                        {t('{pct}% used', { pct: Math.round(100 - activeCli.quota5h) })}
                       </span>
                       <span className="text-app-muted">·</span>
                       <span className="text-app-muted text-[10px]">{activeCli.reset5h}</span>
@@ -336,13 +342,13 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
               {activeCli.quotaWeekly !== null && (
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-app-muted">Weekly</span>
+                    <span className="text-app-muted">{t('Weekly')}</span>
                     <div className="flex items-center gap-1.5 font-mono text-[11px]">
                       <span
                         className={`font-semibold ${quotaText(weeklyTone, 'text-app')}`}
                         data-quota-tone={weeklyTone}
                       >
-                        {Math.round(100 - activeCli.quotaWeekly)}% used
+                        {t('{pct}% used', { pct: Math.round(100 - activeCli.quotaWeekly) })}
                       </span>
                       <span className="text-app-muted">·</span>
                       <span className="text-app-muted text-[10px]">{activeCli.resetWeekly}</span>
@@ -359,7 +365,7 @@ export const ShellStatusBar: React.FC<ShellStatusBarProps> = ({
               )}
               {(activeCli.resetCredits?.available ?? 0) > 0 && (
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-app-muted">Reset credits</span>
+                  <span className="text-app-muted">{t('Reset credits')}</span>
                   <div className="flex items-center gap-1.5 font-mono text-[11px]">
                     <span className="font-semibold text-app">
                       {activeCli.resetCredits?.available}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { cloneLocation, cloneProject } from '../../api/projects'
+import { t } from '../../i18n'
 import type { ProjectItem } from '../../types/orchestos'
 
 export function CloneProjectDialog({
@@ -43,7 +44,7 @@ export function CloneProjectDialog({
   return (
     <dialog
       ref={dialogRef}
-      aria-label="Clone from URL"
+      aria-label={t('Clone from URL')}
       onCancel={(event) => {
         event.preventDefault()
         if (!busy && !choosing) onClose()
@@ -63,11 +64,11 @@ export function CloneProjectDialog({
         }}
         className="space-y-4"
       >
-        <h2 className="text-sm font-semibold">Clone from URL</h2>
-        <p className="text-app-muted">Enter the Git URL and choose where to clone it.</p>
+        <h2 className="text-sm font-semibold">{t('Clone from URL')}</h2>
+        <p className="text-app-muted">{t('Enter the Git URL and choose where to clone it.')}</p>
         <label className="block space-y-1">
           {' '}
-          <span>Git URL</span>
+          <span>{t('Git URL')}</span>
           <input
             autoFocus
             required
@@ -79,7 +80,7 @@ export function CloneProjectDialog({
         </label>
         <div className="flex items-end gap-2">
           <label className="block flex-1 min-w-0 space-y-1">
-            <span>Clone location</span>
+            <span>{t('Clone location')}</span>
             <input
               required
               value={parentDir}
@@ -103,10 +104,10 @@ export function CloneProjectDialog({
                 .finally(() => setChoosing(false))
             }}
           >
-            Choose folder
+            {t('Choose folder')}
           </button>
         </div>
-        <p role="note" className="break-all text-app-muted" aria-label="Clone destination">
+        <p role="note" className="break-all text-app-muted" aria-label={t('Clone destination')}>
           {parentDir.replace(/\/$/, '')}/{name}
         </p>
         {error && (
@@ -121,14 +122,14 @@ export function CloneProjectDialog({
             onClick={onClose}
             className="rounded-control border border-app px-3 py-2"
           >
-            Cancel
+            {t('Cancel')}
           </button>
           <button
             type="submit"
             disabled={busy || choosing || !url.trim() || !parentDir.trim()}
             className="rounded-control bg-app-accent px-3 py-2 text-app-bg disabled:opacity-50"
           >
-            {busy ? 'Cloning...' : 'Clone'}
+            {busy ? t('Cloning...') : t('Clone')}
           </button>
         </div>
       </form>

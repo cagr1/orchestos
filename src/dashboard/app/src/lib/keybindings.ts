@@ -1,3 +1,4 @@
+import { msg } from '../i18n'
 import { useSyncExternalStore } from 'react'
 
 /** Global commands shared by App, the palette and Settings. Input keys stay local. */
@@ -90,30 +91,37 @@ function command<const Id extends string>(
   }
 }
 
+const APP = msg('App') as 'App'
+const SETTINGS = msg('Settings') as 'Settings'
+const DEV = msg('Dev') as 'Dev'
+const TURN = msg('Turn running') as 'Turn running'
+
+export const KEYBINDING_GROUPS = [APP, DEV, SETTINGS, TURN]
+
 export const KEYBINDINGS = [
-  command('zoom-in', 'Zoom in', chord('Equal', { primary: true }), 'App'),
-  command('zoom-out', 'Zoom out', chord('Minus', { primary: true }), 'App'),
-  command('zoom-reset', 'Reset zoom', chord('Digit0', { primary: true }), 'App'),
-  command('command-palette', 'Command palette', chord('KeyK', { primary: true }), 'App'),
-  command('settings-search', 'Search settings', chord('KeyK', { primary: true }), 'Settings'),
-  command('go-to-file', 'Go to file', chord('KeyP', { primary: true }), 'App'),
-  command('open-settings', 'Open settings', chord('Comma', { primary: true }), 'App'),
-  command('mode-chat', 'Switch to Chat', chord('Digit1', { alt: true }), 'App'),
-  command('mode-dev', 'Switch to Dev', chord('Digit2', { alt: true }), 'App'),
-  command('new-chat', 'New chat', chord('KeyN', { alt: true }), 'App'),
-  command('toggle-sidebar', 'Toggle sidebar', chord('KeyB', { primary: true }), 'App'),
+  command('zoom-in', msg('Zoom in'), chord('Equal', { primary: true }), APP),
+  command('zoom-out', msg('Zoom out'), chord('Minus', { primary: true }), APP),
+  command('zoom-reset', msg('Reset zoom'), chord('Digit0', { primary: true }), APP),
+  command('command-palette', msg('Command palette'), chord('KeyK', { primary: true }), APP),
+  command('settings-search', msg('Search settings'), chord('KeyK', { primary: true }), SETTINGS),
+  command('go-to-file', msg('Go to file'), chord('KeyP', { primary: true }), APP),
+  command('open-settings', msg('Open settings'), chord('Comma', { primary: true }), APP),
+  command('mode-chat', msg('Switch to Chat'), chord('Digit1', { alt: true }), APP),
+  command('mode-dev', msg('Switch to Dev'), chord('Digit2', { alt: true }), APP),
+  command('new-chat', msg('New chat'), chord('KeyN', { alt: true }), APP),
+  command('toggle-sidebar', msg('Toggle sidebar'), chord('KeyB', { primary: true }), APP),
   command(
     'toggle-right-panel',
-    'Toggle right panel',
+    msg('Toggle right panel'),
     chord('KeyB', { primary: true, alt: true }),
-    'App',
+    APP,
   ),
-  command('select-element', 'Select element', chord('KeyS', { primary: true, shift: true }), 'Dev'),
-  command('new-terminal', 'New terminal', chord('Backquote', { ctrl: true }), 'Dev'),
-  command('close-tab', 'Close tab', chord('KeyW', { alt: true }), 'Dev'),
-  command('next-tab', 'Next tab', chord('BracketRight', { alt: true }), 'Dev'),
-  command('previous-tab', 'Previous tab', chord('BracketLeft', { alt: true }), 'Dev'),
-  command('stop-turn', 'Stop', chord('Escape'), 'Turn running'),
+  command('select-element', msg('Select element'), chord('KeyS', { primary: true, shift: true }), DEV),
+  command('new-terminal', msg('New terminal'), chord('Backquote', { ctrl: true }), DEV),
+  command('close-tab', msg('Close tab'), chord('KeyW', { alt: true }), DEV),
+  command('next-tab', msg('Next tab'), chord('BracketRight', { alt: true }), DEV),
+  command('previous-tab', msg('Previous tab'), chord('BracketLeft', { alt: true }), DEV),
+  command('stop-turn', msg('Stop'), chord('Escape'), TURN),
 ] as const
 
 export type CommandId = (typeof KEYBINDINGS)[number]['id']
@@ -228,13 +236,13 @@ export function validateChord(id: CommandId, value: Chord): Validation {
     !(value.code === 'Escape' && id === 'stop-turn') &&
     !/^F([1-9]|1[0-2])$/.test(value.code)
   ) {
-    return { error: 'Add a modifier' }
+    return { error: msg('Add a modifier') as 'Add a modifier' }
   }
   if (
     (value.primary || (!isMacPlatform() && value.ctrl)) &&
     /^(Key[WTNQRL]|Digit[1-9]|Tab)$/.test(value.code)
   ) {
-    return { error: 'Reserved by the browser' }
+    return { error: msg('Reserved by the browser') as 'Reserved by the browser' }
   }
   const current = KEYBINDINGS.find((entry) => entry.id === id)!
   const conflict = KEYBINDINGS.find((other) => {

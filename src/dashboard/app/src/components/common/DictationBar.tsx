@@ -2,6 +2,7 @@ import { Check, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion'
+import { msg, t } from '../../i18n'
 import { amplitude, formatClock, smoothLevel } from '../../lib/dictation-audio'
 import type { Dictation, DictationState } from '../../lib/use-dictation'
 
@@ -113,7 +114,7 @@ function Clock({ startedAt }: { startedAt: number }) {
   )
 }
 
-const MISSING = { engine: 'Engine', model: 'Model' }
+const MISSING = { engine: msg('Engine'), model: msg('Model') }
 
 export function DictationBar({
   dictation,
@@ -127,7 +128,7 @@ export function DictationBar({
   const dismiss = (
     <button
       type="button"
-      aria-label="Cancel dictation"
+      aria-label={t('Cancel dictation')}
       onClick={dictation.cancel}
       className={iconButton}
     >
@@ -140,7 +141,7 @@ export function DictationBar({
         {state.status === 'listening' && (
           <>
             <span role="status" className="text-app">
-              Listening
+              {t('Listening')}
             </span>
             <Clock startedAt={state.startedAt} />
             <div className="order-last flex basis-full items-center @md:order-none @md:basis-0 @md:grow">
@@ -150,7 +151,7 @@ export function DictationBar({
               {dismiss}
               <button
                 type="button"
-                aria-label="Confirm dictation"
+                aria-label={t('Confirm dictation')}
                 onClick={() => void dictation.confirm()}
                 className={iconButton}
               >
@@ -162,7 +163,7 @@ export function DictationBar({
         {state.status === 'transcribing' && (
           <>
             <span role="status" className="flex-1 text-app-muted">
-              Transcribing
+              {t('Transcribing')}
             </span>
             {dismiss}
           </>
@@ -170,26 +171,26 @@ export function DictationBar({
         {state.status === 'error' && (
           <>
             <span role="alert" className="flex-1 text-app-error">
-              {state.message}
+              {t(state.message)}
             </span>
             <Button variant="ghost" size="sm" onClick={() => void dictation.start()}>
-              Retry
+              {t('Retry')}
             </Button>
             {dismiss}
           </>
         )}
         {state.status === 'setup' && (
           <>
-            <span className="text-app">Setup</span>
+            <span className="text-app">{t('Setup')}</span>
             <span
               role="status"
               className="flex-1 text-app-muted"
               title={state.info.install.message}
             >
               {state.info.install.state === 'running'
-                ? 'Installing'
+                ? t('Installing')
                 : state.info.install.state === 'failed'
-                  ? 'Install failed'
+                  ? t('Install failed')
                   : state.info.missing.map((item) => MISSING[item]).join(', ')}
             </span>
             {state.info.canInstall ? (
@@ -199,7 +200,7 @@ export function DictationBar({
                 disabled={state.info.install.state === 'running'}
                 onClick={() => void dictation.install()}
               >
-                Install
+                {t('Install')}
               </Button>
             ) : (
               <span className="font-mono text-app">{state.info.requirement}</span>

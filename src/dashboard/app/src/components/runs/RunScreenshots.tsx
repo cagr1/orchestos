@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { t } from '../../i18n'
 import type { RunItem } from '../../types/orchestos'
 
 // Un <img src> no lleva el token del dashboard; la captura se pide con fetch y se muestra como blob.
@@ -37,7 +38,7 @@ function RunScreenshot({ name, url }: { name: string; url: string }) {
     <>
       <button
         type="button"
-        aria-label={`Open ${name}`}
+        aria-label={t('Open {name}', { name })}
         onClick={() => setOpen(true)}
         className="cursor-zoom-in rounded-control"
       >
@@ -58,7 +59,7 @@ function RunScreenshot({ name, url }: { name: string; url: string }) {
         >
           <button
             type="button"
-            aria-label="Close"
+            aria-label={t('Close')}
             onClick={() => dialog.current?.close()}
             className="block cursor-zoom-out"
           >

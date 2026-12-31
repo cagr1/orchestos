@@ -1174,7 +1174,7 @@ async function handleApiChat(
   const assignmentModel = body.model || localFallbackModel
   const cliAdapter = cliChatAdapterFor(chatAgent)
   if (chatAgent && chatAgent !== 'api' && chatAgent !== 'local' && !cliAdapter?.chat)
-    return errorResponse(cliAdapter?.reason ?? 'chat no soportado', 400)
+    return errorResponse(cliAdapter?.reason ?? 'Unsupported chat', 400)
   const chatAssignment = assignmentAgent
     ? assignmentModel
       ? {

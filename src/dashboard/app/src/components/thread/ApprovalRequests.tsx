@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { type PendingApproval, resolveRunApproval } from '@/api/runs'
 import { Button } from '@/components/ui/button'
 import type { FileDiffEntry } from '@/types/orchestos'
+import { t } from '../../i18n'
 import { createApprovalAnswers } from './approvalAnswers'
 import { approvalBlocks, taskWorktreeRelativePath } from './taskCards'
 
@@ -46,7 +47,7 @@ export function ApprovalRequests({
     () =>
       createApprovalAnswers(
         async (id, decision) => {
-          if (!runId || !projectId) throw new Error('Missing approval run or project')
+          if (!runId || !projectId) throw new Error(t('Missing approval run or project'))
           await resolveRunApproval(runId, projectId, id, decision)
         },
         () => refresh((version) => version + 1),
@@ -101,7 +102,7 @@ export function ApprovalRequests({
               disabled={approvalAnswers.disabled(request.approvalId)}
               onClick={() => void approvalAnswers.submit(request.approvalId, 'approve')}
             >
-              Approve
+              {t('Approve')}
             </Button>
             <Button
               variant="secondary"
@@ -109,7 +110,7 @@ export function ApprovalRequests({
               disabled={approvalAnswers.disabled(request.approvalId)}
               onClick={() => void approvalAnswers.submit(request.approvalId, 'reject')}
             >
-              Reject
+              {t('Reject')}
             </Button>
             {allowAlways && (
               <Button
@@ -117,7 +118,7 @@ export function ApprovalRequests({
                 disabled={approvalAnswers.disabled(request.approvalId)}
                 onClick={() => void approvalAnswers.submit(request.approvalId, 'approve-always')}
               >
-                Always approve in this task
+                {t('Always approve in this task')}
               </Button>
             )}
           </div>

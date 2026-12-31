@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+import { serverError } from '../i18n/server-messages'
 import type { FileNode } from '../types/orchestos'
 
 interface ExplorerEntry {
@@ -29,7 +31,7 @@ async function request<T>(path: string, projectId: string, signal?: AbortSignal)
     // USO.56: el motivo del servidor y la ruta, no solo el código.
     const body = (await response.json().catch(() => null)) as { error?: string } | null
     throw Object.assign(
-      new Error(`${body?.error || 'Request failed'} (${response.status} ${path.split('?')[0]})`),
+      new Error(`${body?.error || t('Request failed')} (${response.status} ${path.split('?')[0]})`),
       { status: response.status },
     )
   }
@@ -47,7 +49,7 @@ export async function getExplorerTree(
     signal,
   ).catch((error) => {
     if (!path && (error?.status === 404 || error?.status === 410)) {
-      throw Object.assign(new Error('Folder not found'), { status: error.status })
+      throw Object.assign(new Error(t('Folder not found')), { status: error.status })
     }
     throw error
   })
@@ -103,7 +105,7 @@ export async function saveExplorerFile(
   const data = await response.json()
   if (response.status === 409)
     return { conflict: true, mtimeMs: data.mtimeMs, content: data.content }
-  if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`)
+  if (!response.ok) throw new Error(serverError(data.error, response.status))
   return { conflict: false, path: data.path, mtimeMs: data.mtimeMs }
 }
 

@@ -35,6 +35,7 @@ import {
 import { findExplorerFiles } from '../../api/explorer'
 import { getLocalProvider } from '../../api/settings'
 import { useLocalProviderOnFocus } from '../../hooks/useLocalProviderOnFocus'
+import { msg, t } from '../../i18n'
 import {
   type ComposerMessageContext,
   cancelQueuedChatMessage,
@@ -94,7 +95,7 @@ const CLIS: CliConfig[] = [
   { id: 'local', name: 'Local (Ollama)', defaultModel: '', models: [], efforts: [] },
 ]
 
-export const LOCAL_UNAVAILABLE = 'Ollama is not running or has no models. Start it and reload.'
+export const LOCAL_UNAVAILABLE = msg('Ollama is not running or has no models. Start it and reload.')
 
 /**
  * WIN.13: the local agent offers the Ollama models the backend detects (`ollama/<name>`). Without models the
@@ -150,17 +151,17 @@ export const APPROVAL_MODES: {
 }[] = [
   {
     value: 'supervised',
-    label: 'Supervised',
-    description: 'Asks before every edit and command',
+    label: msg('Supervised'),
+    description: msg('Asks before every edit and command'),
     icon: Hand,
   },
   {
     value: 'auto-edit',
-    label: 'Auto-edit',
-    description: 'Edits and runs commands; asks before publishing',
+    label: msg('Auto-edit'),
+    description: msg('Edits and runs commands; asks before publishing'),
     icon: PenLine,
   },
-  { value: 'full', label: 'Full access', description: 'Runs without asking', icon: Zap },
+  { value: 'full', label: msg('Full access'), description: msg('Runs without asking'), icon: Zap },
 ]
 export function readApprovalMode(storage?: Pick<Storage, 'getItem'>): ApprovalMode {
   try {
@@ -231,9 +232,9 @@ interface SlashCommand {
 export function commandSourceLabel(command: Pick<CliCommand, 'source' | 'plugin'>): string {
   switch (command.source) {
     case 'custom':
-      return 'Custom command'
+      return t('Custom command')
     case 'skill':
-      return 'Skill'
+      return t('Skill')
     case 'plugin':
       return command.plugin ?? ''
     default:
@@ -242,11 +243,11 @@ export function commandSourceLabel(command: Pick<CliCommand, 'source' | 'plugin'
 }
 
 const SLASH_COMMANDS: SlashCommand[] = [
-  { cmd: '/cut', label: 'Wrap up: hand off, commit and push', source: 'builtin' },
-  { cmd: '/rename', label: 'Rename this conversation', source: 'builtin' },
-  { cmd: '/usage', label: 'Open CLI usage', source: 'builtin' },
-  { cmd: '/model', label: 'Choose model', source: 'builtin' },
-  { cmd: '/archive', label: 'Archive this conversation', source: 'builtin' },
+  { cmd: '/cut', label: msg('Wrap up: hand off, commit and push'), source: 'builtin' },
+  { cmd: '/rename', label: msg('Rename this conversation'), source: 'builtin' },
+  { cmd: '/usage', label: msg('Open CLI usage'), source: 'builtin' },
+  { cmd: '/model', label: msg('Choose model'), source: 'builtin' },
+  { cmd: '/archive', label: msg('Archive this conversation'), source: 'builtin' },
 ]
 
 export function slashCommandGroups(
@@ -316,7 +317,6 @@ export async function sendComposerCliCommand(
   execute = runCliCommand,
   onComplete?: (message: string) => void,
   mode: 'chat' | 'dev' = 'dev',
-  language: 'en' | 'es' = 'en',
 ): Promise<boolean> {
   const name = content.split(/\s+/)[0]?.slice(1)
   const command = commands.find(
@@ -325,17 +325,13 @@ export async function sendComposerCliCommand(
   if (!content.startsWith('/') || !command) return false
   if (mode === 'chat') {
     if (command.cli === 'codex' && command.source === 'skill') return false
-    onComplete?.(
-      language === 'es'
-        ? 'Los comandos del CLI se usan en Dev'
-        : 'CLI commands are available in Dev',
-    )
+    onComplete?.(t('CLI commands are available in Dev'))
     return true
   }
   if (command.kind !== 'rpc') return false
-  if (!sessionId) throw new Error('No Codex thread. Start a conversation first.')
+  if (!sessionId) throw new Error(t('No Codex thread. Start a conversation first.'))
   await execute(sessionId, command.name, projectId)
-  onComplete?.(language === 'es' ? 'Conversación compactada' : 'Conversation compacted')
+  onComplete?.(t('Conversation compacted'))
   return true
 }
 
@@ -349,7 +345,6 @@ export function ComposerCommandStatus({ message }: { message: string | null }) {
 
 export interface AgentComposerProps {
   mode?: 'chat' | 'dev'
-  language?: 'en' | 'es'
   onSendMessage: (
     content: string,
     attachments?: ChatAttachment[],
@@ -390,7 +385,6 @@ const subscribeDraftAttachments = (listener: () => void) => {
 export const AgentComposer: React.FC<AgentComposerProps> = ({
   onSendMessage,
   mode = 'chat',
-  language = 'en',
   shellMode = false,
   hasProject = false,
   projectId,
@@ -865,7 +859,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
   // Derivado, no guardado: el aviso se va solo al quitar un archivo o la selección.
   const limitError =
     limitBlocked && overAttachmentLimit(attachments, sendContext?.attachmentCount ?? 0)
-      ? `Up to ${MAX_CHAT_ATTACHMENTS} attachments per message`
+      ? t('Up to {max} attachments per message', { max: MAX_CHAT_ATTACHMENTS })
       : null
   const shownAttachError = attachError ?? limitError
   useEffect(() => {
@@ -894,7 +888,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
     if (content.startsWith('/')) {
       const [command, ...argument] = content.split(/\s+/)
       if (command === '/cut' && mode === 'chat') {
-        setAttachError('/cut is available in Dev')
+        setAttachError(t('/cut is available in Dev'))
         return
       }
       if (command !== '/cut' && SLASH_COMMANDS.some((item) => item.cmd === command)) {
@@ -937,7 +931,6 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
             (message) =>
               setCommandStatus({ message, sessionId: contextSessionId, cli: activeCli, projectId }),
             mode,
-            language,
           )
         ) {
           setInputText('')
@@ -994,7 +987,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
         try {
           const prepared = await message.context.prepare()
           if (attachments.length + prepared.files.length > MAX_CHAT_ATTACHMENTS)
-            throw new Error(`Up to ${MAX_CHAT_ATTACHMENTS} attachments per message`)
+            throw new Error(t('Up to {max} attachments per message', { max: MAX_CHAT_ATTACHMENTS }))
           for (const file of prepared.files) {
             const { fileId } = await uploadChatFile(file)
             attachments.push({ ...attachmentFromFile(file), status: 'ready', fileId })
@@ -1082,7 +1075,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
         if (controller.signal.aborted) return
         patchAttachment(att.id, {
           status: 'error',
-          error: error instanceof Error ? error.message : 'Upload failed',
+          error: error instanceof Error ? error.message : msg('Upload failed'),
         })
       })
       .finally(() => {
@@ -1100,7 +1093,10 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
     const accepted = files.slice(0, room)
     setAttachError(
       files.length > accepted.length
-        ? `Up to ${MAX_CHAT_ATTACHMENTS} attachments per message; ${files.length - accepted.length} not added.`
+        ? t('Up to {max} attachments per message; {count} not added.', {
+            max: MAX_CHAT_ATTACHMENTS,
+            count: files.length - accepted.length,
+          })
         : null,
     )
     const entries = accepted.map(attachmentFromFile)
@@ -1189,9 +1185,9 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
           role="status"
           className="mb-2 rounded-card border border-app bg-app-surface p-4 space-y-3"
         >
-          <p className="text-xs text-app-muted">The last turn was interrupted.</p>
+          <p className="text-xs text-app-muted">{t('The last turn was interrupted.')}</p>
           {interrupted.hasAttachments && interrupted.userContent !== null && (
-            <p className="text-xs text-app-muted">Attach the files again before sending.</p>
+            <p className="text-xs text-app-muted">{t('Attach the files again before sending.')}</p>
           )}
           {interrupted.userContent !== null && (
             <Button
@@ -1222,7 +1218,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                 }
               }}
             >
-              {interrupted.hasAttachments ? 'Restore message' : 'Resume'}
+              {interrupted.hasAttachments ? t('Restore message') : t('Resume')}
             </Button>
           )}
         </div>
@@ -1232,10 +1228,10 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
           data-pending-message
           className="flex items-center gap-2 mb-2 px-3 py-2 rounded-control bg-app-surface border border-app text-xs text-app-muted"
         >
-          <span className="flex-1">Pending</span>
+          <span className="flex-1">{t('Pending')}</span>
           <button
             type="button"
-            aria-label="Cancel pending send"
+            aria-label={t('Cancel pending send')}
             className="p-1 rounded-control hover:bg-app-elevated hover:text-app"
             onClick={() => setSendPending(null)}
           >
@@ -1249,7 +1245,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
           data-queued-message
           className="flex items-center gap-2 mb-2 px-3 py-2 rounded-control bg-app-surface border border-app text-xs text-app-muted"
         >
-          <span>{message.failed ? 'Failed' : 'Queued'}</span>
+          <span>{message.failed ? t('Failed') : t('Queued')}</span>
           <div className="min-w-0 flex-1">
             <div className="truncate">
               {message.content ||
@@ -1265,12 +1261,12 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
               className="p-1 rounded-control hover:bg-app-elevated hover:text-app"
               onClick={() => retryQueuedChatMessage(queueThread, message.id)}
             >
-              Retry
+              {t('Retry')}
             </button>
           )}
           <button
             type="button"
-            aria-label="Remove queued message"
+            aria-label={t('Remove queued message')}
             className="p-1 rounded-control hover:bg-app-elevated hover:text-app"
             onClick={() => cancelQueuedChatMessage(queueThread, message.id)}
           >
@@ -1281,11 +1277,11 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
       {referenceToken && projectId && (
         <div
           role="listbox"
-          aria-label="Project files"
+          aria-label={t('Project files')}
           className="absolute left-3 bottom-full mb-2 w-80 max-h-64 overflow-y-auto rounded-card bg-app-surface border border-app shadow-2xl p-1 text-xs space-y-0.5 z-50 animate-in fade-in duration-100"
         >
           <div className="px-2 py-1 text-[10px] font-mono text-app-muted uppercase tracking-wider border-b border-app/60">
-            Files
+            {t('Files')}
           </div>
           {referenceFiles.map((path, index) => (
             <button
@@ -1303,10 +1299,10 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
           {!referenceFiles.length && (
             <div role="status" className="px-2.5 py-1.5 text-app-muted">
               {referenceError
-                ? 'Unable to load files'
+                ? t('Unable to load files')
                 : referenceLoading
-                  ? 'Searching files…'
-                  : 'No matching files'}
+                  ? t('Searching files…')
+                  : t('No matching files')}
             </div>
           )}
         </div>
@@ -1321,7 +1317,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
               </div>
               {group.loading && (
                 <div role="status" className="px-2.5 py-1.5 text-app-muted">
-                  Loading…
+                  {t('Loading…')}
                 </div>
               )}
               {group.commands.map((item) => (
@@ -1363,7 +1359,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
         <div
           ref={dropdownRef}
           role="dialog"
-          aria-label="Model selector"
+          aria-label={t('Model selector')}
           className={cn(
             MENU_SURFACE,
             'absolute left-10 bottom-12 w-72 max-h-[55vh] overflow-hidden z-50 animate-in fade-in duration-100 select-none',
@@ -1392,11 +1388,11 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
           <div>
             <div className="min-w-0 space-y-1 px-2">
               <div className="text-[10px] font-mono uppercase tracking-wider text-app-muted mb-1.5">
-                Model
+                {t('Model')}
               </div>
               <div className="max-h-[40vh] overflow-y-auto space-y-0.5 -mx-2">
                 {filteredModels.length === 0 ? (
-                  <div className="px-2 py-2 text-app-muted">No models match</div>
+                  <div className="px-2 py-2 text-app-muted">{t('No models match')}</div>
                 ) : (
                   filteredModels.map((m, index) => {
                     const isSelected = m.id === effectiveSelectedModel
@@ -1514,7 +1510,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
       >
         {dragging && (
           <div className="pb-2 text-[11px] font-mono text-app-accent" role="status">
-            Drop files to attach
+            {t('Drop files to attach')}
           </div>
         )}
         {/* Attachments list */}
@@ -1522,7 +1518,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
           <div className="flex flex-wrap gap-2 pb-2">
             {attachments.map((att) =>
               (att.error ?? att.name) ? (
-                <Tooltip content={att.error ?? att.name} key={att.id}>
+                <Tooltip content={att.error ? t(att.error) : att.name} key={att.id}>
                   <div
                     data-attachment-name={att.name}
                     data-attachment-status={att.status}
@@ -1544,7 +1540,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                     <div className="min-w-0 flex flex-col text-[11px] font-mono">
                       <span className="text-app truncate">{att.name}</span>
                       {att.status === 'error' && (
-                        <span className="text-app-error truncate">{att.error}</span>
+                        <span className="text-app-error truncate">{t(att.error)}</span>
                       )}
                     </div>
                     {att.status === 'error' && (
@@ -1552,7 +1548,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                         type="button"
                         onClick={() => retryAttachment(att.id)}
                         className="text-app-muted hover:text-app"
-                        aria-label="Retry upload"
+                        aria-label={t('Retry upload')}
                       >
                         <RotateCw className="w-3 h-3" />
                       </button>
@@ -1561,7 +1557,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                       type="button"
                       onClick={() => removeAttachment(att.id)}
                       className="text-app-muted hover:text-app"
-                      aria-label="Remove attachment"
+                      aria-label={t('Remove attachment')}
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -1590,7 +1586,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                   <div className="min-w-0 flex flex-col text-[11px] font-mono">
                     <span className="text-app truncate">{att.name}</span>
                     {att.status === 'error' && (
-                      <span className="text-app-error truncate">{att.error}</span>
+                      <span className="text-app-error truncate">{t(att.error)}</span>
                     )}
                   </div>
                   {att.status === 'error' && (
@@ -1598,7 +1594,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                       type="button"
                       onClick={() => retryAttachment(att.id)}
                       className="text-app-muted hover:text-app"
-                      aria-label="Retry upload"
+                      aria-label={t('Retry upload')}
                     >
                       <RotateCw className="w-3 h-3" />
                     </button>
@@ -1607,7 +1603,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                     type="button"
                     onClick={() => removeAttachment(att.id)}
                     className="text-app-muted hover:text-app"
-                    aria-label="Remove attachment"
+                    aria-label={t('Remove attachment')}
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -1629,7 +1625,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
           {isShellMode && (
             <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-control bg-app-bg border border-app text-[11px] font-mono text-amber-400 select-none flex-shrink-0 mt-0.5">
               <Terminal className="w-3 h-3" />
-              <span>shell</span>
+              <span>{t('shell')}</span>
             </div>
           )}
           <textarea
@@ -1662,10 +1658,14 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
             }}
             placeholder={
               isShellMode
-                ? 'Enter bash command to execute in sandbox…'
+                ? t('Enter bash command to execute in sandbox…')
                 : isLoadingModels
-                  ? 'Loading models…'
-                  : `Message ${currentCliConfig.name}…${projectId ? ' / for commands, @ for files' : ''}`
+                  ? t('Loading models…')
+                  : projectId
+                    ? t('Message {name}… / for commands, @ for files', {
+                        name: currentCliConfig.name,
+                      })
+                    : t('Message {name}…', { name: currentCliConfig.name })
             }
             className="flex-1 bg-transparent border-none text-sm text-app placeholder:text-app-muted resize-none focus:outline-hidden leading-relaxed font-sans"
           />
@@ -1685,15 +1685,15 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
             />
             <ActionMenuButton
               anchorRef={composerRef}
-              label="Attach file"
-              menuLabel="Attach files"
+              label={t('Attach file')}
+              menuLabel={t('Attach files')}
               className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated/60 transition-colors"
               options={[
-                { label: 'Upload from computer', action: () => fileInputRef.current?.click() },
+                { label: t('Upload from computer'), action: () => fileInputRef.current?.click() },
                 ...(projectId
                   ? [
                       {
-                        label: 'File from project',
+                        label: t('File from project'),
                         action: () => {
                           const start = textareaRef.current?.selectionStart ?? inputText.length
                           const end = textareaRef.current?.selectionEnd ?? start
@@ -1760,7 +1760,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
             )}
 
             <div className="flex shrink-0 flex-col items-start">
-              <Tooltip content="Select model">
+              <Tooltip content={t('Select model')}>
                 <button
                   type="button"
                   data-model-control
@@ -1787,14 +1787,14 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                     className="w-3 h-3 shrink-0"
                   />
                   <span className="truncate">
-                    {isLoadingModels ? 'Loading models…' : shortModelLabel}
+                    {isLoadingModels ? t('Loading models…') : shortModelLabel}
                   </span>
                   <ChevronDown className="w-3 h-3 shrink-0 text-app-muted" />
                 </button>
               </Tooltip>
               {currentCliConfig.error && (
                 <div className="mt-1 max-w-56 text-[10px] text-app-muted">
-                  {currentCliConfig.error}
+                  {t(currentCliConfig.error)}
                 </div>
               )}
             </div>
@@ -1811,7 +1811,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                 <button
                   type="button"
                   data-effort-control
-                  aria-label="Reasoning effort"
+                  aria-label={t('Reasoning effort')}
                   aria-haspopup="menu"
                   aria-expanded={showEffortMenu}
                   onClick={() => {
@@ -1821,13 +1821,13 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                   className="flex items-center gap-1 whitespace-nowrap px-1.5 py-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated/40 text-[11px] transition-colors"
                 >
                   <Brain className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  {effortSteps.includes(selectedEffort) ? selectedEffort : 'auto'}
+                  {effortSteps.includes(selectedEffort) ? selectedEffort : t('auto')}
                   <ChevronDown className="w-3 h-3 shrink-0 text-app-muted" />
                 </button>
                 {showEffortMenu && (
                   <div
                     role="menu"
-                    aria-label="Effort levels"
+                    aria-label={t('Effort levels')}
                     className={cn(MENU_SURFACE, 'absolute left-0 bottom-full mb-2 w-40 z-50')}
                   >
                     {effortSteps.map((step) => (
@@ -1864,7 +1864,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
               >
                 <button
                   type="button"
-                  aria-label="Task approval mode"
+                  aria-label={t('Task approval mode')}
                   aria-haspopup="menu"
                   aria-expanded={showApprovalMenu}
                   onClick={() => {
@@ -1879,7 +1879,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                     return (
                       <>
                         {Icon && <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />}
-                        <span className="truncate">{mode?.label}</span>
+                        <span className="truncate">{mode && t(mode.label)}</span>
                       </>
                     )
                   })()}
@@ -1888,7 +1888,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                 {showApprovalMenu && (
                   <div
                     role="menu"
-                    aria-label="Task approval modes"
+                    aria-label={t('Task approval modes')}
                     className={cn(MENU_SURFACE, 'absolute left-0 bottom-full mb-2 w-80 z-50')}
                   >
                     {APPROVAL_MODES.map((option) => (
@@ -1907,8 +1907,8 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
                         <span className="flex items-start gap-2">
                           <option.icon className="mt-0.5 w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>
-                            <span className="block text-app">{option.label}</span>
-                            <span className="block">{option.description}</span>
+                            <span className="block text-app">{t(option.label)}</span>
+                            <span className="block">{t(option.description)}</span>
                           </span>
                         </span>
                         {approvalMode === option.value && <Check className={MENU_CHECK} />}
@@ -1931,10 +1931,10 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
               />
             )}
             {!isShellMode && (!dictating || dictationState.status === 'requesting') && (
-              <Tooltip content="Dictate">
+              <Tooltip content={t('Dictate')}>
                 <button
                   type="button"
-                  aria-label="Dictate"
+                  aria-label={t('Dictate')}
                   onClick={() =>
                     dictationState.status === 'requesting'
                       ? dictation.cancel()
@@ -2008,7 +2008,9 @@ export function ComposerSubmitButton({
 }) {
   const canStop = busy && !!onStop
   return (
-    <Tooltip content={canStop ? (stopping ? 'Stopping…' : 'Stop') : 'Send message (Enter)'}>
+    <Tooltip
+      content={canStop ? (stopping ? t('Stopping…') : t('Stop')) : t('Send message (Enter)')}
+    >
       <button
         type="button"
         onClick={canStop ? onStop : onSend}
@@ -2018,7 +2020,9 @@ export function ComposerSubmitButton({
             ? 'bg-app-accent text-app-bg hover:opacity-90 shadow-2xs'
             : 'text-app-muted/40 cursor-not-allowed'
         }`}
-        aria-label={canStop ? (stopping ? 'Stopping response' : 'Stop response') : 'Send message'}
+        aria-label={
+          canStop ? (stopping ? t('Stopping response') : t('Stop response')) : t('Send message')
+        }
       >
         <IconSwap
           active={canStop}

@@ -1,3 +1,4 @@
+import { msg } from '../../i18n'
 import {
   normalizePreviewUrl,
   previewOptionsKey,
@@ -19,7 +20,7 @@ export const PREVIEW_TABS_EVENT = 'orchestos-preview-tabs'
 export type PreviewTabsEvent = { projectId: string; tabId: string; url?: string }
 
 function newTab(url = ''): PreviewTab {
-  return { id: Math.random().toString(36).slice(2, 10), url, zoom: 100, viewport: 'Default' }
+  return { id: Math.random().toString(36).slice(2, 10), url, zoom: 100, viewport: msg('Default') }
 }
 
 const originOf = (address: string) => {
@@ -44,7 +45,7 @@ function parse(raw: string | null): PreviewTabs | null {
         zoom: previewZoomSteps.some((step) => step === entry.zoom) ? entry.zoom : 100,
         viewport: previewViewports.some((preset) => preset.name === entry.viewport)
           ? entry.viewport
-          : 'Default',
+          : msg('Default'),
       })
       if (tabs.length === MAX_PREVIEW_TABS) break
     }

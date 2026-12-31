@@ -1,5 +1,6 @@
 import { AlertTriangle, Trash2, X } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
+import { t, tx } from '../../i18n'
 
 interface DiscardChangesModalProps {
   isOpen: boolean
@@ -59,20 +60,22 @@ export function DiscardChangesModal({
         <div className="flex items-center justify-between border-b border-app pb-3">
           <div className="flex items-center gap-2 text-rose-400 font-semibold text-sm">
             <AlertTriangle className="w-4 h-4" />
-            <h2 id="discard-changes-title">Discard</h2>
+            <h2 id="discard-changes-title">{t('Discard')}</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="p-1 text-app-muted hover:text-app rounded-control"
-            aria-label="Close dialog"
+            aria-label={t('Close dialog')}
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <p className="text-xs text-app-muted leading-relaxed">
-          Discard unsaved changes to <strong className="text-app font-semibold">{fileName}</strong>?
+          {tx('Discard unsaved changes to {file}?', {
+            file: <strong className="text-app font-semibold">{fileName}</strong>,
+          })}
         </p>
 
         <div className="flex justify-end gap-2 pt-2 border-t border-app">
@@ -82,7 +85,7 @@ export function DiscardChangesModal({
             onClick={onClose}
             className="px-3 py-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors text-xs"
           >
-            Cancel
+            {t('Cancel')}
           </button>
           <button
             type="button"
@@ -93,7 +96,7 @@ export function DiscardChangesModal({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs transition-colors"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>Discard</span>
+            <span>{t('Discard')}</span>
           </button>
         </div>
       </div>

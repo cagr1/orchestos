@@ -8,6 +8,7 @@ import {
   matchesKeybinding,
   useKeybindings,
 } from '@/lib/keybindings'
+import { t } from '../../i18n'
 import type { NavigationTab } from '../../types/orchestos'
 
 interface CommandPaletteProps {
@@ -33,13 +34,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   if (!isOpen) return null
 
   const navigation: { id: NavigationTab; title: string }[] = [
-    { id: 'threads', title: 'Chat' },
-    { id: 'tasks', title: 'Tasks' },
-    { id: 'plan', title: 'Plan' },
-    { id: 'runs', title: 'Runs' },
-    { id: 'instincts', title: 'Lessons' },
-    { id: 'skills', title: 'Skills' },
-    { id: 'context', title: 'Instructions' },
+    { id: 'threads', title: t('Chat') },
+    { id: 'tasks', title: t('Tasks') },
+    { id: 'plan', title: t('Plan') },
+    { id: 'runs', title: t('Runs') },
+    { id: 'instincts', title: t('Lessons') },
+    { id: 'skills', title: t('Skills') },
+    { id: 'context', title: t('Instructions') },
   ]
   const actions = [
     ...KEYBINDINGS.filter(
@@ -49,9 +50,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         (binding.id !== 'settings-search' || isSettings),
     ).map((binding) => ({
       id: binding.id,
-      title: binding.title,
+      title: t(binding.title),
       keys: binding.keys,
-      category: binding.when,
+      category: t(binding.when),
       icon: ArrowRight,
       run: () => {
         onClose()
@@ -60,9 +61,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     })),
     ...navigation.map((view) => ({
       id: `tab_${view.id}`,
-      title: `Go to ${view.title}`,
+      title: t('Go to {title}', { title: view.title }),
       keys: [] as string[],
-      category: 'Navigation',
+      category: t('Navigation'),
       icon: ArrowRight,
       run: () => {
         onSelectTab(view.id)
@@ -71,9 +72,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     })),
     {
       id: 'action_run_task',
-      title: 'Run next task',
+      title: t('Run next task'),
       keys: [] as string[],
-      category: 'Actions',
+      category: t('Actions'),
       icon: Play,
       run: () => {
         onRunNextTask()
@@ -93,7 +94,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Command palette"
+      aria-label={t('Command palette')}
       onKeyDown={(event) => {
         if (event.key === 'Escape' || matchesKeybinding(event.nativeEvent, 'command-palette')) {
           event.preventDefault()
@@ -111,7 +112,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Type a command…"
+            placeholder={t('Type a command…')}
             className="flex-1 bg-transparent text-sm text-app placeholder:text-app-muted focus:outline-none"
           />
           <button
@@ -125,7 +126,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
         <div className="max-h-96 overflow-y-auto p-2 space-y-1">
           {filtered.length === 0 ? (
-            <div className="p-6 text-center text-xs text-app-muted">No matches</div>
+            <div className="p-6 text-center text-xs text-app-muted">{t('No matches')}</div>
           ) : (
             filtered.map((item) => {
               const Icon = item.icon
@@ -161,7 +162,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         </div>
 
         <div className="flex items-center border-t border-app p-2 text-[11px] text-app-muted">
-          <span>Esc to close</span>
+          <span>{t('Esc to close')}</span>
         </div>
       </div>
     </div>

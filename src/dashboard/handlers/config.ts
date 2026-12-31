@@ -173,10 +173,10 @@ async function setConfig(req: Request, root: string): Promise<Response> {
   }
   const iterations = check(MaxIterationsSchema, body.agenticMaxIterations)
   if (body.agenticMaxIterations !== undefined && !iterations.ok)
-    return errorResponse('agenticMaxIterations debe ser un entero entre 1 y 100', 400)
+    return errorResponse('agenticMaxIterations must be an integer from 1 to 100', 400)
   const timeoutMinutes = check(TimeoutMinutesSchema, body.externalTimeoutMinutes)
   if (body.externalTimeoutMinutes !== undefined && !timeoutMinutes.ok)
-    return errorResponse('externalTimeoutMinutes debe ser un entero entre 1 y 1440', 400)
+    return errorResponse('externalTimeoutMinutes must be an integer from 1 to 1440', 400)
   if (body.roles !== undefined && typeof body.roles !== 'object')
     return errorResponse('roles must be an object', 400)
   if (body.agent !== undefined && body.agent !== null && !isAgentChoice(body.agent)) {

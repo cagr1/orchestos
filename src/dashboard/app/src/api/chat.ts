@@ -3,6 +3,8 @@ import type { TaskLaunchSettled } from '../../../../db/task-launches.ts'
 import type { CliNotice } from '../../../../run/executors/cli-failure'
 import type { CutReport } from '../../../cut-check.ts'
 import { thoughtMs, workedMs } from '../components/thread/thinking'
+import { t } from '../i18n'
+import { serverError } from '../i18n/server-messages'
 import type {
   ApprovalMode,
   ChatAttachment,
@@ -288,9 +290,9 @@ async function request<T>(
   if (!response.ok) {
     const message = body && typeof body === 'object' && 'error' in body ? body.error : undefined
     const notice = body && typeof body === 'object' && 'notice' in body ? body.notice : undefined
-    throw Object.assign(new Error(message || `Request failed (${response.status})`), { notice })
+    throw Object.assign(new Error(serverError(message, response.status)), { notice })
   }
-  if (validate && !validate(body)) throw new Error('Invalid response body')
+  if (validate && !validate(body)) throw new Error(t('Invalid response body'))
   return body as T
 }
 
@@ -718,7 +720,7 @@ export async function getProjectTasks(
     tasks?: ProjectTaskRow[]
     error?: string
   } | null
-  if (!response.ok) throw new Error(body?.error || `Request failed (${response.status})`)
+  if (!response.ok) throw new Error(serverError(body?.error, response.status))
   return body?.tasks ?? []
 }
 
@@ -778,7 +780,7 @@ async function getTaskBeforeRun(
   projectId?: string | null,
 ): Promise<ProjectTaskRow> {
   const task = (await getProjectTasks(projectId)).find((task) => task.id === taskId)
-  if (!task) throw new Error(`Task ${taskId} disappeared before starting`)
+  if (!task) throw new Error(t('Task {id} disappeared before starting', { id: taskId }))
   return task
 }
 
@@ -794,7 +796,7 @@ async function waitForTaskRun(
   while (true) {
     const tasks = await getProjectTasks(projectId)
     const lastTask = tasks.find((task) => task.id === taskId)
-    if (!lastTask) throw new Error(`Task ${taskId} disappeared after approval`)
+    if (!lastTask) throw new Error(t('Task {id} disappeared after approval', { id: taskId }))
     // ERP.4.13: bloqueada por árbol sucio — el run terminó sin empezar; el hilo ofrece "Commit & Run"
     if (lastTask.status === 'pending' && lastTask.retryReason?.startsWith(DIRTY_TREE_REASON_PREFIX))
       return
@@ -805,7 +807,8 @@ async function waitForTaskRun(
       ((lastTask.retryCount ?? 0) !== (taskBeforeRun.retryCount ?? 0) ||
         (lastTask.runId ?? null) !== (taskBeforeRun.runId ?? null))
     ) {
-      if (lastTask.retryReason) throw new Error(`Retry scheduled: ${lastTask.retryReason}`)
+      if (lastTask.retryReason)
+        throw new Error(t('Retry scheduled: {reason}', { reason: lastTask.retryReason }))
       return
     }
     if (lastTask.status !== 'pending' && lastTask.status !== 'running') {
@@ -814,7 +817,7 @@ async function waitForTaskRun(
         lastTask.status === 'failed_permanent' ||
         lastTask.status === 'paused'
       ) {
-        throw new Error(lastTask.retryReason || `Task ${taskId} failed`)
+        throw new Error(lastTask.retryReason || t('Task {id} failed', { id: taskId }))
       }
       return
     }
@@ -897,7 +900,7 @@ export async function downloadChatDocument(
   const response = await fetch(
     `/api/chat/sessions/${encodeURIComponent(sessionId)}/files?path=${encodeURIComponent(path)}&project=none`,
   )
-  if (!response.ok) throw new Error(`Request failed (${response.status})`)
+  if (!response.ok) throw new Error(serverError(null, response.status))
   const url = URL.createObjectURL(await response.blob())
   const link = document.createElement('a')
   link.href = url

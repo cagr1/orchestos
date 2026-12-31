@@ -1,4 +1,5 @@
 import type { PendingApproval } from '../../api/runs'
+import { t } from '../../i18n'
 import { failureSentence } from '../../lib/failureKind'
 import type { ChatMessage, ChatThread, ProjectItem, TaskItem } from '../../types/orchestos'
 
@@ -206,7 +207,7 @@ export function buildTaskCards(
       const name = taskName(dependency.title || dependency.description)
       card.waitingFor = {
         // Dos tareas con el mismo nombre: repetirlo se leería como que se espera a sí misma.
-        name: name === taskHeading(card).name ? 'the previous task' : name,
+        name: name === taskHeading(card).name ? t('the previous task') : name,
         blocked:
           dependency.status === 'failed' ||
           dependency.status === 'failed_permanent' ||
@@ -290,7 +291,7 @@ export function taskName(description: string, max = 60): string {
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/[`*_~]/g, '')
     .trim()
-  if (!plain) return 'Task'
+  if (!plain) return t('Task')
   return plain.length > max ? `${plain.slice(0, max - 1).trimEnd()}…` : plain
 }
 
@@ -320,7 +321,7 @@ export function taskWorktreeRelativePath(path: string): string {
 export function approvalBlocks(pending: PendingApproval[]) {
   return pending.map((request) => ({
     ...request,
-    label: request.kind === 'command' ? 'Command' : 'Edit',
+    label: request.kind === 'command' ? t('Command') : t('Edit'),
     files: request.kind === 'edit' ? (request.detail.files ?? []) : [],
   }))
 }
@@ -376,7 +377,7 @@ export function approvalModeNotice(
     report.requestedApprovalMode &&
     report.requestedApprovalMode !== report.approvalMode &&
     report.approvalCli
-    ? `Full access: ${report.approvalCli} can't ask per action yet`
+    ? t("Full access: {cli} can't ask per action yet", { cli: report.approvalCli })
     : null
 }
 

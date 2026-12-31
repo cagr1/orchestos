@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from '../../i18n'
 import {
   forwardRef,
   useContext,
@@ -401,7 +402,7 @@ const Banner = forwardRef<HTMLDivElement, BannerProps>(
       icon: Icon,
       dismissible = false,
       onDismiss,
-      dismissLabel = "Dismiss",
+      dismissLabel = t("Dismiss"),
       open: openProp,
       size,
       motion: motionConfig = bannerMotion,

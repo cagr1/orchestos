@@ -1,4 +1,5 @@
 import type { PageSnapshot } from '../../../../preview/snapshot'
+import { serverError } from '../i18n/server-messages'
 import type { AgentSession, ProjectItem } from '../types/orchestos'
 import { getConfig } from './settings'
 
@@ -40,7 +41,7 @@ async function request<T>(
   if (!response.ok) {
     const message =
       body && typeof body === 'object' && body && 'error' in body ? body.error : undefined
-    throw new Error(message || `Request failed (${response.status})`)
+    throw new Error(serverError(message, response.status))
   }
   return body as T
 }
@@ -142,7 +143,7 @@ export async function listProjects(): Promise<ProjectItem[]> {
 export async function chooseProject(): Promise<ProjectItem | null> {
   const response = await fetch('/api/projects/choose', { method: 'POST' })
   const body = (await response.json()) as ProjectRow & { cancelled?: boolean; error?: string }
-  if (!response.ok) throw new Error(body.error || `Request failed (${response.status})`)
+  if (!response.ok) throw new Error(serverError(body.error, response.status))
   return body.cancelled ? null : mapProjectRow(body)
 }
 
@@ -153,14 +154,14 @@ export async function cloneProject(url: string, parentDir: string): Promise<Proj
     body: JSON.stringify({ url, parentDir }),
   })
   const body = (await response.json()) as ProjectRow & { error?: string }
-  if (!response.ok) throw new Error(body.error || `Request failed (${response.status})`)
+  if (!response.ok) throw new Error(serverError(body.error, response.status))
   return mapProjectRow(body)
 }
 
 export async function cloneLocation(choose = false): Promise<string | null> {
   const response = await fetch('/api/projects/clone-location', { method: choose ? 'POST' : 'GET' })
   const body = (await response.json()) as { parentDir?: string; error?: string }
-  if (!response.ok) throw new Error(body.error || `Request failed (${response.status})`)
+  if (!response.ok) throw new Error(serverError(body.error, response.status))
   return body.parentDir ?? null
 }
 
@@ -169,7 +170,7 @@ export async function deleteProject(projectId: string): Promise<void> {
     method: 'DELETE',
   })
   const body = (await response.json().catch(() => null)) as { error?: string } | null
-  if (!response.ok) throw new Error(body?.error || `Request failed (${response.status})`)
+  if (!response.ok) throw new Error(serverError(body?.error, response.status))
 }
 
 export async function purgeProjectData(projectId: string): Promise<void> {
@@ -177,7 +178,7 @@ export async function purgeProjectData(projectId: string): Promise<void> {
     method: 'POST',
   })
   const body = (await response.json().catch(() => null)) as { error?: string } | null
-  if (!response.ok) throw new Error(body?.error || `Request failed (${response.status})`)
+  if (!response.ok) throw new Error(serverError(body?.error, response.status))
 }
 
 export type ProjectSettingsPatch = Partial<
@@ -194,7 +195,7 @@ export async function patchProject(
     body: JSON.stringify(settings),
   })
   const body = (await response.json()) as ProjectRow & { error?: string }
-  if (!response.ok) throw new Error(body.error || `Request failed (${response.status})`)
+  if (!response.ok) throw new Error(serverError(body.error, response.status))
   return mapProjectRow(body)
 }
 

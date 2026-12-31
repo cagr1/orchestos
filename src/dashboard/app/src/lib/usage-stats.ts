@@ -1,3 +1,4 @@
+import { msg } from '../i18n'
 import type { UsageHourRow, UsageRow } from '../api/settings'
 
 export type UsageRange = '7d' | '30d' | '90d' | 'all'
@@ -121,7 +122,7 @@ export function vendorOf(model: string): string {
   if (name.startsWith('gemini')) return 'Google'
   if (name.startsWith('deepseek')) return 'DeepSeek'
   if (name.startsWith('grok')) return 'xAI'
-  return 'Other'
+  return msg('Other')
 }
 
 // Color de marca por agente y por proveedor (USO.29): en este panel cada CLI se distingue por su color.

@@ -14,6 +14,7 @@ import {
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
+import { t } from '../../i18n'
 import type { AppMode, ChatThread, ProjectItem } from '../../types/orchestos'
 import { AgentLauncher } from '../common/AgentLauncher'
 import {
@@ -156,7 +157,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
             }`}
           >
             <MessageSquare className="w-4 h-4 text-app-muted" />
-            <span>Chat</span>
+            <span>{t('Chat')}</span>
           </button>
 
           <button
@@ -169,7 +170,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
             }`}
           >
             <Code2 className="w-4 h-4 text-app-muted" />
-            <span>Dev</span>
+            <span>{t('Dev')}</span>
           </button>
         </div>
       </div>
@@ -185,20 +186,20 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
               className="w-full flex h-7 items-center gap-2 px-2 rounded-control text-[12.5px] font-medium text-app-muted hover:bg-app-surface hover:text-app transition-colors"
             >
               <Plus className="w-4 h-4 text-app-muted" />
-              <span>New chat</span>
+              <span>{t('New chat')}</span>
             </button>
           </div>
 
           {/* CHATS Header + Search Input */}
           <div className="px-3 pt-2 pb-1.5">
-            <div className="px-2 text-[11px] font-semibold text-app-muted mb-2">Chats</div>
+            <div className="px-2 text-[11px] font-semibold text-app-muted mb-2">{t('Chats')}</div>
             <div className="relative">
               <Search className="w-4 h-4 text-app-muted absolute left-2 top-1.5" />
               <input
                 type="text"
                 value={chatSearch}
                 onChange={(e) => setChatSearch(e.target.value)}
-                placeholder="Search chats"
+                placeholder={t('Search chats')}
                 className="h-7 w-full rounded-control bg-app-surface pl-8 pr-2.5 text-[12.5px] text-app outline-none placeholder:text-app-muted"
               />
             </div>
@@ -208,7 +209,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
           <div className="flex-1 overflow-y-auto px-2 py-1 space-y-0.5">
             {filteredThreads.length === 0 ? (
               <div className="px-3 py-6 text-center text-xs text-app-muted">
-                No conversations yet
+                {t('No conversations yet')}
               </div>
             ) : (
               filteredThreads.map((thread) => {
@@ -254,7 +255,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                     </div>
 
                     {onDeleteChat && (
-                      <Tooltip content="Delete chat" side="right">
+                      <Tooltip content={t('Delete chat')} side="right">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -262,7 +263,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                             onDeleteChat(thread.id)
                           }}
                           className="opacity-0 group-hover:opacity-100 text-app-muted hover:text-app-error p-0.5 transition-opacity"
-                          aria-label="Delete chat"
+                          aria-label={t('Delete chat')}
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
@@ -280,9 +281,9 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
       {mode === 'dev' && (
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="px-3 pt-3 pb-2 flex items-center justify-between">
-            <span className="px-2 text-[11px] font-semibold text-app-muted">Projects</span>
+            <span className="px-2 text-[11px] font-semibold text-app-muted">{t('Projects')}</span>
             <ProjectAddButton
-              label="Add or Upload Project"
+              label={t('Add or Upload Project')}
               onSelect={(action) => onNewProject?.(action)}
             />
           </div>
@@ -301,7 +302,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                       proj.id === activeProjectId ? 'bg-app-surface/60 text-app' : 'text-app-muted'
                     }`}
                   >
-                    <Tooltip content={`Toggle ${proj.name} agents`} side="right">
+                    <Tooltip content={t('Toggle {name} agents', { name: proj.name })} side="right">
                       <button
                         type="button"
                         onClick={() => {
@@ -342,7 +343,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                       <div className="hidden group-hover:flex items-center gap-0.5">
                         {/* Chevron expand toggle */}
                         <Tooltip
-                          content={isExpanded ? 'Collapse agents' : 'Expand agents'}
+                          content={isExpanded ? t('Collapse agents') : t('Expand agents')}
                           side="right"
                         >
                           <button
@@ -352,7 +353,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                               toggleProjectExpand(proj.id)
                             }}
                             className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors"
-                            aria-label={isExpanded ? 'Collapse agents' : 'Expand agents'}
+                            aria-label={isExpanded ? t('Collapse agents') : t('Expand agents')}
                           >
                             {isExpanded ? (
                               <ChevronDown className="w-3 h-3" />
@@ -363,7 +364,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                         </Tooltip>
 
                         {/* Ellipsis menu button */}
-                        <Tooltip content="Project actions" side="right">
+                        <Tooltip content={t('Project actions')} side="right">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -371,14 +372,14 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                               setActiveMenuProjectId(isMenuOpen ? null : proj.id)
                             }}
                             className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors"
-                            aria-label="Project actions"
+                            aria-label={t('Project actions')}
                           >
                             <Ellipsis className="w-3 h-3" />
                           </button>
                         </Tooltip>
 
                         {/* Plus button to create new agent in this project */}
-                        <Tooltip content="Launch new agent" side="right">
+                        <Tooltip content={t('Launch new agent')} side="right">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -392,7 +393,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                               })
                             }}
                             className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors"
-                            aria-label="Launch new agent"
+                            aria-label={t('Launch new agent')}
                             aria-haspopup="dialog"
                             aria-expanded={launcher?.project.id === proj.id}
                           >
@@ -408,7 +409,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                     <>
                       <button
                         type="button"
-                        aria-label="Close menu"
+                        aria-label={t('Close menu')}
                         className="fixed inset-0 z-30"
                         onClick={() => setActiveMenuProjectId(null)}
                       />
@@ -424,7 +425,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                           className="w-full text-left px-2.5 py-1.5 rounded-control text-app hover:bg-app-elevated flex items-center gap-2"
                         >
                           <Settings className="w-4 h-4 text-app-muted" />
-                          <span>Project settings</span>
+                          <span>{t('Project settings')}</span>
                         </button>
 
                         <button
@@ -436,7 +437,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                           className="w-full text-left px-2.5 py-1.5 rounded-control text-app-error hover:bg-app-surface flex items-center gap-2"
                         >
                           <Trash2 className="w-4 h-4 text-app-error" />
-                          <span>Delete project</span>
+                          <span>{t('Delete project')}</span>
                         </button>
                       </div>
                     </>
@@ -493,7 +494,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                             {/* Stop, then relative time sharing its slot with the actions menu */}
                             <div className="flex items-center gap-1 ml-1 flex-shrink-0">
                               {isAgentRunning && onStopAgent && (
-                                <Tooltip content="Stop" side="right">
+                                <Tooltip content={t('Stop')} side="right">
                                   <button
                                     type="button"
                                     onClick={(e) => {
@@ -502,7 +503,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                                     }}
                                     disabled={stoppingAgentIds.has(ag.id)}
                                     className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors disabled:opacity-50"
-                                    aria-label="Stop agent"
+                                    aria-label={t('Stop agent')}
                                   >
                                     <Square className="w-3 h-3 fill-current" />
                                   </button>
@@ -518,7 +519,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                                 <div
                                   className={`col-start-1 row-start-1 group-hover:opacity-100 group-focus-within:opacity-100 ${isAgentMenuOpen ? 'opacity-100' : 'opacity-0'}`}
                                 >
-                                  <Tooltip content="Agent actions" side="right">
+                                  <Tooltip content={t('Agent actions')} side="right">
                                     <button
                                       type="button"
                                       onClick={(e) => {
@@ -526,7 +527,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                                         setActiveMenuAgentId(isAgentMenuOpen ? null : ag.id)
                                       }}
                                       className="flex p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors"
-                                      aria-label="Agent actions"
+                                      aria-label={t('Agent actions')}
                                       aria-haspopup="menu"
                                       aria-expanded={isAgentMenuOpen}
                                       data-agent-actions={ag.id}
@@ -542,7 +543,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                               <>
                                 <button
                                   type="button"
-                                  aria-label="Close menu"
+                                  aria-label={t('Close menu')}
                                   tabIndex={-1}
                                   className="fixed inset-0 z-30"
                                   onClick={() => setActiveMenuAgentId(null)}
@@ -572,7 +573,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
                                     className="w-full text-left px-2.5 py-1.5 rounded-control text-app hover:bg-app-surface flex items-center gap-2"
                                   >
                                     <Archive className="w-4 h-4 text-app-muted" />
-                                    <span>Archive</span>
+                                    <span>{t('Archive')}</span>
                                   </button>
                                 </div>
                               </>
@@ -598,7 +599,7 @@ export const ShellSidebar: React.FC<ShellSidebarProps> = ({
           className="flex h-7 w-full items-center gap-2 px-2 rounded-control text-[12.5px] font-medium text-app-muted hover:bg-app-surface hover:text-app transition-colors"
         >
           <Settings className="w-4 h-4 text-app-muted" />
-          <span>Settings</span>
+          <span>{t('Settings')}</span>
         </button>
       </div>
 

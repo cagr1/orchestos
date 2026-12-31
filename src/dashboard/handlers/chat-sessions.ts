@@ -543,7 +543,7 @@ export async function handleApiChatSessionsCreate(
       !cliChatAdapterFor(agent)?.chat &&
       !cliChatAdapterFor(agent)?.terminal)
   ) {
-    return errorResponse('chat no soportado', 400)
+    return errorResponse('Unsupported chat', 400)
   }
   // R.1 — la autoridad de ejecutar no es una preferencia que el dashboard
   // deba reconstruir: nace del contexto persistido de la sesión. Las sesiones

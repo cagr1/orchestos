@@ -1,3 +1,4 @@
+import { msg } from '../i18n'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   DictationError,
@@ -33,15 +34,15 @@ export function placeDictation(anchor: DictationAnchor, current: DictationAnchor
 
 function captureError(error: unknown): string {
   const name = error instanceof Error ? error.name : ''
-  if (name === 'NotAllowedError' || name === 'SecurityError') return 'Mic blocked'
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No mic'
-  return 'Mic failed'
+  if (name === 'NotAllowedError' || name === 'SecurityError') return msg('Mic blocked')
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return msg('No mic')
+  return msg('Mic failed')
 }
 
 const TRANSCRIBE_ERRORS: Record<number, string> = {
-  413: 'Too long',
-  422: 'No speech',
-  429: 'Busy',
+  413: msg('Too long'),
+  422: msg('No speech'),
+  429: msg('Busy'),
 }
 
 export type DictationDeps = {
@@ -97,7 +98,7 @@ export function createDictation(deps: () => DictationDeps) {
         set({ status: 'setup', info })
         if (info.install.state === 'running') poll(attempt)
       } catch {
-        if (attempt === token) fail('Install failed')
+        if (attempt === token) fail(msg('Install failed'))
       }
     }, 1000)
   }
@@ -116,18 +117,18 @@ export function createDictation(deps: () => DictationDeps) {
     try {
       const { text } = await deps().transcribe(wav, deps().language(), id, request?.signal)
       if (attempt !== token) return
-      if (!text.trim()) return fail('No speech')
+      if (!text.trim()) return fail(msg('No speech'))
       reset()
       deps().insert(text.trim(), anchor)
     } catch (error) {
       if (attempt !== token) return
       const status = error instanceof DictationError ? error.status : 0
-      if (status !== 503) return fail(TRANSCRIBE_ERRORS[status] ?? 'Engine failed')
+      if (status !== 503) return fail(TRANSCRIBE_ERRORS[status] ?? msg('Engine failed'))
       try {
         const info = await deps().getStatus(request?.signal)
         if (attempt === token) showSetup(info, attempt)
       } catch {
-        if (attempt === token) fail('Engine failed')
+        if (attempt === token) fail(msg('Engine failed'))
       }
     }
   }
@@ -143,7 +144,7 @@ export function createDictation(deps: () => DictationDeps) {
       if (attempt !== token) return
       if (!info.ready) return showSetup(info, attempt)
     } catch {
-      if (attempt === token) fail('Engine failed')
+      if (attempt === token) fail(msg('Engine failed'))
       return
     }
     try {
@@ -157,7 +158,7 @@ export function createDictation(deps: () => DictationDeps) {
           timer = setTimeout(() => void confirm(), MAX_DICTATION_MS)
         },
         onLost() {
-          if (attempt === token) fail('Mic lost')
+          if (attempt === token) fail(msg('Mic lost'))
         },
       })
       if (attempt !== token) opened.stop()
@@ -182,7 +183,7 @@ export function createDictation(deps: () => DictationDeps) {
       if (result.state === 'failed') set({ status: 'setup', info: { ...info, install: result } })
       else poll(attempt)
     } catch {
-      if (attempt === token) fail('Install failed')
+      if (attempt === token) fail(msg('Install failed'))
     }
   }
 

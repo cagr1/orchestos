@@ -7,17 +7,15 @@ import {
   updateDashboard,
   waitForDashboardRestart,
 } from '../../api/dashboardBuild'
+import { t } from '../../i18n'
 import { Banner, BannerAction, BannerActions, BannerDescription, BannerTitle } from '../ui/banner'
 
 function updateAvailable(info: DashboardBuildResponse | null): info is DashboardBuildResponse {
   return Boolean(info && (info.behind > 0 || staleBuild(info)))
 }
 
-type Language = 'en' | 'es'
-
 export function DashboardUpdatesNotice({
   info,
-  language,
   dismissed,
   onDismiss,
   updating,
@@ -25,7 +23,6 @@ export function DashboardUpdatesNotice({
   onUpdate,
 }: {
   info: DashboardBuildResponse | null
-  language: Language
   dismissed: boolean
   onDismiss: () => void
   updating: boolean
@@ -34,12 +31,7 @@ export function DashboardUpdatesNotice({
 }) {
   if (!updateAvailable(info)) return null
   if (dismissed && !updating && !error) return null
-  const es = language === 'es'
-  const title = info.version
-    ? `OrchestOS ${info.version} ${es ? 'disponible' : 'available'}`
-    : es
-      ? 'Actualización disponible'
-      : 'Update available'
+  const title = info.version ? `OrchestOS ${info.version} ${t('available')}` : t('Update available')
   const detail = error ?? (info.update.safe ? null : info.update.reason)
   return (
     <div
@@ -49,7 +41,7 @@ export function DashboardUpdatesNotice({
       <Banner
         status="info"
         dismissible={!updating}
-        dismissLabel={es ? 'Cerrar' : 'Dismiss'}
+        dismissLabel={t('Dismiss')}
         onDismiss={onDismiss}
         open
       >
@@ -57,7 +49,7 @@ export function DashboardUpdatesNotice({
         {detail && (
           <BannerDescription>
             <span role={error ? 'alert' : undefined} className="break-words">
-              {detail}
+              {t(detail)}
             </span>
           </BannerDescription>
         )}
@@ -68,7 +60,7 @@ export function DashboardUpdatesNotice({
             className={updating ? 'motion-safe:[&_svg]:animate-spin' : undefined}
             onClick={onUpdate}
           >
-            {updating ? (es ? 'Actualizando…' : 'Updating…') : es ? 'Actualizar' : 'Update'}
+            {updating ? t('Updating…') : t('Update')}
           </BannerAction>
         </BannerActions>
       </Banner>
@@ -76,7 +68,7 @@ export function DashboardUpdatesNotice({
   )
 }
 
-export function DashboardUpdatesEntry({ language }: { language: Language }) {
+export function DashboardUpdatesEntry() {
   const [info, setInfo] = useState<DashboardBuildResponse | null>(null)
   const [dismissedKey, setDismissedKey] = useState<string | null>(null)
   const [updating, setUpdating] = useState(false)
@@ -91,7 +83,7 @@ export function DashboardUpdatesEntry({ language }: { language: Language }) {
     async function refresh() {
       if (operation.current) return
       try {
-        const result = await getDashboardBuild(controller.signal, language)
+        const result = await getDashboardBuild(controller.signal)
         if (!controller.signal.aborted && !operation.current) setInfo(result)
       } catch {
         // Keep the last successful build info while the server is unavailable.
@@ -103,7 +95,7 @@ export function DashboardUpdatesEntry({ language }: { language: Language }) {
       window.clearInterval(timer)
       controller.abort()
     }
-  }, [language])
+  }, [])
 
   async function update() {
     if (operation.current) return
@@ -112,18 +104,14 @@ export function DashboardUpdatesEntry({ language }: { language: Language }) {
     setUpdating(true)
     setError(null)
     try {
-      const { startedAt, log } = await updateDashboard(language, controller.signal)
+      const { startedAt, log } = await updateDashboard(controller.signal)
       const restarted = await waitForDashboardRestart(startedAt, controller.signal)
       if (controller.signal.aborted) return
       if (restarted) {
         window.location.reload()
         return
       }
-      setError(
-        language === 'es'
-          ? `El dashboard no volvió. Log: ${log}`
-          : `Dashboard did not return. Log: ${log}`,
-      )
+      setError(t('Dashboard did not return. Log: {log}', { log }))
     } catch (cause) {
       if (controller.signal.aborted) return
       setError(cause instanceof Error ? cause.message : String(cause))
@@ -136,7 +124,6 @@ export function DashboardUpdatesEntry({ language }: { language: Language }) {
   return (
     <DashboardUpdatesNotice
       info={info}
-      language={language}
       dismissed={key !== null && key === dismissedKey}
       onDismiss={() => {
         setDismissedKey(key)

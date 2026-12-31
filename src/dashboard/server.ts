@@ -919,16 +919,10 @@ export async function route(
     method === 'GET' &&
     (url.pathname === '/api/dashboard/build' || url.pathname === '/api/dashboard-build')
   ) {
-    const language = url.searchParams.get('language') === 'es' ? 'es' : 'en'
-    return dashboardBuild
-      ? dashboardBuild.get(language)
-      : errorResponse('Dashboard not started', 503)
+    return dashboardBuild ? dashboardBuild.get() : errorResponse('Dashboard not started', 503)
   }
   if (method === 'POST' && url.pathname === '/api/dashboard/update') {
-    const language = url.searchParams.get('language') === 'es' ? 'es' : 'en'
-    return dashboardBuild
-      ? dashboardBuild.post(language)
-      : errorResponse('Dashboard not started', 503)
+    return dashboardBuild ? dashboardBuild.post() : errorResponse('Dashboard not started', 503)
   }
   if (method === 'GET' && url.pathname === '/api/providers/local') {
     return handleApiProvidersLocal()

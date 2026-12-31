@@ -1,5 +1,6 @@
 import { AlertTriangle, Trash2, X } from 'lucide-react'
 import type React from 'react'
+import { t, tx } from '../../i18n'
 
 interface DeleteProjectModalProps {
   isOpen: boolean
@@ -27,24 +28,25 @@ export const DeleteProjectModal: React.FC<DeleteProjectModalProps> = ({
         <div className="flex items-center justify-between border-b border-app pb-3">
           <div className="flex items-center gap-2 text-rose-400 font-semibold text-sm">
             <AlertTriangle className="w-4 h-4" />
-            <h2 id="delete-project-title">Delete Project</h2>
+            <h2 id="delete-project-title">{t('Delete Project')}</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="p-1 text-app-muted hover:text-app rounded-control"
-            aria-label="Close dialog"
+            aria-label={t('Close dialog')}
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <p className="text-xs text-app-muted leading-relaxed">
-          Are you sure you want to remove{' '}
-          <strong className="text-app font-semibold">{projectName}</strong> from this workspace?
+          {tx('Are you sure you want to remove {project} from this workspace?', {
+            project: <strong className="text-app font-semibold">{projectName}</strong>,
+          })}
           <br />
           <span className="mt-1 block">
-            It leaves the list; its data stays. Add it again to restore it.
+            {t('It leaves the list; its data stays. Add it again to restore it.')}
           </span>
         </p>
 
@@ -54,7 +56,7 @@ export const DeleteProjectModal: React.FC<DeleteProjectModalProps> = ({
             onClick={onClose}
             className="px-3 py-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors text-xs"
           >
-            Cancel
+            {t('Cancel')}
           </button>
           <button
             type="button"
@@ -65,7 +67,7 @@ export const DeleteProjectModal: React.FC<DeleteProjectModalProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs transition-colors"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>Delete Project</span>
+            <span>{t('Delete Project')}</span>
           </button>
         </div>
       </div>

@@ -14,6 +14,7 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { readBrowserSettings, removeRecentOrigin, useBrowserSettings } from '@/lib/browser-settings'
 import { localPreviewUrl } from '../../../../../preview/local-url'
 import type { Candidate } from '../../../../dev-server-candidate'
+import { msg, t } from '../../i18n'
 import { AgentLiveView } from './AgentLiveView'
 import type { BrowserNote } from './BrowserNoteEditor'
 import { BrowserStartPage } from './BrowserStartPage'
@@ -458,7 +459,7 @@ export function DevPreviewPanel({
       }
       if (action === 'stop') {
         const { portFree } = (await response.json()) as { portFree: boolean }
-        if (!portFree) setServerError('Port still busy')
+        if (!portFree) setServerError(t('Port still busy'))
         else stoppedServer.current = server
       }
     } catch (error) {
@@ -487,29 +488,29 @@ export function DevPreviewPanel({
   const status =
     serverError ??
     (pending === 'stop'
-      ? 'Stopping'
+      ? t('Stopping')
       : starting
-        ? 'Starting'
+        ? t('Starting')
         : running
           ? urlTimedOut
-            ? 'No URL from server'
+            ? t('No URL from server')
             : port
-              ? `Running · :${port}`
-              : 'Running'
+              ? t('Running · :{port}', { port: String(port) })
+              : t('Running')
           : server
             ? exitError
-              ? `Dev server exited (${server.code})`
-              : 'Stopped'
+              ? t('Dev server exited ({code})', { code: String(server.code) })
+              : t('Stopped')
             : null)
   const serverCommand = (running ? server.command : command) ?? ''
   const serverDescription = [status, serverCommand].filter(Boolean).join(' · ')
   const action = running
-    ? 'Stop server'
+    ? msg('Stop server')
     : starting || serverCommand
-      ? 'Start server'
-      : 'Open terminal'
+      ? msg('Start server')
+      : msg('Open terminal')
   const actionHint = [
-    action,
+    t(action),
     running ? server.port && `:${server.port}` : action === 'Start server' && serverCommand,
   ]
     .filter(Boolean)
@@ -571,7 +572,7 @@ export function DevPreviewPanel({
           type="button"
           size="icon-compact"
           variant="ghost"
-          aria-label={`Remove ${new URL(site).host}`}
+          aria-label={t('Remove {host}', { host: new URL(site).host })}
           onClick={() => {
             const left = projectBrowser.sites.length - 1
             removeRecentOrigin(projectId, site)
@@ -651,7 +652,7 @@ export function DevPreviewPanel({
     <div className="flex h-10 min-w-0 flex-1 shrink-0 items-center gap-1">
       <div
         role="tablist"
-        aria-label="Browser tabs"
+        aria-label={t('Browser tabs')}
         onKeyDown={tabKeys}
         onWheel={(event) => {
           if (Math.abs(event.deltaY) > Math.abs(event.deltaX))
@@ -661,7 +662,7 @@ export function DevPreviewPanel({
       >
         {tabs.tabs.map((tab) => {
           const selected = tab.id === current.id
-          const title = tab.title || (tab.url ? new URL(tab.url).host : 'New tab')
+          const title = tab.title || (tab.url ? new URL(tab.url).host : t('New tab'))
           return (
             <div
               key={tab.id}
@@ -688,7 +689,7 @@ export function DevPreviewPanel({
               </button>
               <button
                 type="button"
-                aria-label="Close tab"
+                aria-label={t('Close tab')}
                 onClick={() => closePageTab(tab.id)}
                 className="absolute right-1 rounded-control p-1 text-app-muted opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-app-hover hover:text-app focus:opacity-100"
               >
@@ -700,7 +701,7 @@ export function DevPreviewPanel({
       </div>
       <button
         type="button"
-        aria-label="New browser tab"
+        aria-label={t('New browser tab')}
         disabled={tabs.tabs.length >= MAX_PREVIEW_TABS}
         onClick={addPageTab}
         className="shrink-0 rounded-lg p-2 text-app-muted hover:bg-app-hover hover:text-app disabled:opacity-50"
@@ -797,7 +798,7 @@ export function DevPreviewPanel({
           <Tooltip content={actionHint}>
             <Button
               type="button"
-              aria-label={action}
+              aria-label={t(action)}
               aria-describedby={status ? 'dev-preview-server-status' : undefined}
               size="icon-compact"
               variant="ghost"
@@ -826,7 +827,7 @@ export function DevPreviewPanel({
               {server && onServerLogs ? (
                 <button
                   type="button"
-                  aria-label={`Open server terminal: ${serverDescription}`}
+                  aria-label={t('Open server terminal: {serverDescription}', { serverDescription })}
                   className="flex h-7 min-w-0 items-center rounded-control text-left hover:underline focus-visible:outline-app-accent"
                   onClick={() => onServerLogs(server)}
                 >
@@ -847,12 +848,12 @@ export function DevPreviewPanel({
           server.url &&
           projectBrowser.onLaunch === 'keep' &&
           originOf(url) !== originOf(server.url) && (
-            <Tooltip content="Open server">
+            <Tooltip content={t('Open server')}>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-compact"
-                aria-label="Open server"
+                aria-label={t('Open server')}
                 onClick={() => showServerUrl(server.url as string)}
               >
                 <Server aria-hidden />
@@ -861,13 +862,13 @@ export function DevPreviewPanel({
           )}
         {url && browserSettings.recentSites && projectBrowser.sites.length > 0 && (
           <div className="relative ml-auto">
-            <Tooltip content="Recent sites">
+            <Tooltip content={t('Recent sites')}>
               <Button
                 ref={recentsToggle}
                 type="button"
                 size="icon-compact"
                 variant="ghost"
-                aria-label="Recent sites"
+                aria-label={t('Recent sites')}
                 aria-haspopup="menu"
                 aria-expanded={recentsOpen}
                 onClick={() => setRecentsOpen((open) => !open)}
@@ -879,7 +880,7 @@ export function DevPreviewPanel({
               <div
                 ref={recentsMenu}
                 role="menu"
-                aria-label="Recent sites"
+                aria-label={t('Recent sites')}
                 className="absolute bottom-full right-0 mb-2 min-w-64 rounded-control border border-app bg-app-surface p-1 shadow-2xl z-50"
                 onKeyDown={rowKeys}
               >

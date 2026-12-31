@@ -1,3 +1,4 @@
+import { msg } from '../i18n'
 import type { NotificationSettings } from './notification-settings'
 
 export type AttentionThread = {
@@ -27,6 +28,9 @@ export type AttentionEvent = {
   body: 'Finished' | 'Failed' | 'Needs your approval'
 }
 
+const FAILED = msg('Failed') as 'Failed'
+const FINISHED = msg('Finished') as 'Finished'
+
 /** Unknown entities establish a baseline; only observed transitions emit events. */
 export function detectAttentionEvents(
   prev: AttentionSnapshot | null,
@@ -51,7 +55,7 @@ export function detectAttentionEvents(
         threadId: thread.id,
         title: thread.title,
         type: 'needsInput',
-        body: 'Needs your approval',
+        body: msg('Needs your approval') as 'Needs your approval',
       })
     }
     if (before.working && !thread.working && next.settings.turnFinished) {
@@ -60,7 +64,7 @@ export function detectAttentionEvents(
         threadId: thread.id,
         title: thread.title,
         type: 'turnFinished',
-        body: thread.failed ? 'Failed' : 'Finished',
+        body: thread.failed ? FAILED : FINISHED,
       })
     }
   }
@@ -80,7 +84,7 @@ export function detectAttentionEvents(
       threadId: task.threadId,
       title: thread.title,
       type: 'turnFinished',
-      body: task.status === 'failed' ? 'Failed' : 'Finished',
+      body: task.status === 'failed' ? FAILED : FINISHED,
     })
   }
   return events

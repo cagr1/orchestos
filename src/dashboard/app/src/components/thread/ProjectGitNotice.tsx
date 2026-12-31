@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getProjectGit, initializeProjectGit, type ProjectGitStatus } from '../../api/project'
+import { t } from '../../i18n'
 
 export function ProjectGitNotice({ projectId }: { projectId: string }) {
   const [status, setStatus] = useState<ProjectGitStatus | null>(null)
@@ -65,20 +66,24 @@ export function ProjectGitNoticeContent({
     <div className="px-3 text-sm text-app-muted">
       {status && (!status.isGitRepo || !status.hasCommits) && (
         <div className="flex items-center gap-2">
-          <span>This folder is not a git repository. Agents need git to run tasks.</span>
+          <span>{t('This folder is not a git repository. Agents need git to run tasks.')}</span>
           <button
             type="button"
             disabled={busy}
             onClick={initialize}
             className="underline disabled:opacity-50"
           >
-            Initialize git
+            {t('Initialize git')}
           </button>
         </div>
       )}
       {error && <div role="alert">{error}</div>}
       {excluded.length > 0 && (
-        <div>Git initialized. Not committed (may contain secrets): {excluded.join(', ')}</div>
+        <div>
+          {t('Git initialized. Not committed (may contain secrets): {files}', {
+            files: excluded.join(', '),
+          })}
+        </div>
       )}
     </div>
   )

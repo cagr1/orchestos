@@ -153,14 +153,6 @@ describe('dashboard build metadata', () => {
     expect(await attempt.json()).toEqual({ error: reason })
     expect(operations).toEqual([FETCH])
   })
-
-  it('localizes the update reason', async () => {
-    const { handler, state } = fixture()
-    state.chat = true
-    expect((await (await handler.get('es')).json()).update.reason).toBe(
-      'Hay un turno de chat activo.',
-    )
-  })
 })
 
 describe('POST dashboard update', () => {

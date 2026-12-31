@@ -1,9 +1,10 @@
 import type { InstructionFile } from '../../../../context/instructions'
+import { serverError } from '../i18n/server-messages'
 
 async function getJson<T>(path: string, projectId: string): Promise<T> {
   const response = await fetch(path, { headers: { 'x-orchestos-project-id': projectId } })
   if (!response.ok) {
-    throw Object.assign(new Error(`Request failed (${response.status})`), {
+    throw Object.assign(new Error(serverError(null, response.status)), {
       status: response.status,
     })
   }
@@ -28,7 +29,7 @@ export async function createInstructions(
   if (response.status === 409) return { conflict: true }
   if (!response.ok) {
     const data = (await response.json().catch(() => ({}))) as { error?: string }
-    throw new Error(data.error ?? `Request failed (${response.status})`)
+    throw new Error(serverError(data.error, response.status))
   }
   return { conflict: false }
 }
@@ -54,6 +55,6 @@ export async function initializeProjectGit(
     excluded: string[]
     error?: string
   }
-  if (!response.ok) throw new Error(data.error ?? `Request failed (${response.status})`)
+  if (!response.ok) throw new Error(serverError(data.error, response.status))
   return data
 }

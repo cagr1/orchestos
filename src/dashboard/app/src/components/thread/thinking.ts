@@ -6,15 +6,8 @@ export function parseDbTime(value: string): number {
 }
 
 /** Sin `timeZone`, Intl usa la del equipo: el mismo mensaje puede caer en otro día en otro país. */
-export function formatMessageDate(date: Date, language: 'en' | 'es', timeZone?: string): string {
-  const part = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(language, { ...options, timeZone }).format(date)
-  const month = part({ month: 'long' })
-  const day = part({ day: 'numeric' })
-  const year = part({ year: 'numeric' })
-  return language === 'es'
-    ? `${day} de ${month.charAt(0).toUpperCase()}${month.slice(1)}, ${year}`
-    : `${month} ${day}, ${year}`
+export function formatMessageDate(date: Date, language: string, timeZone?: string): string {
+  return new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone }).format(date)
 }
 
 export function formatElapsed(ms: number): string {

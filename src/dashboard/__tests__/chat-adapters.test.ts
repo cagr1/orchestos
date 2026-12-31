@@ -82,7 +82,7 @@ test('LIMP.3 — registered chat adapters persist in sessions but are rejected f
       }
       const rejected = await handleApiChatSessionsCreate(post({ projectId: null, agent: 'unknown-cli' }))
       assert.equal(rejected.status, 400)
-      assert.equal((await rejected.json()).error, 'chat no soportado')
+      assert.equal((await rejected.json()).error, 'Unsupported chat')
       for (const agent of ['unknown-cli', 'fake-cli']) {
         const invalidRule = await handleApiConfigSet(post({ taskAgentRules: [{ match: { skill: 'fake' }, agent }] }), root)
         assert.equal(invalidRule.status, 400)
@@ -262,17 +262,17 @@ test('AT.11 — public CLI registration drives session → turn → persistence 
     expect(result.rejectedStatus).toBe(400)
     expect(result.rejected.error).toBe('invalid fixture model')
     expect(result.noChatCreateStatus).toBe(400)
-    expect(result.noChatCreateReply.error).toBe('chat no soportado')
+    expect(result.noChatCreateReply.error).toBe('Unsupported chat')
     expect(result.terminalCreateStatus).toBe(201)
     expect(result.terminalSession).toMatchObject({ agent: 'fixture-terminal' })
     expect(result.opencodeCreateStatus).toBe(201)
     expect(result.opencodeSession).toMatchObject({ agent: 'opencode', mode: 'code' })
     expect(result.unknownCreateStatus).toBe(400)
-    expect(result.unknownCreateReply.error).toBe('chat no soportado')
+    expect(result.unknownCreateReply.error).toBe('Unsupported chat')
     expect(result.unsupportedStatus).toBe(400)
-    expect(result.unsupportedReply.error).toBe('chat no soportado')
+    expect(result.unsupportedReply.error).toBe('Unsupported chat')
     expect(result.unknownStatus).toBe(400)
-    expect(result.unknownReply.error).toBe('chat no soportado')
+    expect(result.unknownReply.error).toBe('Unsupported chat')
     expect(result.opencodeStatus).toBe(400)
     expect(result.opencodeReply.error).toBe(
       'OpenCode se usa como terminal en el tab Dev; el chat no lo ejecuta.',

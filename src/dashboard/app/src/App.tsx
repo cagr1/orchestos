@@ -183,6 +183,7 @@ import {
 } from './hooks/useAttentionNotifications'
 import { stopActiveChatTurn } from './hooks/useStopChatTurn'
 import { useUserProfile } from './hooks/useUserProfile'
+import { msg, t, useLanguage } from './i18n'
 import {
   readAppearanceSettings,
   resetScale,
@@ -489,22 +490,13 @@ export default function App() {
   // Settings deep-link state
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('general')
   const [settingsProjectTab, setSettingsProjectTab] = useState<ProjectSubTab>('general')
-  const [language, setLanguage] = useState<'en' | 'es'>(() => {
-    try {
-      return (localStorage.getItem('orchestos-language') as 'en' | 'es' | null) || 'en'
-    } catch {
-      return 'en'
-    }
-  })
+  useLanguage()
 
   useEffect(() => {
     localStorage.setItem('orchestos-theme', theme)
     // USO.13 — menús y tooltips van por portal a <body>, fuera del div con data-theme: el tema va también en <html>.
     document.documentElement.setAttribute('data-theme', theme)
   }, [theme])
-  useEffect(() => {
-    localStorage.setItem('orchestos-language', language)
-  }, [language])
 
   // Core OrchestOS entities state
   const [tasks, setTasks] = useState<TaskItem[]>([])
@@ -1447,10 +1439,10 @@ export default function App() {
           id: session.id,
           projectId: session.projectId || 'workspace',
           projectName: session.projectId
-            ? projectNames.get(session.projectId) || 'Unknown project'
-            : 'Workspace',
+            ? projectNames.get(session.projectId) || msg('Unknown project')
+            : msg('Workspace'),
           title: session.title,
-          lastMessage: last?.content?.split(/\r?\n/).filter(Boolean).pop() || 'No messages',
+          lastMessage: last?.content?.split(/\r?\n/).filter(Boolean).pop() || msg('No messages'),
           cliId: session.agent,
           model: last?.model || session.agent,
           messageCount: messages.length,
@@ -1789,7 +1781,9 @@ export default function App() {
       setProjects(loaded)
       setActiveProjectId(project.id)
     } catch (error) {
-      setProjectError(error instanceof Error ? error.message : 'Could not choose a project folder.')
+      setProjectError(
+        error instanceof Error ? error.message : t('Could not choose a project folder.'),
+      )
     }
   }
 
@@ -1830,7 +1824,7 @@ export default function App() {
       await stopActiveChatSession(agentId, projectId)
       return true
     } catch (error) {
-      setProjectError(error instanceof Error ? error.message : 'Could not stop the agent.')
+      setProjectError(error instanceof Error ? error.message : t('Could not stop the agent.'))
       return false
     }
   }
@@ -2033,7 +2027,7 @@ export default function App() {
 
   const handleRenameChat = async (id: string) => {
     const thread = threads.find((item) => item.id === id)
-    const title = window.prompt('Rename conversation', thread?.title || '')
+    const title = window.prompt(t('Rename conversation'), thread?.title || '')
     if (!title?.trim()) return
     try {
       const updated = await renameSession(id, title.trim(), projectForSession(id))
@@ -2049,7 +2043,7 @@ export default function App() {
     const id = mode === 'dev' ? activeAgentId : activeThreadId
     if (!id) return
     if (command === '/rename') {
-      const title = argument?.trim() || window.prompt('Rename conversation', '')
+      const title = argument?.trim() || window.prompt(t('Rename conversation'), '')
       if (title?.trim()) {
         const updated = await renameSession(id, title.trim(), projectForSession(id))
         setThreads((prev) =>
@@ -2435,28 +2429,28 @@ export default function App() {
   const reloadTabs = () =>
     currentProject ? refreshProjectTabs(currentProject.id) : Promise.resolve()
   const handleFindLibrarySkills = async (url: string) => {
-    if (!currentProject) throw new Error('Select a project')
+    if (!currentProject) throw new Error(t('Select a project'))
     return findLibrarySkills(currentProject.id, url)
   }
   const handleRemoveLibrarySkill = async (id: string) => {
-    if (!currentProject) throw new Error('Select a project')
+    if (!currentProject) throw new Error(t('Select a project'))
     await removeLibrarySkill(currentProject.id, id)
     await reloadTabs()
   }
   const handleAddLibrarySkill = async (url: string, paths?: string[]) => {
-    if (!currentProject) throw new Error('Select a project')
+    if (!currentProject) throw new Error(t('Select a project'))
     const result = await addLibrarySkill(currentProject.id, url, paths)
     await reloadTabs()
     return result
   }
   const handleEnableSkill = async (id: string, enabled: boolean) => {
-    if (!currentProject) throw new Error('Select a project')
+    if (!currentProject) throw new Error(t('Select a project'))
     await enableSkill(currentProject.id, id, enabled)
     setSkills((list) => list.map((skill) => (skill.id === id ? { ...skill, enabled } : skill)))
     await reloadTabs()
   }
   const handleSetLibrarySkillPhases = async (id: string, phases: TaskClass[]) => {
-    if (!currentProject) throw new Error('Select a project')
+    if (!currentProject) throw new Error(t('Select a project'))
     await setLibrarySkillPhases(currentProject.id, id, phases)
     await reloadTabs()
   }
@@ -2478,11 +2472,11 @@ export default function App() {
     await reloadTabs()
   }
   const handlePreviewGraduation = async (id: string) => {
-    if (!currentProject) throw new Error('project required')
+    if (!currentProject) throw new Error(t('project required'))
     return previewGraduation(currentProject.id, id)
   }
   const handleGraduateInstinct = async (id: string) => {
-    if (!currentProject) throw new Error('project required')
+    if (!currentProject) throw new Error(t('project required'))
     const result = await graduateInstinct(currentProject.id, id)
     await reloadTabs()
     return result
@@ -2836,16 +2830,18 @@ export default function App() {
         }
       >
         <TooltipProvider>
-          <DashboardUpdatesEntry language={language} />
+          <DashboardUpdatesEntry />
           {confirmation && (
             <ConfirmDialog
-              title={confirmation.kind === 'delete' ? 'Delete this chat?' : 'Archive this agent?'}
+              title={
+                confirmation.kind === 'delete' ? t('Delete this chat?') : t('Archive this agent?')
+              }
               body={
                 confirmation.kind === 'archive'
-                  ? 'It moves to History; you can restore it.'
+                  ? t('It moves to History; you can restore it.')
                   : undefined
               }
-              confirmLabel={confirmation.kind === 'delete' ? 'Delete' : 'Archive'}
+              confirmLabel={confirmation.kind === 'delete' ? t('Delete') : t('Archive')}
               onCancel={() => setConfirmation(null)}
               onConfirm={(dontAskAgain) => {
                 if (dontAskAgain)
@@ -2861,10 +2857,10 @@ export default function App() {
           )}
           {closeRunning && (
             <ConfirmDialog
-              title="Stop this agent?"
-              body="It's still working. Keep it running and find it in the sidebar."
-              confirmLabel="Stop and close"
-              secondaryLabel="Keep running"
+              title={t('Stop this agent?')}
+              body={t("It's still working. Keep it running and find it in the sidebar.")}
+              confirmLabel={t('Stop and close')}
+              secondaryLabel={t('Keep running')}
               onCancel={() => setCloseRunning(null)}
               onConfirm={(dontAskAgain) => {
                 if (dontAskAgain) writeChatSettings({ closeRunningTab: 'stop' })
@@ -2906,7 +2902,6 @@ export default function App() {
               mode === 'dev' &&
               currentProject && (
                 <DevToolTabs
-                  language={language}
                   selected={rightVisible ? rightItem : null}
                   codeTools={showCodeTools}
                   layout={compactBrowser ? 'browser' : devLayout}
@@ -2992,7 +2987,6 @@ export default function App() {
                   (!activeThread?.projectId || !deletingProjectIds.has(activeThread.projectId)) && (
                     <OrchestChatView
                       profile={profile}
-                      language={language}
                       mode={mode}
                       thread={activeThread}
                       tasks={[]}
@@ -3099,11 +3093,11 @@ export default function App() {
                         />
                         {browserOnly && !compactBrowser && (
                           <div className="flex flex-col items-center gap-2 pt-3">
-                            <Tooltip content="Open composer">
+                            <Tooltip content={t('Open composer')}>
                               <button
                                 type="button"
                                 data-dev-composer-toggle
-                                aria-label="Open composer"
+                                aria-label={t('Open composer')}
                                 aria-expanded={browserEditorOpen && !!targetId}
                                 disabled={!targetId}
                                 onClick={openBrowserEditor}
@@ -3134,7 +3128,9 @@ export default function App() {
                                   agentStatuses,
                                 )
                                 const label =
-                                  indicator === 'approval' ? 'Review approval' : 'Open session'
+                                  indicator === 'approval'
+                                    ? t('Review approval')
+                                    : t('Open session')
                                 return (
                                   <Tooltip content={label}>
                                     <button
@@ -3187,7 +3183,6 @@ export default function App() {
                         !deletingProjectIds.has(currentProject.id) ? (
                           <OrchestDevWorkspace
                             codes={codes}
-                            language={language}
                             mode={mode === 'settings' ? 'dev' : mode}
                             key={
                               (activeDevTab && devTabKeys.current.get(activeDevTab.id)) ??
@@ -3243,8 +3238,8 @@ export default function App() {
                                       }
                                       removeLabel={
                                         stagedPicks.length > 1
-                                          ? `Remove selection ${index + 1}`
-                                          : 'Remove selection'
+                                          ? t('Remove selection {number}', { number: index + 1 })
+                                          : t('Remove selection')
                                       }
                                       onRemove={() =>
                                         updateBrowserPicks((list) => removePicks(list, [pick.id]))
@@ -3496,17 +3491,11 @@ export default function App() {
                             >
                               {terminalBelow && (
                                 <div className="flex h-9 shrink-0 items-center justify-between pr-2 pl-4 text-xs text-app-muted">
-                                  Terminal
-                                  <Tooltip
-                                    content={
-                                      language === 'es' ? 'Pasar a la derecha' : 'Move to right'
-                                    }
-                                  >
+                                  {t('Terminal')}
+                                  <Tooltip content={t('Move to right')}>
                                     <button
                                       type="button"
-                                      aria-label={
-                                        language === 'es' ? 'Pasar a la derecha' : 'Move to right'
-                                      }
+                                      aria-label={t('Move to right')}
                                       onClick={moveTerminalRight}
                                       className="grid size-[30px] shrink-0 place-items-center rounded-control hover:bg-app-hover hover:text-app"
                                     >
@@ -3611,8 +3600,6 @@ export default function App() {
                     }}
                     currentTheme={theme}
                     onSelectTheme={setTheme}
-                    language={language}
-                    onSelectLanguage={setLanguage}
                     initialSection={settingsSection}
                     initialProjectTab={settingsProjectTab}
                     skills={skills}

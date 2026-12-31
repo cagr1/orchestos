@@ -5,6 +5,7 @@ import { SettingsSwitch } from '@/components/settings/primitives'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import type { TaskClass } from '../../../../../router/classify'
+import { msg, t, tn } from '../../i18n'
 import type { SkillItem } from '../../types/orchestos'
 import { ConfirmDialog } from '../common/ConfirmDialog'
 import { EmptyState } from '../common/ViewStateFeedback'
@@ -20,31 +21,35 @@ interface SkillsViewProps {
 }
 
 const PHASES = [
-  ['plan', 'Plan'],
-  ['implement', 'Build'],
-  ['fix', 'Fix'],
-  ['review', 'Review'],
-  ['doc', 'Docs'],
+  ['plan', msg('Plan')],
+  ['implement', msg('Build')],
+  ['fix', msg('Fix')],
+  ['review', msg('Review')],
+  ['doc', msg('Docs')],
 ] as const
 
 const showRow = (row: HTMLElement | null) => row?.scrollIntoView({ block: 'nearest' })
 
-const ORIGINS = { project: 'Project', 'user-library': 'Library', 'built-in': 'Built-in' }
+const ORIGINS = {
+  project: msg('Project'),
+  'user-library': msg('Library'),
+  'built-in': msg('Built-in'),
+}
 
 const ROW_BORDER = 'border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)]'
 
 export function skillWhenLabel({ id, when }: Pick<SkillItem, 'id' | 'when'>): string {
-  if (when.kind === 'always') return 'Every review'
+  if (when.kind === 'always') return t('Every review')
   if (when.kind === 'profile')
-    return `${id === 'security-audit' ? 'Reviews' : 'Chat'}, if you don't code`
+    return id === 'security-audit' ? t("Reviews, if you don't code") : t("Chat, if you don't code")
   if (when.kind === 'matched' && when.chat !== undefined)
-    return when.chat ? 'Chat and tasks, when it fits' : 'Tasks, when it fits'
-  if (when.kind === 'matched' || !when.phases.length) return 'When it fits the task'
+    return when.chat ? t('Chat and tasks, when it fits') : t('Tasks, when it fits')
+  if (when.kind === 'matched' || !when.phases.length) return t('When it fits the task')
   const triggers = when.triggers.map((trigger) => trigger.replace(/_/g, ' ')).join(', ')
   if (when.phases.length === 1 && when.phases[0] === 'review')
-    return triggers ? `Reviews: ${triggers}` : 'Every review'
+    return triggers ? t('Reviews: {triggers}', { triggers }) : t('Every review')
   const phases = PHASES.filter(([phase]) => when.phases.includes(phase))
-    .map(([, label]) => label)
+    .map(([, label]) => t(label))
     .join(', ')
   return triggers ? `${phases}: ${triggers}` : phases
 }
@@ -117,10 +122,10 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
           <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-app-muted" />
           <input
             type="text"
-            aria-label="Search skills"
+            aria-label={t('Search skills')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search skills..."
+            placeholder={t('Search skills...')}
             className="h-7 w-56 rounded-control bg-app-elevated pl-8 pr-3 text-xs text-app placeholder:text-app-muted focus:outline-none"
           />
         </div>
@@ -132,7 +137,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
           }}
           disabled={!onAddLibrarySkill}
         >
-          Add skill
+          {t('Add skill')}
         </Button>
       </div>
 
@@ -161,9 +166,9 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
 
       {removing && (
         <ConfirmDialog
-          title="Remove skill?"
+          title={t('Remove skill?')}
           body={removing.name}
-          confirmLabel="Remove"
+          confirmLabel={t('Remove')}
           dontAsk={false}
           onCancel={() => setRemoving(null)}
           onConfirm={async () => {
@@ -183,11 +188,11 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
         {filteredSkills.length === 0 ? (
           <EmptyState
             icon={Cpu}
-            title={skills.length ? 'No matching skills' : 'No skills yet'}
+            title={skills.length ? t('No matching skills') : t('No skills yet')}
             description={
               skills.length
-                ? 'Try another name or description.'
-                : 'Skills appear here when the project or the library provides one.'
+                ? t('Try another name or description.')
+                : t('Skills appear here when the project or the library provides one.')
             }
           />
         ) : (
@@ -203,7 +208,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                 ref={skill.id === added[0] ? showRow : undefined}
                 className={`border-b ${ROW_BORDER} ${added.includes(skill.id) ? 'bg-app-elevated' : ''}`}
               >
-                <div className="grid h-11 grid-cols-[minmax(0,1fr)_4rem_minmax(0,1fr)_4.5rem_4.5rem_2.25rem] items-center gap-3 px-3 text-xs text-app-muted">
+                <div className="grid h-11 grid-cols-[minmax(0,1fr)_4rem_minmax(0,1fr)_7rem_4.5rem_2.25rem] items-center gap-3 px-3 text-xs text-app-muted">
                   <Tooltip content={skillDetail(skill)}>
                     <button
                       type="button"
@@ -212,13 +217,13 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                       {skill.name}
                     </button>
                   </Tooltip>
-                  <span>{ORIGINS[skill.origin]}</span>
+                  <span>{t(ORIGINS[skill.origin])}</span>
                   {editable ? (
                     <button
                       type="button"
                       data-skill-when
                       aria-expanded={open}
-                      aria-label={`Edit phases of ${skill.name}: ${when}`}
+                      aria-label={t('Edit phases of {name}: {when}', { name: skill.name, when })}
                       className="flex min-w-0 items-center gap-1 text-left hover:text-app"
                       onClick={() => setOpenPhases(open ? null : skill.id)}
                     >
@@ -231,7 +236,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                     </span>
                   )}
                   <span className="text-right tabular-nums">
-                    {skill.usageRuns} {skill.usageRuns === 1 ? 'run' : 'runs'}
+                    {tn(skill.usageRuns, '{count} run', '{count} runs')}
                   </span>
                   <span className="flex justify-end">
                     {skill.origin === 'user-library' && onRemoveLibrarySkill && (
@@ -239,16 +244,16 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                         type="button"
                         variant="ghost"
                         size="compact"
-                        aria-label={`Remove ${skill.name}`}
+                        aria-label={t('Remove {name}', { name: skill.name })}
                         onClick={() => setRemoving(skill)}
                       >
-                        Remove
+                        {t('Remove')}
                       </Button>
                     )}
                   </span>
                   {skill.when.kind !== 'always' && (
                     <SettingsSwitch
-                      aria-label={`Use in this project ${skill.name}`}
+                      aria-label={t('Use in this project {name}', { name: skill.name })}
                       checked={pendingEnabled[skill.id] ?? skill.enabled}
                       disabled={skill.id in pendingEnabled || !onEnableSkill}
                       onChange={(event) => toggleEnabled(skill.id, event.target.checked)}
@@ -257,7 +262,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                 </div>
                 {editable && open && (
                   <div className="flex items-center gap-2 px-3 pb-2 text-xs text-app-muted">
-                    <span>Applies in</span>
+                    <span>{t('Applies in')}</span>
                     {PHASES.map(([phase, label]) => {
                       const pressed = phases.includes(phase)
                       return (
@@ -280,7 +285,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                             )
                           }
                         >
-                          {label}
+                          {t(label)}
                         </button>
                       )
                     })}

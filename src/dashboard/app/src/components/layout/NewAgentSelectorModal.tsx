@@ -3,6 +3,7 @@ import type React from 'react'
 import { useEffect, useState } from 'react'
 import { getCliModels } from '../../api/chat'
 import { getConfig } from '../../api/settings'
+import { t } from '../../i18n'
 import { ProviderLogo } from '../common/ProviderLogos'
 
 interface ExecutorMode {
@@ -30,7 +31,7 @@ interface NewAgentSelectorModalProps {
 
 export const NewAgentSelectorModal: React.FC<NewAgentSelectorModalProps> = ({
   isOpen,
-  projectName = 'Workspace',
+  projectName = t('Workspace'),
   isChatMode = false,
   onClose,
   onCreateAgent,
@@ -119,14 +120,16 @@ export const NewAgentSelectorModal: React.FC<NewAgentSelectorModalProps> = ({
           <div className="flex items-center gap-2 text-app font-semibold text-sm">
             <Bot className="w-4 h-4 text-app-accent" />
             <h2 id="new-agent-title">
-              {isChatMode ? 'Start New Chat with Agent' : `Launch Agent in ${projectName}`}
+              {isChatMode
+                ? t('Start New Chat with Agent')
+                : t('Launch Agent in {projectName}', { projectName })}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="p-1 text-app-muted hover:text-app rounded-control"
-            aria-label="Close modal"
+            aria-label={t('Close modal')}
           >
             <X className="w-4 h-4" />
           </button>
@@ -135,7 +138,7 @@ export const NewAgentSelectorModal: React.FC<NewAgentSelectorModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
           <div>
             <label htmlFor="new-agent-title" className="block text-app-muted mb-1 font-medium">
-              {isChatMode ? 'First message (optional)' : 'Session / Task Objective'}
+              {isChatMode ? t('First message (optional)') : t('Session / Task Objective')}
             </label>
             <input
               id="new-agent-title"
@@ -146,15 +149,17 @@ export const NewAgentSelectorModal: React.FC<NewAgentSelectorModalProps> = ({
               onChange={(e) => setAgentTitle(e.target.value)}
               placeholder={
                 isChatMode
-                  ? 'Ask anything'
-                  : 'e.g. Implement payment webhook verification or AST gate'
+                  ? t('Ask anything')
+                  : t('e.g. Implement payment webhook verification or AST gate')
               }
               className="w-full px-3 py-1.5 rounded-control bg-app-bg border border-app text-app focus:outline-hidden focus:border-app-accent text-xs"
             />
           </div>
 
           <div>
-            <div className="block text-app-muted mb-1.5 font-medium">Select Agent / Engine</div>
+            <div className="block text-app-muted mb-1.5 font-medium">
+              {t('Select Agent / Engine')}
+            </div>
             <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
               {modes.map((opt) => {
                 const isSelected = selectedCli === opt.id
@@ -189,7 +194,7 @@ export const NewAgentSelectorModal: React.FC<NewAgentSelectorModalProps> = ({
               onClick={onClose}
               className="px-3 py-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors"
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="submit"
@@ -197,7 +202,7 @@ export const NewAgentSelectorModal: React.FC<NewAgentSelectorModalProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control bg-app-accent text-app-bg font-semibold hover:opacity-90 transition-opacity"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>{isChatMode ? 'Start Chat' : 'Launch Agent'}</span>
+              <span>{isChatMode ? t('Start Chat') : t('Launch Agent')}</span>
             </button>
           </div>
         </form>

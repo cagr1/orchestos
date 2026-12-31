@@ -1,3 +1,4 @@
+import { serverError } from '../i18n/server-messages'
 export interface StorageCategory {
   id: string
   label: string
@@ -16,7 +17,7 @@ export interface StorageResponse {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init)
   const body = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(body?.error || `Request failed (${response.status})`)
+  if (!response.ok) throw new Error(serverError(body?.error, response.status))
   return body as T
 }
 export function getStorage(olderThanDays: number, signal?: AbortSignal) {

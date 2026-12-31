@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { DashboardUpdatesNotice } from '../components/layout/DashboardUpdatesEntry'
+import { setLanguage } from '../i18n'
 import {
   type DashboardBuildResponse,
   getDashboardBuild,
@@ -28,11 +29,11 @@ describe('dashboard build client', () => {
   it('fetches build metadata and passes the abort signal', async () => {
     const controller = new AbortController()
     globalThis.fetch = (async (path, init) => {
-      expect(path).toBe('/api/dashboard/build?language=es')
+      expect(path).toBe('/api/dashboard/build')
       expect(init?.signal).toBe(controller.signal)
       return Response.json(current)
     }) as typeof fetch
-    expect(await getDashboardBuild(controller.signal, 'es')).toEqual(current)
+    expect(await getDashboardBuild(controller.signal)).toEqual(current)
   })
 
   it('rejects an unsuccessful response', async () => {
@@ -44,11 +45,11 @@ describe('dashboard build client', () => {
     const signal = new AbortController().signal
     const accepted = { startedAt: current.startedAt, log: '/fake/.orchestos/dashboard.log' }
     globalThis.fetch = (async (path, init) => {
-      expect(path).toBe('/api/dashboard/update?language=es')
+      expect(path).toBe('/api/dashboard/update')
       expect(init).toEqual({ method: 'POST', signal })
       return Response.json(accepted, { status: 202 })
     }) as typeof fetch
-    expect(await updateDashboard('es', signal)).toEqual(accepted)
+    expect(await updateDashboard(signal)).toEqual(accepted)
   })
 
   it('propagates the update error from the server', async () => {
@@ -57,7 +58,7 @@ describe('dashboard build client', () => {
         { error: 'local changes would be overwritten' },
         { status: 500 },
       )) as unknown as typeof fetch
-    await expect(updateDashboard('en', new AbortController().signal)).rejects.toThrow(
+    await expect(updateDashboard(new AbortController().signal)).rejects.toThrow(
       'local changes would be overwritten',
     )
   })
@@ -113,16 +114,12 @@ describe('staleBuild', () => {
 })
 
 describe('dashboard update entry', () => {
-  function render(
-    info: DashboardBuildResponse | null,
-    language: 'en' | 'es' = 'en',
-    updating = false,
-    dismissed = false,
-  ) {
+  afterEach(() => setLanguage('en'))
+
+  function render(info: DashboardBuildResponse | null, updating = false, dismissed = false) {
     return renderToStaticMarkup(
       createElement(DashboardUpdatesNotice, {
         info,
-        language,
         dismissed,
         onDismiss() {},
         updating,
@@ -145,23 +142,22 @@ describe('dashboard update entry', () => {
     expect(html).not.toContain('disabled=""')
   })
 
-  it('offers restart for a stale build and disables the action with a reason', () => {
-    const html = render(
-      {
-        ...current,
-        headCommit: 'new',
-        update: { safe: false, reason: 'Hay un turno de chat activo.' },
-      },
-      'es',
-    )
+  it('offers restart for a stale build and disables the action with a reason', async () => {
+    await setLanguage('es')
+    const html = render({
+      ...current,
+      headCommit: 'new',
+      update: { safe: false, reason: 'A chat turn is active.' },
+    })
     expect(html).toContain('OrchestOS 0.2217')
     expect(html).toContain('Actualizar')
     expect(html).toContain('disabled=""')
     expect(html).toContain('Hay un turno de chat activo.')
   })
 
-  it('disables the action while the update is in progress', () => {
-    const html = render({ ...current, behind: 3, version: null }, 'es', true)
+  it('disables the action while the update is in progress', async () => {
+    await setLanguage('es')
+    const html = render({ ...current, behind: 3, version: null }, true)
     expect(html).toContain('Actualización disponible')
     expect(html).toContain('Actualizando…')
     expect(html).toContain('disabled=""')
@@ -169,7 +165,7 @@ describe('dashboard update entry', () => {
   it('floats as a notification and stays hidden once dismissed', () => {
     const pending = { ...current, behind: 3, version: '0.2220' }
     expect(render(pending)).toContain('fixed bottom-24 left-4')
-    expect(render(pending, 'en', false, true)).toBe('')
-    expect(render(pending, 'en', true, true)).toContain('Updating…')
+    expect(render(pending, false, true)).toBe('')
+    expect(render(pending, true, true)).toContain('Updating…')
   })
 })

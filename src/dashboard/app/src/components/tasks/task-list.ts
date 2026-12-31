@@ -1,25 +1,29 @@
+import { msg, t } from '../../i18n'
 import type { TaskItem, TaskStatus } from '../../types/orchestos'
 
 const STATUS_LABEL: Record<TaskStatus, string> = {
-  pending: 'Pending',
-  running: 'Running',
-  done: 'Done',
-  failed: 'Failed',
-  failed_permanent: 'Failed',
-  paused: 'Paused',
-  blocked: 'Blocked',
+  pending: msg('Pending'),
+  running: msg('Running'),
+  done: msg('Done'),
+  failed: msg('Failed'),
+  failed_permanent: msg('Failed'),
+  paused: msg('Paused'),
+  blocked: msg('Blocked'),
 }
 
-export const taskStatusLabel = (status: TaskStatus): string => STATUS_LABEL[status] ?? status
+export const taskStatusLabel = (status: TaskStatus): string => {
+  const label = STATUS_LABEL[status] ?? status
+  return t(label)
+}
 
 const GROUPS = [
   {
     id: 'attention',
-    title: 'Needs attention',
+    title: msg('Needs attention'),
     statuses: ['failed', 'failed_permanent', 'paused', 'blocked'],
   },
-  { id: 'progress', title: 'In progress', statuses: ['running', 'pending'] },
-  { id: 'done', title: 'Done', statuses: ['done'] },
+  { id: 'progress', title: msg('In progress'), statuses: ['running', 'pending'] },
+  { id: 'done', title: msg('Done'), statuses: ['done'] },
 ] as const
 
 export const DONE_PREVIEW = 5
@@ -47,8 +51,8 @@ export function groupTasks(tasks: TaskItem[]) {
 /** Qué conserva Resume cuando hay trabajo retenido; conservar no es haber pasado QA. */
 export function resumeNote(resume: TaskItem['resume']): string | undefined {
   if (!resume) return
-  if (resume.finished) return 'Resume rechecks the saved changes first'
+  if (resume.finished) return t('Resume rechecks the saved changes first')
   return resume.session_id
-    ? 'Resume keeps the saved changes and agent session'
-    : 'Resume keeps the saved changes'
+    ? t('Resume keeps the saved changes and agent session')
+    : t('Resume keeps the saved changes')
 }

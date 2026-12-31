@@ -1,4 +1,5 @@
 import type { TaskClass } from '../../../../router/classify'
+import { serverError } from '../i18n/server-messages'
 import type { InstinctItem, SkillItem, TaskItem } from '../types/orchestos'
 
 async function request<T>(path: string, projectId: string, init?: RequestInit): Promise<T> {
@@ -8,9 +9,7 @@ async function request<T>(path: string, projectId: string, init?: RequestInit): 
   })
   const body = (await response.json().catch(() => null)) as { error?: string } | T | null
   if (!response.ok)
-    throw new Error(
-      (body as { error?: string } | null)?.error ?? `Request failed (${response.status})`,
-    )
+    throw new Error(serverError((body as { error?: string } | null)?.error, response.status))
   return body as T
 }
 

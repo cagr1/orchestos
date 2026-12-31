@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { isTaskRunnable } from '../../api/tasks'
+import { t, tn } from '../../i18n'
 import { relativeTime } from '../../lib/relativeTime'
 import { taskReason } from '../../lib/taskReason'
 import type { RunItem, TaskItem } from '../../types/orchestos'
@@ -56,33 +57,35 @@ export function TasksView({
             <Search className="absolute left-2.5 top-[7px] h-3.5 w-3.5 text-app-muted" />
             <input
               type="search"
-              aria-label="Search tasks"
+              aria-label={t('Search tasks')}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search tasks..."
+              placeholder={t('Search tasks...')}
               className="h-7 w-56 rounded-control bg-app-elevated pl-8 pr-2.5 text-xs text-app placeholder:text-app-muted focus:outline-hidden"
             />
           </div>
           {(tasks.length > 0 || !tasksLoading) && (
-            <span className="text-xs text-app-muted">{tasks.length} tasks</span>
+            <span className="text-xs text-app-muted">
+              {tn(tasks.length, '{count} task', '{count} tasks')}
+            </span>
           )}
         </div>
         {onRunNextTask &&
           (canRunNextTask ? (
             <Button variant="primary" size="compact" onClick={onRunNextTask}>
-              Run next task
+              {t('Run next task')}
             </Button>
           ) : (
             <Tooltip
               content={
                 taskRunBusy || tasks.some((task) => task.status === 'running')
-                  ? 'A task is already running'
-                  : 'No pending task is ready'
+                  ? t('A task is already running')
+                  : t('No pending task is ready')
               }
             >
               <span>
                 <Button variant="secondary" size="compact" disabled aria-disabled>
-                  Run next task
+                  {t('Run next task')}
                 </Button>
               </span>
             </Tooltip>
@@ -100,23 +103,27 @@ export function TasksView({
           className="px-2 py-1.5 rounded-control border border-app text-app"
           onClick={onOpenTaskRouting}
         >
-          Model routing
+          {t('Model routing')}
         </button>
       )}
       {tasks.length === 0 && tasksLoading && !taskError ? (
         <p role="status" className="text-xs text-app-muted">
-          Loading…
+          {t('Loading…')}
         </p>
       ) : tasks.length === 0 ? (
         <EmptyState
           icon={Kanban}
-          title={taskError ? 'Tasks unavailable' : 'No Tasks Defined'}
+          title={taskError ? t('Tasks unavailable') : t('No Tasks Defined')}
           description={
-            taskError || 'Tasks appear here when the orchestrator creates them from Chat.'
+            taskError || t('Tasks appear here when the orchestrator creates them from Chat.')
           }
         />
       ) : matches.length === 0 ? (
-        <EmptyState icon={Search} title="No matching tasks" description="Change the search." />
+        <EmptyState
+          icon={Search}
+          title={t('No matching tasks')}
+          description={t('Change the search.')}
+        />
       ) : (
         groupTasks(matches).map((group) => {
           const visible =
@@ -126,7 +133,7 @@ export function TasksView({
           return (
             <section key={group.id} data-task-group={group.id}>
               <h3 className="px-3 pb-1 text-xs font-medium text-app-muted">
-                {group.title} · {group.tasks.length}
+                {t(group.title)} · {group.tasks.length}
               </h3>
               {visible.map((task) => {
                 const meta = [
@@ -162,11 +169,11 @@ export function TasksView({
                             onClick={() => onRunTask(task.id)}
                             disabled={taskRunBusy}
                             aria-disabled={taskRunBusy}
-                            aria-label={`Run ${task.id}`}
+                            aria-label={t('Run {id}', { id: task.id })}
                           >
                             {task.status === 'paused' || task.status === 'failed_permanent'
-                              ? 'Resume'
-                              : 'Run'}
+                              ? t('Resume')
+                              : t('Run')}
                           </Button>
                         )}
                       </>
@@ -176,7 +183,7 @@ export function TasksView({
               })}
               {visible.length < group.tasks.length && (
                 <Button variant="ghost" size="compact" onClick={() => setShowAllDone(true)}>
-                  Show all ({group.tasks.length})
+                  {t('Show all ({count})', { count: group.tasks.length })}
                 </Button>
               )}
             </section>

@@ -1,6 +1,7 @@
 import { ExternalLink, ScrollText, Server, Square } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
+import { t } from '../../i18n'
 
 export interface DevServer {
   id: string
@@ -118,7 +119,9 @@ export function DevServersEntry({ entries, projectId, projects, onOpen, onLogs }
                     <span className="min-w-0 flex-1 truncate font-mono text-xs">
                       {server.command}
                     </span>
-                    <span className="text-app-error">:{server.port} still busy</span>
+                    <span className="text-app-error">
+                      {t(':{port} still busy', { port: String(server.port) })}
+                    </span>
                   </div>
                 ) : (
                   <div key={server.id} className="flex items-center gap-1">
@@ -126,10 +129,10 @@ export function DevServersEntry({ entries, projectId, projects, onOpen, onLogs }
                       {server.command}
                     </span>
                     {server.port !== undefined && <span>:{server.port}</span>}
-                    <Tooltip content="Open">
+                    <Tooltip content={t('Open')}>
                       <button
                         type="button"
-                        aria-label="Open"
+                        aria-label={t('Open')}
                         disabled={!server.url}
                         onClick={() => {
                           onOpen(server)
@@ -140,10 +143,10 @@ export function DevServersEntry({ entries, projectId, projects, onOpen, onLogs }
                         <ExternalLink className="w-3.5 h-3.5" />
                       </button>
                     </Tooltip>
-                    <Tooltip content="Logs">
+                    <Tooltip content={t('Logs')}>
                       <button
                         type="button"
-                        aria-label="Logs"
+                        aria-label={t('Logs')}
                         onClick={() => {
                           onLogs(server)
                           close()
@@ -153,10 +156,10 @@ export function DevServersEntry({ entries, projectId, projects, onOpen, onLogs }
                         <ScrollText className="w-3.5 h-3.5" />
                       </button>
                     </Tooltip>
-                    <Tooltip content="Stop">
+                    <Tooltip content={t('Stop')}>
                       <button
                         type="button"
-                        aria-label="Stop"
+                        aria-label={t('Stop')}
                         onClick={() => {
                           void stop(server).catch(() => {})
                         }}

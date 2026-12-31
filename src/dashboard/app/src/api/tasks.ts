@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+import { serverError } from '../i18n/server-messages'
 import type { TaskItem, TaskStatus } from '../types/orchestos'
 
 export interface TaskRowResponse {
@@ -76,7 +78,7 @@ export async function listTasks(
     tasks?: TaskRowResponse[]
     error?: string
   } | null
-  if (!response.ok) throw new Error(body?.error || `Request failed (${response.status})`)
+  if (!response.ok) throw new Error(serverError(body?.error, response.status))
   return {
     exists: body?.exists ?? false,
     tasks: (body?.tasks ?? []).map(mapTask),
@@ -94,7 +96,7 @@ export async function listTaskSteps(
     headers: { 'x-orchestos-project-id': projectId },
     signal,
   })
-  if (!response.ok) throw new Error(`Request failed (${response.status})`)
+  if (!response.ok) throw new Error(serverError(null, response.status))
   return (await response.json()).steps
 }
 
@@ -194,7 +196,7 @@ export async function runTask(
 ): Promise<void> {
   const beforeRun = await listTasks(projectId)
   const taskBeforeRun = beforeRun.tasks.find((task) => task.id === taskId)
-  if (!taskBeforeRun) throw new Error(`Task ${taskId} disappeared before starting`)
+  if (!taskBeforeRun) throw new Error(t('Task {id} disappeared before starting', { id: taskId }))
   const initialRetryCount = taskBeforeRun.retryCount
   const initialRunId = taskBeforeRun.runId ?? null
 
@@ -213,14 +215,13 @@ export async function runTask(
     error?: string
     code?: string
   } | null
-  if (!response.ok)
-    throw new TaskRunError(body?.error || `Request failed (${response.status})`, body?.code)
+  if (!response.ok) throw new TaskRunError(serverError(body?.error, response.status), body?.code)
 
   while (true) {
     const result = await listTasks(projectId)
     onTasks(result.tasks)
     const latest = result.tasks.find((task) => task.id === taskId)
-    if (!latest) throw new Error(`Task ${taskId} disappeared after starting`)
+    if (!latest) throw new Error(t('Task {id} disappeared after starting', { id: taskId }))
     if (latest.status === 'pending' && latest.retryReason?.startsWith(DIRTY_TREE_REASON_PREFIX)) {
       throw new Error(latest.retryReason)
     }
@@ -231,14 +232,14 @@ export async function runTask(
     // Only a pending task with a new attempt, or a terminal status, ends this wait.
     if (statusFinished || (latest.status === 'pending' && (retryChanged || runChanged))) {
       if (latest.status === 'pending' && latest.retryReason && (retryChanged || runChanged)) {
-        throw new Error(`Retry scheduled: ${latest.retryReason}`)
+        throw new Error(t('Retry scheduled: {reason}', { reason: latest.retryReason }))
       }
       if (
         latest.status === 'failed' ||
         latest.status === 'failed_permanent' ||
         latest.status === 'paused'
       ) {
-        throw new Error(latest.retryReason || `Task ${taskId} failed`)
+        throw new Error(latest.retryReason || t('Task {id} failed', { id: taskId }))
       }
       return
     }
@@ -266,7 +267,10 @@ export function launchOutcome(
   const settled = task.launch.settled
   if (!settled) return null
   if (settled.outcome === 'completed') return { error: null }
-  return { error: task.retryReason || settled.reason || `Task run ${settled.outcome}` }
+  return {
+    error:
+      task.retryReason || settled.reason || t('Task run {outcome}', { outcome: settled.outcome }),
+  }
 }
 
 export async function applyTask(taskId: string, projectId: string): Promise<void> {
@@ -275,5 +279,5 @@ export async function applyTask(taskId: string, projectId: string): Promise<void
     headers: { 'x-orchestos-project-id': projectId },
   })
   const body = await response.json()
-  if (!response.ok) throw new Error(body?.error || `Request failed (${response.status})`)
+  if (!response.ok) throw new Error(serverError(body?.error, response.status))
 }

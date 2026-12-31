@@ -10,6 +10,7 @@ import interLatin from '@fontsource-variable/inter/files/inter-latin-opsz-normal
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
+import { restoreLanguage } from './i18n'
 import { readAppearanceSettings, subscribeAppearanceSettings } from './lib/appearance-settings'
 import './index.css'
 
@@ -36,6 +37,9 @@ function applyAppearance() {
 }
 applyAppearance()
 subscribeAppearanceSettings(applyAppearance)
+
+// Un catálogo que no carga deja la interfaz en inglés; nunca impide abrirla.
+await restoreLanguage().catch(() => {})
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>

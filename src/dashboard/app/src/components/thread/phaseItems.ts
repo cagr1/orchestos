@@ -1,11 +1,12 @@
 import { type RoleColorId, roleColor } from '@/lib/roleColors'
+import { msg } from '../../i18n'
 
 export type HarnessPhase = 'executor' | 'checks' | 'reviewer'
 export const HARNESS_PHASES: readonly HarnessPhase[] = ['executor', 'checks', 'reviewer']
 export const PHASE_LABEL: Record<HarnessPhase, string> = {
-  executor: 'Executor',
-  checks: 'Checks',
-  reviewer: 'Reviewer',
+  executor: msg('Executor'),
+  checks: msg('Checks'),
+  reviewer: msg('Reviewer'),
 }
 
 export interface PhaseEvent {

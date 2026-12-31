@@ -1,4 +1,5 @@
 import { localPreviewUrl } from '../../../../../preview/local-url'
+import { msg } from '../../i18n'
 
 export function normalizePreviewUrl(input: string): string | null {
   const value = input.trim()
@@ -31,14 +32,14 @@ export function stepPreviewZoom(zoom: number, direction: -1 | 1): number {
 }
 
 export const previewViewports = [
-  { name: 'Default' },
+  { name: msg('Default') },
   { name: 'Mobile S', width: 320, height: 568 },
   { name: 'Mobile M', width: 375, height: 667 },
   { name: 'Mobile L', width: 425, height: 812 },
-  { name: 'Tablet', width: 768, height: 1024 },
-  { name: 'Laptop', width: 1024, height: 768 },
+  { name: msg('Tablet'), width: 768, height: 1024 },
+  { name: msg('Laptop'), width: 1024, height: 768 },
   { name: 'Laptop L', width: 1440, height: 900 },
-  { name: 'Desktop', width: 1920, height: 1080 },
+  { name: msg('Desktop'), width: 1920, height: 1080 },
 ] as const
 
 export function previewOptionsKey(projectId: string): string {
@@ -52,10 +53,10 @@ export function readPreviewOptions(projectId: string): { zoom: number; viewport:
       zoom: previewZoomSteps.some((step) => step === saved?.zoom) ? saved.zoom : 100,
       viewport: previewViewports.some((preset) => preset.name === saved?.viewport)
         ? saved.viewport
-        : 'Default',
+        : msg('Default'),
     }
   } catch {
-    return { zoom: 100, viewport: 'Default' }
+    return { zoom: 100, viewport: msg('Default') }
   }
 }
 

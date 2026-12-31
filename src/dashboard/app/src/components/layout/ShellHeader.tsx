@@ -1,7 +1,7 @@
 import { Search } from 'lucide-react'
-
 import type React from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
+import { t } from '../../i18n'
 import { type ResizeControl, ResizeSeparator } from '../common/ResizableAside'
 import { BrandMark } from './BrandMark'
 
@@ -72,19 +72,19 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
         {!navCollapsed && (
           <div className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-app cursor-pointer select-none">
             <BrandMark className="h-[22px] w-[22px] text-app" />
-            <span className="text-app">Orchest</span>
-            <span className="text-app-accent">OS</span>
+            <span className="text-app">{'Orchest'}</span>
+            <span className="text-app-accent">{'OS'}</span>
           </div>
         )}
 
         <div className={`flex items-center gap-1 ${navCollapsed ? '' : 'ml-1'}`}>
           {!navCollapsed && (
-            <Tooltip content="Search tasks, runs, specs (⌘K)">
+            <Tooltip content={t('Search tasks, runs, specs (⌘K)')}>
               <button
                 type="button"
                 onClick={onOpenCommandPalette}
                 className="p-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-surface transition-colors"
-                aria-label="Open Command Palette"
+                aria-label={t('Open Command Palette')}
               >
                 <Search className="w-3.5 h-3.5" />
               </button>
@@ -93,12 +93,12 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
 
           {/* Toggle left sidebar button */}
           {onToggleLeftSidebar && (
-            <Tooltip content="Toggle Navigation Sidebar">
+            <Tooltip content={t('Toggle Navigation Sidebar')}>
               <button
                 type="button"
                 onClick={onToggleLeftSidebar}
                 className="p-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-surface transition-colors"
-                aria-label="Toggle Navigation Sidebar"
+                aria-label={t('Toggle Navigation Sidebar')}
                 aria-expanded={navOpen}
               >
                 <PanelToggleIcon side="left" />

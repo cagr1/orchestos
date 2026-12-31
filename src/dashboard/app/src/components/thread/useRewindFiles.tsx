@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { getFileChanges } from '../../api/chat'
+import { t } from '../../i18n'
 import { ConfirmDialog } from '../common/ConfirmDialog'
 
 /** `null` = no enviar; `{}` = conservar los archivos (o no hay cambios). */
@@ -29,9 +30,9 @@ export function useRewindFiles() {
   }
   const dialog = asking && (
     <ConfirmDialog
-      title="File changes"
-      secondaryLabel="Keep changes"
-      confirmLabel="Undo changes"
+      title={t('File changes')}
+      secondaryLabel={t('Keep changes')}
+      confirmLabel={t('Undo changes')}
       hideCancel
       dontAsk={false}
       onCancel={() => asking.resolve(null)}

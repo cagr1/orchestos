@@ -3,6 +3,7 @@ import type React from 'react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { GraduationPreview } from '../../api/projectTabs'
+import { msg, t, tn } from '../../i18n'
 import type { InstinctItem } from '../../types/orchestos'
 import { ConfirmDialog } from '../common/ConfirmDialog'
 import { EmptyState } from '../common/ViewStateFeedback'
@@ -27,9 +28,9 @@ interface InstinctsViewProps {
 }
 
 const GROUPS = [
-  ['proposed', 'Proposed'],
-  ['in-use', 'In use'],
-  ['off', 'Off'],
+  ['proposed', msg('Proposed')],
+  ['in-use', msg('In use')],
+  ['off', msg('Off')],
 ] as const
 
 const fieldClass = 'w-full bg-app-elevated rounded-control p-2 text-app text-xs focus:outline-none'
@@ -127,7 +128,7 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
         >
           {(['trigger', 'action', 'why'] as const).map((field) => (
             <label key={field} className="block text-app-muted">
-              {field === 'trigger' ? 'When' : field === 'action' ? 'Do' : 'Why'}
+              {field === 'trigger' ? t('When') : field === 'action' ? t('Do') : t('Why')}
               <textarea
                 required={field !== 'why'}
                 maxLength={field === 'why' ? 1000 : 500}
@@ -149,7 +150,7 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
               variant="secondary"
               disabled={busy || !editing.trigger.trim() || !editing.action.trim()}
             >
-              Save
+              {t('Save')}
             </Button>
             <Button
               type="button"
@@ -158,7 +159,7 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
               disabled={busy}
               onClick={() => setEditing(null)}
             >
-              Cancel
+              {t('Cancel')}
             </Button>
           </div>
         </form>
@@ -166,16 +167,16 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
         <>
           <dl className="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-1 break-words">
             {[
-              ['When', lesson.trigger],
-              ['Do', lesson.action],
-              ['Why', lesson.why],
+              [t('When'), lesson.trigger],
+              [t('Do'), lesson.action],
+              [t('Why'), lesson.why],
               [
-                'Evidence',
+                t('Evidence'),
                 Object.entries(lesson.evidence ?? {})
                   .map(([key, value]) => `${key}: ${value}`)
                   .join(' · '),
               ],
-              ['Origin', lesson.source === 'auto' ? 'Proposed by agent' : 'Added by you'],
+              [t('Origin'), lesson.source === 'auto' ? t('Proposed by agent') : t('Added by you')],
               ['ID', lesson.id],
             ]
               .filter(([, value]) => value)
@@ -201,7 +202,7 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
                   setEditError(null)
                 }}
               >
-                Edit
+                {t('Edit')}
               </Button>
             )}
             {lesson.state === 'in-use' && lesson.projectId != null && onPreviewGraduation && (
@@ -216,7 +217,7 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
                   })
                 }
               >
-                Add to AGENTS.md
+                {t('Add to AGENTS.md')}
               </Button>
             )}
           </div>
@@ -240,10 +241,10 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
         meta={
           <>
             {[
-              lesson.projectId == null ? 'Global' : '',
-              lesson.status === 'review' ? 'Unused for 60 days' : '',
+              lesson.projectId == null ? t('Global') : '',
+              lesson.status === 'review' ? t('Unused for 60 days') : '',
               lesson.usedRuns
-                ? `Used in ${lesson.usedRuns} run${lesson.usedRuns === 1 ? '' : 's'}`
+                ? tn(lesson.usedRuns, 'Used in {count} run', 'Used in {count} runs')
                 : '',
             ]
               .filter(Boolean)
@@ -258,7 +259,7 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
                   if (lesson.lastRepeatedRunId) onOpenRun?.(lesson.lastRepeatedRunId)
                 }}
               >
-                failed again {lesson.repeatedRuns}
+                {t('failed again {count}', { count: lesson.repeatedRuns })}
               </button>
             )}
           </>
@@ -272,7 +273,7 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
                 disabled={busy}
                 onClick={() => void act(() => onApproveInstinct(lesson.id))}
               >
-                Use
+                {t('Use')}
               </Button>
               <Button
                 size="compact"
@@ -280,12 +281,12 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
                 disabled={busy}
                 onClick={() => setDismissing(lesson)}
               >
-                Dismiss
+                {t('Dismiss')}
               </Button>
             </>
           ) : (
             <SettingsSwitch
-              aria-label={`Use lesson: ${lesson.trigger}`}
+              aria-label={t('Use lesson: {trigger}', { trigger: lesson.trigger })}
               checked={lesson.state === 'in-use'}
               disabled={busy || !onSetInstinctStatus}
               onChange={() =>
@@ -313,7 +314,7 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
           leadingIcon={Plus}
           onClick={() => setShowAddModal(true)}
         >
-          Add lesson
+          {t('Add lesson')}
         </Button>
       </div>
 
@@ -325,13 +326,13 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
         )}
         {instincts.length === 0 && loading && !error ? (
           <p role="status" className="text-xs text-app-muted">
-            Loading…
+            {t('Loading…')}
           </p>
         ) : instincts.length === 0 && !error ? (
           <EmptyState
             icon={Lightbulb}
-            title="No lessons yet"
-            description="Saved and proposed lessons appear here."
+            title={t('No lessons yet')}
+            description={t('Saved and proposed lessons appear here.')}
           />
         ) : (
           GROUPS.map(([state, title]) => {
@@ -339,7 +340,7 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
             return lessons.length ? (
               <section key={state} data-lesson-group={state}>
                 <h3 className="px-3 pb-1 text-xs font-medium text-app-muted">
-                  {title} · {lessons.length}
+                  {t(title)} · {lessons.length}
                 </h3>
                 {lessons.map(row)}
               </section>
@@ -350,9 +351,9 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
 
       {dismissing && (
         <ConfirmDialog
-          title="Dismiss lesson?"
+          title={t('Dismiss lesson?')}
           body={dismissing.trigger}
-          confirmLabel="Dismiss"
+          confirmLabel={t('Dismiss')}
           dontAsk={false}
           onCancel={() => setDismissing(null)}
           onConfirm={() => {
@@ -368,12 +369,14 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Add to AGENTS.md"
+            aria-label={t('Add to AGENTS.md')}
             className="w-full max-w-lg bg-app-surface rounded-card p-5 space-y-4"
           >
-            <h3 className="font-bold text-sm text-app">Add to AGENTS.md</h3>
+            <h3 className="font-bold text-sm text-app">{t('Add to AGENTS.md')}</h3>
             <p className="text-xs text-app-muted break-all">{graduation.path}</p>
-            {graduation.created && <p className="text-xs text-app-muted">Creates AGENTS.md</p>}
+            {graduation.created && (
+              <p className="text-xs text-app-muted">{t('Creates AGENTS.md')}</p>
+            )}
             <pre className="p-3 rounded-card bg-app-elevated text-xs text-app-success whitespace-pre-wrap">
               {graduation.added.map((line) => `+ ${line}`).join('\n')}
             </pre>
@@ -392,7 +395,7 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
                   setActionError(null)
                 }}
               >
-                Cancel
+                {t('Cancel')}
               </Button>
               <Button
                 size="compact"
@@ -406,7 +409,7 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
                   })
                 }
               >
-                Add
+                {t('Add')}
               </Button>
             </div>
           </div>
@@ -417,18 +420,18 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <form
             role="dialog"
-            aria-label="Add lesson"
+            aria-label={t('Add lesson')}
             onSubmit={handleAddSubmit}
             className="w-full max-w-lg bg-app-surface rounded-card p-5 space-y-3 text-xs"
           >
-            <h3 className="font-bold text-sm text-app">Add lesson</h3>
+            <h3 className="font-bold text-sm text-app">{t('Add lesson')}</h3>
             {saveError && (
               <p role="alert" className="text-app-error">
                 {saveError}
               </p>
             )}
             <label className="block text-app font-semibold">
-              When
+              {t('When')}
               <input
                 type="text"
                 required
@@ -438,7 +441,7 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
               />
             </label>
             <label className="block text-app font-semibold">
-              Do
+              {t('Do')}
               <textarea
                 required
                 rows={3}
@@ -454,10 +457,10 @@ export const InstinctsView: React.FC<InstinctsViewProps> = ({
                 type="button"
                 onClick={() => setShowAddModal(false)}
               >
-                Cancel
+                {t('Cancel')}
               </Button>
               <Button type="submit" variant="secondary" disabled={saving} size="compact">
-                Save
+                {t('Save')}
               </Button>
             </div>
           </form>

@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { t } from '../../i18n'
 
 export function ConfirmDialog({
   title,
@@ -82,7 +83,7 @@ export function ConfirmDialog({
               checked={dontAskAgain}
               onChange={(event) => setDontAskAgain(event.target.checked)}
             />
-            Don't ask again
+            {t("Don't ask again")}
           </label>
         )}
         <div className="flex justify-end gap-2 pt-2 border-t border-app">
@@ -93,7 +94,7 @@ export function ConfirmDialog({
               onClick={onCancel}
               className="px-3 py-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors text-xs"
             >
-              Cancel
+              {t('Cancel')}
             </button>
           )}
           {secondaryLabel && onSecondary && (

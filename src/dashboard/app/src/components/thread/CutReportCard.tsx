@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button'
 import type { CutReport } from '../../../../cut-check'
+import { t, tn } from '../../i18n'
 
 export function cutContinuation(handoff: string | null): string {
   return handoff === 'next-md'
@@ -24,15 +25,17 @@ export function CutReportCard({
     >
       <span className="text-sm font-semibold text-app">
         {!report.checkFailed && report.dirtyTotal === 0 && report.ahead === 0
-          ? 'Session wrapped up'
-          : 'Wrap-up incomplete'}
+          ? t('Session wrapped up')
+          : t('Wrap-up incomplete')}
       </span>
       <div className="text-xs text-app-muted">
         {report.dirtyTotal === 0 ? (
-          'Working tree clean'
+          t('Working tree clean')
         ) : (
           <details>
-            <summary>{report.dirtyTotal} uncommitted files</summary>
+            <summary>
+              {tn(report.dirtyTotal, '{count} uncommitted file', '{count} uncommitted files')}
+            </summary>
             <ul>
               {report.dirty.map((path) => (
                 <li key={path}>{path}</li>
@@ -43,30 +46,30 @@ export function CutReportCard({
       </div>
       <span className="text-xs text-app-muted">
         {!report.upstream
-          ? 'No upstream branch'
+          ? t('No upstream branch')
           : report.ahead === 0
-            ? `Pushed to ${report.upstream}`
-            : `${report.ahead} commits not pushed`}
+            ? t('Pushed to {upstream}', { upstream: report.upstream })
+            : tn(report.ahead, '{count} commit not pushed', '{count} commits not pushed')}
       </span>
       {report.lock !== 'none' && (
         <span className="text-xs text-app-muted">
           {report.lock === 'released'
-            ? 'Writer lock released'
+            ? t('Writer lock released')
             : report.lock === 'held'
-              ? 'Writer lock kept: uncommitted changes'
-              : 'Writer lock held by another session'}
+              ? t('Writer lock kept: uncommitted changes')
+              : t('Writer lock held by another session')}
         </span>
       )}
       <span className="text-xs text-app-muted">
         {report.handoff === 'next-md'
-          ? 'Handoff in NEXT.md'
+          ? t('Handoff in NEXT.md')
           : report.handoff
-            ? 'Handoff in the last reply'
-            : 'No handoff found'}
+            ? t('Handoff in the last reply')
+            : t('No handoff found')}
       </span>
       {!superseded && (
         <Button variant="ghost" size="compact" onClick={onContinue}>
-          Continue in new session
+          {t('Continue in new session')}
         </Button>
       )}
     </div>

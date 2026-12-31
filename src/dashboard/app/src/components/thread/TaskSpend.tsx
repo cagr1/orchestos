@@ -1,6 +1,7 @@
 import { formatTokens, formatUsd } from '@/lib/usage-stats'
 import { cn } from '@/lib/utils'
 import type { TaskAttemptSpend } from '@/types/orchestos'
+import { t } from '../../i18n'
 
 /** What the task spent and in which attempts; dollars only when every attempt reported them. */
 export function TaskSpend({ attempts }: { attempts: TaskAttemptSpend[] }) {
@@ -24,8 +25,8 @@ export function TaskSpend({ attempts }: { attempts: TaskAttemptSpend[] }) {
       <summary className="cursor-pointer text-xs text-app-muted tabular-nums">
         {[
           format(total),
-          attempts.length > 1 ? `${attempts.length} attempts` : null,
-          share ? `${share}% failed` : null,
+          attempts.length > 1 ? t('{count} attempts', { count: attempts.length }) : null,
+          share ? t('{pct}% failed', { pct: String(share) }) : null,
         ]
           .filter(Boolean)
           .join(' · ')}
@@ -45,7 +46,9 @@ export function TaskSpend({ attempts }: { attempts: TaskAttemptSpend[] }) {
             </span>
             <span className="shrink-0">
               {format(amount(attempt))}
-              {priced && attempt.reviewUsd > 0 && ` · review ${formatUsd(attempt.reviewUsd)}`}
+              {priced &&
+                attempt.reviewUsd > 0 &&
+                ` · ${t('review {cost}', { cost: formatUsd(attempt.reviewUsd) })}`}
             </span>
           </li>
         ))}

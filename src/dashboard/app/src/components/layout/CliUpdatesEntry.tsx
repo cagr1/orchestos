@@ -3,12 +3,20 @@ import { motion, useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { spring } from '@/lib/springs'
 import { type CliUpdateEntry, getCliUpdates, updateProvider } from '../../api/settings'
+import { msg, t } from '../../i18n'
+import { serverText } from '../../i18n/server-messages'
 import { ProviderLogo } from '../common/ProviderLogos'
 import { Button } from '../ui/button'
 import { cliUpdatesLabel, runCliUpdatesSequentially } from './cli-updates-helpers'
 
 /** `from`: versión instalada cuando falló; si el sondeo ve otra, el error ya no aplica. */
-type Result = { ok: boolean; text: string; detail?: string; from?: string | null }
+type Result = {
+  ok: boolean
+  text: string
+  version?: string
+  detail?: string
+  from?: string | null
+}
 const POLL_MS = 30 * 60_000
 export function CliUpdatesEntry({
   onVisibilityChange,
@@ -107,6 +115,10 @@ export function CliUpdatesEntry({
       document.removeEventListener('mousedown', outside)
     }
   }, [open, close])
+  const resultText = (result?: Result) => {
+    const key = result?.text ?? ''
+    return t(key, { version: result?.version ?? '' })
+  }
   async function update(cli: CliUpdateEntry) {
     if (!alive.current) return
     const generation = popoverGeneration.current
@@ -118,13 +130,14 @@ export function CliUpdatesEntry({
       result = response.ok
         ? {
             ok: true,
-            text: response.version ? `Updated to ${response.version}` : 'Updated',
+            text: response.version ? msg('Updated to {version}') : msg('Updated'),
+            version: response.version,
           }
-        : { ok: false, text: 'Update failed', detail: response.output, from: cli.version }
+        : { ok: false, text: msg('Update failed'), detail: response.output, from: cli.version }
     } catch (error) {
       result = {
         ok: false,
-        text: 'Update failed',
+        text: msg('Update failed'),
         detail: error instanceof Error ? error.message : String(error),
         from: cli.version,
       }
@@ -174,7 +187,7 @@ export function CliUpdatesEntry({
                           cli.id,
                           {
                             ok: false,
-                            text: 'Update failed',
+                            text: msg('Update failed'),
                             detail: cli.lastFailure.output,
                             from: cli.lastFailure.from,
                           },
@@ -214,7 +227,7 @@ export function CliUpdatesEntry({
                       void run([cli])
                     }}
                   >
-                    Update
+                    {t('Update')}
                   </Button>
                 )}
               </div>
@@ -223,7 +236,9 @@ export function CliUpdatesEntry({
                   {cli.version ?? '—'} → {cli.latestVersion ?? '—'}
                 </div>
               )}
-              {!cli.canUpdate && <p className="text-app-muted text-[11px]">{cli.reason}</p>}
+              {!cli.canUpdate && (
+                <p className="text-app-muted text-[11px]">{cli.reason && serverText(cli.reason)}</p>
+              )}
               {results[cli.id] && (
                 <motion.div
                   {...enter}
@@ -233,17 +248,17 @@ export function CliUpdatesEntry({
                   {results[cli.id]?.ok ? (
                     <span className="flex items-center gap-1">
                       <Check size={12} aria-hidden="true" />
-                      {results[cli.id]?.text}
+                      {resultText(results[cli.id])}
                     </span>
                   ) : results[cli.id]?.detail ? (
                     <details>
-                      <summary>{results[cli.id]?.text}</summary>
+                      <summary>{resultText(results[cli.id])}</summary>
                       <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words">
                         {results[cli.id]?.detail?.slice(-4000)}
                       </pre>
                     </details>
                   ) : (
-                    results[cli.id]?.text
+                    resultText(results[cli.id])
                   )}
                 </motion.div>
               )}
@@ -260,7 +275,7 @@ export function CliUpdatesEntry({
                 void run(updates.filter((cli) => cli.canUpdate && !results[cli.id]?.ok))
               }}
             >
-              Update all
+              {t('Update all')}
             </Button>
           </div>
         </motion.div>

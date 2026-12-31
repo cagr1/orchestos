@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { getExplorerFile, saveExplorerFile } from '../../api/explorer'
+import { msg, t } from '../../i18n'
 import { useEditorSettings } from '../../lib/editor-settings'
 import { ThreadMarkdown } from '../thread/ThreadMarkdown'
 import { CodeEditor } from './CodeEditor'
@@ -71,9 +72,9 @@ export function DevFilePanel({
         }
       } catch (error) {
         if (cancelled || sequence !== request.current) return
-        const message = error instanceof Error ? error.message : 'Unable to open file.'
-        if (/Request failed \((404|400)\)/.test(message) && !isDirty(projectId, path))
-          closeRef.current(path)
+        const message = error instanceof Error ? error.message : t('Unable to open file.')
+        const status = (error as { status?: number }).status
+        if ((status === 404 || status === 400) && !isDirty(projectId, path)) closeRef.current(path)
         else setFile({ path, error: message })
       }
     }
@@ -119,7 +120,7 @@ export function DevFilePanel({
     } catch (error) {
       setErrors((previous) => ({
         ...previous,
-        [id]: error instanceof Error ? error.message : 'Unable to save file.',
+        [id]: error instanceof Error ? error.message : t('Unable to save file.'),
       }))
     } finally {
       saving.current.delete(id)
@@ -156,12 +157,12 @@ export function DevFilePanel({
   return (
     <section
       data-dev-file-panel
-      aria-label="File viewer"
+      aria-label={t('File viewer')}
       className="flex flex-col flex-1 min-w-0 overflow-hidden bg-app-surface"
     >
       {isMarkdown && !unavailable && (
         <div className="flex justify-end gap-1 p-1 border-b border-app">
-          {['Preview', 'Source'].map((label) => (
+          {[msg('Preview'), msg('Source')].map((label) => (
             <button
               key={label}
               type="button"
@@ -171,7 +172,7 @@ export function DevFilePanel({
               }
               className={`px-2 py-1 text-xs rounded-control ${source === (label === 'Source') ? 'bg-app-surface text-app-accent' : 'text-app-muted hover:text-app'}`}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
@@ -181,13 +182,13 @@ export function DevFilePanel({
           data-file-conflict
           className="flex items-center gap-2 px-3 py-2 border-b border-app text-xs text-app"
         >
-          <span className="flex-1">Changed on disk</span>
+          <span className="flex-1">{t('Changed on disk')}</span>
           <button
             type="button"
             className="px-2 py-1 text-app-accent"
             onClick={() => void save(conflict.mtimeMs)}
           >
-            Keep mine
+            {t('Keep mine')}
           </button>
           <button
             type="button"
@@ -197,7 +198,7 @@ export function DevFilePanel({
               setConflicts((previous) => ({ ...previous, [id]: undefined }))
             }}
           >
-            Reload
+            {t('Reload')}
           </button>
         </div>
       )}
@@ -213,11 +214,13 @@ export function DevFilePanel({
             className="flex h-full items-center justify-center text-xs text-app-muted"
           >
             {disk.binary
-              ? 'Binary file — not shown'
-              : `File too large to open (${Math.round(disk.sizeBytes / 1024)} KB)`}
+              ? t('Binary file — not shown')
+              : t('File too large to open ({size} KB)', {
+                  size: Math.round(disk.sizeBytes / 1024),
+                })}
           </div>
         ) : !buffer ? (
-          !error && <p className="p-3 text-xs text-app-muted">Loading…</p>
+          !error && <p className="p-3 text-xs text-app-muted">{t('Loading…')}</p>
         ) : isMarkdown && !source ? (
           <div data-file-markdown className="p-4 text-sm text-app">
             <ThreadMarkdown text={buffer.draft} streaming={false} />
@@ -237,7 +240,7 @@ export function DevFilePanel({
         className="shrink-0 border-t border-app px-3 py-1 text-xs text-app-muted font-mono truncate"
       >
         {projectPath ? `${projectPath.replace(/\/$/, '')}/${path}` : path}
-        {dirty && <span className="ml-3">Unsaved</span>}
+        {dirty && <span className="ml-3">{t('Unsaved')}</span>}
       </footer>
     </section>
   )

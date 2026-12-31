@@ -3,6 +3,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { type CliCommand, getCliCommands, runCliCommand, stopChatTurn } from '../../api/chat'
 import { findExplorerFiles } from '../../api/explorer'
+import { setLanguage } from '../../i18n'
 import { StoppedResponse } from '../thread/StoppedResponse'
 import {
   ComposerCommandStatus,
@@ -540,6 +541,7 @@ test('CMD.1 command statuses follow the selected Spanish language', async () => 
   ]
   const statuses: string[] = []
   const execute = async () => ({ ok: true })
+  await setLanguage('es')
   for (const mode of ['chat', 'dev'] as const) {
     await sendComposerCliCommand(
       '/compact',
@@ -549,9 +551,9 @@ test('CMD.1 command statuses follow the selected Spanish language', async () => 
       execute,
       (message) => statuses.push(message),
       mode,
-      'es',
     )
   }
+  await setLanguage('en')
   expect(statuses).toEqual(['Los comandos del CLI se usan en Dev', 'Conversación compactada'])
 })
 

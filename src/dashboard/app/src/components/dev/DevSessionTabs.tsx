@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Tooltip } from '@/components/ui/tooltip'
 import { getConfig } from '../../api/settings'
+import { t } from '../../i18n'
 import type { AgentItem } from '../../types/orchestos'
 import { AgentLauncher } from '../common/AgentLauncher'
 import { AgentStatusIcon, type AgentStatusSets, agentIndicator } from '../common/AgentStatusIcon'
@@ -132,7 +133,7 @@ export function DevSessionTabs({
     >
       <div
         role="tablist"
-        aria-label="Open Dev tabs"
+        aria-label={t('Open Dev tabs')}
         ref={tablistRef}
         onWheel={(event) => {
           if (Math.abs(event.deltaY) > Math.abs(event.deltaX))
@@ -152,8 +153,8 @@ export function DevSessionTabs({
               : tab.type === 'process'
                 ? tab.command.slice(0, 40)
                 : tab.type === 'new'
-                  ? 'New session'
-                  : (session?.name ?? 'Session')
+                  ? t('New session')
+                  : (session?.name ?? t('Session'))
           const indicator =
             tab.type === 'session' ? agentIndicator(tab.id, session?.status, agentStatuses) : 'idle'
           const tooltip = tab.type === 'file' || tab.type === 'diff' ? tab.path : title
@@ -234,10 +235,10 @@ export function DevSessionTabs({
                 type="button"
                 aria-label={
                   tab.type === 'diff'
-                    ? `Close diff tab ${tab.path}`
+                    ? t('Close diff tab {path}', { path: tab.path })
                     : tab.type === 'file'
-                      ? `Close file tab ${tab.path}`
-                      : `Close tab ${title}`
+                      ? t('Close file tab {path}', { path: tab.path })
+                      : t('Close tab {title}', { title })
                 }
                 onClick={() => onClose(tab.id)}
                 className="absolute right-1 rounded-control p-1 text-app-muted opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-app-hover hover:text-app focus:opacity-100"
@@ -251,7 +252,7 @@ export function DevSessionTabs({
       <button
         type="button"
         ref={buttonRef}
-        aria-label="New tab"
+        aria-label={t('New tab')}
         aria-haspopup="dialog"
         aria-expanded={!!anchor}
         onClick={(event) => {

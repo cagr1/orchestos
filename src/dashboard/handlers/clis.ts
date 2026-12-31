@@ -54,18 +54,18 @@ export async function handleApiClisSet(req: Request, root = process.cwd()): Prom
   try {
     body = await req.json()
   } catch {
-    return errorResponse('JSON inválido', 400)
+    return errorResponse('Invalid JSON', 400)
   }
   if (!body || (body.clis === undefined && body.hiddenClis === undefined))
-    return errorResponse('clis debe ser una lista', 400)
+    return errorResponse('clis must be an array', 400)
   if (body.clis !== undefined && !Array.isArray(body.clis))
-    return errorResponse('clis debe ser una lista', 400)
+    return errorResponse('clis must be an array', 400)
   if (
     body.hiddenClis !== undefined &&
     (!Array.isArray(body.hiddenClis) ||
       !body.hiddenClis.every((id) => typeof id === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(id)))
   )
-    return errorResponse('hiddenClis debe ser una lista de IDs', 400)
+    return errorResponse('hiddenClis must be an array of ids', 400)
   const entries = (body.clis ?? configuredClis()) as unknown[]
   const ids = new Set(KNOWN_CLIS.map((cli) => cli.id))
   for (const [index, entry] of entries.entries()) {
@@ -86,7 +86,7 @@ export async function handleApiClisSet(req: Request, root = process.cwd()): Prom
   const path = join(directory, 'config.yaml')
   const document = parseDocument(existsSync(path) ? readFileSync(path, 'utf8') : '')
   if (document.errors.length || (document.contents !== null && !isMap(document.contents)))
-    return errorResponse('Config global inválida', 400)
+    return errorResponse('Invalid global config', 400)
   // Persist only the declaration fields; `installed` is derived from PATH.
   if (body.hiddenClis !== undefined)
     document.set('hiddenClis', [...new Set(body.hiddenClis as string[])])

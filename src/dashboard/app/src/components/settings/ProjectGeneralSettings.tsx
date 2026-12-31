@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Select } from '@/components/ui/select'
 import { type ProjectSettingsPatch, patchProject, projectBranches } from '../../api/projects'
+import { t } from '../../i18n'
 import type { ProjectItem } from '../../types/orchestos'
 import { PROJECT_ICONS, ProjectIcon } from '../common/ProjectIcon'
 import { SettingsGroup, SettingsRow, SettingsTooltipLabel } from './primitives'
@@ -63,9 +64,9 @@ export function ProjectGeneralSettings({
   return (
     <div data-project-general className="px-6 py-4 space-y-3">
       <SettingsGroup>
-        <SettingsRow label="Name" data-settings-anchor={anchor('name')}>
+        <SettingsRow label={t('Name')} data-settings-anchor={anchor('name')}>
           <input
-            aria-label="Name"
+            aria-label={t('Name')}
             placeholder={basename}
             className={control}
             value={name}
@@ -73,7 +74,7 @@ export function ProjectGeneralSettings({
             onBlur={() => save('displayName', name)}
           />
         </SettingsRow>
-        <SettingsRow label="Icon" data-settings-anchor={anchor('icon')}>
+        <SettingsRow label={t('Icon')} data-settings-anchor={anchor('icon')}>
           <div className="grid grid-cols-7 gap-1">
             {PROJECT_ICONS.map((key) => (
               <button
@@ -95,21 +96,23 @@ export function ProjectGeneralSettings({
         <SettingsRow
           label={
             <SettingsTooltipLabel
-              label="Base branch"
-              content="Tasks start from this branch and approved work returns to it. Chat and Dev use the folder as it is."
+              label={t('Base branch')}
+              content={t(
+                'Tasks start from this branch and approved work returns to it. Chat and Dev use the folder as it is.',
+              )}
             />
           }
           data-settings-anchor={anchor('branch')}
         >
           <Select
-            ariaLabel="Base branch"
+            ariaLabel={t('Base branch')}
             value={baseBranch}
             onChange={(value) => {
               setBaseBranch(value)
               save('baseBranch', value || null)
             }}
             options={[
-              { value: '', label: 'Current branch' },
+              { value: '', label: t('Current branch') },
               ...[...new Set([...branches, ...(baseBranch ? [baseBranch] : [])])].map((branch) => ({
                 value: branch,
                 label: branch,
@@ -119,10 +122,10 @@ export function ProjectGeneralSettings({
         </SettingsRow>
         <div className="px-4 py-3 space-y-2" data-settings-anchor={anchor('script')}>
           <label htmlFor={`project-script-${project.id}`} className="block text-[13px] font-medium">
-            Setup script
+            {t('Setup script')}
           </label>
           <p className="text-xs text-app-muted">
-            Runs in the new worktree folder after creation and linking node_modules.
+            {t('Runs in the new worktree folder after creation and linking node_modules.')}
           </p>
           <textarea
             id={`project-script-${project.id}`}

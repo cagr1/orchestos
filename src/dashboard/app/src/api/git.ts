@@ -1,3 +1,4 @@
+import { serverError } from '../i18n/server-messages'
 export interface GitChange {
   path: string
   status: 'M' | 'A' | 'D' | 'R' | 'U'
@@ -7,7 +8,7 @@ export interface GitChange {
 
 async function request<T>(path: string, projectId: string): Promise<T> {
   const response = await fetch(path, { headers: { 'x-orchestos-project-id': projectId } })
-  if (!response.ok) throw new Error(`Request failed (${response.status})`)
+  if (!response.ok) throw new Error(serverError(null, response.status))
   return response.json() as Promise<T>
 }
 

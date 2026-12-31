@@ -99,7 +99,7 @@ describe('thoughtMs', () => {
 
 test('the message date uses the day of the local time zone, not the UTC day', () => {
   const at = new Date(parseDbTime('2026-12-29 02:30:00'))
-  expect(formatMessageDate(at, 'es', 'America/Guayaquil')).toBe('28 de Diciembre, 2026')
-  expect(formatMessageDate(at, 'es', 'UTC')).toBe('29 de Diciembre, 2026')
+  expect(formatMessageDate(at, 'es', 'America/Guayaquil')).toBe('28 de diciembre de 2026')
+  expect(formatMessageDate(at, 'es', 'UTC')).toBe('29 de diciembre de 2026')
   expect(formatMessageDate(at, 'en', 'America/Guayaquil')).toBe('December 28, 2026')
 })

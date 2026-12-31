@@ -1,4 +1,6 @@
 import { formatElapsed } from '../components/thread/thinking'
+import { msg, t } from '../i18n'
+import { serverError } from '../i18n/server-messages'
 import type { FileDiffEntry, QaEvaluationItem, RunItem } from '../types/orchestos'
 
 interface RunRow {
@@ -64,8 +66,29 @@ async function listRunRows(projectId: string): Promise<RunRow[]> {
   const response = await fetch(`/api/runs?limit=${RUNS_PAGE}`, {
     headers: { 'x-orchestos-project-id': projectId },
   })
-  if (!response.ok) throw new Error(`Request failed (${response.status})`)
+  if (!response.ok) throw new Error(serverError(null, response.status))
   return response.json() as Promise<RunRow[]>
+}
+
+const QA_VERDICT = msg('QA verdict: {verdict}')
+const UNVERIFIED = msg('Unverified — {reason}')
+
+const FILLERS = [
+  msg('QA: did not run'),
+  msg('No reason recorded'),
+  msg('no evidence in written files'),
+]
+
+/** Traduce solo las frases que pone OrchestOS; el criterio y el motivo del revisor quedan igual. */
+export function evidenceText(text: string): string {
+  for (const [key, hole] of [
+    [QA_VERDICT, 'verdict'],
+    [UNVERIFIED, 'reason'],
+  ] as const) {
+    const prefix = key.replace(`{${hole}}`, '')
+    if (text.startsWith(prefix)) return t(key, { [hole]: evidenceText(text.slice(prefix.length)) })
+  }
+  return FILLERS.includes(text) ? t(text) : text
 }
 
 export function mapRunRow(row: RunRow): RunItem {
@@ -75,9 +98,11 @@ export function mapRunRow(row: RunRow): RunItem {
       ? {
           kind: row.qaVerdict === 'skipped' ? ('skipped' as const) : ('judge' as const),
           criterion:
-            row.qaVerdict === 'skipped' ? 'QA: did not run' : `QA verdict: ${row.qaVerdict}`,
+            row.qaVerdict === 'skipped'
+              ? msg('QA: did not run')
+              : QA_VERDICT.replace('{verdict}', row.qaVerdict),
           passed: row.qaVerdict === 'pass',
-          rationale: row.qaReason || 'No reason recorded',
+          rationale: row.qaReason || msg('No reason recorded'),
         }
       : null,
     ...(row.qaCriteria || []).map((c): QaEvaluationItem => {
@@ -86,13 +111,20 @@ export function mapRunRow(row: RunRow): RunItem {
       const label =
         source === 'judge'
           ? c.kind === 'visual'
-            ? 'Screenshot'
-            : 'Judgment'
+            ? (msg('Screenshot') as 'Screenshot')
+            : (msg('Judgment') as 'Judgment')
           : source === 'check'
-            ? 'Checked'
+            ? (msg('Checked') as 'Checked')
             : source === 'browser'
-              ? 'Browser'
+              ? (msg('Browser') as 'Browser')
               : undefined
+      const reason =
+        c.reason ??
+        (c.evidence
+          ? 'source' in c.evidence
+            ? `${c.evidence.source}: ${c.evidence.detail}`
+            : `${c.evidence.file}: ${c.evidence.excerpt}`
+          : msg('no evidence in written files'))
       return {
         kind: 'criterion',
         criterion: c.text,
@@ -102,14 +134,7 @@ export function mapRunRow(row: RunRow): RunItem {
         source,
         label,
         ...(c.reason && (!c.pass || c.unverified) ? { note: c.reason } : {}),
-        rationale:
-          (c.unverified ? 'Unverified — ' : '') +
-          (c.reason ??
-            (c.evidence
-              ? 'source' in c.evidence
-                ? `${c.evidence.source}: ${c.evidence.detail}`
-                : `${c.evidence.file}: ${c.evidence.excerpt}`
-              : 'no evidence in written files')),
+        rationale: c.unverified ? UNVERIFIED.replace('{reason}', () => reason) : reason,
       }
     }),
   ].filter((item): item is NonNullable<typeof item> => item !== null)
@@ -178,8 +203,8 @@ export async function getRun(runId: string, projectId: string): Promise<RunItem>
     headers: { 'x-orchestos-project-id': projectId },
   })
   const body = (await response.json().catch(() => null)) as (RunRow & { error?: string }) | null
-  if (!response.ok) throw new Error(body?.error || `Request failed (${response.status})`)
-  if (!body) throw new Error('Run response was empty')
+  if (!response.ok) throw new Error(serverError(body?.error, response.status))
+  if (!body) throw new Error(t('Run response was empty'))
   return mapRunRow(body)
 }
 
@@ -200,7 +225,7 @@ export async function revertRun(
     residualFiles?: string[]
   } | null
   if (!response.ok) {
-    const error = new Error(body?.error || `Request failed (${response.status})`) as Error & {
+    const error = new Error(serverError(body?.error, response.status)) as Error & {
       status?: number
       dirtyFiles?: string[]
       conflictFiles?: string[]
@@ -212,7 +237,7 @@ export async function revertRun(
     error.residualFiles = body?.residualFiles
     throw error
   }
-  if (!body?.revertedSha) throw new Error('Revert response did not include revertedSha')
+  if (!body?.revertedSha) throw new Error(t('Revert response did not include revertedSha'))
   return { ok: true, revertedSha: body.revertedSha }
 }
 
@@ -235,8 +260,8 @@ export async function getRunApprovals(
     pending?: PendingApproval[]
     error?: string
   } | null
-  if (!response.ok) throw new Error(body?.error || `Request failed (${response.status})`)
-  if (!body?.pending) throw new Error('Approval response was empty')
+  if (!response.ok) throw new Error(serverError(body?.error, response.status))
+  if (!body?.pending) throw new Error(t('Approval response was empty'))
   return body.pending
 }
 
@@ -252,5 +277,5 @@ export async function resolveRunApproval(
     body: JSON.stringify({ approvalId, decision }),
   })
   const body = (await response.json().catch(() => null)) as { error?: string } | null
-  if (!response.ok) throw new Error(body?.error || `Request failed (${response.status})`)
+  if (!response.ok) throw new Error(serverError(body?.error, response.status))
 }

@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { t } from '../../i18n'
 import { pickLabel, type StagedPick } from './browser-picks'
 
 export function useCapture(capture: Promise<string | undefined>) {
@@ -42,7 +43,7 @@ export function BrowserNoteChip({
     >
       <button
         type="button"
-        aria-label={`Note ${number}`}
+        aria-label={t('Note {number}', { number })}
         disabled={!onOpen}
         onClick={onOpen}
         className="flex min-w-0 flex-1 items-start gap-2 text-left"
@@ -62,7 +63,7 @@ export function BrowserNoteChip({
       </button>
       {onReselect && (
         <button type="button" className="shrink-0 underline" onClick={onReselect}>
-          Reselect
+          {t('Reselect')}
         </button>
       )}
       {onRemove && (

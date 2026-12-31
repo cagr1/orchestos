@@ -1,19 +1,20 @@
 import { Circle, Eraser, MoveUpRight, Pencil, Square, Trash2, Type, Undo2 } from 'lucide-react'
 import { Tooltip } from '@/components/ui/tooltip'
 import { type DrawColor, type DrawTool, drawColors, drawTools } from '../../../../../preview/draw'
+import { msg, t } from '../../i18n'
 
 const tools = {
-  pen: { label: 'Pen', Icon: Pencil },
-  arrow: { label: 'Arrow', Icon: MoveUpRight },
-  rect: { label: 'Rectangle', Icon: Square },
-  ellipse: { label: 'Ellipse', Icon: Circle },
-  text: { label: 'Text', Icon: Type },
-  eraser: { label: 'Eraser', Icon: Eraser },
+  pen: { label: msg('Pen'), Icon: Pencil },
+  arrow: { label: msg('Arrow'), Icon: MoveUpRight },
+  rect: { label: msg('Rectangle'), Icon: Square },
+  ellipse: { label: msg('Ellipse'), Icon: Circle },
+  text: { label: msg('Text'), Icon: Type },
+  eraser: { label: msg('Eraser'), Icon: Eraser },
 }
 export const drawColorNames: Record<DrawColor, string> = {
-  '#ff3b30': 'red',
-  '#0d99ff': 'blue',
-  '#ffcc00': 'yellow',
+  '#ff3b30': msg('red'),
+  '#0d99ff': msg('blue'),
+  '#ffcc00': msg('yellow'),
 }
 
 export function DrawToolbar({
@@ -45,16 +46,16 @@ export function DrawToolbar({
   return (
     <div
       role="toolbar"
-      aria-label="Drawing"
+      aria-label={t('Drawing')}
       className="flex flex-wrap items-center gap-1 rounded-control bg-app-surface border border-app shadow-2xl p-3"
     >
       {drawTools.map((name) => {
         const { label, Icon } = tools[name]
         return (
-          <Tooltip key={name} content={label}>
+          <Tooltip key={name} content={t(label)}>
             <button
               type="button"
-              aria-label={label}
+              aria-label={t(label)}
               aria-pressed={tool === name}
               disabled={busy}
               onClick={() => onTool(name)}
@@ -70,7 +71,7 @@ export function DrawToolbar({
           <button
             key={value}
             type="button"
-            aria-label={drawColorNames[value]}
+            aria-label={t(drawColorNames[value])}
             aria-pressed={color === value}
             disabled={busy}
             onClick={() => onColor(value)}
@@ -81,8 +82,8 @@ export function DrawToolbar({
       </span>
       <span className="ml-auto flex items-center">
         {[
-          { label: 'Undo', Icon: Undo2, off: !canUndo, act: onUndo },
-          { label: 'Clear', Icon: Trash2, off: !count, act: onClear },
+          { label: t('Undo'), Icon: Undo2, off: !canUndo, act: onUndo },
+          { label: t('Clear'), Icon: Trash2, off: !count, act: onClear },
         ].map(({ label, Icon, off, act }) => (
           <Tooltip key={label} content={label}>
             <button
@@ -97,7 +98,7 @@ export function DrawToolbar({
           </Tooltip>
         ))}
       </span>
-      <Tooltip content={canFinish || !count ? 'Done' : 'Open a session'}>
+      <Tooltip content={canFinish || !count ? t('Done') : t('Open a session')}>
         <button
           type="button"
           disabled={!canFinish || !count || busy}
@@ -105,7 +106,7 @@ export function DrawToolbar({
           onClick={onDone}
           className="rounded-control border border-app px-2 py-1 hover:bg-app-elevated disabled:opacity-50"
         >
-          Done
+          {t('Done')}
         </button>
       </Tooltip>
     </div>

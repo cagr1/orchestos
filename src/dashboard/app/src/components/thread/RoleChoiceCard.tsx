@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { type CliModelCatalog, getCliModels } from '@/api/chat'
 import { getConfig, getProviders, type ProviderSnapshot, saveConfig } from '@/api/settings'
 import { Button } from '@/components/ui/button'
+import { t } from '../../i18n'
 
 export interface RoleChoice {
   chat: { id: string; label: string }
@@ -66,14 +67,17 @@ export function RoleChoiceCardContent({
       className="mt-3 flex flex-col gap-2 whitespace-normal rounded-card border border-app bg-app-surface p-4"
     >
       <span className="text-sm font-semibold text-app">
-        {choice.chat.label} · {choice.other.label} detected
+        {t('{agents} detected', { agents: `${choice.chat.label} · ${choice.other.label}` })}
       </span>
       <div className="flex items-center gap-2">
         <Button variant="secondary" size="compact" onClick={onSolo}>
-          Solo {chatModel || choice.chat.label}
+          {t('Solo {agent}', { agent: chatModel || choice.chat.label })}
         </Button>
         <Button variant="secondary" size="compact" onClick={onTeam}>
-          Team — {choice.chat.label} writes · {choice.other.label} reviews
+          {t('Team — {writer} writes · {reviewer} reviews', {
+            writer: choice.chat.label,
+            reviewer: choice.other.label,
+          })}
         </Button>
       </div>
       {error && (

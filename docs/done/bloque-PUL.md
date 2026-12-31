@@ -107,3 +107,13 @@
   Revisión de gpt-6.2-sol: seis hallazgos; corregidos, salvo que "$0.00" sin ejecuciones se deja porque es cierto. Language queda en PUL.14.1.
   — `docs/done/evidence/PUL.14-live.json`
   Ejecutado por: claude-sonnet-5-6 y claude-opus-5-6 · Spec: docs/specs/PUL.14.md
+
+- [x] **PUL.14.1.1 y PUL.14.1.2 — Toda la interfaz sale de un catálogo; español completo.** `src/dashboard/app/src/i18n`: la clave es el texto en inglés, el idioma se carga al elegirlo y cambia sin recargar. Unos 1.100
+  textos; también los avisos del servidor. Language es un menú; sin elección, arranca en inglés. `scripts/check-i18n.ts` (en `bun run lint`) falla con un texto sin declarar, una clave que falta o sobra, un hueco o un plural mal;
+  probado en rojo y verde.
+  Gate en vivo: navegador real, oscuro y claro. languages (nuevo, 24 vistas en español) 10/10, settings-pages 33/33, settings-shell 35/35, shell-look 76/76, keybindings 42/42, settings-controls 41/41, appearance 23/23.
+  shell-look falló una vez de tres, con otros procesos corriendo: midió a mitad de una animación.
+  Revisión de gpt-6.2-sol: cinco hallazgos; tres corregidos. Se dejan dos: un aviso de actualización ya visible no cambia de idioma, y un título que contenga " · Scenario added: " se lee como escenario.
+  Límite: el check no ve un `msg()` pintado sin `t()`; eso lo caza el flujo `languages` solo en las vistas que recorre (no entra en tareas en curso ni en diálogos).
+  — `docs/done/evidence/PUL.14.1.2-live.json`
+  Ejecutado por: gpt-6-luna, claude-sonnet-5-6 y claude-opus-5-6 · Spec: docs/specs/PUL.14.1.md

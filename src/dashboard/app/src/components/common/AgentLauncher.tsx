@@ -3,6 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { getCliModels } from '../../api/chat'
 import { getExecutorModes } from '../../api/settings'
+import { t } from '../../i18n'
 import {
   buildLaunchOptions,
   filterLaunchOptions,
@@ -59,11 +60,11 @@ export function AgentLaunchOption({
       <span className="min-w-0 flex-1 truncate">{option.label}</span>
       <span className="shrink-0 text-app-muted">
         {option.state === 'not-installed'
-          ? 'Not installed'
+          ? t('Not installed')
           : option.state === 'setup-required'
-            ? 'Setup required'
+            ? t('Setup required')
             : option.mode.supportsWebTools === false
-              ? 'No web'
+              ? t('No web')
               : option.shortcut}
       </span>
     </button>
@@ -135,7 +136,7 @@ export function AgentLauncher({
     // biome-ignore lint/a11y/noNoninteractiveElementInteractions: El diálogo captura Escape y la navegación del combobox; un dialog nativo cambiaría su comportamiento no modal.
     <div
       role="dialog"
-      aria-label="Launch agent"
+      aria-label={t('Launch agent')}
       ref={dialogRef}
       style={position}
       className="fixed z-50 flex max-h-[calc(100dvh-8px)] w-[280px] max-w-[calc(100vw-8px)] flex-col rounded-card border border-app bg-app-surface p-2 text-app shadow-2xl"
@@ -162,18 +163,18 @@ export function AgentLauncher({
       <input
         ref={inputRef}
         role="combobox"
-        aria-label="Search agents"
+        aria-label={t('Search agents')}
         aria-expanded="true"
         aria-controls={listId}
         aria-activedescendant={selected >= 0 ? `${listId}-${selected}` : undefined}
-        placeholder="Search agents…"
+        placeholder={t('Search agents…')}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         className="w-full shrink-0 rounded-control bg-app-elevated px-2 py-2 text-xs text-app outline-none placeholder:text-app-muted focus:ring-1 focus:ring-app-accent"
       />
       <div
         role="listbox"
-        aria-label="Agents"
+        aria-label={t('Agents')}
         id={listId}
         className="my-1 min-h-0 max-h-64 overflow-y-auto"
       >
@@ -198,7 +199,7 @@ export function AgentLauncher({
             className="flex w-full items-center gap-2 rounded-control px-2 py-2 text-xs text-app-muted hover:bg-app-hover hover:text-app"
           >
             <SquareTerminal size={14} />
-            Terminal
+            {t('Terminal')}
           </button>
         )}
         <button
@@ -210,7 +211,7 @@ export function AgentLauncher({
           className="flex w-full items-center gap-2 rounded-control px-2 py-2 text-xs text-app-muted hover:bg-app-hover hover:text-app"
         >
           <Settings size={14} />
-          Agent settings…
+          {t('Agent settings…')}
         </button>
       </div>
     </div>,

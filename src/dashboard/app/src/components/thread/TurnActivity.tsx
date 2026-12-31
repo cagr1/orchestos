@@ -22,6 +22,7 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { typeClass, useSize } from '@/lib/size-context'
 import { blockEnter } from '@/lib/springs'
 import type { TimelineStep } from '../../api/chat'
+import { t, tx } from '../../i18n'
 import { ActivityGlyph, type GlyphVerb } from './ActivityGlyph'
 import {
   buildTurnActivity,
@@ -70,13 +71,11 @@ function Reasoning({ text, durationMs }: { text: string; durationMs: number }) {
     <ThinkingSteps defaultOpen={false} className="-mx-3 w-full">
       <ThinkingStepsHeader className="whitespace-nowrap text-app-muted">
         <span>
-          Thought
-          {durationMs > 0 && (
-            <>
-              {' '}
-              for <span className="tabular-nums">{formatDuration(durationMs)}</span>
-            </>
-          )}
+          {durationMs > 0
+            ? tx('Thought for {duration}', {
+                duration: <span className="tabular-nums">{formatDuration(durationMs)}</span>,
+              })
+            : t('Thought')}
         </span>
       </ThinkingStepsHeader>
       <ThinkingStepsContent className="whitespace-pre-wrap break-words text-app-muted">
@@ -108,11 +107,11 @@ function ToolRow({ step }: { step: TimelineStep }) {
         <span className="shrink-0 tabular-nums">{formatDuration(step.durationMs)}</span>
       )}
       {failed && (
-        <Tooltip content="Failed">
+        <Tooltip content={t('Failed')}>
           <span
             className="flex shrink-0 items-center text-app-error"
             role="img"
-            aria-label="Failed"
+            aria-label={t('Failed')}
           >
             <X className="h-3 w-3" />
           </span>
@@ -208,7 +207,7 @@ function LiveStep({
             animate={{ opacity: 1 }}
             transition={{ duration: 0.12, ease: 'easeOut' }}
           >
-            {waiting ?? verb}
+            {waiting ?? t(verb)}
             {count && ` ${count}`}
             {label && (
               <>
@@ -227,7 +226,7 @@ function LiveStep({
           type="button"
           data-turn-toggle=""
           aria-expanded={toggle.open}
-          aria-label="Activity"
+          aria-label={t('Activity')}
           onClick={toggle.onToggle}
           className="shrink-0 rounded-control p-0.5 hover:text-app"
         >
@@ -304,10 +303,10 @@ export function TurnActivity({
           </motion.span>
           {workedMs !== undefined ? (
             <span data-turn-worked="">
-              {activity.verb} {formatElapsed(workedMs)}
+              {t(activity.verb)} {formatElapsed(workedMs)}
             </span>
           ) : (
-            <span>Activity</span>
+            <span>{t('Activity')}</span>
           )}
           <Chevron open={open} />
         </button>

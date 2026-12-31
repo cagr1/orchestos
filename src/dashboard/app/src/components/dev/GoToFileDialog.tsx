@@ -1,6 +1,7 @@
 import { Search, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { findExplorerFiles } from '../../api/explorer'
+import { t } from '../../i18n'
 import { FileIcon } from '../ui/file-icon'
 
 export function GoToFileDialog({
@@ -42,7 +43,7 @@ export function GoToFileDialog({
       data-go-to-file
       role="dialog"
       aria-modal="true"
-      aria-label="Go to file"
+      aria-label={t('Go to file')}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault()
@@ -69,7 +70,7 @@ export function GoToFileDialog({
             autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Go to file…"
+            placeholder={t('Go to file…')}
             aria-controls="go-to-file-results"
             aria-activedescendant={files[selected] ? `go-to-file-${selected}` : undefined}
             className="flex-1 bg-transparent text-sm text-app placeholder:text-app-muted focus:outline-none"
@@ -77,7 +78,7 @@ export function GoToFileDialog({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t('Close')}
             className="rounded p-1 text-app-muted hover:bg-app-elevated hover:text-app"
           >
             <X className="w-4 h-4" />
@@ -119,7 +120,7 @@ export function GoToFileDialog({
             </button>
           ))}
           {!error && query && files.length === 0 && (
-            <div className="p-6 text-center text-xs text-app-muted">No matches</div>
+            <div className="p-6 text-center text-xs text-app-muted">{t('No matches')}</div>
           )}
         </div>
       </div>

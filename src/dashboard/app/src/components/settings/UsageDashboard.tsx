@@ -25,6 +25,7 @@ import {
   yearActivity,
 } from '@/lib/usage-stats'
 import type { UsageResponse } from '../../api/settings'
+import { getLanguage, t, tn, useLanguage } from '../../i18n'
 import { ProviderLogo } from '../common/ProviderLogos'
 import { SettingsGroup, SettingsSegmented } from './primitives'
 
@@ -65,26 +66,26 @@ const agentSegments = (day: UsageDay) => {
 }
 const intensity = (value: number, maximum: number) =>
   value === 0 ? 0 : Math.min(4, Math.max(1, Math.ceil((value / Math.max(1, maximum)) * 4)))
-const localeOf = (es: boolean) => (es ? 'es-ES' : 'en-US')
 const dayDate = (date: string) => new Date(`${date}T12:00:00`)
-const shortDate = (date: string, es: boolean) =>
-  dayDate(date).toLocaleDateString(localeOf(es), {
+const shortDate = (date: string) =>
+  dayDate(date).toLocaleDateString(getLanguage(), {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
   })
 
-const unpricedSuffix = ({ unpriced }: Pick<UsageDay, 'unpriced'>, es: boolean) =>
-  unpriced ? (es ? ' + sin precio' : ' + unpriced') : ''
+const unpricedSuffix = ({ unpriced }: Pick<UsageDay, 'unpriced'>) =>
+  unpriced ? t(' + unpriced') : ''
 const formatUsageCost = (usd: number, unpriced: boolean) =>
   unpriced ? (usd === 0 ? '—' : `≥ ${formatUsd(usd)}`) : formatUsd(usd)
-const activitySummary = (day: UsageDay, es: boolean) =>
-  `${shortDate(day.date, es)} · ${day.runs} runs · ${formatUsageCost(day.usd, day.unpriced)}${unpricedSuffix(day, es)}`
+const runCount = (runs: number) => tn(runs, '{count} run', '{count} runs')
+const activitySummary = (day: UsageDay) =>
+  `${shortDate(day.date)} · ${runCount(day.runs)} · ${formatUsageCost(day.usd, day.unpriced)}${unpricedSuffix(day)}`
 
-function TokenDetails({ day, metric, es }: { day: UsageDay; metric: TokenMetric; es: boolean }) {
+function TokenDetails({ day, metric }: { day: UsageDay; metric: TokenMetric }) {
   return (
     <div className="space-y-2">
-      <div className="font-medium">{shortDate(day.date, es)}</div>
+      <div className="font-medium">{shortDate(day.date)}</div>
       {agentSegments(day)
         .filter((segment) => segment[metric] > 0)
         .map((segment) => (
@@ -100,18 +101,18 @@ function TokenDetails({ day, metric, es }: { day: UsageDay; metric: TokenMetric;
           </div>
         ))}
       <div className="flex justify-between gap-5 border-t border-current/20 pt-2">
-        <span>Total</span>
+        <span>{t('Total')}</span>
         <span>{formatTokens(tokenValue(day, metric))}</span>
       </div>
     </div>
   )
 }
 
-const tokenSummary = (day: UsageDay, metric: TokenMetric, es: boolean) =>
+const tokenSummary = (day: UsageDay, metric: TokenMetric) =>
   [
-    shortDate(day.date, es),
+    shortDate(day.date),
     ...agentSegments(day).map((segment) => `${segment.agent} ${formatTokens(segment[metric])}`),
-    `Total ${formatTokens(tokenValue(day, metric))}`,
+    t('Total {tokens}', { tokens: formatTokens(tokenValue(day, metric)) }),
   ].join(' · ')
 
 type HoverBinding = (
@@ -215,14 +216,14 @@ function HoverChart({
   )
 }
 
-function Legend({ es }: { es: boolean }) {
+function Legend() {
   return (
     <div className="flex items-center gap-1 text-[10px] text-app-muted">
-      <span>{es ? 'menos' : 'less'}</span>
+      <span>{t('less')}</span>
       {levels.map((level) => (
         <span key={level} className={`size-2.5 rounded-xs ${level}`} />
       ))}
-      <span>{es ? 'más' : 'more'}</span>
+      <span>{t('more')}</span>
     </div>
   )
 }
@@ -231,12 +232,10 @@ function AnnualActivity({
   usage,
   agent,
   now,
-  es,
 }: {
   usage: UsageResponse
   agent: string | null
   now: Date
-  es: boolean
 }) {
   const reduce = usePrefersReducedMotion()
   const scroll = useRef<HTMLDivElement>(null)
@@ -271,12 +270,12 @@ function AnnualActivity({
       <div data-settings-anchor="usage-activity" className="space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2">
-            <h2 className="font-medium text-app">{es ? 'Actividad del año' : 'Yearly activity'}</h2>
+            <h2 className="font-medium text-app">{t('Yearly activity')}</h2>
             <span data-heatmap-total className="tabular-nums text-app-muted">
-              {reduce ? total : animatedTotal} {es ? 'ejecuciones' : 'runs'}
+              {tn(reduce ? total : animatedTotal, '{count} run', '{count} runs')}
             </span>
           </div>
-          <Legend es={es} />
+          <Legend />
         </div>
         <HoverChart heatmap>
           {(bind) => (
@@ -289,7 +288,9 @@ function AnnualActivity({
                       return (
                         <span key={day.date}>
                           {monthStarts.includes(week)
-                            ? dayDate(day.date).toLocaleDateString(localeOf(es), { month: 'short' })
+                            ? dayDate(day.date).toLocaleDateString(getLanguage(), {
+                                month: 'short',
+                              })
                             : ''}
                         </span>
                       )
@@ -315,7 +316,7 @@ function AnnualActivity({
                                 : { ...spring.fast, delay: (week / 52) * spring.slow.duration * 2 }
                             }
                             className={`aspect-square w-full cursor-pointer rounded-[2px] transition-colors hover:ring-1 hover:ring-app-accent in-data-[theme=carbon]:hover:ring-app-text ${focusClass} ${levels[day.runs === 0 ? 0 : day.runs < 2 ? 1 : day.runs < 5 ? 2 : day.runs < 10 ? 3 : 4]}`}
-                            {...bind(activitySummary(day, es), activitySummary(day, es))}
+                            {...bind(activitySummary(day), activitySummary(day))}
                           />
                         ))}
                       </div>
@@ -332,7 +333,7 @@ function AnnualActivity({
 }
 
 const escapeRatio = (escaped: number, done: number) =>
-  `${escaped} of ${done} ${done === 1 ? 'task' : 'tasks'}`
+  tn(done, '{escaped} of {count} task', '{escaped} of {count} tasks', { escaped })
 
 export function EscapesCard({ rows }: { rows: NonNullable<UsageResponse['escapes']> }) {
   const projects = rows.filter((row) => row.done > 0)
@@ -343,7 +344,7 @@ export function EscapesCard({ rows }: { rows: NonNullable<UsageResponse['escapes
     <SettingsGroup>
       <div data-settings-anchor="usage-escapes" className="space-y-4 p-4">
         <div className="flex justify-between gap-2">
-          <h2 className="text-sm font-medium text-app">Failed after approval</h2>
+          <h2 className="text-sm font-medium text-app">{t('Failed after approval')}</h2>
           <span className="text-xs tabular-nums text-app">{escapeRatio(escaped, done)}</span>
         </div>
         {escaped > 0 && (
@@ -367,14 +368,12 @@ export function UsageDashboard({
   usage,
   loading,
   error,
-  language,
 }: {
   usage: UsageResponse | null
   loading: boolean
   error: string | null
-  language: string
 }) {
-  const es = language === 'es'
+  useLanguage()
   const [range, setRange] = useState<UsageRange>('30d')
   const [agent, setAgent] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
@@ -384,7 +383,7 @@ export function UsageDashboard({
     return (
       <div
         role="status"
-        aria-label={es ? 'Cargando uso' : 'Loading usage'}
+        aria-label={t('Loading usage')}
         className="grid grid-cols-2 gap-3 xl:grid-cols-5 motion-safe:animate-pulse"
       >
         {['spend', 'runs', 'input', 'output', 'time'].map((key) => (
@@ -401,12 +400,7 @@ export function UsageDashboard({
         {error}
       </p>
     )
-  if (!usage)
-    return (
-      <p className="text-xs text-app-muted">
-        {es ? 'Sin actividad en este período' : 'No activity in this period'}
-      </p>
-    )
+  if (!usage) return <p className="text-xs text-app-muted">{t('No activity in this period')}</p>
   const { current, previous } = filterRows(usage.byHour, { range, agent, now })
   const totals = kpis(current)
   const before = previous === null ? null : kpis(previous)
@@ -423,44 +417,50 @@ export function UsageDashboard({
     (row) => row.inputTokens || row.outputTokens,
   )
   const vendors = byVendor(current).filter((vendor) => Math.round(vendor.share * 100) > 0)
-  const weekdays = es
-    ? ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
-    : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  // 2024-01-01 fue lunes.
+  const weekdayNames = (weekday: 'long' | 'narrow') => {
+    const format = new Intl.DateTimeFormat(getLanguage(), { weekday })
+    return Array.from({ length: 7 }, (_, day) => format.format(new Date(2024, 0, 1 + day)))
+  }
+  const weekdays = weekdayNames('long')
+  const initials = weekdayNames('narrow')
   const metrics = [
     {
       key: 'usd',
-      title: es ? 'Gasto' : 'Spend',
+      title: t('Spend'),
       value: formatUsageCost(totals.usd, totals.unpriced),
       sub:
         totals.unpriced && totals.avgUsdPerRun > 0
-          ? `${es ? 'Al menos' : 'At least'} ${formatUsd(totals.avgUsdPerRun)} ${es ? 'por run' : 'per run'}`
-          : `${formatUsageCost(totals.avgUsdPerRun, totals.unpriced)} ${es ? 'por run' : 'per run'}`,
+          ? t('At least {cost} per run', { cost: formatUsd(totals.avgUsdPerRun) })
+          : t('{cost} per run', {
+              cost: formatUsageCost(totals.avgUsdPerRun, totals.unpriced),
+            }),
       anchor: 'usage-spend',
     },
     {
       key: 'runs',
-      title: 'Runs',
-      value: totals.runs.toLocaleString(localeOf(es)),
-      sub: `${totals.turns.toLocaleString(localeOf(es))} ${es ? 'turnos' : 'turns'}`,
+      title: t('Runs'),
+      value: totals.runs.toLocaleString(getLanguage()),
+      sub: tn(totals.turns, '{count} turn', '{count} turns'),
       anchor: 'usage-runs',
     },
     {
       key: 'inputTokens',
-      title: 'Input',
+      title: t('Input'),
       value: formatTokens(totals.inputTokens),
-      sub: `${Math.round(totals.cachePct)} % ${es ? 'de caché' : 'cached'}`,
+      sub: t('{pct}% cached', { pct: String(Math.round(totals.cachePct)) }),
     },
     {
       key: 'outputTokens',
-      title: 'Output',
+      title: t('Output'),
       value: formatTokens(totals.outputTokens),
-      sub: `${formatTokens(totals.outputPerTurn)} ${es ? 'por turno' : 'per turn'}`,
+      sub: t('{tokens} per turn', { tokens: formatTokens(totals.outputPerTurn) }),
     },
     {
       key: 'activeMs',
-      title: es ? 'Tiempo de agente' : 'Agent time',
+      title: t('Agent time'),
       value: `~${formatDuration(totals.activeMs)}`,
-      sub: es ? 'estimado' : 'estimated',
+      sub: t('estimated'),
     },
   ] as const
   return (
@@ -468,39 +468,38 @@ export function UsageDashboard({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3 text-xs text-app-muted">
           <span>
-            {dayDate(days[0].date).toLocaleDateString(localeOf(es), {
-              day: 'numeric',
-              month: 'short',
-            })}{' '}
-            – {es ? 'hoy' : 'today'}
+            {t('{date} – today', {
+              date: dayDate(days[0].date).toLocaleDateString(getLanguage(), {
+                day: 'numeric',
+                month: 'short',
+              }),
+            })}
           </span>
           {agent && (
             <button
               type="button"
               onClick={() => setAgent(null)}
-              aria-label={es ? 'Quitar filtro de agente' : 'Clear agent filter'}
+              aria-label={t('Clear agent filter')}
               className={`rounded-control bg-app-elevated px-2 py-1 text-app ${focusClass}`}
             >
-              {es ? 'Agente' : 'Agent'}: {agent} ×
+              {t('Agent')}: {agent} ×
             </button>
           )}
         </div>
         <SettingsSegmented<UsageRange>
           value={range}
           onChange={setRange}
-          ariaLabel={es ? 'Período de uso' : 'Usage period'}
+          ariaLabel={t('Usage period')}
           options={[
             { value: '7d', label: '7 d' },
             { value: '30d', label: '30 d' },
             { value: '90d', label: '90 d' },
-            { value: 'all', label: es ? 'Todo' : 'All' },
+            { value: 'all', label: t('All') },
           ]}
         />
       </div>
       {current.length === 0 ? (
-        <p className="py-6 text-sm text-app-muted">
-          {es ? 'Sin actividad en este período' : 'No activity in this period'}
-        </p>
+        <p className="py-6 text-sm text-app-muted">{t('No activity in this period')}</p>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-5 [&>section>div]:h-full">
@@ -524,11 +523,7 @@ export function UsageDashboard({
                       className="text-[11px] tabular-nums text-app-muted"
                     >
                       {metric.key === 'usd' && totals.unpriced ? (
-                        <Tooltip
-                          content={
-                            es ? 'Algunos runs no tienen precio' : 'Some runs have no known price'
-                          }
-                        >
+                        <Tooltip content={t('Some runs have no known price')}>
                           <button type="button" className={focusClass}>
                             {metric.sub}
                           </button>
@@ -539,7 +534,7 @@ export function UsageDashboard({
                     </div>
                     {change !== null && (
                       <div className="min-h-4 text-[10px] tabular-nums text-app-muted">
-                        {`${change < 0 ? '↓' : '↑'} ${Math.abs(change).toFixed(0)} % ${es ? 'vs. período anterior' : 'vs. previous period'}`}
+                        {`${change < 0 ? '↓' : '↑'} ${t('{pct}% vs. previous period', { pct: Math.abs(change).toFixed(0) })}`}
                       </div>
                     )}
                   </div>
@@ -551,17 +546,15 @@ export function UsageDashboard({
             <SettingsGroup>
               <div className="space-y-4 p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-medium text-app">
-                    {es ? 'Tokens por día' : 'Tokens per day'}
-                  </h2>
+                  <h2 className="text-sm font-medium text-app">{t('Tokens per day')}</h2>
                   <SettingsSegmented<TokenMetric>
                     value={tokenMetric}
                     onChange={setTokenMetric}
-                    ariaLabel={es ? 'Métrica de tokens' : 'Token metric'}
+                    ariaLabel={t('Token metric')}
                     options={[
-                      { value: 'fresh', label: 'Input' },
-                      { value: 'cache', label: es ? 'Caché' : 'Cache' },
-                      { value: 'output', label: 'Output' },
+                      { value: 'fresh', label: t('Input') },
+                      { value: 'cache', label: t('Cache') },
+                      { value: 'output', label: t('Output') },
                     ]}
                   />
                 </div>
@@ -603,8 +596,8 @@ export function UsageDashboard({
                             key={day.date}
                             className={`relative flex h-full min-w-0 flex-1 flex-col-reverse ${focusClass}`}
                             {...bind(
-                              <TokenDetails day={day} metric={tokenMetric} es={es} />,
-                              tokenSummary(day, tokenMetric, es),
+                              <TokenDetails day={day} metric={tokenMetric} />,
+                              tokenSummary(day, tokenMetric),
                             )}
                           >
                             {agentSegments(day)
@@ -626,21 +619,21 @@ export function UsageDashboard({
                   )}
                 </HoverChart>
                 <div className="flex justify-between text-[10px] text-app-muted">
-                  <span>{shortDate(days[0].date, es)}</span>
-                  <span>{shortDate(days[days.length - 1].date, es)}</span>
+                  <span>{shortDate(days[0].date)}</span>
+                  <span>{shortDate(days[days.length - 1].date)}</span>
                 </div>
                 <p className="text-xs tabular-nums text-app-muted">
-                  {chart.activeDays} {es ? 'de' : 'of'} {days.length}{' '}
-                  {es ? 'días con actividad' : 'active days'} · {formatTokens(tokensPerDay)}/
-                  {es ? 'día' : 'day'}
+                  {t('{active} of {total} active days · {tokens}/day', {
+                    active: chart.activeDays,
+                    total: days.length,
+                    tokens: formatTokens(tokensPerDay),
+                  })}
                 </p>
               </div>
             </SettingsGroup>
             <SettingsGroup>
               <div className="space-y-4 p-4">
-                <h2 className="text-sm font-medium text-app">
-                  {es ? 'Cuándo trabajan' : 'When they work'}
-                </h2>
+                <h2 className="text-sm font-medium text-app">{t('When they work')}</h2>
                 <HoverChart>
                   {(bind) => (
                     <div className="overflow-x-auto">
@@ -656,15 +649,22 @@ export function UsageDashboard({
                         {grid.cells.map((row, day) => (
                           <div key={weekdays[day]} className="flex items-center gap-1">
                             <span className="w-4 shrink-0 text-[10px] text-app-muted">
-                              {
-                                (es
-                                  ? ['L', 'M', 'X', 'J', 'V', 'S', 'D']
-                                  : ['M', 'T', 'W', 'T', 'F', 'S', 'S'])[day]
-                              }
+                              {initials[day]}
                             </span>
                             <div className="grid flex-1 grid-cols-24 gap-1">
                               {row.map((cell) => {
-                                const label = `${weekdays[day]} ${cell.hour}–${cell.hour + 1} h · ${cell.runs} runs · ${formatTokens(cell.tokens)} tokens · ${formatUsageCost(cell.usd, cell.unpriced)}${unpricedSuffix(cell, es)} · ~${formatDuration(cell.activeMs)}`
+                                const label = t(
+                                  '{day} {from}–{to} h · {runs} · {tokens} tokens · {cost} · ~{time}',
+                                  {
+                                    day: weekdays[day],
+                                    from: String(cell.hour),
+                                    to: String(cell.hour + 1),
+                                    runs: runCount(cell.runs),
+                                    tokens: formatTokens(cell.tokens),
+                                    cost: `${formatUsageCost(cell.usd, cell.unpriced)}${unpricedSuffix(cell)}`,
+                                    time: formatDuration(cell.activeMs),
+                                  },
+                                )
                                 return (
                                   <button
                                     key={cell.hour}
@@ -682,13 +682,14 @@ export function UsageDashboard({
                   )}
                 </HoverChart>
                 <div className="mx-auto flex w-full max-w-[480px] flex-wrap justify-between gap-2">
-                  <Legend es={es} />
+                  <Legend />
                   <span className="text-[10px] text-app-muted">
                     {grid.max
-                      ? `${es ? 'Más activo' : 'Most active'}: ${weekdays[grid.max.day].slice(0, 3)} ${grid.max.hour} h`
-                      : es
-                        ? 'Sin actividad'
-                        : 'No activity'}
+                      ? t('Most active: {day} {hour} h', {
+                          day: weekdays[grid.max.day].slice(0, 3),
+                          hour: String(grid.max.hour),
+                        })
+                      : t('No activity')}
                   </span>
                 </div>
               </div>
@@ -696,13 +697,13 @@ export function UsageDashboard({
           </div>
         </>
       )}
-      <AnnualActivity usage={usage} agent={agent} now={now} es={es} />
+      <AnnualActivity usage={usage} agent={agent} now={now} />
       <EscapesCard rows={usage.escapes ?? []} />
       {current.length > 0 && (
         <div className="grid gap-4 xl:grid-cols-2 [&>section>div]:flex-1">
           <SettingsGroup>
             <div data-settings-anchor="usage-models" className="space-y-4 p-4">
-              <h2 className="text-sm font-medium text-app">{es ? 'Modelos' : 'Models'}</h2>
+              <h2 className="text-sm font-medium text-app">{t('Models')}</h2>
               <div className="flex h-2 overflow-hidden rounded-control bg-app-elevated" aria-hidden>
                 {vendors.map((vendor) => (
                   <div
@@ -721,7 +722,7 @@ export function UsageDashboard({
                       className="size-2 rounded-xs"
                       style={{ backgroundColor: vendorColor(vendor.vendor) }}
                     />
-                    {vendor.vendor} {Math.round(vendor.share * 100)} %
+                    {t(vendor.vendor)} {Math.round(vendor.share * 100)} %
                   </span>
                 ))}
               </div>
@@ -729,13 +730,7 @@ export function UsageDashboard({
                 <table className="w-full text-left text-xs tabular-nums">
                   <thead className="text-[10px] text-app-muted">
                     <tr>
-                      {[
-                        es ? 'Modelo' : 'Model',
-                        'Input',
-                        'Output',
-                        'Runs',
-                        es ? 'Gasto' : 'Spend',
-                      ].map((label) => (
+                      {[t('Model'), t('Input'), t('Output'), t('Runs'), t('Spend')].map((label) => (
                         <th key={label} className="px-1 py-2 font-normal">
                           {label}
                         </th>
@@ -768,9 +763,7 @@ export function UsageDashboard({
                         <td className="px-1 py-2">{model.runs}</td>
                         <td
                           className="whitespace-nowrap px-1 py-2 text-app"
-                          title={
-                            model.unpriced ? (es ? 'Costo desconocido' : 'Unknown cost') : undefined
-                          }
+                          title={model.unpriced ? t('Unknown cost') : undefined}
                         >
                           {formatUsageCost(model.usd, model.unpriced)}
                         </td>
@@ -786,25 +779,21 @@ export function UsageDashboard({
                   aria-expanded={expanded}
                   className={`w-full rounded-control bg-app-elevated py-2 text-xs text-app-muted ${focusClass}`}
                 >
-                  {expanded
-                    ? es
-                      ? 'Ver menos'
-                      : 'Show less'
-                    : `${models.length - 6} ${es ? 'más' : 'more'}`}
+                  {expanded ? t('Show less') : t('{count} more', { count: models.length - 6 })}
                 </button>
               )}
             </div>
           </SettingsGroup>
           <SettingsGroup>
             <div className="space-y-4 p-4">
-              <h2 className="text-sm font-medium text-app">{es ? 'Agentes' : 'Agents'}</h2>
+              <h2 className="text-sm font-medium text-app">{t('Agents')}</h2>
               <div className="overflow-x-auto">
                 <div className="min-w-80">
                   <div className="grid grid-cols-[minmax(90px,1fr)_48px_48px_60px] gap-2 px-2 py-2 text-[10px] text-app-muted">
-                    <span>{es ? 'Agente' : 'Agent'}</span>
-                    <span>Input</span>
-                    <span>Output</span>
-                    <span>{es ? 'Tiempo' : 'Time'}</span>
+                    <span>{t('Agent')}</span>
+                    <span>{t('Input')}</span>
+                    <span>{t('Output')}</span>
+                    <span>{t('Time')}</span>
                   </div>
                   {agents.map((row) => (
                     <button

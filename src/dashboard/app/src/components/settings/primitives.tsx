@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { spring } from '@/lib/springs'
 import { cn } from '@/lib/utils'
+import { t } from '../../i18n'
 
 export function SettingsPage({
   title,
@@ -181,7 +182,7 @@ export function SettingsStepper({
       <Button
         variant="ghost"
         size="icon-compact"
-        aria-label={`Decrease ${ariaLabel}`}
+        aria-label={t('Decrease {ariaLabel}', { ariaLabel })}
         disabled={value <= min}
         onClick={() => onChange(clamp(value - step))}
       >
@@ -207,7 +208,7 @@ export function SettingsStepper({
       <Button
         variant="ghost"
         size="icon-compact"
-        aria-label={`Increase ${ariaLabel}`}
+        aria-label={t('Increase {ariaLabel}', { ariaLabel })}
         disabled={max !== undefined && value >= max}
         onClick={() => onChange(clamp(value + step))}
       >

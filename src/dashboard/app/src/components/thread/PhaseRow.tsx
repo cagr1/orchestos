@@ -2,20 +2,25 @@ import { Check } from 'lucide-react'
 import { useReducedMotion } from 'motion/react'
 import { roleColorVar } from '@/lib/roleColors'
 import { cn } from '@/lib/utils'
+import { msg, t } from '../../i18n'
 import { ActivityGlyph, type GlyphVerb } from './ActivityGlyph'
 import type { PhaseItem } from './phaseItems'
 
 const GLYPH: Record<PhaseItem['phase'], GlyphVerb> = {
-  executor: 'Working',
-  checks: 'Running',
-  reviewer: 'Reading',
+  executor: msg('Working') as 'Working',
+  checks: msg('Running') as 'Running',
+  reviewer: msg('Reading') as 'Reading',
 }
 
 /** USO.80 — Executor › Checks › Reviewer; la activa lleva el color del rol que actúa. */
 export function PhaseRow({ items }: { items: readonly PhaseItem[] }) {
   const reduced = useReducedMotion()
   return (
-    <ol data-phase-row aria-label="Phases" className="flex flex-wrap items-center gap-1.5 text-xs">
+    <ol
+      data-phase-row
+      aria-label={t('Phases')}
+      className="flex flex-wrap items-center gap-1.5 text-xs"
+    >
       {items.map((item, index) => {
         const color = item.color ? roleColorVar(item.color) : 'var(--app-text-muted)'
         return (
@@ -49,7 +54,7 @@ export function PhaseRow({ items }: { items: readonly PhaseItem[] }) {
                 <ActivityGlyph verb={GLYPH[item.phase]} animate={reduced === false} />
               )}
               {item.state === 'done' && <Check aria-hidden="true" className="size-3.5" />}
-              {item.label}
+              {t(item.label)}
               {item.who && <span className="text-app-muted tabular-nums">· {item.who}</span>}
             </span>
           </li>

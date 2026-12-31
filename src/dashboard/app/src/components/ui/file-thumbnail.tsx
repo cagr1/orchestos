@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from '../../i18n'
 import { FileText } from "lucide-react";
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
@@ -122,7 +123,7 @@ function FileThumbnail({ file, size, radius, className }: FileThumbnailProps) {
         <div className="absolute inset-0 flex items-center justify-center">
           <div
             className="w-6 h-6 rounded-full border-2 border-border border-t-muted-foreground animate-spin"
-            aria-label="Loading preview"
+            aria-label={t('Loading preview')}
             role="status"
           />
         </div>

@@ -20,6 +20,7 @@ import { spring } from '@/lib/springs'
 import { taskReason } from '@/lib/taskReason'
 import { removeEscapeScenario } from '../../api/chat'
 import { getRun } from '../../api/runs'
+import { getLanguage, msg, t } from '../../i18n'
 import type { RunItem, TaskItem } from '../../types/orchestos'
 import { RunScreenshots } from '../runs/RunScreenshots'
 import { resumeNote, taskStatusLabel } from './task-list'
@@ -83,7 +84,7 @@ function FailureShots({ shots, names }: { shots: Shots; names: Array<string | un
   ) : null
 }
 
-const SCENARIO_LABELS = { pass: 'Passed', fail: 'Failed', unverified: 'Unchecked' }
+const SCENARIO_LABELS = { pass: msg('Passed'), fail: msg('Failed'), unverified: msg('Unchecked') }
 
 function ScenarioLine({
   scenario,
@@ -105,7 +106,7 @@ function ScenarioLine({
   return (
     <li>
       {scenario.title}
-      <span className="ml-2 text-xs text-app-muted">{SCENARIO_LABELS[scenario.status]}</span>
+      <span className="ml-2 text-xs text-app-muted">{t(SCENARIO_LABELS[scenario.status])}</span>
       {projectId && escapeId ? (
         <button
           type="button"
@@ -119,10 +120,12 @@ function ScenarioLine({
             )
           }}
         >
-          Remove
+          {t('Remove')}
         </button>
       ) : null}
-      {state === 'failed' && <span className="ml-2 text-xs text-app-error">Not removed</span>}
+      {state === 'failed' && (
+        <span className="ml-2 text-xs text-app-error">{t('Not removed')}</span>
+      )}
       {scenario.status === 'fail' ? (
         <>
           <p className="break-words text-xs text-app-muted">{scenario.detail}</p>
@@ -146,7 +149,7 @@ function Scenarios({
   return (
     <section>
       <h3 className="mb-1 text-[12.5px] text-app-muted">
-        Scenarios {passed}/{scenarios.length}
+        {t('Scenarios {passed}/{total}', { passed, total: scenarios.length })}
       </h3>
       <ul className="list-disc space-y-1 pl-4 text-[13px] text-app">
         {scenarios.map((scenario, index) => (
@@ -182,11 +185,11 @@ function DeadClicks({
   }
   return (
     <section>
-      <h3 className="mb-1 text-[12.5px] text-app-muted">Dead buttons</h3>
+      <h3 className="mb-1 text-[12.5px] text-app-muted">{t('Dead buttons')}</h3>
       <ul className="list-disc space-y-1 pl-4 text-[13px] text-app">
         {[...buttons].map(([key, { label, page, widths, names }]) => (
           <li key={key}>
-            {label || 'Unnamed'}
+            {label || t('Unnamed')}
             <span className="ml-2 text-xs text-app-muted">
               {[...(page === '/' ? [] : [page]), ...widths.map((width) => `${width}px`)].join(
                 ' · ',
@@ -201,16 +204,16 @@ function DeadClicks({
 }
 
 const PREVIEW_FIELDS = [
-  ['executor', 'Executor'],
-  ['model', 'Model'],
-  ['inputFiles', 'Input files'],
-  ['checks', 'Checks'],
+  ['executor', msg('Executor')],
+  ['model', msg('Model')],
+  ['inputFiles', msg('Input files')],
+  ['checks', msg('Checks')],
 ] as const
 
 const previewValue = (value: unknown): string => {
-  if (Array.isArray(value)) return value.map(previewValue).join(', ') || 'None'
+  if (Array.isArray(value)) return value.map(previewValue).join(', ') || t('None')
   if (value && typeof value === 'object') return Object.values(value).map(previewValue).join(' ')
-  return value ? String(value) : 'None'
+  return value ? String(value) : t('None')
 }
 
 /** Solo lo que el detalle no muestra ya: salidas y criterios quedan fuera. */
@@ -232,9 +235,9 @@ function RunPreview({ load }: { load: () => Promise<Record<string, unknown>> }) 
           .finally(() => setLoading(false))
       }}
     >
-      <summary className="cursor-pointer text-[12.5px] text-app-muted">Run preview</summary>
+      <summary className="cursor-pointer text-[12.5px] text-app-muted">{t('Run preview')}</summary>
       {loading ? (
-        <p className="mt-2 text-xs text-app-muted">Loading…</p>
+        <p className="mt-2 text-xs text-app-muted">{t('Loading…')}</p>
       ) : error ? (
         <p className="mt-2 text-xs text-app-error" role="alert">
           {error}
@@ -243,7 +246,7 @@ function RunPreview({ load }: { load: () => Promise<Record<string, unknown>> }) 
         <dl className="mt-2 space-y-1 text-[13px]">
           {PREVIEW_FIELDS.map(([key, label]) => (
             <div key={key} className="flex gap-2">
-              <dt className="w-28 shrink-0 text-app-muted">{label}</dt>
+              <dt className="w-28 shrink-0 text-app-muted">{t(label)}</dt>
               <dd className="min-w-0 break-words text-app">{previewValue(result[key])}</dd>
             </div>
           ))}
@@ -344,7 +347,7 @@ export function TaskDetailPanel({
           <Button
             variant="ghost"
             size="icon-compact"
-            aria-label="Copy task id"
+            aria-label={t('Copy task id')}
             onClick={() => {
               void navigator.clipboard.writeText(task.id).then(() => setCopied(true))
             }}
@@ -355,7 +358,7 @@ export function TaskDetailPanel({
         <Button
           variant="ghost"
           size="icon-compact"
-          aria-label="Close task detail"
+          aria-label={t('Close task detail')}
           onClick={onClose}
         >
           <X />
@@ -373,7 +376,7 @@ export function TaskDetailPanel({
           {reason ? (
             <p className="break-words text-[13px] text-app-muted">{reason}</p>
           ) : ['failed', 'failed_permanent'].includes(task.status) ? (
-            <p className="text-xs text-app-warning">No reason was recorded</p>
+            <p className="text-xs text-app-warning">{t('No reason was recorded')}</p>
           ) : null}
         </div>
         {onRun || (task.runId && onViewRun) ? (
@@ -381,7 +384,7 @@ export function TaskDetailPanel({
             <div className="flex items-center gap-2">
               {onRun ? (
                 <Button variant="primary" leadingIcon={RotateCw} disabled={busy} onClick={onRun}>
-                  {resumes ? 'Resume' : 'Run'}
+                  {resumes ? t('Resume') : t('Run')}
                 </Button>
               ) : null}
               {task.runId && onViewRun ? (
@@ -390,7 +393,7 @@ export function TaskDetailPanel({
                   disabled={!latestRun}
                   onClick={() => latestRun && onViewRun(latestRun)}
                 >
-                  View run
+                  {t('View run')}
                 </Button>
               ) : null}
             </div>
@@ -399,60 +402,62 @@ export function TaskDetailPanel({
         ) : null}
         {onRun && onExplain ? <RunPreview key={task.id} load={onExplain} /> : null}
         <div>
-          <Property icon={Bot} label="Agent">
-            {task.assignedAgent || 'unassigned'}
+          <Property icon={Bot} label={t('Agent')}>
+            {task.assignedAgent || t('unassigned')}
           </Property>
-          <Property icon={Cpu} label="Engine">
+          <Property icon={Cpu} label={t('Engine')}>
             {task.engine}
           </Property>
           {skillIds.length ? (
-            <Property icon={Sparkles} label={skillIds.length === 1 ? 'Skill' : 'Skills'}>
+            <Property icon={Sparkles} label={skillIds.length === 1 ? t('Skill') : t('Skills')}>
               {skillIds.join(' · ')}
             </Property>
           ) : null}
-          <Property icon={GitBranch} label="Depends on">
+          <Property icon={GitBranch} label={t('Depends on')}>
             {task.depends_on.length > 0 ? (
               <span className="font-mono text-xs">{task.depends_on.join(', ')}</span>
             ) : (
-              'None'
+              t('None')
             )}
           </Property>
           {task.outputSlice ? (
-            <Property icon={FileOutput} label="Outputs">
+            <Property icon={FileOutput} label={t('Outputs')}>
               <span className="font-mono text-xs">[{task.outputSlice.join(', ')}]</span>
             </Property>
           ) : null}
           {task.runId ? (
-            <Property icon={Tag} label="Run">
+            <Property icon={Tag} label={t('Run')}>
               <span className="font-mono text-xs">{task.runId}</span>
             </Property>
           ) : null}
           {lastRun ? (
-            <Property icon={Clock} label="Last run">
-              {lastRun.toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })}
+            <Property icon={Clock} label={t('Last run')}>
+              {lastRun.toLocaleString(getLanguage(), { dateStyle: 'medium', timeStyle: 'short' })}
             </Property>
           ) : null}
           {(task.retryCount ?? 0) > 0 ? (
-            <Property icon={Repeat} label="Attempts">
+            <Property icon={Repeat} label={t('Attempts')}>
               {task.retryCount}/{maxAttempts}
             </Property>
           ) : null}
         </div>
         {showDescription ? (
           <section>
-            <h3 className="mb-1 text-[12.5px] text-app-muted">Description</h3>
+            <h3 className="mb-1 text-[12.5px] text-app-muted">{t('Description')}</h3>
             <p className="whitespace-pre-wrap text-[13px] text-app">{task.description}</p>
           </section>
         ) : null}
         {criteria.length > 0 ? (
           <section>
-            <h3 className="mb-1 text-[12.5px] text-app-muted">Acceptance criteria</h3>
+            <h3 className="mb-1 text-[12.5px] text-app-muted">{t('Acceptance criteria')}</h3>
             <ul className="list-disc space-y-1 pl-4 text-[13px] text-app">
               {criteria.map((item) => (
                 <li key={item}>
                   {item}
                   {criterionLabels.get(item) ? (
-                    <span className="ml-2 text-xs text-app-muted">{criterionLabels.get(item)}</span>
+                    <span className="ml-2 text-xs text-app-muted">
+                      {t(String(criterionLabels.get(item)))}
+                    </span>
                   ) : null}
                   {criterionNotes.get(item) ? (
                     <p className="text-xs text-app-muted">{criterionNotes.get(item)}</p>
@@ -476,7 +481,7 @@ export function TaskDetailPanel({
         <RunScreenshots screenshots={shots.rest} />
         {explains && task.retryReason && task.retryReason.trim() !== reason ? (
           <details data-task-raw>
-            <summary className="cursor-pointer text-xs text-app-muted">Raw output</summary>
+            <summary className="cursor-pointer text-xs text-app-muted">{t('Raw output')}</summary>
             <pre className="mt-2 whitespace-pre-wrap break-words font-mono text-xs text-app">
               {task.retryReason}
             </pre>

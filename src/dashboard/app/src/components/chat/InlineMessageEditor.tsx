@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { t } from '../../i18n'
 
 export function InlineMessageEditor({
   value,
@@ -18,7 +19,7 @@ export function InlineMessageEditor({
       <textarea
         // biome-ignore lint/a11y/noAutofocus: el usuario acaba de pulsar Edit; el foco va al texto que edita.
         autoFocus
-        aria-label="Edit message"
+        aria-label={t('Edit message')}
         value={value}
         rows={Math.min(10, value.split('\n').length + 1)}
         onChange={(event) => onChange(event.target.value)}
@@ -33,10 +34,10 @@ export function InlineMessageEditor({
       />
       <div className="flex justify-end gap-2">
         <Button size="compact" variant="secondary" onClick={onCancel}>
-          Cancel
+          {t('Cancel')}
         </Button>
         <Button size="compact" disabled={sendDisabled} onClick={onSend}>
-          Send
+          {t('Send')}
         </Button>
       </div>
     </div>

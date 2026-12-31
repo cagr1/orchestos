@@ -3,6 +3,7 @@ import { Terminal } from '@xterm/xterm'
 import { Loader2, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
+import { t } from '../../i18n'
 import { useAppearanceSettings } from '../../lib/appearance-settings'
 import { readDashboardToken } from '../../lib/dashboard-token'
 import { KEYBINDINGS, reachesAppFromTerminal } from '../../lib/keybindings'
@@ -150,7 +151,7 @@ export function OpenCodeTerminal({
       }
       socket.onerror = () => {
         setMessage(
-          isShell ? 'Could not connect to the terminal.' : 'No se pudo conectar con OpenCode.',
+          isShell ? t('Could not connect to the terminal.') : t('Could not connect to OpenCode.'),
         )
         setState('error')
       }
@@ -225,11 +226,13 @@ export function OpenCodeTerminal({
     <section
       className="flex-1 min-w-0 h-full flex flex-col overflow-hidden"
       style={{ backgroundColor: isShell ? 'var(--app-surface)' : OPENCODE_BLACK }}
-      aria-label={isShell ? 'Project terminal' : 'OpenCode terminal'}
+      aria-label={isShell ? t('Project terminal') : t('OpenCode terminal')}
     >
       {isProcess && (
         <header className="flex shrink-0 items-center justify-end gap-3 border-b border-app px-3 py-2 text-xs">
-          {state === 'exited' && <span>{`Exited (${exitCode ?? '—'})`}</span>}
+          {state === 'exited' && (
+            <span>{t('Exited ({code})', { code: String(exitCode ?? '—') })}</span>
+          )}
           <button
             type="button"
             className="text-app-accent"
@@ -248,7 +251,7 @@ export function OpenCodeTerminal({
                 })
             }}
           >
-            {state === 'exited' ? 'Restart' : 'Stop'}
+            {state === 'exited' ? t('Restart') : t('Stop')}
           </button>
         </header>
       )}
@@ -267,19 +270,19 @@ export function OpenCodeTerminal({
               size={16}
               className="animate-spin"
               role="status"
-              aria-label={isShell ? 'Iniciando terminal' : 'Iniciando OpenCode'}
+              aria-label={isShell ? t('Starting terminal') : t('Starting OpenCode')}
             />
           </div>
         )}
         {(state === 'error' || (!isProcess && state === 'exited')) && (
           <div className="absolute inset-0 z-10 flex items-center justify-center gap-3 text-sm text-[var(--app-text-muted)]">
             {state === 'error' && <span role="alert">{message}</span>}
-            <Tooltip content="Reabrir">
+            <Tooltip content={t('Reopen')}>
               <button
                 type="button"
                 onClick={reopen}
                 className="text-[var(--app-accent)]"
-                aria-label="Reabrir"
+                aria-label={t('Reopen')}
               >
                 <RotateCcw size={16} />
               </button>

@@ -56,6 +56,7 @@ import {
   type CommandId,
   chordFromEvent,
   effectiveChord,
+  KEYBINDING_GROUPS,
   KEYBINDINGS,
   resetAllChords,
   resetChord,
@@ -108,6 +109,8 @@ import {
 } from '../../api/settings'
 import { useLocalProviderOnFocus } from '../../hooks/useLocalProviderOnFocus'
 import { useUserProfile } from '../../hooks/useUserProfile'
+import { LANGUAGES, msg, setLanguage, t, tn, tx, useLanguage } from '../../i18n'
+import { serverText } from '../../i18n/server-messages'
 import type { InstinctItem, ProjectItem, SkillItem } from '../../types/orchestos'
 import { type ProjectAddAction, ProjectAddButton } from '../common/ProjectAddButton'
 import { ProjectIcon } from '../common/ProjectIcon'
@@ -143,7 +146,7 @@ import { UsageDashboard } from './UsageDashboard'
 
 const TERMINAL_FONTS = [
   { label: 'Fira Code', value: DEFAULT_TERMINAL_SETTINGS.fontFamily },
-  { label: 'Monospace', value: 'ui-monospace, monospace' },
+  { label: msg('Monospace'), value: 'ui-monospace, monospace' },
   { label: 'Menlo', value: 'Menlo, monospace' },
   { label: 'Monaco', value: 'Monaco, monospace' },
   { label: 'Consolas', value: 'Consolas, monospace' },
@@ -224,7 +227,7 @@ export type SettingsSection =
 type SettingsSearchEntry = {
   id: string
   section: SettingsSection
-  label: { en: string; es: string }
+  label: string
   keywords: string[]
   projectTab?: ProjectSubTab
 }
@@ -233,7 +236,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'storage',
     section: 'storage',
-    label: { en: 'Storage', es: 'Storage' },
+    label: msg('Storage'),
     keywords: [
       'storage',
       'almacenamiento',
@@ -247,27 +250,27 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     ],
   },
   ...[
-    ['turnFinished', 'When an agent finishes'],
-    ['needsInput', 'When an agent needs your input'],
-    ['sound', 'Play a sound'],
-    ['permission', 'Browser permission'],
+    ['turnFinished', msg('When an agent finishes')],
+    ['needsInput', msg('When an agent needs your input')],
+    ['sound', msg('Play a sound')],
+    ['permission', msg('Browser permission')],
   ].map(([key, label]) => ({
     id: `notifications-${key}`,
     section: 'notifications',
-    label: { en: label!, es: label! },
+    label: label!,
     keywords: ['notifications', 'sound', 'approval', 'permission'],
   })),
   ...(
     [
-      ['browser-recent-sites', 'Recent sites', 'Sitios recientes'],
-      ['browser-server', 'Server', 'Servidor'],
-      ['browser-on-launch', 'When the server starts', 'Al iniciar el servidor'],
-      ['browser-history', 'History', 'Historial'],
+      ['browser-recent-sites', msg('Recent sites')],
+      ['browser-server', msg('Server')],
+      ['browser-on-launch', msg('When the server starts')],
+      ['browser-history', msg('History')],
     ] as const
-  ).map(([id, en, es]) => ({
+  ).map(([id, en]) => ({
     id,
     section: 'browser',
-    label: { en, es },
+    label: en,
     keywords: [
       'browser',
       'navegador',
@@ -282,31 +285,31 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'chat-send-key',
     section: 'chat',
-    label: { en: 'Send with', es: 'Send with' },
+    label: msg('Send with'),
     keywords: ['enter', 'chat', 'send'],
   },
   {
     id: 'chat-while-running',
     section: 'chat',
-    label: { en: 'While the agent is working', es: 'While the agent is working' },
+    label: msg('While the agent is working'),
     keywords: ['queue', 'stop', 'chat'],
   },
   {
     id: 'chat-confirm-delete',
     section: 'chat',
-    label: { en: 'Confirm before deleting a chat', es: 'Confirm before deleting a chat' },
+    label: msg('Confirm before deleting a chat'),
     keywords: ['delete', 'confirm', 'chat'],
   },
   {
     id: 'chat-confirm-archive',
     section: 'chat',
-    label: { en: 'Confirm before archiving an agent', es: 'Confirm before archiving an agent' },
+    label: msg('Confirm before archiving an agent'),
     keywords: ['archive', 'confirm', 'chat'],
   },
   {
     id: 'diff-view',
     section: 'editor',
-    label: { en: 'Diff view', es: 'Diff view' },
+    label: msg('Diff view'),
     keywords: [
       'diff',
       'side by side',
@@ -322,7 +325,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'diff-ignore-whitespace',
     section: 'editor',
-    label: { en: 'Ignore whitespace', es: 'Ignore whitespace' },
+    label: msg('Ignore whitespace'),
     keywords: [
       'diff',
       'side by side',
@@ -338,7 +341,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'changes-layout',
     section: 'editor',
-    label: { en: 'Changes layout', es: 'Changes layout' },
+    label: msg('Changes layout'),
     keywords: [
       'diff',
       'side by side',
@@ -354,7 +357,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'diff-expand-folders',
     section: 'editor',
-    label: { en: 'Expand folders', es: 'Expand folders' },
+    label: msg('Expand folders'),
     keywords: [
       'diff',
       'side by side',
@@ -370,7 +373,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'terminal-font-family',
     section: 'terminal',
-    label: { en: 'Font family', es: 'Font family' },
+    label: msg('Font family'),
     keywords: [
       'terminal',
       'fuente',
@@ -385,7 +388,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'terminal-font-size',
     section: 'terminal',
-    label: { en: 'Font size', es: 'Font size' },
+    label: msg('Font size'),
     keywords: [
       'terminal',
       'fuente',
@@ -400,7 +403,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'terminal-line-height',
     section: 'terminal',
-    label: { en: 'Line height', es: 'Line height' },
+    label: msg('Line height'),
     keywords: [
       'terminal',
       'fuente',
@@ -415,7 +418,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'terminal-cursor-style',
     section: 'terminal',
-    label: { en: 'Cursor style', es: 'Cursor style' },
+    label: msg('Cursor style'),
     keywords: [
       'terminal',
       'fuente',
@@ -430,7 +433,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'terminal-cursor-blink',
     section: 'terminal',
-    label: { en: 'Cursor blink', es: 'Cursor blink' },
+    label: msg('Cursor blink'),
     keywords: [
       'terminal',
       'fuente',
@@ -445,7 +448,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'terminal-scrollback',
     section: 'terminal',
-    label: { en: 'Scrollback', es: 'Scrollback' },
+    label: msg('Scrollback'),
     keywords: [
       'terminal',
       'fuente',
@@ -460,55 +463,55 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'editor-auto-save',
     section: 'editor',
-    label: { en: 'Auto save', es: 'Guardado automático' },
+    label: msg('Auto save'),
     keywords: ['save', 'autosave', 'guardar', 'editor'],
   },
   {
     id: 'editor-auto-save-delay',
     section: 'editor',
-    label: { en: 'Auto save delay', es: 'Demora del guardado automático' },
+    label: msg('Auto save delay'),
     keywords: ['save', 'autosave', 'guardar', 'delay', 'editor'],
   },
   {
     id: 'editor-word-wrap',
     section: 'editor',
-    label: { en: 'Word wrap', es: 'Ajuste de línea' },
+    label: msg('Word wrap'),
     keywords: ['wrap', 'ajuste', 'editor'],
   },
   {
     id: 'editor-font-size',
     section: 'editor',
-    label: { en: 'Font size', es: 'Tamaño de fuente' },
+    label: msg('Font size'),
     keywords: ['font', 'fuente', 'editor'],
   },
   {
     id: 'executor-clis',
     section: 'providers',
-    label: { en: 'Custom CLIs', es: 'CLIs propios' },
+    label: msg('Custom CLIs'),
     keywords: ['cli', 'custom', 'terminal', 'gemini', 'aider'],
   },
   {
     id: 'interface-scale',
     section: 'appearance',
-    label: { en: 'Interface scale', es: 'Interface scale' },
+    label: msg('Interface scale'),
     keywords: ['zoom', 'escala', 'tamaño', 'scale'],
   },
   {
     id: 'show-git-ignored',
     section: 'appearance',
-    label: { en: 'Show git-ignored files', es: 'Show git-ignored files' },
+    label: msg('Show git-ignored files'),
     keywords: ['gitignore', 'ignored', 'ocultos', 'explorer'],
   },
   {
     id: 'diff-colors',
     section: 'appearance',
-    label: { en: 'Diff colors', es: 'Diff colors' },
+    label: msg('Diff colors'),
     keywords: ['daltónico', 'colorblind', 'accessibility'],
   },
   {
     id: 'theme-orchestos',
     section: 'appearance',
-    label: { en: 'OrchestOS', es: 'OrchestOS' },
+    label: 'OrchestOS',
     keywords: [
       'orchestos theme',
       'tema orchestos',
@@ -522,7 +525,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'theme-graphite',
     section: 'appearance',
-    label: { en: 'Graphite', es: 'Graphite' },
+    label: 'Graphite',
     keywords: [
       'graphite theme',
       'tema graphite',
@@ -536,7 +539,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'theme-carbon',
     section: 'appearance',
-    label: { en: 'Carbon', es: 'Carbon' },
+    label: 'Carbon',
     keywords: [
       'carbon theme',
       'tema carbon',
@@ -550,13 +553,13 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'theme-light',
     section: 'appearance',
-    label: { en: 'Light', es: 'Light' },
+    label: msg('Light'),
     keywords: ['light theme', 'tema light', 'general', 'appearance', 'theme', 'tema', 'apariencia'],
   },
   {
     id: 'health',
     section: 'health',
-    label: { en: 'Project health', es: 'Salud del proyecto' },
+    label: msg('Project health'),
     keywords: [
       'health',
       'project health',
@@ -569,91 +572,91 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'api-openrouter',
     section: 'api_models',
-    label: { en: 'OpenRouter API', es: 'OpenRouter API' },
+    label: 'OpenRouter API',
     keywords: ['api', 'models', 'keys', 'claves', 'proveedor'],
   },
   {
     id: 'api-anthropic',
     section: 'api_models',
-    label: { en: 'Anthropic API', es: 'Anthropic API' },
+    label: 'Anthropic API',
     keywords: ['api', 'models', 'keys', 'claves', 'proveedor'],
   },
   {
     id: 'api-openai',
     section: 'api_models',
-    label: { en: 'OpenAI API', es: 'OpenAI API' },
+    label: 'OpenAI API',
     keywords: ['api', 'models', 'keys', 'claves', 'proveedor'],
   },
   {
     id: 'api-ollama',
     section: 'api_models',
-    label: { en: 'Ollama Local', es: 'Ollama Local' },
+    label: msg('Ollama Local'),
     keywords: ['api', 'models', 'keys', 'claves', 'proveedor'],
   },
   {
     id: 'api-ollama-url',
     section: 'api_models',
-    label: { en: 'Ollama URL', es: 'Ollama URL' },
+    label: msg('Ollama URL'),
     keywords: ['api', 'models', 'keys', 'claves', 'proveedor'],
   },
   {
     id: 'routing-orchestrator',
     section: 'model_routing',
-    label: { en: 'Orchestrator', es: 'Orchestrator' },
+    label: msg('Orchestrator'),
     keywords: ['orchestrator', 'orquestador', 'model', 'routing', 'roles', 'modelos'],
   },
   {
     id: 'routing-executor',
     section: 'model_routing',
-    label: { en: 'Executor', es: 'Executor' },
+    label: msg('Executor'),
     keywords: ['executor', 'executor', 'model', 'routing', 'roles', 'modelos'],
   },
   {
     id: 'routing-reviewer',
     section: 'model_routing',
-    label: { en: 'Reviewer', es: 'Reviewer' },
+    label: msg('Reviewer'),
     keywords: ['reviewer', 'revisor', 'model', 'routing', 'roles', 'modelos'],
   },
   {
     id: 'routing-auxiliary',
     section: 'model_routing',
-    label: { en: 'Auxiliary', es: 'Auxiliary' },
+    label: msg('Auxiliary'),
     keywords: ['auxiliary', 'auxiliar', 'model', 'routing', 'roles', 'modelos'],
   },
   {
     id: 'routing-rules',
     section: 'model_routing',
-    label: { en: 'Task rules', es: 'Task rules' },
+    label: msg('Task rules'),
     keywords: ['task routing rules', 'reglas por tarea', 'model', 'routing', 'output', 'skill'],
   },
   {
     id: 'permissions',
     section: 'model_routing',
-    label: { en: 'Tasks created in chat', es: 'Tareas creadas en el chat' },
+    label: msg('Tasks created in chat'),
     keywords: ['agent permissions', 'permisos de agentes', 'manual', 'yolo', 'approval'],
   },
   {
     id: 'executor-mode',
     section: 'executor',
-    label: { en: 'Mode', es: 'Mode' },
+    label: msg('Mode'),
     keywords: ['executor', 'execution', 'ejecutor'],
   },
   {
     id: 'executor-iterations',
     section: 'executor',
-    label: { en: 'Max iterations', es: 'Max iterations' },
+    label: msg('Max iterations'),
     keywords: ['max iterations', 'máximo de iteraciones', 'executor', 'execution', 'ejecutor'],
   },
   {
     id: 'usage-spend',
     section: 'usage',
-    label: { en: 'Total Spend', es: 'Total Spend' },
+    label: msg('Total Spend'),
     keywords: ['total spend', 'gasto total', 'usage', 'spend', 'telemetry', 'consumo', 'costo'],
   },
   {
     id: 'usage-runs',
     section: 'usage',
-    label: { en: 'Total Runs', es: 'Total Runs' },
+    label: msg('Total Runs'),
     keywords: [
       'total runs',
       'ejecuciones totales',
@@ -667,7 +670,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'usage-average',
     section: 'usage',
-    label: { en: 'Avg. Cost / Run', es: 'Avg. Cost / Run' },
+    label: msg('Avg. Cost / Run'),
     keywords: [
       'avg. cost / run',
       'avg. cost / run',
@@ -681,7 +684,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'usage-activity',
     section: 'usage',
-    label: { en: 'Daily activity', es: 'Daily activity' },
+    label: msg('Daily activity'),
     keywords: [
       'daily activity',
       'actividad diaria',
@@ -695,7 +698,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'usage-models',
     section: 'usage',
-    label: { en: 'Spend by model', es: 'Spend by model' },
+    label: msg('Spend by model'),
     keywords: [
       'spend by model',
       'gasto por modelo',
@@ -709,7 +712,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'reset',
     section: 'danger_zone',
-    label: { en: 'Reset OrchestOS', es: 'Reset OrchestOS' },
+    label: msg('Reset OrchestOS'),
     keywords: [
       'reset orchestos',
       'restablecer orchestos',
@@ -723,7 +726,7 @@ const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'language',
     section: 'general',
-    label: { en: 'Language', es: 'Language' },
+    label: msg('Language'),
     keywords: ['language', 'idioma', 'English', 'Español'],
   },
 ]
@@ -744,8 +747,6 @@ interface OrchestSettingsViewProps {
   onSelectProject: (id: string) => void
   currentTheme: string
   onSelectTheme: (theme: string) => void
-  language: 'en' | 'es'
-  onSelectLanguage: (lang: 'en' | 'es') => void
   settingsSearchSignal?: number
   initialSection?: SettingsSection
   initialProjectTab?: ProjectSubTab
@@ -789,8 +790,6 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   onSelectProject,
   currentTheme,
   onSelectTheme,
-  language,
-  onSelectLanguage,
   settingsSearchSignal = 0,
   initialSection = 'general',
   initialProjectTab = 'general',
@@ -822,6 +821,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   projectTabsError = null,
   onViewRun,
 }) => {
+  const language = useLanguage()
   const [activeSection, setActiveSection] = useState<SettingsSection>(initialSection)
   const appearanceSettings = useAppearanceSettings()
   const terminalSettings = useTerminalSettings()
@@ -961,7 +961,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   }
 
   const showSaveSuccess = (sectionName: string) => {
-    showToast(language === 'es' ? `Guardado: ${sectionName}` : `Saved ${sectionName}`)
+    showToast(t('Saved {sectionName}', { sectionName }))
   }
 
   // API Keys state
@@ -1060,7 +1060,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       if (!result.ok) {
         setProviderUpdateErrors((current) => ({
           ...current,
-          [id]: result.output || `Exit ${result.exitCode}`,
+          [id]: result.output || t('Exit {code}', { code: String(result.exitCode) }),
         }))
         return
       }
@@ -1092,7 +1092,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       setProviderNow(Date.now())
       setProviderError(null)
     } catch (error) {
-      setProviderError(error instanceof Error ? error.message : 'Could not refresh providers')
+      setProviderError(error instanceof Error ? error.message : t('Could not refresh providers'))
     } finally {
       setProviderRefreshing(false)
     }
@@ -1106,7 +1106,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       await saveHiddenClis(next, configProjectId)
     } catch (error) {
       setHiddenClis(previous)
-      showToast(error instanceof Error ? error.message : 'Could not save visibility', 'error')
+      showToast(error instanceof Error ? error.message : t('Could not save visibility'), 'error')
     } finally {
       setVisibilitySaving(false)
     }
@@ -1135,10 +1135,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   /** Why a custom CLI draft is not saved, by field. */
   const cliProblems = (cli: CliDraft, index: number) => {
     const problems: Partial<Record<'label' | 'id' | 'command', string>> = {}
-    const es = language === 'es'
-    if (!cli.label.trim()) problems.label = es ? 'Falta el nombre' : 'Name required'
-    if (!/^[a-z0-9][a-z0-9-]*$/.test(cli.id))
-      problems.id = es ? 'Usa a-z, 0-9 y -' : 'Use a-z, 0-9 and -'
+    if (!cli.label.trim()) problems.label = t('Name required')
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(cli.id)) problems.id = t('Use a-z, 0-9 and -')
     else if (
       executorModes?.modes.some(
         (mode) =>
@@ -1149,8 +1147,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       ) ||
       customClis.some((other, i) => i !== index && other.id === cli.id)
     )
-      problems.id = es ? 'ID repetido' : 'ID already used'
-    if (!cli.command.trim()) problems.command = es ? 'Falta el comando' : 'Command required'
+      problems.id = t('ID already used')
+    if (!cli.command.trim()) problems.command = t('Command required')
     return problems
   }
   const validCli = (cli: CliDraft, index: number) =>
@@ -1159,19 +1157,19 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   const showApiExecutor = usesApiExecutor(config)
   const healthLabel = health
     ? health.system.ready
-      ? 'All prerequisites met'
-      : 'Setup needs attention'
-    : 'Checking prerequisites…'
+      ? msg('All prerequisites met')
+      : msg('Setup needs attention')
+    : msg('Checking prerequisites…')
   const searchResults = [
     ...SETTINGS_SEARCH_INDEX,
     ...[
-      ['chat-dictation', 'Dictation', 'dictado voice voz microphone'],
-      ['chat-close-running', "Closing a working agent's tab", 'cerrar pestaña close tab'],
+      ['chat-dictation', msg('Dictation'), 'dictado voice voz microphone'],
+      ['chat-close-running', msg("Closing a working agent's tab"), 'cerrar pestaña close tab'],
     ].map(
       ([id, label, keywords]): SettingsSearchEntry => ({
         id,
         section: 'chat',
-        label: { en: label, es: label },
+        label,
         keywords: [keywords],
       }),
     ),
@@ -1179,7 +1177,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       (binding): SettingsSearchEntry => ({
         id: `keybinding-${binding.id}`,
         section: 'keybindings',
-        label: { en: binding.title, es: binding.title },
+        label: binding.title,
         keywords: ['keybinding', 'shortcut', 'atajo'],
       }),
     ),
@@ -1187,33 +1185,33 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       {
         id: `project_${project.id}`,
         section: `project_${project.id}`,
-        label: { en: project.name, es: project.name },
+        label: project.name,
         keywords: ['project', 'proyecto'],
         projectTab: 'general',
       },
       ...WORK_VIEWS.map(({ id, label }) => ({
         id: `project_${project.id}_${id}`,
         section: `project_${project.id}`,
-        label: { en: `${project.name} · ${label}`, es: `${project.name} · ${label}` },
+        label: `${project.name} · ${t(label)}`,
         keywords: ['project', 'proyecto', 'work'],
         projectTab: id,
       })),
       {
         id: `project_${project.id}_context`,
         section: `project_${project.id}`,
-        label: { en: `${project.name} · Instructions`, es: `${project.name} · Instructions` },
+        label: `${project.name} · ${t('Instructions')}`,
         keywords: ['project', 'proyecto', 'AGENTS.md', 'CLAUDE.md', 'context', 'contexto'],
         projectTab: 'context' as const,
       },
       ...[
-        ['name', 'Name', 'nombre'],
-        ['icon', 'Icon', 'icono'],
-        ['branch', 'Base branch', 'rama'],
-        ['script', 'Setup script', 'script'],
+        ['name', msg('Name'), 'nombre'],
+        ['icon', msg('Icon'), 'icono'],
+        ['branch', msg('Base branch'), 'rama'],
+        ['script', msg('Setup script'), 'script'],
       ].map(([field, label, keyword]) => ({
         id: `project_${project.id}_${field}`,
         section: `project_${project.id}`,
-        label: { en: `${project.name} · ${label}`, es: `${project.name} · ${label}` },
+        label: `${project.name} · ${t(label)}`,
         keywords: ['project', 'proyecto', keyword],
         projectTab: 'general' as const,
       })),
@@ -1223,16 +1221,16 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       entry.id === 'health'
         ? {
             ...entry,
-            label: { en: healthLabel, es: healthLabel },
+            label: healthLabel,
           }
         : entry,
     )
     .filter((entry) => entry.id !== 'executor-iterations' || apiMode === 'agentic')
     .filter((entry) => entry.section !== 'executor' || showApiExecutor)
     .filter((entry) =>
-      normalizeSettingsSearch(`${entry.label[language]} ${entry.keywords.join(' ')}`).includes(
-        normalizeSettingsSearch(searchQuery),
-      ),
+      normalizeSettingsSearch(
+        `${entry.label} ${t(entry.label)} ${entry.keywords.join(' ')}`,
+      ).includes(normalizeSettingsSearch(searchQuery)),
     )
     .sort(
       (a, b) =>
@@ -1345,7 +1343,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       })
       .catch((error: unknown) => {
         if (!disposed && !controller.signal.aborted)
-          setUsageError(error instanceof Error ? error.message : 'Usage could not be loaded')
+          setUsageError(error instanceof Error ? error.message : t('Usage could not be loaded'))
       })
       .finally(() => {
         if (!disposed) setUsageLoading(false)
@@ -1362,7 +1360,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       })
       .catch((error: unknown) => {
         if (!disposed && !controller.signal.aborted)
-          setProviderError(error instanceof Error ? error.message : 'Providers could not be loaded')
+          setProviderError(
+            error instanceof Error ? error.message : t('Providers could not be loaded'),
+          )
       })
       .finally(() => {
         if (!disposed) setProvidersLoading(false)
@@ -1375,7 +1375,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       getExecutorModes(),
       getConfig(configProjectId, controller.signal),
       fetch('/api/models/catalog').then((response) => {
-        if (!response.ok) throw new Error('Model catalog could not be loaded')
+        if (!response.ok) throw new Error(t('Model catalog could not be loaded'))
         return response.json()
       }),
       getClis(),
@@ -1440,7 +1440,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       )
       .catch((error: unknown) => {
         if (!disposed && !controller.signal.aborted)
-          setSettingsError(error instanceof Error ? error.message : 'Settings could not be loaded')
+          setSettingsError(
+            error instanceof Error ? error.message : t('Settings could not be loaded'),
+          )
       })
       .finally(() => {
         if (!disposed) setSettingsLoading(false)
@@ -1472,10 +1474,10 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       await refreshSettings()
       setApiKeys((current) => ({ ...current, [provider]: { ...current[provider], newKey: '' } }))
       setEditingKeyProvider((current) => (current === provider ? null : current))
-      showSaveSuccess('API keys')
+      showSaveSuccess(t('API keys'))
     } catch (error) {
       cancelKeyEdit(provider)
-      showToast(error instanceof Error ? error.message : 'Could not save API key', 'error')
+      showToast(error instanceof Error ? error.message : t('Could not save API key'), 'error')
     }
   }
 
@@ -1489,10 +1491,13 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       await saveSettings({ OLLAMA_HOST: ollamaHost.trim() })
       await refreshSettings()
       setLocalProvider(await getLocalProvider())
-      showSaveSuccess(language === 'es' ? 'configuración de Ollama' : 'Ollama settings')
+      showSaveSuccess(t('Ollama settings'))
     } catch (error) {
       setOllamaHost(apiKeys.ollama.masked)
-      showToast(error instanceof Error ? error.message : 'Could not save Ollama settings', 'error')
+      showToast(
+        error instanceof Error ? error.message : t('Could not save Ollama settings'),
+        'error',
+      )
     }
   }
 
@@ -1526,7 +1531,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
     } catch (error) {
       setRoutingRoles(baseline?.routingRoles ?? {})
       setTaskAgentRules(baseline?.taskAgentRules ?? [])
-      showToast(error instanceof Error ? error.message : 'Could not save model routing', 'error')
+      showToast(error instanceof Error ? error.message : t('Could not save model routing'), 'error')
       return false
     }
   }
@@ -1537,11 +1542,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       setConfig((await getConfig(configProjectId)) as ConfigResponse)
       showToast(
         permissionMode === 'manual'
-          ? 'Tasks created in chat: Ask first'
-          : 'Tasks created in chat: Run automatically',
+          ? t('Tasks created in chat: Ask first')
+          : t('Tasks created in chat: Run automatically'),
       )
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Could not save permissions', 'error')
+      showToast(error instanceof Error ? error.message : t('Could not save permissions'), 'error')
     }
   }
 
@@ -1562,7 +1567,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         setMaxIterations(baseline.maxIterations)
       }
       showToast(
-        error instanceof Error ? error.message : 'Could not save executor settings',
+        error instanceof Error ? error.message : t('Could not save executor settings'),
         'error',
       )
       return false
@@ -1587,7 +1592,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       return true
     } catch (error) {
       setCustomClis(baseline?.customClis ?? [])
-      const message = error instanceof Error ? error.message : 'Could not save CLIs'
+      const message = error instanceof Error ? error.message : t('Could not save CLIs')
       setCliError(message)
       showToast(message, 'error')
       return false
@@ -1655,7 +1660,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   const AGENTS_LIST = [
     {
       id: 'Auto',
-      name: 'Auto',
+      name: t('Auto'),
       isCli: false,
       installed: true,
       icon: <Shuffle className="w-5 h-5 text-sky-400" />,
@@ -1683,7 +1688,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
     },
     {
       id: 'Local',
-      name: 'Local',
+      name: t('Local'),
       isCli: false,
       installed: true,
       icon: <Server className="w-5 h-5 text-purple-400" />,
@@ -1708,7 +1713,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
     { id: 'orchestos', name: 'OrchestOS' },
     { id: 'graphite', name: 'Graphite' },
     { id: 'carbon', name: 'Carbon' },
-    { id: 'light', name: 'Light' },
+    { id: 'light', name: t('Light') },
   ]
 
   const isProjectSection = activeSection.startsWith('project_')
@@ -1789,7 +1794,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               ref={paletteRef}
               role="dialog"
               aria-modal="true"
-              aria-label={language === 'es' ? 'Buscar configuración' : 'Search settings'}
+              aria-label={t('Search settings')}
               className="relative isolate w-full max-w-xl"
               onKeyDown={(event) => {
                 if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -1837,16 +1842,14 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     autoFocus
                     type="text"
                     role="combobox"
-                    aria-label={language === 'es' ? 'Buscar configuración' : 'Search settings'}
+                    aria-label={t('Search settings')}
                     aria-expanded="true"
                     aria-controls="settings-search-results"
                     aria-autocomplete="list"
                     aria-activedescendant={
                       searchResults[searchIndex] ? `settings-result-${searchIndex}` : undefined
                     }
-                    placeholder={
-                      language === 'es' ? 'Buscar configuración...' : 'Search settings...'
-                    }
+                    placeholder={t('Search settings...')}
                     value={searchQuery}
                     onChange={(event) => {
                       setSearchQuery(event.target.value)
@@ -1858,7 +1861,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 <div
                   id="settings-search-results"
                   role="listbox"
-                  aria-label={language === 'es' ? 'Resultados' : 'Results'}
+                  aria-label={t('Results')}
                   className="max-h-[50vh] overflow-y-auto p-2"
                 >
                   {searchResults.map((entry, index) => (
@@ -1889,13 +1892,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                           className="pointer-events-none absolute inset-0 -z-10 rounded-control bg-app-elevated"
                         />
                       )}
-                      {entry.label[language]}
+                      {t(entry.label)}
                     </div>
                   ))}
                   {searchResults.length === 0 && (
-                    <p className="px-3 py-2 text-sm text-app-muted">
-                      {language === 'es' ? 'Sin resultados' : 'No results'}
-                    </p>
+                    <p className="px-3 py-2 text-sm text-app-muted">{t('No results')}</p>
                   )}
                 </div>
               </motion.div>
@@ -1930,7 +1931,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
             className="flex h-7 items-center gap-2 rounded-control px-2 text-[12.5px] font-medium text-app-muted transition-colors hover:bg-app-surface hover:text-app"
           >
             <ArrowLeft className="w-4 h-4 text-app-muted" />
-            <span>{language === 'es' ? 'Volver a la app' : 'Back to app'}</span>
+            <span>{t('Back to app')}</span>
           </button>
 
           {/* Shared surface grows from this input into the command palette. */}
@@ -1963,10 +1964,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       if (!restoringSearchFocus.current) openSettingsSearch()
                     }}
                     onClick={openSettingsSearch}
-                    placeholder={
-                      language === 'es' ? 'Buscar configuración...' : 'Search settings...'
-                    }
-                    aria-label={language === 'es' ? 'Buscar configuración' : 'Search settings'}
+                    placeholder={t('Search settings...')}
+                    aria-label={t('Search settings')}
                     className="h-7 w-full rounded-control bg-transparent pl-8 pr-2.5 text-[12.5px] text-app outline-none placeholder:text-app-muted"
                   />
                 </motion.div>
@@ -1978,40 +1977,40 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
           <div className="space-y-4 pt-1 text-[12.5px]">
             {[
               {
-                label: 'App',
+                label: t('App'),
                 entries: [
-                  { id: 'general', label: 'General', icon: SettingsIcon },
-                  { id: 'appearance', label: 'Appearance', icon: Palette },
-                  { id: 'keybindings', label: 'Keybindings', icon: Keyboard },
-                  { id: 'terminal', label: 'Terminal', icon: Terminal },
-                  { id: 'editor', label: 'Editor', icon: FileCode },
-                  { id: 'chat', label: 'Chat', icon: MessageSquare },
-                  { id: 'browser', label: 'Browser', icon: Globe },
-                  { id: 'notifications', label: 'Notifications', icon: Bell },
+                  { id: 'general', label: t('General'), icon: SettingsIcon },
+                  { id: 'appearance', label: t('Appearance'), icon: Palette },
+                  { id: 'keybindings', label: t('Keybindings'), icon: Keyboard },
+                  { id: 'terminal', label: t('Terminal'), icon: Terminal },
+                  { id: 'editor', label: t('Editor'), icon: FileCode },
+                  { id: 'chat', label: t('Chat'), icon: MessageSquare },
+                  { id: 'browser', label: t('Browser'), icon: Globe },
+                  { id: 'notifications', label: t('Notifications'), icon: Bell },
                 ],
               },
               {
-                label: 'Agents',
+                label: t('Agents'),
                 entries: [
-                  { id: 'providers', label: 'Providers', icon: Bot },
-                  { id: 'model_routing', label: 'Model routing', icon: Cpu },
+                  { id: 'providers', label: t('Providers'), icon: Bot },
+                  { id: 'model_routing', label: t('Model routing'), icon: Cpu },
                   ...(showApiExecutor
-                    ? [{ id: 'executor' as const, label: 'Executor', icon: Server }]
+                    ? [{ id: 'executor' as const, label: t('Executor'), icon: Server }]
                     : []),
-                  { id: 'api_models', label: 'API keys', icon: Key },
+                  { id: 'api_models', label: t('API keys'), icon: Key },
                 ],
               },
               {
-                label: 'Observe',
+                label: t('Observe'),
                 entries: [
-                  { id: 'health', label: 'Health', icon: Activity },
-                  { id: 'usage', label: 'Usage', icon: DollarSign },
-                  { id: 'storage', label: 'Storage', icon: HardDrive },
+                  { id: 'health', label: t('Health'), icon: Activity },
+                  { id: 'usage', label: t('Usage'), icon: DollarSign },
+                  { id: 'storage', label: t('Storage'), icon: HardDrive },
                 ],
               },
               {
-                label: 'Protect',
-                entries: [{ id: 'danger_zone', label: 'Danger zone', icon: ShieldAlert }],
+                label: t('Protect'),
+                entries: [{ id: 'danger_zone', label: t('Danger zone'), icon: ShieldAlert }],
               },
             ].map((group) => (
               <div key={group.label} className="space-y-0.5">
@@ -2056,12 +2055,14 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
             {/* GROUP 5: PROJECTS (Individual item per project) */}
             <div className="space-y-0.5 pt-1">
               <div className="text-[11px] font-semibold text-app-muted px-2 mb-1 flex items-center justify-between">
-                <span>Projects</span>
+                <span>{t('Projects')}</span>
                 {onAddProject && <ProjectAddButton onSelect={onAddProject} />}
               </div>
 
               {projects.length === 0 ? (
-                <div className="px-2 py-2 text-[12.5px] text-app-muted">No projects registered</div>
+                <div className="px-2 py-2 text-[12.5px] text-app-muted">
+                  {t('No projects registered')}
+                </div>
               ) : (
                 projects.map((p) => {
                   const isCurrent = activeSection === `project_${p.id}`
@@ -2093,7 +2094,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       <main className="relative flex-1 flex flex-col overflow-hidden rounded-tl-[10px] bg-app-surface text-app">
         {settingsLoading && !settingsError && (
           <div className="pointer-events-none absolute right-4 top-3 z-10 text-xs text-app-muted">
-            Loading live settings…
+            {t('Loading live settings…')}
           </div>
         )}
         {settingsError && (
@@ -2110,45 +2111,44 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               disabled={settingsLoading}
               onClick={() => setSettingsReload((value) => value + 1)}
             >
-              Retry
+              {t('Retry')}
             </Button>
           </div>
         )}
 
         {/* SECTION: GENERAL */}
         {activeSection === 'general' && (
-          <SettingsPage title="General">
+          <SettingsPage title={t('General')}>
             <SettingsGroup>
-              <SettingsRow data-settings-anchor="language" label="Language">
-                <SettingsSegmented
+              <SettingsRow data-settings-anchor="language" label={t('Language')}>
+                <Select
+                  ariaLabel={t('Language')}
                   value={language}
-                  onChange={onSelectLanguage}
-                  ariaLabel="Language"
-                  options={[
-                    { value: 'en', label: 'English' },
-                    { value: 'es', label: 'Español' },
-                  ]}
+                  onChange={(value) => {
+                    void setLanguage(value as 'en' | 'es').catch(() =>
+                      showToast(t('Could not load the language'), 'error'),
+                    )
+                  }}
+                  options={LANGUAGES.map(({ value, label }) => ({ value, label: t(label) }))}
                 />
               </SettingsRow>
               <SettingsRow
                 label={
                   <SettingsTooltipLabel
-                    content={
-                      language === 'es'
-                        ? 'Con "No": oculta las herramientas de código, el chat explica sin tecnicismos y activa las skills de entrevista y seguridad'
-                        : '"No" hides code tools, makes the chat explain in plain words and turns on interview and security skills'
-                    }
-                    label={language === 'es' ? '¿Escribes código?' : 'Do you write code?'}
+                    content={t(
+                      '"No" hides code tools, makes the chat explain in plain words and turns on interview and security skills',
+                    )}
+                    label={t('Do you write code?')}
                   />
                 }
               >
                 <SettingsSegmented
                   value={profile.codes === true ? 'yes' : profile.codes === false ? 'no' : ''}
                   onChange={(value) => void profile.save(value === 'yes')}
-                  ariaLabel={language === 'es' ? '¿Escribes código?' : 'Do you write code?'}
+                  ariaLabel={t('Do you write code?')}
                   options={[
-                    { value: 'yes', label: 'Yes' },
-                    { value: 'no', label: 'No' },
+                    { value: 'yes', label: t('Yes') },
+                    { value: 'no', label: t('No') },
                   ]}
                 />
               </SettingsRow>
@@ -2162,7 +2162,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         )}
 
         {activeSection === 'appearance' && (
-          <SettingsPage title="Appearance">
+          <SettingsPage title={t('Appearance')}>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               {themeOptions.map((th) => {
                 const isSelected = currentTheme === th.id
@@ -2196,7 +2196,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     <span className="flex h-4 items-center justify-between px-1 text-[13px] font-medium text-app">
                       {th.name}
                       {isSelected ? (
-                        <Check className="h-4 w-4 text-app-accent" aria-label="Active" />
+                        <Check className="h-4 w-4 text-app-accent" aria-label={t('Active')} />
                       ) : null}
                     </span>
                   </button>
@@ -2204,10 +2204,10 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               })}
             </div>
             <SettingsGroup>
-              <SettingsRow label="Interface scale" data-settings-anchor="interface-scale">
+              <SettingsRow label={t('Interface scale')} data-settings-anchor="interface-scale">
                 <div className="flex items-center gap-2">
                   <Select
-                    ariaLabel="Interface scale"
+                    ariaLabel={t('Interface scale')}
                     value={String(appearanceSettings.uiScale)}
                     onChange={(value) => writeAppearanceSettings({ uiScale: Number(value) })}
                     options={UI_SCALES.map((scale) => ({
@@ -2221,30 +2221,33 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       size="compact"
                       onClick={() => writeAppearanceSettings({ uiScale: resetScale() })}
                     >
-                      Reset
+                      {t('Reset')}
                     </Button>
                   )}
                 </div>
               </SettingsRow>
-              <SettingsRow label="Show git-ignored files" data-settings-anchor="show-git-ignored">
+              <SettingsRow
+                label={t('Show git-ignored files')}
+                data-settings-anchor="show-git-ignored"
+              >
                 <SettingsSwitch
-                  aria-label="Show git-ignored files"
+                  aria-label={t('Show git-ignored files')}
                   checked={appearanceSettings.showGitIgnored}
                   onChange={(event) =>
                     writeAppearanceSettings({ showGitIgnored: event.target.checked })
                   }
                 />
               </SettingsRow>
-              <SettingsRow label="Diff colors" data-settings-anchor="diff-colors">
+              <SettingsRow label={t('Diff colors')} data-settings-anchor="diff-colors">
                 <SettingsSegmented
                   value={appearanceSettings.diffPalette}
                   onChange={(value) =>
                     writeAppearanceSettings({ diffPalette: value as 'default' | 'colorblind' })
                   }
-                  ariaLabel="Diff colors"
+                  ariaLabel={t('Diff colors')}
                   options={[
-                    { value: 'default', label: 'Default' },
-                    { value: 'colorblind', label: 'Color-blind friendly' },
+                    { value: 'default', label: t('Default') },
+                    { value: 'colorblind', label: t('Color-blind friendly') },
                   ]}
                 />
               </SettingsRow>
@@ -2253,7 +2256,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         )}
 
         {activeSection === 'keybindings' && (
-          <SettingsPage title="Keybindings">
+          <SettingsPage title={t('Keybindings')}>
             <div className="flex items-center gap-3">
               <div className="relative flex-1">
                 <Search
@@ -2262,8 +2265,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 />
                 <input
                   type="search"
-                  aria-label={language === 'es' ? 'Buscar atajos' : 'Search keybindings'}
-                  placeholder={language === 'es' ? 'Buscar atajos...' : 'Search keybindings...'}
+                  aria-label={t('Search keybindings')}
+                  placeholder={t('Search keybindings...')}
                   value={keybindingQuery}
                   onChange={(event) => setKeybindingQuery(event.target.value)}
                   className="h-8 w-full rounded-control border border-app bg-app-card pl-8 pr-3 text-[13px] outline-none focus-visible:ring-1 focus-visible:ring-app-accent"
@@ -2278,42 +2281,35 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     stopRecording()
                   }}
                 >
-                  Reset all
+                  {t('Reset all')}
                 </Button>
               )}
             </div>
             <div data-keybindings className="flex flex-col gap-6">
-              {(
-                [
-                  ['App', 'App'],
-                  ['Dev', 'Dev'],
-                  ['Settings', 'Ajustes'],
-                  ['Turn running', 'Con turno en curso'],
-                ] as const
-              ).map(([when, es]) => {
+              {KEYBINDING_GROUPS.map((when) => {
                 const bindings = KEYBINDINGS.filter(
                   (binding) =>
                     binding.when === when &&
-                    normalizeSettingsSearch(`${binding.title} ${binding.keys.join('+')}`).includes(
-                      normalizeSettingsSearch(keybindingQuery.trim()),
-                    ),
+                    normalizeSettingsSearch(
+                      `${t(binding.title)} ${binding.keys.join('+')}`,
+                    ).includes(normalizeSettingsSearch(keybindingQuery.trim())),
                 )
                 if (!bindings.length) return null
                 return (
-                  <SettingsGroup key={when} title={language === 'es' ? es : when}>
+                  <SettingsGroup key={when} title={t(when)}>
                     {bindings.map((binding) => (
                       <div
                         key={binding.id}
                         data-keybinding={binding.id}
                         data-settings-anchor={`keybinding-${binding.id}`}
                       >
-                        <SettingsRow label={binding.title}>
+                        <SettingsRow label={t(binding.title)}>
                           <div className="flex flex-col items-end gap-2 text-[13px]">
                             <div className="flex items-center gap-3">
                               <button
                                 type="button"
                                 data-keybinding-record
-                                aria-label={binding.title}
+                                aria-label={t(binding.title)}
                                 aria-live="polite"
                                 className="inline-flex items-center gap-1 rounded-control focus-visible:ring-1 focus-visible:ring-app-accent"
                                 onClick={() => {
@@ -2323,9 +2319,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                 }}
                               >
                                 {recording === binding.id
-                                  ? 'Press keys…'
+                                  ? t('Press keys…')
                                   : effectiveChord(binding.id) === null
-                                    ? 'Disabled'
+                                    ? t('Disabled')
                                     : binding.keys.map((key) => (
                                         <kbd
                                           key={key}
@@ -2344,23 +2340,24 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                     stopRecording()
                                   }}
                                 >
-                                  Reset
+                                  {t('Reset')}
                                 </button>
                               )}
                             </div>
                             {recording === binding.id && recordError && (
                               <div className="text-app-error" role="alert">
-                                {recordError}
+                                {t(recordError)}
                               </div>
                             )}
                             {recording === binding.id && chordConflict && (
                               <div className="flex items-center gap-3">
                                 <span>
-                                  Used by{' '}
-                                  {
-                                    KEYBINDINGS.find((entry) => entry.id === chordConflict.id)!
-                                      .title
-                                  }
+                                  {t('Used by {command}', {
+                                    command: t(
+                                      KEYBINDINGS.find((entry) => entry.id === chordConflict.id)!
+                                        .title,
+                                    ),
+                                  })}
                                 </span>
                                 <button
                                   ref={replaceChordRef}
@@ -2371,10 +2368,10 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                     stopRecording()
                                   }}
                                 >
-                                  Replace
+                                  {t('Replace')}
                                 </button>
                                 <button type="button" onClick={stopRecording}>
-                                  Cancel
+                                  {t('Cancel')}
                                 </button>
                               </div>
                             )}
@@ -2390,18 +2387,22 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         )}
 
         {activeSection === 'notifications' && (
-          <SettingsPage title="Notifications">
+          <SettingsPage title={t('Notifications')}>
             <SettingsGroup>
               {(
                 [
-                  ['turnFinished', 'When an agent finishes'],
-                  ['needsInput', 'When an agent needs your input'],
-                  ['sound', 'Play a sound'],
+                  ['turnFinished', msg('When an agent finishes')],
+                  ['needsInput', msg('When an agent needs your input')],
+                  ['sound', msg('Play a sound')],
                 ] as const
               ).map(([key, label]) => (
-                <SettingsRow key={key} data-settings-anchor={`notifications-${key}`} label={label}>
+                <SettingsRow
+                  key={key}
+                  data-settings-anchor={`notifications-${key}`}
+                  label={t(label)}
+                >
                   <SettingsSwitch
-                    aria-label={label}
+                    aria-label={t(label)}
                     checked={notificationSettings[key]}
                     onChange={(event) => writeNotificationSettings({ [key]: event.target.checked })}
                   />
@@ -2409,17 +2410,17 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               ))}
               <SettingsRow
                 data-settings-anchor="notifications-permission"
-                label="Browser permission"
+                label={t('Browser permission')}
               >
                 <div className="flex items-center gap-3">
                   <span className="text-xs text-app-muted">
                     {notificationPermission === 'granted'
-                      ? 'Allowed'
+                      ? t('Allowed')
                       : notificationPermission === 'default'
-                        ? 'Not requested'
+                        ? t('Not requested')
                         : notificationPermission === 'denied'
-                          ? "Blocked. Allow it in the browser's site settings"
-                          : 'Not supported'}
+                          ? t("Blocked. Allow it in the browser's site settings")
+                          : t('Not supported')}
                   </span>
                   {notificationPermission === 'default' && (
                     <Button
@@ -2428,7 +2429,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         void Notification.requestPermission().then(setNotificationPermission)
                       }
                     >
-                      Allow notifications
+                      {t('Allow notifications')}
                     </Button>
                   )}
                   <Button
@@ -2440,16 +2441,16 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         {
                           key: 'test',
                           threadId: 'test',
-                          title: 'Notifications',
+                          title: t('Notifications'),
                           type: 'turnFinished',
-                          body: 'Finished',
+                          body: msg('Finished') as 'Finished',
                         },
                         notificationSettings.sound,
                         () => undefined,
                       )
                     }
                   >
-                    Send test
+                    {t('Send test')}
                   </Button>
                 </div>
               </SettingsRow>
@@ -2458,11 +2459,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         )}
 
         {activeSection === 'browser' && (
-          <SettingsPage title="Browser">
+          <SettingsPage title={t('Browser')}>
             <SettingsGroup>
-              <SettingsRow data-settings-anchor="browser-recent-sites" label="Recent sites">
+              <SettingsRow data-settings-anchor="browser-recent-sites" label={t('Recent sites')}>
                 <SettingsSwitch
-                  aria-label="Recent sites"
+                  aria-label={t('Recent sites')}
                   checked={browserSettings.recentSites}
                   onChange={(event) =>
                     writeBrowserSettings('', { recentSites: event.target.checked })
@@ -2473,7 +2474,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
             {browserProject && (
               <SettingsGroup title={browserProject.name}>
                 {browserCommand && (
-                  <SettingsRow data-settings-anchor="browser-server" label="Server">
+                  <SettingsRow data-settings-anchor="browser-server" label={t('Server')}>
                     <code className="max-w-80 truncate font-mono text-xs text-app-muted">
                       {browserCommand}
                     </code>
@@ -2481,24 +2482,24 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 )}
                 <SettingsRow
                   data-settings-anchor="browser-on-launch"
-                  label="When the server starts"
+                  label={t('When the server starts')}
                 >
                   <SettingsSegmented
                     value={projectBrowser.onLaunch}
                     onChange={(onLaunch) => writeBrowserSettings(browserProject.id, { onLaunch })}
-                    ariaLabel="When the server starts"
+                    ariaLabel={t('When the server starts')}
                     options={[
-                      { value: 'follow', label: 'Open its page' },
-                      { value: 'keep', label: 'Keep current page' },
+                      { value: 'follow', label: t('Open its page') },
+                      { value: 'keep', label: t('Keep current page') },
                     ]}
                   />
                 </SettingsRow>
                 <SettingsRow
                   data-settings-anchor="browser-history"
-                  label="History"
+                  label={t('History')}
                   description={
                     confirmClearHistory
-                      ? `Clear recent sites for ${browserProject.name}?`
+                      ? t('Clear recent sites for {name}?', { name: browserProject.name })
                       : undefined
                   }
                 >
@@ -2510,7 +2511,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         autoFocus
                         onClick={() => setConfirmClearHistory(false)}
                       >
-                        Cancel
+                        {t('Cancel')}
                       </Button>
                       <Button
                         type="button"
@@ -2521,7 +2522,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                           setConfirmClearHistory(false)
                         }}
                       >
-                        Clear
+                        {t('Clear')}
                       </Button>
                     </div>
                   ) : (
@@ -2532,7 +2533,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       disabled={projectBrowser.sites.length === 0}
                       onClick={() => setConfirmClearHistory(true)}
                     >
-                      Clear history…
+                      {t('Clear history…')}
                     </Button>
                   )}
                 </SettingsRow>
@@ -2542,21 +2543,21 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         )}
 
         {activeSection === 'chat' && (
-          <SettingsPage title="Chat">
+          <SettingsPage title={t('Chat')}>
             <SettingsGroup>
               <SettingsRow
                 data-settings-anchor="chat-send-key"
-                label="Send with"
+                label={t('Send with')}
                 description={
                   chatSettings.sendKey === 'enter'
-                    ? 'Shift+Enter inserts a new line.'
-                    : 'Enter inserts a new line.'
+                    ? t('Shift+Enter inserts a new line.')
+                    : t('Enter inserts a new line.')
                 }
               >
                 <SettingsSegmented
                   value={chatSettings.sendKey}
                   onChange={(sendKey) => writeChatSettings({ sendKey })}
-                  ariaLabel="Send with"
+                  ariaLabel={t('Send with')}
                   options={[
                     { value: 'enter', label: 'Enter' },
                     { value: 'mod-enter', label: isMacPlatform() ? '⌘ Enter' : 'Ctrl Enter' },
@@ -2565,42 +2566,42 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               </SettingsRow>
               <SettingsRow
                 data-settings-anchor="chat-while-running"
-                label="While the agent is working"
+                label={t('While the agent is working')}
               >
                 <SettingsSegmented
                   value={chatSettings.whileRunning}
                   onChange={(whileRunning) => writeChatSettings({ whileRunning })}
-                  ariaLabel="While the agent is working"
+                  ariaLabel={t('While the agent is working')}
                   options={[
-                    { value: 'queue', label: 'Queue message' },
-                    { value: 'stop-and-send', label: 'Stop and send' },
+                    { value: 'queue', label: t('Queue message') },
+                    { value: 'stop-and-send', label: t('Stop and send') },
                   ]}
                 />
               </SettingsRow>
-              <SettingsRow data-settings-anchor="chat-dictation" label="Dictation">
+              <SettingsRow data-settings-anchor="chat-dictation" label={t('Dictation')}>
                 <SettingsSegmented
                   value={chatSettings.dictationLanguage}
                   onChange={(dictationLanguage) => writeChatSettings({ dictationLanguage })}
-                  ariaLabel="Dictation"
+                  ariaLabel={t('Dictation')}
                   options={[
                     { value: 'es', label: 'Español' },
                     { value: 'en', label: 'English' },
-                    { value: 'auto', label: 'Auto' },
+                    { value: 'auto', label: t('Auto') },
                   ]}
                 />
               </SettingsRow>
               <SettingsRow
                 data-settings-anchor="chat-close-running"
-                label="Closing a working agent's tab"
+                label={t("Closing a working agent's tab")}
               >
                 <SettingsSegmented
                   value={chatSettings.closeRunningTab}
                   onChange={(closeRunningTab) => writeChatSettings({ closeRunningTab })}
-                  ariaLabel="Closing a working agent's tab"
+                  ariaLabel={t("Closing a working agent's tab")}
                   options={[
-                    { value: 'ask', label: 'Ask' },
-                    { value: 'stop', label: 'Stop it' },
-                    { value: 'keep', label: 'Keep running' },
+                    { value: 'ask', label: t('Ask') },
+                    { value: 'stop', label: t('Stop it') },
+                    { value: 'keep', label: t('Keep running') },
                   ]}
                 />
               </SettingsRow>
@@ -2609,12 +2610,12 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   {
                     key: 'confirmDelete',
                     anchor: 'chat-confirm-delete',
-                    label: 'Confirm before deleting a chat',
+                    label: t('Confirm before deleting a chat'),
                   },
                   {
                     key: 'confirmArchive',
                     anchor: 'chat-confirm-archive',
-                    label: 'Confirm before archiving an agent',
+                    label: t('Confirm before archiving an agent'),
                   },
                 ] as const
               ).map(({ key, anchor, label }) => (
@@ -2631,11 +2632,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         )}
 
         {activeSection === 'terminal' && (
-          <SettingsPage title="Terminal">
+          <SettingsPage title={t('Terminal')}>
             <SettingsGroup>
-              <SettingsRow data-settings-anchor="terminal-font-family" label="Font family">
+              <SettingsRow data-settings-anchor="terminal-font-family" label={t('Font family')}>
                 <Select
-                  ariaLabel="Font family"
+                  ariaLabel={t('Font family')}
                   className="w-40"
                   value={terminalFont}
                   onChange={(fontFamily) => writeTerminalSettings({ fontFamily })}
@@ -2657,7 +2658,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   {
                     key: 'fontSize',
                     anchor: 'font-size',
-                    label: 'Font size',
+                    label: t('Font size'),
                     min: 10,
                     max: 24,
                     step: 1,
@@ -2665,7 +2666,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   {
                     key: 'lineHeight',
                     anchor: 'line-height',
-                    label: 'Line height',
+                    label: t('Line height'),
                     min: 1,
                     max: 2,
                     step: 0.1,
@@ -2673,7 +2674,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   {
                     key: 'scrollback',
                     anchor: 'scrollback',
-                    label: 'Scrollback',
+                    label: t('Scrollback'),
                     min: 100,
                     max: 100000,
                     step: 1,
@@ -2693,21 +2694,21 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   />
                 </SettingsRow>
               ))}
-              <SettingsRow data-settings-anchor="terminal-cursor-style" label="Cursor style">
+              <SettingsRow data-settings-anchor="terminal-cursor-style" label={t('Cursor style')}>
                 <SettingsSegmented
                   value={terminalSettings.cursorStyle}
                   onChange={(cursorStyle) => writeTerminalSettings({ cursorStyle })}
-                  ariaLabel="Cursor style"
+                  ariaLabel={t('Cursor style')}
                   options={[
-                    { value: 'block', label: 'Block' },
-                    { value: 'bar', label: 'Bar' },
-                    { value: 'underline', label: 'Underline' },
+                    { value: 'block', label: t('Block') },
+                    { value: 'bar', label: t('Bar') },
+                    { value: 'underline', label: t('Underline') },
                   ]}
                 />
               </SettingsRow>
-              <SettingsRow data-settings-anchor="terminal-cursor-blink" label="Cursor blink">
+              <SettingsRow data-settings-anchor="terminal-cursor-blink" label={t('Cursor blink')}>
                 <SettingsSwitch
-                  aria-label="Cursor blink"
+                  aria-label={t('Cursor blink')}
                   checked={terminalSettings.cursorBlink}
                   onChange={(event) => writeTerminalSettings({ cursorBlink: event.target.checked })}
                 />
@@ -2717,11 +2718,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         )}
 
         {activeSection === 'editor' && (
-          <SettingsPage title="Editor">
+          <SettingsPage title={t('Editor')}>
             <SettingsGroup>
-              <SettingsRow data-settings-anchor="editor-auto-save" label="Auto save">
+              <SettingsRow data-settings-anchor="editor-auto-save" label={t('Auto save')}>
                 <SettingsSwitch
-                  aria-label="Auto save"
+                  aria-label={t('Auto save')}
                   checked={editorSettings.autoSave === 'afterDelay'}
                   onChange={(event) =>
                     writeEditorSettings({ autoSave: event.target.checked ? 'afterDelay' : 'off' })
@@ -2729,7 +2730,10 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 />
               </SettingsRow>
               {editorSettings.autoSave === 'afterDelay' && (
-                <SettingsRow data-settings-anchor="editor-auto-save-delay" label="Auto save delay">
+                <SettingsRow
+                  data-settings-anchor="editor-auto-save-delay"
+                  label={t('Auto save delay')}
+                >
                   <SettingsStepper
                     value={editorSettings.autoSaveDelayMs}
                     onChange={(autoSaveDelayMs) => writeEditorSettings({ autoSaveDelayMs })}
@@ -2737,18 +2741,18 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     max={10000}
                     step={500}
                     unit="ms"
-                    ariaLabel="Auto save delay"
+                    ariaLabel={t('Auto save delay')}
                   />
                 </SettingsRow>
               )}
-              <SettingsRow data-settings-anchor="editor-word-wrap" label="Word wrap">
+              <SettingsRow data-settings-anchor="editor-word-wrap" label={t('Word wrap')}>
                 <SettingsSwitch
-                  aria-label="Word wrap"
+                  aria-label={t('Word wrap')}
                   checked={editorSettings.wordWrap}
                   onChange={(event) => writeEditorSettings({ wordWrap: event.target.checked })}
                 />
               </SettingsRow>
-              <SettingsRow data-settings-anchor="editor-font-size" label="Font size">
+              <SettingsRow data-settings-anchor="editor-font-size" label={t('Font size')}>
                 <SettingsStepper
                   editable
                   value={editorSettings.fontSize}
@@ -2756,45 +2760,48 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   min={10}
                   max={24}
                   unit="px"
-                  ariaLabel="Font size"
+                  ariaLabel={t('Font size')}
                 />
               </SettingsRow>
             </SettingsGroup>
             <SettingsGroup>
-              <SettingsRow data-settings-anchor="diff-view" label="Diff view">
+              <SettingsRow data-settings-anchor="diff-view" label={t('Diff view')}>
                 <SettingsSegmented
                   value={diffSettings.view}
                   onChange={(view) => writeDiffSettings({ view })}
-                  ariaLabel="Diff view"
+                  ariaLabel={t('Diff view')}
                   options={[
-                    { value: 'unified', label: 'Unified' },
-                    { value: 'split', label: 'Split' },
+                    { value: 'unified', label: t('Unified') },
+                    { value: 'split', label: t('Split') },
                   ]}
                 />
               </SettingsRow>
-              <SettingsRow data-settings-anchor="diff-ignore-whitespace" label="Ignore whitespace">
+              <SettingsRow
+                data-settings-anchor="diff-ignore-whitespace"
+                label={t('Ignore whitespace')}
+              >
                 <SettingsSwitch
-                  aria-label="Ignore whitespace"
+                  aria-label={t('Ignore whitespace')}
                   checked={diffSettings.ignoreWhitespace}
                   onChange={(event) =>
                     writeDiffSettings({ ignoreWhitespace: event.target.checked })
                   }
                 />
               </SettingsRow>
-              <SettingsRow data-settings-anchor="changes-layout" label="Changes layout">
+              <SettingsRow data-settings-anchor="changes-layout" label={t('Changes layout')}>
                 <SettingsSegmented
                   value={diffSettings.changesLayout}
                   onChange={(changesLayout) => writeDiffSettings({ changesLayout })}
-                  ariaLabel="Changes layout"
+                  ariaLabel={t('Changes layout')}
                   options={[
-                    { value: 'list', label: 'List' },
-                    { value: 'tree', label: 'Tree' },
+                    { value: 'list', label: t('List') },
+                    { value: 'tree', label: t('Tree') },
                   ]}
                 />
               </SettingsRow>
-              <SettingsRow data-settings-anchor="diff-expand-folders" label="Expand folders">
+              <SettingsRow data-settings-anchor="diff-expand-folders" label={t('Expand folders')}>
                 <SettingsSwitch
-                  aria-label="Expand folders"
+                  aria-label={t('Expand folders')}
                   checked={diffSettings.foldersExpanded && diffSettings.changesLayout !== 'list'}
                   disabled={diffSettings.changesLayout === 'list'}
                   onChange={(event) => writeDiffSettings({ foldersExpanded: event.target.checked })}
@@ -2807,24 +2814,24 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         {loadedSection === 'providers' && (
           <SettingsPage
             wide
-            title="Providers"
+            title={t('Providers')}
             status={
               <div className="flex items-center gap-2 text-xs text-app-muted">
                 {providersLoading ? (
-                  <span role="status">{language === 'es' ? 'Cargando…' : 'Loading…'}</span>
+                  <span role="status">{t('Loading…')}</span>
                 ) : (
                   providerUpdatedAt !== null && (
                     <span>
-                      {language === 'es'
-                        ? `hace ${Math.max(0, Math.floor((providerNow - providerUpdatedAt) / 60000))} min`
-                        : `${Math.max(0, Math.floor((providerNow - providerUpdatedAt) / 60000))} min ago`}
+                      {t('{minutes} min ago', {
+                        minutes: Math.max(0, Math.floor((providerNow - providerUpdatedAt) / 60000)),
+                      })}
                     </span>
                   )
                 )}
                 <Button
                   variant="ghost"
                   size="icon-compact"
-                  aria-label={language === 'es' ? 'Refrescar providers' : 'Refresh providers'}
+                  aria-label={t('Refresh providers')}
                   disabled={settingsLoading || providersLoading || providerRefreshing}
                   onClick={() => void refreshProviders()}
                 >
@@ -2885,10 +2892,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     <SettingsGroup
                       title={
                         <span className="flex justify-between gap-4 pr-3">
-                          <span>{`${language === 'es' ? 'Instalados' : 'Installed'} (${providers.filter((cli) => cli.installed).length + installedCatalog.length + (localProvider?.available ? 1 : 0)})`}</span>
-                          <span>
-                            {language === 'es' ? 'En el selector de modelos' : 'In model picker'}
-                          </span>
+                          <span>{`${t('Installed')} (${providers.filter((cli) => cli.installed).length + installedCatalog.length + (localProvider?.available ? 1 : 0)})`}</span>
+                          <span>{t('In model picker')}</span>
                         </span>
                       }
                     >
@@ -2929,11 +2934,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                         disabled={updatingProvider !== null}
                                         onClick={() => void updateProviderCli(cli.id)}
                                       >
-                                        {cli.broken
-                                          ? language === 'es'
-                                            ? 'Reinstalar'
-                                            : 'Reinstall'
-                                          : 'Update'}
+                                        {cli.broken ? t('Reinstall') : t('Update')}
                                       </Button>
                                     </>
                                   )}
@@ -2949,9 +2950,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                       aria-hidden
                                       className="size-1.5 rounded-full bg-app-error"
                                     />
-                                    {language === 'es'
-                                      ? 'Instalación dañada'
-                                      : 'Not installed correctly'}
+                                    {t('Not installed correctly')}
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1.5">
@@ -2960,20 +2959,14 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                       className={`size-1.5 rounded-full ${cli.auth.status === 'ok' ? 'bg-emerald-500' : 'bg-app-muted'}`}
                                     />
                                     {cli.auth.status === 'missing'
-                                      ? language === 'es'
-                                        ? 'Sin sesión'
-                                        : 'Signed out'
+                                      ? t('Signed out')
                                       : cli.auth.account
                                         ? cli.auth.account.replace(/^(.).*(@.*)$/, '$1•••$2')
                                         : cli.auth.status === 'ok'
-                                          ? language === 'es'
-                                            ? 'Sesión activa'
-                                            : 'Signed in'
-                                          : language === 'es'
-                                            ? 'Sesión desconocida'
-                                            : 'Session unknown'}
-                                    {cli.auth.plan && ` · ${cli.auth.plan}`} · {cli.models.length}{' '}
-                                    {language === 'es' ? 'modelos' : 'models'}
+                                          ? t('Signed in')
+                                          : t('Session unknown')}
+                                    {cli.auth.plan && ` · ${cli.auth.plan}`} ·{' '}
+                                    {tn(cli.models.length, '{count} model', '{count} models')}
                                   </span>
                                 )
                               }
@@ -2982,7 +2975,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                 {/* biome-ignore lint/a11y/noLabelWithoutControl: el control es el input de SettingsSwitch */}
                                 <label className="flex items-center">
                                   <SettingsSwitch
-                                    aria-label={`${language === 'es' ? 'Mostrar en el picker' : 'Show in picker'} ${cli.label}`}
+                                    aria-label={`${t('Show in picker')} ${cli.label}`}
                                     checked={!hiddenClis.includes(cli.id)}
                                     disabled={settingsLoading || visibilitySaving}
                                     onChange={() => void toggleProvider(cli.id)}
@@ -2992,7 +2985,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                             </SettingsRow>
                             {providerUpdateErrors[cli.id] && (
                               <details role="alert" className="px-4 pb-3 text-xs text-app-muted">
-                                <summary>Update failed</summary>
+                                <summary>{t('Update failed')}</summary>
                                 <pre className="mt-2 whitespace-pre-wrap break-all">
                                   {providerUpdateErrors[cli.id]}
                                 </pre>
@@ -3007,9 +3000,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                   <Button
                                     variant="ghost"
                                     size="icon-compact"
-                                    aria-label={
-                                      language === 'es' ? 'Copiar comando' : 'Copy command'
-                                    }
+                                    aria-label={t('Copy command')}
                                     onClick={() =>
                                       void navigator.clipboard
                                         .writeText(
@@ -3019,7 +3010,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                           showToast(
                                             error instanceof Error
                                               ? error.message
-                                              : 'Could not copy command',
+                                              : t('Could not copy command'),
                                             'error',
                                           ),
                                         )
@@ -3037,7 +3028,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                             label={
                               <span className="flex items-center gap-2">
                                 <ProviderLogo id="ollama" className="size-5" />
-                                Ollama
+                                {'Ollama'}
                               </span>
                             }
                             description={
@@ -3046,9 +3037,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                   aria-hidden
                                   className="size-1.5 rounded-full bg-emerald-500"
                                 />
-                                Local · {localProvider.models.length}{' '}
-                                {language === 'es' ? 'modelo' : 'model'}
-                                {localProvider.models.length === 1 ? '' : 's'}
+                                {tn(
+                                  localProvider.models.length,
+                                  'Local · {count} model',
+                                  'Local · {count} models',
+                                )}
                               </span>
                             }
                           />
@@ -3074,7 +3067,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     >
                       <summary className="flex cursor-pointer list-none items-center gap-1 px-1 text-xs font-medium text-app-muted [&::-webkit-details-marker]:hidden">
                         <ChevronRight className="size-3.5 transition-transform details-open:rotate-90" />
-                        {`${language === 'es' ? 'Disponibles' : 'Available'} (${available.length})`}
+                        {`${t('Available')} (${available.length})`}
                       </summary>
                       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                         {available.map((cli) => (
@@ -3098,7 +3091,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                               target="_blank"
                               rel="noreferrer"
                             >
-                              {language === 'es' ? 'Cómo instalar' : 'How to install'}
+                              {t('How to install')}
                             </a>
                           </div>
                         ))}
@@ -3107,27 +3100,21 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   </>
                 )
               })()}
-            <SettingsGroup title={language === 'es' ? 'CLIs propios' : 'Custom CLIs'}>
+            <SettingsGroup title={t('Custom CLIs')}>
               <div data-settings-anchor="executor-clis">
                 {customClis.map((cli, index) => (
                   <React.Fragment key={index}>
                     <SettingsRow
-                      label={cli.label || (language === 'es' ? 'Nuevo CLI' : 'New CLI')}
+                      label={cli.label || t('New CLI')}
                       description={<span className="font-mono">{cli.command}</span>}
                     >
                       <span className="text-xs text-app-muted">
-                        {cli.installed
-                          ? language === 'es'
-                            ? '● Instalado'
-                            : '● Installed'
-                          : language === 'es'
-                            ? '○ No instalado'
-                            : '○ Not installed'}
+                        {cli.installed ? t('● Installed') : t('○ Not installed')}
                       </span>
                       <Button
                         variant="ghost"
                         size="icon-compact"
-                        aria-label={`${language === 'es' ? 'Editar' : 'Edit'} ${cli.label}`}
+                        aria-label={`${t('Edit')} ${cli.label}`}
                         disabled={settingsLoading || !baseline}
                         onClick={() => setEditingCli(editingCli === index ? null : index)}
                       >
@@ -3135,7 +3122,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       </Button>
                       <button
                         type="button"
-                        aria-label={`${language === 'es' ? 'Quitar' : 'Remove'} ${cli.label}`}
+                        aria-label={`${t('Remove')} ${cli.label}`}
                         disabled={settingsLoading || !baseline}
                         className="p-1.5 text-app-muted hover:text-app"
                         onClick={() => {
@@ -3151,12 +3138,12 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       <div className="flex flex-col gap-3 p-4" data-cli-form>
                         {(
                           [
-                            ['label', language === 'es' ? 'Nombre' : 'Name'],
+                            ['label', t('Name')],
                             ['id', 'ID'],
-                            ['command', language === 'es' ? 'Comando' : 'Command'],
-                            ['argsText', language === 'es' ? 'Argumentos' : 'Arguments'],
-                            ['modelArgsText', language === 'es' ? 'Args de modelo' : 'Model args'],
-                            ['modelsText', language === 'es' ? 'Modelos' : 'Models'],
+                            ['command', t('Command')],
+                            ['argsText', t('Arguments')],
+                            ['modelArgsText', t('Model args')],
+                            ['modelsText', t('Models')],
                           ] as const
                         ).map(([field, label]) => (
                           <label
@@ -3215,32 +3202,17 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                               )}
                             {field === 'argsText' && (
                               <span>
-                                {language === 'es' ? (
-                                  <>
-                                    Usa {'{prompt}'} donde va la tarea; sin {'{prompt}'} se envía
-                                    por stdin.
-                                  </>
-                                ) : (
-                                  <>
-                                    Use {'{prompt}'} where the task goes; without {'{prompt}'} it is
-                                    sent via stdin.
-                                  </>
+                                {t(
+                                  'Use {prompt} where the task goes; without {prompt} it is sent via stdin.',
+                                  { prompt: '{prompt}' },
                                 )}
                               </span>
                             )}
                             {field === 'modelArgsText' && (
-                              <span>
-                                {language === 'es'
-                                  ? 'Opcional, uno por línea.'
-                                  : 'Optional, one per line.'}
-                              </span>
+                              <span>{t('Optional, one per line.')}</span>
                             )}
                             {field === 'modelsText' && (
-                              <span>
-                                {language === 'es'
-                                  ? 'Opcional, separados por coma.'
-                                  : 'Optional, comma-separated.'}
-                              </span>
+                              <span>{t('Optional, comma-separated.')}</span>
                             )}
                           </label>
                         ))}
@@ -3267,7 +3239,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       setCliError(null)
                     }}
                   >
-                    {language === 'es' ? 'Agregar CLI' : 'Add CLI'}
+                    {t('Add CLI')}
                   </Button>
                 </div>
               </div>
@@ -3323,16 +3295,21 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         {health ? (
                           <SettingsTooltipLabel
                             content={setup?.cwd || health.system.cwd}
-                            label={`${checks.length - failed.length} of ${checks.length} checks passed`}
+                            label={t('{passed} of {count} checks passed', {
+                              passed: checks.length - failed.length,
+                              count: checks.length,
+                            })}
                           />
                         ) : (
-                          <span>{settingsError || 'Checking prerequisites…'}</span>
+                          <span>{settingsError || t('Checking prerequisites…')}</span>
                         )}
                       </span>
                     }
                     description={
                       failed.length
-                        ? failed.map((item) => `${item.label}: ${item.hint}`).join(' ')
+                        ? failed
+                            .map((item) => `${serverText(item.label)}: ${serverText(item.hint)}`)
+                            .join(' ')
                         : undefined
                     }
                   />
@@ -3341,20 +3318,20 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               {
                 attention: Boolean(health && !health.browser.available),
                 node: (
-                  <SettingsRow key="browser" label="Browser">
+                  <SettingsRow key="browser" label={t('Browser')}>
                     <div className="flex items-center gap-3">
                       {value(
                         !health
-                          ? 'Checking…'
+                          ? t('Checking…')
                           : health.browser.available
                             ? ({ chrome: 'Chrome', msedge: 'Edge', chromium: 'Chromium' } as const)[
                                 health.browser.channel ?? 'chromium'
                               ]
                             : health.browser.install.state === 'running'
-                              ? 'Installing…'
+                              ? t('Installing…')
                               : health.browser.install.state === 'failed'
-                                ? (health.browser.install.message ?? 'Missing')
-                                : 'Missing',
+                                ? (health.browser.install.message ?? t('Missing'))
+                                : t('Missing'),
                         Boolean(health && !health.browser.available),
                       )}
                       {health && !health.browser.available && (
@@ -3364,7 +3341,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                           disabled={health.browser.install.state === 'running'}
                           onClick={() => void installBrowserFromHealth()}
                         >
-                          Install
+                          {t('Install')}
                         </Button>
                       )}
                     </div>
@@ -3374,17 +3351,25 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               {
                 attention: blocked > 0,
                 node: (
-                  <SettingsRow key="blocked" label="Blocked tasks">
+                  <SettingsRow key="blocked" label={t('Blocked tasks')}>
                     <div className="flex items-center gap-3">
                       {value(
                         health
                           ? [
                               health.blockedTasks.filter((task) => task.status === 'paused').length
-                                ? `${health.blockedTasks.filter((task) => task.status === 'paused').length} paused`
+                                ? t('{count} paused', {
+                                    count: health.blockedTasks.filter(
+                                      (task) => task.status === 'paused',
+                                    ).length,
+                                  })
                                 : '',
                               health.blockedTasks.filter((task) => task.status.startsWith('failed'))
                                 .length
-                                ? `${health.blockedTasks.filter((task) => task.status.startsWith('failed')).length} failed`
+                                ? t('{count} failed', {
+                                    count: health.blockedTasks.filter((task) =>
+                                      task.status.startsWith('failed'),
+                                    ).length,
+                                  })
                                 : '',
                             ]
                               .filter(Boolean)
@@ -3393,7 +3378,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         blocked > 0,
                       )}
                       {blocked > 0 &&
-                        view('View tasks', () => onViewTasks(configProjectId || activeProjectId))}
+                        view(t('View tasks'), () =>
+                          onViewTasks(configProjectId || activeProjectId),
+                        )}
                     </div>
                   </SettingsRow>
                 ),
@@ -3401,10 +3388,10 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               {
                 attention: Boolean(pendingText),
                 node: (
-                  <SettingsRow key="pending" label="Pending review">
+                  <SettingsRow key="pending" label={t('Pending review')}>
                     <div className="flex items-center gap-3">
-                      {value(health ? pendingText || 'None' : '…', Boolean(pendingText))}
-                      {pendingText && view('Review', () => openTab('instincts'))}
+                      {value(health ? pendingText || t('None') : '…', Boolean(pendingText))}
+                      {pendingText && view(t('Review'), () => openTab('instincts'))}
                     </div>
                   </SettingsRow>
                 ),
@@ -3412,12 +3399,16 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               {
                 attention: false,
                 node: (
-                  <SettingsRow key="cost" label="Last 7 days cost">
+                  <SettingsRow key="cost" label={t('Last 7 days cost')}>
                     <div className="flex items-center gap-3">
                       {health?.costLast7dPartial ? (
-                        <Tooltip content="Some runs have no known price">
+                        <Tooltip content={t('Some runs have no known price')}>
                           <button type="button" className="cursor-help">
-                            {value(cost > 0 ? `At least $${cost.toFixed(2)}` : '—')}
+                            {value(
+                              cost > 0
+                                ? t('At least {cost}', { cost: `$${cost.toFixed(2)}` })
+                                : '—',
+                            )}
                           </button>
                         </Tooltip>
                       ) : (
@@ -3426,7 +3417,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         )
                       )}
                       {(cost > 0 || health?.costLast7dPartial) &&
-                        view('All usage', () => setActiveSection('usage'))}
+                        view(t('All usage'), () => setActiveSection('usage'))}
                     </div>
                   </SettingsRow>
                 ),
@@ -3434,17 +3425,17 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               {
                 attention: false,
                 node: (
-                  <SettingsRow key="learnings" label="Recent learnings">
+                  <SettingsRow key="learnings" label={t('Recent learnings')}>
                     <div className="flex items-center gap-3">
                       {value(health ? String(learnings) : '…')}
-                      {learnings > 0 && view('View lessons', () => openTab('instincts'))}
+                      {learnings > 0 && view(t('View lessons'), () => openTab('instincts'))}
                     </div>
                   </SettingsRow>
                 ),
               },
             ].sort((a, b) => Number(b.attention) - Number(a.attention))
             return (
-              <SettingsPage title="Health">
+              <SettingsPage title={t('Health')}>
                 <SettingsGroup>{rows.map((row) => row.node)}</SettingsGroup>
               </SettingsPage>
             )
@@ -3452,7 +3443,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
 
         {/* SECTION: API & MODELS */}
         {loadedSection === 'api_models' && (
-          <SettingsPage title={language === 'es' ? 'Claves de API' : 'API keys'}>
+          <SettingsPage title={t('API keys')}>
             <SettingsGroup>
               {(['openrouter', 'anthropic', 'openai'] as const).map((provider) => {
                 const key = apiKeys[provider]
@@ -3476,7 +3467,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         <span
                           className={`min-w-10 text-[10px] ${key.set ? 'text-app-success' : 'text-app-muted'}`}
                         >
-                          {key.set ? 'Set' : 'Not set'}
+                          {key.set ? t('Set') : t('Not set')}
                         </span>
                       </div>
                       <AnimatePresence initial={false} mode="wait">
@@ -3514,9 +3505,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                     void handleSaveKey(provider)
                                 }}
                                 type="password"
-                                aria-label={`${label} key`}
+                                aria-label={t('{label} key', { label })}
                                 autoComplete="off"
-                                placeholder="Paste secret key..."
+                                placeholder={t('Paste secret key...')}
                                 value={key.newKey}
                                 onChange={(event) =>
                                   setApiKeys((current) => ({
@@ -3536,11 +3527,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                 data-cancel-key
                                 onClick={() => cancelKeyEdit(provider)}
                               >
-                                Cancel
+                                {t('Cancel')}
                               </Button>
                             </form>
                           ) : key.env ? (
-                            <span className="text-xs text-app-muted">From environment</span>
+                            <span className="text-xs text-app-muted">{t('From environment')}</span>
                           ) : (
                             <Button
                               type="button"
@@ -3551,7 +3542,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                 setEditingKeyProvider(provider)
                               }}
                             >
-                              {key.set ? 'Replace key' : 'Add key'}
+                              {key.set ? t('Replace key') : t('Add key')}
                             </Button>
                           )}
                         </motion.div>
@@ -3577,23 +3568,27 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 label={
                   <span className="flex items-center gap-2">
                     <ProviderLogo id="ollama" className="h-4 w-4" />
-                    <span>Ollama Local</span>
+                    <span>{t('Ollama Local')}</span>
                     <span
                       className={`text-[10px] ${localProvider?.available ? 'text-app-success' : 'text-app-muted'}`}
                     >
-                      {localProvider?.available ? 'Available' : 'Not responding'}
+                      {localProvider?.available ? t('Available') : t('Not responding')}
                     </span>
                   </span>
                 }
                 description={
                   localProvider?.models.length
-                    ? `${localProvider.models.length} local model${localProvider.models.length === 1 ? '' : 's'} detected.`
+                    ? tn(
+                        localProvider.models.length,
+                        '{count} local model detected.',
+                        '{count} local models detected.',
+                      )
                     : undefined
                 }
               >
                 <div data-settings-anchor="api-ollama-url">
                   <label htmlFor="ollama-url" className="sr-only">
-                    Ollama URL
+                    {t('Ollama URL')}
                   </label>
                   <input
                     id="ollama-url"
@@ -3602,7 +3597,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       if (ollamaHost !== apiKeys.ollama.masked) void handleSaveOllama()
                     }}
                     value={ollamaHost}
-                    placeholder="http://localhost:11434"
+                    placeholder={'http://localhost:11434'}
                     onChange={(e) => setOllamaHost(e.target.value)}
                     className="h-7 w-64 rounded-control border border-app bg-app-elevated px-2.5 font-mono text-xs text-app"
                   />
@@ -3618,9 +3613,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
             wide
             status={<span className="text-xs text-app-muted">{browserProject?.name}</span>}
             title={
-              <Tooltip content={config?.source ? 'orchestos.config.yaml' : 'Defaults'}>
+              <Tooltip content={config?.source ? 'orchestos.config.yaml' : t('Defaults')}>
                 <button type="button" className="cursor-help">
-                  Model routing
+                  {t('Model routing')}
                 </button>
               </Tooltip>
             }
@@ -3630,9 +3625,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 data-settings-anchor="routing-default"
                 className="flex items-center justify-between gap-3 rounded-card border border-app bg-app-card p-3.5 text-xs"
               >
-                <span className="text-[13px] font-medium text-app">All roles: chat agent</span>
+                <span className="text-[13px] font-medium text-app">
+                  {t('All roles: chat agent')}
+                </span>
                 <Button variant="secondary" size="sm" onClick={() => setRoutingCustomize(true)}>
-                  Customize
+                  {t('Customize')}
                 </Button>
               </div>
             )}
@@ -3660,8 +3657,12 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         )
                       }
                     >
-                      Assign {routingAgentName(suggestedCli ?? '')} to {empty} empty{' '}
-                      {empty === 1 ? 'role' : 'roles'}
+                      {tn(
+                        empty,
+                        'Assign {agent} to {count} empty role',
+                        'Assign {agent} to {count} empty roles',
+                        { agent: routingAgentName(suggestedCli ?? '') },
+                      )}
                     </Button>
                   )
                 })()}
@@ -3670,19 +3671,19 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     aria-hidden
                     className="grid grid-cols-[minmax(140px,1.2fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)_40px] items-center gap-2 px-3 py-2 text-app-muted"
                   >
-                    <span>Role</span>
-                    <span className="px-2">Agent</span>
-                    <span className="px-2">Model</span>
-                    <span className="px-2">Effort</span>
-                    <span>Color</span>
+                    <span>{t('Role')}</span>
+                    <span className="px-2">{t('Agent')}</span>
+                    <span className="px-2">{t('Model')}</span>
+                    <span className="px-2">{t('Effort')}</span>
+                    <span>{t('Color')}</span>
                   </div>
                   {(
                     [
-                      ['orchestrator', 'Orchestrator', 'Chat, drafts and task splitting'],
-                      ['executor', 'Executor · Mechanical', 'Specified tasks'],
-                      ['executor_judgment', 'Executor · Judgment', 'Design and debugging'],
-                      ['reviewer', 'Reviewer', 'QA (read-only)'],
-                      ['auxiliary', 'Auxiliary', 'Diagnose, patterns and skills (read-only)'],
+                      ['orchestrator', t('Orchestrator'), t('Chat, drafts and task splitting')],
+                      ['executor', t('Executor · Mechanical'), t('Specified tasks')],
+                      ['executor_judgment', t('Executor · Judgment'), t('Design and debugging')],
+                      ['reviewer', t('Reviewer'), t('QA (read-only)')],
+                      ['auxiliary', t('Auxiliary'), t('Diagnose, patterns and skills (read-only)')],
                     ] as const
                   ).map(([key, label, desc]) => {
                     const assignment = routingRoles[key] ?? null
@@ -3712,7 +3713,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       ? (selectedModels.find((model) => model.id === assignment.model)?.name ??
                         assignment.model)
                       : assignment?.agent && assignment.agent !== 'api'
-                        ? `${routingAgentName(assignment.agent)} default`
+                        ? t('{agent} default', { agent: routingAgentName(assignment.agent) })
                         : undefined
                     return (
                       <div
@@ -3727,7 +3728,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         <div className="relative">
                           <button
                             type="button"
-                            aria-label={`${label} agent`}
+                            aria-label={t('{label} agent', { label })}
                             aria-expanded={activeComboboxRole === `${key}-agent`}
                             onClick={() =>
                               setActiveComboboxRole(
@@ -3739,7 +3740,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                             <span>
                               {assignment?.agent
                                 ? routingAgentName(assignment.agent)
-                                : 'Unassigned'}
+                                : t('Unassigned')}
                             </span>
                             <ChevronDown className="w-3.5 h-3.5 text-app-muted" />
                           </button>
@@ -3753,7 +3754,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                 }}
                                 className="block w-full text-left px-2.5 py-1.5 text-app"
                               >
-                                Unassigned
+                                {t('Unassigned')}
                               </button>
                               {routingCatalog
                                 .filter((entry) =>
@@ -3787,7 +3788,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         <div className="relative">
                           <button
                             type="button"
-                            aria-label={`${label} model`}
+                            aria-label={t('{label} model', { label })}
                             disabled={!agent}
                             onClick={() => {
                               setActiveComboboxRole(activeComboboxRole === key ? null : key)
@@ -3795,14 +3796,14 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                             }}
                             className="w-full flex items-center justify-between gap-1 px-2 py-1 rounded-control border border-transparent hover:border-app focus-visible:border-app aria-expanded:border-app text-xs text-app text-left disabled:opacity-50"
                           >
-                            <span className="truncate">{selectedName || 'Select model'}</span>
+                            <span className="truncate">{selectedName || t('Select model')}</span>
                             <ChevronDown className="w-3.5 h-3.5 text-app-muted" />
                           </button>
                           {activeComboboxRole === key && (
                             // biome-ignore lint/a11y/noNoninteractiveElementInteractions: Captura navegación y Escape de los controles del selector; dialog nativo cambiaría su comportamiento.
                             <div
                               role="dialog"
-                              aria-label={`${label} model selector`}
+                              aria-label={t('{label} model selector', { label })}
                               className="absolute left-0 top-full mt-1 w-full min-w-64 rounded-card bg-app-surface border border-app shadow-2xl p-2 z-40 max-h-[55vh] overflow-y-auto"
                               onKeyDown={(event) => {
                                 if (event.key === 'Escape') setActiveComboboxRole(null)
@@ -3833,7 +3834,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                 ref={comboboxSearchRef}
                                 value={comboboxSearch}
                                 onChange={(event) => setComboboxSearch(event.target.value)}
-                                placeholder="Filter models..."
+                                placeholder={t('Filter models...')}
                                 className="w-full px-2 py-1 bg-app-bg border border-app rounded-control text-xs text-app"
                               />
                               {assignment?.model &&
@@ -3847,7 +3848,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                   </button>
                                 )}
                               {matchingModels.length === 0 && (
-                                <div className="px-2 py-2 text-app-muted">No models match</div>
+                                <div className="px-2 py-2 text-app-muted">
+                                  {t('No models match')}
+                                </div>
                               )}
                               {matchingModels.map((model) =>
                                 model.id ? (
@@ -3908,7 +3911,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                           <div className="relative">
                             <button
                               type="button"
-                              aria-label={`${label} effort`}
+                              aria-label={t('{label} effort', { label })}
                               aria-expanded={activeComboboxRole === `${key}-effort`}
                               onClick={() =>
                                 setActiveComboboxRole(
@@ -3917,7 +3920,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                               }
                               className="w-full flex items-center justify-between gap-1 px-2 py-1 rounded-control border border-transparent hover:border-app focus-visible:border-app aria-expanded:border-app text-xs text-app text-left disabled:opacity-50"
                             >
-                              <span>{assignment?.effort ?? 'Default effort'}</span>
+                              <span>{assignment?.effort ?? t('Default effort')}</span>
                               <ChevronDown className="w-3.5 h-3.5 text-app-muted" />
                             </button>
                             {activeComboboxRole === `${key}-effort` && (
@@ -3937,7 +3940,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                     }}
                                     className="block w-full text-left px-2.5 py-1.5 text-app hover:bg-app-elevated"
                                   >
-                                    {effort || 'Default effort'}
+                                    {effort || t('Default effort')}
                                   </button>
                                 ))}
                               </div>
@@ -3960,10 +3963,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         {missingModel && assignment && (
                           <div className="col-span-full flex items-center gap-2 text-app-muted">
                             <span>
-                              {language === 'es'
-                                ? 'No está en el catálogo de'
-                                : 'Not in the catalog of'}{' '}
-                              {routingAgentName(assignment.agent)}
+                              {t('Not in the catalog of')} {routingAgentName(assignment.agent)}
                               {provider?.version ? ` ${provider.version}` : ''}
                             </span>
                             {replacement && (
@@ -3977,7 +3977,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                   }))
                                 }
                               >
-                                Use {replacement}
+                                {t('Use {name}', { name: replacement })}
                               </Button>
                             )}
                           </div>
@@ -3990,7 +3990,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                             config as (ConfigResponse & { roleWarnings?: string[] }) | null
                           )?.roleWarnings?.includes('reviewer-same-as-executor') && (
                             <div className="col-span-full text-app-muted">
-                              Same agent and model as Executor: errors may correlate.
+                              {t('Same agent and model as Executor: errors may correlate.')}
                             </div>
                           )}
                       </div>
@@ -4008,7 +4008,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 onClick={() => setIsTaskModelTableOpen(!isTaskModelTableOpen)}
                 className="flex h-[52px] w-full items-center justify-between px-4 py-2 text-left text-[13px] font-medium text-app hover:bg-app-elevated/40"
               >
-                <span>Task rules ({taskAgentRules.length})</span>
+                <span>{t('Task rules ({count})', { count: taskAgentRules.length })}</span>
                 <ChevronDown
                   className={`w-4 h-4 text-app-muted transition-transform ${isTaskModelTableOpen ? 'rotate-180' : ''}`}
                 />
@@ -4016,7 +4016,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               {isTaskModelTableOpen && (
                 <div className="space-y-2 border-t border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)] p-3">
                   <p className="text-app-muted">
-                    File matches beat skill matches, then the first rule wins. Applies to new tasks.
+                    {t(
+                      'File matches beat skill matches, then the first rule wins. Applies to new tasks.',
+                    )}
                   </p>
                   {taskAgentRules.map((rule, index) => (
                     <div
@@ -4026,13 +4028,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       className={`grid grid-cols-1 sm:grid-cols-5 gap-2 items-center ${!validRule(rule) ? 'rounded-control border border-dashed border-app p-2' : ''}`}
                     >
                       {!validRule(rule) && (
-                        <span className="text-xs text-app-muted sm:col-span-5">
-                          {language === 'es' ? 'Borrador' : 'Draft'}
-                        </span>
+                        <span className="text-xs text-app-muted sm:col-span-5">{t('Draft')}</span>
                       )}
                       <input
-                        aria-label="output globs"
-                        placeholder="output globs"
+                        aria-label={t('output globs')}
+                        placeholder={t('output globs')}
                         value={rule.match.output?.join(', ') ?? ''}
                         onChange={(event) =>
                           setTaskAgentRules((items) =>
@@ -4055,8 +4055,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         className="px-2 py-1.5 rounded-control bg-app-bg border border-app text-app"
                       />
                       <input
-                        aria-label="skill"
-                        placeholder="skill"
+                        aria-label={t('skill')}
+                        placeholder={t('skill')}
                         value={rule.match.skill ?? ''}
                         onChange={(event) =>
                           setTaskAgentRules((items) =>
@@ -4078,7 +4078,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       <div className="relative">
                         <button
                           type="button"
-                          aria-label="rule agent"
+                          aria-label={t('rule agent')}
                           aria-expanded={activeComboboxRole === `rule-agent-${index}`}
                           onClick={() =>
                             setActiveComboboxRole(
@@ -4143,7 +4143,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       <div className="relative min-w-0">
                         <button
                           type="button"
-                          aria-label="rule model"
+                          aria-label={t('rule model')}
                           aria-expanded={activeComboboxRole === `rule-model-${index}`}
                           onClick={() =>
                             setActiveComboboxRole(
@@ -4161,10 +4161,10 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                   ?.models.find((model) => model.id === rule.model)?.name ??
                                 rule.model)
                               : rule.model === '' && rule.agent !== 'api'
-                                ? 'CLI default'
+                                ? t('CLI default')
                                 : rule.agent === routingRoles.executor?.agent
-                                  ? 'Executor model'
-                                  : 'Model required'}
+                                  ? t('Executor model')
+                                  : t('Model required')}
                           </span>
                           <ChevronDown className="w-3.5 h-3.5 text-app-muted" />
                         </button>
@@ -4175,8 +4175,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                 id: '',
                                 name:
                                   rule.agent === routingRoles.executor?.agent
-                                    ? 'Executor model'
-                                    : 'Model required',
+                                    ? t('Executor model')
+                                    : t('Model required'),
                               },
                               ...(routingCatalog.find((entry) => entry.id === rule.agent)?.models ??
                                 []),
@@ -4206,7 +4206,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         <div className="relative min-w-0 flex-1">
                           <button
                             type="button"
-                            aria-label="rule effort"
+                            aria-label={t('rule effort')}
                             aria-expanded={activeComboboxRole === `rule-effort-${index}`}
                             onClick={() =>
                               setActiveComboboxRole(
@@ -4217,7 +4217,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                             }
                             className="w-full min-w-0 flex items-center justify-between px-2.5 py-1.5 rounded-control bg-app-bg border border-app text-xs text-app text-left"
                           >
-                            <span className="truncate">{rule.cli_effort ?? 'Default effort'}</span>
+                            <span className="truncate">
+                              {rule.cli_effort ?? t('Default effort')}
+                            </span>
                             <ChevronDown className="w-3.5 h-3.5 text-app-muted" />
                           </button>
                           {activeComboboxRole === `rule-effort-${index}` && (
@@ -4242,7 +4244,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                   }}
                                   className="block w-full text-left px-2.5 py-1.5 text-app hover:bg-app-elevated"
                                 >
-                                  {effort || 'Default effort'}
+                                  {effort || t('Default effort')}
                                 </button>
                               ))}
                             </div>
@@ -4250,7 +4252,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                         </div>
                         <button
                           type="button"
-                          aria-label="Delete rule"
+                          aria-label={t('Delete rule')}
                           onClick={() =>
                             setTaskAgentRules((items) => items.filter((_, i) => i !== index))
                           }
@@ -4278,30 +4280,25 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     }
                     className="px-2 py-1.5 rounded-control border border-app text-app"
                   >
-                    Add rule
+                    {t('Add rule')}
                   </button>
                 </div>
               )}
             </div>
             <SettingsGroup>
-              <SettingsRow
-                data-settings-anchor="permissions"
-                label={language === 'es' ? 'Tareas creadas en el chat' : 'Tasks created in chat'}
-              >
+              <SettingsRow data-settings-anchor="permissions" label={t('Tasks created in chat')}>
                 <div data-permission-mode-control>
                   <SettingsSegmented
-                    ariaLabel={
-                      language === 'es' ? 'Tareas creadas en el chat' : 'Tasks created in chat'
-                    }
+                    ariaLabel={t('Tasks created in chat')}
                     value={config?.permissionMode ?? 'yolo'}
                     options={[
                       {
                         value: 'yolo',
-                        label: language === 'es' ? 'Correr solas' : 'Run automatically',
+                        label: t('Run automatically'),
                       },
                       {
                         value: 'manual',
-                        label: language === 'es' ? 'Preguntar antes' : 'Ask first',
+                        label: t('Ask first'),
                       },
                     ]}
                     onChange={(permissionMode) => void handleSavePermissionMode(permissionMode)}
@@ -4315,21 +4312,21 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         {/* SECTION: EXECUTOR */}
         {loadedSection === 'executor' && (
           <SettingsPage
-            title="Executor"
+            title={t('Executor')}
             status={<span className="text-xs text-app-muted">{browserProject?.name}</span>}
           >
             <SettingsGroup>
               <SettingsRow
                 data-settings-anchor="executor-mode"
-                label="Mode"
-                description="Choose single-shot execution or agentic loop"
+                label={t('Mode')}
+                description={t('Choose single-shot execution or agentic loop')}
               >
                 <SettingsSegmented
-                  ariaLabel="Mode"
+                  ariaLabel={t('Mode')}
                   value={apiMode}
                   options={[
-                    { value: 'single-shot', label: 'Single-shot' },
-                    { value: 'agentic', label: 'Agentic' },
+                    { value: 'single-shot', label: t('Single-shot') },
+                    { value: 'agentic', label: t('Agentic') },
                   ]}
                   onChange={(mode) => {
                     setApiMode(mode)
@@ -4339,11 +4336,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               {apiMode === 'agentic' && (
                 <SettingsRow
                   data-settings-anchor="executor-iterations"
-                  label="Max iterations"
-                  description="Stop recursive tool calls after this threshold"
+                  label={t('Max iterations')}
+                  description={t('Stop recursive tool calls after this threshold')}
                 >
                   <SettingsStepper
-                    ariaLabel="iterations"
+                    ariaLabel={t('iterations')}
                     value={maxIterations}
                     min={1}
                     max={100}
@@ -4359,13 +4356,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
 
         {/* SECTION: USAGE */}
         {activeSection === 'usage' && (
-          <SettingsPage wide title="Usage">
-            <UsageDashboard
-              usage={usage}
-              loading={usageLoading}
-              error={usageError}
-              language={language}
-            />
+          <SettingsPage wide title={t('Usage')}>
+            <UsageDashboard usage={usage} loading={usageLoading} error={usageError} />
           </SettingsPage>
         )}
 
@@ -4373,12 +4365,14 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
 
         {/* SECTION: DANGER ZONE (GLOBAL RESET) */}
         {activeSection === 'danger_zone' && (
-          <SettingsPage title="Danger zone">
+          <SettingsPage title={t('Danger zone')}>
             <SettingsGroup>
               <SettingsRow
                 data-settings-anchor="reset"
-                label={`Reset ${browserProject?.name ?? 'project'}`}
-                description="Deletes its runs and unverified lessons, and resets its tasks to pending. Config, skills, CONTEXT.md and memory stay."
+                label={t('Reset {name}', { name: browserProject?.name ?? t('project') })}
+                description={t(
+                  'Deletes its runs and unverified lessons, and resets its tasks to pending. Config, skills, CONTEXT.md and memory stay.',
+                )}
               >
                 <Button
                   variant="destructive"
@@ -4386,7 +4380,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   className="border border-app"
                   onClick={() => setShowResetConfirm(true)}
                 >
-                  Reset
+                  {t('Reset')}
                 </Button>
               </SettingsRow>
             </SettingsGroup>
@@ -4414,12 +4408,12 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               <div className="flex items-center gap-1 overflow-x-auto">
                 {(
                   [
-                    { id: 'general', label: 'General', icon: SettingsIcon },
+                    { id: 'general', label: t('General'), icon: SettingsIcon },
                     ...WORK_VIEWS,
-                    { id: 'context', label: 'Instructions', icon: FileText },
-                    { id: 'skills', label: 'Skills', icon: Blocks },
-                    { id: 'instincts', label: 'Lessons', icon: Lightbulb },
-                    { id: 'danger', label: 'Danger zone', icon: AlertTriangle },
+                    { id: 'context', label: t('Instructions'), icon: FileText },
+                    { id: 'skills', label: t('Skills'), icon: Blocks },
+                    { id: 'instincts', label: t('Lessons'), icon: Lightbulb },
+                    { id: 'danger', label: t('Danger zone'), icon: AlertTriangle },
                   ] as const
                 ).map((tab) => {
                   const Icon = tab.icon
@@ -4442,7 +4436,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      <span className="whitespace-nowrap">{tab.label}</span>
+                      <span className="whitespace-nowrap">{t(tab.label)}</span>
                     </button>
                   )
                 })}
@@ -4464,7 +4458,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   <div
                     className={`px-4 py-2 text-xs ${projectTabsError ? 'text-app-error' : 'text-app-muted'}`}
                   >
-                    {projectTabsError ?? 'Loading project data…'}
+                    {projectTabsError ?? t('Loading project data…')}
                   </div>
                 )}
                 {activeProjectTab === 'general' && purgingGeneralId !== selectedProject.id && (
@@ -4484,8 +4478,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   <div data-danger-zone className="px-6 py-4">
                     <SettingsGroup>
                       <SettingsRow
-                        label="Project data"
-                        description="Deletes this project's data in SQLite, not its folder."
+                        label={t('Project data')}
+                        description={t("Deletes this project's data in SQLite, not its folder.")}
                       >
                         <Button
                           variant="destructive"
@@ -4493,7 +4487,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                           className="border border-app"
                           onClick={() => setShowPurgeConfirm(true)}
                         >
-                          Delete project data
+                          {t('Delete project data')}
                         </Button>
                       </SettingsRow>
                     </SettingsGroup>
@@ -4544,12 +4538,13 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
           <div className="w-full max-w-md rounded-card bg-app-surface border border-app p-5 shadow-2xl space-y-4 text-xs">
             <div className="flex items-center gap-2 text-rose-400 font-semibold text-sm">
               <AlertTriangle className="w-4 h-4" />
-              <span>Delete project data</span>
+              <span>{t('Delete project data')}</span>
             </div>
             <p className="text-app-muted leading-relaxed">
-              Deletes the SQLite data of{' '}
-              <strong className="text-app">{selectedProject.name}</strong> and removes it from the
-              list. The project folder stays.
+              {tx(
+                'Deletes the SQLite data of {project} and removes it from the list. The project folder stays.',
+                { project: <strong className="text-app">{selectedProject.name}</strong> },
+              )}
             </p>
             <div className="flex justify-end gap-2 pt-2 border-t border-app">
               <button
@@ -4557,7 +4552,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 onClick={() => setShowPurgeConfirm(false)}
                 className="px-3 py-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-elevated"
               >
-                Cancel
+                {t('Cancel')}
               </button>
               <button
                 type="button"
@@ -4575,7 +4570,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 }}
                 className="px-3 py-1.5 rounded-control bg-rose-600 hover:bg-rose-500 text-white font-semibold"
               >
-                Delete project data
+                {t('Delete project data')}
               </button>
             </div>
           </div>
@@ -4592,12 +4587,13 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
           <div className="w-full max-w-md rounded-card bg-app-surface border border-app p-5 shadow-2xl space-y-4 text-xs">
             <div className="flex items-center gap-2 text-rose-400 font-bold text-sm">
               <ShieldAlert className="w-4 h-4" />
-              <span>{`Reset ${browserProject?.name ?? 'project'}`}</span>
+              <span>{t('Reset {name}', { name: browserProject?.name ?? t('project') })}</span>
             </div>
             <p className="text-app-muted leading-relaxed">
-              Deletes the runs and unverified lessons of{' '}
-              <strong className="text-app">{browserProject?.name}</strong>, and resets its tasks to
-              pending. Config, skills, CONTEXT.md and memory stay.
+              {tx(
+                'Deletes the runs and unverified lessons of {project}, and resets its tasks to pending. Config, skills, CONTEXT.md and memory stay.',
+                { project: <strong className="text-app">{browserProject?.name}</strong> },
+              )}
             </p>
             <div className="flex justify-end gap-2 pt-2 border-t border-app">
               <button
@@ -4605,7 +4601,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 onClick={() => setShowResetConfirm(false)}
                 className="px-3 py-1.5 rounded-control text-app-muted hover:text-app hover:bg-app-elevated"
               >
-                Cancel
+                {t('Cancel')}
               </button>
               <button
                 type="button"
@@ -4616,15 +4612,18 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     .then(() => {
                       onResetOrchestos?.()
                       setShowResetConfirm(false)
-                      showToast(`${browserProject?.name ?? 'Project'} reset`)
+                      showToast(t('{name} reset', { name: browserProject?.name ?? t('Project') }))
                     })
                     .catch((error: unknown) =>
-                      showToast(error instanceof Error ? error.message : 'Reset failed', 'error'),
+                      showToast(
+                        error instanceof Error ? error.message : t('Reset failed'),
+                        'error',
+                      ),
                     )
                 }}
                 className="px-3 py-1.5 rounded-control bg-rose-600 hover:bg-rose-500 text-white font-bold"
               >
-                Confirm Reset
+                {t('Confirm Reset')}
               </button>
             </div>
           </div>

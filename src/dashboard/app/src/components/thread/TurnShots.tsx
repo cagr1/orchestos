@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { t } from '../../i18n'
 
 const source = (projectId: string, name: string) =>
   `/api/projects/${encodeURIComponent(projectId)}/previews/${encodeURIComponent(name)}`
@@ -59,7 +60,7 @@ function Gallery({
       ref={panel}
       role="dialog"
       aria-modal="true"
-      aria-label="Screenshots"
+      aria-label={t('Screenshots')}
       tabIndex={-1}
       className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/70 p-6 backdrop-blur-xs"
       onKeyDown={(event) => {
@@ -92,22 +93,27 @@ function Gallery({
         {image && (
           <img
             src={image}
-            alt="Preview screenshot"
+            alt={t('Preview screenshot')}
             className="max-h-full max-w-full rounded-control border border-app"
           />
         )}
       </div>
       <div className="flex items-center gap-2 rounded-control border border-app bg-app-surface p-1 text-sm">
-        <button type="button" aria-label="Previous" className={button} onClick={() => move(-1)}>
+        <button
+          type="button"
+          aria-label={t('Previous')}
+          className={button}
+          onClick={() => move(-1)}
+        >
           <ChevronLeft className="size-4" />
         </button>
         <span data-shot-position="" className="tabular-nums text-app-muted">
           {index + 1}/{names.length}
         </span>
-        <button type="button" aria-label="Next" className={button} onClick={() => move(1)}>
+        <button type="button" aria-label={t('Next')} className={button} onClick={() => move(1)}>
           <ChevronRight className="size-4" />
         </button>
-        <button type="button" aria-label="Close" className={button} onClick={onClose}>
+        <button type="button" aria-label={t('Close')} className={button} onClick={onClose}>
           <X className="size-4" />
         </button>
       </div>
@@ -133,7 +139,7 @@ export function TurnShots({ projectId, names }: { projectId: string; names: stri
         ref={thumbnail}
         type="button"
         data-turn-shots=""
-        aria-label="Screenshots"
+        aria-label={t('Screenshots')}
         onClick={() => setOpen(true)}
         className="relative my-1 block size-20 overflow-hidden rounded-control border border-app empty:hidden"
       >
@@ -145,7 +151,7 @@ export function TurnShots({ projectId, names }: { projectId: string; names: stri
             transition={{ duration: 0.14, ease: 'easeOut' }}
             className="block size-full"
           >
-            <img src={image} alt="Preview screenshot" className="size-full object-cover" />
+            <img src={image} alt={t('Preview screenshot')} className="size-full object-cover" />
             {present.length > 1 && (
               <span className="absolute right-1 bottom-1 rounded-control bg-black/70 px-1 text-xs tabular-nums text-white">
                 +{present.length - 1}

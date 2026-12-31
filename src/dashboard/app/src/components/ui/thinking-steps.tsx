@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from '../../i18n'
 import {
   useState,
   useEffect,
@@ -289,7 +290,7 @@ interface ThinkingStepsHeaderProps extends HTMLAttributes<HTMLButtonElement> {
 const ThinkingStepsHeader = forwardRef<
   HTMLButtonElement,
   ThinkingStepsHeaderProps
->(({ children = "Thinking", className, ...props }, ref) => {
+>(({ children = t("Thinking"), className, ...props }, ref) => {
   const isOpen = useContext(ThinkingStepsOpenContext);
   return (
     <TriggerRow ref={ref} open={isOpen} className={className} {...props}>

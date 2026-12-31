@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+import { serverError } from '../i18n/server-messages'
 export interface SettingsKeyInfo {
   /** The key comes from the process environment, which wins over the saved file. */
   env?: boolean
@@ -185,7 +187,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     const message =
       body && typeof body === 'object' && body && 'error' in body ? body.error : undefined
-    throw new Error(message || `Request failed (${response.status})`)
+    throw new Error(serverError(message, response.status))
   }
   return body as T
 }
@@ -288,7 +290,7 @@ export async function saveApiKey(
     '/api/setup/api-key',
     jsonInit('POST', { provider, key }),
   )
-  if (!result.valid) throw new Error(result.error || 'The provider rejected the key')
+  if (!result.valid) throw new Error(result.error || t('The provider rejected the key'))
 }
 
 export const CONFIG_CHANGED = 'orchestos:config-changed'

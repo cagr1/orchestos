@@ -23,6 +23,7 @@ import {
 } from '../../../../../preview/draw'
 import { localPreviewUrl } from '../../../../../preview/local-url'
 import type { ElementPayload } from '../../../../../preview/picker'
+import { t } from '../../i18n'
 import { type BrowserNote, BrowserNoteEditor } from './BrowserNoteEditor'
 import { DrawToolbar } from './DrawToolbar'
 import { type BrowserPick, type Drawing, samePage } from './design-feedback'
@@ -673,14 +674,14 @@ export function PreviewPage({
     })
     setSendingDrawing(false)
     if (!result) {
-      setDrawError('No drawing received')
+      setDrawError(t('No drawing received'))
       return
     }
     // The strokes now live in the note; drawing mode stays on for the next one.
     postDraw({ type: 'orchestos:draw-clear' })
     const part = drawingPick(result, url, (page) => capturePreview(projectId, page))
     void part.capture.then((dataUrl) => {
-      if (!dataUrl) setDrawError('Image unavailable')
+      if (!dataUrl) setDrawError(t('Image unavailable'))
     })
     receivePick({ kind: 'drawing', id, ...part })
   }
@@ -710,8 +711,8 @@ export function PreviewPage({
     [apis, tab.id],
   )
   const addressActions = [
-    { label: 'Back', Icon: ArrowLeft, step: -1 },
-    { label: 'Forward', Icon: ArrowRight, step: 1 },
+    { label: t('Back'), Icon: ArrowLeft, step: -1 },
+    { label: t('Forward'), Icon: ArrowRight, step: 1 },
   ]
   const moveInHistory = (step: number) => {
     pickerMode(false)
@@ -742,10 +743,10 @@ export function PreviewPage({
             </button>
           </Tooltip>
         ))}
-        <Tooltip content="Reload">
+        <Tooltip content={t('Reload')}>
           <button
             type="button"
-            aria-label="Reload"
+            aria-label={t('Reload')}
             disabled={!url || !!unavailable}
             onClick={() => {
               pickerMode(false)
@@ -761,7 +762,7 @@ export function PreviewPage({
             ref={addressInput}
             data-dev-browser-address
             type="text"
-            placeholder="http://localhost:3000"
+            placeholder={'http://localhost:3000'}
             value={live ? live.url : input}
             readOnly={!!live}
             aria-invalid={invalid}
@@ -781,20 +782,20 @@ export function PreviewPage({
           />
           {invalid && (
             <p role="alert" className="text-app-error">
-              Enter an http:// or https:// URL
+              {t('Enter an http:// or https:// URL')}
             </p>
           )}
         </div>
         {live && (
           <span className="flex shrink-0 items-center gap-1 text-app-muted">
             <span aria-hidden className="size-1.5 rounded-full bg-app-success" />
-            Live
+            {t('Live')}
           </span>
         )}
-        <Tooltip content={onBrowserPick ? 'Select element' : 'Open a session'}>
+        <Tooltip content={onBrowserPick ? t('Select element') : t('Open a session')}>
           <button
             type="button"
-            aria-label="Select element"
+            aria-label={t('Select element')}
             aria-pressed={selecting}
             disabled={!onBrowserPick || !proxyUrl || !!unavailable || !!live}
             onClick={() => pickerMode(!selecting)}
@@ -803,10 +804,10 @@ export function PreviewPage({
             <MousePointerClick className="w-3.5 h-3.5" />
           </button>
         </Tooltip>
-        <Tooltip content="Draw">
+        <Tooltip content={t('Draw')}>
           <button
             type="button"
-            aria-label="Draw"
+            aria-label={t('Draw')}
             aria-pressed={drawing}
             disabled={!proxyUrl || !!unavailable || sendingDrawing || !!live}
             onClick={() => drawMode(!drawing)}
@@ -816,11 +817,11 @@ export function PreviewPage({
           </button>
         </Tooltip>
         <div className="relative">
-          <Tooltip content="Browser options">
+          <Tooltip content={t('Browser options')}>
             <button
               ref={optionsToggle}
               type="button"
-              aria-label="Browser options"
+              aria-label={t('Browser options')}
               aria-haspopup="menu"
               aria-expanded={optionsOpen}
               onClick={() => setOptionsOpen((open) => !open)}
@@ -860,7 +861,7 @@ export function PreviewPage({
                   setOptionsOpen(false)
                 }}
               >
-                <MousePointerClick className="w-3.5 h-3.5" /> Select element
+                <MousePointerClick className="w-3.5 h-3.5" /> {t('Select element')}
               </button>
               <button
                 type="button"
@@ -872,7 +873,7 @@ export function PreviewPage({
                   setOptionsOpen(false)
                 }}
               >
-                <Pencil className="w-3.5 h-3.5" /> Draw
+                <Pencil className="w-3.5 h-3.5" /> {t('Draw')}
               </button>
               <button
                 type="button"
@@ -883,13 +884,13 @@ export function PreviewPage({
                   onOpenSettings?.()
                 }}
               >
-                Browser settings
+                {t('Browser settings')}
               </button>
               <div className="flex w-full items-center gap-2 rounded-control px-2 py-1 hover:bg-app-elevated">
-                <span className="mr-auto">Zoom</span>
+                <span className="mr-auto">{t('Zoom')}</span>
                 <button
                   type="button"
-                  aria-label="Zoom out"
+                  aria-label={t('Zoom out')}
                   disabled={options.zoom === 50}
                   className="px-1 disabled:opacity-50"
                   onClick={() =>
@@ -900,14 +901,14 @@ export function PreviewPage({
                 </button>
                 <button
                   type="button"
-                  aria-label="Reset zoom"
+                  aria-label={t('Reset zoom')}
                   onClick={() => changeOptions({ ...options, zoom: 100 })}
                 >
                   {options.zoom}%
                 </button>
                 <button
                   type="button"
-                  aria-label="Zoom in"
+                  aria-label={t('Zoom in')}
                   disabled={options.zoom === 200}
                   className="px-1 disabled:opacity-50"
                   onClick={() =>
@@ -918,10 +919,10 @@ export function PreviewPage({
                 </button>
               </div>
               <div className="my-1 border-t border-app" />
-              <div className="px-2 py-1 text-app-muted">Viewport</div>
+              <div className="px-2 py-1 text-app-muted">{t('Viewport')}</div>
               {previewViewports.map((preset) => (
                 <button
-                  key={preset.name}
+                  key={t(preset.name)}
                   type="button"
                   role="menuitemradio"
                   aria-checked={options.viewport === preset.name}
@@ -931,7 +932,7 @@ export function PreviewPage({
                   <span className="w-3.5">
                     {options.viewport === preset.name && <Check className="w-3.5 h-3.5" />}
                   </span>
-                  {preset.name}
+                  {t(preset.name)}
                   {'width' in preset && (
                     <span className="ml-auto text-app-muted">
                       {preset.width}×{preset.height}
@@ -954,7 +955,7 @@ export function PreviewPage({
                   setOptionsOpen(false)
                 }}
               >
-                <RotateCw className="w-3.5 h-3.5" /> Hard reload
+                <RotateCw className="w-3.5 h-3.5" /> {t('Hard reload')}
               </button>
               <button
                 type="button"
@@ -966,7 +967,7 @@ export function PreviewPage({
                   setOptionsOpen(false)
                 }}
               >
-                <Copy className="w-3.5 h-3.5" /> Copy URL
+                <Copy className="w-3.5 h-3.5" /> {t('Copy URL')}
               </button>
               <button
                 type="button"
@@ -978,7 +979,7 @@ export function PreviewPage({
                   setOptionsOpen(false)
                 }}
               >
-                <ExternalLink className="w-3.5 h-3.5" /> Open in browser
+                <ExternalLink className="w-3.5 h-3.5" /> {t('Open in browser')}
               </button>
             </div>
           )}
@@ -988,7 +989,7 @@ export function PreviewPage({
         {unavailable ? (
           <div className="flex flex-1 min-h-0 flex-col items-center justify-center gap-3 bg-app-bg p-3">
             <span role="status" className="text-sm text-app-muted">
-              Unavailable
+              {t('Unavailable')}
             </span>
             <div className="flex items-center gap-2">
               <Button
@@ -998,7 +999,7 @@ export function PreviewPage({
                 disabled={starting}
                 onClick={retryPreview}
               >
-                Retry
+                {t('Retry')}
               </Button>
               {canStart && (
                 <Button
@@ -1007,7 +1008,7 @@ export function PreviewPage({
                   disabled={startDisabled}
                   onClick={() => onStart(retryPreview)}
                 >
-                  Start
+                  {t('Start')}
                 </Button>
               )}
             </div>
@@ -1040,7 +1041,7 @@ export function PreviewPage({
                 return () => frame.removeEventListener('load', loaded)
               }}
               key={revision}
-              title="Preview"
+              title={t('Preview')}
               // Without top-navigation a frame-busting script cannot take over the dashboard.
               sandbox={
                 localPreviewUrl(url)

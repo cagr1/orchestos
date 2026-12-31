@@ -29,19 +29,25 @@ export default async function settingsPages({ page, api, step, shot, cleanup }) 
   await sidebar.getByRole('button', { name: 'General', exact: true }).click()
   await step(
     'Language lives in General without a navigation entry',
-    (await page.locator('[data-settings-anchor="language"] [role="radio"]').count()) === 2 &&
+    (await page.locator('[data-settings-anchor="language"] [role="combobox"]').count()) === 1 &&
       (await sidebar.getByRole('button', { name: 'Language', exact: true }).count()) === 0,
   )
-  await page.getByRole('radio', { name: 'Español', exact: true }).click()
-  await open()
+  const language = page.locator('[data-settings-anchor="language"]').getByRole('combobox')
+  const choose = async (name) => {
+    await language.click()
+    await page.getByRole('option', { name, exact: true }).click()
+  }
+  await choose('Español')
+  await page.locator('html[lang="es"]').waitFor()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
   await sidebar.getByRole('button', { name: 'General', exact: true }).click()
   await step(
     'language saves instantly and survives reload',
-    (await page
-      .getByRole('radio', { name: 'Español', exact: true })
-      .getAttribute('aria-checked')) === 'true',
+    (await language.textContent())?.includes('Español') === true,
   )
-  await page.getByRole('radio', { name: 'English', exact: true }).click()
+  await choose('English')
+  await page.locator('html[lang="en"]').waitFor()
   await page.getByRole('textbox', { name: 'Search settings', exact: true }).click()
   const palette = page.getByRole('dialog', { name: /Search settings/ })
   await palette.getByRole('combobox').fill('language')

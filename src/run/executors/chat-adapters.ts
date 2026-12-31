@@ -336,7 +336,7 @@ registerCliChatAdapter('opencode', {
   runRole: (i) =>
     (i.deps?.opencode ?? runOpencodeChat)(i.cwd, i.system, i.message, i.timeout, i.model),
   async runTurn() {
-    throw new Error('chat no soportado')
+    throw new Error('Unsupported chat')
   },
   failure: (e) => ({ message: e.message }),
 })

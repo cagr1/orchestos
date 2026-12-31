@@ -1,3 +1,4 @@
+import { serverError } from '../i18n/server-messages'
 export interface DashboardBuildResponse {
   startedAt: string
   startCommit: string | null
@@ -8,14 +9,11 @@ export interface DashboardBuildResponse {
   update: { safe: boolean; reason?: string }
 }
 
-export async function getDashboardBuild(
-  signal?: AbortSignal,
-  language: 'en' | 'es' = 'en',
-): Promise<DashboardBuildResponse> {
-  const response = await fetch(`/api/dashboard/build${language === 'es' ? '?language=es' : ''}`, {
+export async function getDashboardBuild(signal?: AbortSignal): Promise<DashboardBuildResponse> {
+  const response = await fetch('/api/dashboard/build', {
     signal,
   })
-  if (!response.ok) throw new Error(`Request failed (${response.status})`)
+  if (!response.ok) throw new Error(serverError(null, response.status))
   return response.json() as Promise<DashboardBuildResponse>
 }
 
@@ -25,16 +23,15 @@ export function staleBuild(info: DashboardBuildResponse): { from: string; to: st
 }
 
 export async function updateDashboard(
-  language: 'en' | 'es',
   signal: AbortSignal,
 ): Promise<{ startedAt: string; log: string }> {
-  const response = await fetch(`/api/dashboard/update${language === 'es' ? '?language=es' : ''}`, {
+  const response = await fetch('/api/dashboard/update', {
     method: 'POST',
     signal,
   })
   if (response.status !== 202) {
     const body = await response.json().catch(() => null)
-    throw new Error(body?.error ?? `Request failed (${response.status})`)
+    throw new Error(serverError(body?.error, response.status))
   }
   return response.json()
 }

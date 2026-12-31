@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import {
   type BrowserPick,
   designFeedbackBlock,
@@ -22,7 +23,7 @@ export const pickUrl = (pick: BrowserPick) =>
   pick.kind === 'element' ? pick.element.url : pick.drawing.url
 
 export const pickLabel = (pick: BrowserPick) =>
-  pick.kind === 'element' ? `<${pick.element.tag}> ${pick.element.text.slice(0, 40)}` : 'Drawing'
+  pick.kind === 'element' ? `<${pick.element.tag}> ${pick.element.text.slice(0, 40)}` : t('Drawing')
 
 const reselected = (item: StagedPick, pick: BrowserPick, replaceId?: string) =>
   item.id === replaceId && !!item.missing && !item.queued && samePage(pickUrl(item), pickUrl(pick))

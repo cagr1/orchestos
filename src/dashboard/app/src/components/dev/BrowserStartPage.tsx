@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { removeHistoryPage, suggestedPages, useBrowserSettings } from '@/lib/browser-settings'
 import type { LocalSites, Site } from '../../../../local-sites'
+import { t } from '../../i18n'
 
 const REFRESH_MS = 5_000
 
@@ -148,7 +149,9 @@ export function BrowserStartPage({
 
   const toggle = (candidate: StartCandidate) => {
     const Action = candidate.busy ? LoaderCircle : candidate.live ? Square : Play
-    const label = `${candidate.live ? 'Stop' : 'Start'} ${candidate.label}`
+    const label = candidate.live
+      ? t('Stop {name}', { name: candidate.label })
+      : t('Start {name}', { name: candidate.label })
     return (
       <Button
         type="button"
@@ -201,14 +204,14 @@ export function BrowserStartPage({
         <div
           role="toolbar"
           aria-orientation="vertical"
-          aria-label="Browser start page"
+          aria-label={t('Browser start page')}
           className="flex w-full max-w-[680px] flex-col gap-8 px-3 pt-12 pb-10"
           onKeyDown={moveFocus}
         >
           {hasProject && (
             <section>
               <h2 className={`truncate ${headingClass}`}>
-                This project
+                {t('This project')}
                 {sites?.label && (
                   <span className="font-normal normal-case tracking-normal"> · {sites.label}</span>
                 )}
@@ -236,7 +239,9 @@ export function BrowserStartPage({
                             <span className="font-mono">:{candidate.port}</span>
                           </>
                         ) : candidate.exited != null ? (
-                          <span className="text-app-error">Exited ({candidate.exited})</span>
+                          <span className="text-app-error">
+                            {t('Exited ({code})', { code: String(candidate.exited) })}
+                          </span>
                         ) : undefined,
                       )}
                     </button>
@@ -255,7 +260,7 @@ export function BrowserStartPage({
                 className="mb-1 flex w-fit items-center gap-1.5 rounded-control px-2.5 py-1 text-xs text-app-muted hover:text-app focus-visible:outline-app-accent"
                 onClick={() => setOthersOpen((open) => !open)}
               >
-                {`${others.length} running in other projects`}
+                {t('{count} running in other projects', { count: others.length })}
                 <ChevronRight
                   aria-hidden
                   className={`size-3.5 transition-transform motion-reduce:transition-none ${othersOpen ? 'rotate-90' : ''}`}
@@ -266,7 +271,7 @@ export function BrowserStartPage({
           )}
           {suggested.length > 0 && (
             <section>
-              <h2 className={headingClass}>Suggested</h2>
+              <h2 className={headingClass}>{t('Suggested')}</h2>
               <div className="grid grid-cols-2 gap-2 @lg:grid-cols-4">
                 {suggested.map((page) => {
                   const title = page.title || new URL(page.url).host
@@ -285,7 +290,7 @@ export function BrowserStartPage({
                       </Tooltip>
                       <button
                         type="button"
-                        aria-label={`Remove ${title}`}
+                        aria-label={t('Remove {title}', { title })}
                         className="absolute right-1 top-1 rounded-control p-1 text-app-muted opacity-0 hover:bg-app-hover hover:text-app focus:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
                         onClick={() => removeHistoryPage(projectId, page.url)}
                       >

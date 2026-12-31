@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { t } from '../i18n'
 
 type Profile = { codes: boolean | null }
 const profileChanged = 'orchestos-profile-changed'
@@ -15,7 +16,10 @@ async function requestProfile(codes?: boolean): Promise<Profile> {
         },
   )
   const result = await response.json()
-  if (!response.ok) throw new Error(result.error || `Request failed (${response.status})`)
+  if (!response.ok)
+    throw new Error(
+      result.error || t('Request failed ({status})', { status: String(response.status) }),
+    )
   return result
 }
 

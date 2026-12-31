@@ -1,5 +1,6 @@
 import type React from 'react'
 import { useState } from 'react'
+import { t } from '../../i18n'
 
 export interface ContextRingProps {
   percent?: number | null // e.g. 64 or 23; null/undefined means no data -> no ring
@@ -55,7 +56,7 @@ export const ContextRing: React.FC<ContextRingProps> = ({
       onBlur={() => setShowPopover(false)}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: El foco permite consultar el tooltip con teclado sin convertir el indicador en acción.
       tabIndex={0}
-      aria-label={`Context window usage: ${clamped}%`}
+      aria-label={t('Context window usage: {pct}%', { pct: String(clamped) })}
     >
       {/* Anillo de 18 px */}
       <svg
@@ -120,14 +121,14 @@ export const ContextRing: React.FC<ContextRingProps> = ({
           </div>
           {modelMax != null && (
             <div className="mt-2 flex justify-between gap-3 text-[11px] text-app-muted">
-              <span>Model max</span>
+              <span>{t('Model max')}</span>
               <span className="font-mono">{compactTokens(modelMax)}</span>
             </div>
           )}
 
           {clamped >= 80 && (
             <div className="mt-2 pt-1.5 border-t border-app/60 text-[11px] font-medium text-amber-400">
-              Start a new session or compact
+              {t('Start a new session or compact')}
             </div>
           )}
         </div>

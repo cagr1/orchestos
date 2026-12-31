@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { addInstinct } from '../../api/projectTabs'
+import { t } from '../../i18n'
 
 export function RememberDialog({
   projectId,
@@ -78,10 +79,10 @@ export function RememberDialog({
         }}
       >
         <h2 id={`${id}-title`} className="text-sm font-semibold text-app">
-          Remember
+          {t('Remember')}
         </h2>
         <label className="block text-xs text-app-muted" htmlFor={`${id}-when`}>
-          When
+          {t('When')}
           <input
             ref={firstField}
             id={`${id}-when`}
@@ -93,7 +94,7 @@ export function RememberDialog({
           />
         </label>
         <label className="block text-xs text-app-muted" htmlFor={`${id}-do`}>
-          Do
+          {t('Do')}
           <textarea
             id={`${id}-do`}
             required
@@ -104,7 +105,7 @@ export function RememberDialog({
           />
         </label>
         <label className="block text-xs text-app-muted" htmlFor={`${id}-why`}>
-          Why
+          {t('Why')}
           <textarea
             id={`${id}-why`}
             maxLength={1000}
@@ -120,14 +121,14 @@ export function RememberDialog({
         )}
         <div className="flex justify-end gap-2 pt-2 border-t border-app">
           <Button type="button" variant="ghost" size="compact" disabled={saving} onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button
             type="submit"
             size="compact"
             disabled={saving || !trigger.trim() || !action.trim()}
           >
-            Save
+            {t('Save')}
           </Button>
         </div>
       </form>

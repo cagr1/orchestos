@@ -3,7 +3,6 @@ import { redactSensitive } from '../../security/secrets.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
 import type { DashboardBuildResponse } from '../types.ts'
 
-type Language = 'en' | 'es'
 type Comparison = Pick<DashboardBuildResponse, 'behind' | 'version'> & { ahead: number }
 
 export interface DashboardBuildProbe {
@@ -58,21 +57,16 @@ export function scrubError(error: unknown): string {
 }
 
 const reasons = {
-  branch: ['Switch to master to update.', 'Cambia a master para actualizar.'],
-  upstream: ['Could not compare with origin/master.', 'No se pudo comparar con origin/master.'],
-  ahead: [
-    'Local commits are absent from origin/master.',
-    'Hay commits locales fuera de origin/master.',
-  ],
-  chat: ['A chat turn is active.', 'Hay un turno de chat activo.'],
-  task: ['Waiting for the task run to finish.', 'Espera a que termine la tarea.'],
-  updating: ['The dashboard is already updating.', 'El dashboard ya se está actualizando.'],
-  current: ['The dashboard is up to date.', 'El dashboard está al día.'],
+  branch: 'Switch to master to update.',
+  upstream: 'Could not compare with origin/master.',
+  ahead: 'Local commits are absent from origin/master.',
+  chat: 'A chat turn is active.',
+  task: 'Waiting for the task run to finish.',
+  updating: 'The dashboard is already updating.',
+  current: 'The dashboard is up to date.',
 }
 
 type Reason = keyof typeof reasons
-const reasonText = (reason: Reason, language: Language) =>
-  reasons[reason][language === 'es' ? 1 : 0] ?? reason
 
 export function createDashboardBuildHandler(
   root: string,
@@ -138,7 +132,7 @@ export function createDashboardBuildHandler(
 
   return {
     start: refresh,
-    async get(language: Language = 'en') {
+    async get() {
       await refresh()
       const headCommit = git('rev-parse', 'HEAD')
       if (headCommit && comparison?.head !== headCommit) {
@@ -154,37 +148,37 @@ export function createDashboardBuildHandler(
         behind: data?.behind ?? 0,
         version: data?.version ?? null,
         fetchError,
-        update: unsafe ? { safe: false, reason: reasonText(unsafe, language) } : { safe: true },
+        update: unsafe ? { safe: false, reason: reasons[unsafe] } : { safe: true },
       }
       return jsonResponse(info)
     },
-    async post(language: Language = 'en') {
-      if (updating) return errorResponse(reasonText('updating', language), 409)
+    async post() {
+      if (updating) return errorResponse(reasons.updating, 409)
       updating = true
       let restarting = false
       try {
         await refresh()
         const data = readComparison()
         const unsafe = unsafeReason(data)
-        if (!data || unsafe) return errorResponse(reasonText(unsafe ?? 'upstream', language), 409)
+        if (!data || unsafe) return errorResponse(reasons[unsafe ?? 'upstream'], 409)
         if (data.behind > 0) {
           await probe.run(root, ['git', 'pull', '--ff-only', 'origin', 'master'], PULL_TIMEOUT_MS)
           comparison = undefined
         } else if (!startCommit || git('rev-parse', 'HEAD') === startCommit) {
-          return errorResponse(reasonText('current', language), 409)
+          return errorResponse(reasons.current, 409)
         }
         if (git('rev-parse', '--verify', 'HEAD:bun.lock') !== startLock)
           await probe.run(root, [process.execPath, 'install'], BUILD_TIMEOUT_MS)
         await probe.run(root, [process.execPath, 'run', 'build:app'], BUILD_TIMEOUT_MS)
         // Turns and tasks can begin while the build is running.
         const beforeRestart = unsafeReason(readComparison())
-        if (beforeRestart) return errorResponse(reasonText(beforeRestart, language), 409)
+        if (beforeRestart) return errorResponse(reasons[beforeRestart], 409)
         const { log, cancel } = await options.launchRestart()
         // Un turno pudo empezar mientras arrancaba el reemplazo: se descarta y este proceso sigue.
         const duringLaunch = unsafeReason(readComparison())
         if (duringLaunch) {
           cancel()
-          return errorResponse(reasonText(duringLaunch, language), 409)
+          return errorResponse(reasons[duringLaunch], 409)
         }
         restarting = true
         setTimeout(options.shutdown, 0)

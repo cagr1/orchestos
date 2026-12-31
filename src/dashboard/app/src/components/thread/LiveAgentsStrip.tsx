@@ -1,6 +1,7 @@
 import { roleColor, roleColorVar } from '@/lib/roleColors'
 import { cn } from '@/lib/utils'
 import type { TaskItem } from '@/types/orchestos'
+import { t } from '../../i18n'
 import { agentActivityLabel } from './agentActivity'
 import { agentDisplayName, PHASE_LABEL, type PhaseEvent, phaseRole } from './phaseItems'
 import { type TaskCards, taskName } from './taskCards'
@@ -9,11 +10,11 @@ import { useTaskLiveActivity } from './useTaskLiveActivity'
 
 export function liveAgentLabel(phases: readonly PhaseEvent[]) {
   const current = phases.at(-1)
-  if (!current || current.skipped) return { role: null, label: 'Running' }
+  if (!current || current.skipped) return { role: null, label: t('Running') }
   const role = phaseRole(current.phase, current.level)
-  if (!role) return { role, label: PHASE_LABEL[current.phase] }
+  if (!role) return { role, label: t(PHASE_LABEL[current.phase]) }
   const model = agentDisplayName(current.agent || current.model)
-  return { role, label: `${model} · ${PHASE_LABEL[current.phase]}` }
+  return { role, label: `${model} · ${t(PHASE_LABEL[current.phase])}` }
 }
 
 type LiveTask = Pick<TaskItem, 'id' | 'status' | 'launch' | 'lastRunAt'>

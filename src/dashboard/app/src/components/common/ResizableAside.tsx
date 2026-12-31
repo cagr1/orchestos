@@ -1,13 +1,14 @@
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { msg, t } from '../../i18n'
 import { clampWidth } from '../layout/dev-geometry'
 
 type Side = 'left' | 'right'
 type Edge = Side | 'bottom'
 
 const edgeLabel: Record<Edge, string> = {
-  left: 'Resize navigation sidebar',
-  right: 'Resize workspace inspector',
-  bottom: 'Resize terminal',
+  left: msg('Resize navigation sidebar'),
+  right: msg('Resize workspace inspector'),
+  bottom: msg('Resize terminal'),
 }
 
 // The header and the panel below each render a separator for the same edge; they light up
@@ -103,7 +104,7 @@ export function ResizeSeparator({
         // biome-ignore lint/a11y/noRedundantRoles: el contrato pide el rol explícito y el gate busca hr.
         role="separator"
         tabIndex={0}
-        aria-label={edgeLabel[side]}
+        aria-label={t(edgeLabel[side])}
         aria-orientation={horizontal ? 'horizontal' : 'vertical'}
         aria-valuenow={control.value}
         aria-valuemin={control.min}

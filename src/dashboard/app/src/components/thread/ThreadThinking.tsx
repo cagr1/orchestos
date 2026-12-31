@@ -8,6 +8,8 @@ import {
 } from '@/components/ui/thinking-steps'
 import { cn } from '@/lib/utils'
 import type { CliNotice } from '../../../../../run/executors/cli-failure'
+import { t } from '../../i18n'
+import { serverText } from '../../i18n/server-messages'
 
 interface ThreadThinkingProps {
   active: boolean
@@ -19,10 +21,10 @@ interface ThreadThinkingProps {
 
 function EscapeNotice({ notice }: { notice: CliNotice & Required<Pick<CliNotice, 'escape'>> }) {
   const [state, setState] = useState<'idle' | 'busy' | 'undone' | 'failed'>('idle')
-  if (state === 'undone') return <s>{notice.message}</s>
+  if (state === 'undone') return <s>{serverText(notice.message)}</s>
   return (
     <>
-      <span>{notice.message}</span>
+      <span>{serverText(notice.message)}</span>
       <button
         type="button"
         disabled={state === 'busy'}
@@ -35,9 +37,9 @@ function EscapeNotice({ notice }: { notice: CliNotice & Required<Pick<CliNotice,
           )
         }}
       >
-        Undo
+        {t('Undo')}
       </button>
-      {state === 'failed' && <span className="ml-2 text-xs text-app-error">Not undone</span>}
+      {state === 'failed' && <span className="ml-2 text-xs text-app-error">{t('Not undone')}</span>}
     </>
   )
 }
@@ -63,11 +65,11 @@ export function ThreadThinking({
       {notice.escape ? (
         <EscapeNotice notice={{ ...notice, escape: notice.escape }} />
       ) : (
-        <span>{notice.message}</span>
+        <span>{serverText(notice.message)}</span>
       )}
       {notice.detail && (
         <details className="mt-1">
-          <summary className="cursor-pointer text-xs">Details</summary>
+          <summary className="cursor-pointer text-xs">{t('Details')}</summary>
           <pre className="whitespace-pre-wrap break-words text-xs">{notice.detail}</pre>
         </details>
       )}

@@ -18,6 +18,8 @@ import { type ConfigResponse, getConfig } from '../../api/settings'
 import { useConfigRevision } from '../../hooks/useConfigRevision'
 import { useStickToBottom } from '../../hooks/useStickToBottom'
 import { useStopChatTurn } from '../../hooks/useStopChatTurn'
+import { t } from '../../i18n'
+import { serverText } from '../../i18n/server-messages'
 import type { ComposerMessageContext } from '../../lib/chat-queue'
 import { writeComposerDraft } from '../../lib/composer-drafts'
 import type {
@@ -65,7 +67,6 @@ import { resolveNewSessionAgent } from './new-session-agent'
 interface OrchestDevWorkspaceProps {
   codes?: boolean | null
   mode?: 'chat' | 'dev'
-  language?: 'en' | 'es'
   activeProject: ProjectItem
   messages?: ThreadMessage[]
   tasks?: TaskItem[]
@@ -244,7 +245,6 @@ export function dropsPendingOnAgentChange(previous?: string, next?: string): boo
 export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
   codes,
   mode = 'dev',
-  language = 'en',
   activeProject,
   messages = [],
   tasks = [],
@@ -786,7 +786,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
               actions={
                 exchangeUserMessage && visibleUserMessage === exchangeUserMessage ? (
                   <>
-                    <Tooltip content="Copy">
+                    <Tooltip content={t('Copy')}>
                       <button
                         type="button"
                         onClick={() =>
@@ -796,7 +796,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                           )
                         }
                         className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
-                        aria-label="Copy"
+                        aria-label={t('Copy')}
                       >
                         <IconSwap
                           active={copiedMessageId === exchangeUserMessage.id.toString()}
@@ -818,7 +818,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                         }
                         className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
                       >
-                        Edit
+                        {t('Edit')}
                       </button>
                     )}
                   </>
@@ -925,7 +925,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <Terminal className="w-3.5 h-3.5 text-app-muted flex-shrink-0" />
-                        <span className="font-mono text-app-muted text-xs">Bash</span>
+                        <span className="font-mono text-app-muted text-xs">{'Bash'}</span>
                         <span className="font-mono text-app text-xs truncate">
                           {failedCommand?.cmd}
                         </span>
@@ -943,12 +943,12 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                     {/* Expanded Bash -> mono output, max height, scroll, copy icon */}
                     {isFailingBashExpanded && (
                       <div className="mt-1 mb-2 ml-5 relative rounded-control border border-app bg-[#0c1017] p-3 font-mono text-[11px]">
-                        <Tooltip content="Copy output">
+                        <Tooltip content={t('Copy output')}>
                           <button
                             type="button"
                             onClick={() => handleCopyBash(failingBashOutput, 'fail')}
                             className="absolute top-2 right-2 p-1 rounded-control text-app-muted hover:text-app bg-app-surface/40 hover:bg-app-surface transition-colors"
-                            aria-label="Copy output"
+                            aria-label={t('Copy output')}
                           >
                             <IconSwap
                               active={copiedFail}
@@ -984,7 +984,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <Terminal className="w-3.5 h-3.5 text-app-muted flex-shrink-0" />
-                        <span className="font-mono text-app-muted text-xs">Bash</span>
+                        <span className="font-mono text-app-muted text-xs">{'Bash'}</span>
                         <span className="font-mono text-app text-xs truncate">
                           {passedCommand?.cmd}
                         </span>
@@ -1002,12 +1002,12 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                     {/* Expanded Bash -> mono output, max height, scroll, copy icon */}
                     {isPassingBashExpanded && (
                       <div className="mt-1 mb-2 ml-5 relative rounded-control border border-app bg-[#0c1017] p-3 font-mono text-[11px]">
-                        <Tooltip content="Copy output">
+                        <Tooltip content={t('Copy output')}>
                           <button
                             type="button"
                             onClick={() => handleCopyBash(passingBashOutput, 'pass')}
                             className="absolute top-2 right-2 p-1 rounded-control text-app-muted hover:text-app bg-app-surface/40 hover:bg-app-surface transition-colors"
-                            aria-label="Copy output"
+                            aria-label={t('Copy output')}
                           >
                             <IconSwap
                               active={copiedPass}
@@ -1064,7 +1064,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
             actions={
               assistantCopy && (
                 <>
-                  <Tooltip content="Copy">
+                  <Tooltip content={t('Copy')}>
                     <button
                       type="button"
                       onClick={() => {
@@ -1072,7 +1072,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                           void handleCopyMessage(assistantCopy.id, assistantCopy.text)
                       }}
                       className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors"
-                      aria-label="Copy"
+                      aria-label={t('Copy')}
                     >
                       <IconSwap
                         active={assistantCopy && copiedMessageId === assistantCopy.id}
@@ -1082,10 +1082,10 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                     </button>
                   </Tooltip>
                   {activeAgent?.projectId && exchange.assistantMessage && (
-                    <Tooltip content="Remember">
+                    <Tooltip content={t('Remember')}>
                       <button
                         type="button"
-                        aria-label="Remember"
+                        aria-label={t('Remember')}
                         className="p-1 rounded-control text-app-muted hover:text-app hover:bg-app-elevated transition-colors"
                         onClick={() =>
                           setRememberMessage({
@@ -1114,12 +1114,16 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                 {comparisons.map((shot) => (
                   <div key={shot.name} className="flex gap-3 text-xs text-app-muted">
                     <div className="flex flex-col gap-1">
-                      <span>Before</span>
-                      {shot.before ? <ElementShot file={shot.before} /> : <div>Not found</div>}
+                      <span>{t('Before')}</span>
+                      {shot.before ? (
+                        <ElementShot file={shot.before} />
+                      ) : (
+                        <div>{t('Not found')}</div>
+                      )}
                     </div>
                     <div className="flex flex-col gap-1">
-                      <span>After</span>
-                      {shot.file ? <ElementShot file={shot.file} /> : <div>Not found</div>}
+                      <span>{t('After')}</span>
+                      {shot.file ? <ElementShot file={shot.file} /> : <div>{t('Not found')}</div>}
                     </div>
                   </div>
                 ))}
@@ -1270,7 +1274,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
       >
         {!activeAgent && (
           <h1 className="text-lg font-bold text-app text-center">
-            What should we work on in {activeProject.name}?
+            {t('What should we work on in {project}?', { project: activeProject.name })}
           </h1>
         )}
         <div className="max-w-3xl lg:max-w-4xl mx-auto">
@@ -1288,7 +1292,7 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
                 ),
             ) && (
               <div className="text-sm text-app-error" role="alert">
-                {sendError.message}
+                {serverText(sendError.message)}
               </div>
             )}
           {mode === 'dev' && activeAgent && !browserComposer && (
@@ -1305,7 +1309,6 @@ export const OrchestDevWorkspace: React.FC<OrchestDevWorkspaceProps> = ({
           )}
           <AgentComposer
             mode={mode}
-            language={language}
             shellMode
             onSendMessage={handleSendMessage}
             hasProject={!!(activeAgent ? activeAgent.projectId : activeProject.id)}

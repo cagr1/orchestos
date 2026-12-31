@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getRun } from '../../api/runs'
+import { t } from '../../i18n'
 import type { RunItem } from '../../types/orchestos'
 import { RunsEvidenceView } from '../runs/RunsEvidenceView'
 import { PlanDocView } from './PlanDocView'
@@ -49,7 +50,7 @@ export function WorkView({
           <TasksView {...tasksProps} onViewRun={(run) => onViewRun(run.id)} />
         ) : view === 'runs' && runsLoading && !runsError && !runId ? (
           <p role="status" className="px-6 py-4 text-xs text-app-muted">
-            Loading…
+            {t('Loading…')}
           </p>
         ) : view === 'runs' ? (
           <>

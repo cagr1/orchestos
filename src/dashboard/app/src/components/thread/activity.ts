@@ -1,4 +1,5 @@
 import type { TimelineStep } from '../../api/chat'
+import { msg, t, tn } from '../../i18n'
 import { latestAgentActivity } from './agentActivity'
 
 export type ToolCategory = 'commands' | 'edits' | 'reads' | 'searches' | 'web' | 'other'
@@ -39,7 +40,7 @@ export function toolLabel(step: TimelineStep): string {
   const preview = step.tool?.match(
     /(?:^|__)preview_(screenshot|console|click|navigate|scroll|evaluate|hover|type)$/,
   )?.[1]
-  if (preview) return `Preview ${preview}`
+  if (preview) return t('Preview {action}', { action: preview })
   if (toolCategory(step.tool) === 'commands' && step.detail) {
     const shell = step.detail.match(/^\/bin\/(?:z|ba)?sh -lc (['"])([\s\S]*)\1$/)
     if (shell) return shell[2] ?? step.detail
@@ -57,13 +58,16 @@ export function toolLabel(step: TimelineStep): string {
   return step.target || step.detail || step.tool || 'tool'
 }
 
+const PAUSED = msg('Paused') as 'Paused'
+const FAILED = msg('Failed') as 'Failed'
+const THINKING = msg('Thinking') as 'Thinking'
 const activityVerbs = {
-  commands: 'Running',
-  edits: 'Editing',
-  reads: 'Reading',
-  searches: 'Searching',
-  web: 'Fetching',
-  other: 'Working',
+  commands: msg('Running') as 'Running',
+  edits: msg('Editing') as 'Editing',
+  reads: msg('Reading') as 'Reading',
+  searches: msg('Searching') as 'Searching',
+  web: msg('Fetching') as 'Fetching',
+  other: msg('Working') as 'Working',
 } as const
 
 interface CurrentActivity {
@@ -116,7 +120,7 @@ export function classifyTurnActivity(
     projectPath?: string
   },
 ): CurrentActivity {
-  if (!pending) return { verb: 'Worked for', extra: 0, state: 'finished' }
+  if (!pending) return { verb: msg('Worked for') as 'Worked for', extra: 0, state: 'finished' }
 
   const ordered = [...steps].sort((a, b) => a.seq - b.seq)
   const action = ordered.findLast(
@@ -127,11 +131,11 @@ export function classifyTurnActivity(
       (step.notice && !['no-response', 'shared-project'].includes(step.notice.kind)),
   )
   if (action?.notice) {
-    const verb = action.notice.kind === 'retrying' ? 'Paused' : 'Failed'
+    const verb = action.notice.kind === 'retrying' ? PAUSED : FAILED
     return { verb, extra: 0, state: 'blocked' }
   }
   if (action?.type === 'tool_use' && toolFailed(action))
-    return { verb: 'Failed', extra: 0, state: 'blocked' }
+    return { verb: FAILED, extra: 0, state: 'blocked' }
 
   const silence = ordered.find((step) => step.notice?.kind === 'no-response')
   if (
@@ -142,7 +146,7 @@ export function classifyTurnActivity(
     )
   )
     return {
-      verb: 'Thinking',
+      verb: THINKING,
       waiting: `${silence.notice.message} — ${silence.notice.detail}`,
       extra: 0,
       state: 'active',
@@ -150,13 +154,15 @@ export function classifyTurnActivity(
 
   const heartbeat = latestAgentActivity(ordered)
   if (heartbeat?.openCommands === 0 && !hasLiveText && action?.type !== 'text')
-    return { verb: 'Paused', extra: 0, state: 'blocked' }
+    return { verb: PAUSED, extra: 0, state: 'blocked' }
 
   const tools = ordered.filter(pendingTool)
   const tool = tools.at(-1)
   if (tool) {
     const category = toolCategory(tool.tool)
-    const verb = /(^|__)preview_/.test(tool.tool ?? '') ? 'Browsing' : activityVerbs[category]
+    const verb = /(^|__)preview_/.test(tool.tool ?? '')
+      ? (msg('Browsing') as 'Browsing')
+      : activityVerbs[category]
     const command =
       category === 'commands' && tool.detail ? toolLabel(tool).trim().split('\n')[0] : undefined
     const target =
@@ -170,8 +176,8 @@ export function classifyTurnActivity(
     return { verb, ...(target ? { target } : {}), extra, state: 'active' }
   }
   if (heartbeat && heartbeat.openCommands > 0)
-    return { verb: 'Running', extra: heartbeat.openCommands - 1, state: 'active' }
-  const verb = hasLiveText || action?.type === 'text' ? 'Writing' : 'Thinking'
+    return { verb: activityVerbs.commands, extra: heartbeat.openCommands - 1, state: 'active' }
+  const verb = hasLiveText || action?.type === 'text' ? (msg('Writing') as 'Writing') : THINKING
   return { verb, extra: 0, state: 'active' }
 }
 
@@ -259,19 +265,16 @@ export function buildTurnActivity(
 }
 
 export function summarizeTools(summary: ToolSummary): string {
-  const categories: Array<[ToolCategory, string, string]> = [
-    ['commands', 'ran', 'command'],
-    ['edits', 'edited', 'file'],
-    ['reads', 'read', 'file'],
-    ['searches', 'searched', 'time'],
-    ['web', 'fetched', 'page'],
-    ['other', 'used', 'tool'],
-  ]
-  const text = categories
-    .flatMap(([category, verb, noun]) => {
-      const count = summary[category]
-      return count ? [`${verb} ${count} ${noun}${count === 1 ? '' : 's'}`] : []
-    })
+  const phrases: Record<ToolCategory, (count: number) => string> = {
+    commands: (count) => tn(count, 'ran {count} command', 'ran {count} commands'),
+    edits: (count) => tn(count, 'edited {count} file', 'edited {count} files'),
+    reads: (count) => tn(count, 'read {count} file', 'read {count} files'),
+    searches: (count) => tn(count, 'searched {count} time', 'searched {count} times'),
+    web: (count) => tn(count, 'fetched {count} page', 'fetched {count} pages'),
+    other: (count) => tn(count, 'used {count} tool', 'used {count} tools'),
+  }
+  const text = (['commands', 'edits', 'reads', 'searches', 'web', 'other'] as const)
+    .flatMap((category) => (summary[category] ? [phrases[category](summary[category])] : []))
     .join(', ')
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
@@ -284,13 +287,13 @@ export function turnOffersOpenDev(steps: TimelineStep[] = []): boolean {
   )
 }
 
-const countNouns: Record<ToolCategory, string> = {
-  commands: 'commands',
-  edits: 'files',
-  reads: 'files',
-  searches: 'times',
-  web: 'pages',
-  other: 'tools',
+const countNouns: Record<ToolCategory, (count: number) => string> = {
+  commands: (count) => tn(count, '{count} command', '{count} commands'),
+  edits: (count) => tn(count, '{count} file', '{count} files'),
+  reads: (count) => tn(count, '{count} file', '{count} files'),
+  searches: (count) => tn(count, '{count} time', '{count} times'),
+  web: (count) => tn(count, '{count} page', '{count} pages'),
+  other: (count) => tn(count, '{count} tool', '{count} tools'),
 }
 
 /** «3 files» cuando el grupo en curso lleva más de una herramienta del mismo tipo. */
@@ -306,7 +309,7 @@ export function currentGroupCount(
   if (activityVerbs[category] !== verb && !(verb === 'Browsing' && category === 'web'))
     return undefined
   const count = group.summary[category]
-  return count > 1 ? `${count} ${countNouns[category]}` : undefined
+  return count > 1 ? countNouns[category](count) : undefined
 }
 
 export function lastSentence(text: string): string {

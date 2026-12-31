@@ -83,9 +83,9 @@ function handleApiSpecs(root: string): Response {
 async function handleApiSpecsCreate(req: Request, root: string): Promise<Response> {
   const id = new URL(req.url).pathname.split('/').pop() ?? ''
   const taskId = validateTaskId(id)
-  if (!taskId) return errorResponse('taskId inválido', 400)
+  if (!taskId) return errorResponse('Invalid taskId', 400)
   const existing = loadSpec(root, taskId)
-  if (existing) return errorResponse(`Spec ya existe para "${taskId}"`, 409)
+  if (existing) return errorResponse(`A spec already exists for "${taskId}"`, 409)
   // AA.4 (IDEAS #6) — body opcional: sin body o `{}`, comportamiento idéntico al de
   // siempre (spec simple). Mismo criterio de "ausente = sin cambio" que el CLI.
   const parsed = await readBody(
@@ -112,17 +112,17 @@ async function handleApiSpecsCreate(req: Request, root: string): Promise<Respons
 function handleApiSpecsApprove(req: Request, root: string): Response {
   const id = new URL(req.url).pathname.split('/').at(-2) ?? ''
   const taskId = validateTaskId(id)
-  if (!taskId) return errorResponse('taskId inválido', 400)
+  if (!taskId) return errorResponse('Invalid taskId', 400)
   const s = loadSpec(root, taskId)
-  if (!s) return errorResponse(`No existe spec para "${taskId}"`, 404)
+  if (!s) return errorResponse(`No spec for "${taskId}"`, 404)
   // AA.2/AA.4 (IDEAS #6) — mismo orden que el CLI: design antes que clarify.
   if (s.frontmatter.design === 'pending')
-    return errorResponse(`No se puede aprobar "${taskId}" — design está pending`, 422)
+    return errorResponse(`Cannot approve "${taskId}" — design is pending`, 422)
   if (s.frontmatter.clarify === 'pending')
-    return errorResponse(`No se puede aprobar "${taskId}" — clarify está pending`, 422)
+    return errorResponse(`Cannot approve "${taskId}" — clarify is pending`, 422)
   const validation = validateSpec(s)
   if (!validation.valid)
-    return errorResponse(`Validación fallida: ${validation.errors.join('; ')}`, 422)
+    return errorResponse(`Validation failed: ${validation.errors.join('; ')}`, 422)
   s.frontmatter.status = 'approved'
   s.frontmatter.approvedAt = new Date().toISOString()
   saveSpec(root, s)
@@ -134,13 +134,13 @@ function handleApiSpecsApprove(req: Request, root: string): Response {
 function handleApiSpecsApproveDesign(req: Request, root: string): Response {
   const id = new URL(req.url).pathname.split('/').at(-2) ?? ''
   const taskId = validateTaskId(id)
-  if (!taskId) return errorResponse('taskId inválido', 400)
+  if (!taskId) return errorResponse('Invalid taskId', 400)
   const s = loadSpec(root, taskId)
-  if (!s) return errorResponse(`No existe spec para "${taskId}"`, 404)
+  if (!s) return errorResponse(`No spec for "${taskId}"`, 404)
   if (s.frontmatter.design === undefined)
     return errorResponse(`"${taskId}" no fue marcada como compleja — nada que aprobar`, 422)
   if (s.frontmatter.design === 'approved')
-    return errorResponse(`El design de "${taskId}" ya está aprobado`, 422)
+    return errorResponse(`The design of "${taskId}" is already approved`, 422)
   s.frontmatter.design = 'approved'
   s.frontmatter.designApprovedAt = new Date().toISOString()
   saveSpec(root, s)
@@ -150,9 +150,9 @@ function handleApiSpecsApproveDesign(req: Request, root: string): Response {
 function handleApiSpecsLint(req: Request, root: string): Response {
   const id = new URL(req.url).pathname.split('/').at(-2) ?? ''
   const taskId = validateTaskId(id)
-  if (!taskId) return errorResponse('taskId inválido', 400)
+  if (!taskId) return errorResponse('Invalid taskId', 400)
   const s = loadSpec(root, taskId)
-  if (!s) return errorResponse(`No existe spec para "${taskId}"`, 404)
+  if (!s) return errorResponse(`No spec for "${taskId}"`, 404)
   const result = lintSpec(s)
   return jsonResponse(result)
 }
@@ -160,7 +160,7 @@ function handleApiSpecsLint(req: Request, root: string): Response {
 function handleApiSpecsArchive(req: Request, root: string): Response {
   const id = new URL(req.url).pathname.split('/').at(-2) ?? ''
   const taskId = validateTaskId(id)
-  if (!taskId) return errorResponse('taskId inválido', 400)
+  if (!taskId) return errorResponse('Invalid taskId', 400)
   try {
     const result = archiveSpec(root, taskId)
     return jsonResponse({ ok: true, archivedPath: result.archivedPath })
@@ -175,9 +175,9 @@ function handleApiSpecsArchive(req: Request, root: string): Response {
 function handleApiSpecsDelete(req: Request, root: string): Response {
   const id = new URL(req.url).pathname.split('/').pop() ?? ''
   const taskId = validateTaskId(id)
-  if (!taskId) return errorResponse('taskId inválido', 400)
+  if (!taskId) return errorResponse('Invalid taskId', 400)
   const ok = deleteArchivedSpec(root, taskId)
-  if (!ok) return errorResponse(`No hay spec archivada para "${taskId}"`, 404)
+  if (!ok) return errorResponse(`No archived spec for "${taskId}"`, 404)
   return jsonResponse({ ok: true, taskId })
 }
 

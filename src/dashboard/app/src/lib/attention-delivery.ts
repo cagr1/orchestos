@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { AttentionEvent } from './attention-events'
 
 let audio: AudioContext | undefined
@@ -37,7 +38,7 @@ export function deliverAttention(event: AttentionEvent, sound: boolean, open: ()
   if (sound) playAttentionSound(event.type)
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
   try {
-    const notification = new Notification(event.title, { body: event.body, tag: event.threadId })
+    const notification = new Notification(event.title, { body: t(event.body), tag: event.threadId })
     notification.onclick = () => {
       window.focus()
       open()

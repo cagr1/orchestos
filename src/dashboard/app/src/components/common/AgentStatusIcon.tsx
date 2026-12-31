@@ -2,6 +2,7 @@ import { Circle, Diamond, X } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
+import { msg, t } from '../../i18n'
 
 const indicatorPriority = ['approval', 'failed', 'delegating', 'working', 'done', 'idle'] as const
 export type AgentIndicator = (typeof indicatorPriority)[number]
@@ -62,11 +63,11 @@ export function updateUnseenSessions(
 }
 
 const labels = {
-  approval: { label: 'Needs approval', tooltip: 'Approval' },
-  failed: { label: 'Failed', tooltip: 'Failed' },
-  delegating: { label: 'Delegating', tooltip: 'Delegating' },
-  working: { label: 'Working', tooltip: 'Working' },
-  done: { label: 'Done', tooltip: 'Done' },
+  approval: { label: msg('Needs approval'), tooltip: msg('Approval') },
+  failed: { label: msg('Failed'), tooltip: msg('Failed') },
+  delegating: { label: msg('Delegating'), tooltip: msg('Delegating') },
+  working: { label: msg('Working'), tooltip: msg('Working') },
+  done: { label: msg('Done'), tooltip: msg('Done') },
 }
 
 export function AgentStatusIcon({
@@ -82,8 +83,8 @@ export function AgentStatusIcon({
   if (indicator === 'idle') return <span className="relative inline-flex shrink-0">{icon}</span>
   const status = labels[indicator]
   return (
-    <Tooltip content={status.tooltip}>
-      <span className="relative inline-flex shrink-0" role="img" aria-label={status.label}>
+    <Tooltip content={t(status.tooltip)}>
+      <span className="relative inline-flex shrink-0" role="img" aria-label={t(status.label)}>
         {icon}
         {(indicator === 'working' || indicator === 'delegating') && (
           <motion.span

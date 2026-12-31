@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { readDashboardToken } from '@/lib/dashboard-token'
+import { t } from '../../i18n'
 
 /** La pestaña que maneja el agente, solo para mirar: tapa el iframe sin desmontarlo. */
 export function AgentLiveView({
@@ -78,7 +79,7 @@ export function AgentLiveView({
   return frame ? (
     <img
       src={frame}
-      alt="Agent browser"
+      alt={t('Agent browser')}
       className="absolute inset-0 h-full w-full bg-app-bg object-contain"
     />
   ) : null

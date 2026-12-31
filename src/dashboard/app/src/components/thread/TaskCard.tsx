@@ -17,6 +17,7 @@ import { roleColor, roleColorVar } from '@/lib/roleColors'
 import { taskReason } from '@/lib/taskReason'
 import { cn } from '@/lib/utils'
 import type { RunItem } from '@/types/orchestos'
+import { msg, t, tn } from '../../i18n'
 import { StatusBadge } from '../common/StatusBadge'
 import { ActivityGlyph } from './ActivityGlyph'
 import { ApprovalRequests, TaskDiff } from './ApprovalRequests'
@@ -40,14 +41,14 @@ import { formatElapsed, parseDbTime } from './thinking'
 import { useTaskLiveActivity } from './useTaskLiveActivity'
 
 const LABEL: Record<TaskCardState, string> = {
-  paused: 'Paused',
-  held: 'Ready to run',
-  queued: 'Queued',
-  running: 'Running',
-  failed: 'Failed',
-  pending: 'Pending',
-  done: 'Done',
-  unknown: 'Checking…',
+  paused: msg('Paused'),
+  held: msg('Ready to run'),
+  queued: msg('Queued'),
+  running: msg('Running'),
+  failed: msg('Failed'),
+  pending: msg('Pending'),
+  done: msg('Done'),
+  unknown: msg('Checking…'),
 }
 
 const DOT: Record<TaskCardState, string> = {
@@ -76,7 +77,9 @@ function attemptLine(report?: TaskCardReport): string | null {
   if (!report) return null
   const parts = [
     report.attempt !== undefined
-      ? `Attempt ${report.attempt}${report.maxAttempts ? `/${report.maxAttempts}` : ''}`
+      ? t('Attempt {attempt}', {
+          attempt: `${report.attempt}${report.maxAttempts ? `/${report.maxAttempts}` : ''}`,
+        })
       : null,
     report.model ?? null,
   ].filter(Boolean)
@@ -85,16 +88,16 @@ function attemptLine(report?: TaskCardReport): string | null {
 
 function earlierLine(report: TaskCardReport): string {
   const detail = report.summary ?? report.content.split('\n').find((line) => line.startsWith('> '))
-  return [LABEL[report.state], attemptLine(report), detail?.replace(/^>\s*/, '')]
+  return [t(LABEL[report.state]), attemptLine(report), detail?.replace(/^>\s*/, '')]
     .filter(Boolean)
     .join(' · ')
 }
 
 const integrityLabels: Record<string, string> = {
-  'reexport-shell': 'Re-export only',
-  'minified-line': 'Minified line',
-  'test-tamper': 'Tests weakened',
-  'check-tamper': 'Checks changed',
+  'reexport-shell': msg('Re-export only'),
+  'minified-line': msg('Minified line'),
+  'test-tamper': msg('Tests weakened'),
+  'check-tamper': msg('Checks changed'),
 }
 
 function integrityNotice(json?: string | null): string | undefined {
@@ -105,7 +108,7 @@ function integrityNotice(json?: string | null): string | undefined {
     const [first] = signals
     if (typeof first?.kind !== 'string' || typeof first.path !== 'string') return
     const extra = signals.length > 1 ? ` +${signals.length - 1}` : ''
-    return `${integrityLabels[first.kind] ?? first.kind} · ${first.path}${extra}`
+    return `${t(String(integrityLabels[first.kind] ?? first.kind))} · ${first.path}${extra}`
   } catch {
     return
   }
@@ -116,9 +119,15 @@ export function TaskRunDiff({ codes, run }: { codes?: boolean | null; run: RunIt
   return (
     <details data-task-diff>
       <summary className="cursor-pointer text-xs text-app-muted">
-        {run.fileDiffs.length} {run.fileDiffs.length === 1 ? 'file' : 'files'} +
-        {run.fileDiffs.reduce((sum, diff) => sum + (diff.additions ?? 0), 0)} −
-        {run.fileDiffs.reduce((sum, diff) => sum + (diff.deletions ?? 0), 0)} · View diff
+        {tn(
+          run.fileDiffs.length,
+          '{count} file +{added} −{removed} · View diff',
+          '{count} files +{added} −{removed} · View diff',
+          {
+            added: run.fileDiffs.reduce((sum, diff) => sum + (diff.additions ?? 0), 0),
+            removed: run.fileDiffs.reduce((sum, diff) => sum + (diff.deletions ?? 0), 0),
+          },
+        )}
       </summary>
       <div className="mt-2 space-y-3">
         {run.fileDiffs.map((diff) => (
@@ -226,10 +235,10 @@ export function TaskCard({
       : ''
   const executorNotice = last?.executor
     ? last.executor.reason === 'no-executor-role'
-      ? `No Executor role${last.model ? '' : ` · ${last.executor.ran}`}`
+      ? `${t('No Executor role')}${last.model ? '' : ` · ${last.executor.ran}`}`
       : last.executor.reason === 'no-judgment-level'
-        ? `No Judgment level${last.model ? '' : ` · ${last.executor.ran}`}`
-        : `Configured ${last.executor.configured}`
+        ? `${t('No Judgment level')}${last.model ? '' : ` · ${last.executor.ran}`}`
+        : t('Configured {model}', { model: last.executor.configured })
     : undefined
   const phase = card.state === 'running' && phases.length ? liveAgentLabel(phases) : null
   const startedMs =
@@ -238,8 +247,9 @@ export function TaskCard({
   const recent = card.state === 'running' && !!activity && now - activity.lastActivity < 10_000
   const liveLine =
     card.state === 'running'
-      ? [phaseItems ? undefined : phase?.label, activityLabel].filter(Boolean).join(' · ') ||
-        undefined
+      ? [phaseItems || !phase ? undefined : t(phase.label), activityLabel]
+          .filter(Boolean)
+          .join(' · ') || undefined
       : undefined
   const fullAccess = approvalModeNotice(last)
   const earlier = card.reports.slice(0, -1)
@@ -324,16 +334,18 @@ export function TaskCard({
   const stateLabel =
     liveLine ??
     (card.waitingFor
-      ? `${card.waitingFor.blocked ? 'Blocked by' : 'Waiting for'} ${card.waitingFor.name}`
+      ? card.waitingFor.blocked
+        ? t('Blocked by {name}', { name: card.waitingFor.name })
+        : t('Waiting for {name}', { name: card.waitingFor.name })
       : interrupted
-        ? 'Interrupted'
+        ? t('Interrupted')
         : sentence
           ? sentence
           : unreviewed
-            ? 'Done · not reviewed'
+            ? t('Done · not reviewed')
             : notes.length
-              ? `Done · ${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`
-              : LABEL[card.state])
+              ? tn(notes.length, 'Done · {count} note', 'Done · {count} notes')
+              : t(LABEL[card.state]))
   const resumable = card.state === 'failed' || card.state === 'paused'
 
   return (
@@ -353,14 +365,14 @@ export function TaskCard({
         </span>
         {fullAccess && (
           <Tooltip content={fullAccess}>
-            <span className="shrink-0 text-xs text-app-muted">Full access</span>
+            <span className="shrink-0 text-xs text-app-muted">{t('Full access')}</span>
           </Tooltip>
         )}
-        <Tooltip content="Copy">
+        <Tooltip content={t('Copy')}>
           <Button
             variant="ghost"
             size="compact"
-            aria-label="Copy"
+            aria-label={t('Copy')}
             leadingIcon={copied === 'task' ? Check : Copy}
             onClick={() => void copy('task')}
           >
@@ -369,17 +381,17 @@ export function TaskCard({
         </Tooltip>
         {card.state === 'running' && (
           <Button variant="secondary" disabled={busy} onClick={() => void stop()}>
-            Stop
+            {t('Stop')}
           </Button>
         )}
         {resumable && (
           <Button variant="primary" leadingIcon={RotateCw} disabled={busy} onClick={onRetry}>
-            {interrupted || card.state === 'paused' || card.resume ? 'Resume' : 'Retry'}
+            {interrupted || card.state === 'paused' || card.resume ? t('Resume') : t('Retry')}
           </Button>
         )}
         {resumable && card.resume && (
           <Button variant="secondary" leadingIcon={Check} disabled={busy} onClick={onApply}>
-            Apply
+            {t('Apply')}
           </Button>
         )}
       </div>
@@ -394,7 +406,7 @@ export function TaskCard({
           />
         )}
         {card.state === 'running' && (
-          <ActivityGlyph verb="Working" animate={reduced === false && recent} />
+          <ActivityGlyph verb={msg('Working') as 'Working'} animate={reduced === false && recent} />
         )}
         <AnimatePresence initial={false}>
           {(card.state === 'done' || card.state === 'failed') && (
@@ -444,7 +456,9 @@ export function TaskCard({
         className="flex flex-col gap-2 empty:hidden"
       >
         {interrupted && (
-          <p className="text-xs text-app-muted">The task runner stopped before it finished</p>
+          <p className="text-xs text-app-muted">
+            {t('The task runner stopped before it finished')}
+          </p>
         )}
         {motive && motive !== sentence && (
           <p data-task-reason className="break-words text-xs text-app-muted">
@@ -459,7 +473,7 @@ export function TaskCard({
             disabled={busy}
             onClick={() => onViewEvidence(evidenceRunId)}
           >
-            View evidence
+            {t('View evidence')}
           </Button>
         )}
         {notes.length > 0 && (
@@ -471,8 +485,14 @@ export function TaskCard({
           <div className="flex items-center gap-2 text-xs text-app-muted">
             <span>
               {last.review.sameModel
-                ? 'Reviewed by the same model'
-                : `Reviewed by ${last.review.reviewer ?? 'another agent'}${last.review.sameProvider ? ' · same provider' : ''}`}
+                ? t('Reviewed by the same model')
+                : last.review.sameProvider
+                  ? t('Reviewed by {reviewer} · same provider', {
+                      reviewer: last.review.reviewer ?? t('another agent'),
+                    })
+                  : t('Reviewed by {reviewer}', {
+                      reviewer: last.review.reviewer ?? t('another agent'),
+                    })}
             </span>
             {offerReviewer && last.review.alternative && (
               <Button
@@ -480,12 +500,12 @@ export function TaskCard({
                 size="compact"
                 onClick={() => void assignReviewer(last.review?.alternative?.id ?? '')}
               >
-                Use {last.review.alternative.label}
+                {t('Use {name}', { name: last.review.alternative.label })}
               </Button>
             )}
           </div>
         )}
-        {reviewerSet && <p className="text-xs text-app-muted">Reviewer set</p>}
+        {reviewerSet && <p className="text-xs text-app-muted">{t('Reviewer set')}</p>}
         {reviewerError && (
           <div role="alert" className="text-xs text-app-error">
             {reviewerError}
@@ -493,7 +513,11 @@ export function TaskCard({
         )}
         {uncommittedCount > 0 && (
           <p className="text-xs text-app-muted">
-            {uncommittedCount} uncommitted {uncommittedCount === 1 ? 'file' : 'files'} not included
+            {tn(
+              uncommittedCount,
+              '{count} uncommitted file not included',
+              '{count} uncommitted files not included',
+            )}
           </p>
         )}
         {error && !redundantError && (
@@ -506,7 +530,7 @@ export function TaskCard({
         {card.spend && <TaskSpend attempts={card.spend} />}
         {run?.revertedSha ? (
           <span data-task-undone className="text-xs text-app-muted">
-            Undone · {run.revertedSha.slice(0, 7)}
+            {t('Undone · {commit}', { commit: run.revertedSha.slice(0, 7) })}
           </span>
         ) : run?.commitSha ? (
           <div data-task-undo className="flex items-center gap-2 pt-1">
@@ -518,15 +542,15 @@ export function TaskCard({
                   disabled={undoBusy}
                   onClick={() => void undo()}
                 >
-                  {undoBusy ? 'Undoing…' : 'Confirm undo'}
+                  {undoBusy ? t('Undoing…') : t('Confirm undo')}
                 </Button>
                 <Button variant="ghost" disabled={undoBusy} onClick={() => setUndoConfirm(false)}>
-                  Cancel
+                  {t('Cancel')}
                 </Button>
               </>
             ) : (
               <Button variant="secondary" leadingIcon={Undo2} onClick={() => setUndoConfirm(true)}>
-                Undo
+                {t('Undo')}
               </Button>
             )}
           </div>
@@ -557,28 +581,28 @@ export function TaskCard({
         {card.state === 'held' && (
           <div className="flex items-center gap-2 pt-1">
             <Button variant="primary" leadingIcon={Check} onClick={onApprove}>
-              Approve & Run
+              {t('Approve & Run')}
             </Button>
             <Button variant="secondary" leadingIcon={X} onClick={onReject}>
-              Reject
+              {t('Reject')}
             </Button>
           </div>
         )}
         {card.state === 'pending' && (
           <div className="flex items-center gap-2 pt-1">
             <Button variant="primary" leadingIcon={Check} disabled={busy} onClick={onRetry}>
-              Run
+              {t('Run')}
             </Button>
             {dirtyFiles.length > 0 && (
               <Button variant="secondary" disabled={busy} onClick={() => onCommit?.(dirtyFiles)}>
-                Commit & Run
+                {t('Commit & Run')}
               </Button>
             )}
           </div>
         )}
       </motion.div>
       <details data-task-details>
-        <summary className="cursor-pointer text-xs text-app-muted">Details</summary>
+        <summary className="cursor-pointer text-xs text-app-muted">{t('Details')}</summary>
         <div className="mt-2 space-y-2 text-xs text-app-muted">
           {card.description && (
             <p className="whitespace-pre-wrap break-words">{card.description}</p>
@@ -603,7 +627,7 @@ export function TaskCard({
             <div data-task-diagnosis className="space-y-2">
               {diagnosis.kind && (
                 <span data-failure-kind={diagnosis.kind}>
-                  <StatusBadge status="failed" label={failureKindLabels[diagnosis.kind]} />
+                  <StatusBadge status="failed" label={t(failureKindLabels[diagnosis.kind])} />
                 </span>
               )}
               {rawCause && <p className="whitespace-pre-wrap break-words">{rawCause}</p>}
@@ -621,12 +645,12 @@ export function TaskCard({
               )}
               {diagnosis.qaReasons?.map((reason) => (
                 <p key={reason} className="whitespace-pre-wrap break-words">
-                  QA: {reason}
+                  {t('QA: {reason}', { reason })}
                 </p>
               ))}
               {diagnosis.executorReport && (
                 <div>
-                  <p>Executor report (not verified)</p>
+                  <p>{t('Executor report (not verified)')}</p>
                   <pre className="font-mono whitespace-pre-wrap break-words">
                     {diagnosis.executorReport}
                   </pre>
@@ -638,7 +662,7 @@ export function TaskCard({
           {earlier.length > 0 && (
             <ThinkingSteps defaultOpen={false} className="-mx-3" data-task-earlier>
               <ThinkingStepsHeader>
-                {earlier.length} earlier {earlier.length === 1 ? 'attempt' : 'attempts'}
+                {tn(earlier.length, '{count} earlier attempt', '{count} earlier attempts')}
               </ThinkingStepsHeader>
               <ThinkingStepsContent className="[&_span]:whitespace-pre-wrap [&_span]:break-words [&_span]:font-normal [&_span]:text-muted-foreground">
                 {earlier.map((item, idx) => (
@@ -660,7 +684,7 @@ export function TaskCard({
                 <Button
                   variant="ghost"
                   size="compact"
-                  aria-label="Copy task id"
+                  aria-label={t('Copy task id')}
                   leadingIcon={copied === 'id' ? Check : Copy}
                   onClick={() => void copy('id')}
                 >

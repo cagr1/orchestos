@@ -726,7 +726,9 @@ export class CodexAppServer {
         const reset = resetDate
           ? `${resetDate.toDateString() === new Date().toDateString() ? '' : `${resetDate.toLocaleDateString('en-US')} `}${resetDate.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })}`
           : undefined
-        const message = `Codex usage limit reached${reset ? ` — resets at ${reset}` : '.'}`
+        const message = reset
+          ? `Codex usage limit reached — resets at ${reset}`
+          : 'Codex usage limit reached.'
         for (const state of this.turns.values()) {
           const notice: CliNotice = { kind: 'quota', message, detail: JSON.stringify(limits) }
           state.lastNotice = notice

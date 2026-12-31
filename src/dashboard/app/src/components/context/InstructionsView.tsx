@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import type { InstructionFile } from '../../../../../context/instructions'
 import { saveExplorerFile } from '../../api/explorer'
 import { createInstructions, getInstructions } from '../../api/project'
+import { t } from '../../i18n'
 import { docLinks } from '../../lib/docLinks'
 import { CodeEditor } from '../dev/CodeEditor'
 import { SettingsGroup } from '../settings/primitives'
@@ -20,9 +21,9 @@ interface Edit {
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 function status(file: InstructionFile): string {
-  if (!file.exists) return 'Missing'
-  if (file.id === 'context') return 'Not sent'
-  return [...file.readers, file.truncatedForApi ? 'API: first 32 KB' : '']
+  if (!file.exists) return t('Missing')
+  if (file.id === 'context') return t('Not sent')
+  return [...file.readers, file.truncatedForApi ? t('API: first 32 KB') : '']
     .filter(Boolean)
     .join(' · ')
 }
@@ -91,7 +92,7 @@ export function InstructionsView({ projectId }: { projectId: string }) {
         {!files ? (
           !loadError && (
             <p role="status" className="text-xs text-app-muted">
-              Loading…
+              {t('Loading…')}
             </p>
           )
         ) : (
@@ -132,7 +133,7 @@ export function InstructionsView({ projectId }: { projectId: string }) {
                           setEdit({ name: file.name, draft: file.content, mtimeMs: file.mtimeMs })
                         }}
                       >
-                        {file.exists ? 'Edit' : 'Create'}
+                        {file.exists ? t('Edit') : t('Create')}
                       </Button>
                     ) : null}
                   </div>
@@ -143,13 +144,13 @@ export function InstructionsView({ projectId }: { projectId: string }) {
                           data-file-conflict
                           className="flex items-center gap-2 text-xs text-app"
                         >
-                          <span className="flex-1">Changed on disk</span>
+                          <span className="flex-1">{t('Changed on disk')}</span>
                           <Button
                             size="sm"
                             variant="tertiary"
                             onClick={() => void save(editing.conflict?.mtimeMs)}
                           >
-                            Keep mine
+                            {t('Keep mine')}
                           </Button>
                           <Button
                             size="sm"
@@ -163,7 +164,7 @@ export function InstructionsView({ projectId }: { projectId: string }) {
                               })
                             }
                           >
-                            Reload
+                            {t('Reload')}
                           </Button>
                         </div>
                       ) : null}
@@ -188,14 +189,14 @@ export function InstructionsView({ projectId }: { projectId: string }) {
                       </div>
                       <div className="flex justify-end gap-2">
                         <Button size="sm" variant="ghost" disabled={saving} onClick={close}>
-                          Cancel
+                          {t('Cancel')}
                         </Button>
                         <Button
                           size="sm"
                           disabled={saving || !!editing.conflict}
                           onClick={() => void save()}
                         >
-                          Save
+                          {t('Save')}
                         </Button>
                       </div>
                     </div>

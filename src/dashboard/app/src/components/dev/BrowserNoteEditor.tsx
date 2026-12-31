@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react'
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { t } from '../../i18n'
 import { useCapture } from './BrowserNoteChip'
 import type { StagedPick } from './browser-picks'
 import { browserComposerPlacement } from './dev-browser'
@@ -117,7 +118,7 @@ export function BrowserNoteEditor({
     <div
       ref={box}
       role="dialog"
-      aria-label="Note"
+      aria-label={t('Note')}
       data-note-editor
       style={style}
       className="absolute z-20 flex max-h-full flex-col gap-2 overflow-auto rounded-card border border-app bg-app-surface p-2 text-sm shadow-2xl focus-within:border-app-accent motion-safe:animate-in motion-safe:fade-in duration-150"
@@ -129,8 +130,8 @@ export function BrowserNoteEditor({
       </div>
       <textarea
         ref={input}
-        aria-label="Note"
-        placeholder="What to change"
+        aria-label={t('Note')}
+        placeholder={t('What to change')}
         rows={2}
         value={value}
         className="shrink-0 resize-none bg-transparent px-1 text-app outline-none placeholder:text-app-muted"
@@ -154,7 +155,7 @@ export function BrowserNoteEditor({
       />
       <button
         type="button"
-        aria-label="Save"
+        aria-label={t('Save')}
         className="grid size-7 shrink-0 place-items-center self-end rounded-control bg-app-accent text-white hover:opacity-90"
         onClick={onSave}
       >

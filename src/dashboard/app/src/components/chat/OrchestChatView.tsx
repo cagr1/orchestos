@@ -23,6 +23,7 @@ import { useConfigRevision } from '../../hooks/useConfigRevision'
 import { useStickToBottom } from '../../hooks/useStickToBottom'
 import { useStopChatTurn } from '../../hooks/useStopChatTurn'
 import type { useUserProfile } from '../../hooks/useUserProfile'
+import { getLanguage, t } from '../../i18n'
 import { writeComposerDraft } from '../../lib/composer-drafts'
 import type { ChatAttachment, ChatThread, SessionStatus, TaskItem } from '../../types/orchestos'
 import { AgentComposer, type CliId } from '../common/AgentComposer'
@@ -57,7 +58,6 @@ import { RememberDialog } from './RememberDialog'
 interface OrchestChatViewProps {
   profile?: ReturnType<typeof useUserProfile>
   mode?: 'chat' | 'dev'
-  language?: 'en' | 'es'
   tasks?: TaskItem[]
   approvals?: Record<string, PendingApproval[]>
   thread?: ChatThread
@@ -91,7 +91,6 @@ const prefersReducedMotion = () =>
 export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
   profile,
   mode = 'chat',
-  language = 'en',
   thread,
   tasks = [],
   approvals = {},
@@ -457,17 +456,17 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
           >
             <div ref={contentRef}>
               {messages.length === 0 ? (
-                <ThreadEmpty title={projectName || 'Chat'}>
+                <ThreadEmpty title={projectName || t('Chat')}>
                   {profile?.codes === null && (
                     <div className="mt-4 rounded-card border border-app bg-app-surface p-4 space-y-3">
-                      <p className="text-sm font-medium text-app">Do you write code?</p>
+                      <p className="text-sm font-medium text-app">{t('Do you write code?')}</p>
                       <div className="flex flex-wrap gap-2">
                         <Button
                           size="compact"
                           disabled={profile.saving}
                           onClick={() => void profile.save(true)}
                         >
-                          I write code
+                          {t('I write code')}
                         </Button>
                         <Button
                           size="compact"
@@ -475,7 +474,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                           disabled={profile.saving}
                           onClick={() => void profile.save(false)}
                         >
-                          I don't write code
+                          {t("I don't write code")}
                         </Button>
                       </div>
                     </div>
@@ -509,12 +508,12 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                             className="max-w-2xl select-text"
                             actions={
                               <>
-                                <Tooltip content="Copy">
+                                <Tooltip content={t('Copy')}>
                                   <button
                                     type="button"
                                     onClick={() => void copyMessage(msg.id, msg.content)}
                                     className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
-                                    aria-label="Copy"
+                                    aria-label={t('Copy')}
                                   >
                                     <IconSwap
                                       active={copiedMessageId === msg.id}
@@ -537,14 +536,14 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                                     }
                                     className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
                                   >
-                                    Edit
+                                    {t('Edit')}
                                   </button>
                                 )}
                                 {thread?.projectId && projectExists && (
-                                  <Tooltip content="Remember">
+                                  <Tooltip content={t('Remember')}>
                                     <button
                                       type="button"
-                                      aria-label="Remember"
+                                      aria-label={t('Remember')}
                                       className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
                                       onClick={() =>
                                         setRememberMessage({
@@ -634,12 +633,12 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                           actions={
                             <>
                               {visibleAnswer && (
-                                <Tooltip content="Copy">
+                                <Tooltip content={t('Copy')}>
                                   <button
                                     type="button"
                                     onClick={() => void copyMessage(msg.id, copyText)}
                                     className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
-                                    aria-label="Copy"
+                                    aria-label={t('Copy')}
                                   >
                                     <IconSwap
                                       active={copiedMessageId === msg.id}
@@ -650,10 +649,10 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                                 </Tooltip>
                               )}
                               {thread?.projectId && projectExists && (
-                                <Tooltip content="Remember">
+                                <Tooltip content={t('Remember')}>
                                   <button
                                     type="button"
-                                    aria-label="Remember"
+                                    aria-label={t('Remember')}
                                     className="p-1 rounded-control text-app-muted hover:text-app transition-colors"
                                     onClick={() =>
                                       setRememberMessage({
@@ -707,7 +706,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                                   <div className="min-w-0">
                                     <div className="text-sm text-app truncate">{file.name}</div>
                                     <div className="text-xs text-app-muted">
-                                      {file.size.toLocaleString()} B
+                                      {file.size.toLocaleString(getLanguage())} B
                                     </div>
                                   </div>
                                   <Button
@@ -726,7 +725,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                                       })
                                     }}
                                   >
-                                    Download
+                                    {t('Download')}
                                   </Button>
                                 </div>
                               ))}
@@ -734,7 +733,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                           )}
                           {onOpenDev && turnOffersOpenDev(msg.steps) && (
                             <Button size="compact" variant="secondary" onClick={onOpenDev}>
-                              Open in Dev
+                              {t('Open in Dev')}
                             </Button>
                           )}
                           {msg.changes && msg.turnId && thread && (
@@ -861,7 +860,7 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
                 {sendError}
                 {sendNotice?.detail && (
                   <details className="mt-2 text-muted-foreground">
-                    <summary className="cursor-pointer text-xs">Details</summary>
+                    <summary className="cursor-pointer text-xs">{t('Details')}</summary>
                     <pre className="whitespace-pre-wrap break-words text-xs">
                       {sendNotice.detail}
                     </pre>
@@ -892,7 +891,6 @@ export const OrchestChatView: React.FC<OrchestChatViewProps> = ({
             <div className="max-w-3xl lg:max-w-4xl mx-auto">
               <AgentComposer
                 mode={mode}
-                language={language}
                 onSendMessage={handleSendFromComposer}
                 hasProject={!!thread?.projectId}
                 projectId={thread?.projectId ?? undefined}

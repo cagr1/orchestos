@@ -1,3 +1,4 @@
+import { serverError } from '../i18n/server-messages'
 export interface PlanDocResponse {
   exists: boolean
   markdown: string
@@ -12,8 +13,6 @@ export async function getPlanDoc(projectId: string): Promise<PlanDocResponse> {
     | { error?: string }
     | null
   if (!response.ok)
-    throw new Error(
-      (body as { error?: string } | null)?.error ?? `Request failed (${response.status})`,
-    )
+    throw new Error(serverError((body as { error?: string } | null)?.error, response.status))
   return body as PlanDocResponse
 }

@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 export interface AgentActivity {
   lastActivity: number
   openCommands: number
@@ -20,7 +21,9 @@ export function agentActivityLabel(
   now: number,
 ): string | undefined {
   if (!activity) return undefined
-  if (activity.openCommands > 0) return 'Command running'
+  if (activity.openCommands > 0) return t('Command running')
   const seconds = Math.max(0, Math.floor((now - activity.lastActivity) / 1000))
-  return `No activity · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+  return t('No activity · {time}', {
+    time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
+  })
 }

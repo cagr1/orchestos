@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { getTimeline, listSessions } from '../api/chat'
 import type { PendingApproval } from '../api/runs'
+import { msg } from '../i18n'
 import { deliverAttention } from '../lib/attention-delivery'
 import { type AttentionSnapshot, detectAttentionEvents } from '../lib/attention-events'
 import { mergeAttentionThreads } from '../lib/attention-threads'
@@ -149,7 +150,8 @@ export function useAttentionNotifications(input: Input) {
         if (event.type === 'turnFinished' && !event.key.includes(':task:')) {
           const timeline = await getTimeline(thread.id, thread.projectId).catch(() => null)
           const lastTurn = timeline?.turns.at(-1)
-          if (lastTurn?.error || lastTurn?.status === 'failed') event.body = 'Failed'
+          if (lastTurn?.error || lastTurn?.status === 'failed')
+            event.body = msg('Failed') as 'Failed'
         }
         if (!document.hidden && document.hasFocus()) return
         deliverAttention(event, settings.sound, () => latest.current.onOpen(thread))

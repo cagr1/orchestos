@@ -6,6 +6,8 @@ import {
   type StorageResponse,
   saveStorageRetention,
 } from '../../api/storage'
+import { t, tn } from '../../i18n'
+import { serverText } from '../../i18n/server-messages'
 import { ConfirmDialog } from '../common/ConfirmDialog'
 import { Button } from '../ui/button'
 import {
@@ -69,7 +71,7 @@ export function StorageSettings() {
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted)
-          setError(error instanceof Error ? error.message : 'Storage scan failed')
+          setError(error instanceof Error ? error.message : t('Storage scan failed'))
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
@@ -101,9 +103,12 @@ export function StorageSettings() {
     ) ?? []
   const selectedBytes = rows.reduce((sum, row) => sum + row.bytes, 0)
   const status = cleanup
-    ? `Freed ${formatStorageBytes(cleanup.freedBytes)}${cleanup.skipped > 0 ? ` · ${cleanup.skipped} in use` : ''}`
+    ? `${t('Freed {size}', { size: formatStorageBytes(cleanup.freedBytes) })}${cleanup.skipped > 0 ? ` · ${t('{count} in use', { count: cleanup.skipped })}` : ''}`
     : data
-      ? `${formatStorageBytes(data.totalBytes)} · ${formatStorageBytes(data.reclaimableBytes)} reclaimable`
+      ? t('{total} · {reclaimable} reclaimable', {
+          total: formatStorageBytes(data.totalBytes),
+          reclaimable: formatStorageBytes(data.reclaimableBytes),
+        })
       : undefined
   const saveRetention = (days: number) => {
     setEnableDays(null)
@@ -116,7 +121,7 @@ export function StorageSettings() {
         ),
       )
       .catch((error: unknown) =>
-        setError(error instanceof Error ? error.message : 'Retention save failed'),
+        setError(error instanceof Error ? error.message : t('Retention save failed')),
       )
       .finally(() => setBusy(false))
   }
@@ -133,7 +138,7 @@ export function StorageSettings() {
       setConfirm(null)
       setRevision((value) => value + 1)
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Storage cleanup failed')
+      setError(error instanceof Error ? error.message : t('Storage cleanup failed'))
     } finally {
       setBusy(false)
     }
@@ -141,7 +146,7 @@ export function StorageSettings() {
   return (
     <SettingsPage
       wide
-      title="Storage"
+      title={t('Storage')}
       status={
         <span role="status" className="text-xs text-app-muted tabular-nums">
           {status}
@@ -150,7 +155,7 @@ export function StorageSettings() {
       actions={
         !loading && rows.length > 0 ? (
           <Button ref={freeRef} disabled={busy} onClick={() => setConfirm(rows)}>
-            Delete {formatStorageBytes(selectedBytes)}…
+            {t('Delete {size}…', { size: formatStorageBytes(selectedBytes) })}
           </Button>
         ) : undefined
       }
@@ -166,7 +171,7 @@ export function StorageSettings() {
               size="compact"
               onClick={() => setRevision((value) => value + 1)}
             >
-              Try again
+              {t('Try again')}
             </Button>
           )}
         </div>
@@ -174,7 +179,7 @@ export function StorageSettings() {
       {loading ? (
         <div
           role="status"
-          aria-label="Loading storage"
+          aria-label={t('Loading storage')}
           className="grid grid-cols-2 gap-3 xl:grid-cols-5 motion-safe:animate-pulse"
         >
           {['codex', 'claude', 'opencode', 'orchestos'].map((key) => (
@@ -223,12 +228,16 @@ export function StorageSettings() {
                     <span>
                       {tool.label} · {formatStorageBytes(tool.bytes)}
                     </span>
-                    {tool.categories.some((row) => row.reclaimable) && <span>Delete</span>}
+                    {tool.categories.some((row) => row.reclaimable) && <span>{t('Delete')}</span>}
                   </span>
                 }
               >
                 {tool.categories.map((row) => (
-                  <SettingsRow key={row.id} label={row.label} description={row.note}>
+                  <SettingsRow
+                    key={row.id}
+                    label={serverText(row.label)}
+                    description={row.note && serverText(row.note)}
+                  >
                     <span className="text-xs text-app-muted tabular-nums">
                       {formatStorageBytes(row.bytes)}
                     </span>
@@ -237,7 +246,10 @@ export function StorageSettings() {
                         <input
                           type="checkbox"
                           className="size-4 cursor-pointer accent-[var(--app-primary)] [color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]"
-                          aria-label={`Delete ${tool.label} ${row.label}`}
+                          aria-label={t('Delete {tool} {category}', {
+                            tool: tool.label,
+                            category: row.label,
+                          })}
                           checked={selected?.has(row.id) ?? false}
                           disabled={busy}
                           onChange={(event) => {
@@ -256,12 +268,12 @@ export function StorageSettings() {
                 ))}
               </SettingsGroup>
             ))}
-            <SettingsGroup title="Sessions">
-              <SettingsRow label="Older than">
+            <SettingsGroup title={t('Sessions')}>
+              <SettingsRow label={t('Older than')}>
                 <SettingsSegmented
                   value={age}
                   options={ages}
-                  ariaLabel="Older than"
+                  ariaLabel={t('Older than')}
                   onChange={(value) => {
                     if (!busy) {
                       setCleanup(null)
@@ -273,15 +285,17 @@ export function StorageSettings() {
               <SettingsRow
                 label={
                   <SettingsTooltipLabel
-                    label="Auto-clean"
-                    content="Deletes Codex, Claude Code and OrchestOS chat sessions older than the age you pick, daily."
+                    label={t('Auto-clean')}
+                    content={t(
+                      'Deletes Codex, Claude Code and OrchestOS chat sessions older than the age you pick, daily.',
+                    )}
                   />
                 }
               >
                 <SettingsSegmented
                   value={String(data.retentionDays)}
-                  options={[{ value: '0', label: 'Off' }, ...ages]}
-                  ariaLabel="Auto-clean"
+                  options={[{ value: '0', label: t('Off') }, ...ages]}
+                  ariaLabel={t('Auto-clean')}
                   onChange={(value) => {
                     if (busy) return
                     const days = Number(value)
@@ -307,7 +321,7 @@ export function StorageSettings() {
         >
           <div className="w-full max-w-md rounded-card bg-app-surface border border-app/40 p-5 shadow-2xl space-y-4 text-xs">
             <div id="storage-confirm-title" className="text-app font-bold text-sm">
-              Delete from this computer
+              {t('Delete from this computer')}
             </div>
             <ul className="space-y-2 text-app-muted">
               {confirm.map((row) => (
@@ -317,12 +331,12 @@ export function StorageSettings() {
                       tool.categories.some((category) => category.id === row.id),
                     )?.label
                   }{' '}
-                  {row.label} — {formatStorageBytes(row.bytes)} — {row.files}{' '}
-                  {row.files === 1 ? 'file' : 'files'}
+                  {serverText(row.label)} — {formatStorageBytes(row.bytes)} —{' '}
+                  {tn(row.files, '{count} file', '{count} files')}
                 </li>
               ))}
             </ul>
-            <p className="text-app-muted">Memory, sign-ins, settings and databases stay.</p>
+            <p className="text-app-muted">{t('Memory, sign-ins, settings and databases stay.')}</p>
             {error && (
               <p role="alert" className="text-xs text-app-error">
                 {error}
@@ -335,7 +349,7 @@ export function StorageSettings() {
                 disabled={busy}
                 onClick={() => setConfirm(null)}
               >
-                Cancel
+                {t('Cancel')}
               </Button>
               <button
                 type="button"
@@ -343,7 +357,7 @@ export function StorageSettings() {
                 onClick={() => void remove()}
                 className="px-3 py-1.5 rounded-control bg-rose-600 hover:bg-rose-500 text-white font-bold"
               >
-                Delete
+                {t('Delete')}
               </button>
             </div>
           </div>
@@ -351,9 +365,12 @@ export function StorageSettings() {
       )}
       {enableDays !== null && (
         <ConfirmDialog
-          title={`Auto-clean after ${enableDays} days`}
-          body={`Codex, Claude Code and OrchestOS chat sessions older than ${enableDays} days are deleted from this computer, daily.`}
-          confirmLabel="Auto-clean"
+          title={t('Auto-clean after {enableDays} days', { enableDays })}
+          body={t(
+            'Codex, Claude Code and OrchestOS chat sessions older than {days} days are deleted from this computer, daily.',
+            { days: enableDays },
+          )}
+          confirmLabel={t('Auto-clean')}
           dontAsk={false}
           onCancel={() => setEnableDays(null)}
           onConfirm={() => saveRetention(enableDays)}

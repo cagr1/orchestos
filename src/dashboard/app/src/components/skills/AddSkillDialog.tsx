@@ -2,6 +2,7 @@ import type React from 'react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { FoundSkillRow } from '../../api/projectTabs'
+import { t } from '../../i18n'
 
 export interface AddSkillDialogProps {
   onFind: (url: string) => Promise<FoundSkillRow[]>
@@ -38,7 +39,7 @@ export const AddSkillDialog: React.FC<AddSkillDialogProps> = ({
       const skills = await onFind(url)
       const [only] = skills
       if (!only || skills.length > 1) setFound(skills)
-      else if (only.installed) setError(`${only.name} is already added`)
+      else if (only.installed) setError(t('{name} is already added', { name: only.name }))
       else await add([only.path])
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error))
@@ -51,21 +52,21 @@ export const AddSkillDialog: React.FC<AddSkillDialogProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Add skill"
+      aria-label={t('Add skill')}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
     >
       <form
         className="w-full max-w-md space-y-4 rounded-card border border-app bg-app-surface p-5 text-xs shadow-2xl"
         onSubmit={submit}
       >
-        <h2 className="text-sm font-semibold text-app">Add skill</h2>
+        <h2 className="text-sm font-semibold text-app">{t('Add skill')}</h2>
         <label className="block space-y-2 text-app-muted">
-          <span>Link</span>
+          <span>{t('Link')}</span>
           <input
             required
             type="text"
             value={url}
-            placeholder="https://github.com/owner/repo"
+            placeholder={'https://github.com/owner/repo'}
             disabled={busy !== null}
             onChange={(event) => {
               setUrl(event.target.value)
@@ -100,7 +101,7 @@ export const AddSkillDialog: React.FC<AddSkillDialogProps> = ({
                       {skill.description}
                     </span>
                   </span>
-                  {skill.installed && <span className="text-app-muted">Added</span>}
+                  {skill.installed && <span className="text-app-muted">{t('Added')}</span>}
                 </label>
               </li>
             ))}
@@ -119,7 +120,7 @@ export const AddSkillDialog: React.FC<AddSkillDialogProps> = ({
             disabled={busy !== null}
             onClick={onClose}
           >
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button
             type="submit"
@@ -127,14 +128,14 @@ export const AddSkillDialog: React.FC<AddSkillDialogProps> = ({
             disabled={busy !== null || (found !== null && !chosen.length)}
           >
             {busy === 'finding'
-              ? 'Finding…'
+              ? t('Finding…')
               : busy === 'adding'
-                ? 'Adding…'
+                ? t('Adding…')
                 : found
                   ? chosen.length
-                    ? `Add ${chosen.length}`
-                    : 'Add'
-                  : 'Find'}
+                    ? t('Add {count}', { count: chosen.length })
+                    : t('Add')
+                  : t('Find')}
           </Button>
         </div>
       </form>
