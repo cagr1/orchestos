@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { isMap, parse, parseDocument } from 'yaml'
 import { loadOrcheConfig } from '../../config/load.ts'
 import { orchestosDir } from '../../config/orchestos-home.ts'
 import type { CustomCliConfig } from '../../config/schema.ts'
+import { listProjects } from '../../db/projects.ts'
 import { whichCli } from '../../run/executors/cli-discovery.ts'
 import {
   configuredClis,
@@ -12,7 +13,7 @@ import {
 } from '../../run/executors/cli-registry.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
 
-function hiddenClis(): string[] {
+export function hiddenClis(): string[] {
   try {
     const value = parse(readFileSync(join(orchestosDir(), 'config.yaml'), 'utf8'))?.hiddenClis
     return Array.isArray(value) && value.every((id) => typeof id === 'string') ? value : []
@@ -25,6 +26,26 @@ export function handleApiClisGet(): Response {
   return jsonResponse({
     hiddenClis: hiddenClis(),
     clis: configuredClis().map((cli) => ({ ...cli, installed: whichCli(cli.command) !== null })),
+  })
+}
+
+/** Where the given CLIs are assigned, as "project (roles, task rule)", across every registered project. */
+function cliUses(ids: Set<string>, root: string): string[] {
+  const names = new Map([
+    [root, basename(root)],
+    ...listProjects().map((project): [string, string] => [
+      project.path,
+      project.display_name || basename(project.path),
+    ]),
+  ])
+  return [...names].flatMap(([path, name]) => {
+    if (!existsSync(path)) return []
+    const config = loadOrcheConfig(path)
+    const where = Object.entries(config.roles)
+      .filter(([, assignment]) => assignment && ids.has(assignment.agent))
+      .map(([role]) => role)
+    if (config.taskAgentRules?.some((rule) => ids.has(rule.agent))) where.push('task rule')
+    return where.length ? [`${name} (${where.join(', ')})`] : []
   })
 }
 
@@ -56,12 +77,10 @@ export async function handleApiClisSet(req: Request, root = process.cwd()): Prom
   const clis = entries as CustomCliConfig[]
   const kept = new Set(clis.map((cli) => cli.id))
   const removed = configuredClis().filter((cli) => !kept.has(cli.id))
-  const config = loadOrcheConfig(root)
-  for (const cli of removed) {
-    if (config.roles.executor?.agent === cli.id)
-      return errorResponse('Está asignado como Ejecutor: cambia el Ejecutor antes de quitarlo', 400)
-    if (config.taskAgentRules?.some((rule) => rule.agent === cli.id))
-      return errorResponse('Está asignado en una regla: cambia la regla antes de quitarlo', 400)
+  if (removed.length) {
+    const uses = cliUses(new Set(removed.map((cli) => cli.id)), root)
+    if (uses.length)
+      return errorResponse(`Still used in ${uses.join('; ')}. Change it before removing.`, 400)
   }
   const directory = orchestosDir()
   const path = join(directory, 'config.yaml')

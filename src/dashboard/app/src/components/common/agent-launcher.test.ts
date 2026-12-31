@@ -92,3 +92,9 @@ test('disabled row markup identifies unavailable agents and uses only theme toke
   )
   expect(setup).toContain('Setup required')
 })
+
+test('PUL.14 — a CLI turned off in the picker is left out of the launcher', () => {
+  const catalogs: CliModelCatalog[] = [{ id: 'custom', models: [], efforts: [], hidden: true }]
+  expect(buildLaunchOptions(modes, catalogs).map((option) => option.id)).not.toContain('custom')
+  expect(buildLaunchOptions(modes, []).map((option) => option.id)).toContain('custom')
+})

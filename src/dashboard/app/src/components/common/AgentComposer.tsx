@@ -665,7 +665,12 @@ export const AgentComposer: React.FC<AgentComposerProps> = ({
       if (disposed) return
       localModelIds.current = localModels.map((model) => model.id).join('\n')
       const detected: CliConfig[] = cliCatalogs
-        .filter((catalog) => catalog.chat && catalog.installed)
+        .filter(
+          (catalog) =>
+            catalog.chat &&
+            catalog.installed &&
+            (!catalog.hidden || catalog.id === (lockedCli ?? defaultCli)),
+        )
         .map((catalog) => ({
           id: catalog.id,
           name: cliDisplayName(catalog.id, catalog.label),

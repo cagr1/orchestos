@@ -1,4 +1,6 @@
 export interface SettingsKeyInfo {
+  /** The key comes from the process environment, which wins over the saved file. */
+  env?: boolean
   set: boolean
   masked: string
 }
@@ -39,8 +41,8 @@ export interface HealthResponse {
     retryCount: number
     status: 'failed' | 'failed_permanent' | 'paused'
   }>
-  pendingApproval: { unverifiedInstincts: number; draftSpecs: number }
-  costLast7d: number
+  pendingApproval: { unverifiedInstincts: number; draftSpecs: number | null }
+  costLast7d: number | null
   costLast7dPartial: boolean
   recentLearnings: Array<{ id: string; trigger: string; action: string; createdAt: string }>
   attentionCount: number
@@ -197,7 +199,7 @@ export function mapSettingsKeys(response: SettingsResponse) {
     openrouter: response.OPENROUTER_API_KEY ?? { set: false, masked: '' },
     anthropic: response.ANTHROPIC_API_KEY ?? { set: false, masked: '' },
     openai: response.OPENAI_API_KEY ?? { set: false, masked: '' },
-    ollama: response._ollama ?? { set: false, masked: '' },
+    ollama: { set: response._ollama?.set ?? false, masked: response._ollamaUrl?.masked ?? '' },
   }
 }
 

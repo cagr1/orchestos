@@ -6,8 +6,15 @@ import {
   type StorageResponse,
   saveStorageRetention,
 } from '../../api/storage'
+import { ConfirmDialog } from '../common/ConfirmDialog'
 import { Button } from '../ui/button'
-import { SettingsGroup, SettingsPage, SettingsRow, SettingsSegmented } from './primitives'
+import {
+  SettingsGroup,
+  SettingsPage,
+  SettingsRow,
+  SettingsSegmented,
+  SettingsTooltipLabel,
+} from './primitives'
 
 export function formatStorageBytes(bytes: number): string {
   if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`
@@ -37,6 +44,7 @@ export function StorageSettings() {
   const [confirm, setConfirm] = useState<StorageCategory[] | null>(null)
   const [cleanup, setCleanup] = useState<Awaited<ReturnType<typeof cleanStorage>> | null>(null)
   const [revision, setRevision] = useState(0)
+  const [enableDays, setEnableDays] = useState<number | null>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
   const freeRef = useRef<HTMLButtonElement>(null)
@@ -97,6 +105,21 @@ export function StorageSettings() {
     : data
       ? `${formatStorageBytes(data.totalBytes)} · ${formatStorageBytes(data.reclaimableBytes)} reclaimable`
       : undefined
+  const saveRetention = (days: number) => {
+    setEnableDays(null)
+    setBusy(true)
+    setError(null)
+    saveStorageRetention(days)
+      .then((result) =>
+        setData((current) =>
+          current ? { ...current, retentionDays: result.retentionDays } : current,
+        ),
+      )
+      .catch((error: unknown) =>
+        setError(error instanceof Error ? error.message : 'Retention save failed'),
+      )
+      .finally(() => setBusy(false))
+  }
   const remove = async () => {
     if (!confirm) return
     setBusy(true)
@@ -247,25 +270,26 @@ export function StorageSettings() {
                   }}
                 />
               </SettingsRow>
-              <SettingsRow label="Auto-clean">
+              <SettingsRow
+                label={
+                  <SettingsTooltipLabel
+                    label="Auto-clean"
+                    content="Deletes Codex, Claude Code and OrchestOS chat sessions older than the age you pick, daily."
+                  />
+                }
+              >
                 <SettingsSegmented
                   value={String(data.retentionDays)}
                   options={[{ value: '0', label: 'Off' }, ...ages]}
                   ariaLabel="Auto-clean"
                   onChange={(value) => {
                     if (busy) return
-                    setBusy(true)
-                    setError(null)
-                    saveStorageRetention(Number(value))
-                      .then((result) =>
-                        setData((current) =>
-                          current ? { ...current, retentionDays: result.retentionDays } : current,
-                        ),
-                      )
-                      .catch((error: unknown) =>
-                        setError(error instanceof Error ? error.message : 'Retention save failed'),
-                      )
-                      .finally(() => setBusy(false))
+                    const days = Number(value)
+                    // A shorter age deletes more, like turning it on.
+                    const deletesMore =
+                      days > 0 && (data.retentionDays === 0 || days < data.retentionDays)
+                    if (deletesMore) setEnableDays(days)
+                    else saveRetention(days)
                   }}
                 />
               </SettingsRow>
@@ -324,6 +348,16 @@ export function StorageSettings() {
             </div>
           </div>
         </div>
+      )}
+      {enableDays !== null && (
+        <ConfirmDialog
+          title={`Auto-clean after ${enableDays} days`}
+          body={`Codex, Claude Code and OrchestOS chat sessions older than ${enableDays} days are deleted from this computer, daily.`}
+          confirmLabel="Auto-clean"
+          dontAsk={false}
+          onCancel={() => setEnableDays(null)}
+          onConfirm={() => saveRetention(enableDays)}
+        />
       )}
     </SettingsPage>
   )

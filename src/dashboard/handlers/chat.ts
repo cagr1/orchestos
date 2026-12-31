@@ -185,6 +185,7 @@ import {
   unregisterChatTurn,
   waitForChatWork,
 } from './chat-turn-registry.ts'
+import { hiddenClis } from './clis.ts'
 import { classifyTaskProposal, dropIgnoredOutputs } from './project.ts'
 import { createTaskRecord, launchTask, spawnTaskRun } from './tasks.ts'
 import { grantVerification, offersCheckResult, offersVerification } from './verification.ts'
@@ -494,7 +495,8 @@ export async function readOpenRouterChatModels(
   }
   const apiKey = (() => {
     try {
-      return readEnv().OPENROUTER_API_KEY || process.env.OPENROUTER_API_KEY || ''
+      // Same order as the API clients and Settings: the environment wins.
+      return process.env.OPENROUTER_API_KEY || readEnv().OPENROUTER_API_KEY || ''
     } catch {
       return ''
     }
@@ -558,10 +560,17 @@ export async function handleApiChatCliModels(
     (deps.catalogs ?? readCliModelCatalogsCached)(),
     (deps.health ?? readCliHealth)(),
   ])
+  const hidden = new Set(hiddenClis())
   return jsonResponse(
     catalogs.map((catalog) => {
       const state = health.find((cli) => cli.id === catalog.id)
-      return { ...catalog, auth: state?.auth ?? 'unknown', functional: state?.functional ?? false }
+      // Marked, not removed: a chat already on a hidden CLI still needs its models.
+      return {
+        ...catalog,
+        auth: state?.auth ?? 'unknown',
+        functional: state?.functional ?? false,
+        hidden: hidden.has(catalog.id),
+      }
     }),
   )
 }

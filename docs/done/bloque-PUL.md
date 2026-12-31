@@ -99,3 +99,11 @@
   Revisión de gpt-6.2-sol: cuatro hallazgos, los cuatro corregidos; además, abrir otra fila ya no borra un borrador sin guardar. Un `AGENTS.md` vacío sigue dejando paso a `CLAUDE.md` en la API, a propósito.
   — `docs/done/evidence/PUL.13-live.json`
   Ejecutado por: claude-sonnet-5-6 y claude-opus-5-6 · Spec: docs/specs/PUL.13.md
+
+- [x] **PUL.14 — Los ajustes que ya hay dicen lo que hacen.** Auditados 116 controles contra el código; corregidos 17. La URL de Ollama se usa de verdad; "In model picker" también quita el CLI del chat; Auto-clean pide confirmación y dice qué
+  borra, también al acortar el plazo; quitar un CLI revisa todos los proyectos; un fallo de carga muestra error y "Retry", no ajustes vacíos; Health pone "—" si no tiene el dato; la clave del entorno se ve como tal. Tooltips en Base branch y
+  "Do you write code?"; Model routing nombra el proyecto. El buscador encuentra dictado, cierre de pestaña y atajos.
+  Gate en vivo: navegador real, oscuro y claro. settings-controls (nuevo) 41/41, composer-picker 11/11, model-routing 24/24. Ajustes, almacenamiento y reset simulados en el flujo; sin probar contra un Ollama real en otra URL.
+  Revisión de gpt-6.2-sol: seis hallazgos; corregidos, salvo que "$0.00" sin ejecuciones se deja porque es cierto. Language queda en PUL.14.1.
+  — `docs/done/evidence/PUL.14-live.json`
+  Ejecutado por: claude-sonnet-5-6 y claude-opus-5-6 · Spec: docs/specs/PUL.14.md

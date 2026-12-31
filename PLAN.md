@@ -22,8 +22,8 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)
 
-  PUL.14 y PUL.15 nacen de la revisión de Carlos del 12-30. Informe con evidencia: `docs/specs/PUL-informe-ui.md`.
-- [ ] **PUL.14 — Los ajustes que ya hay dicen lo que hacen.** Base branch explica su efecto; Language traduce toda la interfaz o se quita; revisar cada control contra su código.
+  PUL.14.1 y PUL.15 nacen de la revisión de Carlos del 12-30. Informe con evidencia: `docs/specs/PUL-informe-ui.md`.
+- [ ] **PUL.14.1 — Language: quitarlo o traducir toda la interfaz.** Espera la decisión de Carlos; recomendado quitarlo: solo cambia trozos de pantalla y no llega a los agentes, que responden en el idioma del mensaje.
 - [ ] **PUL.15 — Ajustes que faltan frente a Orca y T3.** Por secciones según la tabla del informe, empezando por General. Ninguno entra sin efecto comprobado.
 
 - [ ] **CUPO.1 — Una tarea no gasta el cupo en repetir lo mismo.** ("no puede volver a pasar nunca más") Una tarea de fotos gastó 64 puntos de Codex en 7 intentos;

@@ -489,7 +489,7 @@ export interface HealthBlockedTask {
 
 export interface HealthPendingApproval {
   unverifiedInstincts: number // instincts where verified=false
-  draftSpecs: number // specs where status='draft'
+  draftSpecs: number | null // specs where status='draft'; null when unreadable
 }
 
 export interface HealthRecentLearning {
@@ -509,7 +509,7 @@ export interface HealthResponse {
   /** Section 3 — items waiting for human approval */
   pendingApproval: HealthPendingApproval
   /** Section 4 — sum of run costs over the last 7 days (USD) */
-  costLast7d: number
+  costLast7d: number | null
   costLast7dPartial: boolean
   /** Section 5 — last 3 auto-learned instincts that were approved */
   recentLearnings: HealthRecentLearning[]

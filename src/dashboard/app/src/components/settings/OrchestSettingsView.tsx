@@ -965,7 +965,12 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   }
 
   // API Keys state
-  const [apiKeys, setApiKeys] = useState({
+  type KeyState = { set: boolean; masked: string; newKey: string; env?: boolean }
+  const [apiKeys, setApiKeys] = useState<
+    Record<'openrouter' | 'anthropic' | 'openai', KeyState> & {
+      ollama: { set: boolean; masked: string }
+    }
+  >({
     openrouter: { set: false, masked: '', newKey: '' },
     anthropic: { set: false, masked: '', newKey: '' },
     openai: { set: false, masked: '', newKey: '' },
@@ -984,7 +989,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         setHealth(next)
       }
     } catch (error) {
-      setSettingsError(error instanceof Error ? error.message : String(error))
+      showToast(error instanceof Error ? error.message : String(error), 'error')
     }
   }
   const [localProvider, setLocalProvider] = useState<LocalProviderResponse | null>(null)
@@ -1012,6 +1017,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   const [config, setConfig] = useState<ConfigResponse | null>(null)
   const [settingsLoading, setSettingsLoading] = useState(true)
   const [settingsError, setSettingsError] = useState<string | null>(null)
+  const [settingsReload, setSettingsReload] = useState(0)
   const [ollamaHost, setOllamaHost] = useState('')
 
   // Model Routing state
@@ -1059,8 +1065,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         return
       }
       await refreshProviders()
-      const catalog = await fetch('/api/models/catalog').then((response) => response.json())
-      setRoutingCatalog(catalog.agents ?? [])
+      const response = await fetch('/api/models/catalog')
+      if (response.ok) setRoutingCatalog((await response.json()).agents ?? [])
     } catch (error) {
       setProviderUpdateErrors((current) => ({ ...current, [id]: String(error) }))
     } finally {
@@ -1126,17 +1132,29 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   const [, commitText] = useState(0)
   const reduceActivityMotion = usePrefersReducedMotion()
   const validRule = (rule: RoutingRule) => validRoutingRule(rule, routingRoles.executor?.agent)
+  /** Why a custom CLI draft is not saved, by field. */
+  const cliProblems = (cli: CliDraft, index: number) => {
+    const problems: Partial<Record<'label' | 'id' | 'command', string>> = {}
+    const es = language === 'es'
+    if (!cli.label.trim()) problems.label = es ? 'Falta el nombre' : 'Name required'
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(cli.id))
+      problems.id = es ? 'Usa a-z, 0-9 y -' : 'Use a-z, 0-9 and -'
+    else if (
+      executorModes?.modes.some(
+        (mode) =>
+          mode.id === cli.id &&
+          mode.id !== 'local' &&
+          mode.id !== 'api' &&
+          !('generic' in mode && mode.generic),
+      ) ||
+      customClis.some((other, i) => i !== index && other.id === cli.id)
+    )
+      problems.id = es ? 'ID repetido' : 'ID already used'
+    if (!cli.command.trim()) problems.command = es ? 'Falta el comando' : 'Command required'
+    return problems
+  }
   const validCli = (cli: CliDraft, index: number) =>
-    /^[a-z0-9][a-z0-9-]*$/.test(cli.id) &&
-    Boolean(cli.label.trim() && cli.command.trim()) &&
-    !executorModes?.modes.some(
-      (mode) =>
-        mode.id === cli.id &&
-        mode.id !== 'local' &&
-        mode.id !== 'api' &&
-        !('generic' in mode && mode.generic),
-    ) &&
-    !customClis.some((other, i) => i !== index && other.id === cli.id)
+    Object.keys(cliProblems(cli, index)).length === 0
 
   const showApiExecutor = usesApiExecutor(config)
   const healthLabel = health
@@ -1146,6 +1164,25 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
     : 'Checking prerequisites…'
   const searchResults = [
     ...SETTINGS_SEARCH_INDEX,
+    ...[
+      ['chat-dictation', 'Dictation', 'dictado voice voz microphone'],
+      ['chat-close-running', "Closing a working agent's tab", 'cerrar pestaña close tab'],
+    ].map(
+      ([id, label, keywords]): SettingsSearchEntry => ({
+        id,
+        section: 'chat',
+        label: { en: label, es: label },
+        keywords: [keywords],
+      }),
+    ),
+    ...KEYBINDINGS.map(
+      (binding): SettingsSearchEntry => ({
+        id: `keybinding-${binding.id}`,
+        section: 'keybindings',
+        label: { en: binding.title, es: binding.title },
+        keywords: ['keybinding', 'shortcut', 'atajo'],
+      }),
+    ),
     ...projects.flatMap((project): SettingsSearchEntry[] => [
       {
         id: `project_${project.id}`,
@@ -1276,6 +1313,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       onSelectProject(id)
       setActiveProjectTab(entry.projectTab ?? 'general')
     }
+    if (entry.section === 'keybindings') setKeybindingQuery('')
+    if (entry.section === 'model_routing' && entry.id !== 'routing-rules') setRoutingCustomize(true)
     setActiveSection(entry.section)
     setSearchDestination({ ...entry })
     closeSettingsSearch()
@@ -1292,6 +1331,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       ? activeProjectId
       : undefined
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: settingsReload is the Retry button.
   React.useEffect(() => {
     let disposed = false
     const controller = new AbortController()
@@ -1334,7 +1374,10 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       getLocalProvider(),
       getExecutorModes(),
       getConfig(configProjectId, controller.signal),
-      fetch('/api/models/catalog').then((response) => response.json()),
+      fetch('/api/models/catalog').then((response) => {
+        if (!response.ok) throw new Error('Model catalog could not be loaded')
+        return response.json()
+      }),
       getClis(),
       getDefaultChatAgent().catch(() => ({ agent: null })),
     ])
@@ -1406,7 +1449,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       disposed = true
       controller.abort()
     }
-  }, [configProjectId])
+  }, [configProjectId, settingsReload])
 
   const refreshSettings = async () => {
     const [settings, nextConfig] = await Promise.all([getSettings(), getConfig(configProjectId)])
@@ -1539,8 +1582,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
       )
       setBaseline((current) => current && { ...current, customClis: updated })
       setCliError(null)
-      const catalog = await fetch('/api/models/catalog').then((response) => response.json())
-      setRoutingCatalog(catalog.agents ?? [])
+      const response = await fetch('/api/models/catalog')
+      if (response.ok) setRoutingCatalog((await response.json()).agents ?? [])
       return true
     } catch (error) {
       setCustomClis(baseline?.customClis ?? [])
@@ -1669,6 +1712,12 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   ]
 
   const isProjectSection = activeSection.startsWith('project_')
+  // These pages show server values: after a failed load their controls would be made up.
+  const loadedSection =
+    settingsError &&
+    ['providers', 'api_models', 'model_routing', 'executor', 'health'].includes(activeSection)
+      ? ''
+      : activeSection
   const workView = isProjectSection && isWorkView(activeProjectTab) ? activeProjectTab : ''
   useEffect(() => onShowWork?.(workView), [workView, onShowWork])
   // Handle clicking a specific project navigation item
@@ -2048,8 +2097,21 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
           </div>
         )}
         {settingsError && (
-          <div className="px-4 py-2 border-b border-rose-800/60 bg-rose-950/30 text-xs text-rose-300">
-            {settingsError}
+          <div
+            data-settings-error
+            className="flex items-center gap-3 border-b border-app bg-app-surface px-4 py-2 text-xs"
+          >
+            <span role="alert" className="text-app-error">
+              {settingsError}
+            </span>
+            <Button
+              variant="secondary"
+              size="compact"
+              disabled={settingsLoading}
+              onClick={() => setSettingsReload((value) => value + 1)}
+            >
+              Retry
+            </Button>
           </div>
         )}
 
@@ -2073,8 +2135,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   <SettingsTooltipLabel
                     content={
                       language === 'es'
-                        ? 'No oculta las herramientas de código y suma una revisión de seguridad a cada tarea'
-                        : 'No hides code tools and adds a security review to every task'
+                        ? 'Con "No": oculta las herramientas de código, el chat explica sin tecnicismos y activa las skills de entrevista y seguridad'
+                        : '"No" hides code tools, makes the chat explain in plain words and turns on interview and security skills'
                     }
                     label={language === 'es' ? '¿Escribes código?' : 'Do you write code?'}
                   />
@@ -2240,7 +2302,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                 return (
                   <SettingsGroup key={when} title={language === 'es' ? es : when}>
                     {bindings.map((binding) => (
-                      <div key={binding.id} data-keybinding={binding.id}>
+                      <div
+                        key={binding.id}
+                        data-keybinding={binding.id}
+                        data-settings-anchor={`keybinding-${binding.id}`}
+                      >
                         <SettingsRow label={binding.title}>
                           <div className="flex flex-col items-end gap-2 text-[13px]">
                             <div className="flex items-center gap-3">
@@ -2368,7 +2434,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   <Button
                     variant="secondary"
                     size="compact"
-                    disabled={notificationPermission === 'denied'}
+                    disabled={notificationPermission !== 'granted' && !notificationSettings.sound}
                     onClick={() =>
                       deliverAttention(
                         {
@@ -2738,7 +2804,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
           </SettingsPage>
         )}
 
-        {activeSection === 'providers' && (
+        {loadedSection === 'providers' && (
           <SettingsPage
             wide
             title="Providers"
@@ -3139,6 +3205,14 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                 }}
                               />
                             )}
+                            {(field === 'label' || field === 'id' || field === 'command') &&
+                              // An untouched draft has nothing to lose yet.
+                              (cli.label || cli.id || cli.command) &&
+                              cliProblems(cli, index)[field] && (
+                                <span role="alert" className="text-app-warning">
+                                  {cliProblems(cli, index)[field]}
+                                </span>
+                              )}
                             {field === 'argsText' && (
                               <span>
                                 {language === 'es' ? (
@@ -3202,7 +3276,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         )}
 
         {/* SECTION: HEALTH */}
-        {activeSection === 'health' &&
+        {loadedSection === 'health' &&
           (() => {
             const checks = health?.system.items ?? []
             const failed = checks.filter((item) => !item.ok)
@@ -3343,14 +3417,16 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       {health?.costLast7dPartial ? (
                         <Tooltip content="Some runs have no known price">
                           <button type="button" className="cursor-help">
-                            {value(`At least $${cost.toFixed(2)}`)}
+                            {value(cost > 0 ? `At least $${cost.toFixed(2)}` : '—')}
                           </button>
                         </Tooltip>
                       ) : (
-                        value(health ? `$${cost.toFixed(2)}` : '…')
+                        value(
+                          !health ? '…' : health.costLast7d === null ? '—' : `$${cost.toFixed(2)}`,
+                        )
                       )}
                       {(cost > 0 || health?.costLast7dPartial) &&
-                        view('View usage', () => setActiveSection('usage'))}
+                        view('All usage', () => setActiveSection('usage'))}
                     </div>
                   </SettingsRow>
                 ),
@@ -3375,7 +3451,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
           })()}
 
         {/* SECTION: API & MODELS */}
-        {activeSection === 'api_models' && (
+        {loadedSection === 'api_models' && (
           <SettingsPage title={language === 'es' ? 'Claves de API' : 'API keys'}>
             <SettingsGroup>
               {(['openrouter', 'anthropic', 'openai'] as const).map((provider) => {
@@ -3463,6 +3539,8 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                                 Cancel
                               </Button>
                             </form>
+                          ) : key.env ? (
+                            <span className="text-xs text-app-muted">From environment</span>
                           ) : (
                             <Button
                               type="button"
@@ -3535,9 +3613,10 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         )}
 
         {/* SECTION: MODEL ROUTING */}
-        {activeSection === 'model_routing' && (
+        {loadedSection === 'model_routing' && (
           <SettingsPage
             wide
+            status={<span className="text-xs text-app-muted">{browserProject?.name}</span>}
             title={
               <Tooltip content={config?.source ? 'orchestos.config.yaml' : 'Defaults'}>
                 <button type="button" className="cursor-help">
@@ -3603,7 +3682,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                       ['executor', 'Executor · Mechanical', 'Specified tasks'],
                       ['executor_judgment', 'Executor · Judgment', 'Design and debugging'],
                       ['reviewer', 'Reviewer', 'QA (read-only)'],
-                      ['auxiliary', 'Auxiliary', 'Diagnose and memory judge (read-only)'],
+                      ['auxiliary', 'Auxiliary', 'Diagnose, patterns and skills (read-only)'],
                     ] as const
                   ).map(([key, label, desc]) => {
                     const assignment = routingRoles[key] ?? null
@@ -3936,7 +4015,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               </button>
               {isTaskModelTableOpen && (
                 <div className="space-y-2 border-t border-[color:color-mix(in_srgb,var(--app-border)_50%,transparent)] p-3">
-                  <p className="text-app-muted">The first matching rule wins.</p>
+                  <p className="text-app-muted">
+                    File matches beat skill matches, then the first rule wins. Applies to new tasks.
+                  </p>
                   {taskAgentRules.map((rule, index) => (
                     <div
                       key={rule.localId}
@@ -4232,8 +4313,11 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         )}
 
         {/* SECTION: EXECUTOR */}
-        {activeSection === 'executor' && (
-          <SettingsPage title="Executor">
+        {loadedSection === 'executor' && (
+          <SettingsPage
+            title="Executor"
+            status={<span className="text-xs text-app-muted">{browserProject?.name}</span>}
+          >
             <SettingsGroup>
               <SettingsRow
                 data-settings-anchor="executor-mode"
@@ -4463,7 +4547,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
               <span>Delete project data</span>
             </div>
             <p className="text-app-muted leading-relaxed">
-              This deletes the project's SQLite data. It does not delete the project folder.
+              Deletes the SQLite data of{' '}
+              <strong className="text-app">{selectedProject.name}</strong> and removes it from the
+              list. The project folder stays.
             </p>
             <div className="flex justify-end gap-2 pt-2 border-t border-app">
               <button
@@ -4530,7 +4616,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                     .then(() => {
                       onResetOrchestos?.()
                       setShowResetConfirm(false)
-                      showSaveSuccess('OrchestOS reset completed')
+                      showToast(`${browserProject?.name ?? 'Project'} reset`)
                     })
                     .catch((error: unknown) =>
                       showToast(error instanceof Error ? error.message : 'Reset failed', 'error'),

@@ -3,7 +3,7 @@ import { Select } from '@/components/ui/select'
 import { type ProjectSettingsPatch, patchProject, projectBranches } from '../../api/projects'
 import type { ProjectItem } from '../../types/orchestos'
 import { PROJECT_ICONS, ProjectIcon } from '../common/ProjectIcon'
-import { SettingsGroup, SettingsRow } from './primitives'
+import { SettingsGroup, SettingsRow, SettingsTooltipLabel } from './primitives'
 
 export function ProjectGeneralSettings({
   project,
@@ -92,7 +92,15 @@ export function ProjectGeneralSettings({
             ))}
           </div>
         </SettingsRow>
-        <SettingsRow label="Base branch" data-settings-anchor={anchor('branch')}>
+        <SettingsRow
+          label={
+            <SettingsTooltipLabel
+              label="Base branch"
+              content="Tasks start from this branch and approved work returns to it. Chat and Dev use the folder as it is."
+            />
+          }
+          data-settings-anchor={anchor('branch')}
+        >
           <Select
             ariaLabel="Base branch"
             value={baseBranch}

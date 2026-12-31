@@ -11,6 +11,7 @@ import { renderProviderPing } from '../../prompts/gen-text.ts'
 import { listSpecs } from '../../spec/store.ts'
 import { loadTasks, tasksPath } from '../../tasks/loader.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
+import { ollamaUrl } from '../llm/ollama-url.ts'
 import { envFilePath, maskKey, readEnv, SETTINGS_KEYS, writeEnv } from '../settings-store.ts'
 import type {
   ApiKeyValidationResponse,
@@ -24,25 +25,29 @@ import type {
 
 async function handleApiSettingsGet(root: string): Promise<Response> {
   const parsed = readEnv()
-  const result: Record<string, { set: boolean; masked: string }> = {}
+  const result: Record<string, { set: boolean; masked: string; env?: boolean }> = {}
   for (const k of SETTINGS_KEYS) {
-    const v = parsed[k] ?? process.env[k] ?? ''
-    result[k] = { set: !!v, masked: v ? maskKey(v) : '' }
+    // API clients read the process environment before the saved file.
+    const fromEnv = k !== 'OLLAMA_HOST' && !!process.env[k]
+    const v = (fromEnv ? process.env[k] : (parsed[k] ?? process.env[k])) ?? ''
+    result[k] = { set: !!v, masked: v ? maskKey(v) : '', ...(fromEnv ? { env: true } : {}) }
   }
   result._envFile = { set: existsSync(envFilePath()), masked: envFilePath() }
   result._cwd = { set: true, masked: root }
+  const url = ollamaUrl()
+  result._ollamaUrl = { set: true, masked: url }
 
   try {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 1000)
-    const res = await fetch('http://localhost:11434/api/tags', { signal: controller.signal })
+    const res = await fetch(`${ollamaUrl()}/api/tags`, { signal: controller.signal })
     clearTimeout(timer)
     if (res.ok) {
       const data = (await res.json()) as { models?: { name: string }[] }
       const count = (data.models || []).length
       result._ollama = {
         set: true,
-        masked: `localhost:11434 — ${count} model${count !== 1 ? 's' : ''} detected`,
+        masked: `${url} — ${count} model${count !== 1 ? 's' : ''} detected`,
       }
     } else {
       result._ollama = { set: false, masked: '' }
@@ -301,12 +306,12 @@ async function handleApiHealth(
   const unverifiedInstincts = listInstincts({ projectId }).filter(
     (lesson) => lessonState(lesson) === 'proposed',
   ).length
-  let draftSpecs = 0
+  let draftSpecs: number | null = null
   try {
     draftSpecs = listSpecs(root, false).filter((s) => s.frontmatter.status === 'draft').length
   } catch {}
 
-  let costLast7d = 0
+  let costLast7d: number | null = null
   let costLast7dPartial = false
   try {
     const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
@@ -330,7 +335,7 @@ async function handleApiHealth(
     .slice(0, 3)
     .map((i) => ({ id: i.id, trigger: i.trigger, action: i.action, createdAt: i.created_at }))
 
-  const attentionCount = blockedTasks.length + unverifiedInstincts + draftSpecs
+  const attentionCount = blockedTasks.length + unverifiedInstincts + (draftSpecs ?? 0)
 
   const body: HealthResponse = {
     system,
@@ -475,7 +480,7 @@ async function handleApiProvidersLocal(): Promise<Response> {
   try {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 1000)
-    const res = await fetch('http://localhost:11434/api/tags', {
+    const res = await fetch(`${ollamaUrl()}/api/tags`, {
       signal: controller.signal,
     })
     clearTimeout(timer)

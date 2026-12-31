@@ -1,4 +1,5 @@
 import { parseJson, z } from '../../boundary/index.ts'
+import { ollamaUrl } from './ollama-url.ts'
 
 async function ollamaChat(opts: {
   model: string
@@ -11,7 +12,7 @@ async function ollamaChat(opts: {
     messages: [{ role: 'system', content: opts.system }, ...opts.messages],
     stream: false,
   }
-  const res = await fetch('http://localhost:11434/v1/chat/completions', {
+  const res = await fetch(`${ollamaUrl()}/v1/chat/completions`, {
     signal: opts.signal,
     method: 'POST',
     headers: {
@@ -42,7 +43,7 @@ async function firstOllamaModel(
   timeoutMs = 1000,
 ): Promise<string | undefined> {
   try {
-    const res = await fetchImpl('http://localhost:11434/api/tags', {
+    const res = await fetchImpl(`${ollamaUrl()}/api/tags`, {
       signal: AbortSignal.timeout(timeoutMs),
     })
     if (!res.ok) return undefined

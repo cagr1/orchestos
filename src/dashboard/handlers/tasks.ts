@@ -70,6 +70,7 @@ import {
 import { removeTaskRequestImages, storeTaskRequestImages } from '../../tasks/user-request-images.ts'
 import { firstCliModelSync } from '../chat-cli-models.ts'
 import { errorResponse, jsonResponse, validateTaskId } from '../http.ts'
+import { ollamaUrl } from '../llm/ollama-url.ts'
 import { readEnv } from '../settings-store.ts'
 import type { DiagnoseRow, TaskRow } from '../types.ts'
 import { reportTaskOutcome, stoppingLaunches } from './task-report.ts'
@@ -141,7 +142,7 @@ async function handleApiSystemExecutorModes(root = process.cwd()): Promise<Respo
   try {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 800)
-    const res = await fetch('http://localhost:11434/api/tags', { signal: controller.signal })
+    const res = await fetch(`${ollamaUrl()}/api/tags`, { signal: controller.signal })
     clearTimeout(timer)
     localDetected = res.ok
   } catch {}

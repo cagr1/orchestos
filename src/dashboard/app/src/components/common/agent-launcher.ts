@@ -19,6 +19,7 @@ export function buildLaunchOptions(
   return (
     modes
       .filter((mode) => mode.session != null)
+      .filter((mode) => !catalogs.find((catalog) => catalog.id === mode.id)?.hidden)
       .map((mode): LaunchOption => {
         const catalog = catalogs.find((catalog) => catalog.id === mode.id)
         return {

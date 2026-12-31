@@ -4,10 +4,10 @@
   "note": "Derivado, no editar a mano — bun run plan:status regenera.",
   "items": [
     {
-      "id": "PUL.14",
+      "id": "PUL.14.1",
       "sprint": "Orden — de fácil a difícil; dentro de cada etapa, de arriba abajo",
       "block": "0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)",
-      "title": "Los ajustes que ya hay dicen lo que hacen",
+      "title": "Language: quitarlo o traducir toda la interfaz",
       "status": "open",
       "closedDate": null
     },

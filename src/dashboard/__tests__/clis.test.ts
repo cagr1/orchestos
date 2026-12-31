@@ -116,16 +116,14 @@ describe('custom CLI Settings', () => {
     )
     let response = await put([])
     expect(response.status).toBe(400)
-    expect((await response.json()).error).toBe(
-      'Está asignado como Ejecutor: cambia el Ejecutor antes de quitarlo',
-    )
+    expect((await response.json()).error).toContain('(executor)')
     writeFileSync(
       join(root, 'orchestos.config.yaml'),
       `taskAgentRules:\n  - match: { output: ['*.md'] }\n    agent: my-cli\n    model: default\n`,
     )
     response = await put([])
     expect(response.status).toBe(400)
-    expect((await response.json()).error).toContain('regla')
+    expect((await response.json()).error).toContain('task rule')
     expect(parse(readFileSync(globalPath, 'utf8')).clis).toEqual([cli])
     writeFileSync(join(root, 'orchestos.config.yaml'), 'roles: {}\n')
     expect((await put([])).status).toBe(200)

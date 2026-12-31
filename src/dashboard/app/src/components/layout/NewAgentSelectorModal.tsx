@@ -1,6 +1,7 @@
 import { Bot, Plus, X } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useState } from 'react'
+import { getCliModels } from '../../api/chat'
 import { getConfig } from '../../api/settings'
 import { ProviderLogo } from '../common/ProviderLogos'
 
@@ -45,12 +46,18 @@ export const NewAgentSelectorModal: React.FC<NewAgentSelectorModalProps> = ({
       if (!response.ok) throw new Error(String(response.status))
       return response.json() as Promise<{ modes: ExecutorMode[] }>
     })
-    void modesPromise
-      .then((executorModes) => {
+    const availablePromise = Promise.all([modesPromise, getCliModels().catch(() => [])]).then(
+      ([executorModes, catalogs]) =>
+        executorModes.modes.filter(
+          (mode) =>
+            mode.detected &&
+            !catalogs.some((catalog) => catalog.id === mode.id && catalog.hidden) &&
+            (isChatMode ? mode.session === 'chat' : mode.session !== null),
+        ),
+    )
+    void availablePromise
+      .then((available) => {
         if (disposed) return
-        const available = executorModes.modes.filter(
-          (mode) => mode.detected && (isChatMode ? mode.session === 'chat' : mode.session !== null),
-        )
         setModes(available)
         setSelectedCli((current) =>
           available.some((mode) => mode.id === current) ? current : available[0]?.id || '',
@@ -60,11 +67,11 @@ export const NewAgentSelectorModal: React.FC<NewAgentSelectorModalProps> = ({
         if (!disposed) setModes([])
       })
     if (isChatMode)
-      void getConfig('none')
-        .then((config) => {
+      void Promise.all([getConfig('none'), availablePromise])
+        .then(([config, available]) => {
           if (disposed) return
           const orchestrator = config.roleAssignments?.orchestrator
-          if (orchestrator) {
+          if (orchestrator && available.some((mode) => mode.id === orchestrator.agent)) {
             setSelectedCli((current) =>
               orchestrator.agent === 'opencode'
                 ? current === 'opencode'

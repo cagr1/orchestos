@@ -49,6 +49,7 @@ test('chat CLI catalog exposes current health without hiding signed-out CLIs or 
       ...catalog,
       auth: healthFixture[index]!.auth,
       functional: healthFixture[index]!.functional,
+      hidden: false,
     })),
   )
   healthFixture[0]!.auth = 'ok'

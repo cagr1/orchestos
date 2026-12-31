@@ -158,6 +158,8 @@ export interface CliModelCatalog {
   functional?: boolean
   auth?: 'ok' | 'missing' | 'unknown'
   label?: string
+  /** Turned off under "In model picker". */
+  hidden?: boolean
 }
 
 export type ChatTurnSettled = null | {
