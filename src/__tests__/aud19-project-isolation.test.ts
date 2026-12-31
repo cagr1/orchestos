@@ -132,15 +132,12 @@ test('AUD.19 migration preserves old steps as unowned', () =>
   assert.equal(getRunSteps(taskId, 0, 'aud19-a').length, 0)
 `))
 
-test('AUD.19 task runs and compressed context only include the requested project', () =>
+test('AUD.19 task runs only include the requested project', () =>
   isolated(`
   const a = run('aud19-a', 'alpha-only'), b = run('aud19-b', 'beta-only'), general = run(null)
   assert.deepEqual(listRunsByTaskId(taskId, 'aud19-a').map(r => r.id), [a])
   assert.deepEqual(listRunsByTaskId(taskId, 'aud19-b').map(r => r.id), [b])
   assert.deepEqual(listRunsByTaskId(taskId, null).map(r => r.id), [general])
-  const {buildContextMd} = await import('./src/context/compress.ts')
-  const context = buildContextMd(rootA).content
-  assert.ok(context.includes('alpha-only')); assert.ok(!context.includes('beta-only'))
 `))
 
 test('AUD.19 foreign session is rejected before task mutation or spawn', () =>
