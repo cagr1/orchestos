@@ -71,8 +71,8 @@ describe('AUD.12 config limits', () => {
     })
   }
   for (const [field, values, range] of [
-    ['agenticMaxIterations', [0, 101, 2.5, -1, '5', null], '1 y 100'],
-    ['externalTimeoutMinutes', [0, 1441, 1e9, 1.5, -1, '20', null], '1 y 1440'],
+    ['agenticMaxIterations', [0, 101, 2.5, -1, '5', null], '1 to 100'],
+    ['externalTimeoutMinutes', [0, 1441, 1e9, 1.5, -1, '20', null], '1 to 1440'],
   ] as const) {
     for (const value of values) {
       it(`PUT ${field} ${value} rejects without writing`, async () => {
