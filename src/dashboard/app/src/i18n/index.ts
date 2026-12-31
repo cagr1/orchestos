@@ -4,6 +4,13 @@ import { createElement, Fragment, type ReactNode, useSyncExternalStore } from 'r
 export const LANGUAGES = [
   { value: 'en', label: 'English' },
   { value: 'es', label: 'Español' },
+  { value: 'fr', label: 'Français' },
+  { value: 'de', label: 'Deutsch' },
+  { value: 'pt-BR', label: 'Português (Brasil)' },
+  { value: 'ja', label: '日本語' },
+  { value: 'ko', label: '한국어' },
+  { value: 'zh-Hans', label: '简体中文' },
+  { value: 'ru', label: 'Русский' },
 ] as const
 
 export type Language = (typeof LANGUAGES)[number]['value']
@@ -14,6 +21,13 @@ type Values = Record<string, string | number>
 const STORAGE_KEY = 'orchestos-language'
 const loaders: Record<Exclude<Language, 'en'>, () => Promise<{ default: Catalog }>> = {
   es: () => import('./locales/es.json') as Promise<{ default: Catalog }>,
+  fr: () => import('./locales/fr.json') as Promise<{ default: Catalog }>,
+  de: () => import('./locales/de.json') as Promise<{ default: Catalog }>,
+  'pt-BR': () => import('./locales/pt-BR.json') as Promise<{ default: Catalog }>,
+  ja: () => import('./locales/ja.json') as Promise<{ default: Catalog }>,
+  ko: () => import('./locales/ko.json') as Promise<{ default: Catalog }>,
+  'zh-Hans': () => import('./locales/zh-Hans.json') as Promise<{ default: Catalog }>,
+  ru: () => import('./locales/ru.json') as Promise<{ default: Catalog }>,
 }
 
 let active: Language = 'en'

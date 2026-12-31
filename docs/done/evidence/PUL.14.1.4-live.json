@@ -1,0 +1,539 @@
+{
+  "command": "I18N_LANGS=<idiomas> node scripts/ui-gate/run.mjs languages",
+  "results": {
+    "fr,de": [
+      {
+        "flujo": "languages",
+        "pass": true,
+        "steps": [
+          {
+            "nombre": "English opens by default and shows its views",
+            "ok": true,
+            "detalle": "dev, chat, settings-general, settings-appearance, settings-keybindings, settings-editor, settings-browser, settings-chat, settings-notifications, settings-providers, settings-api-keys, settings-model-routing, settings-executor, settings-health, settings-usage, settings-storage, settings-danger-zone, project-general, project-tasks, project-runs, project-instructions, project-skills, project-lessons, project-danger-zone"
+          },
+          {
+            "nombre": "de orchestos: page declares its language",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "de orchestos: every view opens",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "de orchestos: nothing left in English",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "de orchestos: nothing cut off",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "de light: page declares its language",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "de light: every view opens",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "de light: nothing left in English",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "de light: nothing cut off",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "fr orchestos: page declares its language",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "fr orchestos: every view opens",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "fr orchestos: nothing left in English",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "fr orchestos: nothing cut off",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "choosing a language repaints without reload and is saved",
+            "ok": true,
+            "detalle": "ok"
+          }
+        ],
+        "notes": [],
+        "errores": [],
+        "capturas": [
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-dev.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-settings-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-settings-appearance.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-settings-keybindings.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-settings-editor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-settings-browser.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-settings-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-settings-notifications.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-settings-providers.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-settings-api-keys.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-settings-model-routing.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-settings-executor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-settings-health.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-settings-usage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-settings-storage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-settings-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-project-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-project-tasks.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-project-runs.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-project-instructions.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-project-skills.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-project-lessons.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/en-orchestos-project-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-dev.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-settings-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-settings-appearance.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-settings-keybindings.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-settings-editor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-settings-browser.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-settings-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-settings-notifications.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-settings-providers.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-settings-api-keys.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-settings-model-routing.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-settings-executor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-settings-health.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-settings-usage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-settings-storage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-settings-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-project-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-project-tasks.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-project-runs.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-project-instructions.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-project-skills.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-project-lessons.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-orchestos-project-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-dev.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-settings-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-settings-appearance.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-settings-keybindings.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-settings-editor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-settings-browser.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-settings-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-settings-notifications.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-settings-providers.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-settings-api-keys.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-settings-model-routing.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-settings-executor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-settings-health.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-settings-usage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-settings-storage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-settings-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-project-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-project-tasks.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-project-runs.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-project-instructions.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-project-skills.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-project-lessons.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/de-light-project-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-dev.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-settings-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-settings-appearance.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-settings-keybindings.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-settings-editor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-settings-browser.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-settings-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-settings-notifications.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-settings-providers.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-settings-api-keys.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-settings-model-routing.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-settings-executor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-settings-health.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-settings-usage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-settings-storage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-settings-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-project-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-project-tasks.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-project-runs.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-project-instructions.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-project-skills.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-project-lessons.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47777/languages/fr-orchestos-project-danger-zone.png"
+        ]
+      }
+    ],
+    "pt-BR,ja,zh-Hans,ru": [
+      {
+        "flujo": "languages",
+        "pass": true,
+        "steps": [
+          {
+            "nombre": "English opens by default and shows its views",
+            "ok": true,
+            "detalle": "dev, chat, settings-general, settings-appearance, settings-keybindings, settings-editor, settings-browser, settings-chat, settings-notifications, settings-providers, settings-api-keys, settings-model-routing, settings-executor, settings-health, settings-usage, settings-storage, settings-danger-zone, project-general, project-tasks, project-runs, project-instructions, project-skills, project-lessons, project-danger-zone"
+          },
+          {
+            "nombre": "ja orchestos: page declares its language",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "ja orchestos: every view opens",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "ja orchestos: nothing left in English",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "ja orchestos: nothing cut off",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "ja light: page declares its language",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "ja light: every view opens",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "ja light: nothing left in English",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "ja light: nothing cut off",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "pt-BR orchestos: page declares its language",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "pt-BR orchestos: every view opens",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "pt-BR orchestos: nothing left in English",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "pt-BR orchestos: nothing cut off",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "ru orchestos: page declares its language",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "ru orchestos: every view opens",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "ru orchestos: nothing left in English",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "ru orchestos: nothing cut off",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "zh-Hans orchestos: page declares its language",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "zh-Hans orchestos: every view opens",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "zh-Hans orchestos: nothing left in English",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "zh-Hans orchestos: nothing cut off",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "choosing a language repaints without reload and is saved",
+            "ok": true,
+            "detalle": "ok"
+          }
+        ],
+        "notes": [],
+        "errores": [],
+        "capturas": [
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-dev.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-settings-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-settings-appearance.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-settings-keybindings.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-settings-editor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-settings-browser.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-settings-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-settings-notifications.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-settings-providers.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-settings-api-keys.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-settings-model-routing.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-settings-executor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-settings-health.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-settings-usage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-settings-storage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-settings-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-project-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-project-tasks.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-project-runs.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-project-instructions.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-project-skills.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-project-lessons.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/en-orchestos-project-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-dev.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-settings-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-settings-appearance.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-settings-keybindings.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-settings-editor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-settings-browser.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-settings-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-settings-notifications.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-settings-providers.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-settings-api-keys.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-settings-model-routing.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-settings-executor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-settings-health.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-settings-usage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-settings-storage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-settings-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-project-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-project-tasks.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-project-runs.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-project-instructions.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-project-skills.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-project-lessons.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-orchestos-project-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-dev.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-settings-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-settings-appearance.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-settings-keybindings.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-settings-editor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-settings-browser.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-settings-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-settings-notifications.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-settings-providers.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-settings-api-keys.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-settings-model-routing.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-settings-executor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-settings-health.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-settings-usage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-settings-storage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-settings-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-project-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-project-tasks.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-project-runs.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-project-instructions.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-project-skills.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-project-lessons.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ja-light-project-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-dev.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-settings-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-settings-appearance.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-settings-keybindings.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-settings-editor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-settings-browser.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-settings-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-settings-notifications.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-settings-providers.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-settings-api-keys.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-settings-model-routing.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-settings-executor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-settings-health.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-settings-usage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-settings-storage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-settings-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-project-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-project-tasks.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-project-runs.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-project-instructions.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-project-skills.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-project-lessons.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/pt-BR-orchestos-project-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-dev.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-settings-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-settings-appearance.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-settings-keybindings.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-settings-editor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-settings-browser.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-settings-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-settings-notifications.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-settings-providers.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-settings-api-keys.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-settings-model-routing.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-settings-executor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-settings-health.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-settings-usage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-settings-storage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-settings-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-project-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-project-tasks.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-project-runs.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-project-instructions.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-project-skills.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-project-lessons.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/ru-orchestos-project-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-dev.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-settings-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-settings-appearance.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-settings-keybindings.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-settings-editor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-settings-browser.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-settings-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-settings-notifications.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-settings-providers.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-settings-api-keys.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-settings-model-routing.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-settings-executor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-settings-health.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-settings-usage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-settings-storage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-settings-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-project-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-project-tasks.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-project-runs.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-project-instructions.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-project-skills.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-project-lessons.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-47776/languages/zh-Hans-orchestos-project-danger-zone.png"
+        ]
+      }
+    ],
+    "ko": [
+      {
+        "flujo": "languages",
+        "pass": true,
+        "steps": [
+          {
+            "nombre": "English opens by default and shows its views",
+            "ok": true,
+            "detalle": "dev, chat, settings-general, settings-appearance, settings-keybindings, settings-editor, settings-browser, settings-chat, settings-notifications, settings-providers, settings-api-keys, settings-model-routing, settings-executor, settings-health, settings-usage, settings-storage, settings-danger-zone, project-general, project-tasks, project-runs, project-instructions, project-skills, project-lessons, project-danger-zone"
+          },
+          {
+            "nombre": "ko orchestos: page declares its language",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "ko orchestos: every view opens",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "ko orchestos: nothing left in English",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "ko orchestos: nothing cut off",
+            "ok": true,
+            "detalle": "ok"
+          },
+          {
+            "nombre": "choosing a language repaints without reload and is saved",
+            "ok": true,
+            "detalle": "ok"
+          }
+        ],
+        "notes": [],
+        "errores": [],
+        "capturas": [
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-dev.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-settings-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-settings-appearance.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-settings-keybindings.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-settings-editor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-settings-browser.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-settings-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-settings-notifications.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-settings-providers.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-settings-api-keys.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-settings-model-routing.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-settings-executor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-settings-health.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-settings-usage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-settings-storage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-settings-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-project-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-project-tasks.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-project-runs.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-project-instructions.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-project-skills.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-project-lessons.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/en-orchestos-project-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-dev.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-settings-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-settings-appearance.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-settings-keybindings.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-settings-editor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-settings-browser.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-settings-chat.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-settings-notifications.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-settings-providers.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-settings-api-keys.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-settings-model-routing.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-settings-executor.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-settings-health.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-settings-usage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-settings-storage.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-settings-danger-zone.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-project-general.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-project-tasks.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-project-runs.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-project-instructions.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-project-skills.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-project-lessons.png",
+          "/var/folders/wv/rp5p2q612rn3t4lq69w5tj9w0000gn/T/ui-gate-50143/languages/ko-orchestos-project-danger-zone.png"
+        ]
+      }
+    ]
+  }
+}

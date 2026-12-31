@@ -116,4 +116,10 @@
   Revisión de gpt-6.2-sol: cinco hallazgos; tres corregidos. Se dejan dos: un aviso de actualización ya visible no cambia de idioma, y un título que contenga " · Scenario added: " se lee como escenario.
   Límite: el check no ve un `msg()` pintado sin `t()`; eso lo caza el flujo `languages` solo en las vistas que recorre (no entra en tareas en curso ni en diálogos).
   — `docs/done/evidence/PUL.14.1.2-live.json`
-  Ejecutado por: gpt-6-luna, claude-sonnet-5-6 y claude-opus-5-6 · Spec: docs/specs/PUL.14.1.md
+  Ejecutado por: gpt-6-luna, claude-sonnet-5-6 y claude-opus-5-6
+
+- [x] **PUL.14.1, 14.1.3 y 14.1.4 — Nueve idiomas.** Inglés, español, francés, alemán, portugués (Brasil), japonés, coreano, chino simplificado y ruso; 1.091 textos cada uno. Añadir otro es un archivo y dos líneas en `i18n/index.ts`.
+  Tradujo claude-sonnet-5-6; revisó gpt-6.2-sol: 100 correcciones aplicadas (79 en coreano, que había dejado términos en inglés; se rehízo). Nadie nativo los ha leído.
+  Gate en vivo: navegador real. languages: fr y de 14/14; pt-BR, ja, zh-Hans y ru 22/22; ko 6/6. Alemán y japonés, también en claro. El dictado sigue solo en español, inglés o automático.
+  — `docs/done/evidence/PUL.14.1.4-live.json`
+  Ejecutado por: claude-sonnet-5-6 y claude-opus-5-6

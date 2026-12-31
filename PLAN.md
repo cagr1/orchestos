@@ -22,12 +22,7 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)
 
-  PUL.14.1 y PUL.15 nacen de la revisión de Carlos del 12-30. Informe con evidencia: `docs/specs/PUL-informe-ui.md`.
-- [ ] **PUL.14.1 — Language traduce toda la interfaz, y con más idiomas.** (Carlos, 12-31: se queda, y faltan al menos los principales) Hoy Español traduce solo trozos (unas 114 condiciones sueltas en el código). Hace falta un catálogo de textos
-  por idioma con inglés de base, toda la interfaz pasando por él, un check que falle si falta un texto y los idiomas principales (lista por proponer a Carlos en el spec). Los agentes no cambian: responden en el idioma del mensaje.
-  Spec: `docs/specs/PUL.14.1.md`. Hecho: PUL.14.1.1 y 14.1.2 (base, check y toda la interfaz en inglés y español).
-  - [ ] **PUL.14.1.3 — Francés, alemán, portugués (Brasil), japonés, coreano, chino simplificado y ruso.** Traduce un modelo y revisa otro.
-  - [ ] **PUL.14.1.4 — Revisión en vivo de los nueve idiomas.** Flujo `languages`: nada en inglés, cortado ni desbordado.
+  PUL.15 nace de la revisión de Carlos del 12-30. Informe con evidencia: `docs/specs/PUL-informe-ui.md`.
 - [ ] **PUL.15 — Ajustes que faltan frente a Orca y T3.** Por secciones según la tabla del informe, empezando por General. Ninguno entra sin efecto comprobado.
 
 - [ ] **CUPO.1 — Una tarea no gasta el cupo en repetir lo mismo.** ("no puede volver a pasar nunca más") Una tarea de fotos gastó 64 puntos de Codex en 7 intentos;
