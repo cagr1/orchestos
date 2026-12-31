@@ -85,8 +85,14 @@ describe('CC.3 — contexto multi-proyecto explícito', () => {
       body: { tasks: [{ id: 'alpha-task' }] },
     })
     expect(result.betaTasks).toMatchObject({ status: 200, body: { tasks: [{ id: 'beta-task' }] } })
-    expect(result.alphaContext).toMatchObject({ status: 200, body: { content: 'CONTEXT-ALPHA' } })
-    expect(result.betaContext).toMatchObject({ status: 200, body: { content: 'CONTEXT-BETA' } })
+    expect((result.alphaContext as any).status).toBe(200)
+    expect((result.alphaContext as any).body.files).toContainEqual(
+      expect.objectContaining({ name: 'CONTEXT.md', content: 'CONTEXT-ALPHA', readers: [] }),
+    )
+    expect((result.betaContext as any).status).toBe(200)
+    expect((result.betaContext as any).body.files).toContainEqual(
+      expect.objectContaining({ name: 'CONTEXT.md', content: 'CONTEXT-BETA', readers: [] }),
+    )
     expect(result.alphaFile).toMatchObject({ status: 200, body: { content: 'FILE-ALPHA' } })
     expect(result.betaFile).toMatchObject({ status: 200, body: { content: 'FILE-BETA' } })
     expect(result.missing).toMatchObject({ status: 404 })

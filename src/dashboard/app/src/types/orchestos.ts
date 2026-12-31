@@ -193,12 +193,6 @@ export interface ToolExecution {
   durationMs?: number
 }
 
-export interface ProjectContext {
-  contextDoc: string
-  isCleanWorktree: boolean | null
-  gitBranch: string | null
-}
-
 export interface ChatMessage {
   origin?: 'task-event'
   turnId?: string

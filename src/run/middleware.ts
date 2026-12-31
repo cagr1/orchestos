@@ -16,7 +16,6 @@
  *  sandbox-setup     — crea el worktree, fija effectiveRoot
  *  classify-route    — resuelve taskClass, model y provider
  *  skill-route       — carga skill YAML → skillInstructions
- *  context-source    — elige CONTEXT.md vs AGENTS.md → effectiveContext
  *  instinct-apply    — (S33) inyecta instincts verificados → instinctBlock
  *  prompt-build      — ensambla system + userContent desde todos los campos ctx
  *
@@ -99,10 +98,9 @@ export interface RunContext {
   /** Bloque `## Progress` (memoria de dependencias + commits recientes); vacío sin datos. */
   progressBlock?: string
 
-  // --- context-source ---
-  /** Contenido de CONTEXT.md (si existe) o AGENTS.md */
+  /** Resumen del stack guardado en la DB; los archivos de instrucciones van aparte. */
   effectiveContext: string
-  /** 'CONTEXT.md' | 'AGENTS.md' — para logging y registro en runs */
+  /** Origen de `effectiveContext`, registrado en runs. */
   contextSource: string
   contextTokens: number
 
@@ -145,7 +143,7 @@ export function createRunContext(opts: HarnessOpts): RunContext {
     roadmapInstructions: '',
     roadmapMissingChecks: [],
     effectiveContext: opts.contextText,
-    contextSource: 'AGENTS.md',
+    contextSource: 'project summary',
     contextTokens: Math.round(opts.contextText.length / 4),
     effectiveRoot: opts.projectRoot,
     worktree: null,

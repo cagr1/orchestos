@@ -1,4 +1,4 @@
-import type { ProjectContext } from '../types/orchestos'
+import type { InstructionFile } from '../../../../context/instructions'
 
 async function getJson<T>(path: string, projectId: string): Promise<T> {
   const response = await fetch(path, { headers: { 'x-orchestos-project-id': projectId } })
@@ -10,19 +10,27 @@ async function getJson<T>(path: string, projectId: string): Promise<T> {
   return response.json() as Promise<T>
 }
 
-export async function getProjectContext(projectId: string): Promise<ProjectContext> {
-  const [context, git] = await Promise.all([
-    getJson<{ content: string; exists: boolean }>('/api/project/context', projectId),
-    getJson<{
-      gitBranch: string | null
-      isCleanWorktree: boolean | null
-    }>('/api/project/git', projectId),
-  ])
-  return {
-    contextDoc: context.exists ? context.content : '',
-    gitBranch: git.gitBranch,
-    isCleanWorktree: git.isCleanWorktree,
+export async function getInstructions(projectId: string): Promise<InstructionFile[]> {
+  return (await getJson<{ files: InstructionFile[] }>('/api/project/context', projectId)).files
+}
+
+/** `conflict` when the file appeared on disk meanwhile; nothing is overwritten. */
+export async function createInstructions(
+  projectId: string,
+  name: string,
+  content: string,
+): Promise<{ conflict: boolean }> {
+  const response = await fetch('/api/project/context', {
+    method: 'POST',
+    headers: { 'x-orchestos-project-id': projectId, 'content-type': 'application/json' },
+    body: JSON.stringify({ name, content }),
+  })
+  if (response.status === 409) return { conflict: true }
+  if (!response.ok) {
+    const data = (await response.json().catch(() => ({}))) as { error?: string }
+    throw new Error(data.error ?? `Request failed (${response.status})`)
   }
+  return { conflict: false }
 }
 
 export interface ProjectGitStatus {

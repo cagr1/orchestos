@@ -341,7 +341,17 @@ export default async function projectTabs({
     `left offset=${skillsOffset}px`,
   )
   await shot('skills')
-  await tab('Context').click()
+  await tab('Instructions').click()
+  await page.locator('[data-instruction-file="AGENTS.md"]').waitFor()
+  await step(
+    'instruction files listed with their readers',
+    (
+      await page
+        .locator('[data-instruction-file="AGENTS.md"] [data-instruction-readers]')
+        .innerText()
+    ).includes('Codex'),
+    'AGENTS.md row names Codex',
+  )
   const contextHits = await paletteHits(page, '[data-view="context"]')
   await step(
     'context no palette',

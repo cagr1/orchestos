@@ -119,8 +119,8 @@ import {
 import { handleApiProfileGet, handleApiProfilePut } from './handlers/profile.ts'
 import {
   handleApiNatural,
+  handleApiProjectContextCreate,
   handleApiProjectContextGet,
-  handleApiProjectContextRegenerate,
   handleApiProjectDetect,
   handleApiProjectGit,
 } from './handlers/project.ts'
@@ -728,10 +728,14 @@ export async function route(
       requireProject: true,
     })
   }
-  if (method === 'POST' && url.pathname === '/api/project/context/regenerate') {
-    return withDashboardProject(req, (project) => handleApiProjectContextRegenerate(project.root), {
-      requireProject: true,
-    })
+  if (method === 'POST' && url.pathname === '/api/project/context') {
+    return withDashboardProject(
+      req,
+      (project) => handleApiProjectContextCreate(req, project.root),
+      {
+        requireProject: true,
+      },
+    )
   }
   if (method === 'POST' && url.pathname === '/api/project/detect') {
     return withDashboardProject(req, (project) => handleApiProjectDetect(project.root, req), {

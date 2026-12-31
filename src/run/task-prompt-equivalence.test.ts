@@ -25,6 +25,7 @@ const ctx = {
   skillInstructions: '## SKILL GUIDELINES: demo\nBe careful.',
   instinctBlock: '## Instincts\nPrefer small diffs.',
   task: { output: ['src/a.ts', 'src/b.ts'], checks: [] },
+  opts: { projectRoot: '/missing' },
   prompt: { userContent: 'Task: do the thing\n' },
 } as never
 

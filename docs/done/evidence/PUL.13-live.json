@@ -1,0 +1,10 @@
+{
+  "producedBy": "gate:evidence",
+  "label": "pul.13",
+  "command": "node scripts/ui-gate/run.mjs keybindings",
+  "exitCode": 0,
+  "startedAt": "2026-12-31T13:51:10.048Z",
+  "finishedAt": "2026-12-31T13:51:25.256Z",
+  "head": "7ef1dfdfdeb19e83d4803347cab1903ddd17358b",
+  "runsExported": 0
+}

@@ -907,13 +907,8 @@ test('spec draft prompts match the original', () => {
     ,
     ]
   `)
+  // CONTEXT.md sustituye nada: AGENTS.md sigue llegando.
   writeFileSync(join(root, 'CONTEXT.md'), 'context rules')
-  expect(specContextParts(root)).toMatchInlineSnapshot(`
-    [
-      
-    "## CONTEXT.md
-    context rules"
-    ,
-    ]
-  `)
+  expect(specContextParts(root).join('\n')).toContain('agents rules')
+  expect(specContextParts(root).join('\n')).not.toContain('context rules')
 })

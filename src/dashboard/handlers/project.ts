@@ -1,8 +1,9 @@
-import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, realpathSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { parseJson, readBody, z } from '../../boundary/index.ts'
 import { loadOrcheConfig } from '../../config/load.ts'
 import type { RoleAssignment } from '../../config/schema.ts'
+import { listInstructions } from '../../context/instructions.ts'
 import { refreshProjectContext } from '../../context/load.ts'
 import { buildProfile } from '../../detect/profile.ts'
 import { generateAgentsMd } from '../../generators/agents-md.ts'
@@ -22,10 +23,25 @@ import { isTaskClass } from '../../tasks/schema.ts'
 import { errorResponse, jsonResponse } from '../http.ts'
 
 function handleApiProjectContextGet(root: string): Response {
-  const path = join(root, 'CONTEXT.md')
-  const exists = existsSync(path)
-  const content = exists ? readFileSync(path, 'utf-8') : ''
-  return jsonResponse({ content, exists })
+  return jsonResponse({ files: listInstructions(root) })
+}
+
+const newInstructionsSchema = z.object({
+  name: z.enum(['AGENTS.md', 'CLAUDE.md']),
+  content: z.string().max(1_000_000),
+})
+
+/** Only creates: an existing file is edited through `PUT /api/explorer/file`. */
+async function handleApiProjectContextCreate(req: Request, root: string): Promise<Response> {
+  const body = await readBody(newInstructionsSchema, req)
+  if (!body.ok) return errorResponse(body.error, 400)
+  try {
+    writeFileSync(join(root, body.data.name), body.data.content, { flag: 'wx' })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+    return errorResponse(`${body.data.name} already exists`, 409)
+  }
+  return jsonResponse({ ok: true })
 }
 
 function gitValue(root: string, args: string[], emptyAsNull = true): string | null {
@@ -51,15 +67,6 @@ function handleApiProjectGit(root: string): Response {
     hasCommits,
     isCleanWorktree: gitStatus === null ? null : gitStatus === '',
   })
-}
-
-function handleApiProjectContextRegenerate(root: string): Response {
-  Bun.spawn([process.execPath, 'run', join(root, 'src/cli.ts'), 'context', 'compress'], {
-    cwd: root,
-    stdout: 'inherit',
-    stderr: 'inherit',
-  })
-  return jsonResponse({ ok: true })
 }
 
 // Bloque D (Mes 18, ex-IDEAS #21) — lista de skills instaladas (main + pro) con
@@ -396,8 +403,8 @@ async function handleApiNatural(req: Request, root = process.cwd()): Promise<Res
 export {
   buildNaturalDraft,
   handleApiNatural,
+  handleApiProjectContextCreate,
   handleApiProjectContextGet,
-  handleApiProjectContextRegenerate,
   handleApiProjectDetect,
   handleApiProjectGit,
   listAllSkillCandidates,

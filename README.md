@@ -189,7 +189,7 @@ orchestos memory resolve <id>                     # mark a conflict as resolved
 orchestos detect  ./my-project                    # scan stack → AGENTS.md + context.json (no DB)
 orchestos init    ./my-project                    # same + save to SQLite + index code graph
 orchestos init    ./my-project --pdf              # also generate a PDF summary
-orchestos context show/update/list/compress       # manage context; compress → CONTEXT.md (~500 tokens)
+orchestos context show/update/list                # manage context
 orchestos context suggest "fix auth login"        # see which files the graph suggests
 orchestos index   ./my-project                    # re-index code graph after large changes
 orchestos config  init/show       ./my-project    # scaffold / inspect orchestos.config.yaml
@@ -316,13 +316,9 @@ When OpenAI or Ollama credentials are present, `orchestos index` embeds each fil
 
 `embed_hits` is tracked in every run so you can measure the value in production.
 
-### 8. Context compression
+### 8. Project instructions
 
-```bash
-orchestos context compress ./my-project    # generates CONTEXT.md (~500 tokens vs ~2000 for AGENTS.md)
-```
-
-The harness uses `CONTEXT.md` automatically when present. Token savings are visible in `runs --detail`.
+CLI agents read `AGENTS.md` / `CLAUDE.md` themselves. The API executor receives the project's `AGENTS.md` (or `CLAUDE.md`), up to 32 KB.
 
 ---
 
@@ -337,7 +333,7 @@ When a run writes to `memory_entries`, BM25 (SQLite FTS5) finds candidate confli
 The implemented enrichment chain before each LLM call runs 5 middlewares in canonical order:
 
 ```
-memory-fetch → skill-route → roadmap-context → context-inject → instinct-apply
+memory-fetch → skill-route → roadmap-context → instinct-apply
 ```
 
 Each middleware mutates a shared `RunContext` and calls `next()`. Spec gating, sandbox setup,

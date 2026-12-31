@@ -13,7 +13,8 @@ import {
 import { orchestosDir } from '../config/orchestos-home.ts'
 import type { OrcheConfig, RoleAssignment } from '../config/schema.ts'
 import { readUserProfile } from '../config/user-profile.ts'
-import { estimateTokens } from '../context/compress.ts'
+import { apiInstructionsBlock } from '../context/instructions.ts'
+import { estimateTokens } from '../context/tokens.ts'
 import { escapeScenarios } from '../db/escapes.ts'
 import { getProject } from '../db/projects.ts'
 import { clearRunSteps, insertRunStep } from '../db/run-steps.ts'
@@ -115,13 +116,7 @@ import { withGitLock } from './git-lock.ts'
 import { detectIntegrity, formatIntegrityReason } from './integrity.ts'
 import type { RunLogger } from './logger.ts'
 import { createChain, createRunContext, type RunContext } from './middleware.ts'
-import {
-  contextInject,
-  instinctApply,
-  progressContext,
-  roadmapContext,
-  skillRoute,
-} from './middlewares/index.ts'
+import { instinctApply, progressContext, roadmapContext, skillRoute } from './middlewares/index.ts'
 import { isSafeRelPath, resolveProjectPath } from './path-policy.ts'
 import { buildPrompt, previousFailureForTask } from './prompt.ts'
 import {
@@ -845,12 +840,7 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
     }
 
     const chain = createChain<RunContext>()
-    chain
-      .use(skillRoute)
-      .use(roadmapContext)
-      .use(contextInject)
-      .use(progressContext)
-      .use(instinctApply)
+    chain.use(skillRoute).use(roadmapContext).use(progressContext).use(instinctApply)
 
     await chain.run(ctx)
 
@@ -971,7 +961,10 @@ async function runAttempt(opts: HarnessOpts, held: HeldWorktree): Promise<Attemp
     const beforeContent = attemptBefore
 
     await ensureCatalogLoaded()
-    const promptTokens = estimateTokens(system) + estimateTokens(userContent)
+    const promptTokens =
+      estimateTokens(system) +
+      estimateTokens(userContent) +
+      (routeAgent === 'api' ? estimateTokens(apiInstructionsBlock(projectRoot)) : 0)
     const contextWindow = contextWindowFor(ctx.model)
     const MIN_OUTPUT_BUDGET = 2048
     const SAFETY_MARGIN = 8192

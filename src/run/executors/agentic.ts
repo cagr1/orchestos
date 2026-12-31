@@ -1,4 +1,5 @@
 import { check, z } from '../../boundary/index.ts'
+import { apiInstructionsBlock } from '../../context/instructions.ts'
 /**
  * src/run/executors/agentic.ts — G.3
  *
@@ -103,6 +104,7 @@ export function buildAgenticSystem(
   })
 
   const system = [
+    apiInstructionsBlock(ctx.opts.projectRoot, (m) => ctx.opts.logger.info(m)),
     ctx.effectiveContext,
     ctx.skillInstructions,
     ctx.instinctBlock,

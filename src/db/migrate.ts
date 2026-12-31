@@ -1951,7 +1951,7 @@ export function runMigrations(): void {
   safeAddColumn('runs', 'qa_reason', 'TEXT')
   safeAddColumn('runs', 'checks_json', 'TEXT')
   safeAddColumn('runs', 'constitution_rules', 'INTEGER') // S17: number of rules loaded, null if no CONSTITUTION.md
-  safeAddColumn('runs', 'context_source', 'TEXT') // S18: 'CONTEXT.md' | 'AGENTS.md'
+  safeAddColumn('runs', 'context_source', 'TEXT') // S18: origen del contexto de la tarea
   safeAddColumn('runs', 'context_tokens', 'INTEGER') // S18: estimated token count of context used
   safeAddColumn('runs', 'embed_hits', 'INTEGER') // S24.5: count of embedding-suggested files used in this run
   safeAddColumn('runs', 'context_warnings_json', 'TEXT') // S27.4: JSON array of ContextWarning[] fired during this run

@@ -29,8 +29,8 @@ import {
 import { loadOrcheConfig, primeCliHealth, taskCreationBlocker } from '../../config/load.ts'
 import type { OrcheConfig, RoleAgent } from '../../config/schema.ts'
 import { readUserProfile } from '../../config/user-profile.ts'
-import { estimateTokens } from '../../context/compress.ts'
 import { refreshProjectContext } from '../../context/load.ts'
+import { estimateTokens } from '../../context/tokens.ts'
 import {
   appendCutReport,
   clearClaudeChatSession,

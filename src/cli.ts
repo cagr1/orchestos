@@ -13,8 +13,8 @@ import { registerSkillCurateImportCommands } from './cli-skill-curate.ts'
 import { registerSkillFetchCommands } from './cli-skill-fetch.ts'
 import { primeCliHealth, resolveRole } from './config/load.ts'
 import { orchestosDir } from './config/orchestos-home.ts'
-import { buildContextMd, estimateTokens } from './context/compress.ts'
 import { refreshProjectContext } from './context/load.ts'
+import { estimateTokens } from './context/tokens.ts'
 import { ensureFreshUiBundle } from './dashboard/ui-bundle.ts'
 import { listConflicts, resolveConflict } from './db/memory.ts'
 import { runMigrations } from './db/migrate.ts'
@@ -197,25 +197,6 @@ ctx
         `  ${p.manifest.name.padEnd(24)} ${p.manifest.runtime}/${p.manifest.framework.padEnd(12)} ${row.path}`,
       )
     }
-  })
-
-ctx
-  .command('compress [path]')
-  .description('Generate CONTEXT.md — compressed project context (~500 tokens vs ~2000 AGENTS.md)')
-  .action((targetPath?: string) => {
-    const root = resolve(targetPath ?? '.')
-    const result = buildContextMd(root)
-    if (!result) {
-      console.error(`[context] No saved context for ${root}. Run: orchestos init`)
-      process.exit(1)
-    }
-    const outPath = join(root, 'CONTEXT.md')
-    writeFileSync(outPath, result.content, 'utf-8')
-    const saved = result.agentsMdTokens - result.tokenEstimate
-    console.log(`[context] CONTEXT.md written to ${outPath}`)
-    console.log(
-      `  AGENTS.md: ~${result.agentsMdTokens} tokens → CONTEXT.md: ~${result.tokenEstimate} tokens (saved ~${saved} tokens)`,
-    )
   })
 
 // ── roadmap (M.3, Mes 24) ──────────────────────────────────────────────────────

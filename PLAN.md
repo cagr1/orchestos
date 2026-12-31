@@ -22,8 +22,7 @@ un fallo que nace al trabajar un ítem del plan; se corrige dentro de ese ítem,
 
 ### 0. Primero que nada (Carlos, 2026-12-26, excepción al alcance)
 
-  PUL.13 a PUL.15 nacen de la revisión de Carlos del 12-30. Informe con evidencia: `docs/specs/PUL-informe-ui.md`.
-- [ ] **PUL.13 — Context enseña lo que el agente lee.** Los archivos de instrucciones del proyecto, cuáles se usan, y editarlos ahí. `CONTEXT.md` deja de sustituir a `AGENTS.md` en las tareas.
+  PUL.14 y PUL.15 nacen de la revisión de Carlos del 12-30. Informe con evidencia: `docs/specs/PUL-informe-ui.md`.
 - [ ] **PUL.14 — Los ajustes que ya hay dicen lo que hacen.** Base branch explica su efecto; Language traduce toda la interfaz o se quita; revisar cada control contra su código.
 - [ ] **PUL.15 — Ajustes que faltan frente a Orca y T3.** Por secciones según la tabla del informe, empezando por General. Ninguno entra sin efecto comprobado.
 

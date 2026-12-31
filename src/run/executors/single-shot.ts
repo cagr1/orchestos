@@ -1,3 +1,4 @@
+import { apiInstructionsBlock } from '../../context/instructions.ts'
 /**
  * src/run/executors/single-shot.ts — G.2
  *
@@ -35,10 +36,11 @@ export class ExecutorParseError extends Error {
 export const singleShotEngine: ExecutorEngine = {
   async run(ctx, opts) {
     let llmResponse: Awaited<ReturnType<typeof ctx.provider.chat>>
+    const instructions = apiInstructionsBlock(ctx.opts.projectRoot, (m) => ctx.opts.logger.info(m))
     try {
       llmResponse = await ctx.provider.chat({
         model: ctx.model,
-        system: ctx.prompt.system,
+        system: [instructions, ctx.prompt.system].filter(Boolean).join('\n\n'),
         messages: [{ role: 'user', content: ctx.prompt.userContent }],
         maxTokens: opts.maxTokens,
       })

@@ -1,25 +1,13 @@
 import { describe, expect, test } from 'bun:test'
-import { getProjectContext } from './project'
+import { createInstructions } from './project'
 
-describe('getProjectContext', () => {
-  test('joins the project endpoints and leaves a missing file empty', async () => {
+describe('createInstructions', () => {
+  test('a file that appeared meanwhile is a conflict, not an error', async () => {
     const originalFetch = globalThis.fetch
-    globalThis.fetch = (async (input) => {
-      const path = String(input)
-      if (path.endsWith('/context'))
-        return new Response(JSON.stringify({ content: '', exists: false }))
-      return new Response(
-        JSON.stringify({
-          gitBranch: 'main',
-          isCleanWorktree: true,
-        }),
-      )
-    }) as typeof fetch
+    globalThis.fetch = (async () => new Response('{}', { status: 409 })) as unknown as typeof fetch
     try {
-      await expect(getProjectContext('project-1')).resolves.toEqual({
-        contextDoc: '',
-        gitBranch: 'main',
-        isCleanWorktree: true,
+      await expect(createInstructions('project-1', 'AGENTS.md', 'x')).resolves.toEqual({
+        conflict: true,
       })
     } finally {
       globalThis.fetch = originalFetch

@@ -173,7 +173,7 @@ test('OpenCode task flag matches the policy', () => {
 test('API agent and single-shot policies match their prompts', () => {
   const agentic = resolveTaskPolicy({ engine: 'agentic' })
   expect([agentic.write, agentic.shell]).toEqual(['buffer', 'checks'])
-  const ctx = { task: { output: ['a.ts'] } } as never
+  const ctx = { task: { output: ['a.ts'] }, opts: { projectRoot: '/missing' } } as never
   expect(buildAgenticSystem(ctx, [{ cmd: 'bun test' }])).toContain('run_check')
   expect(taskScopeLines(['a.ts'], agentic)).toEqual([])
   const shot = resolveTaskPolicy({ engine: 'single-shot' })

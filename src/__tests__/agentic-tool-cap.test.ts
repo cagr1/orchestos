@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { estimateTokens } from '../context/compress.ts'
+import { estimateTokens } from '../context/tokens.ts'
 import { contextWindowFor } from '../router/model-catalog.ts'
 import type { Task } from '../tasks/schema.ts'
 

@@ -105,11 +105,8 @@ export function buildSpecUserContent({
 export function specContextParts(root: string): string[] {
   const contextParts: string[] = []
 
-  const contextMdPath = join(root, 'CONTEXT.md')
   const agentsMdPath = join(root, 'AGENTS.md')
-  if (existsSync(contextMdPath)) {
-    contextParts.push(renderSpecContextFile('CONTEXT.md', readFileSync(contextMdPath, 'utf-8')))
-  } else if (existsSync(agentsMdPath)) {
+  if (existsSync(agentsMdPath)) {
     contextParts.push(renderSpecContextFile('AGENTS.md', readFileSync(agentsMdPath, 'utf-8')))
   }
 

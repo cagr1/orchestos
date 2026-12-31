@@ -36,7 +36,6 @@ import {
   stopActiveChatTurn as stopActiveChatSession,
   type TimelineResponse,
 } from './api/chat'
-import { getProjectContext } from './api/project'
 import {
   chooseProject,
   deleteProject,
@@ -212,7 +211,6 @@ import type {
   ChatThread,
   InstinctItem,
   NavigationTab,
-  ProjectContext,
   ProjectItem,
   RunItem,
   SessionStatus,
@@ -531,8 +529,6 @@ export default function App() {
   const workRead = mode === 'settings' && shownWork ? `${shownWork}:${workRequest}` : ''
   const workRuns = workRead && tasks.map((task) => `${task.status}:${task.runId}`).join()
   const [runsError, setRunsError] = useState<string | null>(null)
-  const [projectContext, setProjectContext] = useState<ProjectContext | null>(null)
-  const [projectContextError, setProjectContextError] = useState<string | null>(null)
   const [instincts, setInstincts] = useState<InstinctItem[]>([])
   const [threads, setThreads] = useState<ChatThread[]>([])
   const [attentionSessionsProject, setAttentionSessionsProject] = useState<string | null>()
@@ -1493,27 +1489,6 @@ export default function App() {
       disposed = true
     }
   }, [currentProjectId, workRead, workRuns])
-
-  useEffect(() => {
-    if (!currentProjectId) {
-      setProjectContext(null)
-      return
-    }
-    let disposed = false
-    setProjectContext(null)
-    setProjectContextError(null)
-    void getProjectContext(currentProjectId)
-      .then((context) => {
-        if (!disposed) setProjectContext(context)
-      })
-      .catch((error) => {
-        if (!disposed)
-          setProjectContextError(error instanceof Error ? error.message : String(error))
-      })
-    return () => {
-      disposed = true
-    }
-  }, [currentProjectId])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: cambiar de modo o abrir el trabajo refresca las tareas del proyecto.
   useEffect(() => {
@@ -3640,8 +3615,6 @@ export default function App() {
                     onSelectLanguage={setLanguage}
                     initialSection={settingsSection}
                     initialProjectTab={settingsProjectTab}
-                    projectContext={projectContext}
-                    projectContextError={projectContextError}
                     skills={skills}
                     instincts={instincts}
                     onFindLibrarySkills={handleFindLibrarySkills}

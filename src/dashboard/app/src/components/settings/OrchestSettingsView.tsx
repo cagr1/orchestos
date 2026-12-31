@@ -108,11 +108,11 @@ import {
 } from '../../api/settings'
 import { useLocalProviderOnFocus } from '../../hooks/useLocalProviderOnFocus'
 import { useUserProfile } from '../../hooks/useUserProfile'
-import type { InstinctItem, ProjectContext, ProjectItem, SkillItem } from '../../types/orchestos'
+import type { InstinctItem, ProjectItem, SkillItem } from '../../types/orchestos'
 import { type ProjectAddAction, ProjectAddButton } from '../common/ProjectAddButton'
 import { ProjectIcon } from '../common/ProjectIcon'
 import { ProviderLogo } from '../common/ProviderLogos'
-import { ContextView } from '../context/ContextView'
+import { InstructionsView } from '../context/InstructionsView'
 import { InstinctsView } from '../instincts/InstinctsView'
 import type { AddSkillDialogProps } from '../skills/AddSkillDialog'
 import { SkillsView } from '../skills/SkillsView'
@@ -754,8 +754,6 @@ interface OrchestSettingsViewProps {
   onSelectProjectTab?: () => void
   skills: SkillItem[]
   instincts: InstinctItem[]
-  projectContext?: ProjectContext | null
-  projectContextError?: string | null
   onToggleSkill?: (id: string) => void
   onFindLibrarySkills?: AddSkillDialogProps['onFind']
   onAddLibrarySkill?: AddSkillDialogProps['onAdd']
@@ -801,8 +799,6 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
   onSelectProjectTab,
   skills,
   instincts,
-  projectContext,
-  projectContextError,
   onToggleSkill,
   onFindLibrarySkills,
   onAddLibrarySkill,
@@ -1165,6 +1161,13 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
         keywords: ['project', 'proyecto', 'work'],
         projectTab: id,
       })),
+      {
+        id: `project_${project.id}_context`,
+        section: `project_${project.id}`,
+        label: { en: `${project.name} · Instructions`, es: `${project.name} · Instructions` },
+        keywords: ['project', 'proyecto', 'AGENTS.md', 'CLAUDE.md', 'context', 'contexto'],
+        projectTab: 'context' as const,
+      },
       ...[
         ['name', 'Name', 'nombre'],
         ['icon', 'Icon', 'icono'],
@@ -4329,7 +4332,7 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   [
                     { id: 'general', label: 'General', icon: SettingsIcon },
                     ...WORK_VIEWS,
-                    { id: 'context', label: 'Context', icon: FileText },
+                    { id: 'context', label: 'Instructions', icon: FileText },
                     { id: 'skills', label: 'Skills', icon: Blocks },
                     { id: 'instincts', label: 'Lessons', icon: Lightbulb },
                     { id: 'danger', label: 'Danger zone', icon: AlertTriangle },
@@ -4388,7 +4391,9 @@ export const OrchestSettingsView: React.FC<OrchestSettingsViewProps> = ({
                   />
                 )}
                 {activeProjectTab === 'context' && (
-                  <ContextView context={projectContext ?? undefined} error={projectContextError} />
+                  <div data-settings-anchor={`project_${selectedProject.id}_context`}>
+                    <InstructionsView key={selectedProject.id} projectId={selectedProject.id} />
+                  </div>
                 )}
 
                 {activeProjectTab === 'danger' && (

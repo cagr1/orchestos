@@ -91,3 +91,11 @@
   reinstalar), lectura de toda la biblioteca con skills antiguas de un solo YAML, y la etiqueta según el agente por defecto y no el de cada sesión.
   — `docs/done/evidence/PUL.12-live.json`
   Ejecutado por: claude-sonnet-5-6 y claude-opus-5-6 · Spec: docs/specs/PUL.12.md
+
+- [x] **PUL.13 — Context enseña lo que el agente lee.** La pestaña pasa a llamarse Instructions: una fila por archivo (`AGENTS.md`, su override de Codex, `CLAUDE.md`, el global) con quién lo lee, y se edita o se crea ahí sin pisar
+  cambios hechos fuera. `CONTEXT.md` ya no sustituye nada: la tarea recibe siempre el resumen del proyecto. El ejecutor por API recibe el `AGENTS.md` real (o `CLAUDE.md`), hasta 32 KB; a los CLI no se les repite. Fuera
+  `orchestos context compress` y su endpoint.
+  Gate en vivo: navegador real, oscuro y claro: lista, abierto, editando, conflicto, error al crear y creado. project-tabs 26/26, keybindings 42/42. Lo que recibe la API se comprobó con un proveedor de prueba, sin llamada real de pago.
+  Revisión de gpt-6.2-sol: cuatro hallazgos, los cuatro corregidos; además, abrir otra fila ya no borra un borrador sin guardar. Un `AGENTS.md` vacío sigue dejando paso a `CLAUDE.md` en la API, a propósito.
+  — `docs/done/evidence/PUL.13-live.json`
+  Ejecutado por: claude-sonnet-5-6 y claude-opus-5-6 · Spec: docs/specs/PUL.13.md

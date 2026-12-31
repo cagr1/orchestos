@@ -39,7 +39,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     { id: 'runs', title: 'Runs' },
     { id: 'instincts', title: 'Lessons' },
     { id: 'skills', title: 'Skills' },
-    { id: 'context', title: 'Context' },
+    { id: 'context', title: 'Instructions' },
   ]
   const actions = [
     ...KEYBINDINGS.filter(

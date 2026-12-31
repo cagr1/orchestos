@@ -1,4 +1,3 @@
-export { contextInject } from './context-inject.ts'
 export { instinctApply } from './instinct-apply.ts'
 export { progressContext } from './progress-context.ts'
 export { roadmapContext } from './roadmap-context.ts'
